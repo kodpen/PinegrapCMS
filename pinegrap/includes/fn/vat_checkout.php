@@ -561,3 +561,54 @@ function pg_vat_tax_number_hint($store_country)
         ? ''
         : lang('Your tax number; an EU VAT id with its country prefix, for example DE123456789.');
 }
+
+/**
+ * What the empty tax boxes of the checkout are filled with: the contact's
+ * own number and office. Pure.
+ *
+ * @param mixed $contact   the signed-in customer's contacts row (tax_number,
+ *                         tax_office), null for a guest
+ * @param array $in_session the boxes that hold a typed value already
+ * @return array box name => value
+ */
+function pg_vat_tax_boxes_values($contact, $in_session)
+{
+    $values = array();
+
+    foreach (array('tax_number', 'tax_office') as $name) {
+        if (!in_array($name, $in_session, true) && is_array($contact) && isset($contact[$name]) && (trim((string) $contact[$name]) !== '')) {
+            $values[$name] = trim((string) $contact[$name]);
+        }
+    }
+
+    return $values;
+}
+
+/**
+ * Prepares the tax boxes of the classic express order layout before they are
+ * drawn: their widths, and a signed-in customer's own number and office. A
+ * guest is shown none, and neither is staff seeing the page as a customer.
+ *
+ * @param liveform $form
+ * @return void
+ */
+function pg_vat_tax_boxes_prepare($form)
+{
+    $contact = null;
+    $ghost = !empty($_SESSION['software']['ghost']);
+
+    if (defined('USER_LOGGED_IN') && USER_LOGGED_IN && !$ghost && defined('USER_CONTACT_ID') && ((int) USER_CONTACT_ID > 0)) {
+        $contact = db_item("SELECT tax_number, tax_office FROM contacts WHERE id = '" . (int) USER_CONTACT_ID . "'");
+    }
+
+    $in_session = array_values(array_filter(array('tax_number', 'tax_office'), function ($name) use ($form) {
+        return $form->field_in_session($name);
+    }));
+
+    foreach (pg_vat_tax_boxes_values($contact, $in_session) as $name => $value) {
+        $form->assign_field_value($name, $value);
+    }
+
+    $form->set('tax_number', 'maxlength', pg_vat_tax_number_width(pg_erp_store_country()));
+    $form->set('tax_office', 'maxlength', 100);
+}

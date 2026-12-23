@@ -14,7 +14,7 @@ module: widgets_lists_order
 
 ## Which tokens does a row carry?
 - The names the widgets already fill, so a row binds as the static part or the item loop does: recipients the `__shipping_*` tokens (no `__shipping_address_html`: list rows are escaped), `__arrival_date`, `__ship_to_key`, `__ship_to_item_count`; items the item loop's tokens without `__item_description` (HTML), `__item_url` under the detail page; parcels `__tracking_code`, `__tracking_link`, `__tracking_company_name`.
-- Steps: `__step_label` (translated; a cancellation's without its reason), `__step_date`, `__step_kind` (created, paid, shipped, delivered, cancelled), `__step_note` (the reason), `__step_is_estimate` (a date still to come). Icons and colours are conditions on `__step_kind`, never a class.
+- Steps: `__step_label` (translated; a cancellation's without its reason), `__step_date`, `__step_kind` (created, paid, shipped, delivered, cancelled), `__step_note` (reason; parcels arrived), `__step_is_estimate` (a date still to come). Icons and colours are conditions on `__step_kind`, never a class.
 - Orders: `__order_id`, `__order_no`, `__order_date` (site date format), `__order_total` (as the history prints it, plain text), `__order_status` (raw), `__order_is_cancelled`, `__order_url` (view order page `?id=`, `#` without one).
 - Dates in rows are display strings: a format suffix on them is not reliable (as in the calendar lists).
 

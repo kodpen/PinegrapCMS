@@ -137,7 +137,7 @@ function test_disk_full_new_files_are_whole_or_absent()
 	pg_assert_same(array(), pg_test_full_disk_clean($folder), 'nothing is left');
 
 	$writers = array(
-		'includes/workspace/files.php' => '!pg_file_write_whole($stored_path, $binary)',
+		'includes/workspace/files.php' => '!pg_photo_write_new($stored_path, $binary)',
 		'includes/fn/contacts.php'     => '!pg_file_write_whole($path, $binary)',
 		'includes/workspace/mail.php'  => 'pg_file_write_whole($path, (string) $raw) ? $relative',
 	);

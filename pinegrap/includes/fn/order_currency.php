@@ -767,6 +767,34 @@ function pg_order_prints_as_kept($row, $base, $market_pricing)
 }
 
 /**
+ * What pg_order_prints_as_kept() and pg_order_money() ask of an order, for a
+ * screen that did not read the columns itself. One query an order a request.
+ *
+ * @param int $order_id
+ * @return array  charged_currency ('' base) and market_id (0 none)
+ */
+function pg_order_kept_in($order_id)
+{
+    static $kept = array();
+    $order_id = (int) $order_id;
+
+    if ($order_id < 1) {
+        return array('charged_currency' => '', 'market_id' => 0);
+    }
+
+    if (!isset($kept[$order_id])) {
+        $columns = array_merge(pg_order_charged_ready() ? array('charged_currency') : array(), pg_schema_has('orders', 'market_id') ? array('market_id') : array());
+        $row = $columns ? db_item("SELECT " . implode(', ', $columns) . " FROM orders WHERE id = '" . $order_id . "' LIMIT 1") : array();
+        $kept[$order_id] = array(
+            'charged_currency' => isset($row['charged_currency']) ? (string) $row['charged_currency'] : '',
+            'market_id'        => isset($row['market_id']) ? (int) $row['market_id'] : 0,
+        );
+    }
+
+    return $kept[$order_id];
+}
+
+/**
  * Starts drawing an order on the site: until pg_order_display_end(), the
  * site's money functions (prepare_price_for_output(), pg_visitor_amount(),
  * pg_visitor_money()) print that order's amounts in its own currency when it

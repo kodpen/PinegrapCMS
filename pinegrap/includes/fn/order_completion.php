@@ -1076,7 +1076,7 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     if (empty($context['renewal'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
 
-        $values += pg_base_move_completion_values($order_id);
+        $values = pg_base_move_completion_values($order_id, (int) ($values['order_date'] ?? time())) + $values;
     }
 
     $query = pg_order_complete_query($order_id, $values);
@@ -1128,6 +1128,11 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     db_q("UPDATE orders
          SET order_number = ?
          WHERE id = ?", array((string) $order_number, (string) $order_id)) or output_error('Query failed.');
+
+    // A market's order whose rate the move of the base left unknown.
+    if (empty($context['renewal'])) {
+        pg_base_move_completed_log($order_id, $order_number);
+    }
 
     // A cart quote whose link filled this cart is now ordered.
     pg_cart_quote_order_completed($order_id);
@@ -1307,10 +1312,14 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
         : null;
     $charged = is_array($charged) ? $charged : array();
 
+    // A request that began before the shop moved to another base currency
+    // still counts in the old one; the order's rate is to the new.
+    $moved = pg_base_move_old_request();
+
     // The visit that placed the order, when visitor tracking keeps one.
     pg_order_complete_visitor(
         $context['visitor_id'],
-        pg_order_base_amount((int) round((float) $values['total']), $charged),
+        pg_order_base_amount((int) round((float) $values['total']), $charged, ($moved === null) ? null : $moved['new']),
         array('city' => $order['billing_city'], 'state' => $order['billing_state'], 'zip_code' => $order['billing_zip_code'], 'country' => $order['billing_country']));
 
     // The purchase for the ad services the shop connected: only queued, the

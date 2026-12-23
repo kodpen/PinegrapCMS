@@ -1441,6 +1441,28 @@ function pg_order_list_change_html($now, $before)
 }
 
 /**
+ * The sentence under a total of orders that keeps the refunded money: how
+ * much of it was refunded and what is left without it, the figure the
+ * Customers Report and the profit screens start from. Nothing when no order
+ * in the total has a refund.
+ *
+ * @param int $total    minor units, base currency
+ * @param int $refunded minor units, base currency, part of $total
+ * @return string HTML
+ */
+function pg_order_list_refunded_note_html($total, $refunded)
+{
+    if ((int) $refunded <= 0) {
+        return '';
+    }
+
+    return '<p class="pg-text-meta fg-secondary my-3">' . lang(array(
+        'string' => 'The total still holds {var:1} refunded on these orders; without it {var:2} is left.',
+        'vars' => array(prepare_amount((int) $refunded / 100), prepare_amount(((int) $total - (int) $refunded) / 100)),
+    )) . '</p>';
+}
+
+/**
  * The product of the Orders list's product filter (product_id=), or 0 for
  * none. Edit Product's Performance card links to it: one product by its id,
  * where the Product Name search also matches other SKUs and names holding

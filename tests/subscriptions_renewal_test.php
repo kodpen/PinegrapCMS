@@ -501,6 +501,26 @@ function test_subscription_renewal_mails_once_per_event()
 	pg_assert_false(pg_subscription_mail_send(7, 0, 'renewed', 'active', 'active'), 'nothing is read for an event not written');
 }
 
+// While the affiliates' profiles still hold amounts of the shop's old base currency, nothing is charged, moved or written.
+function test_subscription_renewal_waits_for_the_profiles()
+{
+	$now = 1789000000;
+	$paid = array('success' => true, 'status' => 'paid', 'transaction_id' => 'pi_1', 'amount' => 17688);
+	$wait = array('settled' => function () {
+		return false;
+	});
+
+	$store = subscriptions_renewal_test_row(array('status' => 'past_due', 'next_charge_at' => '0'));
+	$calls = array();
+	pg_assert_same('busy', pg_subscription_renewal_confirmed('stripe', 7, $paid, $now, $wait + subscriptions_renewal_test_io($store, $calls, $paid)), 'the service sends the message again');
+	pg_assert_same(array('lock', 'first_order', 'unlock'), $calls);
+
+	$store = subscriptions_renewal_test_row();
+	$calls = array();
+	pg_assert_same('skipped', pg_subscription_renewal_run_row(7, $now, $wait + subscriptions_renewal_test_io($store, $calls, $paid)), 'the row stays due');
+	pg_assert_same(array('lock', 'unlock'), $calls);
+}
+
 function subscription_renewal_test_confirm_detail($now)
 {
 	$store = subscriptions_renewal_test_row();
@@ -530,6 +550,93 @@ function test_subscription_price_amount_keeps_the_quantity_and_the_tax_rate()
 	pg_assert_same(2 * 1100 + 220, pg_subscription_price_amount(array('price' => '1250', 'quantity' => '2', 'tax_total' => '250'), '1100'), 'a decrease, two units');
 	pg_assert_same(0, pg_subscription_price_amount($item, 0), 'no price, no notice');
 	pg_assert_same(0, pg_subscription_price_amount(array('price' => '0', 'quantity' => '1'), 14990));
+}
+
+// What the store charges today beside the first order's line: the product's
+// price, the rate the cart takes for the first order's address, the smallest
+// unit of the money, and the last renewal order's line.
+function subscriptions_renewal_test_today($price, $rate, $last = null, $step = 1)
+{
+	return array('price' => (string) $price, 'rate' => (float) $rate, 'step' => $step, 'last' => $last);
+}
+
+function test_subscription_price_amount_takes_the_tax_rate_of_today()
+{
+	$line = array('price' => '14990', 'quantity' => '1', 'tax_total' => '2698', 'tax_rate' => '18.000');
+	$at = function ($rate, array $over = array(), $step = 1) use ($line) {
+		return array_merge($line, $over, array('today' => subscriptions_renewal_test_today(0, $rate, null, $step)));
+	};
+
+	pg_assert_same(14990 + 2998, pg_subscription_price_amount($at(20), 14990), 'the rate alone rose');
+	pg_assert_same(14990 + 1499, pg_subscription_price_amount($at(10), 14990), 'the rate alone fell');
+	pg_assert_same(16990 + 3398, pg_subscription_price_amount($at(20), 16990), 'price and rate together: one amount');
+	pg_assert_same(14990, pg_subscription_price_amount($at(0), 14990), 'no tax for this buyer today');
+	pg_assert_same(10000 + 2000, pg_subscription_price_amount($at(20, array('price' => '10000', 'tax_total' => '0', 'tax_rate' => '0.000')), 10000), 'a line sold without tax');
+	pg_assert_same(2 * 1333 + 533, pg_subscription_price_amount($at(20, array('price' => '1333', 'quantity' => '2', 'tax_total' => '480')), 1333), 'the tax on the whole line');
+	pg_assert_same(14900 + 3000, pg_subscription_price_amount($at(20, array(), 100), 14900), 'a currency without decimals: whole units, as the cart');
+
+	// The line's tax is its share of an order's: a minor unit off the rate's
+	// own figure is no change of the rate.
+	pg_assert_same(14990 + 2699, pg_subscription_price_amount($at(18, array('tax_total' => '2699')), 14990), 'the same rate: the amount charged');
+	pg_assert_same(14990 + 2699, pg_subscription_price_amount($at(18, array('tax_total' => '2699', 'tax_rate' => null)), 14990), 'no stored rate: read from the amounts');
+	pg_assert_same(14990 + 2998, pg_subscription_price_amount($at(20, array('tax_rate' => null)), 14990), 'no stored rate, another rate today');
+}
+
+// A changed rate alone goes through the price notice.
+function test_subscription_tax_rate_change_is_told_as_a_price_change()
+{
+	$next = mktime(10, 0, 0, 3, 31, 2027);
+	$row = subscriptions_renewal_test_price_row(array('tax_rate' => '18.000', 'today' => subscriptions_renewal_test_today(14990, 20)));
+
+	pg_assert_same(array('amount' => 17988, 'detail' => '2027-03-31'), pg_subscription_price_notice_plan($row, $row, '14990', null, $next - 20 * 86400));
+	pg_assert_same(null, pg_subscription_price_notice_plan($row, $row, '14990', '17988', $next - 19 * 86400), 'told once');
+	pg_assert_same(array('amount' => 16990 + 3398, 'detail' => '2027-03-31'), pg_subscription_price_notice_plan($row, $row, '16990', null, $next - 20 * 86400), 'price and rate: one notice');
+	pg_assert_same(null, pg_subscription_price_notice_plan($row, $row, '14740', null, $next - 20 * 86400), 'the price lowered so that the customer pays the same: no notice');
+
+	// The run asks for today's rate, before the lock and again inside it.
+	$store = subscriptions_renewal_test_price_row(array('tax_rate' => '18.000'));
+	$calls = array();
+	$GLOBALS['subscriptions_renewal_test_mails'] = array();
+	$io = subscriptions_renewal_test_io($store, $calls, array());
+	$io['notice_read'] = function ($id) use (&$store) {
+		return $store;
+	};
+	$io['today'] = function ($row) {
+		return subscriptions_renewal_test_today(14990, 20);
+	};
+
+	pg_assert_same('noticed', pg_subscription_price_notice_run_row($store, $next - 20 * 86400, $io));
+	pg_assert_same(array('event', 'price_notice', 0, 17988, '2027-03-31', ''), $calls[1]);
+	pg_assert_same('subscription_price_changed', $GLOBALS['subscriptions_renewal_test_mails'][0]['action']);
+}
+
+function test_subscription_renewal_line_takes_the_tax_rate_of_today()
+{
+	$first = array('price' => '14990', 'quantity' => '1', 'tax_total' => '2698', 'tax_rate' => '18.000');
+	$line = function ($amount, $today) use ($first) {
+		$item = $first + array('today' => $today);
+		$figures = pg_subscription_renewal_figures(array('amount' => (string) $amount), $item);
+
+		return array($figures['price'], $figures['tax'], $figures['total'], pg_subscription_renewal_line_rate($item, $figures));
+	};
+
+	pg_assert_same(array(14990, 2998, 17988, 20.0), $line(17988, subscriptions_renewal_test_today(14990, 20)), 'the rate alone, from its date on');
+	pg_assert_same(array(16990, 3398, 20388, 20.0), $line(20388, subscriptions_renewal_test_today(16990, 20)), 'price and rate together');
+	pg_assert_same(array(14990, 2698, 17688, 18.0), $line(17688, subscriptions_renewal_test_today(14990, 20)), 'before the date: the old amount at the old rate');
+	pg_assert_same(array(14740, 2948, 17688, 20.0), $line(17688, subscriptions_renewal_test_today(14740, 20)), 'the customer pays the same: split at the new rate');
+	pg_assert_same(array(14990, 0, 14990, 0.0), $line(14990, subscriptions_renewal_test_today(14990, 0)), 'no tax today');
+
+	// 20 is charged already and 25 is told for later: the line of the last
+	// renewal says what the amount holds, not the first order's.
+	$last = array('price' => '14990', 'quantity' => '1', 'tax_total' => '2998', 'tax_rate' => '20.000');
+	pg_assert_same(array(14990, 2998, 17988, 20.0), $line(17988, subscriptions_renewal_test_today(14990, 25, $last)), 'the rate charged last');
+	pg_assert_same(array(14990, 2998, 17988, 20.0), $line(17988, subscriptions_renewal_test_today(14990, 25, array_merge($last, array('tax_rate' => null)))), 'its rate from its amounts');
+
+	// The price moved again on the day a told amount is charged.
+	pg_assert_same(array(15000, 3000, 18000, 20.0), $line(18000, subscriptions_renewal_test_today(16990, 20)), 'an amount of no known line: split at the rate of today');
+
+	// Kept in a market's currency: nothing of today is read.
+	pg_assert_same(array(16990, 3058, 20048, 18.0), $line(20048, null), 'as before');
 }
 
 // At least 14 days ahead: the next charge itself, or one period later.

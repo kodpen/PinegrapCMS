@@ -1834,32 +1834,6 @@ function pg_sms_queue_delete_outcome($row)
 }
 
 /**
- * The queue's figures for its screen.
- *
- * @return array queued, sending, sent (in the last 24 hours), failed,
- *               uncertain
- */
-function pg_sms_queue_counts()
-{
-    $row = db_item(
-        "SELECT
-            SUM(CASE WHEN status = 'queued' THEN 1 ELSE 0 END) AS queued,
-            SUM(CASE WHEN status = 'sending' THEN 1 ELSE 0 END) AS sending,
-            SUM(CASE WHEN (status = 'sent') AND (sent_at >= " . (time() - 86400) . ") THEN 1 ELSE 0 END) AS sent,
-            SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed,
-            SUM(CASE WHEN status = 'uncertain' THEN 1 ELSE 0 END) AS uncertain
-        FROM sms_outbox");
-
-    $counts = array();
-
-    foreach (array('queued', 'sending', 'sent', 'failed', 'uncertain') as $status) {
-        $counts[$status] = (is_array($row) && isset($row[$status])) ? (int) $row[$status] : 0;
-    }
-
-    return $counts;
-}
-
-/**
  * Whether the queue screen has an SMS tab: SMS is set up, or the queue still
  * holds messages from when it was.
  *

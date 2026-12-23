@@ -42,10 +42,11 @@ function test_erp_receipt_till_hunt_receipt_locks_the_invoice_it_closes()
 {
 	$body = erp_receipt_till_hunt_test_body('includes/erp/cash.php', 'erp_post_receipt');
 	$begin = strpos($body, 'erp_tx_begin()');
-	$lock = strpos($body, "FROM erp_invoices WHERE id = '\" . \$invoice_id . \"' LIMIT 1 FOR UPDATE");
+	$lock = strpos($body, 'erp_receipt_invoice_row($invoice_id, true)');
 
 	pg_assert_true($begin !== false, 'the receipt opens a transaction');
 	pg_assert_true(($lock !== false) && ($lock > $begin), 'the invoice is read again with a row lock inside the transaction');
+	pg_assert_contains("(\$lock ? ' FOR UPDATE' : '')", erp_receipt_till_hunt_test_body('includes/erp/cash.php', 'erp_receipt_invoice_row'), 'the lock the reader takes');
 }
 
 function test_erp_receipt_till_hunt_passive_till_must_be_empty()

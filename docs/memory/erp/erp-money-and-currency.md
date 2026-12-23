@@ -15,13 +15,13 @@ description: ERP money storage (integer minor units), the single rounding point 
 - Display with `erp_money_out_currency($kurus, $code)` (symbol from `currencies`, read only for another currency); the visitor currency rate is NOT applied. `erp_money_out()` is its home-currency wrapper. Separators and other formats: erp-number-input-and-display.
 
 ## How is foreign currency switched on?
-- Opt-in: `config.erp_fx_enabled` / `ERP_FX_ENABLED`. Off: forms do not ask for a currency, the home currency is used silently, no FX difference is written. Every FX branch checks `erp_fx_enabled()`.
+- Opt-in: `config.erp_fx_enabled` / `ERP_FX_ENABLED`. Off: forms ask for no currency and use the home one; money on a foreign invoice stays in the invoice's (erp-receipt-foreign-invoice-switch-off).
 - On: allowed codes = `ERP_FX_CURRENCIES` ∩ `currencies` − home (`erp_fx_currencies()`).
 - Rate history: `currency_rates (rate_date, base_code, currency_code) UNIQUE`, written by `update_exchange_rates.php` (fetch in `includes/fn/currency_rates.php`: Frankfurter then HexaRate, TLS verification on). `pg_currency_rate($code, $date)` returns that day or the last earlier day.
 - An order's invoice: its charged currency at its rate (erp-order-invoice-currency); any other foreign invoice is entered by hand (erp-manual-invoice-draft-issue).
 
 ## How is the exchange difference posted?
-- Only by `erp_fx_post_difference()`, inside the transaction that makes a foreign invoice `paid`: a receipt (`erp_post_receipt()`, `cash.php`), a later allocation (`erp_settlement_allocate()`, `settlement.php`) or a return (`erp_invoice_return()`). Only while `erp_fx_auto_diff()` (FX on and `config.erp_fx_auto_diff`, default 1).
+- Only by `erp_fx_post_difference()`, inside the transaction that makes a foreign invoice `paid`: a receipt (`erp_post_receipt()`, `cash.php`), a later allocation (`erp_settlement_allocate()`, `settlement.php`) or a return (`erp_invoice_return()`). Only while `erp_fx_auto_diff()` (`config.erp_fx_auto_diff`, default 1; FX on or off).
 - One `kind='fx_diff'` row (`doc_type='fx_diff'`, `doc_id` = invoice as idempotency key). Amount: `erp_fx_difference()`, base collected − base of invoice less returns, no excess.
 - A return closes the invoice when what was collected now covers the rest (1,000 EUR invoiced at 30, 600 collected at 35, 400 returned: 21,000 − 18,000 = 3,000 difference). Until #1071 the return path posted nothing.
 - Reversal when a foreign invoice leaves `paid` (`erp_settlement_after_reopen()`): a receipt cancelled, a settlement removed, or a return cancelled (#1071; before, the un-reversed row made the next closing post nothing). Details: erp-receipt-corrections-and-gift-card.

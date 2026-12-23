@@ -301,7 +301,7 @@ if (!$readonly && !$no_allocation && ($unallocated > 0)) {
 
     $output_open_rows = '';
     foreach ($open_invoices as $invoice) {
-        if (erp_fx_enabled() && (strtoupper(trim((string) $invoice['currency'])) !== $currency)) {
+        if (erp_fx_money_currency($invoice) !== erp_fx_money_currency($receipt)) {
             continue;
         }
 

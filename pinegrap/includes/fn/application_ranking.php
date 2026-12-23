@@ -137,6 +137,28 @@ function pg_application_consensus_state($needs, $stored)
 }
 
 /**
+ * Groups keyed by category, in the language's order of the names shown for
+ * them; the entries without a category ('') come first. Pure.
+ *
+ * @param array $groups  category value => anything
+ * @param array $choices category value => label; a value not in it shows
+ *                       itself
+ * @return array the same groups
+ */
+function pg_application_categories_in_order(array $groups, array $choices = array())
+{
+    uksort($groups, function ($a, $b) use ($choices) {
+        if (((string) $a === '') || ((string) $b === '')) {
+            return ((string) $a !== '') - ((string) $b !== '');
+        }
+
+        return pg_geo_label_compare($choices[$a] ?? $a, $choices[$b] ?? $b) ?: strcmp((string) $a, (string) $b);
+    });
+
+    return $groups;
+}
+
+/**
  * The round's entries ranked per category by the chosen score, with the
  * shortlist the cut gives in each category. Only eligible or let in entries
  * are ranked; an entry with no sent review is not ranked.
@@ -165,7 +187,7 @@ function pg_application_ranking(array $entries, $rank_by, $mode, $value)
         }
     }
 
-    ksort($groups, SORT_STRING);
+    $groups = pg_application_categories_in_order($groups);
     $ranking = array();
 
     foreach ($groups as $category => $scores) {

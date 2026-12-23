@@ -3023,6 +3023,8 @@
     "Settings > Connectors > Add custom connector. Paste the address, then press Connect.": "Ayarlar › Bağlayıcılar › Özel bağlayıcı ekle. Adresi yapıştırın, ardından Bağlan'a basın.",
     "Settings apply to the saved file; the original stays in versions.": "Ayarlar kaydedilen dosyaya uygulanır; orijinal sürümlerde saklanır.",
     "Settings are split into sections these days, and they open over whatever screen you are on.": "Ayarlar artık bölümlere ayrıldı; bulunduğun ekranın üstünde açılıyor.",
+    "Settings of the page \"{var:1}\" were changed elsewhere after you opened it and stay as they are now: {var:2}. Reload the editor to see them.": "\"{var:1}\" sayfasının bazı ayarları siz açtıktan sonra başka bir yerden değiştirildi ve şimdiki hâlleriyle kaldı: {var:2}. Görmek için düzenleyiciyi yeniden yükleyin.",
+    "Settings of the page \"{var:1}\" were changed elsewhere after you opened it, and your values replaced them: {var:2}.": "\"{var:1}\" sayfasının bazı ayarları siz açtıktan sonra başka bir yerden değiştirildi, yerlerine sizin değerleriniz yazıldı: {var:2}.",
     "Settings of what is selected": "Seçilenin ayarları",
     "Settings pane": "Ayar bölmesi",
     "Settings were modified by a custom app: Name: {var:1}, API Key: ({var:2}), Secret Key User: {var:3}": "Ayarlar özel bir uygulama tarafından değiştirildi: Ad: {var:1}, API Anahtarı: ({var:2}), Gizli Anahtar Kullanıcısı: {var:3}",

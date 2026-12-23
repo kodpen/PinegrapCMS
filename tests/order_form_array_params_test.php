@@ -174,7 +174,10 @@ function test_order_form_array_scripts_single_values()
 		pg_assert_contains("pg_liveform_single_values(\$liveform, array('recurring_payment_period_' . \$order_item['id'], 'recurring_number_of_payments_' . \$order_item['id'], 'recurring_start_date_' . \$order_item['id']));", $source, $script . ': recurring schedule');
 		pg_assert_contains("pg_liveform_single_values(\$liveform, array(\$pg_prefix . 'recipient_email_address', \$pg_prefix . 'from_name', \$pg_prefix . 'message', \$pg_prefix . 'delivery_date'));", $source, $script . ': gift card');
 		pg_assert_contains('pg_cf_keep_posted_value($liveform, $html_field_name, $form_field);', $source, $script . ': product form');
-		pg_assert_true(preg_match("/wysiwyg,\\s+multiple\\s+FROM form_fields\\s+WHERE \\(product_id = /", $source) === 1, $script . ': product form fields carry multiple');
+
+		// The cart reads the fields of all its lines together, in its own module.
+		$reads = ($script === 'shopping_cart') ? file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cart_form_reads.php') : $source;
+		pg_assert_true(preg_match("/\\bmultiple,?\\s[^;]*?FROM form_fields\\s+WHERE \\(product_id (?:= |IN )/", $reads) === 1, $script . ': product form fields carry multiple');
 	}
 
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/shopping_cart.php');

@@ -1326,6 +1326,25 @@ if (!defined('PG_INIT_LOADED')) {
 			spellcheck="false"
 			class="form-control">
 	</div>
+	<?php pg_vat_tax_boxes_prepare($form) ?>
+	<div class="form-group">
+		<label for="tax_number"><?=h(lang('VKN / TCKN'))?></label>
+		<input
+			type="text"
+			name="tax_number"
+			id="tax_number"
+			spellcheck="false"
+			class="form-control">
+	</div>
+	<div class="form-group">
+		<label for="tax_office"><?=h(lang('Tax Office'))?></label>
+		<input
+			type="text"
+			name="tax_office"
+			id="tax_office"
+			spellcheck="false"
+			class="form-control">
+	</div>
 	<?php if ($opt_in): ?>
 	<div class="checkbox">
 		<label>

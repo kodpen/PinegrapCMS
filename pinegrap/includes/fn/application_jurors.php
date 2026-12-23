@@ -176,6 +176,7 @@ function pg_application_juror_send(array $program, array $reviewer)
 
     email(array(
         'to'                 => (string) $reviewer['email'],
+        'from_name'          => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
         'subject'            => lang(array('string' => '{var:1}: your link to review entries', 'vars' => array($program['name']))),
         'format'             => 'plain_text',
@@ -317,6 +318,7 @@ function pg_application_fix_send(array $application)
 
     email(array(
         'to'                 => $to,
+        'from_name'          => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
         'subject'            => lang(array('string' => '{var:1}: please correct your entry', 'vars' => array($program['name']))),
         'format'             => 'plain_text',

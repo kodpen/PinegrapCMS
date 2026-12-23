@@ -742,7 +742,9 @@ function pg_coll_reference_labels($options)
     foreach ($options as $code => $label) {
         if ($count[(string)$label] > 1 && $label !== (string)$code) $options[$code] = $label . ' (' . $code . ')';
     }
-    natcasesort($options);
+    uasort($options, function ($a, $b) {
+        return pg_geo_label_compare($a, $b, true);
+    });
     return $options;
 }
 

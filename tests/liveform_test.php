@@ -425,3 +425,33 @@ function test_liveform_unticked_default_box_stays_unticked_after_a_refused_post(
 		}
 	});
 }
+
+// Each tag is filled where it stands: equal tags all get the value, the text
+// between them and fields without a stored value stay as written.
+function test_liveform_prepare_fills_each_tag_in_place()
+{
+	_test_liveform_with_session(function ($form) {
+		$form->set('a', '$1 "é"');
+		$form->set('note', '<input name="a">');
+		$form->set('colour', 'r2');
+		$form->set('colour', 'options', array('Red' => 'r1', 'Blue' => 'r2'));
+
+		pg_assert_same(
+			'é <input name="a" value="$1 &quot;é&quot;"> ü <input name="other"> <input name="a" value="$1 &quot;é&quot;">'
+			. '<select name="colour"><option value="r1">Red</option><option value="r2" selected>Blue</option></select>'
+			. '<textarea name="note">&lt;input name=&quot;a&quot;&gt;</textarea> end',
+			$form->prepare('é <input name="a"> ü <input name="other"> <input name="a">'
+				. '<select name="colour"></select><textarea name="note">old</textarea> end'));
+	});
+}
+
+// The time follows the size of the page, not the fields times the size: a cart
+// of a hundred lines with product forms has thousands of fields on 4 MB.
+function test_liveform_prepare_does_not_search_the_page_for_every_tag()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/liveform.class.php');
+	$start = strpos($source, 'function prepare(');
+	$body = substr($source, $start, strpos($source, "\n    }\n", $start) - $start);
+
+	pg_assert_false(strpos($body, 'str_replace($old_tag'));
+}

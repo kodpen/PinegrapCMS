@@ -723,7 +723,7 @@ if ($ap_view === 'entries') {
         $ap_ranking += array((string) $ap_value => array('ranked' => array(), 'shortlist' => array()));
     }
 
-    ksort($ap_ranking, SORT_STRING);
+    $ap_ranking = pg_application_categories_in_order($ap_ranking, $ap_choices);
     $ap_category = (($ap_category !== null) && isset($ap_ranking[$ap_category])) ? $ap_category : (string) key($ap_ranking);
     $ap_shortlisted = count(array_filter($ap_ranked_entries, function ($entry) {
         return $entry['shortlisted'] === 1;

@@ -16,5 +16,4 @@ description: Bug hunt of one order sent to several recipients (2026-12-23, PR #1
 - In the code: discounts per recipient, order export, order report, shipping report, legal documents, shipping import, bulk mark, stock pickup, pick waves, label drivers, order history, webhooks, messages.
 
 ## What was left?
-- The order timeline says Delivered when the first parcel arrives, whichever address it went to (`order-view-timeline-invoice-card.md`).
 - One delivery note covers all the addresses and also lists goods that need no shipping (one open note per order, `erp/erp-internal-waybill.md`).
