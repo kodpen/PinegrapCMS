@@ -5,7 +5,8 @@
  * A picture of a design template that has a height of its own prints it as
  * the height attribute, and a block rule that gives the picture a ratio
  * (aspect-ratio) without height: auto then loses to it: the Theatre home's
- * stage was 900 pixels tall at every width. The stage picture is checked.
+ * stage was 900 pixels tall at every width. Every picture of every template
+ * whose shape comes from a block rule is checked.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -53,25 +54,27 @@ function _test_bpr_walk($node, $around, $rules, &$found)
 			if (preg_match('/(^|[;\s])aspect-ratio:\s*\d/', $rule[2])) $ratio = true;
 			if (preg_match('/(^|[;\s])height:/', $rule[2])) $free = true;
 		}
-		if ($ratio) $found[] = array(implode(' ', $classes), $free, in_array('pg-theatre-stage', $around, true));
+		if ($ratio) $found[] = array(implode(' ', $classes), $free);
 	}
 	foreach ($node['children'] ?? array() as $child) {
 		_test_bpr_walk($child, array_merge($around, $classes), $rules, $found);
 	}
 }
 
-function test_theatre_stage_picture_lets_its_height_go()
+function test_template_picture_shaped_by_a_block_rule_lets_its_height_go()
 {
 	$rules = _test_bpr_rules();
-	$count = 0;
-	foreach (_tpl_threads_trees(_tpl_threads_tpl('pinegrap-theatre')) as $where => $tree) {
-		$found = array();
-		_test_bpr_walk($tree, array(), $rules, $found);
-		foreach ($found as $picture) {
-			if (!$picture[2]) continue;
-			$count++;
-			pg_assert_true($picture[1], "$where: the stage picture has a ratio and height: auto");
+	$count = array();
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-*.php') as $file) {
+		$id = basename($file, '.php');
+		foreach (_tpl_threads_trees(_tpl_threads_tpl($id)) as $where => $tree) {
+			$found = array();
+			_test_bpr_walk($tree, array(), $rules, $found);
+			foreach ($found as $picture) {
+				$count[$id] = ($count[$id] ?? 0) + 1;
+				pg_assert_true($picture[1], "$id, $where: the picture \"" . $picture[0] . '" has a ratio and height: auto');
+			}
 		}
 	}
-	pg_assert_true($count > 0, 'the stage of the Theatre template is among the pictures');
+	pg_assert_true(($count['pinegrap-theatre'] ?? 0) >= 5, 'the stage and the space cards of the Theatre template are among them');
 }
