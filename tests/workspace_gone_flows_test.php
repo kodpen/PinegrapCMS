@@ -73,6 +73,30 @@ function test_workspace_gone_flows_row()
 	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows.php'), 'ws_flows_gone_rows') === false, 'the API list is as it was');
 }
 
+// The row gives a manager Delete and nothing else: resume, publish, pause and
+// share ask for the flow's access or its owner, and never for the row.
+function test_workspace_gone_flows_row_gives_only_delete()
+{
+	$access = ws_flow_access_level(array('owner' => false, 'staff' => true, 'status' => 'paused'));
+
+	pg_assert_true(ws_flow_access_rank($access) < ws_flow_access_rank('view'), 'not even read');
+	pg_assert_same(false, ws_flow_share_manages(false, $access), 'neither published, resumed nor shared');
+
+	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$case = substr($actions, (int) strpos($actions, "case 'ws_flow_publish':\n"), 1200);
+
+	pg_assert_contains("if ((\$action === 'ws_flow_bin') && ws_flow_gone_bin(", $case, 'only Delete asks for the row');
+	pg_assert_contains("\$flow = ws_flow_for(\$viewer, (int) (\$request['flow_id'] ?? 0), 'edit');", $case, 'the others need edit access');
+	pg_assert_same(1, substr_count($actions, 'ws_flow_gone_bin('), 'in one place');
+
+	foreach (array('ws_flow_publish_check' => 'ws_flow_share_manager(', 'ws_flow_resume_check' => 'ws_flow_share_manager(', 'ws_flow_pause_check' => "ws_flow_access(\$viewer, \$flow) !== 'edit'", 'ws_flow_share_remove_check' => 'ws_flow_share_manager(') as $check => $asks) {
+		$source = pg_test_function_source($check);
+
+		pg_assert_contains($asks, $source, $check);
+		pg_assert_true(strpos($source, 'gone') === false, $check . ' does not read the row');
+	}
+}
+
 // Both ways an account goes close them before its row goes.
 function test_workspace_gone_flows_both_doors()
 {
