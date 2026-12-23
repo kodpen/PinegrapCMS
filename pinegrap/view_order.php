@@ -3411,6 +3411,19 @@ if (!$_POST) {
             $liveform->add_notice(h($refund_credit['mailed']
                 ? lang(array('string' => 'The refund of {var:1} was given as store credit of {var:2}. The customer was told by e-mail.', 'vars' => array(pg_return_money_text($refund_credit['amount'], $refund_row), pg_return_money_text($refund_credit['credit']))))
                 : lang(array('string' => 'The refund of {var:1} was given as store credit of {var:2}, but the e-mail to the customer could not be sent.', 'vars' => array(pg_return_money_text($refund_credit['amount'], $refund_row), pg_return_money_text($refund_credit['credit']))))));
+
+            // Store credit whose receipt is not tied to the order is still on
+            // the customer's account; whoever sees the documents card is told.
+            if (defined('ERP_ENABLED') && ERP_ENABLED && (((int) $user['role'] < 3) || !empty($user['manage_erp']))) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+                require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
+                $refund_untied = erp_order_credit_message($order_id);
+
+                if ($refund_untied !== '') {
+                    $liveform->add_warning(h($refund_untied));
+                }
+            }
+
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
         }
 
