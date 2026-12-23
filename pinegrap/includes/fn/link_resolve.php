@@ -461,10 +461,11 @@ function pg_link_resolve_item($item_name, $maps, $form_names = array())
 
 /**
  * What a visitor meets beyond the name lookup, for the SEO pass, from two
- * keys only pg_seo_link_maps() fills: a page in gone_pages (an archived
- * folder or the Recycle Bin, get_page.php answers 410) or a file in
- * gone_files (the Recycle Bin, get_file.php asks a visitor to sign in) leads
- * nowhere, and a
+ * keys the callers that judge links fill: a page in gone_pages (an archived
+ * folder or the Recycle Bin, get_page.php answers 410), a file in gone_files
+ * (the Recycle Bin, get_file.php asks a visitor to sign in) or a product or
+ * group in gone_products / gone_product_groups (switched off, the shop's
+ * pages answer 410) leads nowhere, and a
  * name nothing answers is redirected when one of short_link_patterns matches
  * it, as pg_short_link_not_found() does at the 404: the name as it came and
  * in a short link's stored form, without letter case. The pattern rule of
@@ -474,7 +475,8 @@ function pg_link_resolve_item($item_name, $maps, $form_names = array())
  * @param array  $result pg_link_resolve_item() of the item
  * @param string $item   the item name without its language directory
  * @param array  $maps   see pg_link_resolve_item(), with gone_pages (page id
- *                       => true), gone_files (file id => true) and
+ *                       => true), gone_files (file id => true),
+ *                       gone_products and gone_product_groups (id => true) and
  *                       short_link_patterns (names)
  * @return array type, id, class
  */
@@ -482,6 +484,8 @@ function pg_link_seo_verdict($result, $item, $maps)
 {
     if ((($result['type'] === 'page') && isset($maps['gone_pages'][(int) $result['id']]))
         || (($result['type'] === 'file') && isset($maps['gone_files'][(int) $result['id']]))
+        || (($result['type'] === 'product') && isset($maps['gone_products'][(int) $result['id']]))
+        || (($result['type'] === 'product_group') && isset($maps['gone_product_groups'][(int) $result['id']]))
     ) {
         return array('type' => 'unknown', 'id' => 0, 'class' => 'gone');
     }
@@ -708,6 +712,8 @@ function pg_seo_link_maps()
         'home_page_id' => 0,
         'gone_pages' => array(),
         'gone_files' => array(),
+        'gone_products' => array(),
+        'gone_product_groups' => array(),
         'short_link_patterns' => array(),
     );
 
@@ -778,12 +784,22 @@ function pg_seo_link_maps()
     // three exist, which is what makes an unresolved slug a confident
     // finding rather than a guess.
     if (defined('ECOMMERCE') && (ECOMMERCE == true)) {
-        foreach (db_items("SELECT id, address_name FROM products WHERE address_name <> ''") as $row) {
+        foreach (db_items("SELECT id, address_name, enabled FROM products WHERE address_name <> ''") as $row) {
             $maps['products'][(string) $row['address_name']] = (int) $row['id'];
+
+            // Off sale or in the Recycle Bin (which switches it off): the
+            // shop's pages answer 410 (pg_link_seo_verdict()).
+            if ((string) $row['enabled'] !== '1') {
+                $maps['gone_products'][(int) $row['id']] = true;
+            }
         }
 
-        foreach (db_items("SELECT id, address_name FROM product_groups WHERE address_name <> ''") as $row) {
+        foreach (db_items("SELECT id, address_name, enabled FROM product_groups WHERE address_name <> ''") as $row) {
             $maps['product_groups'][(string) $row['address_name']] = (int) $row['id'];
+
+            if ((string) $row['enabled'] !== '1') {
+                $maps['gone_product_groups'][(int) $row['id']] = true;
+            }
         }
     }
 
