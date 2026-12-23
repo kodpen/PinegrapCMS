@@ -59,7 +59,38 @@ function test_affiliate_sign_up_kept_code_not_checked()
 	pg_assert_false(pg_aff_code_is_kept(null, null), 'a new applicant');
 
 	$source = _affiliate_sign_up_handler_source();
-	pg_assert_contains('$code_kept = pg_aff_code_is_kept($existing_affiliate_code, $existing_affiliate_approved);', $source, 'the handler asks it');
+	pg_assert_contains('$code_kept = pg_aff_code_is_kept($existing_affiliate_code, $existing_affiliate_approved, $existing_code_earned);', $source, 'the handler asks it');
 	pg_assert_contains("if (!\$code_kept && (\$liveform->check_field_error('affiliate_code') == false)) {", $source, 'the shape check skips a kept code');
 	pg_assert_contains("if (!\$code_kept && (\$liveform->check_field_error('affiliate_code') == FALSE)) {", $source, 'the taken check skips a kept code');
+}
+
+// An affiliate who was switched off and applies again keeps a code that has
+// earned: a new one left the earlier commissions, the links given out and the
+// recurring profiles with no affiliate.
+function test_affiliate_sign_up_switched_off_affiliate_keeps_earned_code()
+{
+	pg_assert_true(pg_aff_code_is_kept('AYSE10', 0, true), 'switched off, the code has commissions');
+	pg_assert_false(pg_aff_code_is_kept('', 0, true), 'no code, nothing to keep');
+	pg_assert_same('AYSE10', pg_aff_kept_code('NEW27', 'AYSE10', 0, true), 'the posted one is left');
+	pg_assert_same('NEW27', pg_aff_kept_code('NEW27', 'AYSE10', 0, false), 'a code that earned nothing may change');
+
+	$back = pg_aff_prefill(array('affiliate_code' => 'AYSE10', 'affiliate_approved' => '0', 'affiliate_earned' => true));
+	pg_assert_same('AYSE10', $back['affiliate_code'], 'the form opens with it');
+
+	pg_assert_contains('$existing_code_earned = pg_aff_code_earned($existing_affiliate_code);', _affiliate_sign_up_handler_source(), 'the handler looks');
+	pg_assert_contains("pg_aff_code_earned(\$row['affiliate_code'])", (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_affiliate_sign_up_form_screen_content.php'), 'so does the classic screen');
+}
+
+// Automatic approval is for a new applicant: a contact that has a code and is
+// not approved waits for the staff.
+function test_affiliate_sign_up_automatic_approval_is_for_a_new_applicant()
+{
+	pg_assert_true(pg_aff_approves_itself(true, null), 'a new applicant');
+	pg_assert_true(pg_aff_approves_itself(true, ' '), 'no code yet');
+	pg_assert_false(pg_aff_approves_itself(true, 'AYSE10'), 'a contact with a code waits');
+	pg_assert_false(pg_aff_approves_itself(false, ''), 'the setting is off');
+
+	$source = _affiliate_sign_up_handler_source();
+	pg_assert_same(1, substr_count($source, 'AFFILIATE_AUTOMATIC_APPROVAL'), 'the handler asks one rule');
+	pg_assert_contains('pg_aff_sign_up_mail($approves_itself,', $source, 'the mail follows it');
 }

@@ -652,7 +652,8 @@ function pg_sw_order_steps_settled($events)
 // reference stand in for it at the order's date. A payment that may still
 // pend, or a part the gift cards left unpaid, is no payment while paid_at
 // is 0, whatever the status: a cancelled order is asked as the complete one
-// it was, as its debit that failed is why it was cancelled. Pure.
+// it was, as its debit that failed is why it was cancelled. A bank transfer
+// nobody knows of (pg_transfer_payment_unknown()) is no step either.
 function pg_sw_order_paid_step_ts(array $order, $paid_at_ready)
 {
     $paid = (int)($order['paid_at'] ?? 0);
@@ -662,7 +663,7 @@ function pg_sw_order_paid_step_ts(array $order, $paid_at_ready)
     if ($paid_at_ready) {
         $asked = $order;
         if ((string)($asked['status'] ?? '') === 'cancelled') $asked['status'] = 'complete';
-        if (pg_order_awaiting_payment($asked)) return 0;
+        if (pg_transfer_payment_unknown($asked) || pg_order_awaiting_payment($asked)) return 0;
     }
     return $created;
 }
@@ -868,9 +869,9 @@ function pg_sw_list_account_credit_rows($account_id, $cards)
 // The rows of an item's product form lists: array('order.item_forms' =>
 // array(item id => rows), 'order.item_form_fields' => array(form key =>
 // rows)). $item: the order view's item (id, qty, form_name translated,
-// form_quantity_type); $fields: the product's form_fields rows (id, label,
-// type, information, wysiwyg) in their order; $data: the item's form_data
-// rows (form_field_id, data, quantity_number). An item with no saved
+// form_quantity_type); $fields: the product's form_fields rows (id, name,
+// label, type, information, wysiwyg) in their order; $data: the item's
+// form_data rows (form_field_id, name, type, data, quantity_number). An item with no saved
 // answer has no form. 'One Form per Quantity' gives a block per unit (at
 // most 100), numbered when there is more than one; a heading shows when
 // the form has a name or a number. A block's key is the item id times
@@ -886,11 +887,8 @@ function pg_sw_list_order_item_form_rows($item, $fields, $data)
     if ($id <= 0 || !$fields || !$data) return $out;
 
     $by_q = array();
-    $files = array();
     foreach ((array)$data as $r) {
-        $q = max(1, (int)$r['quantity_number']);
-        $by_q[$q][(int)$r['form_field_id']][] = (string)$r['data'];
-        if (isset($r['file_html']) && (string)$r['file_html'] !== '') $files[$q][(int)$r['form_field_id']] = (string)$r['file_html'];
+        $by_q[max(1, (int)$r['quantity_number'])][] = $r;
     }
     $per_qty = isset($item['form_quantity_type']) && $item['form_quantity_type'] === 'One Form per Quantity';
     $count   = $per_qty ? min(100, max(1, isset($item['qty']) ? (int)$item['qty'] : 1)) : 1;
@@ -905,9 +903,11 @@ function pg_sw_list_order_item_form_rows($item, $fields, $data)
             '__form_count'      => (string)$count,
             '__form_has_legend' => ($name !== '' || $count > 1) ? '1' : '',
         );
-        $vals = isset($by_q[$q]) ? $by_q[$q] : array();
+        // A field changed or deleted since the sale: its answer follows by
+        // the field's name, or gets a row of its own.
+        $matched = pg_product_form_answers_matched((array)$fields, isset($by_q[$q]) ? $by_q[$q] : array());
         $rows = array();
-        foreach ((array)$fields as $f) {
+        foreach ($matched['fields'] as $f) {
             $type  = isset($f['type']) ? (string)$f['type'] : '';
             $label = isset($f['label']) ? (string)$f['label'] : '';
             if ($type === 'information') {
@@ -917,10 +917,11 @@ function pg_sw_list_order_item_form_rows($item, $fields, $data)
                 continue;
             }
             $fid   = isset($f['id']) ? (int)$f['id'] : 0;
-            $value = isset($vals[$fid]) ? implode(', ', $vals[$fid]) : '';
+            $given = isset($matched['answers'][$fid]) ? $matched['answers'][$fid] : array();
+            $value = implode(', ', array_map('strval', array_column($given, 'data')));
             // A kept file is drawn by its reader; rich text holds the
             // shopper's markup: filtered, not escaped.
-            $html = (isset($files[$q][$fid]) && count($vals[$fid]) === 1) ? $files[$q][$fid]
+            $html = (count($given) === 1 && isset($given[0]['file_html']) && (string)$given[0]['file_html'] !== '') ? (string)$given[0]['file_html']
                 : (!empty($f['wysiwyg'])
                 ? prepare_form_data_for_output(pg_defuse_php_tags(pg_sanitize_rich_text($value)), $type, false)
                 : prepare_form_data_for_output($value, $type, true));
@@ -987,7 +988,7 @@ function pg_sw_list_order_item_parts_read(&$items, $wanted, $fmt_money, $fmt_dat
     $data   = array();
     if ($form_items) {
         foreach ((array)db_items(
-            "SELECT id, product_id, label, type, information, wysiwyg
+            "SELECT id, product_id, name, label, type, information, wysiwyg
              FROM form_fields
              WHERE product_id IN (" . implode(',', array_keys($products)) . ") AND form_type = 'product'
              ORDER BY sort_order ASC, id ASC"
@@ -996,7 +997,7 @@ function pg_sw_list_order_item_parts_read(&$items, $wanted, $fmt_money, $fmt_dat
         }
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
         foreach ((array)db_items(
-            "SELECT order_item_id, form_field_id, data, quantity_number, " . pg_pfu_order_file_name_sql() . " AS file_name
+            "SELECT order_item_id, form_field_id, data, type, " . pg_form_data_name_sql() . " AS name, quantity_number, " . pg_pfu_order_file_name_sql() . " AS file_name
              FROM form_data
              WHERE order_item_id IN (" . implode(',', array_keys($form_items)) . ")
              ORDER BY quantity_number ASC, id ASC"

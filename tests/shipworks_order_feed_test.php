@@ -61,9 +61,12 @@ function test_shipworks_order_feed_mark_is_audited()
 {
 	$source = shipworks_order_feed_test_action('getorders');
 
-	$mark = strpos($source, "db(pg_order_export_mark_sql(\$order['id']));");
-	$guard = strpos($source, 'if (mysqli_affected_rows(db::$con) > 0)', (int) $mark);
-	$audit = strpos($source, "pg_audit('update', 'order', (int) \$order['id'], array('status' => 'complete'), array('status' => 'exported'), pg_audit_label_of('orders', \$order));");
+	pg_assert_true(strpos($source, 'pg_order_export_done($sent_orders, ') !== false, 'the order list\'s own function marks them');
+
+	$status = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_status.php');
+	$mark = strpos($status, "db(pg_order_export_mark_sql(\$order['id']));");
+	$guard = strpos($status, 'if (mysqli_affected_rows(db::$con) > 0)', (int) $mark);
+	$audit = strpos($status, "pg_audit('update', 'order', (int) \$order['id'], array('status' => 'complete'), array('status' => 'exported'), pg_audit_label_of('orders', \$order));");
 
 	pg_assert_true($mark !== false, 'the export mark');
 	pg_assert_true(($guard !== false) && ($guard > $mark), 'guarded by the rows it changed');

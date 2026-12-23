@@ -376,7 +376,7 @@ function test_api_returns_write_functions_answer_a_code()
 	}
 
 	pg_assert_same(5, substr_count($move, ', $log_user);'), 'each log line of a move');
-	pg_assert_same(5, substr_count($refund, ', $log_user);'), 'each log line of a refund');
+	pg_assert_same(6, substr_count($refund, ', $log_user);'), 'each log line of a refund');
 }
 
 function test_api_returns_write_refusals_map_to_codes()

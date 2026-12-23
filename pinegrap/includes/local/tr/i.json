@@ -1093,6 +1093,7 @@
     "Inline style: {var}": "Satır içi stil: {var}",
     "Inline styles": "Satır içi stiller",
     "Inner Tube, 700 x 28-32": "İç Lastik, 700 x 28-32",
+    "Inner light": "İç ışık",
     "Inner ratio": "İç oran",
     "InnoDB": "InnoDB",
     "InnoDB memory ({var:1}) is smaller than this database's InnoDB tables ({var:2}): the server reads them from disk.": "InnoDB belleği ({var:1}) bu veritabanının InnoDB tablolarından ({var:2}) küçük: sunucu onları diskten okuyor.",
@@ -2192,5 +2193,6 @@
     "iyzico did not save the card of order #{var:1}: code {var:2}, message {var:3}": "iyzico, #{var:1} numaralı siparişin kartını kaydetmedi: kod {var:2}, mesaj {var:3}",
     "iyzico did not say which currency this payment was taken in ({var:1}), so no refund was sent. Try again later. If it stays so, refund it in the iyzico panel, then record it on the order's return request with \"Record a refund made another way\"; the order screen has no place to record it.": "iyzico bu ödemenin hangi para biriminde alındığını bildirmedi ({var:1}); bu yüzden iade gönderilmedi. Daha sonra yeniden deneyin. Durum sürerse iadeyi iyzico panelinden yapın, sonra siparişin iade talebinde \"Başka bir yolla yapılan iadeyi kaydet\" ile kaydedin; sipariş ekranında bunu kaydedecek bir yer yok.",
     "iyzico gave no card-side reason for this refusal. The bank's own answer is shown on the payment's detail in the iyzico panel; iyzico support can say what it means.": "iyzico bu ret için karta bağlı bir neden bildirmedi. Bankanın kendi yanıtı iyzico panelinde ödemenin detayında görünür; ne anlama geldiğini iyzico destek söyleyebilir.",
+    "iyzico kept the replaced card of subscription #{var:1}: {var:2}.": "iyzico, {var:1} numaralı aboneliğin değiştirilen kartını silmedi: {var:2}.",
     "iyzico logo address": "iyzico logosunun adresi"
 }

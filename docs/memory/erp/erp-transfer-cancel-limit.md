@@ -20,8 +20,8 @@ module: transfer_cancel_wait
 ## What does a store hear whose old orders were cancelled already?
 - One bell row, once, from the run that stores the limit (action `transfer_cancel_old`): how many, placed between which days, with a link to them on All Orders. They are known by the sweep's own reason in any language of the software. Nothing is taken back.
 
-## What still reads such an order as unpaid?
-- `pg_order_awaiting_payment()` and its SQL twins: issue #18743, to be fixed with this same limit.
+## Do the screens keep to the limit too?
+- Yes, `pg_order_awaiting_payment()` and its SQL twins: docs/memory/erp/erp-transfer-never-came.md.
 
 Tests: `tests/transfer_cancel_wait_test.php`.
 Related: docs/memory/erp/erp-awaiting-transfer-orders.md, docs/memory/erp/erp-transfer-cancel-after-gap.md, docs/memory/ui/ten-year-old-site-hunt.md

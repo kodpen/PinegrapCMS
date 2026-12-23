@@ -111,6 +111,7 @@ function update_order($request) {
 
     $order['recipients'] = array();
 
+    $invoice_ship_date = pg_shipment_correction_invoice_date($order['id']);
     $audit_before = pg_audit_ready() ? pg_shipment_correction_audit_read($order['id']) : null;
 
     foreach ($request['order']['recipients'] as $recipient_request) {
@@ -336,6 +337,11 @@ function update_order($request) {
 
     db("UPDATE orders SET last_modified_timestamp = UNIX_TIMESTAMP()
         WHERE id = '" . e($order['id']) . "'");
+
+    // The order's ERP invoice states the ship date until its e-document goes.
+    if ($invoice_ship_date !== null) {
+        pg_shipment_correction_invoice_follow($order['id'], $invoice_ship_date);
+    }
 
     log_activity(lang(array('string' => 'Shipping info for order ({var:1}) was updated.', 'vars' => array($order['order_number']))));
 

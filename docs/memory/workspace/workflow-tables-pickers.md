@@ -23,4 +23,4 @@ description: A Data table's person and record link cells chosen from a search dr
 ## Where is it?
 - `assets/js/workspace_wtable_grid.js` (`picker()`), printed for every writer of a table with columns, rows or not; rules in `ws_wtable_pick_style()` (`includes/workspace/wtable_screen_grid.php`).
 - Tests: `tests/workspace_wtable_grid_test.php`, `tests/workspace_wtable_grid_js_test.php`.
-- A grid cell still shows a link as `kind #id`; the drawer's chip shows the record's name (`ws_refs_resolve()`).
+- The grid, the Board and the Gallery show the record's name, as the drawer's chip (`ws_wtable_record_names()` over `ws_refs_resolve()`); a record the reader may not see, or one gone, reads `kind #id`. A download, the API, the channel card and a canvas keep `kind #id`: the import reads it back, and an application is told no name there.

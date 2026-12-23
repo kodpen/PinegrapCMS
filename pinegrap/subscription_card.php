@@ -50,6 +50,9 @@ if ($pg_sc_post && ($pg_sc_state === 'open')) {
     $pg_sc_url = (string) ($pg_sc_answer['redirect_url'] ?? '');
 
     if (!empty($pg_sc_answer['success']) && (preg_match('~^https://~i', $pg_sc_url) === 1)) {
+        // The next renewal looks for the new card, as after My Account's button.
+        pg_subscription_event_write((int) $pg_sc_row['id'], 'card_update_opened', 0, 0, '', 'customer');
+
         header('Location: ' . $pg_sc_url, true, 303);
         exit;
     }

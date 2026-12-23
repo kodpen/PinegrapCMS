@@ -223,7 +223,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         // expires - which is the whole complaint the list exists to answer.
         // Only accounts that actually hold a live token are examined, and only
         // members: a revoked token ends the session on that browser's very
-        // next request (initialize_user treats a missing token as fatal).
+        // next request (initialize_user treats a missing token as fatal). A
+        // token of any kind counts: this read finds who has to be ended.
         //
         // The freshly saved list is read here rather than the constant, which
         // still holds the value this request started with.
@@ -333,7 +334,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             // device notifications end with its sign-in.
             foreach ($mfa_uncovered_ids as $mfa_uncovered_id) {
                 pg_auth_token_revoke_selectors(db_values("SELECT selector FROM auth_tokens WHERE user_id = '" . (int) $mfa_uncovered_id . "'"
-                    . (pg_auth_tokens_have_pin() ? " AND pinned = 0" : "")));
+                    . pg_auth_token_unpinned_sql()));
             }
         }
     }

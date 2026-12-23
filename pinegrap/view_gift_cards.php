@@ -19,6 +19,7 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/gift_card_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_list_edit.php');
@@ -102,7 +103,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Gift Cards') {
         'balance' => 'money', 'amount' => 'money', 'expiration_date' => 'date', 'order_number' => 'number',
         'delivery_date' => 'date', 'created' => 'date', 'last_modified' => 'date',
     ), lang('Gift Cards'));
-    pg_csv_download_start('gift_cards.csv');
+    pg_export_hold_start();
+
+    echo "\xEF\xBB\xBF";
 
     // Output column headings for CSV data.
     echo
@@ -185,6 +188,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Gift Cards') {
             '"' . pg_csv_export_time($gift_card['last_modified_timestamp']) . '",' .
             '"' . csv_cell($gift_card['last_modified_username']) . '"' . "\n";
     }
+
+    pg_export_hold_send(pg_csv_download_headers('gift_cards.csv'));
 
     exit;
 

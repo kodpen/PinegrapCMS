@@ -701,46 +701,55 @@ function send_comment_email_to_custom_form_submitter($comment_id)
             $from_email_address = EMAIL_ADDRESS;
         }
         // check the subject line for variable data and replace any variables with content from the submitted form
-        $comments_submitter_email_subject = get_variable_submitted_form_data_for_content($page_id, $item_id, $comments_submitter_email_subject, $prepare_for_html = false);
-        $body = '';
-        $extra_system_content = '';
-        // No name, or the stored 'Anonymous', reads in the site language.
-        $name = pg_comment_display_name($name);
-        $output_file_attachment = '';
-        // if there is a file attachment, then output it
-        if ($file_name != '') {
-            // we are using a separate link for the image and the file name because we don't want an underline on the image and we don't want to have to update all themes with new CSS
-            $output_file_attachment = '<div class="software_attachment" style="margin-top: 1.5em"><a href="' . OUTPUT_PATH . h(encode_url_path($file_name)) . '" target="_blank" style="background: none; padding: 0"><img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/icon_attachment.png" width="16" height="16" alt="attachment" title="" border="0" style="padding-right: .5em; vertical-align: middle" /></a><a href="' . OUTPUT_PATH . h(encode_url_path($file_name)) . '" target="_blank">' . h($file_name) . '</a> (' . convert_bytes_to_string($file_size) . ')</div>';
-        }
-        // set body message
-        $extra_system_content = '<div class="comment">
+        $comments_submitter_email_subject = pg_site_lang(function () use ($page_id, $item_id, $comments_submitter_email_subject) {
+            return get_variable_submitted_form_data_for_content($page_id, $item_id, $comments_submitter_email_subject, $prepare_for_html = false);
+        });
+        // The reader did not make this request: the comment's writer, on a page in
+        // another site language, or the member of staff who publishes it did.
+        $extra_system_content = pg_site_lang(function () use ($name, $message, $file_name, $file_size, $created_timestamp, $comment_id, $page_id, $reference_code) {
+            // No name, or the stored 'Anonymous', reads in the site language.
+            $name = pg_comment_display_name($name);
+            $output_file_attachment = '';
+            // if there is a file attachment, then output it
+            if ($file_name != '') {
+                // we are using a separate link for the image and the file name because we don't want an underline on the image and we don't want to have to update all themes with new CSS
+                $output_file_attachment = '<div class="software_attachment" style="margin-top: 1.5em"><a href="' . OUTPUT_PATH . h(encode_url_path($file_name)) . '" target="_blank" style="background: none; padding: 0"><img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/icon_attachment.png" width="16" height="16" alt="attachment" title="" border="0" style="padding-right: .5em; vertical-align: middle" /></a><a href="' . OUTPUT_PATH . h(encode_url_path($file_name)) . '" target="_blank">' . h($file_name) . '</a> (' . convert_bytes_to_string($file_size) . ')</div>';
+            }
+            // set body message
+            return '<div class="comment">
 
-                <div class="name_line"><span class="added_by">' . lang('Added by') . '</span> <span class="name">' . h($name) . '</span></div>
+                    <div class="name_line"><span class="added_by">' . lang('Added by') . '</span> <span class="name">' . h($name) . '</span></div>
 
-                <div class="date_and_time">' . get_absolute_time(array(
-                'timestamp' => $created_timestamp,
-                'size' => 'long',
-                'timezone_type' => 'site'
-            )) . '</div>
+                    <div class="date_and_time">' . get_absolute_time(array(
+                    'timestamp' => $created_timestamp,
+                    'size' => 'long',
+                    'timezone_type' => 'site'
+                )) . '</div>
 
-                <br />
+                    <br />
 
-                <div class="message">' . convert_text_to_html($message) . '</div>
+                    <div class="message">' . convert_text_to_html($message) . '</div>
 
-                ' . $output_file_attachment . '
+                    ' . $output_file_attachment . '
 
-            </div>
+                </div>
 
-            <div style="margin-top: 1em;"><a class="software_input_submit_primary reply_button" href="' . h(URL_SCHEME . HOSTNAME_SETTING . PATH . get_page_name($page_id) . pg_comment_view_query('?r=' . $reference_code, $comment_id) . '#c-' . $comment_id) . '">' . lang('View or Reply') . '</a></div>';
+                <div style="margin-top: 1em;"><a class="software_input_submit_primary reply_button" href="' . h(URL_SCHEME . HOSTNAME_SETTING . PATH . get_page_name($page_id) . pg_comment_view_query('?r=' . $reference_code, $comment_id) . '#c-' . $comment_id) . '">' . lang('View or Reply') . '</a></div>';
+        });
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
-        // An e-mail page that places a comments widget is told which comment this is: the widget draws it in its
-        // own layout and the markup above is then left out (widgets_comments.php). Any other e-mail page is drawn
-        // as before, with the markup in its System region.
-        if (pg_comments_page_has_widget($comments_submitter_email_page_id)) {
-            $body = get_page_content($comments_submitter_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('comment_id' => (int) $comment_id));
-        } else {
-            $body = get_page_content($comments_submitter_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true);
-        }
+        // Drawn as the site's own page, not in the request's language.
+        $body = pg_staff_lang(function () use ($comments_submitter_email_page_id, $extra_system_content, $comment_id) {
+            // An e-mail page that places a comments widget is told which comment this is: the widget draws it in its
+            // own layout and the markup above is then left out (widgets_comments.php). Any other e-mail page is drawn
+            // as before, with the markup in its System region.
+            if (pg_comments_page_has_widget($comments_submitter_email_page_id)) {
+                $body = get_page_content($comments_submitter_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('comment_id' => (int) $comment_id));
+            } else {
+                $body = get_page_content($comments_submitter_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true);
+            }
+
+            return $body;
+        });
         email(array(
             'to' => $email_address,
             'from_name' => ORGANIZATION_NAME,
@@ -868,48 +877,59 @@ function send_comment_email_to_watchers($comment_id)
         });
         // if the page that the comment was added to is a form item view, then check the subject line for variable data and replace any variables with content from the submitted form
         if ($page_type == 'form item view') {
-            $comments_watcher_email_subject = get_variable_submitted_form_data_for_content($page_id, $item_id, $comments_watcher_email_subject, $prepare_for_html = false);
-        }
-        // No name, or the stored 'Anonymous', reads in the site language.
-        $name = pg_comment_display_name($name);
-        $output_file_attachment = '';
-        // if there is a file attachment, then output it
-        if ($file_name != '') {
-            // we are using a separate link for the image and the file name because we don't want an underline on the image and we don't want to have to update all themes with new CSS
-            $output_file_attachment = '<div class="software_attachment" style="margin-top: 1.5em"><a href="' . OUTPUT_PATH . h(encode_url_path($file_name)) . '" target="_blank" style="background: none; padding: 0"><img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/icon_attachment.png" width="16" height="16" alt="attachment" title="" border="0" style="padding-right: .5em; vertical-align: middle" /></a><a href="' . OUTPUT_PATH . h(encode_url_path($file_name)) . '" target="_blank">' . h($file_name) . '</a> (' . convert_bytes_to_string($file_size) . ')</div>';
+            $comments_watcher_email_subject = pg_site_lang(function () use ($page_id, $item_id, $comments_watcher_email_subject) {
+                return get_variable_submitted_form_data_for_content($page_id, $item_id, $comments_watcher_email_subject, $prepare_for_html = false);
+            });
         }
         // Every comment shows and a comments widget opens the page of the
         // thread that holds this one.
         $query_string = pg_comment_view_query(get_query_string_for_page_url($page_type, $item_id, $item_type), $comment_id);
-        // set body message
-        $extra_system_content = '<div class="comment">
+        // The reader did not make this request: the comment's writer, on a page in
+        // another site language, or the member of staff who publishes it did.
+        $extra_system_content = pg_site_lang(function () use ($name, $message, $file_name, $file_size, $created_timestamp, $comment_id, $page_name, $query_string) {
+            // No name, or the stored 'Anonymous', reads in the site language.
+            $name = pg_comment_display_name($name);
+            $output_file_attachment = '';
+            // if there is a file attachment, then output it
+            if ($file_name != '') {
+                // we are using a separate link for the image and the file name because we don't want an underline on the image and we don't want to have to update all themes with new CSS
+                $output_file_attachment = '<div class="software_attachment" style="margin-top: 1.5em"><a href="' . OUTPUT_PATH . h(encode_url_path($file_name)) . '" target="_blank" style="background: none; padding: 0"><img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/icon_attachment.png" width="16" height="16" alt="attachment" title="" border="0" style="padding-right: .5em; vertical-align: middle" /></a><a href="' . OUTPUT_PATH . h(encode_url_path($file_name)) . '" target="_blank">' . h($file_name) . '</a> (' . convert_bytes_to_string($file_size) . ')</div>';
+            }
+            // set body message
+            return '<div class="comment">
 
-                <div class="name_line"><span class="added_by">' . lang('Added by') . '</span> <span class="name">' . h($name) . '</span></div>
+                    <div class="name_line"><span class="added_by">' . lang('Added by') . '</span> <span class="name">' . h($name) . '</span></div>
 
-                <div class="date_and_time">' . get_absolute_time(array(
-                'timestamp' => $created_timestamp,
-                'size' => 'long',
-                'timezone_type' => 'site'
-            )) . '</div>
+                    <div class="date_and_time">' . get_absolute_time(array(
+                    'timestamp' => $created_timestamp,
+                    'size' => 'long',
+                    'timezone_type' => 'site'
+                )) . '</div>
 
-                <br />
+                    <br />
 
-                <div class="message">' . convert_text_to_html($message) . '</div>
+                    <div class="message">' . convert_text_to_html($message) . '</div>
 
-                ' . $output_file_attachment . '
+                    ' . $output_file_attachment . '
 
-            </div>
+                </div>
 
-            <div style="margin-top: 1em;"><a class="software_input_submit_primary reply_button" href="' . h(URL_SCHEME . HOSTNAME_SETTING . PATH . $page_name . $query_string . '#c-' . $comment_id) . '">' . lang('View or Reply') . '</a></div>';
+                <div style="margin-top: 1em;"><a class="software_input_submit_primary reply_button" href="' . h(URL_SCHEME . HOSTNAME_SETTING . PATH . $page_name . $query_string . '#c-' . $comment_id) . '">' . lang('View or Reply') . '</a></div>';
+        });
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
-        // An e-mail page that places a comments widget is told which comment this is: the widget draws it in its
-        // own layout and the markup above is then left out (widgets_comments.php). Any other e-mail page is drawn
-        // as before, with the markup in its System region.
-        if (pg_comments_page_has_widget($comments_watcher_email_page_id)) {
-            $body = get_page_content($comments_watcher_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('comment_id' => (int) $comment_id));
-        } else {
-            $body = get_page_content($comments_watcher_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true);
-        }
+        // Drawn as the site's own page, not in the request's language.
+        $body = pg_staff_lang(function () use ($comments_watcher_email_page_id, $extra_system_content, $comment_id) {
+            // An e-mail page that places a comments widget is told which comment this is: the widget draws it in its
+            // own layout and the markup above is then left out (widgets_comments.php). Any other e-mail page is drawn
+            // as before, with the markup in its System region.
+            if (pg_comments_page_has_widget($comments_watcher_email_page_id)) {
+                $body = get_page_content($comments_watcher_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('comment_id' => (int) $comment_id));
+            } else {
+                $body = get_page_content($comments_watcher_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true);
+            }
+
+            return $body;
+        });
         // E-mail each watcher once, the comment's own writer excepted: the
         // writer is often a watcher of the thread too, and is written to
         // again when a moderator publishes their comment.
@@ -926,6 +946,22 @@ function send_comment_email_to_watchers($comment_id)
             ));
         }
     }
+}
+/**
+ * Runs a builder of a mail about a placed order that somebody else sends (a
+ * member of staff, the job), in the language the customer checked out in
+ * (orders.legal_acceptance), or the site's source language when the order
+ * names none or the site no longer serves it.
+ *
+ * @param array    $order a row with legal_acceptance
+ * @param callable $build
+ * @return mixed what the builder returns
+ */
+function pg_order_mail_lang(array $order, callable $build)
+{
+    $legal = pg_order_legal_acceptance_read($order['legal_acceptance'] ?? null, '', 0, pg_tr_served_languages());
+
+    return ($legal['language'] !== '') ? pg_tr_hold_language($legal['language'], $build) : pg_site_lang($build);
 }
 /**
  * Builds the options for a pick list of email campaign profiles.

@@ -72,10 +72,11 @@ if (!$_POST) {
     // order waiting, so the counts are read over all of them; awaiting
     // payment is pg_order_awaiting_payment() for a billable order.
     $all_counts = null;
+    $unknown_transfer = pg_transfer_payment_unknown_sql();
     if (count($open_orders) >= $limit) {
         $all_counts = db_item("SELECT COUNT(*) AS orders,
                 SUM(CASE WHEN (((orders.payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . ")
-                    AND COALESCE(orders.paid_at, 0) = 0 AND orders.total > 0)" . (pg_order_gift_card_short_ready() ? " OR (orders.gift_card_short > 0)" : '') . " THEN 1 ELSE 0 END) AS awaiting
+                    AND COALESCE(orders.paid_at, 0) = 0 AND orders.total > 0" . (($unknown_transfer !== '') ? ' AND NOT ' . $unknown_transfer : '') . ")" . (pg_order_gift_card_short_ready() ? " OR (orders.gift_card_short > 0)" : '') . " THEN 1 ELSE 0 END) AS awaiting
             FROM orders
             LEFT JOIN contacts ON contacts.id = orders.contact_id
             WHERE " . $where);

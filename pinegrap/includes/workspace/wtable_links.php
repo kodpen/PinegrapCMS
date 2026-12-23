@@ -26,6 +26,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // list already, show them too. A user id is never a string with a NUL.
 define('WS_WTABLE_LINKS_KEY', "\0links");
 
+/** Where the names of linked records travel in the same map. */
+define('WS_WTABLE_RECORDS_KEY', "\0records");
+
 /* ---------------------------------------------------------------------------
    Rules (pure)
    --------------------------------------------------------------------------- */
@@ -146,6 +149,76 @@ function ws_wtable_people_with_links($people, $texts)
 {
     $people = (array) $people;
     $people[WS_WTABLE_LINKS_KEY] = (array) $texts;
+
+    return $people;
+}
+
+/**
+ * The names of the records a page's record link cells point at, as the
+ * reader may see them (ws_refs_resolve(), the row drawer's chip): the board
+ * and the grid say who a deal is with. A record the reader may not see, or
+ * one that is gone, is left out and shows as its kind and number.
+ *
+ * For the panel's screens only: a download keeps kind and number, which the
+ * import reads back, and an application is told no name here.
+ *
+ * @param array   $viewer
+ * @param array   $columns column id => column
+ * @param array[] $rows    ws_wtable_row_out()
+ * @return array kind:id => name
+ */
+function ws_wtable_record_names($viewer, $columns, $rows)
+{
+    $tokens = array();
+
+    foreach ((array) $columns as $id => $column) {
+        if ((string) $column['type'] !== 'link') {
+            continue;
+        }
+
+        foreach ((array) $rows as $row) {
+            $value = $row['cells'][$id] ?? null;
+
+            if (is_array($value) && isset($value['kind'], $value['id'])) {
+                $tokens[$value['kind'] . ':' . (int) $value['id']] = array('sigil' => '#', 'type' => (string) $value['kind'], 'id' => (int) $value['id']);
+            }
+        }
+    }
+
+    return empty($tokens) ? array() : ws_wtable_record_names_known(ws_refs_resolve($viewer, array_values($tokens)));
+}
+
+/**
+ * The names among resolved records: those known to the reader. Pure.
+ *
+ * @param array $resolved ws_refs_resolve()
+ * @return array kind:id => name
+ */
+function ws_wtable_record_names_known($resolved)
+{
+    $names = array();
+
+    foreach ((array) $resolved as $key => $ref) {
+        if (!empty($ref['known']) && (trim((string) ($ref['label'] ?? '')) !== '')) {
+            $names[(string) $key] = trim((string) $ref['label']);
+        }
+    }
+
+    return $names;
+}
+
+/**
+ * The people map with the names of linked records in it, for
+ * ws_wtable_screen_cell_text(). Pure.
+ *
+ * @param array $people
+ * @param array $names  ws_wtable_record_names()
+ * @return array
+ */
+function ws_wtable_people_with_records($people, $names)
+{
+    $people = (array) $people;
+    $people[WS_WTABLE_RECORDS_KEY] = (array) $names;
 
     return $people;
 }

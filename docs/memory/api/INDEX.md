@@ -152,6 +152,7 @@
 - api-order-marketplace-notes.md: marketplace_notes on GET /orders/{id} (#15486): the marketplace package notes View Order shows (map note, warned and dropped lines) for a team device client
 - api-order-money-fields.md: The external API's order totals, the gift card and instalment amounts, and payment_installment (PR #3842)
 - api-order-payment-state.md: payment.paid_at and payment.awaiting_payment on the API's Order (GET /orders, GET /orders/{id}, every Order answer): what each says, how a client finds the paid orders, the site without the column
+- api-order-shipment-answers.md: answers on each shipment of the API's Order (GET /orders/{id}, MCP orders_get, #18732): what the buyer wrote on the shipping form, a gift note among them, in the shape of a line's answers [decision: here]
 - api-order-shipment-notice.md: POST /orders/{id}/shipment's refusals (cancelled, basket) and customer_notice, what the customer hears of the call (email, flow, none, marketplace, not_requested), and why notify mails on every call
 - api-orders-create.md: POST /orders records a counter (local) sale through the counter screen's completion: lines, customer, payment, the checks before the write, dry run, Idempotency-Key, what it answers
 - api-orders-hunt.md: Bug hunt of the Site API's orders as a team device uses them (2026-12-17, #15905): guarded status move, basket saved lines, marketplace note stamp, what read clean

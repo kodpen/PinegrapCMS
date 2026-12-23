@@ -464,3 +464,18 @@ function test_ws_channel_customer_history_action()
 		pg_assert_true(isset($strings[$key]) && ($strings[$key] !== ''), $key);
 	}
 }
+
+// A deal says its stage in the history, so a lost one does not read as one
+// still running.
+function test_ws_customer_history_table_row_names_its_stage()
+{
+	$row = array('id' => 4, 'table_id' => 1, 'table' => 'Sales pipeline', 'title' => 'Roof', 'status' => 'Lost', 'updated_at' => 100);
+	$page = ws_customer_history_build(array('workspace' => true), array('rows' => array($row)), 'workspace_customer_history_test_money', '/', 20);
+
+	pg_assert_same('Lost', $page['entries'][0]['status_label'], 'the stage');
+
+	unset($row['status']);
+	$page = ws_customer_history_build(array('workspace' => true), array('rows' => array($row)), 'workspace_customer_history_test_money', '/', 20);
+
+	pg_assert_same('', $page['entries'][0]['status_label'], 'a table without one');
+}

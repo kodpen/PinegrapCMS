@@ -127,34 +127,8 @@ function ws_palette_snippet($text, $query, $length = 120)
  */
 function ws_palette_message_rows($viewer, $where, $channel_id, $limit)
 {
-    $rows = (array) db_items("SELECT * FROM ws_messages
-        WHERE deleted_at = 0 AND " . $where
-        . ws_channel_search_sql(ws_channel_search_ids($channel_id)) . "
-        ORDER BY id DESC
-        LIMIT 200");
-
-    $channels = array();
-    $visible = array();
-
-    foreach ($rows as $row) {
-        $id = (int) $row['channel_id'];
-
-        if (!array_key_exists($id, $channels)) {
-            $channels[$id] = ws_channel($id);
-        }
-
-        // Not the mail of a mailbox kept in no channel: the E-mails screen
-        // searches it, and no channel opens it.
-        if (ws_can_read_channel($viewer, $channels[$id]) && !ws_channel_is_mailbox($channels[$id])) {
-            $row['_channel'] = $channels[$id];
-            $visible[] = $row;
-        }
-
-        // A few more than shown: some may be hidden from this person.
-        if (count($visible) >= ($limit * 2)) {
-            break;
-        }
-    }
+    // A few more than shown: some may be hidden from this person.
+    $visible = ws_message_readable_rows($viewer, $where . ws_channel_search_sql(ws_channel_search_ids($channel_id)), $limit * 2);
 
     $hidden = ws_message_hidden_ids($viewer['id'], array_map(function ($row) { return (int) $row['id']; }, $visible));
     $out = array();

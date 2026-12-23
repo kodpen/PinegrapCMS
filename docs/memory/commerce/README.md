@@ -32,13 +32,13 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `customer-rhythm-*`: 10 files; start at `customer-rhythm.md`.
 - `delivery-tower-*`: 9 files; start at `delivery-tower.md`.
 - `event-tickets-*`: 12 files; start at `event-tickets.md`.
-- `express-order-*`: 16 files; start at `express-order-overview.md`.
+- `express-order-*`: 17 files; start at `express-order-overview.md`.
 - `gift-card-*`: 15 files; start at `gift-card-overview.md`.
 - `marketplace-order-*`: 6 files.
 - `order-cancel-*`: 13 files; start at `order-cancel-overview.md`.
-- `order-completion-*`: 11 files; start at `order-completion.md`.
+- `order-completion-*`: 12 files; start at `order-completion.md`.
 - `order-report-*`: 7 files.
-- `order-returns-*`: 17 files; start at `order-returns.md`.
+- `order-returns-*`: 18 files; start at `order-returns.md`.
 - `order-screen-*`: 11 files; start at `order-screen-overview.md`.
 - `orders-list-*`: 9 files.
 - `payment-driver-*`: 11 files; start at `payment-drivers.md`.
@@ -56,7 +56,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `store-credit-*`: 9 files.
 - `supplier-feed-*`: 12 files; start at `supplier-feed.md`.
 - `tiktok-shop-*`: 9 files.
-- `variant-set-*`: 6 files.
+- `variant-set-*`: 8 files.
 - `walk-in-*`: 16 files; start at `walk-in-overview.md`.
 
 ## Files

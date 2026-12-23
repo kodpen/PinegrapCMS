@@ -12,7 +12,7 @@ module: order_reorder
 - A donation's amount: `market-cart-donations.md`.
 
 ## What if something cannot be bought any more?
-- A product that is gone, switched off or sold out (`pg_order_reorder_line_sold()`), a donation of unknown rate and a refused gift card line are left out and named in the notice: "These products cannot be ordered now and were left out: …".
+- A product that is gone, switched off or sold out (`pg_order_reorder_line_sold()`), a donation of unknown rate and a refused gift card line are left out and named in the notice: "These products cannot be ordered now and were left out: …". A name the order holds for several products (variants of a set) is followed by the line's code.
 - The cart rules (`check_quantity()`, `check_inventory()`, `check_reservations()`) run before the redirect; their notices are shown on the next page.
 - When no line is left the shopper keeps the cart they had, no order is written, and My Account says "None of these products can be ordered now.". Before, an empty order replaced their cart under "A new order has been created, and it appears below.".
 

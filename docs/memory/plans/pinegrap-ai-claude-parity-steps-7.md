@@ -25,4 +25,4 @@ Plan: `pinegrap-ai-claude-parity.md`.
 - About 1,000 lines; notes and the rest become two PRs if it grows past that. After PP5c.
 
 ## What is not built?
-- A person's own plans are not written by the assistant, and the meeting link is not changed by it: the owner allowed reading alone, by the person's own switch (2026-12-21, `workflow/decisions-made-product-276.md`). `ws_ai_parity()` names both as left out on purpose, with that file.
+- The meeting link is not changed by the assistant, and a person's own plans are not written by it yet: `ws_ai_parity()` names both as left out, with `workflow/decisions-made-product-276.md`. The plans' writing is step AA8 of `plans/assistant-actions.md` (owner 2026-12-23).

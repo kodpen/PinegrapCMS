@@ -743,7 +743,7 @@ if (!$_POST) {
         "SELECT selector, user_agent, ip_address, created_at, last_used_at, expires_at"
         . ($edit_user_pin_column ? ", pinned" : "") . "
         FROM auth_tokens
-        WHERE user_id = '" . escape($_GET['id']) . "' AND expires_at > '" . time() . "'
+        WHERE user_id = '" . escape($_GET['id']) . "' AND expires_at > '" . time() . "'" . pg_auth_token_web_sql() . "
         ORDER BY GREATEST(last_used_at, created_at) DESC");
 
     if ($edit_user_sessions) {

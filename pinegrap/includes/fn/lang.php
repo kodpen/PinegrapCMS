@@ -520,3 +520,25 @@ function pg_staff_lang(callable $build)
         }
     }
 }
+
+/**
+ * Runs a builder of text for somebody outside the panel (a customer, a
+ * volunteer, a comment's watcher) whose own language is not known, in the
+ * site's source language. Whoever makes the request (a member of staff, the
+ * general job, another visitor on a translated page) lends the text neither
+ * the panel's language nor their own. The request gets its language back
+ * after, even when the builder throws.
+ *
+ * @param callable $build
+ * @param bool     $own   the request may be the reader's own: a page of
+ *                        theirs in another site language keeps its language
+ * @return mixed what the builder returns
+ */
+function pg_site_lang(callable $build, $own = false)
+{
+    if ($own && function_exists('pg_tr_active') && pg_tr_active()) {
+        return $build();
+    }
+
+    return function_exists('pg_tr_hold_language') ? pg_tr_hold_language(pg_tr_source_language(), $build) : $build();
+}

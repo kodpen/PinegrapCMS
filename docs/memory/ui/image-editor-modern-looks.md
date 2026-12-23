@@ -9,7 +9,7 @@ module: image_editor
 - Built by the plan canvas-modern-looks (ML1 to ML21), closed in December 2026; the `[NEW]` line: "Added gradients, textures, blend modes, text effects, layout grids, device frames and glass to the Artifact Canvas".
 
 ## Which looks are there, and where is each written up?
-- Surface: Fill part with Gradient (`image-editor-fill.md`), Blobs grounds (`-fill-grounds.md`, `-scene-ground.md`), Blend mode (`-blend.md`; over a photo `-blend-photo.md`), Texture (`-texture.md`), Shadow on any layer (`-shadow.md`), Duotone (`-duotone.md`).
+- Surface: Fill part with Gradient (`image-editor-fill.md`), Blobs grounds (`-fill-grounds.md`, `-scene-ground.md`), Blend mode (`-blend.md`; over a photo `-blend-photo.md`), Texture (`-texture.md`), Shadow on any layer (`-shadow.md`), Soft edge and Inner light (`-soft-edge-inner-light.md`), Duotone (`-duotone.md`).
 - Text: Curve (`-text-curve.md`), gradient, picture and hollow fill (`-text-fill.md`), Echo and Splice effects (`-text-echo-splice.md`), Highlight marks (`-text-highlight.md`), By word / By letter entrances (`-text-units.md`).
 - Layout and speed: Layouts (`-layouts.md`), Devices (`-devices.md`), Copy style / Paste style (`-style-copy.md`), the eyedropper (`-eyedropper.md`), Looks (`-looks.md`), Glass (`-glass.md`).
 - Content: fourteen designs in "Start from a design" showing the looks, forty-four in all (`image-editor-starts-designs-list.md`); the assistant's `change_canvas` and the agents' guide know every field (`image-editor-assistant-looks.md`, `workspace/canvas-look-fields.md`, `workspace/assistant-talk-canvas-looks.md`), with the ready prompt "Make it more modern".

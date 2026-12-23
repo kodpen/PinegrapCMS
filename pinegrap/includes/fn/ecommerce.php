@@ -1542,10 +1542,13 @@ function pg_order_awaiting_payment(array $order): bool
  * or a payment that may pend (pg_order_payment_may_pend()) with paid_at
  * still 0, on a complete or exported order. An order with nothing to pay
  * (total 0: free, discounted or covered by gift cards) waits for none,
- * whatever method was chosen before its total became 0. Pure.
+ * whatever method was chosen before its total became 0. Nor does a bank
+ * transfer order from before the store recorded payments, of which nobody
+ * knows (pg_transfer_payment_unknown()).
  *
  * @param array $order Row carrying payment_method, transaction_id, paid_at,
- *                     status and total (absent: taken as owed)
+ *                     status, order_date (absent: 0 reads as not arrived) and
+ *                     total (absent: taken as owed)
  * @return bool
  */
 function pg_order_payment_not_arrived(array $order): bool
@@ -1558,7 +1561,8 @@ function pg_order_payment_not_arrived(array $order): bool
 
     return (($method === 'Offline Payment') || pg_order_payment_may_pend($method, (string) ($order['transaction_id'] ?? '')))
         && ((int) ($order['paid_at'] ?? 0) === 0)
-        && in_array((string) ($order['status'] ?? ''), array('complete', 'exported'), true);
+        && in_array((string) ($order['status'] ?? ''), array('complete', 'exported'), true)
+        && !pg_transfer_payment_unknown($order);
 }
 
 /**

@@ -589,6 +589,40 @@ function api_inventory_level_present(array $product, array $rows, array $locatio
 
 }
 
+// A bundle's units at each location: how many the components kept there
+// allow (pg_bundle_stock()), as the checkout counts it at the order's
+// location. Its own product_stock rows are never kept up. $components are
+// pg_bundle_items() rows, $rows product id => (location id => units). Pure.
+function api_inventory_bundle_rows(array $components, array $rows, array $location_ids, $default_id) {
+
+	$out = array();
+
+	foreach ($location_ids as $location_id) {
+
+		$there = array();
+
+		foreach ($components as $component) {
+
+			$product_id = (int)$component['product_id'];
+
+			$component['inventory_quantity'] = pg_stock_available_at(
+				isset($rows[$product_id]) ? $rows[$product_id] : array(),
+				$location_id, $default_id, $component['inventory_quantity']);
+
+			$there[] = $component;
+
+		}
+
+		$stock = pg_bundle_stock($there);
+
+		$out[(int)$location_id] = $stock['inventory_quantity'];
+
+	}
+
+	return $out;
+
+}
+
 function api_inventory_locations_list($params) {
 
 	$out = array();
@@ -611,8 +645,10 @@ function api_inventory_locations_list($params) {
 
 // The conditions of GET /inventory without its cursor: products that track
 // stock, out of the Recycle Bin when the catalogue has one ($bin), and the
-// product and stock filters. Pure.
-function api_inventory_list_where($params, $location, $default_id, $bin) {
+// product and stock filters. With bundles on the site ($bundles) a bundle is at
+// a location when the components kept there allow one
+// (api_inventory_bundle_rows()). Pure.
+function api_inventory_list_where($params, $location, $default_id, $bin, $bundles = false) {
 
 	$where = array("products.inventory = '1'");
 
@@ -643,6 +679,23 @@ function api_inventory_list_where($params, $location, $default_id, $bin) {
 					? " OR (products.inventory_quantity > 0 AND NOT EXISTS (SELECT 1 FROM product_stock AS seeded WHERE seeded.product_id = products.id))"
 					: '')
 				. ")";
+
+			if ($bundles) {
+
+				$total = ((int)$location === (int)$default_id)
+					? "IF(EXISTS (SELECT 1 FROM product_stock AS part_seeded WHERE part_seeded.product_id = parts.id), 0, parts.inventory_quantity)"
+					: "0";
+
+				$held = "((products.bundle <> '1' AND " . $held . ")
+					OR (products.bundle = '1'
+						AND EXISTS (SELECT 1 FROM product_bundle_items AS contents WHERE contents.bundle_id = products.id)
+						AND NOT EXISTS (SELECT 1 FROM product_bundle_items AS contents
+							INNER JOIN products AS parts ON parts.id = contents.product_id
+							LEFT JOIN product_stock AS part_held ON part_held.product_id = parts.id AND part_held.location_id = '" . (int)$location . "'
+							WHERE contents.bundle_id = products.id AND parts.inventory = '1'
+								AND COALESCE(part_held.quantity, " . $total . ") < GREATEST(1, contents.quantity))))";
+
+			}
 
 			$where[] = $params['in_stock'] ? $held : "NOT " . $held;
 
@@ -678,7 +731,7 @@ function api_inventory_list($params) {
 
 	$default_id = pg_stock_default_location();
 
-	$where = api_inventory_list_where($params, $location, $default_id, api_catalog_bin_columns());
+	$where = api_inventory_list_where($params, $location, $default_id, api_catalog_bin_columns(), pg_bundles_ready());
 
 	// sort=newest walks the product id the other way (list_order.php).
 	$descending = api_list_descending($params);
@@ -728,6 +781,22 @@ function api_inventory_list($params) {
 			WHERE product_id IN (" . implode(',', $ids) . ")") as $row) {
 
 			$rows[(int)$row['product_id']][(int)$row['location_id']] = (int)$row['quantity'];
+
+		}
+
+		foreach (array_keys(pg_bundle_ids_among($ids)) as $bundle_id) {
+
+			$components = pg_bundle_items($bundle_id);
+
+			$component_rows = array();
+
+			foreach ($components as $component) {
+
+				$component_rows[(int)$component['product_id']] = pg_stock_rows((int)$component['product_id']);
+
+			}
+
+			$rows[(int)$bundle_id] = api_inventory_bundle_rows($components, $component_rows, $location_ids, $default_id);
 
 		}
 

@@ -1336,6 +1336,9 @@ function api_product_groups_products($params) {
 
 	}
 
+	// A variant added to a set gets the set's form.
+	pg_variant_set_form_joined($id, $to_add);
+
 	if (!empty($to_remove)) {
 
 		api_exec("DELETE FROM products_groups_xref

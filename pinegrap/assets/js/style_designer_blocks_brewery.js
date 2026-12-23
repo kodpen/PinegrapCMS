@@ -245,7 +245,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                 ]),
                                 kit.div('d-flex flex-wrap gap-3', _sdT('Flight Buttons'), [
                                     kit.btn(_sdT('Book a tasting'), 'primary', 'lg'),
-                                    kit.btn(_sdT('See all beers'), 'outline-primary', 'lg')
+                                    kit.btn(_sdT('See all beers'), 'secondary', 'lg')
                                 ])
                             ]), { effect: 'slide-up', trigger: 'view', duration: 700 })
                         ], '5'),

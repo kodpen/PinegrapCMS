@@ -1066,7 +1066,7 @@ function test_comments_widget_email_page_without_widget_unchanged()
 		$at_old = strpos($body, $old);
 		pg_assert_true(($at_check !== false) && ($at_new !== false) && ($at_else !== false) && ($at_old !== false)
 			&& ($at_check < $at_new) && ($at_new < $at_else) && ($at_else < $at_old), $fn . ': the old call is the branch for any other page');
-		pg_assert_same(1, substr_count($body, "\$extra_system_content = '<div class=\"comment\">"), $fn . ': the fixed markup is still built');
+		pg_assert_same(1, substr_count($body, "return '<div class=\"comment\">"), $fn . ': the fixed markup is still built');
 		pg_assert_true(strpos($body, "\$extra_system_content = '<div class=\"comment\">") < $at_check, $fn . ': before the page is drawn');
 	}
 
@@ -1127,8 +1127,8 @@ function comments_widget_email_test_fold($body, $var)
 function test_comments_widget_email_mail_functions_folded_back()
 {
 	$frozen = array(
-		'send_comment_email_to_custom_form_submitter' => array('$comments_submitter_email_page_id', '486760537b53750390b63943796eaaed741395b2', 5386),
-		'send_comment_email_to_watchers' => array('$comments_watcher_email_page_id', '3fe67c685f9c9ce7b5628ff93664271f51a9c19a', 7685),
+		'send_comment_email_to_custom_form_submitter' => array('$comments_submitter_email_page_id', '51ab9a1692a1b8e5eab8f1edd459b5b19bc45ccb', 6090),
+		'send_comment_email_to_watchers' => array('$comments_watcher_email_page_id', '8e815e11a9e4da4f5865630f189813f71d23c14b', 8449),
 	);
 
 	foreach ($frozen as $fn => $want) {
@@ -1286,7 +1286,7 @@ function test_comments_widget_email_mail_wiring()
 	$mail = comments_widget_email_test_source('includes/fn/mail.php');
 
 	pg_assert_same(2, substr_count($mail, "array('comment_id' => (int) \$comment_id)"), 'the submitter and watcher e-mails name the comment');
-	pg_assert_same(2, substr_count($mail, "\$extra_system_content = '<div class=\"comment\">"), 'both still build the fixed markup');
+	pg_assert_same(2, substr_count($mail, "return '<div class=\"comment\">"), 'both still build the fixed markup');
 	pg_assert_contains("pg_comment_view_query('?r=' . \$reference_code, \$comment_id) . '#c-' . \$comment_id", $mail, 'the submitter\'s View or Reply link, unchanged');
 	pg_assert_contains("URL_SCHEME . HOSTNAME_SETTING . PATH . \$page_name . \$query_string . '#c-' . \$comment_id", $mail, 'the watchers\' View or Reply link, unchanged');
 	pg_assert_false(strpos(comments_widget_email_test_php_body('send_comment_email_to_administrators'), 'get_page_content('), 'the administrators\' e-mail draws no page');

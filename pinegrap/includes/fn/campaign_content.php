@@ -95,12 +95,38 @@ function pg_campaign_content_without_footer($html)
  * Whether the design was changed after the body was taken from it.
  *
  * @param int $page_timestamp   the page's last change
- * @param int $stored_timestamp the campaign's last save
+ * @param int $stored_timestamp when the body was taken (pg_campaign_content_taken_at())
  * @return bool
  */
 function pg_campaign_content_design_changed($page_timestamp, $stored_timestamp)
 {
     return ((int) $page_timestamp > 0) && ((int) $page_timestamp > (int) $stored_timestamp);
+}
+
+/**
+ * The mark that keeps, at the end of a stored body, when it was drawn from
+ * its design.
+ *
+ * @param int $time
+ * @return string an HTML comment
+ */
+function pg_campaign_content_taken_mark($time)
+{
+    return '<!--pg-design-taken:' . (int) $time . '-->';
+}
+
+/**
+ * When a stored body was drawn from its design: its mark, or for one stored
+ * without a mark the campaign's last save. The last save alone hid that the
+ * design is newer once anything else on the campaign was saved. Pure.
+ *
+ * @param string $body
+ * @param int    $last_saved
+ * @return int
+ */
+function pg_campaign_content_taken_at($body, $last_saved)
+{
+    return preg_match('/<!--pg-design-taken:(\d+)-->/', (string) $body, $match) ? (int) $match[1] : (int) $last_saved;
 }
 
 /**

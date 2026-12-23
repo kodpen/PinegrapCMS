@@ -12,7 +12,7 @@ description: A channel's customer history (CRM seams slice 4, #1681): union read
 - The channel's own messages are left out: they are on screen already.
 
 ## How is a page read?
-- Each source reads its newest `limit + 1` rows below `before` (forms thrice as many: closed folders drop out; `ws_refs` the newest 500 tags), by when it happened: `order_date`, `created_at` (cart quotes, invoices, quotes, messages, tasks), `submitted_timestamp`, `updated_at` (notes, rows: when last changed). The issue date is shown, not sorted by.
+- Each source reads its newest `limit + 1` rows below `before` (forms thrice as many: closed folders drop out; `ws_refs` the newest 500 tags), by when it happened: `order_date`, `created_at` (cart quotes, invoices, quotes, messages, tasks), `submitted_timestamp`, `updated_at` (notes, rows: when last changed; a row carries its stage as `status_label`). The issue date is shown, not sorted by.
 - `ws_customer_history_build()` (pure) lays the rows out as entries (kind, id, at, title, detail, status_label, amount in minor units or null, amount_text, url) and cuts at the limit (`ws_customer_history_limit()`: 20, 1-50).
 - Forms horizon: when the forms read was full and fewer than `limit + 1` are open, `ws_customer_history_forms_horizon()` gives the oldest read form's second; the page keeps only newer entries (that second alone when none is), `more` true, `before` there; else an older open form was skipped for good.
 - A page never ends inside a second: when the first entry left out shares its second with the last ones shown, those wait too and `before` is that second + 1. A page made of one second alone keeps it and `before` is that second.
@@ -22,6 +22,6 @@ description: A channel's customer history (CRM seams slice 4, #1681): union read
 - Panel: action `ws_channel_customer_history` (adds `at_text`); the card's History button (workspace_customer.js) reads a page on demand.
 
 ## What was not checked live?
-- The readers never ran against a database (2026-10-30). Deep paging misses tags older than the customer's newest 500 `ws_refs` rows.
+- Deep paging misses tags older than the customer's newest 500 `ws_refs` rows.
 
 Related: docs/memory/workspace/workspace-customer-card.md, docs/memory/workspace/workspace-customer-summary.md

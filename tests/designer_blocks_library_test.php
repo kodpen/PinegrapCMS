@@ -108,7 +108,7 @@ function test_designer_blocks_library_markup_from_the_file()
 	$js = pg_test_designer_family_file('library');
 	pg_assert_true(strpos($js, "var hidden = [{ name: 'aria-hidden', value: 'true' }];") !== false, 'one hidden attribute for the drawings');
 	pg_assert_same(3, substr_count($js, ', hidden)'), 'the shelf, the spine label and the card are hidden from screen readers');
-	pg_assert_true(strpos($js, "kit.createNode('semantic', { tag: 'a', cssClass: 'btn btn-outline-primary rounded-pill") !== false, 'a format is a link');
+	pg_assert_true(strpos($js, "kit.createNode('semantic', { tag: 'a', cssClass: 'btn btn-secondary rounded-pill") !== false, 'a format is a link');
 	pg_assert_true(strpos($js, "kit.time('09:00', '09:00', ") !== false && strpos($js, "kit.time('20:00', '20:00', ") !== false, 'today\'s hours are <time> elements');
 	pg_assert_true(strpos($js, "kit.tag('ol', 'list-unstyled row row-cols-1 row-cols-sm-2 g-2 mb-4', _sdT('Subjects')") !== false, 'the subjects are an ordered list');
 	pg_assert_true(strpos($js, "kit.tag('dl', 'mb-0', _sdT('Label Parts')") !== false, 'the label\'s parts are a description list');

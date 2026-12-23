@@ -24,6 +24,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// Which transfers count as not arrived; the order list reads it too.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/transfer_payment_known.php');
+
 /**
  * One row of an order card: the label, the value on the right.
  * Nothing when the value is empty: a row with no value says nothing and only
@@ -1170,7 +1173,8 @@ function pg_order_status_pill($status)
  *
  * @param array  $order     the orders row: status, total and refunded_amount
  *                          in minor units, payment_method, paid_at,
- *                          erp_on_account, gift_card_short (absent: none)
+ *                          transaction_id, order_date, erp_on_account,
+ *                          gift_card_short (absent: none)
  * @param array  $addresses ship_to_id => see pg_order_view_address_shipping()
  * @param string $today     Y-m-d
  * @return array order, payment, shipping, addresses (ship_to_id => pill)
@@ -1204,6 +1208,11 @@ function pg_order_view_states(array $order, array $addresses, $today)
             $payment = array(lang('Partially refunded'), 'amber');
         } elseif (!empty($order['erp_on_account'])) {
             $payment = array(lang('Put on account'), 'blue');
+        } elseif (isset($order['paid_at']) && pg_transfer_payment_unknown($order)) {
+            // From before payments were recorded: nobody knows.
+            $payment = null;
+        } elseif (isset($order['paid_at']) && pg_transfer_payment_never_came($order)) {
+            $payment = array(lang('No payment received'), 'gray');
         } else {
             $payment = array(lang('Paid'), 'teal');
         }

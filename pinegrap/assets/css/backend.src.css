@@ -19394,6 +19394,12 @@ button.pg-pill:disabled {
   max-width: var(--ws-decision-max);
   margin-inline: auto;
 }
+/* The next page of decisions, at its own size under the last card. */
+.ws-pane-decisions > .ws-files-older {
+  flex-shrink: 0;
+  align-self: center;
+  width: auto;
+}
 .ws-pane-decisions > .ws-msg {
   flex-shrink: 0;
   margin-block: 0;

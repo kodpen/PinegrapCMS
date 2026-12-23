@@ -66,7 +66,12 @@ if ($_POST) {
         $valid_typed = trim((string) $liveform->get_field_value('due_date'));
         $read = erp_invoice_form_read($liveform, $user, $quote);
 
+        // The quote the form was opened on, kept over a refusal so that a
+        // form sent again still names what its editor has read.
+        $shown_hash = (string) ($_POST['d'] ?? '');
+
         if (!$read['success']) {
+            $_SESSION['software']['erp_quote_shown'][$quote_id] = $shown_hash;
             $liveform->mark_error($read['field'], $read['error']);
             go($self_url);
         }
@@ -76,9 +81,13 @@ if ($_POST) {
             $data['due_date'] = '';
         }
 
-        $result = erp_quote_save($data, $quote_id, (int) $user['id']);
+        $result = erp_quote_save($data, $quote_id, (int) $user['id'], $shown_hash);
 
         if (!$result['success']) {
+            if (empty($result['changed_meanwhile'])) {
+                $_SESSION['software']['erp_quote_shown'][$quote_id] = $shown_hash;
+            }
+
             $liveform->mark_error($result['field'] ?? '_error', h($result['error']));
             go($self_url);
         }
@@ -336,11 +345,15 @@ if ($editable) {
         ));
     }
 
+    $shown_hash = (string) ($_SESSION['software']['erp_quote_shown'][$quote_id] ?? erp_quote_shown_hash($quote));
+    unset($_SESSION['software']['erp_quote_shown'][$quote_id]);
+
     $output_body = '
             <form name="form" action="' . $self_action . '" method="post" autocomplete="off">
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . $quote_id . '" />
                 <input type="hidden" name="erp_action" value="save" />
+                <input type="hidden" name="d" value="' . h($shown_hash) . '" />
                 ' . erp_invoice_form_cards($liveform, array('quote' => true, 'keep_account_id' => (int) $quote['account_id'], 'stored' => $quote, 'valid_days' => ERP_QUOTE_VALID_DAYS, 'lines' => erp_invoice_form_lines($liveform, erp_quote_editor_rows($quote)))) . '
                 ' . pg_save_bar('
                     <button type="submit" data-pg-save-shortcut class="btn my-1 btn-solid theme-success"><i class="bi bi-check-circle me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string' => 'Save')) . '</span></button>', array('group' => '')) . '
@@ -482,7 +495,7 @@ if ($signature !== null) {
         return '<div class="small ' . ($ok ? 'fg-success' : 'fg-danger') . '"><i class="bi ' . ($ok ? 'bi-check-circle' : 'bi-exclamation-triangle') . ' me-1" aria-hidden="true"></i>' . ($ok ? $good : $bad) . '</div>';
     };
 
-    $output_signature_icon = ' <i class="bi bi-pen fg-success fs-md align-middle" title="' . h(lang('Signed')) . '" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Signed')) . '</span>';
+    $output_signature_icon = erp_quote_signed_mark($document_matches === false);
     $output_signature = '
             <div class="card my-7" id="erp-signature">
                 <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Customer signature') . '</h2>

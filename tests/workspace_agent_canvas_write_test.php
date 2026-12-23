@@ -216,3 +216,127 @@ function test_workspace_canvas_write_text_refit()
 	$text = ws_canvas_edit_apply($doc, array(array('op' => 'text', 'layer' => 'l1', 'text' => 'Q1 to Q4')))['doc']['layers'][1];
 	pg_assert_same(array(70, 80, 25), array($text['x'], $text['w'], $text['h']), 'new words refit the box, its middle kept, as the editor and the server draw it');
 }
+
+// A value each look takes, by its name; a look of the list without one here
+// is left to its own test.
+function workspace_canvas_write_look_samples()
+{
+	return array(
+		'gradient' => array('kind' => 'linear', 'angle' => 90, 'stops' => array(array('at' => 0, 'color' => '#112233'), array('at' => 1, 'color' => '#445566'))),
+		'glass'    => array('blur' => 10),
+		'blend'    => 'multiply',
+		'texture'  => array('kind' => 'grain', 'amount' => 30),
+		'shadow'   => array('color' => '#112233', 'alpha' => 0.4, 'blur' => 12, 'dy' => 8),
+		'duotone'  => array('#101010', '#fafafa'),
+		'arc'      => 90,
+		'hollow'   => true,
+		'echo'     => array('count' => 2, 'dx' => 0.1),
+		'splice'   => array('dy' => 0.1),
+		'marks'    => array(array('from' => 0, 'to' => 2)),
+	);
+}
+
+// The single layers an add makes, one operation a kind.
+function workspace_canvas_write_kinds()
+{
+	return array(
+		'svg'       => array('op' => 'add', 'svg' => '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="20"/></svg>'),
+		'text'      => array('op' => 'add', 'type' => 'text', 'text' => 'Sales'),
+		'picture'   => array('op' => 'add', 'type' => 'picture', 'file_id' => 9),
+		'rectangle' => array('op' => 'add', 'type' => 'shape', 'shape' => 'rectangle'),
+		'ellipse'   => array('op' => 'add', 'type' => 'shape', 'shape' => 'ellipse'),
+		'line'      => array('op' => 'add', 'type' => 'shape', 'shape' => 'line', 'x1' => 0, 'y1' => 0, 'x2' => 90, 'y2' => 0),
+		'icon'      => array('op' => 'add', 'type' => 'icon', 'icon' => 'star'),
+		'tabler'    => array('op' => 'add', 'type' => 'icon', 'icon' => 'tabler:chart-bar'),
+		'data'      => array('op' => 'add', 'type' => 'data', 'data' => array('table' => 7, 'label' => '1', 'values' => array('2'))),
+	);
+}
+
+function workspace_canvas_write_run($doc, $operations)
+{
+	return ws_canvas_edit_apply($doc, $operations, null, function () {
+		return array('id' => 9, 'url' => '/logo.png', 'width' => 400, 'height' => 200);
+	}, '', function () {
+		return array('1', '2');
+	});
+}
+
+// An add takes each look as a style of the same layer does: the same layer
+// comes out, or the same refusal.
+function test_workspace_canvas_write_add_takes_the_looks()
+{
+	$samples = workspace_canvas_write_look_samples();
+
+	foreach (ws_canvas_look_keys() as $look) {
+		if (!isset($samples[$look])) {
+			continue;
+		}
+
+		$taken = 0;
+
+		foreach (workspace_canvas_write_kinds() as $kind => $op) {
+			$plain = workspace_canvas_write_run(workspace_canvas_write_doc(), array($op));
+			pg_assert_same('', $plain['error'], $kind);
+
+			$styled = ws_canvas_edit_apply($plain['doc'], array(array('op' => 'style', 'layer' => 'l1', $look => $samples[$look])));
+			$added = workspace_canvas_write_run(workspace_canvas_write_doc(), array($op + array($look => $samples[$look])));
+
+			pg_assert_same($styled['error'], $added['error'], $kind . ' with ' . $look);
+
+			if ($styled['error'] === '') {
+				$taken++;
+				pg_assert_true($styled['doc']['layers'][1] == $added['doc']['layers'][1], $kind . ' with ' . $look);
+				pg_assert_true($added['doc']['layers'][1] != $plain['doc']['layers'][1], $kind . ' shows ' . $look);
+			}
+		}
+
+		pg_assert_true($taken > 0, $look . ' is taken by a layer');
+	}
+
+	$bad = workspace_canvas_write_apply(array(array('op' => 'add', 'type' => 'text', 'text' => 'a', 'shadow' => array('blur' => 900))));
+	pg_assert_same('look', $bad['error'], 'a look out of its range');
+}
+
+// A style field of another kind is refused on an add as on a style, and an
+// opacity is kept by every kind.
+function test_workspace_canvas_write_add_takes_the_style()
+{
+	foreach (workspace_canvas_write_kinds() as $kind => $op) {
+		$added = workspace_canvas_write_run(workspace_canvas_write_doc(), array($op + array('opacity' => 0.5)));
+		pg_assert_same(array('', 0.5), array($added['error'], $added['doc']['layers'][1]['opacity'] ?? null), $kind);
+	}
+
+	$kinds = workspace_canvas_write_kinds();
+
+	foreach (array('svg' => 'fill', 'picture' => 'radius', 'icon' => 'stroke', 'tabler' => 'bg') as $kind => $field) {
+		pg_assert_same('style', workspace_canvas_write_run(workspace_canvas_write_doc(), array($kinds[$kind] + array($field => 'solid')))['error'], $kind . ' with ' . $field);
+	}
+}
+
+// A field an add does not know is refused by its name, never dropped.
+function test_workspace_canvas_write_add_unknown_field()
+{
+	$kinds = workspace_canvas_write_kinds();
+
+	foreach ($kinds as $kind => $op) {
+		$done = workspace_canvas_write_run(workspace_canvas_write_doc(), array(array('op' => 'add', 'type' => 'text', 'text' => 'a'), $op + array('glow' => 4)));
+		pg_assert_same(array('field:glow', 1), array($done['error'], $done['index']), $kind);
+	}
+
+	pg_assert_contains('glow', ws_canvas_edit_error_text('field:glow'), 'the refusal names it');
+	pg_assert_true(mb_strlen(ws_canvas_edit_error_text('field:' . str_repeat('a', 5000))) < 200, 'a long name is cut');
+
+	$cases = array(
+		array($kinds['line'] + array('x' => 4), 'field:x'),
+		array($kinds['rectangle'] + array('x1' => 4), 'field:x1'),
+		array($kinds['svg'] + array('text' => 'a'), 'field:text'),
+		array($kinds['svg'] + array('layers' => 'split', 'shadow' => array('blur' => 4)), 'field:shadow'),
+		array($kinds['svg'] + array('layers' => 'words', 'name' => 'art'), 'field:name'),
+		array($kinds['svg'] + array('layers' => 'words', 'x' => 0, 'w' => 80), ''),
+		array($kinds['svg'] + array('layers' => 'one', 'name' => 'art', 'lock' => true), ''),
+	);
+
+	foreach ($cases as $case) {
+		pg_assert_same($case[1], workspace_canvas_write_run(workspace_canvas_write_doc(), array($case[0]))['error'], json_encode($case[0]));
+	}
+}

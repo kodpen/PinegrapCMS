@@ -5,7 +5,8 @@
  * What the buyer wrote for a parcel on the Pack screen: the shipping form's
  * answers of its recipient, a product form's answers in the pack line they
  * belong to, a file by its name as the packing slip prints it, and both kept
- * on the screen after the scan that closes the pack.
+ * on the screen after the scan that closes the pack; what of them a user
+ * with the "Packing only" right alone reads.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -108,4 +109,71 @@ function test_pack_notes_stay_after_the_last_scan()
 	$cleared = strpos($draw, "root.textContent = ''");
 
 	pg_assert_true($kept !== false && $kept < $cleared, 'the notes are taken before the screen is emptied');
+}
+
+function pack_notes_test_kinds()
+{
+	return array(
+		pack_notes_test_row(1, 1, 'Can', array('field_type' => 'text box')),
+		pack_notes_test_row(1, 1, 'buyer@example.test', array('form_field_id' => 10, 'label' => 'Your e-mail', 'field_type' => 'email address')),
+		pack_notes_test_row(1, 1, 'photo.jpg', array('form_field_id' => 11, 'label' => 'Photo', 'field_type' => 'file upload', 'file_name' => 'photo[1].jpg')),
+	);
+}
+
+function pack_notes_test_drawn(array $rows, $sees_orders)
+{
+	$forms = pg_recipient_line_forms(pg_pack_rows_shown($rows, $sees_orders));
+
+	return $forms ? pg_pack_answers_html($forms[1]['forms'][1]) : '';
+}
+
+function test_pack_notes_whole_with_the_orders_right()
+{
+	$rows = pack_notes_test_kinds();
+	$html = pack_notes_test_drawn($rows, true);
+
+	pg_assert_same($rows, pg_pack_rows_shown($rows, true), 'nothing is taken out');
+	pg_assert_contains('Can', $html);
+	pg_assert_contains('buyer@example.test', $html, 'the e-mail answer');
+	pg_assert_contains(pg_pfu_order_answer_html('photo[1].jpg', 'print'), $html, 'the file as a link');
+}
+
+function test_pack_notes_with_the_packing_right_alone()
+{
+	$html = pack_notes_test_drawn(pack_notes_test_kinds(), false);
+
+	pg_assert_contains('Can', $html, 'the text to print is what the packer works with');
+	pg_assert_false(strpos($html, 'example.test') !== false, 'the e-mail answer is not drawn');
+	pg_assert_false(strpos($html, 'Your e-mail') !== false, 'nor its label');
+	pg_assert_contains('photo[1].jpg', $html, 'the file by its name');
+	pg_assert_false(strpos($html, '<a ') !== false, 'without a link');
+}
+
+// A parcel whose only answer is an e-mail address has no card and no pill; a
+// second piece answered with one alone still counts as a piece.
+function test_pack_notes_packing_right_alone_only_an_email()
+{
+	$email = array('form_field_id' => 10, 'field_type' => 'email address');
+
+	pg_assert_same('', pack_notes_test_drawn(array(pack_notes_test_row(1, 1, 'buyer@example.test', $email)), false));
+
+	$forms = pg_recipient_line_forms(pg_pack_rows_shown(array(
+		pack_notes_test_row(1, 1, 'Can'),
+		pack_notes_test_row(1, 2, 'buyer@example.test', $email),
+	), false));
+
+	pg_assert_same(2, $forms[1]['count']);
+	pg_assert_same(array(1), array_keys($forms[1]['forms']));
+}
+
+// The answer's stored type is "standard" for an e-mail field: the readers
+// bring the field's own type, and the screen draws no row past the rule.
+function test_pack_notes_screen_draws_through_the_rule()
+{
+	$source = pg_test_pack_notes_source('pack.php');
+
+	pg_assert_contains("pg_pack_rows_shown(pg_recipient_answers_rows(\$address['ship_to_id']), \$sees_orders)", $source);
+	pg_assert_contains("pg_pack_rows_shown(pg_recipient_line_rows(\$address['ship_to_id']), \$sees_orders)", $source);
+	pg_assert_contains('$sees_orders = pg_pick_user_sees_orders($user)', $source);
+	pg_assert_same(2, substr_count(pg_test_pack_notes_source('includes/fn/recipient_answers.php'), "COALESCE(form_fields.type, '') AS field_type"), 'both readers');
 }

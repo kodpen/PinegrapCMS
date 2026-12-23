@@ -763,7 +763,11 @@ function pg_waiting_notify($ticket, $place, $kind, $extra = array())
         'ahead'  => (string) (int) ($extra['ahead'] ?? 0),
         'link'   => pg_waiting_ticket_link(pg_waiting_page_url(), $ticket['id'], pg_waiting_ticket_token($ticket['id'], $ticket['joined_at'], pg_booking_key())),
     );
-    $text = pg_waiting_notice_text($kind, $notices['texts'][$kind] ?? '', $values);
+    // Only taking a number is the person's own request; the desk, or whoever
+    // left the queue, makes the others.
+    $text = pg_site_lang(function () use ($kind, $notices, $values) {
+        return pg_waiting_notice_text($kind, $notices['texts'][$kind] ?? '', $values);
+    }, $kind === 'taken');
     $reference = pg_waiting_notice_reference($ticket, $kind);
 
     if ($channel === 'email') {

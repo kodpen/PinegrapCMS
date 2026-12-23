@@ -29,6 +29,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/orders_create.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/local_order.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/price_lists.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/storefront.php');
 
 function api_orders_create_test_route()
 {
@@ -247,4 +249,45 @@ function test_api_orders_create_number_refusal_is_503()
 
 	$cash = api_local_sale_refusal(array('line_errors' => array(), 'field' => 'received', 'code' => '', 'message' => 'short'), array(), 'cash');
 	pg_assert_same('received', $cash['field']);
+}
+
+// The price POST /orders writes for product 7, listed at 100.00.
+function api_orders_create_test_price($terms, $with = array())
+{
+	$rows = api_local_sale_priced_rows(
+		array($with + array('id' => 1, 'product_id' => 7, 'quantity' => 2, 'price' => 10000, 'selection_type' => 'checkbox', 'gift_card' => 0)),
+		array(7 => $terms)
+	);
+
+	return $rows[0]['price'];
+}
+
+function test_api_orders_create_agreed_price()
+{
+	pg_assert_same(8000, api_orders_create_test_price(array('price' => 8000, 'discount_rate' => 0)), 'the account\'s own price');
+	pg_assert_same(9000, api_orders_create_test_price(array('price' => 0, 'discount_rate' => 10)), 'the product\'s discount');
+	pg_assert_same(10000, api_orders_create_test_price(array('price' => 12000, 'discount_rate' => 0)), 'dearer than the list price: not applied');
+	pg_assert_same(10000, api_orders_create_test_price(null), 'nothing agreed');
+	pg_assert_same(10000, api_orders_create_test_price(array('price' => 8000, 'discount_rate' => 0), array('selection_type' => 'donation')), 'a donation keeps its amount');
+	pg_assert_same(10000, api_orders_create_test_price(array('price' => 8000, 'discount_rate' => 0), array('gift_card' => 1)), 'a gift card keeps its face value');
+
+	$rows = api_local_sale_priced_rows(array(array('id' => 1, 'product_id' => 9, 'quantity' => 1, 'price' => 10000)), array());
+	pg_assert_same(10000, $rows[0]['price'], 'no account: no terms at all');
+}
+
+// Without a customer, and with the ERP off, no account sets the prices.
+function test_api_orders_create_price_account()
+{
+	pg_assert_same(0, api_local_sale_price_account(null), 'a walk-in sale');
+	pg_assert_same(0, api_local_sale_price_account(array('contact_id' => 3, 'account_id' => 0)), 'a contact without an account');
+
+	if (!local_sale_erp_on()) {
+		pg_assert_same(0, api_local_sale_price_account(array('contact_id' => 0, 'account_id' => 5)), 'the ERP is off');
+	}
+
+	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/orders_create.php');
+
+	pg_assert_contains('local_sale_account_buys(', $code, 'the counter\'s own rule for the account');
+	pg_assert_false(strpos($code, 'ERP_STOREFRONT_ACCOUNT_PRICES'), 'the store\'s own setting is not asked');
+	pg_assert_true(strpos($code, '$rows = api_local_sale_priced_rows(') < strpos($code, '$lines = pg_local_order_lines($rows);'), 'priced before the totals and the rehearsal');
 }

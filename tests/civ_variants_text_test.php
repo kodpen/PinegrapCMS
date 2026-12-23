@@ -300,6 +300,10 @@ var rich = RICH.map(function (r) {
 	return el;
 });
 
+// Other parts of the page, looked at by 'parts': a quantity box, a carousel.
+var more = MORE;
+build(form, more);
+
 var replies = REPLIES;
 var asked = [];
 function fakeFetch(url, opts) {
@@ -329,6 +333,13 @@ function look() {
 		el.writes = [];
 		return r;
 	});
+	seen.parts = {};
+	var box = form.querySelector('input[name="quantity"]');
+	if (box) seen.parts.quantity = [box.getAttribute('max'), box.value];
+	var slides = form.querySelector('.carousel-inner');
+	if (slides) seen.parts.slides = slides.innerHTML;
+	var empty = form.querySelector('.pg-carousel-empty');
+	if (empty) seen.parts.empty = empty.querySelector('img').src;
 	var status = form.querySelectorAll('[role="status"]');
 	seen.regions = status.length;
 	seen.lit = Object.keys(radios).filter(function (oid) { return radios[oid].label.classList.contains('active'); });
@@ -377,6 +388,7 @@ JS;
 	$script = strtr($script, array(
 		'BINDINGS' => json_encode(civ_variants_text_test_bindings()),
 		'RICH'     => json_encode(isset($options['rich']) ? $options['rich'] : array(), JSON_UNESCAPED_UNICODE),
+		'MORE'     => json_encode(isset($options['more']) ? $options['more'] : array(), JSON_UNESCAPED_UNICODE),
 		'BUTTONS'  => !empty($options['buttons']) ? 'true' : 'false',
 		'TWICE'    => !empty($options['twice']) ? 'true' : 'false',
 		'PLACED'   => !empty($options['placed']) ? 'true' : 'false',
@@ -714,4 +726,30 @@ function test_civ_variants_text_script_version_moved()
 
 	pg_assert_same(1, preg_match('/\$_civ_v_v\s*=\s*\'([0-9]+)\';/', $view, $stamp), 'version stamp');
 	pg_assert_true((int) $stamp[1] >= 15, 'stamp moved with the choice shown in every copy');
+}
+
+// A variant without a picture shows the placeholder, not the pictures of the
+// variant picked before it; a page drawn with the placeholder shows the
+// picture of the variant picked.
+function test_civ_variants_carousel_of_a_variant_without_pictures()
+{
+	$carousel = array(array('tag' => 'div', 'attrs' => array('class' => 'carousel pg-carousel'), 'kids' => array(
+		array('tag' => 'div', 'attrs' => array('class' => 'carousel-inner'), 'kids' => array()))));
+	$run = civ_variants_text_test_run(array(null, null, null), array(
+		'more' => $carousel, 'picks' => array('72', '71'),
+		'variants' => array(1 => array('gallery' => array('/red.jpg')), 2 => array('gallery' => array()))));
+
+	if ($run === null) {
+		pg_assert_true(true, 'no Node here');
+		return;
+	}
+
+	pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : '');
+	pg_assert_contains('"/software/assets/images/no-image.svg"', $run['steps'][0]['pick']['parts']['slides']);
+	pg_assert_contains('/red.jpg', $run['steps'][1]['pick']['parts']['slides']);
+
+	$run = civ_variants_text_test_run(array(null, null), array(
+		'more' => array(array('tag' => 'div', 'attrs' => array('class' => 'pg-carousel-empty'), 'kids' => array(array('tag' => 'img', 'attrs' => array('src' => '/none.svg'), 'kids' => array())))),
+		'variants' => array(1 => array('gallery' => array()), 2 => array('gallery' => array('/blue.jpg')))));
+	pg_assert_same('/blue.jpg', $run['pick']['parts']['empty']);
 }

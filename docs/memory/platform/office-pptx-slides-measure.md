@@ -19,7 +19,7 @@ module: office_pptx_canvas
 ## What does each leave out?
 - Both draw the same mapped document, so both lose what the mapper's report counts: corporate charts (5) and tables (5) as empty space, arrows and other presets (27 `shape`), gradients as their first colour (9).
 - Not counted by the report: a placeholder's size, colour, alignment and bullets from the layout's and master's text styles (corporate titles come out small, black, left), a shape's text colour from its style (white drawn black), a theme font (Calibri) replaced by Roboto without naming it; Canva body text broken too late in wide fonts (Montserrat, Poppins) runs past its box.
-- Server only: a whole slide waits when one text's face has no file in `data/fonts` (a site only gets one when the editor fetched it), an svg layer without RSVG, a script other than Latin, Greek or Cyrillic, an emoji.
+- Server only: a whole slide waits when one text's face has no file in `data/fonts` (the server fetches one only for an agent's save and a translated picture, `image-server-draw-font-fetch.md`), an svg layer without RSVG, a script other than Latin, Greek or Cyrillic, an emoji.
 - Kept output: 1.9 MB a Canva slide as PNG, 46 MB for the deck; 2.7 MB for the corporate deck.
 
 ## Which way does DF2 take?

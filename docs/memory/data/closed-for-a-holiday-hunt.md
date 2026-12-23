@@ -19,7 +19,6 @@ description: Bug hunt of a shop closed for a holiday (30 December to 3 January a
 - Delivery Tower counts a holiday as a working day by its own rule (`commerce/delivery-tower-rules.md`).
 
 ## What was left?
-- The ship date of a requested arrival date ignores the weekdays a method does not ship on: issue #18647.
 - Not there at all, so no fault: one closed-days list that shipping, bookings and the Workspace share; an ERP due date moved off a closed day; rental days.
 
 ## Tests

@@ -255,7 +255,7 @@ function test_order_preview_widget_on_account_offer()
 	pg_assert_same($hidden, $d['system'], 'the hidden field stays');
 	pg_assert_same(array(), pg_op_method_rows(array('number_of_payment_methods' => 2, 'payment_driver_methods' => array()), null), 'no On Account row');
 
-	// No member account, no payment due, or no method at all: not offered.
+	// No member account or no payment due: not offered.
 	$d = array('payment' => true, 'recurring_transaction' => false, 'number_of_payment_methods' => 2, 'system' => '');
 	pg_assert_false(pg_op_offer_on_account($d, null), 'no open account');
 	$d = array('payment' => false, 'recurring_transaction' => false, 'number_of_payment_methods' => 0, 'system' => '');
@@ -266,6 +266,104 @@ function test_order_preview_widget_on_account_offer()
 	pg_assert_true(pg_op_offer_on_account($d, $option), 'a third method');
 	pg_assert_same(3, $d['number_of_payment_methods'], 'counted');
 	pg_assert_same('<b></b>', $d['system'], 'system untouched');
+}
+
+function test_order_preview_widget_on_account_alone()
+{
+	$option = array('value' => 'On Account', 'label' => 'Put it on my account', 'note' => 'Available credit: 10');
+	$hidden = '<input type="hidden" name="payment_method">';
+
+	// Gift cards on: the classic values open the payment section with no method.
+	$d = array('payment' => true, 'nonrecurring_transaction' => true, 'recurring_transaction' => false, 'number_of_payment_methods' => 0,
+		'purchase_now_button' => true, 'system' => '<script>software.init_payment_method()</script>');
+	pg_assert_true(pg_op_offer_on_account($d, $option), 'offered as the one method');
+	pg_assert_same(1, $d['number_of_payment_methods'], 'counted');
+	pg_assert_same($hidden . '<script>software.init_payment_method()</script>', $d['system'], 'a hidden field posts it, before the script that reads it');
+
+	// Gift cards off: they close the section and leave the button out.
+	$d = array('payment' => false, 'nonrecurring_transaction' => true, 'recurring_transaction' => false, 'number_of_payment_methods' => 0,
+		'purchase_now_button' => false, 'system' => '<input type="hidden" name="total">');
+	pg_assert_true(pg_op_offer_on_account($d, $option), 'offered with the section closed');
+	$flags = pg_op_flags($d);
+	pg_assert_true($flags['has_payment'] && $flags['can_purchase'] && $flags['one_payment_method'], 'the section and the button open');
+	pg_assert_same(1, substr_count($d['system'], $hidden), 'one hidden field');
+	pg_assert_contains('<input type="hidden" name="total">', $d['system'], 'the total is still posted back');
+
+	// Nothing changes where it is not offered.
+	foreach (array('no open account' => array(null, true, false), 'nothing to pay' => array($option, false, false), 'a recurring line' => array($option, true, true)) as $why => $case) {
+		$closed = $d = array('payment' => false, 'nonrecurring_transaction' => $case[1], 'recurring_transaction' => $case[2],
+			'number_of_payment_methods' => 0, 'purchase_now_button' => false, 'system' => '');
+		pg_assert_false(pg_op_offer_on_account($d, $case[0]), $why);
+		pg_assert_same($closed, $d, $why . ', the values are left alone');
+	}
+
+	// The surcharge of the card beside it is not certain any more.
+	$d = array('payment' => true, 'nonrecurring_transaction' => true, 'recurring_transaction' => false, 'number_of_payment_methods' => 1,
+		'show_surcharge' => true, 'surcharge_message' => false, 'system' => $hidden);
+	pg_op_offer_on_account($d, $option);
+	pg_assert_true($d['surcharge_message'], 'the surcharge note beside the card');
+}
+
+function test_order_preview_widget_on_account_alone_is_named()
+{
+	$option = array('value' => 'On Account', 'label' => 'Put it on my account', 'note' => 'Available credit: 10');
+	$tree = _test_op_payment_tree();
+	pg_assert_true(pg_op_add_single_method($tree, $option), 'the radios were found');
+	_eo_apply_visibility_bindings($tree, pg_op_flags(array('payment' => true, 'number_of_payment_methods' => 1)));
+	pg_assert_same(1, count($tree['children']), 'the radio rows and the card fields go');
+	$node = $tree['children'][0];
+	pg_assert_same('mb-3', $node['props']['cssClass'], 'in the look of the radios\' box');
+	pg_assert_same('Put it on my account', $node['children'][0]['props']['text'], 'its name');
+	pg_assert_same('Available credit: 10', $node['children'][1]['props']['text'], 'the available credit');
+	pg_assert_false(strpos(json_encode($tree), 'payment_method') !== false, 'no control: the hidden field posts it');
+
+	// Radio rows with no box of their own.
+	$bare = _test_op_payment_tree()['children'][0];
+	unset($bare['props']['_bindings']);
+	pg_assert_true(pg_op_add_single_method($bare, $option), 'rows without a box');
+	pg_assert_same('Put it on my account', $bare['children'][0]['children'][0]['props']['text'], 'stands before the first row');
+
+	$none = array('type' => 'semantic', 'props' => array('tag' => 'div'), 'children' => array());
+	pg_assert_false(pg_op_add_single_method($none, $option), 'no payment part, nothing added');
+	pg_assert_same(array(), $none['children'], 'the tree is unchanged');
+}
+
+function test_order_preview_widget_on_account_form()
+{
+	$had = $_SESSION['software']['liveforms'] ?? null;
+	$option = array('value' => 'On Account', 'label' => 'Put it on my account', 'note' => 'Available credit: 10');
+	$no_method = 'Sorry, there is no method.';
+
+	// First visit, the account alone: chosen, the message that there is no method goes.
+	unset($_SESSION['software']['liveforms']['order_preview']);
+	$form = new liveform('order_preview');
+	$before = pg_op_posted_method($form);
+	$form->mark_error('payment_method', $no_method);
+	pg_op_choose_on_account($form, $option, $before, 0, false);
+	pg_assert_same('On Account', $form->get('payment_method'), 'chosen');
+	pg_assert_false($form->check_field_error('payment_method'), 'no error left');
+
+	// Sent back over the credit limit: the reason stays, not the message.
+	$form->set('payment_method', 'On Account');
+	$form->mark_error('payment_method', 'Over the limit.');
+	$before = pg_op_posted_method($form);
+	$form->mark_error('payment_method', $no_method);
+	pg_op_choose_on_account($form, $option, $before, 0, false);
+	pg_assert_same(array('Over the limit.'), array_values($form->field_error_texts()), 'the reason of the refusal');
+
+	// Beside a card, which the classic computation selects by default.
+	foreach (array('On Account' => 'On Account', '' => 'Credit/Debit Card') as $posted => $want) {
+		$form->remove();
+		if ($posted !== '') $form->set('payment_method', $posted);
+		$before = pg_op_posted_method($form);
+		$form->set('payment_method', 'Credit/Debit Card');
+		pg_op_choose_on_account($form, $option, $before, 1, true);
+		pg_assert_same($want, $form->get('payment_method'), 'posted before: ' . $posted);
+	}
+
+	$form->remove();
+	if ($had === null) unset($_SESSION['software']['liveforms']);
+	else $_SESSION['software']['liveforms'] = $had;
 }
 
 function test_order_preview_widget_single_method_no_rows()

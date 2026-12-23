@@ -591,6 +591,12 @@ if (!$_POST) {
                 WHERE id = '" . $id . "'";
         $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
 
+        // The e-mails, view layouts and programmes that name the field follow.
+        if ($form_type == 'custom') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_field_rename.php');
+            pg_form_fields_renamed($page_id, pg_form_field_renames(array($field_name), array($name)));
+        }
+
         // The stored options are replaced by the posted ones. They are deleted
         // for every type: a field turned into a type without options would
         // keep its old options and their target options otherwise.

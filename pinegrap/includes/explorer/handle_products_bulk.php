@@ -811,6 +811,9 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
                 db(
                     "INSERT INTO products_groups_xref (product, product_group, sort_order)
                     VALUES ('" . e($product_id) . "', '" . e($bulk_add_group) . "', '" . e($next_order) . "')");
+
+                // A variant added to a set gets the set's form.
+                pg_variant_set_form_joined($bulk_add_group, array($product_id));
             }
         }
 
