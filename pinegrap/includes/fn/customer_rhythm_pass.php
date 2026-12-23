@@ -92,14 +92,22 @@ function pg_customer_rhythm_ready()
 
 /**
  * Whether a product can be ordered again: the catalog shows it and it has
- * stock, takes a back order or does not track stock. Pure.
+ * stock, takes a back order or does not track stock. A donation is not: its
+ * amount is typed at each gift, so the reorder link leaves it out
+ * (pg_cart_quote_plan()) and a reminder naming it would lead to an empty
+ * offer. Pure.
  *
- * @param array $row  enabled, inventory, inventory_quantity, backorder
+ * @param array $row  enabled, selection_type, inventory, inventory_quantity,
+ *                    backorder
  * @return bool
  */
 function pg_customer_rhythm_product_available($row)
 {
     if (!is_array($row) || ((string) (isset($row['enabled']) ? $row['enabled'] : '') !== '1')) {
+        return false;
+    }
+
+    if ((string) (isset($row['selection_type']) ? $row['selection_type'] : '') === 'donation') {
         return false;
     }
 
@@ -644,7 +652,7 @@ function pg_customer_rhythm_pass_available($ids)
     $backorder = pg_schema_has('products', 'backorder') ? 'backorder' : '0 AS backorder';
 
     foreach (array_chunk(array_map('intval', $ids), 1000) as $chunk) {
-        foreach (db_items("SELECT id, enabled, inventory, inventory_quantity, " . $backorder . " FROM products WHERE id IN (" . implode(',', $chunk) . ")") as $row) {
+        foreach (db_items("SELECT id, enabled, selection_type, inventory, inventory_quantity, " . $backorder . " FROM products WHERE id IN (" . implode(',', $chunk) . ")") as $row) {
             $available[(int) $row['id']] = pg_customer_rhythm_product_available($row);
         }
 
