@@ -73,3 +73,17 @@ function test_order_completion_settled_the_ship_date_goes_back_to_a_shipping_day
 	pg_assert_same('2027-01-09', pg_order_ship_day_back('2027-01-09', _order_completion_settled_method(array()), array(), '2020-01-01'), 'a method without a shipping day');
 	pg_assert_same('2026-12-29', pg_order_ship_day_back('2027-01-04', _order_completion_settled_method(array('tue')), array(), '2026-12-01'), 'over the year\'s end');
 }
+
+// An account automatic registration made or found: the own recipient's
+// address is saved only when it carries the account's own name.
+function test_order_completion_keeps_a_present_out_of_the_new_accounts_own_entry()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+	$start = strpos($source, 'function pg_order_complete_ship_dates(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+	$asked = strpos($body, "!pg_address_book_own_left(\$ship_to['ship_to_name'], \$ship_to, null, \$account_name)");
+
+	pg_assert_true($asked !== false, 'the shipping steps\' rule is asked');
+	pg_assert_true($asked < strpos($body, 'INSERT INTO address_book'), 'before the entry is made');
+	pg_assert_contains("WHERE user.user_id = '\" . (int) \$user_id . \"'", $body, 'the order\'s account, not the signed-in one');
+}

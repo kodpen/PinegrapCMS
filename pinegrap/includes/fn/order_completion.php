@@ -2048,19 +2048,34 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
         LEFT JOIN countries ON ship_tos.country = countries.code
         WHERE ship_tos.order_id = '" . $order_id . "'");
 
+    // The name of the account auto-registration created or found. Read by the
+    // account: a payment service's request has no signed-in customer.
+    $account_name = in_array($auto_registration, array('new', 'existing'), true)
+        ? db_item(
+            "SELECT contacts.first_name, contacts.last_name
+            FROM user
+            INNER JOIN contacts ON contacts.id = user.user_contact
+            WHERE user.user_id = '" . (int) $user_id . "'
+            LIMIT 1")
+        : null;
+
     foreach ($ship_tos as $ship_to) {
         // The address book comes before the dates, because the dates below
         // skip to the next recipient when no ship date can be worked out.
+        // A present sent to somebody else is not the account's own address.
         if (
-            $auto_registration == 'new'
-            or (
-                $auto_registration == 'existing'
-                and !db(
-                    "SELECT id FROM address_book
-                    WHERE
-                        user = '" . e($user_id) . "'
-                        AND ship_to_name = '" . e($ship_to['ship_to_name']) . "'")
+            (
+                $auto_registration == 'new'
+                or (
+                    $auto_registration == 'existing'
+                    and !db(
+                        "SELECT id FROM address_book
+                        WHERE
+                            user = '" . e($user_id) . "'
+                            AND ship_to_name = '" . e($ship_to['ship_to_name']) . "'")
+                )
             )
+            and !pg_address_book_own_left($ship_to['ship_to_name'], $ship_to, null, $account_name)
         ) {
             db(
                 "INSERT INTO address_book (
