@@ -211,6 +211,7 @@ function db_value($sql) {
 	return "";
 }
 function db_item($sql) { return preg_match("/FROM contacts WHERE id = \'3\'/", $sql) ? array("id" => 3, "first_name" => "Ada", "last_name" => "Kaya", "company" => "") : array(); }
+function pg_contact_heading_name($contact) { return trim($contact["first_name"] . " " . $contact["last_name"]); }
 function lang($text) { return is_array($text) ? $text["string"] : $text; }
 function pg_schema_has($table, $column = null) { return true; }
 define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');
