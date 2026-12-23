@@ -14,6 +14,7 @@ module: payments
 ## What happens when the charge itself is not answered?
 - Stripe: the same request once more under the same idempotency key (`pg_payment_stripe_charge_call()`), which gives the first one's result.
 - Still unknown: `unclear`, the sentence "No answer came from the payment service, so your payment may have been taken. Please do not pay again before the store has checked it." and a Site Log line that names the order and what to look for.
+- iyzico has no such key: the payment is read back instead (`payment-iyzico-lost-answers.md`).
 - A request that never left the server (`request_size` 0) stays a plain refusal.
 
 ## What do staff see of a second payment?
@@ -24,7 +25,6 @@ module: payments
 - The same callback twice (`mark_paid` only where `paid_at` is 0; `pg_order_complete()` completes once), the message before the return, PayTR's callback, PayPal's capture and refund request ids, a reloaded 3-D Secure return (the row's claim).
 
 ## What was left?
-- iyzico's lost answers (card, Pay With Iyzico, a failed cancel) still read "Please try again.": #18252 holds the fix.
 - An unknown charge is in the Site Log only, no operations alert (`submit_order.php`, #18238).
 - No real service was called.
 
