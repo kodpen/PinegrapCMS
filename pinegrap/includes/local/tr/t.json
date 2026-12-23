@@ -8303,6 +8303,8 @@
     "The reservation could not be found.": "Ayırtma bulunamadı.",
     "The reservation request could not be found.": "Rezervasyon talebi bulunamadı.",
     "The reservation requests, the private dining enquiries, the menu, the events, the conversations and the Kitchen Journal are kept here. Open a request and press Change Status when you confirm the table or need something from the guest; what you write under it reaches the guest by e-mail.": "Rezervasyon talepleri, özel yemek talepleri, menü, etkinlikler, sohbetler ve Mutfak Günlüğü burada tutulur. Masayı onayladığınızda ya da misafirden bir şeye ihtiyacınız olduğunda talebi açıp Durumu Değiştir'e basın; altına yazdıklarınız misafire e-postayla ulaşır.",
+    "The reserved date no longer takes place, so nothing was sent.": "Ayrılan tarih artık gerçekleşmiyor, bu yüzden hiçbir şey gönderilmedi.",
+    "The reserved place was given back, so nothing was sent.": "Ayrılan yer geri verildi, bu yüzden hiçbir şey gönderilmedi.",
     "The reserved start": "Ayrılan başlangıç",
     "The reset link cannot be used": "Sıfırlama bağlantısı kullanılamıyor",
     "The reset link is good (the form is shown)": "Sıfırlama bağlantısı geçerli (form gösterilir)",

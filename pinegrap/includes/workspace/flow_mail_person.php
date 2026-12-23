@@ -125,6 +125,33 @@ function ws_flow_marketplace_buyer_line()
 }
 
 /**
+ * Why a run a calendar reservation started writes to its person no more, as
+ * the e-mail, SMS and WhatsApp boxes say it: a reminder waits for days, and
+ * the date or the place may be gone by then.
+ *
+ * @param array $context ws_flow_run_context()
+ * @return string '' when it may write, or for a run of another start
+ */
+function ws_flow_reservation_over_line($context)
+{
+    if ((string) ($context['event'] ?? '') !== 'calendar_event.reserved') {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+
+    switch (pg_calendar_event_reservation_over((array) ($context['event_payload'] ?? array()))) {
+        case 'gone':
+            return lang('The reserved date no longer takes place, so nothing was sent.');
+
+        case 'given_back':
+            return lang('The reserved place was given back, so nothing was sent.');
+    }
+
+    return '';
+}
+
+/**
  * The person of a run's record the flow's owner may reach: their address
  * and contact, or none with why not (the buyer of an order a marketplace
  * sold among them).
@@ -142,6 +169,12 @@ function ws_flow_mail_person($owner, $run)
 
     if ($kind === '') {
         return $none;
+    }
+
+    $over = ws_flow_reservation_over_line(ws_flow_run_context($run));
+
+    if ($over !== '') {
+        return array('error' => $over) + $none;
     }
 
     if ($kind === 'mail') {
