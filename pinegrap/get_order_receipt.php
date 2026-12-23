@@ -112,6 +112,12 @@ function get_order_receipt_content($properties) {
         return pg_order_receipt_none_html();
     }
 
+    // What the receipt adds: the member number under a membership's line and
+    // a subscription that will not renew.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
+    $receipt_notes = pg_order_receipt_notes($order_id);
+    $no_renewal_text = pg_order_receipt_no_renewal_text($receipt_notes);
+
     // The e-mail's recurring charges name the frequency under the description:
     // six columns are wider than a phone, and no mail client loads the
     // stylesheet that stacks them on the page.
@@ -651,7 +657,7 @@ function get_order_receipt_content($properties) {
                         $output_products .=
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
-                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . '</td>';
+                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . pg_order_receipt_member_html($receipt_notes, $order_item['id']) . '</td>';
 
                         // if donation product, output empty cells for quantity and price and hide any styling from mobile
                         if ($selection_type == 'donation') {
@@ -726,7 +732,7 @@ function get_order_receipt_content($properties) {
                         $output_recurring_products .=
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
-                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . pg_order_receipt_frequency_line($recurring_payment_period, $email) . '</td>
+                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . pg_order_receipt_frequency_line($recurring_payment_period, $email) . ($in_nonrecurring ? '' : pg_order_receipt_member_html($receipt_notes, $order_item['id'])) . '</td>
                                 ' . ($email ? '' : '<td class="mobile_left" style="vertical-align: top">' . h(lang($recurring_payment_period)) . '</td>') . '
                                 <td class="mobile_left" style="vertical-align: top; text-align: center">' . $output_quantity . '</td>
                                 <td class="mobile_right" style="vertical-align: top; text-align: right; white-space: nowrap; margin-left: .5em">' . $output_product_price . '</td>
@@ -1093,6 +1099,11 @@ function get_order_receipt_content($properties) {
         // purchase is not open, or once the order is cancelled.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
         $access_messages = pg_order_access_receipt_messages($order_id);
+
+        if ($no_renewal_text !== '') {
+            $output_order_receipt_messages .=
+                '<fieldset style="margin-bottom: 15px" class="software_fieldset"><p>' . h($no_renewal_text) . '</p></fieldset>';
+        }
 
         foreach (array_filter($access_messages) as $access_message) {
             $output_order_receipt_messages .=
@@ -1655,7 +1666,8 @@ function get_order_receipt_content($properties) {
         // A product named here keeps its own message off the page (the loop
         // over the items below adds one only for a product not yet set).
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
-        $order_receipt_messages = pg_order_access_receipt_messages($order_id);
+        $order_receipt_messages = pg_order_receipt_page_messages($receipt_notes, $page_id)
+            + pg_order_access_receipt_messages($order_id);
         $taxable_items = false;
         $shippable_items = false;
         $nonrecurring_items = false;
@@ -1947,6 +1959,9 @@ function get_order_receipt_content($properties) {
                 ) {
                     $order_receipt_messages[$item['product_id']] = $item['order_receipt_message'];
                 }
+
+                // The line under a membership, HTML.
+                $item['member_line'] = pg_order_receipt_member_html($receipt_notes, $item['id']);
 
                 $item['amount'] = $item['price'] * $item['quantity'];
 

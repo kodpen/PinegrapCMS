@@ -20,5 +20,5 @@ module: order_view
 - Only text is touched: attributes, comments, `script`, `style`, `textarea`, `select` and `title` stay, and `&nbsp;` ends a word, so a price never becomes one.
 
 ## What does not use it yet?
-- The recurring charges table of the classic receipt e-mail has six columns; with five-digit prices it is about 20 px too wide at 390 px with any code: issue #18505.
+- The recurring charges table of the classic receipt e-mail names the frequency under the description, so it has five columns and fits 390 px (#18505).
 - Tests: `tests/order_long_word_test.php`.

@@ -40,7 +40,7 @@ function pg_notification_record_kinds()
 {
     $kinds = array(
         'form_id'           => array('table' => 'forms', 'actions' => array('form_submited')),
-        'order_id'          => array('table' => 'orders', 'actions' => array('new_order', 'oversold', 'order_return', 'access_waits', 'erp_auto_invoice')),
+        'order_id'          => array('table' => 'orders', 'actions' => array('new_order', 'oversold', 'order_return', 'access_waits', 'subscription_no_card', 'erp_auto_invoice')),
         'comment_id'        => array('table' => 'comments', 'actions' => array('new_comment')),
         'product_id'        => array('table' => 'products', 'actions' => array('out_stock')),
         'booking'           => array('column' => 'reference_id', 'table' => 'bookings', 'actions' => array('booking_refused')),
