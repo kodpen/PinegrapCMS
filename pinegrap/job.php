@@ -1065,9 +1065,8 @@ try {
 // Records a list or a record page holds to a date field compared with now
 // (includes/fn/record_live_time.php): one whose moment has passed since the
 // last tick went on the site or came off it without a save, so the pages the
-// page cache keeps and the kept sitemap.xml are made old, and the site's
-// Fediverse followers are looked after in this tick (activitypub_outbox
-// below) instead of at the next quarter of an hour.
+// page cache keeps and the kept sitemap.xml are made old, and the Fediverse
+// outbox below compares what is published in this same tick.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_live_time.php');
 
 if (pg_record_live_run() && (pg_config_text('ap_settings') !== '')) {
