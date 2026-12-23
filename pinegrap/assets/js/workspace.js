@@ -7167,6 +7167,22 @@
         return box;
     }
 
+    // A file deleted for good, where its card stood: its name and what
+    // became of it, with nothing to press.
+    function goneFileCard(file) {
+        var card = el('div', 'ws-file-card');
+        var text = el('div', 'ws-grow');
+        var name = el('span', 'ws-file-name', voiceFile(file) ? t('voice_message') : file.name);
+
+        name.title = name.textContent;
+        text.appendChild(name);
+        text.appendChild(el('div', 'pg-text-meta', t('file_gone')));
+        card.appendChild(icon('bi-file-earmark-x', 'fg-secondary'));
+        card.appendChild(text);
+
+        return card;
+    }
+
     function messageRefBody(node, chip, data) {
         var ref = (data && data.ref) || null;
         var message = (data && data.message) || null;
@@ -7222,6 +7238,8 @@
             line.appendChild(icon('bi-file-earmark'));
             line.appendChild(el('span', 'text-truncate', file.name));
             node.appendChild(line);
+        } else if (message.file_gone) {
+            node.appendChild(goneFileCard(message.file_gone));
         }
 
         if (message.poll) {
@@ -8041,6 +8059,29 @@
         return list;
     }
 
+    // The messages of a head's group, the head first, whose file was
+    // deleted for good (file_gone, ws_message_payload()); a message alone
+    // answers for itself. Pure.
+    function goneFileMessages(head, messages) {
+        var list = (head.file_gone && !head.deleted) ? [head] : [];
+
+        (messages || []).forEach(function (message) {
+            if (!head.deleted && (message.file_group === head.id) && (message.id !== head.id) && !message.deleted && message.file_gone) {
+                list.push(message);
+            }
+        });
+
+        return list;
+    }
+
+    // The name a message's file is told by where only a line of the message
+    // shows: also of a file deleted since; '' without one. Pure.
+    function messageFileName(message) {
+        var file = (message && (message.file || message.file_gone)) || null;
+
+        return file ? (file.name || '') : '';
+    }
+
     // A recording made with the writing box's microphone (workspace_voice.js).
     function voiceFile(file) {
         return !!(file && window.PGWsVoice && window.PGWsVoice.isVoice(file.name));
@@ -8121,7 +8162,7 @@
         if (!message || message.deleted || (message.sender_kind !== 'app') || (message.kind !== 'message') || !sender.app_id
             || sender.claude || sender.ai || sender.mcp || sender.agent
             || !message.one_line || message.mentions_me || message.parent_id || message.task_id
-            || message.file || message.poll || message.approval || message.ack || message.status_card || message.has_list
+            || message.file || message.file_gone || message.poll || message.approval || message.ack || message.status_card || message.has_list
             || message.thread || message.scheduled || message.note_card || message.note_group_card || message.flow_run || message.assist
             || (message.changes || []).length || (message.drafts || []).length || (message.design || []).length
             || (message.list_tasks || []).length || (pinId && (message.id === pinId))) {
@@ -14093,6 +14134,8 @@
 
                 if (message.file) {
                     lines.push(t('sel_copy_file', message.file.name));
+                } else if (message.file_gone) {
+                    lines.push(t('sel_copy_file', message.file_gone.name) + ' (' + t('file_gone') + ')');
                 }
 
                 return '[' + when + '] ' + (message.sender ? message.sender.name : '') + ':\n' + lines.filter(Boolean).join('\n');
@@ -14128,7 +14171,7 @@
 
             messages.forEach(function (message) {
                 var line = el('div', 'ws-fwd-preview-line');
-                var words = self.plain(message.html) || (message.file ? message.file.name : '');
+                var words = self.plain(message.html) || messageFileName(message);
 
                 line.appendChild(el('b', 'me-1', (message.sender ? message.sender.name : '') + ':'));
                 line.appendChild(document.createTextNode(words));
@@ -19166,6 +19209,14 @@
                 main.appendChild(fileBox);
             }
 
+            // Its files deleted for good, a group's under the ones left.
+            goneFileMessages(message, self.messages).forEach(function (item) {
+                var goneBox = el('div', 'ws-msg-file');
+
+                goneBox.appendChild(goneFileCard(item.file_gone));
+                main.appendChild(goneBox);
+            });
+
             if (message.task_html) {
                 var card = el('div');
                 setHtml(card, message.task_html);
@@ -19389,7 +19440,7 @@
         // in includes/workspace/forward.php), so both say the same.
         quoteText: function (message) {
             var text = this.plain(message.html);
-            var file = message.file;
+            var file = message.file || message.file_gone;
 
             if (text) {
                 return text;
@@ -19399,7 +19450,7 @@
                 return (message.forwards || []).reduce(function (found, card) { return found || card.quote || ''; }, '');
             }
 
-            return ((file.kind === 'audio') && window.PGWsVoice && window.PGWsVoice.isVoice(file.name)) ? t('voice_message') : (file.name || '');
+            return ((message.file_gone || (file.kind === 'audio')) && window.PGWsVoice && window.PGWsVoice.isVoice(file.name)) ? t('voice_message') : (file.name || '');
         },
 
         findMessage: function (id) {
@@ -32122,7 +32173,7 @@
                 var line = el('div', 'ws-thread-source-line');
                 line.appendChild(el('b', '', about.sender ? about.sender.name : ''));
                 line.appendChild(el('span', 'ws-thread-source-time', about.time));
-                line.appendChild(el('span', 'ws-thread-source-snippet', self.plain(about.html) || (about.file ? about.file.name : '')));
+                line.appendChild(el('span', 'ws-thread-source-snippet', self.plain(about.html) || messageFileName(about)));
                 source.appendChild(line);
 
                 var fold = button('pg-icon-button pg-icon-button-sm ws-thread-source-fold', '', 'bi-chevron-down', t('th_about_toggle'));

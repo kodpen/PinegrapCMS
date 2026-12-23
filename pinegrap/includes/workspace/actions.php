@@ -2267,6 +2267,10 @@ function ws_handle_action($action, $request)
 
             $stored = ((int) $message['file_id'] > 0) ? (string) db_value("SELECT name FROM files WHERE id = '" . (int) $message['file_id'] . "'") : '';
 
+            if (($stored === '') && ((int) $message['file_id'] > 0)) {
+                return ws_action_error(lang('The file could not be found.'));
+            }
+
             if (($stored === '') || (pg_office_preview_kind($message['file_name']) === '')) {
                 return ws_action_error(lang('There is no preview for this kind of file.'));
             }

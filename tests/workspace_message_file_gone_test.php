@@ -1,0 +1,149 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a Workspace message whose file was deleted for good: the
+ * payload names the file in file_gone and leaves file null
+ * (ws_message_payload()), the preview says the file is not there
+ * (ws_file_office), and the screen draws the name with no button
+ * (goneFileMessages(), goneFileCard() in assets/js/workspace.js).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
+
+// file and file_gone of ws_message_payload() for each row, the files table
+// holding $stored (id => name). Every other function it calls answers false.
+function workspace_message_file_gone_test_payloads($rows, $stored)
+{
+	preg_match('/^function ws_message_payload\(.*?^\}$/ms', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php'), $match);
+
+	return pg_test_php_run('define("PATH", "/");
+$stored = ' . var_export($stored, true) . ';
+$source = ' . var_export($match[0] ?? '', true) . ';
+function db_value($sql) { preg_match("/id = \'(\d+)\'/", $sql, $m); return $GLOBALS["stored"][(int) $m[1]] ?? ""; }
+function encode_url_path($path) { return $path; }
+function ws_file_kind($name) { return "file"; }
+function ws_tokens() { return array(); }
+function ws_canvas_picture_url($url, $canvas) { return $url; }
+function ws_app_line_flags() { return array("one_line" => false, "mentions_me" => false); }
+preg_match_all("/(?<![\w\$>])([a-z_][a-z0-9_]*)\(/", $source, $calls);
+foreach (array_unique($calls[1]) as $name) {
+	if (!function_exists($name) && !in_array($name, array("ws_message_payload", "array", "isset", "empty", "if", "elseif", "function", "use", "foreach", "return"), true)) {
+		eval("function " . $name . "() { return false; }");
+	}
+}
+eval($source);
+$out = array();
+foreach (' . var_export($rows, true) . ' as $row) {
+	$row += array("id" => 7, "channel_id" => 1, "parent_id" => 0, "file_group" => 0, "kind" => "message", "sender_kind" => "user", "sender_id" => 1,
+		"body" => "", "deleted_at" => 0, "edited_at" => 0, "created_at" => 1, "task_id" => 0, "marked_by" => 0, "locked" => 0, "via_client_id" => 0, "file_id" => 0, "file_name" => "");
+	$payload = ws_message_payload(array("id" => 1, "role" => 0), $row, array(), array(1 => array("id" => 1, "name" => "A")), array(), array(), array("can_post" => array(1 => true)));
+	$out[] = array($payload["file"] ? $payload["file"]["name"] : null, $payload["file_gone"] ?? null);
+}
+echo json_encode($out);');
+}
+
+// What a piece of JavaScript answers beside the named functions of
+// workspace.js; false when node is missing.
+function workspace_message_file_gone_test_js($names, $code)
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$script = '';
+
+	foreach ($names as $name) {
+		preg_match('/^    function ' . $name . '\(.*?^    \}$/ms', $source, $match);
+		$script .= ($match[0] ?? '') . "\n";
+	}
+
+	$out = array();
+	$exit = 1;
+	@exec('node --version 2>&1', $out, $exit);
+
+	if ($exit !== 0) {
+		return false;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgwsgone');
+	file_put_contents($file, $script . 'console.log(JSON.stringify(' . $code . '));');
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $exit);
+	@unlink($file);
+
+	return json_decode(implode("\n", $out), true);
+}
+
+function test_workspace_message_file_gone_payload_names_the_file()
+{
+	$answer = workspace_message_file_gone_test_payloads(array(
+		array('file_id' => 5, 'file_name' => 'prices.xlsx'),
+		array('file_id' => 6, 'file_name' => 'prices.xlsx', 'body' => 'The new list'),
+		array('file_id' => 6, 'file_name' => 'prices.xlsx', 'deleted_at' => 9),
+		array(),
+	), array(5 => 'prices-5.xlsx'));
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		array('prices.xlsx', null),
+		array(null, array('name' => 'prices.xlsx')),
+		array(null, null),
+		array(null, null),
+	), $answer, 'a file there; a file gone, by its name alone; a deleted message; a message without a file');
+}
+
+function test_workspace_message_file_gone_preview_says_so()
+{
+	preg_match("/case 'ws_file_office':(.*?)\n        case '/s", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), $match);
+	$case = $match[1] ?? '';
+	$gone = strpos($case, "if ((\$stored === '') && ((int) \$message['file_id'] > 0)) {\n                return ws_action_error(lang('The file could not be found.'));");
+	$kind = strpos($case, "lang('There is no preview for this kind of file.')");
+
+	pg_assert_true(($gone !== false) && ($kind !== false) && ($gone < $kind), 'a file that is gone is said before its kind');
+	pg_assert_true(strpos($case, 'ws_can_read_channel(') < (int) $gone, 'and only to a reader of the channel');
+}
+
+function test_workspace_message_file_gone_group_and_names()
+{
+	$answer = workspace_message_file_gone_test_js(array('goneFileMessages', 'messageFileName'), '(function () {
+		var gone = { name: "a.pdf" };
+		var all = [
+			{ id: 1, file_group: 1, file: { name: "b.pdf" } },
+			{ id: 2, file_group: 1, file_gone: gone },
+			{ id: 3, file_group: 1, file_gone: gone, deleted: true },
+			{ id: 4, file_group: 0, file_gone: gone },
+			{ id: 5, file_group: 5, file_gone: gone },
+			{ id: 6, file_group: 5, file_gone: gone }
+		];
+		var ids = function (head) { return goneFileMessages(head, all).map(function (one) { return one.id; }); };
+		return [ids(all[0]), ids(all[3]), ids(all[4]), ids(Object.assign({}, all[4], { deleted: true })),
+			messageFileName(all[0]), messageFileName(all[1]), messageFileName({}), messageFileName(null)];
+	})()');
+
+	if ($answer === false) {
+		return;
+	}
+
+	pg_assert_same(array(array(2), array(4), array(5, 6), array(), 'b.pdf', 'a.pdf', '', ''), $answer,
+		'a member gone, a message alone, a whole group gone, a deleted head; the names a line of the message tells');
+}
+
+function test_workspace_message_file_gone_card_has_no_button()
+{
+	preg_match('/^    function goneFileCard\(.*?^    \}$/ms', pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), $match);
+	$card = $match[0] ?? '';
+
+	pg_assert_contains("t('file_gone')", $card, 'the card says the file was deleted');
+	pg_assert_same(0, preg_match('/button\(|fileAction\(|href|addEventListener|shareMark/', $card), 'and holds nothing to press');
+}
