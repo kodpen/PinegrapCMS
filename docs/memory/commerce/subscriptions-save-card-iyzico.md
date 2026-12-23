@@ -16,7 +16,7 @@ module: subscriptions
 - Error 3005 (`cardUserKey` not found: removed at iyzico, or the key of the other mode) is asked once more with the e-mail. No other refusal is sent twice.
 
 ## What does a shared wallet change for the renewals?
-- `charge_renewal()` follows a replaced card only when one card is left in the wallet (`subscriptions-iyzico.md`). A customer with two subscriptions in one wallet who replaces one card leaves two, so that renewal fails with "The stored card is no longer at the payment service." and takes the ladder.
+- The cards of the customer's other subscriptions stand in the same wallet: which one a renewal follows after a change is in `subscriptions-iyzico-replaced-card.md`.
 
 ## What does a failure say?
 - iyzico's refusal: "Your card could not be saved (iyzico's reason). Please try again or use another card." No answer, an unreadable one or one without a token: the same sentence without a reason. Never `unclear`, as no money moved. One Site Log line gives the order, the code and the message.
