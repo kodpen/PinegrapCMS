@@ -1678,6 +1678,7 @@ if (!$_POST) {
                     'image_html' => $output_image,
                     'meta' => array_merge($output_line_meta, array(
                         ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked']),
+                        pg_order_view_line_places($id, $order_item_id),
                         $output_recurring_payment_period,
                         $output_recurring_number_of_payments,
                         $output_recurring_start_date,
@@ -1966,6 +1967,7 @@ if (!$_POST) {
                 'image_html' => $output_image,
                 'meta' => array_merge($output_line_meta, array(
                     ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked']),
+                    pg_order_view_line_places($id, $order_item_id),
                     $output_recurring_payment_period,
                     $output_recurring_number_of_payments,
                     $output_recurring_start_date,

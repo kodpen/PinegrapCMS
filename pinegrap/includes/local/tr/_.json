@@ -1001,6 +1001,7 @@
     "{var:1} asked you to say you read it": "{var:1} okuduğunuzu onaylamanızı istedi",
     "{var:1} asked {var:2} to follow the discussion again": "{var:1}, {var:2} asistanının tartışmayı yeniden izlemesini istedi",
     "{var:1} asked, {var:2}": "{var:1} istedi, {var:2}",
+    "{var:1} asked, {var:2} free": "{var:1} istendi, {var:2} boştu",
     "{var:1} asks for a credential. Paste an access token the service gives you; or sign in with an application of your own, under More settings.": "{var:1} kimlik bilgisi istiyor. Hizmetin verdiği bir erişim jetonunu yapıştırın ya da Diğer ayarlar altında kendi uygulamanızla giriş yapın.",
     "{var:1} asks for a credential: paste an access token (API key) the service gives you.": "{var:1} kimlik bilgisi istiyor: hizmetin verdiği bir erişim jetonunu (API anahtarı) yapıştırın.",
     "{var:1} asks for a sign-in": "{var:1} oturum açma istiyor",

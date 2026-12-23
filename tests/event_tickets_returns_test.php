@@ -163,5 +163,6 @@ function test_event_tickets_places_left_after_refunded_returns()
 	pg_assert_same($lines, pg_event_tickets_places_left($lines, array()), 'no refunded return, the whole line');
 
 	$ecommerce = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
-	pg_assert_contains('pg_event_tickets_places_left((array) $lines, pg_event_tickets_refunded_units($order_id))', $ecommerce, 'the cancel and the restore take refunded returns off');
+	pg_assert_contains(': pg_event_tickets_places_left((array) $lines, $refunded)', $ecommerce, 'the restore takes refunded returns off');
+	pg_assert_contains('? pg_reservation_lines_to_open((array) $lines, $refunded)', $ecommerce, 'and so does the cancel');
 }

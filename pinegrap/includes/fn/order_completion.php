@@ -2296,10 +2296,10 @@ function pg_order_complete_line_reservation(array $line, $contact_id, array $ord
     $take = null;
 
     // The places are taken under the date's lock, never below 0: the date
-    // may have sold out while the order waited for its payment
-    // (pg_reservation_spots_write()).
+    // may have sold out while the order waited for its payment. The line
+    // keeps the places it got (pg_reservation_spots_write()).
     if ($line['limit_reservations'] == 1) {
-        pg_reservation_spots_write($calendar_event_id, $recurrence_number, 'take', (int) $quantity, (int) $line['number_of_initial_spots'], $had);
+        pg_reservation_spots_write($calendar_event_id, $recurrence_number, 'take', (int) $quantity, (int) $line['number_of_initial_spots'], $had, (int) ($line['order_item_id'] ?? 0));
 
         if ($had !== null) {
             $take = array((int) $calendar_event_id, (int) $recurrence_number, (int) $quantity, $had);
