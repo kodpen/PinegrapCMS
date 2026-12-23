@@ -645,17 +645,18 @@ function pg_consent_catalogue($content)
     // (pg_experiment_bucket_write()); written only while one runs.
     $catalogue['necessary'][] = array('pg_exp', true, lang('Keeps showing you the same version of a page while the site compares two versions of it.'));
 
-    // Every page drawn for a browser without it writes the time it was
-    // first seen (pg_audience_returning_touch()), so a page can greet a
-    // returning visitor.
-    $catalogue['necessary'][] = array('pg_ret', true, lang('Remembers that you have visited the site before, so a page can show returning visitors something of their own.'));
-
     $tracking = defined('VISITOR_TRACKING') && VISITOR_TRACKING;
 
     if ($tracking) {
         $catalogue['analytics'][] = array('software[number_of_visits]', true, lang('Counts your visits, to tell new visitors from returning ones.'));
         $catalogue['analytics'][] = array('software[tracking_code]', true, lang('Remembers the tracking code of the link you arrived with.'));
         $catalogue['analytics'][] = array('lsid', true, lang('Remembers the campaign (UTM) that brought you to the site.'));
+    }
+
+    // Tells a returning visitor from a new one (pg_audience_returning_touch());
+    // written only while published content is shown by that.
+    if (function_exists('pg_audience_returning_in_use') && pg_audience_returning_in_use()) {
+        $catalogue['analytics'][] = array(PG_AUDIENCE_RETURNING_COOKIE, true, lang('Remembers that you have visited the site before, so a page can show returning visitors something of their own.'));
     }
 
     // Only while the page prints the tag: a stored ID pg_ga_tag_id() refuses
@@ -758,7 +759,7 @@ function pg_consent_popup_row()
 function pg_consent_revoke_names()
 {
     return array(
-        'analytics' => array('software[number_of_visits]', 'software[tracking_code]', 'lsid', '_ga', '_ga_*', '_gid', '_gat*'),
+        'analytics' => array('software[number_of_visits]', 'software[tracking_code]', 'lsid', 'pg_ret', '_ga', '_ga_*', '_gid', '_gat*'),
         // The pop-ups' cookie and the per-row ones before it; 'software[auto_dialog_*'
         // matches software[auto_dialog_<id>] by prefix.
         // The visitor journey's key: the server also deletes its browser row
