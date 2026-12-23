@@ -752,3 +752,26 @@ function test_booking_settings_ahead_leaves_out_lapsed_holds()
 	pg_assert_contains("bookings.end_at > '1000'", $where);
 	pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/bookings.save.php'), 'cancel or move them') !== false, 'Bookings has no move to send the reader to');
 }
+
+// Bookings a save's new days off leave standing are counted; the ones on
+// days the save did not change, or inside the special hours, are not.
+function test_booking_settings_time_off_conflicts()
+{
+	$zone = new DateTimeZone('Europe/Istanbul');
+	$row = function ($start, $end) use ($zone) {
+		return array('start_at' => (new DateTime($start, $zone))->getTimestamp(), 'end_at' => (new DateTime($end, $zone))->getTimestamp());
+	};
+	$rows = array(
+		$row('2027-01-04 10:00', '2027-01-04 11:00'),
+		$row('2027-01-05 09:30', '2027-01-05 10:30'),
+		$row('2027-01-05 11:30', '2027-01-05 12:30'),
+		$row('2027-01-06 23:00', '2027-01-07 00:00'),
+		$row('2027-01-08 10:00', '2027-01-08 11:00'),
+	);
+	$after = array('2027-01-04' => array(), '2027-01-05' => array(array('09:00', '12:00')), '2027-01-06' => array(array('20:00', '24:00')));
+
+	pg_assert_same(2, pg_booking_settings_time_off_conflicts($rows, '{}', $after, $zone), 'the day off, and the one past the special hours');
+	pg_assert_same(1, pg_booking_settings_time_off_conflicts($rows, array('2027-01-04' => array()), $after, $zone), 'a day off that was there is not said again');
+	pg_assert_same(0, pg_booking_settings_time_off_conflicts($rows, $after, $after, $zone));
+	pg_assert_same(0, pg_booking_settings_time_off_conflicts($rows, $after, '{}', $zone), 'days given back');
+}

@@ -1209,6 +1209,79 @@ function pg_booking_settings_remove_staff($user_id)
 }
 
 /**
+ * How many of a staff member's bookings do not fit the dated exceptions a
+ * save brings: those on a day whose exception is new or changed that do not
+ * lie inside one of its ranges (none on a day off). Pure.
+ *
+ * @param array        $rows   bookings with start_at, end_at
+ * @param mixed        $before stored exceptions
+ * @param mixed        $after  exceptions of the save
+ * @param DateTimeZone $zone
+ * @return int
+ */
+function pg_booking_settings_time_off_conflicts($rows, $before, $after, $zone)
+{
+    $before = pg_booking_exceptions_clean($before);
+    $after = pg_booking_exceptions_clean($after);
+    $count = 0;
+
+    foreach ((array) $rows as $row) {
+        $day = (new DateTime('@' . (int) $row['start_at']))->setTimezone($zone)->format('Y-m-d');
+
+        if (!isset($after[$day]) || (isset($before[$day]) && ($before[$day] === $after[$day]))) {
+            continue;
+        }
+
+        $fits = false;
+
+        foreach ($after[$day] as $range) {
+            $fits = $fits || (((int) $row['start_at'] >= pg_booking_wall_time($day, $range[0], $zone))
+                && ((int) $row['end_at'] <= pg_booking_wall_time($day, $range[1], $zone)));
+        }
+
+        $count += $fits ? 0 : 1;
+    }
+
+    return $count;
+}
+
+/**
+ * What a save's new days off leave standing, one sentence per staff member
+ * whose bookings fall on them; plain text.
+ *
+ * @param array $staff pg_booking_settings_staff() before the save
+ * @param array $saved the rows written: user id => exceptions among them
+ * @param int   $now
+ * @return string[]
+ */
+function pg_booking_settings_time_off_warnings($staff, $saved, $now)
+{
+    $zone = new DateTimeZone(date_default_timezone_get());
+    $warnings = array();
+
+    foreach ((array) $saved as $user_id => $values) {
+        $member = $staff[(int) $user_id];
+
+        if (pg_booking_exceptions_clean($member['exceptions']) === pg_booking_exceptions_clean($values['exceptions'])) {
+            continue;
+        }
+
+        $rows = (array) db_items("SELECT start_at, end_at FROM bookings
+            WHERE bookings.status <> 'held' AND " . pg_booking_settings_ahead_where((int) $member['id'], $now));
+        $count = pg_booking_settings_time_off_conflicts($rows, $member['exceptions'], $values['exceptions'], $zone);
+
+        if ($count > 0) {
+            $warnings[] = lang(array(
+                'string' => 'Bookings already made with {var:1} that the new days off or special hours leave out: {var:2}. They still stand and the customers were told nothing: look at them in Bookings.',
+                'vars'   => array($member['person'], pg_format_number($count, 0)),
+            ));
+        }
+    }
+
+    return $warnings;
+}
+
+/**
  * The panel users who may be added as staff: every user of the panel (role
  * below 3) who is not one yet.
  *

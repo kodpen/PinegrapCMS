@@ -243,6 +243,11 @@ if ($booking_staff_remove > 0) {
     $booking_written = pg_booking_settings_remove_staff($booking_staff_remove) && $booking_written;
 }
 
+// A day off keeps new bookings away only: what is booked already is named.
+foreach (pg_booking_settings_time_off_warnings($booking_staff, $booking_written ? $booking_staff_rows : array(), $booking_now) as $booking_warning) {
+    $liveform->add_warning(h($booking_warning));
+}
+
 if (!$booking_written) {
     $liveform->add_warning(lang('Some services or staff members could not be saved. Open Bookings again to see what was kept.'));
 }
