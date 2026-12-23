@@ -216,6 +216,22 @@ function erp_quote_lines($quote)
 }
 
 /**
+ * A quote's lines as they go onto a new document: a product deleted since
+ * the quote was written is let go, and its line keeps its description,
+ * quantity and price (erp_quote_template_lines_known()).
+ *
+ * @param array $lines  From erp_quote_lines()
+ * @return array ['lines' => array, 'dropped' => int lines that lost their product]
+ */
+function erp_quote_lines_known($lines)
+{
+    $ids = array_filter(array_map('intval', array_column($lines, 'product_id')));
+    $known = $ids ? (array) db_values("SELECT id FROM products WHERE id IN (" . implode(', ', array_unique($ids)) . ")") : array();
+
+    return erp_quote_template_lines_known($lines, $known);
+}
+
+/**
  * What a stored quote line shows: its discount, its VAT rate and VAT, and its
  * total after the discount with the VAT added. The amounts were rounded when
  * the quote was saved, so the line totals add up to subtotal - discount + VAT,
@@ -597,7 +613,7 @@ function erp_quote_invoice_data($quote, $user_id)
     $data['due_date'] = '';
     $data['series'] = defined('ERP_DEFAULT_SERIES') ? ERP_DEFAULT_SERIES : 'PGF';
     $data['created_by'] = (int) $user_id;
-    $data['lines'] = erp_quote_lines($quote);
+    $data['lines'] = erp_quote_lines_known(erp_quote_lines($quote))['lines'];
     $data['quote_id'] = (int) $quote['id'];
 
     if (strtoupper((string) $quote['currency']) !== $base) {
