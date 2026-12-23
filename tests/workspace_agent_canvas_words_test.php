@@ -317,3 +317,29 @@ function test_workspace_canvas_words_routes_and_tools()
 
 	pg_assert_same(array('words', 'split', 'one'), $draw['layers']['enum'] ?? null, 'the assistants\' tool');
 }
+
+function test_workspace_canvas_words_split_blend()
+{
+    $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><style>.m{mix-blend-mode:screen}</style>'
+        . '<rect id="a" width="50" height="50" fill="#f00" style="opacity:.5; mix-blend-mode: Multiply"/>'
+        . '<circle id="b" class="m" cx="50" cy="50" r="20" fill="#0f0"/>'
+        . '<circle id="c" class="m" cx="50" cy="50" r="20" fill="#0f0" style="mix-blend-mode:overlay"/>'
+        . '<rect id="d" width="20" height="20" fill="#00f" style="mix-blend-mode:darken"/>'
+        . '<rect id="e" width="20" height="20" fill="#00f" style="mix-blend-mode:normal"/>'
+        . '<rect id="f" width="20" height="20" fill="#00f" transform="skewX(20)" style="mix-blend-mode:soft-light"/>'
+        . '<rect id="g" width="20" height="20" fill="#00f" mix-blend-mode="multiply"/></svg>';
+    $split = ws_canvas_split_svg($svg);
+    $blends = array();
+
+    foreach ($split['layers'] as $layer) {
+        $blends[$layer['name']] = $layer['blend'] ?? '';
+    }
+
+    // An attribute of that name does nothing in a browser.
+    pg_assert_same(array('a' => 'multiply', 'b' => 'screen', 'c' => 'overlay', 'd' => '', 'e' => '', 'f' => 'soft-light', 'g' => ''), $blends);
+
+    pg_assert_false(stripos($split['layers'][0]['markup'], 'blend'), 'the layer blends, not its markup');
+    pg_assert_contains('opacity', $split['layers'][0]['markup']);
+    pg_assert_contains('mix-blend-mode: normal', $split['layers'][1]['markup'], 'the rule is set aside');
+    pg_assert_contains('darken', $split['layers'][3]['markup'], 'a mode no layer has stays in the markup');
+}

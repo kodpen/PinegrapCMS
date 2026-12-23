@@ -15,6 +15,7 @@ description: An agent's SVG with layers "words" (canvas_split_words.php): the ar
 - "Lies over" is measured with turned boxes, a stroke and a filter's reach included; an outline without a fill (rect, line, points) covers with its lines only. Texts count a quarter wider than estimated.
 - Every art layer is an imported layer as large as the board, with the definitions it uses and ids of its own, so each is drawn alone and Break apart works on it.
 - An element with a `mix-blend-mode` drawn after a cut would lose what it blends with: it becomes a layer of its own with the layer's `blend` (multiply, screen, overlay, soft-light). Up to another mode nothing is cut.
+- `split` gives a top-level element's blend of those four to its layer too (`ws_canvas_words_blend()`), from its style or a style rule; browsers ignore an attribute of that name.
 - A group with an opacity, filter, mask, clip or blend is never cut: a text covered inside one stays.
 
 ## What stays in the drawing, and how is it told?

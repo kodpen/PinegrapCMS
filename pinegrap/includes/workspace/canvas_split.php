@@ -870,6 +870,12 @@ function ws_canvas_split_layers($svg, $taken = array(), $parts = null)
     $out = new DOMDocument('1.0', 'UTF-8');
     $defs = array();
     $layers = array();
+    $rules = null;
+
+    if (stripos((string) $svg, 'mix-blend-mode') !== false) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split_words.php');
+        $rules = ws_canvas_words_rules($root);
+    }
 
     foreach ($root->childNodes as $child) {
         if (!($child instanceof DOMElement) || in_array($child->localName, array('title', 'desc', 'metadata'), true)) {
@@ -949,6 +955,13 @@ function ws_canvas_split_layers($svg, $taken = array(), $parts = null)
 
         $b = ws_canvas_split_bbox($child, $by_id);
         $node = $out->importNode($child, true);
+        $blend = ($rules !== null) ? ws_canvas_words_blend($child, $rules) : null;
+
+        // Inside its own layer the element has nothing under it to blend
+        // with: the layer does it.
+        if ($blend) {
+            ws_canvas_words_unblend($node, $blend['rule']);
+        }
 
         foreach (ws_canvas_svg_inherited() as $attribute) {
             if ($root->hasAttribute($attribute) && !$node->hasAttribute($attribute)) {
@@ -988,6 +1001,10 @@ function ws_canvas_split_layers($svg, $taken = array(), $parts = null)
 
         foreach ($box as $key => $value) {
             $layer[$key] = is_bool($value) ? $value : ws_canvas_split_round($value);
+        }
+
+        if ($blend) {
+            $layer['blend'] = $blend['mode'];
         }
 
         if (!$editable) {

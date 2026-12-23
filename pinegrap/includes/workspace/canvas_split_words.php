@@ -149,6 +149,79 @@ function ws_canvas_words_declarations($text)
 }
 
 /**
+ * The blends a layer has of its own. Pure.
+ *
+ * @return string[]
+ */
+function ws_canvas_words_modes()
+{
+    return array('multiply', 'screen', 'overlay', 'soft-light');
+}
+
+/**
+ * Takes the blend a layer now carries out of its element.
+ *
+ * @param DOMElement $node
+ * @param bool       $rule a style rule may set it too: it is overruled
+ */
+function ws_canvas_words_unblend($node, $rule)
+{
+    $style = trim(preg_replace('/(?:^|;)\s*mix-blend-mode\s*:[^;]*/i', '', $node->getAttribute('style')), "; \t\n");
+
+    if ($rule) {
+        $style .= (($style !== '') ? '; ' : '') . 'mix-blend-mode: normal';
+    }
+
+    if ($style !== '') {
+        $node->setAttribute('style', $style);
+    } else {
+        $node->removeAttribute('style');
+    }
+}
+
+/**
+ * The blend of one element, from its style and the style rules that meet
+ * it, as the browser ranks them; an attribute of that name does nothing
+ * there. Null when a layer has no such blend.
+ *
+ * @param DOMElement $node
+ * @param array      $rules ws_canvas_words_rules()
+ * @return array|null mode, rule (a style rule sets one too)
+ */
+function ws_canvas_words_blend($node, $rules)
+{
+    $mode = '';
+    $best = -1;
+    $by_rule = false;
+
+    foreach ($rules as $rule) {
+        $v = $rule['set']['mix-blend-mode'] ?? null;
+
+        if (!$v || !ws_canvas_words_meets($node, $rule['parts'], count($rule['parts']) - 1)) {
+            continue;
+        }
+
+        $by_rule = true;
+        $rank = ($v[1] ? 1e12 : 0) + $rule['rank'];
+
+        if ($rank >= $best) {
+            $mode = $v[0];
+            $best = $rank;
+        }
+    }
+
+    $v = ws_canvas_words_declarations($node->getAttribute('style'))['mix-blend-mode'] ?? null;
+
+    if ($v && (($v[1] ? 2e12 : 1e11) >= $best)) {
+        $mode = $v[0];
+    }
+
+    $mode = strtolower(trim($mode));
+
+    return in_array($mode, ws_canvas_words_modes(), true) ? array('mode' => $mode, 'rule' => $by_rule) : null;
+}
+
+/**
  * Does an element meet a selector's compounds up to $at?
  *
  * @param DOMNode|null $node
@@ -1455,7 +1528,7 @@ function ws_canvas_words_steps($list, $places, $ends)
 function ws_canvas_words_plan($list)
 {
     $count = count($list);
-    $modes = array('multiply', 'screen', 'overlay', 'soft-light');
+    $modes = ws_canvas_words_modes();
     $ends = array();
     $groups = array();
     $lock = -1;
@@ -1612,9 +1685,7 @@ function ws_canvas_words_piece($markup, $list, $step, $whole, $names)
     }
 
     if (($step['blend'] !== '') && isset($list[$step['art'][0]])) {
-        $node = $nodes[$list[$step['art'][0]]['node']];
-        $style = trim(preg_replace('/(?:^|;)\s*mix-blend-mode\s*:[^;]*/i', '', $node->getAttribute('style')), "; \t\n");
-        $node->setAttribute('style', ($style !== '' ? $style . '; ' : '') . 'mix-blend-mode: normal');
+        ws_canvas_words_unblend($nodes[$list[$step['art'][0]]['node']], true);
     }
 
     if (!$whole) {
