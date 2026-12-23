@@ -19,7 +19,8 @@ description: ERP receipt cancel, settlement removal/late allocation, FX reversal
 - Remove a settlement: `erp_settlement_remove()` → `erp_unsettle()`.
 - Late settlement: `erp_settlement_allocate()` (same checks as at receipt time, `amount_base` at the receipt's rate).
 - FIFO is only a suggestion (`erp_settlement_suggest()`); the write happens on the user's save.
-- A foreign-currency invoice leaving `paid` calls `erp_fx_reverse_difference()`; `erp_fx_post_difference()` does not count a reversed original.
+- A foreign-currency invoice leaving `paid` calls `erp_fx_reverse_difference()`; `erp_fx_post_difference()` does not count a reversed original. One that loses an allocation and stays paid, because its returns cover it, calls `erp_fx_refresh_difference()`: reversed and posted again for what is left. Before #18843 the difference of the money taken back stayed on the account.
+- `erp_txn_reopened_ids()` names the invoices a cancel, a cheque's bounce or the API's rehearsal reopens: only those that ask for money again.
 - An invoice that is no longer `paid` (or a cancelled/draft one left with no settlement) gets its `payment_date` reset, except internet sales, so the next closing receipt dates it again: a cancelled closing receipt left its date on the document, the API and the e-document (bug #6805, `erp_invoice_payment_date_next()`).
 
 Related: docs/memory/erp/erp-invoice-settlement.md
