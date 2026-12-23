@@ -1250,14 +1250,20 @@ function pg_design_theme_save_file($kind, $name, $css, $user_id)
     if (check_name_availability(array('name' => $file_name)) == false) {
         return lang(array('string' => 'The Theme ({var:1}) already exists.', 'vars' => $file_name));
     }
+    // Asked before the file is written: a query that fails ends the request
+    // and would leave the file behind.
+    $folder_id = (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
     if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . $file_name, $css)) {
         return lang(array('string' => '{var:1} could not be written to disk.', 'vars' => $file_name));
     }
-    $folder_id = (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
-    db("INSERT INTO files (name, folder, description, type, size, user, design, theme, timestamp)
-        VALUES ('" . e($file_name) . "', '$folder_id', '', 'css', '" . (int)strlen($css) . "', '" . (int)$user_id . "', '1', '0', UNIX_TIMESTAMP())");
-    $id = (int)mysqli_insert_id(db::$con);
-    if ($id <= 0) return lang('The theme could not be saved.');
+    $id = pg_file_record_new(FILE_DIRECTORY_PATH . '/' . $file_name, $file_name, 'css', array(
+        'folder'      => $folder_id,
+        'description' => '',
+        'size'        => strlen($css),
+        'user'        => (int)$user_id,
+        'design'      => '1',
+        'theme'       => '0'));
+    if (!$id) return lang('The theme could not be saved.');
     return array('id' => $id, 'name' => $name, 'file' => $file_name,
                  'url' => (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . $file_name . '?v=' . time());
 }

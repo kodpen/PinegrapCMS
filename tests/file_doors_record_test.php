@@ -51,6 +51,17 @@ function test_file_doors_write_the_record_through_the_helper()
 	}
 }
 
+// The same module's variables file is used with or without its row, so the
+// module keeps one INSERT of its own.
+function test_file_doors_saved_look_or_palette()
+{
+	$source = pg_test_function_source('pg_design_theme_save_file');
+
+	pg_assert_contains('$id = pg_file_record_new(', $source);
+	pg_assert_contains('if (!$id) return', $source, 'and its refusal is read');
+	pg_assert_false(strpos($source, 'INSERT INTO files'), 'no record written past the helper');
+}
+
 // What the helper answers is read: a 0 never becomes a file's id.
 function test_file_doors_read_the_refusal()
 {
