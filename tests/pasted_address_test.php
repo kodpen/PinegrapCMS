@@ -93,3 +93,11 @@ function test_pasted_address_booking_details()
 	pg_assert_same('ada@example.com', $clean['values']['email']);
 	pg_assert_same('+90 532 111-22-33', $clean['values']['phone']);
 }
+
+function test_pasted_address_ad_conversion_keeps_the_country_code()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/ad_conversions.php');
+
+	pg_assert_same('4915112345678', pg_ad_conversion_phone_digits("\xE2\x80\xAA+49 151 12345678\xE2\x80\xAC", 'TR'), 'a pasted + is still seen');
+	pg_assert_same('905320000001', pg_ad_conversion_phone_digits('0532 000 00 01', 'TR'));
+}
