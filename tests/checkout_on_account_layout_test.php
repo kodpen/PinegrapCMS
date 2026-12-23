@@ -144,3 +144,44 @@ function test_coal_the_shopper_is_found_in_every_language()
 	pg_assert_true(strpos($source, "pg_own_recipient_is(\$recipient['ship_to_name'])") !== false);
 	pg_assert_false(strpos($source, "\$recipient['ship_to_name'] == lang('myself')"), 'no word list of its own');
 }
+
+// The conditions under a comment of a page's source, each evaluated with every
+// other payment method and gift cards off.
+function _test_coal_conditions($file, $comment, $account)
+{
+	$source = _test_coal_source($file);
+	$results = array();
+	$at = 0;
+
+	while (($at = strpos($source, $comment, $at)) !== false) {
+		$start = strpos($source, 'if (', $at) + 2;
+		preg_match('/\n *\) \{/', $source, $end, PREG_OFFSET_CAPTURE, $start);
+		$condition = preg_replace('/\bECOMMERCE_[A-Z_]+/', 'false', substr($source, $start, $end[0][1] - $start) . ')');
+		$at = $end[0][1];
+
+		$nonrecurring_transaction = true;
+		$recurring_transaction = false;
+		$total = $grand_total = 1000;
+		$payment_driver_methods = array();
+		$offline_payment_allowed = $offline_payment_always_allowed = $order_offline_payment_allowed = '0';
+		$on_account = $on_account_option = $account;
+		$condition = str_replace('pg_payment_checkout_driver_methods($recurring_transaction == TRUE)', 'array()', $condition);
+
+		$results[] = eval('return ' . $condition . ';');
+	}
+
+	return $results;
+}
+
+function test_coal_the_account_alone_is_a_payment_method()
+{
+	$opens = 'if a non-recurring or recurring transaction is required and at least one payment method will be outputted';
+	$refuses = 'if the total is greater than 0 and there is not an active payment method, then prepare error';
+
+	foreach (array('get_express_order.php', 'get_order_preview.php') as $file) {
+		pg_assert_same(array(true, true), _test_coal_conditions($file, $opens, _test_coal_option()), $file . ': the section opens');
+		pg_assert_same(array(false, false), _test_coal_conditions($file, $refuses, _test_coal_option()), $file . ': no "no payment method" error');
+		pg_assert_same(array(false, false), _test_coal_conditions($file, $opens, null), $file . ': nothing to pay with');
+		pg_assert_same(array(true, true), _test_coal_conditions($file, $refuses, null), $file . ': the error stays without an account');
+	}
+}

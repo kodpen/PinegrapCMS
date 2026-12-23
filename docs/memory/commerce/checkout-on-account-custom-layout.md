@@ -10,6 +10,11 @@ module: checkout_on_account
 - It then counts in `number_of_payment_methods`, last in the list. A card that is the only other method stays chosen beforehand, as with the system layout; a customer sent back after choosing the account finds the account chosen.
 - Symptom fixed: a shop with the starter site's checkout turned the setting on and its customers were offered the card only.
 
+## May the account be the only way to pay?
+- Yes, in the system layout and in a custom one that prints it: it opens the payment section by itself, with the card, PayPal, offline payment and gift cards off (#18785). An older layout file still says there is no payment method.
+- The order preview widget offers it only beside another method (`pg_op_offer_on_account()`).
+- Neither layout offers it with a recurring line; the system layout used to, and the submit refused it.
+
 ## What about a site's own older layout file?
 - An update never changes it. A file that does not name `$on_account` works as before: the choice is not counted, so a single card stays the one method with its heading and no radio.
 - To offer it, the owner adds this after the `$offline_payment` block, inside `if ($payment)`, in Edit Layout of the express order page and of the order preview page:
