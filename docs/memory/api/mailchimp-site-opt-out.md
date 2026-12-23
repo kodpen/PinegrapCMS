@@ -6,7 +6,7 @@ module: mailchimp_opt_out
 
 ## What does the step do?
 - `mailchimp_sync_opt_outs()` (`mailchimp.php`) runs in `mailchimp_sync()` after the products and orders, under the same running claim (`api/mailchimp-sync-running-claim.md`), and also when they failed: a refused order never holds back an unsubscribe.
-- Addresses: `pg_mailchimp_opt_out_query()`, some contact with the address opted out and none opted in (the reading of `pg_email_campaign_address_refused()`), lower-cased once each (`pg_mailchimp_opt_out_addresses()`).
+- Addresses: `pg_mailchimp_opt_out_query()`, some contact with the address refused and none is opted in; an address with only contacts nobody asked (`contacts.opt_in_unasked`) is not sent, though a campaign leaves it out too. One sent before stays unsubscribed in the audience. Lower-cased once each (`pg_mailchimp_opt_out_addresses()`).
 - Per address: `GET /lists/<list>/members/<md5 of the lower-cased address>?fields=status` (quiet), then `PATCH` the member with `status: unsubscribed` only when it is subscribed, pending or transactional (`pg_mailchimp_opt_out_should_patch()`). Never a PUT, so no member is added; a 404 is no error.
 - Unsubscribed, cleaned and archived members are left as they are. An opt-in on the site never sets a member back to subscribed.
 

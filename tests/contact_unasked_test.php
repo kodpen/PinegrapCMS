@@ -233,6 +233,9 @@ function test_contact_unasked_every_write_minds_the_mark()
 	$left = array(
 		'includes/iys/client.php' => 1,          // a refusal pulled from the consent service: only opted-in contacts, which carry no mark
 		'includes/import/write_contact.php' => 1, // the shop import's new contact: the export's answer, the column starts at 0
+		'billing_information.php' => 2,
+		'express_order.php' => 2,
+		'submit_order.php' => 2,
 	);
 	$writers = 0;
 

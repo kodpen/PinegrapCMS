@@ -9,10 +9,10 @@ module: email_address_moved
 - `pg_email_given($old, $new)`: another address, or one written into an empty box; letter case and spaces are no change.
 
 ## Does an unsubscribe hold for the new address?
-- Yes. `pg_email_keep_opt_out()`: when any contact of the new address is opted out, all of them become so. Campaigns go to an address while one of its contacts is opted in.
+- Yes. `pg_email_keep_opt_out()`: when any contact of the new address refused ([[new-contact-keeps-opt-out]]), all go off. Campaigns go to an address while one of its contacts is opted in.
 - Before, Edit Contact and the Contacts list gave the address the moved contact's own status: a contact moved to an address that had unsubscribed switched its e-mails on again.
 - A contact changed or made in the Workspace (`ws_change_contact_address_kept()`), one made by `POST /customers` without `opt_in` and the affiliate sign-up form keep it as well (#18333, #18334).
-- A new contact's own yes goes to the whole address, as on a change.
+- A new contact's own yes goes to the whole address.
 - A switch turned in the same save is an answer: Edit Contact gives it to the whole address, and a member's own yes on E-mail Preferences stands (`pg_email_opt_in_answered()`). A box that only stood ticked is no yes; `consent_log` gets none.
 
 ## What does the unsubscribe button of an old mail do?
