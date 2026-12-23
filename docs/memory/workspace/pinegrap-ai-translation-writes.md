@@ -6,7 +6,7 @@ description: PP4f writes: change kinds glossary_term, translation_update and gro
 ## What do they add?
 - Three kinds of `ws_change_types()`, from `ws_ai_cm_kinds()` in `includes/workspace/ai_content_more_kinds.php` (PR #17623), joined through `ws_ai_content_kinds()`.
 - `glossary_term` (create, update, delete): language (a target code, or "all" for a term kept in every language, stored as ''), term, translation, keep, case_sensitive, note. The two translation kinds are there only where `pg_tr_ready()`.
-- `translation_update` (create): language, with page_id (one page) or group (catalog, services, shipping, lists, forms, pictures, ui), neither for the whole site. Starts "Translate pending".
+- `translation_update` (create): language, with page_id (one page) or group (catalog, services, events, shipping, lists, forms, pictures, ui), neither for the whole site. Starts "Translate pending".
 - `group_members` (update, the id is the contact group's): `add` and `remove` contact ids, `opt_in` with `add` alone. A group filled by rules is refused.
 
 ## Who may propose and apply them?

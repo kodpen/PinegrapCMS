@@ -214,6 +214,33 @@ function test_image_editor_openverse_credit()
 	pg_assert_same(null, $r['bare']);
 }
 
+// A free photo of another source is credited by the names it came with, as
+// ws_canvas_photo_credit_line() writes it.
+function test_image_editor_openverse_named_credit()
+{
+	$r = image_editor_openverse_node(
+		'var p = { source: "pixabay", title: "Cup", creator: "Ada", creatorUrl: "https://a.test/ada", license: "pixabay", licenseUrl: "https://a.test/l", page: "https://a.test/1", sourceName: "Pixabay", licenseName: "Pixabay Content License" };'
+		. 'var read = function (over) { return M.openverseCredit({ type: "image", credit: Object.assign({}, p, over) }); };'
+		. 'console.log(JSON.stringify({ named: read({}), by: read({ source: "openverse", license: "by", sourceName: "Openverse", licenseName: "CC BY 4.0" }),'
+		. ' own: read({ source: "openverse", license: "cc0" }), nameless: read({ licenseName: "" }), odd: read({ sourceName: { a: 1 } }), unsplash: read({ source: "unsplash" }), bad: read({ page: "javascript:x" }) }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($r['error']), (string) ($r['error'] ?? ''));
+	pg_assert_same(array('source' => 'pixabay', 'title' => 'Cup', 'creator' => 'Ada', 'creatorUrl' => 'https://a.test/ada', 'license' => 'pixabay', 'licenseUrl' => 'https://a.test/l',
+		'page' => 'https://a.test/1', 'sourceName' => 'Pixabay', 'licenseName' => 'Pixabay Content License'), $r['named']);
+	pg_assert_same(array('openverse', 'by', 'CC BY 4.0'), array($r['by']['source'], $r['by']['license'], $r['by']['licenseName']));
+	pg_assert_same(false, isset($r['own']['sourceName']), 'the words the panel has stay');
+	pg_assert_same(array(null, null, null, ''), array($r['nameless'], $r['odd'], $r['unsplash'], $r['bad']['page']));
+
+	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_openverse.js');
+	pg_assert_contains("t('photoCredit')", $part);
+	pg_assert_contains("'photoCredit'         => lang('Photo by {var:1} on {var:2}')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php'));
+}
+
 // The part is listed, labelled and bundled after Unsplash's; the panel's
 // built-in content policy lets the browser ask Openverse.
 function test_image_editor_openverse_part()
