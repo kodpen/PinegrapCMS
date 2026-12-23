@@ -1898,6 +1898,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 			
             $item_label =lang(array('string'=>'Item{suffix:1}','suffix'=>$plural_suffix ));
 
+            // A cart in a market keeps its amounts in the market's currency: the
+            // subtotal is printed as it is, never converted a second time.
+            $cart_region_display = pg_order_display_begin((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
             // prepare cart region content
             $cart_region_content =
                 '<div class="software_cart_region full">
@@ -1907,6 +1911,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         <span class="cart-subtotal-prices">' . prepare_price_for_output(get_order_subtotal(), FALSE, $discounted_price = '', 'html') . '</span>
                     ' . $output_link_end . '
                 </div>';
+
+            pg_order_display_end($cart_region_display);
 
         // Otherwise output empty cart region div with class so it can be styled by designers.
         } else {
