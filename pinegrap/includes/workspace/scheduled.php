@@ -964,8 +964,8 @@ function ws_scheduled_fill($text, $context)
     $row = $context['row'] ?? array();
     $names = function_exists('ws_recurrence_weekday_names') ? ws_recurrence_weekday_names() : array();
     $values = array(
-        '{{date}}'          => date('d.m.Y'),
-        '{{time}}'          => date('H:i'),
+        '{{date}}'          => pg_short_time_text(time(), 'date'),
+        '{{time}}'          => pg_short_time_text(time(), 'time'),
         '{{weekday}}'       => $names[(int) date('N')] ?? '',
         '{{name}}'          => (string) ($row['name'] ?? ''),
         '{{run}}'           => (string) ((int) ($row['run_count'] ?? 0) + 1),
@@ -2406,7 +2406,9 @@ function ws_scheduled_event_rule($row)
 // ─── Saying it in words ─────────────────────────────────────────────────
 
 /**
- * A moment as the screens write it: the date and the clock.
+ * A moment as the screens write it, in the site's date order and clock:
+ * "Tomorrow 16:05", "24.12 16:05". Only for a text drawn when it is read: a
+ * line that is kept takes pg_short_time_text().
  *
  * @param int $time
  * @return string
@@ -2420,7 +2422,7 @@ function ws_scheduled_moment($time)
     }
 
     $day = date('Y-m-d', $time);
-    $clock = date('H:i', $time);
+    $clock = pg_short_time_text($time, 'time');
 
     if ($day === date('Y-m-d')) {
         return lang('Today') . ' ' . $clock;
@@ -2434,7 +2436,18 @@ function ws_scheduled_moment($time)
         return lang('Yesterday') . ' ' . $clock;
     }
 
-    return date((date('Y', $time) === date('Y')) ? 'd.m' : 'd.m.Y', $time) . ' ' . $clock;
+    return pg_short_time_text($time, (date('Y', $time) === date('Y')) ? 'day_and_time' : 'date_and_time');
+}
+
+/**
+ * A clock a rule keeps as HH:MM, as the site writes a time. Pure.
+ *
+ * @param string $clock
+ * @return string
+ */
+function ws_scheduled_clock_text($clock)
+{
+    return pg_short_time_text(strtotime('2000-01-01 ' . $clock), 'time');
 }
 
 /**
@@ -2470,48 +2483,49 @@ function ws_scheduled_rule_text($viewer, $rule)
             $time = strtotime($rule['date'] . ' ' . $rule['time'] . ':00');
             $repeat = (string) ($rule['repeat'] ?? 'none');
             $every = max(1, (int) ($rule['every'] ?? 1));
-            $from = date('d.m.Y', $time);
+            $from = pg_short_time_text($time, 'date');
+            $clock = pg_short_time_text($time, 'time');
 
             if ($repeat === 'none') {
-                return lang(array('string' => 'On {var:1} at {var:2}', 'vars' => array($from, $rule['time'])));
+                return lang(array('string' => 'On {var:1} at {var:2}', 'vars' => array($from, $clock)));
             }
 
             switch ($repeat) {
                 case 'minutes':
-                    $text = lang(array('string' => 'Every {var:1} minutes, from {var:2} {var:3}', 'vars' => array($every, $from, $rule['time'])));
+                    $text = lang(array('string' => 'Every {var:1} minutes, from {var:2} {var:3}', 'vars' => array($every, $from, $clock)));
                     break;
 
                 case 'hourly':
                     $text = ($every > 1)
-                        ? lang(array('string' => 'Every {var:1} hours, from {var:2} {var:3}', 'vars' => array($every, $from, $rule['time'])))
-                        : lang(array('string' => 'Every hour, from {var:1} {var:2}', 'vars' => array($from, $rule['time'])));
+                        ? lang(array('string' => 'Every {var:1} hours, from {var:2} {var:3}', 'vars' => array($every, $from, $clock)))
+                        : lang(array('string' => 'Every hour, from {var:1} {var:2}', 'vars' => array($from, $clock)));
                     break;
 
                 case 'daily':
                     $text = ($every > 1)
-                        ? lang(array('string' => 'Every {var:1} days at {var:2}, from {var:3}', 'vars' => array($every, $rule['time'], $from)))
-                        : lang(array('string' => 'Every day at {var:1}, from {var:2}', 'vars' => array($rule['time'], $from)));
+                        ? lang(array('string' => 'Every {var:1} days at {var:2}, from {var:3}', 'vars' => array($every, $clock, $from)))
+                        : lang(array('string' => 'Every day at {var:1}, from {var:2}', 'vars' => array($clock, $from)));
                     break;
 
                 case 'workdays':
-                    $text = lang(array('string' => 'Every working day at {var:1}, from {var:2}', 'vars' => array($rule['time'], $from)));
+                    $text = lang(array('string' => 'Every working day at {var:1}, from {var:2}', 'vars' => array($clock, $from)));
                     break;
 
                 case 'weekly':
                     $days = !empty($rule['days']) ? ws_scheduled_days_text($rule['days']) : ws_scheduled_days_text(array((int) date('N', $time)));
                     $text = ($every > 1)
-                        ? lang(array('string' => 'Every {var:1} weeks on {var:2} at {var:3}, from {var:4}', 'vars' => array($every, $days, $rule['time'], $from)))
-                        : lang(array('string' => 'Every week on {var:1} at {var:2}, from {var:3}', 'vars' => array($days, $rule['time'], $from)));
+                        ? lang(array('string' => 'Every {var:1} weeks on {var:2} at {var:3}, from {var:4}', 'vars' => array($every, $days, $clock, $from)))
+                        : lang(array('string' => 'Every week on {var:1} at {var:2}, from {var:3}', 'vars' => array($days, $clock, $from)));
                     break;
 
                 case 'monthly':
                     $text = ($every > 1)
-                        ? lang(array('string' => 'Every {var:1} months on day {var:2} at {var:3}, from {var:4}', 'vars' => array($every, (int) date('j', $time), $rule['time'], $from)))
-                        : lang(array('string' => 'Every month on day {var:1} at {var:2}, from {var:3}', 'vars' => array((int) date('j', $time), $rule['time'], $from)));
+                        ? lang(array('string' => 'Every {var:1} months on day {var:2} at {var:3}, from {var:4}', 'vars' => array($every, (int) date('j', $time), $clock, $from)))
+                        : lang(array('string' => 'Every month on day {var:1} at {var:2}, from {var:3}', 'vars' => array((int) date('j', $time), $clock, $from)));
                     break;
 
                 case 'yearly':
-                    $text = lang(array('string' => 'Every year on {var:1} at {var:2}', 'vars' => array(date('d.m', $time), $rule['time'])));
+                    $text = lang(array('string' => 'Every year on {var:1} at {var:2}', 'vars' => array(pg_short_time_text($time, 'day'), $clock)));
                     break;
 
                 default:
@@ -2519,7 +2533,7 @@ function ws_scheduled_rule_text($viewer, $rule)
             }
 
             if ((string) ($rule['until'] ?? '') !== '') {
-                $text .= ' ' . lang(array('string' => 'until {var:1}', 'vars' => date('d.m.Y', strtotime($rule['until'] . ' 12:00:00'))));
+                $text .= ' ' . lang(array('string' => 'until {var:1}', 'vars' => pg_short_time_text(strtotime($rule['until'] . ' 12:00:00'), 'date')));
             }
 
             return $text;
@@ -2601,7 +2615,7 @@ function ws_scheduled_rule_text($viewer, $rule)
             return lang(array('string' => 'Only on {var:1}', 'vars' => ws_scheduled_days_text($rule['days'] ?? array())));
 
         case 'hours':
-            return lang(array('string' => 'Only between {var:1} and {var:2}', 'vars' => array($rule['from'], $rule['to'])));
+            return lang(array('string' => 'Only between {var:1} and {var:2}', 'vars' => array(ws_scheduled_clock_text($rule['from']), ws_scheduled_clock_text($rule['to']))));
 
         case 'metric':
             $operators = ws_scheduled_operators();
@@ -3950,6 +3964,7 @@ function ws_scheduled_settle($id)
     }
 
     $left = ws_scheduled_left_behind($run, $row);
+    $message = (string) ($row['kind'] ?? 'action') === 'message';
 
     if ($left === 'aside') {
         ws_scheduled_queue_stopped($row, $run);
@@ -3959,7 +3974,14 @@ function ws_scheduled_settle($id)
         return null;
     }
 
-    if ($left === 'stopped') {
+    // A message can be looked for: found in its channel, it was posted.
+    $posted = ($message && ($left === 'stopped')) ? ws_scheduled_message_found($row, $run) : 0;
+
+    if ($posted > 0) {
+        $status = 'done';
+        $steps = array(array('step' => 'action', 'ok' => true, 'text' => ''));
+        ws_scheduled_run_end($run['id'], $status, $steps, $posted, $now);
+    } elseif ($left === 'stopped') {
         $status = 'failed';
         $steps = ws_scheduled_stopped_steps();
         ws_scheduled_run_end($run['id'], $status, $steps, 0, $now);
@@ -3969,7 +3991,7 @@ function ws_scheduled_settle($id)
         $steps = is_array($steps) ? $steps : array();
     }
 
-    if ((string) ($row['kind'] ?? 'action') === 'message') {
+    if ($message) {
         $closed = ($status === 'failed') ? ws_scheduled_message_failed($row, ws_scheduled_run_summary(array('detail' => json_encode($steps))))
             : ws_scheduled_message_posted($row);
     } else {
@@ -4530,7 +4552,7 @@ function ws_scheduled_rules_hold($viewer, $rules, $row = array())
                 $now = time();
 
                 if (!ws_scheduled_hours_hold($rule['from'], $rule['to'], (int) date('G', $now) * 60 + (int) date('i', $now))) {
-                    return array('ok' => false, 'reason' => lang(array('string' => 'Outside its hours ({var:1} – {var:2}).', 'vars' => array($rule['from'], $rule['to']))));
+                    return array('ok' => false, 'reason' => lang(array('string' => 'Outside its hours ({var:1} – {var:2}).', 'vars' => array(ws_scheduled_clock_text($rule['from']), ws_scheduled_clock_text($rule['to'])))));
                 }
 
                 break;
@@ -5125,7 +5147,7 @@ function ws_scheduled_digest_html($reader, $tasks, $title, $intro, $with_people,
             . '<td ' . $cell . '><strong>' . h((string) $task['title']) . '</strong>' . ($channel ? '<br><span style="color:#6b7280">#' . h((string) $channel['name']) . '</span>' : '') . '</td>'
             . '<td ' . $cell . '>' . h((string) ($statuses[$task['status']] ?? $task['status'])) . '</td>'
             . '<td ' . $cell . '>' . h((string) ($priorities[$task['priority']] ?? $task['priority'])) . '</td>'
-            . '<td style="' . $style . ($late ? ';color:#b91c1c;font-weight:600' : '') . '">' . h(($due !== '') ? date('d.m.Y', strtotime($due . ' 12:00:00')) : '—') . '</td>'
+            . '<td style="' . $style . ($late ? ';color:#b91c1c;font-weight:600' : '') . '">' . h(($due !== '') ? pg_short_time_text(strtotime($due . ' 12:00:00'), 'date') : '—') . '</td>'
             . ($with_people ? '<td ' . $cell . '>' . h($people) . '</td>' : '')
             . '</tr>';
     }
@@ -5147,7 +5169,7 @@ function ws_scheduled_digest_html($reader, $tasks, $title, $intro, $with_people,
         . (empty($tasks) ? '' : (($missed !== '') ? '<h3 style="font-size:16px;margin:16px 0 8px">' . h($with_people ? lang('Tasks') : lang('Your tasks')) . '</h3>' : '')
             . '<table style="border-collapse:collapse;width:100%;max-width:760px">' . $head . $rows . '</table>'
             . '<p style="margin:16px 0 0"><a href="' . h($base . 'workspace_tasks.php') . '">' . h(lang('Open My Tasks')) . '</a></p>')
-        . '<p style="margin:12px 0 0;color:#6b7280;font-size:12px">' . h(lang(array('string' => 'Sent by the Workspace of {var:1} on {var:2}.', 'vars' => array((string) HOSTNAME_SETTING, date('d.m.Y H:i'))))) . '</p>'
+        . '<p style="margin:12px 0 0;color:#6b7280;font-size:12px">' . h(lang(array('string' => 'Sent by the Workspace of {var:1} on {var:2}.', 'vars' => array((string) HOSTNAME_SETTING, pg_short_time_text(time()))))) . '</p>'
         . '</div>';
 }
 
@@ -5477,14 +5499,14 @@ function ws_scheduled_ssl_check($action)
     $data = array('days_left' => $left);
 
     if ($ends <= time()) {
-        return $fail(lang(array('string' => 'The certificate of {var:1} ran out on {var:2}', 'vars' => array($host, date('d.m.Y', $ends))))) + array('data' => $data);
+        return $fail(lang(array('string' => 'The certificate of {var:1} ran out on {var:2}', 'vars' => array($host, pg_short_time_text($ends, 'date'))))) + array('data' => $data);
     }
 
     if ($left < (int) $action['days']) {
-        return $fail(lang(array('string' => 'The certificate of {var:1} ends in {var:2} days ({var:3})', 'vars' => array($host, $left, date('d.m.Y', $ends))))) + array('data' => $data);
+        return $fail(lang(array('string' => 'The certificate of {var:1} ends in {var:2} days ({var:3})', 'vars' => array($host, $left, pg_short_time_text($ends, 'date'))))) + array('data' => $data);
     }
 
-    return array('ok' => true, 'text' => lang(array('string' => 'the certificate of {var:1} has {var:2} days left ({var:3})', 'vars' => array($host, $left, date('d.m.Y', $ends)))), 'message_id' => 0, 'data' => $data);
+    return array('ok' => true, 'text' => lang(array('string' => 'the certificate of {var:1} has {var:2} days left ({var:3})', 'vars' => array($host, $left, pg_short_time_text($ends, 'date')))), 'message_id' => 0, 'data' => $data);
 }
 
 /**
@@ -5518,7 +5540,8 @@ function ws_scheduled_summary($viewer, $row, $action, $context)
         $plain[] = '- ' . $label . ': ' . $value;
     }
 
-    $heading = '**' . $title . '** · ' . date('d.m.Y H:i');
+    $now = time();
+    $heading = '**' . $title . '** · ' . pg_short_time_text($now);
     $where = array();
     $message_id = 0;
     $channel = ((int) ($action['channel_id'] ?? 0) > 0) ? ws_channel((int) $action['channel_id']) : null;
@@ -5539,7 +5562,7 @@ function ws_scheduled_summary($viewer, $row, $action, $context)
     }
 
     if (!empty($action['to'])) {
-        if (ws_scheduled_mail((array) $action['to'], $title . ' · ' . date('d.m.Y'), $title . "\n" . date('d.m.Y H:i') . "\n\n" . implode("\n", $plain)) === 0) {
+        if (ws_scheduled_mail((array) $action['to'], $title . ' · ' . pg_short_time_text($now, 'date'), $title . "\n" . pg_short_time_text($now) . "\n\n" . implode("\n", $plain)) === 0) {
             return array('ok' => false, 'text' => lang(array('string' => 'The e-mail to {var:1} could not be sent.', 'vars' => implode(', ', (array) $action['to']))), 'message_id' => $message_id);
         }
 
@@ -5599,9 +5622,24 @@ function ws_scheduled_start($row, $action, $context)
         VALUES ('" . (int) $target['id'] . "', '" . $due . "', '" . (int) $row['id'] . "', '" . (int) ($context['run_id'] ?? 0) . "',
             '" . $depth . "', 'waiting', '" . time() . "', 0)");
 
-    return array('ok' => true, 'text' => ($delay > 0)
-        ? lang(array('string' => '{var:1} starts at {var:2}', 'vars' => array('“' . $target['name'] . '”', ws_scheduled_moment($due))))
-        : lang(array('string' => '{var:1} started', 'vars' => '“' . $target['name'] . '”')), 'message_id' => 0);
+    return array('ok' => true, 'text' => ws_scheduled_start_text($target['name'], $delay, $due), 'message_id' => 0);
+}
+
+/**
+ * What a run says of the action it started. The line is kept in the run and
+ * read on later days: a start that waits names its date, never Today or
+ * Tomorrow (ws_scheduled_moment()).
+ *
+ * @param string $name  the action started
+ * @param int    $delay minutes it waits, 0 for none
+ * @param int    $due   when it starts
+ * @return string
+ */
+function ws_scheduled_start_text($name, $delay, $due)
+{
+    return ((int) $delay > 0)
+        ? lang(array('string' => '{var:1} starts at {var:2}', 'vars' => array('“' . $name . '”', pg_short_time_text($due))))
+        : lang(array('string' => '{var:1} started', 'vars' => '“' . $name . '”'));
 }
 
 /**

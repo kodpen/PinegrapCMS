@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
 // if user has not yet completed form
 if (!$_POST) {
@@ -53,48 +54,52 @@ if (!$_POST) {
             exit;
         }
 
-        // Every contact with the address, as the preferences form does.
-        $audit_same_address = pg_audit_fetch_by('contacts', 'email_address', $one_click_address);
-        db(
-            "UPDATE contacts
-            SET opt_in = '0', timestamp = UNIX_TIMESTAMP()
-            WHERE email_address = '" . e($one_click_address) . "'");
-        pg_audit_site_record_many('update', 'contacts', $audit_same_address);
+        // A mail sent before the person changed the address carries the old
+        // one: the button then unsubscribes the address they have now.
+        foreach (pg_email_unsubscribe_addresses($one_click_address) as $one_click_target) {
+            // Every contact with the address, as the preferences form does.
+            $audit_same_address = pg_audit_fetch_by('contacts', 'email_address', $one_click_target);
+            db(
+                "UPDATE contacts
+                SET opt_in = '0', timestamp = UNIX_TIMESTAMP()
+                WHERE email_address = '" . e($one_click_target) . "'");
+            pg_audit_site_record_many('update', 'contacts', $audit_same_address);
 
-        // The person behind the address: the account that uses it and that
-        // account's contact, else the first contact with the address (as the
-        // signed preferences link picks it, with no account). The refusal is
-        // kept with them as well as with the address, so it is still found
-        // after the person saves a new address. contacts.user is not read: a
-        // form a signed-in visitor fills in for somebody else stores the
-        // visitor there.
-        $one_click_person = db_item(
-            "SELECT user_id, user_contact AS contact_id
-            FROM user
-            WHERE user_email = '" . e($one_click_address) . "'
-            ORDER BY user_id
-            LIMIT 1");
+            // The person behind the address: the account that uses it and that
+            // account's contact, else the first contact with the address (as the
+            // signed preferences link picks it, with no account). The refusal is
+            // kept with them as well as with the address, so it is still found
+            // after the person saves a new address. contacts.user is not read: a
+            // form a signed-in visitor fills in for somebody else stores the
+            // visitor there.
+            $one_click_person = db_item(
+                "SELECT user_id, user_contact AS contact_id
+                FROM user
+                WHERE user_email = '" . e($one_click_target) . "'
+                ORDER BY user_id
+                LIMIT 1");
 
-        if (!$one_click_person || ((int) $one_click_person['contact_id'] <= 0)) {
-            $one_click_person = array(
-                'user_id' => $one_click_person ? (int) $one_click_person['user_id'] : 0,
-                'contact_id' => (int) db_value(
-                    "SELECT id
-                    FROM contacts
-                    WHERE email_address = '" . e($one_click_address) . "'
-                    ORDER BY id
-                    LIMIT 1"));
+            if (!$one_click_person || ((int) $one_click_person['contact_id'] <= 0)) {
+                $one_click_person = array(
+                    'user_id' => $one_click_person ? (int) $one_click_person['user_id'] : 0,
+                    'contact_id' => (int) db_value(
+                        "SELECT id
+                        FROM contacts
+                        WHERE email_address = '" . e($one_click_target) . "'
+                        ORDER BY id
+                        LIMIT 1"));
+            }
+
+            // The refusal goes to the consent log once: a client that repeats the
+            // POST finds it already recorded for the person and adds nothing.
+            pg_consent_log_answers(
+                array(
+                    'email' => $one_click_target,
+                    'user_id' => (int) $one_click_person['user_id'],
+                    'contact_id' => (int) $one_click_person['contact_id']),
+                array('email:marketing' => false),
+                'unsubscribe');
         }
-
-        // The refusal goes to the consent log once: a client that repeats the
-        // POST finds it already recorded for the person and adds nothing.
-        pg_consent_log_answers(
-            array(
-                'email' => $one_click_address,
-                'user_id' => (int) $one_click_person['user_id'],
-                'contact_id' => (int) $one_click_person['contact_id']),
-            array('email:marketing' => false),
-            'unsubscribe');
 
         log_activity(pg_log_lang(array('string' => '{var:1} unsubscribed with one click.', 'vars' => array($one_click_address))), 'UNKNOWN');
 
@@ -287,6 +292,8 @@ if (!$_POST) {
             $sql_update_username_values,
             array((string) $contact_id, (string) $user_id))) or output_error('Query failed.');
         
+        pg_email_move_bookings((int) $user_id, $current_email_address, $liveform->get_field_value('email_address'));
+
         // if username was changed
         if ($sql_update_username) {
             // The remember-me token is keyed by user id, not username, so an
@@ -433,6 +440,8 @@ if (!$_POST) {
     // The opt-in column is written only when the form drew its control; its
     // value goes beside the clause. $sql_update_user holds an integer only.
     $opt_in_posted = pg_sw_posted_control($pg_controls, 'opt_in');
+    $opt_in_saved = $opt_in_posted ? (($liveform->get_field_value('opt_in') === '1') ? '1' : '0') : null;
+    $stored_opt_in = (int) db_value("SELECT opt_in FROM contacts WHERE id = '" . (int) $contact_id . "'");
 
     // loop through all contacts in order to update them
     foreach ($contacts as $contact) {
@@ -509,6 +518,24 @@ if (!$_POST) {
         }
     }
     
+    if ($user_id > 0) {
+        pg_email_move_waiting_mail($current_email_address, $liveform->get_field_value('email_address'));
+    }
+
+    // A member who moves to an address that other contacts have: an opt-out
+    // on either side holds for the address, unless the member switched the
+    // opt-in on just now. A box that only stood ticked was about the old
+    // address.
+    $address_opted_out = false;
+
+    if (
+        ($user_id > 0)
+        && pg_email_given($current_email_address, $liveform->get_field_value('email_address'))
+        && !(($opt_in_saved === '1') && pg_email_opt_in_answered($stored_opt_in, $opt_in_saved))
+    ) {
+        $address_opted_out = pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('email_address'), true);
+    }
+
     // The answers of this post for the consent log, under the same guards as
     // the writes above: the opt-in and the lists the screen drew. When the
     // opt-in is unticked the lists are left out: the legacy screen hides their
@@ -517,7 +544,8 @@ if (!$_POST) {
     // the open lists were on it.
     $consent_answers = array();
 
-    if (pg_sw_posted_control($pg_controls, 'opt_in')) {
+    // A box that stood ticked for an address that stays opted out is no yes.
+    if (pg_sw_posted_control($pg_controls, 'opt_in') && !($address_opted_out && ($opt_in_saved === '1'))) {
         $consent_answers['email:marketing'] = ($liveform->get_field_value('opt_in') === '1');
     }
 

@@ -486,6 +486,13 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
             email($properties);
         }
 
+        // A database restarted while the mail server answered would leave the
+        // recipient unmarked, and the next batch or the job would mail them
+        // again.
+        if (function_exists('pg_db_guard_wait_back')) {
+            pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+        }
+
         // mark e-mail recipient as complete and set reference code, and
         // release the claim
         $query = 

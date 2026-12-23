@@ -22,6 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/advanced_filters.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_tab.php');
 
 /**
  * Who may read the list: the same right the screen asks for
@@ -55,6 +56,61 @@ function pg_order_page_list_state($state)
     }
 
     return $kept;
+}
+
+/**
+ * Whether a request reads the orders of a page already on screen rather than
+ * opening the list: the three exports and the summary.
+ *
+ * @param array $request $_REQUEST
+ * @return bool
+ */
+function pg_order_page_list_reads_tab(array $request)
+{
+    return in_array($request['submit_data'] ?? '', array('Export Orders (single file)', 'Export Orders (multiple files)'), true)
+        || (($request['excel'] ?? '') === '1')
+        || (($request['summary'] ?? '') === '1');
+}
+
+/**
+ * The filters a request works with. Every tab of a browser shares one
+ * session, so a page names its own filters (list_tab): the screen goes on
+ * from those with the filters just sent, or from the ones kept last when the
+ * page names none that are known. An export or the summary takes its page's
+ * filters exactly as they were, the period included.
+ *
+ * @param array $kept    the filters kept last in the session
+ * @param array $request $_REQUEST
+ * @return array|null null: an export or the summary of a page whose filters
+ *                    are no longer known
+ */
+function pg_order_page_list_opening_state(array $kept, array $request)
+{
+    $state = pg_list_tab_state('view_orders', $request['list_tab'] ?? '');
+
+    if (pg_order_page_list_reads_tab($request)) {
+        return $state;
+    }
+
+    if ($state === null) {
+        $state = $kept;
+    }
+
+    // The shipping report opens this screen with a fresh view.
+    if (($request['reset'] ?? '') === 'true') {
+        $state = array();
+    }
+
+    unset($request['list_tab'], $request['reset'], $request['token'], $request['submit_data']);
+
+    foreach ($request as $name => $value) {
+        // Cookie arrays are part of $_REQUEST under some php.ini settings.
+        if (is_string($value)) {
+            $state[$name] = trim($value);
+        }
+    }
+
+    return $state;
 }
 
 /**

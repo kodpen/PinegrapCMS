@@ -18,7 +18,7 @@ module: calendar
 
 ## What read clean?
 - Visitors see only published events of the page's calendars; folder access is checked by `get_page.php` before the RSS and .ics answers; the RSS feed is served for a public page only.
-- Escaping: names, descriptions, locations and links on both event pages, in the RSS items and the .ics (`pg_booking_ics_escape()`).
+- Escaping: names, descriptions, locations and links on both event pages, in the RSS items and the .ics (`pg_ics_text()`).
 - Week ranges are padded (`pg_list_period_week()`), the widget's month and week ranges step days with `mktime()`/`strtotime()`, not seconds.
 - No PHP 7.1 incompatibility in the calendar modules and pages.
 

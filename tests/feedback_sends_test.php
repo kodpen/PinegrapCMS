@@ -164,6 +164,27 @@ function test_feedback_sends_reminder_and_period()
 	pg_assert_true(pg_feedback_periodic_due($last, 6, (int) (new DateTime('2026-11-20 10:00:00', new DateTimeZone('UTC')))->getTimestamp()), 'six months on');
 }
 
+// A round of the 31st is due on a short month's last day, not on the 3rd of
+// the month after it, and the day is the site's own.
+function test_feedback_sends_period_from_a_month_end()
+{
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Australia/Sydney');
+
+	$at = function ($time) {
+		return (int) strtotime($time);
+	};
+
+	pg_assert_false(pg_feedback_periodic_due($at('2027-01-31 09:05:00'), 1, $at('2027-02-28 09:04:00')), 'not yet');
+	pg_assert_true(pg_feedback_periodic_due($at('2027-01-31 09:05:00'), 1, $at('2027-02-28 09:05:00')), 'February is not skipped');
+	pg_assert_true(pg_feedback_periodic_due($at('2027-08-31 09:05:00'), 6, $at('2028-02-29 09:05:00')), 'six months, a leap year');
+	pg_assert_true(pg_feedback_periodic_due($at('2027-11-30 09:05:00'), 3, $at('2028-02-29 09:05:00')), 'three months');
+	pg_assert_false(pg_feedback_periodic_due($at('2027-03-01 09:05:00'), 1, $at('2027-03-31 12:00:00')), 'the 1st stays the 1st: 1 March 09:05 in Sydney is 28 February in UTC');
+	pg_assert_true(pg_feedback_periodic_due($at('2027-03-01 09:05:00'), 1, $at('2027-04-01 09:05:00')), 'the 1st of the next month');
+
+	date_default_timezone_set($zone);
+}
+
 function test_feedback_sends_mail_closed_event()
 {
 	$conversation = array('id' => 310, 'channel_id' => 22, 'message_id' => 90300, 'box_id' => 1, 'assignee_id' => 12, 'status' => 'waiting');

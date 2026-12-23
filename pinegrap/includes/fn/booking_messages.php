@@ -35,6 +35,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ics_text.php');
+
 /**
  * The campaign profile actions of the bookings, in the order the form lists
  * them.
@@ -335,51 +337,6 @@ function pg_booking_message_meeting_url($row)
 }
 
 /**
- * One text line of an .ics file escaped as RFC 5545 asks: backslash,
- * semicolon, comma and line breaks (pure).
- *
- * @param string $text
- * @return string
- */
-function pg_booking_ics_escape($text)
-{
-    $text = str_replace(array("\r\n", "\r"), "\n", (string) $text);
-
-    return str_replace(array('\\', ';', ',', "\n"), array('\\\\', '\\;', '\\,', '\\n'), $text);
-}
-
-/**
- * A content line folded at 75 octets, never inside a UTF-8 character; the
- * next part starts with a space (pure).
- *
- * @param string $line
- * @return string lines joined with CRLF, without the last CRLF
- */
-function pg_booking_ics_fold($line)
-{
-    $line = (string) $line;
-    $parts = array();
-    $limit = 75;
-
-    while (strlen($line) > $limit) {
-        $cut = $limit;
-
-        // Step back to the first byte of a character.
-        while (($cut > 0) && ((ord($line[$cut]) & 0xC0) === 0x80)) {
-            $cut--;
-        }
-
-        $parts[] = substr($line, 0, $cut);
-        $line = substr($line, $cut);
-        $limit = 74;
-    }
-
-    $parts[] = $line;
-
-    return implode("\r\n ", $parts);
-}
-
-/**
  * A host as a UID writes it: lower case, only what a host name is made of,
  * localhost for none (pure).
  *
@@ -582,11 +539,11 @@ function pg_booking_ics($booking, $context, $now)
         'DTEND:' . $utc($booking['end_at']),
         'SEQUENCE:' . max(0, (int) ($booking['updated_at'] ?? 0) - (int) ($booking['created_at'] ?? 0)),
         'STATUS:' . (isset($states[$status]) ? $states[$status] : 'CONFIRMED'),
-        'SUMMARY:' . pg_booking_ics_escape($summary),
+        'SUMMARY:' . pg_ics_text($summary),
     );
 
     if (($place !== '') || ($meeting !== '')) {
-        $lines[] = 'LOCATION:' . pg_booking_ics_escape(($place !== '') ? $place : $meeting);
+        $lines[] = 'LOCATION:' . pg_ics_text(($place !== '') ? $place : $meeting);
     }
 
     if ($meeting !== '') {
@@ -594,7 +551,7 @@ function pg_booking_ics($booking, $context, $now)
     }
 
     if ($description) {
-        $lines[] = 'DESCRIPTION:' . pg_booking_ics_escape(implode("\n", $description));
+        $lines[] = 'DESCRIPTION:' . pg_ics_text(implode("\n", $description));
     }
 
     if ($manage !== '') {
@@ -604,7 +561,7 @@ function pg_booking_ics($booking, $context, $now)
     $lines[] = 'END:VEVENT';
     $lines[] = 'END:VCALENDAR';
 
-    return implode("\r\n", array_map('pg_booking_ics_fold', $lines)) . "\r\n";
+    return implode("\r\n", array_map('pg_ics_fold', $lines)) . "\r\n";
 }
 
 /**
@@ -711,6 +668,9 @@ function pg_booking_message_send($row, $event, $hours = 0)
     }
 
     $values = pg_booking_message_values($row, pg_booking_message_context($row));
+    // In the language of the visitor's request, as the manage link is; the
+    // mail's sentences carry the name in the middle of a text.
+    $values['service'] = pg_tr_data_text($values['service']);
 
     if ((string) $row['email'] !== '') {
         $contact_id = (int) db_value("SELECT id FROM contacts WHERE email_address = '" . e((string) $row['email']) . "' ORDER BY id LIMIT 1");

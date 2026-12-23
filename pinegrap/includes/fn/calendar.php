@@ -18,6 +18,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ics_text.php');
+
 /**
  * The name of a duplicated calendar event: the original's with the copy
  * suffix, the original cut so the suffix still fits the column.
@@ -994,9 +996,11 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
         // loop through all calendar events
         foreach ($calendar_events as $calendar_event) {
             $id = $calendar_event['id'];
-            $name = $calendar_event['name'];
+            // The site's calendar in the page's language: a widget prints the
+            // time and the name as one text. The panel's keeps the stored one.
+            $name = $user ? $calendar_event['name'] : pg_tr_data_text((string) $calendar_event['name']);
             $published = $calendar_event['published'];
-            $short_description = $calendar_event['short_description'];
+            $short_description = $user ? $calendar_event['short_description'] : pg_tr_data_text((string) $calendar_event['short_description']);
             $all_day = $calendar_event['all_day'];
             $event_start_date_and_time = $calendar_event['start_time'];
             // A stored repeat type the calendar cannot expand (an empty enum
@@ -1744,7 +1748,7 @@ function pg_calendar_event_exception_unremove_window(array $event, $recurrence_n
 /**
  * A calendar event as an .ics file (pure), the answer of a calendar event
  * view page to ?icalendar=true. Text values are escaped and long lines
- * folded (pg_booking_ics_escape(), pg_booking_ics_fold()), so a comma, a
+ * folded (pg_ics_text(), pg_ics_fold()), so a comma, a
  * semicolon or a line break in the name, location or short description
  * stays inside its own property. An all-day event is written as dates,
  * its DTEND the day after its last day as RFC 5545 asks; a timed event
@@ -1793,9 +1797,9 @@ function pg_calendar_event_ics($event, $host, $page_name, $rrule, $removed_dates
         $lines[] = 'DTEND:' . date('Ymd\THis', $end);
     }
 
-    $lines[] = 'LOCATION:' . pg_booking_ics_escape(trim((string) $event['location']));
-    $lines[] = 'SUMMARY:' . pg_booking_ics_escape(trim((string) $event['name']));
-    $lines[] = 'DESCRIPTION:' . pg_booking_ics_escape(trim((string) $event['short_description']));
+    $lines[] = 'LOCATION:' . pg_ics_text(trim((string) $event['location']));
+    $lines[] = 'SUMMARY:' . pg_ics_text(trim((string) $event['name']));
+    $lines[] = 'DESCRIPTION:' . pg_ics_text(trim((string) $event['short_description']));
 
     if ($rrule !== '') {
         $lines[] = 'RRULE:' . $rrule;
@@ -1823,7 +1827,7 @@ function pg_calendar_event_ics($event, $host, $page_name, $rrule, $removed_dates
     $lines[] = 'END:VEVENT';
     $lines[] = 'END:VCALENDAR';
 
-    return implode("\r\n", array_map('pg_booking_ics_fold', $lines)) . "\r\n";
+    return implode("\r\n", array_map('pg_ics_fold', $lines)) . "\r\n";
 }
 
 /**
@@ -2314,6 +2318,21 @@ function pg_calendar_event_date_range($all_day, $start_date, $end_date, $start_d
     return array('date_and_time_range' => $date_and_time_range, 'time_range' => $time_range);
 }
 
+/**
+ * An event's place in one line, as its pages print it: the names of its
+ * locations, then the place typed on the event. Pure.
+ *
+ * @param array  $rooms  calendar_event_locations names, in order
+ * @param string $custom calendar_events.location
+ * @return string
+ */
+function pg_calendar_event_place(array $rooms, $custom)
+{
+    $rooms[] = $custom;
+
+    return implode(', ', array_filter(array_map('strval', $rooms), 'strlen'));
+}
+
 function get_calendar_event($event_id, $recurrence_number)
 {
     // get calendar event data
@@ -2501,32 +2520,11 @@ function get_calendar_event($event_id, $recurrence_number)
 
         ORDER BY calendar_event_locations.name";
     $result = db_q($query, array((string) $event_id)) or output_error(lang('Query failed.'));
-    $calendar_locations = "";
-    // Add each location to the main location list that will be output to the front end soon
+    $rooms = array();
     while ($row = mysqli_fetch_assoc($result)) {
-        if ($calendar_locations) {
-            $calendar_locations .= ', ';
-        }
-        $calendar_locations .= $row['name'];
+        $rooms[] = $row['name'];
     }
-    // if a calendar event location with an id was not selected, then use the custom location that was manually entered
-    if ($calendar_locations == '') {
-        $location_content = $location;
-        // else a calendar event location with an id was selected
-    } else {
-        // If the user entered a custom location
-        if ($location != '') {
-            // Add it to the end, prefixed with a comman and space.
-            $location_content = $calendar_locations . ', ' . $location;
-            // Do not worry about it.
-        } else {
-            $location_content = $calendar_locations;
-        }
-    }
-    // if there is location content, then prepare to output location
-    if ($location_content) {
-        $location = $location_content;
-    }
+    $location = pg_calendar_event_place($rooms, $location);
     // split start date and time in order to get date and time
     $start_date_and_time_parts = explode(' ', $start_date_and_time);
     $start_date = $start_date_and_time_parts[0];

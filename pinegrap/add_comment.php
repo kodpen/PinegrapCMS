@@ -384,7 +384,7 @@ if ($item_type == 'submitted_form') {
             user.user_email AS form_editor_email_address
         FROM forms
         LEFT JOIN page ON forms.page_id = page.page_id
-        LEFT JOIN user ON forms.form_editor_user_id = user.user_id
+        LEFT JOIN user ON forms.form_editor_user_id = user.user_id" . pg_user_enabled_sql('user') . "
         WHERE forms.id = '" . escape($item_id) . "'");
 
     // If the submitted form was not found, then log and output error.

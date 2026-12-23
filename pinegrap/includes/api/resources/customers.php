@@ -1164,7 +1164,7 @@ function api_customers_update($params) {
 
 	$id = (int)$params['id'];
 
-	$existing = api_customer_reachable_or_fail($id, 'contacts.id, contacts.lead_source');
+	$existing = api_customer_reachable_or_fail($id, 'contacts.id, contacts.lead_source, contacts.email_address');
 
 	$app = api_current_app();
 
@@ -1186,7 +1186,20 @@ function api_customers_update($params) {
 
 	pg_audit_record('update', 'contacts', $id, $audit_before);
 
-	api_customer_sync_opt_in($id, api_value("SELECT email_address FROM contacts WHERE id = '" . $id . "' LIMIT 1"), api_customer_opt_in_sent($params));
+	$email = (string)api_value("SELECT email_address FROM contacts WHERE id = '" . $id . "' LIMIT 1");
+
+	api_customer_sync_opt_in($id, $email, api_customer_opt_in_sent($params));
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+
+	// A new address without an opt_in: one its contacts opted out stays so.
+	if ((api_customer_opt_in_sent($params) === null) && pg_email_given($existing['email_address'], $email)) {
+
+		pg_email_keep_opt_out($id, $email);
+
+	}
+
+	pg_email_move_waiting_mail($existing['email_address'], $email);
 
 	log_activity(lang(array(
 		'string' => 'Customer ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',

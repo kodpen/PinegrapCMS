@@ -113,7 +113,16 @@
         return found.slice(0, 8);
     }
 
-    var pure = { sameValue: sameValue, step: step, incomplete: incomplete, typedLink: typedLink, matchPeople: matchPeople };
+    /**
+     * Is a row refused as changed meanwhile only because of this cell's own
+     * save, whose answer was lost? One change since, and the cell holds the
+     * value that was sent.
+     */
+    function ownChange(kind, before, now, stored, sent) {
+        return (stored !== null) && (now === before + 1) && sameValue(kind, stored, sent);
+    }
+
+    var pure = { sameValue: sameValue, ownChange: ownChange, step: step, incomplete: incomplete, typedLink: typedLink, matchPeople: matchPeople };
 
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = pure;
@@ -710,6 +719,17 @@
         redrawTotals(answer.totals);
     }
 
+    // A column's value in the row's cells as the server drew them.
+    function storedIn(answer, columnId) {
+        var holder = document.createElement('tbody');
+
+        holder.innerHTML = '<tr>' + ((answer.cells || {})[columnId] || '') + '</tr>';
+
+        var cell = holder.querySelector('td');
+
+        return cell ? (cell.dataset.wsWtValue || '') : null;
+    }
+
     // The totals lines as they are after the save. One cell is saved at a
     // time (startEdit() waits for pending), so no older answer comes after
     // a newer one.
@@ -766,7 +786,11 @@
                 return window.pgPanelToken.renew().then(send).then(function (again) { return again.json(); });
             });
         }).catch(function (error) {
-            return { ok: false, error: '', message: (error && error.answer && error.answer.message) || texts.error || '' };
+            // A renewal the server refused has its reason; anything else is a
+            // lost answer, which finish() asks for once more.
+            var said = (error && error.answer && error.answer.message) || '';
+
+            return { ok: false, error: said ? '' : 'no_answer', message: said || texts.error || '' };
         });
     }
 
@@ -810,10 +834,31 @@
         state.field.readOnly = true;
         say(texts.saving);
 
+        var before = parseInt(row.dataset.wsWtRevision, 10) || 0;
+
         pending = post(row, state, value).then(function (answer) {
+            if (answer.error !== 'no_answer') {
+                return answer;
+            }
+
+            // No answer: asked once more by itself after a moment.
+            state.unanswered = value;
+
+            return new Promise(function (resolve) {
+                window.setTimeout(resolve, 1500);
+            }).then(function () {
+                return post(row, state, value);
+            });
+        }).then(function (answer) {
             state.busy = false;
             state.cell.removeAttribute('aria-busy');
             state.field.readOnly = false;
+
+            // The save whose answer was lost had been stored: the change
+            // the row is refused for is this one.
+            if ((answer.error === 'changed_meanwhile') && (state.unanswered === value) && ownChange(state.kind, before, answer.revision, storedIn(answer, columnId), value)) {
+                answer.ok = true;
+            }
 
             if (answer.ok || answer.error === 'changed_meanwhile') {
                 // Saved, or somebody changed the row meanwhile: the row as

@@ -110,7 +110,7 @@ if (!$_POST) {
                                 <div class="my-3">
                                     <label for="file" class="form-label">' . lang('Select Formatted Text File to Upload') . '</label>
                                     <input name="file" id="file" type="file" class="form-control" accept=".csv,.txt,text/csv,' . PG_SHEET_IMPORT_ACCEPT . '" aria-describedby="file_help" required />
-                                    <div id="file_help" class="form-text">' . h(lang('The first row of the file names the columns. A file exported from the contacts list can be imported as it is.')) . ' ' . h(lang('Recognised headings include First Name, Last Name, Email, Company, Job Title, Mobile Phone, Business Phone, Address, City, Zip Code, Country, Description and the column names of the export.')) . '</div>
+                                    <div id="file_help" class="form-text">' . h(lang('The first row of the file names the columns. A file exported from the contacts list can be imported as it is.')) . ' ' . h(lang('Recognised headings include First Name, Last Name, Email, Company, Job Title, Mobile Phone, Business Phone, Address, City, Zip Code, Country, Description and the column names of the export.')) . ' ' . h(lang('Spreadsheets drop the first zeros of a number and shorten long ones. Format the phone, zip code, member ID and affiliate code columns as text; the file of Export to Excel already is.')) . '</div>
                                     ' . pg_sheet_import_hint() . pg_upload_limit_hint() . '
                                 </div>
                                 <div class="my-5" role="radiogroup" aria-labelledby="import_mode_label">
@@ -264,11 +264,12 @@ if (!$_POST) {
         $column_names[] = convert_column_name($value);
     }
 
-    // Headings the import does not know, named in the result.
+    // Headings the import does not know, named in the result. The export's
+    // own column is not among them.
     $unknown_headings = array();
 
     foreach ($column_names as $key => $value) {
-        if ($value === FALSE) {
+        if (($value === FALSE) && !pg_contact_import_export_only($columns[$key])) {
             $unknown_headings[] = $columns[$key];
         }
     }
@@ -427,8 +428,13 @@ if (!$_POST) {
             }
 
             // A total line or a note beside the table is not a contact, nor
-            // is a row whose only value was an address that was refused.
+            // is a row whose only value was a refused address or a number the
+            // spreadsheet shortened.
             if (pg_contact_import_row_empty($row, $column_names)) {
+                foreach (pg_contact_import_shortened_problems($row, $column_names, $columns) as $problem) {
+                    $problems[] = array($line, $problem);
+                }
+
                 $problems[] = array($line, ($refused_address !== '')
                     ? lang(array('string' => 'The e-mail address "{var:1}" cannot be used and the row names nobody else, so it was not imported.', 'vars' => array($refused_address)))
                     : lang('The row has nothing that names a contact, so it was not imported.'));

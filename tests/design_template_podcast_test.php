@@ -252,7 +252,7 @@ function test_podcast_episode_texts()
 function test_podcast_episode_days_count_back_from_today()
 {
 	$d = _test_ppd_load();
-	$today = new DateTime('today');
+	$today = new DateTime(pg_design_template_today());
 	foreach ($d['episodes'] as $key => $e) {
 		$day = call_user_func($d['aired_on'], $e['days']);
 		pg_assert_true((bool)preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/', $day), "episode $key: a date");

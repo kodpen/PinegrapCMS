@@ -249,7 +249,7 @@ function ws_canvas_api_routes()
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'version', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The newest version you read.'),
                 array('name' => 'source', 'in' => 'body', 'type' => 'enum', 'values' => ws_canvas_photo_sources(), 'required' => true, 'description' => 'openverse or unsplash, as searched.'),
-                array('name' => 'photo', 'in' => 'body', 'type' => 'string', 'max_length' => 64, 'required' => true, 'description' => 'The photo\'s id from GET /workspace/canvas/photos.'),
+                array('name' => 'photo', 'in' => 'body', 'type' => 'string', 'max_length' => PG_PHOTO_ROUTE_ID, 'required' => true, 'description' => 'The photo\'s id from GET /workspace/canvas/photos.'),
                 array('name' => 'x', 'in' => 'body', 'type' => 'int', 'min' => -16000, 'max' => 16000, 'description' => 'Left edge on the board, in pixels.'),
                 array('name' => 'y', 'in' => 'body', 'type' => 'int', 'min' => -16000, 'max' => 16000, 'description' => 'Top edge on the board, in pixels.'),
                 array('name' => 'w', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 16000, 'description' => 'Width in pixels.'),

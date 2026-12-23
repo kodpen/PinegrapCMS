@@ -2556,7 +2556,7 @@ $article_body = function ($paragraphs) {
 };
 $sample_article = function ($i, $section, $placement, $breaking, $dateline, $writer, $minutes, $title, $summary, $paragraphs, $seed, $tags, $more = array())
     use ($sections, $placements, $live_value, $writers, $writer_name, $portrait, $photo, $article_body) {
-    $publish = $i === 0 ? time() - 2 * 3600 : time() - (4 * $i + 1) * 86400 + 3 * 3600;
+    $publish = $i === 0 ? pg_design_template_now() - 2 * 3600 : pg_design_template_now() - (4 * $i + 1) * 86400 + 3 * 3600;
     return array_merge(array(
         'section'         => $sections[$section][0],
         'title'           => $title,

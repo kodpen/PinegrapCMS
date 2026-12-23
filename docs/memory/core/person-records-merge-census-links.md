@@ -12,7 +12,7 @@ module: contacts
 ## How do they find each other by id?
 - `user.user_contact` → `contacts.id` ← `erp_accounts.contact_id` (the truth; `contacts.erp_account_id` is a mirror). The contact is the middle: user and account meet only through it.
 - One account per contact: `erp_account_link_contact()` (`includes/erp/accounts.php`) refuses a second. One user per contact: `pg_user_contact_holder()` (`includes/fn/user_write.php`), the form and the API ask it.
-- Both by check, not by a key, so older data may hold more. `pg_person_rows()` (`includes/fn/person_records.php`, [[person-records-read]]) reads up to 3 users and 5 accounts; `erp_contact_summary()` one user in no order and the lowest account.
+- Both by check, not by a key, so older data may hold more. `pg_person_rows()` (`includes/fn/person_records.php`, [[person-records-read]]) reads up to 3 users and 5 accounts.
 - Guest: no id in either direction.
 
 ## By e-mail address?

@@ -47,7 +47,7 @@ $event_page_list = array();
 // weekday its title needs ('weekday', ISO 1 = Monday), else past a
 // weekend, so every event is still to come and falls on a staffed day.
 $event_day = function (array $e) {
-    $day = new DateTime('today');
+    $day = new DateTime(pg_design_template_today());
     $day->modify('+' . (int)$e['in_days'] . ' days');
     if (isset($e['weekday'])) {
         while ((int)$day->format('N') !== (int)$e['weekday']) $day->modify('+1 day');
@@ -59,7 +59,7 @@ $event_day = function (array $e) {
 
 // The same day counted from today, as the sample calendar takes it.
 $event_in_days = function (array $e) use ($event_day) {
-    $today = new DateTime('today');
+    $today = new DateTime(pg_design_template_today());
     return (int)$today->diff(new DateTime($event_day($e)))->days;
 };
 

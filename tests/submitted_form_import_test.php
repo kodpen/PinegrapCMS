@@ -90,7 +90,7 @@ function test_submitted_form_import_stores_a_number_as_the_add_screen_does()
 	pg_assert_same(array('values' => array('0.5'), 'problem' => ''), pg_submitted_form_import_values(' +.5 ', $number), 'a plus sign and a missing zero');
 	pg_assert_same(array('values' => array('-3'), 'problem' => ''), pg_submitted_form_import_values("'-3", $number), 'a guarded minus');
 	pg_assert_same(array('values' => array(''), 'problem' => ''), pg_submitted_form_import_values('', $number), 'an empty cell');
-	pg_assert_same(array('values' => array(), 'problem' => 'number'), pg_submitted_form_import_values('1.234,50', $number), 'a thousands separator');
+	pg_assert_same(array('values' => array('1234.50'), 'problem' => ''), pg_submitted_form_import_values('1.234,50', $number), 'a thousands separator');
 	pg_assert_same(array('values' => array(), 'problem' => 'number'), pg_submitted_form_import_values('about ten', $number), 'no number');
 }
 

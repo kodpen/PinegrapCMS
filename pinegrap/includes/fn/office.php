@@ -774,7 +774,8 @@ function pg_office_xlsx_date_styles($zip, &$refused = null, &$looks = null)
  * sides drawn (bd: l, r, t, b in that order) and the kind of number format (n: number, money, percent,
  * date, or other for one the controls do not offer; general is left out).
  * A number, money or percent also carries its decimals (d) and grouping
- * (g), money its symbol (y) and its place (p: before or after).
+ * (g), money its symbol (y) and its place (p: before or after); a time is
+ * other with the kind of time it shows (t: pg_office_xlsx_format_kind()).
  *
  * Only colours written as RGB are drawn: a theme or palette colour needs the
  * workbook's theme, which is not read, and the cell keeps the page's look.
@@ -981,13 +982,20 @@ function pg_office_xlsx_number_look($id, $code)
             return ($look['n'] === 'money') ? $look + array('y' => '', 'p' => 'after') : $look;
         }
 
-        return (($id >= 14) && ($id <= 17)) || ($id === 22) ? array('n' => 'date') : array('n' => 'other');
+        if ((($id >= 14) && ($id <= 17)) || ($id === 22)) {
+            return array('n' => 'date');
+        }
+
+        // The built-in times, as pg_office_xlsx_date_styles() reads them.
+        $times = array(18 => 'time', 19 => 'time_s', 20 => 'time', 21 => 'time_s', 45 => 'minutes', 46 => 'hours_s', 47 => 'minutes');
+
+        return isset($times[$id]) ? array('n' => 'other', 't' => $times[$id]) : array('n' => 'other');
     }
 
     $kind = pg_office_xlsx_format_kind($code);
 
     if ($kind !== '') {
-        return array('n' => ($kind === 'date') ? 'date' : 'other');
+        return ($kind === 'date') ? array('n' => 'date') : array('n' => 'other', 't' => $kind);
     }
 
     // The positive section only: quoted text and a bracketed currency are

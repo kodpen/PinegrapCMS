@@ -26,6 +26,9 @@
  * (pg_request_sent_no_cookies()), with the sentence a request without a
  * session is refused with (pg_session_refusal_message()).
  *
+ * So is the check of an address a visitor is sent back to
+ * (pg_safe_redirect_path()), which the router asks without functions.php.
+ *
  * Loaded by functions.php, and on its own by get_file.php, router.php, the
  * router's page cache module and prototype.php, which read the request
  * before functions.php. The peer check requires
@@ -543,4 +546,101 @@ function pg_session_refusal_message(array $cookies, $sign_in = false)
     return $sign_in
         ? lang('Your session has expired. Reload the page and sign in again.')
         : lang('Your session has expired. Reload the page and try again.');
+}
+
+/**
+ * Make a redirect target safe to place after URL_SCHEME . HOSTNAME.
+ *
+ * Around seventy places in this software finish a form by sending the visitor
+ * back where they came from, written as:
+ *
+ *     header('Location: ' . URL_SCHEME . HOSTNAME . $send_to);
+ *
+ * With no check on $send_to that concatenation is an open redirect, because
+ * the attacker controls what follows the host name rather than what follows a
+ * slash:
+ *
+ *     send_to = /account        https://example.com/account          intended
+ *     send_to = @evil.com/x     https://example.com@evil.com/x       everything
+ *                                                                    before @ is
+ *                                                                    userinfo -
+ *                                                                    the browser
+ *                                                                    goes to
+ *                                                                    evil.com
+ *     send_to = .evil.com/x     https://example.com.evil.com/x       attacker's
+ *                                                                    own domain
+ *
+ * The link starts with the real site in both attacks, which is the whole point:
+ * a phishing page reached through a URL that begins with the shop the customer
+ * trusts, from a sign-in form they were about to type a password into.
+ *
+ * The rule is a prefix test, and only a prefix test. Once a value starts with a
+ * single slash the authority is settled and nothing later in the string can
+ * move it, so everything after the first character is passed through untouched:
+ *
+ *   - [ and ] survive. They are legal in a path, they appear in array-style
+ *     query parameters (fifty-four places in this software use name="x[]"), and
+ *     pg_ascii_file_name() deliberately keeps them in file names for version
+ *     suffixes. Stripping them is the classic way this fix gets broken.
+ *   - ? # & = % survive. send_to routinely carries a query string and a
+ *     fragment: /product/x?previous_url_id=2#software_add_comment
+ *   - UTF-8 and spaces survive percent-encoded (pg_uri_ascii()), the fallback
+ *     too: a Location value is ASCII only, and the browser read the raw bytes
+ *     of /pg-ğ as Latin-1, a 400 on IIS. A value encoded once comes back as
+ *     it is.
+ *
+ * What is rejected:
+ *
+ *   - anything not starting with /            (the @evil.com and .evil.com cases)
+ *   - // and /\                               (protocol-relative; a browser reads
+ *                                              the rest as a host name, and \ is
+ *                                              normalised to / on the way)
+ *   - control characters                      (CR/LF would split the header;
+ *                                              PHP blocks that since 5.1.2, but
+ *                                              a guard that depends on another
+ *                                              guard is not one)
+ *
+ * escape_url() (core.php) is NOT the same thing and is deliberately left alone: it
+ * validates URLs for display in href attributes, where an external address is
+ * often correct - a referring page, a calendar event link. Absolute URLs are
+ * legitimate there and forbidden here.
+ *
+ * @param  mixed  $url      Untrusted redirect target
+ * @param  string $fallback Where to send instead; site root when empty
+ * @return string           A path beginning with a single slash
+ */
+function pg_safe_redirect_path($url, $fallback = '')
+{
+    if ($fallback === '') {
+        $fallback = defined('PATH') ? PATH : '/';
+    }
+
+    $fallback = pg_uri_ascii($fallback);
+
+    if (!is_scalar($url)) {
+        return $fallback;
+    }
+
+    $url = trim((string) $url);
+
+    if ($url === '') {
+        return $fallback;
+    }
+
+    // Header splitting, and anything else that has no business in a URL.
+    if (preg_match('/[\x00-\x1F\x7F]/', $url) === 1) {
+        return $fallback;
+    }
+
+    if (mb_substr($url, 0, 1) !== '/') {
+        return $fallback;
+    }
+
+    $second = mb_substr($url, 1, 1);
+
+    if (($second === '/') || ($second === '\\')) {
+        return $fallback;
+    }
+
+    return pg_uri_ascii($url);
 }

@@ -27,7 +27,7 @@ module: sheet_import
 - Export only: gift cards, orders, users' lists and the reports. Import only: Import Users, bank statements, supplier feeds. The import of a system theme's CSV file cannot be reached: Create Theme refuses the System type.
 
 ## What was left?
-- Open issues: a data table's ticks from a German, Spanish or French panel (#17997), contacts' shortened phone numbers (#17998) and the incomplete status in another panel language (#17999).
+- Open issues: a data table's ticks from a German, Spanish or French panel (#17997) and the incomplete status in another panel language (#17999).
 - A key code that is the word TRUE comes back as DOĞRU and is added as a new code.
 
 Related: docs/memory/erp/erp-account-csv-reimport.md, docs/memory/platform/sheet-reader-leading-zeros.md

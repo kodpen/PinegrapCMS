@@ -271,11 +271,12 @@ function test_person_records_erp_off_reads_no_account()
 	pg_assert_false(strpos(implode(' ', $run['sql']), 'erp_accounts') !== false, 'the table is not asked');
 }
 
-// The ERP's screens may name the contact of an account to a clerk without
-// the contacts right; nobody gets it without asking.
-function test_person_records_linked_contact_name_is_a_name_only_from_its_account()
+// The ERP's screens show the contact of an account to a clerk without the
+// contacts right, in full or by name and company; nobody gets it without
+// asking.
+function test_person_records_linked_contact_follows_the_word_of_the_erp_screen()
 {
-	$run = person_records_test_run('$ask = array("linked_contact_name" => true); $out = array(pg_person_records("erp_account", 70, $clerk + $ask), pg_person_records("erp_account", 70, $clerk), pg_person_records("contact", 5, $clerk + $ask), pg_person_records("erp_account", 70, $nobody + $ask), pg_person_records("erp_account", 81, $clerk + $ask), pg_person_records("erp_account", 70, $admin + $ask));');
+	$run = person_records_test_run('$all = array("linked_contact" => "all"); $names = array("linked_contact" => "names"); $out = array(pg_person_records("erp_account", 70, $clerk + $names), pg_person_records("erp_account", 70, $clerk), pg_person_records("contact", 5, $clerk + $all), pg_person_records("erp_account", 70, $nobody + $all), pg_person_records("erp_account", 81, $clerk + $names), pg_person_records("erp_account", 70, $admin + $names), pg_person_records("erp_account", 70, $clerk + $all));');
 
 	if ($run === null) {
 		return;
@@ -285,13 +286,16 @@ function test_person_records_linked_contact_name_is_a_name_only_from_its_account
 
 	pg_assert_same(array(
 		'type' => 'contact', 'kind' => 'Contact', 'own' => false, 'known' => true,
-		'id' => 0, 'name' => 'Ada Byron Engine Ltd', 'url' => '', 'company' => '', 'email' => '',
-	), $contacts[0], 'the name and no more');
+		'id' => 0, 'name' => 'Ada Byron Engine Ltd', 'url' => '', 'company' => 'Engine Ltd', 'email' => '',
+	), $contacts[0], 'the name, the company and no more');
+	pg_assert_same(person_records_test_closed('user_account', 'User'), $run['out'][0]['users'][0], 'its user stays closed');
 	pg_assert_same(person_records_test_closed('contact', 'Contact'), $contacts[1], 'only when it is asked for');
 	pg_assert_same(person_records_test_closed('contact', 'Contact', true), $contacts[2], 'only from the account');
 	pg_assert_same(person_records_test_closed('contact', 'Contact'), $contacts[3], 'only with the ERP right');
 	pg_assert_same('Contact', $contacts[4]['name'], 'an e-mail address is not given for a name');
 	pg_assert_same(5, $contacts[5]['id'], 'who may open it gets the whole row');
+	pg_assert_same(array(0, '', 'ada@example.com', 9), array($contacts[6]['id'], $contacts[6]['url'], $contacts[6]['email'], $contacts[6]['file_id']), 'in full, without a way to its screen');
+	pg_assert_same(array('id' => 0, 'name' => 'ada', 'url' => ''), array_slice($run['out'][6]['users'][0], 4), 'its user by name');
 }
 
 function person_records_test_tags($tokens)
@@ -318,7 +322,7 @@ function test_person_records_workspace_ties_are_read_by_seen_or_not()
 
 function test_person_records_workspace_links_are_the_ties_seen()
 {
-	$run = person_records_test_run('require PG_FUNCTIONS_DIR . "/includes/workspace/customer.php"; $out = array(ws_customer_links($admin, "user_account", 40), ws_customer_links($group, "user_account", 40), ws_customer_links($nobody, "contact", 5), ws_customer_links($clerk + array("linked_contact_name" => true), "erp_account", 70), ws_customer_links($admin, "contact", 999));');
+	$run = person_records_test_run('require PG_FUNCTIONS_DIR . "/includes/workspace/customer.php"; $out = array(ws_customer_links($admin, "user_account", 40), ws_customer_links($group, "user_account", 40), ws_customer_links($nobody, "contact", 5), ws_customer_links($clerk + array("linked_contact" => "all"), "erp_account", 70), ws_customer_links($admin, "contact", 999));');
 
 	if ($run === null) {
 		return;
@@ -329,7 +333,7 @@ function test_person_records_workspace_links_are_the_ties_seen()
 	pg_assert_same(array('#contact:5', '#user_account:41', '#erp_account:70', '#erp_account:71'), $tags[0], 'every tie, not the customer itself');
 	pg_assert_same(array('#contact:5'), $tags[1], 'the contact alone');
 	pg_assert_same(array(), $tags[2], 'none');
-	pg_assert_same(array('#erp_account:71'), $tags[3], 'a contact told by its name alone is no tag');
+	pg_assert_same(array('#erp_account:71'), $tags[3], 'a contact that cannot be opened is no tag');
 	pg_assert_same(array(), $tags[4], 'nobody');
 }
 

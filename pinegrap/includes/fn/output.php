@@ -169,6 +169,15 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
         'Short Links' => lang('Short Links'),
         'Search...' => lang('Search...'),
         'Load More' => lang('Load More'),
+        // The panel's search box (assets/js/pg_panel_search.js).
+        'Search' => lang('Search'),
+        '↑ ↓ to move, Enter to open, Esc to close' => lang('↑ ↓ to move, Enter to open, Esc to close'),
+        '{var:1} found' => lang('{var:1} found'),
+        'Searching…' => lang('Searching…'),
+        'Show all ({var:1})' => lang('Show all ({var:1})'),
+        'Type for results' => lang('Type for results'),
+        'Screens and settings' => lang('Screens and settings'),
+        'Best matches' => lang('Best matches'),
         'No Search Result' => lang('No Search Result'),
         'The picker is not loaded on this screen.' => lang('The picker is not loaded on this screen.'),
         'No text yet. Aim for {var:1} to {var:2} characters.' => lang('No text yet. Aim for {var:1} to {var:2} characters.'),
@@ -1328,6 +1337,8 @@ function pg_settings_workspace_link($anchor = '', $user = null)
  *   keep   names of $_GET values to carry along (a search, another filter);
  *          nothing else is carried, so the filter reads as the links it
  *          replaces, each a fresh address
+ *   hidden name => value pairs the form sends whatever the address holds (the
+ *          list's own filters, pg_list_tab_keep())
  *   label  the select's accessible name, also shown on the left when icon
  *          is given; defaults to "Filter"
  *   icon   a Bootstrap Icons name (without "bi-") drawn on the left
@@ -1360,6 +1371,10 @@ function pg_filter_select($name, $options, $current, $opts = array())
         }
 
         $hidden .= '<input type="hidden" name="' . h($key) . '" value="' . h((string) $_GET[$key]) . '">';
+    }
+
+    foreach ((array) ($opts['hidden'] ?? array()) as $key => $value) {
+        $hidden .= '<input type="hidden" name="' . h((string) $key) . '" value="' . h((string) $value) . '">';
     }
 
     $items = '';
@@ -3309,10 +3324,10 @@ function output_header($properties = false)
     // Expanded search, centred in the header, wide screens only.
     //
     // A button dressed as a field rather than a second input. The search is a
-    // command palette -- results, keyboard navigation, paging and the Ctrl+K
-    // binding all live inside #SearchBox -- and a real input out here would be
-    // a second implementation of every one of them. This opens the same
-    // dialog, so there is one search with two ways in, and the compact button
+    // window of its own -- results, keyboard navigation, paging and the Ctrl+K
+    // binding all live in assets/js/pg_panel_search.js -- and a real input out
+    // here would be a second implementation of every one of them. This opens
+    // the same window, so there is one search with two ways in, and the compact button
     // in the right cluster stands down while this is on screen.
     //
     // The toolbar gets it too. It did not use to: output_toolbar() filled the
@@ -3383,7 +3398,7 @@ function output_header($properties = false)
     if (empty($properties['hide_menu'])) {
         $output_header_search = '
                 <div class="pg-searchbar pg-search-enable d-none">
-                    <button type="button" class="pg-searchbar-field no-popover" data-bs-toggle="dialog" data-bs-target="#SearchBox" aria-label="' . lang('Search') . '">
+                    <button type="button" class="pg-searchbar-field no-popover" data-pg-search-open aria-haspopup="dialog" aria-label="' . lang('Search') . '">
                         <span class="bi bi-search pg-searchbar-icon" aria-hidden="true"></span>
                         <span class="pg-searchbar-text">' . lang('Search...') . '</span>
                         <span class="pg-searchbar-kbd" aria-hidden="true"><span data-pg-mod>Ctrl</span>+K</span>
@@ -3428,7 +3443,7 @@ function output_header($properties = false)
     $output_search_button = '
                 <ul class="navbar-nav d-none" id="EnableSearch">
                     <li class="nav-item  no-popover"  title="' . lang('Search') . ' (Ctrl+K | &#8984;+K)">
-                        <button type="button" class="btn" data-bs-toggle="dialog" data-bs-target="#SearchBox" aria-label="' . lang('Search') . '"><span class="bi bi-search"></span></button>
+                        <button type="button" class="btn" data-pg-search-open aria-haspopup="dialog" aria-label="' . lang('Search') . '"><span class="bi bi-search"></span></button>
                     </li>
                 </ul>';
 
@@ -3566,27 +3581,6 @@ function output_header($properties = false)
     <div class="software-container ' . $menu_expanded_class . $menu_hidden_class . $menu_drawer_class . '"' . $menu_navigator_attribute . '>
         ' . $output_navbar . '
         ' . $output_bell_drawer . $output_software_sidebar . $output_settings_modal . $output_ask_drawer . '
-        <dialog class="dialog dialog-lg pg-dialog-centered shadow" id="SearchBox" aria-label="' . h(lang('Search')) . '">
-              <div class="dialog-header border-0 px-5 py-3 gap-3 ">
-                <span class="bi bi-search fs-lg fg-secondary flex-shrink-0"></span>
-                <form class="search_form disable_shortcut d-flex align-items-center flex-grow-1 position-relative" role="search">
-                    <label for="query" class="visually-hidden">' . lang('Search') . '</label>
-                    <input type="text" id="query" class="query form-control border-0 shadow-none no-popover fs-lg px-1" name="query" placeholder="' . lang('Search...') . '" value="" autocomplete="off">
-                    <button type="button" class="clear btn btn-sm btn-link fg-secondary no-popover d-none position-absolute end-0 bi bi-x-lg" title="' . lang('Reset') . '"></button>
-                </form>
-                <span class="fg-secondary small flex-shrink-0 d-none md:d-inline opacity-50 user-select-none" aria-hidden="true"><span data-pg-mod>Ctrl</span>+K</span>
-                <button type="button" class="btn-close ms-1 flex-shrink-0" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
-              </div>
-              <div class="dialog-body px-5 py-5" style="min-height:200px;max-height:65vh;overflow-y:auto;">
-                <div class="search_results_empty_box text-center py-12 fg-secondary">
-                  <span class="bi bi-search d-block fs-4xl mb-3 opacity-25"></span>
-                  <span class="d-block">' . lang('Type for results') . '</span>
-                </div>
-                <div id="search_results"></div>
-              </div>
-        </dialog>
-
-
         ' . $output_shortcuts_dialog . '
 
         <div class="software-content' . ($output_section_nav_slot !== '' ? ' pg-awaiting-rail' : '') . '">
@@ -6723,8 +6717,10 @@ function pg_license_force_requested($value, $last_check)
 // usable answer), $last_check its time (0 when this session has not asked
 // yet). A good answer is trusted for 12 hours; a failed attempt is retried
 // after 15 minutes rather than on every page, since an unreachable server
-// costs each attempt up to the request's 10-second timeout.
-function pg_license_check_due($force, $status, $last_check, $now)
+// costs each attempt up to the request's 10-second timeout. $kept: the status
+// is the one from before a failed attempt (pg_license_state_kept()), so the
+// failed attempt's wait counts.
+function pg_license_check_due($force, $status, $last_check, $now, $kept = false)
 {
     if ($force) {
         return true;
@@ -6738,7 +6734,7 @@ function pg_license_check_due($force, $status, $last_check, $now)
 
     $elapsed = (int) $now - $last_check;
 
-    if ((string) $status === '') {
+    if (((string) $status === '') || $kept) {
         return $elapsed >= 900;
     }
 
@@ -6848,6 +6844,43 @@ function pg_license_map_v1($answer)
     $out['sites_total'] = $license->sites->total;
 
     return $out;
+}
+
+/**
+ * The licence state a check without an answer leaves in place: one the Kodpen
+ * API confirmed (status 'success', source 'v1') whose last day has not
+ * passed. A server that is down says nothing about the licence. Pure.
+ *
+ * @param mixed    $before the session's licence state before the check
+ * @param string   $status the check's status, '' when no usable answer came
+ * @param DateTime $today  today without a time
+ * @return array|null the values to put back, the days left counted from
+ *                    $today and 'kept' set for pg_license_check_due(); null
+ *                    when nothing is kept (a refusal, an ended licence, the
+ *                    old server's state)
+ */
+function pg_license_state_kept($before, $status, DateTime $today)
+{
+    $before = is_array($before) ? $before : array();
+    $ends = isset($before['expiration_date_formatted']) ? $before['expiration_date_formatted'] : null;
+
+    if (((string) $status !== '')
+        || !isset($before['status'], $before['source'])
+        || ($before['status'] !== 'success') || ($before['source'] !== 'v1')
+        || !($ends instanceof DateTime) || ($today > $ends)) {
+        return null;
+    }
+
+    return array(
+        'status'                    => 'success',
+        'error_code'                => '',
+        'countdown'                 => (int) $today->diff($ends)->format('%a'),
+        'expiration_date_formatted' => $ends,
+        'type'                      => isset($before['type']) ? $before['type'] : '',
+        'sites_used'                => isset($before['sites_used']) ? $before['sites_used'] : null,
+        'sites_total'               => isset($before['sites_total']) ? $before['sites_total'] : null,
+        'kept'                      => true,
+    );
 }
 
 // The licence type's name for the card: Kodpen's own name of a known type,
@@ -7023,7 +7056,7 @@ function license_check($properties = false)
             $last_check = 0;
         }
         $session_status = isset($_SESSION['software']['settings']['license']['status']) ? (string) $_SESSION['software']['settings']['license']['status'] : '';
-        $need_check = pg_license_check_due($force_check, $session_status, $last_check, time());
+        $need_check = pg_license_check_due($force_check, $session_status, $last_check, time(), !empty($_SESSION['software']['settings']['license']['kept']));
 
         // The account menu asks twice on one page (the licence card and the
         // avatar dot); only the first call may go to the server, so a forced
@@ -7036,6 +7069,7 @@ function license_check($properties = false)
 
         if ($need_check) {
             $license_asked_this_request = true;
+            $license_before = $_SESSION['software']['settings']['license'];
 
             // Clear previous license indicators (we'll set again below)
             $_SESSION['software']['settings']['license']['status'] = '';
@@ -7047,7 +7081,7 @@ function license_check($properties = false)
             $_SESSION['software']['settings']['license']['type'] = '';
             $_SESSION['software']['settings']['license']['sites_used'] = null;
             $_SESSION['software']['settings']['license']['sites_total'] = null;
-            unset($_SESSION['software']['settings']['license']['source']);
+            unset($_SESSION['software']['settings']['license']['source'], $_SESSION['software']['settings']['license']['kept']);
 
             // The Kodpen API. A key outside the licence alphabet is not
             // sent: it is refused at once, like a key the server does
@@ -7117,6 +7151,13 @@ function license_check($properties = false)
                 $_SESSION['software']['settings']['license']['diag_errno'] = $curl_errno;
                 $_SESSION['software']['settings']['license']['diag_error'] = $curl_error;
                 $_SESSION['software']['settings']['license']['diag_response'] = is_string($response) ? substr($response, 0, 300) : '';
+            }
+
+            // No answer: a licence confirmed before stays until its last day.
+            $license_kept = pg_license_state_kept($license_before, $_SESSION['software']['settings']['license']['status'], $today);
+
+            if ($license_kept !== null) {
+                $_SESSION['software']['settings']['license'] = array_merge($_SESSION['software']['settings']['license'], $license_kept);
             }
         } // end need_check
 

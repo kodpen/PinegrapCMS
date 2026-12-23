@@ -189,6 +189,7 @@
 - api-team-devices-switch.md: The Team devices switch in Settings › API (includes/api/device_switch.php): which device application a save starts, widens, makes or disables, the ceiling, expiry, why off keeps the rows [decision: decisions-made-product-53.md]
 - api-text-field-limits.md: External API text limits must fit their varchar column (the non-strict session cuts in silence): product and group limits, and the test against the setup SQL [decision: decisions-made-schema-80.md]
 - api-user-role-rows.md: Which rows an external API owner with the user role (3) reaches: contact groups, customers, campaigns, calendars, forms and submissions, 404 outside, the tests that guard it
+- api-users-create-invitation.md: POST /users answers invitation_sent beside the user's fields: whether the mail server took the New Account e-mail; why the account and the 201 stay when it was refused, and what the caller does then
 - api-users-read.md: External API GET /users and /users/{id} (users:read, roles 0-1): the users screen row rule, the User object, columns never read, two-step state
 - api-users-write-checks.md: POST /users/{id}: a stored value the request does not change refuses nothing (username, email, start page); a Workspace right needs manage_workspace
 - api-users-write.md: External API POST /users, POST /users/{id}, DELETE and POST /users/{id}/delete (users:write, administrator owners only): the bounds in the handler, the fields, what is never written, events
@@ -278,6 +279,7 @@
 - mail-account-token-hosts.md: A connected Google or Microsoft account's mail token goes only to its provider's own IMAP and SMTP hosts: fixed lists, the save's refusal, a stored box that stops, the filtered select [decision: here]
 - mail-one-account-hunt.md: Bug hunt of the one Google or Microsoft mail account (mail_accounts.php): a box refuses an account of another provider; what read clean
 - mail-one-account.md: One Google or Microsoft account sends the site's e-mail and reads mailboxes (EM4): "Connected for a mailbox", Allow reading mail, Disconnect naming both uses [decision: here]
+- mailchimp-opt-out-moved-address.md: MailChimp sync's opt-out step also sends the addresses an opted-out person moved off on the site (#18246): which moves are followed, which former address is left alone
 - mailchimp-settings-hunt.md: Bug hunt of Mailchimp's page on Connections (December 2026): pasted key cleaned, list and store ids one path segment, an unreachable Mailchimp not called a wrong key; what read clean, what was left
 - mailchimp-site-opt-out.md: MailChimp sync opt-out step (#13968): an address whose contacts are all opted out is set to unsubscribed in the audience once per opt-out; the sent record in config_text rows; the batch [decision: decisions-made-product-178.md, decisions-made-product-179.md]
 - mailchimp-sync-hunt.md: Bug hunt of the MailChimp sync (December 2026): flag cleared on a thrown error, cancelled orders not sent, a refused product passed over, unchecked keys; what read clean, what was left

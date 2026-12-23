@@ -25,7 +25,7 @@ module: panel_screens
 - A style in the Recycle Bin has no row in `style`, so nothing is needed for it.
 
 ## How is a kind added?
-- An entry in `ws_panel_record_kinds()`, its case in `ws_record_search_scope()` (without one nothing is found), its place in `pg_panel_search_types()`, its icon in `RESULT_ICONS` (`backend.src.js`).
+- An entry in `ws_panel_record_kinds()`, its case in `ws_record_search_scope()` (without one nothing is found), its place in `pg_panel_search_types()`, its name in `pg_panel_search_kind_names()`, its icon in `RESULT_ICONS` (`pg_panel_search.js`).
 - Pinned by `tests/panel_own_record_kinds_test.php`, which runs `pg_panel_backend_search()` itself with a stand-in for the database.
 
 Related: docs/memory/ui/command-palette-records.md, docs/memory/ui/command-palette-ranking.md, docs/memory/workspace/workspace-record-kind-search.md
