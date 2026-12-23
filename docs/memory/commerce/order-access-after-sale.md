@@ -1,0 +1,19 @@
+---
+name: order-access-after-sale
+description: What the buyer of access reads after paying (#18612): the receipt while it waits or once cancelled, the closed page's last day, My Account's Purchased Access list
+module: order_access_account
+---
+
+## What does the receipt say while it waits (#18612)?
+- `pg_order_access_receipt_messages($order_id)` decides for the receipt page, both halves of the receipt e-mail and My Account's order; `pg_order_access_receipt_texts()` is the pure rule. The product's own message ("Download now") is left out and one sentence stands there: not open yet, the shop has been told. The reason is only on the staff's screen.
+- A cancelled order prints "This order was cancelled." in place of every product message.
+
+## What does a page closed after the bought time say?
+- `pg_order_access_ended_message()` (folder) and `pg_order_access_membership_ended_message()`, called by `get_page.php`: the day it ended and a link to the last order that sold it, from which it is bought again. A private file still prints the old text (#18620).
+
+## Where does the buyer see the last day?
+- My Account, "Purchased Access" (`pg_order_access_bought()`, variable `bought_access` of the page's layout): each product with "Open until", "Ended on" or "No end date". A site's own saved layout prints it only when it uses the variable; the Account widget does not yet (#18621).
+
+Tests: `tests/order_access_account_test.php`.
+
+Related: commerce/order-access-account.md, commerce/order-cancel-folder-access.md
