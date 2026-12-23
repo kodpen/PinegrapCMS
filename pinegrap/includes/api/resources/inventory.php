@@ -69,6 +69,64 @@ function api_inventory_quantity($raw) {
 
 }
 
+// Which product a batch item names: id, else sku (the product id under another
+// name), else barcode. error is '' when one of them is there, 'missing' when
+// none is, 'sku' when the only one sent is an sku that is no product id, and
+// 'id' for an id that is no whole number but starts like one: (int) cast
+// "500-BLK" to 500, so the stock of another product was written. Pure.
+function api_inventory_item_target($item) {
+
+	$text = function ($name) use ($item) {
+
+		return (isset($item[$name]) && is_scalar($item[$name]) && !is_bool($item[$name])) ? trim((string)$item[$name]) : '';
+
+	};
+
+	$id = isset($item['id']) ? (int)$item['id'] : 0;
+
+	if (($id > 0) && ($text('id') !== (string)$id)) {
+
+		return array('id' => 0, 'barcode' => $text('barcode'), 'error' => 'id');
+
+	}
+
+	if (($id <= 0) && ctype_digit($text('sku'))) {
+
+		$id = (int)$text('sku');
+
+	}
+
+	$error = '';
+
+	if (($id <= 0) && ($text('barcode') === '')) {
+
+		$error = (!isset($item['sku']) || (is_scalar($item['sku']) && ($text('sku') === ''))) ? 'missing' : 'sku';
+
+	}
+
+	return array('id' => max(0, $id), 'barcode' => $text('barcode'), 'error' => $error);
+
+}
+
+// The sentence for each of those errors.
+function api_inventory_item_target_message($error) {
+
+	if ($error === 'id') {
+
+		return lang('id must be a whole number.');
+
+	}
+
+	if ($error === 'sku') {
+
+		return lang('sku is the product\'s id here, a whole number, and not its name or code.');
+
+	}
+
+	return lang('Each item needs an id, an sku or a barcode.');
+
+}
+
 // The location a stock call names: 0 for none (the default location, or the
 // total on a site without locations), the id when it is one of the site's
 // locations, null when it is not.
@@ -177,27 +235,21 @@ function api_inventory_bulk($params) {
 
 		}
 
-		// sku is the product id under another name, so it feeds the same field.
-		// barcode is the EAN/UPC and needs a lookup.
-		$id = isset($item['id']) ? (int)$item['id'] : 0;
+		$target = api_inventory_item_target($item);
 
-		if ($id <= 0 && isset($item['sku']) && ctype_digit(trim((string)$item['sku']))) {
+		if ($target['error'] !== '') {
 
-			$id = (int)trim($item['sku']);
-
-		}
-
-		$sku = isset($item['barcode']) ? trim((string)$item['barcode']) : '';
-
-		if ($id <= 0 && $sku === '') {
-
-			$results[] = array('index' => $index, 'status' => 'invalid', 'message' => lang('Each item needs an id, an sku or a barcode.'));
+			$results[] = array('index' => $index, 'status' => 'invalid', 'message' => api_inventory_item_target_message($target['error']));
 
 			continue;
 
 		}
 
-		$op = isset($item['op']) ? strtolower(trim((string)$item['op'])) : '';
+		$id = $target['id'];
+
+		$sku = $target['barcode'];
+
+		$op = (isset($item['op']) && is_scalar($item['op'])) ? strtolower(trim((string)$item['op'])) : '';
 
 		if ($op !== 'set' && $op !== 'adjust') {
 

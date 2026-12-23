@@ -136,3 +136,36 @@ function test_api_inventory_bundle_rows()
 	pg_assert_true(strpos($held, "part_held.location_id = '2'") !== false, 'the in_stock filter counts the components there');
 	pg_assert_true(strpos(implode(' ', api_inventory_list_where(array('in_stock' => true), 2, 1, true)), 'bundle') === false, 'no bundle columns, not named');
 }
+
+// A code that merely starts with digits is no product id: "500-BLK" read as
+// 500 set the stock of another product and answered ok.
+function test_api_inventory_item_target_refuses_an_id_that_is_no_whole_number()
+{
+	foreach (array('500-BLK', '85ABC', 501.9, '501.9', true, array(1)) as $id) {
+		$target = api_inventory_item_target(array('id' => $id, 'sku' => '502'));
+		pg_assert_same('id', $target['error'], json_encode($id));
+		pg_assert_same(0, $target['id'], json_encode($id));
+	}
+}
+
+function test_api_inventory_item_target_reads_id_sku_and_barcode()
+{
+	pg_assert_same(array('id' => 86, 'barcode' => '', 'error' => ''), api_inventory_item_target(array('id' => '86')));
+	pg_assert_same(array('id' => 86, 'barcode' => '', 'error' => ''), api_inventory_item_target(array('id' => 86.0)));
+	pg_assert_same(array('id' => 500, 'barcode' => '', 'error' => ''), api_inventory_item_target(array('sku' => '500')));
+	pg_assert_same(array('id' => 500, 'barcode' => '', 'error' => ''), api_inventory_item_target(array('sku' => 500)));
+	pg_assert_same(array('id' => 0, 'barcode' => '869', 'error' => ''), api_inventory_item_target(array('barcode' => ' 869 ')));
+	pg_assert_same(array('id' => 502, 'barcode' => '', 'error' => ''), api_inventory_item_target(array('id' => null, 'sku' => '502')), 'an empty id leaves the sku');
+	pg_assert_same(array('id' => 0, 'barcode' => '869', 'error' => ''), api_inventory_item_target(array('id' => 0, 'sku' => 'ART-1', 'barcode' => '869')), 'the barcode answers for a sku that is none');
+}
+
+// An item with none of the three, and one whose sku is not the product id,
+// are told apart: the second did send an sku.
+function test_api_inventory_item_target_names_what_is_wrong()
+{
+	pg_assert_same('missing', api_inventory_item_target(array())['error']);
+	pg_assert_same('missing', api_inventory_item_target(array('id' => '', 'sku' => ' '))['error']);
+	pg_assert_same('sku', api_inventory_item_target(array('sku' => 'ART-00500'))['error']);
+	pg_assert_same('sku', api_inventory_item_target(array('sku' => array('505')))['error'], 'a list is no sku, and no PHP warning');
+	pg_assert_same('missing', api_inventory_item_target(array('barcode' => array('505')))['error'], 'a list is no barcode');
+}
