@@ -2226,7 +2226,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 }
                 
                 // put the tag cloud keywords in alphabetical order
-                sort($tag_cloud_keywords);
+                usort($tag_cloud_keywords, function ($a, $b) {
+                    return pg_geo_label_compare($a['keyword'], $b['keyword'], true);
+                });
                 
                 // loop through the keywords and prepare them for output
                 foreach ($tag_cloud_keywords as $tag_cloud_keyword) {
