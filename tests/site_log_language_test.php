@@ -52,6 +52,14 @@ function test_log_search_term()
 	pg_assert_same(200, mb_strlen($term, 'UTF-8'));
 	pg_assert_same('a' . str_repeat('ş', 199), $term);
 	pg_assert_true(mb_check_encoding($term, 'UTF-8'));
+
+	// A byte that is no UTF-8 character is replaced: h() printed such a term
+	// as an empty box and the search's /u split found no word in it.
+	$term = pg_log_search_term(" ab\xff\xc5 ");
+	pg_assert_true(mb_check_encoding($term, 'UTF-8'), 'a broken byte is replaced');
+	pg_assert_same(0, strpos($term, 'ab'), 'the valid text stays');
+	pg_assert_true(h($term) !== '', 'the box shows it');
+	pg_assert_same('404', pg_log_search_term(404), 'a number is a term');
 }
 
 // Outside a page drawn in another language the line is lang()'s, and the
