@@ -115,3 +115,11 @@ function test_page_form_custom_form_became_a_picker_field()
 	pg_assert_contains("pg_picker_field('page_form', \$name, \$value)", $form, 'the kind that lists the form pages');
 	pg_assert_same(1, substr_count($form, 'select_custom_form('), 'one list left, for a form the picker may not name');
 }
+
+function test_required_product_became_a_picker_field()
+{
+	$builder = picker_long_selects_test_source('product_builder.php');
+
+	pg_assert_contains("pg_picker_field('product', 'required_product', \$v('required_product'), array('title' => lang('Choose a product'), 'browse' => false))", $builder, 'the stored product, a deleted one too');
+	pg_assert_false(strpos($builder, 'select_product(') !== false, 'no list of every product');
+}
