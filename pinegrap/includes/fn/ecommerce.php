@@ -13523,8 +13523,13 @@ function get_protected_shipping_method_filter()
  *      orders.refund_status / refunded_at / refund_reference when the 2026.1.27
  *      migration has run; otherwise silently skips the columns.
  *
- * Returns associative array:
- *   ['status' => 'success'|'already'|'shipped'|'not_found'|'error',
+ * All of it runs under the order's cancel lock (pg_order_cancel_lock()), as a
+ * Restore does: a restore between the status write and the later steps found
+ * nothing to give back, and they were then taken from an order complete again.
+ *
+ * Returns associative array ('busy': the lock could not be had, nothing was
+ * written):
+ *   ['status' => 'success'|'already'|'shipped'|'not_found'|'busy'|'error',
  *    'message' => 'human-readable string for the operator/log',
  *    'refund_status' => '' | 'pending' | 'refunded' | 'failed' | 'manual_required',
  *    'order_id' => (int)]
@@ -13555,6 +13560,61 @@ function get_protected_shipping_method_filter()
  *               but 'success')
  */
 function process_order_cancellation($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null)
+{
+    $order_id = (int) $order_id;
+
+    if (!pg_order_cancel_lock($order_id)) {
+        return array('status' => 'busy', 'message' => pg_order_cancel_busy_message(), 'refund_status' => '', 'order_id' => $order_id);
+    }
+
+    try {
+        return process_order_cancellation_locked($order_id, $reason, $is_admin, $user_id, $attempt_refund, $put_stock_back);
+    } finally {
+        pg_order_cancel_unlock($order_id);
+    }
+}
+
+// The name of the lock a cancellation and a Restore of one order run under
+// (process_order_cancellation(), pg_order_restore_cancelled()). GET_LOCK names
+// belong to the whole database server, so the name carries the database
+// ($database is database@host; null = the connection's). The other locks these
+// two take (the payment refund lock, a referral's, an event date's places) are
+// always taken inside this one: nothing that holds one of them may start a
+// cancellation or a restore, or two requests could each wait for the other.
+// Pure when $database is given.
+function pg_order_cancel_lock_name($order_id, $database = null)
+{
+    if ($database === null) {
+        $database = defined('DB_DATABASE') ? DB_DATABASE . '@' . (defined('DB_HOST') ? DB_HOST : '') : (string) db_value("SELECT DATABASE()");
+    }
+
+    return 'pg_cancel_' . md5((string) $database) . '_' . (int) $order_id;
+}
+
+// Takes the order's cancel lock, waiting up to 10 seconds for a cancellation
+// or a restore under way. False when it could not be had. A request that ends
+// lets it go as well.
+function pg_order_cancel_lock($order_id)
+{
+    return (int) db_value("SELECT GET_LOCK('" . e(pg_order_cancel_lock_name($order_id)) . "', 10)") === 1;
+}
+
+// Lets the order's cancel lock go.
+function pg_order_cancel_unlock($order_id)
+{
+    db_value("SELECT RELEASE_LOCK('" . e(pg_order_cancel_lock_name($order_id)) . "')");
+}
+
+// What a cancellation or a restore answers when the order's cancel lock could
+// not be had: nothing was written.
+function pg_order_cancel_busy_message()
+{
+    return lang('This order is being cancelled or restored at this moment, so nothing was changed. Wait a moment and try again.');
+}
+
+// The cancellation itself, the order's cancel lock held. Only
+// process_order_cancellation() calls it.
+function process_order_cancellation_locked($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null)
 {
     $order_id = (int) $order_id;
     if ($order_id <= 0) {
@@ -14286,9 +14346,45 @@ function pg_order_restore_refunded_message()
 // work. Returns false when the order was not cancelled (or is not there), or
 // when its money went back in full (pg_order_restore_refused()): then
 // $refusal is 'refunded' and nothing is written, and the caller answers with
-// pg_order_restore_refunded_message(). The caller records the audit row and
+// pg_order_restore_refunded_message(). Runs under the order's cancel lock, so
+// a cancellation under way ends first; when the lock cannot be had $refusal is
+// 'busy', nothing is written, and the caller answers with
+// pg_order_cancel_busy_message(). The caller records the audit row and
 // announces the status change.
 function pg_order_restore_cancelled($order_id, $status = 'complete', &$refusal = null)
+{
+    $order_id = (int) $order_id;
+    $refusal  = '';
+    $locked   = pg_order_cancel_lock($order_id);
+    $decision = pg_order_restore_decision($locked, $locked ? db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'") : null);
+
+    if ($decision === 'busy') {
+        $refusal = 'busy';
+        return false;
+    }
+
+    try {
+        return ($decision === 'restore') && pg_order_restore_cancelled_locked($order_id, $status, $refusal);
+    } finally {
+        pg_order_cancel_unlock($order_id);
+    }
+}
+
+// What a restore does, by the order's status as read under the cancel lock:
+// 'busy' without the lock (no status is trusted then), 'restore' for a
+// cancelled order, 'refuse' for any other. Pure.
+function pg_order_restore_decision($locked, $status)
+{
+    if (!$locked) {
+        return 'busy';
+    }
+
+    return ((string) $status === 'cancelled') ? 'restore' : 'refuse';
+}
+
+// The restore itself, the order's cancel lock held. Only
+// pg_order_restore_cancelled() calls it.
+function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$refusal = null)
 {
     $order_id = (int) $order_id;
     $status   = ($status === 'exported') ? 'exported' : 'complete';

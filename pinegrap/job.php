@@ -670,6 +670,11 @@ if (
         // money was ever taken.
         $response = process_order_cancellation($unpaid_order['id'], $cancel_reason, true, 0, false);
 
+        // The next run finds it again.
+        if (($response['status'] ?? '') === 'busy') {
+            log_activity(lang(array('string' => 'Order #{var:1} was not cancelled: {var:2}', 'vars' => array($unpaid_order['order_number'], $response['message']))), 'UNKNOWN');
+        }
+
         if (($response['status'] ?? '') != 'success') {
             continue;
         }

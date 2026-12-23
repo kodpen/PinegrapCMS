@@ -126,7 +126,7 @@ function test_no_return_lock_after_the_payment_lock()
 		pg_assert_same(false, strpos(return_refund_lock_source('includes/payments/callback.php'), $call), 'refund message: ' . $call);
 	}
 
-	$cancel = return_refund_lock_function(return_refund_lock_source('includes/fn/ecommerce.php'), 'process_order_cancellation');
+	$cancel = return_refund_lock_function(return_refund_lock_source('includes/fn/ecommerce.php'), 'process_order_cancellation_locked');
 
 	pg_assert_contains("GET_LOCK('\" . e(\$void_lock) . \"', 0)", $cancel, 'the void does not wait');
 	pg_assert_same(false, strpos($cancel, 'pg_return_lock_name('), 'the cancellation takes no return lock');
