@@ -509,6 +509,33 @@ function pg_page_schedule_label($time)
 }
 
 /**
+ * The "Status" row of the page panel over a site page: a draft, and the time
+ * that changes it. A page on the site with no time set has none. Pure.
+ *
+ * @param bool     $draft
+ * @param int      $publish_at   0 for none
+ * @param int      $unpublish_at 0 for none
+ * @param callable $label        time => text (pg_page_schedule_label())
+ * @return array list of label / text, as pg_page_facts()
+ */
+function pg_page_schedule_facts($draft, $publish_at, $unpublish_at, $label)
+{
+    $said = array();
+
+    if ($draft) {
+        $said[] = lang('Draft - not on the site');
+
+        if ((int) $publish_at > 0) {
+            $said[] = lang(array('string' => 'Goes on the site {var:1}', 'vars' => array($label((int) $publish_at))));
+        }
+    } elseif ((int) $unpublish_at > 0) {
+        $said[] = lang(array('string' => 'Comes off the site {var:1}', 'vars' => array($label((int) $unpublish_at))));
+    }
+
+    return $said ? array(array('label' => lang('Status'), 'text' => implode(' · ', $said))) : array();
+}
+
+/**
  * The earliest unix time the external API takes as one (2001-09-09): a
  * smaller number is a date written as digits (20261021) or a flag (1), and
  * read as a time it would be long past and publish the page at once.

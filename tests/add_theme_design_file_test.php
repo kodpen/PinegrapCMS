@@ -57,7 +57,7 @@ function test_add_theme_file_custom_copy_failure_answered_on_the_form()
 // Both screens refuse it before any file is written.
 function test_add_theme_design_file_folder_checked_before_the_write()
 {
-	foreach (array('add_design_file.php' => 'pg_file_copy_new($_FILES', 'add_theme_file.php' => 'if (!@copy($file_temp_name') as $screen => $write) {
+	foreach (array('add_design_file.php' => 'pg_photo_copy_new($_FILES', 'add_theme_file.php' => 'if (!@copy($file_temp_name') as $screen => $write) {
 		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
 
 		$check = strpos($source, 'SELECT COUNT(*) FROM folder WHERE folder_id = \'" . $upload_folder_id . "\'');

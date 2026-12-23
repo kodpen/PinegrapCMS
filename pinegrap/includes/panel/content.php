@@ -89,7 +89,7 @@ function pg_panel_upload_file($request, $action)
 
     // Write the file as a whole; on a full disk or an unwritable folder
     // nothing is left behind and no row is inserted.
-    if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . $file_name, $image_data)) {
+    if (!pg_photo_write_new(FILE_DIRECTORY_PATH . '/' . $file_name, $image_data)) {
         respond(array('status' => 'error', 'message' => lang(array('string' => '{var:1} could not be written to disk.', 'vars' => $file_name))));
     }
 

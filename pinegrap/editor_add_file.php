@@ -120,7 +120,6 @@ $file_name = get_unique_name(array(
     'type' => 'file'));
 
 $file_type = $_FILES['upload']['type'];
-$file_size = $_FILES['upload']['size'];
 $file_temp_name = $_FILES['upload']['tmp_name'];
 
 // get file extension
@@ -129,7 +128,7 @@ $size_of_array = count($array_file_extension);
 $file_extension = $array_file_extension[$size_of_array - 1];
 
 // create file; nothing is recorded or inserted for a file that is not on the disk
-if (!pg_file_copy_new($file_temp_name, FILE_DIRECTORY_PATH . '/' . $file_name)) {
+if (!pg_photo_copy_new($file_temp_name, FILE_DIRECTORY_PATH . '/' . $file_name)) {
     editor_add_file_refuse(lang(array(
         'string' => 'The server could not accept {var:1}. Please try again.',
         'vars'   => array(pg_basename((string) $_FILES['upload']['name'])))));
@@ -138,11 +137,9 @@ if (!pg_file_copy_new($file_temp_name, FILE_DIRECTORY_PATH . '/' . $file_name)) 
 // A picture whose longest edge is above the site's upload cap is shrunk to
 // it in its own format; the row records the size that is on the disk.
 $cap_settings = pg_image_settings();
-$cap_report = pg_image_upload_cap_apply(FILE_DIRECTORY_PATH . '/' . $file_name, $cap_settings['upload_max_dimension'], $cap_settings['resize_quality']);
-
-if ($cap_report && ($cap_report['status'] === 'success') && $cap_report['resized']) {
-    $file_size = filesize(FILE_DIRECTORY_PATH . '/' . $file_name);
-}
+pg_image_upload_cap_apply(FILE_DIRECTORY_PATH . '/' . $file_name, $cap_settings['upload_max_dimension'], $cap_settings['resize_quality']);
+clearstatcache(true, FILE_DIRECTORY_PATH . '/' . $file_name);
+$file_size = filesize(FILE_DIRECTORY_PATH . '/' . $file_name);
 
 // The database may have closed the connection while the picture was worked on;
 // one that stays away is answered when the record is refused.

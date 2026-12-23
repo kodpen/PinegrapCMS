@@ -6,8 +6,8 @@ module: tax_eu_rates
 
 ## What rate does a renewal's line store?
 - `pg_subscription_renewal_order_write()` (includes/fn/subscription_renewal.php) writes `tax_rate` beside `tax` and `tax_total` while the column is there.
-- `pg_subscription_renewal_line_rate()`: the first order's line `tax_rate` when it was stored, since the renewal's tax keeps that line's rate (`pg_subscription_renewal_figures()`); else the rate the renewal's own tax stands for on its subtotal.
-- The rate is not looked up again: no zone, no buyer's country. Before, the line had no `tax_rate` (NULL), so the invoice worked the rate back out of the amounts.
+- `pg_subscription_renewal_line_rate()`: the rate its figures were made at, today's or the one charged last (`subscriptions-renewal-tax-rate.md`); for a subscription in another currency than the base the first order's line `tax_rate`, else the rate the renewal's own tax stands for on its subtotal.
+- Before, the line had no `tax_rate` (NULL), so the invoice worked the rate back out of the amounts.
 
 ## What does a marketplace import store?
 - `mp_order_write()` (includes/api/outbound/orders.php) writes per line `tax_total` = the connector's unit `tax` x quantity (what `mp_order_totals()` sums into `orders.tax`) and `tax_rate` from `mp_order_line_tax()`.

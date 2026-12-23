@@ -283,8 +283,6 @@ function pg_booking_policy()
 function pg_booking_settings_text_fields()
 {
     return array(
-        'title' => array(lang('Heading'), 100),
-        'intro' => array(lang('Introduction'), 500),
         'done'  => array(lang('Message after booking'), 500),
         'taken' => array(lang('Message when the time was just taken'), 300),
     );

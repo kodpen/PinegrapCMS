@@ -471,14 +471,21 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
     // The drop-down layout's pick list: each available product with its
     // price; one the stock leaves out carries its out-of-stock words.
     if ($of_flags['is_dropdown_layout']) {
-        $choices = array();
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+        $labels = array();
+        $skus = array();
         foreach ($products as $p) {
             $label = pg_product_store_name($p['short_description'], $p['name']) . ' (' . prepare_price_for_output($p['price'], isset($discounted[$p['id']]), isset($discounted[$p['id']]) ? $discounted[$p['id']] : '', 'plain_text') . ')';
             $message = trim(convert_html_to_text((string)$p['out_of_stock_message']));
             if (!$p['available'] && $message !== '') {
                 $label .= ' - ' . (mb_strlen($message) > 50 ? mb_substr($message, 0, 50) . '...' : $message);
             }
-            $choices[] = array((string)$p['id'], html_entity_decode($label, ENT_QUOTES, 'UTF-8'));
+            $labels[$p['id']] = html_entity_decode($label, ENT_QUOTES, 'UTF-8');
+            $skus[$p['id']] = (string)$p['name'];
+        }
+        $choices = array();
+        foreach (pg_catalog_distinct_labels($labels, $skus) as $pid => $label) {
+            $choices[] = array((string)$pid, $label);
         }
         _pg_acct_select_options($tree, 'product_id', $choices, (string)$lf->get_field_value('product_id'));
         $qty = $prefill ? '1' : (string)$lf->get_field_value('quantity');
