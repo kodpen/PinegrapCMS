@@ -351,3 +351,24 @@ function test_install_region_words_region_detail_names_language_and_country()
 	pg_assert_contains('English · ', pg_install_words_region_detail('en'));
 	pg_assert_contains('Deutsch · ', pg_install_words_region_detail('de'), 'every other language takes the default region');
 }
+
+// A country adds its Extra Delivery Days to a method that adjusts its transit
+// for it: a new shop must not promise a buyer abroad a parcel in months.
+function test_install_region_adds_no_days_for_a_country()
+{
+	foreach (array('default', 'tr') as $region) {
+		$data = require(PG_FUNCTIONS_DIR . '/includes/install/regions/' . $region . '.php');
+		pg_assert_same(array(), array_filter($data['transit_days']), $region . ' extra delivery days');
+
+		$adjusting = array();
+		$names = array();
+		foreach ($data['shipping_methods'] as $method) {
+			$names[] = $method['name']['string'] ?? $method['name'];
+			if (!empty($method['columns']['adjust_transit'])) {
+				$adjusting[] = end($names);
+			}
+		}
+		pg_assert_true(in_array('International', $names, true), $region . ' has the International method');
+		pg_assert_same(array(), $adjusting, $region . ' methods adjusting transit for the country');
+	}
+}
