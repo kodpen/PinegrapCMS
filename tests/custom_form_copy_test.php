@@ -2,7 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for a form copied with its page (duplicate_page_f.php): the rows
+ * Tests for a form copied with its page (page_copy_parts.php): the rows
  * are copied with every column, a field a designed widget already wrote is
  * not copied twice, a designed form keeps its settings, and the settings
  * that name a field by id point at the copy's field.
@@ -72,12 +72,12 @@ function test_cf_copy_field_key_pairs_by_form_and_name()
 // the first sync.
 function test_cf_duplicate_page_uses_the_copier()
 {
-	$dup = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/duplicate_page_f.php');
-	pg_assert_true(strpos($dup, 'pg_cf_copy_page_fields($page_id, $new_page[\'id\'], $user[\'id\'])') !== false, 'the field rows go through the copier');
+	$dup = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_copy_parts.php');
+	pg_assert_true(strpos($dup, 'pg_cf_copy_page_fields($from, $to, $user_id)') !== false, 'the field rows go through the copier');
 	pg_assert_true(strpos($dup, 'INSERT INTO form_fields') === false, 'no column list of its own that drops columns');
 
 	$settings = strpos($dup, 'pg_cf_copy_form_settings(');
-	$sync = strpos($dup, 'pg_cf_reconcile_page_form($new_page[\'id\']');
+	$sync = strpos($dup, 'pg_cf_reconcile_page_form($to_page_id');
 	$refs = strpos($dup, 'pg_cf_copy_form_field_settings(');
 	pg_assert_true($settings !== false && $sync !== false && $refs !== false && $settings < $sync && $sync < $refs, 'settings, then the sync, then the field references');
 
