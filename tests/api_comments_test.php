@@ -123,9 +123,9 @@ function test_api_comments_delete_takes_answers()
 
 	pg_assert_contains("if (api_comment_kind(\$row) === 'question') {\n\n\t\tpg_product_question_delete_answers(\$id);", $delete, 'the API deletes the answers');
 
-	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_comment.php');
+	$gone = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/comment_delete.php');
 
-	pg_assert_contains("if (\$comment_kind === 'question') {\n            pg_product_question_delete_answers(\$comment_id);", $edit, 'the screen uses the same helper');
+	pg_assert_contains("if ((\$comment['kind'] ?? '') === 'question') {\n        pg_product_question_delete_answers(\$id);", $gone, 'the screen uses the same helper');
 
 	$helper = api_comments_test_function_source('pg_product_question_delete_answers');
 
