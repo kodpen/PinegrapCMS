@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
 
 function submitted_form_list_test_state($state)
 {

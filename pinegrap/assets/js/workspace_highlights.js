@@ -1014,7 +1014,7 @@
             var quote = h.el('div', 'ws-hl-mine-quote');
             var mark = h.el('mark', 'ws-hl' + (row.scope === 'me' ? ' ws-hl-me' : ''), row.quote);
             var meta = h.el('div', 'small fg-secondary d-flex flex-wrap align-items-center column-gap-5 row-gap-1 mt-1');
-            var when = row.message_at ? new Date(row.message_at * 1000).toLocaleDateString((h.cfg && h.cfg.locale) || undefined) : '';
+            var when = window.PGWsDates.text(row.message_at, 'date', (h.cfg || {}).timezone);
 
             box.type = 'checkbox';
             box.checked = every || !!picked[row.id];

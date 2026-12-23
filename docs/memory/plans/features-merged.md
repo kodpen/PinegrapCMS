@@ -26,7 +26,7 @@ priority: 6
 - FD3 (S) Edit Submitted Form's fields and pills in the look.
 - FD4 (M) A flow copies answers (`decisions-made-product-279.md`): once a form is picked, "Read a record" gives each answer as a value of its own, every type but file and signature; the row "Add a row to a table" writes keeps the submission's link.
 - FD5 (S) after FD4: a ready flow "Form answers into a Data table".
-- FD6 (M) after FD4: a submission deleted by its retention rule or by an erasure takes the rows that carry its link with it; the erasure's summary and export count them. A row whose link cell is empty stays.
+- FD6 (M) after FD4: a submission deleted by its retention rule or an erasure takes the rows a flow added for it (`decisions-made-product-289.md`, schema 82); the summary and export count them and the linked rows kept.
 
 ## Close-out
 - By the architect: MC2 and MC5 gave `plans/features-merged-2.md`; MC4 gave `plans/features-merged-3.md`. When every step has landed, what was decided moves to the areas' files and this file is deleted.

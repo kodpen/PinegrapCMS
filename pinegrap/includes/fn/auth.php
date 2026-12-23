@@ -776,7 +776,11 @@ function pg_member_registration_notice()
         'from_email_address' => EMAIL_ADDRESS,
         'subject'            => $subject,
         'format'             => 'html',
-        'body'               => $body));
+        'body'               => $body,
+        // Queued: the new member does not wait on the mail server, and a
+        // notice it refuses is tried again.
+        'source'             => 'account',
+        'queue'              => true));
 }
 
 // Activate a membership from the 'membership_entrance' liveform: the checks
@@ -1067,7 +1071,11 @@ function pg_member_activate($form, $opts = array())
             'from_email_address' => EMAIL_ADDRESS,
             'subject'            => $subject,
             'format'             => 'html',
-            'body'               => $body));
+            'body'               => $body,
+            // Queued: the new member does not wait on the mail server, and a
+            // notice it refuses is tried again.
+            'source'             => 'account',
+            'queue'              => true));
     }
 
     $form->remove();
@@ -7172,8 +7180,8 @@ function pg_reset_password_notice($set_password_url, $sent)
 
 /**
  * The notice after a user was created: whether the new account's e-mail was
- * sent (email()'s answer), and for a user who was not notified whether a set
- * password link was issued for the administrator to pass on. Never a
+ * sent (email()'s answer), and for a user whom no e-mail reached whether a
+ * set password link was issued for the administrator to pass on. Never a
  * password, and never the link itself: pg_new_user_notice_link_box() draws
  * that. Not escaped. Pure.
  *
@@ -7194,6 +7202,10 @@ function pg_new_user_notice($notified, $sent, $set_password_url)
         return lang('The user has been created. ') . lang('The user has not been notified and can set a password with "Forgot password" on the sign-in page.');
     }
 
+    if (!$sent && $has_link) {
+        return lang('The user has been created, but the e-mail could not be sent. Pass this link on to set a password; it works once, for 24 hours.');
+    }
+
     if (!$sent) {
         return lang('The user has been created, but the e-mail could not be sent. The user can set a password with "Forgot password" on the sign-in page.');
     }
@@ -7206,7 +7218,7 @@ function pg_new_user_notice($notified, $sent, $set_password_url)
 }
 
 /**
- * The set password link of a user who was not notified, in a read-only box
+ * The set password link of a user whom no e-mail reached, in a read-only box
  * with the look's copy button, for the Create User notice. Inline elements
  * only: the notice is printed inside a paragraph. '' without a link. HTML.
  *

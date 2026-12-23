@@ -4,7 +4,7 @@
 
 - access-control-and-roles.md: validate_area_access() gates, real role numbering (Designer above Manager), role table, job-script gating, and the ecommerce role rule (panel and external API owner).
 - account-email-proven-reset-link.md: The Forgot password link's first proof of a member account's address (user_email_verified_at 0) removes its passkeys, second step and provider links, and says so once on the Set Password screen [decision: here]
-- account-email-proven.md: user.user_email_verified_at (11.0.324, #15457): when an account's e-mail address was proven (0 not, 1 counted at the upgrade, a time) and what a provider sign-in tie does with it [decision: decisions-made-product-238.md]
+- account-email-proven.md: user.user_email_verified_at (11.0.324, #15457): when an account's e-mail address was proven (0 not, 1 counted at the upgrade, a time) and what a provider sign-in tie does with it [decision: decisions-made-product-238.md, decisions-made-product-291.md]
 - account-profile-default-screen.md: The default My Account Profile screen (no page of that type): page id read with a default, labels through lang(), countries named and ordered in the site language (PR #4832)
 - account-profile-hunt.md: Bug hunt of the My Account profile screen (2026-12-06, #13982): the three faults fixed, what read clean, what was left
 - admin-new-account-email-link.md: Account e-mails an administrator triggers (add, import, reset) carry a set password link, never a password; with Notify User off the Create User notice shows the link [decision: decisions-made-product-134.md]
@@ -103,13 +103,15 @@
 - contact-merge-columns.md: pg_contact_merge_select(), the one SELECT list of both merge screens (#5325); the blank-column fill and the group opt-in rule of both merge branches
 - contact-merge-role.md: Who may merge duplicate contacts: a role above user (3) on both merge paths; view_contacts.php checks it itself (#5124)
 - contact-of-address.md: pg_contact_of_address(): the contact an e-mail address belongs to, the oldest when several share it; who asks it, which queries of their own are left and why Mailchimp keeps the newest
+- content-translation-calendar-events.md: Calendar events in the site translation: the Calendar Events group, which events enter and when they leave, their texts, where they are drawn, which saves open a job, what is left [decision: decisions-made-product-284.md]
 - content-translation-fallback-engine.md: A language's fallback engine (site_languages.fallback_engine) takes the texts an update failed on when it ends: which engines, which texts, once only (TS6) [decision: decisions-made-product-204.md]
 - content-translation-google-lasting-error.md: A Google Cloud Translation error that trying again cannot mend (bad key, refused pair, 400/401/403 but no rate or quota limit) ends the update at once and hands it to the fallback engine (#14818) [decision: decisions-made-product-204.md]
 - content-translation-html-pieces.md: Translating stored HTML (custom HTML block, product description, form message): how a block is cut into texts so images, form controls, buttons and data-* attributes stay on the translated page
 - content-translation-jobs-duplicates.md: Translation jobs (includes/translate/jobs.php): no second translate-on-save job while one is open, texts translated meanwhile skipped, one run at a time per server job
 - content-translation-named-rows.md: Bookable services, shipping methods and mailing lists in the site translation: their groups on the Translations screen, which rows enter, where they are drawn, which saves open a job [decision: decisions-made-product-284.md]
 - content-translation-overview.md: Start file of the site translation's store and updates: what it is, the decisions that bind it, which memory file holds which part, how a new kind of record text is added
-- content-translation-owner-save-jobs.md: Translate on save for one record (product, product group, offer, form, bookable service, shipping method, mailing list): its scope <type>:<id>, one item read again, which saves open a job
+- content-translation-owner-save-jobs.md: Translate on save for one record (product, group, offer, form, service, shipping method, mailing list, calendar event): its scope, one item read again, which saves open a job
+- content-translation-passing-error.md: A time-out or rate limit midway in an update (Google, Pinegrap AI): the texts not reached stay waiting; the scheduled Translations job skips only the failed engine's updates
 - content-translation-product-answers.md: How a product's texts reach a page drawn in another language after it is drawn: variant data in the page, get_product refreshes with pg_lang, pg_tr_product_fields()
 - content-translation-record-save-jobs.md: Translate on save for form records: who opens a translation job by saving a record (never a visitor), the records scope, and the save paths that are not hooked [decision: decisions-made-product-284.md, decisions-made-product-38.md]
 - content-translation-result-check.md: pg_tr_result_check(): when a translation of a site text is refused or marked suspicious, and why a brand name the glossary keeps is not suspicious
@@ -122,6 +124,7 @@
 - csv-formula-guard-products.md: The products and campaign profiles CSV exports guard their text cells against formulas; Import Products and Import Campaign Profiles take the guard off
 - csv-formula-guard.md: pg_csv_formula_guard() puts an apostrophe before a leading = + - @ tab or CR in exported text cells (orders, gift cards, visitor report); pg_csv_formula_unguard() undoes it on import
 - csv-import-feedback.md: Contacts, Users, Products, Submitted Forms and Campaign Profiles CSV import: separator from the header line, unknown headings and unused rows named 'Line n: reason'
+- csv-import-full-temporary-folder.md: A CSV import with a full temporary folder: pg_csv_open() refuses a copy that did not fit (error 'write'), what each caller says, how a caller that does not check is stopped, how it is tested
 - csv-import-headings.md: How Import Products and Import Campaign Profiles match headings (pg_import_heading: case, spaces, dashes), the products name-column refusal, and blank submitted-form rows passed over
 - csv-line-endings.md: pg_csv_open(), the CSV importers' reader: a UTF-16 file with a mark becomes UTF-8, non-UTF-8 lines are Windows-1254, a CR-only file gets LF lines (PRs #1757, #17037)
 - currency-symbol-as-text.md: A stored currency symbol is HTML (&#8378;): raw into HTML, decoded (pg_money_text(), html_entity_decode()) before h(), .text(), a canvas or a script; fixed spots, the guard test
@@ -138,6 +141,7 @@
 - dom-node-html.md: pg_dom_html() instead of $document->saveHTML($node): one DOM node's HTML the same on every PHP version (7.1-7.2 pretty-printed it), its callers and its test
 - dompdf-embedding.md: How dompdf and its chain are embedded in includes/dompdf/: versions, custom autoloader, runtime write location, HTML/charset handling for PDFs.
 - edit-submitted-form-id.md: edit_submitted_form.php reads, saves and deletes only the id it checked ($id from $_REQUEST, whole number), never $_POST['id'] or $_GET['id']
+- email-address-moved.md: Bug hunt of a customer who changes their e-mail address (2026-12-22): opt-outs kept, one-click unsubscribe followed, coming bookings and waiting campaign e-mails moved; what read clean, what was left
 - email-address-proof-hunt.md: Bug hunt of the proof of a new address typed on the e-mail preferences page (confirm_email_address.php): what was fixed, what read clean
 - email-block-list-sign-in.md: A member (role 3) whose address is on the e-mail block list signs in by no path (password, API, passkey, provider, reset link, remembered device); staff are never refused
 - email-campaign-html-body.md: How an HTML campaign body is drawn from a page: an e-mail render with no session token and signed-out account widgets, the token cut as a guard, and no hard wrap of mail bodies
@@ -157,7 +161,7 @@
 - explorer-handler-files.md: pg_explorer_handle() after the split: the prelude and the dispatch, one handler per sub-action in includes/explorer/handle_*.php, where a new one goes, the tests
 - explorer-items-hunt.md: Bug hunt of the File Manager's item handlers (handle_items.php): new folder/file, rename and move; what was fixed, what read clean, what was left
 - explorer-restore-home-offer.md: A binned home page: the mark its bin record keeps, the restore's "Make it the home page again" offer, the folder named when a restored folder gets "[1]" (#17174)
-- explorer-restore-notes.md: What a File Manager restore says about items that came back changed (root folder, new name, page without its style) and what the bin badge names as the origin
+- explorer-restore-notes.md: What a File Manager restore says about items that came back changed (root folder, new name, page without its style) and what the bin badge names as the origin [decision: decisions-made-product-292.md]
 - explorer-subaction-registration.md: Adding an explorer_* sub-action: it must be registered in the file_explorer allowlist as well as pg_explorer_handle(); symptoms and the catalog gate.
 - export-import-columns.md: Contacts and Products exports write every column their importer reads, and Import Products reads every heading its export writes (tests/export_import_columns_test.php); new columns at the end
 - file-header-and-embedded-libraries.md: The Pinegrap file header every new PHP/JS file must carry, which files it applies to, the PHP 7.1 base rule when embedding a third-party library, and the libraries with a local change.
@@ -178,6 +182,7 @@
 - get-file-shared-code.md: get_file.php never loads functions.php: the shared files (authentication.php, image_engine.php, http_range.php, record_files.php), what they may call, and the copies check_copies.php allows.
 - guest-session-flag.md: $_SESSION['software']['guest'] exists only after a visitor picks Guest; every guest-access check reads it with ?? false
 - helper-fixes-2026-11.md: Order status stage of negated words, plain-text mail entities, responsive images with quotes inside values, short link names after leading spaces: what each helper does now
+- import-cell-reader.md: The one reader of a file's cells (pg_import_cell_date(), _time(), _number()) behind the Data tables' file import and Import Submitted Forms: the site's date order, thousands marks, what each side adds
 - import-contacts-hunt.md: Bug hunt of Import Contacts (2026-12-22, #17739): double sending, opt-out lost on an exported or spaced address, backslash cells, rates, empty rows, headings-only file; what read clean
 - import-users-hunt.md: Bug hunt of Import Users (2026-12-11): long e-mail addresses, contact cells changed without a word, a file without rows, what read clean; a refused file keeps the role, rights and groups
 - import-users-opt-in.md: The opt-in status of the contact Import Users makes: the rule, switch, consent record and result of Import Contacts, from the same functions; the contact's audit line (#17935) [decision: decisions-made-product-287.md]
@@ -224,6 +229,7 @@
 - mail-queue-sending-hunt.md: Bug hunt of e-mail sending settings and the mail queue (2026-12-15): a connected account's size refusal given up at once, Retry's sentence while the queue is inactive; what read clean
 - mail-route-other-types.md: Which way an email() message leaves: its own server or account, else its kind's way; every type but campaign leaves as system e-mail does, PHP mail() only when the site has nothing else [decision: here]
 - mail-settings-module.md: includes/fn/mail_settings.php: what E-mail sending saves and runs (config.php defines, kept password, DKIM, test e-mail), moved out of the screen (CX3a) [decision: here]
+- mail-single-server-down-hunt.md: Bug hunt of single e-mails while the site's mail server refuses or does not answer (2026-12-22, #18230): what waits, what is lost, what the screens say; what read clean, the open issues
 - mail-transport-failure.md: PHP mail() failing with no SMTP server set is permanent, stores the product sentence, sends no sender notice, and the mail queue screen warns with a link to E-mail sending
 - mail-transport-send-hunt.md: Bug hunt of the sending side of the API mail transports (2026-12-10, #14816): the drivers' requests and answers, SES signing, the hand-off in email(); five faults fixed, what read clean, what was left
 - mail-transport-webhook-mapping.md: How each mail transport's webhook reader (Postmark, Mailgun, Brevo, Resend, SES) maps a provider event to hard, soft, complaint, delivered or nothing, and which reports place no bounce
@@ -334,6 +340,7 @@
 - qr-code-generator.md: QR code generation via includes/fn/qr.php (pg_qr_matrix, pg_qr_svg), its limits, forbidden library paths, and why secret QRs are inline SVG only.
 - qr-codes-hunt.md: Bug hunt of the QR codes (includes/fn/qr.php and its callers): the three faults fixed, what read clean, what was left
 - record-gate-request-id.md: A record screen's access gate checks the id its handlers read ($_POST on a submit, $_GET on the form), never $_REQUEST [decision: decisions-made-product-232.md]
+- records-restored-from-bin-hunt.md: Bug hunt (2026-12-22, #18188) of what a record gets back from a Recycle Bin: rights on a folder, a design restored twice, a drag out, a file's own name; what read clean, what was left [decision: decisions-made-product-292.md]
 - recycle-bin-offline.md: Everything inside the Recycle Bin folder is offline for visitors, whatever the access type a binned folder carries itself
 - recycle-bin-purge-rights.md: The daily recycle bin purge deletes as the software (administrator role), whoever's explorer visit claims it; a hidden short link is refused, never its record dropped
 - recycle-bin-stale-records.md: A bin record whose folder, page or file left the bin another way: Empty Recycle Bin, the daily purge and Restore drop the record and leave the row alone (#17400)
@@ -351,7 +358,7 @@
 - role-gates-hunt.md: Bug hunt of the panel's role gates and permission columns (2026-12-17, #15950): the product form upload viewer's commerce right; what read clean in the gates, helpers and root endpoints
 - sdt-designer-js-text-rules.md: How visible text in style_designer.src.js must use _sdT('English') keys: literal-key rule, server key scan and cache, variables instead of built keys, escaping, PHP/JS default twins, the checks.
 - sealed-authenticated-form.md: The one authenticated form every value sealed with the site's key is written in (pgenc2:, AES-256-GCM): its pair of functions, its key, how readers tell it, its length
-- sealed-values-census.md: Values sealed at rest with the site's encryption key: each sealed form, its cipher and MAC, how readers tell a wrong key, copies Reset Encryption Key misses
+- sealed-values-census.md: Values sealed at rest with the site's encryption key: each sealed form, its cipher and MAC, how readers tell a wrong key, copies Reset Encryption Key misses [decision: decisions-made-product-292.md]
 - sealed-values-daily-reseal.md: The general job's daily re-seal: values still in an older sealed form are sealed again in the authenticated form with the key unchanged, a few hundred a day, its place in config_text reseal_daily
 - sealed-values-hunt.md: Bug hunt of the sealed values and cryptography (2026-12-17, PR #15879): what was fixed, what read clean
 - sealed-values-places.md: Every file that seals or opens a value with the site's encryption key, by sealed form and the table and column it keeps; checked by a test
@@ -385,7 +392,7 @@
 - stripe-classic-embedding.md: The classic Stripe library (1.17.2, includes/stripe) behind the 'Stripe' gateway, and the local patch that keeps it quiet on PHP 8.1 to 8.5
 - style-tag-css.md: CSS printed inside a <style> element goes through pg_style_tag_css(), never h(); the theme designer preview in get_page.php (edit_theme) and its theme_id key
 - submitted-form-content-helpers.md: pg_submitted_form_page() fills the page row keys of submitted billing/shipping forms; pg_form_reference_title_row() escapes the reference code title row; faults fixed.
-- submitter-email-access.md: How a member gets a submitted form's rights by e-mail address (submitter or watcher) and why a blank address never matches
+- submitter-email-access.md: How a member gets a submitted form's rights by e-mail address (submitter or watcher) and why a blank address never matches [decision: decisions-made-product-291.md]
 - translate-engines-hunt.md: The bug hunt of the content translation engines (2026-12-10): Google Cloud Translation, Pinegrap AI, the shared run and check helpers; what it fixed and what it read clean [decision: decisions-made-product-204.md]
 - translate-glossary-keep-patterns.md: pg_tr_keep_patterns(): how a glossary term marked "Keep as written" is matched in a text, entity forms included, and the three helpers that use the patterns
 - translated-site-visit-hunt.md: Bug hunt of a whole visit in a site's second language (2026-12-22, #17905): script screens, mailed links, redirects, switcher send_to, installed texts; what read clean, what was left [decision: decisions-made-product-284.md]
@@ -398,11 +405,12 @@
 - two-step-sign-in-hunt.md: Bug hunt of two-step sign-in (2026-12-15): the second step's way back to a designed login page and the account page's recovery code field fixed; what read clean
 - two-step-sign-in.md: Two-step sign-in (TOTP + recovery codes, 2026.4.8 step 8.40): where the gate sits in every sign-in path, storage, API and ShipWorks behaviour, recovery, encryption key risk [decision: decisions-made-product-232.md]
 - user-disabled.md: Disabled users (2026.11.0, 11.0.160): user.user_disabled_at, the helpers every sign-in path asks, the gates, the Account enabled switch and its guards (#6186) [decision: decisions-made-product-263.md]
-- user-write.md: Creating, saving and deleting a panel account goes through includes/fn/user_write.php, shared by add_user.php, edit_user.php, delete_users.php and the /users API writes [decision: here]
+- user-write.md: Creating, saving and deleting a panel account goes through includes/fn/user_write.php, shared by add_user.php, edit_user.php, delete_users.php and the /users API writes [decision: decisions-made-product-291.md]
 - users-hunt.md: Bug hunt of the Users list, Create User and Edit User after NU1 and FU3 (2026-12-02): four faults fixed, roles and rights read clean, two open faults fixed later [decision: here]
 - vanilla-calendar-library.md: The vendored vanilla-calendar-pro (assets/lib/vanilla-calendar-pro/, 3.4.0, unmodified) behind the one date-and-time control: why, how it loads once, how to update it [decision: decisions-made-panel-2.md, decisions-made-panel.md]
 - visitor-account-pages-hunt.md: Bug hunt of a site visitor's account pages (2026-12-21, #17264): sign in, sign out, password pages, E-mail Preferences, address book; four fixes, what read clean, what was left
 - visitor-form-list-fields.md: Visitor form handlers with a field posted as a list: member registration and activation, the reservation and watcher forms' session index, the built-in CAPTCHA answer (PR #11061)
+- visitor-long-date.md: The long date a visitor reads on the event page: _pg_sw_long_date(), the order from the page's language, "27 Aralık 2026 Pazar", what the booking widget writes (#18309)
 - volunteer-account-list.md: My Account's account.volunteering list (the member's coming volunteer shifts), its tokens, and the designer twins of the volunteering section and list
 - volunteer-board.md: A volunteer programme's Shifts tab (VS3): the week's board by day, role pills and their three colours, Add shift with Repeat weekly, Copy last week, a shift's drawer with Call volunteers and Remove
 - volunteer-certificate.md: Volunteer hours certificate (VS7): volunteer_certificate.php, its signed code with nothing stored, who may open it, the public check; thank-you e-mails at 50, 100 and 250 approved hours

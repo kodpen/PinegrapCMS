@@ -165,7 +165,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (isset($_POST['submit_send'])) {
-        $liveform->add_notice(h(lang(array('string' => '{var:1} decision e-mails were sent.', 'vars' => array(pg_application_mail_send($ap_program))))));
+        $ap_sent = pg_application_mail_send($ap_program);
+
+        if (($ap_sent['sent'] > 0) || ($ap_sent['failed'] === 0)) {
+            $liveform->add_notice(h(lang(array('string' => '{var:1} decision e-mails were sent.', 'vars' => array($ap_sent['sent'])))));
+        }
+
+        if ($ap_sent['failed'] > 0) {
+            $liveform->add_error(h(trim(lang('Not every decision e-mail could be sent. Those that did not go still wait; send them again later.') . ' ' . $ap_sent['error'])));
+        }
+
         go($ap_back);
     }
 

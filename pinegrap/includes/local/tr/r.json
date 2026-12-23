@@ -3274,6 +3274,7 @@
     "rules, speed limit, wash, quiet hours, holding tank, pollution, fire, refuelling, life jacket, dogs": "kurallar, hız sınırı, dalga, sessiz saatler, pis su tankı, kirlilik, yangın, yakıt alma, can yeleği, köpekler",
     "run #{var:1}": "#{var:1} çalışması",
     "running": "çalışıyor",
+    "running flows that stop: {var:1}": "duracak çalışan akışlar: {var:1}",
     "running side by side": "yan yana",
     "running, marathon": "koşu, maraton",
     "runs": "çalıştırma",

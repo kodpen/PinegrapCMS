@@ -49,6 +49,29 @@
         });
     }
 
+    // The site's day at `now` (milliseconds), Y-m-d in its own zone; the day
+    // the page was printed with when the browser does not know the zone.
+    function siteDay(now, zone, printed) {
+        try {
+            return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
+        } catch (error) {
+            return printed;
+        }
+    }
+
+    // CFG.today follows the clock, not the moment the page was printed: on a
+    // page left open overnight "tomorrow" was still today. Counted from the
+    // server's clock, so a wrong one on the computer changes nothing.
+    if (CFG.today && CFG.now) {
+        (function (printed, ahead) {
+            Object.defineProperty(CFG, 'today', {
+                get: function () {
+                    return siteDay(Date.now() + ahead, CFG.timezone, printed);
+                }
+            });
+        })(CFG.today, CFG.now * 1000 - Date.now());
+    }
+
     var S = CFG.strings || {};
     var BOOT = null;
 
@@ -1287,7 +1310,27 @@
             return apiSave(action, data);
         }
 
-        return apiSend(action, data, options);
+        // A page that is closing waits for no answer.
+        if (options && options.keepalive) {
+            return apiSend(action, data, options);
+        }
+
+        return apiKeyed(action, data);
+    }
+
+    // Writes without an answer, by what they were (workspace_send_key.js).
+    var sendKeys = window.PGWsSendKey ? window.PGWsSendKey.keeper() : null;
+
+    // A write that makes a record, named by a key: when its answer is lost
+    // it is sent again as the same write.
+    function apiKeyed(action, data) {
+        if (!sendKeys || !window.PGWsSendKey.takes(action)) {
+            return apiSend(action, data);
+        }
+
+        return sendKeys.send(action + ' ' + JSON.stringify(data || {}), function (key) {
+            return apiSend(action, Object.assign({}, data, { send_key: key }));
+        });
     }
 
     // The latest save of each action, while on its way and for a moment after
@@ -1316,7 +1359,7 @@
         }
 
         saves[action] = mine;
-        mine.answer = apiSend(action, data);
+        mine.answer = apiKeyed(action, data);
         mine.answer.then(function () {
             setTimeout(done, SAVE_AGAIN_MS);
         }, done);
@@ -1336,6 +1379,16 @@
         });
     }
 
+    // The line failed: the browser's own words for it are English ones for
+    // programmers. Whether the server did the work is not known.
+    function noAnswer() {
+        var error = new Error(t('error_no_answer'));
+
+        error.lost = true;
+
+        return error;
+    }
+
     // One request with the token the page holds now.
     function apiOnce(action, data, options) {
         var payload = { action: action, token: CFG.token };
@@ -1351,9 +1404,12 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         }).then(function (response) {
-            return response.json().catch(function () {
-                throw new Error(t('error_generic'));
+            return response.json().catch(function (error) {
+                // Cut off half way, or a gateway that gave up waiting.
+                throw (!(error instanceof SyntaxError) || (response.status === 502) || (response.status === 504)) ? noAnswer() : new Error(t('error_generic'));
             });
+        }, function () {
+            throw noAnswer();
         }).then(function (json) {
             if (!json || json.status !== 'success') {
                 var error = new Error((json && json.message) ? json.message : t('error_generic'));
@@ -1378,8 +1434,50 @@
     // without base64's third more and the JSON body's memory limit. fields
     // go beside it; onProgress(loaded, total) follows the bytes (total 0
     // when the browser cannot tell). The answer is read as api() reads it;
-    // xhr.abort() rejects with error.aborted.
+    // xhr.abort() rejects with error.aborted. A file whose answer was lost is
+    // sent again as the same file: what it goes with beside it (its place in
+    // a group of files) may differ by then.
     function apiUpload(action, fields, file, name, onProgress) {
+        if (!sendKeys || !window.PGWsSendKey.takes(action)) {
+            return apiUploadOnce(action, fields, file, name, onProgress);
+        }
+
+        var request = null;
+        var stopped = false;
+        var sign = action + ' ' + JSON.stringify([fields.channel_id, fields.task_id, fields.note_id, fields.parent_id, fields.body, name, file.size, file.lastModified, file.type]);
+
+        function aborted() {
+            var error = new Error('');
+
+            error.aborted = true;
+
+            return error;
+        }
+
+        return {
+            xhr: {
+                abort: function () {
+                    stopped = true;
+
+                    if (request) {
+                        request.xhr.abort();
+                    }
+                }
+            },
+            done: sendKeys.send(sign, function (key) {
+                if (stopped) {
+                    return Promise.reject(aborted());
+                }
+
+                request = apiUploadOnce(action, Object.assign({}, fields, { send_key: key }), file, name, onProgress);
+
+                return request.done;
+            })
+        };
+    }
+
+    // One request of apiUpload().
+    function apiUploadOnce(action, fields, file, name, onProgress) {
         var xhr = new XMLHttpRequest();
         var form = new FormData();
 
@@ -1422,7 +1520,7 @@
                 reject(error);
             });
             xhr.addEventListener('error', function () {
-                reject(new Error(t('upload_failed')));
+                reject(noAnswer());
             });
             xhr.addEventListener('abort', function () {
                 var error = new Error('');
@@ -4998,6 +5096,32 @@
         }
 
         return { following: false, height: height, scroll: false };
+    }
+
+    // What is said of the messages of others that arrived together: each
+    // sender and text up to three, else how many came and the last one. A
+    // long text is cut; the message itself is on the screen.
+    // items: [{ name, text }]; many(n) words the count.
+    function arrivedWords(items, many) {
+        var words = function (item) {
+            var text = String(item.text || '').replace(/\s+/g, ' ').trim();
+
+            return item.name + (text ? ': ' + (text.length > 300 ? text.slice(0, 300) + '…' : text) : '');
+        };
+
+        if (items.length > 3) {
+            return many(items.length) + '. ' + words(items[items.length - 1]);
+        }
+
+        return items.map(words).join('. ');
+    }
+
+    // Whether nothing on the page has the focus any more: what had it was
+    // taken off the page, and the browser fell back to <body>.
+    function focusIsLost() {
+        var active = document.activeElement;
+
+        return !active || (active === document.body) || !active.isConnected;
     }
 
     // One Tab stop over the messages of a pane, the newest until another is
@@ -13902,18 +14026,8 @@
             }
 
             var text = chosen.map(function (message) {
-                var date = new Date(message.timestamp * 1000);
-                var shape = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' };
-                var when;
-
-                // In the site's time zone, like the labels on the screen; a
-                // zone the browser does not know falls back to its own.
-                try {
-                    when = date.toLocaleString(CFG.locale || undefined, Object.assign({ timeZone: CFG.timezone || undefined }, shape));
-                } catch (error) {
-                    when = date.toLocaleString(CFG.locale || undefined, shape);
-                }
-
+                // In the site's time zone, like the labels on the screen.
+                var when = window.PGWsDates.text(message.timestamp, 'date_and_time', CFG.timezone);
                 var lines = [readableText(message.html)];
 
                 if (message.file) {
@@ -15205,6 +15319,7 @@
             }
 
             var serial = self.homeSerial = (self.homeSerial || 0) + 1;
+            self.homeDay = CFG.today;
 
             api('ws_home', { tables: homeTablesKept() }).then(function (data) {
                 if ((serial !== self.homeSerial) || (self.view !== 'home')) {
@@ -16020,7 +16135,15 @@
 
             self.heldUnread = keepUnread;
 
+            // Only the channel asked for last is drawn: on a slow line the
+            // answer for the one pressed before it may come after it.
+            var opening = self.opening = (self.opening || 0) + 1;
+
             api('ws_channel_open', { channel_id: channelId, message_id: messageId || 0, era_id: eraId || 0, keep_unread: keepUnread ? 1 : 0 }).then(function (data) {
+                if (opening !== self.opening) {
+                    return;
+                }
+
                 // A discussion asked for as a channel: its channel, with the
                 // discussion beside it.
                 if (data.thread_of) {
@@ -16039,6 +16162,8 @@
 
                 if (!self.channel || (self.channel.id !== data.channel.id)) {
                     self.appLinesOpen = {};
+                    // A send still out belongs to the channel left.
+                    self.busy = false;
                 }
 
                 // The read mark the visit began with, and the last message
@@ -16164,7 +16289,18 @@
 
                 self.schedule();
             }).catch(function (error) {
+                if (opening !== self.opening) {
+                    return;
+                }
+
                 fail(error);
+
+                // No answer: the channel on the screen stays, and goes on.
+                if (error && error.lost && self.channel) {
+                    self.schedule();
+                    return;
+                }
+
                 self.drawEmptyCenter();
             });
         },
@@ -16853,9 +16989,21 @@
                 item.tabIndex = on ? 0 : -1;
                 item.setAttribute('data-ws-tab', tab[0]);
                 item.addEventListener('click', function () {
+                    var held = tabs.contains(document.activeElement);
+
                     self.tab = tab[0];
                     self.drawCenter();
                     self.syncAddress();
+
+                    // The redraw builds new tabs: the pressed one keeps the
+                    // focus, unless the redraw put it somewhere itself.
+                    if (held && focusIsLost()) {
+                        var pressed = self.tabsNode ? self.tabsNode.querySelector('[data-ws-tab="' + tab[0] + '"]') : null;
+
+                        if (pressed) {
+                            pressed.focus({ preventScroll: true });
+                        }
+                    }
 
                     if (tab[0] === 'messages') {
                         self.scrollToEnd();
@@ -19831,8 +19979,46 @@
                     message.invite = [];
                     message.quotes = [];
                     message.link_preview = '';
+
+                    var beside = self.besideMessage(message.id);
+
                     self.replaceMessage(message);
+                    self.focusAfterDelete([message.id].concat(beside));
                 }).catch(fail);
+            });
+        },
+
+        // The messages drawn after and before one, by id, nearest first.
+        besideMessage: function (messageId) {
+            var ids = this.pane ? Array.prototype.map.call(this.pane.querySelectorAll('.ws-msg[data-ws-message]:not(.ws-msg-folded)'), function (node) {
+                return parseInt(node.getAttribute('data-ws-message'), 10);
+            }) : [];
+            var at = ids.indexOf(messageId);
+
+            return (at < 0) ? [] : [ids[at + 1], ids[at - 1]].filter(Boolean);
+        },
+
+        // After a delete the button that asked for it is gone and the focus
+        // with it. Once the question has closed, the first of these messages
+        // still drawn takes it (the line left in the message's place, else
+        // its neighbour), else the writing box.
+        focusAfterDelete: function (ids) {
+            var self = this;
+
+            askClosed().then(function () {
+                window.setTimeout(function () {
+                    if (!focusIsLost() || !self.pane) {
+                        return;
+                    }
+
+                    var node = ids.map(function (id) {
+                        return self.pane.querySelector('.ws-msg[data-ws-message="' + id + '"]');
+                    }).filter(Boolean)[0] || self.input;
+
+                    if (node) {
+                        node.focus({ preventScroll: true });
+                    }
+                }, 0);
             });
         },
 
@@ -24808,8 +24994,16 @@
         loadOlder: function (trigger) {
             var self = this;
             var first = self.messages.length ? self.messages[0].id : 0;
+            var channelId = self.channel.id;
+            var era = self.era;
 
-            api('ws_messages_before', { channel_id: self.channel.id, before_id: first, era_id: self.era ? self.era.id : 0 }).then(function (data) {
+            api('ws_messages_before', { channel_id: channelId, before_id: first, era_id: era ? era.id : 0 }).then(function (data) {
+                // Another channel or version opened meanwhile, or the
+                // channel was opened again with other messages.
+                if (!self.channel || (self.channel.id !== channelId) || (self.era !== era) || !self.messages.length || (self.messages[0].id !== first)) {
+                    return;
+                }
+
                 var height = self.pane.scrollHeight;
 
                 // The place read stays; the end is followed again only when
@@ -24820,7 +25014,10 @@
                 self.hasMore = data.has_more;
                 self.drawMessages();
                 self.pane.scrollTop = self.pane.scrollHeight - height;
-            }).catch(fail);
+            }).catch(function (error) {
+                trigger.disabled = false;
+                fail(error);
+            });
 
             trigger.disabled = true;
         },
@@ -25536,11 +25733,18 @@
                 : { channel_id: self.channel.id, body: self.tokens(raw), parent_id: self.reply ? self.reply.id : 0 };
 
             Object.keys(when || {}).forEach(function (key) { data[key] = when[key]; });
-            self.busy = true;
+
+            var ended = self.sending();
 
             api('ws_scheduled_message_save', data).then(function (result) {
-                self.busy = false;
-                self.clearInput();
+                toast(t('sm_saved', result.item ? result.item.when : ''), 'success');
+
+                // Another channel is open by now: its box is left alone.
+                if (!ended()) {
+                    return;
+                }
+
+                self.clearSent(data.body);
                 self.reply = null;
                 self.replyMore = null;
                 self.editingScheduled = null;
@@ -25551,9 +25755,8 @@
                 }
 
                 self.drawScheduledBar();
-                toast(t('sm_saved', result.item ? result.item.when : ''), 'success');
             }).catch(function (error) {
-                self.busy = false;
+                ended();
                 fail(error);
             });
         },
@@ -26214,10 +26417,42 @@
         // Empties the box only while it still holds the text that was sent.
         // A card's button sends the text the card was drawn from, so a draft
         // typed into the box after the card appeared was never sent and stays.
+        // Words typed on after it while the send was on its way stay alone.
         clearSent: function (sent) {
-            if (this.tokens(this.inputText()) === sent) {
+            var now = this.tokens(this.inputText());
+
+            if (now === sent) {
                 this.clearInput();
+                return;
             }
+
+            if ((sent !== '') && (now.indexOf(sent) === 0) && /^\s+\S/.test(now.slice(sent.length))) {
+                var labels = this.draftLabels();
+
+                this.clearInput();
+                this.putDraft({ raw: now.slice(sent.length).trim(), labels: labels });
+                this.typed();
+                this.keepDraft();
+            }
+        },
+
+        // A send is on its way: other sends of this box wait for it.
+        // Answers a function for its end, which says whether the box is
+        // still that conversation's: another channel may be open by then,
+        // with words of its own in the box and a send of its own.
+        sending: function () {
+            var self = this;
+            var mark = { channel: self.channel ? self.channel.id : 0 };
+
+            self.busy = mark;
+
+            return function () {
+                if (self.busy === mark) {
+                    self.busy = false;
+                }
+
+                return !!self.channel && (self.channel.id === mark.channel);
+            };
         },
 
         // ── The unsent text of this box (draftKey(), draftWrite()) ──
@@ -26333,9 +26568,14 @@
             var key = self.draftSlot();
             var kept = (key && self.input && self.inputEmpty()) ? draftRead(key) : null;
 
-            if (!kept) {
-                return;
+            if (kept) {
+                self.putDraft(kept);
             }
+        },
+
+        // Text with its tags' labels ({raw, labels}) into the box.
+        putDraft: function (kept) {
+            var self = this;
 
             if (self.rich) {
                 self.rich.setMarkup(kept.raw, kept.labels);
@@ -26661,20 +26901,26 @@
             }
 
             var body = self.tokens(raw);
-            self.busy = true;
+            var ended = self.sending();
+            var draft = self.draftSlot();
 
             // A scheduled message's new text; its time stays.
             if (self.editingScheduled) {
                 var waiting = self.editingScheduled;
 
                 api('ws_scheduled_message_save', { id: waiting.id, body: body, date: waiting.date, time: waiting.time }).then(function (data) {
-                    self.busy = false;
-                    self.editingScheduled = null;
-                    self.clearInput();
-                    self.drawReplyBar();
+                    if (ended() && (self.editingScheduled === waiting)) {
+                        // Changed further meanwhile: still being changed.
+                        if (self.tokens(self.inputText()) === body) {
+                            self.editingScheduled = null;
+                            self.clearInput();
+                            self.drawReplyBar();
+                        }
+                    }
+
                     toast(t('sm_saved', data.item ? data.item.when : waiting.when), 'success');
                 }).catch(function (error) {
-                    self.busy = false;
+                    ended();
                     self.sendFailed(error);
                 });
                 return;
@@ -26684,16 +26930,26 @@
                 var editing = self.editing;
 
                 api('ws_edit', { message_id: editing.id, body: body }).then(function (data) {
-                    self.busy = false;
-                    self.editHoldEnd(true);
+                    // Another channel is open: its box is not this one's.
+                    if (!ended()) {
+                        return;
+                    }
+
                     self.replaceMessage(data.message);
-                    self.clearInput();
-                    self.editing = null;
-                    self.drawReplyBar();
-                    self.autosize();
+
+                    // Changed further meanwhile: the message is still being
+                    // changed, with the words typed since.
+                    if ((self.editing === editing) && (self.tokens(self.inputText()) === body)) {
+                        self.editHoldEnd(true);
+                        self.clearInput();
+                        self.editing = null;
+                        self.drawReplyBar();
+                        self.autosize();
+                    }
+
                     self.mentionNotice(data.notice);
                 }).catch(function (error) {
-                    self.busy = false;
+                    ended();
                     self.sendFailed(error);
                 });
                 return;
@@ -26714,7 +26970,7 @@
             var searchWords = (!options && !commandsOff(self) && window.PGWsPalette) ? commandSearchWords(body, BOOT ? BOOT.commands : []) : null;
 
             if (searchWords !== null) {
-                self.busy = false;
+                ended();
                 self.clearInput();
                 window.PGWsPalette.open({ scope: 'here', query: searchWords });
                 return;
@@ -26742,8 +26998,31 @@
             // held by "Mark as unread" is let go.
             self.heldUnread = false;
 
+            var reply = self.reply;
+
             api('ws_send', data).then(function (result) {
-                self.busy = false;
+                // Another channel was opened while the send was out: its box,
+                // its reply and its lines are left alone. What the line did
+                // is in its own channel, and its kept draft was sent.
+                if (!ended()) {
+                    if (draft && ((draftRead(draft) || {}).raw === body) && !result.command) {
+                        draftWrite(draft, '', null);
+                    }
+
+                    if (result.claude) {
+                        api('ws_claude_kick').catch(function () {});
+                    }
+
+                    if (result.ai) {
+                        self.kickAi(true);
+                    }
+
+                    if (result.agent) {
+                        self.kickAgent(true);
+                    }
+
+                    return;
+                }
 
                 if (result.command && result.command.type === 'preview') {
                     self.pending = { body: data.body };
@@ -26914,14 +27193,13 @@
 
                 // A card's button names the text it sends; a different one in
                 // the box was not sent and is kept.
-                if (options && (typeof options.body === 'string')) {
-                    self.clearSent(options.body);
-                } else {
-                    self.clearInput();
+                self.clearSent((options && (typeof options.body === 'string')) ? options.body : body);
+
+                if (self.reply === reply) {
+                    self.reply = null;
+                    self.replyMore = null;
                 }
 
-                self.reply = null;
-                self.replyMore = null;
                 self.pending = null;
                 clear(self.previewBox);
                 self.drawReplyBar();
@@ -26945,7 +27223,7 @@
                     self.kickAgent(true);
                 }
             }).catch(function (error) {
-                self.busy = false;
+                ended();
                 self.sendFailed(error);
             });
         },
@@ -30711,6 +30989,12 @@
             }
 
             if (!self.channel) {
+                // Today was drawn on another day: its date, tasks and
+                // calendar are asked again.
+                if ((self.view === 'home') && self.homeDay && (self.homeDay !== CFG.today)) {
+                    self.showHome(false);
+                }
+
                 self.schedule();
                 return;
             }
@@ -30790,6 +31074,7 @@
                     }
 
                     var heads = {};
+                    var heard = [];
 
                     data.messages.forEach(function (message) {
                         var known = self.findMessage(message.id);
@@ -30825,9 +31110,19 @@
                         grew = true;
 
                         if (!message.mine && message.kind !== 'system') {
+                            var shown = self.pane.lastElementChild;
+                            var words = shown ? shown.querySelector('.ws-msg-body') : null;
+
                             arrived++;
+                            heard.push({ name: message.sender ? message.sender.name : '', text: words ? words.textContent : '' });
                         }
                     });
+
+                    // A chat between two is a log, which a screen reader
+                    // reads by itself; a channel's pane is a tab's panel.
+                    if (window.pgAnnounce && heard.length && (self.pane.getAttribute('role') !== 'log')) {
+                        window.pgAnnounce(arrivedWords(heard, function (count) { return t('new_line', count); }));
+                    }
 
                     Object.keys(heads).forEach(function (id) {
                         self.redrawMessage(parseInt(id, 10));
@@ -33841,6 +34136,23 @@
         function draw(data) {
             var board = clear(wrap);
             var grid = el('div', 'ws-board');
+            // A table for a screen reader: a cell is read with its person
+            // and its day. The rows draw no box of their own (display:
+            // contents), so the grid lays the cells out as it did.
+            var tableRow = function () {
+                var line = el('div', 'ws-board-row');
+                line.setAttribute('role', 'row');
+                grid.appendChild(line);
+
+                return line;
+            };
+            var asCell = function (node, role) {
+                node.setAttribute('role', role);
+
+                return node;
+            };
+            grid.setAttribute('role', 'table');
+            grid.setAttribute('aria-label', t('planning_board'));
             // The person column gives way to 11rem before the days do, so seven
             // days fit a 1280 px window; .ws-board's min-width is this minimum.
             grid.style.gridTemplateColumns = 'minmax(min(11rem, var(--ws-board-person, 14rem)), var(--ws-board-person, 14rem)) repeat(' + data.days.length + ', minmax(var(--ws-board-day, 7rem), 1fr))';
@@ -33848,10 +34160,18 @@
 
             range.textContent = data.days[0].label + ' – ' + data.days[data.days.length - 1].label;
 
-            grid.appendChild(el('div', 'ws-board-head', t('person')));
+            var headRow = tableRow();
+
+            headRow.appendChild(asCell(el('div', 'ws-board-head', t('person')), 'columnheader'));
 
             data.days.forEach(function (day) {
-                grid.appendChild(el('div', 'ws-board-head' + (day.today ? ' ws-today' : '') + (day.weekend ? ' ws-weekend' : ''), day.label));
+                var head = asCell(el('div', 'ws-board-head' + (day.today ? ' ws-today' : '') + (day.weekend ? ' ws-weekend' : ''), day.label), 'columnheader');
+
+                if (day.today) {
+                    head.setAttribute('aria-current', 'date');
+                }
+
+                headRow.appendChild(head);
             });
 
             // Nobody on the board: a department that has nobody says so and
@@ -33865,11 +34185,12 @@
                         load();
                     })
                     : emptyScreen({ tone: 'violet', icon: 'bi-people', title: t('board_none_title'), text: t('board_empty') }));
-                grid.appendChild(empty);
+                tableRow().appendChild(asCell(empty, 'cell'));
             }
 
             data.rows.forEach(function (row) {
-                var who = el('div', 'ws-board-person');
+                var line = tableRow();
+                var who = asCell(el('div', 'ws-board-person'), 'rowheader');
                 who.appendChild(avatar(row.person));
                 var text = el('div', 'ws-grow');
                 text.appendChild(el('b', '', row.person.name));
@@ -33882,12 +34203,12 @@
 
                 who.appendChild(text);
                 onContext(who, function () { return personMenu(row.person); });
-                grid.appendChild(who);
+                line.appendChild(who);
 
                 row.cells.forEach(function (cell, index) {
                     var day = data.days[index];
                     var away = cell.leave || cell.holiday;
-                    var box = el('div', 'ws-board-cell' + (day.weekend ? ' ws-weekend' : '') + (away ? ' ws-cell-away' : ''));
+                    var box = asCell(el('div', 'ws-board-cell' + (day.weekend ? ' ws-weekend' : '') + (away ? ' ws-cell-away' : '')), 'cell');
 
                     cell.events.forEach(function (event) {
                         var item = button('ws-board-item ' + ((event.kind === 'leave' || event.kind === 'holiday') ? 'ws-item-leave' : 'ws-item-event'), (event.time ? event.time + ' ' : '') + event.title);
@@ -34028,6 +34349,8 @@
                     }
 
                     var plus = menuButton(button('ws-board-add', '', 'bi-plus', t('add_here')));
+                    // The same button stands in every cell: its name says whose day.
+                    plus.setAttribute('aria-label', t('add_here') + ': ' + row.person.name + ', ' + day.label);
                     plus.addEventListener('click', function (event) {
                         event.stopPropagation();
                         addHere(row.person, day.date, plus);
@@ -34093,7 +34416,7 @@
                         });
                     });
 
-                    grid.appendChild(box);
+                    line.appendChild(box);
                 });
             });
 
@@ -34101,7 +34424,7 @@
             var today = grid.querySelector('.ws-board-head.ws-today');
 
             if (today && (board.scrollWidth > board.clientWidth)) {
-                var nameColumn = grid.firstChild ? grid.firstChild.offsetWidth : 0;
+                var nameColumn = headRow.firstChild.offsetWidth;
                 board.scrollLeft = Math.max(0, today.getBoundingClientRect().left - board.getBoundingClientRect().left + board.scrollLeft - nameColumn);
             }
         }
@@ -37292,6 +37615,10 @@
             function openThis() {
                 if (!current || current.id !== note.id) {
                     openNote(note.id);
+                } else {
+                    // Back to the open note: another one still on its way
+                    // does not open.
+                    opening++;
                 }
             }
 
@@ -37597,8 +37924,17 @@
 
         // The screen's first load (opened) reads what the Notes cell of the
         // Workspace list counts for the screen alone; its poll reads nothing.
+        var listing = 0;
+
         function loadList(opened) {
+            var mine = ++listing;
+
             return api('ws_notes', { search: search, screen: opened ? 1 : 0 }).then(function (data) {
+                // An older search answered late.
+                if (mine !== listing) {
+                    return;
+                }
+
                 if (opened && window.PGWsSide && window.PGWsSide.notices && (typeof data.cell_notices === 'number')) {
                     window.PGWsSide.notices('notes', data.cell_notices, data.menu_notices);
                 }
@@ -37691,6 +38027,36 @@
         // as the page is left would fare no better.
         var unreached = false;
 
+        // What the server says of a note just saved, onto the note here.
+        function noteSaved(note, data) {
+            var wasNew = !note.id;
+
+            ['id', 'name', 'updated', 'updated_at', 'revision', 'updated_by', 'created', 'created_at', 'versions', 'access', 'owner', 'with', 'in', 'pinned', 'excerpt'].forEach(function (key) {
+                note[key] = data.note[key];
+            });
+
+            note.unanswered = null;
+
+            if (wasNew) {
+                lists.mine.unshift(data.note);
+
+                if (note.newGroup && groupsCtx()) {
+                    note.group_id = note.newGroup;
+                    data.note.group_id = note.newGroup;
+                    window.PGWsNoteGroups.placeNew(groupsCtx(), note.id, note.newGroup);
+                }
+            } else {
+                listed(data.note);
+            }
+
+            drawList();
+
+            if (wasNew && (note === current)) {
+                remember(note.id);
+                drawHead();
+            }
+        }
+
         function save(force) {
             clearTimeout(saveTimer);
 
@@ -37703,41 +38069,22 @@
             }
 
             var note = current;
-            var sent = payload(force);
+            // A save whose answer was lost may be stored: it goes first, as
+            // it was, and its answer names the note and its revision. The
+            // words typed since would else make a second note, or be refused
+            // as somebody else's change.
+            var sent = (!force && note.unanswered) || payload(force);
+            var resent = (sent === note.unanswered);
 
-            dirty = false;
+            dirty = resent;
             setStatus('saving');
 
             saving = api('ws_note_save', sent).then(function (data) {
                 saving = null;
                 unreached = false;
-
-                var wasNew = !note.id;
-
-                ['id', 'name', 'updated', 'updated_at', 'revision', 'updated_by', 'created', 'created_at', 'versions', 'access', 'owner', 'with', 'in', 'pinned', 'excerpt'].forEach(function (key) {
-                    note[key] = data.note[key];
-                });
-
-                if (wasNew) {
-                    lists.mine.unshift(data.note);
-
-                    if (note.newGroup && groupsCtx()) {
-                        note.group_id = note.newGroup;
-                        data.note.group_id = note.newGroup;
-                        window.PGWsNoteGroups.placeNew(groupsCtx(), note.id, note.newGroup);
-                    }
-                } else {
-                    listed(data.note);
-                }
-
-                drawList();
+                noteSaved(note, data);
 
                 if (note === current) {
-                    if (wasNew) {
-                        remember(note.id);
-                        drawHead();
-                    }
-
                     note.savedAt = Date.now();
                     drawLastChange();
                     setStatus(dirty ? 'unsaved' : 'saved');
@@ -37747,6 +38094,7 @@
             }).catch(function (error) {
                 saving = null;
                 unreached = true;
+                note.unanswered = error.lost ? sent : null;
 
                 if (note === current) {
                     dirty = true;
@@ -39838,6 +40186,31 @@
             pgUI.dialog.show(node);
         }
 
+        // A file whose note was left while it was on its way: its link goes to
+        // the end of that note, never into the one open now.
+        function fileIntoClosed(noteId, file) {
+            api('ws_note_get', { note_id: noteId }).then(function (data) {
+                var body = String(data.note.body || '').replace(/\s+$/, '');
+
+                if (current && (current.id === noteId) && field) {
+                    field.rich.insertFile(file.name, file.url);
+                    return null;
+                }
+
+                return api('ws_note_save', {
+                    note_id: noteId,
+                    title: data.note.title,
+                    body: body + (body ? '\n' : '') + '[' + file.name.replace(/[\[\]]/g, '') + '](' + new URL(file.url, window.location.href).href + ')',
+                    revision: data.note.revision || 0,
+                    base: data.note.updated_at || 0
+                }).then(function (saved) {
+                    listed(saved.note);
+                    drawList();
+                    toast(file.name + ' → ' + saved.note.name, 'success');
+                });
+            }).catch(fail);
+        }
+
         // Files dropped on the note or picked: kept for those who may read it,
         // and put where the caret was, on a line of their own (insertFile()).
         function attach(files) {
@@ -39849,12 +40222,21 @@
                 return;
             }
 
+            var note = current;
+            var into = field;
+
             save().then(function () {
-                if (!current.id) {
+                if (!note.id && (note === current)) {
                     dirty = true;
                     return save();
                 }
             }).then(function () {
+                // Not saved (save() has said why): there is no note yet to
+                // keep the files in.
+                if (!note.id) {
+                    return;
+                }
+
                 chosen.forEach(function (file) {
                     if (BOOT.upload && BOOT.upload.max && file.size > BOOT.upload.max) {
                         toast(file.name + ': ' + t('file_too_large', Math.floor(BOOT.upload.max / 1048576)), 'danger');
@@ -39864,13 +40246,18 @@
                     var card = uploadCard(t('notes_uploading'), file.name, function () {
                         request.xhr.abort();
                     });
-                    var request = apiUpload('ws_note_file', { note_id: current.id, name: file.name }, file, file.name, function (loaded, total) {
+                    var request = apiUpload('ws_note_file', { note_id: note.id, name: file.name }, file, file.name, function (loaded, total) {
                         card.progress(loaded, total);
                     });
 
                     request.done.then(function (data) {
                         card.remove();
-                        field.rich.insertFile(data.file.name, data.file.url);
+
+                        if ((note === current) && (field === into)) {
+                            field.rich.insertFile(data.file.name, data.file.url);
+                        } else {
+                            fileIntoClosed(note.id, data.file);
+                        }
                     }).catch(function (error) {
                         card.remove();
 
@@ -40377,11 +40764,22 @@
 
         // Answers whether the note opened (false: the open note could not be
         // saved, or the note was refused).
+        var opening = 0;
+
         function openNote(noteId, fresh) {
+            // Only the note asked for last opens: on a slow line the answer
+            // for the one pressed before it may come after it, or after New
+            // note was pressed.
+            var mine = ++opening;
+
             return (fresh ? Promise.resolve(true) : savedToLeave()).then(function (ok) {
                 return ok ? api('ws_note_get', { note_id: noteId, seen: 1 }) : null;
             }).then(function (data) {
-                if (!data) {
+                // What was typed in the open note while the answer was on its
+                // way is saved first.
+                return (data && !fresh && (mine === opening) && dirty) ? savedToLeave().then(function (ok) { return ok ? data : null; }) : data;
+            }).then(function (data) {
+                if (!data || (mine !== opening)) {
                     return false;
                 }
 
@@ -40401,6 +40799,10 @@
 
                 return true;
             }).catch(function (error) {
+                if (mine !== opening) {
+                    return false;
+                }
+
                 // Behind the closed notes lock: the pane asks for the PIN.
                 if (error.code === 'note_locked' && lockCtx()) {
                     drawLockPane(noteId, (error.note && error.note.name) || '');
@@ -40417,9 +40819,10 @@
             // A new note goes into the group of the note open, if any (a
             // new note not saved yet: the group it was started in).
             var inGroup = current ? Number((current.id ? current.group_id : current.newGroup) || 0) : 0;
+            var mine = ++opening;
 
             savedToLeave().then(function (ok) {
-                if (!ok) {
+                if (!ok || (mine !== opening)) {
                     return;
                 }
 

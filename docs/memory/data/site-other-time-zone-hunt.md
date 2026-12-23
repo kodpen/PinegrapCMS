@@ -25,6 +25,6 @@ module: site_time_sql
 - Files other PRs held that day: the daily digest, scheduled actions, flows, recurring plans, order completion. ERP documents on paper and in mail were not printed or sent.
 
 ## What was left?
-- Issues: account widget dates (#17908), membership days of a custom form (#17909), the Order Report's default period (#17910).
+- Issues: membership days of a custom form (#17909), the Order Report's default period (#17910).
 - `ad_conversions_ga4.php` reads a refund's DATETIME with `UNIX_TIMESTAMP()`: an hour off only for a refund sent across a clock change. The dry run of `campaign_profile_flow.php` averages waits the same way.
 - A clock time that comes twice in autumn: PHP's `strtotime()` reads it as the first or the second by the zone (8.3: Los Angeles first, Berlin second).

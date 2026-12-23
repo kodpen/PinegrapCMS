@@ -31,7 +31,6 @@ module: list_tab
 
 ## What was left, in files open PRs held?
 - #18138: Orders, Export writes the other tab's orders and marks them Exported.
-- #18139: Contacts, scrolling adds the other tab's contacts; `pg_contact_list_source()` has to read `list_tab`.
 - #18147: the booking widget, Confirm books the time picked in the other tab.
 
-Related: docs/memory/ui/two-people-one-record-hunt.md, docs/memory/ui/contact-user-list-view-kept.md
+Related: docs/memory/ui/contact-list-two-tabs.md, docs/memory/ui/two-people-one-record-hunt.md, docs/memory/ui/contact-user-list-view-kept.md

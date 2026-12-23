@@ -129,6 +129,22 @@ function test_maintenance_gate_only_on_pages()
 	}
 }
 
+// Between an update's files and its database steps only a signed-in visitor
+// without work in the panel waits: the page gate asks before get_page.php's
+// validate_user() sends them to the installer.
+function test_upgrade_holds_only_members()
+{
+	pg_assert_true(pg_upgrade_holds_member(true, true, false), 'a member');
+	pg_assert_false(pg_upgrade_holds_member(true, true, true), 'staff go to the upgrade');
+	pg_assert_false(pg_upgrade_holds_member(true, false, false), 'an anonymous visitor');
+	pg_assert_false(pg_upgrade_holds_member(false, true, false), 'the database is current');
+
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page.php');
+
+	pg_assert_true(strpos($page, 'pg_maintenance_gate();') < strpos($page, 'validate_user();'));
+	pg_assert_contains("{\n    pg_upgrade_member_gate();", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_mode.php'));
+}
+
 // health.php keeps no session and says no more than its status and the age
 // of the general job's run.
 function test_maintenance_health_answer_is_small()

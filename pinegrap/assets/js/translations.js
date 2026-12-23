@@ -64,21 +64,26 @@
     }
 
     function call(payload) {
-        payload.token = config.token;
         if (!payload.language && config.language) {
             payload.language = config.language;
         }
-        return fetch(config.action_url, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-        }).then(function (response) {
-            return response.json().catch(function () {
+        // Read as it leaves: the page's keeper (pg_token_retry.js) renews a
+        // token that ran out while the screen was left open and sends again.
+        return window.pgPanelToken.ask(function () {
+            payload.token = window.software_token;
+
+            return fetch(config.action_url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            }).then(function (response) {
+                return response.json().catch(function () {
+                    throw transientError();
+                });
+            }, function () {
                 throw transientError();
             });
-        }, function () {
-            throw transientError();
         }).then(function (data) {
             if (!data || data.status !== 'success') {
                 throw new Error((data && data.message) ? data.message : text('network_error'));

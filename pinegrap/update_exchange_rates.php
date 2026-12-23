@@ -72,6 +72,12 @@ if ($log_line) {
 // too - the rates got refreshed either way, which is what the record means.
 pg_cron_ran('update_exchange_rates');
 
+$retry = pg_exchange_rates_retry_seconds($refresh);
+
+if ($retry > 0) {
+    pg_cron_due_again('update_exchange_rates', $retry);
+}
+
 // Redirect if needed
 if (($_GET['send_to'] ?? '')) {
     // A notice only for rates really written; failures are already marked above.

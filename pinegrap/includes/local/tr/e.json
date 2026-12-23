@@ -181,6 +181,7 @@
     "ERP account #{var:1} ({var:2}) was opened through the API.": "#{var:1} numaralı cari ({var:2}) API üzerinden açıldı.",
     "ERP accounting rules changed: VAT withheld on sales {var:1}; exemption code for zero-rated lines {var:2}.": "ERP muhasebe kuralları değişti: satışta tevkif edilen KDV {var:1}; %0 satırların istisna kodu {var:2}.",
     "ERP audit trail": "ERP denetim izi",
+    "ERP audit trail lines that keep the person's e-mail address, because another account, contact or user has the same one: {var:1}.": "Aynı adres başka bir caride, kişide ya da kullanıcıda da kayıtlı olduğu için kişinin e-posta adresinin kaldığı ERP denetim izi satırları: {var:1}.",
     "ERP books locked up to {var:1} (was {var:2}).": "ERP defterleri {var:1} tarihine kadar kilitlendi (önceki: {var:2}).",
     "ERP cash": "ERP kasa",
     "ERP cheque or note #{var:1} was marked {var:2} through the API.": "#{var:1} numaralı ERP çek/senedi API üzerinden şu duruma alındı: {var:2}",

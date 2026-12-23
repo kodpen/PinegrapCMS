@@ -365,7 +365,9 @@ if (!$_POST) {
     // so it is a warning the operator acts on, not a confirmation.
     $new_user_notice = h(pg_new_user_notice($notify_user, $sent, $set_password_url));
 
-    if (!$notify_user) {
+    // Also when the e-mail failed: "Forgot password" goes through the same
+    // mail server.
+    if (!$sent) {
         $new_user_notice .= pg_new_user_notice_link_box($set_password_url);
     }
 

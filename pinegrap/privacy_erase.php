@@ -146,7 +146,8 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
     $privacy_erase_inventory = pg_privacy_inventory();
     $privacy_erase_categories = pg_privacy_inventory_categories();
     $privacy_erase_rows = array('delete' => '', 'anonymise' => '');
-    $privacy_erase_note = pg_privacy_erase_left_note($privacy_erase_result['tables']);
+    // Said once, under the kept records or else under the deleted ones.
+    $privacy_erase_notes = pg_privacy_erase_left_notes($privacy_erase_result['tables'], $privacy_erase_result['erp_audit_left']);
 
     foreach ($privacy_erase_result['tables'] as $privacy_erase_table => $privacy_erase_done_table) {
         // What a kept section replaces, by the inventory's categories.
@@ -184,8 +185,8 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
                         <tbody>' . $privacy_erase_rows[$privacy_erase_action] . '
                         </tbody>
                     </table>
-                </div>' . ((($privacy_erase_action === 'anonymise') && ($privacy_erase_note !== '')) ? '
-                <div class="card-body pg-text-meta">' . h($privacy_erase_note) . '</div>' : '') . '
+                </div>' . (($privacy_erase_notes && (($privacy_erase_action === 'anonymise') || ($privacy_erase_rows['anonymise'] === ''))) ? '
+                <div class="card-body pg-text-meta">' . implode('<br>', array_map('h', $privacy_erase_notes)) . '</div>' : '') . '
             </div>';
     }
 

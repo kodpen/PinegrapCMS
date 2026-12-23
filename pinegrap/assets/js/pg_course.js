@@ -90,8 +90,22 @@
         return !tried && !!answer && answer.error === 'token';
     }
 
+    // A button that must not be pressed again. A browser takes the focus from
+    // the button it is on when that button is disabled, and the next Tab
+    // starts at the top of the page: the one in use is only marked.
+    function lock(button, on, focused) {
+        var held = on && focused === button;
+        button.disabled = on && !held;
+        button.classList[held ? 'add' : 'remove']('disabled');
+        if (held) button.setAttribute('aria-disabled', 'true'); else button.removeAttribute('aria-disabled');
+    }
+
+    function locked(button) {
+        return button.disabled || button.getAttribute('aria-disabled') === 'true';
+    }
+
     if (typeof module === 'object' && module.exports) {
-        module.exports = { text: text, day: day, stateText: stateText, countText: countText, percent: percent,
+        module.exports = { lock: lock, locked: locked, text: text, day: day, stateText: stateText, countText: countText, percent: percent,
             refusal: refusal, retryWithNewToken: retryWithNewToken };
         return;
     }
@@ -254,7 +268,7 @@
             if (!lesson) return;
             var button = first(block, 'data-pg-course-press');
             if (!button) return;
-            button.disabled = !!lesson.done;
+            lock(button, !!lesson.done, doc.activeElement);
             button.setAttribute('aria-pressed', lesson.done ? 'true' : 'false');
             button.textContent = text(labels, lesson.done ? 'Done' : 'Mark as done');
             button.setAttribute('data-pg-course-lesson', String(lesson.id));
@@ -274,7 +288,7 @@
         var body = new URLSearchParams();
         body.set('lesson', button.getAttribute('data-pg-course-lesson') || '');
         body.set('token', token);
-        button.disabled = true;
+        lock(button, true, doc.activeElement);
         root.fetch(config.door, { method: 'POST', credentials: 'same-origin', body: body })
             .then(function (res) {
                 return res.json().then(function (answer) { return { ok: res.ok, status: res.status, answer: answer }; });
@@ -296,15 +310,15 @@
                             press(button, true);
                             return;
                         }
-                        button.disabled = false;
+                        lock(button, false);
                         if (block) setStatus(block, refusal(labels, got.answer, got.status));
                     });
                 }
-                button.disabled = false;
+                lock(button, false);
                 if (block) setStatus(block, refusal(labels, got.answer, got.status));
             })
             .catch(function () {
-                button.disabled = false;
+                lock(button, false);
                 if (block) setStatus(block, text(labels, 'Failed'));
             });
     }
@@ -325,8 +339,9 @@
 
     doc.addEventListener('click', function (e) {
         var button = e.target && e.target.closest ? e.target.closest('[data-pg-course-press]') : null;
-        if (!button || button.disabled) return;
+        if (!button) return;
         e.preventDefault();
+        if (locked(button)) return;
         press(button, false);
     });
 

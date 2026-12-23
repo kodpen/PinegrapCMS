@@ -926,8 +926,8 @@ function pg_privacy_erase_tables()
             'card_last4' => '',
             'user_id'    => 0,
         )),
-        // The ERP audit trail's lines of the person's current account: the
-        // name goes, the row stays (_pg_privacy_erase_apply_erp_audit_log()).
+        // The ERP audit trail's lines of the person's current account, and
+        // those with their e-mail address: the name goes, the row stays (_pg_privacy_erase_apply_erp_audit_log()).
         // Before the accounts, whose old title finds the log lines.
         // So do the addresses its letters and documents were e-mailed to.
         // The IP address a line was written from stays, so the summary names
@@ -1272,20 +1272,35 @@ function pg_privacy_erase_section_words($key, array $spec, array $inventory, arr
 }
 
 /**
- * What the erasure cannot tell is the person's in the accounting, for the
- * reader of its summary to look at: said whenever an account of theirs, or a
- * line of its trail, is among the kept records.
+ * What the erasure leaves in the accounting, for the reader of its summary
+ * to look at: said whenever an account of the person, a line of its trail,
+ * or a line that keeps their address is among the kept records.
  *
- * @param array $tables  the summary's sections (pg_privacy_erase())
- * @return string plain text, '' without an account
+ * @param array $tables        the summary's sections (pg_privacy_erase())
+ * @param int   $shared_lines  the trail lines that keep an address another
+ *                             living record has ('erp_audit_left')
+ * @return string[] plain text, a sentence each
  */
-function pg_privacy_erase_left_note(array $tables)
+function pg_privacy_erase_left_notes(array $tables, $shared_lines)
 {
-    if (!isset($tables['erp_accounts']) && !isset($tables['erp_audit_log'])) {
-        return '';
+    $shared_lines = (int) $shared_lines;
+
+    if (!isset($tables['erp_accounts']) && !isset($tables['erp_audit_log']) && ($shared_lines === 0)) {
+        return array();
     }
 
-    return lang('Notes written by hand in the accounting, and ERP audit trail lines that may belong to another account with the same title, are not cleaned; check them yourself.');
+    $notes = array(lang('Notes written by hand in the accounting, and ERP audit trail lines that may belong to another account with the same title, are not cleaned; check them yourself.'));
+
+    if ($shared_lines > 0) {
+        $notes[] = lang(array(
+            'string' => 'ERP audit trail lines that keep the person\'s e-mail address, because another account, contact or user has the same one: {var:1}.',
+            'vars' => pg_format_number($shared_lines, 0),
+        ));
+    }
+
+    $notes[] = lang('An old e-mail address that the person changed before the erasure, and that no record holds any more, cannot be found in the ERP audit trail.');
+
+    return $notes;
 }
 
 /**
@@ -1506,7 +1521,7 @@ function pg_privacy_customer_keys(array $emails, array $contact_ids)
  *                wtable_row_ids, wtable_bin_ids, application_entry_ids,
  *                feedback_hashes, volunteer_ids, ad_conversion_ids,
  *                customer_keys, bounce_keys, document_mail_ids,
- *                erp_audit_ids
+ *                erp_audit_ids (filled by pg_privacy_erase())
  */
 function pg_privacy_erase_scope(array $found)
 {
@@ -1629,8 +1644,6 @@ function pg_privacy_erase_scope(array $found)
             $scope['account_ids'] = _pg_privacy_export_ids(db_values("SELECT id FROM erp_accounts WHERE (is_person = 1) AND (id <> '" . $walkin . "') AND " . $where));
         }
     }
-
-    $scope['erp_audit_ids'] = array_keys(_pg_privacy_erase_erp_audit_changes($scope, lang('Deleted customer')));
 
     if (pg_schema_has('erp_document_mails', 'to_address')) {
         $scope['document_mail_ids'] = _pg_privacy_export_column(_pg_privacy_erase_document_mail_rows($scope), 'id');
@@ -2324,7 +2337,8 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
  * @return array  status (empty | refused | self | request | link |
  *                not_found | ok), found, tables (see pg_privacy_erase_run()),
  *                requests (the open ones that hold the erasure), links (see
- *                pg_privacy_erase_live_links())
+ *                pg_privacy_erase_live_links()), erp_audit_left (the ERP
+ *                audit trail lines that keep a shared address)
  */
 function pg_privacy_erase(array $input, array $operator, $apply = false, $let_through = 0)
 {
@@ -2372,6 +2386,11 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
         return $result;
     }
 
+    // Read here and not with the scope, which the export and the retention
+    // rules build too: it looks through the whole trail.
+    $trail = _pg_privacy_erase_erp_audit_changes($scope, lang('Deleted customer'));
+    $scope['erp_audit_ids'] = array_keys($trail['changes']);
+    $result['erp_audit_left'] = $trail['left'];
     $result['tables'] = pg_privacy_erase_run($scope, false);
 
     if (!$result['tables']) {
@@ -3128,15 +3147,106 @@ function _pg_privacy_erase_erp_audit_load()
  *
  * @param array  $scope
  * @param string $name
- * @return array  line id => column => new value (erp_audit_erase_changes())
+ * @return array  changes, left (erp_audit_erase_changes())
  */
 function _pg_privacy_erase_erp_audit_changes(array $scope, $name)
 {
-    if (empty($scope['account_ids']) || !_pg_privacy_erase_erp_audit_load()) {
+    if (!_pg_privacy_erase_erp_audit_load()) {
+        return array('changes' => array(), 'left' => 0);
+    }
+
+    $emails = _pg_privacy_erase_known_emails($scope);
+
+    return erp_audit_erase_changes($scope['account_ids'], pg_privacy_erase_erp_audit_fields(), $name, 'pg_privacy_erase_token', $emails, _pg_privacy_erase_shared_emails($emails, $scope));
+}
+
+/**
+ * The addresses in fields that hold one or several, normalised. Pure.
+ *
+ * @param array $values
+ * @return string[]
+ */
+function pg_privacy_erase_field_emails(array $values)
+{
+    $emails = array();
+
+    foreach ($values as $value) {
+        foreach (preg_split('/[\s,;]+/', (string) $value) as $email) {
+            $email = pg_privacy_normalize_email($email);
+
+            if ($email !== '') {
+                $emails[$email] = $email;
+            }
+        }
+    }
+
+    return array_values($emails);
+}
+
+/**
+ * Every address the person's records hold: those they were found by, their
+ * current accounts', and the ones their orders and invoices were made with.
+ *
+ * @param array $scope  see pg_privacy_erase_scope()
+ * @return string[]  normalised
+ */
+function _pg_privacy_erase_known_emails(array $scope)
+{
+    $values = $scope['emails'];
+
+    foreach (array(
+        array('erp_accounts', 'email', 'id', 'account_ids'),
+        array('erp_accounts', 'invoice_email', 'id', 'account_ids'),
+        array('erp_invoices', 'account_email', 'account_id', 'account_ids'),
+        array('orders', 'billing_email_address', 'id', 'order_ids'),
+    ) as $source) {
+        $where = _pg_privacy_export_in($source[2], $scope[$source[3]]);
+
+        if (($where !== '') && pg_schema_has($source[0], $source[1])) {
+            $values = array_merge($values, (array) db_values("SELECT DISTINCT " . $source[1] . " FROM " . $source[0] . " WHERE " . $where));
+        }
+    }
+
+    return pg_privacy_erase_field_emails($values);
+}
+
+/**
+ * Those of the addresses that a current account, a contact or a user which
+ * is not the person's has too.
+ *
+ * @param string[] $emails  normalised
+ * @param array    $scope   see pg_privacy_erase_scope()
+ * @return string[]
+ */
+function _pg_privacy_erase_shared_emails(array $emails, array $scope)
+{
+    if (!$emails) {
         return array();
     }
 
-    return erp_audit_erase_changes($scope['account_ids'], pg_privacy_erase_erp_audit_fields(), $name, 'pg_privacy_erase_token');
+    $values = array();
+
+    foreach (array(
+        array('erp_accounts', 'email', 'id', 'account_ids'),
+        array('erp_accounts', 'invoice_email', 'id', 'account_ids'),
+        array('contacts', 'email_address', 'id', 'contact_ids'),
+        array('user', 'user_email', 'user_id', 'user_ids'),
+    ) as $source) {
+        if (!pg_schema_has($source[0], $source[1])) {
+            continue;
+        }
+
+        $own = _pg_privacy_export_in($source[2], $scope[$source[3]]);
+        $holds = array();
+
+        foreach ($emails as $email) {
+            $holds[] = "(LOCATE('" . e($email) . "', " . $source[1] . ") > 0)";
+        }
+
+        $values = array_merge($values, (array) db_values("SELECT DISTINCT " . $source[1] . " FROM `" . $source[0] . "` WHERE (" . implode(' OR ', $holds) . ")" . (($own !== '') ? " AND NOT (" . $own . ")" : '')));
+    }
+
+    return array_values(array_intersect($emails, pg_privacy_erase_field_emails($values)));
 }
 
 /**
@@ -3145,7 +3255,7 @@ function _pg_privacy_erase_erp_audit_changes(array $scope, $name)
  */
 function _pg_privacy_erase_apply_erp_audit_log($where, array $fields, array $scope, $name)
 {
-    erp_audit_erase_write(_pg_privacy_erase_erp_audit_changes($scope, $name));
+    erp_audit_erase_write(_pg_privacy_erase_erp_audit_changes($scope, $name)['changes']);
 }
 
 /**

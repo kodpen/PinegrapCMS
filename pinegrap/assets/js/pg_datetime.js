@@ -662,6 +662,31 @@
         };
     }
 
+    // On a phone the tap that opened the popup also raised the on-screen
+    // keyboard, which covered the calendar. The box asks for no keyboard
+    // when a finger opens it; the next tap, on the box in use with its
+    // calendar open, asks for it, to type or clear the date. A mouse or a pen
+    // leaves the box as its markup has it. Returns the function that stops it.
+    function quietKeyboard(box, isShown) {
+        var own = box.getAttribute('inputmode');
+        var ask = function (mode) {
+            if (mode === null) {
+                box.removeAttribute('inputmode');
+            } else {
+                box.setAttribute('inputmode', mode);
+            }
+        };
+        var press = function (event) {
+            var typing = document.activeElement === box && isShown();
+            ask(event.pointerType === 'touch' && !typing ? 'none' : own);
+        };
+        box.addEventListener('pointerdown', press);
+        return function () {
+            box.removeEventListener('pointerdown', press);
+            ask(own);
+        };
+    }
+
     // The time row's Hour and Minute boxes of a calendar drawn inside a
     // <form> (a drawer, Bundle settings' Publish time) belonged to it: Enter
     // there, which takes the typed number, submitted the whole form half
@@ -819,6 +844,7 @@
         if (!inline) {
             popup = popupKeys(box, function () { return { calendar: calendar, shown: shown }; });
             offs.push(popup.off);
+            offs.push(quietKeyboard(box, function () { return shown; }));
         }
         calendar = new window.VanillaCalendarPro.Calendar(target, calendarOptions);
         calendar.init();

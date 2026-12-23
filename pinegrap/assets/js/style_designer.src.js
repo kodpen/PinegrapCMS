@@ -42890,7 +42890,10 @@ const StyleDesigner = (function () {
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
-        }).then(function (r) { return r.json(); }).then(function (data) {
+        }).then(function (r) { return r.json(); }).catch(function () {
+            // The browser's own words for a failed line are not for people.
+            throw new Error(_sdT('Network error.'));
+        }).then(function (data) {
             if (!data || data.status !== 'success') throw new Error((data && data.message) ? data.message : _sdT('The request failed.'));
             return data;
         });
@@ -72839,6 +72842,7 @@ const StyleDesigner = (function () {
         }
         if (!show || _sdPageType.pageId !== p.page_id) {
             _sdPageType.pageId = 0;
+            box.inert = false;
             box.innerHTML = '';
             _sdPageTypeLinks([]);
             var status = document.getElementById('sd-page-type-status');
@@ -72849,17 +72853,20 @@ const StyleDesigner = (function () {
         if (show && btn.classList.contains('active')) _sdPageTypeLoad();
     }
 
-    function _sdPageTypeLoad() {
+    // again: the fields just saved stay on screen until the fresh ones come,
+    // and the pressed button keeps the focus.
+    function _sdPageTypeLoad(again) {
         var p = _pgActivePage();
         var box = document.getElementById('sd-page-type-fields');
         var save = document.getElementById('sd-page-type-save');
         if (!box || !_sdPageTypeShown(p) || _sdPageType.pageId === p.page_id) return;
         _sdPageType.pageId = p.page_id;
         _sdPageType.pageType = '';
-        box.innerHTML = '<div class="small fg-secondary">' + esc(_sdT('Loading...')) + '</div>';
-        if (save) save.disabled = true;
+        if (!again) box.innerHTML = '<div class="small fg-secondary">' + esc(_sdT('Loading...')) + '</div>';
+        if (save && !again) save.disabled = true;
         var failed = function (message) {
             if (_sdPageType.pageId !== p.page_id) return;
+            box.inert = false;
             box.innerHTML = '<div class="alert theme-info py-3 px-5 small mb-0">' + esc(message || _sdT('Network error')) + '</div>';
         };
         fetch(_sdPageTypeUrl(p.page_id), { credentials: 'same-origin',
@@ -72868,6 +72875,7 @@ const StyleDesigner = (function () {
             .then(function (data) {
                 if (_sdPageType.pageId !== p.page_id) return;
                 if (!data || !data.ok) { failed(data && data.message); return; }
+                box.inert = false;
                 _sdPageType.pageType = String(data.page_type || '');
                 var name = document.getElementById('sd-page-type-name');
                 if (name) name.textContent = data.page_type_name || p.page_type;
@@ -72930,6 +72938,8 @@ const StyleDesigner = (function () {
             }
             body.append(el.name, el.value);
         });
+        // Nothing is typed into fields the save is about to draw again.
+        box.inert = true;
         _sdPageType.busy = true;
         _sdButtonBusy(save, true);
         if (status) status.textContent = '';
@@ -72938,7 +72948,9 @@ const StyleDesigner = (function () {
             _sdButtonBusy(save, false);
             save.disabled = !_collab.mayEdit;
             if (status) status.textContent = message || (ok ? _sdT('Saved.') : _sdT('Network error'));
-            if (!ok) sdToast(esc(message || _sdT('Network error')), 'danger', 5000);
+            if (ok) return;
+            box.inert = false;
+            sdToast(esc(message || _sdT('Network error')), 'danger', 5000);
         };
         fetch(_sdPageTypeUrl(p.page_id), { method: 'POST', body: body, credentials: 'same-origin',
                                            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
@@ -72950,10 +72962,13 @@ const StyleDesigner = (function () {
                 if (ok && data.warnings && data.warnings.length) sdToast(esc(data.warnings.join(' ')), 'warning', 8000);
                 if (ok) _sdPageTypeLinks(data.links);
                 done(ok, data && data.message);
-                // The type changed elsewhere: draw the new type's fields.
-                if (data && data.type_changed && _sdPageType.pageId === p.page_id) {
+                // Saved: the fields carry the values they were drawn with
+                // ("_was"), so they are drawn again as stored now. The type
+                // changed elsewhere: draw the new type's fields.
+                if (data && (ok || data.type_changed) && _sdPageType.pageId === p.page_id) {
                     _sdPageType.pageId = 0;
-                    _sdPageTypeLoad();
+                    if (ok) _sdPageTypeLoad(true);
+                    else _sdPageTypeLoad();
                 }
             })
             .catch(function () { done(false, ''); });
@@ -97020,6 +97035,7 @@ const StyleDesigner = (function () {
         var _asSid = _sdAutosaveSid();
         var _asPageKeys = _pages.filter(function (p) { return !_pgSaveHold[p.key]; }).map(function (p) { return p.key; });
         if (prepareFormData() === false) { _abandon(); return; }
+        var _asSent = _pgSentMark();
 
         // The button is off for the duration of the request to prevent
         // double-submits on slow connections. Restore on completion.
@@ -97074,8 +97090,11 @@ const StyleDesigner = (function () {
                     _lmLabel.textContent = _sdT('Saved {var:1} by {var:2}', [_lmStr, res.data.saved_by]);
                 }
                 // New tabs learn their page ids, every baseline resets, the
-                // dirty dots clear.
+                // dirty dots clear. What was changed while the save was on
+                // its way was not in it and stays unsaved.
+                var _changedOn = _pgChangedSince(_asSent);
                 _pgTabsAfterSave(res.data);
+                _pgKeepUnsaved(_changedOn);
                 _pgSaveHold = {};
                 var _legalMap = {};
                 (Array.isArray(res.data.pages) ? res.data.pages : []).forEach(function (m) { if (m.key && m.page_id > 0) _legalMap[m.key] = m.page_id; });
@@ -97144,6 +97163,30 @@ const StyleDesigner = (function () {
     // stacks and id counter on the outgoing page object and pulls the
     // incoming page's set in, so nothing else in the file has to know that
     // more than one page exists.
+
+    // What a save sends, as the dirty checks read it: each page, and the
+    // design's own settings.
+    function _pgSentMark() {
+        _pgReadFieldsIntoPage(_pgActivePage());
+        return { style: _pgStyleJSON(), pages: _pages.map(function (p) { return { page: p, sent: _pgBaselineOf(p) }; }) };
+    }
+
+    // The pages, and whether the design's settings, that differ now from what
+    // was sent. Asked before the reply writes its ids into them.
+    function _pgChangedSince(mark) {
+        _pgReadFieldsIntoPage(_pgActivePage());
+        return {
+            style: _pgStyleJSON() !== mark.style ? mark.style : null,
+            pages: mark.pages.filter(function (m) { return _pages.indexOf(m.page) !== -1 && _pgBaselineOf(m.page) !== m.sent; })
+        };
+    }
+
+    // Those stay unsaved after the save: their baseline is what was sent.
+    function _pgKeepUnsaved(changed) {
+        if (changed.style !== null) _styleBaseline = changed.style;
+        changed.pages.forEach(function (m) { m.page.baseline = m.sent; });
+        if (changed.style !== null || changed.pages.length) _pgTabsRender();
+    }
 
     // Keys of the pages the save in flight leaves out (_saveAjaxImpl()).
     var _pgSaveHold = {};
@@ -103041,6 +103084,8 @@ const StyleDesigner = (function () {
             return {
                 key: p.key,
                 name: p.page_name || _sdT('New Page'),
+                // Shown as "New Page": the sheet asks for its name.
+                unnamed: !String(p.page_name || '').trim(),
                 state: state,
                 label: ver ? _sdT('Replaces {var:1}', ver.live_name || '') : ((hold && hold.label) || ''),
                 note: (hold && hold.hold_text) || '',
@@ -103060,6 +103105,16 @@ const StyleDesigner = (function () {
                 active: p.key === _activeKey
             };
         });
+    }
+
+    // A name typed in the Publish sheet: the page's, its tab's and, for the
+    // open page, the page settings' field.
+    function _pgPublishNameSet(key, val) {
+        var p = _pgPageByKey(key);
+        if (!p) return;
+        _pgPageNameSet(p, val);
+        var label = document.querySelector('.sd-tab[data-key="' + CSS.escape(key) + '"] .sd-tab-name');
+        if (label) label.textContent = val || _sdT('New Page');
     }
 
     // The controls of the Publish sheet by what they are, for finding one
@@ -103175,6 +103230,11 @@ const StyleDesigner = (function () {
                     _sdPartCall('versions', 'publish', [key, replace]).then(done, function () { _sdPartFailed(); done(null); });
                 },
                 texts: { replace: _sdT('Replace anyway'), cancel: _sdT('Cancel') }
+            },
+            // The name field on the card of a page without a name.
+            naming: {
+                set: _pgPublishNameSet,
+                texts: { need: _sdT('This page needs a name'), label: _sdT('Page name'), help: _sdT('The name is also the page\'s address on the site.') }
             },
             // Opened over the sheet; closing it gives the sheet back.
             compare: function (key) {

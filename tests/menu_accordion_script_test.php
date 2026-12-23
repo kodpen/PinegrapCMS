@@ -27,3 +27,16 @@ function test_the_accordion_click_leaves_the_edit_pencil_out()
 		pg_assert_same(1, substr_count($source, 'li:has(ul) > a:not(.software_pinegrap_inline_edit_button)'), $script . ': the accordion selector leaves the pencil out');
 	}
 }
+
+// A press opened or closed the sub-menu and said nothing about it.
+function test_the_accordion_says_whether_a_sub_menu_is_open()
+{
+	foreach (array('frontend.src.js' => "', '", 'frontend.min.js' => '","') as $script => $between) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $script);
+		$start = (int) strpos($source, 'li:has(ul) > a:not(.software_pinegrap_inline_edit_button)');
+		$menu = substr($source, $start, (int) strpos($source, 'init_form_list_view', $start) - $start);
+
+		pg_assert_same(2, substr_count($menu, 'aria-expanded' . $between . 'false'), $script . ': closed at first, and closed by another item');
+		pg_assert_same(2, substr_count($menu, 'aria-expanded' . $between . 'true'), $script . ': open after a press, and on the way to the current page');
+	}
+}

@@ -21,7 +21,7 @@ module: seo
 - Rows, in the drawing's order, only those above 0 (as the strip leaves 0 out), so at most five filter rows: No description (`seo_sitemap_no_description`), No title (`seo_sitemap_no_title`), No H1 heading (`seo_no_h1`), Pictures without alt text (`seo_img_no_alt`), Not scored or out of date (`seo_not_calculated`). Each row is a link to `view_pages.php?filter=<filter>` with its count in bold. Title and description count site map pages only; the row's title says so.
 - After them "Records", the count of scored records, linking to Submitted Forms narrowed to their forms, where each shows its score.
 - "Not scored or out of date" and not the drawing's "Not scored yet": the count includes stale scores, as the filter lists them.
-- No row: "Nothing is missing on the pages." No foot, as drawn: the rows are the links.
+- No row: "Nothing is missing on the pages.", or "There is no page yet." while nothing is scored either (`pg_dashboard_v2_seo_none()`). No foot, as drawn: the rows are the links.
 
 ## Tests?
 - `tests/dashboard_v2_seo_forms_cards_test.php`; the shared read in `tests/seo_pages_summary_test.php`.

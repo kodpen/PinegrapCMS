@@ -60,6 +60,15 @@
 
 include('init.php');
 
+// Answered in JSON before validate_user(), which sends a signed-out request
+// to the sign-in page: the canvas could then only say that it was not saved.
+if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN) {
+    http_response_code(401);
+    header('Content-Type: application/json; charset=utf-8');
+    echo encode_json(array('status' => 'error', 'code' => 'session', 'message' => lang('You are signed out, so nothing was saved. What you wrote stays on this page. Sign in again in a new tab, come back here and save again.')));
+    exit();
+}
+
 $user = validate_user();
 
 header('Content-Type: application/json; charset=utf-8');
@@ -72,11 +81,12 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
  *
  * @param string $message
  * @param int    $status
+ * @param string $code    'token' for a stale form token: the page renews it and sends again
  */
-function ws_file_save_refuse($message, $status = 200)
+function ws_file_save_refuse($message, $status = 200, $code = '')
 {
     http_response_code($status);
-    echo encode_json(array('status' => 'error', 'message' => $message));
+    echo encode_json(array('status' => 'error', 'message' => $message) + (($code !== '') ? array('code' => $code) : array()));
     exit();
 }
 
@@ -114,7 +124,7 @@ foreach (array('token', 'action', 'name', 'photo', 'version', 'picture') as $fil
 $token = (string) ($request['token'] ?? '');
 
 if ((($_SESSION['software']['token'] ?? '') === '') || !hash_equals((string) $_SESSION['software']['token'], $token)) {
-    ws_file_save_refuse(lang('Sorry, we could not accept your request because it appears that your session expired or you logged out.'), 403);
+    ws_file_save_refuse(lang('Sorry, we could not accept your request because it appears that your session expired or you logged out.'), 403, 'token');
 }
 
 if (!ws_ready() || !ws_enabled()) {

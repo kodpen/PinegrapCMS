@@ -414,6 +414,7 @@ function pg_explorer_handle_backup_extract($type, $request, $user)
     $destination_real = realpath($destination);
     $extracted = 0;
     $skipped = 0;
+    $unwritten = '';
 
     for ($index = 0; $index < $zip->numFiles; $index++) {
 
@@ -442,8 +443,8 @@ function pg_explorer_handle_backup_extract($type, $request, $user)
         $directory = $is_directory ? $target : dirname($target);
 
         if ((is_dir($directory) == false) && (@mkdir($directory, 0755, true) == false)) {
-            $skipped++;
-            continue;
+            $unwritten = $entry;
+            break;
         }
 
         // Belt and braces: the resolved directory is checked against
@@ -460,7 +461,14 @@ function pg_explorer_handle_backup_extract($type, $request, $user)
         }
 
         // Streamed and checksummed, the way the restore reads a backup.
-        if (pg_restore_archive_copy($zip, $index, $target) !== '') {
+        $problem = pg_restore_archive_copy($zip, $index, $target);
+
+        if ($problem === lang('The file could not be written.')) {
+            $unwritten = $entry;
+            break;
+        }
+
+        if ($problem !== '') {
             $skipped++;
             continue;
         }
@@ -469,6 +477,13 @@ function pg_explorer_handle_backup_extract($type, $request, $user)
     }
 
     $zip->close();
+
+    // A backup with files missing is no backup, and what came out would keep
+    // a full disk full.
+    if ($unwritten !== '') {
+        pg_backup_delete_tree($destination_real);
+        respond(array('status' => 'error', 'message' => lang(array('string' => 'The archive was not extracted: {var:1} could not be written. Free some disk space and try again.', 'vars' => array($unwritten)))));
+    }
 
     if ($extracted == 0) {
         @rmdir($destination_real);

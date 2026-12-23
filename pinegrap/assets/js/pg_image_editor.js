@@ -129,6 +129,41 @@
         return window.pgImageEditorConfig || {};
     }
 
+    // Every request to the server: body as JSON (binary: raw bytes after its
+    // line), to the editor's endpoint or to url; resolves to the Response.
+    // The form token is read when it is sent. An editor left open overnight
+    // holds the token of a session that is gone; the page's keeper
+    // (window.pgPanelToken, pg_token_retry.js) renews it and sends once more.
+    var tokenHeld = false;
+
+    function post(body, url, binary) {
+        var keeper = window.pgPanelToken;
+
+        function once() {
+            var cfg = config(), json = JSON.stringify(Object.assign({}, body, { token: cfg.token || '' }));
+
+            return fetch(url || cfg.api, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': binary ? 'application/octet-stream' : 'application/json', Accept: 'application/json, */*' },
+                body: binary ? new Blob([json + '\n', binary]) : json
+            });
+        }
+
+        if (!keeper || !keeper.fetch) {
+            return once();
+        }
+
+        if (!tokenHeld) {
+            tokenHeld = true;
+            keeper.hold(function (token) {
+                config().token = token;
+            });
+        }
+
+        return keeper.fetch(once);
+    }
+
     // A layer of doc by id.
     function find(doc, id) {
         for (var i = 0; i < doc.layers.length; i++) {
@@ -2734,16 +2769,7 @@
 
     // url: another endpoint that takes the same body (save.url).
     Editor.prototype.request = function (body, url) {
-        var cfg = config();
-
-        body.token = cfg.token || '';
-
-        return fetch(url || cfg.api, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify(body)
-        }).then(function (res) {
+        return post(body, url).then(function (res) {
             // A refusal is JSON too; anything else reads as no answer.
             return res.json().catch(function () { return null; });
         });
@@ -3234,7 +3260,7 @@
 
         // For the tool files: the editor and the helpers they build with.
         parts: {
-            Editor: Editor, M: M, SVGNS: SVGNS, icons: ICONS, config: config, find: find, t: t, el: el, icon: icon,
+            Editor: Editor, M: M, SVGNS: SVGNS, icons: ICONS, config: config, post: post, find: find, t: t, el: el, icon: icon,
             section: section, tile: tile, decimal: decimal, pct: pct, shapeRadius: shapeRadius, button: button, colors: COLORS, swatches: swatches, swatchRows: swatchRows, swatchTools: swatchTools,
             arrowKeys: arrowKeys, part: part, tabLine: tabLine, ratioTile: ratioTile, ratioTiles: ratioTiles, iconRow: iconRow, choice: choice, numField: numField, slideRow: slideRow, ruler: ruler, footBar: footBar
         }

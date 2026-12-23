@@ -153,3 +153,19 @@ function test_recycle_restore_design_file_refusal()
 	pg_assert_contains("'{var:1} is a design file: only a designer or an administrator can restore it.'", $restore, 'restore wording');
 	pg_assert_false(strpos($restore, 'can only be deleted by a designer') !== false, 'no delete wording');
 }
+
+// Two people restoring a style at once both read its record; the second wrote
+// the style again as "Name[1]" and moved its pages to the copy. The record is
+// read again under a lock, which is given back whatever happens.
+function test_recycle_restore_style_once_at_a_time()
+{
+	$styles = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_pages_styles.php');
+	$start = strpos($styles, 'function pg_recycle_restore_style(');
+	$body = substr($styles, $start, strpos($styles, 'function pg_recycle_restore_style_write(') - $start);
+
+	$lock = strpos($body, 'SELECT GET_LOCK(');
+	pg_assert_true($lock !== false, 'locked');
+	pg_assert_contains('DATABASE()', $body, 'the lock is this database\'s');
+	pg_assert_true(strrpos($body, 'pg_recycle_style_record($style_id)') > $lock, 'the record is read again under the lock');
+	pg_assert_true(strpos($body, 'finally {') < strpos($body, 'RELEASE_LOCK('), 'released in the end');
+}

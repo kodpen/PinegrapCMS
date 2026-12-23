@@ -73,7 +73,7 @@ function pg_settings_fragment($key, $user, $liveform)
     include(PG_FUNCTIONS_DIR . '/includes/settings/' . $key . '.php');
 
     return array(
-        'html'     => pg_settings_stamp_autocomplete(
+        'html'     => pg_settings_release_field() . pg_settings_stamp_autocomplete(
                           pg_settings_own_dialog_triggers(implode('', $pg_settings_cards))),
         // A card that opens a dialog carries the dialog with it. It cannot stay
         // inside the pane: a Bootstrap modal nested in another modal shares the
@@ -143,6 +143,11 @@ function pg_settings_apply($key, $user, $liveform)
     // its gate.
     if (!pg_settings_may_open($key, $user)) {
         output_error(lang('Access denied') . '.');
+    }
+
+    // A form drawn before an update lacks the settings the update brought.
+    if (pg_settings_refuse_outdated($liveform, false)) {
+        return URL_SCHEME;
     }
 
     // A list where the cards draw one value refuses the whole save before the
