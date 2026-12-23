@@ -87,3 +87,49 @@ echo json_encode($out);');
 	pg_assert_same(2, $run['later']);
 	pg_assert_contains('ws_push_held_look($now)', workspace_back_from_leave_source('includes/push.php', 'pg_push_queue_run'), 'the queue asks');
 }
+
+// The lines that ask for something nobody waits for any more are read for
+// the people named, in the bell as well; other lines and other people stay.
+function test_workspace_back_from_leave_settled_lines_are_read()
+{
+	$run = pg_test_php_run(workspace_back_from_leave_stubs() . '
+$found = array(75, 80); $asked = array();
+function pg_schema_has($table, $column = "") { return false; }
+function db_value($sql) { return 0; }
+function db_values($sql) { global $asked, $found; $asked[] = preg_replace("/\s+/", " ", $sql); return $found; }
+require $pg_dir . "/includes/workspace/notify.php";
+$out = array("people" => ws_inbox_settled(array("approval_requested", "approval_reminder"), "message_id", 9, array(75, 80, 0)));
+$out["asked"] = $asked; $out["writes"] = $writes;
+$writes = array(); $asked = array();
+$out["nobody"] = array(ws_inbox_settled(array("task_overdue"), "task_id", 9, array()), ws_inbox_settled(array("task_overdue"), "task_id", 0, array(75)), ws_inbox_settled(array("task_overdue"), "title", 9, array(75)));
+$found = array();
+$out["none"] = ws_inbox_settled(array("task_overdue"), "task_id", 9, array(75));
+$out["none_writes"] = $writes;
+echo json_encode($out);');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(75, 80), $run['people'] ?? $run);
+	pg_assert_contains("user_id IN (75,80) AND read_at = 0 AND kind IN ('approval_requested','approval_reminder') AND message_id = '9'", $run['asked'][0]);
+	pg_assert_contains("UPDATE ws_inbox SET read_at = '", $run['writes'][0]);
+	pg_assert_contains("user_id IN (75,80) AND read_at = 0 AND kind IN ('approval_requested','approval_reminder') AND message_id = '9'", $run['writes'][0]);
+	pg_assert_same(array(array(), array(), array()), $run['nobody'], 'nobody named, no record, a column it does not know');
+	pg_assert_same(array(), $run['none']);
+	pg_assert_same(array(), $run['none_writes'], 'no unread line, nothing written');
+}
+
+// An approval settled while somebody asked was away: "asks you to approve"
+// is read when it settles, before the line that says how it ended; an answer
+// reads the answerer's own line while the others are still asked.
+function test_workspace_back_from_leave_a_settled_approval_asks_nobody()
+{
+	$settle = workspace_back_from_leave_source('includes/workspace/approvals.php', 'ws_approval_settle');
+	$call = "ws_inbox_settled(array('approval_requested', 'approval_reminder'), 'message_id', (int) \$approval['message_id'], \$told)";
+
+	pg_assert_contains($call, $settle);
+	pg_assert_true(strpos($settle, $call) < strpos($settle, "'approval_decided'"), 'before they are told how it ended');
+	pg_assert_contains("ws_inbox_settled(array('approval_requested', 'approval_reminder'), 'message_id', (int) \$approval['message_id'], array((int) \$viewer['id']))",
+		workspace_back_from_leave_source('includes/workspace/approvals.php', 'ws_approval_decide'));
+}

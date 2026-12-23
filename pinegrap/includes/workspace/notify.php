@@ -1364,6 +1364,43 @@ function ws_inbox_mark_task_read($user_id, $task_id)
 }
 
 /**
+ * What some lines asked for is settled: an approval decided, a task finished
+ * or given a later date. The unread ones of the people named are read, in the
+ * bell as well, so nobody back from weeks away is asked for what waits for
+ * nobody, and a banner still queued for one is not sent.
+ *
+ * @param string[] $kinds
+ * @param string   $column   message_id or task_id
+ * @param int      $id       the record the lines are about
+ * @param int[]    $user_ids whose lines; they keep the read on idx_user
+ * @return int[] the people who had such a line
+ */
+function ws_inbox_settled($kinds, $column, $id, $user_ids)
+{
+    $user_ids = array_values(array_unique(array_filter(array_map('intval', (array) $user_ids))));
+
+    if (empty($kinds) || empty($user_ids) || ((int) $id <= 0) || !in_array($column, array('message_id', 'task_id'), true)) {
+        return array();
+    }
+
+    $about = " AND read_at = 0 AND kind IN ('" . implode("','", array_map('e', array_values((array) $kinds))) . "') AND " . $column . " = '" . (int) $id . "'";
+    $people = array_map('intval', (array) db_values("SELECT DISTINCT user_id FROM ws_inbox
+        WHERE user_id IN (" . implode(',', $user_ids) . ")" . $about));
+
+    if (empty($people)) {
+        return array();
+    }
+
+    db("UPDATE ws_inbox SET read_at = '" . time() . "' WHERE user_id IN (" . implode(',', $people) . ")" . $about);
+
+    foreach ($people as $user_id) {
+        ws_bell_sync_read($user_id);
+    }
+
+    return $people;
+}
+
+/**
  * The most lines about a lost channel's tasks one person's check reads. A
  * line about a task names no channel, and the task's creator and its people
  * keep seeing it, so each is looked at on its own, the newest first.

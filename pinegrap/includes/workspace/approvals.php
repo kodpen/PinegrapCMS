@@ -964,6 +964,11 @@ function ws_approval_decide($viewer, $approval, $decision, $note = '')
         return array('ok' => false, 'error' => lang('You have already answered.'));
     }
 
+    // Answered: their own line asks no more, while the others are waited for.
+    if (function_exists('ws_inbox_settled')) {
+        ws_inbox_settled(array('approval_requested', 'approval_reminder'), 'message_id', (int) $approval['message_id'], array((int) $viewer['id']));
+    }
+
     ws_message_touch($approval['message_id']);
     ws_approval_evaluate($approval, (int) $viewer['id']);
 
@@ -1225,6 +1230,12 @@ function ws_approval_settle($approval, $outcome, $actor_id = 0)
 
     foreach ($answers as $row) {
         $told[] = (int) $row['user_id'];
+    }
+
+    // The request and its reminder ask nobody any more: somebody back from
+    // weeks away reads how it ended, not that their answer is awaited.
+    if (function_exists('ws_inbox_settled')) {
+        ws_inbox_settled(array('approval_requested', 'approval_reminder'), 'message_id', (int) $approval['message_id'], $told);
     }
 
     foreach (array_unique($told) as $user_id) {
