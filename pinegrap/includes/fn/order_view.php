@@ -1395,6 +1395,26 @@ function pg_order_view_period_tax_shown($tax_on, $period_tax)
 }
 
 /**
+ * Whether an order's page (the receipt, its plain text, My Account's order
+ * view) prints the recipients and their shipping cost: while the store ships,
+ * and on a placed order that was charged shipping before the store switched
+ * Shipping off, or the rows would not add up to the total. A cart follows the
+ * setting. Pure.
+ *
+ * @param mixed $shipping_on ECOMMERCE_SHIPPING
+ * @param array $order       the orders row: status, shipping (minor units)
+ * @return bool
+ */
+function pg_order_view_shipping_shown($shipping_on, array $order)
+{
+    if ($shipping_on == true) {
+        return true;
+    }
+
+    return ((string) ($order['status'] ?? 'incomplete') !== 'incomplete') && ((int) ($order['shipping'] ?? 0) > 0);
+}
+
+/**
  * What cancelling this order does, one line per effect that applies, in the
  * order process_order_cancellation() takes the steps. The order screen's
  * cancel box prints them; each line is a lang() argument, so the caller
