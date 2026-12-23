@@ -359,6 +359,36 @@ function erp_invoice_recurrences_today($rows)
 }
 
 /**
+ * Why an invoice a running repeat wrote last does not start a repeat of its
+ * own: both would bill every period. The last invoice of a stopped repeat may
+ * (an agreement renewed from it). An older invoice of a repeat carries no
+ * link back to it.
+ *
+ * @param int $invoice_id
+ * @return string  '' when no running repeat wrote it last
+ */
+function erp_invoice_recurring_written_refusal($invoice_id)
+{
+    if (!erp_invoice_recurring_ready() || ((int) $invoice_id <= 0)) {
+        return '';
+    }
+
+    $source = db_item("SELECT i.id, i.full_number FROM erp_invoice_recurrences r
+        INNER JOIN erp_invoices i ON i.id = r.source_invoice_id
+        WHERE r.last_invoice_id = '" . (int) $invoice_id . "' AND r.source_invoice_id <> '" . (int) $invoice_id . "' AND r.status = 'active'
+        ORDER BY r.id DESC LIMIT 1");
+
+    if (!is_array($source)) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'This invoice was written by the repeat of invoice {var:1}, which is still running. Stop that repeat first, or each period is billed twice.',
+        'vars' => ((string) $source['full_number'] !== '') ? (string) $source['full_number'] : ('#' . (int) $source['id']),
+    ));
+}
+
+/**
  * The recurrence started from an invoice that is still running, or null.
  *
  * @param int $invoice_id
@@ -584,6 +614,10 @@ function erp_invoice_recurrence_create_locked($invoice_id, $options, $user_id, $
 
     if (erp_invoice_recurrence_of((int) $invoice['id']) !== null) {
         return $fail(lang('This invoice already repeats. Stop it first to start it again differently.'));
+    }
+
+    if (($refusal = erp_invoice_recurring_written_refusal((int) $invoice['id'])) !== '') {
+        return $fail($refusal);
     }
 
     $months = (int) ($options['every_months'] ?? 1);
