@@ -2176,6 +2176,10 @@ function pg_contact_quick_save($user_id, $first_name, $last_name, $mobile_phone 
             return array('ok' => false, 'error' => lang('Your name could not be saved.'));
         }
 
+        // The form asks for no opt-in, so an opt-out of the address stays.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+        pg_email_keep_opt_out($contact_id, $user['user_email'], true);
+
         // The group new accounts are put in, as the profile screen does; a
         // group filled by rules (pg_audience_hand_sql()) is skipped.
         if (defined('REGISTRATION_CONTACT_GROUP_ID')) {

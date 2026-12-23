@@ -124,6 +124,15 @@
         return null;
     }
 
+    function newRow(productId, text) {
+        var row = template.content.firstElementChild.cloneNode(true);
+
+        row.querySelector('input[name="bundle_item_product_id[]"]').value = productId;
+        row.firstElementChild.insertBefore(document.createTextNode(text), row.firstElementChild.firstChild);
+
+        return row;
+    }
+
     function add(product) {
         var existing = rowOf(product.id);
 
@@ -134,10 +143,8 @@
             return;
         }
 
-        var row = template.content.firstElementChild.cloneNode(true);
+        var row = newRow(product.id, productLabel(product));
 
-        row.querySelector('input[name="bundle_item_product_id[]"]').value = product.id;
-        row.firstElementChild.insertBefore(document.createTextNode(productLabel(product)), row.firstElementChild.firstChild);
         rows.appendChild(row);
         syncEmpty();
         announce(productLabel(product) + ', ' + quantityWord() + ': ' + row.querySelector('input[name="bundle_item_quantity[]"]').value);
@@ -299,4 +306,36 @@
             (next || search).focus();
         }
     });
+
+    // The rows as product_builder.js keeps them over a refused save, and put
+    // back when the screen is opened again through Back: a row removed before
+    // the save goes again, one added since is drawn.
+    window.pgBundleCard = {
+        rows: function () {
+            return Array.prototype.map.call(rows.querySelectorAll('tr'), function (row) {
+                return {
+                    id: parseInt(row.querySelector('input[name="bundle_item_product_id[]"]').value, 10),
+                    label: row.firstElementChild.textContent,
+                    quantity: row.querySelector('input[name="bundle_item_quantity[]"]').value
+                };
+            });
+        },
+        put: function (kept) {
+            var drawn = kept.map(function (item) {
+                var row = rowOf(item.id) || newRow(item.id, item.label);
+
+                row.querySelector('input[name="bundle_item_quantity[]"]').value = item.quantity;
+
+                return row;
+            });
+
+            rows.textContent = '';
+            drawn.forEach(function (row) {
+                rows.appendChild(row);
+            });
+            syncEmpty();
+            // The price choice comes back without a change event too.
+            syncDiscount();
+        }
+    };
 }());

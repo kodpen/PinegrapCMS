@@ -2290,6 +2290,8 @@ function get_system_status_checks()
         // Nobody signs in and no form is accepted. Weighed only while it
         // holds: the check has no row otherwise.
         'sessions'        => 12,
+        // The shop takes no order. Weighed only while it holds, as above.
+        'base_move'       => 12,
         'captcha'         => 10,
         'bot_filter'      => 10,
         'indexnow'        => 8,
@@ -2335,6 +2337,7 @@ function get_system_status_checks()
         'Web Server Rules'         => $weights['server_rules'],
         'Write Permissions'        => $weights['permissions'],
         'Session Storage'          => $weights['sessions'],
+        'Shop Prices'              => $weights['base_move'],
         'Last Backup'              => $weights['backup'],
         'Software Update'          => $weights['update'],
         'Scheduled Tasks'          => $weights['cron'],
@@ -2464,6 +2467,7 @@ function get_system_status_checks()
         'CORS Preflight',
         'Write Permissions',
         'Session Storage',
+        'Shop Prices',
         'Last Backup',
         'Software Update',
         'Scheduled Tasks',
@@ -3811,6 +3815,30 @@ function get_system_status_checks()
         $score -= $weights['sessions'] * pg_system_status_cost_share('fg-danger');
     }
 
+    // 💱 A move to another base currency that holds new sales for too long
+    //
+    // pg_base_move_sale_stuck(). The alert is asked here too, as the general
+    // job that sends it may be what has stopped. No row otherwise.
+    $base_move_stuck = '';
+
+    try {
+        $base_move_stuck = pg_base_move_sale_tell(time());
+    } catch (\Throwable $e) {
+        // A record that cannot be read leaves no row.
+    }
+
+    if ($base_move_stuck !== '') {
+        $output .= $makeIcon(
+            'bi-currency-exchange',
+            'fg-danger',
+            'Shop Prices',
+            'The shop takes no order: it is moving to another base currency and its prices are not converted yet. Check that the scheduled job runs, or open the currency and press Convert Prices Now.',
+            lang('Not converted'),
+            OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_base_move_sale_url()
+        );
+        $score -= $weights['base_move'] * pg_system_status_cost_share('fg-danger');
+    }
+
     // 🖼 WebP at a picture's own address (includes/image_negotiation.php)
     //
     // Reported, not scored: an upgraded site has the switch off until the
@@ -4591,6 +4619,7 @@ function get_system_status_checks()
                 'cron'       => (isset($cron_runs) && ($cron_runs !== null)) ? !empty($cron_stalled) : null,
                 'storage'    => null,
                 'security'   => null,
+                'base_move'  => ($base_move_stuck !== ''),
             );
 
             try {

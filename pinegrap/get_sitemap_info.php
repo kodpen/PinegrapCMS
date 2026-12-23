@@ -16,6 +16,24 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+/**
+ * The <lastmod> line of one address in sitemap.xml, empty when its change
+ * date is not known (NULL or 0, as older versions left it): gmdate() of null
+ * is the present moment, which told search engines at every drawing that the
+ * page had just changed.
+ *
+ * @param int|string|null $timestamp
+ * @return string
+ */
+function pg_sitemap_lastmod($timestamp)
+{
+    if (pg_time_not_known($timestamp)) {
+        return '';
+    }
+
+    return '        <lastmod>' . gmdate('Y-m-d\TH:i:s\Z', (int) $timestamp) . '</lastmod>' . "\n";
+}
+
 // create function that is responsible for generating sitemap content for the sitemap.xml file
 //
 // $records, when given, receives each record (a submitted form) the sitemap
@@ -137,7 +155,7 @@ function get_sitemap_info(&$records = null) {
                     $output_sitemap_urls .=
                         '    <url>' . "\n" .
                         '        <loc>' . URL_SCHEME . HOSTNAME_SETTING . h(PATH) . '</loc>' . "\n" .
-                        '        <lastmod>' . gmdate('Y-m-d\TH:i:s\Z', $page['last_modified_timestamp']) . '</lastmod>' . "\n" .
+                        pg_sitemap_lastmod($page['last_modified_timestamp']) .
                         '        <priority>1.0</priority>' . "\n" .
                         '    </url>' . "\n";
 
@@ -149,7 +167,7 @@ function get_sitemap_info(&$records = null) {
                 $output_sitemap_urls .=
                     '    <url>' . "\n" .
                     '        <loc>' . URL_SCHEME . HOSTNAME_SETTING . $output_path . '</loc>' . "\n" .
-                    '        <lastmod>' . gmdate('Y-m-d\TH:i:s\Z', $page['last_modified_timestamp']) . '</lastmod>' . "\n" .
+                    pg_sitemap_lastmod($page['last_modified_timestamp']) .
                     '    </url>' . "\n";
             }
             
@@ -242,7 +260,7 @@ function get_sitemap_info(&$records = null) {
                     $output_sitemap_urls .=
                         '    <url>' . "\n" .
                         '        <loc>' . $output_url . '</loc>' . "\n" .
-                        '        <lastmod>' . gmdate('Y-m-d\TH:i:s\Z', $catalog_item['last_modified_timestamp']) . '</lastmod>' . "\n" .
+                        pg_sitemap_lastmod($catalog_item['last_modified_timestamp']) .
                         '    </url>' . "\n";
                     
                     // remember that we have added this URL
@@ -552,7 +570,7 @@ function get_sitemap_info(&$records = null) {
                                 $output_sitemap_urls .=
                                     '    <url>' . "\n" .
                                     '        <loc>' . $output_url . '</loc>' . "\n" .
-                                    '        <lastmod>' . gmdate('Y-m-d\TH:i:s\Z', $submitted_form['last_modified_timestamp']) . '</lastmod>' . "\n" .
+                                    pg_sitemap_lastmod($submitted_form['last_modified_timestamp']) .
                                     '    </url>' . "\n";
 
                                 if (!isset($records[(int) $submitted_form['id']])) {
@@ -663,7 +681,7 @@ function get_sitemap_info(&$records = null) {
                             $output_sitemap_urls .=
                                 '    <url>' . "\n" .
                                 '        <loc>' . $output_url . '</loc>' . "\n" .
-                                '        <lastmod>' . gmdate('Y-m-d\TH:i:s\Z', $calendar_event['last_modified_timestamp']) . '</lastmod>' . "\n" .
+                                pg_sitemap_lastmod($calendar_event['last_modified_timestamp']) .
                                 '    </url>' . "\n";
                             
                             // remember that we have added this URL
@@ -715,7 +733,7 @@ function get_sitemap_info(&$records = null) {
             $output_sitemap_urls .=
                 '    <url>' . "\n" .
                 '        <loc>' . $url . '</loc>' . "\n" .
-                '        <lastmod>' . gmdate('Y-m-d\TH:i:s\Z', (int) $timestamp) . '</lastmod>' . "\n" .
+                pg_sitemap_lastmod($timestamp) .
                 '    </url>' . "\n";
         };
 

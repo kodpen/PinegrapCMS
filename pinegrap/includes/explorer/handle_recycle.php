@@ -1135,6 +1135,24 @@ function pg_explorer_handle_make_home($type, $request, $user)
         'message' => lang(array('string' => '{var:1} is the home page again.', 'vars' => array($page['page_name'])))));
 }
 
+// Whether a picked folder, page or file lies in the bin: the folder holding it
+// is the bin or below it. The bin's own folder does not, nor does anything
+// while there is no bin folder yet. A short link and a page style carry their
+// own flag, which their permanent delete reads.
+function pg_explorer_lies_in_bin($item_kind, $item_id)
+{
+    $places = array(
+        'folder' => "SELECT folder_parent FROM folder WHERE folder_id = '",
+        'page' => "SELECT page_folder FROM page WHERE page_id = '",
+        'file' => "SELECT folder FROM files WHERE id = '");
+
+    if (isset($places[$item_kind]) == false) {
+        return true;
+    }
+
+    return pg_recycle_is_inside((int) db_value($places[$item_kind] . e((int) $item_id) . "'"));
+}
+
 // Deletes bin entries for good; all:true empties the bin, and without the
 // bin schema this is the only delete there is.
 function pg_explorer_handle_hard_delete($type, $request, $user)
@@ -1188,14 +1206,9 @@ function pg_explorer_handle_hard_delete($type, $request, $user)
             continue;
         }
 
-        // A file or a page picked in the bin and restored since is live again
-        // and stays. The folder tree also deletes a folder outside the bin.
-        if (
-            !$empty_bin
-            && (($item_kind === 'file') || ($item_kind === 'page'))
-            && pg_recycle_ready()
-            && !pg_recycle_entry_in_bin($item_kind, $item_id)
-        ) {
+        // Picked in the bin and restored since, or never binned at all: the
+        // item is live and stays.
+        if (!$empty_bin && pg_recycle_ready() && !pg_explorer_lies_in_bin($item_kind, $item_id)) {
             $gone++;
             continue;
         }

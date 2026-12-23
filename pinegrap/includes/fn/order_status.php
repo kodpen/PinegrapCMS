@@ -145,6 +145,69 @@ function pg_order_export_mark_sql($order_id)
 }
 
 /**
+ * What an order export (view_orders.php) changes once its file is whole: a
+ * complete order becomes exported, and the card data the file carried leaves
+ * the order (the number masked, the security code emptied). Run after the
+ * last row was read, never while the file is written: an export that failed
+ * half way left orders exported, and their card data gone, with no file.
+ *
+ * The file is ready by then and may be the only place left that holds the
+ * card data, so an error here never stops it: it is recorded, and the orders
+ * not reached stay as they were, to be exported again.
+ *
+ * @param array $orders the exported rows (id, status, card_number,
+ *                      card_verification_number), one listed twice counts once
+ * @return void
+ */
+function pg_order_export_done($orders)
+{
+    $exported = 0;
+    $cleared = 0;
+    $throws = pg_error_throws();
+    pg_error_throws(true);
+
+    try {
+        foreach ($orders as $order) {
+            if (($order['status'] ?? '') == 'complete') {
+                db(pg_order_export_mark_sql($order['id']));
+
+                // Only the status changed, so the line is written from what
+                // the export read rather than reading thousands of rows again.
+                if (mysqli_affected_rows(db::$con) > 0) {
+                    $exported++;
+
+                    if (function_exists('pg_audit')) {
+                        pg_audit('update', 'order', (int) $order['id'], array('status' => 'complete'), array('status' => 'exported'), pg_audit_label_of('orders', $order));
+                    }
+                }
+            }
+
+            if (pg_card_data_needs_clearing($order['card_number'] ?? '', $order['card_verification_number'] ?? '')) {
+                if (pg_order_card_data_clear($order['id'])) {
+                    $cleared++;
+                }
+            }
+        }
+    } catch (Throwable $error) {
+        pg_error_record_throwable($error);
+    }
+
+    try {
+        if ($exported > 0) {
+            log_activity(lang(array('string' => '{var:1} order(s) were exported.', 'vars' => array(pg_format_number($exported, 0)))), $_SESSION['sessionusername']);
+        }
+
+        if ($cleared > 0) {
+            log_activity(lang(array('string' => 'Card data was removed from {var:1} order(s).', 'vars' => array(pg_format_number($cleared, 0)))), $_SESSION['sessionusername']);
+        }
+    } catch (Throwable $error) {
+        pg_error_record_throwable($error);
+    }
+
+    pg_error_throws($throws);
+}
+
+/**
  * The WHERE condition of the orders a warehouse ships: complete and exported.
  * A cancelled order, one whose status was lost ('', the old single-L
  * cancellation) and a cart (incomplete) are left out. The ShipWorks feed

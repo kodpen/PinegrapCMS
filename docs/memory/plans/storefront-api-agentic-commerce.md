@@ -1,39 +1,36 @@
 ---
 name: storefront-api-agentic-commerce
-description: Plan (approved 2026-10-19; design note first, code after 2026.11.0 ships, #3798): public storefront API (cart, checkout, customer auth), base for OpenAI ACP and Google UCP bindings
+description: Plan (approved 2026-10-19, started by the owner 2026-12-23): public storefront API (customer sign-in, cart, checkout), base for the OpenAI ACP and Google UCP bindings; steps SF1-SF9
+priority: 6
 ---
 
 ## Why?
-- The external API covers products, orders (read/update/ship), customers and more, but has no order creation, cart, checkout, payment or customer sign-in; `/auth/login` is for team devices only; public session actions (`add_to_cart`, `get_shipping_methods`…) serve the site's own JavaScript. Agentic commerce needs exactly that layer: OpenAI's ACP asks sellers for five `checkout_sessions` REST endpoints with signed `order_created/updated` webhooks; Google's UCP asks for a `/.well-known/ucp` manifest, a Merchant Center feed and a PSP that accepts Google Pay tokens. Stripe's shared payment tokens are not offered in Türkiye yet, so this is a watch item, not wave 1.
+- The external API has products, orders (read, update, ship) and customers, but no cart, checkout, payment or customer sign-in; `/auth/login` is for team devices, and the public session actions serve the site's own JavaScript. Agentic commerce needs that layer: OpenAI's ACP asks for five `checkout_sessions` endpoints with signed order webhooks, Google's UCP for a `/.well-known/ucp` manifest, a feed and a PSP that takes Google Pay tokens.
 
 ## What is decided?
-- Order of work: (1) the payment driver layer first (done: `commerce/payment-driver-layer-decisions.md`) (a checkout API without SCA-capable drivers would re-expose raw card handling); (2) storefront API; (3) protocol bindings.
-- Storefront API shape: new scope family `storefront:*` and a customer token (`/storefront/auth` with password, social or passkey → short-lived JWT-like token in `auth_tokens` with `kind='customer'`); routes `/storefront/cart` (create, add, update, remove, totals computed by the same server code the widgets use), `/storefront/checkout` (addresses, shipping methods, payment intent via driver, place order), `/storefront/customer` (profile, addresses, orders, returns). Express-order totals code is called, never copied (binding decision).
-- ACP binding: `/acp/checkout_sessions` family mapping onto the storefront cart, `API-Version` header per spec, `Idempotency-Key` reuse, HMAC-signed webhooks through the existing outbound webhook client; delegated payment only where a driver supports a network token path.
-- UCP: publish `/.well-known/ucp` only when checkout endpoints exist; capability `dev.ucp.shopping.checkout`, error vocabulary `out_of_stock`, `address_undeliverable`, recoverable `messages[]`; the feed is the product feed already built (`docs/memory/commerce/product-feed-serving.md`), and checkout eligibility in it is switched on here (`pg_product_feed_openai_row()`, `docs/memory/commerce/product-feed-decisions.md`).
-- Web Bot Auth: the WAF learns to verify HTTP Message Signatures of known agent directories so verified shopping agents are not rate-limited as unknown bots (`docs/memory/waf/waf-ai-bots-ranges.md` pattern).
-- MCP: the storefront routes become MCP tools under the customer's own consent, like today's routes.
+- Owner (2026-12-23, `workflow/decisions-made-product-308.md`): the code starts now; it no longer waits for 2026.11.0 to ship. The schema step: `workflow/decisions-made-schema-85.md`.
+- The payment driver layer came first and is done (`commerce/payment-driver-layer-decisions.md`); then this API; then the protocol bindings.
+- Shape: scope family `storefront:*` and a customer token (`auth_tokens` row of `kind` customer); `/storefront/cart`, `/storefront/checkout`, `/storefront/customer`. Totals come from the server code the widgets use: the express order's totals code is called, never copied (binding).
+- ACP: `/acp/checkout_sessions` mapped onto the storefront cart, `API-Version` by the spec, `Idempotency-Key`, HMAC-signed webhooks through the outbound webhook client; delegated payment only where a driver has a network token path.
+- UCP: `/.well-known/ucp` only once checkout exists; the feed is the product feed (`commerce/product-feed-serving.md`), its checkout eligibility switched on here.
+- Web Bot Auth: the WAF verifies HTTP Message Signatures of known agent directories (`waf/waf-ai-bots-ranges.md`).
+- MCP: the routes become tools under the customer's own consent.
 
-## Where is the design note? (#3798)
-- `storefront-api-callers.md`, `-routes-cart.md`, `-routes-checkout.md`, `-routes-customer.md`, `-cart-token.md`, `-customer-token.md`, `-errors.md`, `-acp-ucp.md` (`storefront-api-*` here). Guest checkout: cart token + e-mail.
+## Where is the design? (#3798)
+- `storefront-api-callers.md`, `-routes-cart.md`, `-routes-checkout.md`, `-routes-customer.md`, `-cart-token.md`, `-customer-token.md`, `-errors.md`, `-acp-ucp.md`. Guest checkout: cart token and e-mail.
 
-## What remains? (slices after 2026.11.0 ships, in this order)
-- Auth (M): `auth_tokens.kind` step (approved when the slice starts), customer sign-in/up, refresh, sign-out, reset; `kind = 'web'` on old readers.
+## Which steps are there? (claim as `[plan:storefront-api-agentic-commerce] SF1 — …`)
+The plan's holder marks lines `free`; a line without the word waits. Each step reads its design file first; red tests first.
 
-- Cart (M): cart token, `pg_storefront_with_cart()`, cart routes, shipping methods and choice.
+- SF1 (S) `free` The schema step `auth_tokens.kind` with its index, and `kind = 'web'` on every reader `-customer-token.md` names. No route. A cookie sign-in, the session list and the WAF's staff read behave as before.
+- SF2 (M) after SF1: the `storefront:*` scopes and the customer token: sign-in, sign-up, refresh, sign-out, reset (`-callers.md`, `-customer-token.md`, `-errors.md`).
+- SF3 (M) after SF2: the cart token, `pg_storefront_with_cart()`, the cart routes, shipping methods and choice.
+- SF4 (M) after SF3: checkout routes and the totals parity test.
+- SF5 (M) after SF4: payment intent, confirm, the input split of `submit_order()`.
+- SF6 (M) after SF2, beside SF3 when its files are free: profile, orders, addresses, returns.
+- SF7 (M) after SF5: the ACP translators and signed order webhooks; the open questions of `-acp-ucp.md` go to the architect first.
+- SF8 (S) after SF7: the UCP manifest and the feed's checkout eligibility.
+- SF9 (S) after SF1: Web Bot Auth signatures in the WAF.
 
-- Checkout (L, two PRs if needed): routes, totals parity test, payment intent, confirm, `submit_order()` input split.
-
-- Customer (M): profile, orders, addresses, returns.
-
-- ACP (M): `/acp/checkout_sessions` translators, signed order webhooks.
-
-- UCP manifest (S): `/.well-known/ucp`, feed checkout eligibility.
-
-- WAF agent verification (S): Web Bot Auth signatures.
-
-## Open questions?
-- Which agent platforms matter for Turkish merchants first? Re-check each quarter; Trendyol/Hepsiburada remain the real channels.
-
-## Where to start?
-- After 2026.11.0 ships, the auth slice: `storefront-api-customer-token.md`, `includes/authentication.php`, `includes/fn/auth.php`, `workflow/decisions-made.md`. The open questions in `storefront-api-acp-ucp.md` are settled before the ACP slice.
+## Open?
+- Which agent platforms matter for Turkish merchants first; looked at again each quarter. Trendyol and Hepsiburada stay the real channels.

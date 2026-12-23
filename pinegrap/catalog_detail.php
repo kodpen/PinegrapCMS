@@ -60,6 +60,12 @@ if (mysqli_num_rows($result) == 0) {
 
 $row = mysqli_fetch_assoc($result);
 
+// Nothing is sold while the shop's prices are carried over to another base currency.
+if (pg_base_move_sale_refuse($liveform, 'product_id')) {
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
+    exit();
+}
+
 $name = $row['name'];
 $address_name = $row['address_name'];
 $enabled = $row['enabled'];

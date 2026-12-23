@@ -30,6 +30,11 @@ function add_to_cart($request) {
         return error_response(lang('E-commerce is not enabled on this site.'));
     }
 
+    // Nor while its prices are carried over to another base currency.
+    if (pg_base_move_sale_held()) {
+        return error_response(pg_base_move_sale_text());
+    }
+
     // A browser that keeps no cookies gets a new session with every request:
     // each press would write an order nobody can reach and report success.
     // The script says so (it tried to write one), because a page from the

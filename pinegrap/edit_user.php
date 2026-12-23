@@ -1485,6 +1485,10 @@ if (!$_POST) {
 
                 $contact_id = (int) mysqli_insert_id(db::$con);
 
+                // Nobody was asked for an opt-in, so an opt-out of the address stays.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+                pg_email_keep_opt_out($contact_id, $saved_user['user_email'] ?? '');
+
                 // A user account that had no contact record now has one.
                 pg_announce_contact_created($contact_id);
 

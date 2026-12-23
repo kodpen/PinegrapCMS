@@ -1,6 +1,6 @@
 ---
 name: calendar-month-screen
-description: The Calendars screen's month on the shared grid: whole weeks, an event on each of its days, chips, "N more", Remove on a chip; what the site, the dashboard card and a phone keep
+description: The Calendars screen's month on the shared grid: whole weeks, an event on each of its days, chips, "N more", Remove on a chip; what the site and the classic dashboard's table keep
 module: calendar_month
 ---
 
@@ -20,11 +20,11 @@ module: calendar_month
 - Past four chips the rest are behind "N more", a `<details>`: it opens in the cell, without a script, and the view stays the month.
 
 ## What keeps the old table?
-- The site's calendar pages (their HTML is the same) and the dashboard's small card (`$output_minimal_calendar`, `.monthly_calendar`). The rows handed back as an array (the calendar widget, the dashboard's Calendars card) hold an event on its first day; there `event_end_date` is that first day too, not the event's last.
+- The site's calendar pages (their HTML is the same) and the classic dashboard's small table (`$output_minimal_calendar`, `.monthly_calendar`). The rows handed back as an array: `calendar-phone-and-card.md`.
 
 ## What is it on a phone?
-- The seven days in a box that scrolls sideways, as before, chips with their words. The Work Calendar's phone rule draws chips as bare bars; `.pg-calmonth .ws-cal-event.pg-calmonth-chip` keeps them readable.
+- One column below 768 px, chips with their words: `calendar-phone-and-card.md`.
 
 Tests: `tests/calendar_month_test.php`, `tests/calendar_panel_view_test.php`, `tests/calendar_day_add_test.php`.
 
-Related: docs/memory/ui/calendar-grid.md, docs/memory/ui/calendar-grid-day-link.md, docs/memory/ui/calendar-event-exception-endpoint.md
+Related: docs/memory/ui/calendar-phone-and-card.md, docs/memory/ui/calendar-grid.md, docs/memory/ui/calendar-grid-day-link.md, docs/memory/ui/calendar-event-exception-endpoint.md

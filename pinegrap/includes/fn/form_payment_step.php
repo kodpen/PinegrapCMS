@@ -478,6 +478,8 @@ function pg_form_payment_render($page_id, $liveform)
         return array('kind' => '', 'html' => '');
     }
 
+    pg_base_move_form_drawn($page_id);
+
     $methods = pg_form_payment_methods($settings['offline']);
     $amount = ($settings['amount_source'] === 'product') ? $settings['product_price'] : $settings['amount_min'];
 
@@ -503,15 +505,28 @@ function pg_form_payment_render($page_id, $liveform)
 function pg_form_payment_retry_html($page_id, array $pending, array $order)
 {
     $action = h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/custom_form.php');
+    $settled = pg_form_payment_settle($page_id, $pending, $order, false);
+    $pending = $settled['pending'];
+    $order = $settled['order'];
     $methods = pg_form_payment_methods($order['offline_payment_allowed'] ?? 0);
-    $error = (string) ($pending['error'] ?? '');
+    $error = ((string) ($pending['error'] ?? '') !== '') ? (string) $pending['error'] : $settled['error'];
 
-    if ($error !== '') {
+    if ((string) ($pending['error'] ?? '') !== '') {
         $pending['error'] = '';
         pg_form_payment_pending_set($page_id, $pending);
     }
 
     $hidden = get_token_field() . '<input type="hidden" name="page_id" value="' . (int) $page_id . '">';
+    $discard = '<form action="' . $action . '" method="post">' . $hidden
+             . '<input type="hidden" name="pg_form_pay_discard" value="1">'
+             . '<button type="submit" class="btn btn-link px-0">' . h(lang('Start a new submission')) . '</button>'
+             . '</form></div>';
+
+    // The form asks for no such payment any more: nothing is left to pay.
+    if ($settled['gone']) {
+        return '<div class="pg-cf-payment-retry"><div class="alert alert-warning" role="alert">' . h($settled['error']) . '</div>' . $discard;
+    }
+
     $html = '<div class="pg-cf-payment-retry">'
           . '<p>' . h(lang('Your submission is saved. Complete the payment to send it.')) . '</p>';
 
@@ -532,10 +547,7 @@ function pg_form_payment_retry_html($page_id, array $pending, array $order)
            ))
            . (($methods !== array()) ? '<button type="submit" class="btn btn-primary">' . h(lang('Pay')) . '</button>' : '')
            . '</form>'
-           . '<form action="' . $action . '" method="post">' . $hidden
-           . '<input type="hidden" name="pg_form_pay_discard" value="1">'
-           . '<button type="submit" class="btn btn-link px-0">' . h(lang('Start a new submission')) . '</button>'
-           . '</form></div>';
+           . $discard;
 
     return $html;
 }
@@ -610,6 +622,14 @@ function pg_form_payment_check($liveform, $page_id, $fields, $hidden)
         $liveform->mark_error('payment_method', lang('Please choose a payment method.'));
     }
 
+    // While the shop's prices are carried over to another base currency no
+    // payment is asked; a form drawn before is shown with today's amount.
+    $refusal = $fee['ok'] ? pg_base_move_form_refusal($page_id, $_POST['pg_form_issued'] ?? '') : '';
+
+    if ($refusal !== '') {
+        $liveform->mark_error('payment_method', $refusal);
+    }
+
     return array('fee' => $fee, 'method' => $method);
 }
 
@@ -637,7 +657,7 @@ function pg_form_payment_start($page_id, $record_id, $reference_code, $check, $c
     }
 
     $pending = array('record_id' => (int) $record_id, 'order_id' => $order_id, 'reference_code' => (string) $reference_code,
-        'send_to' => (string) $send_to, 'driver' => '', 'state' => array(), 'error' => '');
+        'send_to' => (string) $send_to, 'driver' => '', 'state' => array(), 'error' => '', 'priced' => pg_base_move_order_note($order_id));
     pg_form_payment_pending_set($page_id, $pending);
     $_SESSION['software']['form_payment_sent'][(int) $page_id] = array(
         'issued'         => (isset($_POST['pg_form_issued']) && is_string($_POST['pg_form_issued'])) ? $_POST['pg_form_issued'] : '',
@@ -646,6 +666,30 @@ function pg_form_payment_start($page_id, $record_id, $reference_code, $check, $c
     );
 
     pg_form_payment_respond($page_id, pg_form_payment_charge($page_id, $check['method'], isset($_POST['payment_token']) && is_string($_POST['payment_token']) ? $_POST['payment_token'] : ''), false);
+}
+
+/**
+ * Settles the session's open fee with the shop's base currency before it is
+ * shown or charged (pg_base_move_payment_settle()); a changed note is kept in
+ * the session.
+ *
+ * @param int   $page_id
+ * @param array $pending pg_form_payment_pending()
+ * @param array $order   the orders row
+ * @param bool  $pay     Pay was pressed
+ * @return array pending, order, error, gone
+ */
+function pg_form_payment_settle($page_id, array $pending, array $order, $pay)
+{
+    $settled = pg_base_move_payment_settle($pending, $order, function () use ($page_id, $order) {
+        return pg_base_move_fee_today(pg_form_payment_settings($page_id), (int) $order['total'], defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
+    }, $pay);
+
+    if ($settled['pending'] !== $pending) {
+        pg_form_payment_pending_set($page_id, $settled['pending']);
+    }
+
+    return $settled;
 }
 
 /**
@@ -674,6 +718,12 @@ function pg_form_payment_charge($page_id, $method, $token)
 
     if (!isset(pg_form_payment_methods($order['offline_payment_allowed'])[(string) $method])) {
         return array('outcome' => 'failed', 'error' => lang('Please choose a payment method.'));
+    }
+
+    $settled = pg_form_payment_settle($page_id, $pending, $order, true);
+
+    if ($settled['error'] !== '') {
+        return array('outcome' => 'failed', 'error' => $settled['error']);
     }
 
     $total = (int) $order['total'];
