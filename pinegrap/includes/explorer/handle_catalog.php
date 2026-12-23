@@ -20,8 +20,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // How long each binned row has left, keyed the way the grid keys its rows --
 // the screen calls them group and product, recycle_bin calls them
 // product_group and product. Whole days from the retention period, never
-// below zero.
-function pg_explorer_catalog_bin_entries($rows, $retention, $now)
+// below zero. A group also names the group its restore puts it under
+// (pg_catalog_restore_target(), which the restore asks too); a product keeps
+// its groups and names none. $live_map and $binned_map are
+// pg_catalog_group_map()'s two halves, $root_id the root group.
+function pg_explorer_catalog_bin_entries($rows, $retention, $now, $live_map = array(), $binned_map = array(), $root_id = 0)
 {
     $bin_entries = array();
 
@@ -29,11 +32,17 @@ function pg_explorer_catalog_bin_entries($rows, $retention, $now)
 
         $age_days = (int) floor(($now - (int) $row['deleted_at']) / 86400);
         $kind = ($row['item_type'] == 'product_group') ? 'group' : 'product';
+        $origin_name = '';
+
+        if ($kind == 'group') {
+            $target = pg_catalog_restore_target((int) $row['item_id'], $live_map, $binned_map, $root_id);
+            $origin_name = pg_catalog_restore_origin_name($target, $live_map, $binned_map);
+        }
 
         $bin_entries[$kind . ':' . (int) $row['item_id']] = array(
             'deleted_at' => (int) $row['deleted_at'],
             'days_left' => max(0, $retention - $age_days),
-            'origin_name' => '');
+            'origin_name' => $origin_name);
     }
 
     return $bin_entries;
@@ -275,7 +284,7 @@ function pg_explorer_handle_catalog_list($type, $request, $user)
 
         $rows = db_items("SELECT item_type, item_id, deleted_at FROM recycle_bin WHERE item_type IN ('product_group', 'product')");
 
-        $bin_entries = pg_explorer_catalog_bin_entries($rows, pg_recycle_retention_days(), time());
+        $bin_entries = pg_explorer_catalog_bin_entries($rows, pg_recycle_retention_days(), time(), pg_catalog_group_map(), pg_catalog_group_map(true), pg_catalog_group_top_id());
         $bin_offers = pg_explorer_catalog_bin_offers();
     }
 
@@ -1085,6 +1094,23 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
     $items = isset($request['items']) ? $request['items'] : array();
     $restored = 0;
 
+    // Read before the first row is written: where each group goes is worked
+    // out from the bin as the operator saw it, with every group this request
+    // brings back known from the start.
+    $live_map = pg_catalog_group_map();
+    $binned_map = pg_catalog_group_map(true);
+    $root_id = pg_catalog_group_top_id();
+    $restoring = array();
+
+    foreach ((array) $items as $item) {
+        if ((isset($item['kind'])) && ($item['kind'] == 'group')) {
+            $restoring = array_merge($restoring, pg_catalog_recycled_subtree_ids(isset($item['id']) ? $item['id'] : 0));
+        }
+    }
+
+    // The groups that did not go back under their parent, one sentence each.
+    $notes = array();
+
     foreach ((array) $items as $item) {
 
         $item_id = (int) (isset($item['id']) ? $item['id'] : 0);
@@ -1105,18 +1131,14 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
 
             $sql_ids = implode(',', array_map('intval', $subtree));
 
-            // A parent deleted outright while the group sat in the bin
-            // would leave it under a group that no longer exists, out
-            // of the catalog tree; it comes back under the root group.
-            $restore_parent_id = (int) db_value("SELECT parent_id FROM product_groups WHERE id = '" . e($item_id) . "'");
+            // Under a parent that is gone or still in the bin the group
+            // would be in no list; it comes back under the root group, and
+            // the answer says so.
+            $target = pg_catalog_restore_target($item_id, $live_map, $binned_map, $root_id, $restoring);
 
-            if (($restore_parent_id > 0) && ((int) db_value("SELECT COUNT(*) FROM product_groups WHERE id = '" . e($restore_parent_id) . "'") == 0)) {
-
-                $restore_root_id = (int) db_value("SELECT id FROM product_groups WHERE parent_id = '0' ORDER BY id LIMIT 1");
-
-                if (($restore_root_id > 0) && ($restore_root_id != $item_id)) {
-                    db("UPDATE product_groups SET parent_id = '" . e($restore_root_id) . "' WHERE id = '" . e($item_id) . "'");
-                }
+            if ($target['reason'] !== '') {
+                db("UPDATE product_groups SET parent_id = '" . e($target['id']) . "' WHERE id = '" . e($item_id) . "'");
+                $notes[$item_id] = pg_catalog_restore_note($binned_map[$item_id]['name'], $target, $live_map, $binned_map);
             }
 
             // The groups this restore really brings back, for the
@@ -1224,13 +1246,15 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
         }
     }
 
+    $message = ($restored > 0)
+        ? lang(array('string' => '{var:1} item(s) were restored.', 'vars' => $restored))
+        : lang('Sorry, we could not accept your request.');
+
     respond(array(
         'status' => ($restored > 0) ? 'success' : 'error',
         'request' => $type,
         'count' => $restored,
-        'message' => ($restored > 0)
-            ? lang(array('string' => '{var:1} item(s) were restored.', 'vars' => $restored))
-            : lang('Sorry, we could not accept your request.')));
+        'message' => trim($message . ' ' . implode(' ', $notes))));
 }
 
 // ── Empty the catalog bin, or part of it ─────────────────────────
