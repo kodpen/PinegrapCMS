@@ -6,8 +6,10 @@ module: order_report
 
 ## Can Order Reports get a new "Summarize by" level without a schema change?
 - Not one a saved report keeps. `order_reports.summarize_by_1`, `summarize_by_2` and `summarize_by_3` are ENUMs that list every level by name; `order_report_filters.field` lists the filter fields the same way.
-- Save & Run with a level the ENUM does not list raises no error: the report is created, the level is stored as `''` and the report opens as not grouped (tried with `offer`, 2026-12-23).
-- A level that lives only in the address (a ready report, `order-report-ready-reports.md`) opens without the column, but loses its grouping on Save.
+- An ENUM takes a value it does not list as `''` without an error. So Save & Run asks first: `pg_report_levels_mark_refused()` reads each column's type (`pg_schema_column_type()`) and refuses a level it does not list, on the order report and the visitor report; nothing is stored. Before, the report was saved without the level.
+- The refused form comes back with its levels, so the report is drawn under the error. A value that is no level of the screen is dropped.
+- `offer` is such a level until the three columns list it: it runs, as a level and as the ready report "Sales by offer", and Save refuses it. The same code saves it once they do (tried with the columns widened).
+- The column's type is kept in the schema cache file; the upgrade runner clears it.
 - How such an ENUM is widened: the list is read with `install_column_info()` and the value is added at its end, as `upgrade_2026_4_10_visitor_retention()` did for the visitor report's `device`.
 
 ## Which rows say that an offer changed an order?

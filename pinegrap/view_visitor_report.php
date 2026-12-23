@@ -1887,6 +1887,9 @@ if (!$_POST) {
             exit();
         }
         
+        // A level the table's columns do not list would be stored as none.
+        pg_report_levels_mark_refused($liveform, 'visitor_reports', 'get_summarize_by_column');
+
         // A filter with no known field would be stored and stop the report
         // from opening; an unreadable date or a day count that is not a whole
         // number would be stored as a filter that passes every visit (or

@@ -212,6 +212,7 @@
     "Offer code form (HTML)": "Teklif kodu formu (HTML)",
     "Offer code label": "Teklif kodu etiketi",
     "Offer code message": "Teklif kodu mesajı",
+    "Offer counts the orders an offer changed, with or without a code. Special Offer Code counts the codes customers typed, also those that gave nothing.": "Teklif, bir teklifin değiştirdiği siparişleri sayar; kodlu ya da kodsuz olması fark etmez. Özel Teklif Kodu ise müşterilerin yazdığı kodları sayar; bir şey kazandırmayanlar da bunun içindedir.",
     "Offer for the friend": "Arkadaşa kampanya",
     "Offer made": "Teklif yapıldı",
     "Offer my place": "Yerimi devret",

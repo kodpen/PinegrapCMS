@@ -7705,6 +7705,7 @@
     "An order by field is not one this view can sort by. Please choose another field.": "Sıralama alanlarından biri bu görünümün sıralayabileceği bir alan değil. Lütfen başka bir alan seçin.",
     "An order cannot be moved from {var:1} to {var:2}.": "Sipariş {var:1} durumundan {var:2} durumuna taşınamaz.",
     "An order cannot be moved from {var:1} to {var:2}: a basket becomes an order only through the checkout, and an order does not go back to being a basket.": "Sipariş {var:1} durumundan {var:2} durumuna taşınamaz: sepet yalnızca ödeme adımıyla siparişe dönüşür, sipariş de sepete geri dönmez.",
+    "An order changed by two offers is counted under both, so the rows can add up to more than the Grand Total. What product discounts and gifts took off is already in the prices, not in the Discount column.": "İki teklifin değiştirdiği bir sipariş ikisinin altında da sayılır; bu yüzden satırların toplamı Genel Toplam'dan fazla olabilir. Ürün indirimlerinin ve hediyelerin düşürdüğü tutar İndirim sütununda değil, fiyatların içindedir.",
     "An order changes status": "Siparişin durumu değişti",
     "An order discount applies": "Sipariş indirimi uygulanıyor",
     "An order from the shop": "Mağazadan bir sipariş",
