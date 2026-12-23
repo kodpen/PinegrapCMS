@@ -120,6 +120,7 @@
 - approval-agents-asked-once.md: An agent asked to approve gets one request per approval: the title's or text's tags and an "all" wake rule skip the agents the approval asked (#9740)
 - approval-agents.md: Agents asked to approve (AE2 #9567, the form and card AE3 #9586): ws_approval_agents, who may be asked, the by-hand bound, the wake and brief, an agent's answer and its checks, where agents show [decision: decisions-made-schema-21.md, decisions-made-workspace-30.md]
 - approval-assistants.md: Model assistants, Pinegrap AI (AE4b, #9608) and Claude (AE4c, #9622) asked to approve: offered and named, the site's run answering with the decide tool, Claude's routine over the API [decision: decisions-made-workspace-30.md]
+- approval-disabled-person.md: A disabled person is not asked to approve (ws_approval_eligible()), what a flow's approval box does with one, and who moves on a request that already waits for them
 - approval-guest-frozen-channel.md: An approval link sent outside the team opens as closed while the channel is gone or archived, or the request is in an earlier version of a cleared conversation
 - approval-guests-agents-hunt.md: Bug hunt of approval links for guests and agents (approval_guests.php, approval_agents.php, workspace_approval.php, #13578): the five faults fixed and what read clean
 - approvals-hunt.md: Bug hunt of Workspace approval requests (2026-12-19, #16624): a deadline past the column, Take back after the deadline, a deleted request message
@@ -334,6 +335,7 @@
 - claude-talk-canvas.md: Claude and the Artifact Canvas in a talk, tried on the dev site: what failed on 2026-12-18, the wider open-canvas steps that answered the trials, and what is left after the free photos [decision: here]
 - claude-talk-tools.md: Claude's halves of the talk tools (PP18): POST …/document (write_document), POST …/work (the work list), the report link button, the brief's line, the register's talk family
 - contact-group-joined-event.md: Flow event contact_group.joined: one ws_events_in row per contact added to a group, from pg_announce_contact_group_members(); payload, group filter kept as status, outputs [decision: decisions-made-product-27.md]
+- conversation-of-gone-holder.md: A Workspace conversation still held by a disabled person or one out of the team goes back to nobody when the customer writes again or it is opened by hand; the channel line
 - conversation-timeline-hunt.md: Bug hunt of the conversation timeline's server read (conversation_timeline.php), 2026-12-19, #16846: a moved task's title, raw tags in record words, an emoji cut in two; what read clean
 - daily-digest-sheet-counts.md: How the daily digest's sheet counts "N more" (#17639): the rule is in each query, six rows read and the rest counted, so 200 overdue tasks no longer hide the one due today; costs on 150,000 orders
 - daily-digest-sheet-hunt.md: Bug hunt of the daily digest's sheet with data in every row (2026-12-22, #17642): eight faults fixed, among them orders, late flow runs and two digests a day; what read clean, what was left
