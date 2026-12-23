@@ -17,7 +17,7 @@ module: course_blocks
 ## In which order is a press refused?
 - `pg_course_press_refusal()`, pure: not POST 405; another site (`pg_consent_answer_same_origin()`) 403 `origin`; switch off 404 `off`; over the rate 429 `rate`; a visitor 401 `sign_in`; a wrong token 403 `token` (`hash_equals`); no lesson, or its page left the course's folder, 404 `lesson`; without the folder 403 `access`; not open 403 `closed`; the quiz 403 `quiz` with `need`.
 - What a refusal shows (`pg_course.js`): the quiz its score, `closed` "This lesson is not open yet.", `sign_in` "Sign in again to mark this lesson done.", `access` "Your access to this course has ended.", the rate "Too many tries", anything else "Something went wrong". A `token` refusal (the session was renewed by "Remember me") reads the view again for a fresh token and sends the press once more (`course-student-hunt-2.md`).
-- A quiz lesson (`quiz_pass_score` > 0) is done only with a completed `forms` row of its quiz page by the member scored at or above it (`pg_course_quiz_passed()`, `pg_course_member_quiz_best()`, best score counts).
+- A quiz lesson (`quiz_pass_score` > 0) is done only with a completed `forms` row of its quiz page by the member scored at or above it (`pg_cf_quiz_passed()`, `pg_course_member_quiz_best()`, best score counts).
 
 ## What are the rates?
 - Per address with `waf_rate_exceeded()` (works with the firewall off): views 120 per 10 minutes (`course_view`), presses 30 per 10 minutes (`course_press`); a refusal is logged as `rate-course`.
