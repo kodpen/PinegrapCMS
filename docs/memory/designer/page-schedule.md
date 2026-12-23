@@ -15,6 +15,7 @@ description: Scheduled publishing of visual-designer pages (page.publish_at/unpu
 
 ## What does the general job do?
 - `pg_page_schedule_run()` on every tick of `job.php` (interval 60 s): due `publish_at` rows first, then due `unpublish_at`, 100 each, binned pages skipped. The column is cleared with `WHERE … AND col = <time read>` and the move happens only when that UPDATE touched one row, so overlapping runs move a page once. A page already in place only loses the time; the home page stays on the site (own log line). Activity lines say "at its scheduled time" (user `UNKNOWN`).
+- A draft an open release bundle or experiment holds stays a draft too (`pg_experiment_variant_hold_message()`): its time is spent and the hold's sentence goes to the Site Log (#18878). Before, it went on the site alone.
 - A draft a prototype link holds until approved (`prototype-approval-hold.md`) stays a draft, loses its time and gets its own log line.
 
 ## How do manual moves interact?

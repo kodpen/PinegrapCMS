@@ -42,7 +42,7 @@ function workspace_ai_store_setting_test_routes()
 		'ship_date_adjustment' => array('store.ship_date_adjustments', 'pg_store_ship_date_adjustment_save(', 'pg_store_ship_date_adjustment_delete('),
 		'verified_address'     => array('store.verified_addresses', 'pg_store_verified_address_save(', 'pg_store_verified_address_delete('),
 		'referral_source'      => array('store.referral_sources', 'pg_store_referral_source_save(', 'pg_store_referral_source_delete('),
-		'currency'             => array('store.currencies', 'pg_store_currency_save(', 'pg_store_currency_delete('),
+		'currency'             => array('store.currencies', 'pg_base_move_save(', 'pg_store_currency_delete('),
 	);
 }
 
@@ -96,6 +96,13 @@ function test_ws_ai_setting_fields_are_the_routes()
 
 		// A state's country is named by its id only.
 		unset($params['country_code']);
+
+		// The answer to a changed base currency is a person's, given on Edit
+		// Currency: a card does not offer it.
+		if ($kind === 'currency') {
+			pg_assert_false(isset($kinds[$kind]['fields']['base_change']), 'a card starts no move');
+			unset($params['base_change']);
+		}
 
 		pg_assert_same(array(), array_values(array_diff(array_keys($params), array_keys($kinds[$kind]['fields']))), $kind . ' takes every field of the route');
 		pg_assert_same(array(), array_values(array_diff(array_keys($kinds[$kind]['fields']), array_keys($params))), $kind . ' takes no other');

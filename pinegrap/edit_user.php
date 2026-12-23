@@ -1471,23 +1471,23 @@ if (!$_POST) {
             $result = db_q("SELECT COUNT(*) AS found FROM contacts WHERE id = ?", array((string) $contact_id)) or output_error('Query failed.');
             $contact_found = (int) (mysqli_fetch_assoc($result)['found'] ?? 0);
 
+            // Nobody was asked for an opt-in, so the new contact starts opted out;
+            // the other contacts of the address keep theirs.
             if (($contact_id < 1) || ($contact_found < 1)) {
                 $result = db_q(
                     "INSERT INTO contacts (
                         email_address,
+                        opt_in,
                         user,
                         timestamp)
                     VALUES (
                         ?,
                         ?,
+                        ?,
                         UNIX_TIMESTAMP())",
-                    array((string) ($saved_user['user_email'] ?? ''), (string) $user['id'])) or output_error('Query failed.');
+                    array((string) ($saved_user['user_email'] ?? ''), pg_consent_contact_opt_in(false, true, 0), (string) $user['id'])) or output_error('Query failed.');
 
                 $contact_id = (int) mysqli_insert_id(db::$con);
-
-                // Nobody was asked for an opt-in, so an opt-out of the address stays.
-                require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
-                pg_email_keep_opt_out($contact_id, $saved_user['user_email'] ?? '');
 
                 // A user account that had no contact record now has one.
                 pg_announce_contact_created($contact_id);

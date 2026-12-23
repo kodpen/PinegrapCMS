@@ -102,6 +102,7 @@ require_once($pg_api_directory . '/resources/contact_groups.php');
 require_once($pg_api_directory . '/resources/key_codes.php');
 require_once($pg_api_directory . '/resources/product_attributes.php');
 require_once($pg_api_directory . '/resources/files.php');
+require_once($pg_api_directory . '/resources/file_drawings.php');
 require_once($pg_api_directory . '/resources/offers.php');
 require_once($pg_api_directory . '/resources/offers_create.php');
 require_once($pg_api_directory . '/resources/calendars.php');

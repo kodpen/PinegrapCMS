@@ -1725,6 +1725,26 @@ function pg_contact_form_keep_unmoved($post, $opt_in, $states)
 }
 
 /**
+ * Whether the opt-in switch of Edit Contact was moved: the posted position
+ * differs from the one the form was drawn with (pg_contact_form_was_fields()).
+ * Measured against the form, not against the row, which may have changed
+ * while the screen was open. A post without the drawn value moved nothing:
+ * nobody is known to have answered. Call it before
+ * pg_contact_form_keep_unmoved(). Pure.
+ *
+ * @param array $post
+ * @return bool
+ */
+function pg_contact_form_opt_in_moved($post)
+{
+    if (!isset($post['opt_in_was']) || !is_string($post['opt_in_was'])) {
+        return false;
+    }
+
+    return (pg_contact_form_posted($post, 'opt_in') === '1') !== ($post['opt_in_was'] === '1');
+}
+
+/**
  * Every contact group, unordered, for the save.
  *
  * @return array  Rows of id, name, email_subscription

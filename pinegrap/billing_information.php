@@ -247,17 +247,21 @@ if ($liveform->check_form_errors() == false) {
     // If we could not find a contact, then create one.
     if (!$contact_id) {
 
-        // description is NOT NULL with no default, so it is named.
+        // description is NOT NULL with no default, so it is named. The contact
+        // starts opted out: an answer of the e-mail box is written below, and
+        // only when the buyer lets the contact be updated.
         $query =
             "INSERT INTO contacts (
                 description,
+                opt_in,
                 user,
                 timestamp)
             VALUES (
                 '',
                 ?,
+                ?,
                 UNIX_TIMESTAMP())";
-        $result = db_q($query, array((string) $user_id)) or output_error('Query failed.');
+        $result = db_q($query, array(pg_consent_contact_opt_in(false, true, 0), (string) $user_id)) or output_error('Query failed.');
         $contact_id = mysqli_insert_id(db::$con);
         $new_contact_id = $contact_id;
 

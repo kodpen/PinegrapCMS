@@ -344,6 +344,7 @@
 - contact-group-joined-event.md: Flow event contact_group.joined: one ws_events_in row per contact added to a group, from pg_announce_contact_group_members(); payload, group filter kept as status, outputs [decision: decisions-made-product-27.md]
 - conversation-of-gone-holder.md: A Workspace conversation still held by a disabled person or one out of the team goes back to nobody when the customer writes again or it is opened by hand; the channel line
 - conversation-timeline-hunt.md: Bug hunt of the conversation timeline's server read (conversation_timeline.php), 2026-12-19, #16846: a moved task's title, raw tags in record words, an emoji cut in two; what read clean
+- customer-project-story-hunt.md: Bug hunt of a customer project in the Workspace from its first day to its archive and its second start (#18898): the seven faults between the parts, what read clean, what was left
 - daily-digest-sheet-counts.md: How the daily digest's sheet counts "N more" (#17639): the rule is in each query, six rows read and the rest counted, so 200 overdue tasks no longer hide the one due today; costs on 150,000 orders
 - daily-digest-sheet-hunt.md: Bug hunt of the daily digest's sheet with data in every row (2026-12-22, #17642): eight faults fixed, among them orders, late flow runs and two digests a day; what read clean, what was left
 - data-list-hunt.md: The bug hunt of the Workspace Data list (includes/workspace/wtable_list.php, 2026-12-05): the one fault it fixed and what read clean
@@ -570,6 +571,7 @@
 - pinegrap-ai-campaign-writes.md: Change kinds campaign (a new one too), contact_group and event_location (ai_campaign_kinds.php): rights, ids, the leave, the recipients counted, who sees the groups
 - pinegrap-ai-content-writes.md: Change kinds menu_item, short_link and folder of ai_content_kinds.php (PP4b): who may propose and apply them, how Pinegrap AI finds their ids, what a leave applies
 - pinegrap-ai-design-writes.md: PP4f design writes: change kinds page_restore, bundle_publish and page_times a person presses every time (person_only), and ad, ad_region, auto_dialog, common_region; rights, holds, card, ids [decision: here]
+- pinegrap-ai-mail-state.md: Change kind mail_state: Pinegrap AI proposes an e-mail conversation's status and holder, one or many on one card; who may, a plain box, what stales it, the undo, no ids in sentences
 - pinegrap-ai-overview.md: Start file of Pinegrap AI's writes: what a change kind is, the rules that bind every one, which file holds which kinds, how a new kind is added, the register beside Claude
 - pinegrap-ai-parity-register.md: ws_ai_parity() holds every Site API route in a family against Pinegrap AI's tools, a step or a reason; the test fails on an unplaced route; drawn under the Pinegrap AI card
 - pinegrap-ai-parity-writes.md: The parity register's writes lists (PP5c): each write route of files, tasks, notes and plans against Pinegrap AI's tool or the step that owes it; the test; commands as plumbing
@@ -1195,6 +1197,7 @@
 - workspace-flows-whatsapp-box.md: Flows' Send a WhatsApp message box (kind whatsapp, WA7 #9372): an approved template, variables v1-v20 with values, the e-mail in its place; the event whatsapp.received [decision: decisions-made-product-48.md]
 - workspace-flows-window-bar.md: The flow window's top bar (drawBar(), flow-window FW1): the flow at the left, Canvas / List in the middle, the tools, Run and Publish at the right, Pause in ⋯; look A recipes, narrow widths [decision: decisions-made-workspace-20.md]
 - workspace-flows-words.md: Flows words (FF4): an e-mail box's line leads with its subject, Run names tasks only with a task box, a start card drops a line repeating its title
+- workspace-flows-write-post-box.md: The flow box "Write a post" (kind write_post, flow_post_box.php): settings, rights, what the model reads and answers, draft or live, one post a run, how it is held back
 - workspace-folders-kept-from-bin.md: The folders the Workspace keeps files in (Workspace, Notes, a channel's, a note's) are not binned or deleted; one already in the Recycle Bin is taken out when a file is written [decision: decisions-made-product-294.md]
 - workspace-followups-callers.md: Who opens a Workspace follow-up besides the customer card (ERP jobs, Content review, prototype comments, Hot Contacts, survey scores), as whom, where, with $once or not
 - workspace-followups-hunt.md: Bug hunt of Workspace follow-ups (followups.php, Remind me on the customer card and Hot Contacts, the API route, the jobs' calls, 2026-12-19): one fault fixed, what read clean, what was left

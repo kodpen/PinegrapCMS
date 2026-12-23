@@ -5,7 +5,7 @@
  * The All Currencies list (view_currencies.php) and its quick edit: every
  * value the currency screen (edit_currency.php) changes is a field, checked
  * with that screen's own form rules (includes/forms/currency_form.php) and
- * written through its write path (pg_store_currency_save()). Created and
+ * written through its write path (pg_base_move_save()). Created and
  * Last Modified stay text.
  *
  * Loaded where it is needed (require_once), not by functions.php; it needs
@@ -103,7 +103,7 @@ function pg_currency_quick_value($currency, $field)
 
 /**
  * One quick edit checked the way the currency screen checks the same box,
- * as the full set of values pg_store_currency_save() writes: the stored
+ * as the full set of values pg_base_move_save() takes: the stored
  * currency with the one change. The code is trimmed and in capitals, three
  * Latin letters and not another currency's (the caller asks
  * pg_currency_form_code_in_use()); the base cannot be switched off; a
@@ -343,7 +343,7 @@ function pg_currency_quick_saved(array $cells, $field, array $others = array(), 
 /**
  * Write one quick edit from the list the way the currency screen writes the
  * same box: the screen's checks (pg_currency_quick_change(), the code not
- * another currency's), the shared write (pg_store_currency_save(): one base,
+ * another currency's), the one way to save (pg_base_move_save(): one base,
  * the last change stamped, currency.updated announced) and the screen's
  * Site Log line. The same value again writes nothing.
  *
@@ -379,10 +379,6 @@ function pg_currency_quick_update($currency_id, $field, $value, $user_id, array 
         return array('ok' => false, 'code' => 'invalid', 'message' => $market_error);
     }
 
-    if (($move_error = pg_base_move_save_refusal($currency_id, $values)) !== '') {
-        return array('ok' => false, 'code' => 'invalid', 'message' => $move_error);
-    }
-
     $changed = false;
 
     foreach ($values as $column => $new) {
@@ -395,8 +391,13 @@ function pg_currency_quick_update($currency_id, $field, $value, $user_id, array 
     $base_code = $was_base ? (string) $currency['code'] : (string) db_value("SELECT code FROM currencies WHERE base = 1 LIMIT 1");
 
     if ($changed) {
-        if (pg_store_currency_save($currency_id, $values, (int) $user_id) <= 0) {
-            return array('ok' => false, 'code' => 'invalid', 'message' => lang('The value could not be saved.'));
+        // A changed base that has to be answered first is refused with the
+        // way to its question.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_door.php');
+        $saved = pg_base_move_save($currency_id, $values, (int) $user_id);
+
+        if ($saved['id'] <= 0) {
+            return array('ok' => false, 'code' => 'invalid', 'message' => $saved['message']);
         }
 
         log_activity(lang(array('string' => '{var:1} ({var:2}) was modified', 'vars' => array(lang('Currency'), $values['name']))), $_SESSION['sessionusername'] ?? '');

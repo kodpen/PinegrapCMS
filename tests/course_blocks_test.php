@@ -157,3 +157,33 @@ function test_course_view_writes_owed_completion()
 	pg_assert_contains('pg_course_complete(', $source, 'the view writes through the completion writer');
 	pg_assert_contains('pg_course_complete(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/courses.php'));
 }
+
+function test_course_blocks_view_draft_lesson()
+{
+	$lesson = function ($id, $draft) {
+		return array('id' => $id, 'page_id' => $id + 30, 'sort_order' => $id, 'open_days' => 0, 'quiz_pass_score' => 0, 'name' => 'Lesson ' . $id, 'url' => $draft ? '' : '/lesson-' . $id, 'draft' => $draft);
+	};
+	$course = array('name' => 'Photography', 'url' => '', 'in_order' => 1);
+	$lessons = array($lesson(11, false), $lesson(12, true), $lesson(13, false));
+
+	$view = pg_course_blocks_view($course, $lessons, true, array(11), '2026-11-01', '2026-11-20', false, 0);
+	pg_assert_same(array('done', 'away', 'open'), array_column($view['lessons'], 'state'), 'the lesson after a draft one is open');
+	pg_assert_same(array(1, 3), array($view['done'], $view['total']), 'the draft one is counted');
+	pg_assert_same('/lesson-13', $view['next'], 'the next lesson is one that opens');
+
+	$view = pg_course_blocks_view($course, $lessons, true, array(11, 13), '2026-11-01', '2026-11-20', false, 0);
+	pg_assert_same(0, $view['complete'], 'not complete without it');
+	pg_assert_false(pg_course_view_owes_completion($view, 0), 'so no completion is written');
+}
+
+function test_course_blocks_ended_course_leads_to_the_certificate()
+{
+	$course = array('id' => 5, 'name' => 'Photography', 'certificate' => 1);
+
+	pg_assert_same(null, pg_course_ended_row($course, array('completed_at' => 0), 6, '/c'), 'not completed: not listed');
+	pg_assert_same(null, pg_course_ended_row(array('certificate' => 0) + $course, array('completed_at' => 1000), 6, '/c'), 'no certificate: not listed');
+
+	$row = pg_course_ended_row($course, array('completed_at' => 1000), 6, '/c');
+	pg_assert_same('/c', $row['url'], 'leads to the certificate');
+	pg_assert_same(1, $row['complete'], 'shown complete');
+}

@@ -549,6 +549,16 @@ function ws_talk_change_card($change, $icon)
     // is named with its reason.
     $pictures = $bulk && !empty($bulk['pictures']);
 
+    // E-mail conversations: what was left as it was and why, and how an
+    // Undo went (ai_mail_kinds.php).
+    if ($bulk && ((string) ($change['type'] ?? '') === 'mail_state')) {
+        if ($status === 'undone') {
+            $note = (string) ($bulk['undone'] ?? '');
+        } elseif (is_array($progress) && !empty($progress['errors'])) {
+            $note .= ' · ' . implode(' ', (array) $progress['errors']);
+        }
+    }
+
     if ($pictures) {
         $more = 0;
 
