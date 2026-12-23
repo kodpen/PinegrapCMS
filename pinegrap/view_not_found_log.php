@@ -17,6 +17,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_clear.php');
 $user = validate_user();
 validate_area_access($user, 'manager');
 
@@ -46,9 +47,16 @@ $log_url = PATH . SOFTWARE_DIRECTORY . '/view_not_found_log.php' . ($kept ? '?' 
 // ---- Actions ---------------------------------------------------------------
 
 // One address out of the log, or all of them: POST with the token, then back
-// to the list, so a stray GET cannot empty it.
+// to the list, so a stray GET cannot empty it. Emptying the whole log follows
+// the rule of the other logs (pg_log_clear_allowed()).
+$can_clear = pg_log_clear_allowed(MASS_DELETION, defined('USER_ROLE') ? USER_ROLE : null);
+
 if (isset($_POST['submit_delete']) || isset($_POST['submit_clear'])) {
     validate_token_field();
+
+    if (isset($_POST['submit_clear'])) {
+        pg_log_clear_require($can_clear);
+    }
 
     if ($ready && isset($_POST['submit_clear'])) {
         db("DELETE FROM not_found_log");
@@ -268,12 +276,7 @@ echo pg_page_shell($shell) . '
             pg_list_sort_menu('view_not_found_log.php', $sort_columns, $sort_levels, $sort_default, $kept),
         ),
         'view'     => $view_switcher,
-        'overflow' => '<div class="pg-menu-wrap">
-                <button type="button" class="pg-icon-button" data-bs-toggle="menu" data-bs-placement="bottom-end" aria-expanded="false" title="' . h(lang('More')) . '" aria-label="' . h(lang('More')) . '"><i class="bi bi-three-dots-vertical" aria-hidden="true"></i></button>
-                <ul class="menu pg-menu-end">
-                    <li><button type="button" class="menu-item pg-link-body-emphasis no-submit pg-404-clear"><i class="bi bi-trash me-3" aria-hidden="true"></i>' . h(lang('Clear Log')) . '</button></li>
-                </ul>
-            </div>',
+        'overflow' => pg_log_clear_menu($can_clear ? pg_log_clear_item('view_not_found_log.php', lang('Clear the whole 404 log?') . ' ' . lang('This cannot be undone.')) : ''),
     ), array('class' => 'my-3')) . '
     <div class="row">
         <div class="col-12">
@@ -288,14 +291,10 @@ echo pg_page_shell($shell) . '
         <input type="hidden" name="id" value="">
         <input type="hidden" name="submit_delete" value="1">
     </form>
-    <form id="pg-404-clear-form" method="post" action="view_not_found_log.php" class="d-none">
-        ' . get_token_field() . '
-        <input type="hidden" name="submit_clear" value="1">
-    </form>
     <script>
-    // Delete one address or clear the log: confirmed, then the hidden form
-    // outside the list is posted. Delegated from document, since the list
-    // table driver draws its rows again on a sort.
+    // Delete one address: confirmed, then the hidden form outside the list is
+    // posted. Delegated from document, since the list table driver draws its
+    // rows again on a sort.
     (function () {
         function ask(question, title, done) {
             if (typeof window.pgConfirm !== "function") {
@@ -317,14 +316,6 @@ echo pg_page_shell($shell) . '
                 ask(' . json_encode(lang('Remove this address from the 404 log?')) . ' + " " + (row.getAttribute("data-path") || ""), ' . json_encode(lang('Delete')) . ', function () {
                     form.elements["id"].value = row.getAttribute("data-id") || "";
                     form.submit();
-                });
-                return;
-            }
-
-            if (target.closest(".pg-404-clear")) {
-                ev.preventDefault();
-                ask(' . json_encode(lang('Clear the whole 404 log?')) . ', ' . json_encode(lang('Clear Log')) . ', function () {
-                    document.getElementById("pg-404-clear-form").submit();
                 });
             }
         });
