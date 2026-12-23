@@ -4,7 +4,7 @@ description: The ERP editor sends its lines as one JSON field (lines_packed) wit
 ---
 
 ## Why does the invoice editor send its lines in one field?
-- A line has some thirteen fields. Past PHP's `max_input_vars` (1,000 by default) PHP dropped the rest: an order of 200 lines was saved with 77, and nothing said so (#18522). Invoices, quotes and purchase orders share the editor.
+- A line has some thirteen fields. Past PHP's `max_input_vars` (1,000 by default) PHP dropped the rest: an order of 200 lines was saved with 77, and nothing said so (#18522, fixed in #18549). Invoices, quotes and purchase orders share the editor.
 - `erp_invoice_editor.js` listens to the form's `formdata` event, takes `lines[n][field]` out of what is sent and puts them in `lines_packed` as JSON. The boxes stay as they were in the page, so Back still shows them.
 - `erp_invoice_form_read()` and `erp_invoice_form_lines()` put the packed lines back as `lines` in the session form (`erp_invoice_form_take_packed()`); a screen reads nothing new.
 - Never read `$_POST['lines']` on these screens: it is not there.
@@ -18,6 +18,6 @@ description: The ERP editor sends its lines as one JSON field (lines_packed) wit
 - An order holds 200 lines (`ERP_MANUAL_MAX_LINES`). The products past that are counted above the form with "Open another order for them", which posts them to a new window, order after order. They ride in `products_rest`, so a refused save keeps the offer.
 
 ## What still has the fault?
-- The delivery note editor (`includes/erp/waybill_form.php`) uses the same script but draws neither field, so its lines past `max_input_vars` are still cut. The return hand-offs of View Order and View Return still carry a quantity per line in the address.
+- The delivery note editor (`includes/erp/waybill_form.php`) uses the same script but draws neither field, so its lines past `max_input_vars` are still cut. The return hand-offs of View Order and View Return still carry a quantity per line in the address (both: #18544).
 
 Tests: `tests/erp_purchase_order_many_products_test.php`.
