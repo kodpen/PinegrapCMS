@@ -1681,12 +1681,15 @@ function mp_order_email_is_personal($email) {
 
 }
 
-// The two address lines an order, a recipient and a contact hold (50
-// characters each) of the two a marketplace sends. A first line that is too
+// The two address lines an order, a recipient and a contact hold
+// (pg_address_line_length() characters each, unless $width says otherwise) of
+// the two a marketplace sends. A first line that is too
 // long goes on in the second one, cut between two words where it can be, in
 // front of what the marketplace put there. cut says that the end of the
-// address fitted in neither. Pure.
-function mp_order_address_lines($line_1, $line_2, $width = 50) {
+// address fitted in neither.
+function mp_order_address_lines($line_1, $line_2, $width = null) {
+
+	$width = ($width === null) ? pg_address_line_length() : (int)$width;
 
 	$line_1 = trim((string)$line_1);
 

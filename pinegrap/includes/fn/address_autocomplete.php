@@ -40,12 +40,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('PG_ADDR_SUGGESTIONS', 5);
 
 /**
- * The longest Address 1 a pick writes: the address_1 columns are
- * VARCHAR(50) in most tables.
- */
-define('PG_ADDR_LINE_MAX', 50);
-
-/**
  * Requests one address (subject) may make per window: typing asks once per
  * pause, a pick once more.
  */
@@ -372,8 +366,8 @@ function pg_addr_fold($name)
  *
  * A Turkish neighbourhood (mahalle) goes before the street in Address 1
  * ("Caferağa Mah. Moda Caddesi 12"): not when the answer has no street, the
- * street already names it or it is the İlçe's own name. Address 1 is 50
- * characters in most tables, so a longer line keeps the street and the
+ * street already names it or it is the İlçe's own name. A line longer
+ * than Address 1 holds (pg_address_line_length()) keeps the street and the
  * neighbourhood goes into Address 2 when the answer has none.
  *
  * @param array $address pg_addr_empty() shape
@@ -410,7 +404,7 @@ function pg_addr_boxes($address)
         && !in_array(pg_addr_fold($name), array(pg_addr_fold($address['district']), pg_addr_fold($city)), true)) {
         $line = $name . ' Mah. ' . trim($address_1);
 
-        if (mb_strlen($line, 'UTF-8') <= PG_ADDR_LINE_MAX) {
+        if (mb_strlen($line, 'UTF-8') <= pg_address_line_length()) {
             $address_1 = $line;
         } elseif (trim($address_2) === '') {
             $address_2 = $name . ' Mah.';

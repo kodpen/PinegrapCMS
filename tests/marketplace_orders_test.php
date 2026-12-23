@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/wide_address_lines.php');
+
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The outbound files sit behind init.php's gate and only declare functions
@@ -366,4 +368,18 @@ function test_marketplace_orders_write_the_fitted_address()
 
 	pg_assert_same(0, preg_match_all('/mb_substr\([^;\n]*\[\'address_[12]\'\]/', $source), 'no address line is cut on its own');
 	pg_assert_true(strpos($source, "business_address_2 = '") !== false, 'the contact takes the second line too');
+}
+
+// Where the columns hold 255 characters the street stays in one line, and
+// only a longer one goes on in the second.
+function test_marketplace_orders_address_lines_take_the_columns_width()
+{
+	pg_test_with_address_lines(255, function () {
+		$street = 'Atatürk Mahallesi Cumhuriyet Caddesi Gül Apartmanı No:123 Kat:4 Daire:17';
+		pg_assert_same(array('address_1' => $street, 'address_2' => 'Caferağa', 'cut' => false), mp_order_address_lines($street, 'Caferağa'));
+
+		$lines = mp_order_address_lines(str_repeat('ş', 300), '');
+		pg_assert_same(array(255, 45, false), array(mb_strlen($lines['address_1']), mb_strlen($lines['address_2']), $lines['cut']));
+		pg_assert_same(true, mp_order_address_lines('Moda', str_repeat('b', 256))['cut']);
+	});
 }
