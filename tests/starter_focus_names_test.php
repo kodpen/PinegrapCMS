@@ -136,3 +136,34 @@ function test_starter_focus_menu_button_is_a_button()
 		pg_assert_contains('aria-expanded="false"', $toggle[2], 'it says that the menu is closed');
 	}
 }
+
+// A link is named by its text, its label or its picture's alt text. The
+// fields of a layout are filled by the records, so a link holding one counts
+// as named; the blog posts' own pictures are read from form_data.
+function test_starter_focus_picture_and_card_links_have_a_name()
+{
+	$found = 0;
+
+	foreach (array('form_list_view_pages', 'pregion') as $table) {
+		preg_match_all('~<a\s([^>]*\bhref=[^>]*)>(.*?)</a>~s', starter_focus_rows($table), $links, PREG_SET_ORDER);
+
+		foreach ($links as $link) {
+			if (!preg_match('~<(?:i|img)\s~', $link[2]) || trim(str_replace('&nbsp;', ' ', strip_tags($link[2]))) !== '') {
+				continue;
+			}
+
+			$found++;
+			pg_assert_true(preg_match('/\baria-label="[^"]+"/', $link[1]) === 1 || preg_match('/<img\s[^>]*\balt="[^"]+"/', $link[2]) === 1, $table . ': ' . $link[0]);
+		}
+	}
+
+	pg_assert_true($found >= 6, 'the links are found: ' . $found);
+
+	// form_id, field 293 is the post's media.
+	$posts = preg_match_all('~,293,\'[^\']*<img\s[^>]*>~', starter_focus_rows('form_data'), $media);
+	pg_assert_true($posts > 0, 'the posts with a picture are found');
+
+	foreach ($media[0] as $value) {
+		pg_assert_true(preg_match('/\balt="[^"]+"/', $value) === 1, 'a post\'s picture: ' . $value);
+	}
+}
