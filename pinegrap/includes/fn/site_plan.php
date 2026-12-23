@@ -644,7 +644,7 @@ function pg_site_plan_texts()
             'staff'   => lang('Staff area'),
             'blog'    => lang('Blog'),
             'shop'    => lang('Shop'),
-            'search'  => lang('Search'),
+            'search'  => pg_site_kit_search_title(),
             'error'   => lang('Error page'),
         ),
         'who'       => array(
@@ -843,7 +843,7 @@ function pg_site_plan_kit_access($folder)
     return isset($who[$folder]) ? $who[$folder] : 'staff';
 }
 
-// The kit pages' names in the panel's language, by key: the template's
+// The kit pages' names in the panel's language, by key: the kit's
 // titles, which the rows of the plan screen start with.
 function pg_site_plan_kit_names()
 {
@@ -880,7 +880,7 @@ function pg_site_plan_kit_names()
         'address_book'           => lang('Address Book'),
         'favourites'             => lang('Favourites'),
         'email_order'            => lang('Order Receipt E-mail'),
-        'search'                 => lang('Support Center'),
+        'search'                 => pg_site_kit_search_title(),
         'error'                  => lang('Page Not Found'),
     );
 }

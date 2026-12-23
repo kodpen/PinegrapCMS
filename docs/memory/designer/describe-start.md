@@ -15,7 +15,8 @@ module: site_brief
 
 ## Which fields does the brief have?
 - Business name (the site's `ORGANIZATION_NAME` first), Kind of site (the set-up card's eight purposes; the stored `purpose`, else `suggested`, else Other), "What do you do?", "Who are your customers?" (optional), Tone (Friendly, Formal, Plain as `pg-seg`), Brand colour (optional, hex or picker), "Pages you want" as chips plus "Another page".
-- Chips: 14 keys (`pg_site_brief_page_keys()`), named as pages: Home and Contact use the keys "Home page" and "Contact us", since the shared "Home" and "Contact" read "Ev" and "Kişi" in Turkish (bug hunt 2026-11-29); a kind presses its set (`pg_site_brief_pages_for()`), changed with the kind until the person presses a chip. The language is a line: the pages are written in the site's language (`pg_ai_write_site_language()`).
+- Chips: 14 keys (`pg_site_brief_page_keys()`), named as pages: Home and Contact use the keys "Home page" and "Contact us", since the shared "Home" and "Contact" read "Ev" and "Kişi" in Turkish (bug hunt 2026-11-29); a kind presses its set (`pg_site_brief_pages_for()`), changed with the kind until the person presses a chip.
+- The language is a line: the pages are written in the site's language (`pg_ai_write_site_language()`, whose name is English for the model; the line prints `lang()` of it, "Türkçe", #18917).
 
 ## Which checks apply?
 - `pg_site_brief_check()`: name 1-80, what 20-2,000, customers up to 300, 1-12 pages of up to 40 each (duplicates in any case and empty ones dropped), colour `#rrggbb` or empty, its ends trimmed as the browser's `trim()` does (`pg_site_brief_trim()`: Unicode spaces, not a NUL); unknown kind is Other, unknown tone Friendly. Too long is refused, never cut. Lengths in `pg_site_brief_limits()`.

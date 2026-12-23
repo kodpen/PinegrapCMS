@@ -13,14 +13,15 @@ module: site_kit
 - The answer's `stood` (key, tab, widget, formSettings filled) is placed by `pure.formPlace()`: in place of the page's Form band (a `custom_form` reference), else before the footer. The page takes the contact page's form settings: conversation page, notification and reply e-mail pages. The Form band's row stays unplaced.
 
 ## Does a placed widget stand in a section?
-- Always: the sketch puts a widget's reference straight under the page, so the section has to come from the widget's own layout or from around it. `formPlace()` looks at the placed layout: one that brings no section or container gets a section with a container around it; one that brings its own is placed as it is, never twice framed.
-- The contact form brings none (hello's contact page holds the section), so it gets one, with the page's section spacing and a heading. Before (#18916) it replaced the Form band bare: a child of `<body>` at x = 0, and the page scrolled sideways by its row's gutters.
+- Always: the sketch puts a widget's reference straight under the page, so the section comes from the widget's own layout or from around it. `sectioned()` in `style_designer_siterun.js` looks for a container in the placed layout and in the components it holds (`contained()`): one without gets a section and a container, one with its own is placed as it is.
+- The contact form brings none (hello's contact page holds the section). It gets the built sections' spacing (`PGSketchBuilder.rhythm()`), the text sections' column (8 of 12) and an H2: the words of the Form band's box in the sketch, else "Write to us".
+- Before (#18916) it replaced the Form band bare: a child of `<body>` at x = 0, and the page scrolled 8 px sideways by its row's gutters. Of the 36 pages a run made (shop, blog and inbox on) it was the only one, measured at 320, 390, 631 and 1440 px. A site made before keeps its page as it is.
 
 ## What does Publish set up for the kit?
 - `_sdSiteKitParts` (the answer's `kit_parts`) is the bridge's `kit()`: the Publish sheet sends `designer/template_setup` with `kit` instead of a template (`pg_site_kit_setup_template()`).
 - The switches the pages need (`pg_site_kit_features()`: forms for a page with a form, commerce with the shop) are listed above the pages under the kit's own note ("The pages the site needs to work use these: …") and switched on before the save, once (`kitDone()`). No page is replaced: the kit's names are unique against the site's. Unlike a template's, it runs after a Save too.
 
 ## Tests?
-- `tests/site_kit_publish_test.php`: the switches, the stood form and tab links, rows by key, the header and form placing in Node, the wiring.
+- `tests/site_kit_publish_test.php`: the switches, the stood form and tab links, rows by key, the header and form placing and the section rule in Node, the wiring.
 
 Related: docs/memory/designer/site-kit-run.md, docs/memory/designer/site-kit.md
