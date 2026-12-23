@@ -311,6 +311,36 @@ function test_liveform_ghost_field_error_has_no_inline_border()
 	});
 }
 
+// A panel switch (class no-bs) sits inside a .switch wrapper, which draws the
+// invalid frame from the check box's is-invalid class; the inline border drew
+// a square frame inside the rounded one. A check box on a site's page and a
+// pg-switch or pg-checkbox, which has no wrapper, keep the border: it may be
+// their only mark.
+function test_liveform_panel_switch_error_has_no_inline_border()
+{
+	_test_liveform_with_session(function ($form) {
+		$form->mark_error('agree', 'Required.');
+
+		$field = function ($class) use ($form) {
+			return $form->output_field(array('type' => 'checkbox', 'name' => 'agree', 'id' => 'agree', 'value' => '1', 'class' => $class));
+		};
+
+		foreach (array('no-bs', 'danger no-bs', 'collapse-switcher no-bs') as $class) {
+			$switch = $field($class);
+			pg_assert_contains('is-invalid', $switch, $class . ' is marked');
+			pg_assert_false(strpos($switch, 'border: red') !== false, $class . ' has no inline border');
+			pg_assert_false(strpos($switch, 'no-bs') !== false, $class . ' prints no opt-out token');
+		}
+
+		foreach (array('', 'form-check-input', 'software_input_checkbox', 'pg-switch no-bs', 'no-bs pg-checkbox') as $class) {
+			pg_assert_contains('border: red 1px solid', $field($class), "'" . $class . "' keeps the inline border");
+		}
+
+		$text = $form->output_field(array('type' => 'text', 'name' => 'agree', 'id' => 'agree', 'class' => 'no-bs'));
+		pg_assert_contains('border: red 1px solid', $text, 'an unstyled text field keeps it');
+	});
+}
+
 // A select prints each option's value escaped, as the other field types print
 // theirs: a value with a quote stays whole and markup in it shows as text. The
 // raw value still matches the field's stored value, so its option is selected.

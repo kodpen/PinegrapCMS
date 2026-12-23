@@ -398,14 +398,21 @@ class liveform {
                 $class = trim(($class !== '' ? $class . ' ' : '') . $_pg_bs_default);
             }
         }
+        // A check box with the opt-out token is a panel switch, drawn inside a
+        // .switch wrapper. A pg-switch and a pg-checkbox have no wrapper.
+        $_pg_class_tokens = preg_split('/\s+/', (string) $class);
+        $_pg_wrapped_switch = ($type === 'checkbox')
+            && in_array('no-bs', $_pg_class_tokens, true)
+            && !array_intersect(array('pg-switch', 'pg-checkbox'), $_pg_class_tokens);
         // Strip the opt-out token so it doesn't leak into rendered HTML.
         if ($class !== '') {
             $class = trim(preg_replace('/\bno-bs\b/', '', $class));
         }
         // A form-ghost input sits borderless inside a form-adorn wrapper,
-        // which draws the invalid frame from the input's is-invalid class;
-        // the inline red border drew a second frame inside it.
-        $this->error_style_off = in_array('form-ghost', preg_split('/\s+/', (string) $class), true);
+        // which draws the invalid frame from the input's is-invalid class,
+        // as a panel switch's wrapper does; the inline red border drew a
+        // second frame inside it.
+        $this->error_style_off = $_pg_wrapped_switch || in_array('form-ghost', $_pg_class_tokens, true);
 
         // A request-only field is drawn empty, even in the request that
         // posted it: its value never goes into the page.
