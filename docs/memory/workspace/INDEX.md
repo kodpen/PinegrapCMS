@@ -536,6 +536,7 @@
 - notice-places-hunt.md: Bug hunt of where Workspace notifications count in the main menu's Workspace list (2026-12-19): a concluded discussion's line stuck on its parent's row; what read clean, what was left
 - notifications-hunt.md: Bug hunt of Workspace notifications (2026-12-17): an edited direct message kept the other person's line, an agent's edit rang as its owner; what read clean, what was left
 - page-bridge-hunt.md: Bug hunt of a live page's data bridge, site end (page_bridge.php, 2026-12-19): what was fixed, what read clean, what was left
+- panel-write-sent-again.md: A Workspace write whose answer was lost is sent again as the same write (send_key, includes/panel/sent_once.php): one message, task, note or file; which actions, where the answer is kept, how long
 - person-card-facts.md: A person's card facts in a channel (person_card.php, PF6a): the ws_person_card action, who may read it, role, title, status, departments and leads, working day, away days, local time, last seen [decision: here]
 - person-in-call.md: Showing In a call to colleagues: in_call on the person brief read from live calls, the marks beside a name, the card, the direct message head and row, the API, the agents' People line [decision: here]
 - person-status-agents.md: A person's own status told to agents (PS3): the briefs' "People" block, the instructions' lines, status on the API person card and members, the line under an agent question

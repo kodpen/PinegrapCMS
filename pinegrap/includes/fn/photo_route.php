@@ -46,6 +46,70 @@ define('PG_PHOTO_ROUTE_PAGES', 25);
 /** The most letters the words may have. */
 define('PG_PHOTO_ROUTE_WORDS', 200);
 
+/** The most letters of a photo's id with its source (pg_photo_route_id()). */
+define('PG_PHOTO_ROUTE_ID', 97);
+
+/**
+ * A free photo's id as the site hands it on: "source:id" for a photo of this
+ * address, whose sources may give the same id, and an Openverse id alone (a
+ * UUID) for one Openverse itself gave; so the id tells where the photo is
+ * read again. '' for anything else. Pure.
+ *
+ * @param mixed $id
+ * @return string at most PG_PHOTO_ROUTE_ID letters; an Openverse id in lower case
+ */
+function pg_photo_route_id($id)
+{
+    $id = is_string($id) ? trim($id) : '';
+
+    if (preg_match('~^(?:openverse:)?[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$~iD', $id)) {
+        return strtolower($id);
+    }
+
+    return (preg_match('~^(?!openverse:)[a-z0-9_-]{1,32}:[\x21-\x7e]{1,64}$~D', $id) && !preg_match('~["\'<>\\\\]~', $id)) ? $id : '';
+}
+
+/**
+ * What tells two ids name one photo: an Openverse photo is the same through
+ * this address and from Openverse itself. Pure.
+ *
+ * @param mixed $id
+ * @return string
+ */
+function pg_photo_route_same($id)
+{
+    $known = pg_photo_route_id($id);
+
+    if ($known === '') {
+        return is_scalar($id) ? (string) $id : '';
+    }
+
+    return (strncmp($known, 'openverse:', 10) === 0) ? substr($known, 10) : $known;
+}
+
+/**
+ * Whether an address lies on a host the photos the site keeps come from:
+ * https, without a port, a user or a password. Pure.
+ *
+ * @param mixed    $url
+ * @param string[] $more further hosts
+ * @return bool
+ */
+function pg_photo_route_host_allowed($url, array $more = array())
+{
+    if (!is_string($url) || (strncmp($url, 'https://', 8) !== 0) || preg_match('~[\s"\'<>\\\\]~', $url)) {
+        return false;
+    }
+
+    $parts = parse_url($url);
+
+    if (!is_array($parts) || isset($parts['port']) || isset($parts['user']) || isset($parts['pass'])) {
+        return false;
+    }
+
+    return in_array(strtolower((string) ($parts['host'] ?? '')), array_merge(array('api.openverse.org', 'pixabay.com', 'cdn.pixabay.com'), $more), true);
+}
+
 /**
  * pg_curl_run()'s options of a call. Not pg_vendor_api_options(): that one
  * names the site in every call, stops at 8 seconds and takes 64 KB. Pure.

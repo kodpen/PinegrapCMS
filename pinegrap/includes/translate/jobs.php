@@ -33,7 +33,8 @@ define('PG_TR_JOB_STALE', 86400);
  * form (a record save, pg_tr_records_saved()); 'file:9' the texts of one
  * Design Canvas picture (pg_picture_tr_texts_jobs()); 'product:5',
  * 'product_group:3', 'offer:2', 'form:14', 'booking_service:4',
- * 'shipping_method:6' and 'contact_group:8' one item, opened by its save
+ * 'shipping_method:6', 'contact_group:8' and 'calendar_event:7' one item,
+ * opened by its save
  * (pg_tr_owner_auto_saved()).
  *
  * @return array of array(owner_type, owner_id); empty for all
