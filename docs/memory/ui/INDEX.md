@@ -476,6 +476,7 @@
 - form-record-choice-fields.md: Add / Edit Submitted Form's pick lists, radio and check box groups: the hidden field before a group, every option of a shared label, the default radio button
 - form-record-upload-field.md: How Add and Edit Submitted Form draw an upload field and a signature: parts stacked in a frame inside the grid column, never a wrapping input group
 - form-screen-names-escaping.md: Form panel screens escape form names, field labels and pick list choice labels; a liveform select takes its labels raw or escaped, option values are passed raw and escaped by liveform
+- form-stored-date-answers.md: What a date or date and time field prints for a stored answer that is no date (typed while the field was a text box): on the form views and in the form's e-mails
 - form-summary-drawing.md: Drawing of a form's answers summary in words, board S1: the "Summary" tab of Submitted Forms narrowed to a form, one card per question by the field's kind [decision: decisions-made-product-161.md]
 - form-summary-hunt.md: Bug hunt of Submitted Forms' Summary tab (2026-12-18): the Incomplete status message fixed; counts, filters, folder rule, escaping, language, phone and dark read clean
 - form-summary-tab.md: The "Summary" tab of Submitted Forms (Forms list narrowed to one form): when the tabs show, ?view=summary, the cards loaded on their own request, each card by field kind, the empty period

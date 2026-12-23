@@ -264,6 +264,7 @@
 - custom-form-url-prefill.md: A designed form control filled from a named page-address parameter (props._cf.url_param, ?post=…): where it is stored, names and value rules, order of sources, option matching, what never takes it
 - custom-style-split-hunt.md: Bug hunt of the custom style's Split (2026-12-15): the Hover, Focus and Pressed rules now go with the copy; what read clean nearby and what was left
 - custom-style.md: Per-element custom style: a User Styles rule keyed by a pgs- class, pg_custom_style.js, the Styles "This element" card and Attributes css row, Split, where it is off [decision: here]
+- dark-device-visitor-hunt.md: Bug hunt of a visitor whose device is in dark mode (2026-12-23): site pages with a dark drawing, without one, with a theme switch; what was fixed, what reads clean, what was left
 - data-binding-hunt.md: The bug hunt in the designer's data binding (2026-12-17): address checks in list rows and finished values, the Turkish A to Z list order, what read clean
 - data-binding-to-content.md: Bind data to content elements (span, h1-h6, p, a, img), never structural table tags; tooling, the text slot a binding fills inside markup, and the characters a bound field name keeps.
 - data-view-chart-open-hunt.md: The bug hunt over the Data widget's chart as design elements (2026-12-22): no fault to fix, what read clean on the site and in the editor, what was left

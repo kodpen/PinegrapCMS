@@ -17,9 +17,10 @@
 - affiliate-commission-base-currency.md: A market order's affiliate commission and recurring commission profile are written in base minor units, converted at the order's charged rate (pg_order_commission_base())
 - affiliate-link-offer-code.md: When an affiliate link (?a=) puts the affiliate's code into the session as the special offer code: only when its group offer runs today (pg_special_offer_code_running(), #4163, PR #4266)
 - affiliate-own-order.md: An affiliate earns no commission on their own order: account, contact or folded e-mail, shared with the referral self check
+- affiliate-payout-hunt.md: Bug hunt of an affiliate from sign-up to payout (2026-12-23): the code that carries their commissions stays theirs, what each screen says of a commission, what was left
 - affiliate-sign-up-code.md: Which affiliate codes the sign-up form refuses (past 50 characters, a referral code's shape, taken) and that it is refused while the affiliate program is off
 - affiliate-sign-up-email-change.md: The affiliate sign-up form also changes the member's account e-mail; which accounts the new address is checked against and what a changed address clears.
-- affiliate-sign-up-sent-again.md: An approved affiliate who sends the affiliate sign-up form again keeps its code and gets no second welcome; staff get no approval request for it
+- affiliate-sign-up-sent-again.md: An affiliate who sends the affiliate sign-up form again keeps the code (approved, or switched off with commissions), the affiliate name and the company; who is mailed; when it approves by itself
 - affiliate-welcome-mail-link.md: The affiliate welcome mail's link is built on the configured address (pg_affiliate_link()), never the request's Host header; what it fixed
 - affiliates-commissions-hunt.md: Bug hunt of affiliates and commissions (2026-12-11): what was fixed, what read clean, what was left
 - all-prices-changed-hunt.md: Bug hunt of a shop that changes all its prices in one afternoon (2026-12-23): open carts, audit lines of the quick edit and the import, the bulk result's wording; what read clean, what was left
