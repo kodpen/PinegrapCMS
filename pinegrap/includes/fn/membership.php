@@ -3,9 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Membership checks shared by the screens that open something in a
- * membership folder. Pure: the caller passes the loaded account's member id
- * and membership end date (USER_MEMBER_ID, USER_EXPIRATION_DATE) and the
- * site's date.
+ * membership folder, and what they tell a member whose membership ended. The
+ * caller passes the loaded account's member id and membership end date
+ * (USER_MEMBER_ID, USER_EXPIRATION_DATE) and the site's date.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -43,4 +43,28 @@ function pg_membership_refusal($member_id, $expiration_date, $today)
     }
 
     return ($date < (string) $today) ? 'expired' : '';
+}
+
+/**
+ * Why an album in a membership folder stays closed, as the classic photo
+ * gallery page says it: no member id, or a membership that ended, with the
+ * date. '' while nothing is refused. Pure but for lang().
+ *
+ * @param string $refusal         an answer of pg_gal_membership_refusal()
+ * @param mixed  $expiration_date 'Y-m-d'
+ * @return string HTML
+ */
+function pg_membership_album_refusal_message($refusal, $expiration_date)
+{
+    if ($refusal === 'member_id') {
+        return lang(array('string' => 'Access denied. The album that you requested requires membership. Your {var:1} could not be found. You can view your membership status in your account area. Please contact us for more information.', 'vars' => array(h(MEMBER_ID_LABEL))));
+    }
+
+    if ($refusal === 'expired') {
+        $date = prepare_form_data_for_output(pg_date_input_iso($expiration_date), 'date', false);
+
+        return h(lang(array('string' => 'Access denied. The album that you requested requires membership. Your membership ended on {var:1}. You can view your membership status in your account area. Please contact us for more information.', 'vars' => $date)));
+    }
+
+    return '';
 }
