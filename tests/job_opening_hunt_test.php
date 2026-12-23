@@ -37,3 +37,25 @@ function test_job_opening_retention_takes_the_entry_and_its_reviews()
 
 	pg_assert_contains("'application_entry_ids' =>", pg_test_function_source('pg_privacy_rule_one'), 'the rule finds them');
 }
+
+// A submission deleted by the rule, or by erasing the applicant, takes what
+// names it, as deleting it on its screen does: the colleagues' comments on
+// it with their attachments, its bell rows, its view rows and its votes.
+function test_job_opening_erased_submission_takes_its_comments_and_bell_rows()
+{
+	pg_assert_true(function_exists('_pg_privacy_erase_apply_forms'), 'the erasure has its own step for submissions');
+
+	if (!function_exists('_pg_privacy_erase_apply_forms')) {
+		return;
+	}
+
+	$step = pg_test_function_source('_pg_privacy_erase_apply_forms');
+	$delete = pg_test_function_source('pg_submitted_form_delete');
+
+	foreach (array('pg_notification_delete_for_record(\'form_id\'', 'pg_sfv_delete_views(\'submitted_form_id\'', 'pg_comment_delete_record_thread(', 'pg_kb_vote_delete_records(') as $call) {
+		pg_assert_contains($call, $delete, $call . ' on the screen');
+		pg_assert_contains($call, $step, $call . ' in the erasure');
+	}
+
+	pg_assert_true(strpos($step, '_pg_privacy_erase_write(\'forms\'') > strpos($step, 'pg_comment_delete_record_thread('), 'the submission goes last');
+}
