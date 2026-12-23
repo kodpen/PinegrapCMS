@@ -63,8 +63,8 @@ function erp_edoc_installed() { return false; }
 function erp_can_record_receipt() { return false; }
 function erp_archive_keeps_rendering($direction) { return true; }
 function erp_address_locality($row, $country) { return ''; }
-function erp_contact_summary($id) { return null; }
-function pg_can_open_contact($user, $id) { return false; }
+function erp_connected_records($account_id, $contact_id) { return null; }
+function erp_connected_records_html($found) { return ''; }
 function erp_tax_id_label($country) { return 'Tax number'; }
 function erp_receipt_link_html($id, $text, $class) { return h($text); }
 

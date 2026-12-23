@@ -80,7 +80,7 @@ if (!$_POST) {
 
     // The contact the form is carrying: the linked one on a fresh visit, the
     // one just picked when a save came back refused.
-    $linked_contact = ((int) $liveform->get_field_value('contact_id') > 0) ? erp_contact_summary((int) $liveform->get_field_value('contact_id')) : null;
+    $connected = erp_connected_records($account_id, (int) $liveform->get_field_value('contact_id'), $user);
 
     $readonly = defined('USER_ERP_READONLY') && USER_ERP_READONLY;
 
@@ -267,7 +267,7 @@ if (!$_POST) {
             : '') . '
     <div class="row">
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
-                ' . erp_account_form_cards($liveform, false, $has_movements, $linked_contact, $account) . '
+                ' . erp_account_form_cards($liveform, false, $has_movements, $connected, $account) . '
         </div>
 
         <div class="col-12 lg:col-4 2xl:col-3 order-2">

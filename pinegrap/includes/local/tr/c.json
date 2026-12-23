@@ -5908,6 +5908,8 @@
     "consultation, request, status, my consultations": "danışma, talep, durum, danışmalarım",
     "consultation-request": "on-gorusme-talebi",
     "contact": "kişi",
+    "contact #{var:1} was linked to erp account #{var:2}": "{var:1} numaralı kişi {var:2} numaralı cari hesaba bağlandı",
+    "contact #{var:1} was unlinked from erp account #{var:2}": "{var:1} numaralı kişinin {var:2} numaralı cari hesapla bağı kaldırıldı",
     "contact ({var:1} {var:2}) was deleted": "kişi ({var:1} {var:2}) silindi",
     "contact ({var:1} {var:2}) was modified": "kişi ({var:1} {var:2}) düzenlendi",
     "contact group": "rehber grubu",

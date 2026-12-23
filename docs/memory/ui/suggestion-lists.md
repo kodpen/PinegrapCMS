@@ -4,7 +4,7 @@ description: Search-as-you-type lists the screens build themselves (ERP account 
 ---
 
 ## Which lists are these?
-Lists drawn by a screen's own script, not `pg_fields.js`: the ERP account Linked Contact search (`includes/erp/account_form.php`), the Edit Product bundle search (`assets/js/product_bundle.js`), Create Order's product and customer boxes (`assets/js/add_order.js`) and the ERP invoice/waybill line product search (`assets/js/erp_invoice_editor.js`).
+Lists drawn by a screen's own script, not `pg_fields.js`: the ERP account form's contact search (`includes/erp/account_form.php`), the Edit Product bundle search (`assets/js/product_bundle.js`), Create Order's product and customer boxes (`assets/js/add_order.js`) and the ERP invoice/waybill line product search (`assets/js/erp_invoice_editor.js`).
 
 ## How do they work from the keyboard?
 - The box is `role=combobox` with `aria-autocomplete=list`, `aria-controls` (the list's id) and `aria-expanded` kept in step with the list.
