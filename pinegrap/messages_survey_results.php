@@ -89,7 +89,7 @@ if ($grouping === 'month') {
     });
 } else {
     usort($lines, function ($a, $b) {
-        return ($b['row']['answered'] - $a['row']['answered']) ?: strcmp($a['name'], $b['name']);
+        return ($b['row']['answered'] - $a['row']['answered']) ?: pg_geo_label_compare($a['name'], $b['name']);
     });
 }
 

@@ -301,7 +301,7 @@ function pg_style_guide_components($rows)
         $out[] = array('id' => $id, 'name' => $name);
     }
     usort($out, function ($a, $b) {
-        $c = strcasecmp($a['name'], $b['name']);
+        $c = pg_geo_label_compare($a['name'], $b['name']);
         return $c !== 0 ? $c : $a['id'] - $b['id'];
     });
     return $out;

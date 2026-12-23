@@ -26641,7 +26641,8 @@ button.ws-tf-pick[aria-expanded="true"] {
 }
 .ws-board-cell {
   position: relative;
-  padding: .3rem .3rem 1.4rem;
+  /* The foot holds the load bar and its figure, below the last item. */
+  padding: .3rem .3rem 2rem;
   min-height: 5rem;
 }
 .ws-board-cell.ws-drop {

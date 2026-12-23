@@ -506,11 +506,15 @@ function ws_plan_grid($user_ids, $from, $to, $extra = null, $exclude_task_id = 0
                     $cells[$date]['minutes'] += $minutes;
                 }
 
+                $placed = ws_calendar_event_days($event, strtotime($date . ' 00:00:00'));
+
+                // The hour stands on the first day only: on the later days
+                // it would be the day's midnight.
                 $cells[$date]['events'][] = array(
                     'id'    => (int) $event['id'],
                     'kind'  => (string) $event['kind'],
                     'title' => (string) $event['title'],
-                    'time'  => ((int) $event['all_day'] === 1) ? '' : date('H:i', max((int) $event['starts_at'], strtotime($date . ' 00:00:00'))),
+                    'time'  => (((int) $event['all_day'] === 1) || $placed['continues']) ? '' : date('H:i', (int) $event['starts_at']),
                     'minutes' => $minutes,
                     'meeting_url' => (string) ($event['meeting_url'] ?? ''),
                 );

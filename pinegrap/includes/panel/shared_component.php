@@ -684,8 +684,8 @@ function pg_panel_shared_component($request, $action)
             usort($sc_cl_pages, function ($a, $b) {
                 $ta = trim((string)$a['page_title']);
                 $tb = trim((string)$b['page_title']);
-                if ($ta !== $tb) return strcasecmp($ta, $tb);
-                return strcasecmp((string)$a['page_name'], (string)$b['page_name']);
+                if ($ta !== $tb) return pg_geo_label_compare($ta, $tb);
+                return pg_geo_label_compare($a['page_name'], $b['page_name']);
             });
             respond(array('status' => 'success', 'pages' => $sc_cl_pages));
             break;
@@ -751,8 +751,8 @@ function pg_panel_shared_component($request, $action)
             usort($sc_cd_pages, function ($a, $b) {
                 $ta = trim((string)$a['page_title']);
                 $tb = trim((string)$b['page_title']);
-                if ($ta !== $tb) return strcasecmp($ta, $tb);
-                return strcasecmp((string)$a['page_name'], (string)$b['page_name']);
+                if ($ta !== $tb) return pg_geo_label_compare($ta, $tb);
+                return pg_geo_label_compare($a['page_name'], $b['page_name']);
             });
             respond(array('status' => 'success', 'pages' => $sc_cd_pages));
             break;
@@ -817,8 +817,8 @@ function pg_panel_shared_component($request, $action)
             usort($sc_sc_pages, function ($a, $b) {
                 $ta = trim((string)$a['page_title']);
                 $tb = trim((string)$b['page_title']);
-                if ($ta !== $tb) return strcasecmp($ta, $tb);
-                return strcasecmp((string)$a['page_name'], (string)$b['page_name']);
+                if ($ta !== $tb) return pg_geo_label_compare($ta, $tb);
+                return pg_geo_label_compare($a['page_name'], $b['page_name']);
             });
             respond(array('status' => 'success', 'pages' => $sc_sc_pages));
             break;

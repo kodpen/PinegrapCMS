@@ -510,7 +510,7 @@ function pg_booking_agenda_staff()
     }
 
     uasort($staff, function ($a, $b) {
-        return strcasecmp($a['name'], $b['name']) ?: ($a['id'] <=> $b['id']);
+        return pg_geo_label_compare($a['name'], $b['name']) ?: ($a['id'] <=> $b['id']);
     });
 
     return $staff;
