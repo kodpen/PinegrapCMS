@@ -53,6 +53,14 @@ if (!$_POST) {
         output_error(lang('Too many pages are selected. Select fewer pages and try again.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
     }
 
+    // Rows picked that the list no longer holds are counted aloud.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+    $bulk_gone_text = pg_bulk_result_gone_text($_POST['selection'] ?? '', $page_ids);
+
+    if ($bulk_gone_text !== '') {
+        $liveform->add_warning(h($bulk_gone_text));
+    }
+
     // if at least one page was selected
     if ($page_ids) {
         $number_of_pages = 0;

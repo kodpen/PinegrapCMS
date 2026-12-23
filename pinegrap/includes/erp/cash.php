@@ -765,8 +765,12 @@ function erp_post_receipt($data)
 
     // The till, then the invoice, before the account (erp_lock_rows()): a
     // return or a cancel holds the invoice while it waits for the account.
+    // The account comes before the first plain read, which fixes what the
+    // later ones see: a refund given as store credit at the same moment
+    // counts this order's money under the account's lock.
     if (!erp_lock_rows('erp_cash_accounts', array($cash_account_id))
-        || !erp_lock_rows('erp_invoices', array((int) ($data['invoice_id'] ?? 0)))) {
+        || !erp_lock_rows('erp_invoices', array((int) ($data['invoice_id'] ?? 0)))
+        || !erp_lock_rows('erp_accounts', array($account_id))) {
         $error = erp_db_error();
         erp_tx_rollback();
         return $fail(lang('The receipt was not saved.') . ' ' . $error);
@@ -888,6 +892,14 @@ function erp_post_receipt($data)
                 return $fail(lang('The receipt was not saved.') . ' ' . $error);
             }
         }
+    }
+
+    // The order's return may have given this money back as store credit
+    // before the receipt was recorded.
+    if ($is_collection && !erp_store_credit_catch_up($order_id, $invoice_id, (int) $shared['created_by'])) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail(lang('The receipt was not saved.') . ' ' . $error);
     }
 
     if (!erp_cash_refresh_balance($cash_account_id) || !erp_account_refresh_balance($account_id)) {

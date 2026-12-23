@@ -161,7 +161,12 @@ if (!$_POST) {
     }
 
     // Get file handle for uploaded CSV file.
-    $handle = pg_csv_open($_FILES['file']['tmp_name']);
+    $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error);
+
+    if (!$handle) {
+        $liveform->mark_error('file', h(pg_csv_open_message($open_error)));
+        go($_SERVER['PHP_SELF']);
+    }
 
     // The header line says which separator the file uses (Excel in Turkish
     // writes ';'). Get column names from first row of CSV file. No length

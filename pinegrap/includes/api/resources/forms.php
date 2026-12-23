@@ -2296,6 +2296,14 @@ function api_form_submission_revision_restore($params) {
 
 	$row = api_form_submission_owned($params['id'], $id, $app['owner']);
 
+	// The record's texts changed, as by an update: they go to the languages
+	// that translate on save.
+	if ($changed && !empty($row['complete'])) {
+
+		pg_tr_records_saved($row['page_id'], (int)$app['owner']['id']);
+
+	}
+
 	$current = api_form_submission_values(array($id));
 
 	api_ok(array(

@@ -89,7 +89,7 @@ function pg_product_feed_columns($format)
     if (($format === 'google_tsv') || ($format === 'google_xml')) {
         return array(
             'id', 'title', 'description', 'link', 'image_link', 'additional_image_link',
-            'availability', 'price', 'sale_price', 'brand', 'gtin', 'mpn', 'identifier_exists',
+            'availability', 'price', 'sale_price', 'sale_price_effective_date', 'brand', 'gtin', 'mpn', 'identifier_exists',
             'condition', 'item_group_id', 'product_type', 'google_product_category',
         );
     }
@@ -445,7 +445,8 @@ function pg_product_feed_row_skip($product)
 //
 // $extra: 'category_path', 'group_id' (variant chooser group, 0 for none),
 // 'gallery' (file names after the main image), 'choices' (attribute label =>
-// option label), 'sale_price' (offer price in minor units or null) and
+// option label), 'sale_price' (offer price in minor units or null),
+// 'sale_end' (the last day of the offer that gives it, Y-m-d) and
 // 'fixed_price' (the product's fixed price in the feed's market, or null).
 // $site: 'base_url' (scheme, host and site path, ending in "/"),
 // 'detail_page' (name of the page products open on), 'currency',
@@ -536,6 +537,7 @@ function pg_product_feed_item($product, $extra, $site)
         'image_urls'              => $image_urls,
         'price'                   => $price,
         'sale_price'              => $sale_price,
+        'sale_window'             => ($sale_price === null) ? null : pg_product_feed_sale_window(isset($extra['sale_end']) ? $extra['sale_end'] : '', time()),
         'currency'                => strtoupper(trim((string) $site['currency'])),
         'availability'            => pg_product_feed_availability($product),
         'brand'                   => $brand,
@@ -548,6 +550,26 @@ function pg_product_feed_item($product, $extra, $site)
         // specification requires of a variant family id.
         'group_id'                => ($group_id > 0) ? 'G' . $group_id : '',
         'choices'                 => ($group_id > 0) ? $choices : array(),
+    );
+}
+
+// When a sale price holds, for the formats that carry its dates: from the
+// start of today to the end of the offer's last day in the site's time zone,
+// as array(first moment, the moment after). The feed is built once a day, so
+// without it Google kept showing the sale price after the offer had ended.
+// Null for an offer with no end, a date that is not one or a day gone by.
+function pg_product_feed_sale_window($end_date, $now)
+{
+    $end_date = trim((string) $end_date);
+
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $end_date, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])
+        || ($end_date === '2099-12-31') || ($end_date < date('Y-m-d', (int) $now))) {
+        return null;
+    }
+
+    return array(
+        mktime(0, 0, 0, (int) date('n', (int) $now), (int) date('j', (int) $now), (int) date('Y', (int) $now)),
+        mktime(0, 0, 0, (int) $m[2], (int) $m[3] + 1, (int) $m[1]),
     );
 }
 
@@ -782,6 +804,10 @@ function pg_product_feed_google_row($item, &$reason = null)
 
     if ($item['sale_price'] !== null) {
         $row['sale_price'] = pg_product_feed_money($item['sale_price'], $item['currency']);
+
+        if (!empty($item['sale_window'])) {
+            $row['sale_price_effective_date'] = date('Y-m-d\TH:iO', $item['sale_window'][0]) . '/' . date('Y-m-d\TH:iO', $item['sale_window'][1] - 60);
+        }
     }
 
     if ($item['brand'] !== '') {
@@ -1292,7 +1318,8 @@ function pg_product_feed_products($options = array(), $each = null)
         isset($options['excluded_group_ids']) ? $options['excluded_group_ids'] : array()
     );
 
-    $sale_prices = function_exists('get_discounted_product_prices') ? get_discounted_product_prices(false) : array();
+    $sale_ends = array();
+    $sale_prices = function_exists('get_discounted_product_prices') ? get_discounted_product_prices(false, $sale_ends) : array();
 
     if (!is_array($sale_prices)) {
         $sale_prices = array();
@@ -1393,6 +1420,7 @@ function pg_product_feed_products($options = array(), $each = null)
                 'gallery'       => isset($gallery[$id]) ? $gallery[$id] : array(),
                 'choices'       => isset($choices[$id]) ? $choices[$id] : array(),
                 'sale_price'    => isset($sale_prices[$id]) ? $sale_prices[$id] : null,
+                'sale_end'      => isset($sale_ends[$id]) ? $sale_ends[$id] : '',
                 'fixed_price'   => isset($fixed[$id]) ? $fixed[$id] : null,
             ), $site);
         }

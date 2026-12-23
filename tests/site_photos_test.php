@@ -339,3 +339,34 @@ function test_site_photos_request_wiring()
 	pg_assert_same(array('photos' => array(array()), 'stopped' => ''), array_diff_key(pg_site_photos_request(array('asks' => array(array('q' => '', 'n' => 1))), array('id' => 1)), array('status' => 1)), 'nothing asked: nothing stopped');
 	pg_assert_same(array('cc0', 'pdm'), ws_canvas_photo_openverse_licences(), 'the free licences only');
 }
+
+/**
+ * Photos were found but none could be downloaded, and the source could not
+ * be asked for them again: the answer says so instead of "none was found".
+ * A band that got a photo, one that found none and a photo merely lost do
+ * not say it, and the searching goes on.
+ */
+function test_site_photos_downloads_refused()
+{
+	$run = function ($asks, $finds, $keep) {
+		$log = array();
+		$found = pg_site_photos_find(array_map(function ($q) {
+			return array('q' => $q, 'n' => 1);
+		}, $asks), array(), 1, site_photos_test_search($finds, $log), $keep);
+
+		return array(site_photos_test_ids($found), $found['stopped'], count(array_unique($log)));
+	};
+	$refuse = function ($record) {
+		return ($record['id'][0] === 'x') ? 'busy' : $record;
+	};
+
+	pg_assert_same(array(array(array()), 'busy', 1), $run(array('olive'), array('olive' => array('x1', 'x2')), $refuse));
+	pg_assert_same(array(array(array(), array('b')), 'busy', 2), $run(array('olive', 'farm'), array('olive' => array('x1'), 'farm' => array('b')), $refuse), 'the next band is still searched');
+	pg_assert_same(array(array(array('b')), '', 1), $run(array('olive'), array('olive' => array('x1', 'b')), $refuse), 'the next photo stood in');
+	pg_assert_same(array(array(array('b'), array()), '', 2), $run(array('olive', 'farm'), array('olive' => array('x1', 'b')), $refuse), 'the second band found none');
+	pg_assert_same(array(array(array()), '', 1), $run(array('olive'), array('olive' => array('a')), function () {
+		return null;
+	}), 'lost, but the source answers');
+
+	pg_assert_contains('pg_site_photos_file($record, (int) $folder[\'folder\'], $user, $error)', pg_test_function_source('pg_site_photos_request'));
+}

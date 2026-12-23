@@ -287,3 +287,13 @@ function test_delivery_problems_closing_note_is_kept_whole()
 	pg_assert_same('… · Sent with Aras', mb_substr($kept, -18), 'the closing note stays whole; the earlier note gives way');
 	pg_assert_same(PG_DELIVERY_PROBLEMS_NOTE, mb_strlen(pg_delivery_problem_note_clean('Called', str_repeat('b', 600))), 'a closing note longer than the column is cut');
 }
+
+// Closing several at once when somebody closed one of them first: the ones
+// saved are counted, and so are the ones left.
+function test_delivery_problems_bulk_says_how_many_were_already_closed()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_delivery_problems.php');
+
+	pg_assert_contains("(\$problems_saved['saved'] > 0) && (\$problems_saved['skipped'] > 0)", $source);
+	pg_assert_contains('{var:1} of the chosen problems were already closed and were left as they are.', $source);
+}

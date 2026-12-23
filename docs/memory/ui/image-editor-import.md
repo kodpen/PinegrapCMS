@@ -6,7 +6,7 @@ module: image_editor
 
 ## Where is Import?
 - A button before Save in the top bar (`topItems` of `pg_image_editor_artboard.js`) wherever the tools include Select (not on the mini bar or Optimise). Its menu: From this computer (a file picker, pictures and `.svg`) and, with the editor's API and not a callback save (`importApi()`), From the site and A design file (.pptx) (`image-editor-design-file.md`).
-- Photo searches in the menu: From Unsplash with the site's Unsplash key on a panel screen (`image-editor-unsplash.md`); Free photos (Openverse), keyless, opens the Photos mode with the focus in its search (`image-editor-photos-mode.md`).
+- Photo searches in the menu: From Unsplash with the site's Unsplash key on a panel screen (`image-editor-unsplash.md`); Free photos, keyless, opens the Photos mode with the focus in its search (`image-editor-photos-mode.md`).
 - From the site: on a panel screen the one picker, kind `canvas_picture` (`picker-site-lists.md`); on a site page in Edit mode the Files list of the Sticker part in a box over the editor (`openImportFiles()`, `this.confirmBox`, so Escape closes it and gives the focus back to the button), searchable, SVG files included (`sticker_files` with `svg: true`).
 - A file dropped anywhere on the window (`image-editor-drop.md`) and a paste (Ctrl+V) go through the same `importFile()`, several files in their order (`image-editor-paste.md`).
 - An item of this site dropped or pasted by its address (dragged from another tab, a copied address) becomes a layer as From the site makes it, nothing uploaded again; with a callback save a picture goes through `importFile()` (`image-editor-drop-address.md`).

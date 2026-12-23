@@ -169,7 +169,7 @@ function pg_sw_list_product_related_rows($items)
         if (!is_array($it) || empty($it['id'])) continue;
         $out[] = array(
             '__related_name'              => isset($it['name']) ? (string)$it['name'] : '',
-            '__related_short_description' => isset($it['short_description']) ? (string)$it['short_description'] : '',
+            '__related_short_description' => pg_product_store_name($it['short_description'] ?? '', $it['name'] ?? ''),
             '__related_url'               => isset($it['url']) ? (string)$it['url'] : '#',
             '__related_image_url'         => isset($it['image_url']) ? (string)$it['image_url'] : '',
             '__related_price'             => isset($it['price_formatted'])
@@ -198,7 +198,7 @@ function pg_sw_list_product_bundle_rows($items, $url_prefix)
         $image   = isset($it['image_name']) ? (string)$it['image_name'] : '';
         $out[] = array(
             '__bundle_item_name'              => isset($it['name']) ? (string)$it['name'] : '',
-            '__bundle_item_short_description' => isset($it['short_description']) ? (string)$it['short_description'] : '',
+            '__bundle_item_short_description' => pg_product_store_name($it['short_description'] ?? '', $it['name'] ?? ''),
             '__bundle_item_quantity'          => (string)max(1, (int)(isset($it['quantity']) ? $it['quantity'] : 1)),
             '__bundle_item_url'               => ((string)$url_prefix !== '' && $address !== '') ? $url_prefix . encode_url_path($address) : '#',
             '__bundle_item_image_url'         => (trim($image) !== '') ? $base . encode_url_path($image) : '',

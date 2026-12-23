@@ -99,7 +99,8 @@ function test_market_invoice_gift_card_currency()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');
 
 	pg_assert_contains("\$amount_base = \$foreign ? erp_to_base(\$amount, \$exchange_rate) : \$amount;", $source, 'the credit converts at the given rate');
-	pg_assert_contains("'amount_base' => (int) \$credit['amount_base'],", $source, 'the reversal takes back the same base value');
+	pg_assert_contains("'amount_base' => (int) \$credit['left_base'],", $source, 'the reversal takes back what is left of the base value');
+	pg_assert_contains("\$credits[\$key]['left_base'] = (int) \$credit['amount_base'] - \$taken_base;", $source, 'all of it when no return gave any back');
 	pg_assert_contains("'currency' => (string) \$credit['currency'],", $source, 'in the same currency');
 }
 

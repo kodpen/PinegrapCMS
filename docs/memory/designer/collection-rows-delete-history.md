@@ -19,7 +19,7 @@ module: collection_rows
 ## What does a loaded revision do with the rows?
 - The History keeps the rows field's value (the codes in order) like any field; a row's own changes are in the row's History.
 - Load (`pg_record_revision_load()` → `pg_coll_rows_revision_load()`): each rows editor gets the revision's list as far as its rows still exist (`pg_coll_rows_revision_keep()`, pure: the current rows in the revision's order), with each row's values of now. A removed row was deleted with its removal, so it is counted and the notice says "N rows of this revision have been deleted since and cannot be brought back."
-- Saving the loaded revision is the editor's normal save: that order is written and the rows the revision did not list are deleted.
+- Saving the loaded revision is the editor's normal save: that order is written and the rows the revision did not list are deleted, their History with them. The notice says how many before the save ("rows added after this revision…", `pg_coll_rows_revision_notes()`, #18482).
 - The API's restore (`pg_record_revision_restore_values()`) does the same without the form (`pg_coll_rows_revision_restore()`): the kept list is set from the list stored before, the rows no longer listed are deleted.
 
 Tests: `tests/collections_rows_delete_test.php`.

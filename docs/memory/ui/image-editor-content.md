@@ -14,7 +14,7 @@ module: image_editor
 - "Elements" with its chips in the Sticker tool (`image-editor-elements.md`, #11897); its "Picture frames" chip puts a photo frame (`image-editor-frames.md`, #12012).
 - "Start from a design" in the New image dialog, the "Your picture" box (`image-editor-starts.md`, #11932); its forty-four designs and their files (`image-editor-starts-designs.md`, #11955), fourteen of them showing the modern looks (ML18, ML19, `image-editor-modern-looks.md`).
 - "Resize to other sizes" in the Canvas tool (`image-editor-resize.md`, #11975).
-- "From Unsplash" and "Free photos (Openverse)" in Import (`image-editor-unsplash.md`, #12033; `image-editor-openverse.md`, #12108).
+- "From Unsplash" and "Free photos" in Import (`image-editor-unsplash.md`, #12033; `image-editor-openverse.md`, #12108).
 - "Bootstrap" / "Tabler" switch in the Sticker tool's icon search (`image-editor-tabler.md`, #12067).
 - Where each source and licence comes from, and what was left out: `image-editor-content-sources.md`.
 

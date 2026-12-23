@@ -887,7 +887,12 @@ function ws_handle_action($action, $request)
             // lists to staff the converted flows somebody else owns.
             $runnable = ((int) ($request['runnable_in'] ?? 0) > 0);
             $rows = $runnable ? ws_flows_runnable_in($viewer, (int) $request['runnable_in']) : ws_flows_with_converted($viewer, ws_flows_list($viewer));
-            $numbers = ws_flow_version_numbers($rows);
+            // A manager also gets the paused flows of deleted accounts, those
+            // they do not reach as a row that does not open (gone_flows.php).
+            $closed = $runnable ? array() : array_column(ws_flows_gone_rows($viewer), null, 'id');
+            $all = ws_flows_rows_merge($rows, $closed);
+            $closed = array_diff_key($closed, array_column($rows, null, 'id'));
+            $numbers = ws_flow_version_numbers($all);
             // How each flow starts (its kind and the list's sentence) and
             // the name of its home channel, each read once for the list.
             $starts = empty($rows) ? array() : ws_flows_starts($viewer, $rows);
@@ -899,6 +904,8 @@ function ws_handle_action($action, $request)
             // Each flow's last run, for its flag in the list and on the canvas.
             $last = ws_flow_last_runs($viewer, $rows);
             $run_numbers = ws_flow_version_numbers($last);
+            // The rows whose owner's account was deleted say so.
+            $gone = ws_flow_owners_gone($rows);
 
             // The flow list opened: what the Flows cell counts for it alone
             // is read (notice_places.php), and the cell's count comes back.
@@ -916,7 +923,11 @@ function ws_handle_action($action, $request)
 
             // The scheduled actions the conversion refused are the
             // Workspace's: with it off the list does not end with them.
-            return ws_action_ok(array('cell_notices' => $cell, 'menu_notices' => ws_notice_menu_count($viewer, $cell), 'scheduled' =>($runnable || !ws_enabled()) ? null : ws_flows_scheduled_rows($viewer), 'flows' => ws_notice_mark_rows(array_map(function ($row) use ($viewer, $numbers, $starts, $channels, $next, $last, $run_numbers) {
+            return ws_action_ok(array('cell_notices' => $cell, 'menu_notices' => ws_notice_menu_count($viewer, $cell), 'scheduled' =>($runnable || !ws_enabled()) ? null : ws_flows_scheduled_rows($viewer), 'flows' => ws_notice_mark_rows(array_map(function ($row) use ($viewer, $numbers, $starts, $channels, $next, $last, $run_numbers, $gone, $closed) {
+                if (isset($closed[(int) $row['id']])) {
+                    return ws_flow_gone_brief($row, $numbers[(int) $row['version_id']] ?? 0);
+                }
+
                 $run = $last[(int) $row['id']] ?? null;
                 $start = $starts[(int) $row['id']] ?? array('kind' => '', 'text' => '');
                 $moment = isset($next[(int) $row['id']]) ? ws_scheduled_moment($next[(int) $row['id']]) : '';
@@ -924,9 +935,11 @@ function ws_handle_action($action, $request)
                 return ws_flow_brief($viewer, $row, $numbers[(int) $row['version_id']] ?? 0, $start['kind']) + array(
                     'start_text'   => ws_flow_start_with_next($start['text'], $moment),
                     'channel_name' => $channels[(int) $row['channel_id']] ?? '',
+                    'owner_gone'   => isset($gone[(int) $row['owner_id']]),
+                    'gone_bin'     => ws_flow_gone_row($viewer, $row, isset($gone[(int) $row['owner_id']])),
                     'last_run'     => $run ? ws_action_flow_run_present($viewer, $run, $run_numbers[(int) $run['version_id']] ?? 0) : null,
                 );
-            }, $rows), $noticed)));
+            }, $all), $noticed)));
 
         case 'ws_flow_get':
             $flow = ws_flow_for($viewer, (int) ($request['flow_id'] ?? 0), 'view');
@@ -1033,6 +1046,11 @@ function ws_handle_action($action, $request)
         case 'ws_flow_pause':
         case 'ws_flow_resume':
         case 'ws_flow_bin':
+            // The paused flow of a deleted account: any manager deletes it.
+            if (($action === 'ws_flow_bin') && ws_flow_gone_bin($viewer, (int) ($request['flow_id'] ?? 0))) {
+                return ws_action_ok(array());
+            }
+
             $flow = ws_flow_for($viewer, (int) ($request['flow_id'] ?? 0), 'edit');
 
             if (!$flow) {

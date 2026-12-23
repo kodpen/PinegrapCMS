@@ -51,6 +51,15 @@ if ($contact_ids === null) {
     output_error(lang('Too many contacts are selected. Select fewer contacts and try again.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
 }
 
+// Rows picked that the list no longer holds are counted aloud.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+$bulk_gone_text = pg_bulk_result_gone_text($_POST['selection'] ?? '', $contact_ids);
+
+if ($bulk_gone_text !== '') {
+    $liveform_view_contacts = new liveform('view_contacts');
+    $liveform_view_contacts->add_warning(h($bulk_gone_text));
+}
+
 // if at least one contact was selected
 if ($contact_ids) {
     $number_of_contacts = 0;

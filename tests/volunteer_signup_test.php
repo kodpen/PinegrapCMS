@@ -172,3 +172,16 @@ function test_volunteer_signed_link_holds_while_live()
 		pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $name), "['volunteer']['ids']") !== false, $name . ' no longer trusts a bare id list');
 	}
 }
+
+// A volunteer whose application asked only for an e-mail address is greeted
+// without a name, and every mail of the module takes its first line there.
+function test_volunteer_greeting_without_a_name()
+{
+	pg_assert_same('Hello Ada,', pg_volunteer_greeting(' Ada '));
+	pg_assert_same('Hello,', pg_volunteer_greeting(''));
+	pg_assert_same('Hello,', pg_volunteer_greeting(null));
+
+	foreach (array('pg_volunteer_link_send', 'pg_volunteer_document_notices_run') as $function) {
+		pg_assert_contains('pg_volunteer_greeting(', pg_test_function_source($function), $function);
+	}
+}

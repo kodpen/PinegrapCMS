@@ -394,7 +394,7 @@ function test_photo_route_picture()
 
 	$own = ws_canvas_photo_openverse_record(array('id' => '43db44dd-1890-460e-8d92-89958980d8da', 'license' => 'cc0'));
 	pg_assert_same(array(false, 0), array_slice($run($own, array(), $new), 0, 2), 'a photo Openverse itself gave');
-	pg_assert_contains('ws_canvas_photo_bytes($record, $cap)', pg_test_function_source('ws_canvas_photo_keep'));
+	pg_assert_contains('ws_canvas_photo_bytes($record, ws_canvas_photo_cap()', pg_test_function_source('ws_canvas_photo_keep'));
 }
 
 /**
@@ -467,4 +467,75 @@ function test_photo_route_reason_reaches_the_run()
 
 	$calls = array();
 	pg_assert_same('', $find(photo_route_test_context(array(array('status' => 200, 'body' => '{"photos":[]}')), $calls))['stopped'], 'none found is no reason to stop');
+}
+
+// A photo shown from its own address, as the API answers one.
+function photo_route_test_link($over = array())
+{
+	return $over + array('source' => 'unsplash', 'id' => 'Ab_9-x', 'source_name' => 'Unsplash', 'license_name' => 'Unsplash License', 'title' => 'Pines', 'creator' => 'Grace',
+		'creator_url' => 'https://unsplash.com/@grace?utm_source=pinegrap&utm_medium=referral', 'license' => 'unsplash', 'license_url' => 'https://unsplash.com/license',
+		'page' => 'https://unsplash.com/photos/Ab_9-x?utm_source=pinegrap&utm_medium=referral', 'thumb' => 'https://images.unsplash.com/photo-1?w=400',
+		'full' => 'https://images.unsplash.com/photo-1?w=1080', 'width' => 3000, 'height' => 2000, 'keep' => 'link', 'credit_required' => true);
+}
+
+/**
+ * A person's search says so to the route, keeps the order and the number of
+ * its photos, and takes the ones shown from their own address; an
+ * assistant's search and a photo it places leave those out.
+ */
+function test_photo_route_person()
+{
+	$calls = array();
+	$context = photo_route_test_context(array(array('status' => 200, 'body' => '{"photos":[]}'), array('status' => 200, 'body' => '{"photos":[]}')), $calls);
+	pg_photo_route_search('a', 1, $context, 'person');
+	pg_photo_route_search('a', 1, $context);
+	pg_assert_same(array('person', 'assistant'), array_map(function ($call) {
+		return json_decode($call['options']['body'], true)['chooser'];
+	}, $calls));
+
+	$photos = array();
+
+	for ($i = 0; $i < 40; $i++) {
+		$photos[] = ($i % 2) ? photo_route_test_link(array('id' => 'p' . $i)) : photo_route_test_pixabay(array('id' => 'p' . $i));
+	}
+
+	$asked = array();
+	$ask = function ($q, $page, $context, $chooser) use (&$asked, $photos) {
+		$asked[] = $chooser;
+
+		return array('result' => 'ok', 'wait' => 0, 'body' => array('photos' => $photos, 'more' => true));
+	};
+	$found = ws_canvas_photo_openverse_search('pines', 1, $ask, null, 'person');
+	pg_assert_same(array(40, 'pixabay:p0', 'unsplash:p1', 'unsplash:p39', true), array(count($found['photos']), $found['photos'][0]['id'], $found['photos'][1]['id'], $found['photos'][39]['id'], $found['more']));
+	pg_assert_same(array('copy', 'link'), array($found['photos'][0]['keep'], $found['photos'][1]['keep']));
+	pg_assert_same(20, count(ws_canvas_photo_openverse_search('pines', 1, $ask)['photos']), 'an assistant gets none it cannot keep');
+	pg_assert_same(array('person', 'assistant'), $asked);
+
+	pg_assert_same(null, ws_canvas_photo_api_record(photo_route_test_link(array('full' => 'https://cdn.pixabay.com/a.jpg')), true), 'a host the canvas reads no picture from');
+	pg_assert_same(null, ws_canvas_photo_api_record(photo_route_test_link(array('keep' => 'later')), true));
+
+	$use = function () {
+		return array('result' => 'ok', 'wait' => 0, 'body' => array('photo' => photo_route_test_link()));
+	};
+	pg_assert_same('link', ws_canvas_photo_openverse_find('unsplash:Ab_9-x', $use, null, true)['record']['keep']);
+	pg_assert_same('missing', ws_canvas_photo_openverse_find('unsplash:Ab_9-x', $use)['error']);
+}
+
+/**
+ * No picture came: why the photo could not be read again is told, and only
+ * then.
+ */
+function test_photo_route_picture_refused()
+{
+	$run = function ($result, $status) {
+		$error = 'stale';
+		ws_canvas_photo_bytes(ws_canvas_photo_api_record(photo_route_test_pixabay()), 1000000, function () use ($result) {
+			return array('result' => $result, 'wait' => 0, 'body' => array());
+		}, function () use ($status) {
+			return array('status' => $status, 'capped' => false, 'body' => base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
+		}, $error);
+
+		return $error;
+	};
+	pg_assert_same(array('busy', 'down', 'down', '', ''), array($run('busy', 404), $run('down', 404), $run('away', 404), $run('missing', 404), $run('busy', 200)));
 }

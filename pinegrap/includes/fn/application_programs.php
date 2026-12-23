@@ -77,6 +77,29 @@ function pg_application_period_state(array $program, $now)
 }
 
 /**
+ * A programme's status as the list and its screen show it: an open one says
+ * what an applicant meets now, "Planned" before its opening time and
+ * "Closed" once its closing time has passed, as the form then refuses the
+ * entry.
+ *
+ * @param array $program status, opens_at, closes_at
+ * @param int   $now
+ * @return string HTML
+ */
+function pg_application_program_status_pill(array $program, $now)
+{
+    $pills = array(
+        'none'   => array('pg-tone-gray', lang('Draft')),
+        'before' => array('pg-tone-blue', lang('Planned')),
+        'open'   => array('pg-tone-teal', lang('Open')),
+        'closed' => array('pg-tone-gray', lang('Closed')),
+    );
+    list($tone, $word) = $pills[pg_application_period_state($program, $now)];
+
+    return '<span class="pg-pill ' . $tone . '">' . h($word) . '</span>';
+}
+
+/**
  * Whether the period refuses a write: a new entry only inside the period,
  * a draft saved for later finished until the close.
  *

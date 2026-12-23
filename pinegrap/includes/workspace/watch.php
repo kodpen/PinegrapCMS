@@ -1371,13 +1371,13 @@ function ws_events_fill_values($viewer, $event, $payload)
 
     switch ($type) {
         case 'order':
-            $order = db_item("SELECT total, status, billing_first_name, billing_last_name, billing_company"
+            $order = db_item("SELECT total, status, billing_first_name, billing_last_name, billing_company, billing_email_address"
                 . (pg_order_charged_ready() ? ", charged_currency" : "") . " FROM orders WHERE id = '" . $id . "'");
 
             if (is_array($order)) {
                 $statuses = ws_events_order_statuses();
                 $status = (($event === 'order.status_changed') && ((string) ($payload['status'] ?? '') !== '')) ? (string) $payload['status'] : (string) $order['status'];
-                $values['{{customer}}'] = trim(((string) $order['billing_company'] !== '') ? (string) $order['billing_company'] : $order['billing_first_name'] . ' ' . $order['billing_last_name']);
+                $values['{{customer}}'] = ws_events_person_name($order['billing_company'], $order['billing_first_name'] . ' ' . $order['billing_last_name'], $order['billing_email_address']);
                 $values['{{amount}}'] = ws_order_money_out($order, (int) $order['total']);
                 $values['{{record_status}}'] = (string) ($statuses[$status] ?? $status);
             }
@@ -1395,12 +1395,37 @@ function ws_events_fill_values($viewer, $event, $payload)
             if (($contact_id > 0) && !empty($viewer['contacts'])) {
                 $contact = ws_refs_resolve($viewer, array(array('sigil' => '#', 'type' => 'contact', 'id' => $contact_id)))['contact:' . $contact_id] ?? null;
                 $values['{{customer}}'] = ($contact && $contact['known']) ? (string) $contact['label'] : '';
+            } elseif (($contact_id <= 0) && !empty($viewer['contacts'])) {
+                // A form that makes no contact still has the address it was sent from.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+                $values['{{customer}}'] = ws_events_person_name('', '', get_submitter_email_address($id));
             }
 
             break;
     }
 
     return $values;
+}
+
+/**
+ * What {{customer}} reads: the first of the company, the person's name and
+ * the e-mail address that is filled in, as a customer who stopped ordering
+ * is named (flow_no_order.php). An empty one leaves "Hello ,". Pure.
+ *
+ * @param string|null $company
+ * @param string|null $name
+ * @param string|null $email
+ * @return string
+ */
+function ws_events_person_name($company, $name, $email)
+{
+    foreach (array($company, $name, $email) as $text) {
+        if (trim((string) $text) !== '') {
+            return trim((string) $text);
+        }
+    }
+
+    return '';
 }
 
 /**

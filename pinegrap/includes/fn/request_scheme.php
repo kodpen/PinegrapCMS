@@ -23,8 +23,9 @@
  * server's ANSI code page.
  *
  * Whether the visitor's browser keeps cookies at all is read here as well
- * (pg_request_sent_no_cookies()), with the sentence a request without a
- * session is refused with (pg_session_refusal_message()).
+ * (pg_request_sent_no_cookies()), and whether the server can keep a session
+ * (pg_session_store_failed()), with the sentence a request without a session
+ * is refused with (pg_session_refusal_message(), pg_session_refusal_page()).
  *
  * So is the check of an address a visitor is sent back to
  * (pg_safe_redirect_path()), which the router asks without functions.php.
@@ -528,17 +529,87 @@ function pg_request_sent_no_cookies(array $cookies)
 }
 
 /**
- * The sentence for a request refused because its token does not match the
- * session: that cookies are needed where the browser sent none, since a
- * reload changes nothing there, else that the session has expired. Plain
- * text; validate_token_field() words the same two cases for a whole page.
+ * Whether what is written to the session comes back: a mark is stored, the
+ * session is closed, opened again and read. session_write_close() cannot be
+ * asked, it answers true on a full disk too; a folder that takes no file at
+ * all already fails session_start(). $_SESSION and the state of the session
+ * (open or closed) are the same afterwards.
  *
- * @param array $cookies $_COOKIE
- * @param bool  $sign_in the page asks for a sign-in after the reload
+ * @return bool
+ */
+function pg_session_store_keeps()
+{
+    $memory = isset($_SESSION) ? $_SESSION : array();
+    $open = (session_status() === PHP_SESSION_ACTIVE);
+
+    if (!$open && !@session_start()) {
+        $_SESSION = $memory;
+        return false;
+    }
+
+    $stored = $_SESSION;
+    $mark = uniqid('', true);
+
+    $_SESSION['pg_store_mark'] = $mark;
+    @session_write_close();
+    $_SESSION = array();
+
+    $started = @session_start();
+    $kept = $started && isset($_SESSION['pg_store_mark']) && ($_SESSION['pg_store_mark'] === $mark);
+
+    // The mark leaves the stored session again.
+    $_SESSION = $stored;
+
+    if (!$open && $started) {
+        @session_write_close();
+    }
+
+    $_SESSION = $memory;
+
+    return $kept;
+}
+
+/**
+ * Whether this request has no session because the server cannot keep one (its
+ * folder is full or not writable). Asked only once a request is refused: it
+ * writes the session. false where it cannot be told: an entry point without a
+ * session, the command line, an answer whose headers have left. A failure is
+ * told to the administrator (pg_session_store_report()).
+ *
+ * @return bool
+ */
+function pg_session_store_failed()
+{
+    if (defined('PG_NO_SESSION') || (PHP_SAPI === 'cli') || headers_sent() || pg_session_store_keeps()) {
+        return false;
+    }
+
+    if (function_exists('pg_session_store_report')) {
+        pg_session_store_report();
+    }
+
+    return true;
+}
+
+/**
+ * The sentence for a request refused because its token does not match the
+ * session: that the server could not keep the session, where that is so; that
+ * cookies are needed where the browser sent none, since a reload changes
+ * nothing there; else that the session has expired. The server comes first: a
+ * session that never started may leave the browser without a cookie to send.
+ * Plain text, and nothing of the server in it.
+ *
+ * @param array     $cookies      $_COOKIE
+ * @param bool      $sign_in      the page asks for a sign-in after the reload
+ * @param bool|null $store_failed pg_session_store_failed() when null
  * @return string
  */
-function pg_session_refusal_message(array $cookies, $sign_in = false)
+function pg_session_refusal_message(array $cookies, $sign_in = false, $store_failed = null)
 {
+    if (($store_failed === null) ? pg_session_store_failed() : $store_failed) {
+        return lang('The server could not keep your session, so your request was not accepted. The administrator of this site has to look at it; please let them know.');
+    }
+
     if (pg_request_sent_no_cookies($cookies)) {
         return lang('This needs cookies, and your browser did not send any. Allow cookies for this site and try again. If this page is shown inside another site, open it in its own window.');
     }
@@ -546,6 +617,28 @@ function pg_session_refusal_message(array $cookies, $sign_in = false)
     return $sign_in
         ? lang('Your session has expired. Reload the page and sign in again.')
         : lang('Your session has expired. Reload the page and try again.');
+}
+
+/**
+ * The same refusal as the text of a whole page (output_error()), HTML. Every
+ * case has the way back to the form: the browser still holds what was typed
+ * there, so the page never advises a reload first.
+ *
+ * @param array     $cookies      $_COOKIE
+ * @param bool|null $store_failed pg_session_store_failed() when null
+ * @return string
+ */
+function pg_session_refusal_page(array $cookies, $store_failed = null)
+{
+    if ($store_failed === null) {
+        $store_failed = pg_session_store_failed();
+    }
+
+    if ($store_failed || pg_request_sent_no_cookies($cookies)) {
+        return h(pg_session_refusal_message($cookies, false, $store_failed)) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.';
+    }
+
+    return lang(array('string' => 'Sorry, we could not accept your request because it appears that your session expired or you logged out. We recommend that you {var:1} and try again. If the problem persists then you might need to refresh the page, after you go back. This issue might happen if you logged out in a different browser tab or window, or cleared your browser cookies.', 'vars' => '<a href="javascript:history.go(-1)">' . lang('go back') . '</a>'));
 }
 
 /**

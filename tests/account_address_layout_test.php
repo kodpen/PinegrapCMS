@@ -211,7 +211,8 @@ function test_aal_my_account_template()
 	$r = pg_layout_convert('my account', _test_aal_template('my_account'), array());
 	pg_assert_true($r['ok']);
 	pg_assert_same(array('!empty($google_account_notice)', '$start_page_url', '$business_address_1', '$business_address_2',
-		'$business_state or $business_zip_code', '$business_state', '$business_zip_code', '$business_fax', '$affiliate',
+		'$business_state or $business_zip_code', '$business_state', '$business_zip_code', '$business_fax',
+		"pg_membership_ended(USER_EXPIRATION_DATE, date('Y-m-d'))", '$affiliate',
 		"h(\$order['reorder_url'])", '$incomplete_orders', '$address_book'), _test_aal_pieces($r));
 	pg_assert_same(array('store_credit', 'store_credit_convert'), _test_aal_bound($r['tree'], 'section'));
 	pg_assert_contains('__privacy_request_url', json_encode(_test_aal_bound($r['tree'], 'show_if')));

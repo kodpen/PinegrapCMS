@@ -9,6 +9,8 @@ module: image_editor
 - Why the second read: the restore answer names no canvas (a canvas's document has no base row). Until the 2026-12-21 hunt a restored canvas opened as a flat picture, and its next Save wrote a photo over the canvas file.
 - An animation's version (a row action `animation` wrote) is restored as an animation row again (`pg_file_versions_restore_row()`, pure): source `animation`, the format passed (so an MP4 or WebM is kept without a size), its member's `restored` naming the version; its words read over its scenes (`pg_picture_tr_saved(…, true)`, a PDF none). A `restore` row made the file read, open and translate as a still, and a video wrote no row (#16149's hunt).
 
+- A restore adds a row unless the file already holds that version (`pg_file_versions_restore_adds()`, pure). The newest version restored after the file was changed outside the editor adds one too: before #18482 the outside picture stayed the newest row, so the file opened flat, without its layers.
+
 ## Which kind does the drawer show for it?
 - `pg_file_versions_kind()`, pure: version 1 Original upload; a `restore` row, or an `animation` row whose member has `restored`, Restored from an earlier version; then redacted, else saved.
 

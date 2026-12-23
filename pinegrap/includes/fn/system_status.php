@@ -2287,6 +2287,9 @@ function get_system_status_checks()
         // through every update. Not a hole today; the next update fails
         // there, or worse, half-lands.
         'permissions'     => 12,
+        // Nobody signs in and no form is accepted. Weighed only while it
+        // holds: the check has no row otherwise.
+        'sessions'        => 12,
         'captcha'         => 10,
         'bot_filter'      => 10,
         'indexnow'        => 8,
@@ -2331,6 +2334,7 @@ function get_system_status_checks()
         'PHP Directives'           => $weights['directives'],
         'Web Server Rules'         => $weights['server_rules'],
         'Write Permissions'        => $weights['permissions'],
+        'Session Storage'          => $weights['sessions'],
         'Last Backup'              => $weights['backup'],
         'Software Update'          => $weights['update'],
         'Scheduled Tasks'          => $weights['cron'],
@@ -2408,6 +2412,7 @@ function get_system_status_checks()
         'Web Server Rules'         => 'Server rules',
         'CORS Preflight'           => 'CORS',
         'Write Permissions'        => 'Permissions',
+        'Session Storage'          => 'Sessions',
         // 'Backup' and 'Update' are already translated elsewhere as the verbs
         // on buttons -- "Yedekle", "Güncelle". A tile wants the noun, so these
         // point at keys of their own rather than borrowing a label that reads
@@ -2458,6 +2463,7 @@ function get_system_status_checks()
         'Web Server Rules',
         'CORS Preflight',
         'Write Permissions',
+        'Session Storage',
         'Last Backup',
         'Software Update',
         'Scheduled Tasks',
@@ -3780,6 +3786,29 @@ function get_system_status_checks()
             '',
             array()
         );
+    }
+
+    // 🔑 Session storage
+    //
+    // A refused form found that the server cannot keep a session
+    // (pg_session_store_report()). No row while sessions are kept.
+    $session_failure = pg_session_store_open_failure(time());
+
+    if ($session_failure !== null) {
+        $output .= $makeIcon(
+            'bi-person-lock',
+            'fg-danger',
+            'Session Storage',
+            'The server could not keep the session of a visitor who sent a form, so nobody can sign in or send a form. Check that the folder of the sessions is writable and its disk is not full.',
+            '',
+            '',
+            array(array(
+                'label' => $session_failure['place'],
+                'state' => 'fail',
+                'when'  => get_relative_time(array('timestamp' => $session_failure['timestamp'], 'format' => 'plain_text')),
+            ))
+        );
+        $score -= $weights['sessions'] * pg_system_status_cost_share('fg-danger');
     }
 
     // 🖼 WebP at a picture's own address (includes/image_negotiation.php)

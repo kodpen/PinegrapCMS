@@ -845,7 +845,96 @@ function pg_page_revision_get($page_id, $revision_no)
         'user_username'  => (string) ($row['user_username'] ?? ''),
         'source'         => (string) $row['source'],
         'created_at'     => (int) $row['created_at'],
+        // What the revision needs that is no longer there, for the question
+        // before it is loaded.
+        'gone'           => pg_page_revision_gone($row['page_tree_json']),
     );
+}
+
+/**
+ * What a tree names of the site: its shared components, id => the name they
+ * were placed by, and the files of the site its pictures and videos show
+ * (the src of a node), each once. Pure.
+ *
+ * @param mixed  $tree  decoded as arrays
+ * @param string $base  the site's path (PATH)
+ * @param array  $hosts pg_picture_tr_hosts()
+ * @return array components, files
+ */
+function pg_page_revision_uses($tree, $base, $hosts)
+{
+    $components = array();
+    $files = array();
+    $stack = array($tree);
+
+    while ($stack) {
+        $node = array_pop($stack);
+
+        if (!is_array($node)) {
+            continue;
+        }
+
+        $props = (isset($node['props']) && is_array($node['props'])) ? $node['props'] : array();
+
+        if (($node['type'] ?? '') === 'shared_ref') {
+            $id = is_scalar($props['sharedId'] ?? null) ? (int) $props['sharedId'] : 0;
+            $name = is_scalar($props['sharedName'] ?? null) ? trim((string) $props['sharedName']) : '';
+
+            if ($id > 0) {
+                $components[$id] = ($name !== '') ? $name : '#' . $id;
+            }
+
+            continue;
+        }
+
+        $file = is_string($props['src'] ?? null) ? pg_picture_tr_url_name($props['src'], $base, $hosts, 'any') : '';
+
+        if ($file !== '') {
+            $files[$file] = $file;
+        }
+
+        if (!empty($node['children']) && is_array($node['children'])) {
+            // Backwards, so the stack gives them in reading order.
+            foreach (array_reverse($node['children']) as $child) {
+                $stack[] = $child;
+            }
+        }
+    }
+
+    return array('components' => $components, 'files' => array_values($files));
+}
+
+/**
+ * The shared components and files a revision's tree needs that the site no
+ * longer has, by name: a restore cannot bring them back.
+ *
+ * @param string $tree_json
+ * @return string[]
+ */
+function pg_page_revision_gone($tree_json)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
+    $uses = pg_page_revision_uses(json_decode((string) $tree_json, true), PATH, pg_picture_tr_hosts());
+    $gone = array();
+
+    if ($uses['components']) {
+        $there = array_map('intval', (array) db_values("SELECT id FROM shared_components WHERE id IN (" . implode(',', array_keys($uses['components'])) . ")"));
+        $gone = array_values(array_diff_key($uses['components'], array_flip($there)));
+    }
+
+    if ($uses['files']) {
+        $there = array_map('mb_strtolower', (array) db_values("SELECT name FROM files WHERE name IN ('" . implode("','", array_map('e', $uses['files'])) . "')"));
+
+        foreach ($uses['files'] as $file) {
+            // A file that never had a row but lies in the files folder shows.
+            if (!in_array(mb_strtolower($file), $there, true) && !is_file(FILE_DIRECTORY_PATH . '/' . $file)) {
+                $gone[] = $file;
+            }
+        }
+    }
+
+    return $gone;
 }
 
 /**
