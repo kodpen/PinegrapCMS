@@ -39,8 +39,8 @@ function test_product_builder_back_reads_only_a_whole_kept_state()
 		return;
 	}
 
-	$whole = '{"cards":[{"id":"1","fallback":"","options":["2"]}],"rules":{},"rows":{},"recurring":{}}';
-	$texts = array('', '{', 'null', '5', '{"cards":{}}', '{"cards":[]}', $whole);
+	$whole = '{"cards":[{"id":"1","fallback":"","options":["2"]}],"rules":{},"rows":{},"recurring":{},"pictures":[{"value":"a.jpg"}],"bundle":[]}';
+	$texts = array('', '{', 'null', '5', '{"cards":{}}', '{"cards":[],"rules":{},"rows":{},"recurring":{}}', $whole);
 
 	file_put_contents($file, $match[0] . "\nvar texts = " . json_encode($texts) . ";\n"
 		. 'console.log(JSON.stringify([readKept(undefined)].concat(texts.map(readKept))));');
@@ -65,4 +65,17 @@ function test_product_builder_back_field_is_one_the_browser_gives_back()
 	pg_assert_true(strpos($screen, '<textarea id="pg_pb_kept" hidden></textarea>') !== false, 'the kept state stands in a hidden textarea without a name');
 	pg_assert_true(strpos($script, "\$('#pg_pb_kept').val(JSON.stringify(keptState()))") !== false, 'the submit writes it');
 	pg_assert_true((bool) preg_match("/addEventListener\('pageshow'.*?readKept\(/s", $script), 'pageshow reads it');
+}
+
+// Hidden inputs a script made are not given back either: the pictures chosen
+// and the products added to the bundle go into the same field.
+function test_product_builder_back_keeps_pictures_and_bundle_rows()
+{
+	$script = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js');
+	$bundle = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/product_bundle.js');
+
+	pg_assert_same(1, preg_match("/addEventListener\('pageshow'.*?\n    \}\);/s", $script, $match), 'product_builder.js listens to pageshow');
+	pg_assert_true(strpos($match[0], 'takeKeptPictures(') !== false, 'the pictures come back');
+	pg_assert_true(strpos($match[0], 'pgBundleCard.put(') !== false, 'the bundle rows come back');
+	pg_assert_true(strpos($bundle, 'window.pgBundleCard = {') !== false, 'product_bundle.js gives and takes its rows');
 }

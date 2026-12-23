@@ -4228,8 +4228,9 @@
 
     /* A save the server refuses ends on an error page, and Back loads this
        screen again. The browser gives the text boxes their values, but not
-       the option ticks (autocomplete="off") nor anything drawn here, so the
-       submit writes those into #pg_pb_kept, a hidden textarea the browser
+       the option ticks (autocomplete="off") nor anything drawn by script (the
+       variant rows, the pictures chosen, the products added to the bundle),
+       so the submit writes those into #pg_pb_kept, a hidden textarea the browser
        gives back with the rest. On a screen opened anew the field is empty. */
     function keptState() {
 
@@ -4261,8 +4262,36 @@
             }).get(),
             rules:     priceRuleState,
             rows:      typedValues,
-            recurring: recurring
+            recurring: recurring,
+            pictures:  keptPictures(),
+            bundle:    window.pgBundleCard ? window.pgBundleCard.rows() : []
         };
+    }
+
+    /* The Pictures card's tiles in their order. A tile still uploading has
+       no input yet and is left out. */
+    function keptPictures() {
+
+        return $('#software_image_picker_container').children('.item').has('input[name="selected_images[]"]').map(function () {
+
+            var $item = $(this);
+
+            return {
+                value: tileStoredName($item),
+                src:   $item.find('.pg-pic-img').attr('data-pg-full') || '',
+                small: $item.find('.pg-pic-mark-warn').length > 0,
+                facts: {
+                    id:        $item.attr('data-pg-id'),
+                    folder:    $item.attr('data-pg-folder'),
+                    width:     $item.attr('data-pg-w'),
+                    height:    $item.attr('data-pg-h'),
+                    size:      $item.attr('data-pg-bytes'),
+                    type:      $item.attr('data-pg-type'),
+                    optimized: $item.attr('data-pg-opt'),
+                    edit:      $item.attr('data-pg-edit') === '1'
+                }
+            };
+        }).get();
     }
 
     /* The kept state as the hidden field holds it, null when there is none
@@ -4275,7 +4304,8 @@
             kept = JSON.parse(text || 'null');
         } catch (e) {}
 
-        return (kept && Array.isArray(kept.cards) && kept.rules && kept.rows && kept.recurring) ? kept : null;
+        return (kept && Array.isArray(kept.cards) && kept.rules && kept.rows && kept.recurring
+            && Array.isArray(kept.pictures) && Array.isArray(kept.bundle)) ? kept : null;
     }
 
     /* Before the matrix is drawn again: the cards in their order, the
@@ -4305,6 +4335,30 @@
 
         priceRuleState = kept.rules;
         typedValues    = kept.rows;
+    }
+
+    /* The pictures as they stood: the server draws the saved ones, so one
+       taken off before the save goes again and one chosen since is drawn. */
+    function takeKeptPictures(pictures) {
+
+        var $container = $('#software_image_picker_container');
+        var $drawn = $container.children('.item').detach();
+
+        $.each(pictures, function (i, picture) {
+
+            var $tile = $drawn.filter(function () {
+                return tileStoredName($(this)) === picture.value;
+            }).first();
+
+            $container.append($tile.length ? $tile
+                : window.pgPicsTile(picture.src, 'selected_images[]', picture.value, picture.value, picture.facts));
+
+            if (picture.small) {
+                markSmall(picture.value);
+            }
+        });
+
+        refreshCoverBadge();
     }
 
     /* After it: the recurring boxes, which a render starts from the main
@@ -4591,11 +4645,21 @@
             return this.checked !== this.defaultChecked;
         }).trigger('change');
 
+        var kept = readKept($('#pg_pb_kept').val());
+
+        if (!kept) {
+            return;
+        }
+
+        takeKeptPictures(kept.pictures);
+
+        if (window.pgBundleCard) {
+            window.pgBundleCard.put(kept.bundle);
+        }
+
         /* With the variants switch off no tick may stand behind its closed
            panel (see its change handler above). */
-        var kept = $('#pg_pb_has_variants').is(':checked') ? readKept($('#pg_pb_kept').val()) : null;
-
-        if (kept) {
+        if ($('#pg_pb_has_variants').is(':checked')) {
             takeKept(kept);
             renderMatrix();
             takeKeptRecurring(kept);

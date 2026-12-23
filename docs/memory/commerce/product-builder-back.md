@@ -1,6 +1,6 @@
 ---
 name: product-builder-back
-description: "Create Product after a refused save: Go back (or Back) brings the ticked options, variant rows and price rules again from the hidden textarea #pg_pb_kept (product_builder.js)"
+description: "Create Product after a refused save: Go back (or Back) brings the options, variant rows, pictures and bundle rows again from the hidden textarea #pg_pb_kept (product_builder.js)"
 ---
 
 ## Why does Create Product come back whole after a refused save? (#18787)
@@ -15,7 +15,8 @@ description: "Create Product after a refused save: Go back (or Back) brings the 
 ## What is kept?
 - The order of the attribute cards, the ticked options, each attribute's Default Option, the price rules as typed, and per row the SKU, name, price, stock, pictures, GTIN, barcode, its recurring boxes, and whether it was typed by hand. Edit Product's option ticks come back the same way.
 - An option deleted meanwhile is left out; its rows go with it.
-- Not kept: pictures just chosen in the Pictures card and products just added to the Bundle card (issue #18791).
+- The Pictures card's tiles in their order (`keptPictures()`, `takeKeptPictures()`) and, on Edit Product, the Bundle card's rows (`window.pgBundleCard` in `assets/js/product_bundle.js`), whatever the variants switch says (issue #18791). The server draws the saved ones, so one taken off before the refused save is taken off again.
+- A new card whose rows a script draws goes into `keptState()` too.
 
 ## When is nothing brought back?
 - On a Create Product opened anew, and in Chromium after a reload: the browser gives a field its value back only for the same entry of its history.
