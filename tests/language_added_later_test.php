@@ -83,3 +83,19 @@ function test_language_added_later_served_again_drops_the_answers()
 	pg_assert_true(strpos($source, "if (!empty(\$translation_values['enabled']) && empty(\$translation_row['enabled'])) {") !== false, 'told from the stored row');
 	pg_assert_true(preg_match('/foreach \(\$translation_served_again as \$translation_code\) \{\s+pg_tr_invalidate_pages\(\$translation_code\);/', $source) === 1, 'the answers go');
 }
+
+// The open updates of a language that becomes the source are cancelled: they
+// sent its texts to a paid engine, to be translated into the language the
+// pages are written in.
+function test_language_added_later_new_source_cancels_its_jobs()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/languages.save.php');
+	$at = strpos($source, 'pg_tr_job_cancel($translation_job[\'id\']);');
+
+	pg_assert_true($at !== false, 'the jobs are cancelled');
+
+	$before = substr($source, max(0, (int) $at - 400), 400);
+
+	pg_assert_contains('$translation_effective_source !== $translation_source_before', $before, 'only when the source changed');
+	pg_assert_contains("WHERE language = '\" . e(\$translation_effective_source)", $before, 'only its own');
+}

@@ -156,6 +156,16 @@ if (waf_table_has_column('config', 'translation_prefixes')) {
 
     db("UPDATE config SET " . implode(', ', $translation_sets));
 
+    // A target language that is the source from now on is no language to
+    // translate into: an open update of it would go on sending its texts to
+    // the engine, a paid one included, with nothing on the Translations
+    // screen to stop it.
+    if ($translation_effective_source !== $translation_source_before) {
+        foreach ((array) db_items("SELECT id FROM translation_jobs WHERE language = '" . e($translation_effective_source) . "' AND status IN ('queued', 'sent', 'running')") as $translation_job) {
+            pg_tr_job_cancel($translation_job['id']);
+        }
+    }
+
     // ── the target languages ──
     $translation_policy_changed = false;
     $translation_served_again = array();
