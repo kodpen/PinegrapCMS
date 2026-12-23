@@ -11,7 +11,7 @@ module: cart_ended_notices
 ## What was fixed?
 - Catalog listing: the price filter and "Price: Low to High" read the list price while the cards show the offer's. A bag sold at 47.50 was missing under "at most 50" and stood among those at 95. Both read `pg_catalog_listing_price_sql()`, the feed too.
 - Catalog listing: a category's card gave one discounted product's old price beside the range of all its products. `pg_catalog_group_card_price()` gives one only when every product cost the same before and costs the same now.
-- Offer editor: an offer on a group reaches the products placed in that group itself (`pg_offer_group_products()`). A category of variant sets has none: nothing was discounted while the summary read "off everything in" it. The row now counts the products reached and those in the groups under it (`_pg_offer_group_reach()`).
+- Offer editor: the row of a chosen product group counts the products the offer reaches. What a group reaches: `offer-group-tree.md`.
 - Cart: a price corrected while an offer lowers the line was not told. The list price last seen is kept in the session and compared (`pg_cart_list_prices_look()`), but not across another market, currency, rate or account.
 
 ## What read clean (tried)?
@@ -22,7 +22,6 @@ module: cart_ended_notices
 - The classic cart says that a members' code is valid but its requirements are not met.
 
 ## What was left?
-- Whether an offer on a group reaches the groups under it: #18975.
 - What an offer brought, in Order Reports: #18977.
 - A fixed market price is charged by the cart and printed nowhere before it: #18974.
 - The designed cart says "applied" of a code that gives nothing: #18973.

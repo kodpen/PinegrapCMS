@@ -523,13 +523,13 @@
                 : '') +
             '</div></div>';
     }
-    // An offer on a group reaches the products placed in that group itself.
-    // Said where groups under it hold more; a category of variant sets has
-    // none of its own, and the offer would do nothing.
+    // An offer on a group reaches the products of the group and of every group
+    // under it. The row says how many are on sale; with none the offer would
+    // do nothing.
     function groupReachNote(ids) {
-        return GROUPS.filter(function (g) { return g.below > 0 && ids.indexOf(g.id) >= 0; }).map(function (g) {
-            return '<div class="col-12 small ' + (g.own ? 'fg-secondary' : 'fg-emphasis-warning') + '">' + icon(g.own ? 'bi-info-circle' : 'bi-exclamation-triangle') + ' ' +
-                fmt(esc(L.groupReach), [esc(g.name), g.own, g.below]) + '</div>';
+        return GROUPS.filter(function (g) { return ids.indexOf(g.id) >= 0; }).map(function (g) {
+            return '<div class="col-12 small ' + (g.reach ? 'fg-secondary' : 'fg-emphasis-warning') + '">' + icon(g.reach ? 'bi-info-circle' : 'bi-exclamation-triangle') + ' ' +
+                fmt(esc(L.groupReach), [esc(g.name), g.reach]) + '</div>';
         }).join('');
     }
     function actionGroupPicker(a, i) {

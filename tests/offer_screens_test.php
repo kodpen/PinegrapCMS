@@ -96,30 +96,3 @@ function test_offer_summary_names_every_group_short()
 {
 	pg_assert_true(strpos(_offer_screens_editor_js(), '.map(groupLabel)') === false, 'groupLabel is not handed to map() as it is');
 }
-
-// An offer on a group reaches the products placed in that group itself; a
-// category holding only variant sets has none, and the editor said "everything
-// in" it.
-function test_offer_group_reach_counts_own_products_and_those_below()
-{
-	// 1 Shop > 2 Shirts > 3 a variant set; 4 stands alone.
-	$parents = array(1 => 0, 2 => 1, 3 => 2, 4 => 0);
-	$links = array(
-		array('product_group' => 3, 'product' => 10),
-		array('product_group' => '3', 'product' => '11'),
-		array('product_group' => 2, 'product' => 11),
-		array('product_group' => 2, 'product' => 12),
-		array('product_group' => 4, 'product' => 13),
-		array('product_group' => 9, 'product' => 14),
-	);
-	$reach = _pg_offer_group_reach($parents, $links);
-
-	pg_assert_same(array('own' => 0, 'below' => 3), $reach[1], 'products of every level under it, each once');
-	pg_assert_same(array('own' => 2, 'below' => 1), $reach[2], 'one of its own is not counted below too');
-	pg_assert_same(array('own' => 2, 'below' => 0), $reach[3]);
-	pg_assert_same(array('own' => 1, 'below' => 0), $reach[4]);
-	pg_assert_same(4, count($reach), 'a group that is gone is left out');
-
-	// Two groups that name each other as parent do not loop.
-	pg_assert_same(array('own' => 0, 'below' => 1), _pg_offer_group_reach(array(1 => 2, 2 => 1), array(array('product_group' => 2, 'product' => 5)))[1]);
-}

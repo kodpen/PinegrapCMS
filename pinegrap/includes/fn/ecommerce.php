@@ -6196,29 +6196,115 @@ function update_order_item_taxes($ship_to_addresses = array())
 // registration date, so it is false for a visitor with no account and for
 // accounts made before the software started recording it (user_created = 0) -
 // an offer for new customers must not fall out to everyone.
-// The products of one product group, as a flat list of ids. Read once per
-// group per request: the discount loops ask for the same group on every order
-// item they walk past.
-function pg_offer_group_products($group_id)
+/**
+ * The groups whose products count for an offer on product group $group_id:
+ * the group itself and every group under it, however deep, variant sets
+ * included. A group under it that is in the Recycle Bin gives none of its
+ * products, but a live group below that one still counts. Pure.
+ *
+ * @param array $children parent group id => list of the group ids under it
+ * @param array $binned   the groups in the Recycle Bin, keyed by id
+ * @param int   $group_id
+ * @return int[]
+ */
+function pg_offer_group_tree_ids($children, $binned, $group_id)
 {
-    static $cache = array();
-    $group_id = (int) $group_id;
-    if ($group_id <= 0) {
-        return array();
+    $seen = array();
+    $queue = array((int) $group_id);
+    while ($queue) {
+        $id = array_pop($queue);
+        // A group that is its own ancestor would loop.
+        if (isset($seen[$id])) {
+            continue;
+        }
+        $seen[$id] = true;
+        foreach ($children[$id] ?? array() as $child_id) {
+            $queue[] = (int) $child_id;
+        }
     }
-    if (!isset($cache[$group_id])) {
-        $cache[$group_id] = array_map('intval', (array) db_values(
-            "SELECT DISTINCT product FROM products_groups_xref
+    unset($binned[(int) $group_id]);
+    return array_keys(array_diff_key($seen, $binned));
+}
 
-            WHERE product_group = '" . e($group_id) . "'"));
+/**
+ * The products an offer on each of these product groups reaches
+ * (pg_offer_group_tree_ids()), products in the Recycle Bin left out. The
+ * group tree is read once per request and each group's products once: the
+ * discount loops ask for the same group on every order item they walk past.
+ *
+ * @param array $group_ids
+ * @return array group id => list of product ids
+ */
+function pg_offer_products_by_group($group_ids)
+{
+    static $children = null;
+    static $binned = array();
+    static $cache = array();
+    $wanted = array();
+    foreach ((array) $group_ids as $group_id) {
+        if ((int) $group_id > 0) {
+            $wanted[(int) $group_id] = array();
+        }
     }
-    return $cache[$group_id];
+    $new_ids = array_keys(array_diff_key($wanted, $cache));
+    if ($new_ids) {
+        if ($children === null) {
+            $children = array();
+            foreach ((array) db_items("SELECT id, parent_id, " . (pg_catalog_bin_ready() ? "recycled" : "'0' AS recycled") . " FROM product_groups") as $row) {
+                $children[(int) $row['parent_id']][] = (int) $row['id'];
+                if ((int) $row['recycled'] === 1) {
+                    $binned[(int) $row['id']] = true;
+                }
+            }
+        }
+        $trees = array();
+        $read = array();
+        foreach ($new_ids as $group_id) {
+            $trees[$group_id] = pg_offer_group_tree_ids($children, $binned, $group_id);
+            $read += array_flip($trees[$group_id]);
+        }
+        $placed = array();
+        foreach ((array) db_items(
+            "SELECT products_groups_xref.product_group, products_groups_xref.product
+
+            FROM products_groups_xref
+
+            INNER JOIN products ON products.id = products_groups_xref.product
+
+            WHERE (products_groups_xref.product_group IN (" . implode(',', array_keys($read)) . "))" . pg_catalog_bin_live_sql('products')) as $row) {
+            $placed[(int) $row['product_group']][(int) $row['product']] = true;
+        }
+        foreach ($trees as $group_id => $tree_ids) {
+            $products = array();
+            foreach ($tree_ids as $tree_id) {
+                $products += $placed[$tree_id] ?? array();
+            }
+            $cache[$group_id] = array_keys($products);
+        }
+    }
+    return array_intersect_key($cache, $wanted);
+}
+
+// The products an offer on one product group, or on any of a list of groups,
+// reaches, as a flat list of ids, each once (pg_offer_products_by_group()).
+function pg_offer_group_products($group_ids)
+{
+    $by_group = pg_offer_products_by_group($group_ids);
+    if (count($by_group) === 1) {
+        return reset($by_group);
+    }
+    $products = array();
+    foreach ($by_group as $product_ids) {
+        $products += array_flip($product_ids);
+    }
+    return array_keys($products);
 }
 
 // Does this 'discount product' action apply to this cart item? The action
 // names either one product or a product group; a group behaves as though every
-// product in it had been named by hand, and a product added to the group later
-// is in the campaign without the offer being edited.
+// product in it and in the groups under it had been named by hand, and a
+// product added to one of them later is in the campaign without the offer
+// being edited.
 function pg_offer_action_targets_product($offer_action, $product_id)
 {
     $group_id = isset($offer_action['discount_product_group_id']) ? (int) $offer_action['discount_product_group_id'] : 0;
@@ -6771,9 +6857,9 @@ function pg_offer_customer_conditions_met($offer_id)
 }
 
 // "The cart holds at least N products from these groups." The groups are
-// expanded into their products and handed to the same cart check the
-// offer_rules product list uses, so a group behaves exactly like listing every
-// product in it by hand. The answer depends on the cart, which changes while
+// expanded into their products (pg_offer_group_products()) and handed to the
+// same cart check the offer_rules product list uses, so a group behaves
+// exactly like listing every product in it and under it by hand. The answer depends on the cart, which changes while
 // apply_offers_to_cart() runs, so nothing here is cached.
 // How many finished orders this offer has already discounted, in total and
 // for the shopper in front of us.
@@ -7139,9 +7225,7 @@ function pg_offer_cart_conditions_met($offer_id, $ship_to_id = 0)
         if (!$group_ids) {
             return false;
         }
-        $product_ids = (array) db_values("SELECT DISTINCT product FROM products_groups_xref
-
-            WHERE product_group IN ('" . implode("', '", array_map('e', $group_ids)) . "')");
+        $product_ids = pg_offer_group_products($group_ids);
         if (!$product_ids) {
             return false;
         }
@@ -8660,9 +8744,7 @@ function pg_offer_group_upsell_met($offer_id, $trigger_quantity, $ship_to_id = 0
         if ($needed < 1) {
             continue;
         }
-        $product_ids = (array) db_values("SELECT DISTINCT product FROM products_groups_xref
-
-            WHERE product_group IN ('" . implode("', '", array_map('e', $group_ids)) . "')");
+        $product_ids = pg_offer_group_products($group_ids);
         if (!$product_ids) {
             return false;
         }
