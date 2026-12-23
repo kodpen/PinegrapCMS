@@ -4074,16 +4074,22 @@ function _pg_cf_widget_owns_page_form($cfg)
 }
 
 /**
- * The visible text of a node and everything under it.
+ * The visible text of a node and everything under it, as plain text. A
+ * content node's text is markup, so its tags are taken out and its entities
+ * decoded; a semantic node's is plain text already.
  */
 function _pg_cf_node_text($node)
 {
     $out = array();
-    $walk = function ($n) use (&$walk, &$out) {
+    $words = function ($markup) {
+        return html_entity_decode(strip_tags(preg_replace('/<br\b[^>]*>/i', ' ', $markup)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    };
+    $walk = function ($n) use (&$walk, &$out, $words) {
         if (!is_array($n)) return;
         if (isset($n['props']) && is_array($n['props'])) {
-            if (!empty($n['props']['text']) && is_string($n['props']['text'])) $out[] = $n['props']['text'];
-            elseif (!empty($n['props']['html']) && is_string($n['props']['html'])) $out[] = strip_tags($n['props']['html']);
+            if (!empty($n['props']['text']) && is_string($n['props']['text'])) {
+                $out[] = (isset($n['type']) && $n['type'] === 'content') ? $words($n['props']['text']) : $n['props']['text'];
+            } elseif (!empty($n['props']['html']) && is_string($n['props']['html'])) $out[] = $words($n['props']['html']);
         }
         if (!empty($n['children']) && is_array($n['children'])) foreach ($n['children'] as $c) $walk($c);
     };
