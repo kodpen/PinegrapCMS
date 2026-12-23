@@ -4,8 +4,7 @@
  *
  * Tests for looking a phone number up in the panel (pg_phone_search_digits()
  * in includes/fn/sms.php): the contact list's search box and phone filters
- * and the order list's phone filters find a number however it was typed and
- * however it is stored. No database is used.
+ * find a number however it was typed and however it is stored. No database is used.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
