@@ -83,6 +83,26 @@ function test_company_renamed_seller_of_an_older_document()
 	pg_assert_contains('60', pg_company_history_at($long, 599)['organization_name'], 'the newest are the ones kept');
 }
 
+function test_company_renamed_what_changed()
+{
+	$old = company_renamed_test_identity();
+
+	pg_assert_same(array(), pg_company_renamed_values($old, $old), 'nothing changed');
+	pg_assert_same(array("Old & Sons' Ltd", '1 Old Street'), pg_company_renamed_values($old, company_renamed_test_new()), 'the old name and address line');
+	pg_assert_same(array(), pg_company_renamed_values(array('organization_name' => 'AB') + $old, $old), 'two letters are found in everything');
+}
+
+function test_company_renamed_search()
+{
+	list($where, $values) = pg_company_renamed_where(array('a', 'b'), "Old & Sons'", 'New');
+	pg_assert_same(substr_count($where, '?'), count($values), 'a value for each mark');
+	pg_assert_contains('%Old &amp; Sons&#039;%', implode("\n", $values), 'as HTML writes it');
+
+	list($where, $values) = pg_company_renamed_where(array('a'), 'Acme', 'Acme Group');
+	pg_assert_contains('REPLACE(a, ?', $where, 'a place that already has the longer new name does not count');
+	pg_assert_same(array('Acme Group', '%Acme%'), $values, 'the new name is taken out first');
+}
+
 function test_company_renamed_is_called_where_the_name_is_saved()
 {
 	foreach (array('includes/settings/general.save.php', 'includes/fn/settings_fields.php') as $file) {

@@ -17,6 +17,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_address_move.php');
+
 /**
  * The fields of the Organization card a document's seller is printed from.
  * Pure.
@@ -223,6 +225,184 @@ function pg_company_history_at($json, $time)
 }
 
 /**
+ * The old texts worth looking for after a change: the name, the first address
+ * line and the e-mail address, each only when it changed and is long enough
+ * not to be found in every word. Pure.
+ *
+ * @param array $old
+ * @param array $new
+ * @return string[]
+ */
+function pg_company_renamed_values($old, $new)
+{
+    $values = array();
+
+    foreach (array('organization_name', 'organization_address_1', 'email_address') as $field) {
+        $value = trim((string) $old[$field]);
+
+        if (($value !== trim((string) $new[$field])) && (mb_strlen($value) >= 3)) {
+            $values[] = $value;
+        }
+    }
+
+    return $values;
+}
+
+/**
+ * The condition that finds an old text in a column, as typed, as HTML writes
+ * it and as a design's JSON writes it. When the new text holds the old one
+ * ("Acme" to "Acme Group"), a place already changed does not count. Pure.
+ *
+ * @param string[] $columns
+ * @param string   $old
+ * @param string   $new  '' when there is none
+ * @return array the condition, its values
+ */
+function pg_company_renamed_where($columns, $old, $new)
+{
+    $forms = function ($text) {
+        return array_values(array_unique(array($text, h($text), str_replace("'", '&#39;', htmlspecialchars($text, ENT_COMPAT, 'UTF-8')),
+            htmlspecialchars($text, ENT_COMPAT, 'UTF-8'), substr((string) json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 1, -1))));
+    };
+    $longer = ($new !== '') && (strpos($new, $old) !== false);
+    $parts = array();
+    $values = array();
+
+    foreach ($columns as $column) {
+        $read = $column;
+        $taken = array();
+
+        foreach ($longer ? $forms($new) : array() as $form) {
+            $read = 'REPLACE(' . $read . ', ?, \'\')';
+            $taken[] = $form;
+        }
+
+        foreach ($forms($old) as $form) {
+            $parts[] = '(' . $read . ' LIKE BINARY ?)';
+            $values = array_merge($values, $taken, array('%' . addcslashes($form, '\\%_') . '%'));
+        }
+    }
+
+    return array(implode(' OR ', $parts), $values);
+}
+
+/**
+ * Where people write the company's name and address, and the label each place
+ * has in the panel: Find & Replace's own places as pg_address_move_places()
+ * reads them, then those opened one by one. What is in the Recycle Bin is
+ * left out.
+ *
+ * @return array of array(tables, condition, columns, label, group)
+ */
+function pg_company_renamed_places()
+{
+    $page_live = '1' . pg_pages_bin_sql(pg_recycle_bin_folder_ids(), false);
+    $places = array();
+
+    foreach (pg_address_move_places() as $place) {
+        if ($place[4] === 'replace') {
+            $places[] = $place;
+        }
+    }
+
+    return array_merge($places, array(
+        array('page', $page_live, array('page_tree_json', 'page_title', 'page_meta_description', 'comments_administrator_email_to_email_address'), lang('Pages'), 'open'),
+        array('style', pg_tree_search_design_where(pg_pages_bin_sql(pg_recycle_bin_folder_ids(), false)), array('style_tree_json'), lang('Visual Designs'), 'open'),
+        array('shared_components', '1', array('tree_json'), lang('Shared Components'), 'open'),
+        array('auto_dialogs', '1', array('content'), lang('Auto Dialogs'), 'open'),
+        array('custom_form_pages INNER JOIN page ON custom_form_pages.page_id = page.page_id', $page_live, array('submitter_email_from_email_address', 'submitter_email_subject', 'submitter_email_body',
+            'administrator_email_to_email_address', 'administrator_email_bcc_email_address', 'administrator_email_subject', 'administrator_email_body', 'confirmation_message'), lang('Custom Forms'), 'open'),
+        array('order_preview_pages INNER JOIN page ON order_preview_pages.page_id = page.page_id', $page_live, array('order_receipt_email_subject', 'order_receipt_email_header', 'order_receipt_email_footer'), lang('Order Receipt'), 'open'),
+        array('email_campaign_profiles', '1', array('from_name', 'from_email_address', 'reply_email_address', 'bcc_email_address', 'subject', 'body'), lang('Campaign Profiles'), 'open'),
+        array('email_campaigns', "status <> 'complete'", array('from_name', 'from_email_address', 'reply_email_address', 'bcc_email_address', 'subject', 'body'), lang('Campaigns'), 'open'),
+    ));
+}
+
+/**
+ * The settings that may hold the company's name, address or e-mail address a
+ * second time, with the label of their field.
+ *
+ * @return array config column => label
+ */
+function pg_company_renamed_settings()
+{
+    return array(
+        'title'                            => lang('Web Browser Title'),
+        'meta_description'                 => lang('Web Browser Description'),
+        'custom_jsonld'                    => lang('Site-Wide JSON-LD'),
+        'additional_llms_content'          => lang('Additional llms.txt Content'),
+        'chat_widget_title'                => lang('Bubble label'),
+        'chat_welcome_message'             => lang('Welcome message'),
+        'plain_text_email_campaign_footer' => lang('Plain Text Footer'),
+        'product_feeds'                    => lang('Product Feeds'),
+        'ecommerce_email_address'          => lang('Commerce e-mail address'),
+        'affiliate_email_address'          => lang('Affiliate programme e-mail address'),
+        'registration_email_address'       => lang('Registration e-mail address'),
+        'membership_email_address'         => lang('Membership e-mail address'),
+        'erp_invoice_template'             => lang('Invoice Template'),
+        'erp_waybill_template'             => lang('Delivery Note Template'),
+        'erp_reconciliation_template'      => lang('Reconciliation Letter Template'),
+    );
+}
+
+/**
+ * What still holds an old text.
+ *
+ * @param string $value
+ * @param string $new_value  what took its place
+ * @return array replace, open (label => rows), settings (labels)
+ */
+function pg_company_renamed_left($value, $new_value)
+{
+    $left = array('replace' => array(), 'open' => array(), 'settings' => array());
+
+    foreach (pg_company_renamed_places() as list($tables, $live, $columns, $label, $group)) {
+        list($where, $values) = pg_company_renamed_where($columns, $value, $new_value);
+        $count = pg_address_move_count('SELECT COUNT(*) FROM ' . $tables . ' WHERE (' . $live . ') AND (' . $where . ')', $values);
+
+        if ($count > 0) {
+            $left[$group][$label] = $count;
+        }
+    }
+
+    foreach (pg_company_renamed_settings() as $column => $label) {
+        list($where, $values) = pg_company_renamed_where(array($column), $value, $new_value);
+
+        if (pg_schema_has('config', $column) && (pg_address_move_count('SELECT COUNT(*) FROM config WHERE ' . $where, $values) > 0)) {
+            $left['settings'][] = $label;
+        }
+    }
+
+    return $left;
+}
+
+/**
+ * What the screen says about one old text. Pure but for lang().
+ *
+ * @param string $value
+ * @param array  $left  pg_company_renamed_left()
+ * @return string[]
+ */
+function pg_company_renamed_lines($value, $left)
+{
+    $lines = array();
+
+    if ($left['settings']) {
+        $lines[] = lang(array('string' => 'These settings still say "{var:1}": {var:2}.', 'vars' => array($value, implode(', ', $left['settings']))));
+    }
+
+    if ($left['replace']) {
+        $lines[] = lang(array('string' => '"{var:1}" is still written in: {var:2}. Find & Replace changes it in all of them.', 'vars' => array($value, pg_address_move_list($left['replace']))));
+    }
+
+    if ($left['open']) {
+        $lines[] = lang(array('string' => '"{var:1}" is also written in: {var:2}. Open each and change it.', 'vars' => array($value, pg_address_move_list($left['open']))));
+    }
+
+    return $lines;
+}
+
+/**
  * Follows a change of the company's details, once they are saved: keeps the
  * old ones for the documents issued with them and carries the new ones into
  * what waits to be used.
@@ -257,6 +437,14 @@ function pg_company_renamed($old)
 
     if ($done['feeds']) {
         $said['notices'][] = lang('The product feeds now name the new organization as the seller.');
+    }
+
+    $new_values = array($old['organization_name'] => $new['organization_name'], $old['organization_address_1'] => $new['organization_address_1'], $old['email_address'] => $new['email_address']);
+
+    foreach (pg_company_renamed_values($old, $new) as $value) {
+        foreach (pg_company_renamed_lines($value, pg_company_renamed_left($value, (string) ($new_values[$value] ?? ''))) as $line) {
+            $said['warnings'][] = $line;
+        }
     }
 
     return $said;

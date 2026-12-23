@@ -10927,6 +10927,7 @@
     "These settings arrive with the 2026.4.6 upgrade, which this site has not run yet.": "Bu ayarlar, bu sitenin henüz çalıştırmadığı 2026.4.6 yükseltmesiyle gelir.",
     "These settings become available once the database upgrade has run.": "Bu ayarlar veritabanı yükseltmesi çalıştıktan sonra kullanılabilir.",
     "These settings belong to the page somebody else is editing right now, so they are locked until they move on.": "Bu ayarlar şu anda başkasının düzenlediği sayfaya ait; o kişi başka bir sayfaya geçene kadar kilitli.",
+    "These settings still say \"{var:1}\": {var:2}.": "Şu ayarlarda hâlâ \"{var:1}\" yazıyor: {var:2}.",
     "These shared components go back too; once you publish, on every page that shows them: {var}.": "Şu ortak bileşenler de geri döner; yayınladığınızda, göründükleri her sayfada: {var}.",
     "These shared components place each other in a loop: {var:1}": "Bu ortak bileşenler birbirini döngü hâlinde içeriyor: {var:1}",
     "These shared components place each other in a loop: {var}": "Bu ortak bileşenler birbirini döngü hâlinde içeriyor: {var}",
