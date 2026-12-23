@@ -1165,16 +1165,20 @@ function ws_recurrence_end($viewer, $task, $mode)
  * Who a copy is made as: the person who set the repeat while they are on the
  * team and may write in the task's channel; else the newest copy's first
  * assignee who is and may; with nobody left, nobody (0), and the series stops.
- * It never falls back to an administrator. Pure.
+ * It never falls back to an administrator. A setter who may give work to none
+ * of the copy's people any more (they lead the department no longer) gives way
+ * to the first of them too, or every copy would come with nobody on it. Pure.
  *
  * @param int   $setter_id    the person who set the repeat
  * @param int[] $assignee_ids the newest copy's people, in their order
  * @param int[] $team_ids     the members of the team
  * @param int[]|null $writer_ids who of them may write in the task's channel;
  *                               null for a task with no channel
+ * @param int[]|null $led_ids    the people the setter may give work to beside
+ *                               themselves; null for anybody
  * @return int
  */
-function ws_recurrence_actor_id($setter_id, $assignee_ids, $team_ids, $writer_ids = null)
+function ws_recurrence_actor_id($setter_id, $assignee_ids, $team_ids, $writer_ids = null, $led_ids = null)
 {
     $team = array_map('intval', (array) $team_ids);
 
@@ -1182,20 +1186,22 @@ function ws_recurrence_actor_id($setter_id, $assignee_ids, $team_ids, $writer_id
         $team = array_values(array_intersect($team, array_map('intval', (array) $writer_ids)));
     }
 
-    foreach (array_merge(array($setter_id), (array) $assignee_ids) as $user_id) {
-        if (((int) $user_id > 0) && in_array((int) $user_id, $team, true)) {
-            return (int) $user_id;
-        }
+    $setter = (((int) $setter_id > 0) && in_array((int) $setter_id, $team, true)) ? (int) $setter_id : 0;
+    $people = array_values(array_intersect(array_map('intval', (array) $assignee_ids), $team));
+
+    if (($setter > 0) && (($led_ids === null) || empty($people)
+        || array_intersect($people, array_merge(array($setter), array_map('intval', (array) $led_ids))))) {
+        return $setter;
     }
 
-    return 0;
+    return !empty($people) ? $people[0] : $setter;
 }
 
 /**
  * The account a series acts as when the schedule hands out a copy, with its
  * rights as they are today: the person who set the repeat, or, once they
- * left the team or the task's channel, the newest copy's first assignee who is
- * in both (ws_recurrence_actor_id()). An archived channel is asked as if it
+ * left the team or the task's channel or lead nobody on it any more, the newest
+ * copy's first assignee who is in both (ws_recurrence_actor_id()). An archived channel is asked as if it
  * were open: the copies stay in it.
  *
  * @param array      $series
@@ -1218,7 +1224,9 @@ function ws_recurrence_actor($series, $template = null)
         });
     }
 
-    $user_id = ws_recurrence_actor_id((int) $series['created_by'], $assignees, ws_team_ids(), $writers);
+    $setter = ws_rights_for_id((int) $series['created_by']);
+    $user_id = ws_recurrence_actor_id((int) $series['created_by'], $assignees, ws_team_ids(), $writers,
+        !empty($setter['assign']) ? null : ws_led_people((int) $series['created_by']));
     $row = (($user_id > 0) && function_exists('pg_load_user_row')) ? pg_load_user_row($user_id) : null;
 
     if (!is_array($row) || ((int) ($row['id'] ?? 0) <= 0)) {
@@ -1260,6 +1268,32 @@ function ws_recurrence_copy_parts($template, $labels, $fields, $description, $ch
         'fields' => $same_channel ? (array) $fields : array(),
         'cover'  => ws_task_duplicate_cover((int) ($template['cover_file_id'] ?? 0), $description),
     );
+}
+
+/**
+ * Why a repeat runs in another name than its setter's, as the sentence the
+ * first copy's note says: they left the team, they no longer write in the
+ * task's channel, or they may no longer give work to anybody on it.
+ *
+ * @param array  $series
+ * @param array  $template the newest copy
+ * @param string $name     whose name it runs in now
+ * @return string
+ */
+function ws_recurrence_actor_note($series, $template, $name)
+{
+    $setter_id = (int) $series['created_by'];
+
+    if (!in_array($setter_id, array_map('intval', ws_team_ids()), true)) {
+        return lang(array('string' => 'The person who set this repeat has left the team, so the repeat now runs in the name of {var:1}.', 'vars' => $name));
+    }
+
+    if (((int) $template['channel_id'] > 0)
+        && !ws_can_post_channel(ws_rights_for_id($setter_id), ws_channel_unarchived(ws_channel($template['channel_id'])))) {
+        return lang(array('string' => 'The person who set this repeat no longer writes in its channel, so the repeat now runs in the name of {var:1}.', 'vars' => $name));
+    }
+
+    return lang(array('string' => 'The person who set this repeat may no longer give work to the people on it, so the repeat now runs in the name of {var:1}.', 'vars' => $name));
 }
 
 /**
@@ -1350,7 +1384,8 @@ function ws_recurrence_spawn($series, $date)
         ws_task_reminder_copy($series, $template, $task_id);
     }
 
-    // The person who set the repeat left the team or the channel: the copy's people learn,
+    // The person who set the repeat left the team or the channel, or may no
+    // longer give work to anybody on it: the copy's people learn,
     // on the first copy made in the new name, whose name the repeat now runs
     // in. A later copy made as the same person (the newest copy's creator)
     // says nothing again.
@@ -1360,12 +1395,7 @@ function ws_recurrence_spawn($series, $date)
         $copy_task = ws_task($task_id);
 
         if ($copy_task && function_exists('ws_task_note_add')) {
-            ws_task_note_add($actor, $copy_task, lang(array(
-                'string' => in_array((int) $series['created_by'], array_map('intval', ws_team_ids()), true)
-                    ? 'The person who set this repeat no longer writes in its channel, so the repeat now runs in the name of {var:1}.'
-                    : 'The person who set this repeat has left the team, so the repeat now runs in the name of {var:1}.',
-                'vars'   => ws_person_name((int) $actor['id']),
-            )), 0, false);
+            ws_task_note_add($actor, $copy_task, ws_recurrence_actor_note($series, $template, ws_person_name((int) $actor['id'])), 0, false);
         }
     }
 

@@ -78,3 +78,16 @@ function test_workspace_department_split_own_department()
 	pg_assert_same(0, ws_settings_own_department_pick(array($row(1, 1, 1))), 'nothing else to pass on to');
 	pg_assert_same(0, ws_settings_own_department_pick(array()), 'in no department');
 }
+
+function test_workspace_department_split_repeat_of_a_former_lead()
+{
+	$team = array(1, 4, 9);
+
+	pg_assert_same(4, ws_recurrence_actor_id(1, array(4, 9), $team, null, array()), 'nobody on it may be given work: made as the first of them');
+	pg_assert_same(1, ws_recurrence_actor_id(1, array(4, 9), $team, null, array(9)), 'one of them may: the setter goes on');
+	pg_assert_same(1, ws_recurrence_actor_id(1, array(1, 4), $team, null, array()), 'the setter is on it');
+	pg_assert_same(1, ws_recurrence_actor_id(1, array(), $team, null, array()), 'nobody on it: a department\'s pool stays the setter\'s');
+	pg_assert_same(1, ws_recurrence_actor_id(1, array(7), $team, null, array()), 'nobody of them on the team');
+	pg_assert_same(9, ws_recurrence_actor_id(1, array(4, 9), $team, array(1, 9), array()), 'the first who may write in the channel');
+	pg_assert_same(1, ws_recurrence_actor_id(1, array(4, 9), $team, array(1), array()), 'nobody of them writes in it');
+}
