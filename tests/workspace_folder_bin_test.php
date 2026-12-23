@@ -115,6 +115,8 @@ function test_workspace_folder_bin_gates_ask()
 {
 	$gates = array(
 		array('pg_recycle_hard_delete_item', '/includes/explorer/recycle_bin.php', 'pg_delete_folder_recursive('),
+		array('pg_explorer_handle_recycle_delete', '/includes/explorer/handle_recycle.php', 'UPDATE folder SET'),
+		array('pg_explorer_handle_delete_check', '/includes/explorer/handle_recycle.php', '$page_ids = array();'),
 		array('api_folders_delete', '/includes/api/resources/folders.php', 'DELETE FROM aclfolder'),
 		array('ws_ai_content_check', '/includes/workspace/ai_content_kinds.php', 'ws_ai_content_folder_refusal('),
 		array('ws_change_write_folder', '/includes/workspace/ai_content_kinds.php', 'DELETE FROM aclfolder'));

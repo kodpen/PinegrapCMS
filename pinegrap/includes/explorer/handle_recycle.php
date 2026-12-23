@@ -151,6 +151,13 @@ function pg_explorer_handle_delete_check($type, $request, $user)
         $blockers[] = $live_theme_refusal;
     }
 
+    // Neither is a folder the Workspace keeps files in, or one that holds it.
+    $workspace_refusal = pg_recycle_workspace_refusal($folder_id);
+
+    if ($workspace_refusal !== '') {
+        $blockers[] = $workspace_refusal;
+    }
+
     $page_ids = array();
     foreach ($pages as $page) {
         $page_ids[] = (int) $page['page_id'];
@@ -377,6 +384,14 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
                 if ($live_theme_refusal !== '') {
                     $errors[] = $live_theme_refusal;
                     $live_theme_refused = true;
+                    break;
+                }
+
+                // Nor a folder the Workspace keeps files in.
+                $workspace_refusal = pg_recycle_workspace_refusal($item_id);
+
+                if ($workspace_refusal !== '') {
+                    $errors[] = $workspace_refusal;
                     break;
                 }
 
