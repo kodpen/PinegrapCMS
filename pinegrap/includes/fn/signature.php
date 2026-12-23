@@ -487,6 +487,28 @@ function pg_signature_method_note($record)
     return lang(array('string' => 'Not drawn: signed by typing the name {var:1}', 'vars' => array($name)));
 }
 
+// The same words for a caller that has only the name of the signature's file
+// (a form's ^^field^^ token), '' when the file is no typed signature. The name
+// pg_signature_file_name() gave says which record to read; the record counts
+// only when its file is this one, so a renamed or copied picture says nothing.
+function pg_signature_file_method_note($file_name)
+{
+    if (!preg_match('/^signature_(\d+)_(\d+)_[0-9a-f]{16}/', (string) $file_name, $ids)) {
+        return '';
+    }
+
+    $record = pg_signature_record($ids[1], $ids[2]);
+    $note = $record ? pg_signature_method_note($record) : '';
+
+    if ($note === '') {
+        return '';
+    }
+
+    $stored = db_value("SELECT name FROM files WHERE id = '" . e((int) $record['file_id']) . "' LIMIT 1");
+
+    return ((string) $stored === (string) $file_name) ? $note : '';
+}
+
 // What the visitor is told about a typed name that was refused, '' for one that
 // was not. $problem comes from pg_signature_typed_name_problem().
 function pg_signature_typed_name_message($problem)

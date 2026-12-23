@@ -26,7 +26,7 @@ module: signature
 
 ## Where is it said that the signature was not drawn?
 - `pg_signature_display()` (submitted form screen) and the receipt's first row, "How it was signed", through `pg_signature_method_note()`. A new screen that prints a signature prints this note too. Never write that it equals a wet signature.
-- A `^^field_name^^` token prints the picture alone, without the note.
+- A `^^field_name^^` token prints the note too (#18781).
 
 ## Does a person's own data export say how they signed?
 - Yes. Each row of the export's `signatures` section carries `method` (`drawn` or `typed`) and `typed_name` (the name, empty for a drawing), read with `pg_signature_typed_name()` by `pg_privacy_export_signature_row()`.
