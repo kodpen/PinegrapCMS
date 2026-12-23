@@ -66,5 +66,5 @@ function test_workspace_channel_opening_reads_for_a_non_member()
 {
 	$actions = pg_test_function_source('ws_handle_action');
 
-	pg_assert_same(2, substr_count($actions, 'ws_channel_notices_read('), 'the page and the sync with read');
+	pg_assert_same(3, substr_count($actions, 'ws_channel_notices_read('), 'the page, the sync with read and the page after');
 }
