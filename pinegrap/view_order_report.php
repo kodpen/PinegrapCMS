@@ -970,6 +970,12 @@ if (!$_POST) {
     $grand_count = $grand['count'];
     $grand_total = $grand['total'];
 
+    // The totals keep what was refunded on the report's orders.
+    $grand_refunded = (int) db_value(
+        "SELECT COALESCE(SUM(" . pg_order_base_sql(pg_customer_value_order_refunded_sql('orders', pg_schema_has('orders', 'refunded_amount'))) . "), 0)
+        FROM orders
+        WHERE orders.id IN (SELECT picked.id FROM (SELECT DISTINCT orders.id FROM orders $join_order_items $join_ship_tos $where) AS picked)");
+
     // The gift card, card surcharge and installment charge columns, shown
     // when the report holds such money, so that every row adds up to Total.
     $charge_column_labels = array(
@@ -1245,7 +1251,7 @@ if (!$_POST) {
                     <div class="pg-report-view-chart"></div>
                     <script type="application/json" id="pg_report_view_data">' . (string) json_encode($report_view, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>
                 </section>
-                ' . pg_js_bundle_tags('assets/js/pg_dash.min.js') . pg_js_bundle_tags('assets/js/pg_report_view.min.js') . '
+                ' . pg_order_list_refunded_note_html($grand_total, $grand_refunded) . pg_js_bundle_tags('assets/js/pg_dash.min.js') . pg_js_bundle_tags('assets/js/pg_report_view.min.js') . '
                 <section class="pg-card pg-report-frame" aria-labelledby="pg_report_table_title">
                     <div class="pg-report-frame-head"><h3 class="pg-report-frame-title" id="pg_report_table_title">' . h($output_table_title) . '</h3><span class="pg-report-frame-note">' . $output_table_note . '</span></div>
                     <div class="pg-report-frame-body">';

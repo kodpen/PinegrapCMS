@@ -66,3 +66,29 @@ function test_month_figures_order_report_opens_on_the_asked_range()
 	pg_assert_same('2026-11-22 2026-12-23', _month_figures_report_range($impossible, null), 'no real date: the default');
 	pg_assert_same('2026-09-01 2026-09-30', _month_figures_report_range($impossible, $september), 'no real date: the range kept');
 }
+
+function test_month_figures_refunded_part_of_a_total()
+{
+	pg_assert_same('GREATEST(0, LEAST(CAST(orders.total AS SIGNED), CAST(COALESCE(orders.refunded_amount, 0) AS SIGNED)))', pg_customer_value_order_refunded_sql('orders', true), 'never more than the order');
+	pg_assert_same('0', pg_customer_value_order_refunded_sql('orders', false), 'a store without the column');
+
+	pg_assert_same('', pg_order_list_refunded_note_html(144866, 0), 'nothing refunded, no sentence');
+	$note = pg_order_list_refunded_note_html(144866, 11900);
+	pg_assert_contains(prepare_amount(119), $note, 'what is still in the total');
+	pg_assert_contains(prepare_amount(1329.66), $note, 'what is left without it');
+	pg_assert_contains('<p class="pg-text-meta fg-secondary', $note, 'a line of its own');
+}
+
+// The two screens whose total keeps the refunded money read it over the very
+// orders they add up, in base units.
+function test_month_figures_screens_say_what_the_total_holds()
+{
+	$orders = _month_figures_source('view_orders.php');
+	pg_assert_contains("SUM(\" . pg_order_base_sql(pg_customer_value_order_refunded_sql('orders', pg_schema_has('orders', 'refunded_amount'))) . \")", $orders, 'orders list');
+	pg_assert_contains("SELECT f.id FROM (\$orders_filtered_sql) AS f", $orders, 'over the list\'s own filters');
+	pg_assert_contains('pg_order_list_refunded_note_html($filter_totals_minor, ', $orders, 'printed on the list');
+
+	$report = _month_figures_source('view_order_report.php');
+	pg_assert_contains("SUM(\" . pg_order_base_sql(pg_customer_value_order_refunded_sql('orders', pg_schema_has('orders', 'refunded_amount'))) . \")", $report, 'Order Report');
+	pg_assert_contains('pg_order_list_refunded_note_html($grand_total, ', $report, 'printed on the report');
+}

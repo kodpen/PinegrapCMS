@@ -2817,6 +2817,12 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     </div>';
     };
 
+    // The filtered total keeps what was refunded on its orders.
+    $filter_refunded_minor = (int) db_value(
+        "SELECT COALESCE(SUM(" . pg_order_base_sql(pg_customer_value_order_refunded_sql('orders', pg_schema_has('orders', 'refunded_amount'))) . "), 0)
+        FROM orders
+        WHERE orders.id IN (SELECT f.id FROM ($orders_filtered_sql) AS f)");
+
     // The two filtered figures over the period before, of the same length.
     $previous_figures = db_item("SELECT COUNT(*) AS n, COALESCE(SUM(f.total), 0) AS t FROM ($orders_previous_sql) AS f");
     $change_total = pg_order_list_change_html($filter_totals_minor, (int) ($previous_figures['t'] ?? 0));
@@ -2839,7 +2845,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                         <button type="button" class="pg-button pg-button-quiet pg-button-sm" id="pg_orders_summary_toggle" aria-expanded="false" aria-controls="pg_orders_summary" data-pg-user="' . (defined('USER_ID') ? (int) USER_ID : 0) . '"><i class="bi bi-bar-chart" aria-hidden="true"></i>' . h(lang('Summary')) . '<i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                     </div>
                     <div class="pg-figure-strip-more" id="pg_orders_summary" data-src="view_orders.php?summary=1&amp;list_tab=' . h($list_tab) . '" data-failed="' . h(lang('The summary could not be loaded.')) . '" hidden></div>
-                </section>';
+                </section>
+                ' . pg_order_list_refunded_note_html($filter_totals_minor, $filter_refunded_minor);
 
     // The list named to the assistant: the heading, the period and the
     // toolbar's filters by their labels; the advanced filters' free text
