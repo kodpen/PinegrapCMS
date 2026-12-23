@@ -27,7 +27,7 @@ module: bulk_result, order_bulk
 ## What was left?
 - Whole-list selections (Select all) name no rows, so a row deleted meanwhile is only missing from the number done.
 - A picked row that changed but is still in the view is acted on as it is now.
-- Issues opened from this hunt: the minimum stock list's purchase order address, the File Manager's silence about missing items, the bulk questions without a number, and the users list, silent about picked users who are gone.
+- Issues: the minimum stock list's purchase order address (#18522), the File Manager and the users list silent about rows that are gone (#18523), the bulk questions without a number (#18524).
 - More than 1,000 `ids[]` fields of a printed list (returns, design files, invoices): `max_input_vars`, taken by #18421.
 
 Related: docs/memory/ui/list-table-driver.md, docs/memory/commerce/products-bulk-edit-hunt.md, docs/memory/ui/page-bulk-edit-hunt.md
