@@ -826,16 +826,15 @@ function erp_api_invoice_lines($invoice_ids)
 
 /**
  * The purchase order line's key a stored line carries. A line of the
- * workspace's hours names its task in the same column
- * (ws_task_time_line_key()): that is no order's key, and a draft sent back
- * with it would be refused.
+ * workspace's hours names its task in the same column: that is no order's
+ * key, and a draft sent back with it would be refused.
  *
  * @param string $source_line
  * @return string '' for none
  */
 function erp_api_invoice_line_order_key($source_line)
 {
-    return (preg_match('/^task[0-9]+$/', (string) $source_line) === 1) ? '' : (string) $source_line;
+    return (erp_source_line_task($source_line) > 0) ? '' : (string) $source_line;
 }
 
 function erp_api_invoice_line_present($row)

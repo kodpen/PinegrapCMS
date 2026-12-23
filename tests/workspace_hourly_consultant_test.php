@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_manual.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/purchase_orders.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_time.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/people.php');
@@ -163,19 +165,32 @@ function test_hourly_consultant_card_offers_time_without_a_line()
 	pg_assert_same(ws_task_time_invoice_state(null)['note'], ws_task_time_invoice_state(null, array(6 => 90))['note'], 'a deleted draft frees all of it');
 }
 
-// The mark survives the invoice editor's hidden field and is no purchase
-// order line's key, so the API does not hand it out as one.
+// One column names what a line was made from: a purchase order line's key or
+// the task whose hours it bills. The mark of a task survives the invoice
+// editor's hidden field and is never handed out as an order line's key.
 function test_hourly_consultant_line_mark_is_not_a_purchase_order_key()
 {
 	$key = ws_task_time_line_key(123456789);
 
 	pg_assert_true(strlen($key) <= 16);
-	pg_assert_same(1, preg_match('/^[A-Za-z0-9]+$/', $key));
-	pg_assert_false(ctype_xdigit($key), 'an order\'s own keys are hexadecimal');
+	pg_assert_same($key, erp_source_line_key($key), 'the editor sends it back as it was');
+	pg_assert_same(123456789, erp_source_line_task($key));
+	pg_assert_same('', erp_api_invoice_line_order_key($key));
+
+	foreach (array('', '0', 'ab12cd34', 'task', 'task0', 'task5a', 'xtask5', "task5\n") as $other) {
+		pg_assert_same(0, erp_source_line_task($other), $other);
+	}
+
+	pg_assert_same('ab12cd34', erp_api_invoice_line_order_key('ab12cd34'));
 
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/api_resources.php');
 	pg_assert_same(1, preg_match("/'purchase_order_line' => erp_api_invoice_line_order_key\\(/", $source));
-	pg_assert_same(1, preg_match("/preg_match\\('(.+?)', \\(string\\) \\\$source_line\\)/", $source, $found));
-	pg_assert_same(1, preg_match($found[1], $key));
-	pg_assert_same(0, preg_match($found[1], 'ab12cd34'));
+}
+
+// A key an order gives its line is never read as a task.
+function test_hourly_consultant_purchase_order_keys_are_no_tasks()
+{
+	foreach (erp_purchase_order_line_keys(array_fill(0, 200, array())) as $line) {
+		pg_assert_same(0, erp_source_line_task($line['source_line']), $line['source_line']);
+	}
 }

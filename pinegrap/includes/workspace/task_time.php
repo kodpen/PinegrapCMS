@@ -30,6 +30,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// What an invoice line's source_line names; needed without the ERP's bootstrap.
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/source_line.php');
+
 /** The most minutes one row may hold, as for an estimate. */
 if (!defined('WS_TASK_TIME_MAX')) {
     define('WS_TASK_TIME_MAX', 100000);
@@ -982,12 +985,14 @@ function ws_task_time_line_key($task_id)
  */
 function ws_task_time_lineless($minutes, $keys)
 {
-    if (!preg_grep('/^task[0-9]+$/', $keys)) {
+    $billed = array_filter(array_map('erp_source_line_task', $keys));
+
+    if (empty($billed)) {
         return array();
     }
 
-    return array_filter($minutes, function ($task_id) use ($keys) {
-        return !in_array(ws_task_time_line_key($task_id), $keys, true);
+    return array_filter($minutes, function ($task_id) use ($billed) {
+        return !in_array((int) $task_id, $billed, true);
     }, ARRAY_FILTER_USE_KEY);
 }
 
