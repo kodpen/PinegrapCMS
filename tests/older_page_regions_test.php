@@ -120,3 +120,12 @@ function test_older_page_print_stylesheet()
 	pg_assert_contains('if (!$email', $page, 'not in an e-mail');
 	pg_assert_contains('$stylesheet = pg_design_print_link($pg_theme_links) . $stylesheet;', $page, 'ahead of the theme');
 }
+
+// The two lists of the older Calendar View markup were read as "combo box".
+function test_older_page_calendar_lists_have_names()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
+
+	pg_assert_contains('<select name="calendar_id" class="software_select" aria-label="\' . h(lang(\'Calendar\')) . \'">', $source, 'the calendar list');
+	pg_assert_contains('<select name="view" class="software_select" aria-label="\' . h(lang(\'View\')) . \'">', $source, 'the view list');
+}
