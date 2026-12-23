@@ -550,6 +550,7 @@
 - order-returns-classic-view.md: Returns in the classic My Account order view: listed for the owner whatever the switch, form and moves while it is on, the answer via liveform order_receipt, Bootstrap 3 markup
 - order-returns-customer.md: Customer side of returns in My Account's order view: the switch, __returns / __return_form and flags, order_return.php, messages, mail, bell, the block for older layouts, the hourly limit
 - order-returns-events.md: The order.return.* webhooks (requested, approved, received, refunded): payload, where each is announced and why refunded is not from the move, what is not announced, the Workspace trigger
+- order-returns-full-commission.md: A return's refund that gives back the last of an order's money voids its pending and payable affiliate commissions as a cancellation does (#18838); what counts as the last, what moves nothing [decision: decisions-made-product-15.md, decisions-made-product-314.md]
 - order-returns-hunt.md: Bug hunt of order returns and refunds (2026-12-11): the fault fixed, the issue opened, what read clean
 - order-returns-panel.md: Panel side of returns (PR #808): list and bulk approve, one return's moves, pg_return_staff_move() (audit, log, mail), decision mails, suggested return carrier and code
 - order-returns-refund-amount-box.md: View Return's "Amount to refund" box is a text box (5,00 was sent as 500) and what the server makes of 5,00, 5.00, 1.234,56 and 1.500
