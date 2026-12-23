@@ -15,7 +15,7 @@ description: What the File Manager and Catalog Manager say about a refused Undo 
 
 ## Does a request of this screen renew a stale form token?
 - Yes, every one: `api()` and the backup steps send through `sendPanelRequest()`, which asks `window.pgPanelToken` (`panel-stale-token-callers.md`). Save in the file window after an idle night goes through, and the typed text stays (#18253).
-- `pg_token_ajax()` is not used here: it reads the answer as JSON only, and a listing needs an HTML error page handed on as it came, to draw its "Try again".
+- `pg_token_ajax()` is not used here: it reads the answer as JSON only, while a listing needs an HTML error page handed on as it came, to draw its "Try again".
 
 ## What is said when an upload's answer is lost?
 - `uploadAnswerLost()`: no status, a 5xx, or an answer that is not the endpoint's JSON. A 4xx did not arrive and is told as failed.

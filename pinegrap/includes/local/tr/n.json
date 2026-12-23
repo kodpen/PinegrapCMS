@@ -1453,6 +1453,7 @@
     "No animal is featured yet.": "Henüz öne çıkan hayvan yok.",
     "No animal matches this choice. Choose another habitat or class, or see every animal.": "Bu seçime uyan hayvan yok. Başka bir yaşam alanı ya da sınıf seçin veya tüm hayvanları görün.",
     "No answer": "Cevap yok",
+    "No answer came back for {var:1}. It may have arrived all the same: look in the folder before you send it again.": "{var:1} için yanıt gelmedi. Yine de ulaşmış olabilir: yeniden göndermeden önce klasöre bakın.",
     "No answer came, so the inventory quantity may or may not have changed. Check the inventory of the product before scanning again.": "Yanıt gelmedi; stok miktarı değişmiş de olabilir, değişmemiş de. Yeniden okutmadan önce ürünün stok miktarını kontrol edin.",
     "No answer came. Check the connection, then scan again.": "Yanıt gelmedi. Bağlantıyı denetleyip yeniden okutun.",
     "No answer came. Check the connection; the ticket may already be checked in, so scan it again to see.": "Yanıt gelmedi. Bağlantıyı kontrol edin; bilet girişi yapılmış olabilir, görmek için yeniden okutun.",
