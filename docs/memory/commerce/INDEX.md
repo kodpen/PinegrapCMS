@@ -310,6 +310,7 @@
 - event-tickets.md: Event tickets, start here: QR ticket per place, door check-in, places back on cancel, waiting list; which file holds what, T1 to T15 with PRs, decisions, left out [decision: decisions-made-product-64.md, decisions-made-schema-25.md, decisions-made-schema-29.md, decisions-made-schema-30.md]
 - exchange-rates-update.md: Update Exchange Rates (button and scheduled job) writes one Site Log line with the count, and a success notice only when a rate was written
 - explorer-handlers-hunt.md: The bug hunt of the File Manager's short link and folder settings handlers (2026-12-10, #14815): the two faults fixed, what was read clean, what was left open
+- express-order-code-with-purchase.md: Express Order: an offer or affiliate code typed and sent with the purchase button is taken as an update and the page shown again (#18837); which other pages have the box and what they do with it
 - express-order-field-labels.md: Express order widget's accessible names: labels follow the walker's shipping_<rid>_ renames, fallback aria-labels for the quantity, offer code and custom arrival date boxes (#4799)
 - express-order-hunt.md: Express order widget bug hunt (#15958): pick lists kept on redraw, quantity side effects; what read clean (prices, recipients, totals, escaping, script text) and what was left
 - express-order-method-and-quantities.md: Express order: the surcharged total shown only while the card pays; a quantity changed before Complete Order taken as an update (#12844)
@@ -841,6 +842,7 @@
 - stock-moves-hunt.md: Bug hunt of the stock history, the transfer between two locations and the product screen's last moves (2026-12-18): the five faults fixed, what read clean, what was left
 - stock-pickup-hunt.md: Bug hunt of pickup at a location (2026-12-19, includes/fn/stock_pickup.php and its callers): holds, turned-off places, the list without the column, quick edit rates; what read clean and what was left
 - stock-quantity-column-bound.md: Panel stock writers refuse or skip a count past PG_INVENTORY_QUANTITY_MAX (the INT UNSIGNED top) instead of letting MySQL cut it (#4711)
+- stock-two-places-hunt.md: Bug hunt of goods moved between two warehouses while the shop sells (#18845): cancelled ERP sale, count of one shelf, short pick count, bundle units; what was left [decision: decisions-made-product-19.md]
 - store-credit-checkout.md: Store credit at checkout (PR #6234): open cards applied as applied_gift_cards rows before the totals, the "Use my store credit" box and per-order opt-out, the name on receipts
 - store-credit-mails.md: Store credit mails and expiry (11.0.171): credit_issued and credit_expiring actions, fields, the notice pass without a column, the job closing ended cards
 - store-credit-model.md: Store credit as a gift card bound to a customer (2026.11.0, 11.0.159): gift_cards user_id/kind/reason/issued_by/expires_at, pg_credit_* writer and readers, pick order, points value, void, audit line
@@ -853,6 +855,7 @@
 - storefront-api-missing-fields.md: Public api.php storefront actions (get_cross_sell_items, get_product, get_installment_options) answer malformed fields in JSON, never a warning or a 500; get_product answers enabled products only
 - storefront-pack-decisions.md: Lasting decisions of the storefront pack (reviews, wishlist, back in stock, bundles; 2026-10-19, finished with #2902) and where each part is documented
 - stripe-driver-hunt.md: Bug hunt of the Stripe PaymentIntents driver (2026-12-12): UGX/ISK amounts, Checkout locale of the card update page, classic charge refunds by webhook; what read clean and what was left
+- subscriber-card-expires-hunt.md: Bug hunt of a subscriber whose card expires (2026-12-23, #18846): charged on the day named, a new iyzico card beside the old one, the renewal line's schedule, a paused row's date
 - subscriptions-account.md: The customer's subscriptions in My Account (slice 5a): the my_account "subscriptions" section, pause/resume/cancel at period end/update card, ownership, events, the job ending cancelled rows [decision: decisions-made-product-5.md]
 - subscriptions-affiliate-commission.md: A store-run subscription's recurring affiliate commission is written from each paid renewal order, not by the calendar (#12769); legacy gateway profiles keep the calendar job [decision: here]
 - subscriptions-completion-paths.md: Which order completion makes a store-run subscription (the visitor's return or the payment service's message, under one lock), and what a renewal payment no row waits for does (#11422)

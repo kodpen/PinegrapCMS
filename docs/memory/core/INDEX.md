@@ -391,6 +391,7 @@
 - sealed-values-places.md: Every file that seals or opens a value with the site's encryption key, by sealed form and the table and column it keeps; checked by a test
 - security-helpers-and-secret-storage.md: CSRF helpers; secret config fields (one encrypted blob, never a constant, never shown back, the written exception); session cookie flags and sign-in renewal; the install unlock throttle. [decision: decisions-made-access.md]
 - send-to-url-safety.md: What pg_send_to_url() refuses (control characters, '//' and '/\' starts, non-paths) and why it matches pg_safe_redirect_path() (PR #3563)
+- session-row-kind.md: auth_tokens.kind (11.0.352): which code reads only website sessions (kind web), which reads every row of the person, how each works before the upgrade step, what the customer sign-in step finds
 - session-token-binding.md: How a signed-in session is bound to its auth_tokens row (selector kept in the session), what ends a session server-side, and the rules every sign-in and minting path must follow.
 - sign-in-account-field.md: The account box of the sign-in forms: a text field labelled "Email or username", its attributes, a page's own layout file, Forgot password, the scripts' shared sign_in.js
 - sign-in-one-message.md: The sign-in screens give one message for an unknown name and a wrong password, and an unknown name costs the same password_verify() (pg_login_refused_message(), pg_password_dummy_verify()) [decision: decisions-made-product-13.md, decisions-made-product-39.md]
