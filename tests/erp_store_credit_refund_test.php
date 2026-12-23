@@ -113,3 +113,30 @@ function test_erp_store_credit_refund_cancel_reverses_the_rest()
 	pg_assert_true(strpos($body, "'amount' => (int) \$credit['left']") !== false, 'what is left is reversed');
 	pg_assert_true(strpos($body, "'amount_base' => (int) \$credit['left_base']") !== false, 'with its base value');
 }
+
+// The first plain read of a transaction fixes what the later ones see, so the
+// account is locked before it: a receipt and a refund given as store credit
+// at the same moment each count what the other committed.
+function test_erp_store_credit_refund_locks_before_the_first_plain_read()
+{
+	$account = "erp_lock_rows('erp_accounts'";
+	$places = array(
+		array('/includes/erp/cash.php', 'erp_post_receipt', array('erp_tx_begin()', $account, 'erp_till_outflow_refusal(', 'erp_cash_post(')),
+		array('/includes/erp/settlement.php', 'erp_settlement_allocate', array('erp_tx_begin()', $account, "WHERE doc_type = 'cancel'", 'erp_store_credit_catch_up(')),
+		array('/includes/fn/returns.php', 'pg_return_refund', array('SELECT account_id FROM erp_invoices', 'erp_tx_begin()', $account, 'erp_store_credit_given(')),
+	);
+
+	foreach ($places as $place) {
+		$code = (string) file_get_contents(dirname(__DIR__) . '/pinegrap' . $place[0]);
+		$from = strpos($code, 'function ' . $place[1] . '(');
+		pg_assert_true($from !== false, $place[1]);
+		$body = substr($code, (int) $from, (int) strpos($code, "\n}\n", (int) $from) - (int) $from);
+		$at = 0;
+
+		foreach ($place[2] as $part) {
+			$found = strpos($body, $part, $at);
+			pg_assert_true($found !== false, $place[1] . ': ' . $part);
+			$at = (int) $found;
+		}
+	}
+}

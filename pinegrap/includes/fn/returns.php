@@ -4428,13 +4428,17 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         // and the refund rows: books that refuse them leave no card behind.
         if ($erp_on) {
             $erp_invoice_id = erp_invoice_for_order((int) $return['order_id']);
+            $erp_account_id = ($erp_invoice_id > 0) ? (int) db_value("SELECT account_id FROM erp_invoices WHERE id = '" . $erp_invoice_id . "' LIMIT 1") : 0;
 
-            if (!erp_tx_begin() || (($erp_invoice_id > 0) && !erp_store_credit_given(array(
+            // The account is locked before the transaction's first plain
+            // read, which fixes what the later ones see: a receipt committed
+            // during the wait has to be counted.
+            if (!erp_tx_begin() || (($erp_invoice_id > 0) && (!erp_lock_rows('erp_accounts', array($erp_account_id)) || !erp_store_credit_given(array(
                 'invoice_id' => $erp_invoice_id,
                 'gift_card'  => $split['gift_card'],
                 'payment'    => $split['payment'],
                 'created_by' => (int) $user_id,
-            )))) {
+            ))))) {
                 $erp_error = erp_db_error();
                 erp_tx_rollback();
                 $unmove();

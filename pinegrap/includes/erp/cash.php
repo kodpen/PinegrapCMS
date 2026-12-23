@@ -765,8 +765,12 @@ function erp_post_receipt($data)
 
     // The till, then the invoice, before the account (erp_lock_rows()): a
     // return or a cancel holds the invoice while it waits for the account.
+    // The account comes before the first plain read, which fixes what the
+    // later ones see: a refund given as store credit at the same moment
+    // counts this order's money under the account's lock.
     if (!erp_lock_rows('erp_cash_accounts', array($cash_account_id))
-        || !erp_lock_rows('erp_invoices', array((int) ($data['invoice_id'] ?? 0)))) {
+        || !erp_lock_rows('erp_invoices', array((int) ($data['invoice_id'] ?? 0)))
+        || !erp_lock_rows('erp_accounts', array($account_id))) {
         $error = erp_db_error();
         erp_tx_rollback();
         return $fail(lang('The receipt was not saved.') . ' ' . $error);

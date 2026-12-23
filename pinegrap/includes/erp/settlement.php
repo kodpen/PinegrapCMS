@@ -797,14 +797,27 @@ function erp_store_credit_catch_up($order_id, $invoice_id, $created_by = 0)
         $order_id = (int) db_value("SELECT order_id FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
     }
 
-    if (($order_id <= 0) || !pg_schema_has('order_refunds', 'refund_type')
-        || (int) db_value("SELECT COUNT(*) FROM order_refunds WHERE order_id = '" . $order_id . "' AND refund_type = 'return_credit' LOCK IN SHARE MODE") === 0) {
+    if (($order_id <= 0) || !pg_schema_has('order_refunds', 'refund_type')) {
         return true;
     }
 
     $invoice_id = erp_invoice_for_order($order_id);
 
-    return ($invoice_id <= 0) || erp_store_credit_given(array('invoice_id' => $invoice_id, 'created_by' => (int) $created_by));
+    if ($invoice_id <= 0) {
+        return true;
+    }
+
+    // The account before the refund rows, as the refund takes them: the other
+    // way round each could wait for the other.
+    if (!erp_lock_rows('erp_accounts', array((int) db_value("SELECT account_id FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1")))) {
+        return false;
+    }
+
+    if ((int) db_value("SELECT COUNT(*) FROM order_refunds WHERE order_id = '" . $order_id . "' AND refund_type = 'return_credit' LOCK IN SHARE MODE") === 0) {
+        return true;
+    }
+
+    return erp_store_credit_given(array('invoice_id' => $invoice_id, 'created_by' => (int) $created_by));
 }
 
 /**
@@ -1255,12 +1268,6 @@ function erp_settlement_allocate($data)
     // (erp_receipt_cancel()).
     db_item("SELECT id FROM erp_cash_transactions WHERE id = '" . $till_id . "' LIMIT 1 FOR UPDATE");
 
-    if ((int) db_value("SELECT id FROM erp_cash_transactions
-        WHERE doc_type = 'cancel' AND doc_id = '" . $till_id . "' LIMIT 1") > 0) {
-        erp_tx_rollback();
-        return $fail($is_payment ? lang('That payment has been cancelled.') : lang('That receipt has been cancelled.'));
-    }
-
     // Two allocations at the same moment (two tabs, the receipt screen and
     // the API) would both read the same open figures and together allocate
     // more than the invoice is short of or the receipt holds. After the till
@@ -1272,6 +1279,14 @@ function erp_settlement_allocate($data)
         $error = erp_db_error();
         erp_tx_rollback();
         return $fail($error);
+    }
+
+    // A plain read, so it comes after every lock: the first one fixes what
+    // the later ones see.
+    if ((int) db_value("SELECT id FROM erp_cash_transactions
+        WHERE doc_type = 'cancel' AND doc_id = '" . $till_id . "' LIMIT 1") > 0) {
+        erp_tx_rollback();
+        return $fail($is_payment ? lang('That payment has been cancelled.') : lang('That receipt has been cancelled.'));
     }
 
     $locked_txn = db_item("SELECT id FROM erp_account_transactions WHERE id = '" . $txn_id . "' LIMIT 1 FOR UPDATE");
