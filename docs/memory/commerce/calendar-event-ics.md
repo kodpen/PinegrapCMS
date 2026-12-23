@@ -9,7 +9,7 @@ module: calendar
 - The calendars check is `pg_calendar_event_view_calendar_condition()`, as the page's: an event in no calendar is refused with 403. Before the site calendar hunt (2026-12-15) it gave "Query failed.".
 
 ## How are the text values written?
-- SUMMARY, LOCATION and DESCRIPTION go through `pg_booking_ics_escape()` (backslash, semicolon, comma, line breaks as `\n`) and every line through `pg_booking_ics_fold()` (75 octets, never inside a UTF-8 character); lines end with CRLF. Before, a line break in the short description started a new property (any `ATTACH:`/`URL:` line an editor typed was taken as one) and a comma split the value.
+- SUMMARY, LOCATION and DESCRIPTION go through `pg_ics_text()` and every line through `pg_ics_fold()` (`core/ics-text-pair.md`); lines end with CRLF. Before, a line break in the short description started a new property (any `ATTACH:`/`URL:` line an editor typed was taken as one) and a comma split the value.
 
 ## How are the times written?
 - A timed event: local `Ymd\THis` without a zone (floating), as before; a visitor's calendar shows the site's clock time in its own zone. Not changed on purpose: a UTC DTSTART would move a weekly RRULE by an hour across a DST change.

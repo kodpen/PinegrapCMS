@@ -18,6 +18,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ics_text.php');
+
 /**
  * The name of a duplicated calendar event: the original's with the copy
  * suffix, the original cut so the suffix still fits the column.
@@ -1746,7 +1748,7 @@ function pg_calendar_event_exception_unremove_window(array $event, $recurrence_n
 /**
  * A calendar event as an .ics file (pure), the answer of a calendar event
  * view page to ?icalendar=true. Text values are escaped and long lines
- * folded (pg_booking_ics_escape(), pg_booking_ics_fold()), so a comma, a
+ * folded (pg_ics_text(), pg_ics_fold()), so a comma, a
  * semicolon or a line break in the name, location or short description
  * stays inside its own property. An all-day event is written as dates,
  * its DTEND the day after its last day as RFC 5545 asks; a timed event
@@ -1795,9 +1797,9 @@ function pg_calendar_event_ics($event, $host, $page_name, $rrule, $removed_dates
         $lines[] = 'DTEND:' . date('Ymd\THis', $end);
     }
 
-    $lines[] = 'LOCATION:' . pg_booking_ics_escape(trim((string) $event['location']));
-    $lines[] = 'SUMMARY:' . pg_booking_ics_escape(trim((string) $event['name']));
-    $lines[] = 'DESCRIPTION:' . pg_booking_ics_escape(trim((string) $event['short_description']));
+    $lines[] = 'LOCATION:' . pg_ics_text(trim((string) $event['location']));
+    $lines[] = 'SUMMARY:' . pg_ics_text(trim((string) $event['name']));
+    $lines[] = 'DESCRIPTION:' . pg_ics_text(trim((string) $event['short_description']));
 
     if ($rrule !== '') {
         $lines[] = 'RRULE:' . $rrule;
@@ -1825,7 +1827,7 @@ function pg_calendar_event_ics($event, $host, $page_name, $rrule, $removed_dates
     $lines[] = 'END:VEVENT';
     $lines[] = 'END:VCALENDAR';
 
-    return implode("\r\n", array_map('pg_booking_ics_fold', $lines)) . "\r\n";
+    return implode("\r\n", array_map('pg_ics_fold', $lines)) . "\r\n";
 }
 
 /**
