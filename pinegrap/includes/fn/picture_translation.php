@@ -842,6 +842,9 @@ function pg_picture_tr_prune($deadline)
     // data/temp is set again, one left by rows the prune dropped clears.
     pg_picture_tr_mark_check();
 
+    // The mark of the drawings that wait for a panel page, the same way.
+    pg_picture_drawing_waiting();
+
     return $dropped;
 }
 
