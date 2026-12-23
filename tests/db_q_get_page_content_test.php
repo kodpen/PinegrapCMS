@@ -73,7 +73,7 @@ function test_db_q_get_page_content_value_queries_use_db_q()
 
 	// The cart region's query is in includes/fn/cart_header_late.php.
 	pg_assert_same(1, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cart_header_late.php'), 'db_q('), 'the cart region reads through db_q()');
-	pg_assert_true($db_q >= 23, 'get_page_content.php runs ' . $db_q . ' queries through db_q()');
+	pg_assert_true($db_q >= 22, 'get_page_content.php runs ' . $db_q . ' queries through db_q()');
 }
 
 function test_db_q_get_page_content_like_pattern_binds_as_before()

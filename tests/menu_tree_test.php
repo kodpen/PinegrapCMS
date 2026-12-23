@@ -196,7 +196,7 @@ function test_menu_item_shown()
 }
 
 // The classic menu asks the same question and gives a new window noopener;
-// the current item is the first by id, as the Menu widget marks it.
+// the current item is the first by id it shows, as the Menu widget marks it.
 function test_menu_classic_uses_item_shown()
 {
 	$section = menu_tree_test_function_source('includes/fn/content.php', 'get_menu_content');
@@ -210,7 +210,7 @@ function test_menu_classic_uses_item_shown()
 
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-	pg_assert_contains('WHERE (link_page_id = ?) AND (menu_id = ?) ORDER BY id LIMIT 1', $page, 'the current item is the first by id');
+	pg_assert_contains('pg_menu_shown_current_id(', $page, 'the current item is the first by id the visitor sees');
 }
 
 // The pencil on each item of a classic menu opens Edit Menu Item, which

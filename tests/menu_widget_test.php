@@ -211,3 +211,30 @@ function test_menu_item_to_a_page_off_the_site()
 	pg_assert_same(array('Bags'), array_column($rows[2], '__menu_item_name'), 'the draft and what is under it are left out');
 	pg_assert_false(isset($rows[3]));
 }
+
+// The item of the page shown is one the visitor sees: a hidden item with a
+// lower id, or one under a hidden item, left the whole menu unmarked.
+function test_menu_widget_current_item_is_shown()
+{
+	$item = function ($id, $parent, $page_id, $folder = 1, $security = 0) {
+		return array('id' => $id, 'parent_id' => $parent, 'name' => 'I' . $id, 'link_page_id' => $page_id,
+			'link_page_name' => $page_id ? 'p' . $page_id : '', 'link_page_folder_id' => $folder, 'link_url' => '',
+			'link_target' => 'Same Window', 'security' => $security, 'class' => '');
+	};
+	// 1 (members only) > 2 (page 50); 3 > 4 (page 50); 5 (page 50); 6 sits under an item that is gone.
+	$items = array($item(1, 0, 60, 9, 1), $item(2, 1, 50), $item(3, 0, 0), $item(5, 0, 50), $item(4, 3, 50), $item(6, 99, 70));
+	$visitor = function ($folder) { return (int)$folder !== 9; };
+	$staff = function ($folder) { return true; };
+
+	pg_assert_same(4, pg_menu_shown_current_id($items, 50, $visitor), 'the first by id the visitor sees');
+	pg_assert_same(2, pg_menu_shown_current_id($items, 50, $staff), 'who sees every item gets the first of all');
+	pg_assert_same(0, pg_menu_shown_current_id($items, 70, $visitor), 'an item no level draws is not the current one');
+	pg_assert_same(0, pg_menu_shown_current_id($items, 0, $visitor), 'no page');
+	pg_assert_same(0, pg_menu_shown_current_id(null, 50), 'no menu');
+
+	$rows = pg_sw_list_menu_rows($items, 50, $visitor);
+	pg_assert_same('1', $rows[3][0]['__menu_item_is_current'], 'the widget marks it');
+	pg_assert_same('1', $rows[0][0]['__menu_item_holds_current'], 'and the item above it');
+
+	pg_assert_contains('pg_menu_shown_current_id(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php'), 'the classic menu asks the same');
+}
