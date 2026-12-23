@@ -31,11 +31,13 @@
 - assistant-panel-cards-all-count.md: What "Apply all" under an Assistant answer counts as applied: read from each change's card after the press, never "0 applied.", and the cards it keeps (#17367)
 - assistant-panel-cards-all.md: Under an answer in the Assistant, "Apply all (9)" and "Dismiss all" decide its waiting cards in one request; the line a card decision writes is not drawn in the talk [decision: here]
 - assistant-panel-cards-bulk-mcp.md: A bulk change's and an MCP call's card in a talk with an assistant (panel column, Workspace talk): Apply asked first with the number of records, the slices carried on, the account line
-- assistant-panel-cards.md: Under an answer in the panel's Assistant: the request's work list ("3 steps"), a proposal's card (Apply, Compare, Dismiss, Undo), the link buttons; the writing box's assistant picker
+- assistant-panel-cards-rows.md: "Compare" on a proposal's card that holds a list (variant set, bulk change, a new record's lines): the window "All rows", its 50 row limit, where the rows are kept and who gets them
+- assistant-panel-cards.md: Under an answer in the panel's Assistant: the request's work list ("3 steps"), a proposal's card (Apply, Compare, Dismiss, Undo), the link buttons
 - assistant-panel-context.md: The panel Assistant's Context row, the ring's popover, the More menu, the commands typed with / (assistant_talk_command) and New conversation's mark row with "Previous conversation" folded above it
 - assistant-panel-flow-draft-card.md: A flow draft's card under an answer of the panel's Assistant and the Workspace talk: Open as a flow, Dismiss, the opened line with Open the flow (#17206)
 - assistant-panel-hunt.md: Bug hunt of the panel's Assistant column (2026-12-18): phone width keeps Tab in the column, the about line wraps whole, a new answer is announced as words; what read clean
 - assistant-panel-over-window.md: The Assistant column while Site Settings or another modal panel dialog is open: it moves into the dialog, stays reachable, Escape and focus, Watch my screen, the docked width (#17366)
+- assistant-panel-picker.md: The writing box's assistant picker of the Assistant column: the listbox, its keys, "Last line", how the chosen assistant is kept
 - assistant-panel-screen.md: The top bar's Ask the assistant button and its phone item, and what a panel screen names to the Assistant column: its record or its list or report line
 - assistant-panel-talk.md: The panel Assistant column's states and words, the api.php actions assistant_talk_open/_send/_sync/_stop and assistant_panel_state, what they read, polling, focus and Escape
 - assistant-panel-task-card.md: A task an assistant proposes in a talk (propose_task): its card under the answer, Open the task and Dismiss through the channel's own actions (#17246, #17290)
