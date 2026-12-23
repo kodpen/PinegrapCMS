@@ -120,7 +120,7 @@ function test_one_click_unsubscribe_follows_the_person_to_the_new_address()
 {
 	$moved = array('entity_id' => 3, 'before_json' => '{"email_address":"old_a@example.com"}', 'after_json' => '{"email_address":"new@example.com"}');
 
-	$seen = _email_moved_run('pg_email_unsubscribe_addresses', array('old_a@example.com'), array(0), array(array($moved), array(array('email_address' => 'latest@example.com'))));
+	$seen = _email_moved_run('pg_email_unsubscribe_addresses', array('old_a@example.com'), array(0), array(array($moved), array(array('id' => 3, 'email_address' => 'latest@example.com'))));
 	pg_assert_same(array('latest@example.com'), $seen['answer'], 'where the contact is now');
 	pg_assert_contains("(source = 'site')", $seen['reads'][0], 'only a move the person made');
 	pg_assert_contains("LIKE '%old\\\\_a@example.com%'", $seen['reads'][0], 'the address escaped for LIKE');
@@ -135,7 +135,76 @@ function test_one_click_unsubscribe_follows_the_person_to_the_new_address()
 	$seen = _email_moved_run('pg_email_unsubscribe_addresses', array('old_a@example.com'), array(0), array(), array('audit_log.'));
 	pg_assert_same(array('old_a@example.com'), $seen['answer'], 'no audit table');
 
-	pg_assert_contains('foreach (pg_email_unsubscribe_addresses($one_click_address) as $one_click_target) {', _email_moved_source('email_preferences.php'), 'the one-click handler');
+	pg_assert_contains('pg_email_unsubscribe($one_click_address);', _email_moved_source('email_preferences.php'), 'the one-click handler');
+}
+
+// A moved contact merged into another one is gone: the address the person
+// gave last is looked for instead, and counts only while a contact has it.
+function test_unsubscribe_follows_a_moved_contact_merged_away()
+{
+	$line = function ($before, $after) {
+		return array('entity_id' => 3, 'before_json' => json_encode(array('email_address' => $before)), 'after_json' => json_encode(array('email_address' => $after)));
+	};
+	$first = $line('old@example.com', 'second@example.com');
+	$last = $line('second@example.com', "o'third@example.com");
+
+	$seen = _email_moved_run('pg_email_unsubscribe_addresses', array('old@example.com'), array(0), array(array($first), array(), array($first, $last), array(array('email_address' => "o'third@example.com"))));
+	pg_assert_same(array("o'third@example.com"), $seen['answer'], 'the last address the person gave');
+	pg_assert_contains("(source = 'site')", $seen['reads'][2], 'only the moves the person made');
+	pg_assert_contains("email_address IN ('o\\'third@example.com')", $seen['reads'][3], 'while a contact has it');
+
+	$seen = _email_moved_run('pg_email_unsubscribe_addresses', array('old@example.com'), array(0), array(array($first), array(), array($first), array()));
+	pg_assert_same(array('old@example.com'), $seen['answer'], 'no contact has it');
+}
+
+// The person's refusal is written for the address they have now: every
+// contact of it, and one consent row.
+function test_unsubscribe_writes_the_address_the_person_has_now()
+{
+	$moved = array('entity_id' => 3, 'before_json' => '{"email_address":"old@example.com"}', 'after_json' => '{"email_address":"new@example.com"}');
+	$seen = _email_moved_run('pg_email_unsubscribe', array('old@example.com'), array(0, 3), array(array($moved), array(array('id' => 3, 'email_address' => 'new@example.com'))));
+
+	pg_assert_same(array("UPDATE contacts SET opt_in = '0', timestamp = UNIX_TIMESTAMP() WHERE email_address = 'new@example.com'"), $seen['writes'], 'the write');
+	pg_assert_same(array(array('site', array(4, 9))), $seen['audit'], 'the visitor\'s change');
+	pg_assert_same(array(array(array('email' => 'new@example.com', 'user_id' => 0, 'contact_id' => 3), array('email:marketing' => false), 'unsubscribe')), $seen['consent'], 'the refusal');
+}
+
+// Which links get the unsubscribe card: a right signature over an address no
+// contact has. Every other link keeps the preferences page's own answer.
+function test_link_of_an_address_no_contact_has()
+{
+	$id = base64_encode(str_rot13('old@example.com'));
+
+	pg_assert_same('old@example.com', _email_moved_run('pg_email_link_left', array($id, ' good '), array(0))['answer'], 'nobody has the address');
+	pg_assert_same('', _email_moved_run('pg_email_link_left', array($id, 'good'), array(1))['answer'], 'a contact has it');
+	pg_assert_same('', _email_moved_run('pg_email_link_left', array($id, 'bad'), array(0))['answer'], 'a wrong signature');
+	pg_assert_same('', _email_moved_run('pg_email_link_left', array('', ''), array(0))['answer'], 'no link');
+	pg_assert_same('', _email_moved_run('pg_email_link_left', array(array('x'), array('y')), array(0))['answer'], 'lists');
+}
+
+// The card says the same to a person who moved and for a deleted contact: it
+// is drawn from the link alone, and the answer names no address.
+function test_link_left_card_tells_nothing_about_the_new_address()
+{
+	$ask = _email_moved_run('pg_email_link_left_html', array('old@example.com', 'the-id', 'the-sig', false));
+	pg_assert_same(array(), $ask['reads'] ?? array(), 'nothing is looked up');
+	pg_assert_contains('old@example.com', $ask['answer'], 'the address of the link');
+	pg_assert_contains('name="unsubscribe" value="1"', $ask['answer'], 'the button');
+	pg_assert_contains('name="id" value="the-id"', $ask['answer'], 'the id');
+	pg_assert_contains('name="sig" value="the-sig"', $ask['answer'], 'the signature');
+	pg_assert_contains('name="token"', $ask['answer'], 'the form token');
+	pg_assert_contains('/registration_entrance.php?send_to=', $ask['answer'], 'sign in');
+
+	$done = _email_moved_run('pg_email_link_left_html', array('old@example.com', 'the-id', 'the-sig', true));
+	pg_assert_same(array(), $done['reads'] ?? array(), 'nothing is looked up');
+	pg_assert_false(strpos($done['answer'], '@'), 'no address');
+	pg_assert_false(strpos($done['answer'], '<form'), 'no second button');
+
+	$source = _email_moved_source('email_preferences.php');
+	pg_assert_true(strpos($source, 'validate_token_field();') < strpos($source, "(\$_POST['unsubscribe'] ?? '') === '1'"), 'the token before the button');
+	foreach (array('email_preferences.php', 'get_email_preferences.php') as $file) {
+		pg_assert_false(strpos(_email_moved_source($file), 'A contact for that email address could not be found.'), $file);
+	}
 }
 
 // An account's coming bookings made with its old address take the new one.
