@@ -134,3 +134,16 @@ function test_bulk_price_change_names_the_fixed_market_prices()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_products_bulk.php');
 	pg_assert_contains('pg_products_mass_market_price_text(pg_market_prices_count_products($price_changed_ids))', $source);
 }
+
+// Products, Modify Selected: the notice and the Site Log say by how much, and
+// a warning counts the changed products whose market price stayed.
+function test_bulk_price_change_modify_selected_says_how_much()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_products.php');
+
+	pg_assert_contains('$changes[] = pg_products_mass_price_note($edit_change_price_method, $price_value);', $source, 'the amount');
+	pg_assert_false(strpos($source, "lang('price changed')") !== false, 'no bare "price changed"');
+	pg_assert_contains('$price_changed_ids[] = (int) $product_id;', $source, 'the products whose price moved');
+	pg_assert_contains('pg_products_mass_market_price_text(pg_market_prices_count_products($price_changed_ids))', $source, 'the market prices');
+	pg_assert_contains('$liveform->add_warning(h($market_price_text));', $source, 'said as a warning');
+}

@@ -153,6 +153,21 @@ function pg_product_group_form_row($item, $in_group, $image_cell)
 }
 
 /**
+ * The help under Catalog Name: where the group's page answers and, for a
+ * group that exists, what a new name does to its old address. A renamed
+ * group keeps no old address; a short link named like it can redirect it.
+ *
+ * @param bool $is_new
+ * @return string
+ */
+function pg_product_group_form_address_help($is_new)
+{
+    return '<div class="form-text" id="address_name_hint">' . h(lang('The address of the group\'s page, made from the short description or the name when left blank.')) . ' <code>' . h(URL_SCHEME . HOSTNAME . OUTPUT_PATH . '{' . lang('Catalog Page') . '}/{' . lang('Catalog Name') . '}') . '</code></div>'
+        . ($is_new ? '' : '
+                                            <div class="form-text" id="address_name_change">' . h(lang('A new name breaks the old address of this product group: links to it in search engines, advertisements and sent e-mails give a 404. To keep an old address working, create a short link with that address as its name and a 301 redirect to this product group.')) . '</div>');
+}
+
+/**
  * The form column cards: information (name, short and full description),
  * catalog display, image and SEO. The Enabled switch and the parent group
  * sit in the status column (pg_product_group_form_status_card()).
@@ -291,9 +306,9 @@ function pg_product_group_form_cards($liveform, $values, $form)
                                             <label for="address_name" class="form-label">' . lang('Catalog Name') . '</label>
                                             <div class="input-group ">
                                                 <label class="input-group-text material-icons" aria-hidden="true">public</label>
-                                                <input type="text" name="address_name" id="address_name" aria-describedby="address_name_hint" class="form-control" value="' . h($v['address_name']) . '" />
+                                                <input type="text" name="address_name" id="address_name" aria-describedby="address_name_hint' . ($form['is_new'] ? '' : ' address_name_change') . '" class="form-control" value="' . h($v['address_name']) . '" />
                                             </div>
-                                            <div class="form-text" id="address_name_hint">' . h(lang('The address of the group\'s page, made from the short description or the name when left blank.')) . ' <code>' . h(URL_SCHEME . HOSTNAME . OUTPUT_PATH . '{' . lang('Catalog Name') . '}') . '</code></div>
+                                            ' . pg_product_group_form_address_help($form['is_new']) . '
                                         </div>
                                         <div class="col-12 mt-1 mb-3">
                                             <label for="title" class="form-label">' . lang('Web Browser Title') . '</label>
