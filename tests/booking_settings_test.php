@@ -740,3 +740,15 @@ function test_booking_settings_save_reports_failure()
 	pg_assert_true(strpos($source, '$booking_written') !== false, 'the save counts its failed writes');
 	pg_assert_true(strpos($source, 'pg_booking_settings_lead_beyond_horizon(') !== false, 'the save checks the lead time against the horizon');
 }
+
+// A visitor's hold nobody finished stays in the table: it keeps no member
+// from being removed once it ran out.
+function test_booking_settings_ahead_leaves_out_lapsed_holds()
+{
+	$where = pg_booking_settings_ahead_where('7', 1000);
+
+	pg_assert_contains("bookings.staff_id = '7'", $where);
+	pg_assert_contains("bookings.status IN ('requested', 'confirmed') OR (bookings.status = 'held' AND bookings.hold_until >= '1000')", $where, 'a hold counts while it lasts');
+	pg_assert_contains("bookings.end_at > '1000'", $where);
+	pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/bookings.save.php'), 'cancel or move them') !== false, 'Bookings has no move to send the reader to');
+}

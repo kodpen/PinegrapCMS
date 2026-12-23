@@ -1169,9 +1169,24 @@ function pg_booking_settings_account_state($row)
 }
 
 /**
- * How many bookings of a staff member (booking_staff.id) are still ahead and
- * not cancelled, done or missed: a member with any is not removed, so no
- * booking to come loses its staff member.
+ * The condition of a staff member's bookings (booking_staff.id) still ahead
+ * and not cancelled, done or missed. A visitor's hold counts only while it
+ * lasts: one left behind stays in the table until somebody takes its start.
+ *
+ * @param int $staff_id
+ * @param int $now
+ * @return string
+ */
+function pg_booking_settings_ahead_where($staff_id, $now)
+{
+    return "bookings.staff_id = '" . (int) $staff_id . "'
+            AND (bookings.status IN ('requested', 'confirmed') OR (bookings.status = 'held' AND bookings.hold_until >= '" . (int) $now . "'))
+            AND bookings.end_at > '" . (int) $now . "'";
+}
+
+/**
+ * How many bookings of a staff member are still ahead: a member with any is
+ * not removed, so no booking to come loses its staff member.
  *
  * @param int $staff_id
  * @param int $now
@@ -1179,10 +1194,7 @@ function pg_booking_settings_account_state($row)
  */
 function pg_booking_settings_upcoming_bookings($staff_id, $now)
 {
-    return (int) db_value("SELECT COUNT(*) FROM bookings
-        WHERE staff_id = '" . (int) $staff_id . "'
-            AND status IN ('held', 'requested', 'confirmed')
-            AND end_at > '" . (int) $now . "'");
+    return (int) db_value("SELECT COUNT(*) FROM bookings WHERE " . pg_booking_settings_ahead_where($staff_id, $now));
 }
 
 /**
