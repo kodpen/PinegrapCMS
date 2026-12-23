@@ -695,6 +695,8 @@ function submit_order($type) {
                 $contact_opt_in = pg_consent_contact_opt_in(($liveform->get_field_value('opt_in_displayed') === 'true'), $contact_made_here, $opt_in);
                 $sql_opt_in = ($contact_opt_in !== null) ? ("opt_in = '" . $contact_opt_in . "',") : '';
 
+                $contact_old_email = db_value("SELECT email_address FROM contacts WHERE id = '" . (int) $contact_id . "'");
+
                 $audit_before = pg_audit_fetch('contacts', (int) $contact_id);
                 $query =
                     "UPDATE contacts
@@ -719,6 +721,19 @@ function submit_order($type) {
                         timestamp = UNIX_TIMESTAMP()
                     WHERE id = '" . $contact_id . "'";
                 $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
+
+                // An address that had unsubscribed stays so when the contact takes it
+                // and the box was not drawn; an answer given here stands. The contact's
+                // own 0 is a refusal only for a signed-in buyer: one found through the
+                // order started at 0 because nobody was asked.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+
+                if (($contact_opt_in === null) && pg_email_given($contact_old_email, $liveform->get_field_value('billing_email_address'))) {
+                    pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('billing_email_address'), true, ((int) $user_id > 0));
+                }
+
+                pg_email_move_waiting_mail($contact_old_email, $liveform->get_field_value('billing_email_address'));
+
                 pg_audit_site_record('update', 'contacts', (int) $contact_id, $audit_before);
 
                 // The box's answer goes to the consent log as the contact now
