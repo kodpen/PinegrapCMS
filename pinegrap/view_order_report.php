@@ -528,9 +528,12 @@ if (!$_POST) {
         if ((isset($_SESSION['software']['ecommerce']['view_order_report'][$session_index]['start_month']) == false)
             || !ctype_digit((string) $_SESSION['software']['ecommerce']['view_order_report'][$session_index]['start_year'])) {
             $_SESSION['software']['ecommerce']['view_order_report'][$session_index] = pg_order_report_default_range($report_now);
+        }
 
-        // else if the date has been passed in the query string, then set date in session
-        } elseif (isset($_GET['start_month']) == true) {
+        // A range in the address moves the report to it, on the first opening
+        // in a session as well: the default above is what a range that is no
+        // real date leaves on screen.
+        if (isset($_GET['start_month'])) {
             // The date changer links send zero-padded integers, but the query
             // string can carry anything. The year math and mktime() calls below
             // reject strings on PHP 8, and a value that reached the session would
