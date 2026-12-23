@@ -54,6 +54,21 @@ function test_unanswered_pick_list_offers_an_empty_choice()
 	pg_assert_same($options, pg_submitted_form_empty_choice($options, '', array('type' => 'radio button') + $field), 'a radio group too');
 }
 
+// The form item view page's edit form drew only the options the list has
+// now: the save then stored the first option, or nothing, in place of a
+// choice the visitor had made before the list changed.
+function test_site_edit_form_keeps_a_removed_choice()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_form_item_view.php');
+	$options = (int) strpos($source, 'FROM form_field_options');
+	$list = (int) strpos($source, "case 'pick list':", $options);
+	$between = substr($source, $options, $list - $options);
+
+	pg_assert_contains('pg_submitted_form_keep_stored_options(', $between, 'the stored choice stays as an option');
+	pg_assert_contains('pg_submitted_form_empty_choice(', $between, 'an empty answer stays empty');
+	pg_assert_contains('pg_submitted_form_pick_list_options($options)', $source, 'options of one label are all offered');
+}
+
 // Words typed before the field became a date came out as "//next week", and
 // the record could not be saved again until they were deleted.
 function test_an_answer_older_than_the_field_type_is_kept()

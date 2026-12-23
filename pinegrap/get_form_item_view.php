@@ -223,6 +223,8 @@ function get_form_item_view($properties) {
         
         // if user has access to edit submitted form and chose to edit submitted form, then output form
         if (($edit_access == true) && ((isset($_GET['edit_submitted_form'])) && ($_GET['edit_submitted_form'] == 'true'))) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
+
             // assume that the visitor does not have access to edit office use only fields until we find out otherwise
             // we will use this below is several areas
             $office_use_only_access = FALSE;
@@ -379,7 +381,7 @@ function get_form_item_view($properties) {
                     `rows`, # Backticks for reserved word.
                     cols,
                     multiple,
-                    office_use_only
+                    office_use_only" . (pg_schema_has('form_fields', 'rules') ? ', rules' : '') . "
                 FROM form_fields
                 WHERE
                     (page_id = ?)
@@ -413,7 +415,10 @@ function get_form_item_view($properties) {
                         ($populate_fields == TRUE)
                         && ($field['type'] != 'file upload')
                     ) {
-                        $liveform->assign_field_value($field['id'], prepare_form_data_for_output($submitted_form['field_' . $field['id']], $field['type'], $prepare_for_html = FALSE));
+                        $stored_answer = $submitted_form['field_' . $field['id']] ?? '';
+                        $liveform->assign_field_value($field['id'], pg_submitted_form_unreadable_answer($field['type'], $stored_answer)
+                            ? $stored_answer
+                            : prepare_form_data_for_output($stored_answer, $field['type'], $prepare_for_html = FALSE));
                     }
                     
                     $output_label_column_width = '';
@@ -479,6 +484,14 @@ function get_form_item_view($properties) {
                                 $options[] = $row;
                             }
                         }
+
+                        // A stored choice the list has lost (renamed or taken
+                        // out) stays as an option of its own, and an empty
+                        // answer stays empty, as on Edit Submitted Form: the
+                        // save writes what this form posts.
+                        $stored_value = $liveform->get_field_value($field['id']);
+                        $options = pg_submitted_form_keep_stored_options($options, $stored_value, $field['id'], $field);
+                        $options = pg_submitted_form_empty_choice($options, $stored_value, $field);
                     }
                     
                     switch ($field['type']) {
@@ -538,15 +551,7 @@ function get_form_item_view($properties) {
                                 $multiple = '';
                             }
                             
-                            $pick_list_options = array();
-                            
-                            foreach ($options as $option) {
-                                $pick_list_options[$option['label']] =
-                                    array(
-                                        'value' => $option['value'],
-                                        'default_selected' => $option['default_selected']
-                                    );
-                            }
+                            $pick_list_options = pg_submitted_form_pick_list_options($options);
                             
                             $output_fields .=
                                 '<tr' . $row_class . '>
