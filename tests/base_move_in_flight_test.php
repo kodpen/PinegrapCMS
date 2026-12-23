@@ -220,7 +220,6 @@ function test_base_move_in_flight_market_rate_sealed_against_the_old_base()
 	pg_assert_same('old', pg_base_move_market_sealed($cart, $note, $move, 'USD', 990, false), 'a request of the old base');
 	pg_assert_same('old', pg_base_move_market_sealed($cart, $note, $move, 'EUR', 1005, false), 'a payment\'s answer, before the job reached the cart');
 	pg_assert_same('old', pg_base_move_market_sealed($cart, $note, base_move_in_flight_test_move(array('finished' => 1010)), 'EUR', 2000, null), 'the rate itself says that nobody wrote it since');
-	pg_assert_same('old', pg_base_move_market_sealed($cart, null, $move, 'USD', 990, false), 'no note: the request priced it and the job was not there');
 }
 
 // Sealed again by the job, or sealed against the new base: the rate stays.
@@ -232,7 +231,6 @@ function test_base_move_in_flight_market_rate_sealed_against_the_new_base()
 	pg_assert_same('new', pg_base_move_market_sealed($job, array('base' => 'USD', 'rate' => '1.25000000'), $move, 'EUR', 1005, true), 'the job wrote today\'s rate');
 	pg_assert_same('new', pg_base_move_market_sealed($job, array('base' => 'USD', 'rate' => '1.25000000'), $move, 'USD', 990, true), 'also when the request is of the old base');
 	pg_assert_same('new', pg_base_move_market_sealed($job, array('base' => 'EUR', 'rate' => '1.00000000'), $move, 'EUR', 1005, false), 'a payment begun after the save');
-	pg_assert_same('new', pg_base_move_market_sealed($job, null, $move, 'EUR', 1005, true), 'no note, and the job was there');
 }
 
 // What cannot be told is not guessed.
@@ -242,7 +240,9 @@ function test_base_move_in_flight_market_rate_that_cannot_be_told()
 	$cart = base_move_in_flight_test_market();
 
 	pg_assert_same('unknown', pg_base_move_market_sealed($cart, null, $move, 'EUR', 1005, false), 'no note, a request of the new base');
-	pg_assert_same('unknown', pg_base_move_market_sealed($cart, null, $move, 'USD', 990, null), 'the job may have been there');
+	pg_assert_same('unknown', pg_base_move_market_sealed($cart, null, $move, 'USD', 990, false), 'no note, a request of the old base');
+	pg_assert_same('unknown', pg_base_move_market_sealed($cart, null, $move, 'EUR', 1005, true), 'no note, also when the job was there');
+	pg_assert_same('unknown', pg_base_move_market_sealed($cart, array('base' => 'USD', 'rate' => '1.25'), $move, 'EUR', 1005, false), 'the rate is compared as text');
 	pg_assert_same('unknown', pg_base_move_market_sealed($cart, array('base' => '', 'rate' => '1.25000000'), $move, 'USD', 990, false), 'sealed while the base was saved');
 	pg_assert_same('unknown', pg_base_move_market_sealed($cart, array('base' => 'USD', 'rate' => '1.24000000'), $move, 'EUR', 1005, false), 'another rate than the noted one, not by the job');
 }
@@ -259,6 +259,7 @@ function test_base_move_in_flight_market_rate_not_asked()
 
 	pg_assert_same('', pg_base_move_market_sealed(base_move_in_flight_test_market(array('charged_rate' => '0.00000000')), $note, $move, 'USD', 990, false), 'a rate never known stays 0');
 	pg_assert_same('', pg_base_move_market_sealed(base_move_in_flight_test_market(array('status' => 'complete')), $note, $move, 'USD', 990, false), 'placed');
+	pg_assert_same('', pg_base_move_market_sealed(base_move_in_flight_test_market(array('order_date' => '1011')), null, base_move_in_flight_test_move(array('finished' => 1010)), 'EUR', 2000, null), 'begun after the whole move');
 	pg_assert_same('', pg_base_move_market_sealed(base_move_in_flight_test_market(), $note, null, 'USD', 990, false), 'no move');
 	pg_assert_same('', pg_base_move_market_sealed(base_move_in_flight_test_market(), $note, $move, 'TRY', 1005, false), 'the base is neither');
 	pg_assert_same('', pg_base_move_market_sealed(base_move_in_flight_test_market(), $note, base_move_in_flight_test_move(array('finished' => 1010)), 'USD', 2000, false), 'the base was set back by hand since');
@@ -285,7 +286,6 @@ function test_base_move_in_flight_cart_reached()
 	$through = base_move_in_flight_test_move(array('finished' => 1010));
 	pg_assert_same(true, pg_base_move_cart_reached($through, $cart), 'through');
 	pg_assert_same(null, pg_base_move_cart_reached($through, base_move_in_flight_test_market(array('order_date' => '1005'))), 'begun while the job ran');
-	pg_assert_same(true, pg_base_move_cart_reached($through, base_move_in_flight_test_market(array('order_date' => '1011'))), 'begun after the move');
 }
 
 // What the completion writes: the job's own rule for the rate, and never twice.
@@ -336,7 +336,19 @@ function test_base_move_in_flight_sealed_note()
 	pg_assert_same($sealed, pg_base_move_sealed_note(7, $note, null));
 	pg_assert_same($sealed, pg_base_move_sealed_note(7, array('order_id' => 8, 'base' => 'EUR', 'rate' => '1') , $kept), 'the session holds another cart');
 	pg_assert_same(null, pg_base_move_sealed_note(7, null, $json), 'a payment begun before the note');
-	pg_assert_same(null, pg_base_move_sealed_note(7, null, null));
+	pg_assert_same(null, pg_base_move_sealed_note(7, null, null), 'no column, or erased');
+
+	foreach (array('{"sealed":', '[]', '{"sealed":"USD"}', '{"sealed":{"base":"USD"}}', '{"sealed":{"base":"USD","rate":1.25}}', '{"sealed":{"base":null,"rate":null}}') as $broken) {
+		pg_assert_same(null, pg_base_move_sealed_note(7, null, $broken), $broken);
+	}
+
+	// The proof of acceptance the documents are stored with never has it.
+	pg_assert_same(array('types', 'ip', 'user_agent', 'at', 'language', 'shown'), array_keys(pg_order_legal_acceptance_read($kept, '', 900, array('tr'))));
+
+	pg_assert_same($json, pg_base_move_sealed_strip($kept), 'the data export prints the acceptance as it was given');
+	pg_assert_same($json, pg_base_move_sealed_strip($json));
+	pg_assert_same(null, pg_base_move_sealed_strip(null));
+	pg_assert_contains('pg_base_move_sealed_strip($row[\'legal_acceptance\'])', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php'));
 }
 
 // A market's order in the new base: its commission and its visit read the new rate in both kinds of request.
@@ -356,12 +368,13 @@ function test_base_move_in_flight_cart_stale()
 {
 	$move = base_move_in_flight_test_move();
 	$through = base_move_in_flight_test_move(array('finished' => 1010));
-	$old = array('order_id' => 7, 'base' => 'USD');
-	$new = array('order_id' => 7, 'base' => 'EUR');
+	$old = array('order_id' => 7, 'base' => 'USD', 'move' => 0);
+	$new = array('order_id' => 7, 'base' => 'EUR', 'move' => 1000);
 
 	pg_assert_same(true, pg_base_move_cart_stale($old, 7, 900, $move, 'EUR'));
 	pg_assert_same(true, pg_base_move_cart_stale($old, 7, 900, $through, 'EUR'), 'a preview left open until after the move');
 	pg_assert_same(false, pg_base_move_cart_stale($new, 7, 900, $move, 'EUR'), 'priced again since');
+	pg_assert_same(true, pg_base_move_cart_stale(array('move' => 500) + $new, 7, 900, $move, 'EUR'), 'the base went and came back');
 	pg_assert_same(false, pg_base_move_cart_stale($old, 7, 900, $move, 'USD'), 'a request of the old base');
 	pg_assert_same(false, pg_base_move_cart_stale($old, 7, 900, null, 'EUR'), 'no move');
 	pg_assert_same(true, pg_base_move_cart_stale(null, 7, 900, $through, 'EUR'), 'no note: an older cart');

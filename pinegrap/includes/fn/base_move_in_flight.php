@@ -196,6 +196,26 @@ function pg_base_move_sealed_json($json, $note, $order_id)
 }
 
 /**
+ * orders.legal_acceptance without the seal's note, for a copy that leaves the
+ * store. As it is when it has none. Pure.
+ *
+ * @param string|null $json
+ * @return string|null
+ */
+function pg_base_move_sealed_strip($json)
+{
+    $data = is_string($json) ? json_decode($json, true) : null;
+
+    if (!is_array($data) || !array_key_exists('sealed', $data)) {
+        return $json;
+    }
+
+    unset($data['sealed']);
+
+    return (string) json_encode($data);
+}
+
+/**
  * The seal's note of an order: the session's of its visitor, else the one the
  * order keeps, null when there is none. Pure.
  *
@@ -234,11 +254,6 @@ function pg_base_move_cart_reached(array $move, array $order)
     $place = $move['places']['orders'] ?? array();
 
     if (!isset($place['before'], $place['top'])) {
-        if (!pg_base_move_is_open($move) && ($started > (int) $move['finished'])) {
-            // Begun after the whole move: the new base priced it.
-            return true;
-        }
-
         return ($started < (int) $move['at']) ? true : null;
     }
 
@@ -272,7 +287,8 @@ function pg_base_move_cart_reached(array $move, array $order)
 /**
  * Against which base the rate of an incomplete order in a third currency was
  * sealed: 'old', 'new', 'unknown', or '' for an order or a request the move
- * says nothing of. Never a guess: a rate is multiplied for 'old' alone. Pure.
+ * says nothing of. Never a guess: a rate is multiplied for 'old' alone, and an
+ * order without a note is 'unknown'. Pure.
  *
  * @param array      $order    id, status, order_date, charged_currency,
  *                             charged_rate
@@ -299,6 +315,11 @@ function pg_base_move_market_sealed(array $order, $sealed, $move, $base, $began,
         return '';
     }
 
+    // Begun after the whole move: not one of those around it.
+    if (!pg_base_move_is_open($move) && ((int) $order['order_date'] > (int) $move['finished'])) {
+        return '';
+    }
+
     if (is_array($sealed)) {
         if ($sealed['base'] === $move['new']) {
             return 'new';
@@ -308,7 +329,8 @@ function pg_base_move_market_sealed(array $order, $sealed, $move, $base, $began,
             return 'unknown';
         }
 
-        if (pg_store_currency_rate_storable($sealed['rate']) === pg_store_currency_rate_storable($order['charged_rate'])) {
+        // Both as the column writes them: compared as text, never as numbers.
+        if ($sealed['rate'] === (string) $order['charged_rate']) {
             return 'old';
         }
 
@@ -316,11 +338,7 @@ function pg_base_move_market_sealed(array $order, $sealed, $move, $base, $began,
         return ($reached === true) ? 'new' : 'unknown';
     }
 
-    if ($reached === true) {
-        return 'new';
-    }
-
-    return ($old_request && ($reached === false)) ? 'old' : 'unknown';
+    return 'unknown';
 }
 
 /**
@@ -556,10 +574,13 @@ function pg_base_move_market_cart_rate($order_id, $rate)
 
 /**
  * Whether a cart's figures were written in another base than the shop has
- * now. The note is the visitor's session's; without one the cart's start
- * tells it only when it is later than the whole move. Pure.
+ * now. The note is the visitor's session's: the base, and the moment of the
+ * move's record then, so a base that went and came back is seen too. Without
+ * a note the cart's start tells it only when it is later than the whole move.
+ * Pure.
  *
- * @param array|null $note     order_id, base ($_SESSION['ecommerce']['cart_base'])
+ * @param array|null $note     order_id, base, move
+ *                             ($_SESSION['ecommerce']['cart_base'])
  * @param int        $order_id
  * @param int        $started  orders.order_date of the cart
  * @param array|null $move     pg_base_move_decode()
@@ -575,7 +596,7 @@ function pg_base_move_cart_stale($note, $order_id, $started, $move, $base)
     }
 
     if (is_array($note) && ((int) ($note['order_id'] ?? 0) === (int) $order_id)) {
-        return (string) ($note['base'] ?? '') !== $base;
+        return ((string) ($note['base'] ?? '') !== $base) || ((int) ($note['move'] ?? 0) !== (int) $move['at']);
     }
 
     return pg_base_move_is_open($move) || ((int) $started <= (int) $move['finished']);
@@ -586,49 +607,48 @@ function pg_base_move_cart_stale($note, $order_id, $started, $move, $base)
  * base as a whole.
  *
  * @param int  $order_id
+ * @param int  $at       the moment of the move's record read before the cart
+ *                       was priced, 0 for a shop that never moved
  * @param bool $confirm  it was priced again because the base changed: the
  *                       next submit shows the new amounts first
  * @return void
  */
-function pg_base_move_cart_note($order_id, $confirm = false)
+function pg_base_move_cart_note($order_id, $at, $confirm = false)
 {
     $_SESSION['ecommerce']['cart_base'] = array(
         'order_id' => (int) $order_id,
         'base' => pg_order_currency_code(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''),
+        'move' => (int) $at,
         'confirm' => (bool) $confirm,
     );
 }
 
 /**
  * Whether the session's cart has to be priced again, as the shop has moved to
- * another base since its figures were written. No query once the cart is
- * noted in today's base.
+ * another base since its figures were written. One small read of the move's
+ * record.
  *
  * @param int $order_id
- * @return bool
+ * @return int|null  the moment of that move, null for a cart that stays
  */
 function pg_base_move_cart_behind($order_id)
 {
     $note = $_SESSION['ecommerce']['cart_base'] ?? null;
     $noted = is_array($note) && ((int) ($note['order_id'] ?? 0) === (int) $order_id);
     $base = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
-
-    if ($noted && ((string) $note['base'] === pg_order_currency_code($base))) {
-        return false;
-    }
-
     $move = pg_base_move_now();
+    $at = ($move === null) ? 0 : (int) $move['at'];
     $started = (($move === null) || $noted) ? 0 : (int) db_value("SELECT order_date FROM orders WHERE id = '" . (int) $order_id . "'");
 
     if (pg_base_move_cart_stale($note, $order_id, $started, $move, $base)) {
-        return true;
+        return $at;
     }
 
     if (!$noted) {
-        pg_base_move_cart_note($order_id);
+        pg_base_move_cart_note($order_id, $at);
     }
 
-    return false;
+    return null;
 }
 
 /**

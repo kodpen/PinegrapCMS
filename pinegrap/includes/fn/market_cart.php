@@ -462,7 +462,8 @@ function pg_market_cart_sync()
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
 
-    $behind = pg_base_move_cart_behind($order_id);
+    $moved_at = pg_base_move_cart_behind($order_id);
+    $behind = ($moved_at !== null);
     $changed = pg_market_cart_point($order_id);
 
     if ($behind && !$changed) {
@@ -477,7 +478,7 @@ function pg_market_cart_sync()
     pg_market_cart_rework($order_id);
 
     if ($behind) {
-        pg_base_move_cart_note($order_id, true);
+        pg_base_move_cart_note($order_id, $moved_at, true);
     }
 
     return $changed;
