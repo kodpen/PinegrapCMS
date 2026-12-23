@@ -109,6 +109,8 @@ function pg_referral_account_rows($code)
         return array();
     }
 
+    pg_base_move_settle('commissions');
+
     return (array) db_items(
         "SELECT c.id, c.status, c.amount, c.created_timestamp, o.billing_first_name, o.billing_last_name
         FROM commissions AS c
@@ -208,6 +210,8 @@ function pg_referral_account_totals($code)
     if (((string) $code === '') || !pg_referral_ready()) {
         return null;
     }
+
+    pg_base_move_settle('commissions');
 
     $groups = db_items(
         "SELECT status, COUNT(*) AS `rows`, COALESCE(SUM(amount), 0) AS amount
