@@ -122,6 +122,6 @@ function test_waf_subresource_get_file_redirects_through_the_helper()
 	pg_assert_contains("\$_SERVER['HTTP_SEC_FETCH_DEST']", $body);
 	pg_assert_contains("\$_SERVER['HTTP_ACCEPT']", $body);
 	pg_assert_contains('403', $body);
-	pg_assert_contains("'send_to=' . urlencode(get_request_uri())", $body);
+	pg_assert_contains('$here = pg_url_without_send_to(get_request_uri());', $body);
 	pg_assert_true(strpos($body, 'output_error(') < strpos($body, "header('Location: '"), 'the refusal comes before the redirect');
 }

@@ -701,10 +701,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
                 $usage_gallery_by_id[(int) $usage_row['page_id']] = $usage_row;
             }
 
-            $usage_gallery_pages = array_values($usage_gallery_by_id);
-            usort($usage_gallery_pages, function ($a, $b) {
-                return strcmp((string) $a['page_name'], (string) $b['page_name']);
-            });
+            $usage_gallery_pages = pg_geo_sort_by_label($usage_gallery_by_id, 'page_name');
 
             if (count($usage_gallery_pages) > $usage_cap) {
                 $usage_truncated = true;

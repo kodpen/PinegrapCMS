@@ -128,7 +128,9 @@ foreach ($all_rows as $row) {
     );
 }
 
-asort($suppliers, SORT_NATURAL | SORT_FLAG_CASE);
+uasort($suppliers, function ($a, $b) {
+    return pg_geo_label_compare($a, $b, true);
+});
 
 $list = pg_list_table_printed(array(
     'list' => 'erp_stock_plan',

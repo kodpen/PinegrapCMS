@@ -5357,7 +5357,7 @@ function _pg_member_render_signed_in(&$tree, $form, $form_name, $send_to, $page_
     $software   = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : '');
     // The token lets logout.php sign the member out at once instead of asking
     // for confirmation first; pg_lang keeps a page in another language in it.
-    $logout_url = pg_tr_script_url($software . '/logout.php?send_to=' . urlencode($page_url) . '&token=' . urlencode($_SESSION['software']['token'] ?? ''));
+    $logout_url = pg_tr_script_url($software . '/logout.php?send_to=' . urlencode(pg_url_without_send_to($page_url)) . '&token=' . urlencode($_SESSION['software']['token'] ?? ''));
 
     $notice = h(lang('You are already signed in.'));
     if ($send_to !== '') {
@@ -5595,7 +5595,7 @@ function _render_system_widget_login_form($tree_json, $widget_id, $cfg = array()
             $legacy = function_exists('get_page_type_url') ? get_page_type_url('forgot password') : false;
             $forgot_url = ($legacy !== false && $legacy !== '') ? (string)$legacy : $software . '/forgot_password.php';
         }
-        $forgot_url .= (strpos($forgot_url, '?') === false ? '?' : '&') . 'send_to=' . urlencode($page_url);
+        $forgot_url = pg_url_with_send_to($forgot_url, pg_visitor_return_url());
     }
 
     // Registration: a page carrying the registration widget when chosen;
@@ -5606,6 +5606,7 @@ function _render_system_widget_login_form($tree_json, $widget_id, $cfg = array()
         $legacy = get_page_type_url('registration entrance');
         if ($legacy !== false && $legacy !== '') $register_url = (string)$legacy;
     }
+    $register_url = pg_url_with_send_to($register_url, pg_visitor_return_url());
 
     // A converted classic layout shows its remember box (whose label holds
     // words of its own) and its forgot-password link under these flags.
@@ -5701,6 +5702,7 @@ function _render_system_widget_forgot_password($tree_json, $widget_id, $cfg = ar
         $legacy = get_page_type_url('login');
         if ($legacy !== false && $legacy !== '') $back_url = (string)$legacy;
     }
+    $back_url = pg_url_with_send_to($back_url, pg_visitor_return_url());
     if ($back_url === '') $back_url = $send_to;
 
     if ($screen === 'confirm') {
@@ -8593,6 +8595,7 @@ function _render_system_widget_registration($tree_json, $widget_id, $cfg = array
         if ($legacy !== false && $legacy !== '') $login_url = (string)$legacy;
     }
     if ($login_url === '') $login_url = $software . '/';
+    $login_url = pg_url_with_send_to($login_url, pg_visitor_return_url());
 
     $lf = new liveform('register');
     // The Preview's case "Error": as after a submission with a required
@@ -10231,6 +10234,7 @@ function _render_system_widget_membership($tree_json, $widget_id, $cfg = array()
         if ($legacy !== false && $legacy !== '') $login_url = (string)$legacy;
     }
     if ($login_url === '') $login_url = $software . '/';
+    $login_url = pg_url_with_send_to($login_url, pg_visitor_return_url());
 
     $lf = new liveform('membership_entrance');
 

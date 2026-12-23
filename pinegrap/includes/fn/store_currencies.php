@@ -85,13 +85,20 @@ function pg_store_currency_rate_shown_decimals($rate)
  *                           base), base (0/1), checked by the caller
  * @param int   $user_id
  * @param array $kept        update only: columns not written
- * @return int the currency's id, 0 when a query failed
+ * @return int the currency's id, 0 when a query failed or a move to another
+ *             base currency is under way (pg_base_move_save_refusal())
  */
 function pg_store_currency_save($currency_id, $values, $user_id, $kept = array())
 {
     $currency_id = (int) $currency_id;
     $base = ((int) $values['base'] === 1) ? 1 : 0;
     $kept = ($currency_id > 0) ? (array) $kept : array();
+
+    // Asked by the callers first, for the message; again here, as the move
+    // may have been opened since.
+    if (pg_base_move_save_refusal($currency_id, $values, $kept) !== '') {
+        return 0;
+    }
 
     // The rates before the write: a currency made the base rebases them
     // from its old rate.

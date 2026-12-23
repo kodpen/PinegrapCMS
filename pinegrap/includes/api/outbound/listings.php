@@ -811,15 +811,11 @@ function mp_listing_variant_clash($definitions, $items) {
 // "Red", and that is what the marketplace matches on anyway.
 function mp_listing_variant_value($definition, $own) {
 
-	$wanted = mb_strtolower(trim((string)$definition['name']));
+	$named = mp_match_text_pick(array_column((array)$own, 'name'), $definition['name']);
 
-	foreach ($own as $option) {
+	if ($named !== null) {
 
-		if (mb_strtolower(trim($option['name'])) === $wanted) {
-
-			return mp_listing_value($definition, $option['value']);
-
-		}
+		return mp_listing_value($definition, array_values((array)$own)[$named]['value']);
 
 	}
 
@@ -827,13 +823,11 @@ function mp_listing_variant_value($definition, $own) {
 	// has a value the category knows, that is the one.
 	foreach ($own as $option) {
 
-		foreach ((array)$definition['values'] as $value) {
+		$value = mp_listing_value($definition, $option['value'], false);
 
-			if (mb_strtolower(trim((string)$value['value'])) === mb_strtolower(trim($option['value']))) {
+		if ($value['value_id'] !== '') {
 
-				return array('id' => (string)$definition['attribute_id'], 'value_id' => (string)$value['id'], 'custom_value' => '', 'value' => (string)$value['value']);
-
-			}
+			return $value;
 
 		}
 
@@ -847,23 +841,26 @@ function mp_listing_variant_value($definition, $own) {
 // the category allows it. A category that allows neither refuses the SKU, which
 // is better than guessing an id. A value from the list also carries its text
 // ('value'), for a marketplace that asks for both (Etsy's inventory).
-function mp_listing_value($definition, $text) {
+// $by_id false reads the text as a value's name alone, never as its id.
+function mp_listing_value($definition, $text, $by_id = true) {
 
 	$text = trim((string)$text);
 
-	foreach ((array)$definition['values'] as $value) {
+	$values = array_values((array)$definition['values']);
 
-		if ((string)$value['id'] === $text) {
+	$at = $by_id ? array_search($text, array_map('strval', array_column($values, 'id')), true) : false;
 
-			return array('id' => (string)$definition['attribute_id'], 'value_id' => (string)$value['id'], 'custom_value' => '', 'value' => (string)$value['value']);
+	if ($at === false) {
 
-		}
+		$at = mp_match_text_pick(array_column($values, 'value'), $text);
 
-		if (mb_strtolower((string)$value['value']) === mb_strtolower($text)) {
+	}
 
-			return array('id' => (string)$definition['attribute_id'], 'value_id' => (string)$value['id'], 'custom_value' => '', 'value' => (string)$value['value']);
+	if ($at !== null) {
 
-		}
+		$value = $values[$at];
+
+		return array('id' => (string)$definition['attribute_id'], 'value_id' => (string)$value['id'], 'custom_value' => '', 'value' => (string)$value['value']);
 
 	}
 

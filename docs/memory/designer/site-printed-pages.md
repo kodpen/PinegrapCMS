@@ -15,11 +15,15 @@ description: Printing a visitor's page (Ctrl+P) — the print block of themes/ba
 - Words laid over a picture (`.card-img-overlay`) print under it: dark ink on a dark picture could not be read.
 - A list of stories (`article` beside `article`, or in neighbouring columns) keeps each picture with its text; a menu row before `main` and a running headline strip (`.pg-marquee`) are left out.
 
+## Why does the opening print in two columns?
+- Paper is narrower than the `lg` step, so the first section's words and picture stood one under the other and the picture went to the second sheet alone (Theatre home, #18157). The first section's row of exactly two `col-lg-*` with a picture keeps them side by side; a cap on the picture's height would have made round plates oval.
+- A picture there with a `height` attribute and no height of its own gets `height: auto`.
+
 ## Which pages have no print block?
 - `base.css` is loaded only for a design with a look, a palette or variables. A plain Bootstrap design prints as Bootstrap leaves it, menus included.
 
 ## What is not solved?
-- A hero as tall as the window moves its picture to the second sheet and leaves a hole on the first. A footer that does not fit goes to a last sheet of its own.
+- A footer that does not fit goes to a last sheet of its own. A row of tall pictures under the opening (the Hotel home's gallery) still starts a new sheet.
 
 ## How is it checked?
 - `tests/site_print_page_test.php` (the rules, and the script under Node); the look with `page.pdf()` as in `ui/panel-printed-pages.md` (#18158).

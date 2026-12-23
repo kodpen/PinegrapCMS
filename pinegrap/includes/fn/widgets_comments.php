@@ -5387,7 +5387,7 @@ function _pg_comments_widget_email($tree, $widget_id, $cfg, $ctx)
  */
 function pg_comments_widget_login_url($page_id, $back = null)
 {
-    $back = is_string($back) ? $back : (string) get_request_uri() . '#software_add_comment';
+    $back = is_string($back) ? $back : pg_visitor_return_url('#software_add_comment');
     $entrance = pg_page_type_live_row('registration entrance');
 
     if ($entrance !== null) {
@@ -6400,7 +6400,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
             ? $token . '<input type="hidden" name="send_to" value="' . pg_sw_filter_value_html(explode('#', (string) get_request_uri())[0]) . '">'
             : '',
         'like_sign_in' => ($like_mode === 'sign_in')
-            ? pg_comments_widget_like_sign_in(pg_comments_widget_login_url($page_id, explode('#', (string) get_request_uri())[0] . '#c-PGLIKECID'))
+            ? pg_comments_widget_like_sign_in(pg_comments_widget_login_url($page_id, pg_url_without_send_to(explode('#', (string) get_request_uri())[0]) . '#c-PGLIKECID'))
             : array(),
     );
 

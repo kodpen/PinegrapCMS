@@ -2163,14 +2163,16 @@ function get_file_sign_in_redirect($screen)
 
     initialize_url_constants();
 
-    $url = PATH . SOFTWARE_DIRECTORY . '/' . $screen
-        . ((strpos($screen, '?') === false) ? '?' : '&') . 'send_to=' . urlencode(get_request_uri());
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_address.php');
+
+    $here = pg_url_without_send_to(get_request_uri());
+    $url = pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/' . $screen, $here);
 
     // The site's designed sign-in page when it has one. Loaded only here, for
     // a request that is redirected.
     require_once(PG_FUNCTIONS_DIR . '/includes/file_sign_in.php');
 
-    $url = pg_file_sign_in_url($screen, get_request_uri(), $url, $GLOBALS['router_config_row'] ?? null);
+    $url = pg_file_sign_in_url($screen, $here, $url, $GLOBALS['router_config_row'] ?? null);
 
     header('Location: ' . URL_SCHEME . HOSTNAME . $url);
     exit();

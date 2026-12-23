@@ -49,6 +49,18 @@
 - barcode-product-code-overlap.md: A barcode, typed or generated, may not be another product's code, nor a product code another product's barcode; a scanned code that is both is refused (#4715, #6664)
 - barcode-screens-hunt.md: Bug hunt of the barcode stock screens (2026-12-13, #15317): units a decrease took, the location on each row, blank code, Read feedback, Enter, the phone table; what read clean
 - barcode-stock-scan-checks.md: Barcode stock increase/decrease and the product screen's barcode save: whole quantities only (pg_barcode_scan_quantity()), no product in the Recycle Bin or missing (#4447) [decision: decisions-made-product-20.md]
+- base-currency-amounts-balances.md: Base currency count, balances: gift cards, store credit, ERP accounts and tills, unpaid commissions, reward points, Givex; what a move does to money owed to a customer or held in a till
+- base-currency-amounts-catalogue.md: Base currency count, the catalogue: product, variant, account, supplier and marketplace prices, bookings, offers, shipping rates, open carts; what a move does to each
+- base-currency-amounts-past-erp.md: Base currency count, past records of the ERP: invoices, ledger, tills, cheques, expenses, quotes, costs, order profit; the old code stays, each *_base figure is relabelled
+- base-currency-amounts-past-shop.md: Base currency count, past records of the shop: orders, lines, refunds, returns, commissions, subscriptions, rate and price history, visitor and customer figures
+- base-currency-amounts-readers.md: Readers that look at the base currency's code or symbol when they draw, add, export or refund a past record: order functions, panel, ERP, payment drivers, API, exports
+- base-currency-amounts-settings.md: Base currency count, settings with an amount: minimum order, referral, points, ERP limits, cost rates, form fees, group rules, flows, goals, recurrences; the unit of each
+- base-currency-amounts-tried.md: Sandbox trial of a changed base currency (2026-12-23), USD to EUR at 0.8: what orders, returns, cards, ERP screens, reports, export and API printed before and after
+- base-currency-amounts.md: Every amount kept in the base currency or read as it, the map (#18273): how the count was made and is complete, the rows per group, what is not known, where a conversion with round() loses [decision: decisions-made-product-290.md]
+- base-currency-move-job.md: The job that moves a shop to another base currency (BC2, #18273): its config_text record, how it is started, why every row is written once on InnoDB and MyISAM, refusals, what is not offered yet [decision: decisions-made-product-290.md]
+- base-currency-move-orders.md: What the base currency move writes on orders (old code and rate, third currencies rebased, new base 1), carts with a payment under way, refunds and readers while the job runs, what BC3 to BC5 find [decision: here]
+- base-currency-move-parts.md: How a part joins the base currency move (BC3 balances, BC4 ERP, BC5 catalogue): its name in the list, the three functions of its module, what a planned write is, batch size, the rounding rule
+- base-currency-overview.md: Start file for the base-currency-* files: a changed base currency of the shop, its decisions, the count of stored amounts, the move job and its parts, which file holds what [decision: decisions-made-product-290.md]
 - booking-buffers.md: Buffers between two bookings (#10805): the larger of the two sides counts, in either order; a Workspace event or holiday keeps only the new service's buffers [decision: here]
 - booking-calendar-uid.md: The UID of a booking's .ics keeps the Hostname the booking was made under (config_text booking_uid_hosts, #17988); why a list and not one fixed domain; which other calendar files were checked
 - booking-deposit-gateway-return.md: A booking deposit paid with a gateway that posts the visitor back keeps the session: the cookie is re-issued as SameSite=None before authorize() (issue #12570, PR #12588)
@@ -142,6 +154,7 @@
 - catalog-group-writer.md: The one product group writer pg_catalog_group_create(): who calls it, the row, SEO score, product_group.created once, the API query helpers, screens that keep their own code
 - catalog-manager-hunt.md: Bug hunt of the Catalog Manager write paths (2026-12-05, PR #13647): paste and its Undo, membership removal, Publish, restore; six faults fixed, one issue opened, what read clean
 - catalog-page-hunt.md: Legacy Catalog page hunt (get_catalog.php, catalog_detail.php): donation price in the list, mobile and unknown-group warnings, oversold product added
+- catalog-restore-announced.md: A product, variant or product group restored from the Catalog Manager's Recycle Bin moves its timestamp and announces product.updated or product_group.updated; the only way back out of the bin
 - catalog-search-term.md: Which search term a legacy catalog page uses (Clear button, page query, general ?query=, custom layouts) and why its RSS link asks the same helper
 - catalog-stock-quantity-input.md: How the Catalog Manager stock edits and the product list's Modify Selected read a typed quantity: grouped the panel's way (1.200), whole counts only, else refused
 - catalog-variant-set-writer.md: pg_catalog_variant_set_create(): input array, shared check, prices in minor units, callers (product screen, POST /product-groups/variant-sets), what it skips

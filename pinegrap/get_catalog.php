@@ -879,10 +879,6 @@ function get_catalog($properties) {
         
         // if mode is browse, then get items that are in this product group
         if ($mode == 'browse') {
-            // initialize arrays that will store data for sorting
-            $item_sort_orders = array();
-            $item_names = array();
-            
             // get all products groups in this product group
             $query =
                 "SELECT
@@ -911,10 +907,6 @@ function get_catalog($properties) {
                     'display_type' => $row['display_type'],
                     'type' => 'product group'
                 );
-                
-                // add data to sorting arrays
-                $item_sort_orders[] = $row['sort_order'];
-                $item_names[] = mb_strtolower($row['name']);
             }
             
             // get all products that are in product group
@@ -941,14 +933,10 @@ function get_catalog($properties) {
             // (with the selection type, so a donation prints no price)
             while ($row = mysqli_fetch_assoc($result)) {
                 $items[] = pg_catalog_browse_product_item($row, false);
-                
-                // add data to sorting arrays
-                $item_sort_orders[] = $row['sort_order'];
-                $item_names[] = mb_strtolower($row['name']);
             }
             
             // sort the items by sort order and then by name
-            array_multisort($item_sort_orders, $item_names, $items);
+            $items = pg_catalog_browse_sort($items);
             
         // else mode is search so if the search query is not blank then get items that match search
         } else if ($search_query != '') {
@@ -1454,10 +1442,6 @@ function get_catalog($properties) {
                 $full_description = add_edit_button_for_images('product_group', $current_product_group_id, $full_description, 'full_description');
             }
 
-            // initialize arrays that will store data for sorting
-            $item_sort_orders = array();
-            $item_names = array();
-            
             // get all products groups in this product group
             $db_query =
                 "SELECT
@@ -1489,10 +1473,6 @@ function get_catalog($properties) {
                     'display_type' => $row['display_type'],
                     'type' => 'product group'
                 );
-                
-                // add data to sorting arrays
-                $item_sort_orders[] = $row['sort_order'];
-                $item_names[] = mb_strtolower($row['name']);
             }
             
             
@@ -1520,14 +1500,10 @@ function get_catalog($properties) {
             // loop through all products in order to add them to array
             while ($row = mysqli_fetch_assoc($result)) {
                 $items[] = pg_catalog_browse_product_item($row, true);
-                
-                // add data to sorting arrays
-                $item_sort_orders[] = $row['sort_order'];
-                $item_names[] = mb_strtolower($row['name']);
             }
             
             // sort the items by sort order and then by name
-            array_multisort($item_sort_orders, $item_names, $items);
+            $items = pg_catalog_browse_sort($items);
             
         // else search is enabled and there is a search query, so set mode
         } else {

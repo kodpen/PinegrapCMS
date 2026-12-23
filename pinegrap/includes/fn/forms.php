@@ -3207,7 +3207,7 @@ function get_login_region_content($login_region_id)
                 // the likeliest source of the crawler traffic seen on this
                 // endpoint - and it sends them at the one page that answers by
                 // sending an email.
-                $output_forgot_password_link = '<div><a class="forgot_button" rel="nofollow" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/forgot_password.php?send_to=' . h(urlencode(get_request_uri())) . '">' . lang('Forgot password?') . '</a></div>' . "\n";
+                $output_forgot_password_link = '<div><a class="forgot_button" rel="nofollow" href="' . h(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/forgot_password.php', pg_visitor_return_url())) . '">' . lang('Forgot password?') . '</a></div>' . "\n";
             }
             // index.php takes an email address or a username in the "email"
             // field, so the field is plain text: type="email" made the
@@ -3605,48 +3605,10 @@ function pg_form_list_carry_query(array $parameters, callable $skip)
 // button of the item view): the current address without its own send_to.
 // A list drawn on a page opened with send_to (a related-items list on an item
 // view) otherwise wrapped that send_to inside the next one, every hop gave a
-// new, longer address, and crawlers walked that endless URL space. The name
-// is read as PHP reads it ("send.to", "send_to[]" and "send%5Fto" all reach
-// $_GET['send_to']). The rest of the query and any fragment are kept as they
-// were; a query left empty drops its "?".
+// new, longer address, and crawlers walked that endless URL space.
 function pg_form_list_back_url($url)
 {
-    $url = (string) $url;
-    $fragment = '';
-    $hash = strpos($url, '#');
-
-    if ($hash !== false) {
-        $fragment = substr($url, $hash);
-        $url = substr($url, 0, $hash);
-    }
-
-    $question = strpos($url, '?');
-
-    if ($question === false) {
-        return $url . $fragment;
-    }
-
-    $kept = array();
-
-    foreach (explode('&', substr($url, $question + 1)) as $pair) {
-        $equals = strpos($pair, '=');
-        $name = urldecode($equals === false ? $pair : substr($pair, 0, $equals));
-        $bracket = strpos($name, '[');
-
-        if ($bracket !== false) {
-            $name = substr($name, 0, $bracket);
-        }
-
-        if ($pair === '' || strtr(ltrim($name, ' '), ' .', '__') === 'send_to') {
-            continue;
-        }
-
-        $kept[] = $pair;
-    }
-
-    $path = substr($url, 0, $question);
-
-    return ($kept ? $path . '?' . implode('&', $kept) : $path) . $fragment;
+    return pg_url_without_send_to($url);
 }
 
 // The properties of one field tag in a form list's advanced search layout,

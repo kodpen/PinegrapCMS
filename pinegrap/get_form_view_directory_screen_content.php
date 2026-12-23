@@ -88,7 +88,7 @@ function get_form_view_directory_screen_content($properties) {
 
                 // If the visitor is not logged in, then send visitor to login/register.
                 if (USER_LOGGED_IN == false) {
-                    go(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(get_request_uri()));
+                    go(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(pg_url_without_send_to(get_request_uri())));
                 }
 
                 // If the user does not have view access to the form list view,
