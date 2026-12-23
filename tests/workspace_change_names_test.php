@@ -202,3 +202,34 @@ function test_workspace_change_names_account_keeps_its_values()
 	pg_assert_contains('<#erp_account:7>', $text['body']);
 	pg_assert_true(ws_change_decision_private('booking'), 'a booking stays private');
 }
+
+// An undo names its record as the decision does: a tag stays a tag, a record
+// only some people open goes by its kind and number, a private one taken
+// away by its number.
+function test_workspace_change_names_undo_as_the_decision()
+{
+	$note = array('label' => 'Note', 'tag' => '', 'names' => array('title'), 'fields' => array('title' => array('text', 200, 'Title', 'title'), 'body' => array('long', 9000, 'Text', 'body')));
+	$row = array('label' => 'Table row', 'tag' => '', 'names' => array('name'), 'fields' => array());
+	$product = array('label' => 'Product', 'tag' => 'product', 'names' => array('name'), 'fields' => array());
+	$contact = array('label' => 'Contact', 'tag' => 'contact', 'names' => array('first_name', 'last_name'), 'fields' => array());
+	$held = array('id' => 4, 'title' => 'Budget', 'body' => 'x');
+
+	pg_assert_same('Note #4', ws_change_undo_name($note, 'note', 'update', array('body' => 'y'), $held, 4, '', false));
+	pg_assert_same('Note #4', ws_change_undo_name($note, 'note', 'update', array('title' => 'Plan'), $held, 4, '', false), 'nor by the name put back');
+	pg_assert_same('Note #4', ws_change_undo_name($note, 'note', 'delete', array(), $held, 4, '', false));
+	pg_assert_same('Table row #9', ws_change_undo_name($row, 'table_row', 'update', array(), array('id' => 9, 'name' => 'Ada'), 9, '', false));
+
+	pg_assert_same('“Budget” (Note)', ws_change_undo_name($note, 'note', 'update', array('body' => 'y'), $held, 4, '', true));
+	pg_assert_same('“Plan” (Note)', ws_change_undo_name($note, 'note', 'update', array('title' => 'Plan'), $held, 4, '', true), 'by the name it has again');
+	pg_assert_same('“Budget” (Note #4)', ws_change_undo_name($note, 'note', 'delete', array(), $held, 4, '', true));
+
+	pg_assert_same('<#product:7>', ws_change_undo_name($product, 'product', 'update', array(), array('name' => 'Cable'), 7, '', true));
+	pg_assert_same('“Cable” (Product #7)', ws_change_undo_name($product, 'product', 'delete', array(), array('name' => 'Cable'), 7, '', true), 'its tag is gone with it');
+	pg_assert_same('<#contact:3>', ws_change_undo_name($contact, 'contact', 'update', array('first_name' => 'Ada', '__opt_in' => array()), array('first_name' => 'Ada'), 3, '', true));
+	pg_assert_same('Contact #3', ws_change_undo_name($contact, 'contact', 'delete', array(), array('first_name' => 'Ada', 'last_name' => 'Lovelace'), 3, '', true));
+
+	$undo = pg_test_function_source('ws_agent_change_undo');
+	pg_assert_contains("ws_change_decision_named(\$viewer, \$type, \$laid['record'], \$channel)", $undo);
+	pg_assert_contains('ws_change_undo_name(', $undo);
+	pg_assert_false(strpos($undo, 'ws_change_record_name(') !== false, 'never past the rule');
+}

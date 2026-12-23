@@ -12,6 +12,7 @@ description: What a change card and its decision call their record and who reads
 ## How is a record without a tag named in the decision?
 - By the name the change gives it, else the one it held (`ws_change_name_after()`), else `ws_assist_up_record_label()`, else kind and number ("Gift Card #4"). The person's own status and quiet hours have no number. Before, a change that left the name as it was read "“” (Tax Zone) was changed" (#17548).
 - A note, a group of notes, a table's row, a flow and a message's file open to some people only: named in the person's own talk (a file also in its message's channel), by kind and number in any other channel (`ws_change_decision_named()`).
+- An undo names its record as the decision does (`ws_change_undo_name()`): a tag stays a tag; one taken away goes by name and number, or by kind and number where the decision may not name it or the kind is private.
 
 ## How does a card name what it is about?
 - An update without a tag names its record through `ws_change_reader_name()`, each kind behind its own gate (`ws_note_for()`, `ws_can_read_channel()`, `ws_flow_for()`, `ws_wtable_access()`, `ws_change_allowed()`); a locked note through `ws_note_lock_name()`.
