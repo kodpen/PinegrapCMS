@@ -146,3 +146,17 @@ function test_office_three_people_leaving_the_page_asks()
 	pg_assert_contains("window.addEventListener('beforeunload'", $preview, 'the channel preview');
 	pg_assert_contains('!(fileEdit && (fileEdit.saving || fileEditDirty()))', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php'), 'the file window');
 }
+
+// A save whose answer was lost is sent again as the same save: neither a
+// second copy in the channel nor "changed after you opened it" for one's own.
+function test_office_three_people_lost_answer_is_not_a_second_save()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/panel/sent_once.php');
+
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_send_key.js');
+
+	foreach (array('ws_file_office_save', 'ws_file_office_copy', 'ws_file_office_new', 'ws_file_text_save') as $action) {
+		pg_assert_true(in_array($action, pg_panel_sent_once_actions(), true), $action . ' is kept on the server');
+		pg_assert_contains("'" . $action . "'", $script, $action . ' carries a key');
+	}
+}
