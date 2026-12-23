@@ -315,6 +315,7 @@ description: Generated from the module field of the memory files: each includes/
 - `files`: [[code-editor-files-hunt]], [[create-file-hunt]], [[design-files-modify-dialog]], [[design-files-screens]], [[disk-full-hunt]], [[edit-design-file-retired]], [[edit-file-retired]], [[editor-edit-file-save-guards]], [[explorer-file-window-stale-save]], [[file-name-unchanged-kept]], [[file-record-every-door]], [[file-record-or-no-file]], [[import-my-site-scans]], [[name-length-refusal]], [[object-storage-unmovable-come-home]], [[panel-upload-door]], [[settings-public-image-pickers]], [[site-picture-rename]], [[stored-file-name-upload-rule]], [[theme-javascript-files-hunt]], [[theme-screens-names-and-returns]], [[upload-base64-decode]], [[upload-design-files-hunt]]
 - `firewall_settings_fold`: [[firewall-settings-fold-hunt]], [[settings-firewall]], [[settings-firewall-https-logs]], [[settings-firewall-limits]]
 - `form_field_rename`: [[form-changed-after-answers]]
+- `form_list_filters`: [[classic-form-list-filters-closed]]
 - `form_list_links`: [[starter-keyboard-stops]]
 - `form_mails`: [[custom-form-mails]]
 - `form_payment_step`: [[custom-form-payment-step]], [[form-payment-step-hunt]]
