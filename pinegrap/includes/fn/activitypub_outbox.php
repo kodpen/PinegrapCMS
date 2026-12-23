@@ -647,6 +647,29 @@ function pg_ap_tree_names_sql($tree_expr, array $ids)
 }
 
 /**
+ * When a record went on the site: when it was sent, or the later moment its
+ * record page first shows it by the one date field its filters hold to now
+ * (a planned publish date), as the flows date it (flow_records.php). A
+ * follower's server files a post under this time, so a post planned days
+ * ahead and dated when it was written would never be seen. Pure.
+ *
+ * @param int    $submitted forms.submitted_timestamp
+ * @param string $value     the date field's value, '' for none
+ * @param array  $filters   the record page's filters
+ * @return int
+ */
+function pg_ap_record_published($submitted, $value, $filters)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_records.php');
+
+    $field = ws_flow_records_live_field($filters);
+
+    return ($field === '')
+        ? (int) $submitted
+        : ws_flow_records_date($submitted, $value, ws_flow_records_live_rules($filters, $field));
+}
+
+/**
  * The published records of one form: complete, with a reference code, and
  * shown by its record page under that view's filters.
  *
@@ -740,6 +763,18 @@ function pg_ap_record_fields($row, $record_page)
         $description = ($value['type'] === 'html') ? (string) $value['data'] : nl2br(htmlspecialchars((string) $value['data'], ENT_QUOTES, 'UTF-8'));
     }
 
+    $filters = pg_sw_record_view_filters($record_page['cfg'] ?? null);
+    $live_field = 0;
+
+    if ($filters) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_records.php');
+        $live_field = ws_flow_records_live_field_id((int) $record_page['form_page_id'], ws_flow_records_live_field($filters));
+    }
+
+    $live = ($live_field > 0)
+        ? (string) db_value("SELECT data FROM form_data WHERE form_id = '" . $form_id . "' AND form_field_id = '" . $live_field . "' LIMIT 1")
+        : '';
+
     $images = array();
     $media = db_item(
         "SELECT form_data.data, form_data.file_id
@@ -765,7 +800,7 @@ function pg_ap_record_fields($row, $record_page)
         'title'       => $text['title'],
         'description' => $description,
         'images'      => $images,
-        'published'   => (int) $row['submitted_timestamp'],
+        'published'   => pg_ap_record_published($row['submitted_timestamp'], $live, $filters),
         'updated'     => (int) $row['stamp'],
     );
 }
