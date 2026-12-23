@@ -478,9 +478,7 @@ function pg_label_basitkargo_order_body($shipment, $account, $handler)
             'email'   => $text($recipient, 'email'),
             'city'    => $text($recipient, 'state'),
             'town'    => pg_label_recipient_district($recipient),
-            // The order rule takes 11 to 200 characters and refuses a
-            // longer address outright: it is cut on a character instead.
-            'address' => rtrim(mb_substr(trim($text($recipient, 'address_1') . ' ' . $text($recipient, 'address_2')), 0, 200, 'UTF-8')),
+            'address' => trim($text($recipient, 'address_1') . ' ' . $text($recipient, 'address_2')),
         ), 'strlen'),
         'orderTotal'         => round(((int) $text($shipment, 'total')) / 100, 2),
         'orderPaymentType'   => 'OTHER',
@@ -626,6 +624,14 @@ function pg_label_basitkargo_create($shipment, $account)
 
     if (($country !== '') && ($country !== 'TR')) {
         return array('success' => false, 'error' => lang('Basit Kargo ships within Turkey only.'));
+    }
+
+    // The order rule takes an address of 11 to 200 characters.
+    $recipient = (is_array($shipment) && isset($shipment['recipient'])) ? $shipment['recipient'] : array();
+    $refusal = pg_address_carrier_limit_error('Basit Kargo', pg_label_basitkargo_text($recipient, 'address_1'), pg_label_basitkargo_text($recipient, 'address_2'), 200);
+
+    if ($refusal !== '') {
+        return array('success' => false, 'error' => $refusal);
     }
 
     $handler = (is_array($shipment) && isset($shipment['service']) && is_string($shipment['service']) && (trim($shipment['service']) !== ''))

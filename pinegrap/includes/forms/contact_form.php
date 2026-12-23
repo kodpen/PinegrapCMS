@@ -927,8 +927,8 @@ function pg_contact_form_address_fields($values, $kind)
     $quarter = 'col-6 md:col-3 xl:col-6';
 
     return
-        pg_contact_form_text_field($values, $kind . '_address_1', lang('Address 1'), 50) .
-        pg_contact_form_text_field($values, $kind . '_address_2', lang('Address 2'), 50) .
+        pg_contact_form_text_field($values, $kind . '_address_1', lang('Address 1'), pg_address_line_length()) .
+        pg_contact_form_text_field($values, $kind . '_address_2', lang('Address 2'), pg_address_line_length()) .
         pg_contact_form_text_field($values, $kind . '_city', lang('City'), 50, '', $quarter) .
         pg_contact_form_text_field($values, $kind . '_state', lang('State'), 50, '', $quarter) .
         pg_contact_form_text_field($values, $kind . '_zip_code', lang('Zip Code'), 10, '', $quarter) .
