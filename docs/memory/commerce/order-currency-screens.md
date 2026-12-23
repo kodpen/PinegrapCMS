@@ -19,6 +19,10 @@ module: order_currency
 - The order SMS (Order received, Order shipped, Order delivered) fills `^^total^^` through `pg_sms_order_fields()` with `pg_order_money_parts()`; before, a EUR order's text named its total with the base symbol.
 - The cancellation e-mail (`_send_order_cancellation_email()`) names the total with `pg_order_money()` (PR #12964).
 
+## What does the personal data export print?
+- `_pg_privacy_export_order_currency()` (`includes/fn/privacy_export.php`): the charged currency, else `currency_code` on an older marketplace order, else the base. The PDF summary's Orders table names the total with it; in the JSON file each order carries it as `currency`, the unit of its lines, returns and refunds too.
+- A currency without decimals prints none (2,516 JPY), unless the stored amount has a fraction. Before (#18342), a 2,516.00 TRY market order read 2,516.00 USD.
+
 ## What stays in base?
 - Sums over orders are kept in base: `order-currency-base-sums.md` lists each one.
 
