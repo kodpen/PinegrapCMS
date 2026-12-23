@@ -1731,3 +1731,69 @@ function erp_edoc_document_headers($mime, $filename, $download)
         'Cache-Control: private, no-store',
     );
 }
+
+/**
+ * One e-document action on many selected invoices. $check answers null for a
+ * document the action takes, else why it does not ('' when there is no more
+ * to say); such a document is skipped without using a place of the $limit
+ * calls, so the documents behind it are reached and a second press goes on
+ * where the first one stopped. Pure.
+ *
+ * @param array    $ids   invoice ids
+ * @param int      $limit provider calls a press
+ * @param callable $check function ($id): string|null
+ * @param callable $call  function ($id): array success, error
+ * @return array done, asked (ids called), skipped (reason => ids),
+ *               failed (id => error), left (ids)
+ */
+function erp_edoc_bulk_run(array $ids, $limit, $check, $call)
+{
+    $out = array('done' => 0, 'asked' => array(), 'skipped' => array(), 'failed' => array(), 'left' => array());
+
+    foreach ($ids as $id) {
+        $refusal = $check($id);
+
+        if ($refusal !== null) {
+            $out['skipped'][(string) $refusal][] = $id;
+            continue;
+        }
+
+        if (count($out['asked']) >= (int) $limit) {
+            $out['left'][] = $id;
+            continue;
+        }
+
+        $out['asked'][] = $id;
+        $result = $call($id);
+
+        if (!empty($result['success'])) {
+            $out['done']++;
+        } else {
+            $out['failed'][$id] = (string) ($result['error'] ?? '');
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The documents to ask after, those not asked yet in this session first,
+ * then the ones asked longest ago: a status question applies to a document
+ * every time, so the same first ones would be asked at each press. Pure.
+ *
+ * @param array $ids
+ * @param array $asked id => Unix time
+ * @return array ids
+ */
+function erp_edoc_bulk_poll_order(array $ids, array $asked)
+{
+    $places = array_flip(array_values($ids));
+
+    usort($ids, function ($a, $b) use ($asked, $places) {
+        $times = (int) ($asked[$a] ?? 0) - (int) ($asked[$b] ?? 0);
+
+        return ($times !== 0) ? $times : ($places[$a] - $places[$b]);
+    });
+
+    return $ids;
+}
