@@ -27,9 +27,9 @@
     // ── Pure rules (tests/designer_home_js_test.php) ────────────────────
 
     // A page chip's data-draft after api.php designer/design_publish:
-    // draftIds lists the design's pages still drafts (a draft a prototype
-    // link holds stays one); an answer without the list paints every chip
-    // the way the move went.
+    // draftIds lists the design's pages still drafts (one a prototype link, a
+    // release bundle or an experiment holds stays one); an answer without the
+    // list paints every chip the way the move went.
     function chipDraft(pageId, off, draftIds) {
         if (Array.isArray(draftIds)) {
             return draftIds.map(String).indexOf(String(pageId)) !== -1 ? '1' : '0';
@@ -867,7 +867,9 @@
                     });
 
                     syncButtons(card);
-                    toast(res.message, 'success');
+                    // A draft left off the site is a warning, which stays
+                    // until it is closed.
+                    toast(res.message, res.held > 0 ? 'warning' : 'success');
                 })
                 .catch(function () {
                     lock(false);
