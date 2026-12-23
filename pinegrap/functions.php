@@ -172,7 +172,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_editor_design.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_editor_drop.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_editor_unkept.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_editor_words.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_editor_svg_pictures.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/doc_head.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing.php');

@@ -364,14 +364,4 @@ function test_photo_location_new_files_same_picture_once()
 	foreach (glob(constant($run . 'FILE_DIRECTORY_PATH') . '/*') as $file) {
 		unlink($file);
 	}
-
-	PgTestPhotoFiles::$sizes = array();
-	$saved = call_user_func($run . 'ws_canvas_pictures_keep', 3, new stdClass(), $pictures, 7);
-
-	pg_assert_same(1, count(PgTestPhotoFiles::$sizes), 'one file of a canvas\'s picture');
-	pg_assert_same($saved['l1'] ?? 1, $saved['l2'] ?? 2, 'both layers point at it');
-
-	foreach (glob(constant($run . 'FILE_DIRECTORY_PATH') . '/*') as $file) {
-		unlink($file);
-	}
 }

@@ -5736,6 +5736,8 @@ function pg_image_editor_action_svg_import($request, $user)
         return pg_image_editor_refusal(lang('This SVG file cannot be imported.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_editor_svg_pictures.php');
+
     $apart = isset($request['taken']) ? pg_image_editor_svg_pictures($text, pg_image_editor_svg_taken($request['taken'])) : null;
 
     if ($apart && !(isset($apart['svg']) && ($apart['svg'] === ''))) {
