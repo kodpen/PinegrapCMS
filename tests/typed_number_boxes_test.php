@@ -51,3 +51,63 @@ function test_donation_boxes_keep_the_comma_typed()
 		typed_number_boxes_assert_text('includes/templates/' . $page . '.php', 'quick_add_amount', 1);
 	}
 }
+
+/**
+ * Runs JavaScript over pg_typed_amount.js; null without Node.
+ *
+ * @param string $script Uses pgTypedAmount(); prints one JSON value
+ * @return mixed
+ */
+function typed_number_boxes_js($script)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgtyped');
+	file_put_contents($file, 'var window = {};' . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js') . 'var pgTypedAmount = window.pgTypedAmount;' . $script);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	pg_assert_same(0, $code, implode("\n", $out));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// The panel scripts read an amount as pg_parse_amount() does: one reader.
+function test_panel_scripts_read_an_amount_as_the_server_does()
+{
+	$typed = array('1.234,56', '1,234.56', '12,5', '12.5', '1 234,56', '1.234.567', '0,025', '1234.567', '-3,20', '1.500', '1,500', '100');
+	$answer = typed_number_boxes_js('console.log(JSON.stringify(' . json_encode($typed) . '.map(function (t) { return pgTypedAmount(t, ' . json_encode(pg_number_separators()) . '); })));');
+
+	if ($answer === null) {
+		return;
+	}
+
+	foreach ($typed as $index => $text) {
+		pg_assert_same((float) pg_parse_amount($text), (float) $answer[$index], $text);
+	}
+
+	$turkish = typed_number_boxes_js('var tr = {decimal: ",", thousands: "."}; console.log(JSON.stringify([pgTypedAmount("1.500", tr), pgTypedAmount("1,500", tr), pgTypedAmount("", tr), pgTypedAmount("abc", tr)]));');
+	pg_assert_same(array(1500, 1.5, null, null), $turkish, 'the site language decides 1.500; no digit is no amount');
+}
+
+// Total spent of a contact group rule: "1.234,56" was read as 1.23.
+function test_contact_group_money_is_a_text_box_with_the_shared_reader()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_audience_editor.js');
+	pg_assert_contains("window.pgTypedAmount(value, config.separators)", $source);
+	pg_assert_contains("inputmode: 'decimal'", $source);
+	pg_assert_false(strpos($source, "parseFloat("), 'no reader of its own');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/contact_group_form.php');
+	pg_assert_contains("'separators' => pg_number_separators()", $form);
+	pg_assert_true(strpos($form, 'pg_typed_amount.js') < strpos($form, 'pg_audience_editor.js?v='), 'the reader loads first');
+}

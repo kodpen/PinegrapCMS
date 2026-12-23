@@ -84,43 +84,10 @@
         var seps = C.money_separators || { decimal: '.', thousands: ',' };
         return n ? (n / 100).toFixed(2).replace(/\.00$/, '').replace('.', seps.decimal) : '';
     }
-    // "100", "100.5", "100,50", "1.250,00", "1,250.00" → cents, read the way
-    // the server reads a typed amount (pg_parse_amount()): with both
-    // separators the last one is the decimal one; a separator seen more than
-    // once groups thousands; a single one with one or two digits after it is
-    // the decimal one, and with three ("1.250") the site's separators decide
-    // when one to three digits with no leading zero stand before it ("0,025"
-    // and "1234.567" are decimals).
+    // A typed amount → cents, read as the server reads one
+    // (pg_typed_amount.js).
     function inputToCents(text) {
-        var s = String(text || '').replace(/[\s\u00a0]/g, '');
-        var negative = (s.charAt(0) === '-');
-        s = s.replace(/[^0-9.,]/g, '');
-        if (s === '') { return 0; }
-        var lastDot = s.lastIndexOf('.'), lastComma = s.lastIndexOf(',');
-        var decimal = '';
-        if (lastDot !== -1 && lastComma !== -1) {
-            decimal = (lastDot > lastComma) ? '.' : ',';
-        } else {
-            var sep = (lastDot !== -1) ? '.' : ((lastComma !== -1) ? ',' : '');
-            if (sep && s.split(sep).length === 2) {
-                if ((s.length - s.lastIndexOf(sep) - 1 === 3) && /^[1-9][0-9]{0,2}$/.test(s.substring(0, s.lastIndexOf(sep)))) {
-                    var seps = C.money_separators || { decimal: '.', thousands: ',' };
-                    decimal = (seps.decimal === sep) ? sep : '';
-                } else {
-                    decimal = sep;
-                }
-            }
-        }
-        var number;
-        if (decimal) {
-            var at = s.lastIndexOf(decimal);
-            number = s.substring(0, at).replace(/[.,]/g, '') + '.' + s.substring(at + 1).replace(/[.,]/g, '');
-        } else {
-            number = s.replace(/[.,]/g, '');
-        }
-        var n = parseFloat(number);
-        if (isNaN(n)) { return 0; }
-        return Math.round((negative ? -n : n) * 100);
+        return Math.round((window.pgTypedAmount(text, C.money_separators) || 0) * 100);
     }
     // The percentage as typed: a fraction is kept so that it can be refused
     // (the columns are whole), never rounded up into a larger discount.
