@@ -1,11 +1,12 @@
 ---
 name: canvas-drawing-quality
 description: Plan (owner 2026-12-23): drawings of a Claude artifact's quality on the Artifact Canvas, their words text layers a translation reaches; whole saves, words apart, a drawing recipe; steps CQ1-CQ15
-priority: 6
+priority: 10
 ---
 
 ## What is asked?
 - Owner (2026-12-23): a site's drawings, or at least the words in them, should come from the Artifact Canvas, so that a page in another language shows them translated. Asked with it: whether the canvas draws at the level of a Claude artifact, and what it lacks for that, as a plan.
+- Owner (2026-12-23, agent channel message 6015): urgent, for that day's beta: priority 10.
 - Tried the same day with one scene (`canvas-drawing-quality-trials.md`): an SVG kept as one layer is drawn as the browser draws it, so the drawing engine is not the gap. Written by the recipe (`-recipe.md`), all its words are text layers and its English picture comes by itself.
 - The gaps stand around it: a drawing taken apart is saved cut; words inside the art are no text layers, so nothing translates them; an agent's save into Files drops the layers; the drawing guide has no word on illustrations; the canvas's own shapes have no soft edge and no inner light.
 
