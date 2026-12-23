@@ -23,6 +23,6 @@ description: The drawing guide an agent reads before drawing a canvas (canvas_gu
 - It ends with what a canvas the server must draw avoids: every look leaves the canvas to a member's browser (`platform/image-server-draw.md`).
 
 ## What does the guide hold back on?
-- Weights only 300, 400, 600, 700, 900 (the editor snaps the rest); a chart keeps solid colours, no transparency, so every part splits into an editable layer (`agent-canvas-split-parts.md`).
+- Weights only 300, 400, 500, 600, 700, 800, 900 (the editor snaps the rest); a chart keeps solid colours, no transparency, so every part splits into an editable layer (`agent-canvas-split-parts.md`).
 - The palettes are tested against their boards: ink at least 7:1, ink2 4.5:1, ink3 and every series, up and down colour 3:1.
 - A one-series chart takes the channel's colour at a tone that reads on its board; the guide text says so (`agent-canvas-chart-colour.md`).

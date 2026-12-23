@@ -14,7 +14,7 @@ module: image_draw
 - The character map (format 4) is read by the OpenType rules: a glyph taken from the glyph array gets its segment's delta too, a 0 there is no glyph (PR #12518; before it a font built that way got wrong widths).
 - A text's weight must be a number from 100 to 900, else the text waits for a browser: the editor's font string reads "700" as bold, the server drew it at 400 (PR #12518).
 - A blank text (spaces, empty lines) with a background is drawn as its box, as the editor draws it; without a background it is left out (PR #12518).
-- Chromium's line box uses the font's ascent and descent rounded to whole pixels; widths are the sum of advances. Kerning (GPOS) is ignored: under a pixel.
+- Chromium's line box uses the font's ascent and descent rounded to whole pixels; widths are the sum of advances. Kerning (GPOS) is ignored.
 - Outlines: ImageMagick places polygons by pixel middles. Half a pixel is taken off, fills are inset a quarter pixel and a stroke is drawn `max(s - 0.5, 0.75 s)` wide, which matches the canvas's coverage.
 - Dashes follow the editor's own path order (`pg_image_draw_shape_points()`: a rectangle from its top edge clockwise, an ellipse from its left end down); a dotted line is drawn as circles, as near-zero dashes lose their caps on curves.
 - Pictures: an upright picture (a multiple of 90 degrees) gets hard edges, as Chromium does not smooth the edges of an axis-aligned image; a turned one is smoothed.
@@ -22,5 +22,6 @@ module: image_draw
 
 ## What may still differ?
 - A font in `data/fonts` that is not the face Google serves today (the bundled Roboto may be an older cut).
-- Kerning, and the half-pixel placement of very small text.
+- Kerning: the editor draws a pair closer, with letter spacing too (`ui/image-editor-text-kerning-weights.md`), the server as wide as its letters alone. Under a pixel in small text, but it grows with the size: "Ta" at 52 px, Inter 700, is 5.5 px wider on the server.
+- The half-pixel placement of very small text.
 - An svg layer that `use`s another layer's element is not drawn by either renderer.

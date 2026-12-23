@@ -1,7 +1,7 @@
 ---
 name: image-editor-text-kerning-weights
 description: Where a letter stands on a text layer with letter spacing (its pair's kerning kept), and the one list of font weights (300 to 900, 500 and 800 included) the editor and the server read
-module: image_editor
+module: image_editor, image_text_weights
 ---
 
 ## Where does a letter stand when a text has letter spacing?

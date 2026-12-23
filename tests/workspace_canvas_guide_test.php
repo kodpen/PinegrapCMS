@@ -136,7 +136,7 @@ function test_workspace_canvas_guide_values_hold_together()
 	}
 
 	foreach ($v['type'] as $role => $row) {
-		pg_assert_contains($row['weight'], array(300, 400, 600, 700, 900), $role . ': a weight the editor keeps');
+		pg_assert_contains($row['weight'], array(300, 400, 500, 600, 700, 800, 900), $role . ': a weight the editor keeps');
 		pg_assert_true($row['size'] >= $v['type']['note']['size'], $role . ': nothing under the note');
 		pg_assert_true(isset($v['palettes']['dark'][$row['ink']]), $role . ': its ink is a palette role');
 	}

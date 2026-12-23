@@ -5,11 +5,11 @@ module: image_editor
 ---
 
 ## What is a text layer?
-- `type: 'text'` with the layer box (`x, y, w, h, rot, opacity`) and `text`, `font` (`sans`, `serif`, `hand`, `display`, `mono` or `g:<family>`), `size` (px of the rotated space), `weight` (300-900), `italic`, `align`, `lineHeight` (times the size), `color`, `bg` (a colour or `''`). `spacing`, `pad`, `radius`, `outline.width`, the `shadow`'s `blur, dx, dy` and `echo`/`splice` offsets are em, so a resize scales them with the letters. `arc`, `marks`: `image-editor-text-curve.md`, `-highlight.md`
+- `type: 'text'` with the layer box (`x, y, w, h, rot, opacity`) and `text`, `font` (`sans`, `serif`, `hand`, `display`, `mono` or `g:<family>`), `size` (px of the rotated space), `weight`, `italic`, `align`, `lineHeight` (times the size), `color`, `bg` (a colour or `''`). `spacing`, `pad`, `radius`, `outline.width`, the `shadow`'s `blur, dx, dy` and `echo`/`splice` offsets are em, so a resize scales them with the letters. `arc`, `marks`: `image-editor-text-curve.md`, `-highlight.md`
 - `w` and `h` follow the layout: the stage's `node()` fits them in place (no undo step) when a face loads later or another computer measures other widths; the aligned side stays (`textFit()`: left, the middle, or right; the top always).
 
 ## How do the stage and the save draw the same text?
-- One layout in the model's text section, `textLayout(l, measure, metrics)`: lines break only at a new line; each line's x from the alignment, its baseline from the font's ascent and descent (`fontBoundingBox*`, else 0.8/0.2 of the size); with letter spacing each character's x is measured over the line up to it, so kerning stays. Tested in `tests/image_editor_text_test.php`.
+- One layout in the model's text section, `textLayout(l, measure, metrics)`: lines break only at a new line; each line's x from the alignment, its baseline from the font's ascent and descent (`fontBoundingBox*`, else 0.8/0.2 of the size); letter spacing: `image-editor-text-kerning-weights.md`. Tested in `tests/image_editor_text_test.php`.
 - The stage draws SVG `<text>` (a `<tspan>` per character when spaced), the outline as a stroke under the fill (`paint-order`), the shadow as `feDropShadow` outside the turn so it falls the same way at any angle. The save's `paint()` draws the same numbers on a canvas of its own, laid on with the canvas shadow (scaled by the transform), so the shadow falls from the whole text and the opacity covers background and letters as one.
 
 ## How does typing work?

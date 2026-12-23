@@ -1932,7 +1932,8 @@
         mono: 'ui-monospace, Menlo, Consolas, "Liberation Mono", monospace'
     };
 
-    var TEXT_WEIGHTS = [300, 400, 600, 700, 900];
+    // The server's twin: pg_image_text_weights() (image_text_weights.php).
+    var TEXT_WEIGHTS = [300, 400, 500, 600, 700, 800, 900];
 
     // size 0: the editor picks one from the picture's size.
     function textDefaults() {
@@ -1995,8 +1996,8 @@
     // measure(font, string) is the width of a string, metrics(font, size)
     // the font's { ascent, descent } in px (else 0.8 and 0.2 of the size).
     // Lines break only at a new line. Letter spacing goes after each
-    // character but the last; with it every character gets its own x,
-    // measured over the line up to it so kerning stays.
+    // character but the last; with it every character gets its own x
+    // (textLetterX()), its pair's kerning kept.
     // Answers the box size (w, h), the padding and, per line, its text, x
     // from the box's left, baseline y and width, and chars [[c, x]] when
     // spaced. A curved text (textArc()) gets chars [[c, x, w]] on every
@@ -2019,7 +2020,7 @@
                 var list = Array.from(text), at = '';
 
                 chars = list.map(function (c, j) {
-                    var x = measure(font, at) + j * spacing;
+                    var x = textLetterX(at, c, font, measure) + j * spacing;
 
                     at += c;
 
@@ -2141,15 +2142,22 @@
         return Object.assign({}, lay, { lines: lines, back: back });
     }
 
+    // Where character c begins after the text before it: the width up to
+    // and with it, less its own, so a pair's kerning moves the pair's second
+    // letter, as the browser draws the line whole.
+    function textLetterX(before, c, font, measure) {
+        return before ? measure(font, before + c) - measure(font, c) : 0;
+    }
+
     // The x of each character's edge on a line of text, from the line's
-    // start: stops[j] is where character j begins, the last one the line's
-    // width (measured over the line up to it, so kerning stays).
+    // start: stops[j] is where character j begins (textLetterX()), the last
+    // one the line's width.
     function textStops(text, font, measure, spacing, width) {
         var list = Array.from(text), at = '', stops = [0];
 
         list.forEach(function (c, j) {
             if (j) {
-                stops.push(textRound(measure(font, at) + j * spacing));
+                stops.push(textRound(textLetterX(at, c, font, measure) + j * spacing));
             }
 
             at += c;

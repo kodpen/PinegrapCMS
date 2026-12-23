@@ -163,7 +163,7 @@ function test_image_draw_font_file()
 	pg_assert_contains('/assets/fonts/roboto/Roboto-Regular.ttf', pg_image_draw_font_file('g:Roboto', 400, false), 'bundled regular');
 	pg_assert_contains('/assets/fonts/roboto/Roboto-Italic.ttf', pg_image_draw_font_file('g:Roboto', 400, true), 'bundled italic');
 	pg_assert_same('', pg_image_draw_font_file('g:Roboto', 900, true), 'italic 900 is refused');
-	pg_assert_same('', pg_image_draw_font_file('g:Roboto', 500, false), 'a weight the font link does not load');
+	pg_assert_same('', pg_image_draw_font_file('g:Roboto', 200, false), 'a weight the font link does not load');
 	pg_assert_same('', pg_image_draw_font_file('sans', 400, false), 'a system font list');
 	pg_assert_same('', pg_image_draw_font_file('g:No Such Family', 400, false), 'no file');
 	pg_assert_same('', pg_image_draw_font_file(array('g:Roboto'), 400, false), 'no string');
@@ -352,7 +352,7 @@ function test_image_draw_plan_refusals()
 	pg_assert_same('kind', $error(image_draw_test_doc(array('type' => 'glyph', 'set' => 'fa', 'code' => 62087, 'color' => '#000000', 'x' => 0, 'y' => 0, 'w' => 10, 'h' => 10))), 'another icon set');
 
 	pg_assert_same('font', $error(image_draw_test_doc(array('font' => 'sans') + $text)), 'a system font');
-	pg_assert_same('font', $error(image_draw_test_doc(array('weight' => 500) + $text)), 'a weight with no face');
+	pg_assert_same('font', $error(image_draw_test_doc(array('weight' => 600) + $text)), 'a weight with no face');
 	pg_assert_same('text', $error(image_draw_test_doc(array('weight' => '700') + $text)), 'a weight that is no number is not drawn as 400');
 	pg_assert_same('text', $error(image_draw_test_doc(array('weight' => 950) + $text)), 'a weight past 900 is not drawn as 400');
 	pg_assert_same('font', $error(image_draw_test_doc(array('text' => 'a → b') + $text)), 'a letter the font lacks');
