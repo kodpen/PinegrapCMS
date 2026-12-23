@@ -172,3 +172,27 @@ function scenario_sale_while_rows_are_closed(&$out)
 	mp_sync_close_unmapped(1, $summary);
 	pass();
 }
+
+// Two products are on the marketplace, a third was matched and never sent.
+// The account is saved as it was, with its stock switched off, with it on
+// again, paused, and active again.
+function scenario_account_switched_on_again(&$out)
+{
+	shop(array('n11'), 3);
+	db("INSERT OR REPLACE INTO products (id, inventory_quantity) VALUES (2, 8), (3, 5)");
+	db("INSERT INTO marketplace_product_map (account_id, product_id, status, last_pushed) VALUES (1, 2, 'active', 5), (1, 3, 'active', 0)");
+	db("UPDATE marketplace_product_map SET last_pushed = 5 WHERE product_id = 1");
+
+	$on = array('id' => 1, 'provider' => 'n11', 'status' => 'active', 'push_stock' => 1, 'push_price' => 1);
+	$no_stock = array('push_stock' => 0) + $on;
+	$paused = array('status' => 'paused') + $on;
+
+	$out['queued'] = array(
+		'saved'      => mp_matches_send_again($on, $on),
+		'stock off'  => mp_matches_send_again($on, $no_stock),
+		'stock on'   => mp_matches_send_again($no_stock, $on),
+		'paused'     => mp_matches_send_again($on, $paused),
+		'active'     => mp_matches_send_again($paused, $on)
+	);
+	pass();
+}

@@ -60,6 +60,9 @@ $pdo->exec("CREATE TABLE marketplace_sync_queue (id INTEGER PRIMARY KEY AUTOINCR
 	priority INT DEFAULT 5, status TEXT DEFAULT 'waiting', attempts INT DEFAULT 0, run_after INT DEFAULT 0, remote_task_id TEXT DEFAULT '',
 	last_error TEXT DEFAULT '', created_timestamp INT DEFAULT 0, updated_timestamp INT DEFAULT 0)");
 
+$pdo->exec("CREATE TABLE dual (x INT)");
+$pdo->exec("INSERT INTO dual VALUES (1)");
+
 // The code under test, copied beside the stand-in connectors: a connector's
 // file is found next to base.php. mp_product_row() reads the catalogue, the
 // tax and the price rules, so it is replaced by the stock alone; listing
@@ -74,7 +77,7 @@ register_shutdown_function(function () use ($dir) {
 
 $outbound = PG_FUNCTIONS_DIR . '/includes/api/outbound/';
 $replaced = '/^function (mp_product_row|mp_log|mp_sync_send_listing_updates|mp_sync_approve_pending|mp_sync_ship_pending)\(/m';
-foreach (array('sync.php', 'orders.php', 'listings.php', 'http.php', 'webhooks.php', 'connectors/base.php') as $file) {
+foreach (array('sync.php', 'orders.php', 'listings.php', 'product_matches.php', 'remote_products.php', 'matching.php', 'http.php', 'webhooks.php', 'connectors/base.php') as $file) {
 	file_put_contents($dir . '/' . $file, preg_replace($replaced, 'function _real_$1(', (string) file_get_contents($outbound . $file)));
 }
 foreach (array('n11', 'trendyol', 'etsy') as $provider) {
@@ -94,6 +97,7 @@ function mp_product_row($account, $map)
 }
 
 require $dir . '/sync.php';
+require $dir . '/product_matches.php';
 
 // What the marketplaces do: 'silent' ones answer nothing and use up the
 // pass, $answers holds a task's verdicts ('running' while it is not done).

@@ -118,3 +118,16 @@ function test_marketplace_last_pieces_a_sale_of_a_matched_product_is_not_closed(
 
 	pg_assert_same(array('n11 1=1'), $out['told']);
 }
+
+// Changes made while an account is paused are not queued, so its listings
+// kept the stock of the day it was paused until each product changed again.
+function test_marketplace_last_pieces_an_account_switched_on_again_gets_the_stock()
+{
+	$out = marketplace_last_pieces_run('account_switched_on_again');
+
+	pg_assert_same(array('saved' => 0, 'stock off' => 0, 'stock on' => 2, 'paused' => 0, 'active' => 2), $out['queued']);
+	pg_assert_same(array('n11 1=3', 'n11 2=8'), $out['told'], 'once each, and a listing never sent is left alone');
+
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
+	pg_assert_contains('mp_matches_send_again($account, ', $save, 'saving the account asks for it');
+}
