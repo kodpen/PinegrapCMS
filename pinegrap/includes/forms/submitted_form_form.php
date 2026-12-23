@@ -1670,6 +1670,57 @@ function pg_submitted_form_store_upload($field, $user_id)
 }
 
 /**
+ * The name an upload takes once the file it replaced is deleted: that file's
+ * own, when the upload was sent under the same name. The upload is stored
+ * before the old file goes, so it got a name with a number and the address
+ * people already had would answer 404. '' keeps the name it was stored
+ * under. Pure.
+ *
+ * @param string $stored  name the upload was stored under
+ * @param string $wanted  prepare_file_name() of the name it was sent with
+ * @param string $removed name of the file deleted, '' for none
+ * @return string
+ */
+function pg_submitted_form_upload_freed_name($stored, $wanted, $removed)
+{
+    $wanted = (string) $wanted;
+
+    return (($wanted !== '') && ((string) $removed === $wanted) && ((string) $stored !== $wanted)) ? $wanted : '';
+}
+
+/**
+ * Gives a replacing upload the address of the file it replaced
+ * (pg_submitted_form_upload_freed_name()). The file on disk goes back to its
+ * stored name when its row cannot be changed.
+ *
+ * @param int    $file_id the upload just stored
+ * @param string $sent    the name it was sent with
+ * @param string $removed name of the file deleted, '' for none
+ * @return bool whether the name was changed
+ */
+function pg_submitted_form_upload_take_name($file_id, $sent, $removed)
+{
+    $stored = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "' LIMIT 1");
+    $name = ($stored !== '') ? pg_submitted_form_upload_freed_name($stored, prepare_file_name($sent), $removed) : '';
+
+    if (($name === '') || !check_name_availability(array('name' => $name)) || file_exists(FILE_DIRECTORY_PATH . '/' . $name)) {
+        return false;
+    }
+
+    if (!@rename(FILE_DIRECTORY_PATH . '/' . $stored, FILE_DIRECTORY_PATH . '/' . $name)) {
+        return false;
+    }
+
+    if (!db_q("UPDATE files SET name = ? WHERE id = ?", array($name, (string) (int) $file_id))) {
+        @rename(FILE_DIRECTORY_PATH . '/' . $name, FILE_DIRECTORY_PATH . '/' . $stored);
+
+        return false;
+    }
+
+    return true;
+}
+
+/**
  * Whether saving an existing submitted form writes this field. A signature is
  * written once, when the form is created: its form_data row points at the
  * drawn file and its form_signatures record seals it, and no edit screen
