@@ -64,9 +64,9 @@ function test_erp_overdue_mail_table_fits_a_phone()
 		define('DATE_FORMAT', 'day_month');
 	}
 
-	$row = array('id' => 7, 'title' => 'A & B', 'full_number' => 'INV-1', 'issue_date' => '2026-01-02', 'effective_due' => '2026-02-03', 'days' => 41, 'open' => 123456, 'currency' => 'EUR');
+	$row = array('id' => 7, 'title' => 'A & B', 'full_number' => 'INV-1', 'issue_date' => '2026-01-02', 'effective_due' => '2026-02-03', 'days' => 41, 'open' => 123456, 'currency' => '');
 
-	// Without the link: its address is the site's, which no test has.
+	// Without the link and a currency: both are read from the site.
 	foreach (array(true, false) as $with_account) {
 		$html = erp_overdue_notify_table_html(array($row), $with_account, false);
 
