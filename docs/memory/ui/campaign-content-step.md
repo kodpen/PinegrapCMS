@@ -14,10 +14,11 @@ module: campaign_content
 - Design: the page's e-mail render through `pg_email_campaign_design_body()` (an e-mail design through the mail pass first, `designer/email-designs.md`) and `pg_email_campaign_prepare_html_body()` (`core/email-campaign-html-body.md`), page_id kept; the save still checks view access.
 - On New campaign a role <= 1 user also gets "New e-mail design" under Page: it opens `add_system_style.php?start=email` in a new window.
 - Pasted HTML: `pg_mail_html_clean_outgoing()` (`designer/campaign-email-body-mail-pass.md`), then the same preparation with the subject as tracking name; page_id 0. Nothing left after cleaning stops with "Paste the HTML of the e-mail: nothing that can be sent was left of it." Edit shows it without the fixed footer (`pg_campaign_content_without_footer()`) and cleans it again at save, so the footer stays single.
-- Plain text: as before.
+- Pasted HTML first loses the footer and the `t=` codes of the campaign it was copied from (`pg_email_campaign_pasted_html()`); an edit keeps the campaign's one code.
+- Plain text: as before; a blank body is refused at every save (`pg_email_campaign_body_error()`).
 
 ## What does Edit Campaign add for a design?
-- When the page changed after the campaign's last save (`page.page_timestamp` over `last_modified_timestamp`, manual campaigns only): an amber line and "Take the design again", which draws the page anew (view access checked), saves, and stays on the screen with a notice. The stored e-mail is what goes.
+- When the page changed after the body was taken from it (`page.page_timestamp` over the body's own mark `<!--pg-design-taken:<time>-->`, `pg_campaign_content_taken_at()`; `last_modified_timestamp` for a body stored without one; manual campaigns only): an amber line and "Take the design again", which draws the page anew (view access checked), saves, and stays on the screen with a notice. The stored e-mail is what goes.
 
 ## How is it previewed?
 - A frame of the page (create, `?edit=no&email=true`) or of the stored body (`view_email_campaign.php?id=`); "Preview on a phone" narrows it to 375 px. On create it is disabled (`disabled`, `aria-disabled`, its switch too) until a page is chosen (#9465).
