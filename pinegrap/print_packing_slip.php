@@ -214,6 +214,10 @@ $output_order_item_rows = '';
 foreach ($order_items as $order_item) {
     $output_custom_field_1_cell = '';
 
+// A bundle has no shelf of its own: the paper names what goes into the box, as
+// the pick list and Pack do.
+$bundle_components = pg_pick_pack_bundle_components(array_column($order_items, 'id'));
+
     // If the first custom product field is active, then output cell for it.
     if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '') {
         $output_custom_field_1_cell = '<td>' . h($order_item['custom_field_1']) . '</td>';
@@ -243,9 +247,20 @@ foreach ($order_items as $order_item) {
     $output_order_item_rows .=
         '<tr>
             <td>' . h($order_item['name']) . '</td>
-            <td>' . h($order_item['short_description']) . '</td>
+            <td>' . h($order_item['short_description']) . $output_contents . '</td>
             <td class="item-quantity">' . pg_format_number($order_item['quantity'], 0) . '</td>
             ' . $output_custom_field_1_cell . '
+    $output_contents = '';
+
+    foreach (pg_pick_bundle_contents($bundle_components[(int) $order_item['id']] ?? array(), $order_item['quantity']) as $content) {
+        $output_contents .= '<li>' . pg_format_number($content['units'], 0) . ' × '
+            . h(implode(' · ', array_filter(array($content['code'], $content['name']), 'strlen')) ?: lang('A removed product')) . '</li>';
+    }
+
+    if ($output_contents !== '') {
+        $output_contents = '<div class="slip_contents">' . h(lang('Contents')) . ':<ul>' . $output_contents . '</ul></div>';
+    }
+
             ' . $output_custom_field_2_cell . '
             ' . $output_custom_field_3_cell . '
             ' . $output_custom_field_4_cell . '
@@ -375,6 +390,23 @@ foreach ($order_items as $order_item) {
            keeps to its words, the answer takes the rest of the sheet. */
         .ship_to_answers{
             margin-bottom: 1em;
+        }
+
+        .slip_cancelled{
+            border: black 3px solid;
+            font-size: 1.5em;
+            font-weight: bold;
+            margin: 0em 0em 1em 0em;
+            padding: .5em;
+        }
+
+        .slip_contents{
+            margin-top: .3em;
+        }
+
+        .slip_contents ul{
+            margin: 0em;
+            padding-left: 1.5em;
         }
 
         .ship_to_answers td{

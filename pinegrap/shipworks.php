@@ -379,6 +379,23 @@ switch ($_REQUEST['action'] ?? '') {
 
                         // Update weight to be zero instead of blank, so ShipWorks won't error.
                         // The weight might be blank if the product was deleted.
+                    // A bundle is one item here, as it was sold; what goes into
+                    // the box for the whole line is a note, so its units and
+                    // weight are not counted twice.
+                    $bundle_components = pg_pick_pack_bundle_components(array_column($order_items, 'id'));
+
+                    foreach ($order_items as $order_item) {
+                        $contents = array();
+
+                        foreach (pg_pick_bundle_contents($bundle_components[(int) $order_item['id']] ?? array(), $order_item['quantity']) as $content) {
+                            $contents[] = $content['units'] . ' x ' . trim($content['code'] . ' ' . $content['name']);
+                        }
+
+                        if ($contents) {
+                            $output_notes .= '<Note>' . pg_product_feed_xml_text('Put in the box for ' . $order_item['quantity'] . ' x ' . $order_item['product_name'] . ': ' . implode(', ', $contents)) . '</Note>';
+                        }
+                    }
+
                         if ($order_item['weight'] == '') {
                             $order_item['weight'] = 0;
                         }
