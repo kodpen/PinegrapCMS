@@ -1321,6 +1321,7 @@
     "Enter your email": "E-posta adresinizi girin",
     "Enter your email address and we will send you a password reset link.": "E-posta adresinizi yazın, size parola sıfırlama bağlantısı gönderelim.",
     "Enter your offer code here, if you have one.": "Bir teklif kodunuz varsa buraya girin.",
+    "Enter your {var:1} to link your membership to this account.": "Üyeliğinizi bu hesaba bağlamak için {var:1} bilgisini girin.",
     "Enter: create · Esc: cancel": "Enter: oluştur · Esc: vazgeç",
     "Enter: go to the settings of the selected box": "Enter: seçili kutunun ayarlarına gider",
     "Entered by hand": "Elle girildi",
