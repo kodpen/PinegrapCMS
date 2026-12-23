@@ -153,7 +153,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                         ]),
                                         kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                                             kit.btn(_sdT('Book a Car'), 'primary', 'lg'),
-                                            kit.btn(_sdT('Our Fleet'), 'outline-primary', 'lg')
+                                            kit.btn(_sdT('Our Fleet'), 'secondary', 'lg')
                                         ])
                                     ])
                                 ]), { effect: 'slide-up', trigger: 'load', duration: 800, delay: 400, distance: 60 })
@@ -213,7 +213,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             kit.h('h2', _sdT('Choose a car class'), 'display-5 fw-bold mb-3'),
                             kit.p(_sdT('You book a class, not a model: the car at the desk is the one shown or one just like it.'), 'lead text-body-secondary mb-0')
                         ]),
-                        kit.btn(_sdT('All cars'), 'outline-primary', 'lg')
+                        kit.btn(_sdT('All cars'), 'secondary', 'lg')
                     ]), { effect: 'fade', trigger: 'view', duration: 700 }),
                     kit.div('pg-carrental-rail', _sdT('Class Rail'), [
                         fx(kit.tag('ol', 'pg-carrental-lineup list-unstyled mb-0', _sdT('Car Classes'), [

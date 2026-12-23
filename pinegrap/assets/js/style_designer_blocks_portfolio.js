@@ -103,7 +103,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             kit.p(_sdT('I design and build websites and online shops for small companies, from the first sketch to the launch, and look after them afterwards.'), 'lead text-body-secondary mb-4'),
                             kit.div('d-flex flex-wrap gap-2 mb-4', _sdT('Buttons'), [
                                 kit.btn(_sdT('See my work'), 'primary', 'lg'),
-                                kit.btn(_sdT('Start a Project'), 'outline-secondary', 'lg')
+                                kit.btn(_sdT('Start a Project'), 'secondary', 'lg')
                             ]),
                             kit.tag('ul', 'list-unstyled d-flex flex-wrap column-gap-4 row-gap-2 small mb-0', _sdT('What I Make'), [
                                 made('bi-window', _sdT('Company sites')),

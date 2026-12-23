@@ -120,7 +120,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     kit.h('span', _sdT('per traveller'), 'text-body-secondary')
                 ]),
                 kit.link(_sdT('Book a Tour'), '#', 'btn btn-primary rounded-pill w-100 mb-2', _sdT('Booking Link')),
-                kit.link(_sdT('Plan a Tailor-made Trip'), '#', 'btn btn-outline-primary rounded-pill w-100', _sdT('Enquiry Link'))
+                kit.link(_sdT('Plan a Tailor-made Trip'), '#', 'btn btn-secondary rounded-pill w-100', _sdT('Enquiry Link'))
             ])
         ]);
         return kit.section('py-5', _sdT('Travel (Day by Day)'), [
@@ -180,7 +180,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]),
             kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                 kit.link(_sdT('See the tours here'), '#', 'btn btn-primary rounded-pill px-4', _sdT('Tours Link')),
-                kit.link(_sdT('Plan a Tailor-made Trip'), '#', 'btn btn-outline-primary rounded-pill px-4', _sdT('Enquiry Link'))
+                kit.link(_sdT('Plan a Tailor-made Trip'), '#', 'btn btn-secondary rounded-pill px-4', _sdT('Enquiry Link'))
             ])
         ], '6');
         return kit.section('py-5 bg-body-tertiary', _sdT('Travel (Destination Guide)'), [

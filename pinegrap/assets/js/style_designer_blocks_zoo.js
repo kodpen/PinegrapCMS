@@ -97,7 +97,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                 kit.tag('li', 'd-flex gap-2', _sdT('Tip {var}', 2), [kit.icon('bi-heart', 'text-primary flex-shrink-0'), kit.h('span', _sdT('The animals set the pace: a feeding can move a little.'))]),
                                 kit.tag('li', 'd-flex gap-2', _sdT('Tip {var}', 3), [kit.icon('bi-universal-access', 'text-primary flex-shrink-0'), kit.h('span', _sdT('Every habitat has a step-free viewing spot.'))])
                             ]),
-                            kit.link(_sdT('Find them on the park map'), '#', 'btn btn-outline-primary', _sdT('Map Link'))
+                            kit.link(_sdT('Find them on the park map'), '#', 'btn btn-secondary', _sdT('Map Link'))
                         ])
                     ])
                 ], '4')
@@ -260,7 +260,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ], 'mb-5')),
             kit.div('d-flex flex-wrap gap-2', _sdT('Actions'), [
                 kit.link(_sdT('Adopt an animal'), '#', 'btn btn-primary', _sdT('Adopt Link')),
-                kit.link(_sdT('Conservation news'), '#', 'btn btn-outline-primary', _sdT('News Link'))
+                kit.link(_sdT('Conservation news'), '#', 'btn btn-secondary', _sdT('News Link'))
             ])
         ]);
     };

@@ -93,7 +93,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.p(_sdT('Sourdough and pastries from the stone oven before the street wakes up, celebration cakes made for their day, and a counter that is empty by closing.'), 'lead text-body-secondary mb-4'),
             kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                 kit.link(_sdT('See the daily bake'), '#', 'btn btn-primary btn-lg rounded-pill px-4', _sdT('Daily Bake Link')),
-                kit.link(_sdT('Order a Cake'), '#', 'btn btn-outline-primary btn-lg rounded-pill px-4', _sdT('Cake Order Link'))
+                kit.link(_sdT('Order a Cake'), '#', 'btn btn-secondary btn-lg rounded-pill px-4', _sdT('Cake Order Link'))
             ])
         ]), { effect: 'slide-up', trigger: 'load', duration: 700 });
         var oven = kit.div('', _sdT('Oven Times'), [

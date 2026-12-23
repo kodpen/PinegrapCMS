@@ -252,7 +252,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     kit.tag('ul', 'pg-realestate-specs small mb-3', _sdT('Walking Times'), walks.map(function (w) {
                         return spec(w[0], w[1]);
                     })),
-                    kit.link(_sdT('Homes here'), '#', 'btn btn-outline-primary align-self-start mt-auto', _sdT('Listings Link'))
+                    kit.link(_sdT('Homes here'), '#', 'btn btn-secondary align-self-start mt-auto', _sdT('Listings Link'))
                 ])
             ])
         ], '4', '6');

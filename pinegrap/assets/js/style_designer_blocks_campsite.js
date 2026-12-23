@@ -221,7 +221,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                         legend(3, _sdT('The park road'), _sdT('Walking pace on the park roads.')),
                         legend(4, _sdT('Hedges between the pitches'), _sdT('Hedges and young trees give every family its own corner.'))
                     ]), { effect: 'slide-up', trigger: 'view', stagger: 100 }),
-                    kit.link(_sdT('See all pitches and cabins'), '#', 'btn btn-outline-primary px-4', _sdT('Pitches Link'))
+                    kit.link(_sdT('See all pitches and cabins'), '#', 'btn btn-secondary px-4', _sdT('Pitches Link'))
                 ], '6')
             ], 'align-items-center g-4 g-lg-5')
         ]);
