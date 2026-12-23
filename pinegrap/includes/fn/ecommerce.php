@@ -1538,14 +1538,20 @@ function pg_order_awaiting_payment(array $order): bool
 /**
  * Whether the money of an order's payment has not arrived: a bank transfer
  * or a payment that may pend (pg_order_payment_may_pend()) with paid_at
- * still 0, on a complete or exported order. Pure.
+ * still 0, on a complete or exported order. An order with nothing to pay
+ * (total 0: free, discounted or covered by gift cards) waits for none,
+ * whatever method was chosen before its total became 0. Pure.
  *
- * @param array $order Row carrying payment_method, transaction_id, paid_at
- *                     and status
+ * @param array $order Row carrying payment_method, transaction_id, paid_at,
+ *                     status and total (absent: taken as owed)
  * @return bool
  */
 function pg_order_payment_not_arrived(array $order): bool
 {
+    if (isset($order['total']) && ((int) round((float) $order['total']) <= 0)) {
+        return false;
+    }
+
     $method = (string) ($order['payment_method'] ?? '');
 
     return (($method === 'Offline Payment') || pg_order_payment_may_pend($method, (string) ($order['transaction_id'] ?? '')))
@@ -14678,6 +14684,7 @@ function _order_has_shipped($order_id)
  * row every restore writes), or the next run would cancel it again at once.
  * The deposit of a booking that still stands is paid on arrival, so its
  * order is left out until the booking is cancelled or missed.
+ * An order with nothing to pay (total 0) expects no transfer either.
  * Pure.
  *
  * @param int  $cancel_before unix time; orders placed before it
@@ -14697,6 +14704,7 @@ function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit, $cod
         WHERE
             (orders.payment_method = 'Offline Payment')
             AND (orders.paid_at = 0)
+            AND (orders.total > 0)
             AND (orders.status = 'complete')
             AND (orders.order_date < '" . (int) $cancel_before . "')
             AND (COALESCE(orders.erp_invoice_id, 0) = 0)

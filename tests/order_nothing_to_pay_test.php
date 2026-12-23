@@ -131,3 +131,38 @@ function test_order_nothing_to_pay_may_be_reviewed()
 	pg_assert_true(in_array(1, $bought, true) && in_array(2, $bought, true), 'free orders');
 	pg_assert_false(in_array(4, $bought, true), 'an unpaid transfer is not bought yet');
 }
+
+// The sweep that cancels an unpaid bank transfer cancelled a free order the
+// shopper had already been given, for a transfer nobody was to make.
+function test_order_nothing_to_pay_is_never_cancelled_as_unpaid()
+{
+	$db = _order_nothing_to_pay_db();
+
+	if ($db === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$db->exec('ALTER TABLE orders ADD COLUMN order_number INT NOT NULL DEFAULT 0');
+	$db->exec('ALTER TABLE orders ADD COLUMN erp_invoice_id INT NOT NULL DEFAULT 0');
+	$db->exec('CREATE TABLE IF NOT EXISTS shipping_tracking_numbers (order_id INT, number TEXT)');
+	$db->exec('CREATE TABLE IF NOT EXISTS order_items (order_id INT, shipped_quantity INT)');
+
+	$due = array_map('intval', $db->query(pg_offline_payment_cancel_sql(1800000000, false, 50))->fetchAll(PDO::FETCH_COLUMN));
+	pg_assert_same(array(4), $due, 'only the transfer that is awaited');
+}
+
+// "Awaiting Payment" and its filter: a free order awaits nothing.
+function test_order_nothing_to_pay_does_not_await_payment()
+{
+	$order = array('payment_method' => 'Offline Payment', 'transaction_id' => '', 'paid_at' => 0, 'status' => 'complete', 'gift_card_short' => 0, 'total' => 0);
+
+	pg_assert_false(pg_order_awaiting_payment($order), 'free');
+	pg_assert_same('', pg_order_record_payment_plan($order), 'no payment to record');
+	pg_assert_true(pg_order_awaiting_payment(array('total' => 1) + $order), 'one minor unit is still owed');
+	pg_assert_true(pg_order_awaiting_payment(array('gift_card_short' => 500) + $order), 'a part the gift cards left unpaid');
+
+	unset($order['total']);
+	pg_assert_true(pg_order_awaiting_payment($order), 'a row without the total');
+	pg_assert_contains('(orders.total > 0)', pg_order_page_list_status_sql('awaiting_transfer', true, true, false));
+}
