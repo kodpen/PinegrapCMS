@@ -281,7 +281,7 @@ if (!$_POST) {
         exit();
     }
 
-    pg_designer_screen_post(array(
+    pg_designer_screen_post_once(array(
         'mode'       => 'edit',
         'style_id'   => $style_id,
         'liveform'   => $liveform,

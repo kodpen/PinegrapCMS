@@ -58,6 +58,7 @@ function pg_panel_sent_once_actions()
         'ws_scheduled_message_save',
         'ws_send',
         'ws_task_save',
+        'design_save',
     );
 }
 

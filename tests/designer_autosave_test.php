@@ -213,8 +213,10 @@ function test_designer_autosave_wiring()
 	$save = designer_autosave_test_function($source, '_saveAjaxImpl');
 	pg_assert_true($save !== '', '_saveAjaxImpl() is found');
 	$success = strpos($save, "if (res.data && res.data.status === 'success') {");
-	$forget = strpos($save, '_sdAutosaveForget(');
-	$refused = strpos($save, "_sdT('It could not be saved:')");
+	$forget = strpos($save, '_tell(res.data, opts, _take);');
+	pg_assert_same(1, substr_count($save, '_sdAutosaveForget('), 'forgotten in one place');
+	pg_assert_true(strpos($save, 'var _take = function') < strpos($save, '_sdAutosaveForget('), 'where the answer is taken in');
+	$refused = strpos($save, "_sdT('It could not be saved:')", (int) $success);
 	pg_assert_true(($success !== false) && ($forget !== false) && ($refused !== false) && ($forget > $success) && ($forget < $refused), 'only the success branch forgets the entries');
 	pg_assert_true(strpos($save, '_sdAutosaveFlush();') !== false && strpos($save, '_sdAutosaveFlush();') < strpos($save, 'if (prepareFormData() === false)'), 'a pending autosave is written before the save');
 
@@ -235,7 +237,7 @@ function test_designer_autosave_wiring()
 // page) says the session may have changed instead of "Publishing failed."
 function test_designer_save_reply_not_json()
 {
-	$save = designer_autosave_test_function(designer_autosave_test_source(), '_saveAjaxImpl');
+	$save = designer_autosave_test_function(designer_autosave_test_source(), '_sdSaveRefusal');
 	pg_assert_contains("(res.data ? _sdT('Publishing failed.')", $save, 'the generic text is kept for a JSON reply without a message');
 	pg_assert_contains("_sdT('The server did not answer as the editor expects: your session may have ended", $save, 'a reply that is not JSON names the session');
 }

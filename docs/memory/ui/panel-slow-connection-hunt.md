@@ -22,7 +22,6 @@ description: Bug hunt of the panel and the Workspace on a slow or broken line (2
 
 ## What is left, as issues?
 - File Manager: a file whose answer was lost is said to have failed, is not listed, and a second upload makes a copy (`view_folders.php`).
-- Page Design Studio: a new design whose first save lost its answer cannot be saved under its name any more.
 
 ## What was not tried?
 - A call, the flow canvas, the conversation screens, Artifact Canvas, an import file of a list screen, Safari and Firefox.
