@@ -338,7 +338,7 @@ function test_subscription_customer_cancel_words_follow_the_paid_period()
 	$ends = 'No further charges will be made and the subscription ends.';
 
 	foreach (array('active', 'paused') as $status) {
-		$html = pg_subscription_customer_actions_html(subscriptions_account_test_row(array('status' => $status)), '/s', '/account', 'tok');
+		$html = pg_subscription_customer_actions_html(subscriptions_account_test_row(array('status' => $status, 'next_charge_at' => (string) (time() + 86400 * 20))), '/s', '/account', 'tok');
 		pg_assert_contains($runs, $html, $status . ': runs until the paid date');
 		pg_assert_false(strpos($html, $ends) !== false, $status . ': does not say it ends');
 	}
@@ -346,6 +346,29 @@ function test_subscription_customer_cancel_words_follow_the_paid_period()
 	$html = pg_subscription_customer_actions_html(subscriptions_account_test_row(array('status' => 'past_due', 'retry_count' => '1')), '/s', '/account', 'tok');
 	pg_assert_contains($ends, $html, 'past due: ends at the next run');
 
+	$html = pg_subscription_customer_actions_html(subscriptions_account_test_row(array('status' => 'paused', 'next_charge_at' => (string) (time() - 86400 * 20))), '/s', '/account', 'tok');
+	pg_assert_contains($ends, $html, 'paused past its paid period: nothing paid is left');
+	pg_assert_false(strpos($html, $runs) !== false);
+
 	$paused = subscriptions_account_test_row(array('status' => 'cancelled', 'next_charge_at' => (string) (time() + 86400 * 20), 'retry_count' => '0'));
 	pg_assert_false(pg_subscription_cancelled_is_over($paused, time()), 'a row cancelled while paused runs until its date');
+}
+
+// Nothing is charged while a subscription is paused, so My Account names the
+// day only as the one a resume would keep, and none once it has passed.
+function test_subscription_customer_paused_row_names_no_charge()
+{
+	$next = function ($over) {
+		$row = subscriptions_account_test_row($over + array('product_name' => 'Coffee', 'last_kind' => '', 'last_at' => 0, 'renewal_kind' => '', 'renewal_detail' => ''));
+
+		return pg_subscription_customer_view_rows(array($row), '/s', '/account', 'tok')[0]['next'];
+	};
+	$ahead = (string) (time() + 86400 * 20);
+	$passed = (string) (time() - 86400 * 20);
+
+	pg_assert_same(0, strpos($next(array('next_charge_at' => $ahead)), 'Next charge: '), 'active');
+	pg_assert_same(0, strpos($next(array('status' => 'paused', 'next_charge_at' => $ahead)), 'Next charge if resumed: '), 'paused in a paid period');
+	pg_assert_same('', $next(array('status' => 'paused', 'next_charge_at' => $passed)), 'paused past its day');
+	pg_assert_same(0, strpos($next(array('status' => 'cancelled', 'next_charge_at' => $ahead)), 'Runs until: '), 'cancelled');
+	pg_assert_same('', $next(array('status' => 'cancelled', 'next_charge_at' => $passed)), 'cancelled after its day passed in a pause');
 }

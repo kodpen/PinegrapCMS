@@ -245,11 +245,12 @@ function test_subscription_operator_where()
 
 	$from = mktime(0, 0, 0, 3, 1, 2027);
 	$to = mktime(0, 0, 0, 4, 1, 2027);
+	$paused = " AND ((s.status <> 'paused') OR (s.next_charge_at >= '" . mktime(0, 0, 0) . "'))";
 	$where = pg_subscription_operator_where(pg_subscription_operator_filter(array('next_from' => '2027-03-01', 'next_to' => '2027-03-31')));
-	pg_assert_same("(s.status IN ('active', 'past_due', 'paused')) AND (s.next_charge_at > 0) AND (s.next_charge_at >= '" . $from . "') AND (s.next_charge_at < '" . $to . "')", $where, 'the last day is whole; only running rows have a next charge');
+	pg_assert_same("(s.status IN ('active', 'past_due', 'paused')) AND (s.next_charge_at > 0)" . $paused . " AND (s.next_charge_at >= '" . $from . "') AND (s.next_charge_at < '" . $to . "')", $where, 'the last day is whole; only running rows have a next charge');
 
 	$where = pg_subscription_operator_where(pg_subscription_operator_filter(array('next_to' => '2027-03-31')));
-	pg_assert_same("(s.status IN ('active', 'past_due', 'paused')) AND (s.next_charge_at > 0) AND (s.next_charge_at < '" . $to . "')", $where, 'an open range is running rows only too; a row held for a renewal outcome (next_charge_at 0) has no next charge and is not in a range');
+	pg_assert_same("(s.status IN ('active', 'past_due', 'paused')) AND (s.next_charge_at > 0)" . $paused . " AND (s.next_charge_at < '" . $to . "')", $where, 'an open range is running rows only too; a row held for a renewal outcome (next_charge_at 0) has no next charge and is not in a range');
 
 	$where = pg_subscription_operator_where(pg_subscription_operator_filter(array('q' => "o'Neil_5%")));
 	pg_assert_true(strpos($where, "LIKE '%o\\'Neil\\\\_5\\\\%%'") !== false, 'quoted and LIKE-escaped: ' . $where);
@@ -276,7 +277,7 @@ function test_subscription_operator_order_puts_running_rows_first()
 
 function test_subscription_operator_next_charge_shown_on_the_row_page()
 {
-	$at = 1800000000;
+	$at = 4000000000;
 
 	foreach (array('active', 'past_due', 'paused') as $status) {
 		pg_assert_same($at, pg_subscription_operator_next_charge(array('status' => $status, 'next_charge_at' => $at, 'retry_count' => 0)), $status);
@@ -285,6 +286,18 @@ function test_subscription_operator_next_charge_shown_on_the_row_page()
 	pg_assert_same($at, pg_subscription_operator_next_charge(array('status' => 'cancelled', 'next_charge_at' => $at, 'retry_count' => 0)), 'runs until the paid period ends');
 	pg_assert_same(0, pg_subscription_operator_next_charge(array('status' => 'cancelled', 'next_charge_at' => $at, 'retry_count' => 2)), 'cancelled while past due: never charged again');
 	pg_assert_same(0, pg_subscription_operator_next_charge(array('status' => 'ended', 'next_charge_at' => $at, 'retry_count' => 0)), 'ended');
+
+	// Paused in March, looked at in May: the day in April has passed.
+	$april = mktime(15, 0, 0, 4, 10, 2027);
+	$may = mktime(12, 0, 0, 5, 15, 2027);
+
+	foreach (array('paused', 'cancelled') as $status) {
+		$row = array('status' => $status, 'next_charge_at' => $april, 'retry_count' => 0);
+		pg_assert_same($april, pg_subscription_operator_next_charge($row, mktime(20, 0, 0, 4, 10, 2027)), $status . ': the day itself');
+		pg_assert_same(0, pg_subscription_operator_next_charge($row, $may), $status . ': a day gone by is no next charge');
+	}
+
+	pg_assert_same($april, pg_subscription_operator_next_charge(array('status' => 'active', 'next_charge_at' => $april, 'retry_count' => 0), $may), 'an active row waits for the job: still due');
 
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
 	pg_assert_true(strpos($screen, '$output_date(pg_subscription_operator_next_charge($row))') !== false, 'the row page prints the helper');

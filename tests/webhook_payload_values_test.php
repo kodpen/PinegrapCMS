@@ -78,7 +78,7 @@ function test_webhook_payload_values_subscription_samples_name_the_date_the_code
 	foreach (array('subscription.renewed', 'subscription.cancelled', 'subscription.paused', 'subscription.resumed') as $event) {
 		$sample = $payloads[$event]['sample'];
 		$row = array('id' => 56, 'status' => $sample['status'], 'retry_count' => $sample['retry_count'], 'next_charge_at' => gmmktime(8, 0, 0, 12, 17, 2026));
-		$sent = pg_subscription_webhook_data($row, 884, $sample['kind'], $sample['previous_status'], 0);
+		$sent = pg_subscription_webhook_data($row, 884, $sample['kind'], $sample['previous_status'], 0, gmmktime(8, 0, 0, 11, 17, 2026));
 
 		pg_assert_same($sent['next_charge_at'], $sample['next_charge_at'], $event . ' sample');
 	}

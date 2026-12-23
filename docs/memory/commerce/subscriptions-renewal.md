@@ -6,7 +6,7 @@ module: subscription_renewal
 
 ## Where does it run?
 - `recurring_payment_job.php` calls `pg_subscription_renewals_run(time())` first, before the legacy PayPal Payments Pro branch (its `exit()` cannot hold renewals up). Module `includes/fn/subscription_renewal.php`.
-- Due: `status` active or past_due and `0 < next_charge_at <= now` (`pg_subscription_renewal_due_sql()`), oldest first, batches of 25, at most 200 a run; the job runs daily. `next_charge_at` 0 = held, never due.
+- Due: `status` active or past_due and `next_charge_at` above 0 and its day come (`subscriber-card-expires-hunt.md`), oldest first, batches of 25, at most 200 a run; the job runs daily. `next_charge_at` 0 = held, never due.
 
 ## How is a double charge kept out?
 - `pg_subscription_renewal_run_row()`: `GET_LOCK('pg_subscription_renewal_<id>', 0)`, the row read again and charged only while due; the update is conditional on the status and `next_charge_at` read. The row moves before the order is written, so a run dying there leaves it not due. A run cut short before the update keeps `next_charge_at`: Stripe's key repeats the attempt.
@@ -23,7 +23,7 @@ module: subscription_renewal
 - First order or its line gone: not charged, a ladder step as for a refusal.
 
 ## What is the renewal order?
-- `pg_subscription_renewal_order_write()`: an `incomplete` online order copying the first order's customer, billing and currency (new `reference_code`), its recipient, one line and its tax making up the amount (`subscriptions-renewal-tax-rate.md`); then `pg_order_complete()` with the checkout page's receipt and `pg_erp_auto_invoice()`.
+- `pg_subscription_renewal_order_write()`: an `incomplete` online order copying the first order's customer, billing and currency (new `reference_code`), its recipient, one line with its payment schedule, and its tax making up the amount (`subscriptions-renewal-tax-rate.md`); then `pg_order_complete()` with the checkout page's receipt and `pg_erp_auto_invoice()`.
 - Stock, membership, folder access, receipt, webhooks, invoice as for any order; no shipping or discount; commission: `subscriptions-affiliate-commission.md`. Marked only through `subscription_events.order_id`.
 - `charge_renewal` gets the first order as `order` (iyzico's buyer and address).
 

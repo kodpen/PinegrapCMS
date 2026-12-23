@@ -161,6 +161,8 @@ function pg_subscription_operator_where($filter)
     if (((string) ($filter['next_from'] ?? '') !== '') || ((string) ($filter['next_to'] ?? '') !== '')) {
         $where[] = "(s.status IN ('active', 'past_due', 'paused'))";
         $where[] = '(s.next_charge_at > 0)';
+        // A paused row whose day has passed shows a dash as well.
+        $where[] = "((s.status <> 'paused') OR (s.next_charge_at >= '" . mktime(0, 0, 0) . "'))";
     }
 
     if ((string) ($filter['next_from'] ?? '') !== '') {
@@ -304,14 +306,22 @@ function pg_subscription_operator_order_sql()
 /**
  * The next charge the row page shows (0 = none): a running row's next charge,
  * or the end of the paid period of a cancelled row; a row cancelled while past
- * due is never charged again and ends on the next renewal run.
+ * due is never charged again and ends on the next renewal run. A paused row
+ * whose day has passed has none until it is resumed, and one cancelled after
+ * that day has no paid period left.
  *
- * @param array $row
+ * @param array    $row
+ * @param int|null $now null is the current time
  * @return int
  */
-function pg_subscription_operator_next_charge($row)
+function pg_subscription_operator_next_charge($row, $now = null)
 {
     $status = (string) ($row['status'] ?? '');
+
+    if (in_array($status, array('paused', 'cancelled'), true)
+        && (date('Y-m-d', (int) ($row['next_charge_at'] ?? 0)) < date('Y-m-d', ($now === null) ? time() : (int) $now))) {
+        return 0;
+    }
 
     if (in_array($status, array('active', 'past_due', 'paused'), true)
         || (($status === 'cancelled') && ((int) ($row['retry_count'] ?? 0) === 0))) {

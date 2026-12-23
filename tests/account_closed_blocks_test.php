@@ -154,7 +154,7 @@ function account_blocks_test_bookings_as_development_printed($rows, $now)
 function account_blocks_test_orders()
 {
 	return array(
-		array('id' => 42, 'order_number' => '1042', 'order_date' => 1800000000, 'total' => 1183.9, 'status' => 'complete'),
+		array('id' => 42, 'order_number' => '1042', 'order_date' => 4000000000, 'total' => 1183.9, 'status' => 'complete'),
 		array('id' => 41, 'order_number' => '1041<b>', 'order_date' => 1799000000, 'total' => 150, 'status' => 'cancelled'),
 	);
 }
@@ -163,7 +163,7 @@ function account_blocks_test_orders()
 // an upcoming requested one, a past done one and a cancelled one.
 function account_blocks_test_bookings(&$now)
 {
-	$now = 1800000000;
+	$now = 4000000000;
 	$b = function ($id, $service, $status, $start, $staff) {
 		return array('id' => $id, 'service_name' => $service, 'status' => $status, 'start_at' => $start, 'end_at' => $start + 2700,
 			'staff_name' => $staff, 'manage_token' => 'tok' . $id, 'deposit_amount' => 0, 'deposit_status' => '', 'order_id' => 0, 'paid_at' => 0);
@@ -230,7 +230,7 @@ function account_blocks_test_subscriptions_as_development_printed($rows, $action
 			. h(pg_subscription_customer_status_label($status)) . '</span>';
 
 		if (($next > 0) && in_array($status, array('active', 'past_due', 'paused'), true)) {
-			$html .= '<span class="me-2">' . h(lang('Next charge:')) . ' ' . h(_pg_sw_short_date($next, $date_format)) . '</span>';
+			$html .= '<span class="me-2">' . h(($row['status'] === 'paused') ? lang('Next charge if resumed') . ':' : lang('Next charge:')) . ' ' . h(_pg_sw_short_date($next, $date_format)) . '</span>';
 		} elseif (($status === 'cancelled') && ($next > 0) && ((int) $row['retry_count'] === 0)) {
 			$html .= '<span class="me-2">' . h(lang('Runs until:')) . ' ' . h(_pg_sw_short_date($next, $date_format)) . '</span>';
 		}
@@ -372,12 +372,12 @@ function account_blocks_test_subscriptions()
 			'renewal_kind' => '', 'renewal_detail' => '', 'price_pending' => null), $extra);
 	};
 	return array(
-		$s(4, 'active', 1800000000, array('product_name' => 'Coffee & Tea', 'card_last4' => '4242', 'last_kind' => 'renewed', 'last_at' => 1799000000,
+		$s(4, 'active', 4000000000, array('product_name' => 'Coffee & Tea', 'card_last4' => '4242', 'last_kind' => 'renewed', 'last_at' => 1799000000,
 			'price_pending' => array('date' => '2027-01-01', 'amount' => 15900))),
-		$s(3, 'paused', 1800500000, array('last_kind' => 'status_paused', 'last_at' => 1799100000)),
-		$s(2, 'past_due', 1800000000, array('retry_count' => 1, 'renewal_kind' => 'confirm_needed', 'renewal_detail' => 'https://pay.example/c?x=1&y=2',
+		$s(3, 'paused', 4000500000, array('last_kind' => 'status_paused', 'last_at' => 1799100000)),
+		$s(2, 'past_due', 4000000000, array('retry_count' => 1, 'renewal_kind' => 'confirm_needed', 'renewal_detail' => 'https://pay.example/c?x=1&y=2',
 			'last_kind' => 'confirm_needed')),
-		$s(1, 'cancelled', 1801000000, array('last_kind' => 'status_cancelled')),
+		$s(1, 'cancelled', 4001000000, array('last_kind' => 'status_cancelled')),
 	);
 }
 
@@ -925,7 +925,7 @@ function test_account_blocks_twins()
 	pg_assert_same(pg_credit_account_section_html(array('shown' => true, 'balance_info' => 'x', 'cards' => array(), 'convert' => array())), $drawn[5], 'balance alone');
 	// The canvas draws the forms without their hidden fields.
 	foreach (array('active', 'paused', 'past_due', 'cancelled') as $i => $status) {
-		$row = array('id' => 1, 'status' => $status, 'next_charge_at' => 1800000000);
+		$row = array('id' => 1, 'status' => $status, 'next_charge_at' => 4000000000);
 		$site = preg_replace('/<input type="hidden"[^>]*>/', '', pg_subscription_customer_actions_html($row, '#', '/account', 'tok'));
 		pg_assert_same($site, $drawn[6][$i], 'the forms of a ' . $status . ' row');
 	}
