@@ -80,3 +80,55 @@ function test_office_three_people_save_keeps_a_rename_and_a_move()
 		pg_assert_contains('payload.' . $field . '_was = ', $js, 'the window sends the opened ' . $field);
 	}
 }
+
+// The file window after a save: a field nobody touched shows what the file
+// has now, one typed into meanwhile keeps the words and stays unsaved.
+function test_office_three_people_window_after_a_save()
+{
+	$run = office_three_people_node(
+		'function input(v) { return { value: v, checked: false, querySelector: function () { return null; }, add: function () {} }; }' . "\n"
+		. 'var fields = { file_edit_name: input("a.xlsx"), file_edit_folder: input("286"), file_edit_description: input("typed since"), file_edit_design: input("") };' . "\n"
+		. 'var document = { getElementById: function (id) { return fields[id]; } }, fileEditHead = null, fileEdit = {}, Option = function () {};' . "\n"
+		. 'function renderFileEditFacts() {} function loadOfficePreview() {}' . "\n"
+		. office_three_people_part('/view_folders.php', 'function keepFileEditorOpen(', "\n    // An SVG drawn onto a canvas") . "\n"
+		. 'keepFileEditorOpen({}, { name: "b.xlsx", folder_id: 288, description: "", design: false }, { name: "a.xlsx", folder: "286", description: "", design: false, office: [1] }, null);' . "\n"
+		. 'console.log(JSON.stringify({ name: fields.file_edit_name.value, folder: fields.file_edit_folder.value, description: fields.file_edit_description.value, baseline: JSON.parse(fileEdit.baseline) }));'
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same('b.xlsx', $run['name'] ?? $run);
+	pg_assert_same('288', $run['folder'] ?? null);
+	pg_assert_same('typed since', $run['description'] ?? null);
+	pg_assert_same('', $run['baseline']['description'] ?? null, 'the words typed since are not in the file');
+	pg_assert_same(array(), $run['baseline']['office'] ?? null, 'the cells sent are');
+}
+
+function test_office_three_people_view_is_held_while_saving()
+{
+	$run = office_three_people_node(
+		'var window = {}, attributes = {}, focused = [], cell = { isConnected: true, focus: function () { focused.push("cell"); } };' . "\n"
+		. 'var document = { activeElement: cell };' . "\n"
+		. 'var box = { children: [{}, {}], addEventListener: function () {}, contains: function (n) { return n === cell; }, focus: function () { focused.push("box"); },' . "\n"
+		. ' setAttribute: function (n, v) { attributes[n] = v; }, removeAttribute: function (n) { delete attributes[n]; }, hasAttribute: function (n) { return n in attributes; } };' . "\n"
+		. office_three_people_part('/assets/js/pg_office_view.js', 'function holder(', "\n    function renderBook(") . "\n"
+		. 'var still = holder(box); still.hold(true); var during = [still.held(), box.children[0].inert, box.children[1].inert, attributes["aria-busy"]];' . "\n"
+		. 'still.hold(false); console.log(JSON.stringify({ during: during, after: [still.held(), box.children[0].inert, "aria-busy" in attributes], focused: focused }));'
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array(true, true, true, 'true'), $run['during'] ?? $run);
+		pg_assert_same(array(false, false, false), $run['after'] ?? null);
+		pg_assert_same(array('box', 'cell'), $run['focused'] ?? null, 'after a refusal the cell has the focus again');
+	}
+
+	$preview = office_three_people_part('/assets/js/workspace.js', 'function previewFile(', "\n    // ── Context menus");
+	pg_assert_true(strpos($preview, 'state.view.hold(true);') < strpos($preview, "api('ws_file_office_save'"), 'held before the save goes out');
+	pg_assert_contains('state.view.hold(false);', $preview, 'let go after a refusal');
+
+	$window = office_three_people_part('/view_folders.php', 'function saveFileEditor(', "\n    // The window after a save");
+	pg_assert_contains('fileEdit.office.hold(true);', $window);
+	pg_assert_contains('fileEdit.office.hold(false);', $window);
+}

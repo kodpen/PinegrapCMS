@@ -2729,6 +2729,10 @@
 
                     request[(state.view.kind === 'docx') ? 'paragraphs' : 'cells'] = state.view.edits();
 
+                    // Nothing is typed into a view the saved file is about
+                    // to take the place of.
+                    state.view.hold(true);
+
                     api('ws_file_office_save', request).then(function (result) {
                         var fresh = (data.can_replace && result && result.message && result.message.file) ? result.message.file : null;
 
@@ -2764,6 +2768,8 @@
                         });
                     }).catch(function (error) {
                         state.saving = false;
+                        state.closing = false;
+                        state.view.hold(false);
                         now.failed = (error && error.message) ? error.message : t('error_generic');
 
                         if (previewNow === now) {
@@ -2843,6 +2849,12 @@
                 };
                 drawPreviewHead();
             }).catch(function (error) {
+                // The file read again after a save: the old view goes, its
+                // changes are stored and the next ones could not be.
+                if (again && (previewNow === now)) {
+                    clear(body).appendChild(box);
+                }
+
                 if (box.isConnected) {
                     clear(box);
                     box.appendChild(el('div', 'ws-empty', (error && error.message) ? error.message : t('error_generic')));
