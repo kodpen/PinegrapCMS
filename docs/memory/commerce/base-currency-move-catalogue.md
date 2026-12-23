@@ -27,4 +27,4 @@ Rows as in the count, `base-currency-amounts-catalogue.md`; the rule is the owne
 - No row is written and none is rewritten. A row with the old base's code is read at the move's rate instead of being skipped, so the lowest price of the last 30 days is not lost.
 - Price endings are not tidied.
 
-Related: docs/memory/commerce/base-currency-move-job.md, docs/memory/commerce/base-currency-move-settings.md, docs/memory/plans/base-currency-move.md
+Related: docs/memory/commerce/base-currency-move-rules.md, docs/memory/commerce/base-currency-move-settings.md, docs/memory/plans/base-currency-move.md

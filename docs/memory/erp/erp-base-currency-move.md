@@ -33,4 +33,4 @@ description: What a base currency move does in the ERP (BC4; architect, 2026-12-
 ## What is right by itself afterwards?
 - A return copies its invoice's code and rate. An order of before the move is invoiced in its charged currency (`erp-order-invoice-currency.md`). An open quote or purchase order is a foreign document at the move's rate, and an unsent old invoice follows the foreign rule for a new date.
 
-Related: docs/memory/commerce/base-currency-move-job.md, docs/memory/erp/erp-money-and-currency.md, docs/memory/erp/erp-period-lock.md
+Related: docs/memory/commerce/base-currency-move-rules.md, docs/memory/erp/erp-money-and-currency.md, docs/memory/erp/erp-period-lock.md
