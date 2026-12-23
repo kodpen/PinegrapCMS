@@ -133,7 +133,8 @@ function pg_erp_account_list_amount_sql($amount, $symbol, $suffix, array $separa
 
 /**
  * The search box's columns: the text a row shows, the hidden note of its
- * credit limit included. What is missing for the e-document joins them when
+ * credit limit included, and the account's e-mail address and phone number,
+ * which the row does not show; the number is compared by its digits. What is missing for the e-document joins them when
  * a search runs (pg_erp_account_list_page()).
  *
  * @param array $context array('credit_ready' => bool, 'separators' =>
@@ -153,6 +154,9 @@ function pg_erp_account_list_search(array $context)
         'erp_accounts.title',
         'erp_accounts.tax_number',
         'erp_accounts.city',
+        'erp_accounts.email',
+        'erp_accounts.phone',
+        pg_phone_search_column('erp_accounts.phone'),
         pg_erp_account_list_amount_sql('ABS(erp_accounts.balance)', $symbol, $suffix, $separators),
     );
     $labels = array(
