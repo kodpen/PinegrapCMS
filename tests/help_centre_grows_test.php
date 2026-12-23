@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_old_address.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_requests.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function test_help_centre_grows_search_item_record()
 {
@@ -127,4 +129,21 @@ function test_help_centre_grows_suggestions_in_the_pages_language()
 	pg_assert_contains("'pg_article_suggest_address'", $endpoint, 'the endpoint writes them so');
 	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
 	pg_assert_contains("pg_tr_script_url(\$endpoint . '?folder=' . \$folder)", $form, 'the control asks in the language of its page');
+}
+
+// An article linked in the team's answer is a link on the customer's
+// request page as well; the customer's own words never are.
+function test_help_centre_grows_answer_keeps_its_links()
+{
+	$html = '<div class="ws-text">Bakın: <a href="https://example.com/help/iade?a=1&amp;b=2" target="_blank">İade <strong>nasıl</strong> yapılır</a>.<br>' . "\n" . 'Teşekkürler</div>';
+	pg_assert_same('Bakın: <a href="https://example.com/help/iade?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">İade nasıl yapılır</a>.<br />' . "\n" . 'Teşekkürler',
+		pg_support_request_text_html('Bakın: İade nasıl yapılır. Teşekkürler', $html), 'the linked words, the line break once');
+	pg_assert_same('Bak (<a href="https://example.com/iade" target="_blank" rel="noopener noreferrer">https://example.com/iade</a>).<br />' . "\n" . '&lt;b&gt;',
+		pg_support_request_text_html("Bak (https://example.com/iade).\n<b>", ''), 'an address in a plain answer, everything else escaped');
+
+	pg_assert_same("- bir<br />\n- iki", pg_support_request_text_html('', "<ul><li>bir</li>\n<li>iki</li></ul>"), 'list items follow each other');
+
+	$odd = pg_support_request_text_html('x', '<p><a href="javascript:alert(1)">a</a> <a href="https://e.com/&quot; onclick=&quot;x">b</a> <script>c</script><img src=x onerror=y> ' . "\u{E000}0\u{E001}" . '</p>');
+	pg_assert_same('a b  0', $odd, 'no other address and no markup gets through');
+	pg_assert_same('https://example.com/iade', pg_support_request_text_html(' https://example.com/iade ', null), 'the customer\'s own mail has no link');
 }
