@@ -2870,6 +2870,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             }
 
             done && done(response || {});
+
+            // Files that stopped being public were cleared at Cloudflare, or
+            // could not be: said beside what the action itself says.
+            if (response && response.cdn_message) {
+                toast(response.cdn_message, true, null, response.cdn_cleared ? null : { tone: 'warning', sticky: true });
+            }
         }, function (xhr) {
             // A caller that works through a queue has to hear about this, otherwise the queue
             // stops half way and the screen sits there with a bar that never moves again.

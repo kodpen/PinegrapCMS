@@ -1403,6 +1403,11 @@ function pg_explorer_handle($request, $user, $folders_that_user_has_access_to)
         respond(array('status' => 'error', 'request' => $type, 'message' => lang('ERP documents are read-only in the file manager.')));
     }
 
+    // The file window's save may put the file in another folder.
+    if ($type === 'explorer_file_save') {
+        pg_cloudflare_note_files(array((int) ($request['id'] ?? 0)));
+    }
+
     switch ($type) {
 
         // ── Listing ─────────────────────────────────────────────────────

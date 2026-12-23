@@ -971,6 +971,8 @@ function api_files_delete($params) {
 
 	$audit_before = pg_audit_fetch('files', $id);
 
+	pg_cloudflare_note_files(array($id));
+
 	api_exec("UPDATE files SET folder = '" . $bin_id . "' WHERE id = '" . $id . "' LIMIT 1");
 
 	// The name goes out of circulation with the row, so the same file can be

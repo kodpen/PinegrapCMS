@@ -1346,6 +1346,7 @@
     "No Attributes were found for Products in this Product Group.  Once you assign Attributes to Products and include those Products in this Product Group, then you may manage those Attributes here.": "Bu Ürün Grubundaki Ürünler için Özellik bulunamadı. Ürünlere Özellikler atadığınızda ve bu Ürünleri bu Ürün Grubuna dahil ettiğinizde, bu Özellikleri buradan yönetebilirsiniz.",
     "No Beer Club terms on sale right now. Ask in the taproom how to join.": "Şu anda satışta Bira Kulübü üyeliği yok. Nasıl katılacağınızı tadım salonunda sorun.",
     "No CAPTCHA": "CAPTCHA yok",
+    "No Cloudflare connection is set up here, so a CDN in front of the site may go on giving out the old copy for up to a week.": "Burada kurulu bir Cloudflare bağlantısı yok, bu yüzden sitenin önündeki bir CDN eski kopyayı bir haftaya kadar vermeyi sürdürebilir.",
     "No Community News posts yet.": "Henüz Topluluk Haberleri yazısı yok.",
     "No DKIM key generated yet.": "Henüz DKIM anahtarı oluşturulmadı.",
     "No Description": "Açıklama yok",

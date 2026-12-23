@@ -10206,6 +10206,7 @@ function _pg_tpl_folders($tpl, $user_id)
             $parent = (int)$out[$parent_key];
             $id = (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '$parent' AND folder_name = '" . e($name) . "' ORDER BY folder_id LIMIT 1");
             if ($id > 0) {
+                pg_cloudflare_note_files(array(), array($id));
                 db("UPDATE folder SET folder_access_control_type = '" . e($access) . "' WHERE folder_id = '$id'");
             } else {
                 $id = $make($name, $parent, $access);

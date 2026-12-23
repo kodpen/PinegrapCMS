@@ -1637,6 +1637,7 @@ function pg_chat_delete($conversation_id)
                 @unlink(FILE_DIRECTORY_PATH . '/' . $attachment_file['name']);
             }
 
+            pg_cloudflare_note_files(array($attachment_file_id));
             db("DELETE FROM files WHERE id = '" . e((int) $attachment_file_id) . "'");
         }
     }
