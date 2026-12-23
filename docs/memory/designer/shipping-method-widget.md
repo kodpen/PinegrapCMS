@@ -16,7 +16,7 @@ module: widgets_shipping_method
 
 ## Where do the methods come from?
 - `get_shipping_methods()` (shipping.php), as the express order widget and api.php use it, with the recipient's stored address and `arrival_date` (ISO, `arrival_date_id` 0 so the stored date is used as is). Cheapest first; `cost_info` is the classic price HTML.
-- An error answer: no methods, flag `no_shipping_methods`, `__no_shipping_methods_message` is the site's "no shipping methods" message when set, else the function's own words.
+- An error answer: no methods, flag `no_shipping_methods`, `__no_shipping_methods_message` is the function's own words when it names a line no method carries (code `line_without_method`), else the site's "no shipping methods" message when set, else the function's words.
 - The chosen radio (`pg_sm_chosen_method()`): the posted method, else the stored one while offered, else the only one.
 
 ## How is the recipient's address printed?

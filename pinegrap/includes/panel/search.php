@@ -411,7 +411,7 @@ function pg_panel_search_address($type, $id, $base)
 function pg_panel_search_picture($file_name, $address = '')
 {
     if ((string) $file_name !== '') {
-        return PATH . encode_url_path((string) $file_name);
+        return pg_file_page_address($file_name);
     }
 
     $address = pg_contact_image_address($address);

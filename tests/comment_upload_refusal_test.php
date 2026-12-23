@@ -28,7 +28,7 @@ function test_comment_upload_error_refused_before_the_error_redirect()
 
 	$refusal  = strpos($src, "pg_upload_file_refusal(\$_FILES['file']");
 	$redirect = strpos($src, "if (\$liveform->check_form_errors() == true)");
-	$copy     = strpos($src, 'pg_file_copy_new($file_temp_name');
+	$copy     = strpos($src, 'pg_photo_copy_new($file_temp_name');
 
 	pg_assert_true($refusal !== false, 'add_comment.php checks the upload error code');
 	pg_assert_true($redirect !== false && $copy !== false, 'error redirect and copy found');
@@ -51,7 +51,7 @@ function test_comment_files_row_follows_a_successful_copy()
 {
 	$src = comment_upload_refusal_source();
 
-	$copy = strpos($src, 'if (!pg_file_copy_new($file_temp_name');
+	$copy = strpos($src, 'if (!pg_photo_copy_new($file_temp_name');
 	pg_assert_true($copy !== false, 'the result of copy() is checked');
 
 	$insert = strpos($src, 'INSERT INTO files', (int) $copy);

@@ -9,7 +9,9 @@
 - address-book-save.md: When a shipping step copies a recipient's address into the signed-in customer's address book (pg_address_book_writable()), and how an address book edit reaches an open order
 - address-form-places.md: Every place an address's city, state or district is asked, shown, saved or read: widgets, templates, classic pages, layouts, panel and ERP forms, save and read paths [decision: decisions-made-product-16.md]
 - address-labels-by-country.md: City and state labels that follow the country (İlçe and İl for Turkey): pg_address_labels(), the render stamp in designer widgets, init_country() on classic pages, default words only [decision: decisions-made-product-16.md]
-- address-text-lengths.md: How long a name, address or phone may be on the checkout, the address book and the profile (50, e-mail 100), who checks it, and what a marketplace address longer than 50 characters does [decision: decisions-made-schema-80.md]
+- address-line-widths-step.md: Upgrade step that widens Address 1 and Address 2 of orders, recipients, address book and contacts from 50 to 255; pg_address_line_length() says the limit, 50 until all ten are wide; measured times [decision: decisions-made-schema-80.md]
+- address-not-shipped-to-hunt.md: Bug hunt of a buyer whose address no shipping method covers (2026-12-23): checks on a finished recipient, the recipient asked next, the arrival date blamed, the designer cart's Checkout
+- address-text-lengths.md: How long a name, address or phone may be on the checkout, the address book and the profile, who checks it, and what a marketplace address longer than 50 characters does [decision: decisions-made-schema-80.md]
 - affiliate-approval-and-commission-edit.md: approve_affiliate.php checks the contact's groups and does not approve twice; the commission and recurring profile edit screens print a summary of the record
 - affiliate-code-on-order.md: Which affiliate code an order is credited to: the visitor's session/cookie code, else the code the cart stored on the order; pg_order_submit_affiliate_code()
 - affiliate-commission-base-currency.md: A market order's affiliate commission and recurring commission profile are written in base minor units, converted at the order's charged rate (pg_order_commission_base())
@@ -267,6 +269,7 @@
 - eu-vat-customer-views.md: Where the customer sees the EU VAT check and the reverse charge: checkout notices, the Order Preview, the Order Receipt page and e-mails, the designer widgets (#13245)
 - eu-vat-oss-hunt.md: Bug hunt of the EU VAT id check, the reverse charge and its order, receipt and API views (2026-12-17): nothing fixed, what read clean, the per-line reverse charge sent to #16096 [decision: here]
 - eu-vat-reverse-charge-lines.md: The reverse charge of a VIES-confirmed VAT id is decided per line: goods delivered in the shop's own country are taxed, other lines stay exempt; the box still exempts the whole order (#16096) [decision: here]
+- event-changed-after-sale-hunt.md: Bug hunt of an event moved, made smaller, removed or deleted after its tickets were sold (2026-12-23, #18555): waiting reminders cancelled or moved, ticket and door, places per date, what staff read
 - event-reservations-hunt.md: Bug hunt of calendar event reservations and tickets (2026-12-12): the oversold place count, the removed date left in the cart, the duplicate places row (#15309), what read clean
 - event-tickets-api.md: Event tickets (TK5): GET /calendars/events/{id}/tickets (orders:read), ticket.checked_in, the product's "Gives tickets" switch, the personal data export's tickets [decision: here]
 - event-tickets-check-in.md: Event ticket check-in at the door (TK3): event_check_in.php, the pick, the camera through BarcodeDetector or the typed code, one conditional UPDATE, the answers, rights, name search, counts, undo
@@ -478,6 +481,7 @@
 - order-list-product-filter.md: All Orders' exact product filter (product_id=) beside the Product Name search; what Edit Product's Performance card links open (#13145)
 - order-long-words.md: A long product code, answer or address without a space breaks inside its cell on View Order, the receipt page, My Account's order and the receipt e-mail (PR #18537)
 - order-mark-shipped.md: "Mark as shipped" on View Order's shipment card (DW1, #12335): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status() [decision: here]
+- order-nothing-to-pay-hunt.md: Bug hunt of an order whose total is 0 (free product, whole discount, gift cards): paid_at stays 0, how it is told from an unpaid order, what was fixed, what read clean, what is left
 - order-oversold-warning.md: Oversold warning (#10682): a sale line short of stock with back orders off raises one oversold bell line per order; the order screen notes "Taken from stock: a of b" [decision: decisions-made-product-181.md]
 - order-page-stored-figures.md: Order view (My Account) and receipt page/e-mail show a placed order's own orders.discount, tax and total (pg_order_page_figures), never the session cart's order_discount; what an unplaced order shows
 - order-paid-three-ways-hunt.md: Bug hunt of an order paid by gift card, store credit and transfer, in USD and EUR, returned, cancelled, restored; a return's refund moves modified_at, GET /orders names refunded_amount
@@ -740,6 +744,7 @@
 - shipping-bulk-import-hunt.md: Bug hunt of Import Tracking Numbers and Mark Shipped Selected (#16123): five import faults fixed, what read clean, what was left
 - shipping-bulk-import.md: Bulk "mark shipped" on the order list and the tracking-number CSV upload (import_shipments.php): what each writes through update_order(), what is refused and why [decision: here]
 - shipping-containers-hunt.md: Bug hunt of the shipping containers (2026-12-06, #14024): Create/Edit Container, All Containers, delete, and the checkout packing that reads a container; what it fixed and what read clean
+- shipping-forced-methods.md: The methods offered when a recipient's lines share no zone a method serves, and the refusal that names a product no method carries (#18564)
 - shipping-import-file-reading.md: Import Tracking Numbers: how the CSV is opened and read (pg_csv_open, separator, byte order mark before quoted headings, CR-only line breaks, Windows-1254, row lines) (#9137)
 - shipping-label-checkout-rate.md: Checkout live rate of a method linked to a label service (R3): get_shipping_realtime_rate() branch, parcel, cache rows, stale fallback, purge, currency, no price = not offered [decision: decisions-made-product-39.md]
 - shipping-label-rate-hunt.md: Bug hunt of the checkout live rate of label-linked shipping methods and the container packing behind real-time rates: what was fixed, what read clean, what was left [decision: here]
@@ -830,6 +835,7 @@
 - tax-eu-standard-rate.md: Rates by the buyer's country (Site Settings › Commerce, beside Tax): an EU buyer in no tax zone pays their state's standard VAT rate; the dated list, its source, who follows [decision: here]
 - tax-line-rate-renewal-import.md: The rate a subscription renewal and a marketplace import store on their line (order_items.tax_rate, pg_tax_line_rate()), and the notice when an update changes a row of the EU VAT list
 - tax-oss-report.md: The One-Stop Shop Report (Commerce, oss_report.php): order_items.tax_country (11.0.287), lines shown apart, discount, euro at the period's last day, CSV [decision: decisions-made-schema-55.md]
+- tax-rate-changed-hunt.md: Bug hunt of a shop whose tax rate goes from 18 to 20 mid-month (PR #18554, 2026-12-23): marketplaces told of the new tax, the counter sale asks before a moved total; what read clean, what was left
 - tax-zone-commission-reward-boxes.md: Rate, commission and whole-number boxes read as their columns store them: tax zone rate, commission, reward points and goal, Site Settings whole numbers (pg_parse_whole_number())
 - tax-zones-hunt.md: Bug hunt of the tax zone screens, the EU rates, the One-Stop Shop Report, the cart's tax estimate and a product's tax class and rate (2026-12-11): four faults fixed, what read clean
 - tiktok-orders-hunt.md: Bug hunt of TikTok Shop orders and shipment (December 2026, #15027): what was fixed, what read clean, what was left

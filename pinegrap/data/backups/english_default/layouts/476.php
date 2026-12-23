@@ -184,7 +184,7 @@
 
                     <span class="input-group-addon"><?=$currency_symbol?></span>
 
-                    <input type="number" step="any" name="quick_add_amount" id="quick_add_amount" class="form-control">
+                    <input type="text" inputmode="decimal" autocomplete="off" name="quick_add_amount" id="quick_add_amount" class="form-control">
 
                     <?php if ($currency_code): ?>
                         <span class="input-group-addon"><?=h($currency_code)?></span>
@@ -962,7 +962,7 @@
                                                                 <?=$currency_symbol?>
                                                             </span>
 
-                                                            <input type="number" step="any" name="donations[<?=$item['id']?>]" id="donations[<?=$item['id']?>]" class="form-control" style="min-width: 6em">
+                                                            <input type="text" inputmode="decimal" autocomplete="off" name="donations[<?=$item['id']?>]" id="donations[<?=$item['id']?>]" class="form-control" style="min-width: 6em">
 
                                                             <?php if ($currency_code): ?>
                                                                 <span class="input-group-addon">
@@ -1866,7 +1866,7 @@
                                                                 <?=$currency_symbol?>
                                                             </span>
 
-                                                            <input type="number" step="any" name="donations[<?=$item['id']?>]" id="donations[<?=$item['id']?>]" class="form-control" style="min-width: 6em">
+                                                            <input type="text" inputmode="decimal" autocomplete="off" name="donations[<?=$item['id']?>]" id="donations[<?=$item['id']?>]" class="form-control" style="min-width: 6em">
 
                                                             <?php if ($currency_code): ?>
                                                                 <span class="input-group-addon">

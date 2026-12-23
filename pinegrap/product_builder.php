@@ -6421,9 +6421,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
 
                                     <div class="col-12 pg-field-span-6 my-3">
                                         <label class="form-label" for="required_product">' . lang('Requires Product') . '</label>
-                                        <select class="form-control" id="required_product" name="required_product">
-                                            <option value="">-' . lang(array('string' => 'Select {var:1}', 'vars' => array(lang('Product')))) . '-</option>' . select_product($v('required_product')) . '
-                                        </select>
+                                        ' . pg_picker_field('product', 'required_product', $v('required_product'), array('title' => lang('Choose a product'), 'browse' => false)) . '
                                         <div class="form-text">' . lang('The customer must also have this product in the cart.') . '</div>
                                     </div>
 

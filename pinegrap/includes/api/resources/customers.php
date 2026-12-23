@@ -271,7 +271,7 @@ function api_customers_list($params) {
 
 	if (isset($params['email']) && $params['email'] !== '') {
 
-		$where[] = "contacts.email_address = '" . escape($params['email']) . "'";
+		$where[] = "contacts.email_address = '" . escape(pg_email_address_from_query($params['email'])) . "'";
 
 	}
 

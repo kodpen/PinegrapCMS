@@ -1266,7 +1266,6 @@ function pg_submitted_form_store_upload($field, $user_id)
         'name' => $file_name,
         'type' => 'file'));
 
-    $file_size = $_FILES[$field['id']]['size'];
     $file_temp_name = $_FILES[$field['id']]['tmp_name'];
 
     // Get the position of the last period in order to get the extension.
@@ -1280,9 +1279,11 @@ function pg_submitted_form_store_upload($field, $user_id)
     }
 
     // create file
-    if (!@copy($file_temp_name, FILE_DIRECTORY_PATH . '/' . $file_name)) {
+    if (!pg_photo_copy_new($file_temp_name, FILE_DIRECTORY_PATH . '/' . $file_name)) {
         return 0;
     }
+
+    $file_size = (int) @filesize(FILE_DIRECTORY_PATH . '/' . $file_name);
 
     // create file record in database
     $query = "INSERT INTO files (

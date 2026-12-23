@@ -946,6 +946,46 @@ function erp_purchase_order_product_quantity(array $quantities, $product_id, $mi
 }
 
 /**
+ * The product ids sent with a new order: one field of ids with commas (the
+ * minimum stock screen posts hundreds at a time), or the list ?products[]=
+ * makes. An entry that is no id is left out; an array inside the list
+ * (?products[0][]=x) cast to 1 and put product 1 on the order. Pure.
+ *
+ * @param mixed $sent
+ * @return int[]  Each id once, in the order sent
+ */
+function erp_purchase_order_product_ids($sent)
+{
+    if (is_string($sent)) {
+        $sent = explode(',', $sent);
+    }
+
+    $ids = array();
+    foreach (is_array($sent) ? $sent : array() as $id) {
+        if (is_scalar($id) && ((int) $id > 0)) {
+            $ids[(int) $id] = (int) $id;
+        }
+    }
+
+    return array_values($ids);
+}
+
+/**
+ * The products that go on one order, and the ones left for the next: an
+ * order holds ERP_MANUAL_MAX_LINES lines. Pure.
+ *
+ * @param int[] $ids  erp_purchase_order_product_ids()
+ * @return array{lines:int[],rest:int[]}
+ */
+function erp_purchase_order_product_split(array $ids)
+{
+    return array(
+        'lines' => array_slice($ids, 0, ERP_MANUAL_MAX_LINES),
+        'rest' => array_slice($ids, ERP_MANUAL_MAX_LINES),
+    );
+}
+
+/**
  * Editor rows for a new order from products (the minimum stock screen, or
  * Stock Planning with its quantities): the quantity, the last purchase
  * price and the product's own tax rate, or the store's default. The
@@ -958,20 +998,13 @@ function erp_purchase_order_product_quantity(array $quantities, $product_id, $mi
  */
 function erp_purchase_order_rows_for_products($product_ids, array $quantities = array())
 {
-    $ids = array();
-    foreach ((array) $product_ids as $id) {
-        // Each entry is one number: an array inside the list
-        // (?products[0][]=x) cast to 1 and put product 1 on the order.
-        if (is_scalar($id) && ((int) $id > 0)) {
-            $ids[(int) $id] = (int) $id;
-        }
-    }
+    $split = erp_purchase_order_product_split(erp_purchase_order_product_ids((array) $product_ids));
+    $ids = $split['lines'];
 
     if (empty($ids)) {
         return array();
     }
 
-    $ids = array_slice($ids, 0, ERP_MANUAL_MAX_LINES);
     $minimums = (function_exists('erp_stock_minimums_ready') && erp_stock_minimums_ready())
         ? "COALESCE((SELECT m.min_quantity FROM erp_stock_minimums m WHERE m.product_id = p.id), 0)"
         : "0";

@@ -731,6 +731,27 @@ function erp_quote_file_name($quote)
 }
 
 /**
+ * The covering sentence of the quote's e-mail. The valid until day itself
+ * counts, as in erp_quote_state(); a quote past it, accepted or not, is not
+ * said to be valid still.
+ *
+ * @param array  $quote  From erp_quote(): valid_until
+ * @param string $today  Y-m-d
+ * @return string
+ */
+function erp_quote_mail_text($quote, $today)
+{
+    $until = (string) $quote['valid_until'];
+    $date = prepare_form_data_for_output($until, 'date', false);
+
+    if (($until > '0000-00-00') && ($until < $today)) {
+        return lang(array('string' => 'Please find our quote attached. It was valid until {var:1}.', 'vars' => $date));
+    }
+
+    return lang(array('string' => 'Please find our quote attached. It is valid until {var:1}.', 'vars' => $date));
+}
+
+/**
  * What a new e-mail of the quote starts with.
  *
  * @param array $quote
@@ -743,7 +764,7 @@ function erp_quote_mail_defaults($quote)
     return array(
         'to' => ($to !== '') ? $to : trim((string) ($quote['account_email'] ?? '')),
         'subject' => ORGANIZATION_NAME . ' - ' . lang('Sales quote') . ' ' . (string) $quote['full_number'],
-        'message' => lang(array('string' => 'Please find our quote attached. It is valid until {var:1}.', 'vars' => prepare_form_data_for_output((string) $quote['valid_until'], 'date', false))),
+        'message' => erp_quote_mail_text($quote, date('Y-m-d')),
     );
 }
 

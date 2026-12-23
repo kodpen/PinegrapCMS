@@ -258,7 +258,7 @@ function ws_channel_pin_present($viewer, $channel, $membership)
         }
 
         $stored = ($face['picture'] > 0) ? (string) db_value("SELECT name FROM files WHERE id = '" . (int) $face['picture'] . "'") : '';
-        $thumb = ($stored !== '') ? ws_file_thumb_url(PATH . encode_url_path($stored)) : '';
+        $thumb = ($stored !== '') ? ws_file_thumb_url(pg_file_page_address($stored)) : '';
     }
 
     return array(

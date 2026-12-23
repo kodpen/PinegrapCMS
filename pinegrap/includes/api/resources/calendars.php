@@ -1106,6 +1106,11 @@ function api_calendar_events_update($params) {
 
 	if (!empty($set)) {
 
+		// The reminders that wait for the event go with it to its new time.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+
+		$waiting_messages = $moved ? pg_calendar_event_messages_waiting($id) : array();
+
 		$columns = array();
 
 		foreach ($set as $column => $value) {
@@ -1117,6 +1122,8 @@ function api_calendar_events_update($params) {
 		api_exec("UPDATE calendar_events SET " . implode(', ', $columns) . ",
 				last_modified_user_id = '" . (int)$app['owner']['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . $id . "'");
+
+		pg_calendar_event_messages_follow($id, $waiting_messages);
 
 	} else {
 

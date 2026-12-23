@@ -274,3 +274,41 @@ function test_event_tickets_page_void_says_why()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets_page.php');
 	pg_assert_contains("'order_cancelled' => ((string) (\$order['status'] ?? '') === 'cancelled')", $source, 'the page hands in the order\'s status');
 }
+
+// The ticket of a deleted event, or of a date taken off the calendar, said
+// "Valid", offered the date to the calendar and asked for its QR code at an
+// entrance nobody stands at.
+function test_event_tickets_page_date_off_the_calendar_is_not_valid()
+{
+	$key = event_tickets_page_test_key();
+	$gone = pg_event_ticket_view(event_tickets_page_test_row(), $key, event_tickets_page_test_context(array('gone' => true)));
+	$card = pg_event_ticket_card_html($gone);
+
+	pg_assert_contains(h(lang('Not on the calendar')), $card, 'the pill says so');
+	pg_assert_contains(h(lang('This event date is no longer on the calendar. Please contact us about your ticket.')), $card, 'and what to do');
+	event_tickets_page_test_lacks('pg-tone-teal', $card, 'not as a valid ticket');
+	event_tickets_page_test_lacks('ics=12-0', $card, 'no Add to calendar');
+	pg_assert_contains('Main hall', $card, 'which date it was stays readable');
+
+	$entrance = h(lang('Show the QR code of each ticket at the entrance. Keep this link to yourself: whoever holds it can open your tickets.'));
+	event_tickets_page_test_lacks($entrance, pg_event_tickets_page_html(array('order_number' => '1'), array($gone)), 'no entrance to show it at');
+
+	$event = event_tickets_page_test_context()['event'] + array('over' => true);
+	$past = pg_event_ticket_card_html(pg_event_ticket_view(event_tickets_page_test_row(), $key, event_tickets_page_test_context(array('gone' => true, 'event' => $event))));
+	pg_assert_contains(h(lang('Event is over')), $past, 'a date that has passed is over');
+
+	$used = pg_event_ticket_card_html(pg_event_ticket_view(event_tickets_page_test_row(array('state' => 'used', 'used_at' => 1700000000)), $key, event_tickets_page_test_context(array('gone' => true))));
+	pg_assert_contains(h(lang('Used')), $used, 'a used ticket stays used');
+	event_tickets_page_test_lacks('ics=12-0', $used, 'but its date is not offered to the calendar');
+
+	$product = pg_event_ticket_view(event_tickets_page_test_row(array('calendar_event_id' => 0)), $key, event_tickets_page_test_context(array('event' => array())));
+	pg_assert_contains(h(lang('Valid')), pg_event_ticket_card_html($product), 'a ticket product has no date to lose');
+}
+
+function test_event_tickets_page_asks_whether_the_date_is_gone()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets_page.php');
+
+	pg_assert_contains("'gone'    => \$gone[\$pair] ?? false", $source, 'the page asks for each date');
+	pg_assert_contains('pg_calendar_event_date_gone_now((int) $match[1], (int) $match[2])', $source, 'and gives no calendar file for it');
+}

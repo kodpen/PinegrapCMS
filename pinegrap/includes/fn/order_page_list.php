@@ -162,7 +162,7 @@ function pg_order_page_list_status_sql($status, $refund_known, $paid_known, $sho
             // same condition pg_order_awaiting_payment() reads off one row.
             // An order whose gift cards left part unpaid waits for that too.
             if ($paid_known) {
-                return "AND ((((orders.payment_method = 'Offline Payment') AND (orders.paid_at = 0) AND (orders.status IN ('complete', 'exported')))"
+                return "AND ((((orders.payment_method = 'Offline Payment') AND (orders.paid_at = 0) AND (orders.total > 0) AND (orders.status IN ('complete', 'exported')))"
                     . ($short_known ? ' OR ' . pg_order_gift_card_short_waits_sql('orders') : '') . '))';
             }
             break;

@@ -24,6 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+
 /**
  * Whether one address opened tickets pages too often (the firewall's
  * counters, which work with the firewall off): 120 in five minutes.
@@ -227,10 +229,12 @@ function pg_event_tickets_guest_names_from_rows(array $rows)
  * @param array  $context event (name, when, place, ics_url, over), guest, buyer,
  *                        number and count (this ticket's place in the order),
  *                        used_on (the check-in's date written out),
- *                        order_cancelled (false: a void ticket was returned)
+ *                        order_cancelled (false: a void ticket was returned),
+ *                        gone (its date is no longer on the calendar)
  * @return array state, code, show_code, title, when, place, name, number,
  *               count, used_on, void_why (cancelled or returned), over (a
- *               valid ticket whose event has passed), ics_url
+ *               valid ticket whose event has passed), gone (a valid ticket
+ *               whose date is no longer on the calendar), ics_url
  */
 function pg_event_ticket_view(array $row, $key, array $context)
 {
@@ -256,7 +260,8 @@ function pg_event_ticket_view(array $row, $key, array $context)
         'used_on'   => ($state === 'used') ? (string) ($context['used_on'] ?? '') : '',
         'void_why'  => ($state !== 'void') ? '' : ((($context['order_cancelled'] ?? true) === false) ? 'returned' : 'cancelled'),
         'over'      => ($state === 'valid') && !empty($event['over']),
-        'ics_url'   => (($state === 'void') || !empty($event['over'])) ? '' : (string) ($event['ics_url'] ?? ''),
+        'gone'      => ($state === 'valid') && empty($event['over']) && !empty($context['gone']),
+        'ics_url'   => (($state === 'void') || !empty($event['over']) || !empty($context['gone'])) ? '' : (string) ($event['ics_url'] ?? ''),
     );
 }
 
@@ -453,21 +458,22 @@ function pg_event_tickets_page_views(array $order, $base_url)
     $buyer = trim((string) $order['billing_first_name'] . ' ' . (string) $order['billing_last_name']);
     $date_format = pg_sw_default_date_format('date and time');
     $events = array();
+    $gone = array();
     $views = array();
     $count = count($rows);
 
     foreach (array_values($rows) as $i => $row) {
         $event = array();
         $event_id = (int) $row['calendar_event_id'];
+        $pair = $event_id . '-' . (int) $row['recurrence_number'];
 
         if ($event_id > 0) {
-            $pair = $event_id . '-' . (int) $row['recurrence_number'];
-
             // A series ticket is for the whole series: its first and last date.
             if (!array_key_exists($pair, $events)) {
                 $events[$pair] = pg_event_ticket_row_is_series($row)
                     ? pg_event_tickets_page_series($event_id)
                     : pg_event_tickets_page_event($event_id, (int) $row['recurrence_number']);
+                $gone[$pair] = pg_calendar_event_date_gone_now($event_id, (int) $row['recurrence_number']);
             }
 
             if ($events[$pair] !== null) {
@@ -481,6 +487,7 @@ function pg_event_tickets_page_views(array $order, $base_url)
 
         $views[] = pg_event_ticket_view($row, $key, array(
             'event'   => $event,
+            'gone'    => $gone[$pair] ?? false,
             'guest'   => $guests[(int) $row['order_item_id']][(int) $row['unit']] ?? '',
             'buyer'   => $buyer,
             'number'  => $i + 1,
@@ -496,7 +503,8 @@ function pg_event_tickets_page_views(array $order, $base_url)
 
 /**
  * The .ics file of one event of an order's tickets ("&ics=<event>-<date
- * number>"), '' when the order holds no valid or used ticket for it.
+ * number>"), '' when the order holds no valid or used ticket for it or its
+ * date is no longer on the calendar.
  *
  * @param array  $order
  * @param string $pair
@@ -514,6 +522,10 @@ function pg_event_tickets_page_ics(array $order, $pair)
             AND (calendar_event_id = '" . (int) $match[1] . "')
             AND (recurrence_number = '" . (int) $match[2] . "')
             AND (state <> 'void')");
+
+    if (((int) $held > 0) && pg_calendar_event_date_gone_now((int) $match[1], (int) $match[2])) {
+        return '';
+    }
 
     $series = (((int) $held > 0) && ((int) $match[2] === 0)) ? pg_event_ticket_series((int) $match[1]) : null;
 
@@ -560,7 +572,13 @@ function pg_event_ticket_card_html(array $view)
         'used'  => array('gray', lang('Used')),
         'void'  => array('rose', lang('Voided')),
     );
-    $badge = !empty($view['over']) ? array('gray', lang('Event is over')) : ($badges[$view['state']] ?? $badges['void']);
+    $badge = $badges[$view['state']] ?? $badges['void'];
+
+    if (!empty($view['gone'])) {
+        $badge = array('amber', lang('Not on the calendar'));
+    } elseif (!empty($view['over'])) {
+        $badge = array('gray', lang('Event is over'));
+    }
 
     $html = '<article class="pg-card mb-7 pg-ticket' . (($view['state'] === 'void') ? ' pg-ticket-void' : '') . '">'
         . '<div class="p-7"><div class="d-flex flex-wrap gap-7 align-items-start">';
@@ -602,6 +620,8 @@ function pg_event_ticket_card_html(array $view)
         $html .= '<p class="mb-0 mt-3">' . h((($view['void_why'] ?? '') === 'returned')
             ? lang('This ticket is void: it was returned. It cannot be used at the entrance.')
             : lang('This ticket is void: its order was cancelled. It cannot be used at the entrance.')) . '</p>';
+    } elseif (!empty($view['gone'])) {
+        $html .= '<p class="mb-0 mt-3">' . h(lang('This event date is no longer on the calendar. Please contact us about your ticket.')) . '</p>';
     } elseif (!$view['show_code']) {
         $html .= '<p class="mb-0 mt-3">' . h(lang('This ticket cannot be shown here. Please contact us.')) . '</p>';
     } elseif ($view['used_on'] !== '') {
@@ -626,7 +646,7 @@ function pg_event_ticket_card_html(array $view)
 function pg_event_tickets_page_html(array $order, array $views)
 {
     $valid = count(array_filter($views, function ($view) {
-        return ($view['state'] === 'valid') && empty($view['over']);
+        return ($view['state'] === 'valid') && empty($view['over']) && empty($view['gone']);
     }));
 
     $html = '<main class="container py-7 md:py-12 pg-tickets" style="max-width: 44rem;">'

@@ -440,9 +440,10 @@ if (!$_POST) {
     // each product it writes, as the product screens do.
     $stock_columns_in_file = in_array('inventory', $column_names, true) || ($inventory_quantity_position !== false) || $stock_positions;
 
-    // A file with a price, stock or enabled column queues every product it
-    // updates for the marketplaces, at the end of the import.
-    $marketplace_columns_in_file = pg_products_import_marketplace_columns($column_names) || $stock_positions;
+    // A file with a price, tax, stock or enabled column queues every product
+    // it updates for the marketplaces, at the end of the import.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_pricing_settings.php');
+    $marketplace_columns_in_file = pg_products_import_marketplace_columns($column_names) || mp_pricing_tax_columns($column_names) || $stock_positions;
     $marketplace_product_ids = array();
 
     $rows_not_amounts = array();
