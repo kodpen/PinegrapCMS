@@ -687,18 +687,23 @@ function pg_calendar_event_form_validate($liveform, $calendar_event_id = '0')
         $calendars[] = $row;
     }
 
+    $calendar_offered = false;
     $calendar_selected = false;
 
     foreach ($calendars as $calendar) {
-        if (($liveform->get_field_value('calendar_' . $calendar['id']) == 1) && (validate_calendar_access($calendar['id']) == true)) {
-            $calendar_selected = true;
-            break;
+        if (validate_calendar_access($calendar['id']) == true) {
+            $calendar_offered = true;
+
+            if ($liveform->get_field_value('calendar_' . $calendar['id']) == 1) {
+                $calendar_selected = true;
+                break;
+            }
         }
     }
 
     if ($calendar_selected == false) {
         // Marked on the list itself (the cards print it under the list).
-        $liveform->mark_error('calendars', lang('Please select at least one calendar.'));
+        $liveform->mark_error('calendars', pg_calendar_event_form_calendar_error($calendar_offered, USER_ROLE < 3));
     }
 
     // The session runs without strict SQL mode, so a value its column
@@ -744,6 +749,57 @@ function pg_calendar_event_form_validate($liveform, $calendar_event_id = '0')
         'calendars' => $calendars,
         'calendar_event_locations' => $calendar_event_locations,
     );
+}
+
+/**
+ * Why a save without a ticked calendar is refused. "Select one" is no help
+ * to a person whose list is empty.
+ *
+ * Roles above User may post to every calendar, so an empty list means for
+ * them that the site has none; a User's list is empty as well when the
+ * calendars are not open to them, and the text for them is true for both.
+ *
+ * @param bool $offered    whether the person may post to any calendar
+ * @param bool $may_create whether add_calendar.php admits the person
+ * @return string
+ */
+function pg_calendar_event_form_calendar_error($offered, $may_create)
+{
+    if ($offered) {
+        return lang('Please select at least one calendar.');
+    }
+
+    return $may_create ? lang('There is no calendar to post to yet.') : lang('No calendar is open to you.');
+}
+
+/**
+ * What the create screen shows in place of the form to a person with no
+ * calendar to post to: the event could not be saved.
+ *
+ * @param bool $may_create whether add_calendar.php admits the person
+ * @return string  HTML
+ */
+function pg_calendar_event_form_no_calendar_screen($may_create)
+{
+    return $may_create
+        ? pg_empty_state('bi-calendar3', lang('No calendar yet'), lang('An event is posted to a calendar, so create the calendar first.'), lang('Create Calendar'), 'add_calendar.php')
+        : pg_empty_state('bi-calendar3', lang('No calendar is open to you'), lang('An event is posted to a calendar. Ask a manager to open one to you.'));
+}
+
+/**
+ * What stands in place of the calendar list when the form is drawn without
+ * a calendar to offer: on the edit screen, and after a refused save. The
+ * link opens a new tab, because the form holds what was typed.
+ *
+ * @param bool $may_create whether add_calendar.php admits the person
+ * @return string  HTML
+ */
+function pg_calendar_event_form_no_calendar_list($may_create)
+{
+    return '<div class="form-text" id="calendars-feedback">' . ($may_create
+        ? h(lang('There is no calendar to post to yet.')) . ' <a href="add_calendar.php" target="_blank" rel="noopener">' . h(lang('Create Calendar')) . '</a><br>'
+            . h(lang('Then press Save here to choose it: what you typed is kept.'))
+        : h(lang('An event is posted to a calendar. Ask a manager to open one to you.'))) . '</div>';
 }
 
 /**
@@ -965,6 +1021,24 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
         if (validate_calendar_access($calendar['id']) == true) {
             $output_calendars .= '<div class="form-field">' . $liveform->output_field(array('type'=>'checkbox', 'name'=>'calendar_' . $calendar['id'], 'id'=>'calendar_' . $calendar['id'], 'value'=>'1', 'class'=>'check multiselect-checkbox')) . '<label class="" for="calendar_' . $calendar['id'] . '">' . h($calendar['name']) . '</label></div>';
         }
+    }
+
+    if ($output_calendars === '') {
+        $output_calendar_list = pg_calendar_event_form_no_calendar_list($user['role'] < 3);
+    } else {
+        $output_calendar_list = '
+        <div class="card multiselect-checkbox-container rounded-0 mb-1' . ($calendars_invalid ? ' border-danger' : '') . '" role="group" aria-labelledby="multiselect-checkbox-checker-1_title"' . ($calendars_invalid ? ' aria-describedby="calendars-feedback"' : '') . '>
+            <div class="card-header border-0 bg-reset">
+                <div class="form-field">
+                    <div class="switch"><input id="multiselect-checkbox-checker-1" class="multiselect-checkbox-checker" type="checkbox" aria-labelledby="multiselect-checkbox-checker-1_label multiselect-checkbox-checker-1_title"></div>
+                    <label for="multiselect-checkbox-checker-1" class="" id="multiselect-checkbox-checker-1_label">' . lang('Select All') . '</label>
+                </div>
+            </div>
+            <div class="card-body overflow-auto" style="max-height:300px">
+                ' . $output_calendars . '
+            </div>
+        </div>
+        ' . $liveform->field_feedback('calendars', 'calendars-feedback');
     }
 
     $output_publish_rows = '';
@@ -1373,18 +1447,7 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
                                             ' . $output_publish_rows . '
                                             <div class="col-12 my-3">
                                                 <h3 class="pg-group-label" id="multiselect-checkbox-checker-1_title">' . lang('Post to any of my Calendars') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></h3>
-                                                <div class="card multiselect-checkbox-container rounded-0 mb-1' . ($calendars_invalid ? ' border-danger' : '') . '" role="group" aria-labelledby="multiselect-checkbox-checker-1_title"' . ($calendars_invalid ? ' aria-describedby="calendars-feedback"' : '') . '>
-                                                    <div class="card-header border-0 bg-reset">
-                                                        <div class="form-field">
-                                                            <div class="switch"><input id="multiselect-checkbox-checker-1" class="multiselect-checkbox-checker" type="checkbox" aria-labelledby="multiselect-checkbox-checker-1_label multiselect-checkbox-checker-1_title"></div>
-                                                            <label for="multiselect-checkbox-checker-1" class="" id="multiselect-checkbox-checker-1_label">' . lang('Select All') . '</label>
-                                                        </div>
-                                                    </div>
-                                                    <div class="card-body overflow-auto" style="max-height:300px">
-                                                        ' . $output_calendars . '
-                                                    </div>
-                                                </div>
-                                                ' . $liveform->field_feedback('calendars', 'calendars-feedback') . '
+                                                ' . $output_calendar_list . '
                                             </div>
                                         </div>
                                     </div>

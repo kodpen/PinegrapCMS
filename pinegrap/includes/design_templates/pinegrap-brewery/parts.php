@@ -239,7 +239,7 @@ $event_kinds = array(
 // $weeks weeks; a negative $weeks counts back. Each event is a record of
 // the Taproom Events form, edited or deleted like any other.
 $event_on = function ($weekday, $weeks = 0) {
-    $day = new DateTime('today');
+    $day = new DateTime(pg_design_template_today());
     do {
         $day->modify('+1 day');
     } while ((int)$day->format('N') !== $weekday);

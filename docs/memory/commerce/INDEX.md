@@ -277,6 +277,7 @@
 - express-order-method-and-quantities.md: Express order: the surcharged total shown only while the card pays; a quantity changed before Complete Order taken as an update (#12844)
 - express-order-notes-address-book.md: Express order (EO) widget bindings for order note (eo_field notes) and address book section, plus the checkout cart table's stacked layout below lg, its header row and the three places to update.
 - express-order-overview.md: Start file of the express order (one-page order) widget memory: what each express-order-*.md file holds, the code files, the tests
+- express-order-quantity-box-width.md: Express Order widget: the quantity box between − and + keeps a floor of 4em, so its number is seen at a large browser text size; why 4em, which own width wins, what the table does then (#18000)
 - express-order-recipient-loop-area.md: Express Order recipient_loop_area node for multi-recipient carts: designer usage, render pipeline, visibility flags, compatibility, structural rules.
 - express-order-recipient-tokens.md: Binding tokens available inside an Express Order recipient_loop_area (^^__recipient_*^^ text/href tokens) and how form inputs bind via eo_field.
 - express-order-script-language.md: The express order page's fetch() calls to api.php carry pg_lang on a translated page, built by one helper.
@@ -410,7 +411,7 @@
 - offline-payment-hunt.md: Bug hunt of cash on delivery, bank transfer and orders on account (2026-12-22, PR #17593): what the unpaid transfer sweep leaves out, credit limit, collection and payment name fixes, what read clean
 - one-sale-same-figures-hunt.md: Bug hunt (2026-12-22, PR #17981): one sale's count, total, tax, refund and profit read in every report, screen, export and API answer; what was fixed, what differs on purpose, what was not tried
 - open-cart-tax-switches.md: Tax or Allow tax-exempt switched off while carts are open: the Commerce save takes the stored tax and the ticked exemption off them (pg_open_cart_tax_clear()), which carts are left alone and why
-- order-access-account.md: An order that sells private folder access opens the buyer's account with auto-registration off too (#17809); the checkout's line, and the notice when no account could take it [decision: decisions-made-product-283.md]
+- order-access-account.md: An order that sells private folder access opens the buyer's account with auto-registration off too (#17809); the checkout's line, the order screen's notice and the bell row when none took it [decision: decisions-made-product-283.md]
 - order-access-contact.md: Whose membership an order renews: the contact of the account the order went to, not the contact made at checkout (pg_order_rights_contact_id())
 - order-address-postcode-note.md: The order screen's warning-only note when a Turkish postcode belongs to another province than the address's state (pg_shipping_postcode_province())
 - order-address-province-once.md: The order documents write a province named like its city once, compared the Turkish way (pg_order_view_same_place()); the symptom "09100 AYDIN Aydın" it fixed
@@ -558,6 +559,7 @@
 - payment-stripe-local-methods.md: Start file for Stripe local payment methods and pay-later (iDEAL, Klarna, SEPA Direct Debit, BLIK...): what binds them, which file holds what, how a method is added [decision: here]
 - payment-stripe-method-list.md: Stripe methods beside the card: list pg_payment_stripe_methods(), pure pg_payment_stripe_method_types() for page and intent, method_<type> switches in connect_apps
 - payment-stripe-method-named.md: The Stripe method that paid (iDEAL, Klarna, SEPA, BLIK, Link) kept in orders.card_type; View Order, the order mail and API payment.paid_with show it
+- payment-unclear-alert.md: The checkout's operations alert for a payment the service never answered: which answers raise it, its line, once per order a day, and how it meets the payment callback's alert (#18238)
 - payment-unclear-answers.md: The 'unclear' flag of a payment driver's answer, how the iyzico refund sets it, why a return's refund stays refunded on it and who honours it (#970, PR #1260)
 - paypal-driver-hunt.md: Bug hunt of the PayPal Checkout driver (2026-12-05): two faults fixed (refund answer read as unclear, ORDER_ALREADY_CAPTURED), one issue (#13660), what read clean
 - paypal-express-return-query.md: How the classic PayPal Express Checkout return in submit_order.php reads token and PayerID: one string each, an array or a missing one empty (#5270)
@@ -733,7 +735,7 @@
 - shop-off-classic-pages.md: Shop switched off: classic order pages draw nothing and their endpoints refuse (pg_shop_off()); what still works for a placed order or a started payment
 - shop-off-event-short-link-window.md: Shop off: Create / Edit Calendar Event offers no Reservation Product but the event's own, the File Manager's short link window no Product Group or Product but the link's own type
 - shop-off-form-choices.md: Shop off: a form offers a new record no choice that needs the shop, a record that has one keeps it marked "(shop off)"; short links, auto dialogs, campaign profiles, experiments
-- shop-off-order-form-feed.md: Shop switched off: a classic Order Form page shows no RSS icon, writes no feed link in its head and answers ?rss=true with 404 (pg_shop_off_page_feed())
+- shop-off-order-form-feed.md: Shop switched off: a classic Order Form, Catalog or Catalog Detail page shows no RSS icon, writes no feed link or product data in its head and answers ?rss=true with 404 (pg_shop_off_page_feed())
 - shop-screens-keyboard-hunt.md: Bug hunt of the shop's panel screens by keyboard alone (2026-12-22, #17890): orders, returns, products, offers, gift cards, contacts; what was fixed, what is clean, what was left
 - short-link-binned-destination.md: A short link whose page or file is in the Recycle Bin (list, CSV, redirect), and a name held by a short link in the bin (the form's message)
 - short-link-recycle-bin.md: How short links treat a product, product group, page or file in the Recycle Bin (lists, save checks on every entry point), where a deleted short link goes, and posted lists on the short link screens.

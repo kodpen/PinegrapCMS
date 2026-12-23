@@ -17,6 +17,7 @@ description: Change card fields with no stored value (a note's group, a workbook
 - The card, the decision, the API and the Compare drawer show the item's words, not its number (`ws_change_item_show()`); the drawer does not let them be typed again. A proposal kept before this has no words: it shows the number and is not compared.
 
 - `task_repeat`, `task_handover` and `task_restore` keep the whole state they were proposed against in `from_state` (`ws_ai_tk_state()`, `assistant-task-rest-writes.md`); `board_column` and `board_field` their name and the ones beside them (`ws_ai_bk_state()`, `assistant-board-writes.md`).
+- A return's refund keeps the order's refunded amount in `from_refunded`; its writer compares it, not `ws_change_item_moved()` (`assistant-return-refund-moved.md`).
 
 ## Where is it tested?
 - `tests/workspace_change_moves_test.php`; the kinds' checks at proposal time in `tests/workspace_change_kind_checks_test.php`.

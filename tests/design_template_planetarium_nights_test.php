@@ -99,7 +99,7 @@ function test_planetarium_nights_form_and_samples()
 	pg_assert_same(3, count($d['status_titles']), 'On, Called Off, Moved');
 	pg_assert_true(!empty($controls['status']['cf']['office_use_only']), 'status is the office\'s field');
 	pg_assert_same('image', $controls['photo_1']['cf']['kind'] ?? '', 'the photo takes pictures only');
-	$today = date('Y-m-d');
+	$today = pg_design_template_today();
 	$prev = '';
 	foreach ($form['sample_records'] as $sample) {
 		foreach ($sample as $field => $value) pg_assert_true(isset($controls[$field]), "sample field $field is a field of the form");

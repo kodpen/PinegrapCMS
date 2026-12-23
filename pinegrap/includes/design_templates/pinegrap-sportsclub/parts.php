@@ -256,7 +256,7 @@ $players = array(
 // $weeks weeks; a negative $weeks counts back. Each match is a record of
 // the Matches form, edited or deleted like any other.
 $match_on = function ($weekday, $weeks = 0) {
-    $day = new DateTime('today');
+    $day = new DateTime(pg_design_template_today());
     do {
         $day->modify('+1 day');
     } while ((int)$day->format('N') !== $weekday);
@@ -469,8 +469,8 @@ $events = array(
 // The events of the calendar Publish makes ('events' in
 // pinegrap-sportsclub.php), in days from today: the quiz on the first Friday
 // of a month, as its own words above say, the rest on the weekday given.
-$quiz_day = new DateTime('first friday of this month');
-if ($quiz_day <= new DateTime('today')) $quiz_day = new DateTime('first friday of next month');
+$quiz_day = new DateTime(pg_design_template_today() . ' first friday of this month');
+if ($quiz_day <= new DateTime(pg_design_template_today())) $quiz_day = new DateTime(pg_design_template_today() . ' first friday of next month');
 $calendar_events = array(
     array('name' => $events['quiz']['title'], 'date' => $quiz_day->format('Y-m-d'), 'start' => '20:00', 'minutes' => 150,
         'description' => $events['quiz']['summary']),
@@ -482,7 +482,7 @@ $calendar_events = array(
         'description' => lang('A morning on the pitch and in the clubhouse for parents who want to help with a youth team.')),
 );
 foreach ($calendar_events as $n => $e) {
-    $calendar_events[$n]['day'] = (int)round((strtotime($e['date'] . ' 12:00') - strtotime('today 12:00')) / 86400);
+    $calendar_events[$n]['day'] = (int)round((strtotime($e['date'] . ' 12:00') - strtotime(pg_design_template_today() . ' 12:00')) / 86400);
     unset($calendar_events[$n]['date']);
 }
 

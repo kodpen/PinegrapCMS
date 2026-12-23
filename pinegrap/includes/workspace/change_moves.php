@@ -7,7 +7,8 @@
  * flow run, a checklist item ticked. The record holds no value beside them,
  * so such a field has no column in ws_change_types(); here stands which of
  * them change the record on their own, which are given together, and what is
- * kept with a tick or a column so that a late approval sees the task moved on.
+ * kept with a tick, a column or a refund so that a late approval sees what
+ * moved on.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -146,7 +147,8 @@ function ws_change_item_words($record, $number)
  * A field of an update as it is kept: with a tick the item's words stand in
  * from, since its number alone would name another item once the list
  * changes; with a column the task's status, since the first column of every
- * status is stored as 0. Pure.
+ * status is stored as 0; with a return's refund the order's refunded amount.
+ * Pure.
  *
  * @param string $type
  * @param array  $item   name, from, to
@@ -166,6 +168,12 @@ function ws_change_item_kept($type, $item, $record)
     // The pages that wait in a bundle: the card names them.
     if ((string) $type === 'bundle_publish') {
         $item['from_pages'] = (string) ($record['__pages'] ?? '');
+    }
+
+    // What the order had refunded when a return's refund was proposed: its
+    // writer (ws_change_write_return()) compares it, in the refund's words.
+    if (((string) $type === 'return') && ($item['name'] === 'amount') && isset($record['__order_refunded'])) {
+        $item['from_refunded'] = (int) $record['__order_refunded'];
     }
 
     // A task's repeat, whom it is with, when it was deleted.
