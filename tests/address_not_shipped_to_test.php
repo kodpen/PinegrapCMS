@@ -145,3 +145,13 @@ function test_address_not_shipped_next_recipient()
 		(string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/checkout_next_recipient.php'),
 		'a recipient holding only saved lines is not asked');
 }
+
+// With a requested arrival date, an address no method serves was refused
+// with "select a different Requested Arrival Date", which cannot help.
+function test_address_not_shipped_date_is_not_blamed()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/shipping_address_and_arrival.php');
+
+	pg_assert_contains('if ($address_served && ($valid_shipping_methods_exist == false)) {', $source);
+	pg_assert_same(3, substr_count($source, '$address_served = false;'), 'a product that cannot go there, a product no method carries, no method at all');
+}

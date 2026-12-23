@@ -255,6 +255,23 @@ if (isset($_POST['arrival_date']) && is_string($_POST['arrival_date'])) {
     // if there are no errors so far AND requested arrival date is not At Once, determine if there are any shipping methods that will deliver in time for requested arrival date
     if (($liveform->check_form_errors() == false) && ($arrival_date != '0000-00-00')) {
 
+        // Whether a method serves this address at all, whatever the day. When
+        // none does, another date would not help: the shipping method step
+        // says so, names the product and offers to remove it.
+        $address_served = true;
+
+        foreach (db_values(
+            "SELECT DISTINCT order_items.product_id
+            FROM order_items
+            WHERE
+                order_items.order_id = '" . e($_SESSION['ecommerce']['order_id'] ?? '') . "'
+                AND order_items.ship_to_id = '" . e($_POST['ship_to_id'] ?? '') . "'" . pg_order_item_active_sql()) as $shipped_product_id) {
+            if (!validate_product_for_destination($shipped_product_id, $liveform->get_field_value('country'), $liveform->get_field_value('state'))) {
+                $address_served = false;
+                break;
+            }
+        }
+
         // declare shipping_methods array that we will use to store all valid shipping methods for recipient's address
         $shipping_methods = array();
         
@@ -393,6 +410,11 @@ if (isset($_POST['arrival_date']) && is_string($_POST['arrival_date'])) {
                     $order_items[$key]['shipping_methods'][] = $shipping_method_id;
                 }
                 
+                // no method carries this order item to the address
+                if (!$order_items[$key]['shipping_methods']) {
+                    $address_served = false;
+                }
+
                 // if $smallest_transit_for_order_items has not been set yet or this order item has the smallest transit,
                 // update smallest transit and remember order item that has the smallest transit
                 if ((isset($smallest_transit_for_order_items) == false) || ($largest_transit_for_order_item < $smallest_transit_for_order_items)) {
@@ -411,6 +433,10 @@ if (isset($_POST['arrival_date']) && is_string($_POST['arrival_date'])) {
         }
 
         /* end: if necessary, work out issue with no intersecting shipping methods being found for all products */
+
+        if (!$shipping_methods) {
+            $address_served = false;
+        }
 
         // before we loop through all of the shipping methods we are going to assume that there are no valid shipping methods
         $valid_shipping_methods_exist = false;
@@ -454,7 +480,7 @@ if (isset($_POST['arrival_date']) && is_string($_POST['arrival_date'])) {
         }
 
         // if no valid shipping methods could be found for requested arrival date, mark error for requested arrival date
-        if ($valid_shipping_methods_exist == false) {
+        if ($address_served && ($valid_shipping_methods_exist == false)) {
             $liveform->mark_error('arrival_date', lang('We could not find a shipping method that would guarantee delivery of your shipment by the Requested Arrival Date. Please select a different Requested Arrival Date to continue.'));
         }
     }
