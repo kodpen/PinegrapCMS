@@ -180,6 +180,7 @@ function test_comment_likes_the_table_is_one_of_the_software_tables()
 function test_comment_likes_every_comment_delete_takes_the_likes()
 {
 	$files = array(
+		'edit_comment.php' => 'pg_comment_likes_forget_ids(',
 		'includes/fn/comment_delete.php' => 'pg_comment_likes_forget_ids(array($id))',
 		'edit_page.php' => 'pg_comment_likes_forget_comments("page_id = ?"',
 		'edit_pages.php' => 'pg_comment_likes_forget_comments("page_id = ?"',

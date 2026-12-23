@@ -14,7 +14,7 @@ module: visitor_write_limit, comment_delete
 - "Check visitors against StopForumSpam" promises comments and registrations, but they were asked only through the CAPTCHA. `pg_visitor_write_spam_check()` asks with the CAPTCHA off too.
 - The panel chat listed the newest 50, so a waiting customer fell off behind junk while the badge counted them. An open chat the viewer has not read stays listed, up to 500 rows.
 - A deleted site chat left its "New site chat message" bell line with the visitor's words. The line carries `pg_chat_bell_mark()` in `notifications.send_to` and goes with the chat; lines written before stay.
-- The Comments list had no bulk action. Delete Selected (`delete_comments.php`) deletes what is picked, each with its page's edit right, through `pg_comment_delete()` (`includes/fn/comment_delete.php`), which Edit Comment's Delete uses too.
+- The Comments list had no bulk action. Delete Selected (`delete_comments.php`) deletes what is picked, each with its page's edit right, through `pg_comment_delete()` (`includes/fn/comment_delete.php`). Edit Comment's Delete has the same steps in `edit_comment.php` (held by #19049 then): what one learns to delete, the other needs too.
 
 ## What read clean?
 - Custom forms: the visitor's limit stops one address at 10 an hour; the refused form keeps what was typed. The site's own address as sender is stored as any other; a mailbox drops its own mail (`ws_mail_loop_reason()`).

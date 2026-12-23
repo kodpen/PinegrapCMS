@@ -308,7 +308,7 @@ function test_comment_parent_page_copy_wiring()
 // Deleting a comment leaves its replies; they read as comments of their own.
 function test_comment_parent_deletes_keep_replies()
 {
-	foreach (array('includes/fn/comment_delete.php', 'includes/api/resources/comments.php', 'edit_page.php', 'edit_pages.php', 'includes/explorer/recycle_bin.php') as $file) {
+	foreach (array('edit_comment.php', 'includes/fn/comment_delete.php', 'includes/api/resources/comments.php', 'edit_page.php', 'edit_pages.php', 'includes/explorer/recycle_bin.php') as $file) {
 		$source = comment_parent_test_source($file);
 
 		pg_assert_true(strpos($source, 'DELETE FROM comments') !== false, $file . ' deletes comments');
@@ -320,6 +320,6 @@ function test_comment_parent_deletes_keep_replies()
 		}
 	}
 
-	comment_parent_test_has('DELETE FROM comments WHERE id', comment_parent_test_source('includes/fn/comment_delete.php'), 'the comment screen and the list delete one comment');
+	comment_parent_test_has('DELETE FROM comments WHERE id', comment_parent_test_source('edit_comment.php'), 'edit_comment.php deletes one comment');
 	comment_parent_test_has('api_exec("DELETE FROM comments WHERE id', comment_parent_test_source('includes/api/resources/comments.php'), 'the API deletes one comment');
 }

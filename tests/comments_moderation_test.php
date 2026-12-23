@@ -93,19 +93,15 @@ function test_comments_moderation_paths()
 	$root = PG_FUNCTIONS_DIR;
 
 	$edit = (string) file_get_contents($root . '/edit_comment.php');
-	$gone = (string) file_get_contents($root . '/includes/fn/comment_delete.php');
-	$call = "pg_comment_refresh_record_info(\$page_id, \$comment['item_type'], \$comment['item_id'])";
+	$call = 'pg_comment_refresh_record_info($page_id, $item_type, $item_id)';
 
-	// A delete, the screen's and the list's, rebuilds in pg_comment_delete()
-	// (includes/fn/comment_delete.php); a save rebuilds in the shared
+	// A delete rebuilds on the screen; a save rebuilds in the shared
 	// pg_comment_form_after_save() (includes/forms/comment_form.php), after
 	// the UPDATE.
-	pg_assert_same(1, substr_count($gone, $call), 'the delete rebuilds');
+	pg_assert_same(1, substr_count($edit, $call), 'edit_comment.php rebuilds on delete');
 
-	pg_assert_true(strpos($edit, 'pg_comment_delete(array(') !== false, 'edit_comment.php deletes through it');
-
-	$delete = strpos($gone, 'DELETE FROM comments WHERE id');
-	$first = strpos($gone, $call);
+	$delete = strpos($edit, 'DELETE FROM comments WHERE id');
+	$first = strpos($edit, $call);
 	$save = strpos($edit, 'pg_comment_form_save(');
 	$after = strpos($edit, 'pg_comment_form_after_save($row, $new_published)');
 

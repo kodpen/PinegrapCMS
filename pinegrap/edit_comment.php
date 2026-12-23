@@ -571,10 +571,46 @@ if (!$_POST) {
     
     // if comment was selected for deletion, then delete the comment
     if ($liveform->get_field_value('submit_delete') == 'Delete') {
-        // The comment with all that hangs on it (includes/fn/comment_delete.php).
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_delete.php');
-        pg_comment_delete(array('id' => $comment_id, 'kind' => $comment_kind) + $row) or output_error('Query failed.');
+        // if there is a file attachment, then check if we should delete it
+        if ($file_name != '') {
+            // check if the file attachment is used by another comment (multiple comments can share the same file attachment when pages are duplicated)
+            $query = "SELECT id FROM comments WHERE (file_id = ?) AND (id != ?)";
+            $result = db_q($query, array((string) $file_id, (string) ($liveform->get_field_value('id')))) or output_error('Query failed.');
+            
+            // if the file attachment is not used by another comment, then delete the file
+            if (mysqli_num_rows($result) == 0) {
+                // delete file from database
+                $query = "DELETE FROM files WHERE id = ?";
+                $result = db_q($query, array((string) $file_id)) or output_error('Query failed.');
+                
+                // delete file on file system
+                @unlink(FILE_DIRECTORY_PATH . '/' . $file_name);
+                
+                // log that the file was deleted
+                log_activity(lang(array('string'=>'file attachment ({var:1}) was deleted because a comment on page ({var:2}) was deleted','vars'=>array($file_name,get_page_name($page_id)) )), $_SESSION['sessionusername']);
+            }
+        }
+        
+        // delete the comment's likes, then the comment
+        pg_comment_likes_forget_ids(array($liveform->get_field_value('id'))) or output_error('Query failed.');
+        $query = "DELETE FROM comments WHERE id = ?";
+        $result = db_q($query, array((string) ($liveform->get_field_value('id')))) or output_error('Query failed.');
+        
+        // Its bell rows and their read marks go with it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+        pg_notification_delete_for_record('comment_id', (int) $liveform->get_field_value('id'));
 
+        // A question goes with its answer.
+        if ($comment_kind === 'question') {
+            pg_product_question_delete_answers($comment_id);
+        }
+
+        // A form record's comment count and newest comment, read by the form
+        // lists (includes/fn/comments.php).
+        pg_comment_refresh_record_info($page_id, $item_type, $item_id);
+
+        log_activity( lang(array('string'=>'comment on page ({var:1}) was deleted','vars'=>get_page_name($page_id) )), $_SESSION['sessionusername']);
+        
     // else the comment was edited, so update the comment
     } else {
         // The message and the schedule (includes/forms/comment_form.php).
@@ -661,11 +697,11 @@ if (!$_POST) {
 
         // create bookmark for header
         $bookmark = '#c-' . $liveform->get_field_value('id');
-
-        // A review published, held back or re-rated moves its product's
-        // rating (includes/fn/reviews.php).
-        pg_review_comment_changed($item_type, $item_id);
     }
+
+    // A review published, held back, re-rated or deleted moves its product's
+    // rating (includes/fn/reviews.php).
+    pg_review_comment_changed($item_type, $item_id);
 
     // if there is a send to, then forward user to send to
     if ($liveform->get_field_value('send_to') != '') {

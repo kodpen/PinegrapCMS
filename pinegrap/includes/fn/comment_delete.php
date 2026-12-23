@@ -2,9 +2,10 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Deletes a page comment for good, with all that hangs on it. Shared by the
- * comment screen's Delete (edit_comment.php) and the Comments list's Delete
- * Selected (delete_comments.php).
+ * Deletes a page comment for good, with all that hangs on it, for the
+ * Comments list's Delete Selected (delete_comments.php). It takes the same
+ * steps as the comment screen's Delete (edit_comment.php): what one of them
+ * learns to delete, the other needs too.
  *
  * Loaded by the screens that use it (require_once), not by functions.php.
  *

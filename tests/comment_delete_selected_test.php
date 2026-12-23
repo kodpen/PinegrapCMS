@@ -51,11 +51,9 @@ function test_comment_delete_selected_checks_each_comment()
 	pg_assert_contains("validate_area_access(\$user, 'user');", $delete);
 }
 
-// The screen's Delete and the list's are one function.
-function test_comment_delete_selected_shares_the_screens_delete()
+// What hangs on a comment goes with it, as on the comment screen's Delete.
+function test_comment_delete_selected_takes_what_hangs_on_it()
 {
-	pg_assert_contains('pg_comment_delete(array(', comment_delete_selected_test_source('edit_comment.php'));
-
 	$shared = comment_delete_selected_test_source('includes/fn/comment_delete.php');
 
 	foreach (array('DELETE FROM files WHERE id', 'pg_comment_likes_forget_ids(', "pg_notification_delete_for_record('comment_id'", 'pg_product_question_delete_answers(', 'pg_comment_refresh_record_info(', 'pg_review_comment_changed(') as $part) {
