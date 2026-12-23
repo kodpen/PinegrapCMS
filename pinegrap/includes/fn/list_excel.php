@@ -190,6 +190,12 @@ function pg_list_excel_finish()
         return;
     }
 
+    // Rows still held back belong to an export that did not reach its end.
+    // This function was registered first, so it is the one to drop them.
+    if (function_exists('pg_export_hold_died')) {
+        pg_export_hold_died();
+    }
+
     $state = $GLOBALS['pg_list_excel'];
 
     while (ob_get_level() >= $state['level']) {

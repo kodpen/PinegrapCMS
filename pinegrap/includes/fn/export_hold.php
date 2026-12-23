@@ -54,6 +54,7 @@ function pg_export_hold_start()
     // In pieces of 64 KB: without a size PHP keeps the whole output in memory
     // until the buffer is closed.
     ob_start('pg_export_hold_collect', 65536);
+    register_shutdown_function('pg_export_hold_died');
 
     // output_error() prints its page and exits; thrown instead, it reaches
     // the handler, which first drops the rows held so far.
@@ -100,6 +101,21 @@ function pg_export_hold_drop()
         ftruncate($GLOBALS[$name]['buffer'], 0);
         rewind($GLOBALS[$name]['buffer']);
         $GLOBALS[$name]['bytes'] = 0;
+    }
+}
+
+/**
+ * At the end of the request: a hold still open means that it died (no
+ * memory, no time) or ended early. After a fatal error PHP no longer calls
+ * the output handler and prints what the buffer holds, so it is emptied here.
+ *
+ * @return void
+ */
+function pg_export_hold_died()
+{
+    if (!empty($GLOBALS['pg_export_hold'])) {
+        pg_export_hold_drop();
+        pg_export_hold_end();
     }
 }
 
@@ -190,10 +206,7 @@ function pg_export_hold_send($headers)
  */
 function pg_export_hold_stop($error = null)
 {
-    if (!empty($GLOBALS['pg_export_hold'])) {
-        pg_export_hold_drop();
-        pg_export_hold_end();
-    }
+    pg_export_hold_died();
 
     if ($error !== null) {
         pg_error_record_throwable($error);

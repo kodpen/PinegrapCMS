@@ -38,7 +38,9 @@ function export_hold_test_request($code)
 	file_put_contents($folder . '/request.php', $script);
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($folder . '/request.php') . ' > ' . escapeshellarg($folder . '/body'));
 
-	$answer = (array) json_decode((string) file_get_contents($folder . '/state'), true);
+	// A request that ran out of memory may have none left to write its state.
+	$state = is_file($folder . '/state') ? (string) file_get_contents($folder . '/state') : '';
+	$answer = (array) json_decode($state, true);
 	$answer['body'] = (string) file_get_contents($folder . '/body');
 	pg_test_full_disk_clean($folder);
 
@@ -87,13 +89,14 @@ function test_export_hold_failed_query_sends_no_workbook()
 function test_export_hold_a_dead_request_sends_no_row()
 {
 	foreach (array('', '$_GET["excel"] = "1"; pg_list_excel_capture(array(), "List"); ') as $excel) {
-		$answer = export_hold_test_request($excel . 'pg_export_hold_start(); echo str_repeat("row,of,the,list\n", 20000); ini_set("memory_limit", "64M"); $all = str_repeat("x", 1 << 30);');
+		$answer = export_hold_test_request($excel . 'pg_export_hold_start(); echo str_repeat("row,of,the,list\n", 20000); ini_set("memory_limit", (string) (memory_get_usage(true) + 33554432)); $all = str_repeat("x", 1 << 30); echo "outlived"; pg_export_hold_send(array());');
 
 		if ($answer === null) {
 			return;
 		}
 
 		pg_assert_same(false, strpos($answer['body'], 'row,of'), 'no row is sent');
+		pg_assert_same(false, strpos($answer['body'], 'outlived'), 'the request did die');
 	}
 }
 

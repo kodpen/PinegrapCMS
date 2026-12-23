@@ -13,6 +13,7 @@ module: export_hold
 - `pg_list_excel_capture()` (if the list has an Excel form), `pg_export_hold_start()`, the rows, `pg_export_hold_ready()`, then the log line and what the export changes, `pg_export_hold_send($headers)`. The module is required by the four screens, not by `functions.php`.
 - Between start and send `output_error()` throws (`pg_error_throws()`) and the uncaught exception lands in `pg_export_hold_stop()`; so `db_items()`, `... or output_error()` and a PHP error all end the same way, with no `try` in the screen.
 - No header of the file is sent before `pg_export_hold_send()`: `header()` or `pg_csv_download_start()` in between would name the error page a CSV. The byte order mark is echoed by the export itself.
+- A request that dies (no memory, no time) gives no row either: after a fatal error PHP skips the output handler and prints what the buffer holds, so `pg_export_hold_died()` empties it at shutdown; `pg_list_excel_finish()` calls it first, being registered earlier.
 - A function that answers a failed read with an empty list does not throw: ask `mysqli_errno(db::$con)` after it (the field columns of Submitted Forms).
 
 ## Does a large report fill the memory?
