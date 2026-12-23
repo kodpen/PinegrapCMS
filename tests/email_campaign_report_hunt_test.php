@@ -79,3 +79,14 @@ function test_email_campaign_report_code_fits_the_visitor_tables()
 	pg_assert_same(100, mb_strlen($code, 'UTF-8'));
 	pg_assert_contains('/2026_09:05_AM', $code, 'the date and time stay');
 }
+
+// "A test is never counted in the campaign": the links of a test carry no
+// tracking code, so a visit from it is not a visit of the campaign.
+function test_email_campaign_report_test_links_not_counted()
+{
+	$body = pg_campaign_test_body(
+		array('body' => '<a href="https://site.test/shop?a=1&amp;t=Sale_12%2F23%2F2026_09%3A05_AM">a</a><a href="https://site.test/b?t=poster">b</a><a href="https://other.test/?t=5">c</a>', 'format' => 'html'),
+		pg_mail_merge_contact_fields(null), 'me@example.com', null, 0, 'site.test');
+
+	pg_assert_same('<a href="https://site.test/shop?a=1">a</a><a href="https://site.test/b">b</a><a href="https://other.test/?t=5">c</a>', $body);
+}
