@@ -80,8 +80,10 @@ if (!isset($_POST['submit'])) {
         'affiliate_name', 'affiliate_website', 'affiliate_code', 'terms_and_conditions'));
 
     // An approved affiliate keeps its code whatever the form posts: its
-    // links, key code and commissions carry it.
-    $liveform->assign_field_value('affiliate_code', pg_aff_kept_code($liveform->get_field_value('affiliate_code'), $existing_affiliate_code, $existing_affiliate_approved));
+    // links, key code and commissions carry it. So does one switched off
+    // whose code has earned, or those commissions would name nobody.
+    $existing_code_earned = pg_aff_code_earned($existing_affiliate_code);
+    $liveform->assign_field_value('affiliate_code', pg_aff_kept_code($liveform->get_field_value('affiliate_code'), $existing_affiliate_code, $existing_affiliate_approved, $existing_code_earned));
 
     // The page the form names to come back to; it can be left out, and only
     // a string can name one. The page to go on to is the one that page's
@@ -179,7 +181,7 @@ if (!isset($_POST['submit'])) {
     
     // An approved affiliate's kept code is not checked again: one stored
     // before these rules, or typed by staff, would refuse every later send.
-    $code_kept = pg_aff_code_is_kept($existing_affiliate_code, $existing_affiliate_approved);
+    $code_kept = pg_aff_code_is_kept($existing_affiliate_code, $existing_affiliate_approved, $existing_code_earned);
 
     // At most the key code's 50 characters, and never a referral code's
     // shape (pg_aff_code_refusal()).

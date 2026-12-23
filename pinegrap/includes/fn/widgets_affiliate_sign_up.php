@@ -75,7 +75,8 @@ function pg_aff_handler_next_page_id($row)
  * prefills them; the website box opens empty when there is none
  * (pg_aff_website_box()).
  *
- * @param array|null $contact contacts columns, null without a contact
+ * @param array|null $contact contacts columns and affiliate_earned
+ *                            (pg_aff_code_earned()), null without a contact
  * @return array control name => value
  */
 function pg_aff_prefill($contact)
@@ -98,7 +99,7 @@ function pg_aff_prefill($contact)
         'email_address'     => $v('email_address'),
         'affiliate_name'    => $v('company'),
         'affiliate_website' => pg_aff_website_box($v('website')),
-        'affiliate_code'    => pg_aff_kept_code('', $v('affiliate_code'), $v('affiliate_approved')),
+        'affiliate_code'    => pg_aff_kept_code('', $v('affiliate_code'), $v('affiliate_approved'), !empty($c['affiliate_earned'])),
     );
 }
 
@@ -143,33 +144,63 @@ function pg_aff_sign_up_mail($automatic, $was_approved)
  * The affiliate code the sign-up form writes. An approved affiliate who
  * sends the form again (to change the address or the website) keeps the
  * code it has: its links, the group offer's key code and its commissions
- * carry that code, and a new one would leave them with no affiliate. A
- * pending or new applicant writes the posted code. Pure.
+ * carry that code, and a new one would leave them with no affiliate. So
+ * does an affiliate who was switched off and applies again, when the code
+ * has earned. A pending or new applicant writes the posted code. Pure.
  *
  * @param mixed $posted   the posted affiliate_code
  * @param mixed $stored   contacts.affiliate_code, null without a contact
  * @param mixed $approved contacts.affiliate_approved
+ * @param bool  $earned   pg_aff_code_earned() of the stored code
  * @return string
  */
-function pg_aff_kept_code($posted, $stored, $approved)
+function pg_aff_kept_code($posted, $stored, $approved, $earned = false)
 {
-    return pg_aff_code_is_kept($stored, $approved) ? trim((string) $stored) : (string) $posted;
+    return pg_aff_code_is_kept($stored, $approved, $earned) ? trim((string) $stored) : (string) $posted;
 }
 
 /**
  * Whether the sign-up form keeps the stored code (pg_aff_kept_code()): an
- * approved affiliate with a code. A kept code is not checked again for its
+ * approved affiliate with a code, or a code that has earned. A kept code is not checked again for its
  * length, shape or owner: one stored before those checks, or typed by staff
  * on the contact screen, would refuse every later send, and the affiliate
  * could never change the address. Pure.
  *
  * @param mixed $stored   contacts.affiliate_code, null without a contact
  * @param mixed $approved contacts.affiliate_approved
+ * @param bool  $earned   pg_aff_code_earned() of the stored code
  * @return bool
  */
-function pg_aff_code_is_kept($stored, $approved)
+function pg_aff_code_is_kept($stored, $approved, $earned = false)
 {
-    return ((int) $approved === 1) && (trim((string) $stored) !== '');
+    return (((int) $approved === 1) || $earned) && (trim((string) $stored) !== '');
+}
+
+/**
+ * Whether a commission or a recurring commission profile names the code. It
+ * is the only thing that ties them to their affiliate, so such a code stays
+ * with its contact.
+ *
+ * @param mixed $code contacts.affiliate_code
+ * @return bool
+ */
+function pg_aff_code_earned($code)
+{
+    $code = trim((string) $code);
+
+    if ($code === '') {
+        return false;
+    }
+
+    foreach (array('commissions', 'recurring_commission_profiles') as $table) {
+        $result = db_q("SELECT id FROM " . $table . " WHERE affiliate_code = ? LIMIT 1", array($code)) or output_error('Query failed.');
+
+        if (mysqli_num_rows($result) > 0) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -413,6 +444,9 @@ function _render_system_widget_affiliate_sign_up_form($tree_json, $widget_id, $c
                 $contact = db_item("SELECT contacts.* FROM user LEFT JOIN contacts ON contacts.id = user.user_contact
                     WHERE user.user_id = '" . (int)$user_id . "'");
             }
+        }
+        if (is_array($contact)) {
+            $contact['affiliate_earned'] = pg_aff_code_earned($contact['affiliate_code'] ?? '');
         }
         $values = pg_aff_prefill($contact);
     } else {
