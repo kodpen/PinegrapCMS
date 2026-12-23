@@ -46,6 +46,13 @@ function pg_sw_error_message_html($message)
     $text = function ($html) {
         return h(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string)$html), ENT_QUOTES, 'UTF-8')));
     };
+    // The line for a browser without scripts (pg_error_no_script_back_html())
+    // stays one: read as plain words it would show to everybody.
+    $no_script = '';
+    if (preg_match('~\s*<noscript>(.*?)</noscript>\s*$~s', (string)$message, $m)) {
+        $no_script = ' <noscript>' . trim($text($m[1])) . '</noscript>';
+        $message = substr((string)$message, 0, -strlen($m[0]));
+    }
     // Text, a link's address and its words by turns.
     $parts = preg_split('~<a class="pg-error-link" href="([^"<>]*)">(.*?)</a>~s', (string)$message, -1, PREG_SPLIT_DELIM_CAPTURE);
     $html = '';
@@ -56,7 +63,7 @@ function pg_sw_error_message_html($message)
             $html .= $text($part);
         }
     }
-    return trim($html);
+    return trim($html) . $no_script;
 }
 
 // The designed page carrying an error page widget that draws the site's

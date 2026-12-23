@@ -133,3 +133,13 @@ function test_visitor_with_an_ended_session_goes_back_to_what_was_typed()
 	pg_assert_same($own, $links[1], 'a link with an onclick of its own');
 	pg_assert_same($home, $links[2], 'another link');
 }
+
+function test_visitor_without_scripts_way_back_of_an_error()
+{
+	$line = pg_error_no_script_back_html('Use <Back>');
+	pg_assert_same(' <noscript>Use &lt;Back&gt;</noscript>', $line);
+
+	$message = 'Your session expired. <a href="javascript:history.go(-1)">Go back</a>.' . $line;
+	pg_assert_same('Your session expired. Go back. <noscript>Use &lt;Back&gt;</noscript>', pg_sw_error_message_html($message), 'a designed error page keeps the line for a browser without scripts only');
+	pg_assert_same('Gone.', pg_sw_error_message_html('Gone.'), 'a message without it');
+}
