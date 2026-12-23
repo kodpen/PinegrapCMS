@@ -146,6 +146,7 @@ if ($ship_to['shipping_method_name'] != '') {
 // What the buyer answered on the shipping form for this recipient: a gift
 // note asked there is for the person who packs the parcel.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/recipient_answers.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 $output_ship_to_answers = pg_recipient_answers_html(pg_recipient_answers_rows($ship_to['id']));
 
 $number_of_columns = 3;
@@ -254,29 +255,12 @@ foreach ($order_items as $order_item) {
     // assume that there is not a form to output until we find out otherwse
     $output_forms = '';
     
-    // if there is a form for this product, then prepare to output form
-    if ($order_item['form'] == 1) {
-        // if there should be one form per quantity, then set the number of forms to the quantity of this order item
-        if ($order_item['form_quantity_type'] == 'One Form per Quantity') {
-            // if the quantity is 100 or less, then set the number of forms to the quantity
-            if ($order_item['quantity'] <= 100) {
-                $number_of_forms = $order_item['quantity'];
-                
-            // else the quantity is greater than 100, so set the number of forms to 100
-            } else {
-                $number_of_forms = 100;
-            }
-            
-        // else there should be one form per product, so set the number of forms to 1
-        } else {
-            $number_of_forms = 1;
-        }
-
-    // The product was deleted or its form switched off since the order: what
-    // the buyer answered is still on the order, and is printed from there.
-    } else {
-        $number_of_forms = (int) db_value("SELECT MAX(quantity_number) FROM form_data WHERE order_item_id = '" . (int) $order_item['id'] . "'");
-    }
+    // The product was deleted or its form changed since the order: what the
+    // buyer answered is still on the order, for each of its pieces.
+    $number_of_answered = (int) db_value("SELECT MAX(quantity_number) FROM form_data WHERE order_item_id = '" . (int) $order_item['id'] . "'");
+    $number_of_forms = (($order_item['form'] == 1) || ($number_of_answered > 0))
+        ? pg_product_form_pieces($order_item['form_quantity_type'], $order_item['quantity'], $number_of_answered)
+        : 0;
 
     if ($number_of_forms > 0) {
         // create loop in order to output all forms
