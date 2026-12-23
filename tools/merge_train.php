@@ -155,7 +155,7 @@ function merge_train_report_jobs()
 // when a PR body is edited and every run stays on the same head, so a
 // failure on the first body would keep a corrected PR out for good. Of two
 // runs with the same id, or with none, the later one in the list counts. A
-// run without a name always counts.
+// run without a name always counts. Empty when every run was skipped.
 function merge_train_gating_runs(array $runs)
 {
 	$gating = array();
@@ -196,7 +196,15 @@ function merge_train_gating_runs(array $runs)
 		}
 	}
 
-	return $gating;
+	// Only skipped runs: the others of a fresh push do not exist yet, so the
+	// commit has no check so far.
+	foreach ($gating as $run) {
+		if (!isset($run['conclusion']) || ($run['conclusion'] !== 'skipped')) {
+			return $gating;
+		}
+	}
+
+	return array();
 }
 
 // Why a commit's checks keep it out of a train, in a few words, or '' when

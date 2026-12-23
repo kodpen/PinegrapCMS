@@ -196,12 +196,32 @@ function test_merge_train_skipped_run_does_not_decide()
 	$rerun = array('id' => 90, 'name' => 'checks', 'status' => 'completed', 'conclusion' => 'success');
 	pg_assert_same('red', merge_train_checks_state(array($pass, $fail, $skipped)));
 	pg_assert_same('green', merge_train_checks_state(array($rerun, $skipped, $fail, $pass)));
+}
 
-	// Skipped every time: skipped, which passes, the newest one kept.
-	$older = array('id' => 40) + $skipped;
-	pg_assert_same(array($skipped), merge_train_gating_runs(array($older, $skipped)));
-	pg_assert_same(array($skipped), merge_train_gating_runs(array($skipped, $older)));
-	pg_assert_same('green', merge_train_checks_state(array($older, $skipped)));
+// Right after a push the skipped runs can stand alone, before the PHP and
+// install runs exist: such a commit has no check yet. Once a run did more
+// than skip, the skipped ones beside it pass.
+function test_merge_train_only_skipped_runs_are_no_check()
+{
+	$now = 1800000000;
+	$first = array('id' => 40, 'name' => 'screen check (PR body)', 'status' => 'completed', 'conclusion' => 'skipped');
+	$second = array('id' => 41) + $first;
+	$other = array('id' => 42, 'name' => 'branch guards') + $first;
+	$report = array('id' => 43, 'name' => 'report to the agent channel', 'conclusion' => 'success') + $first;
+
+	foreach (array(array($first), array($first, $second), array($second, $first, $other), array($first, $report)) as $runs) {
+		pg_assert_same(array(), merge_train_gating_runs($runs));
+		pg_assert_false(merge_train_checks_green($runs));
+		pg_assert_same('running', merge_train_checks_state($runs));
+		pg_assert_same('no checks yet', merge_train_checks_reason($runs));
+		pg_assert_same('running', merge_train_train_state($runs, $now - 600, $now));
+		pg_assert_same('stuck', merge_train_train_state($runs, $now - 1800, $now));
+	}
+
+	$checks = array('id' => 50, 'name' => 'checks', 'status' => 'completed', 'conclusion' => 'success');
+	pg_assert_same('green', merge_train_checks_state(array($first, $second, $checks)));
+	pg_assert_same('running', merge_train_checks_state(array($first, array('status' => 'queued', 'conclusion' => null) + $checks)));
+	pg_assert_same('red', merge_train_checks_state(array($first, array('conclusion' => 'failure') + $checks)));
 }
 
 // Why a gating run set keeps a ready PR out, in a few words.
