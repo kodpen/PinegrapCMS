@@ -18,7 +18,8 @@
  * region or a visitor fills a rich text field. When neither can be had the
  * textarea stays, which is what CKEditor shows without a code editor.
  *
- * It also reads the answer of a pasted picture's upload.
+ * It also reads the answer of a pasted picture's upload and cleans the HTML
+ * pasted from another program (window.pgCkeditorPasteRules).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -373,6 +374,96 @@
 
     CKEDITOR.on('instanceCreated', function (event) {
         event.editor.on('fileUploadResponse', onUploadResponse);
+    });
+
+    // ── Text pasted from another program ───────────────────────────────────
+    // The value of one property of a style attribute, '' without it.
+    function styleValue(style, name) {
+        var found = new RegExp('(?:^|;)\\s*' + name + '\\s*:\\s*([^;]*)', 'i').exec(style || '');
+        return found ? found[1].replace(/\s*!important\s*$/i, '').trim() : '';
+    }
+
+    // Takes the named properties out of the element's style and adds `more`.
+    function restyle(element, names, more) {
+        var style = (element.attributes.style || '').replace(new RegExp('(^|;)\\s*(?:' + names + ')\\s*:[^;]*(?=;|$)', 'gi'), '$1');
+        style = (style + (more ? ';' + more : '')).replace(/;(\s*;)+/g, ';').replace(/^[\s;]+|[\s;]+$/g, '');
+
+        if (style) {
+            element.attributes.style = style;
+        } else {
+            delete element.attributes.style;
+        }
+    }
+
+    // A picture address only the writer's own program or sign-in can open.
+    function privatePicture(src) {
+        return /^\s*(?:file|cid|blob|webkit-fake-url|about|chrome|moz-extension|chrome-extension|ms-appdata|x-apple[a-z-]*):/i.test(src)
+            || /^\s*https?:\/\/(?:mail\.google\.com|attachments\.office(?:365)?\.net)\//i.test(src);
+    }
+
+    // The rules a paste from outside the editor goes through, for
+    // CKEDITOR.htmlParser.filter: false leaves the element out, an element
+    // without a name keeps only its content. `left` is told what was left
+    // out, by the key of its text in config.pgPaste.
+    window.pgCkeditorPasteRules = function (left) {
+        return {
+            elements: {
+                $: function (element) {
+                    var attributes = element.attributes;
+
+                    if (element.name === 'img' && privatePicture(attributes.src || '')) {
+                        left.pictures = true;
+                        return false;
+                    }
+
+                    if (element.name === 'img' && /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\/docsz\//i.test(attributes.src || '')) {
+                        left.docsPictures = true;
+                    }
+
+                    if (element.name === 'a' && /^\s*file:/i.test(attributes.href || '')) {
+                        left.links = true;
+                        delete element.name;
+                        return element;
+                    }
+
+                    return element;
+                }
+            }
+        };
+    };
+
+    // After Word's and Google Docs' own clean-up and the upload of pasted
+    // pictures (priority 10 and below), before the text goes in (1000). Text
+    // moved or copied inside the editor stays as it is.
+    function onPaste(event) {
+        var data = event.data;
+        var editor = event.editor;
+
+        if (!data.dataValue || data.type === 'text' || !data.dataTransfer
+            || data.dataTransfer.getTransferType(editor) !== CKEDITOR.DATA_TRANSFER_EXTERNAL) {
+            return;
+        }
+
+        var left = {};
+        var fragment = CKEDITOR.htmlParser.fragment.fromHtml(data.dataValue);
+        var writer = new CKEDITOR.htmlParser.basicWriter();
+
+        new CKEDITOR.htmlParser.filter(window.pgCkeditorPasteRules(left)).applyTo(fragment);
+        fragment.writeHtml(writer);
+        data.dataValue = writer.getHtml();
+
+        var texts = editor.config.pgPaste || {};
+        var said = Object.keys(left).map(function (key) { return texts[key]; }).filter(Boolean);
+
+        if (said.length) {
+            if (editor.pgPasteNotice) editor.pgPasteNotice.hide();
+            // Stays until it is closed (duration 0).
+            editor.pgPasteNotice = editor.showNotification(said.map(function (text) { return CKEDITOR.tools.htmlEncode(text); }).join('<br>'), 'info', 0);
+        }
+    }
+
+    CKEDITOR.on('instanceCreated', function (event) {
+        event.editor.on('paste', onPaste, null, null, 900);
     });
 
     // ── Source dialog ──────────────────────────────────────────────────────

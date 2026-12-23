@@ -4,6 +4,8 @@
  *
  * What the rich text editor makes of a paste from another program
  * (assets/js/pg_ckeditor_source.js): the answer of a pasted picture's
+ * upload, and window.pgCkeditorPasteRules(), the rules the pasted HTML goes
+ * through.
  * The JavaScript runs in Node against a stand-in CKEDITOR; skipped where
  * Node cannot run.
  *
@@ -99,4 +101,49 @@ function test_ckeditor_paste_upload_answer()
 	pg_assert_same(array('/image-1.png', '', true, false), $out[0], 'the stored picture address is read');
 	pg_assert_same(array('', "Dosya \"a.png\" çok büyük.\nTekrar deneyin: it's", true, true), $out[1], 'a refusal is said in its own words');
 	pg_assert_same(array('', '', false, false), $out[2], 'another answer is left to CKEditor');
+}
+
+// A picture only the writer can open is left out and reported; one with a
+// public address stays. A link to a file on the computer keeps its text.
+function test_ckeditor_paste_private_pictures_and_links()
+{
+	$out = ckeditor_paste_test_run('
+		var left = {}, none = {}, docs = {};
+		return [
+			["file:///C:/Users/ali/clip_image002.png", "cid:ii_1", "blob:https://example.com/1", "https://mail.google.com/mail/u/0?attid=0.1"].map(function (src) { return clean(el("img", { src: src }), left); }).join(""),
+			left,
+			clean(el("p", {}, [el("a", { href: "file:///C:/fiyat.docx" }, ["fiyat"]), " ", el("a", { href: "https://example.com/" }, ["site"])]), none),
+			clean(el("img", { src: "https://example.com/a.png" }), docs) + clean(el("img", { src: "/a.png" }), docs) + clean(el("img", { src: "data:image/png;base64,AA" }), docs),
+			Object.keys(docs).length,
+			clean(el("img", { src: "https://lh7-rt.googleusercontent.com/docsz/AB?key=1" }), docs) !== "" && docs.docsPictures,
+			none
+		];
+	');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('', $out[0], 'no picture nobody else can open');
+	pg_assert_same(array('pictures' => true), $out[1], 'the writer is told');
+	pg_assert_same('<p>fiyat <a href="https://example.com/">site</a></p>', $out[2], 'a file link keeps its text only');
+	pg_assert_same('<img src="https://example.com/a.png"></img><img src="/a.png"></img><img src="data:image/png;base64,AA"></img>', $out[3], 'other pictures stay');
+	pg_assert_same(0, $out[4], 'and nothing is said about them');
+	pg_assert_same(true, $out[5], 'a Google Docs picture stays with a word of warning');
+	pg_assert_same(array('links' => true), $out[6], 'the file link is reported');
+}
+
+// Every text the rules can ask for is in the editor's config, on every screen
+// and site page with an editor.
+function test_ckeditor_paste_config()
+{
+	$config = pg_ckeditor_paste_config(true);
+
+	pg_assert_same(1, preg_match('/^pgPaste: (\{.*\}),$/s', $config, $found), 'one config line');
+	pg_assert_same(array('pictures', 'docsPictures', 'links'), array_keys(json_decode($found[1], true)), 'the texts');
+	pg_assert_true($config !== pg_ckeditor_paste_config(false), 'an editor without upload does not name the Image button');
+	pg_assert_true(strpos($config, '</') === false, 'safe inside a script');
+
+	$code = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/editor.php');
+	pg_assert_contains("pg_ckeditor_paste_config(\$output_filebrowser_properties !== '')", $code, 'get_wysiwyg_editor_code() prints it');
 }
