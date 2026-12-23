@@ -38,6 +38,7 @@ validate_ecommerce_access($user);
 
 include_once('liveform.class.php');
 include_once('product_builder.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
 
 $liveform = new liveform('add_product');
 
@@ -98,6 +99,9 @@ if ($_POST) {
         }
     }
 
+    // Said on whichever screen the save lands on, beside its notice.
+    $picture_warning = pg_product_no_picture_warning($result['product_ids']);
+
     // A product form is drawn on the field editor, which needs the row to exist
     // first. When the operator asked for one, the save lands there instead of on
     // a list screen — same trip the previous screen made, extended to a set.
@@ -127,6 +131,10 @@ if ($_POST) {
                     'vars'   => array(count($result['product_ids'])),
                     'suffix' => count($result['product_ids']) == 1 ? '' : 's')));
 
+            if ($picture_warning !== '') {
+                $liveform_target->add_warning($picture_warning);
+            }
+
             go(PATH . SOFTWARE_DIRECTORY . '/view_fields.php?product_group_id=' . (int) $result['group_id']);
         }
 
@@ -135,6 +143,10 @@ if ($_POST) {
             $_SESSION['sessionusername']);
 
         $liveform_target->add_notice(lang(array('string' => 'product ({var:1}) was created', 'vars' => array(h($result['name'])))));
+
+        if ($picture_warning !== '') {
+            $liveform_target->add_warning($picture_warning);
+        }
 
         go(PATH . SOFTWARE_DIRECTORY . '/view_fields.php?product_id=' . (int) $result['product_ids'][0]);
     }
@@ -165,11 +177,19 @@ if ($_POST) {
                 'vars'   => array(count($result['product_ids'])),
                 'suffix' => count($result['product_ids']) == 1 ? '' : 's')));
 
+        if ($picture_warning !== '') {
+            $liveform_target->add_warning($picture_warning);
+        }
+
         go(PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . (int) $result['group_id']);
     }
 
     $liveform_target = new liveform('view_products');
     $liveform_target->add_notice(lang(array('string' => 'product ({var:1}) was created', 'vars' => array(h($result['name'])))));
+
+    if ($picture_warning !== '') {
+        $liveform_target->add_warning($picture_warning);
+    }
 
     // The list keeps its Variant Sets view for the session, where a product
     // without variants is not listed.
