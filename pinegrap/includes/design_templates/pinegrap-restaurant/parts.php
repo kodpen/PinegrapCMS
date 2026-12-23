@@ -177,6 +177,8 @@ foreach ($sittings as $s) {
     list($h, $m) = explode(':', $s['last']);
     for ($last = (int)$h * 60 + (int)$m; $t <= $last; $t += 30) $time_choices[] = sprintf('%02d:%02d', intdiv($t, 60), $t % 60);
 }
+// The answer of a guest who comes for an event: the event says the hour.
+$event_time_choice = lang('When the event starts');
 
 // The courses of the menu, in the order of the menu page's tabs: each tab
 // lists the dishes of its course (a list filtered by its words, the Menu

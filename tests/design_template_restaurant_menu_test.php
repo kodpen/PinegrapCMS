@@ -31,7 +31,7 @@ function _test_rtm_load()
 	include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-restaurant/parts.php';
 	$menu_part = include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-restaurant/menu.php';
 	$out = array('part' => $menu_part, 'courses' => $courses, 'dishes' => $dishes, 'events' => $events,
-		'course_titles' => $course_titles, 'diet_titles' => $diet_titles, 'badges' => $badges);
+		'course_titles' => $course_titles, 'diet_titles' => $diet_titles, 'badges' => $badges, 'event_time_choice' => $event_time_choice);
 	return $out;
 }
 
@@ -205,7 +205,11 @@ function test_restaurant_events_form_lists_and_links()
 			if (!isset($n['props']['_bindParams']['href'])) continue;
 			$p = $n['props']['_bindParams']['href'];
 			pg_assert_same('{{tab:reserve}}', $p['page_id'], 'the link opens the reservation');
-			pg_assert_same(array(array('name' => 'event', 'token' => 'title')), $p['params'], 'with the event chosen');
+			pg_assert_same(array(
+				array('name' => 'event', 'token' => 'title'),
+				array('name' => 'day', 'token' => 'event_date'),
+				array('name' => 'time', 'text' => $d['event_time_choice']),
+			), $p['params'], 'with the event, its day and its own hour chosen');
 			$links++;
 		}
 	}
