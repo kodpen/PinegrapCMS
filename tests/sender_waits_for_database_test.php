@@ -80,3 +80,13 @@ function test_sender_waits_accountant_pack()
 {
 	_sender_waits_check('includes/erp/accountant.php', '$sent = email(array(', 'UPDATE erp_accountant_packages');
 }
+
+function test_sender_waits_overdue_customer_mails()
+{
+	_sender_waits_check('includes/erp/notify.php', '$sent = email(array(', 'SET customer_notified_at');
+}
+
+function test_sender_waits_overdue_digest()
+{
+	_sender_waits_check('includes/erp/notify.php', "\$result['email'] = (bool) email(array(", 'SET overdue_notified_at');
+}

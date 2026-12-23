@@ -27,7 +27,6 @@ module: page_cache, mail_queue
 
 ## What was left?
 - `output_error()` in `includes/fn/core.php` still prints an HTML "Query failed" to `api.php`, the Site API and MCP (#18185).
-- `email_campaign_job.php` can mail a recipient twice, the same fault as the mail queue's (#18184).
 
 ## Does the 503 page come back by itself?
 - Yes, twice (#18365), after `Retry-After` plus 0–10 s at random; a hidden tab waits until it is shown. Then a "Try again" link stays.
