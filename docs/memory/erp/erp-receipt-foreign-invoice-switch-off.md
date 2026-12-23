@@ -20,5 +20,6 @@ description: A receipt against a foreign currency invoice while the ERP's foreig
 
 ## What about invoices closed wrongly before?
 - They are not corrected. No exchange difference is posted on an invoice that money of another currency closed: it would write the missing money off.
+- The invoice list names them and says how one is put right by hand: [[erp-wrongly-closed-invoices]] (#18749).
 
 Related: docs/memory/erp/erp-money-and-currency.md, docs/memory/erp/erp-receipt-rate-and-invoice-lock.md

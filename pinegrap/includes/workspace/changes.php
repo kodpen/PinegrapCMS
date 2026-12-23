@@ -4918,6 +4918,10 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
         ws_assist_up_in_hand($change);
     }
 
+    // What the write does to the e-mail opt-ins is kept with a change that
+    // may be undone (contact_opt_in_undo.php).
+    $opt_in_watch = (($by_kind !== '') && ($type === 'contact') && ($action !== 'delete')) ? ws_contact_opt_in_watch($record, $values) : null;
+
     $done = ws_change_write($viewer, $type, $action, $record, $values, false);
 
     if (function_exists('ws_assist_up_in_hand')) {
@@ -4931,6 +4935,10 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     }
 
     $record_id = ($action === 'create') ? (int) $done['id'] : (int) $change['record_id'];
+
+    if ($opt_in_watch !== null) {
+        ws_contact_opt_in_keep((int) $change['id'], $fields, ws_contact_opt_in_journal($opt_in_watch, $record_id));
+    }
 
     if ($channel === null) {
         db("UPDATE ws_ai_changes SET status = 'applied', error = '', record_id = '" . $record_id . "',
@@ -6029,14 +6037,14 @@ function ws_change_write_order($viewer, $action, $record, $values)
 
 /**
  * What goes with a contact whose e-mail address or opt-in was just written,
- * as Edit Contact's save does it (includes/fn/email_address_moved.php): an
+ * a new one's as well, as Edit Contact's save does it (includes/fn/email_address_moved.php): an
  * address that opted out stays so for the contact given it, unless the change
  * switches the opt-in itself, which then holds for the whole address; the
  * e-mails waiting for their send time go to the new address. The contact's
  * own audit line is ws_change_write()'s.
  *
  * @param int   $contact_id
- * @param array $stored the contact before the write
+ * @param array $stored the contact before the write, empty for a new one
  * @param array $values field => new value
  * @return void
  */
@@ -6066,7 +6074,7 @@ function ws_change_contact_address_kept($contact_id, $stored, $values)
  * @param array      $viewer
  * @param string     $action
  * @param array|null $record
- * @param array      $values
+ * @param array      $values __opt_in: an Undo's ws_contact_opt_in_plan()
  * @return array ok, error, id
  */
 function ws_change_write_contact($viewer, $action, $record, $values)
@@ -6085,6 +6093,12 @@ function ws_change_write_contact($viewer, $action, $record, $values)
     }
 
     $set = array();
+    $opt_in_plan = $values['__opt_in'] ?? null;
+
+    if ($opt_in_plan !== null) {
+        $set[] = ws_contact_opt_in_set_sql($opt_in_plan);
+        unset($values['__opt_in'], $values['opt_in']);
+    }
 
     foreach ($values as $name => $value) {
         if (isset($fields[$name])) {
@@ -6108,6 +6122,9 @@ function ws_change_write_contact($viewer, $action, $record, $values)
             return array('ok' => false, 'error' => lang('The contact could not be saved.'), 'id' => 0);
         }
 
+        // Before it is announced and recorded, with the opt-in it keeps.
+        ws_change_contact_address_kept($id, array(), $values);
+
         ws_change_log(lang(array('string' => 'Contact ({var:1}) was added in the Workspace, on Claude\'s proposal.', 'vars' => $id)));
 
         if (function_exists('pg_announce_contact_created')) {
@@ -6128,7 +6145,13 @@ function ws_change_write_contact($viewer, $action, $record, $values)
     ws_change_log(lang(array('string' => 'Contact ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (int) $record['id'])));
 
     $email = (string) db_value("SELECT email_address FROM contacts WHERE id = '" . (int) $record['id'] . "'");
-    ws_change_contact_address_kept((int) $record['id'], (array) $record, $values);
+
+    if ($opt_in_plan !== null) {
+        ws_contact_opt_in_after($opt_in_plan, (int) $record['id'], (string) $record['email_address'], $email);
+        pg_email_move_waiting_mail((string) $record['email_address'], $email);
+    } else {
+        ws_change_contact_address_kept((int) $record['id'], (array) $record, $values);
+    }
 
     pg_announce('customer.updated', array('id' => (int) $record['id'], 'email' => $email));
 

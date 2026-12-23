@@ -14,11 +14,10 @@ module: mail_link_gone
 - The event's dates are read from the calendar when the web version is opened. For a deleted event they are empty, and `pg_mail_web_version_event_note()` puts a note at the top of the e-mail, only when its text names an event date. Before, the sentence had a gap and PHP warnings went to the log.
 
 ## What does the product page show once the product is gone?
-- Review requests and back in stock notices link to the product page. The classic page (`get_catalog_detail.php`) now says "This product is no longer in our shop, or its address is not complete." (404) or "This product is not on sale at the moment." (410), with "Continue Shopping" to the shop page, or "Visit the site" without one (`pg_catalog_item_gone_link_html()`).
+- Review requests and back in stock notices link to the product page. The classic page (`get_catalog_detail.php`) now says "This product is no longer in our shop, or its address is not complete." (404) or "This product is not on sale at the moment." (410), with "Continue Shopping" to the shop page, or "Visit the site" without one (`pg_catalog_item_gone_link_html()`). The designed page (Catalog Item View widget) shows its own message with the same link.
 - The classic catalog page (`get_catalog.php`) keeps its older texts, as no e-mail links to it, except for a variant set with every variant off sale: that has the product page's sentence and link (`classic-product-page-set.md`).
 
 ## What is left?
-- #18452: the designed product page (Catalog Item View widget) has no link in the same state.
 - #18453: the review form is still drawn under the message.
 - #18454: the order receipt page tells a guest who comes back that no order was completed.
 - #18455: a page for members says an ended membership "could not be verified", without its date.

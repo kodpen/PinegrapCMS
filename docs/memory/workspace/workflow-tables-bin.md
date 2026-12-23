@@ -14,8 +14,8 @@ description: The bin of workflow tables (11.0.178, #8412): a deleted row goes to
 - Nobody. `ws_wtable()`, `ws_wtables_own()`, `ws_wtable_home_count()` (the 500 limit) and `ws_wtables_reached()` add `ws_wtable_live_sql()`; every screen, flow box and API call goes through `ws_wtable()`. Only `ws_wtable_binned()` / `ws_wtables_binned()` (owner's, and channel managers', with `expires_at`) read them.
 
 ## How does a restore behave?
-- Row (`ws_wtable_row_restore()`, write access): a full table refuses (`too_many_rows`). The bin entry is deleted first (claim), so two requests never both restore; the row comes back at the end with its id, cells, `revision + 1` and `via_message_id`.
-- Its `ws_refs` tags come from its cells (`ws_wtable_bin_restore_refs()`), not `links` (a contact merge or erasure misses those). An id taken meanwhile (an old database may reuse a deleted last id) gives a new id and `id_changed` true; the screen says its links were not restored. A failed write puts the entry back.
+- Row (`ws_wtable_row_restore()`, write access): a full table refuses (`too_many_rows`). The bin entry is deleted first (claim), so two requests never both restore; the row comes back at the end with its id, cells, `revision + 1`, `via_message_id` and `added_by_flow`.
+- Its `ws_refs` tags come from its cells (`ws_wtable_bin_restore_refs()`), not `links` (a contact merge or erasure misses those). An id taken meanwhile (an old database may reuse a deleted last id) gives a new id and `id_changed` true; the screen says its links were not restored. A failed write undoes it.
 - Table (`ws_wtable_restore()`, owner only; a channel's table its managers): refused at the table limit; it comes back whole.
 - A binned row is deleted for good by whoever may edit the table (`ws_wtable_bin_row_delete()`).
 

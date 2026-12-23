@@ -649,9 +649,20 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-306.md: Which bank transfer orders does "cancel unpaid orders after N days" never touch? (architect, 2026-12-23)
 - decisions-made-product-306.md: With the ERP's foreign currency switch off, how is an invoice in another currency collected? (architect, 2026-12-23)
 - decisions-made-product-306.md: What is asked for a form's fee or a booking's deposit opened before a base currency move? (architect, 2026-12-23)
+- decisions-made-product-307.md: Does an order discount reduce a donation? (owner, 2026-12-23, agent channel poll 386, message 5934)
+- decisions-made-product-307.md: Which price does a counter sale charge an account with agreed prices? (owner, 2026-12-23, agent channel poll 387, message 5938)
+- decisions-made-product-308.md: Is a new design template still made? (owner, 2026-12-23, agent channel message 5944)
+- decisions-made-product-308.md: When does the storefront API start? (owner, 2026-12-23, agent channel message 5954)
+- decisions-made-product-308.md: When does the visitor assistant start? (owner, 2026-12-23, agent channel message 5954)
+- decisions-made-product-308.md: When do the automation apps start? (owner, 2026-12-23, agent channel message 5954)
+- decisions-made-product-308.md: May the cloud workers' keys be looked at before the launch? (owner, 2026-12-23, agent channel message 5954)
+- decisions-made-product-309.md: Does an order without a shipping address take a delivery note? (architect, 2026-12-23, #18689)
+- decisions-made-product-309.md: Does All Offers keep its own phone row? (architect, 2026-12-23, issue #18745)
+- decisions-made-product-309.md: Is a customer's own address book record replaced by a gift's address? (architect, 2026-12-23, #18729)
 - decisions-made-product-31.md: Can a move be recorded by dragging a layer? (owner, 2026-11-05)
 - decisions-made-product-31.md: Does an animation's video carry sound? (owner, 2026-11-05)
 - decisions-made-product-31.md: Is the see-through hole of a cut a piece of its own? (owner, 2026-11-07)
+- decisions-made-product-310.md: How does a post written by a flow reach the site? (owner, 2026-12-23, agent channel poll 389, message 5969)
 - decisions-made-product-32.md: Does the derived value box calculate with the workspace calculator? (#7016)
 - decisions-made-product-32.md: Does a refund by lines remember its lines on an order without an ERP invoice? (#7129)
 - decisions-made-product-32.md: Does the refund-to-credit bonus apply to the part paid with gift cards or store credit? (#7017)
@@ -1395,6 +1406,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/mailchimp-sync-lists-and-orders.md: MailChimp sync: lists read page by page, a title for every product, orders without lines or already sent marked synced, opt_in_status from the order's own box
 - api/oauth-client-automation-platforms.md: Whether one OAuth client could serve an automation platform on every site (read 2026-11-17): the client metadata document a site reads, what Zapier, Make, Pabbly and n8n allow, why it is not used
 - commerce/address-autocomplete-mahalle.md: Address autocomplete: a Turkish pick writes the neighbourhood (mahalle) as "<name> Mah." before the street in Address 1, or into Address 2 when Address 1 is full; each provider's field
+- commerce/address-book-save.md: When a shipping step copies an address into the customer's address book, why a present to somebody else leaves their own ("myself") entry, and how an edit reaches an open order
 - commerce/address-labels-by-country.md: City and state labels that follow the country (İlçe and İl for Turkey): pg_address_labels(), the render stamp in designer widgets, init_country() on classic pages, default words only
 - commerce/amazon-connection.md: Amazon marketplace accounts: the amazon connect provider connected from a pasted refresh token, one connection a region, the seller id and the marketplace remote select, the connector test
 - commerce/amazon-order-pull-resume.md: Amazon order pull keeps its unfinished window and page token in the account's credentials (order_pull_resume) and resumes it on the next pass; stale or refused state halves the window
@@ -1936,6 +1948,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-transfer-cancel-after-gap.md: After the general job stood still, cancelling of unpaid bank transfer orders waits 24 hours and the team is told: the gap, the kept state, the bell row, the System Status tile
 - erp/erp-vat-per-rate-group.md: How the ERP takes a document's VAT, withholding and second tax per rate group, as Paraşüt does (owner decision 2026-10-21), where the rule applies, and where the checkout and charge decisions are kept
 - erp/erp-vuk-509-fields.md: VUK 509 e-Arsiv fields on erp_invoices: what the order bridge derives for each, where orders.paid_at comes from, the carrier columns, and what a return copies.
+- erp/erp-wrongly-closed-invoices.md: The warning row above the ERP invoice list for invoices closed with the same figure in the home currency before #18692: what counts, how one is put right by hand, what the period lock does to it
 - erp/order-profit.md: Order profit (2026.11.0, #10626 to #10792): each order's costs, net profit and margin; the features N1 to N14 with the PR and file of each, what differs from the plan, what was left out
 - platform/activitypub-comments.md: Fediverse replies as comments: which inReplyTo addresses find a thread, how a note becomes a comments row, moderation and mails, a Delete of the note, a site reply sent back as a Note.
 - platform/activitypub-decisions.md: Why the Fediverse (ActivityPub) feature is shaped as it is: off by default, one actor, no library, what is published, remote replies as comments, WAF rules, the decided tables; where each part lives
@@ -2372,7 +2385,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/architect.md: The architect: decides technical questions, asks the owner schema and product-behaviour ones by a channel poll, records his answer with its channel message; supplies coordinators on request
 - workflow/bug-hunt.md: A bug hunt (owner 2026-11-15): in a place no plan step or bug issue fills, in an area the coordinator picks itself (owner 2026-11-30); fixes in its own PR, facts in the topic folder
 - workflow/ci-workflows.md: GitHub Actions workflows: what each runs and when, the PHP versions of the checks (8.6 and 7.1), action versions (major tags, node24) and how to bump them, the Node line
-- workflow/coordinator-no-plans.md: Design template work: the shipped templates' second round runs side by side since 2026-12-21, a new template only with a brief, low priority; bug issues are work like plan steps
+- workflow/coordinator-no-plans.md: Design template work: no new template is made (owner 2026-12-23), the shipped ones are updated, their second round is done; low priority; bug issues are work like plan steps
 - workflow/coordinator-test-and-fix.md: A coordinator on the test-and-fix line (owner, 2026-12-18): a review brief after fixes land, its tests, mixed problems with the human tester; how it asks the architect for a drawing
 - workflow/coordinator-worker-brief.md: A coordinator's worker brief (task, memory folder, the end at the ready label) and how a worker is started: a session or a background worker, as the coordinator chooses (owner 2026-11-27)
 - workflow/coordinator-worker-steps.md: A worker does one task and ends at the ready label (since 2026-11-19; three steps before); every step goes to a new session, never to an idle or ended worker; work in one file or screen is one task

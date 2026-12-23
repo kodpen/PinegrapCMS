@@ -4,8 +4,8 @@ description: What a delivery note's save checks and fills (named invoice, empty 
 ---
 
 ## Which invoice may a note be tied to?
-- `erp_waybill_create()` asks `erp_waybill_invoice_refusal($invoice, $account_id, erp_waybills_for_invoice())` for a named `invoice_id` before a number is taken: a sales invoice (`doc_type` invoice, `direction` sales), of the note's account (an invoice with account 0 is not judged), with no uncancelled note yet. A cancelled or missing invoice is still left unlinked without a refusal.
-- Before PR #5708 (#5688) only the form's GET checked this: a changed account tied A's note to B's invoice and wrote B's shipment date; two tabs wrote two notes for one invoice.
+- `erp_waybill_create()` asks `erp_waybill_invoice_refusal($invoice, $account_id, erp_waybills_for_invoice())` for a named `invoice_id` before a number is taken: a sales invoice (`doc_type` invoice, `direction` sales), of the note's account (account 0 is not judged), with no open note but its own order's (`erp-waybill-per-address.md`). A cancelled or missing invoice is left unlinked, not refused.
+- Before (#5688) only the form's GET checked this: a changed account tied A's note to B's invoice and wrote B's shipment date; two tabs wrote two notes for one invoice.
 
 ## Which orders get a note?
 - Only a finished sale: `erp_waybill_order_refusal($status)` passes `erp_order_billable_statuses()` (complete, exported) and refuses a cancelled order or a cart, asked by `erp_waybill_data_from_order()` and again by `erp_waybill_create()` before a number is taken. Before, only the order screen's documents card refused; the form's `?order_id=`, the API and a stale form numbered a note that could never be invoiced.

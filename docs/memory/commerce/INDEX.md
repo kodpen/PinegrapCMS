@@ -6,7 +6,7 @@
 - address-autocomplete-hunt.md: Bug hunt of address autocomplete (2026-12-17, PR #16113): İl written as İlçe, picks past a box's maxlength, a malformed provider field ending the list; what read clean
 - address-autocomplete-mahalle.md: Address autocomplete: a Turkish pick writes the neighbourhood (mahalle) as "<name> Mah." before the street in Address 1, or into Address 2 when Address 1 is full; each provider's field [decision: decisions-made-schema-80.md]
 - address-autocomplete.md: Address autocomplete: drivers (Google Places, Mapbox, Photon) behind address_suggest.php, account in connect_apps addr_<key>, Turkish box mapping, Ecommerce settings card
-- address-book-save.md: When a shipping step copies a recipient's address into the signed-in customer's address book (pg_address_book_writable()), and how an address book edit reaches an open order
+- address-book-save.md: When a shipping step copies an address into the customer's address book, why a present to somebody else leaves their own ("myself") entry, and how an edit reaches an open order [decision: here]
 - address-form-places.md: Every place an address's city, state or district is asked, shown, saved or read: widgets, templates, classic pages, layouts, panel and ERP forms, save and read paths [decision: decisions-made-product-16.md]
 - address-labels-by-country.md: City and state labels that follow the country (İlçe and İl for Turkey): pg_address_labels(), the render stamp in designer widgets, init_country() on classic pages, default words only [decision: decisions-made-product-16.md]
 - address-line-widths-step.md: Upgrade step that widens Address 1 and Address 2 of orders, recipients, address book and contacts from 50 to 255; pg_address_line_length() says the limit, 50 until all ten are wide; measured times [decision: decisions-made-schema-80.md]
@@ -96,6 +96,7 @@
 - booking-visitor-hunt.md: The bug hunt of bookings on the visitor's side (2026-11-20): the widget's endpoint, the slot engine, hold and confirm, the manage page, the deposit payment; what it fixed and what read clean
 - bookings-decisions.md: Lasting rules of appointment bookings (plan closed in BK10): UTC times, no account needed, no new calendar engine, deposits via the form payment step, open retention work [decision: decisions-made-product-19.md, decisions-made-product-25.md, decisions-made-schema-10.md, decisions-made-schema-9.md]
 - bookings-model.md: Appointment bookings model and slot engine: the three tables (11.0.157), hours JSON, slot rules (DST, buffers, lead, horizon, holidays), hold/confirm on the unique key, manage token [decision: decisions-made-product-19.md]
+- bought-access-shown.md: Where a buyer reads about bought access: a file names the day it ended and the order, the Account widget lists it, the Membership widget links one by member number
 - bought-not-shipped-hunt.md: Bug hunt (2026-12-23, PR #18612): a download, days of access and a membership bought from the product page to a year later; what was fixed, what read clean, what is left
 - bulk-stock-relative-write.md: Edit Selected and the Catalog Manager bulk edit write a stock increase or decrease inside the UPDATE (pg_explorer_bulk_quantity_sql()); the lost update it fixed.
 - calendar-event-ics.md: The .ics file a calendar event view page answers with ?icalendar=true: escaping, folding, all-day dates, what is still floating.
@@ -144,7 +145,7 @@
 - cart-names-completed-order.md: "Your order was received" over the cart, Express Order and Order Preview for 30 minutes (#17982): when it is drawn, where its receipt link leads, the shop off, what leaves no trace [decision: decisions-made-product-287.md]
 - cart-offer-code-refused.md: Special Offer Code box (classic cart, Express Order, designer cart): a mistyped or not running code is refused, the applied code and its discount stay (#9069)
 - cart-order-creation.md: When the visitor's order row is created (first real cart write, never a page view), why the designer cart and express order widgets create none on view, and which page they record as the cart page.
-- cart-own-recipient.md: The shopper's own cart recipient ("myself", kendime): stored under the page language's word, found again under the word of every language file, so a changed site language opens no second recipient
+- cart-own-recipient.md: The shopper's own cart recipient ("myself", kendime): stored under the page language's word, found again under the word of every language file, so a changed site language opens no second recipient [decision: decisions-made-product-309.md]
 - cart-posted-quantity.md: How storefront forms (cart, checkout, order form, product page, cart widget) read a typed quantity: pg_cart_posted_quantity(), site separators, "2,5" refused (#6803, #9068)
 - cart-product-changes-hunt.md: Bug hunt of a product that changes while in the cart (2026-12-22, #18226): taken off sale, minimum quantity, required product, shippable, offers after a removed line, a payment's return [decision: decisions-made-product-292.md]
 - cart-product-form-answer-name.md: Designer cart product form answers keep their field name in form_data.name; readers fall back to form_fields.name for older rows (#10541, PR #10574)
@@ -182,7 +183,7 @@
 - catalog-stock-quantity-input.md: How the Catalog Manager stock edits and the product list's Modify Selected read a typed quantity: grouped the panel's way (1.200), whole counts only, else refused
 - catalog-variant-set-writer.md: pg_catalog_variant_set_create(): input array, shared check, prices in minor units, callers (product screen, POST /product-groups/variant-sets), what it skips
 - checkout-arrival-date-offered.md: Which arrival dates the checkout offers (pg_arrival_dates_offered_sql()): status, Start and End Date, the arrival day itself; who reads it; which shipping cut-off counts
-- checkout-cart-and-order-next-page.md: The classic cart's next pages and the page after a placed order, when not set, deleted or in the Recycle Bin: the next live checkout step, the site's receipt page
+- checkout-cart-and-order-next-page.md: Classic cart, placed order and the cart's Remove link: where they go when the next page is not set, deleted or in the Recycle Bin (next live step, receipt page, cart)
 - checkout-contact-card-update.md: What a checkout writes on the contact card: the "Update my contact info" box, tax fields only when on the form, a typed tax number filling an empty card [decision: here]
 - checkout-driver-keys-required.md: The checkout offers a redirect payment driver (PayTR, PayPal Checkout) only while it is switched on with every required key stored; Disconnect takes it off the checkout (#13893)
 - checkout-form-fields-form-type.md: The custom billing and shipping form readers take only the form_fields rows of their own form_type, so a page type change cannot turn a custom form's fields into checkout fields (#13895). [decision: decisions-made-product-173.md]
@@ -195,7 +196,7 @@
 - checkout-terms-checkbox.md: When submit_order.php asks for the terms checkbox (terms or the designer express order's agree_terms): a checkout page with a Terms Page whose last draw carried a box
 - classic-order-page-kept-facts.md: What the classic receipt and My Account order pages say of a placed order later: its struck-through price, cancelled and refunded, no thanks for a cart, a receipt page with no order
 - classic-order-pages-language.md: The classic order view, receipt and preview write every label through lang(): billing Phone/Fax/PO Number, shipping method and arrival date, the order view's headings and totals (PR #5202)
-- classic-product-page-set.md: Classic product page of a group: products with one name and price told apart by SKU in the drop-down; a variant set with every variant off sale answers 410
+- classic-product-page-set.md: Classic product page of a group: products with one name and price told apart by SKU in the drop-down; a variant set with every variant off sale answers 410 and is in no shop list, search or sitemap
 - classic-screens-fixes-2026-11.md: Classic (system-layout) storefront screen fixes: shipping method warnings, cart edit buttons and payments asterisk, catalog RSS top group, comments switch links, receipt labels and currency
 - classic-store-pages-language.md: Classic store pages and checkout steps (cart, express order, receipt, order preview, shipping, billing) print every visitor text through lang(); {var:n} keys (PR #4472, #4795)
 - commission-list-affiliate-join.md: Commission and recurring profile lists join one contact per affiliate code (the oldest); the status totals read commissions alone
@@ -204,7 +205,7 @@
 - container-packing.md: How checkout packs cart items into shipping containers for a real-time rate (shipping.php, includes/fn/container_packing.php): which items go in, the BoxPacker box and item
 - counter-sale-2-hunt.md: Second bug hunt of the counter sale (Create Order, add_order.php, local_sale.php, local_order.php), 2026-12-01: four faults fixed in #12722, what was read clean
 - counter-sale-back-orders.md: A product that takes back orders (products.backorder = 1) is sold at the counter past its stock, as the site's cart sells it; the till refused it as out of stock before PR #12615
-- counter-sale-base-currency.md: The counter cart (add_order.php) is in the store's base currency, never the operator's market (pg_market_cart_follows()); a line takes the product's price now
+- counter-sale-base-currency.md: The counter cart (add_order.php) is in the store's base currency, never the operator's market (pg_market_cart_follows()); a line takes the product's price now, or the picked customer's agreed price
 - counter-sale-cart-session.md: Counter sale (add_order.php): own session cart, a local order; what completion writes; quantity 0 to 9999; the stock limit counts the default location; a deleted product's line name [decision: decisions-made-product-19.md]
 - counter-sale-cash-and-add-quantity.md: Counter sale (add_order.php): cash received short of the total is refused before the sale is claimed; the next product's quantity is a whole 1-9999 and a line never passes 9999 (#5772, #5774)
 - counter-sale-keyboard-focus.md: Create Order screen (add_order.js): focus kept on the cart row, quick-amount chip and customer card when a server answer redraws them; Enter in a quantity box keeps the box
@@ -249,6 +250,7 @@
 - customer-value-report-screen.md: Customers Report screen (view_customer_report.php, Reports menu): periods, tiles, months, cohorts, groups, top customers, who sees names, states before data (#10020)
 - customer-value-report.md: Customers Report (customer value: repeat purchase, value per customer, cohorts, customer groups) as built: its parts, the decisions that bind it, what was left out, each feature U1-U15 with its PR [decision: here]
 - customer-value-summary.md: Customer value summary (config_text customer_values): what counts, the customer key, the rebuild in the general job, the summary shape, the 200k-order measurement (#9995)
+- dealer-buys-hunt.md: Bug hunt of a dealer who buys at their own prices (2026-12-23, PR #18739): pages, cart, offers, markets, order and invoice; what was fixed, read clean and left
 - delivered-date-orders-filter.md: All Orders advanced filters' Date Type "Delivered Date" (orders with a parcel delivered in the period) and the dashboard Pipeline card's Delivered box that opens it with the same count [decision: here]
 - delivery-date-error-answer.md: get_delivery_date() (shipping.php) always answers with a delivery_date key, '' on every error, because its seven callers read it without a check
 - delivery-problems-desk.md: Orders › Delivery problems (view_delivery_problems.php, DT3): the list of shipment_problems, its filters and bulk bar, the drawer, assign, note, close with a reason, the audit lines
@@ -286,6 +288,7 @@
 - eu-vat-oss-hunt.md: Bug hunt of the EU VAT id check, the reverse charge and its order, receipt and API views (2026-12-17): nothing fixed, what read clean, the per-line reverse charge sent to #16096 [decision: here]
 - eu-vat-reverse-charge-lines.md: The reverse charge of a VIES-confirmed VAT id is decided per line: goods delivered in the shop's own country are taxed, other lines stay exempt; the box still exempts the whole order (#16096) [decision: here]
 - event-changed-after-sale-hunt.md: Bug hunt of an event moved, made smaller, removed or deleted after its tickets were sold (2026-12-23, #18555): waiting reminders cancelled or moved, ticket and door, places per date, what staff read [decision: decisions-made-product-301.md]
+- event-changed-notice.md: "Notify the people who reserved": the e-mail to those holding places when an event is moved, deleted or one of its dates is removed; the switch, who gets it, when, what it says, how it is sent
 - event-reservations-hunt.md: Bug hunt of calendar event reservations and tickets (2026-12-12): the oversold place count, the removed date left in the cart, the duplicate places row (#15309), what read clean
 - event-tickets-api.md: Event tickets (TK5): GET /calendars/events/{id}/tickets (orders:read), ticket.checked_in, the product's "Gives tickets" switch, the personal data export's tickets [decision: here]
 - event-tickets-check-in.md: Event ticket check-in at the door (TK3): event_check_in.php, the pick, the camera through BarcodeDetector or the typed code, one conditional UPDATE, the answers, rights, name search, counts, undo
@@ -339,7 +342,7 @@
 - gift-card-store-credit-hunt.md: Bug hunt of store credit (2026-12-17): a later expiration date given on Edit Gift Card or the API now moves expires_at; what read clean
 - gift-card-use-at-submit.md: The checkout's submit locks each gift card and each customer's store credit the order spends before it reads their balances, until the request ends (pg_order_gift_card_use_lock())
 - gift-cards-hunt.md: Bug hunts of the gift card screens, the card on a cart and an order, issuing and redeeming (2026-12-11 #15052, 12-18 #16177, 12-21 #17260): fixed, read clean, left
-- gift-for-another-hunt.md: Bug hunt of a present bought for somebody else (2026-12-23, #18729): the note on the packing slip and in ShipWorks, the district, MailChimp's gift mark; what read clean, what is left
+- gift-for-another-hunt.md: Bug hunt of a present bought for somebody else (2026-12-23, #18729): the note on the packing slip and in ShipWorks, the district, MailChimp's gift mark; what read clean, what is left [decision: decisions-made-product-309.md]
 - givex-gift-card.md: How Givex gift card replies are read (pg_givex_parse_response), what an unreadable reply does at apply, at the submit check and at redemption, and how to test Givex without the real service.
 - guest-becomes-member-hunt.md: Bug hunt of a guest who later becomes a member with the same e-mail address (2026-12-23): what the new account takes over, what stays with the contact, what read clean, what was left
 - guest-shipment-lookup-hunt.md: Bug hunt of the guest parcel lookup (track_shipment.php): per-address 429 Retry-After fixed; matching, escaping, cache, CSRF, limits and template links read clean
@@ -440,7 +443,7 @@
 - offer-codes-hunt.md: Bug hunt of offer codes and key codes at the cart and checkout (2026-12-17): a link's code on the designer cart, competing codes by case, what read clean, what was left
 - offer-deleted-products.md: What an offer does once the product or product group it names is deleted: the products condition comes back empty, All Offers says Incomplete, Save is refused (#17969) [decision: decisions-made-product-287.md]
 - offer-discounted-units.md: How many units of a cart line an offer discounts (cheapest item: one, gift from a paid line: the action's quantity, product or group: all) and the spread unit price that charges it
-- offer-donation-lines.md: Donation lines and offers: never the cheapest item, never discounted by a product offer, not counted toward "cart quantity", their typed amount kept when offers are taken off the cart (#987, PR #1259)
+- offer-donation-lines.md: Donation lines and offers: never the cheapest item, never discounted by a product offer, not counted toward "cart quantity", their typed amount kept when offers are taken off the cart (#987, PR #1259) [decision: decisions-made-product-307.md]
 - offer-gift-lines.md: An offer's gift line ('add product' result): the price it is charged at (never below zero), which recipient it goes to with one or several recipients, the unshipped group 0
 - offer-gift-refusal.md: How a removed offer gift stays out of the cart, and when the refusal is forgotten in recipient-scope offers (#7664)
 - offer-group-condition.md: Offer condition "The customer is in the contact group" (WS1, #9986): one offer_conditions row, the signed-in customer's contact, a guest never; a quantity break for a group with the products rule [decision: decisions-made-product-226.md]
@@ -548,9 +551,11 @@
 - order-returns-staff-request.md: Staff record a return request on the panel (add_return.php, source panel, PR #1616): entry points, form, timing warnings, what follows (audit, log, opt-in mail, no bell), repeat, refusals
 - order-returns-stale-moves.md: A staff move posts the status its page showed (status_was) and is refused under the return lock if it moved (PR #1612): the refused-refund close, why the lock alone failed, who passes it
 - order-returns.md: Customer return model (includes/fn/returns.php; order_returns, order_return_items, step 11.0.11): statuses and moves, held quantities, withdrawal window, refund deadline, what callers check
+- order-screen-deleted-event.md: What a line of View Order prints for a calendar event that was deleted, or whose date was taken out of its series (#18561)
 - order-screen-head.md: View Order's head under the breadcrumb (#11098): the order number with a copy button, the order, payment and shipping pills worked out from the stored order, the grey line, the toolbar at its right [decision: decisions-made-product-299.md]
 - order-screen-offer-code-escape.md: (PR #5215) The panel order screen (view_order.php) escapes the order's special offer code and reference code; an offer code is free text up to 50 characters set by any commerce user
 - order-screen-opened-earlier.md: View Order saved or refunded from a screen opened earlier (#17897, #17898): the "_was" fields, tracking_numbers_shown, refunded_was, what a refused save draws again, forms without the fields
+- order-screen-overview.md: Start file of the panel's View Order screen (view_order.php) memory: what each order-screen-*.md file holds, what binds every change, the code files, the tests
 - order-screen-redraw-rules.md: What the View Order redraw (OS1-OS4, #11098 #11139 #11171 #11204) settled for good: nothing taken away, Save unchanged, what was left out, the built screen as reference, how such a screen is checked [decision: decisions-made-panel-15.md]
 - order-screen-shipment-card.md: View Order's shipment cards (OS3, #11171): one card per address holding its address, its lines as line rows and its shipping fields; "Items not shipped" / "Products"; the line row
 - order-screen-shipments.md: The panel order screen's shipping cards (view_order.php): one card per address, the parcel list with per-number carrier select, status badge and format warning and how Save writes them
@@ -868,6 +873,7 @@
 - supplier-feed-sync.md: Supplier feed sync (SF3a, #10895): the job tick, one lock per feed, the phases over one file, matching, price and stock writers, closing and reopening, held prices, brakes, run rows
 - supplier-feed.md: Supplier feeds (Products › Supplier feeds, SF1 to SF7, #10771 to #11121): the store pulls suppliers' XML, CSV or JSON lists and keeps price and stock in step; F1 to F14, which file holds what [decision: decisions-made-product-87.md, decisions-made-schema-48.md]
 - supplier-feeds-hunt.md: The bug hunt in supplier feeds (2026-12-12): the drop brake counting old closes, the item's currency, a shorter interval, a 0 buy price in the test pull; what read clean
+- supporter-gives-hunt.md: Bug hunt of a supporter who gives (2026-12-23): an amount the donation box cannot take, two schedules on one line, a monthly gift and the product's price, a donation at the counter (#18740)
 - tax-automatic-rules.md: Automatic tax as built (2026.11.0): which files hold each part, the rules every part keeps, what was settled and what was left out (scheduled TEDB read, rate confirmation, gross prices, US sales tax) [decision: decisions-made-product-119.md]
 - tax-eu-standard-rate.md: Rates by the buyer's country (Site Settings › Commerce, beside Tax): an EU buyer in no tax zone pays their state's standard VAT rate; the dated list, its source, who follows [decision: here]
 - tax-line-rate-renewal-import.md: The rate a subscription renewal and a marketplace import store on their line (order_items.tax_rate, pg_tax_line_rate()), and the notice when an update changes a row of the EU VAT list

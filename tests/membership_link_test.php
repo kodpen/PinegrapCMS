@@ -120,3 +120,37 @@ function test_membership_link_retry_after()
 	$scopes = waf_rate_long_scopes();
 	pg_assert_same(86400, $scopes['memlink'] ?? null);
 }
+
+// The designed Membership widget draws the form for a signed-in account: the
+// answers of membership_entrance.php come back to the widget's page, checked
+// as a local address, and its Messages block prints them once.
+function test_membership_link_form_on_a_designed_page()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+
+	$screen = pg_test_function_source('pg_membership_link_screen');
+	pg_assert_contains('<input type="hidden" name="return_to" value="\' . h($return_to) . \'">', $screen, 'the page it came from');
+	pg_assert_contains("\$messages = (\$return_to === '') ? \$form->get_messages() : '';", $screen, 'the widget prints the messages');
+
+	$widget = pg_test_function_source('_render_system_widget_membership');
+	pg_assert_contains("if (!pg_preview_as_viewer()['preview'] && (USER_MEMBER != true) && pg_membership_link_visitor()) {", $widget, 'a member account without a running membership');
+
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/membership_entrance.php');
+	$start = (int) strpos($source, 'if ($pg_link_submit) {');
+	$branch = substr($source, $start, (int) strpos($source, '// if the login form was submitted') - $start);
+	pg_assert_contains("pg_safe_redirect_path((string) (\$_POST['return_to'] ?? ''), '/__none__')", $branch, 'only a local address');
+	pg_assert_same(false, strpos($branch, "HOSTNAME . \$_POST"), 'never the posted address');
+	pg_assert_same(1, substr_count($branch, 'pg_membership_link_refused_message()'), 'one sentence for every reason');
+}
+
+function test_membership_link_form_in_a_widget_tree()
+{
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array(
+		array('type' => 'content', 'props' => array('contentType' => 'paragraph', 'text' => 'Members'), 'children' => array()),
+		array('type' => 'content', 'props' => array('contentType' => 'messages'), 'children' => array())));
+	$form = new liveform('membership_entrance');
+	$html = _pg_member_render_signed_in($tree, $form, 'membership_entrance', '', '/join', array(), array(), array(), '<form>number</form>');
+
+	pg_assert_contains('<p>Members</p>', $html);
+	pg_assert_true(strpos($html, h(lang('You are already signed in.'))) < strpos($html, '<form>number</form>'), 'after the messages');
+}

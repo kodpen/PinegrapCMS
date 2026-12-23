@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-form-answers
-description: Read a record with a form picked gives each answer as a value of its own (form_answer_<field id>); a row Add a row writes from them keeps the submission's link, which FD6 reads
+description: Read a record with a form picked gives each answer as a value of its own (form_answer_<field id>); a row Add a row writes from them keeps the submission's link
 ---
 
 ## What does "Read a record" give for a form?
@@ -15,10 +15,10 @@ description: Read a record with a form picked gives each answer as a value of it
 - A cell that is one answer alone is read for its column (`ws_flow_form_answer_cell()`): a number and an amount as typed on the site, a date by the site's date order, a status by its label, a check box as a tick, several choices as a list's items.
 - One that does not fit, or longer than a text cell, fails the box with the column's name; nothing is cut. A text that begins like a formula stays that text (the CSV download guards it).
 
-## How does the row keep the submission's link? (what FD6 reads)
+## How does the row keep the submission's link?
 - "Add a row to a table" that reads an answer writes `{"kind": "form", "id": <submission id>}` into a record link column: the one the box fills itself when it names that submission, else the first empty one that takes submitted forms. No such column: refused at publish and at each run. No submission read: the box fails, no row.
-- FD6 finds the rows by `ws_refs` (`source_type` `wtable_row`, `ref_type` `form`, `ref_id` the submission) and checks the link cell itself. No schema change.
-- The cell does not say who wrote it: a row a person linked to the submission by hand looks the same.
+- A deleted submission finds the rows by `ws_refs` (`source_type` `wtable_row`, `ref_type` `form`, `ref_id` the submission) and checks the link cell itself.
+- The cell does not say who wrote it; the row's mark does: which row goes with a deleted submission is in `workflow-tables-flow-added-rows.md`.
 - Not tied: "Change a row of a table" (the row may be the team's), and an answer that went through a flow's variable or Pinegrap AI's answer.
 
 - Tried on a sandbox (#18115): both ways of setting it up, the trial, real submissions. The canvas's words come with `ws_flow_record_get_kinds()` (`forms`, `words`), not `ws_flow_js_strings()`.

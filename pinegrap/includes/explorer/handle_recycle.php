@@ -1142,7 +1142,9 @@ function pg_explorer_handle_hard_delete($type, $request, $user)
     $items = isset($request['items']) ? $request['items'] : array();
 
     // all:true empties the recycle bin.
-    if (isset($request['all']) && ($request['all'] == true) && pg_recycle_ready()) {
+    $empty_bin = isset($request['all']) && ($request['all'] == true) && pg_recycle_ready();
+
+    if ($empty_bin) {
         $items = array();
         // Only what this bin holds: the store's rows live in the
         // same table and are emptied from its own screen.
@@ -1168,6 +1170,9 @@ function pg_explorer_handle_hard_delete($type, $request, $user)
     }
 
     $deleted = 0;
+    // How many of the items picked were not in the bin any more: deleted, or
+    // restored, by somebody else meanwhile.
+    $gone = 0;
     $errors = array();
     // Pages refused for their submitted forms: the explorer offers the Forms
     // screen, where those submissions are deleted.
@@ -1183,9 +1188,23 @@ function pg_explorer_handle_hard_delete($type, $request, $user)
             continue;
         }
 
+        // A file or a page picked in the bin and restored since is live again
+        // and stays. The folder tree also deletes a folder outside the bin.
+        if (
+            !$empty_bin
+            && (($item_kind === 'file') || ($item_kind === 'page'))
+            && pg_recycle_ready()
+            && !pg_recycle_entry_in_bin($item_kind, $item_id)
+        ) {
+            $gone++;
+            continue;
+        }
+
         $result = pg_recycle_hard_delete_item($item_kind, $item_id, $user);
 
-        if ($result['status'] == 'success') {
+        if (!empty($result['gone'])) {
+            $gone++;
+        } elseif ($result['status'] == 'success') {
             $deleted++;
         } else {
             // A folder partly deleted counts what went out of it.
@@ -1209,6 +1228,12 @@ function pg_explorer_handle_hard_delete($type, $request, $user)
         }
     }
 
+    // Emptying the bin picks no rows, so none of them can be missing.
+    if (($gone > 0) && !$empty_bin) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+        $errors[] = pg_bulk_result_gone_sentence($gone);
+    }
+
     if ($deleted > 0) {
         log_activity(lang(array('string' => '{var:1} item(s) were permanently deleted', 'vars' => $deleted)), $_SESSION['sessionusername']);
     }
@@ -1217,6 +1242,7 @@ function pg_explorer_handle_hard_delete($type, $request, $user)
         'status' => pg_explorer_bin_status($deleted, $errors),
         'request' => $type,
         'deleted' => $deleted,
+        'gone' => $gone,
         'errors' => array_values(array_unique($errors)),
         'forms_page_ids' => array_values(array_unique($forms_page_ids)),
         'live_theme_url' => pg_recycle_live_theme_url($live_theme_refused, $user),

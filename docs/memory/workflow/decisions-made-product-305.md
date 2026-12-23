@@ -12,7 +12,7 @@ description: Decisions made, product part 305 (2026-12-23): a form record's repl
 - Order: the typed text, a separator line, the visitor's message, the reference code last. The subject does not change.
 - The visitor's message is the answers of the form's 'text area' fields only, in the form's order, each with its label when there are several. No other field's answer is ever added. A form without such a field gets the reference code line alone.
 - Plain text, line breaks kept; the quote is cut at 2,000 characters and ends in "…" when cut.
-- The labels "Your message" and "Reference code" are in the language of the form's own confirmation e-mail to the visitor, not the panel language of the person replying.
+- The labels "Your message" and "Reference code" are in the site's source language, not the panel language of the person replying: the language a form was sent in is not recorded, and no column is added for it (architect, 2026-12-23, #18717).
 - The kept reply row holds the typed text only (`data/form-reply-rules.md`); the Reply card shows it as before. The API's reply sends the same e-mail.
 - Accepted side effect: when the address was mistyped in the form, the question goes to that address too. No schema.
 

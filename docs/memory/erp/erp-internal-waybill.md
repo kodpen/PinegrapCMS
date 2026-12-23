@@ -1,6 +1,6 @@
 ---
 name: erp-internal-waybill
-description: Internal ERP waybill (irsaliye; no driver sends e-Irsaliye): files, series, one open waybill per order, derived invoiced state, editor reuse, units and templates.
+description: Internal ERP waybill (irsaliye; no driver sends e-Irsaliye): files, series, one open waybill per address of an order, derived invoiced state, editor reuse, units and templates.
 ---
 
 ## Which files and tables make up the internal waybill?
@@ -12,9 +12,9 @@ description: Internal ERP waybill (irsaliye; no driver sends e-Irsaliye): files,
 - Number `erp_next_number($series, 'waybill', $year)` at save time, inside the transaction; the document is born `issued`, there is no draft stage.
 
 ## What are the order and invoice links?
-- One open waybill per order (`erp_waybills_for_order()`); a second entry opens it.
+- One open waybill per shipping address of an order (`erp-waybill-per-address.md`). An order none of whose lines has an address (counter sale, shipping off, brought in without one) takes one, `ship_to_id` 0, with all its lines and the account's address.
 - Fill from an order, `erp_waybill_data_from_order()`: `ship_tos` keeps district in `city` and province in `state`; the mapping is the same as `erp_account_for_contact()`, inverted. Carrier/ship date from `erp_order_shipment()`.
-- Several recipients: one note, addressed to the first who has a line; `erp_waybill_order_deliveries()` ends each line with "(N. Name)" and lists the addresses under the same numbers in Notes. Before, the note said everything went to the first (#18493).
+- Several recipients: a line without an address is on no note.
 - Invoiced state is derived, no column: `erp_waybill_invoice_state()` reads a LEFT JOIN on `erp_invoices` (missing/`cancelled` → `none`, `draft` → `draft`, else `invoiced`). `erp_invoice_draft_delete()` drops the link via `erp_waybill_unlink_invoice()` (guarded by `function_exists`).
 - Where the invoice opens: `erp_waybill_invoice_url()` ('' for `none`, the draft editor for `draft`, `edit_erp_invoice.php` otherwise). The drawer (`erp_drawer_waybill()`) uses it; it used to link a cancelled invoice the list and full page hide (#4368).
 - Order-linked waybill → `erp_invoice_for_order()` / `erp_invoice_from_order()`; manual waybill → draft via `erp_invoice_draft_save()`, each line priced and rated by `erp_product_for_line($product, account)` as the editor and `POST /erp/invoices` do: the product's own rate, else the account's zone rate. Before PR #1131 (#1068) a product left to the zone (`tax_rate` NULL) got 0% and the issued invoice carried no VAT.

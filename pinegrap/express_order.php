@@ -278,14 +278,19 @@ if (!empty($_POST['quick_add'])) {
                             
                         case 'donation':
                             // read the amount as typed (1.250,00 / 1,250.00 / 1250,5)
-                            $donation_amount = pg_parse_amount($_POST['quick_add_amount']);
+                            $typed_donation = $_POST['quick_add_amount'] ?? '';
+                            $donation_amount = pg_parse_amount(is_string($typed_donation) ? $typed_donation : '');
                             
                             // Minor units: the cart's own currency in a market's cart, else
                             // the visitor's display currency divided back into base.
                             $donation_amount = pg_market_cart_typed_minor($donation_amount);
                             
-                            // if donation entered is greater than zero, then add donation to cart
-                            if ($donation_amount > 0) {
+                            // An amount that cannot be taken is refused beside its box.
+                            $donation_refusal = pg_donation_amount_refusal($typed_donation, $donation_amount, pg_donation_amount_in_cart((int) $_POST['quick_add_product_id']));
+
+                            if ($donation_refusal !== '') {
+                                $liveform->mark_error('quick_add_amount', $donation_refusal);
+                            } else {
                                 add_order_item($_POST['quick_add_product_id'], 1, $donation_amount, $_POST['quick_add_ship_to'], $_POST['quick_add_add_name']);
                                 $order_item_added = true;
                             }
@@ -451,8 +456,21 @@ if ($order_submitted == false) {
             // figure the box was filled with keeps the stored amount.
             $donation_amount = pg_market_cart_typed_minor($donation_amount, $order_item['price']);
             
+            // A text with no figure is no amount, and one past what a line holds
+            // is refused: the gift stays as it is.
+            $donation_refusal = '';
+
+            if (pg_donation_amount_unreadable($_POST['donations'][$order_item['id']])) {
+                $donation_refusal = lang('Please enter an amount.');
+            } elseif (pg_parse_amount($_POST['donations'][$order_item['id']]) > 0) {
+                $donation_refusal = pg_donation_amount_refusal($_POST['donations'][$order_item['id']], max(1, $donation_amount));
+            }
+
+            if ($donation_refusal !== '') {
+                $liveform->mark_error('donations[' . $order_item['id'] . ']', $donation_refusal);
+
             // if donation is less than or equal to 0, then remove order item from order
-            if ($donation_amount <= 0) {
+            } elseif ($donation_amount <= 0) {
                 remove_order_item($order_item['id']);
                 unset($order_items[$key]);
                 
@@ -2004,14 +2022,24 @@ if (ECOMMERCE_SHIPPING) {
         ), $state_required, $zip_code_required)) {
 
             // Try to find an existing recipient in address book
-            $address_book_id = db(
-                "SELECT id FROM address_book
+            $address_book_entry = db_item(
+                "SELECT id, first_name, last_name FROM address_book
                 WHERE
                     user = '" . e(USER_ID) . "'
                     AND ship_to_name = '" . e($recipient['ship_to_name']) . "'");
+            $address_book_id = $address_book_entry['id'] ?? '';
+
+            // A present sent to somebody else leaves the customer's own entry as it is.
+            if (pg_address_book_own_left(
+                $recipient['ship_to_name'],
+                array('first_name' => $liveform->get($prefix . 'first_name'), 'last_name' => $liveform->get($prefix . 'last_name')),
+                $address_book_entry,
+                $address_book_id ? null : pg_address_book_account_name()
+            )) {
+                // Nothing to write: the order's recipient has the typed address.
 
             // If recipient is already in the address book, update recipient
-            if ($address_book_id) {
+            } else if ($address_book_id) {
 
                 $sql_address_type = "";
                 $address_type = $liveform->get($prefix . 'address_type');

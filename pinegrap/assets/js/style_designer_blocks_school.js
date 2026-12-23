@@ -89,7 +89,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.p(_sdT('A private nursery, kindergarten and primary school with small groups, a big garden and teachers who know every child.'), 'lead text-body-secondary mb-4'),
             kit.div('d-flex flex-wrap gap-2 mb-4', _sdT('Buttons'), [
                 kit.link(_sdT('Apply Now'), '#', 'btn btn-primary btn-lg rounded-pill px-4', _sdT('Apply Link')),
-                kit.link(_sdT('Book a School Visit'), '#', 'btn btn-outline-secondary btn-lg rounded-pill px-4', _sdT('Visit Link'))
+                kit.link(_sdT('Book a School Visit'), '#', 'btn btn-secondary btn-lg rounded-pill px-4', _sdT('Visit Link'))
             ]),
             kit.tag('nav', 'pg-school-finder', _sdT('Programmes by Age'), [
                 kit.p(_sdT('Find a programme by your child\'s age'), 'small fw-semibold mb-2'),

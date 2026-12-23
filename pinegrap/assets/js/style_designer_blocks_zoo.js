@@ -163,7 +163,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     kit.p(_sdT('Endangered: fewer than sixteen thousand live in the wild.'), 'small text-body-secondary mb-4'),
                     kit.div('d-flex flex-wrap gap-2', _sdT('Actions'), [
                         kit.link(_sdT('Adopt Amani'), '#', 'btn btn-primary', _sdT('Adopt Link')),
-                        kit.link(_sdT('Find her on the map'), '#', 'btn btn-outline-secondary', _sdT('Map Link'))
+                        kit.link(_sdT('Find her on the map'), '#', 'btn btn-secondary', _sdT('Map Link'))
                     ])
                 ], '7')
             ], 'g-lg-5 align-items-center')

@@ -455,7 +455,7 @@ function erp_waybill_cancel_refusal($waybill)
 /**
  * Read and check the header of a delivery note.
  *
- * @param array $data  account_id, order_id, issue_date (Y-m-d), ship_date
+ * @param array $data  account_id, order_id, ship_to_id, issue_date (Y-m-d), ship_date
  *                     (Y-m-d, empty = issue date), ship_time (HH:MM, may be
  *                     empty), carrier_title, carrier_vkn, plate, driver_name,
  *                     driver_tckn, ship_to_title, ship_to_address,
@@ -556,6 +556,7 @@ function erp_waybill_header_build($data, $account_required = true)
     return array('header' => array(
         'account_id' => $account_id,
         'order_id' => max(0, (int) ($data['order_id'] ?? 0)),
+        'ship_to_id' => max(0, (int) ($data['ship_to_id'] ?? 0)),
         'invoice_id' => max(0, (int) ($data['invoice_id'] ?? 0)),
         'issue_date' => $issue_date,
         'ship_date' => $ship_date,
@@ -572,15 +573,37 @@ function erp_waybill_header_build($data, $account_required = true)
         // A Turkish address has no state: the province is the city.
         'ship_to_state' => ($country === 'TR') ? '' : $text('ship_to_state', 100),
         'ship_to_country' => $country,
-        'notes' => mb_substr(trim((string) ($data['notes'] ?? '')), 0, 5000),
+        'notes' => erp_waybill_long_address_notes((string) ($data['ship_to_address'] ?? ''), (string) ($data['notes'] ?? '')),
     ), 'error' => '', 'field' => '');
+}
+
+/**
+ * The notes of a delivery note, with the whole address before them when it
+ * is longer than the 255 characters the note's address holds: the door
+ * number and the floor stand at the end that is cut. Pure.
+ *
+ * @param string $address  The address as given, not cut
+ * @param string $notes
+ * @return string  At most 5,000 characters
+ */
+function erp_waybill_long_address_notes($address, $notes)
+{
+    $address = trim((string) $address);
+    $notes = trim((string) $notes);
+
+    if ((mb_strlen($address) > 255) && (mb_strpos($notes, $address) === false)) {
+        $notes = rtrim(lang(array('string' => 'The whole delivery address: {var:1}', 'vars' => $address)) . "\n" . $notes);
+    }
+
+    return mb_substr($notes, 0, 5000);
 }
 
 /**
  * The delivery notes already written for an order, cancelled ones left out.
  *
  * @param int $order_id
- * @return array  Rows: id, full_number, status
+ * @return array  Rows: id, full_number, status, invoice_id, ship_to_id (missing
+ *                before the upgrade that adds it)
  */
 function erp_waybills_for_order($order_id)
 {
@@ -590,17 +613,65 @@ function erp_waybills_for_order($order_id)
         return array();
     }
 
-    return (array) db_items("SELECT id, full_number, status FROM erp_waybills
+    return (array) db_items("SELECT id, full_number, status, invoice_id" . (waf_table_has_column('erp_waybills', 'ship_to_id') ? ', ship_to_id' : '') . " FROM erp_waybills
         WHERE order_id = '" . $order_id . "' AND status <> 'cancelled'
         ORDER BY id ASC");
 }
 
 /**
+ * The order's open note that stands in the way of one for an address, or
+ * null. Pure.
+ *
+ * An address takes one note. A note bound to no address (ship_to_id 0) was
+ * written for the whole order, so its goods are on paper already and it
+ * stands in the way of every address until it is cancelled.
+ *
+ * @param array $waybills    erp_waybills_for_order() rows
+ * @param int   $ship_to_id  ship_tos.id; 0 looks for a whole order's note only
+ * @return array|null
+ */
+function erp_waybill_address_note(array $waybills, $ship_to_id)
+{
+    foreach ($waybills as $waybill) {
+        if (in_array((int) ($waybill['ship_to_id'] ?? 0), array(0, (int) $ship_to_id), true)) {
+            return $waybill;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * The notes tied to an invoice that keep another from being tied to it. Pure.
+ *
+ * An order has one invoice and a note for each address, so the notes of the
+ * invoice's own order are left to erp_waybill_address_note(). Any other
+ * invoice takes one note.
+ *
+ * @param array $waybills          erp_waybills_for_invoice() rows
+ * @param int   $order_id          The order of the note being written
+ * @param int   $invoice_order_id  The order the invoice was written from
+ * @return array
+ */
+function erp_waybill_invoice_other_notes(array $waybills, $order_id, $invoice_order_id)
+{
+    if (((int) $order_id <= 0) || ((int) $order_id !== (int) $invoice_order_id)) {
+        return $waybills;
+    }
+
+    return array_values(array_filter($waybills, function ($waybill) use ($order_id) {
+        return ((int) ($waybill['order_id'] ?? 0) !== (int) $order_id);
+    }));
+}
+
+/**
  * Write a delivery note: number, header and lines in one transaction.
  *
- * An order takes one note. A second one for the same order is refused rather
- * than numbered, so a shipment is never on paper twice; cancel the first one
- * to write it again.
+ * Each shipping address of an order takes one note. A second one for the same
+ * address is refused rather than numbered, so a shipment is never on paper
+ * twice; cancel the first one to write it again. An order of one address
+ * needs no ship_to_id in $data, one of several does
+ * (erp_waybill_order_deliveries()).
  *
  * The note is tied to its invoice from the start when there is one: the one
  * named in $data (a note written from an invoice), otherwise the invoice the
@@ -664,7 +735,9 @@ function erp_waybill_create_locked($data)
         return $fail(lang('Enter at least one line.'));
     }
 
-    if (($header['order_id'] > 0) && erp_waybills_for_order($header['order_id'])) {
+    $order_waybills = erp_waybills_for_order($header['order_id']);
+
+    if (erp_waybill_address_note($order_waybills, 0) !== null) {
         return $fail(lang('This order already has a delivery note. Cancel it first to write another.'));
     }
 
@@ -677,16 +750,32 @@ function erp_waybill_create_locked($data)
         if ($order_refusal !== '') {
             return $fail($order_refusal);
         }
+
+        $address = erp_waybill_order_address($header['order_id'], $header['ship_to_id']);
+
+        if ($address['code'] !== '') {
+            return $fail($address['error']);
+        }
+
+        $header['ship_to_id'] = (int) ($address['recipient']['id'] ?? 0);
+        $address_note = erp_waybill_address_note($order_waybills, $header['ship_to_id']);
+
+        if ($address_note !== null) {
+            return $fail(lang(array('string' => 'This address already has delivery note {var:1}. Cancel it first to write another.', 'vars' => (string) $address_note['full_number'])));
+        }
+    } else {
+        $header['ship_to_id'] = 0;
     }
 
     // A named invoice is checked again on save, not only when the form was
     // opened: the form's account can be changed, and a second tab or a
     // resent form would tie a second note to it.
     if ((int) $header['invoice_id'] > 0) {
-        $named = db_item("SELECT id, full_number, account_id, direction, doc_type, status FROM erp_invoices WHERE id = '" . (int) $header['invoice_id'] . "' LIMIT 1");
+        $named = db_item("SELECT id, full_number, account_id, order_id, direction, doc_type, status FROM erp_invoices WHERE id = '" . (int) $header['invoice_id'] . "' LIMIT 1");
 
         if (is_array($named) && ((string) $named['status'] !== 'cancelled')) {
-            $refusal = erp_waybill_invoice_refusal($named, (int) $header['account_id'], erp_waybills_for_invoice((int) $named['id']));
+            $refusal = erp_waybill_invoice_refusal($named, (int) $header['account_id'],
+                erp_waybill_invoice_other_notes(erp_waybills_for_invoice((int) $named['id']), $header['order_id'], (int) $named['order_id']));
 
             if ($refusal !== '') {
                 return $fail($refusal);
@@ -729,6 +818,7 @@ function erp_waybill_create_locked($data)
             full_number = '" . escape($numbered['full']) . "',
             account_id = '" . (int) $header['account_id'] . "',
             order_id = '" . (int) $header['order_id'] . "',
+            " . (waf_table_has_column('erp_waybills', 'ship_to_id') ? "ship_to_id = '" . (int) $header['ship_to_id'] . "'," : '') . "
             invoice_id = '" . $invoice_id . "',
             issue_date = '" . escape($header['issue_date']) . "',
             ship_date = '" . escape($header['ship_date']) . "',
@@ -794,8 +884,9 @@ function erp_waybill_create_locked($data)
  * Carry what a delivery note knows to the records that were still missing
  * it, so the shipment is written once.
  *
- * The order's recipients get the ship date when they have none yet - the
- * order screen shows it as the day the goods left. The invoice gets the
+ * The recipient the note is for gets the ship date when it has none yet - the
+ * order screen shows it as the day the goods left; a note for the whole order
+ * gives it to every recipient. The invoice gets the
  * shipment date and the carrier when its own are empty - the VUK 509 fields
  * an e-archive document has to state. Nothing that already says something is
  * overwritten: a date the order screen recorded, a carrier the invoice
@@ -818,8 +909,10 @@ function erp_waybill_write_back($waybill_id)
     $has_ship_date = (($ship_date !== '') && ($ship_date !== '0000-00-00'));
 
     if ($has_ship_date && ((int) $waybill['order_id'] > 0)) {
+        $only = ((int) ($waybill['ship_to_id'] ?? 0) > 0) ? " AND id = '" . (int) $waybill['ship_to_id'] . "'" : '';
+
         if (erp_query("UPDATE ship_tos SET ship_date = '" . escape($ship_date) . "'
-            WHERE order_id = '" . (int) $waybill['order_id'] . "' AND (ship_date IS NULL OR ship_date = '0000-00-00')") !== false
+            WHERE order_id = '" . (int) $waybill['order_id'] . "' AND (ship_date IS NULL OR ship_date = '0000-00-00')" . $only) !== false
             && (mysqli_affected_rows(db::$con) > 0)) {
             $written['order_ship_date'] = $ship_date;
         }
@@ -861,9 +954,11 @@ function erp_waybill_write_back($waybill_id)
  * @param int  $invoice_id
  * @param int  $created_by
  * @param bool $open_account  See erp_waybill_data_from_order()
- * @return array ['success' => bool, 'data' => array, 'error' => string]
+ * @param int  $ship_to_id    See erp_waybill_data_from_order()
+ * @return array ['success' => bool, 'data' => array, 'error' => string,
+ *               'code' => string, for an order's invoice]
  */
-function erp_waybill_data_from_invoice($invoice_id, $created_by = 0, $open_account = true)
+function erp_waybill_data_from_invoice($invoice_id, $created_by = 0, $open_account = true, $ship_to_id = 0)
 {
     $invoice_id = (int) $invoice_id;
 
@@ -887,7 +982,7 @@ function erp_waybill_data_from_invoice($invoice_id, $created_by = 0, $open_accou
     }
 
     if ((int) $invoice['order_id'] > 0) {
-        $from_order = erp_waybill_data_from_order((int) $invoice['order_id'], $created_by, $open_account);
+        $from_order = erp_waybill_data_from_order((int) $invoice['order_id'], $created_by, $open_account, $ship_to_id);
 
         if ($from_order['success']) {
             $from_order['data']['invoice_id'] = $invoice_id;
@@ -950,11 +1045,11 @@ function erp_waybill_data_from_invoice($invoice_id, $created_by = 0, $open_accou
  * The delivery notes written against an invoice, cancelled ones left out.
  *
  * @param int $invoice_id
- * @return array  Rows: id, full_number, status, account_id, account_title
+ * @return array  Rows: id, full_number, status, order_id, account_id, account_title
  */
 function erp_waybills_for_invoice($invoice_id)
 {
-    return (array) db_items("SELECT w.id, w.full_number, w.status, w.account_id, a.title AS account_title
+    return (array) db_items("SELECT w.id, w.full_number, w.status, w.order_id, w.account_id, a.title AS account_title
         FROM erp_waybills w
         LEFT JOIN erp_accounts a ON a.id = w.account_id
         WHERE w.invoice_id = '" . (int) $invoice_id . "' AND w.status <> 'cancelled' ORDER BY w.id ASC");
@@ -963,8 +1058,9 @@ function erp_waybills_for_invoice($invoice_id)
 /**
  * Why a delivery note cannot be tied to an invoice, or '' when it can: the
  * note is for what that invoice sold, so the invoice has to be a sales
- * invoice of the note's account with no note yet. One invoice, one note, as
- * one order, one note. An invoice with no account yet (an order's, whose
+ * invoice of the note's account with no note yet. One invoice, one note; an
+ * order's invoice takes one for each address
+ * (erp_waybill_invoice_other_notes()). An invoice with no account yet (an order's, whose
  * account opens with the note) is not judged by account.
  *
  * @param array $invoice     erp_invoices row: full_number, account_id,
@@ -1053,74 +1149,94 @@ function erp_waybill_recipient_address(array $recipient)
 }
 
 /**
- * The lines of an order's delivery note, and whom they go to.
+ * The lines of the delivery note for one address of an order. Pure.
  *
- * An order has one note, addressed to its first recipient. When its goods go
- * to several, each line ends with its recipient's number and name, and the
- * notes list every address under the same numbers: without them the note
- * said that everything goes to the first one. The number tells two people
- * with one name apart. A recipient no line goes to is left out. Pure.
+ * Each address the goods go to takes a note of its own, with the lines that
+ * go there. A line without an address (ship_to_id 0) is then on no note, and
+ * an address no line goes to does not count. An order of one address answers
+ * for it unasked; one of several has to be told which, since one note would
+ * say that all the goods go to the first.
+ *
+ * An order none of whose lines has an address (a counter sale, a store
+ * without shipping, an order brought in without one) takes one note with all
+ * its lines and no recipient: the account's card is the address.
  *
  * @param array $items      order_items rows: product_id, product_name,
  *                          short_description, quantity, ship_to_id
  * @param array $recipients ship_tos rows, in order
- * @return array lines, recipient (ship_tos row or null), notes
+ * @param int   $ship_to_id ship_tos.id; 0 for an order of one address
+ * @return array lines, recipient (ship_tos row; null for the whole order's
+ *               note), error, code ('' or no_items, ship_to_required,
+ *               ship_to_unknown)
  */
-function erp_waybill_order_deliveries(array $items, array $recipients)
+function erp_waybill_order_deliveries(array $items, array $recipients, $ship_to_id = 0)
 {
+    $fail = function ($code, $message) {
+        return array('lines' => array(), 'recipient' => null, 'error' => $message, 'code' => $code);
+    };
+
+    $line = function ($item) {
+        return array(
+            'product_id' => (int) $item['product_id'],
+            'description' => (string) ($item['short_description'] ?: $item['product_name']),
+            'quantity' => max(1, (int) $item['quantity']),
+            'unit_code' => 'C62',
+        );
+    };
+
+    $ship_to_id = (int) $ship_to_id;
     $used = array_map('intval', array_column($items, 'ship_to_id'));
-    $served = array_values(array_filter($recipients, function ($recipient) use ($used) {
-        return in_array((int) $recipient['id'], $used, true);
-    }));
-    $names = array();
-    $notes = array();
+    $served = array();
 
-    if (count($served) > 1) {
-        $notes[] = lang('The goods on this note go to several addresses:');
-
-        foreach ($served as $index => $recipient) {
-            $address = erp_waybill_recipient_address($recipient);
-            $names[(int) $recipient['id']] = rtrim(($index + 1) . '. ' . $address['title']);
-            $notes[] = $names[(int) $recipient['id']] . ', ' . implode(', ', array_filter(
-                array($address['address'], $address['district'], $address['city'], $address['state'], $address['country']), 'strlen'));
+    foreach ($recipients as $recipient) {
+        if (in_array((int) $recipient['id'], $used, true)) {
+            $served[(int) $recipient['id']] = $recipient;
         }
+    }
+
+    if (!$items) {
+        return $fail('no_items', lang('This order has no items.'));
+    }
+
+    $addressed = array_filter($served, function ($recipient) {
+        return erp_waybill_recipient_address($recipient)['address'] !== '';
+    });
+
+    if (!$addressed) {
+        return ($ship_to_id > 0)
+            ? $fail('ship_to_unknown', lang('No line of this order goes to that shipping address.'))
+            : array('lines' => array_map($line, array_values($items)), 'recipient' => null, 'error' => '', 'code' => '');
+    }
+    if (($ship_to_id <= 0) && (count($served) > 1)) {
+        return $fail('ship_to_required', lang('The goods of this order go to several addresses, and each address takes a delivery note of its own: one note for the whole order is not written.'));
+    }
+
+    $recipient = ($ship_to_id > 0) ? ($served[$ship_to_id] ?? null) : reset($served);
+
+    if ($recipient === null) {
+        return $fail('ship_to_unknown', lang('No line of this order goes to that shipping address.'));
     }
 
     $lines = array();
 
     foreach ($items as $item) {
-        $description = (string) ($item['short_description'] ?: $item['product_name']);
-        $name = $names[(int) $item['ship_to_id']] ?? '';
-
-        // A line's description holds 255 letters; the recipient's stay.
-        if ($name !== '') {
-            $name = ' (' . $name . ')';
-            $description = mb_substr($description, 0, 255 - mb_strlen($name)) . $name;
+        if ((int) $item['ship_to_id'] === (int) $recipient['id']) {
+            $lines[] = $line($item);
         }
-
-        $lines[] = array(
-            'product_id' => (int) $item['product_id'],
-            'description' => $description,
-            'quantity' => max(1, (int) $item['quantity']),
-            'unit_code' => 'C62',
-        );
     }
 
-    return array(
-        'lines' => $lines,
-        'recipient' => $served[0] ?? ($recipients[0] ?? null),
-        'notes' => implode("\n", $notes),
-    );
+    return array('lines' => $lines, 'recipient' => $recipient, 'error' => '', 'code' => '');
 }
 
 /**
  * What a delivery note for an order would say, before anything is written.
  *
- * The account is the order's; the goods are its items; the address is the
- * first recipient's, and the others are named beside their goods
- * (erp_waybill_order_deliveries()); the carrier and the ship date are what the order screen
- * recorded when the goods left (today when nothing has left yet, which the
- * operator sees on the form and can correct).
+ * The account is the order's; the goods and the address are those of one
+ * recipient, or the whole order's at the account's address when no line has
+ * one (erp_waybill_order_deliveries()); the carrier and the ship date
+ * are what the order screen recorded for that recipient when the goods left
+ * (today when nothing has left yet, which the operator sees on the form and
+ * can correct).
  *
  * @param int  $order_id
  * @param int  $created_by    Who opens an account for the contact if it has none
@@ -1128,14 +1244,16 @@ function erp_waybill_order_deliveries(array $items, array $recipients)
  *                            customer with no account yet answers
  *                            account_id 0 where true would open one from
  *                            the customer record
- * @return array ['success' => bool, 'data' => array, 'error' => string]
+ * @param int  $ship_to_id    ship_tos.id; 0 for an order of one address
+ * @return array ['success' => bool, 'data' => array, 'error' => string,
+ *               'code' => string, see erp_waybill_order_deliveries()]
  */
-function erp_waybill_data_from_order($order_id, $created_by = 0, $open_account = true)
+function erp_waybill_data_from_order($order_id, $created_by = 0, $open_account = true, $ship_to_id = 0)
 {
     $order_id = (int) $order_id;
 
-    $fail = function ($message) {
-        return array('success' => false, 'data' => array(), 'error' => $message);
+    $fail = function ($message, $code = '') {
+        return array('success' => false, 'data' => array(), 'error' => $message, 'code' => $code);
     };
 
     $order = db_item("SELECT * FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
@@ -1148,15 +1266,10 @@ function erp_waybill_data_from_order($order_id, $created_by = 0, $open_account =
         return $fail($order_refusal);
     }
 
-    $items = (array) db_items("SELECT order_items.product_id, order_items.product_name, order_items.quantity, order_items.ship_to_id,
-            products.short_description
-        FROM order_items
-        LEFT JOIN products ON order_items.product_id = products.id
-        WHERE order_items.order_id = '" . $order_id . "' AND order_items.saved_for_later = 0
-        ORDER BY order_items.id ASC");
-
-    if (empty($items)) {
-        return $fail(lang('This order has no items.'));
+    // Before an account is opened: an order that takes no note opens none.
+    $delivery = erp_waybill_order_address($order_id, $ship_to_id);
+    if ($delivery['code'] !== '') {
+        return $fail($delivery['error'], $delivery['code']);
     }
 
     $contact_id = (int) $order['contact_id'];
@@ -1175,14 +1288,10 @@ function erp_waybill_data_from_order($order_id, $created_by = 0, $open_account =
             : lang('This order is not linked to a contact, so there is no account to bill.'));
     }
 
-    $deliveries = erp_waybill_order_deliveries($items, array_values((array) db_items("SELECT * FROM ship_tos WHERE order_id = '" . $order_id . "' ORDER BY id ASC")));
-    $ship_to = is_array($deliveries['recipient'])
-        ? erp_waybill_recipient_address($deliveries['recipient'])
-        : array('title' => '', 'address' => '', 'district' => '', 'city' => '', 'state' => '', 'country' => '');
+    $ship_to = erp_waybill_recipient_address((array) $delivery['recipient']);
 
-    // A recipient with no address is not a place to deliver to: a counter
-    // sale's recipient row says "myself" and nothing else. The account's card
-    // stands in, name and address both.
+    // No recipient, or one with no address, is not a place to deliver to: the
+    // account's card stands in, name and address both.
     if (($ship_to['title'] === '') || ($ship_to['address'] === '')) {
         $account = erp_account($account_id);
         if (is_array($account)) {
@@ -1199,12 +1308,13 @@ function erp_waybill_data_from_order($order_id, $created_by = 0, $open_account =
         }
     }
 
-    $shipment = erp_order_shipment($order_id);
+    $shipment = erp_order_shipment($order_id, (int) ($delivery['recipient']['id'] ?? 0));
     $ship_date = ($shipment['shipment_date'] !== '0000-00-00') ? $shipment['shipment_date'] : date('Y-m-d');
 
     return array('success' => true, 'error' => '', 'data' => array(
         'account_id' => $account_id,
         'order_id' => $order_id,
+        'ship_to_id' => (int) ($delivery['recipient']['id'] ?? 0),
         'invoice_id' => 0,
         'issue_date' => date('Y-m-d'),
         'ship_date' => $ship_date,
@@ -1220,9 +1330,31 @@ function erp_waybill_data_from_order($order_id, $created_by = 0, $open_account =
         'ship_to_city' => $ship_to['city'],
         'ship_to_state' => $ship_to['state'],
         'ship_to_country' => $ship_to['country'],
-        'notes' => $deliveries['notes'],
-        'lines' => $deliveries['lines'],
+        'notes' => '',
+        'lines' => $delivery['lines'],
     ));
+}
+
+/**
+ * The address of an order a delivery note is for, with its lines, read from
+ * the order: erp_waybill_order_deliveries().
+ *
+ * @param int $order_id
+ * @param int $ship_to_id  ship_tos.id; 0 for an order of one address
+ * @return array
+ */
+function erp_waybill_order_address($order_id, $ship_to_id = 0)
+{
+    $order_id = (int) $order_id;
+
+    $items = (array) db_items("SELECT order_items.product_id, order_items.product_name, order_items.quantity, order_items.ship_to_id,
+            products.short_description
+        FROM order_items
+        LEFT JOIN products ON order_items.product_id = products.id
+        WHERE order_items.order_id = '" . $order_id . "' AND order_items.saved_for_later = 0
+        ORDER BY order_items.id ASC");
+
+    return erp_waybill_order_deliveries($items, (array) db_items("SELECT * FROM ship_tos WHERE order_id = '" . $order_id . "' ORDER BY id ASC"), $ship_to_id);
 }
 
 /**

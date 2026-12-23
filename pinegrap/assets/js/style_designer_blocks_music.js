@@ -98,7 +98,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.p(_sdT('Eleven songs written on the road: loud where the city is loud, quiet where it sleeps.'), 'lead mb-4'),
             kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                 kit.link(_sdT('Listen Now'), '#', 'btn btn-primary btn-lg px-4', _sdT('Listen Link')),
-                kit.link(_sdT('Buy on Vinyl'), '#', 'btn btn-outline-secondary btn-lg px-4', _sdT('Vinyl Link'))
+                kit.link(_sdT('Buy on Vinyl'), '#', 'btn btn-secondary btn-lg px-4', _sdT('Vinyl Link'))
             ])
         ], '6');
         var tracks = kit.div('mt-5', _sdT('Track Listing'), [
@@ -152,7 +152,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 kit.h('span', s.text)
             ]),
             state === 'sold_out'
-                ? kit.link(_sdT('Waiting List'), '#', 'btn btn-outline-secondary px-4 align-self-start align-self-md-center', _sdT('Waiting List Link'))
+                ? kit.link(_sdT('Waiting List'), '#', 'btn btn-secondary px-4 align-self-start align-self-md-center', _sdT('Waiting List Link'))
                 : kit.link(_sdT('Tickets'), '#', 'btn btn-primary px-4 align-self-start align-self-md-center', _sdT('Tickets Link'))
         ]);
     };
@@ -229,7 +229,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]),
             kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                 kit.link(_sdT('Book the Band'), '#', 'btn btn-primary px-4', _sdT('Booking Link')),
-                kit.link(_sdT('Write to the Press Office'), 'mailto:press@example.com', 'btn btn-outline-secondary px-4', _sdT('Press Link'))
+                kit.link(_sdT('Write to the Press Office'), 'mailto:press@example.com', 'btn btn-secondary px-4', _sdT('Press Link'))
             ])
         ], '5');
         var media = kit.col(_sdT('Press Material'), [

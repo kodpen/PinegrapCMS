@@ -33,7 +33,7 @@ function test_local_sale_currency_cart_marked_before_pricing()
 {
 	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/local_sale.php');
 	$marked = strpos($source, 'local_sale_mark_cart(');
-	$priced = strpos($source, "return add_order_item(\$product['id'], \$quantity, 0, 'myself', '');");
+	$priced = strpos($source, "return add_order_item(\$product['id'], \$quantity, (int) \$product['price'], 'myself', '');");
 
 	pg_assert_true(($marked !== false) && ($priced !== false) && ($marked < $priced), 'the cart is marked before its line is priced');
 	pg_assert_contains("currency_code = '\" . escape(BASE_CURRENCY_CODE) . \"'", $source, 'the counter cart is in base currency');

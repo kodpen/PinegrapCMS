@@ -684,6 +684,7 @@
 - workflow-tables-data-list-phone.md: A table's card on the Data list under 576 px (RL8): tile, name and "⋯" on one line, the description in two lines, the muted rows · columns · place line, the card head [decision: here]
 - workflow-tables-data-list.md: The Data list (CO6 #8978, CO6b #9192): workflow tables named Data, the list table driver, its scopes, windows, Deleted tables view, the canvases that use a table, the channel seam
 - workflow-tables-export.md: A workflow table downloads as Excel or CSV, all rows or only what the filter shows, from the screen and GET /workspace/tables/{id}/export: who may, what each cell becomes, the shared xlsx writer
+- workflow-tables-flow-added-rows.md: The row a flow added to a Data table goes with its submission (retention rule or erasure): the flow mark on ws_wtable_rows and its bin, which linked rows stay, where the two counts are shown
 - workflow-tables-grid-drawer.md: A Data table's grid (workspace_wtables.php?id=N, DM2): one-line cells, widths by type, the box with its head, "#" and totals held in view; the row and New row in one form drawer
 - workflow-tables-grid-order.md: A Data table's column menu (workspace_wtables.php?id=N, DM4): sorts, Filter, Rename, Change type, Move left/right, Delete, the "+" head; rows moved by a handle or Move up/down; ws_wtable_column_move()
 - workflow-tables-grid.md: A Data table's cells changed in the grid (workspace_wtables.php?id=N, DM3): double click, Enter or F2, the row_cell action, refusals under the cell, changed_meanwhile, workspace_wtable_grid.js
@@ -723,7 +724,7 @@
 - workspace-ai-post-card-open.md: Where a drafted post's card ("Draft · Post") opens: edit_submitted_form.php for a form draft, no button for a reader who may not open it, the old view_submitted_form.php 404 (#17368, #17377)
 - workspace-ai-post-document-card.md: The document card's "Save as a draft post" in a talk with Pinegrap AI: one home a button, more a menu, the fields a document fills, draft_post's writer, never live
 - workspace-ai-post-pages.md: Article pages as a home of posts (kind page): a folder of pages of one design, each a long body; read as posts, drafted as a new page change copying the newest article, never published
-- workspace-ai-post-tools.md: Pinegrap AI's post tools find_post_homes, read_posts and draft_post (ai_posts.php): what a home is, the shape a post is read in, a draft never live, the card "Draft · Post", Claude's routes
+- workspace-ai-post-tools.md: Pinegrap AI's post tools find_post_homes, read_posts and draft_post (ai_posts.php): what a home is, the shape a post is read in, a draft never live, the card "Draft · Post", Claude's routes [decision: decisions-made-product-310.md]
 - workspace-ai-read-module.md: Pinegrap AI's read_module (PP3b-PP3d): accounting, translations, calendars, bookings, volunteers, forms, campaigns, the Workspace's plan, day, time, board and memory; app scope first
 - workspace-ai-read-notes-rows.md: Pinegrap AI's record kinds note and table_row (agent-reach AR3): who reaches which note or row, the channel gate, the word search, 20 rows an answer, the notes lock
 - workspace-ai-read-report.md: Pinegrap AI's read_report (agent-reach AR2): the reports and routes it reads, periods, the asker as the caller, a closed channel, figures only, the cash flow apart
@@ -903,6 +904,7 @@
 - workspace-composer-phone-send-later.md: Send stands alone at every width and the Send later clock is a plain round tool just before "Aa"; under 576 px with "Aa" off it is a line of the "+" sheet (#15409, Send alone at every width) [decision: decisions-made-workspace-83.md]
 - workspace-composer-send-once.md: One Send of the Workspace composer with waiting files posts one message: a second Send, Enter or tap while the files upload does not post the words again alone (#13293) [decision: here]
 - workspace-composer-touch.md: Workspace fields on a touch screen: 16px so iOS does not zoom (tipFieldClass(), ws-tip-touch, --pg-text-field-touch, selectors heavier than .pg-input-sm), the table size picker's 2.5rem cells
+- workspace-contact-opt-in-undo.md: What Undo of an applied contact change does to the e-mail opt-in: the journal kept on the change, when an opt-in the change switched off comes back, when the opt-out stays, the undo of a new contact
 - workspace-context-menu.md: Workspace messages take focus (one roving Tab stop); the own context menu and floating boxes give focus back, Tab closes a menu, submenus, radio entries, aria-haspopup openers
 - workspace-create-account-event.md: /create account (/oluştur cari) and /create event (/oluştur etkinlik) in a channel: how each line is read, the card, the drawer opened filled, the writers, rights, the strip
 - workspace-create-commands.md: /create (/oluştur) product|group and its alias /product (/ürün) in a channel: kind word, parsers, the single-create card through ws_quick_create_input()/_save(), what Create sends [decision: decisions-made-workspace-2.md]
@@ -1075,7 +1077,7 @@
 - workspace-flows-for-each-canvas.md: The For each loop on the Flows canvas (D9 canvas, #3422): kinds, arrows, the body frame, the list and collect forms, which values a box inside or outside the loop is offered
 - workspace-flows-for-each-count.md: Repeat N times (For each count mode, FL2) and value boxes inside a loop body: settings, items 1..N, checks, the pure-box loop rule, the reader's pass, a Wait box per round, canvas
 - workspace-flows-for-each.md: Flows For each loop (D9, #3312, #3323, #3422): For each / End boxes, body per item at pass = item, graph check, 50-item cap, End outputs, 16 KB list, size warning [decision: decisions-made-workspace-3.md]
-- workspace-flows-form-answers.md: Read a record with a form picked gives each answer as a value of its own (form_answer_<field id>); a row Add a row writes from them keeps the submission's link, which FD6 reads
+- workspace-flows-form-answers.md: Read a record with a form picked gives each answer as a value of its own (form_answer_<field id>); a row Add a row writes from them keeps the submission's link
 - workspace-flows-form-retirement.md: How the scheduled actions form was retired (R1-R4, done in #2970): what went in each slice, and what cards, scheduled messages, the draft card and the canvas still use
 - workspace-flows-from-scheduled.md: A scheduled action as a flow graph (ws_flow_graph_from_scheduled(), PR #2306): how each part maps to a box or arrow, self-retry, money, what is told in left
 - workspace-flows-from-table.md: Run from a workflow table (F6c-a #3145, F6c-b, decision #3122): rows compiled into a draft flow (ws_flow_from_wtable()), rights; Run's optional customer, one open run per flow and contact [decision: decisions-made-workspace-2.md]

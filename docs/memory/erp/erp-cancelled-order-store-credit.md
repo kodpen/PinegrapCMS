@@ -20,7 +20,7 @@ module: store_credit_refunds
 
 ## Which receipts count as the order's?
 - Those with `erp_cash_transactions.order_id`, less what is allocated to other invoices. The order card's Cancel the invoice step ties a receipt spent wholly on that invoice.
-- A receipt nothing ties to the order (recorded without naming it, or its allocation removed on the invoice screen) is left on the account: the architect settled that nothing is posted on a guess, as in erp-order-cancel-and-refund.md. Correct it by hand with the till recipe in erp-return-store-credit.md. The message after the refund does not say so yet: #18594.
+- A receipt nothing ties to the order (recorded without naming it, or its allocation removed on the invoice screen) is left on the account: the architect settled that nothing is posted on a guess, as in erp-order-cancel-and-refund.md. The message after the refund says so, and the order card offers the receipts for a person to pick: erp-store-credit-receipt-tie.md.
 - The order card's Refund step no longer guesses an amount owed from the account's credit once the order has a `credit` refund row: it offered the same money again in cash.
 
 ## Which refund types leave the account open?

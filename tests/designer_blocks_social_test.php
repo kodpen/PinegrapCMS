@@ -76,7 +76,7 @@ function test_designer_blocks_social_blocks_draw_sound_trees()
 	foreach (array('18 comments', 'Save', 'Share', 'Report', '#tram', 'Read all comments', '312 posts', 'Trending tags', 'Topics') as $text) {
 		pg_assert_true(in_array($text, $feed['texts'], true), 'the feed post says ' . $text);
 	}
-	pg_assert_same(5, count(array_keys($feed['classes'], 'btn-outline-secondary', true)), 'a link a topic');
+	pg_assert_same(5, count(array_keys($feed['classes'], 'btn-secondary', true)), 'a link a topic');
 
 	$profile = $got['blocks']['social-profile'];
 	pg_assert_same(array('h2', 'h3'), $profile['headings'], 'the member\'s name, then their latest posts');

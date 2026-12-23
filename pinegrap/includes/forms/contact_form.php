@@ -1584,7 +1584,9 @@ function pg_contact_bulk_set_opt_in($user, $contact_ids, $opt_in)
 
         $audit_before = pg_audit_fetch_many('contacts', array($contact['id']));
 
-        db_q("UPDATE contacts SET opt_in = ? WHERE id = ?", array((string) $opt_in, (string) $contact['id'])) or output_error('Query failed.');
+        // Stamped also when the status stands: Undo in the Workspace reads
+        // from it that the status was given again.
+        db_q("UPDATE contacts SET opt_in = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?", array((string) $opt_in, (string) $contact['id'])) or output_error('Query failed.');
 
         pg_audit_record_many('update', 'contacts', $audit_before);
 

@@ -336,6 +336,8 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_lost_product_groups();    // 11.0.347
 	upgrade_2026_11_0_places_taken();           // 11.0.348
 	upgrade_2026_11_0_block_rule_fixes_on_primary(); // 11.0.349
+	upgrade_2026_11_0_wtable_row_flow();        // 11.0.350
+	upgrade_2026_11_0_erp_waybill_ship_to();    // 11.0.351
 
 }
 
@@ -12052,5 +12054,44 @@ function upgrade_2026_11_0_block_rule_fixes_on_primary() {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_block_rule_fixes.php');
 	pg_designer_block_rule_fixes_run();
+
+}
+
+// 11.0.350 - The flow that added a Data table row: added_by_flow on
+// ws_wtable_rows and on the bin's copy (ws_wtable_row_bin). Only the flow box
+// "Add a row to a table" writes it (includes/workspace/steps.php); 0 is every
+// other row, and every row from before this step. A form submission deleted by
+// its retention rule or by an erasure takes the marked rows that link to it
+// (includes/fn/privacy.php). No row is changed and no key is added.
+function upgrade_2026_11_0_wtable_row_flow() {
+
+	foreach (array('ws_wtable_rows', 'ws_wtable_row_bin') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => $table)));
+
+			continue;
+
+		}
+
+		install_add_column($table, 'added_by_flow', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	}
+
+	install_note(lang('A Data table row that a flow adds for a form submission is deleted with the submission by its retention rule or an erasure. Rows added before are not changed.'));
+
+}
+
+// 11.0.351 - The shipping address of the order a delivery note is for
+// (ship_tos.id): an order sent to several addresses takes a note for each. 0
+// is a note bound to no address: typed by hand, for an invoice without an
+// order, for an order without an address, or written before this step. No note
+// is changed and idx_order serves the look for an order's notes.
+function upgrade_2026_11_0_erp_waybill_ship_to() {
+
+	install_add_column('erp_waybills', 'ship_to_id', "INT UNSIGNED NOT NULL DEFAULT 0 AFTER order_id");
+
+	install_note(lang('An order sent to several addresses takes one delivery note for each address. The delivery notes already written are not changed.'));
 
 }

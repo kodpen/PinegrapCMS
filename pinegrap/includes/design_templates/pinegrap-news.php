@@ -3931,8 +3931,10 @@ $widgets['blog_post'] = array(
                                 $span('·', 'mx-1', lang('Separator'), array('_attrs' => array($attr('aria-hidden', 'true')))),
                                 $span(lang('Denver'), 'pg-field-value text-uppercase', lang('Value'), $bind('dateline')),
                             )),
-                            $dot(),
-                            $span(lang('Date'), 'text-body-secondary', lang('Date'), $bind('publish_date')),
+                            $el('span', 'pg-hide-if-empty', lang('Date'), array(
+                                $dot(),
+                                $span(lang('Date'), 'pg-field-value text-body-secondary', lang('Value'), $bind('publish_date')),
+                            )),
                             $reading_time(),
                         )),
                     )),
@@ -4547,7 +4549,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('News Portal'),
-    'version'     => '1.5.4',
+    'version'     => '1.5.5',
     'framework'   => 'bootstrap5',
     'order'       => 70,
     'icon'        => 'bi-newspaper',

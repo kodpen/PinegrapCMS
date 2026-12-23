@@ -16,16 +16,16 @@ module: ecommerce
 
 ## What read clean?
 - In the browser: shop lists, the group page, site search and the sitemap drop it; its own address answers 410 with "This product is not on sale at the moment."; a variant set shows the variants still on sale.
+- A variant set with every variant off sale did not read clean: its classic pages answered 200 with nothing to buy (#18633) and the shop search listed it (#18682). Both are fixed (`classic-product-page-set.md`).
 - In the code: wish list, product feeds, Merchant Center, back in stock notices, abandoned cart mails, order history's Reorder, cart quotes, the ERP product search and barcode lookup, and restore from the bin with its group and links.
 - Every screen that switches a product off queues it for the marketplaces, which get quantity 0. The panel action `update_product_status` does not, but nothing calls it.
 - There is no product comparison and no recently viewed list.
 - A form's fee product and a booking's deposit product may be off sale on purpose (`designer/custom-form-payment.md`).
 
 ## What is left?
-- A variant set all of whose variants are off sale, on the classic pages: 200 with nothing to buy and no word why (#18633).
 - Tag Cloud: a product sent to the Recycle Bin keeps its keywords in the cloud, while one switched off loses them (#18634).
 - The deposit product picker (Settings › Bookings) and the form's fee product picker list products in the Recycle Bin (#18635).
 
 Tests: `tests/offer_gift_off_sale_test.php`, `tests/seo_link_router_parity_test.php`, `tests/erp_stock_plan_screen_test.php`.
 
-Related: docs/memory/commerce/cart-product-changes-hunt.md, docs/memory/commerce/marketplace-listing-recycle-bin.md
+Related: docs/memory/commerce/classic-product-page-set.md, docs/memory/commerce/cart-product-changes-hunt.md, docs/memory/commerce/marketplace-listing-recycle-bin.md

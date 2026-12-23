@@ -24700,7 +24700,7 @@ const StyleDesigner = (function () {
                         var rowCss = 'align-items-center' + (reverse ? ' flex-lg-row-reverse' : '') + (n === 1 ? ' mb-5' : '');
                         return createNode('row', { gutter: '4', justify: '', align: 'center', cssClass: rowCss, customName: _sdT('Feature Block {var}', n) }, [
                             createNode('col', { xs: '12', sm: '', md: '', lg: '6', xl: '', xxl: '', offsetXs: '', offsetMd: '', order: '', cssClass: '', customName: _sdT('Feature Text') }, [
-                                createNode('content', { contentType: 'heading', tag: 'span', text: label, cssClass: 'text-uppercase text-primary fw-semibold small mb-2 d-block' }),
+                                createNode('content', { contentType: 'heading', tag: 'span', text: label, cssClass: 'text-uppercase text-body-secondary fw-semibold small mb-2 d-block' }),
                                 createNode('content', { contentType: 'heading', tag: 'h3', text: title, cssClass: 'fw-bold mb-3' }),
                                 createNode('content', { contentType: 'paragraph', text: body, cssClass: 'lead text-body-secondary mb-0' })
                             ]),
@@ -25347,7 +25347,7 @@ const StyleDesigner = (function () {
  }),
                                 createNode('semantic', { tag: 'div', cssClass: 'card-body', customName: _sdT('Member Body') }, [
                                     createNode('content', { contentType: 'heading', tag: 'h3', text: name, cssClass: 'h5 fw-semibold mb-1' }),
-                                    createNode('content', { contentType: 'paragraph', text: role, cssClass: 'text-primary small mb-2' }),
+                                    createNode('content', { contentType: 'paragraph', text: role, cssClass: 'text-body-secondary small mb-2' }),
                                     createNode('content', { contentType: 'paragraph', text: bio, cssClass: 'text-body-secondary small mb-3' }),
                                     createNode('semantic', { tag: 'div', cssClass: 'd-flex gap-2 justify-content-center', customName: _sdT('Social Links') }, [
                                         _tgSocial('bi-linkedin',   'LinkedIn'),
@@ -25426,7 +25426,7 @@ const StyleDesigner = (function () {
                                         createNode('semantic', { tag: 'div', cssClass: 'card-body p-4', customName: _sdT('Leader Body') }, [
                                             createNode('content', { contentType: 'heading', tag: 'span', text: badge, cssClass: 'badge text-bg-primary mb-2' }),
                                             createNode('content', { contentType: 'heading', tag: 'h3', text: name, cssClass: 'h4 fw-bold mb-1' }),
-                                            createNode('content', { contentType: 'paragraph', text: title, cssClass: 'text-primary mb-3' }),
+                                            createNode('content', { contentType: 'paragraph', text: title, cssClass: 'text-body-secondary mb-3' }),
                                             createNode('content', { contentType: 'paragraph', text: bio, cssClass: 'text-body-secondary mb-3' }),
                                             createNode('semantic', { tag: 'blockquote', cssClass: 'border-start border-primary border-3 ps-3 fst-italic mb-3', customName: _sdT('Leader Quote') }, [
                                                 createNode('content', { contentType: 'paragraph', text: quote, cssClass: 'mb-0' })
@@ -27333,7 +27333,7 @@ const StyleDesigner = (function () {
                                         ]),
                                         _bkH('h3', title, 'h5 fw-semibold mb-2'),
                                         _bkP(body, 'text-body-secondary mb-3'),
-                                        _bkLink(_sdT('Learn more'), '#', 'link-primary fw-semibold text-decoration-none stretched-link', _sdT('Service Link'))
+                                        _bkLink(_sdT('Learn more'), '#', 'link-body-emphasis fw-semibold text-decoration-none stretched-link', _sdT('Service Link'))
                                     ])
                                 ])
                             ], '4', '6');
@@ -27478,7 +27478,7 @@ const StyleDesigner = (function () {
                                     _bkImg('booking1', 800, 600, _sdT('Our reception desk'), 'img-fluid rounded-4 shadow-sm')
                                 ], '6'),
                                 _bkCol(_sdT('Booking Copy'), [
-                                    _bkH('span', _sdT('Online booking'), 'text-uppercase text-primary fw-semibold small d-block mb-2'),
+                                    _bkH('span', _sdT('Online booking'), 'text-uppercase text-body-secondary fw-semibold small d-block mb-2'),
                                     _bkH('h2', _sdT('A time that suits you'), 'fw-bold mb-3'),
                                     _bkP(_sdT('Book, move or cancel your appointment from your account. We send a reminder the day before.'), 'lead text-body-secondary mb-4'),
                                     _bkDiv('d-flex flex-column gap-2 mb-4', _sdT('Check List'), [
@@ -27693,7 +27693,7 @@ const StyleDesigner = (function () {
                             card.push(_bkDiv('card-body', _sdT('Dish Body'), [
                                 _bkDiv('d-flex justify-content-between align-items-baseline gap-2 mb-1', _sdT('Dish Head'), [
                                     _bkH('h3', name, 'h6 fw-semibold mb-0'),
-                                    _bkH('span', price, 'fw-semibold text-primary text-nowrap')
+                                    _bkH('span', price, 'fw-semibold text-body-emphasis text-nowrap')
                                 ]),
                                 _bkP(desc, 'small text-body-secondary mb-0')
                             ]));
@@ -27730,7 +27730,7 @@ const StyleDesigner = (function () {
                             createNode('container', { fluid: false, cssClass: '' }, [
                                 _bkDiv('col-lg-8 mx-auto', _sdT('Board Wrap'), [
                                     _bkDiv('text-center mb-4', _sdT('Section Header'), [
-                                        _bkH('span', _sdT('Coffee Bar'), 'text-uppercase text-primary fw-semibold small d-block mb-2'),
+                                        _bkH('span', _sdT('Coffee Bar'), 'text-uppercase text-body-secondary fw-semibold small d-block mb-2'),
                                         _bkH('h2', _sdT('Pick Your Size'), 'fw-bold mb-0')
                                     ]),
                                     _bkDiv('table-responsive', _sdT('Table Wrap'), [
@@ -27831,7 +27831,7 @@ const StyleDesigner = (function () {
                                         createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/' + seed + '/240/240', alt: name, cssClass: 'rounded-4 object-fit-cover flex-shrink-0', width: '112', height: '112' }),
                                         _bkDiv('flex-grow-1', _sdT('Profile Copy'), [
                                             _bkH('h3', name, 'h5 fw-bold mb-1'),
-                                            _bkP(role, 'text-primary fw-semibold small mb-2'),
+                                            _bkP(role, 'text-body-secondary fw-semibold small mb-2'),
                                             _bkP(bio, 'small text-body-secondary mb-3'),
                                             _bkDiv('d-flex flex-wrap gap-2 mb-3', _sdT('Tags'), tags.map(function (t) {
                                                 return _bkH('span', t, 'badge rounded-pill bg-body-tertiary text-body border');
@@ -28040,7 +28040,7 @@ const StyleDesigner = (function () {
                                     _bkDiv('position-relative', _sdT('Event Picture'), [
                                         _bkImg(seed, 800, 450, title, 'card-img-top object-fit-cover pg-ratio-16x9'),
                                         _bkTag('time', 'position-absolute top-0 start-0 m-3 text-center rounded-3 bg-body text-body px-3 py-2 shadow-sm', _sdT('Event Date'), [
-                                            _bkH('span', month, 'd-block small text-uppercase fw-semibold text-primary'),
+                                            _bkH('span', month, 'd-block small text-uppercase fw-semibold text-body-secondary'),
                                             _bkH('span', day, 'd-block fs-4 fw-bold lh-1')
                                         ], [{ name: 'datetime', value: datetime }])
                                     ]),
@@ -28209,7 +28209,7 @@ const StyleDesigner = (function () {
                                     ]),
                                     _bkDiv('mb-4 text-body-secondary', _sdT('Contact Line'), [
                                         _bkH('span', _sdT('Need help in the meantime? Write to us at'), 'me-1'),
-                                        _bkLink(_sdT('support@example.com'), 'mailto:support@example.com', 'link-primary fw-semibold', _sdT('Email Link'))
+                                        _bkLink(_sdT('support@example.com'), 'mailto:support@example.com', 'link-body-emphasis fw-semibold', _sdT('Email Link'))
                                     ]),
                                     _mnSocial('justify-content-center')
                                 ], '7', '9', '', 'mx-auto text-center')
@@ -28243,11 +28243,11 @@ const StyleDesigner = (function () {
                                     _bkTag('ul', 'list-unstyled d-flex flex-column flex-sm-row gap-2 gap-sm-4 mb-0', _sdT('Contact List'), [
                                         _bkTag('li', 'd-flex align-items-center gap-2', _sdT('Email Item'), [
                                             _bkIcon('bi-envelope', 'text-primary'),
-                                            _bkLink(_sdT('support@example.com'), 'mailto:support@example.com', 'link-primary', _sdT('Email Link'))
+                                            _bkLink(_sdT('support@example.com'), 'mailto:support@example.com', 'link-body-emphasis', _sdT('Email Link'))
                                         ]),
                                         _bkTag('li', 'd-flex align-items-center gap-2', _sdT('Phone Item'), [
                                             _bkIcon('bi-telephone', 'text-primary'),
-                                            _bkLink('+90 212 555 0100', 'tel:+902125550100', 'link-primary', _sdT('Phone Link'))
+                                            _bkLink('+90 212 555 0100', 'tel:+902125550100', 'link-body-emphasis', _sdT('Phone Link'))
                                         ])
                                     ])
                                 ], '6'),
@@ -28545,7 +28545,7 @@ const StyleDesigner = (function () {
                             return _bkLink(text, '#', 'btn btn-sm btn-outline-secondary rounded-pill text-nowrap', _sdT('Topic Link'));
                         };
                         return _nbBand('bg-body border-bottom', _sdT('News (Trending Topics)'), 'd-flex align-items-center gap-3 py-2', [
-                            _bkDiv('d-flex align-items-center gap-1 flex-shrink-0 small fw-bold text-primary', _sdT('Trending Label'), [
+                            _bkDiv('d-flex align-items-center gap-1 flex-shrink-0 small fw-bold text-body-secondary', _sdT('Trending Label'), [
                                 _bkIcon('bi-hash'),
                                 _bkH('span', _sdT('Trending'))
                             ]),
@@ -28651,7 +28651,7 @@ const StyleDesigner = (function () {
                                 _nbWsCity(5, 'bi-sun',           _sdT('Tokyo'),         _sdT('Sunny'),         '20°')
                             ], _bkRegion(_sdT('Weather in five cities'))),
                             _bkTime('2026-10-21', _sdT('Wednesday, 21 October 2026'), 'd-none d-xl-inline flex-shrink-0 text-nowrap text-body-secondary', _sdT('Date')),
-                            _bkLink(_sdT('Full forecast'), '#', 'flex-shrink-0 fw-semibold text-nowrap link-primary text-decoration-none', _sdT('Forecast Link'))
+                            _bkLink(_sdT('Full forecast'), '#', 'flex-shrink-0 fw-semibold text-nowrap link-body-emphasis text-decoration-none', _sdT('Forecast Link'))
                         ]);
                     }
 
@@ -28760,7 +28760,7 @@ const StyleDesigner = (function () {
                             return _bkCol(_sdT('Story {var}', n), [
                                 _bkTag('article', 'position-relative', _sdT('News Story Card'), [
                                     _bkImg(seed, 600, 338, alt, 'img-fluid w-100 rounded-3 object-fit-cover pg-ratio-16x9 mb-2'),
-                                    _bkH('span', cat, 'd-block small fw-semibold text-uppercase text-primary mb-1'),
+                                    _bkH('span', cat, 'd-block small fw-semibold text-uppercase text-body-secondary mb-1'),
                                     _nsHeadline('h3', 'h6 fw-bold mb-1', title),
                                     _bkTime(datetime, time, 'small text-body-secondary', _sdT('Publish Time'))
                                 ])
@@ -28803,7 +28803,7 @@ const StyleDesigner = (function () {
                                 _bkImg(seed, 200, 200, '', 'rounded-3 object-fit-cover flex-shrink-0 pg-thumb-100'),
                                 _bkDiv('flex-grow-1', _sdT('Story Copy'), [
                                     _bkDiv('d-flex flex-wrap align-items-center gap-2 small mb-1', _sdT('Story Meta'), [
-                                        _bkH('span', cat, 'fw-semibold text-primary'),
+                                        _bkH('span', cat, 'fw-semibold text-body-secondary'),
                                         _bkTime(datetime, time, 'text-body-secondary', _sdT('Publish Time'))
                                     ]),
                                     _nsHeadline('h3', 'h6 fw-bold mb-1', title),
@@ -28822,7 +28822,7 @@ const StyleDesigner = (function () {
                                 _bkCol(_sdT('Latest Column'), [
                                     _bkDiv('d-flex align-items-center justify-content-between gap-3 pb-2 mb-4 border-bottom', _sdT('Section Header'), [
                                         _bkH('h2', _sdT('Latest news'), 'h4 fw-bold mb-0'),
-                                        _bkLink(_sdT('See all'), '#', 'small fw-semibold link-primary text-decoration-none text-nowrap', _sdT('See All Link'))
+                                        _bkLink(_sdT('See all'), '#', 'small fw-semibold link-body-emphasis text-decoration-none text-nowrap', _sdT('See All Link'))
                                     ]),
                                     _bkDiv('d-flex flex-column gap-4', _sdT('Story List'), [
                                         _nsLatest(1, 'ns-latest-ferry',  _sdT('City'),       '2026-11-14T11:20', '11:20', _sdT('Electric ferries start sailing between Istanbul\'s two shores'), _sdT('The first four boats carry up to 300 passengers each and charge at the piers in ten minutes.')),
@@ -28854,7 +28854,7 @@ const StyleDesigner = (function () {
                             return _bkCol(_sdT('Category Column'), [
                                 _bkDiv('d-flex align-items-center justify-content-between gap-3 pb-2 mb-3 border-bottom border-2 border-primary', _sdT('Column Header'), [
                                     _bkH('h2', cat, 'h5 fw-bold mb-0'),
-                                    _bkLink(_sdT('See all'), '#', 'small fw-semibold link-primary text-decoration-none text-nowrap', _sdT('See All Link'))
+                                    _bkLink(_sdT('See all'), '#', 'small fw-semibold link-body-emphasis text-decoration-none text-nowrap', _sdT('See All Link'))
                                 ]),
                                 _bkTag('article', 'position-relative mb-3', _sdT('Column Lead'), [
                                     _bkImg(seed, 800, 450, alt, 'img-fluid w-100 rounded-3 object-fit-cover pg-ratio-16x9 mb-2'),
@@ -28887,7 +28887,7 @@ const StyleDesigner = (function () {
                     if (ctype === 'news-live-blog') {
                         var _nsUpdate = function (n, datetime, time, kids) {
                             return _bkTag('li', 'mb-4', _sdT('Update {var}', n), [
-                                _bkTime(datetime, time, 'd-block small fw-bold text-primary mb-1', _sdT('Update Time'))
+                                _bkTime(datetime, time, 'd-block small fw-bold text-body-secondary mb-1', _sdT('Update Time'))
                             ].concat(kids));
                         };
                         return _bkSection('py-5', _sdT('News (Live Coverage)'), [
@@ -28941,7 +28941,7 @@ const StyleDesigner = (function () {
                                             _bkP(_sdT('Children from local schools switch on the first lights at the riverside steps.'), 'mb-0')
                                         ])
                                     ]),
-                                    _bkLink(_sdT('See the full timeline'), '#', 'fw-semibold link-primary text-decoration-none', _sdT('Timeline Link'))
+                                    _bkLink(_sdT('See the full timeline'), '#', 'fw-semibold link-body-emphasis text-decoration-none', _sdT('Timeline Link'))
                                 ], '8', '', '', 'mx-auto')
                             ])
                         ]);
@@ -28955,7 +28955,7 @@ const StyleDesigner = (function () {
                                     [{ name: 'aria-current', value: 'page' }]);
                             }
                             return _bkTag('li', 'breadcrumb-item', _sdT('{var} Item', label), [
-                                _bkLink(label, '#', 'link-primary text-decoration-none', _sdT('{var} Link', label))
+                                _bkLink(label, '#', 'link-body-emphasis text-decoration-none', _sdT('{var} Link', label))
                             ]);
                         };
                         var _nsShare = function (icon, label) {
@@ -28978,7 +28978,7 @@ const StyleDesigner = (function () {
                                         _bkDiv('d-flex align-items-center gap-3', _sdT('Byline'), [
                                             _bkImg('ns-author-jane', 96, 96, '', 'rounded-circle object-fit-cover flex-shrink-0 pg-circle-40'),
                                             _bkDiv('small', _sdT('Author Info'), [
-                                                _bkLink(_sdT('Jane Cooper'), '#', 'd-block fw-semibold link-primary text-decoration-none', _sdT('Author Link')),
+                                                _bkLink(_sdT('Jane Cooper'), '#', 'd-block fw-semibold link-body-emphasis text-decoration-none', _sdT('Author Link')),
                                                 _bkH('span', _sdT('Technology Editor'), 'd-block text-body-secondary'),
                                                 _bkDiv('d-flex flex-wrap gap-2 text-body-secondary', _sdT('Article Dates'), [
                                                     _bkTime('2026-11-14T09:30', _sdT('14 November 2026, 09:30'), '', _sdT('Publish Time')),
@@ -29015,7 +29015,7 @@ const StyleDesigner = (function () {
                                         _bkDiv('card-body d-flex flex-column flex-sm-row gap-4 p-4 p-lg-5', _sdT('Author Body'), [
                                             _bkImg('ns-author-jane', 224, 224, '', 'rounded-circle object-fit-cover flex-shrink-0 pg-thumb-100'),
                                             _bkDiv('flex-grow-1', _sdT('Author Info'), [
-                                                _bkH('span', _sdT('About the author'), 'd-block small fw-semibold text-uppercase text-primary mb-1'),
+                                                _bkH('span', _sdT('About the author'), 'd-block small fw-semibold text-uppercase text-body-secondary mb-1'),
                                                 _bkTag('h2', 'h4 fw-bold mb-1', _sdT('Author Name'), [
                                                     _bkLink(_sdT('Jane Cooper'), '#', 'text-reset text-decoration-none', _sdT('Author Link'))
                                                 ]),
@@ -29311,7 +29311,7 @@ const StyleDesigner = (function () {
                                     _bkImg(seed, 600, 600, alt, 'd-block w-100 object-fit-cover pg-ratio-1x1'),
                                     _bkTag('figcaption', 'mt-3 text-center', _sdT('Caption'), [
                                         _bkH('span', caption, 'd-block fw-semibold'),
-                                        _bkTime(datetime, date, 'd-block small fw-semibold text-primary', _sdT('Date'))
+                                        _bkTime(datetime, date, 'd-block small fw-semibold text-body-secondary', _sdT('Date'))
                                     ])
                                 ])
                             ], '3', '', '6');
@@ -29356,7 +29356,7 @@ const StyleDesigner = (function () {
                                         _bkH('span', tag, 'badge align-self-start mb-2 bg-primary-subtle text-primary-emphasis rounded-pill'),
                                         _bkH('h3', title, 'h5 fw-bold mb-2'),
                                         _bkP(body, 'mb-3 small text-body-secondary'),
-                                        _bkLink(_sdT('Read the story'), '#', 'align-self-start mt-auto fw-semibold link-primary text-decoration-none stretched-link', _sdT('Card Link'))
+                                        _bkLink(_sdT('Read the story'), '#', 'align-self-start mt-auto fw-semibold link-body-emphasis text-decoration-none stretched-link', _sdT('Card Link'))
                                     ])
                                 ])
                             ]);
@@ -29533,7 +29533,7 @@ const StyleDesigner = (function () {
                                     createNode('semantic', { tag: 'li', cssClass: 'nav-item', customName: _sdT('Nav Item') }, [createNode('content', { contentType: 'link', text: _sdT('Portfolio'),     href: '#', cssClass: 'nav-link' })]),
                                     createNode('semantic', { tag: 'li', cssClass: 'nav-item', customName: _sdT('Nav Item') }, [createNode('content', { contentType: 'link', text: _sdT('Contact us'),  href: '#', cssClass: 'nav-link' })])
                                 ]),
-                                createNode('content', { contentType: 'link', text: _sdT('Get in touch →'), href: '#', cssClass: 'nav-link link-primary fw-semibold' })
+                                createNode('content', { contentType: 'link', text: _sdT('Get in touch →'), href: '#', cssClass: 'nav-link link-body-emphasis fw-semibold' })
                             ])
                         ])
                     ]);

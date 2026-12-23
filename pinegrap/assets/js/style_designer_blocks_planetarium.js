@@ -132,7 +132,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             ]), 'slide-up'),
                             kit.div('d-flex flex-wrap gap-2', _sdT('Actions'), [
                                 kit.link(_sdT('Book a telescope night'), '#', 'btn btn-primary', _sdT('Telescope Link')),
-                                kit.link(_sdT('What is a telescope night?'), '#', 'btn btn-outline-secondary', _sdT('About Link'))
+                                kit.link(_sdT('What is a telescope night?'), '#', 'btn btn-secondary', _sdT('About Link'))
                             ])
                         ])
                     ])
@@ -143,7 +143,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
     // ── Dome shows by day ───────────────────────────────────────────────
     var day = function (n, label, current) {
-        var cls = 'btn btn-sm rounded-pill ' + (current ? 'btn-primary' : 'btn-outline-secondary');
+        var cls = 'btn btn-sm rounded-pill ' + (current ? 'btn-primary fw-bold text-decoration-underline' : 'btn-secondary');
         var link = kit.link(label, '#', cls, _sdT('Day {var}', n));
         if (current) link.props._attrs = [{ name: 'aria-current', value: 'date' }];
         return kit.tag('li', '', _sdT('Day Item {var}', n), [link]);
