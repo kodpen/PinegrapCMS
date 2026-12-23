@@ -17,7 +17,7 @@ module: stock_pickup, bundles, ecommerce
 - An open place (`pg_stock_pickup_open_places()`) is an enabled location named by a method that is on, within its dates, offered today before its cut-off and not protected for this visitor. The address is not known yet and is not asked about.
 
 ## Which methods are offered then?
-- `pg_stock_pickup_methods_filter($ids, $order_id, $ship_to_id)`: pickups whose own place covers the cart (each of them, when several do), and no delivery that would move the count from a place that covers to a location that does not (`pg_stock_pickup_delivery_fits()`, `pg_stock_pickup_delivery_location()`).
+- `pg_stock_pickup_methods_filter($ids, $order_id, $ship_to_id)`: pickups whose own place covers the cart (each of them when several do: `pg_stock_pickup_methods_offered()`), and no delivery that would move the count from a place that covers to a location that does not (`pg_stock_pickup_delivery_fits()`, `pg_stock_pickup_delivery_location()`).
 - The recipient choosing is left out of the read: one who goes back from a pickup is not offered a delivery that would cut the cart. With another recipient collecting at Store the order leaves from there, so a delivery is offered.
 - A recipient who already chose a delivery sees the list as before; the cart check cuts as before.
 - A posted delivery is refused by `check_shipping_method()`: "can only be collected at a pickup location". An address no fitting pickup serves gets its own message from `get_shipping_methods()`; the classic page prints the site's no-methods message. The line stays in the cart.

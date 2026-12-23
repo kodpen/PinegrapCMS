@@ -501,6 +501,43 @@ function pg_stock_pickup_delivery_location($order_id, $ship_to_id)
 }
 
 /**
+ * The methods of a list that may be offered, keys kept: every pickup whose
+ * own place is enabled and covers the cart alone, so all of them when
+ * several do, and the deliveries when they fit. Pure.
+ *
+ * @param array    $method_ids
+ * @param array    $method_locations method id => the location it names (pg_stock_pickup_method_locations())
+ * @param array    $locations        rows with id, enabled (pg_stock_locations())
+ * @param callable $covers           function (int $location_id): bool
+ * @param callable $delivery_fits    function (): bool, asked once and only for a list with a delivery
+ * @return array
+ */
+function pg_stock_pickup_methods_offered(array $method_ids, array $method_locations, array $locations, $covers, $delivery_fits)
+{
+    $deliveries = null;
+
+    foreach ($method_ids as $key => $method_id) {
+        $location_id = $method_locations[(int) $method_id] ?? 0;
+
+        if ($location_id) {
+            $offered = (pg_stock_pickup_location_of($location_id, $locations) !== null) && $covers($location_id);
+        } else {
+            if ($deliveries === null) {
+                $deliveries = $delivery_fits();
+            }
+
+            $offered = $deliveries;
+        }
+
+        if (!$offered) {
+            unset($method_ids[$key]);
+        }
+    }
+
+    return $method_ids;
+}
+
+/**
  * The shipping methods the checkout may offer a recipient, without the
  * pickup methods whose location is off or does not hold every unit of the
  * cart, and without the deliveries when only a pickup place covers it
@@ -519,31 +556,13 @@ function pg_stock_pickup_methods_filter(array $method_ids, $order_id, $ship_to_i
     }
 
     $order_id = (int) $order_id;
-    $map = pg_stock_pickup_method_locations($method_ids);
-    $locations = pg_stock_locations(true);
     $covers = pg_stock_pickup_cart_covers($order_id);
-    $deliveries = null;
 
-    foreach ($method_ids as $key => $method_id) {
-        $location_id = $map[(int) $method_id] ?? 0;
-
-        if ($location_id) {
-            $offered = (pg_stock_pickup_location_of($location_id, $locations) !== null) && $covers($location_id);
-        } else {
-            if ($deliveries === null) {
-                $deliveries = pg_stock_pickup_delivery_fits(pg_stock_pickup_cart_location($order_id, $covers),
-                    pg_stock_pickup_delivery_location($order_id, $ship_to_id), $covers);
-            }
-
-            $offered = $deliveries;
-        }
-
-        if (!$offered) {
-            unset($method_ids[$key]);
-        }
-    }
-
-    return $method_ids;
+    return pg_stock_pickup_methods_offered($method_ids, pg_stock_pickup_method_locations($method_ids), pg_stock_locations(true), $covers,
+        function () use ($order_id, $ship_to_id, $covers) {
+            return pg_stock_pickup_delivery_fits(pg_stock_pickup_cart_location($order_id, $covers),
+                pg_stock_pickup_delivery_location($order_id, $ship_to_id), $covers);
+        });
 }
 
 /**

@@ -80,6 +80,32 @@ function test_stock_pickup_delivery_is_hidden_when_it_would_cut_the_cart()
 	pg_assert_true(pg_stock_pickup_delivery_fits(3, 7, stock_pickup_cart_test_covers($needs, array(10 => array(7 => 1, 3 => 3)))), 'the warehouse covers: both are offered');
 }
 
+// Two stores that each hold the whole cart: the shopper picks either one. A
+// third holds one piece of the two, a fourth is closed.
+function test_stock_pickup_offers_every_place_that_covers_alone()
+{
+	$covers = stock_pickup_cart_test_covers(array(10 => array('quantity' => 2, 'total' => 9)), array(10 => array(7 => 0, 3 => 3, 4 => 2, 5 => 1, 6 => 3)));
+	$locations = array(
+		array('id' => 7, 'enabled' => 1),
+		array('id' => 3, 'enabled' => 1),
+		array('id' => 4, 'enabled' => 1),
+		array('id' => 5, 'enabled' => 1),
+		array('id' => 6, 'enabled' => 0),
+	);
+	$delivery_fits = function () use ($covers) {
+		return pg_stock_pickup_delivery_fits(pg_stock_pickup_pick_place(7, array(3, 4, 5), $covers), 7, $covers);
+	};
+	$methods = array(1, 23, 24, 25, 26);
+	$map = array(23 => 3, 24 => 4, 25 => 5, 26 => 6);
+
+	pg_assert_same(array(1 => 23, 2 => 24), pg_stock_pickup_methods_offered($methods, $map, $locations, $covers, $delivery_fits), 'both stores that cover alone, no delivery, no place that is short or closed');
+
+	$covers = stock_pickup_cart_test_covers(array(10 => array('quantity' => 2, 'total' => 9)), array(10 => array(7 => 2, 3 => 3, 4 => 2)));
+	pg_assert_same(array(0 => 1, 1 => 23, 2 => 24), pg_stock_pickup_methods_offered($methods, $map, $locations, $covers, function () use ($covers) {
+		return pg_stock_pickup_delivery_fits(pg_stock_pickup_pick_place(7, array(3, 4), $covers), 7, $covers);
+	}), 'the warehouse covers too: the delivery comes back');
+}
+
 // Both cart checks take the location from the one helper; completion and the
 // stock holds keep reading the order's own.
 function test_stock_pickup_cart_location_callers()
