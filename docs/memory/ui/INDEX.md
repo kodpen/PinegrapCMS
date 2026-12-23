@@ -424,6 +424,7 @@
 - explorer-tree-keyboard.md: The File and Catalog Manager tree on the explorer's own screen (in the main menu panel) from the keyboard: focusable link rows with aria-current, arrows with aria-expanded, Enter/Space
 - explorer-upload-browser-ceiling.md: File Manager upload window limit capped at what a browser can send as one data URL (about 383 MB, pg_explorer_upload_max_bytes()); a file FileReader reads as nothing is named and not sent
 - explorer-upload-copy-rename-hunt.md: The bug hunt of the File Manager's upload, copy and paste, Duplicate and Bulk Rename (2026-12-22, #17561): the eight faults fixed, what was read clean, what was left open
+- explorer-upload-sent-again.md: File Manager: an upload whose answer was lost and that is sent again is one file (send_key), what a 503 is told as, Undo of a delete shows the restore's answer, Undo of a move names only what moved
 - featured-new-items-ease-round.md: Edit Featured & New Items ease round (ER10): help line, "Products and groups" card, found rows with their groups, phone layout, second-round list
 - featured-new-items-paged.md: Edit Featured & New Items draws one page of 100 rows from the server (view, search, page in the address), so a save never passes max_input_vars; the empty state on All (#15118)
 - features-modules-hunt.md: Hunt of Site Settings › Features, the Modules board (2026-12-08): the Tickets row said On while no ticket could be given; what read clean
