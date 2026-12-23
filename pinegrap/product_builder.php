@@ -9302,10 +9302,11 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = nu
         }
 
         // A marketplace is told about what its connectors send: availability,
-        // the price, the stock, the product code and the weight. No connector
+        // the price, the stock, the product code, the weight and whether the
+        // product is taxed (the VAT rate of its listing). No connector
         // sends the "was" price (n11 gets the one price as both its list and
         // its sale price), so a change of it tells a marketplace nothing new.
-        if (in_array($field, array('enabled', 'price', 'inventory_quantity', 'name', 'weight'), true) && function_exists('pg_marketplace_product_changed')) {
+        if (in_array($field, array('enabled', 'price', 'inventory_quantity', 'name', 'weight', 'taxable'), true) && function_exists('pg_marketplace_product_changed')) {
             pg_marketplace_product_changed($product_id);
         }
 
