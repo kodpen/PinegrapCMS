@@ -6,7 +6,7 @@
  * opened by its recipient's reference code: only a value shaped like a code
  * the campaign send writes is looked up, a recipient still waiting for the
  * send (an empty code) is never matched, and a recipient whose campaign is
- * gone ends on the "could not be found" error.
+ * gone ends on the message for an e-mail that is gone.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -67,7 +67,7 @@ function test_email_campaign_web_version_lookup()
 }
 
 // A recipient whose campaign is gone (deleted, or a starter row with no
-// campaign) ends on the "could not be found" error, not on the values of a
+// campaign) ends on the message for an e-mail that is gone, not on the values of a
 // missing row.
 function test_email_campaign_web_version_missing_campaign()
 {
@@ -85,7 +85,7 @@ function test_email_campaign_web_version_missing_campaign()
 
 	pg_assert_true($fetch !== false, 'the campaign row is fetched');
 	pg_assert_contains('if (!$row) {', $between, 'the row is checked before its first value is read');
-	pg_assert_contains("output_error(lang('The e-mail campaign could not be found.", $between, 'with the not found error');
+	pg_assert_contains('output_error(pg_mail_web_version_gone_html(), 410);', $between, 'with the message for an e-mail that is gone');
 }
 
 // The starter dumps ship no campaign, so they ship no recipient either: a
