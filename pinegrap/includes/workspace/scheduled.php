@@ -552,14 +552,14 @@ function ws_scheduled_webhook_formats()
  * settings and a person's own status and quiet hours, which a person applies
  * from their assistant's card, an earlier version of a page, a release
  * bundle and a page's times, which a person presses, and the rest of a task
- * (ai_task_kinds.php).
+ * (ai_task_kinds.php) and of its board (ai_board_kinds.php).
  *
  * @return string[]
  */
 function ws_scheduled_change_skipped()
 {
     return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours',
-        'page_restore', 'bundle_publish', 'page_times',
+        'page_restore', 'bundle_publish', 'page_times', 'board_column', 'board_statuses', 'board_field', 'board_import',
         'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer');
 }
 
@@ -579,7 +579,7 @@ function ws_scheduled_record_types()
         // A task note or file, a note, a sales quote or a variant set is
         // only ever added from here: nothing to wait on.
         if (in_array($type, array('channel', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours',
-            'page_restore', 'bundle_publish', 'page_times',
+            'page_restore', 'bundle_publish', 'page_times', 'board_column', 'board_statuses', 'board_field', 'board_import',
             'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer'), true)) {
             continue;
         }

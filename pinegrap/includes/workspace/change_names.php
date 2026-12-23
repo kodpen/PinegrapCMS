@@ -50,12 +50,14 @@ function ws_change_decision_open($type)
  * more address is a person's, and its contact groups are open to the people
  * who reach them, while the whole channel reads the decision. A task note's
  * and a time entry's words open to whoever sees their task, and a decision
- * is never deleted. Pure.
+ * is never deleted. A board's names and values stay with the people who read
+ * the board, an import's with its channel (ws_ai_bk_left_out()).
  *
  * @param string $type
+ * @param bool   $named ws_change_decision_named()
  * @return string[]
  */
-function ws_change_decision_left_out($type)
+function ws_change_decision_left_out($type, $named = true)
 {
     $left_out = array(
         'campaign'       => array('contact_group_ids', 'excluded_contact_group_ids', 'email_address'),
@@ -63,7 +65,7 @@ function ws_change_decision_left_out($type)
         'task_time'      => array('note'),
     );
 
-    return $left_out[(string) $type] ?? array();
+    return $left_out[(string) $type] ?? (function_exists('ws_ai_bk_left_out') ? ws_ai_bk_left_out($type, $named) : array());
 }
 
 /**
@@ -119,7 +121,8 @@ function ws_change_sees($viewer, $type, $right, $row)
     }
 
     if ((string) $type !== 'booking') {
-        return !function_exists('ws_ai_tk_sees') || ws_ai_tk_sees($viewer, (string) $type, $row);
+        return (!function_exists('ws_ai_tk_sees') || ws_ai_tk_sees($viewer, (string) $type, $row))
+            && (!function_exists('ws_ai_bk_sees') || ws_ai_bk_sees($viewer, (string) $type, $row));
     }
 
     if ((int) $row['record_id'] > 0) {
@@ -167,16 +170,22 @@ function ws_change_decision_name($kind, $type, $name, $record_id, $label = '')
  * Whether a decision may name a record by the name it holds. A note, a
  * group of notes, a table's row, a flow and a message's file open to some
  * people only, and the decision is read by the whole channel: they are named
- * in the person's own talk, a file also in the channel its message is in.
+ * in the person's own talk, a file also in the channel its message is in. A
+ * board's column or field is named where its board is read too
+ * (ws_ai_bk_named()).
  *
  * @param array      $viewer  the person who applies the change
  * @param string     $type
- * @param array|null $record
+ * @param array|null $record  the record; for a new one the change's values
  * @param array|null $channel where the decision is posted
  * @return bool
  */
 function ws_change_decision_named($viewer, $type, $record, $channel)
 {
+    if (in_array((string) $type, array('board_column', 'board_field', 'board_statuses'), true)) {
+        return ws_ai_bk_named($viewer, $type, $record, $channel);
+    }
+
     if (!in_array((string) $type, array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file'), true)) {
         return true;
     }
@@ -201,6 +210,11 @@ function ws_change_decision_named($viewer, $type, $record, $channel)
  */
 function ws_change_name_after($kind, $type, $values, $record, $named)
 {
+    // A board's names stay with the people who read it.
+    if (!$named && function_exists('ws_ai_bk_scopes') && isset(ws_ai_bk_scopes()[(string) $type])) {
+        return '';
+    }
+
     $row = $named ? (array) $record : array();
 
     foreach ((array) $values as $name => $value) {
@@ -232,6 +246,9 @@ function ws_change_points_to($type, $name)
         'note_copy'    => array('note_id' => 'note'),
         'channel_note' => array('channel_id' => 'channel'),
         'note_word'    => array('channel_id' => 'channel', 'note_id' => 'note'),
+        'board_column' => array('channel_id' => 'channel'),
+        'board_field'  => array('channel_id' => 'channel'),
+        'board_import' => array('file_id' => 'file'),
     );
 
     return $points[(string) $type][(string) $name] ?? '';
@@ -332,6 +349,12 @@ function ws_change_reader_name($viewer, $type, $id)
         case 'task_time':
         case 'task_restore':
             return ws_ai_tk_name($viewer, (string) $type, $id);
+
+        case 'board_column':
+        case 'board_field':
+            $record = ws_change_record($type, $id);
+            $record = (is_array($record) && ws_can_read_channel($viewer, ws_channel((int) $record['channel_id']))) ? $record : null;
+            break;
 
         case 'plan_item':
             $record = ws_change_record($type, $id);
