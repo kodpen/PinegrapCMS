@@ -1,6 +1,6 @@
 ---
 name: mail-refused-kept
-description: A queued e-mail sent at once (no scheduled job) and refused by the mail server is kept as a failed row with Retry, told once on the bell; the keep_refused modes, the notice through a dead server, a confirmation asked again
+description: No scheduled job and the mail server refuses: the e-mail is kept as a failed row with Retry and told once on the bell; the keep_refused modes, the sender's notice, a confirmation asked again
 module: mail_queue
 ---
 
