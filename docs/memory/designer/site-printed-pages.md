@@ -22,6 +22,7 @@ description: Printing a visitor's page (Ctrl+P) — the print block of themes/ba
 ## What prints a page whose design loads no `base.css`?
 - `base.css` is loaded only for a design with a look or variables. Every other page (a classic page style, a plain Bootstrap design, a palette alone) links `assets/css/site_print.css` with `media="print"` (`pg_design_print_link()`), never in an e-mail.
 - It hides the same things, plus the classic names (`.software_menu`, `.mobile-toggle`, the cart and sign-in regions), and takes back Bootstrap 3's `a[href]:after`, which printed "HOME (/)" (#18155).
+- A dark page prints in ink there too: both stylesheets put the same light values on `[data-bs-theme="dark"]`, soft bands and a palette's words included, and the test holds them equal. Without them the light text printed pale grey, as the browser leaves the dark ground out (#18819).
 - It is linked ahead of the site's theme, so a theme's own print rules win over what is not `!important`.
 
 ## What is not solved?

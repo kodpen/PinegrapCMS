@@ -17,6 +17,8 @@ description: A design's colour mode (style.style_color_mode, 11.0.186): light, d
 - Auto follows the system live (a `matchMedia` listener) unless a switcher's engine runs (`window.pgThemeInit`): the engine follows the system itself and knows when the visitor has picked since.
 - With a switcher on the page, `pg_theme_switcher_inject()`'s inline resolve and `pg_theme_switcher.js` (`designMode()`) fall back to `data-pg-color-mode` when nothing is stored, so the switcher shows the design's mode as current. Without the attribute both still mean "auto".
 
+- Both inline scripts catch a browser that refuses storage around the read alone and go on with the mode or the system. A catch around the whole script left a page with only a switcher light until the engine ran (#18819).
+
 ## How do the canvas and the Preview show it?
 - The canvas opens once per editor in the design's mode (`_sdColorModeOpened` in `_sdInitCanvasDoc()`: dark → Dark view; auto → the editor's own system setting; Not set or light → light, as before). Picking a mode in the pane sets the view too (`applyCanvasTheme(…, {source: 'design'})`); Not set leaves the view. The Preview follows the canvas view (`_sdPreviewDarkView()`).
 - Nothing is stored for the view itself (designer-canvas-theme-view).
