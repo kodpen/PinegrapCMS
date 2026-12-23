@@ -255,7 +255,7 @@
 - erp-recurring-returns-hunt.md: Bug hunt of ERP repeating invoices and expenses and of return documents (2026-12-17): a restarted invoice repeat billed a written period again; what read clean and what was left
 - erp-return-documents.md: ERP return (credit) documents: series naming, full vs partial return arithmetic, currency and date of a return, line VAT rate, returned_qty and parent_line_id.
 - erp-return-quantities-and-currency.md: An ERP return's currency, rate and date, and how returned quantities are tracked on the parent (returned_qty, parent_line_id 4.50, the product-match fallback, withholding and second tax caps).
-- erp-return-refund-hand-off.md: View Return hands the refunded quantities to Return an Invoice through the session under a key (refund=…): reload, Back, a lost session, the old qty[…] address
+- erp-return-refund-hand-off.md: View Return and View Order hand the refunded quantities to Return an Invoice through the session under a key (refund=…): reload, Back, a lost session, the old qty[…] address
 - erp-return-screen.md: Which invoice the return screen opens for (erp_return_refusal(): issued invoices only) and how it writes quantities and fits a phone (PR #5708).
 - erp-return-store-credit.md: A return given back as store credit on the ERP account, its opposite entries, when they are written, what a cancel reverses, an old record corrected by hand (#18436)
 - erp-screen-status-column-pattern.md: Owner decision on ERP screen width: form column plus sticky status column and sticky save bar, modeled on product_builder.php.
@@ -280,6 +280,7 @@
 - erp-stock-plan-screen.md: Stock Planning screen (erp_stock_plan.php, #10693): filters, columns, dead stock value, settings card in config_text, the account card's Lead time, New purchase order per supplier by POST
 - erp-stock-planning.md: Stock Planning (Accounting › Stock Planning): what it is, the owner's and architect's decisions, its parts and which file holds each, the defaults, what is left out; PRs #10612, #10654, #10693, #10687 [decision: decisions-made-product-80.md, decisions-made-schema-30.md]
 - erp-stock-return-cost-rounding.md: A line returned in parts takes back exactly the cost and quantity its stock move recorded: each return's share is the difference of rounded running totals.
+- erp-store-credit-receipt-tie.md: Store credit given for a cancelled order whose receipt names no order: the warning after the refund, and the receipts offered on the order card's "Refund of the money" step (#18594)
 - erp-storefront-hunt.md: Bug hunt of My Invoices (storefront.php) and the ERP code read beside it (2026-12-15): a future-dated invoice read Paid; what read clean, what was left
 - erp-tax-names-zones-and-second-tax.md: ERP tax captions (erp_tax_label, config.erp_tax_name), the zone rate for store and account sales, and the second tax (4.75): columns, SQL helpers, captions, the e-document limit.
 - erp-taxpayer-lookup-hunt.md: Bug hunt of the account form's taxpayer lookup (Query button, erp_taxpayer_lookup.php): what was fixed, what read clean
