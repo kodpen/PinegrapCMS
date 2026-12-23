@@ -2138,6 +2138,31 @@
   transform: rotate(180deg);
 }
 
+/* The texts left in a drawing, each with why (its fold). */
+.pgie .pgie-wordsleft {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pgie-wordsleft b,
+.pgie-wordsleft small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.pgie-wordsleft b {
+  font-weight: 650;
+}
+
+.pgie-wordsleft small {
+  color: var(--pgie-muted);
+}
+
 /* A choice of five or more (a text's weight) is the editor's select, in
    the slider row's place for the track and its value. */
 .pgie .pgie-slide > select {
