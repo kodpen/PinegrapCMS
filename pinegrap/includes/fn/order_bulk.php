@@ -16,6 +16,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+
 /**
  * Deletes the selected orders one by one. An order somebody else deleted
  * meanwhile is counted and passed over; the ones after it are still deleted.
@@ -48,4 +50,70 @@ function pg_order_bulk_gone_text($count)
     return ((int) $count > 0)
         ? lang(array('string' => '{var:1} of the selected orders had already been deleted by somebody else.', 'vars' => array(pg_format_number($count, 0))))
         : '';
+}
+
+/**
+ * What the list says about the selected orders an action left as they are:
+ * how many, why, and which (by order number).
+ *
+ * @param string $action cancel or mark_shipped
+ * @param array  $left   reason => order numbers; 'gone' orders have no
+ *                       number any more and are only counted
+ * @return array list of array('text' => plain text, 'error' => bool)
+ */
+function pg_order_bulk_left_texts($action, array $left)
+{
+    $texts = array();
+
+    foreach ($left as $reason => $numbers) {
+        if (!$numbers) {
+            continue;
+        }
+
+        if ($reason === 'gone') {
+            $texts[] = array('text' => pg_order_bulk_gone_text(count($numbers)), 'error' => false);
+            continue;
+        }
+
+        $vars = array(pg_format_number(count($numbers), 0));
+
+        switch ($reason) {
+            case 'already':
+                $text = lang(array('string' => '{var:1} order(s) were already cancelled and skipped', 'vars' => $vars));
+                break;
+            case 'cancelled':
+                $text = lang(array('string' => '{var:1} order(s) were cancelled and skipped', 'vars' => $vars));
+                break;
+            case 'incomplete':
+                $text = lang(array('string' => '{var:1} order(s) were never completed and skipped', 'vars' => $vars));
+                break;
+            case 'no_address':
+                $text = lang(array('string' => '{var:1} order(s) have no shipping address and were skipped', 'vars' => $vars));
+                break;
+            case 'shipped_in_full':
+                $text = lang(array('string' => '{var:1} order(s) were already shipped in full and skipped', 'vars' => $vars));
+                break;
+            case 'shipped':
+                $text = ($action === 'cancel')
+                    ? lang(array('string' => '{var:1} order(s) had already shipped and were skipped', 'vars' => $vars))
+                    : lang(array('string' => '{var:1} order(s) already have a tracking number and were skipped', 'vars' => $vars));
+                break;
+            case 'busy':
+                $text = lang(array('string' => '{var:1} order(s) were being saved by somebody else at that moment and were skipped', 'vars' => $vars));
+                break;
+            default:
+                $text = ($action === 'cancel')
+                    ? lang(array('string' => '{var:1} order(s) could not be cancelled', 'vars' => $vars))
+                    : lang(array('string' => '{var:1} order(s) could not be marked shipped', 'vars' => $vars));
+        }
+
+        $texts[] = array(
+            'text' => $text . ': ' . pg_bulk_result_names(array_map(function ($number) {
+                return '#' . $number;
+            }, $numbers)),
+            'error' => ($reason === 'failed'),
+        );
+    }
+
+    return $texts;
 }

@@ -457,19 +457,18 @@ if (!empty($_POST['orders'])) {
             // reports interpret as "customer self-service".
             $cancel_admin_user_id = (int) (isset($user['id']) ? $user['id'] : 0);
             $bulk_cancelled = 0;
-            $bulk_skipped_already = 0;
-            $bulk_skipped_shipped = 0;
-            $bulk_skipped_incomplete = 0;
-            $bulk_failed = 0;
+            // The orders left as they are, by reason, each by its number.
+            $bulk_left = array('already' => array(), 'incomplete' => array(), 'shipped' => array(), 'gone' => array(), 'failed' => array());
             // The cancelled orders with their refund outcome, for the money
             // notices below (pg_order_bulk_cancel_refunds()).
             $bulk_cancelled_refunds = array();
 
             foreach ($_POST['orders'] as $order_id) {
+                $bulk_order = db_item("SELECT id, order_number, status FROM orders WHERE id = '" . (int) $order_id . "'");
                 // An incomplete order is a customer's open cart, not an order:
                 // the row's Cancel button is not shown for it either.
-                if ((string) db_value("SELECT status FROM orders WHERE id = '" . (int) $order_id . "'") === 'incomplete') {
-                    $bulk_skipped_incomplete++;
+                if ($bulk_order && ((string) $bulk_order['status'] === 'incomplete')) {
+                    $bulk_left['incomplete'][] = pg_order_log_number($bulk_order);
                     continue;
                 }
                 $audit_before = pg_audit_fetch('orders', $order_id);
@@ -487,10 +486,11 @@ if (!empty($_POST['orders'])) {
                     );
                 }
                 switch ($res['status']) {
-                    case 'success': $bulk_cancelled++;       break;
-                    case 'already': $bulk_skipped_already++; break;
-                    case 'shipped': $bulk_skipped_shipped++; break;
-                    default:        $bulk_failed++;          break;
+                    case 'success':   $bulk_cancelled++; break;
+                    case 'already':
+                    case 'shipped':   $bulk_left[$res['status']][] = pg_order_log_number((array) $bulk_order); break;
+                    case 'not_found': $bulk_left['gone'][] = (string) (int) $order_id; break;
+                    default:          $bulk_left['failed'][] = pg_order_log_number((array) $bulk_order); break;
                 }
             }
 
@@ -505,12 +505,14 @@ if (!empty($_POST['orders'])) {
             }
 
             $liveform_view_orders = new liveform('view_orders');
-            $liveform_view_orders->add_notice(
-                lang(array(
-                    'string' => '{var:1} order(s) were cancelled',
-                    'vars'   => array(pg_format_number($bulk_cancelled, 0)),
-                ))
-            );
+            if ($bulk_cancelled > 0) {
+                $liveform_view_orders->add_notice(
+                    lang(array(
+                        'string' => '{var:1} order(s) were cancelled',
+                        'vars'   => array(pg_format_number($bulk_cancelled, 0)),
+                    ))
+                );
+            }
 
             // What the cancellations owe the customers, as the per-row Cancel
             // button tells it (cancel_order.php): a paid order cancelled here
@@ -539,37 +541,8 @@ if (!empty($_POST['orders'])) {
                     'string' => 'Gift cards paid {var:1} of order(s) {var:2}. Return the amounts to the cards; the site log names them.',
                     'vars'   => array(pg_format_money($bulk_refunds['gift_card_amount'] / 100, BASE_CURRENCY_SYMBOL), $bulk_numbers($bulk_refunds['gift_card'])))));
             }
-            if ($bulk_skipped_already > 0) {
-                $liveform_view_orders->add_warning(
-                    lang(array(
-                        'string' => '{var:1} order(s) were already cancelled and skipped',
-                        'vars'   => array(pg_format_number($bulk_skipped_already, 0)),
-                    ))
-                );
-            }
-            if ($bulk_skipped_incomplete > 0) {
-                $liveform_view_orders->add_warning(
-                    lang(array(
-                        'string' => '{var:1} order(s) were never completed and skipped',
-                        'vars'   => array(pg_format_number($bulk_skipped_incomplete, 0)),
-                    ))
-                );
-            }
-            if ($bulk_skipped_shipped > 0) {
-                $liveform_view_orders->add_warning(
-                    lang(array(
-                        'string' => '{var:1} order(s) had already shipped and were skipped',
-                        'vars'   => array(pg_format_number($bulk_skipped_shipped, 0)),
-                    ))
-                );
-            }
-            if ($bulk_failed > 0) {
-                $liveform_view_orders->add_error(
-                    lang(array(
-                        'string' => '{var:1} order(s) could not be cancelled',
-                        'vars'   => array(pg_format_number($bulk_failed, 0)),
-                    ))
-                );
+            foreach (pg_order_bulk_left_texts('cancel', $bulk_left) as $bulk_text) {
+                $liveform_view_orders->{$bulk_text['error'] ? 'add_error' : 'add_warning'}(h($bulk_text['text']));
             }
 
             break;
@@ -587,8 +560,8 @@ if (!empty($_POST['orders'])) {
             require_once(PG_FUNCTIONS_DIR . '/update_order.php');
 
             $bulk_marked = 0;
-            $bulk_skipped = array('cancelled' => 0, 'incomplete' => 0, 'no_address' => 0, 'shipped' => 0, 'shipped_in_full' => 0);
-            $bulk_failed = 0;
+            // The orders left as they are, by reason, each by its number.
+            $bulk_left = array('cancelled' => array(), 'incomplete' => array(), 'no_address' => array(), 'shipped' => array(), 'shipped_in_full' => array(), 'busy' => array(), 'gone' => array(), 'failed' => array());
             $today = date('Y-m-d');
 
             foreach ($_POST['orders'] as $order_id) {
@@ -597,18 +570,19 @@ if (!empty($_POST['orders'])) {
 
                 // Read, written and mailed as one step: the order may be being
                 // marked by somebody else at this moment.
-                if (!pg_order_ship_mark_lock($order_id)) {
-                    $bulk_failed++;
+                $locked = pg_order_ship_mark_lock($order_id);
+                $bulk_order = db_item("SELECT id, order_number, status FROM orders WHERE id = '" . $order_id . "'");
+
+                if (!$locked || !$bulk_order) {
+                    if ($locked) {
+                        pg_order_ship_mark_unlock($order_id);
+                    }
+
+                    $bulk_left[$bulk_order ? 'busy' : 'gone'][] = $bulk_order ? pg_order_log_number($bulk_order) : (string) $order_id;
                     continue;
                 }
 
-                $status = db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'");
-
-                if ($status === null || $status === false) {
-                    pg_order_ship_mark_unlock($order_id);
-                    $bulk_failed++;
-                    continue;
-                }
+                $status = $bulk_order['status'];
 
                 $recipients = db_items(
                     "SELECT id, ship_date, delivery_date FROM ship_tos
@@ -631,7 +605,7 @@ if (!empty($_POST['orders'])) {
 
                 if ($skip !== '') {
                     pg_order_ship_mark_unlock($order_id);
-                    $bulk_skipped[$skip]++;
+                    $bulk_left[$skip][] = pg_order_log_number($bulk_order);
                     continue;
                 }
 
@@ -645,7 +619,7 @@ if (!empty($_POST['orders'])) {
                 if (is_array($outcome) && (($outcome['status'] ?? '') === 'success')) {
                     $bulk_marked++;
                 } else {
-                    $bulk_failed++;
+                    $bulk_left['failed'][] = pg_order_log_number($bulk_order);
                 }
             }
 
@@ -660,49 +634,17 @@ if (!empty($_POST['orders'])) {
             }
 
             $liveform_view_orders = new liveform('view_orders');
-            $liveform_view_orders->add_notice(
-                lang(array(
-                    'string' => '{var:1} order(s) were marked shipped',
-                    'vars'   => array(pg_format_number($bulk_marked, 0)),
-                ))
-            );
-
-            foreach ($bulk_skipped as $reason => $count) {
-
-                if ($count <= 0) {
-                    continue;
-                }
-
-                $vars = array(pg_format_number($count, 0));
-
-                switch ($reason) {
-                    case 'cancelled':
-                        $message = lang(array('string' => '{var:1} order(s) were cancelled and skipped', 'vars' => $vars));
-                        break;
-                    case 'incomplete':
-                        $message = lang(array('string' => '{var:1} order(s) were never completed and skipped', 'vars' => $vars));
-                        break;
-                    case 'no_address':
-                        $message = lang(array('string' => '{var:1} order(s) have no shipping address and were skipped', 'vars' => $vars));
-                        break;
-                    case 'shipped_in_full':
-                        $message = lang(array('string' => '{var:1} order(s) were already shipped in full and skipped', 'vars' => $vars));
-                        break;
-                    default:
-                        $message = lang(array('string' => '{var:1} order(s) already have a tracking number and were skipped', 'vars' => $vars));
-                        break;
-                }
-
-                $liveform_view_orders->add_warning($message);
-            }
-
-            if ($bulk_failed > 0) {
-                $liveform_view_orders->add_error(
+            if ($bulk_marked > 0) {
+                $liveform_view_orders->add_notice(
                     lang(array(
-                        'string' => '{var:1} order(s) could not be marked shipped',
-                        'vars'   => array(pg_format_number($bulk_failed, 0)),
+                        'string' => '{var:1} order(s) were marked shipped',
+                        'vars'   => array(pg_format_number($bulk_marked, 0)),
                     ))
                 );
+            }
+
+            foreach (pg_order_bulk_left_texts('mark_shipped', $bulk_left) as $bulk_text) {
+                $liveform_view_orders->{$bulk_text['error'] ? 'add_error' : 'add_warning'}(h($bulk_text['text']));
             }
 
             break;

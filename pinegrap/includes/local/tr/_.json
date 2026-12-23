@@ -2236,6 +2236,7 @@
     "{var:1} order(s) to ship": "Kargolanacak {var:1} sipariş",
     "{var:1} order(s) were already cancelled and skipped": "{var:1} sipariş zaten iptal edilmişti, atlandı",
     "{var:1} order(s) were already shipped in full and skipped": "{var:1} sipariş zaten tamamen kargolanmış olduğu için atlandı",
+    "{var:1} order(s) were being saved by somebody else at that moment and were skipped": "{var:1} sipariş o anda başkası tarafından kaydediliyordu, atlandı",
     "{var:1} order(s) were cancelled": "{var:1} sipariş iptal edildi",
     "{var:1} order(s) were cancelled and skipped": "{var:1} sipariş iptal edilmiş olduğu için atlandı",
     "{var:1} order(s) were deleted": "{var:1} sipariş silindi",

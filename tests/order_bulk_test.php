@@ -41,3 +41,20 @@ function test_order_bulk_delete_goes_on_past_an_order_already_deleted()
 	pg_assert_contains('pg_order_bulk_gone_text(', $case);
 	pg_assert_false(strpos($case, 'output_error('), 'one order does not end the run with an error page');
 }
+
+function test_order_bulk_left_orders_are_named_with_their_reason()
+{
+	$texts = pg_order_bulk_left_texts('cancel', array('already' => array('1005'), 'incomplete' => array(), 'gone' => array('7'), 'failed' => array('1009', '1010')));
+
+	pg_assert_same(3, count($texts), 'a reason with no order says nothing');
+	pg_assert_contains('#1005', $texts[0]['text']);
+	pg_assert_false($texts[0]['error']);
+	pg_assert_false(strpos($texts[1]['text'], '#7'), 'a deleted order has no number to name');
+	pg_assert_contains('#1009, #1010', $texts[2]['text']);
+	pg_assert_true($texts[2]['error']);
+
+	$many = pg_order_bulk_left_texts('mark_shipped', array('shipped' => range(1, 14)));
+	pg_assert_contains('#10 ', $many[0]['text']);
+	pg_assert_false(strpos($many[0]['text'], '#11'), 'a long list is cut');
+	pg_assert_contains('4', substr($many[0]['text'], strpos($many[0]['text'], '#10') + 3), 'and says how many more');
+}
