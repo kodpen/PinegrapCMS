@@ -77,8 +77,9 @@ function run(agent, platform, points, content) {
         querySelector: function () { return content === null ? null : { getAttribute: function () { return content; } }; } };
     var window = { innerWidth: 390, getComputedStyle: function (f) { return { fontSize: f.drawn() + 'px' }; }, addEventListener: function (n, f) { turned = f; } };
     var navigator = { userAgent: agent, platform: platform, maxTouchPoints: points };
-    function sizes() { return fields.concat([late]).map(function (f) { return f.drawn(); }).join(); }
+    function sizes() { return fields.map(function (f) { return f.drawn(); }).join(); }
     (METHOD)();
+    fields.push(late);
     if (on.touchstart) { on.touchstart({ target: late }); on.touchstart({ target: { matches: function () { return false; } } }); }
     var first = sizes();
     wide = true; window.innerWidth = 844;

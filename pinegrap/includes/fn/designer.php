@@ -25,7 +25,7 @@ function get_system_style_code($layout, $areas, $style_name, $empty_cell_width_p
     // if the layout is one column mobile, then add viewport meta tag,
     // so that mobile devices will know that a page has been optimized for mobile
     if ($layout == 'one_column_mobile') {
-        $output_viewport_meta_tag = '<meta name="viewport" content="width=device-width,minimum-scale=1,maximum-scale=1,user-scalable=no">';
+        $output_viewport_meta_tag = '<meta name="viewport" content="width=device-width,minimum-scale=1">';
     }
     // prepare HTML header
     $code = '<!DOCTYPE html>
