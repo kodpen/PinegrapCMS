@@ -224,7 +224,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]);
         }));
         var topics = [_sdT('Street'), _sdT('Nature'), _sdT('Travel'), _sdT('Animals'), _sdT('Food')].map(function (t) {
-            return kit.link(t, '#', 'btn btn-sm btn-outline-secondary', t);
+            return kit.link(t, '#', 'btn btn-sm btn-secondary', t);
         });
         var aside = kit.tag('aside', 'pg-social-aside', _sdT('Sidebar'), [
             kit.h('h3', _sdT('Trending tags'), 'h6 fw-semibold text-uppercase mb-2'),
@@ -278,7 +278,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]),
             kit.div('d-grid gap-2', _sdT('Buttons'), [
                 kit.link(_sdT('See all posts'), '#', 'btn btn-primary', _sdT('Posts Link')),
-                kit.link(_sdT('Meet All the Members'), '#', 'btn btn-outline-secondary', _sdT('People Link'))
+                kit.link(_sdT('Meet All the Members'), '#', 'btn btn-secondary', _sdT('People Link'))
             ])
         ]);
         var grid = kit.div('pg-social-grid', _sdT('Photos'), [

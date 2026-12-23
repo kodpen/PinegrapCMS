@@ -7,7 +7,8 @@
  * blocks of style_designer.src.js are read, and small text or a text link in
  * the bare primary colour fails. In dark mode without a colour palette that
  * colour is 3.43:1 on the page, enough for an icon or a large figure and too
- * little for small text.
+ * little for small text. In the family files the grey outline button (3.29:1
+ * there) fails too.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -84,6 +85,18 @@ function test_designer_general_blocks_small_text_is_never_the_bare_primary()
 	$blocks = substr($js, $from, $to - $from);
 	pg_assert_contains("_sdT('About the author')", $blocks, 'the author block is among them');
 	pg_assert_same(array(), pg_test_small_text_faults($blocks), 'small text is text-body-secondary, a text link link-body-emphasis');
+}
+
+function test_designer_blocks_have_no_grey_outline_button()
+{
+	$faults = array();
+	foreach (glob(PG_FUNCTIONS_DIR . '/assets/js/style_designer_blocks_*.js') as $file) {
+		foreach (explode("\n", pg_test_read_source($file)) as $i => $line) {
+			if (preg_match('/^\s*\/\//', $line) || strpos($line, 'btn-outline-secondary') === false) continue;
+			$faults[] = preg_replace('/^.*_blocks_/', '', $file) . ':' . ($i + 1);
+		}
+	}
+	pg_assert_same(array(), $faults, 'the second button is btn-secondary');
 }
 
 function test_designer_blocks_small_text_check_tells_text_from_icons_and_figures()

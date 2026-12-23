@@ -18,7 +18,7 @@ description: Small text and text links in a ready block never take the bare prim
 - The brand of a general navigation bar (`navbar-brand fw-bold text-primary`, [[designer-block-theme-colours]]).
 
 ## Is an outline button readable there?
-- Not without a palette: `btn-outline-secondary` is 3.29:1 on the dark page, 2.84:1 on grey; `btn-outline-primary` 3.43:1. The Courses blocks' second button is `btn-secondary`; other families keep theirs, Bootstrap's own colours.
+- Not without a palette: `btn-outline-secondary` is 3.29:1 on the dark page, 2.84:1 on grey; `btn-outline-primary` 3.43:1. The second button of a family's block is `btn-secondary` ([[designer-blocks-second-button]]).
 
 ## Do the design templates have the fault?
 - No: they carry a palette. Campsite, Construction and Courses, drawn as installed at 390 and 1440 px, had no text under its minimum in either mode. A measuring page must load `assets/css/themes/`: without it the texts read in Bootstrap's blue.

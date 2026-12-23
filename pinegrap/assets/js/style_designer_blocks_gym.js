@@ -80,7 +80,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.p(_sdT('Ask for a free trial pass, try any class on the timetable and meet the coaches before you choose a plan.'), 'lead text-body-secondary mb-4'),
             kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                 kit.link(_sdT('Get a Free Pass'), '#', 'btn btn-primary btn-lg px-4', _sdT('Pass Link')),
-                kit.link(_sdT('Class Timetable'), '#', 'btn btn-outline-secondary btn-lg px-4', _sdT('Timetable Link'))
+                kit.link(_sdT('Class Timetable'), '#', 'btn btn-secondary btn-lg px-4', _sdT('Timetable Link'))
             ])
         ], '6');
         var pass = fx(kit.div('pg-gym-pass mt-3 mt-md-0', _sdT('Trial Pass'), [

@@ -90,7 +90,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ['bi-house-heart', _sdT('Home and Living')], ['bi-gem', _sdT('Jewellery')], ['bi-palette', _sdT('Art and Prints')],
             ['bi-bag-heart', _sdT('Bags and Clothing')], ['bi-cup-hot', _sdT('Pantry')]
         ].map(function (c) {
-            return kit.tag('a', 'btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1', c[1], [
+            return kit.tag('a', 'btn btn-sm btn-secondary d-inline-flex align-items-center gap-1', c[1], [
                 kit.icon(c[0]),
                 kit.h('span', c[1])
             ], [{ name: 'href', value: '#' }]);
