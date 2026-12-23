@@ -62,7 +62,8 @@ if (mysqli_num_rows($result) == 0) {
 $query =
     "SELECT
         order_number,
-        order_date
+        order_date,
+        status
     FROM orders
     WHERE orders.id = ?";
 $result = db_q($query, array((string) $ship_to['order_id'])) or output_error('Query failed.');
@@ -148,6 +149,11 @@ if ($ship_to['shipping_method_name'] != '') {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/recipient_answers.php');
 $output_ship_to_answers = pg_recipient_answers_html(pg_recipient_answers_rows($ship_to['id']));
 
+// A slip printed or opened after the order was cancelled must not send it.
+$output_cancelled = pg_pick_order_cancelled($order['status'])
+    ? '<p class="slip_cancelled" role="alert">' . h(lang('This order was cancelled. Do not send this parcel.')) . '</p>'
+    : '';
+
 $number_of_columns = 3;
 
 $output_custom_field_1_heading = '';
@@ -208,15 +214,15 @@ $query =
 $result = db_q($query, array((string) $ship_to['id'])) or output_error('Query failed.');
 $order_items = mysqli_fetch_items($result);
 
+// A bundle has no shelf of its own: the paper names what goes into the box, as
+// the pick list and Pack do.
+$bundle_components = pg_pick_pack_bundle_components(array_column($order_items, 'id'));
+
 $output_order_item_rows = '';
 
 // Loop through all order items in order to output them.
 foreach ($order_items as $order_item) {
     $output_custom_field_1_cell = '';
-
-// A bundle has no shelf of its own: the paper names what goes into the box, as
-// the pick list and Pack do.
-$bundle_components = pg_pick_pack_bundle_components(array_column($order_items, 'id'));
 
     // If the first custom product field is active, then output cell for it.
     if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '') {
@@ -244,12 +250,6 @@ $bundle_components = pg_pick_pack_bundle_components(array_column($order_items, '
         $output_custom_field_4_cell = '<td>' . h($order_item['custom_field_4']) . '</td>';
     }
 
-    $output_order_item_rows .=
-        '<tr>
-            <td>' . h($order_item['name']) . '</td>
-            <td>' . h($order_item['short_description']) . $output_contents . '</td>
-            <td class="item-quantity">' . pg_format_number($order_item['quantity'], 0) . '</td>
-            ' . $output_custom_field_1_cell . '
     $output_contents = '';
 
     foreach (pg_pick_bundle_contents($bundle_components[(int) $order_item['id']] ?? array(), $order_item['quantity']) as $content) {
@@ -261,6 +261,12 @@ $bundle_components = pg_pick_pack_bundle_components(array_column($order_items, '
         $output_contents = '<div class="slip_contents">' . h(lang('Contents')) . ':<ul>' . $output_contents . '</ul></div>';
     }
 
+    $output_order_item_rows .=
+        '<tr>
+            <td>' . h($order_item['name']) . '</td>
+            <td>' . h($order_item['short_description']) . $output_contents . '</td>
+            <td class="item-quantity">' . pg_format_number($order_item['quantity'], 0) . '</td>
+            ' . $output_custom_field_1_cell . '
             ' . $output_custom_field_2_cell . '
             ' . $output_custom_field_3_cell . '
             ' . $output_custom_field_4_cell . '
@@ -386,12 +392,6 @@ $bundle_components = pg_pick_pack_bundle_components(array_column($order_items, '
             width: 50%;
         }
 
-        /* The answers of the shipping form, a gift note among them: the label
-           keeps to its words, the answer takes the rest of the sheet. */
-        .ship_to_answers{
-            margin-bottom: 1em;
-        }
-
         .slip_cancelled{
             border: black 3px solid;
             font-size: 1.5em;
@@ -407,6 +407,12 @@ $bundle_components = pg_pick_pack_bundle_components(array_column($order_items, '
         .slip_contents ul{
             margin: 0em;
             padding-left: 1.5em;
+        }
+
+        /* The answers of the shipping form, a gift note among them: the label
+           keeps to its words, the answer takes the rest of the sheet. */
+        .ship_to_answers{
+            margin-bottom: 1em;
         }
 
         .ship_to_answers td{
@@ -471,6 +477,7 @@ $bundle_components = pg_pick_pack_bundle_components(array_column($order_items, '
 
 
             <div id="content">
+            ' . $output_cancelled . '
             <table class="slip_addresses" style="margin-bottom: 1em">
                 <tr>
                     <td style="padding-right: 1em">

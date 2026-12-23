@@ -12045,6 +12045,7 @@
     "This order was cancelled, so a shipment cannot be recorded against it.": "Bu sipariş iptal edildi; üzerine kargo kaydı yapılamaz.",
     "This order was cancelled, so its payment cannot be taken back.": "Bu sipariş iptal edildiği için ödemesi geri alınamaz.",
     "This order was cancelled.": "Bu sipariş iptal edildi.",
+    "This order was cancelled. Do not send this parcel.": "Bu sipariş iptal edildi. Bu paketi göndermeyin.",
     "This order was invoiced through the ERP, and the send of its invoice {var:1} to Paraşüt got no answer, so Paraşüt may hold it. A second sales invoice was not created.": "Bu sipariş ERP üzerinden faturalandı ve {var:1} numaralı faturasının Paraşüt'e gönderimine yanıt gelmedi; fatura Paraşüt'te olabilir. İkinci bir satış faturası oluşturulmadı.",
     "This order was invoiced through the ERP: its invoice {var:1} went to GİB through the ERP's e-document provider. A second invoice was not created in Paraşüt.": "Bu sipariş ERP üzerinden faturalandı: {var:1} numaralı faturası ERP'nin e-belge sağlayıcısı üzerinden GİB'e gitti. Paraşüt'te ikinci bir fatura oluşturulmadı.",
     "This order was invoiced through the ERP: its invoice {var:1} went to Paraşüt as sales invoice {var:2}. A second sales invoice was not created.": "Bu sipariş ERP üzerinden faturalandı: {var:1} numaralı faturası Paraşüt'e {var:2} numaralı satış faturası olarak gitti. İkinci bir satış faturası oluşturulmadı.",
