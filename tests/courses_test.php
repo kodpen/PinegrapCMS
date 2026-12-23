@@ -471,3 +471,24 @@ function test_courses_student_side_reads_counted_lessons()
 		pg_assert_false(strpos($body, 'pg_course_lessons(') !== false, $fn . ' reads the counted lessons');
 	}
 }
+
+// The orders are read through their products as they are now: once the course
+// is sold through another product the first order is not found. The member's
+// own rows still hold the day, so the timed lessons stay open.
+function test_courses_enrolment_outlives_the_product()
+{
+	$ordered = mktime(10, 0, 0, 11, 1, 2026);
+	$opened = mktime(9, 0, 0, 11, 9, 2026);
+	$orders = array(array('status' => 'complete', 'order_date' => $ordered));
+
+	pg_assert_same($ordered, pg_course_enrolment_at($orders, $opened), 'the moment of the order');
+	pg_assert_same(0, pg_course_enrolment_at(array(), 0), 'neither: none');
+
+	// The first open keeps that moment, and it is found without the order.
+	$row = pg_course_first_open_row(7, 5, true, pg_course_enrolment_at($orders, 0));
+	pg_assert_same('2026-11-01', pg_course_enrolment_day(array(), $row['created_at']), 'the day stays');
+
+	$courses = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/courses.php');
+	pg_assert_contains("pg_course_record_first_open(\$user_id, \$course['id'], true, \$enrolment_at)", $courses, 'the gate keeps the moment');
+	pg_assert_contains("\$progress['since'] ?? 0)", $courses, 'a member with done lessons only has their earliest row');
+}

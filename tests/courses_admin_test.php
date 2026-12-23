@@ -295,3 +295,18 @@ function test_courses_admin_a_page_keeps_its_lesson_row()
 	pg_assert_same(array(41 => 11, 43 => 13), pg_course_lesson_rows($stored, array(41, 44, 43)), 'a page that left the course keeps no row, a new one has none');
 	pg_assert_same(array(), pg_course_lesson_rows(array(), array(41)), 'a new course');
 }
+
+// A buyer's first-open row carries the time of the order: it gives their day
+// but no activity, and it still gives the day when the order is not found.
+function test_courses_admin_learner_row_with_the_order_kept()
+{
+	$ordered = mktime(10, 0, 0, 11, 1, 2026);
+	$member = array('user_id' => 7, 'username' => 'ada', 'email' => 'ada@example.test');
+	$progress = array('done' => 0, 'first_open_at' => $ordered, 'completed_at' => 0, 'last_at' => $ordered, 'since' => $ordered);
+
+	pg_assert_same(0, pg_course_learner_row($member, $progress, $ordered, 6)['last_at'], 'nothing done yet');
+	pg_assert_same('2026-11-01', pg_course_learner_row($member, $progress, 0, 6)['enrolled'], 'the day without the order');
+
+	$done = array('done' => 1, 'first_open_at' => 0, 'completed_at' => 0, 'last_at' => $ordered + 86400, 'since' => $ordered + 86400);
+	pg_assert_same('2026-11-02', pg_course_learner_row($member, $done, 0, 6)['enrolled'], 'only a done lesson: its day');
+}

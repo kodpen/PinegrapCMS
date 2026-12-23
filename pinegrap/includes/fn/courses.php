@@ -91,10 +91,24 @@ function pg_course_order_counts($status)
  * timed lessons already open. Pure.
  *
  * @param array $orders        rows with status and order_date (Unix time)
- * @param int   $first_open_at the first-open row's time, 0 for none
+ * @param int   $first_open_at the first open's time, 0 for none
  * @return string Y-m-d or ''
  */
 function pg_course_enrolment_day(array $orders, $first_open_at)
+{
+    $first = pg_course_enrolment_at($orders, $first_open_at);
+
+    return ($first > 0) ? date('Y-m-d', $first) : '';
+}
+
+/**
+ * The moment pg_course_enrolment_day() is the day of, 0 for none. Pure.
+ *
+ * @param array $orders        rows with status and order_date (Unix time)
+ * @param int   $first_open_at the first open's time, 0 for none
+ * @return int
+ */
+function pg_course_enrolment_at(array $orders, $first_open_at)
 {
     $first = 0;
 
@@ -112,7 +126,7 @@ function pg_course_enrolment_day(array $orders, $first_open_at)
         $first = $open;
     }
 
-    return ($first > 0) ? date('Y-m-d', $first) : '';
+    return $first;
 }
 
 /**
@@ -424,11 +438,12 @@ function pg_course_lesson_for_page($page_id)
  *
  * @param int $user_id
  * @param int $course_id
- * @return array done_ids, first_open_at (0 for none), completed_at (0 for none)
+ * @return array done_ids, first_open_at (0 for none), completed_at (0 for none),
+ *               since (the member's earliest row of any kind, 0 for none)
  */
 function pg_course_member_progress($user_id, $course_id)
 {
-    $out = array('done_ids' => array(), 'first_open_at' => 0, 'completed_at' => 0);
+    $out = array('done_ids' => array(), 'first_open_at' => 0, 'completed_at' => 0, 'since' => 0);
 
     if (((int) $user_id <= 0) || ((int) $course_id <= 0) || !pg_course_ready()) {
         return $out;
@@ -441,6 +456,11 @@ function pg_course_member_progress($user_id, $course_id)
 
     foreach (is_array($rows) ? $rows : array() as $row) {
         $kind = (int) $row['kind'];
+        $at = (int) $row['created_at'];
+
+        if (($at > 0) && (($out['since'] === 0) || ($at < $out['since']))) {
+            $out['since'] = $at;
+        }
 
         if ($kind === PG_COURSE_KIND_DONE) {
             $out['done_ids'][] = (int) $row['lesson_id'];
@@ -553,6 +573,23 @@ function pg_course_member_orders($user_id, $folder_id)
 }
 
 /**
+ * The moment a member's enrolment in a course counts from, 0 for none: the
+ * earlier of the first counting order and the member's earliest progress row.
+ * The orders are read through their products as they are now, so an order
+ * whose product no longer opens the folder, or was deleted, is not found; the
+ * progress row then still holds the day.
+ *
+ * @param int   $user_id
+ * @param array $course   a course row
+ * @param array $progress pg_course_member_progress()
+ * @return int
+ */
+function pg_course_member_enrolment_at($user_id, array $course, array $progress)
+{
+    return pg_course_enrolment_at(pg_course_member_orders($user_id, $course['folder_id'] ?? 0), $progress['since'] ?? 0);
+}
+
+/**
  * A member's enrolment day of a course.
  *
  * @param int   $user_id
@@ -562,21 +599,26 @@ function pg_course_member_orders($user_id, $folder_id)
  */
 function pg_course_member_enrolment_day($user_id, array $course, array $progress)
 {
-    return pg_course_enrolment_day(pg_course_member_orders($user_id, $course['folder_id'] ?? 0), $progress['first_open_at'] ?? 0);
+    $at = pg_course_member_enrolment_at($user_id, $course, $progress);
+
+    return ($at > 0) ? date('Y-m-d', $at) : '';
 }
 
 /**
- * Keeps the first open of a course for a member given the folder by hand:
- * written once, never for a visitor or a member without the folder.
+ * Keeps the first open of a course: written once, never for a visitor or a
+ * member without the folder. A member who bought the course gets it with the
+ * moment their days already count from, so the day stays when the course is
+ * later sold through another product.
  *
  * @param int  $user_id
  * @param int  $course_id
  * @param bool $has_folder
+ * @param int  $enrolment_at pg_course_member_enrolment_at(), 0 for now
  * @return bool whether the row was written now
  */
-function pg_course_record_first_open($user_id, $course_id, $has_folder)
+function pg_course_record_first_open($user_id, $course_id, $has_folder, $enrolment_at = 0)
 {
-    return pg_course_write_row(pg_course_first_open_row($user_id, $course_id, $has_folder, time()));
+    return pg_course_write_row(pg_course_first_open_row($user_id, $course_id, $has_folder, ((int) $enrolment_at > 0) ? (int) $enrolment_at : time()));
 }
 
 /**
@@ -1030,8 +1072,8 @@ function _pg_course_page_path($page_id)
  * switch has let the member in): a closed lesson sends the member to its
  * course's classroom page with a notice that names the day it opens or the
  * lesson to finish first; without a classroom page it answers 403 with the
- * notice. A member given the folder by hand gets the first-open row here,
- * the day their days count from.
+ * notice. The member's first-open row, the day their days count from, is
+ * written here.
  *
  * @param int    $page_id
  * @param int    $folder_id
@@ -1061,11 +1103,13 @@ function pg_course_gate($page_id, $folder_id, $access_type)
     $user_id = (int) USER_ID;
     $can_edit = (bool) check_edit_access($folder_id);
     $progress = pg_course_member_progress($user_id, $course['id']);
-    $enrolment_day = pg_course_member_enrolment_day($user_id, $course, $progress);
+    $enrolment_at = pg_course_member_enrolment_at($user_id, $course, $progress);
+    $enrolment_day = ($enrolment_at > 0) ? date('Y-m-d', $enrolment_at) : '';
 
-    // The folder was given by hand (no counting order): the first open is
-    // the day the member's days count from.
-    if (!$can_edit && ($enrolment_day === '') && pg_course_record_first_open($user_id, $course['id'], true)) {
+    // The first open keeps the day the member's days count from: the day of
+    // their order, or today for a member given the folder by hand.
+    if (!$can_edit && ($progress['first_open_at'] === 0) && pg_course_record_first_open($user_id, $course['id'], true, $enrolment_at)
+        && ($enrolment_day === '')) {
         $enrolment_day = date('Y-m-d');
     }
 

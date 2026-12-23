@@ -572,7 +572,8 @@ function pg_course_member_count($folder_id, $course_id)
  * One learner's row from what was read for the list. Pure.
  *
  * @param array $member         user_id, username, email, expiration_date ('' for none)
- * @param array $progress       done, first_open_at, completed_at, last_at
+ * @param array $progress       done, first_open_at, completed_at, last_at, since
+ *                              (the earliest row of any kind)
  * @param int   $first_order_at the first counting order's time, 0 for none
  * @param int   $lesson_count
  * @return array user_id, name, email, enrolled (Y-m-d or ''), done, lessons,
@@ -581,22 +582,30 @@ function pg_course_member_count($folder_id, $course_id)
 function pg_course_learner_row(array $member, array $progress, $first_order_at, $lesson_count)
 {
     $orders = ((int) $first_order_at > 0) ? array(array('status' => 'complete', 'order_date' => (int) $first_order_at)) : array();
+    $first_open_at = (int) ($progress['first_open_at'] ?? 0);
+    $last_at = (int) ($progress['last_at'] ?? 0);
+
+    // A buyer's first-open row carries the time of the order
+    // (pg_course_record_first_open()), which is no activity of theirs.
+    if (($last_at > 0) && ($last_at === $first_open_at) && ($last_at === (int) $first_order_at)) {
+        $last_at = 0;
+    }
 
     return array(
         'user_id'      => (int) $member['user_id'],
         'name'         => (string) ($member['username'] ?? ''),
         'email'        => (string) ($member['email'] ?? ''),
-        'enrolled'     => pg_course_enrolment_day($orders, (int) ($progress['first_open_at'] ?? 0)),
+        'enrolled'     => pg_course_enrolment_day($orders, (int) ($progress['since'] ?? $first_open_at)),
         'done'         => min((int) $lesson_count, (int) ($progress['done'] ?? 0)),
         'lessons'      => (int) $lesson_count,
-        'last_at'      => (int) ($progress['last_at'] ?? 0),
+        'last_at'      => $last_at,
         'completed_at' => (int) ($progress['completed_at'] ?? 0),
     );
 }
 
 /**
  * The SQL sum of a member's done rows of the lessons that count
- * (pg_course_member_lessons()): a done row of a lesson whose page left the
+ * (pg_course_progress_lessons()): a done row of a lesson whose page left the
  * folder is not counted, as the member's own progress does not count it.
  * Pure; with no counted lesson it is 0.
  *
@@ -643,7 +652,8 @@ function pg_course_learners(array $course)
             " . pg_course_learner_done_sql($lesson_ids) . " AS done,
             MAX(IF(kind = '" . PG_COURSE_KIND_FIRST_OPEN . "', created_at, 0)) AS first_open_at,
             MAX(IF(kind = '" . PG_COURSE_KIND_COMPLETE . "', created_at, 0)) AS completed_at,
-            MAX(created_at) AS last_at
+            MAX(created_at) AS last_at,
+            MIN(created_at) AS since
         FROM course_progress
         WHERE course_id = '" . $course_id . "'
         GROUP BY user_id") as $row) {
