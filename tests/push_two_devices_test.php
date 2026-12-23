@@ -75,3 +75,17 @@ function test_push_two_devices_wiring()
 	// Sent again, a row still waiting for one device is news for all.
 	pg_assert_contains('created_timestamp = VALUES(created_timestamp), attempts = 0', pg_test_function_source('pg_push_enqueue'));
 }
+
+// Two runs read the same due rows: only the one that moves them sends.
+function test_push_two_devices_rows_are_claimed_before_the_send()
+{
+	$run = pg_test_function_source('pg_push_queue_run');
+	$claim = strpos($run, "SET send_after = '\" . (\$now + PG_PUSH_CLAIM) . \"'");
+
+	pg_assert_true($claim !== false, 'the rows are moved on');
+	pg_assert_true($claim < strpos($run, 'pg_push_notify_user($user_id, '), 'before any device is woken');
+	pg_assert_contains("AND send_after <= '\" . \$now . \"'\");", substr($run, $claim, 200));
+	pg_assert_contains('mysqli_affected_rows(db::$con) < 1', substr($run, $claim, 400));
+	// Longer than one person's devices may keep a run: 10 s each.
+	pg_assert_true(defined('PG_PUSH_CLAIM') && (PG_PUSH_CLAIM >= 60));
+}

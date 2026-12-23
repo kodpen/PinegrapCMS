@@ -843,6 +843,11 @@ function pg_push_notify_user($user_id, $urgency = 'normal', $rows = array())
 // The queue
 // ---------------------------------------------------------------------------
 
+// How long, in seconds, a run of the queue holds the rows it is sending.
+if (!defined('PG_PUSH_CLAIM')) {
+	define('PG_PUSH_CLAIM', 120);
+}
+
 function pg_push_queue_available()
 {
 	static $available = null;
@@ -1017,9 +1022,9 @@ function pg_push_queue_still_relevant($row)
 //
 // Everything due for one person collapses into a single wake-up: the push
 // carries no text, so two reasons to look are still one look. The rows are
-// taken away first and the send follows - a row that is sent twice is a
-// duplicate banner, while a row left behind after a successful send would be
-// sent again on the next tick anyway.
+// claimed first and the send follows: the general job, every open Workspace
+// screen and the request that queued a row work the same queue, and a push
+// service that answers slowly would let each of them wake the device again.
 function pg_push_queue_run($budget_seconds = 10)
 {
 	if ((!pg_push_queue_available()) || (!pg_push_schema_available())) {
@@ -1099,6 +1104,16 @@ function pg_push_queue_run($budget_seconds = 10)
 		}
 
 		if (!$relevant) {
+			continue;
+		}
+
+		// Claimed: a second run that read the same rows moves none of them
+		// and leaves the person to this one. A run that dies here leaves the
+		// rows to the next one after the claim.
+		db("UPDATE push_queue SET send_after = '" . ($now + PG_PUSH_CLAIM) . "'
+			WHERE id IN (" . implode(',', $relevant) . ") AND send_after <= '" . $now . "'");
+
+		if (mysqli_affected_rows(db::$con) < 1) {
 			continue;
 		}
 
