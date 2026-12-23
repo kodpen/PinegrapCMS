@@ -205,6 +205,26 @@ function test_workspace_flow_ai_box_parse()
 	pg_assert_false(ws_step_ai_parse($extract, 'The order number is PG-1042.')['ok'], 'extract answers in JSON or not at all');
 }
 
+// No box draws a heading, a message least of all: the model is told so, and
+// a heading it wrote anyway becomes a bold line. "#" elsewhere is text.
+function test_workspace_flow_ai_box_no_heading_marks()
+{
+	foreach (array('write', 'summarize') as $mode) {
+		$config = ws_step_config_normalize('ai', array('mode' => $mode));
+
+		pg_assert_contains('no headings', ws_step_ai_messages($config, 'P', 'T', 'English')[0]['content'], $mode);
+		pg_assert_same("**Spring sale**\n\n**What is new**\n- one\n**Prices**", ws_step_ai_parse($config, "# Spring sale\n\n## **What is new** ##\n- one\n  ###### Prices")['data']['answer'], $mode);
+	}
+
+	$kept = "Order #42 is late\n#spring\n```\n# a comment\n```\n1. # of rows\n#";
+	pg_assert_same($kept, ws_step_ai_plain_headings($kept), 'no heading, nothing changed');
+	pg_assert_same('**A bold word here**', ws_step_ai_plain_headings('## A **bold** word here'), 'no marks inside the bold line');
+	pg_assert_same('**C#**', ws_step_ai_plain_headings('# C#'), 'a sign that belongs to the word stays');
+
+	$long = ws_step_ai_parse(ws_step_config_normalize('ai', array('mode' => 'write')), str_repeat("# ü\n", WS_STEP_AI_ANSWER_MAX));
+	pg_assert_same(WS_STEP_AI_ANSWER_MAX, mb_strlen($long['data']['answer']), 'cut after the marks are gone');
+}
+
 // The wait key is the box's own step; the deadline counts from its claim.
 function test_workspace_flow_ai_box_wait_key()
 {

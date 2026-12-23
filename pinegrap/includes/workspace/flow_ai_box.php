@@ -7,7 +7,7 @@
  * and gives the boxes after it the answer: written, a summary, a value
  * found in the text, or the one of the outcomes named on the box the text
  * belongs to (classify), each outcome an arrow of its own, other when none
- * fits. The site's Pinegrap AI connection and quota pay through
+ * fits. A written text or a summary carries no heading marks. The site's Pinegrap AI connection and quota pay through
  * pg_ai_chat(), as every feature's call does.
  *
  * A model call may take minutes, so the box waits as an approval box waits:
@@ -331,7 +331,7 @@ function ws_step_ai_messages($config, $prompt, $text, $language)
     switch ($config['mode']) {
         case 'summarize':
             $task = 'Summarize the text in a few sentences, in ' . $language . ', keeping names, numbers and dates as they are. Follow the instruction above the text when there is one. ' . $data
-                . ' Answer with the summary alone.';
+                . ' Answer with the summary alone, with no headings.';
             break;
 
         case 'extract':
@@ -347,7 +347,7 @@ function ws_step_ai_messages($config, $prompt, $text, $language)
 
         default:
             $task = 'Write the text the instruction asks for, in ' . $language . ' unless it asks for another language. ' . $data
-                . ' Answer with the text alone, without a title or remarks of your own; invent no facts, prices or dates the instruction does not give.';
+                . ' Answer with the text alone, without a title or remarks of your own; use no headings (no line that starts with #), a short bold line where the text needs one; invent no facts, prices or dates the instruction does not give.';
     }
 
     $system = 'You are a step of an automated flow of a team\'s website. ' . $task
@@ -424,7 +424,37 @@ function ws_step_ai_parse($config, $content)
         ));
     }
 
-    return array('ok' => true, 'outcome' => 'done', 'data' => array('answer' => mb_substr($content, 0, WS_STEP_AI_ANSWER_MAX)));
+    return array('ok' => true, 'outcome' => 'done', 'data' => array('answer' => mb_substr(ws_step_ai_plain_headings($content), 0, WS_STEP_AI_ANSWER_MAX)));
+}
+
+/**
+ * A text the model wrote, its Markdown headings as bold lines: a message
+ * keeps "#" as a sign (ws_heading_line()), an e-mail does too, and no box
+ * draws a heading. Lines of code stay. Pure.
+ *
+ * @param string $text lines ended with \n
+ * @return string
+ */
+function ws_step_ai_plain_headings($text)
+{
+    $lines = explode("\n", (string) $text);
+    $code = ws_code_fence_lines($lines);
+
+    foreach ($lines as $index => $line) {
+        if (isset($code[$index]) || !preg_match('/^ {0,3}#{1,6}[ \t]+(\S.*)$/u', $line, $match)) {
+            continue;
+        }
+
+        // A closing run of # ("## Title ##") goes too, one that is part of
+        // a word ("C#") stays; bold inside would close the line's own.
+        $words = trim(str_replace('**', '', (string) preg_replace('/[ \t]+#+[ \t]*$/', '', $match[1])));
+
+        if ($words !== '') {
+            $lines[$index] = '**' . $words . '**';
+        }
+    }
+
+    return implode("\n", $lines);
 }
 
 /**
