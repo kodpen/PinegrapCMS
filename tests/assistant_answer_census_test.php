@@ -169,6 +169,7 @@ function test_assistant_answer_census_every_piece_has_a_row()
 		'stopped' => 'why a job did not go on by itself, above its "Go on"',
 		'on'     => 'whether the job goes on by itself, no thing drawn',
 		'canvas' => 'operations run on the open canvas by the answer itself',
+		'fill'   => 'values written into the open form by the answer itself, saved by the person',
 		'asked'  => 'the line the answer replies to',
 	);
 	$rows = array('pictures' => 'picture', 'videos' => 'video', 'documents' => 'document', 'designs' => 'design', 'links' => 'links', 'feedback' => 'feedback');
