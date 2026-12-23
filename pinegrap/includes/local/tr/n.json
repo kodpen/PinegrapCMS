@@ -2959,6 +2959,7 @@
     "No text has been scanned yet. Press \"{var:1}\": the pages are read and their texts are listed here.": "Henüz hiçbir metin taranmadı. \"{var:1}\" düğmesine basın: sayfalar okunur ve metinleri burada listelenir.",
     "No text matches the filter.": "Filtreye uyan metin yok.",
     "No text message is sent from a demonstration site.": "Tanıtım sitesinden kısa mesaj gönderilmez.",
+    "No text of this drawing can be a layer.": "Bu çizimdeki hiçbir yazı katman olamıyor.",
     "No text or number column.": "Metin ya da sayı sütunu yok.",
     "No text was found": "Metin bulunamadı",
     "No text written": "Metin yazılmadı",
