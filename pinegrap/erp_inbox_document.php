@@ -62,6 +62,10 @@ if ($_POST) {
                 $liveform_draft->add_notice(lang('A supplier account was opened from the details on the e-invoice.'));
             }
 
+            foreach ($result['account_warnings'] as $account_warning) {
+                $liveform_draft->add_warning(h($account_warning));
+            }
+
             go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice_draft.php?id=' . (int) $result['invoice_id']);
         }
 
@@ -340,7 +344,7 @@ if ($state === 'new') {
         $output_actions .= $form('link', '<button type="submit" class="btn my-1 btn-solid theme-primary"><i class="bi bi-link-45deg me-3" aria-hidden="true"></i>' . lang('Mark as taken in') . '</button>',
             '<input type="hidden" name="invoice_id" value="' . (int) $proposal['existing']['id'] . '" />');
     } elseif (!empty($proposal['success']) && empty($proposal['refusals'])) {
-        $output_actions .= $form('import', '<button type="submit" class="btn my-1 btn-solid theme-primary"><i class="bi bi-box-arrow-in-down me-3" aria-hidden="true"></i>'
+        $output_actions .= $form('import', '<button type="submit" class="btn my-1 text-wrap btn-solid theme-primary"><i class="bi bi-box-arrow-in-down me-3" aria-hidden="true"></i>'
             . (($proposal['account'] === null) ? lang('Open the supplier and draft the purchase invoice') : lang('Draft the purchase invoice')) . '</button>');
     }
 } elseif ($state === 'ignored') {
