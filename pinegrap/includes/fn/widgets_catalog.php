@@ -4461,7 +4461,8 @@ function _civ_variant_attr_order($vattrs, $attribute_sort, $option_sort)
  *
  * The attribute's label names its control: `for` the list, aria-labelledby
  * on the radio group of the other styles. Later copies of a template placed
- * more than once end these ids in _2, _3 and so on.
+ * more than once end their ids and radio names in _2, _3 and so on, so each
+ * copy is a radio group of its own; the variant script keeps them alike.
  *
  * @param string $html       The rendered HTML containing markers.
  * @param array  $vattrs     [attr_id => ['label'=>..., 'options'=>[oid=>label, …]]]
@@ -4501,10 +4502,12 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
                 $sel_oid  = isset($defaults[$aid]) ? (int)$defaults[$aid] : 0;
                 $label    = isset($adef['label']) ? (string)$adef['label'] : '';
                 $options  = isset($adef['options']) && is_array($adef['options']) ? $adef['options'] : array();
-                $name_attr = 'pg_civ_attr_' . $aid_int;
-                $copy_end  = ($copy > 1) ? '_' . $copy : '';
-                $label_id  = $name_attr . '_label' . $copy_end;
-                $list_id   = $name_attr . $copy_end;
+                $id_base    = 'pg_civ_attr_' . $aid_int;
+                $copy_end   = ($copy > 1) ? '_' . $copy : '';
+                $label_id   = $id_base . '_label' . $copy_end;
+                // Not pg_civ_attr_4_2: the first copy's radio of option 2.
+                $list_id    = $id_base . ($copy > 1 ? '_list' . $copy_end : '');
+                $radio_name = $id_base . $copy_end;
 
                 $out .= '<div class="pg-civ-variant-attr-wrap ' . h($rootCls) . '" data-pg-civ-attr-wrap="' . $aid_int . '">';
                 $out .= '<label class="' . h($lblCls) . '" '
@@ -4526,11 +4529,11 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
                         $out .= '</select>';
                         // Visible radios.
                         foreach ($options as $oid => $olbl) {
-                            $rid = $name_attr . '_' . (int)$oid;
+                            $rid = $id_base . '_' . (int)$oid . $copy_end;
                             $chk = ((int)$oid === $sel_oid) ? ' checked' : '';
                             $out .= '<div class="form-check ' . h($itmCls) . '">'
                                   . '<input class="form-check-input pg-civ-variant-attr-radio" type="radio"'
-                                  . ' name="' . h($name_attr) . '"'
+                                  . ' name="' . h($radio_name) . '"'
                                   . ' id="' . h($rid) . '"'
                                   . ' value="' . (int)$oid . '"'
                                   . ' data-pg-civ-attr-mirror="' . $aid_int . '"'
@@ -4554,11 +4557,11 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
                         $out .= '</select>';
                         $out .= '<div class="' . $grp_cls . ' ' . h($ctlCls) . '" role="radiogroup" aria-labelledby="' . $label_id . '" data-pg-civ-attr-control="' . $aid_int . '">';
                         foreach ($options as $oid => $olbl) {
-                            $rid    = $name_attr . '_' . (int)$oid;
+                            $rid    = $id_base . '_' . (int)$oid . $copy_end;
                             $chk    = ((int)$oid === $sel_oid) ? ' checked' : '';
                             $active = ((int)$oid === $sel_oid) ? ' active' : '';
                             $out .= '<input type="radio" class="btn-check pg-civ-variant-attr-radio"'
-                                  . ' name="' . h($name_attr) . '"'
+                                  . ' name="' . h($radio_name) . '"'
                                   . ' id="' . h($rid) . '"'
                                   . ' value="' . (int)$oid . '"'
                                   . ' data-pg-civ-attr-mirror="' . $aid_int . '"'
@@ -7505,7 +7508,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_v_base = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
                      . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software')
                      . '/assets/js/';
-        $_civ_v_v   = '14';  // bump on pg_civ_variants.js source changes
+        $_civ_v_v   = '15';  // bump on pg_civ_variants.js source changes
         $_civ_variant_script = pg_civ_variants_script($variant_data)
             . '<script src="' . h($_civ_v_base) . 'pg_civ_variants.js?v=' . $_civ_v_v . '" defer></script>';
     }

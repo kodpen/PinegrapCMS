@@ -77,6 +77,36 @@ function test_product_option_names_radios_are_a_named_group()
 	}
 }
 
+// The attributes placed twice, in any two styles: no id is used twice, each
+// copy's radios are a group of their own with their choice checked, and the
+// first copy has the ids it has when it stands alone.
+function test_product_option_names_copies_are_apart()
+{
+	$styles = array('select', 'radio', 'button_group', 'button_list');
+	// Option ids 2 and 3 are also the numbers of the later copies.
+	$attrs = array(4 => array('label' => 'Color', 'options' => array(2 => 'Oak', 3 => 'Walnut')));
+
+	foreach ($styles as $first) {
+		foreach ($styles as $later) {
+			$markers = array();
+			foreach (array($first, $later, $later) as $style) {
+				$markers[] = '<!--pg-variant-attr:' . base64_encode(json_encode(array('renderStyle' => $style))) . '-->';
+			}
+			$html = _civ_expand_variant_attr_markers(implode('', $markers), $attrs, array(4 => 3));
+			$alone = _civ_expand_variant_attr_markers($markers[0], $attrs, array(4 => 3));
+			pg_assert_same(0, strpos($html, $alone), $first . ': the first copy is as it stands alone');
+
+			preg_match_all('/ id="([^"]+)"/', $html, $ids);
+			pg_assert_same(array(), array_diff_assoc($ids[1], array_unique($ids[1])), $first . ' and ' . $later . ': no id twice');
+			preg_match_all('/<label [^>]*for="([^"]+)"/', $html, $for);
+			pg_assert_same(array(), array_diff($for[1], $ids[1]), 'every label names a control');
+			preg_match_all('/ type="radio"[^>]* name="([^"]+)"[^>]* checked/', $html, $checked);
+			$groups = ($first === 'select' ? 0 : 1) + ($later === 'select' ? 0 : 2);
+			pg_assert_same($groups, count(array_unique($checked[1])), 'one radio checked in each group');
+		}
+	}
+}
+
 // The select a recipient_select binding becomes, for a node's attributes.
 function product_option_names_test_recipient($attrs)
 {

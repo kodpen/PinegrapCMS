@@ -87,7 +87,9 @@ function civ_variants_text_test_variant($id, $option)
 // other, '72' by default) and 'placed' (true: the select stands in the block
 // of a Variant Attribute node, with no picker around it) and 'buttons' (true:
 // buttons for the options 71 and 72 stand beside the select, 71 lit as the
-// server draws it, and the picks are made on them). Prints what each element was given after the
+// server draws it, and the picks are made on them) and 'twice' (true: the
+// attribute is drawn a second time, as buttons, and every second pick is made
+// there). Prints what each element was given after the
 // load (the refresh of the variant shown), after each pick and after its
 // refresh; a rich element also its markup; what the status region says and
 // the notice, with the class of the element holding it; which buttons are
@@ -266,6 +268,18 @@ if (BUTTONS) ['71', '72'].forEach(function (oid) {
 	r.label = wrap.appendChild(new El('label', { 'class': 'btn' + (r.checked ? ' active' : ''), 'for': r.id }));
 	radios[oid] = r;
 });
+// The attribute drawn a second time, as buttons with their hidden list.
+var second = null;
+if (TWICE) {
+	var wrap2 = form.appendChild(new El('div', { 'class': 'pg-civ-variant-attr-wrap', 'data-pg-civ-attr-wrap': '7' }));
+	second = { select: wrap2.appendChild(new El('select', { 'class': 'pg-civ-variant-attr d-none', 'data-pg-civ-attr': '7' })), radios: {} };
+	['71', '72'].forEach(function (oid) {
+		var r = wrap2.appendChild(new El('input', { type: 'radio', 'class': 'btn-check pg-civ-variant-attr-radio', id: 'o_' + oid + '_2', 'data-pg-civ-attr-mirror': '7' }));
+		r.id = 'o_' + oid + '_2'; r.value = oid; r.checked = oid === '71';
+		r.label = wrap2.appendChild(new El('label', { 'class': 'btn' + (r.checked ? ' active' : ''), 'for': r.id }));
+		second.radios[oid] = r;
+	});
+}
 var button = form.appendChild(new El('button', { type: 'submit' }));
 button.form = form;
 var bound = {};
@@ -318,6 +332,11 @@ function look() {
 	var status = form.querySelectorAll('[role="status"]');
 	seen.regions = status.length;
 	seen.lit = Object.keys(radios).filter(function (oid) { return radios[oid].label.classList.contains('active'); });
+	// What each copy of the attribute shows: its list, checked and lit options.
+	seen.copies = [{ select: select, radios: radios }].concat(second || []).map(function (c) {
+		var oids = Object.keys(c.radios);
+		return [c.select.value, oids.filter(function (o) { return c.radios[o].checked; }).join(), oids.filter(function (o) { return c.radios[o].label.classList.contains('active'); }).join()];
+	});
 	seen.said = status.length ? status[0].textContent : null;
 	var notice = form.querySelector('.pg-civ-picker-notice');
 	seen.notice = notice ? [notice.parentNode.className, notice.getAttribute('role'), notice.textContent] : null;
@@ -331,7 +350,10 @@ function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
 	out.load = look();
 	out.steps = [];
 	for (var i = 0; i < PICKS.length; i++) {
-		if (BUTTONS) {
+		if (second && i % 2) {
+			second.radios[PICKS[i]].checked = true;
+			second.radios[PICKS[i]].dispatchEvent(new FakeEvent('change'));
+		} else if (BUTTONS) {
 			Object.keys(radios).forEach(function (oid) { radios[oid].checked = oid === String(PICKS[i]); });
 			radios[PICKS[i]].dispatchEvent(new FakeEvent('change'));
 		} else {
@@ -356,6 +378,7 @@ JS;
 		'BINDINGS' => json_encode(civ_variants_text_test_bindings()),
 		'RICH'     => json_encode(isset($options['rich']) ? $options['rich'] : array(), JSON_UNESCAPED_UNICODE),
 		'BUTTONS'  => !empty($options['buttons']) ? 'true' : 'false',
+		'TWICE'    => !empty($options['twice']) ? 'true' : 'false',
 		'PLACED'   => !empty($options['placed']) ? 'true' : 'false',
 		'PICKS'    => json_encode(isset($options['picks']) ? $options['picks'] : array('72')),
 		'REPLIES'  => json_encode($replies, JSON_UNESCAPED_UNICODE),
@@ -641,6 +664,32 @@ function test_civ_variants_lights_only_the_button_picked()
 	pg_assert_same(array(1, 2, 1), $r['asked'], 'the picks reached the hidden list');
 }
 
+// An attribute the design draws twice shows the same choice in both places,
+// wherever it is made, and one pick asks for one refresh.
+function test_civ_variants_copies_show_the_same_choice()
+{
+	foreach (array(false, true) as $buttons) {
+		$r = civ_variants_text_test_run(array(), array('placed' => true, 'twice' => true, 'buttons' => $buttons, 'picks' => array('72', '71', '72'),
+			'variants' => array(2 => array('out_of_stock' => '1'))));
+
+		if ($r === null) {
+			return;
+		}
+
+		pg_assert_false(isset($r['error']), 'the script runs: ' . (isset($r['error']) ? $r['error'] : ''));
+
+		foreach (array('72', '71', '72') as $i => $oid) {
+			pg_assert_same(array(
+				array($oid, $buttons ? $oid : '', $buttons ? $oid : ''),
+				array($oid, $oid, $oid),
+			), $r['steps'][$i]['pick']['copies'], 'pick ' . ($i + 1) . ' is shown in both places');
+		}
+
+		pg_assert_same(array(1, 2, 1, 2), $r['asked'], 'one refresh for the load and for each pick');
+		pg_assert_same(true, $r['disabled'], 'the variant out of stock keeps Add to Cart off');
+	}
+}
+
 // The price the page and the payload show: the strike-through block while
 // an offer lowers it, as __price_formatted draws it, else the amount.
 function test_civ_variants_price_shown_is_the_page_price()
@@ -664,5 +713,5 @@ function test_civ_variants_text_script_version_moved()
 	$view = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
 
 	pg_assert_same(1, preg_match('/\$_civ_v_v\s*=\s*\'([0-9]+)\';/', $view, $stamp), 'version stamp');
-	pg_assert_true((int) $stamp[1] >= 14, 'stamp moved with the words said for a pick');
+	pg_assert_true((int) $stamp[1] >= 15, 'stamp moved with the choice shown in every copy');
 }
