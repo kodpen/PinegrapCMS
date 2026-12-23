@@ -29,6 +29,12 @@ function test_product_store_name_cart_and_order_lines()
 	pg_assert_same('Blue shirt', pg_sw_list_order_item_row($item)['__item_short_description']);
 }
 
+// The Order View widget's own line loop, whose rows are read in the renderer.
+function test_product_store_name_order_view_line()
+{
+	pg_assert_contains("=> pg_product_store_name(\$r['short_description'], \$r['product_name'])", pg_test_function_source('_render_system_widget_order_view'));
+}
+
 function test_product_store_name_related_and_bundle_rows()
 {
 	$related = pg_sw_list_product_related_rows(array(array('id' => 4, 'name' => 'TS-01', 'short_description' => '')));
