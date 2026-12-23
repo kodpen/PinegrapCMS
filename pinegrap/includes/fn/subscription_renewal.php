@@ -2168,6 +2168,8 @@ function pg_subscription_price_notice_latest($id)
 /**
  * The query the notice run reads: the running rows with a next charge, the
  * first order's line, the product's price and the latest notice's amount.
+ * A donation is left out: its amount is the one the giver chose, not the
+ * product's price.
  * Placeholders: the last id seen and how many rows; with $one, the id only.
  *
  * @param bool $one
@@ -2183,7 +2185,7 @@ function pg_subscription_price_notice_sql($one = false)
         FROM subscriptions AS s
         INNER JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
         INNER JOIN products AS p ON p.id = s.product_id
-        WHERE s.status IN ('active', 'past_due') AND (s.next_charge_at > 0) AND "
+        WHERE s.status IN ('active', 'past_due') AND (s.next_charge_at > 0) AND (p.selection_type <> 'donation') AND "
         . ($one ? '(s.id = ?)' : '(s.id > ?) ORDER BY s.id ASC LIMIT ?');
 }
 

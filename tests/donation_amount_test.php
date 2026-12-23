@@ -112,3 +112,12 @@ function test_old_cart_page_refuses_amounts()
 	pg_assert_contains('pg_donation_amount_refusal($typed_donation, $donation_amount', $src, 'quick add');
 	pg_assert_contains("pg_donation_amount_unreadable(\$_POST['donations'][\$order_item['id']])", $src, 'a row');
 }
+
+// A donation's amount is the giver's: a change of the product's price is no
+// price change of the monthly gift.
+function test_monthly_gift_keeps_its_amount()
+{
+	foreach (array(false, true) as $one) {
+		pg_assert_contains("(p.selection_type <> 'donation')", pg_subscription_price_notice_sql($one), 'the notice run leaves donations out');
+	}
+}
