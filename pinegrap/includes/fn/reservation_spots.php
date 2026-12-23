@@ -188,6 +188,104 @@ function pg_reservation_spots_short(array $takes)
 }
 
 /**
+ * The places a line gets of what its date has left: the smaller of the
+ * places left and the places asked. Pure.
+ *
+ * @param int $had   the places the date had before the line
+ * @param int $asked
+ * @return int
+ */
+function pg_reservation_spots_taken($had, $asked)
+{
+    return max(0, min((int) $had, (int) $asked));
+}
+
+/**
+ * The places a refund or a cancel of an order line opens. The units given
+ * back use up the places the line got first, so the places opened over all
+ * its refunds and its cancel are the places taken; a unit that got no place
+ * opens none. A cancel passes the units no refund took. Pure.
+ *
+ * @param mixed $taken  the line's places_taken: null for not recorded, which
+ *                      counts as every place asked
+ * @param int   $asked  the line's quantity
+ * @param int   $before units refunded before
+ * @param int   $units  units given back now
+ * @return int
+ */
+function pg_reservation_places_to_open($taken, $asked, $before, $units)
+{
+    $asked = max(0, (int) $asked);
+    $taken = (($taken === null) || ($taken === '')) ? $asked : max(0, min((int) $taken, $asked));
+    $before = max(0, (int) $before);
+
+    return min($before + max(0, (int) $units), $taken) - min($before, $taken);
+}
+
+/**
+ * An order's reservation lines, each quantity set to the places a cancel
+ * opens: what the line got less what its refunds opened
+ * (pg_reservation_places_to_open()). Pure.
+ *
+ * @param array $lines    rows with order_item_id, quantity and places_taken
+ * @param array $refunded order item id => units (pg_event_tickets_refunded_units())
+ * @return array
+ */
+function pg_reservation_lines_to_open(array $lines, array $refunded)
+{
+    foreach ($lines as $index => $line) {
+        $asked = max(0, (int) ($line['quantity'] ?? 0));
+        $before = (int) ($refunded[(int) ($line['order_item_id'] ?? 0)] ?? 0);
+        $lines[$index]['quantity'] = pg_reservation_places_to_open($line['places_taken'] ?? null, $asked, $before, $asked - $before);
+    }
+
+    return $lines;
+}
+
+/**
+ * The select column places_taken of order_items, NULL before its step.
+ *
+ * @return string
+ */
+function pg_order_places_taken_column()
+{
+    return pg_schema_has('order_items', 'places_taken') ? 'order_items.places_taken' : 'NULL AS places_taken';
+}
+
+/**
+ * Whether an order line already has the places it got recorded.
+ *
+ * @param int $order_item_id
+ * @return bool
+ */
+function pg_order_places_taken_recorded($order_item_id)
+{
+    if (((int) $order_item_id <= 0) || !pg_schema_has('order_items', 'places_taken')) {
+        return false;
+    }
+
+    return (int) db_value("SELECT COUNT(*) FROM order_items WHERE (id = '" . (int) $order_item_id . "') AND (places_taken IS NOT NULL)") > 0;
+}
+
+/**
+ * Keeps on an order line the places it has got so far, those its refunds
+ * gave back included, so that places_taken less what the refunds opened is
+ * always what the line holds (pg_reservation_places_to_open()).
+ *
+ * @param int $order_item_id
+ * @param int $taken 0 when it got none
+ * @return void
+ */
+function pg_order_places_taken_record($order_item_id, $taken)
+{
+    if (((int) $order_item_id <= 0) || !pg_schema_has('order_items', 'places_taken')) {
+        return;
+    }
+
+    db_q("UPDATE order_items SET places_taken = ? WHERE id = ?", array((string) max(0, (int) $taken), (string) (int) $order_item_id));
+}
+
+/**
  * A date's places recounted from its orders: the initial places less the
  * places of the date's lines in placed orders that are not cancelled. A
  * refunded return is not taken off, so the count leans to fewer places.
@@ -231,9 +329,15 @@ function pg_reservation_spots_recount($event_id, $date, $initial)
  * @param int|null $had    set to the places the date had before the write
  *                         (pg_reservation_spots_had()), null when the write
  *                         failed
+ * @param int    $order_item_id the order line that takes (take, retake): it
+ *                         keeps the places it got (places_taken). A take of
+ *                         a line that has them already takes none again; a
+ *                         retake writes them anew
+ * @param int    $refunded a retake: the line's units refunded before, whose
+ *                         places came back with the refund
  * @return bool whether the places moved; false also when a query failed
  */
-function pg_reservation_spots_write($event_id, $date, $mode, $quantity, $initial = 0, &$had = null)
+function pg_reservation_spots_write($event_id, $date, $mode, $quantity, $initial = 0, &$had = null, $order_item_id = 0, $refunded = 0)
 {
     $had = null;
     $event_id = (int) $event_id;
@@ -248,6 +352,14 @@ function pg_reservation_spots_write($event_id, $date, $mode, $quantity, $initial
 
     if (!$locked) {
         log_activity(pg_log_lang(array('string' => 'The places of calendar event {var:1}, date {var:2}, were written without their lock, which another request held.', 'vars' => array($event_id, $date))));
+    }
+
+    if (($mode === 'take') && pg_order_places_taken_recorded($order_item_id)) {
+        if ($locked) {
+            db_value("SELECT RELEASE_LOCK('" . $lock . "')");
+        }
+
+        return false;
     }
 
     $rows = array();
@@ -268,12 +380,18 @@ function pg_reservation_spots_write($event_id, $date, $mode, $quantity, $initial
         }
     }
 
-    if ($locked) {
-        db_value("SELECT RELEASE_LOCK('" . $lock . "')");
-    }
-
     if ($ok) {
         $had = pg_reservation_spots_had($rows, $initial, $recount);
+
+        // A restore of a date with no row takes nothing from its count, so
+        // the line keeps the figure it had.
+        if (($mode === 'take') || (($mode === 'retake') && $plan['changed'])) {
+            pg_order_places_taken_record($order_item_id, pg_reservation_spots_taken($had, $quantity) + (($mode === 'retake') ? max(0, (int) $refunded) : 0));
+        }
+    }
+
+    if ($locked) {
+        db_value("SELECT RELEASE_LOCK('" . $lock . "')");
     }
 
     return $ok && $plan['changed'];

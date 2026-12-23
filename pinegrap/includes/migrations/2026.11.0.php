@@ -334,6 +334,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_user_number();            // 11.0.345
 	upgrade_2026_11_0_address_line_widths();    // 11.0.346
 	upgrade_2026_11_0_lost_product_groups();    // 11.0.347
+	upgrade_2026_11_0_places_taken();           // 11.0.348
 
 }
 
@@ -12022,5 +12023,21 @@ function upgrade_2026_11_0_lost_product_groups() {
 		'SYSTEM');
 
 	install_ran(lang(array('string' => 'Product groups whose parent group was gone or in the Recycle Bin are under the root group again: {var:1}. The Site Log names them.', 'vars' => array(count($names)))));
+
+}
+
+// 11.0.348 - The event places an order line got: order_items.places_taken. A
+// date can lose its last places while an order waits for its payment, so a
+// line may get fewer places than it asked, and a cancel or a refund gives
+// back only those. It is the places the line has got so far, those its refunds
+// gave back included: a restored order takes its places again and writes the
+// figure anew. NULL is "not recorded": a line from before this step, or
+// one that takes no place; such a line gives back every place it asked, as
+// before. 0 is a line that got none. No row is filled and no key is added.
+function upgrade_2026_11_0_places_taken() {
+
+	install_add_column('order_items', 'places_taken', "INT UNSIGNED NULL DEFAULT NULL");
+
+	install_note('Orders: each order line now records how many event places it got, so a cancel or a refund gives back only those; earlier orders are not changed.');
 
 }
