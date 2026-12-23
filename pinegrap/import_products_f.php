@@ -287,6 +287,79 @@ function pg_products_import_side_state($product_id)
     return serialize($state);
 }
 
+// Whether an update row puts a product back on sale: its enabled cell is yes
+// ($cell, '' when the row has none) and the product was off sale ($stored).
+function pg_products_import_enables($cell, $stored)
+{
+    return (trim((string) $cell) !== '') && !pg_products_import_disables($cell) && ((int) $stored === 0);
+}
+
+// Writes the submit form values of a row (the sfc_ and sfu_ columns, $fields
+// as pg_products_import_headings() lists them). Only a field whose cell holds a
+// value is written; a field without a column and an empty cell, one emptied
+// because the workbook cut it included, keep the stored value. The values of
+// another custom form go: order completion reads a product's values without
+// asking which form the field is on.
+function pg_products_import_submit_form_write($product_id, $fields, $row)
+{
+    if (!$fields) {
+        return;
+    }
+
+    $product_id = (int) $product_id;
+    $page_id = (int) db_value("SELECT submit_form_custom_form_page_id FROM products WHERE id = '" . $product_id . "'");
+
+    // Without a custom form there is no field to write to.
+    if (!$page_id) {
+        return;
+    }
+
+    db(
+        "DELETE FROM product_submit_form_fields
+        WHERE
+            (product_id = '" . $product_id . "')
+            AND (form_field_id NOT IN (SELECT id FROM form_fields WHERE page_id = '" . $page_id . "'))");
+
+    foreach ($fields as $field) {
+        $value = trim(pg_products_import_row_value($row, $field['column']));
+
+        if ($value === '') {
+            continue;
+        }
+
+        // A field of another form is not written.
+        $field_id = (int) db_value(
+            "SELECT id
+            FROM form_fields
+            WHERE
+                (name = '" . e($field['name']) . "')
+                AND (page_id = '" . $page_id . "')");
+
+        if (!$field_id) {
+            continue;
+        }
+
+        db(
+            "DELETE FROM product_submit_form_fields
+            WHERE
+                (product_id = '" . $product_id . "')
+                AND (action = '" . e($field['action']) . "')
+                AND (form_field_id = '" . $field_id . "')");
+
+        db(
+            "INSERT INTO product_submit_form_fields (
+                product_id,
+                action,
+                form_field_id,
+                value)
+            VALUES (
+                '" . $product_id . "',
+                '" . e($field['action']) . "',
+                '" . $field_id . "',
+                '" . e($value) . "')");
+    }
+}
+
 // The columns of a row whose cell is only what a spreadsheet left of the
 // product's stored number (pg_sheet_damaged_number()): a GTIN of 0012345678905
 // comes back as 12345678905 or 1,23457E+10. $positions are the number columns
