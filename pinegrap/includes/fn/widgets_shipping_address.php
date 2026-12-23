@@ -515,8 +515,8 @@ function _pg_sa_arrival_dates()
 // The address the form starts with: what the visitor typed before a refused
 // post, else the address book entry of the same name (a signed-in member,
 // not a ghost; pg_checkout_saved_address()), else the recipient's stored
-// address; the default country
-// when none. Also the arrival date chosen before, else the default one.
+// address, an empty name filled from the account's contact
+// (pg_checkout_account_name_read()); the default country when none. Also the arrival date chosen before, else the default one.
 function _pg_sa_start_values($lf, $recipient, $ship_to_id, $arrival_dates)
 {
     $values = array();
@@ -537,6 +537,9 @@ function _pg_sa_start_values($lf, $recipient, $ship_to_id, $arrival_dates)
             : pg_checkout_saved_address((int)$ship_to_id, (string)$recipient['ship_to_name'], (int)$viewer['id']);
     }
     if (!is_array($row)) $row = is_array($recipient) ? $recipient : array();
+    if ($viewer['signed_in'] && !$ghost && $recipient) {
+        $row = pg_checkout_account_name_read($row, (int)$ship_to_id, (string)$recipient['ship_to_name'], (int)$viewer['contact_id']);
+    }
     foreach (pg_sa_address_fields() as $f) $values[$f] = isset($row[$f]) ? (string)$row[$f] : '';
     // The district is kept on the recipient only: the address book has none.
     if ($values['district'] === '' && is_array($recipient) && isset($recipient['district'])) $values['district'] = (string)$recipient['district'];
