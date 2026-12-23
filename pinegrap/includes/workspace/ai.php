@@ -398,6 +398,13 @@ function ws_ai_http($method, $path, $payload = null, $timeout = 15)
 
     $answer = pg_curl_run($method, WS_AI_ENDPOINT . $path, $options);
 
+    // A model may think longer than the database keeps an idle connection:
+    // the first query after its answer would fail and end the request, the
+    // answer (or the reason there was none) lost with it.
+    if (($path === '/chat/completions') && function_exists('pg_db_guard_wait_back')) {
+        pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+    }
+
     $out['http'] = $answer['status'];
     $out['errno'] = $answer['errno'];
     $out['error'] = $answer['error'];

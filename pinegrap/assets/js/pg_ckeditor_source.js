@@ -438,6 +438,49 @@
         return '';
     }
 
+    // The colours Word (its themes of 2007, 2013 and 2024) and Google Docs give
+    // a heading by default: the program's choice, not the writer's. The same
+    // colour outside a heading was picked.
+    var programHeading = /^(?:365f91|4f81bd|243f60|2e74b5|1f4d78|2f5496|1f3763|0f4761|666666)$/;
+
+    function programHeadingColor(element, value) {
+        var parts = colorParts(value);
+        var hex = parts ? parts.map(function (part) { return ('0' + part.toString(16)).slice(-2); }).join('') : '';
+
+        if (!programHeading.test(hex)) return false;
+
+        for (var at = element; at; at = at.parent) {
+            if (/^h[1-6]$/.test(at.name || '')) return true;
+        }
+        return false;
+    }
+
+    // A plain black border keeps its line and loses its colour: a border
+    // without one draws in the text's colour, on a dark page too. The word
+    // currentcolor says the same, but not every mail program reads it, and
+    // campaign e-mails are written here as well.
+    function plainBorders(element) {
+        var attributes = element.attributes;
+
+        if (attributes.bordercolor && plainDark(attributes.bordercolor)) {
+            delete attributes.bordercolor;
+        }
+
+        if (!/border/i.test(attributes.style || '')) return;
+
+        attributes.style = attributes.style.replace(/(^|;)(\s*border(?:-(?:top|right|bottom|left))?(-color)?\s*:\s*)([^;]*)/gi, function (all, before, name, color, value) {
+            var words = value.match(/[a-z-]+\([^)]*\)|[^\s(]+/gi) || [];
+            var kept = words.filter(function (word) { return !plainDark(word); });
+
+            if (kept.length === words.length) return all;
+            // A border-color with another colour in it names its sides by
+            // their order; with none left it goes.
+            if (color) return kept.filter(function (word) { return !/^!/.test(word); }).length ? all : before;
+            return before + name + kept.join(' ');
+        });
+        restyle(element, 'border(?:-(?:top|right|bottom|left))?(?=\\s*:\\s*(?:;|$))');
+    }
+
     // Plain text takes the page's own colour: Word and Google Docs write
     // black on white on every line, unreadable on a dark page. On a
     // background the writer chose, the text colour stays, and a light one
@@ -456,7 +499,9 @@
 
         var color = styleValue(attributes.style, 'color') || ((element.name === 'font') ? attributes.color : '') || '';
 
-        if (color && !background && !above && (plainDark(color) || plainLight(color))) {
+        if (!background && !above) plainBorders(element);
+
+        if (color && !background && !above && (plainDark(color) || plainLight(color) || programHeadingColor(element, color))) {
             restyle(element, 'color');
             if (element.name === 'font') delete attributes.color;
         } else if (background && !color) {

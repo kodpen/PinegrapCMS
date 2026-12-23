@@ -153,15 +153,16 @@ $booking_today = date('Y-m-d');
 $booking_deposit_ready = function_exists('pg_booking_deposit_ready') && pg_booking_deposit_ready();
 $booking_deposit_on = defined('ECOMMERCE') && (ECOMMERCE == true);
 $booking_deposit_products = $booking_deposit_ready ? pg_booking_settings_deposit_products() : array();
+$booking_deposit_binned = $booking_deposit_ready ? pg_booking_settings_deposit_binned_ids() : array();
 
 // The deposit box and the product its order line names.
-$booking_deposit_fields = function ($name, $id, $service) use ($booking_separators, $booking_currency, $booking_deposit_products, $booking_deposit_on, $booking_joins) {
+$booking_deposit_fields = function ($name, $id, $service) use ($booking_separators, $booking_currency, $booking_deposit_products, $booking_deposit_binned, $booking_deposit_on, $booking_joins) {
 
     $product_id = (int) ($service['deposit_product_id'] ?? 0);
     $off = $booking_deposit_on ? '' : ' disabled="disabled"';
     $options = '<option value="0">' . h(lang('No product')) . '</option>';
 
-    foreach ($booking_deposit_products as $option_id => $option_name) {
+    foreach (pg_booking_settings_deposit_choices($booking_deposit_products, $booking_deposit_binned, $product_id) as $option_id => $option_name) {
         $options .= '<option value="' . (int) $option_id . '"' . (($option_id === $product_id) ? ' selected="selected"' : '') . '>' . h($option_name) . '</option>';
     }
 

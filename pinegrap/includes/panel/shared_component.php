@@ -588,23 +588,43 @@ function pg_panel_shared_component($request, $action)
         // ── LIST FEE PRODUCTS ───────────────────────────────────────────
         // The products a designed form's fee may name (Custom Form
         // Settings, Payment): id, name, title and price in minor units,
-        // the first 2000 by name. Written with the page's form settings by
-        // administrators and designers only, as the folder list below.
+        // the first 2000 by name. A product in the Recycle Bin is left out,
+        // but for one a form already names: it comes with deleted = true,
+        // and the picker keeps it to that form. Written with the page's form
+        // settings by administrators and designers only, as the folder list
+        // below.
         case 'list_fee_products':
             $sc_fp_rows = db_items(
                 "SELECT id, name, short_description, price
                      FROM products
+                     WHERE (id > 0)" . pg_catalog_bin_live_sql('products') . "
                      ORDER BY name ASC, id ASC
                      LIMIT 2000"
             );
+            $sc_fp_rows = is_array($sc_fp_rows) ? $sc_fp_rows : array();
+            $sc_fp_named = (pg_catalog_bin_ready() && pg_form_payment_ready())
+                ? pg_form_fee_named_product_ids(array_column((array)db_items(
+                    "SELECT payment FROM custom_form_pages WHERE payment <> ''"), 'payment'))
+                : array();
+            if ($sc_fp_named) {
+                foreach ((array)db_items(
+                    "SELECT id, name, short_description, price, recycled
+                         FROM products
+                         WHERE (recycled = '1') AND (id IN (" . implode(',', $sc_fp_named) . "))
+                         ORDER BY name ASC, id ASC"
+                ) as $sc_fp_row) {
+                    $sc_fp_rows[] = $sc_fp_row;
+                }
+            }
             respond(array('status' => 'success', 'products' => array_map(function ($row) {
                 return array(
                     'id'    => (int)$row['id'],
                     'name'  => (string)$row['name'],
                     'title' => (string)$row['short_description'],
                     'price' => (int)$row['price'],
+                    'deleted' => !empty($row['recycled']),
                 );
-            }, is_array($sc_fp_rows) ? $sc_fp_rows : array())));
+            }, $sc_fp_rows)));
             break;
 
         // ── LIST FOLDERS ────────────────────────────────────────────────

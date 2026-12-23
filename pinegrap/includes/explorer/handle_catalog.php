@@ -1084,6 +1084,27 @@ function pg_explorer_catalog_announce_restored($item_type, $rows)
     }
 }
 
+// Gives the products a restore took out of the bin their Tag Cloud keywords
+// back: saving a product group while they were in the bin rebuilt its cloud
+// without them. Only missing rows are written, and none for a product that
+// was off sale when it was deleted.
+function pg_explorer_catalog_restore_keywords($product_ids)
+{
+    $product_ids = pg_catalog_keep_ids($product_ids);
+
+    if (count($product_ids) == 0) {
+        return;
+    }
+
+    if (!function_exists('pg_pb_sync_tag_cloud_keywords')) {
+        require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
+    }
+
+    foreach ((array) db_items("SELECT id, keywords, enabled FROM products WHERE id IN (" . implode(',', $product_ids) . ")") as $product) {
+        pg_pb_sync_tag_cloud_keywords((int) $product['id'], $product['keywords'], ((int) $product['enabled'] === 1));
+    }
+}
+
 // ── Put one back ────────────────────────────────────────────────
 function pg_explorer_handle_catalog_restore($type, $request, $user)
 {
@@ -1199,6 +1220,8 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
 
                 db("DELETE FROM recycle_bin WHERE (item_type = 'product') AND (item_id IN (" . $sql_variant_ids . "))");
 
+                pg_explorer_catalog_restore_keywords($variant_ids);
+
                 pg_explorer_catalog_announce_restored('product', $restored_variants);
 
                 if (function_exists('pg_marketplace_product_changed')) {
@@ -1233,6 +1256,8 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
             pg_audit_record('restore', 'products', $item_id, $audit_before);
 
             db("DELETE FROM recycle_bin WHERE (item_type = 'product') AND (item_id = '" . e($item_id) . "')");
+
+            pg_explorer_catalog_restore_keywords($item_id);
 
             pg_explorer_catalog_announce_restored('product', db_items("SELECT id, name FROM products WHERE id = '" . e($item_id) . "'"));
 

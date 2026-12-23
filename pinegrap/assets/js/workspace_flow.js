@@ -4877,11 +4877,12 @@
 
     // The row under a box: a field chip's and a value dot's full width, the
     // gap between them, where the row starts and ends inside the box, and
-    // the ring's size; all 14 px high, half under the box's bottom edge. A
+    // the ring's size; all 14 px high, half under the box's bottom edge. A dot
+    // with less than `name` px beside its ring shows the ring alone. A
     // thread bends at most `deep` px further down to pass under a box, and
     // runs `upright` px straight down from its dot and straight up into its
     // chip, so it never crosses a name beside them.
-    var DATA_ROW = { field: 76, out: 84, gap: 4, left: 8, half: 7, ring: 14, deep: 160, upright: 12 };
+    var DATA_ROW = { field: 76, out: 84, gap: 4, left: 8, half: 7, ring: 14, name: 16, deep: 160, upright: 12 };
 
     // A loop's frame around its boxes: beside them, above (its label) and
     // below (their data rows).
@@ -5294,6 +5295,27 @@
         return threads;
     }
 
+    // The name beside a value dot's ring: with no room for a readable piece of
+    // it only while the dot is pointed at, when it opens to its full width; a
+    // lone letter would stand between two rings, half under the next one. An
+    // open value is drawn a little see-through: not then, or the rings its
+    // name lies over would show through it.
+    function dotName(dot, label, width) {
+        if (width >= DATA_ROW.ring + DATA_ROW.name) {
+            return;
+        }
+
+        label.style.display = 'none';
+        dot.addEventListener('mouseenter', function () {
+            label.style.display = '';
+            dot.style.opacity = '1';
+        });
+        dot.addEventListener('mouseleave', function () {
+            label.style.display = 'none';
+            dot.style.opacity = '';
+        });
+    }
+
     function toneClass(thread) {
         return 'wsf-tone-' + thread.type + '-' + thread.tone;
     }
@@ -5458,7 +5480,7 @@
                 var at = slot(id, 'out', token);
 
                 dot.appendChild(el('span', 'wsf-data-ring', (value.type === 'number') ? '#' : 'T'));
-                dot.appendChild(el('span', 'wsf-data-label', value.value));
+                dotName(dot, dot.appendChild(el('span', 'wsf-data-label', value.value)), at.width);
                 dot.style.left = at.left + 'px';
                 dot.style.setProperty('--wsf-w', at.width + 'px');
                 dot.title = value.value;

@@ -292,6 +292,7 @@
     "Calls to every supplier the week before": "Bir hafta önce her tedarikçiyle görüşme",
     "Calls to the object storage failed in the last hour. Files already there are not served until it answers again.": "Son bir saatte nesne depolamaya yapılan çağrılar başarısız oldu. Oradaki dosyalar, depolama yeniden yanıt verene kadar sunulamaz.",
     "Calls tried on the documentation screen": "Dokümantasyon ekranında denenen çağrılar",
+    "Calls without an answer: {var:1}": "Yanıtsız kalan çağrılar: {var:1}",
     "Calls {var:1} with the key of its connection.": "{var:1} hizmetini bağlantısındaki anahtarla çağırır.",
     "Calm Studio": "Sakin Stüdyo",
     "Calm and gentle": "Sakin ve nazik",
