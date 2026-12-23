@@ -104,3 +104,47 @@ JS;
 	$got = _test_video_gallery_node(str_replace('REDUCED', 'true', $script) . "\n" . $source . "\n" . $after);
 	pg_assert_same(null, $got['ride'], 'under reduced motion it never starts');
 }
+
+// The browser pauses and starts a muted video by itself (battery saver, a
+// tab in the background): the button says what the video does.
+function test_video_gallery_pause_button_follows_the_browser()
+{
+	$script = <<<'JS'
+function El(tag, attrs) {
+	var el = this;
+	el.tagName = tag; el.attrs = attrs; el.on = {}; el.paused = true;
+	el.getAttribute = function (n) { return el.attrs[n] === undefined ? null : el.attrs[n]; };
+	el.setAttribute = function (n, v) { el.attrs[n] = String(v); };
+	el.addEventListener = function (n, f) { el.on[n] = f; };
+	el.play = function () { el.paused = false; };
+	el.pause = function () { el.paused = true; };
+}
+var video = new El('VIDEO', { 'data-pg-fx': 'autoplay', id: 'film' });
+var btn = new El('BUTTON', { 'data-pg-video-toggle': '', 'aria-controls': 'film', 'aria-pressed': 'false' });
+var document = {
+	readyState: 'complete',
+	querySelectorAll: function (sel) { return sel === '[data-pg-fx]' ? [video] : [btn]; },
+	getElementById: function () { return video; },
+	documentElement: { contains: function () { return true; }, clientHeight: 800, scrollHeight: 800 },
+	addEventListener: function () {}
+};
+var window = {
+	innerHeight: 800, pageYOffset: 0, addEventListener: function () {},
+	requestAnimationFrame: function (f) { f(); },
+	matchMedia: function () { return { matches: false, addEventListener: function () {} }; }
+};
+JS;
+	$script .= "\n" . (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . "\n" . <<<'JS'
+var out = [btn.attrs['aria-pressed']];
+if (video.on.pause) video.on.pause();
+out.push(btn.attrs['aria-pressed']);
+if (video.on.play) video.on.play();
+out.push(btn.attrs['aria-pressed']);
+console.log(JSON.stringify(out));
+JS;
+	$got = _test_video_gallery_node($script);
+
+	if ($got !== null) {
+		pg_assert_same(array('false', 'true', 'false'), $got, 'playing, stopped by the browser, playing again');
+	}
+}
