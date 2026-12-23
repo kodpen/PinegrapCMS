@@ -4122,6 +4122,7 @@
     "The data is erased and the request closed": "Veriler silinir ve başvuru kapanır",
     "The data/temp or data/backups folder cannot be written.": "data/temp ya da data/backups klasörüne yazılamıyor.",
     "The database did not finish reading these records. Try again, or choose a shorter period.": "Veritabanı bu kayıtları okumayı bitiremedi. Yeniden deneyin ya da daha kısa bir dönem seçin.",
+    "The database did not finish reading these records. Try again.": "Veritabanı bu kayıtları okumayı bitiremedi. Yeniden deneyin.",
     "The database dump could not be written: {var:1}": "Veritabanı dökümü yazılamadı: {var:1}",
     "The database dump for the software backup failed: {var:1}": "Yazılım yedeği için veritabanı dökümü alınamadı: {var:1}",
     "The database dump is written. Clearing the old files, please wait...": "Veritabanı dökümü yazıldı. Eski dosyalar temizleniyor, lütfen bekleyin...",

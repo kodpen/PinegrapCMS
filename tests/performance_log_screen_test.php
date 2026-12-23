@@ -321,6 +321,7 @@ function performance_log_screen_test_notice($groups, $recent, $errno)
 	$slow_dir = $mem_dir = 'desc';
 
 	// A variable read before it is set fails the test instead of passing as null.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_notices.php');
 	set_error_handler(function ($level, $message) {
 		throw new Exception($message);
 	});
