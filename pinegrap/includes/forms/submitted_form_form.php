@@ -419,13 +419,14 @@ function pg_submitted_form_was_editor_script()
 }
 
 /**
- * The options of a single pick list whose stored answer is empty, with an
- * empty choice first when the list has none: the browser would otherwise
- * show, and post, the first option. Other lists come back as they are. Pure.
+ * The options of a single pick list whose stored answer is empty, or that may
+ * be left empty, with an empty choice first when the list has none: the
+ * browser would otherwise show, and post, the first option, and an answer
+ * once given could not be taken back. Other lists come back as they are. Pure.
  *
  * @param array $options  form_field_options rows
  * @param mixed $stored   the stored value
- * @param array $field    form_fields row: id, type, multiple
+ * @param array $field    form_fields row: id, type, multiple, required
  * @return array
  */
 function pg_submitted_form_empty_choice($options, $stored, $field)
@@ -434,7 +435,7 @@ function pg_submitted_form_empty_choice($options, $stored, $field)
         ($field['type'] !== 'pick list')
         || ((int) $field['multiple'] === 1)
         || is_array($stored)
-        || (trim((string) $stored) !== '')
+        || ((trim((string) $stored) !== '') && !empty($field['required']))
         || in_array('', array_map('strval', array_column($options, 'value')), true)
     ) {
         return $options;

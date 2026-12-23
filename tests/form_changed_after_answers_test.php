@@ -44,11 +44,14 @@ function test_field_added_later_is_unanswered()
 function test_unanswered_pick_list_offers_an_empty_choice()
 {
 	$options = array(array('id' => '9', 'label' => 'Web', 'value' => 'Web', 'default_selected' => '1'));
-	$field = array('id' => '3', 'type' => 'pick list', 'multiple' => '0');
+	$field = array('id' => '3', 'type' => 'pick list', 'multiple' => '0', 'required' => '0');
+	$required = array('required' => '1') + $field;
 
 	$blank = pg_submitted_form_empty_choice($options, '', $field);
 	pg_assert_same(array('', 'Web'), array_column($blank, 'value'), 'the empty choice comes first');
-	pg_assert_same($options, pg_submitted_form_empty_choice($options, 'Web', $field), 'an answered list is as it was');
+	pg_assert_same($blank, pg_submitted_form_empty_choice($options, 'Web', $field), 'an answer given can be taken back');
+	pg_assert_same($options, pg_submitted_form_empty_choice($options, 'Web', $required), 'not where one is required');
+	pg_assert_same($blank, pg_submitted_form_empty_choice($options, '', $required), 'a required one left empty is not answered by the browser');
 	pg_assert_same($blank, pg_submitted_form_empty_choice($blank, '', $field), 'a list that has one gets no second');
 	pg_assert_same($options, pg_submitted_form_empty_choice($options, '', array('multiple' => '1') + $field), 'a multiple list can be left empty');
 	pg_assert_same($options, pg_submitted_form_empty_choice($options, '', array('type' => 'radio button') + $field), 'a radio group too');
