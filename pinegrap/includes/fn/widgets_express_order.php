@@ -110,6 +110,22 @@ function pg_express_order_code_changed($posted, $stored)
 }
 
 /**
+ * Whether a gift card code was typed on the express order page or the order
+ * preview and sent with the purchase button. A card pays only once it is
+ * applied to the order, so such a submit takes the card first and the page
+ * comes back with the new total instead of charging the order without it.
+ * A page without the box, or a list posted for it, holds nothing back. Pure.
+ *
+ * @param mixed $posted   $_POST['gift_card_code'], null when not sent
+ * @param bool  $enabled  the store takes gift cards (ECOMMERCE_GIFT_CARD)
+ * @return bool
+ */
+function pg_checkout_gift_card_typed($posted, $enabled)
+{
+    return $enabled && is_string($posted) && (trim($posted) !== '');
+}
+
+/**
  * What follows a quantity the express order page wrote, as on the cart pages
  * (cart_action.php, shopping_cart.php): 'drop_units' when the line went
  * down (the File Upload answers and gift card recipients of the units above
@@ -3014,12 +3030,10 @@ function _eo_payment_method_label_html($method)
 // another, installment selector in a third).
 function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
 {
-    // The checkout's one list (pg_payment_checkout_methods()); the card
-    // only while a card brand is accepted.
-    $methods = pg_payment_checkout_methods(array('card_brands' => true));
-    if (pg_erp_open_account_option() !== null)                                                    $methods[] = 'On Account';
+    $recurring = pg_payment_order_recurring((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+    $methods = _eo_payment_methods_offered($recurring, pg_erp_open_account_option());
     if (empty($methods)) {
-        return _eo_payment_box_html('<div class="alert alert-warning mb-0">' . h(lang('No payment methods are configured. Please contact the site administrator.')) . '</div>');
+        return _eo_payment_box_html(_eo_no_payment_method_html($recurring));
     }
     $sel = $lf ? (string)$lf->get_field_value('payment_method') : '';
     if (!in_array($sel, $methods, true)) $sel = $methods[0];
@@ -3042,6 +3056,47 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
               . '</div>';
     }
     return _eo_payment_box_html($html . $hosted);
+}
+
+/**
+ * The payment methods the widget offers an order, as submit_order.php takes
+ * them: the checkout's one list (pg_payment_checkout_methods(), the card only
+ * while a card brand is accepted), then "Put it on my account" for a member
+ * whose ERP account has a credit limit. An order with a recurring line gets
+ * no redirect method and not the account: neither can be charged again.
+ *
+ * @param bool       $recurring   the order has a recurring line with a price
+ * @param array|null $on_account  pg_erp_open_account_option()
+ * @return array methods
+ */
+function _eo_payment_methods_offered($recurring, $on_account)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+
+    $methods = pg_payment_checkout_methods(array('card_brands' => true, 'recurring' => (bool) $recurring));
+
+    if (pg_checkout_on_account_choice($on_account, (bool) $recurring, null) !== null) {
+        $methods[] = 'On Account';
+    }
+
+    return $methods;
+}
+
+/**
+ * What stands in the place of the methods when the order is offered none: a
+ * recurring order can be left without one in a store that has methods for
+ * other orders.
+ *
+ * @param bool $recurring the order has a recurring line with a price
+ * @return string
+ */
+function _eo_no_payment_method_html($recurring)
+{
+    return '<div class="alert alert-warning mb-0">'
+         . h($recurring
+             ? lang('Sorry, this order may not be submitted, because there is not an available payment method. Please contact the administrator of this website.')
+             : lang('No payment methods are configured. Please contact the site administrator.'))
+         . '</div>';
 }
 
 /**
@@ -3757,21 +3812,11 @@ function _eo_render_installment_box($lf)
 
 function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '')
 {
-    // The checkout's one list (pg_payment_checkout_methods()): the card
-    // (only while a card brand is accepted), PayPal Express Checkout, Pay
-    // With Iyzico, the redirect drivers switched on, Offline Payment.
-    $methods = pg_payment_checkout_methods(array('card_brands' => true));
-
-    // Put it on my account (ERP, 10.60): only for a member whose account has a
-    // credit limit; submit_order.php weighs the order against it.
-    if (pg_erp_open_account_option() !== null) {
-        $methods[] = 'On Account';
-    }
+    $recurring = pg_payment_order_recurring((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+    $methods = _eo_payment_methods_offered($recurring, pg_erp_open_account_option());
 
     if (empty($methods)) {
-        return _eo_payment_box_html('<div class="alert alert-warning mb-0">'
-             . h(lang('No payment methods are configured. Please contact the site administrator.'))
-             . '</div>');
+        return _eo_payment_box_html(_eo_no_payment_method_html($recurring));
     }
 
     // Pre-selection: persisted from previous submit, else the first available.

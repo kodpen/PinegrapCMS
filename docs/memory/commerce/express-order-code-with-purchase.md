@@ -1,7 +1,7 @@
 ---
 name: express-order-code-with-purchase
 description: Express Order and order preview: an offer, affiliate or gift card code typed and sent with the purchase button is taken first and the page shown again (#18837, #18855); which pages have the boxes
-module: widgets_express_order, payments
+module: widgets_express_order
 ---
 
 ## What happens to a code typed and sent with "Complete Order"? (#18837)
@@ -15,7 +15,8 @@ module: widgets_express_order, payments
 - A gift card box that is not empty holds the purchase back (`pg_checkout_gift_card_typed()`, pure): the card is taken as Update takes it, the box is emptied, and the page says "Your gift card has been applied. Please review the new total and submit the order again."
 - A refused card gets only the words Update gives (not found, expired, no balance, already applied, only gift cards in the order). A code that was not found stays in the box and holds the next press back too, until it is corrected or taken out.
 - With gift cards switched off, without the box, on a list posted for it and on the way back from a payment service nothing is held back.
-- Order preview does the same: its purchase button with a typed code acts as its own "Apply" button.
+- Asked before the offer code, so a card and a code sent together are both taken.
+- Order preview does the same (`order_preview.php`): its purchase button with a typed code acts as its own "Apply" button, and the chosen payment method and the other fields stay as sent.
 - Before, the order was charged in full, the card kept its balance and nobody was told.
 
 ## Which other pages have the offer code box?
@@ -23,6 +24,6 @@ module: widgets_express_order, payments
 - Designer cart: the box is a form of its own (`submit_special_offer_code`), so "Checkout" does not send a code that was typed and not applied. Not changed here: the form is drawn in `includes/fn/widgets_cart.php`.
 - Order preview: no offer code box.
 
-Test: `tests/express_order_code_submit_test.php`.
+Tests: `tests/express_order_code_submit_test.php`, `tests/checkout_gift_card_submit_test.php`.
 
 Related: docs/memory/commerce/cart-offer-code-refused.md, docs/memory/commerce/express-order-method-and-quantities.md
