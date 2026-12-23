@@ -21,6 +21,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/translate/store.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/engines.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/jobs.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/translate/content.php');
 
 // Presses Save on a row of translations.js drawn with "Alt": the box holds
 // $typed, $during is typed before the answer $answer comes back. Answers what
@@ -245,4 +246,18 @@ function test_outside_translator_the_export_writes_the_mark()
 
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/jobs.php');
 	pg_assert_contains("pg_tr_csv_row_untouched(isset(\$columns['exported'])", $source, 'the import asks');
+}
+
+// ---------------------------------------------------------------------------
+// Records
+// ---------------------------------------------------------------------------
+
+function test_outside_translator_a_record_keeps_the_translated_earlier_wording()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/content.php');
+	$start = strpos($source, 'function pg_tr_store_owner_type(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_contains('pg_tr_translated_ids(', $body, 'which wordings were translated');
+	pg_assert_contains('pg_tr_use_previous_id(', $body, 'the rule of the pages');
 }
