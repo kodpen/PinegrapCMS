@@ -261,3 +261,16 @@ function test_order_payment_undo_screen_asks_before_it_writes()
 
 	pg_assert_true(($refusal !== false) && ($write !== false) && ($refusal < $write));
 }
+
+// Two people pressing it together: the one whose write changed nothing reads
+// why, from the order as it is now, instead of a page that says nothing.
+function test_order_payment_undo_screen_answers_the_second_press()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	$handler = substr($source, strpos($source, "get_field_value('submit_undo_paid') == 'undo'"));
+	$handler = substr($handler, 0, strpos($handler, 'go(URL_SCHEME'));
+	$write = strpos($handler, 'pg_order_unmark_paid($order_id');
+
+	pg_assert_true($write !== false);
+	pg_assert_same(1, preg_match('/\} else \{.*db_item\("SELECT \* FROM orders.*pg_order_payment_undo_refusal\(.*mark_error\(/s', substr($handler, $write)), 'an unchanged order is answered');
+}

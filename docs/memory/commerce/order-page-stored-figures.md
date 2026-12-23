@@ -10,7 +10,10 @@ description: Order view (My Account) and receipt page/e-mail show a placed order
 ## Where do the discount, tax and total come from?
 - `pg_order_page_figures($order, $_SESSION['ecommerce'])` (includes/fn/ecommerce.php, pure, `tests/order_page_figures_test.php`). A placed order (any status but `incomplete`) gives `orders.discount`, `orders.tax` and `orders.total`, the figures `submit_order()` charged and wrote.
 - The pages still list the lines, the subtotal, the shipping of each recipient, the gift cards, the surcharge and the installment charge from their own rows; only the discount, the tax and the total line are the order's.
-- The tax row shows when tax is on or the order was charged tax, so a store that switched tax off later still shows what the total holds. The order view's Recurring Charges follow the same rule for each payment period (`pg_order_view_period_tax_shown()`); the receipt page and e-mail still drop that row with Tax off.
+- The tax row shows when tax is on or the order was charged tax, so a store that switched tax off later still shows what the total holds. The Recurring Charges follow the same rule for each payment period on every page (`pg_order_view_period_tax_shown()`).
+- The recipients and their shipping cost show when Shipping is on or the placed order was charged shipping (`orders.shipping` above 0, `pg_order_view_shipping_shown()`). Before PR #18401 they were left out once Shipping was off, and the rows no longer added up to the total. In the custom layouts the Shipping row follows the cost, so it stays when the product is later not shippable or deleted.
+- An order placed with free shipping still loses its recipient block with Shipping off: no figure is missing. The "Tax-Exempt" line still follows Allow tax-exempt (`pg_vat_customer_billing()`): a label, not an amount.
+- Gift cards, surcharge and installments ask no setting; the currency is the order's (`order-currency-screens.md`).
 
 ## What does an order that is not placed show?
 - The visitor's cart (the session's `order_id`) shows the session's `order_discount`, which `apply_offers_to_cart()` worked out for it, and its tax and total are worked out from the lines (`pg_order_items_charged_tax()`) as before.

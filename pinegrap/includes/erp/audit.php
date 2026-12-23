@@ -864,8 +864,9 @@ function erp_audit_erase_line_values($line, $sentence, array $shapes)
 /**
  * A log line with the addresses something was e-mailed to replaced. Where
  * the line names one of the given titles or documents, every address goes,
- * as in the record of a document's own e-mails; in any other line only the
- * person's own. An address another living record has stays in both. Pure.
+ * one another living record has too, as in the record of a document's own
+ * e-mails; in any other line only the person's own, and an address another
+ * living record has stays. Pure.
  *
  * @param string   $line
  * @param array    $names      type => the titles or numbers of that type
@@ -900,7 +901,7 @@ function erp_audit_erase_mail_sentence($line, array $names, $token, array $sente
         foreach (explode(', ', $addresses) as $one) {
             $email = mb_strtolower(trim($one), 'UTF-8');
 
-            if (in_array($email, $shared, true)) {
+            if (!$own && in_array($email, $shared, true)) {
                 $left = true;
             } elseif ((strpos($one, '@') !== false) && ($own || in_array($email, $emails, true))) {
                 $one = (string) call_user_func($token, $one);
@@ -994,9 +995,10 @@ function erp_audit_erase_account_sentence($line, array $titles, $name, array $se
  * same title, or another account's document the same number, a line that
  * could be its own is left.
  *
- * The person's own addresses leave every line that says something was
- * e-mailed, whatever title or number it names, unless another living record
- * has the address too.
+ * Every address leaves the accounts' own letters and documents. The person's
+ * own addresses leave every other line that says something was e-mailed,
+ * whatever title or number it names, unless another living record has the
+ * address too.
  *
  * @param int[]    $account_ids  none for a person without an account
  * @param array    $fields  see erp_audit_erase_event_row()

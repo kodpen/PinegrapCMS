@@ -10,6 +10,7 @@ module: cart_product_changes
 
 ## What else does pricing the cart bring up to date?
 - A line without a recipient whose product ships now gets one ("myself"), its shipping to be chosen again (`pg_cart_line_give_recipient()`). Before, the order was placed with no address and no shipping.
+- A line whose product no longer ships leaves its recipient: `cart-line-no-longer-ships.md`.
 - `order_items.product_name` takes the product's current item code; it kept the code of the day it was added.
 
 ## What happens when the submit changes the cart?
@@ -27,8 +28,5 @@ module: cart_product_changes
 ## What read clean?
 - A price changed after the cart was last drawn: the order is charged what the page showed; a higher total is refused with "the total has changed". Tax is worked out at each submit. An ended offer: `offer-use-at-submit.md`.
 - Reorder, cart quotes and the reorder link leave out what cannot be sold and say so. Bundles are checked against one stock pool, holds are placed per product.
-
-## What was left?
-- A product that no longer ships keeps its recipient and its shipping cost (#18223).
 
 Tests: `tests/cart_product_changes_test.php`, `tests/cart_action_checkout_checks_test.php`.

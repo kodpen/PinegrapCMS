@@ -15,7 +15,7 @@ module: privacy
 - An address changed before the erasure that none of these holds cannot be found; the erase screen says so.
 
 ## When does it stay?
-- When a current account, contact or user that is not the person's has the same address (`_pg_privacy_erase_shared_emails()`), on the person's own documents too. A company account that has the person's address counts.
+- When a current account, contact or user that is not the person's has the same address (`_pg_privacy_erase_shared_emails()`), and the line is not the person's own: another title or number, or one another account has too. A company account that has the person's address counts. On the person's own letters and documents a shared address goes with the rest, as in `erp_document_mails`.
 - The erase screen gives the number of such lines (`erp_audit_left` of `pg_privacy_erase()`), the same in the dry run.
 
 ## Where is it read?

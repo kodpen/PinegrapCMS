@@ -52,6 +52,26 @@ function pg_import_cell_date($text)
 }
 
 /**
+ * The line an import prints before it saves, when it reads dates: the site's
+ * order of day and month, and which day 05/04/2026 is in it, the month in
+ * words. The example is read by pg_import_cell_date() itself, so the line
+ * says what the cells get. Pure but for DATE_FORMAT and lang().
+ *
+ * @return string plain text
+ */
+function pg_import_cell_date_order_text()
+{
+    $written = '05/04/2026';
+    $read = pg_import_cell_date($written);
+    $day = strtotime($read['date'] . ' 12:00:00');
+
+    return lang(array(
+        'string' => (date('n', $day) === '4') ? 'Dates are read day first: {var:1} is {var:2}.' : 'Dates are read month first: {var:1} is {var:2}.',
+        'vars'   => array($written, pg_date_day_month($day, true)),
+    ));
+}
+
+/**
  * A time of day as written in a file, as HH:MM: 17:05, 17:05:30, 5:05 PM,
  * and a 12-hour time with the zone the panel's exports write after it
  * (pg_csv_export_time()). A workbook's cell holding a time alone comes from

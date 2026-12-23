@@ -35,7 +35,7 @@ if (pg_list_edit_requested()) {
         return ($user['role'] < 3) || !empty($user['manage_ecommerce']);
     });
 
-    $saved = pg_pb_quick_update($edit['id'], $edit['field'], $edit['value'], $edit['user'], $edit['was']);
+    $saved = pg_pb_quick_update($edit['id'], $edit['field'], $edit['value'], $edit['user'], $edit['was'], $_GET['filter'] ?? null);
 
     pg_list_edit_reply($saved, $saved['ok'] ? 200 : 422);
 }

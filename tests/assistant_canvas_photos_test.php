@@ -216,7 +216,7 @@ function test_assistant_canvas_photos_search()
 	pg_assert_same('', ws_canvas_ai_photo_search_args(array('source' => 'unsplash'))['error'], 'Unsplash lists its popular photos without words');
 	pg_assert_contains('source is', ws_canvas_ai_photo_search_args(array('source' => 'flickr', 'q' => 'a'))['error']);
 	pg_assert_contains('page is 1 to 50', ws_canvas_ai_photo_search_args(array('q' => 'a', 'page' => 51))['error']);
-	pg_assert_same(array('error' => 'q is the words to search Openverse for.', 'code' => 'invalid'), ws_canvas_ai_photo_search(array('q' => '')));
+	pg_assert_same(array('error' => 'q is the words to search the free photos for.', 'code' => 'invalid'), ws_canvas_ai_photo_search(array('q' => '')));
 
 	// A phrase that finds nothing is searched by fewer of its words, until
 	// one finds a photo or a search fails.
@@ -249,6 +249,13 @@ function test_assistant_canvas_photos_search()
 	pg_assert_same('find_photos', $tool[0]);
 	pg_assert_contains('type photo, source and id', $tool[1]);
 	pg_assert_contains('At most 6 photos', $tool[1]);
+	pg_assert_contains('openverse (free photos of ' . pg_photo_route_source_names(), $tool[1], 'the sources are named, not Openverse alone');
+
+	// "Cannot be searched for now" is told apart from "none was found".
+	foreach (array('busy', 'down') as $error) {
+		pg_assert_contains('cannot be searched for now', ws_canvas_ai_photo_search_refusal($error));
+		pg_assert_contains('not that none was found', ws_canvas_ai_photo_search_refusal($error));
+	}
 
 	// Claude: its own route, named in its brief, its routine and the schema.
 	$routes = array();
@@ -258,6 +265,7 @@ function test_assistant_canvas_photos_search()
 	}
 
 	$photos = $routes['workspace.claude.requests.canvas_photos'];
+	pg_assert_contains('Pixabay', $photos['description'], 'the sources are named, not Openverse alone');
 	pg_assert_same('string', $photos['returns']['q'] ?? '', 'the words that found the photos');
 	pg_assert_same(array('GET', '/workspace/claude/requests/{id}/canvas-photos', 'workspace:read', false), array($photos['method'], $photos['path'], $photos['scope'], $photos['mcp']));
 	pg_assert_true(in_array('workspace.claude.requests.canvas_photos', ws_api_claude_session_routes(), true), 'the asker\'s own session reaches it');

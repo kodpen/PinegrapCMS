@@ -1,7 +1,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Signature capture for signature form fields.
+ * Signature capture for signature form fields: drawn on the pad, or a name
+ * typed in its place where the field offers it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -16,6 +17,10 @@
     // reports far more points than the shape needs, and every one of them is
     // stored and sent.
     var MIN_DISTANCE = 1.2;
+
+    // What stands before a typed name in the posted value; the server draws
+    // the picture from the name (PG_SIGNATURE_TYPED_PREFIX).
+    var TYPED_PREFIX = 'typed:';
 
     // Strings come from the page: this file is static and cannot call lang().
     function text(pad, key, fallback) {
@@ -36,6 +41,9 @@
         var strokeInput = pad.querySelector('[data-pg-signature-strokes]');
         var clearButton = pad.querySelector('[data-pg-signature-clear]');
         var status = pad.querySelector('[data-pg-signature-status]');
+        var typedBox = pad.querySelector('[data-pg-signature-typed]');
+        var nameInput = pad.querySelector('[data-pg-signature-name]');
+        var modeButton = pad.querySelector('[data-pg-signature-mode]');
 
         if (!canvas || !valueInput || !strokeInput) {
             return;
@@ -46,6 +54,10 @@
         var current = null;
         var started = 0;
         var ratio = 1;
+
+        // A pad without the typing controls (a quote's) is only ever drawn on.
+        var canType = !!(typedBox && nameInput && modeButton);
+        var typing = canType && (valueInput.value.indexOf(TYPED_PREFIX) === 0);
 
         // The canvas is sized in device pixels and scaled back with CSS, so the
         // line is not a stack of blurred squares on a phone. Redrawing on resize
@@ -242,7 +254,32 @@
             return out.toDataURL('image/png');
         }
 
+        // The name as the server cleans it, near enough to know whether there is
+        // one: composed letters, single spaces, none at the ends.
+        function typedName() {
+            var name = nameInput.value;
+
+            if (name.normalize) {
+                name = name.normalize('NFC');
+            }
+
+            return name.replace(/\s+/g, ' ').replace(/^ | $/g, '');
+        }
+
+        // Only the way in use is posted; the other keeps what it holds, so going
+        // back and forth loses nothing.
         function publish() {
+            if (typing) {
+                var name = typedName();
+
+                valueInput.value = (name === '') ? '' : TYPED_PREFIX + name;
+                strokeInput.value = '';
+
+                announce();
+
+                return;
+            }
+
             valueInput.value = trimmed();
             strokeInput.value = (strokes.length === 0) ? '' : JSON.stringify(strokes);
 
@@ -254,12 +291,44 @@
                 return;
             }
 
-            status.textContent = (strokes.length === 0)
-                ? text(pad, 'empty-text', '')
-                : text(pad, 'signed-text', '');
+            // A name the server refused is no signature until it is changed.
+            var refused = typing && pad.querySelector('[data-pg-signature-problem]');
+            var empty = typing ? (refused || typedName() === '') : (strokes.length === 0);
+            var words = empty ? text(pad, 'empty-text', '') : text(pad, 'signed-text', '');
+
+            // Written only when it changes: it is read out by a screen reader,
+            // which would otherwise repeat it at every letter typed.
+            if (status.textContent !== words) {
+                status.textContent = words;
+            }
+        }
+
+        function showMode() {
+            canvas.style.display = typing ? 'none' : 'block';
+            typedBox.style.display = typing ? 'block' : 'none';
+            modeButton.textContent = typing ? text(pad, 'draw-text', '') : text(pad, 'type-text', '');
+        }
+
+        // The refusal the server printed is about the name it was sent.
+        function forgetProblem() {
+            var problem = pad.querySelector('[data-pg-signature-problem]');
+
+            if (problem) {
+                problem.parentNode.removeChild(problem);
+                nameInput.removeAttribute('aria-invalid');
+            }
         }
 
         function clear() {
+            if (typing) {
+                nameInput.value = '';
+                forgetProblem();
+                publish();
+                nameInput.focus();
+
+                return;
+            }
+
             strokes = [];
             current = null;
             started = 0;
@@ -279,6 +348,32 @@
                 event.preventDefault();
                 clear();
             });
+        }
+
+        if (canType) {
+            modeButton.style.display = '';
+
+            modeButton.addEventListener('click', function (event) {
+                event.preventDefault();
+
+                typing = !typing;
+
+                showMode();
+                size();
+                publish();
+
+                if (typing) {
+                    nameInput.focus();
+                }
+            });
+
+            nameInput.addEventListener('input', function () {
+                forgetProblem();
+                publish();
+            });
+
+            // A browser that fills the box in on its own may only say so here.
+            nameInput.addEventListener('change', publish);
         }
 
         // The pad keeps its size from the layout, and the layout can change after

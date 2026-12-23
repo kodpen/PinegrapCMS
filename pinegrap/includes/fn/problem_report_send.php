@@ -232,6 +232,7 @@ function pg_problem_report_state_path()
  *             32 hex, '' until the first search; never one of the two above
  * photos_busy_until, photos_away_until  until when a photo search asks
  *             nothing (busy) or asks the photo source itself (away)
+ * photos_sources  the photo sources the last search's answer listed, by id
  *
  * @param mixed $state
  * @return array
@@ -255,6 +256,10 @@ function pg_problem_report_state_normalize($state)
     foreach (array('last_sent', 'last_try', 'last_status', 'next_try', 'hold_until', 'feedback_hold_until', 'photos_busy_until', 'photos_away_until') as $key) {
         $out[$key] = (isset($state[$key]) && is_numeric($state[$key])) ? max(0, (int) $state[$key]) : 0;
     }
+
+    $out['photos_sources'] = array_slice(array_values(array_filter((isset($state['photos_sources']) && is_array($state['photos_sources'])) ? $state['photos_sources'] : array(), function ($source) {
+        return is_string($source) && (preg_match('/\A[a-z0-9_-]{1,32}\z/', $source) === 1);
+    })), 0, 20);
 
     return $out;
 }

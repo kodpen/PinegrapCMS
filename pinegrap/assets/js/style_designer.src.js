@@ -55147,9 +55147,10 @@ const StyleDesigner = (function () {
             var aid = parseInt(a.id, 10) || 0;
             var sel = (picked && picked[a.id] != null) ? (parseInt(picked[a.id], 10) || 0) : 0;
             var name = 'pg_civ_attr_' + aid;
+            var group = ' role="radiogroup" aria-labelledby="' + name + '_label" data-pg-civ-attr-control="' + aid + '">';
             var options = a.options || [];
-            var mirror = function (cls) {
-                var s = '<select class="' + cls + '" data-pg-civ-attr="' + aid + '">'
+            var mirror = function (cls, id) {
+                var s = '<select class="' + cls + '"' + (id ? ' id="' + id + '"' : '') + ' data-pg-civ-attr="' + aid + '">'
                     + '<option value="">' + esc(_sdT('Select...')) + '</option>';
                 options.forEach(function (o) {
                     var oid = parseInt(o[0], 10) || 0;
@@ -55158,9 +55159,9 @@ const StyleDesigner = (function () {
                 return s + '</select>';
             };
             out += '<div class="pg-civ-variant-attr-wrap ' + esc(rootCls) + '" data-pg-civ-attr-wrap="' + aid + '">'
-                + '<label class="' + esc(lblCls) + '">' + esc(String(a.label)) + '</label>';
+                + '<label class="' + esc(lblCls) + '" ' + (style === 'select' ? 'for="' + name + '"' : 'id="' + name + '_label"') + '>' + esc(String(a.label)) + '</label>';
             if (style === 'radio') {
-                out += '<div class="' + esc(ctlCls) + '" data-pg-civ-attr-control="' + aid + '">' + mirror('pg-civ-variant-attr d-none');
+                out += '<div class="' + esc(ctlCls) + '"' + group + mirror('pg-civ-variant-attr d-none');
                 options.forEach(function (o) {
                     var oid = parseInt(o[0], 10) || 0, rid = name + '_' + oid;
                     out += '<div class="form-check ' + esc(itmCls) + '">'
@@ -55171,7 +55172,7 @@ const StyleDesigner = (function () {
                 out += '</div>';
             } else if (style === 'button_group' || style === 'button_list') {
                 out += mirror('pg-civ-variant-attr d-none')
-                    + '<div class="' + (style === 'button_list' ? 'btn-group-vertical w-100' : 'btn-group') + ' ' + esc(ctlCls) + '" role="group" data-pg-civ-attr-control="' + aid + '">';
+                    + '<div class="' + (style === 'button_list' ? 'btn-group-vertical w-100' : 'btn-group') + ' ' + esc(ctlCls) + '"' + group;
                 options.forEach(function (o) {
                     var oid = parseInt(o[0], 10) || 0, rid = name + '_' + oid;
                     out += '<input type="radio" class="btn-check pg-civ-variant-attr-radio" name="' + esc(name) + '" id="' + esc(rid) + '"'
@@ -55180,7 +55181,7 @@ const StyleDesigner = (function () {
                 });
                 out += '</div>';
             } else {
-                out += mirror('form-select pg-civ-variant-attr ' + esc(ctlCls));
+                out += mirror('form-select pg-civ-variant-attr ' + esc(ctlCls), name);
             }
             out += '</div>';
         });
@@ -72845,6 +72846,8 @@ const StyleDesigner = (function () {
             box.inert = false;
             box.innerHTML = '';
             _sdPageTypeLinks([]);
+            var name = document.getElementById('sd-page-type-name');
+            if (name) name.textContent = '—';
             var status = document.getElementById('sd-page-type-status');
             if (status) status.textContent = '';
             var save = document.getElementById('sd-page-type-save');
@@ -72874,11 +72877,12 @@ const StyleDesigner = (function () {
             .then(function (r) { return r.json(); })
             .then(function (data) {
                 if (_sdPageType.pageId !== p.page_id) return;
+                // Also for a type that has no settings to show.
+                var name = document.getElementById('sd-page-type-name');
+                if (name) name.textContent = (data && data.page_type_name) || '—';
                 if (!data || !data.ok) { failed(data && data.message); return; }
                 box.inert = false;
                 _sdPageType.pageType = String(data.page_type || '');
-                var name = document.getElementById('sd-page-type-name');
-                if (name) name.textContent = data.page_type_name || p.page_type;
                 // jQuery runs the scripts the fields carry with them.
                 if (window.jQuery) window.jQuery(box).html(data.html || '');
                 else box.innerHTML = data.html || '';
@@ -72942,7 +72946,7 @@ const StyleDesigner = (function () {
         box.inert = true;
         _sdPageType.busy = true;
         _sdButtonBusy(save, true);
-        if (status) status.textContent = '';
+        if (status) status.textContent = _sdT('Saving…');
         var done = function (ok, message) {
             _sdPageType.busy = false;
             _sdButtonBusy(save, false);
@@ -75490,7 +75494,7 @@ const StyleDesigner = (function () {
     /* @pg-site-output */
     function _swBindList(it) {
         return new Promise(function (resolve) {
-            var list = (it && it.node && tree) ? findNodeById(it.node, tree) : null;
+            var list = (it && it.node && tree) ? _sdAiBlockOf(it.node, tree) : null;
             var at = list ? _sdAnyParent(list) : null;
             var layout = list ? _swBoundListTree(list, it.item, it.bindings || {}) : null;
             var pageId = parseInt(it && it.collection, 10) || 0;
@@ -75498,7 +75502,7 @@ const StyleDesigner = (function () {
             var cfg = _swBoundListConfig(pageId, it.cfg || {});
             _swCreateRow(_swAutoName('form_list_view', null, { target: at.parent }), cfg, layout, function (newId, newName) {
                 // The list may have gone while the row was made.
-                var now = findNodeById(it.node, tree);
+                var now = _sdAiBlockOf(it.node, tree);
                 var where = now ? _sdAnyParent(now) : null;
                 if (!now || !where || !where.parent) { resolve(false); return; }
                 _swInsertRef(newId, newName, where.parent, { sibling: now });
@@ -75567,7 +75571,7 @@ const StyleDesigner = (function () {
                 var token = tokens && tokens[i];
                 if (!token) { missed++; return; }
                 (v.places || []).forEach(function (p) {
-                    var n = tree ? findNodeById(p.node, tree) : null;
+                    var n = tree ? _sdAiBlockOf(p.node, tree) : null;
                     var attr = (n && n.props && Array.isArray(n.props._attrs)) ? n.props._attrs.filter(function (a) { return a && a.name === 'style'; })[0] : null;
                     var next = attr ? _sdVarsMoveStyle(attr.value, p.prop, p.was, '--pg-var-' + token) : null;
                     if (next !== null) attr.value = next;
@@ -100916,6 +100920,7 @@ const StyleDesigner = (function () {
         var p = {
             key: sp.key || ('p' + sp.page_id),
             page_id: sp.page_id, page_name: sp.page_name || '', savedName: sp.page_name || '', page_folder: sp.page_folder || 0,
+            page_type: sp.page_type || 'standard',
             page_title: sp.page_title || '', page_meta_description: sp.page_meta_description || '',
             page_meta_tags: sp.page_meta_tags || '', page_custom_jsonld: sp.page_custom_jsonld || '',
             page_canonical_url: sp.page_canonical_url || '', page_noarchive: sp.page_noarchive ? 1 : 0,
@@ -101461,7 +101466,7 @@ const StyleDesigner = (function () {
                         if (res && res.message) sdToast(esc(res.message), 'warning', 8000);
                         return missed + 1;
                     }
-                    var node = findNodeById(it.node, page ? _pgTreeOf(page) : tree);
+                    var node = _sdAiBlockOf(it.node, page ? _pgTreeOf(page) : tree);
                     if (!node || !node.props) return missed + 1;
                     node.props.src = res.url;
                     if (res.alt) node.props.alt = res.alt;
@@ -103408,6 +103413,7 @@ const StyleDesigner = (function () {
     function _pgPageFromRow(sp) {
         var p = {
             key: sp.key, page_id: sp.page_id || 0, page_name: sp.page_name || '',
+            page_type: sp.page_type || 'standard',
             page_folder: sp.page_folder || 0, page_title: sp.page_title || '',
             page_meta_description: sp.page_meta_description || '',
             page_meta_tags: sp.page_meta_tags || '', page_custom_jsonld: sp.page_custom_jsonld || '',
@@ -111325,6 +111331,21 @@ const StyleDesigner = (function () {
         }).catch(function () { return out; });
     }
 
+    // The blocks of the proposal applied last, by the id it gave them. On the
+    // tab of a shared component the render that follows moves them out of the
+    // tab's tree into the component's, where a block whose id was taken gets
+    // another one (_sdComponentTakeIn()).
+    var _sdAiBlocks = {};
+
+    // The block a place of that proposal names: in the tree `root`, else
+    // where it went; null when it is in neither.
+    function _sdAiBlockOf(id, root) {
+        var n = findNodeById(id, root);
+        if (n) return n;
+        n = Object.prototype.hasOwnProperty.call(_sdAiBlocks, id) ? _sdAiBlocks[id] : null;
+        return (n && _sdComponentOnly() && _resolveSharedSid(n) > 0) ? n : null;
+    }
+
     function _sdAiBridge() {
         return {
             tree: function () { return tree; },
@@ -111469,6 +111490,8 @@ const StyleDesigner = (function () {
             },
             apply: function (newTree, selectId) {
                 saveState();
+                _sdAiBlocks = {};
+                if (_sdComponentOnly()) (function walk(n) { _sdAiBlocks[n._id] = n; (n.children || []).forEach(walk); })(newTree);
                 _replaceTreeWithPrefetch(newTree, { selectedNodeId: selectId || null });
             },
             // The palette blocks and My library entries an applied proposal
@@ -111501,17 +111524,18 @@ const StyleDesigner = (function () {
                     var missed = 0;
                     done.forEach(function (d) {
                         if (!d.node || !tree) { missed++; return; }
-                        var parent = (d.it.parent && findNodeById(d.it.parent, tree)) || tree;
+                        var parent = (d.it.parent && _sdAiBlockOf(d.it.parent, tree)) || tree;
                         var payload = (d.it.kind === 'library')
                             ? { source: 'palette', type: 'library', extra: { libraryId: d.it.id } }
                             : { source: 'palette', type: 'component', extra: { componentType: String(d.it.id) } };
                         if (!parent.children) parent.children = [];
-                        var sibling = d.it.before ? findNodeById(d.it.before, tree) : null;
+                        var sibling = d.it.before ? _sdAiBlockOf(d.it.before, tree) : null;
                         var at = sibling ? parent.children.indexOf(sibling) : -1;
                         var put = _sdWrapForParent(parent, d.node, payload);
                         if (at === -1) parent.children.push(put);
                         else parent.children.splice(at, 0, put);
                         _sdPlaceDialogOpener(d.node);
+                        _sdSharedMarkEdited(parent);
                     });
                     return Promise.all([bound.done, moved, added, pictures]).then(function (not) {
                         render();

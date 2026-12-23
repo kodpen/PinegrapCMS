@@ -1,0 +1,25 @@
+---
+name: cart-own-recipient
+description: The shopper's own cart recipient ("myself", kendime): stored under the page language's word, found again under the word of every language file, so a changed site language opens no second recipient
+module: cart_own_recipient
+---
+
+## How is the shopper's own recipient stored?
+- As a name like any other: `ship_tos.ship_to_name` = `lang('myself')` in the language of the page that opened it ("kendime", "mich selbst", "moi-même"). Nothing else marks it.
+
+## How is it found again?
+- `pg_own_recipient_is($name)` (`includes/fn/cart_own_recipient.php`): the whole name, in any case, is the wording of the key `myself` in one of the offered languages, or the English key.
+- `pg_ship_to_name_for_add()` turns each of those words into the page's own; `pg_ship_to_find_id()` then takes the recipient under that word, else the first one under another language's (`pg_own_recipient_pick()`). The stored name is not rewritten: the cart keeps showing "kendime".
+- An offer's gift with one recipient, the claim button of a pending offer, the "same as billing" box of the shipping address page and widget and `myself_upsell.php` ask the same functions.
+
+## Why only the key "myself"?
+- The Turkish wording of "Me" is "Ben", a person's name; "Me", "Moi", "Ich" typed by a shopper stay people. A new comparison uses `pg_own_recipient_is()`, never a word list of its own.
+
+## What was the symptom? (#18275)
+- A cart opened in Turkish, then the site's language changed, or the same shop visited under another language's address: the next product opened a second recipient. The checkout asked for the address twice and charged two parcels.
+
+## What still compares with one language's word?
+- `get_express_order.php` ("same as shipping" with several recipients), the PayPal Express address in `submit_order.php`, `mailchimp.php` (SELF_GIFT reads English only), the address book's names in `includes/fn/mail.php`.
+- An address saved in the address book under one language's word is not filled in for a cart opened in another.
+
+Tests: `tests/cart_recipient_kept_right_test.php`. Related: docs/memory/commerce/cart-product-changes-hunt.md, docs/memory/commerce/offer-gift-lines.md
