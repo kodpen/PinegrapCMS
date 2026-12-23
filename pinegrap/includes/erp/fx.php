@@ -522,6 +522,87 @@ function erp_fx_difference($collected, $collected_base, $total, $total_base, $re
 }
 
 /**
+ * The exchange difference an invoice carries as it stands: its allocations
+ * against its total less its returns (erp_fx_difference()).
+ *
+ * @param int $invoice_id
+ * @return int|false  false when a figure could not be read
+ */
+function erp_fx_invoice_difference($invoice_id)
+{
+    $invoice_id = (int) $invoice_id;
+
+    $collected = db_item("SELECT COALESCE(SUM(amount), 0) AS amount, COALESCE(SUM(amount_base), 0) AS base FROM erp_settlements
+        WHERE invoice_id = '" . $invoice_id . "'");
+
+    $returned = db_item("SELECT COALESCE(SUM(grand_total), 0) AS amount, COALESCE(SUM(grand_total_base), 0) AS base FROM erp_invoices
+        WHERE parent_invoice_id = '" . $invoice_id . "'
+          AND doc_type = 'return'
+          AND status <> 'cancelled'");
+
+    $document = db_item("SELECT grand_total, grand_total_base, exchange_rate FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1");
+
+    if (!is_array($collected) || !is_array($returned) || !is_array($document)) {
+        return false;
+    }
+
+    return erp_fx_difference((int) $collected['amount'], (int) $collected['base'], (int) $document['grand_total'],
+        (int) $document['grand_total_base'], (int) $returned['amount'], (int) $returned['base'], (float) $document['exchange_rate']);
+}
+
+/**
+ * Bring the exchange difference of an invoice that is still paid in line with
+ * the allocations it has left.
+ *
+ * An invoice partly given back can lose an allocation and stay paid. The
+ * difference its closing posted still counted the money that went, and stayed
+ * on the account for good. It is reversed and posted again when the figure
+ * changed. Without one standing, none is posted while the store keeps the
+ * differences by hand (erp_fx_auto_diff()).
+ *
+ * Runs inside the caller's transaction.
+ *
+ * @param int $invoice_id
+ * @param int $created_by
+ * @return bool  false when a read or a posting failed
+ */
+function erp_fx_refresh_difference($invoice_id, $created_by = 0)
+{
+    $invoice_id = (int) $invoice_id;
+
+    $invoice = db_item("SELECT id, account_id, direction, currency, full_number FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1");
+
+    if (!is_array($invoice)) {
+        return false;
+    }
+
+    // Above 0 as erp_fx_difference() counts it: a debit on a sale, a credit
+    // on a purchase (erp_fx_post_difference()).
+    $above = ((string) $invoice['direction'] === 'sales') ? 'debit' : 'credit';
+
+    $standing = db_item("SELECT COUNT(*) AS movements, COALESCE(SUM(IF(d.direction = '" . $above . "', d.amount_base, -d.amount_base)), 0) AS amount
+        FROM erp_account_transactions d
+        WHERE d.kind = 'fx_diff' AND d.doc_type = 'fx_diff' AND d.doc_id = '" . $invoice_id . "'
+          AND NOT EXISTS (SELECT 1 FROM erp_account_transactions r
+              WHERE r.kind = 'fx_diff' AND r.doc_type = 'cancel' AND r.doc_id = d.id)");
+    $difference = erp_fx_invoice_difference($invoice_id);
+
+    if (!is_array($standing) || ($difference === false)) {
+        return false;
+    }
+
+    if (((int) $standing['movements'] === 0) && !erp_fx_auto_diff()) {
+        return true;
+    }
+
+    if ((int) $standing['amount'] === $difference) {
+        return true;
+    }
+
+    return erp_fx_reverse_difference($invoice_id, $created_by) && erp_fx_post_difference($invoice, $created_by);
+}
+
+/**
  * Settle the base-currency gap on a foreign invoice that has been paid off.
  *
  * The invoice put its base value on the account at the issue-date rate; each
@@ -587,22 +668,11 @@ function erp_fx_post_difference($invoice, $created_by = 0)
         return true;
     }
 
-    $collected = db_item("SELECT COALESCE(SUM(amount), 0) AS amount, COALESCE(SUM(amount_base), 0) AS base FROM erp_settlements
-        WHERE invoice_id = '" . $invoice_id . "'");
+    $difference = erp_fx_invoice_difference($invoice_id);
 
-    $returned = db_item("SELECT COALESCE(SUM(grand_total), 0) AS amount, COALESCE(SUM(grand_total_base), 0) AS base FROM erp_invoices
-        WHERE parent_invoice_id = '" . $invoice_id . "'
-          AND doc_type = 'return'
-          AND status <> 'cancelled'");
-
-    $document = db_item("SELECT grand_total, grand_total_base, exchange_rate FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1");
-
-    if (!is_array($collected) || !is_array($returned) || !is_array($document)) {
+    if ($difference === false) {
         return false;
     }
-
-    $difference = erp_fx_difference((int) $collected['amount'], (int) $collected['base'], (int) $document['grand_total'],
-        (int) $document['grand_total_base'], (int) $returned['amount'], (int) $returned['base'], (float) $document['exchange_rate']);
 
     if ($difference === 0) {
         return true;

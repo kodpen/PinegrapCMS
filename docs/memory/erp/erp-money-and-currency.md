@@ -24,6 +24,6 @@ description: ERP money storage (integer minor units), the single rounding point 
 - Only by `erp_fx_post_difference()`, inside the transaction that makes a foreign invoice `paid`: a receipt (`erp_post_receipt()`, `cash.php`), a later allocation (`erp_settlement_allocate()`, `settlement.php`) or a return (`erp_invoice_return()`). Only while `erp_fx_auto_diff()` (`config.erp_fx_auto_diff`, default 1; FX on or off).
 - One `kind='fx_diff'` row (`doc_type='fx_diff'`, `doc_id` = invoice as idempotency key). Amount: `erp_fx_difference()`, base collected − base of invoice less returns, no excess.
 - A return closes the invoice when what was collected now covers the rest (1,000 EUR invoiced at 30, 600 collected at 35, 400 returned: 21,000 − 18,000 = 3,000 difference). Until #1071 the return path posted nothing.
-- Reversal when a foreign invoice leaves `paid` (`erp_settlement_after_reopen()`): a receipt cancelled, a settlement removed, or a return cancelled (#1071; before, the un-reversed row made the next closing post nothing). Details: erp-receipt-corrections-and-gift-card.
+- `erp_settlement_after_reopen()` reverses it when the invoice leaves `paid` and works it out again when it stays paid with an allocation less (#18843). Details: erp-receipt-corrections-and-gift-card.
 
 Related: docs/memory/erp/erp-manual-invoice-draft-issue.md, docs/memory/erp/erp-number-input-and-display.md
