@@ -68,6 +68,8 @@
     "E-mail campaigns, live chat and MailChimp.": "E-posta kampanyaları, canlı sohbet ve MailChimp.",
     "E-mail campaigns, live chat, MailChimp and SMS.": "E-posta kampanyaları, canlı sohbet, MailChimp ve SMS.",
     "E-mail conversation": "E-posta konuşması",
+    "E-mail conversations are given as a list: scope ids with their ids.": "E-posta yazışmaları liste olarak verilir: scope ids ve kimlikleri.",
+    "E-mail conversations take action update, operation set and one field: status or holder.": "E-posta yazışmaları action update, operation set ve tek bir alan alır: status ya da holder.",
     "E-mail conversations, answers and new e-mails": "E-posta yazışmaları, yanıtlar ve yeni e-postalar",
     "E-mail custom form submitter when a comment is published": "Bir yorum yayınlandığında özel form göndericisine e-posta gönder",
     "E-mail design": "E-posta tasarımı",

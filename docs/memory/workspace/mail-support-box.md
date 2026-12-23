@@ -20,6 +20,7 @@ description: A mailbox's "Support box" switch (WM14, #9061): what a plain box le
 
 ## What does a save keep?
 - The switch as `support` true or false. A plain box keeps the target and the automatic answer it had, unchecked and hidden, for the day it is a support box again (`ws_mail_box_save_check()`).
+- Pinegrap AI's change of status or holder is refused on a plain box (`pinegrap-ai-mail-state.md`).
 - The columns keep moving: new mail opens a conversation, an answer sets waiting; the screens only stop showing them.
 
 ## Which default does a new box get?

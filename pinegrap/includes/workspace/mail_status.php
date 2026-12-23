@@ -223,7 +223,9 @@ function ws_mail_conversation_closed_event($conversation, $fields, $viewer_id)
  *
  * @param array $viewer
  * @param int   $conversation_id
- * @param array $changes status, assign, priority (each optional)
+ * @param array $changes status, assign, priority (each optional); as_it_was
+ *                       true when an Undo gives the holder back, who then
+ *                       holds it again even while away
  * @return array ok, error (no_access | status | assignee | priority | nothing), conversation, channel, fields
  */
 function ws_mail_conversation_check($viewer, $conversation_id, $changes)
@@ -253,7 +255,7 @@ function ws_mail_conversation_check($viewer, $conversation_id, $changes)
 
     // Given to somebody who is away: their stand-in holds it, where the
     // stand-in may answer (mail_away.php). Taking it oneself stays.
-    if (ctype_digit($assign) && ((int) $assign > 0) && ((int) $assign !== (int) $viewer['id']) && function_exists('ws_mail_away_stand_in')) {
+    if (ctype_digit($assign) && ((int) $assign > 0) && ((int) $assign !== (int) $viewer['id']) && empty($changes['as_it_was']) && function_exists('ws_mail_away_stand_in')) {
         $changes['assign'] = (string) ws_mail_away_stand_in((int) $assign, $channel);
     }
 

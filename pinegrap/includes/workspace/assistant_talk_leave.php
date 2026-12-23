@@ -96,6 +96,9 @@ function ws_talk_leave_kinds()
         'plan_item'      => 'may',
         'memory'         => 'may',
         'mail_reply'     => 'may',
+        // An e-mail conversation's status and holder go back as they were
+        // (ai_mail_kinds.php).
+        'mail_state'     => 'may',
         // A note kept in a group, shared to change, copied, a group: back as
         // it was; a move into a channel is a tier 3 field and a delete is
         // asked. A note or a Word file posted in a channel tells its members
@@ -200,6 +203,12 @@ function ws_talk_leave_may($type, $action, $fields = array(), $types = null)
 
     if (($kinds[(string) $type] ?? 'asks') !== 'may') {
         return false;
+    }
+
+    // Many e-mail conversations on one card go back as one does; any other
+    // bulk change is asked.
+    if (((string) $type === 'mail_state') && ((string) $action === 'bulk')) {
+        return true;
     }
 
     return ws_change_tier((string) $type, (string) $action, (array) $fields, $types) < WS_TIER_IRREVERSIBLE;

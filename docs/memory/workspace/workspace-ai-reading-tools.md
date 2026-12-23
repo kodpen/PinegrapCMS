@@ -27,7 +27,7 @@ description: What Pinegrap AI and the model assistants read beyond the asking ch
 
 ## How is a reply proposed?
 - As the new-mail suggestion's draft: the answer ends with the reply alone between two lines of ``` (`ws_mail_triage_draft_of()`). "Open the reply draft" shows on Pinegrap AI's message whose parent is the card, or (since AR1) a person's line in the card's thread (`ws_mail_triage_draft_offer()`). Asked elsewhere, the draft stays text in the answer.
-- Nothing is sent, marked read, assigned or written: `tests/workspace_ai_mail_tools_test.php` guards the module's source.
+- The tools write nothing (`tests/workspace_ai_mail_tools_test.php`); status and holder: [[pinegrap-ai-mail-state]].
 
 ## What did the Privacy Centre say when AR1 landed?
 - Its Transfers list names Pinegrap AI (TR) with "Messages and notes" only (`includes/fn/connections_registry.php`); the mailbox tables are not lines of the inventory. Reported in PR #14802; no text changed.
