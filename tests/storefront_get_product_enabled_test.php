@@ -61,6 +61,7 @@ function pg_visitor_money($amount, $symbol) { return $symbol . $amount; }
 function _pg_format_price_with_discount($original, $effective, $symbol) { return 'block:' . $original . ':' . $effective . ':' . $symbol; }
 function get_discounted_product_prices() { return $GLOBALS['discounts']; }
 function pg_product_oos_notice($product) { return ''; }
+function pg_product_store_name($short_description, $name) { return trim((string) $short_description) !== '' ? $short_description : $name; }
 function encode_json($value) { return json_encode($value); }
 function pg_product_preorder_ready() { return false; }
 function pg_preorder_select_sql($table, $ready) { return ', 0 AS preorder, NULL AS preorder_date'; }
@@ -158,4 +159,18 @@ function test_storefront_get_product_sends_the_price_block()
 	pg_assert_same('block:12990:9990:$', $run['answer']['product']['price_block_html'], 'the block of the offer');
 	pg_assert_same('$99.9', $run['answer']['product']['price_formatted'], 'the amount, as before');
 	pg_assert_same('1', $run['answer']['product']['has_discount']);
+}
+
+// A product saved with only its Product ID / SKU gives its pictures that
+// name as their alternative text.
+function test_storefront_get_product_names_a_picture_by_the_sku()
+{
+	$run = storefront_get_product_run(array('short_description' => '') + storefront_get_product_row('1'));
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : '');
+	pg_assert_contains('"alt":"TSHIRT-RED-XL"', json_encode($run['answer']));
 }

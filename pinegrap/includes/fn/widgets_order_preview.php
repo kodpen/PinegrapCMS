@@ -571,7 +571,7 @@ function _pg_op_offers_html($offers)
 {
     $html = '';
     foreach ((array)$offers as $offer) {
-        if (is_array($offer)) $html .= '<li>' . h((string)$offer['description']) . '</li>';
+        if (is_array($offer)) $html .= '<li>' . h(pg_offer_public_label($offer)) . '</li>';
     }
     return $html === '' ? '' : '<ul class="mb-0">' . $html . '</ul>';
 }
@@ -655,7 +655,7 @@ function pg_op_list_rows($d)
     }
     foreach ((array)($d['applied_offers'] ?? array()) as $offer) {
         if (!is_array($offer)) continue;
-        $out['checkout.offers'][0][] = array('__offer_code' => (string)($offer['code'] ?? ''), '__offer_text' => (string)($offer['description'] ?? ''));
+        $out['checkout.offers'][0][] = array('__offer_code' => (string)($offer['code'] ?? ''), '__offer_text' => pg_offer_public_label($offer));
     }
     foreach ((array)($d['applied_gift_cards'] ?? array()) as $card) {
         if (!is_array($card) || !isset($card['amount_info'])) continue;

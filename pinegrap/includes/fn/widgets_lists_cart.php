@@ -196,12 +196,12 @@ function pg_sw_list_cart_rows($items)
         $row = array(
             '__item_id'                => (string)(int)$g('item_id'),
             '__item_name'              => $g('name'),
-            '__item_short_description' => $g('short_description'),
+            '__item_short_description' => pg_product_store_name($g('short_description'), $g('name')),
             '__item_qty'               => (string)(int)$g('qty'),
             '__item_price'             => $text($g('unit_price')),
             '__item_total'             => $text($g('line_total')),
             '__item_image'             => $g('image'),
-            '__item_image_alt'         => ($g('short_description') !== '') ? $g('short_description') : $g('name'),
+            '__item_image_alt'         => pg_product_store_name($g('short_description'), $g('name')),
             '__item_url'               => ($g('url') !== '') ? $g('url') : '#',
             '__item_remove_url'        => $g('remove_url'),
         );

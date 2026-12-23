@@ -19,7 +19,6 @@ module: merchant_center_push
 ## What was left?
 - "Send to Merchant Center" calls `mp_enqueue()`, which queues the product for every active marketplace account it is mapped on, not only Merchant Center: harmless (a fresh push), not changed.
 - Pre-order is offered as in stock with no `availabilityDate`, the same as the feed; Google's `preorder` value would be a feature for feed and push together.
-- A sale that ends during the day stays in Merchant Center until the daily requeue (no `salePriceEffectiveDate` is sent).
 - Variants are separate products in the push; item groups come only from the feed (feed hunt: `product-feeds-hunt.md`).
 
 Related: docs/memory/commerce/merchant-center-push.md, docs/memory/commerce/product-feeds-hunt.md

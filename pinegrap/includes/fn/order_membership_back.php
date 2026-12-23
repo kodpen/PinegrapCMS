@@ -287,10 +287,34 @@ function pg_order_membership_take_back($order_id, $quantities = null)
 }
 
 /**
+ * The contacts a membership given again puts back into the membership contact
+ * group: the member's own and those with the same member id and the same end,
+ * which the renewal moved together. One with another end is left alone. Pure.
+ *
+ * @param int    $contact_id the contact whose membership was renewed
+ * @param string $end        its end after the renewal
+ * @param array  $contacts   id and expiration_date of the contacts with its member id
+ * @return int[]
+ */
+function pg_order_membership_joining($contact_id, $end, array $contacts)
+{
+    $joining = array((int) $contact_id);
+
+    foreach ($contacts as $contact) {
+        if ((string) $contact['expiration_date'] === (string) $end) {
+            $joining[] = (int) $contact['id'];
+        }
+    }
+
+    return array_values(array_unique($joining));
+}
+
+/**
  * A restored order gives its membership days again, through the completion's
  * own function, for the units its refunded returns did not take back, and
- * puts the member into the membership contact group. A membership with no
- * end lost nothing to the cancellation and gets nothing.
+ * puts the member, with every contact on the same member id that moved along,
+ * into the membership contact group. A membership with no end lost nothing to
+ * the cancellation and gets nothing.
  *
  * @param int $order_id
  * @return int the lines given again
@@ -313,8 +337,16 @@ function pg_order_membership_give_again($order_id)
     }
 
     if ($given > 0) {
-        // No order contact to collect groups for: the member joins at once.
-        pg_order_membership_group_join($order['contact_id'], 0, array());
+        // The cancellation took every contact that moved with the member out of
+        // the group, so each of them joins again, at once: there is no order
+        // contact to collect groups for. Read again: a contact without a member
+        // id got one just now.
+        $member = db_item("SELECT member_id, expiration_date FROM contacts WHERE id = '" . (int) $order['contact_id'] . "'");
+        $contacts = db_items("SELECT id, expiration_date FROM contacts WHERE member_id = '" . e($member['member_id']) . "'");
+
+        foreach (pg_order_membership_joining($order['contact_id'], $member['expiration_date'], $contacts) as $contact_id) {
+            pg_order_membership_group_join($contact_id, 0, array());
+        }
 
         log_activity(pg_log_lang(array(
             'string' => 'Membership days sold by order #{var:1} given again.',

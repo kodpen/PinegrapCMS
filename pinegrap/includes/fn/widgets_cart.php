@@ -1916,7 +1916,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
             $row_values = array(
                 '__item_id'                => (string)(int)$item['item_id'],   // numeric ID, safe
                 '__item_name'              => h($item['name']),                 // products.name (often SKU)
-                '__item_short_description' => h($item['short_description']),    // products.short_description (display title)
+                '__item_short_description' => h(pg_product_store_name($item['short_description'], $item['name'])), // the name the store shows
                 // RAW HTML — products.full_description is the operator's rich
                 // text, printed raw by every classic template and by the
                 // catalog and express-order widgets. short_description above
@@ -4782,7 +4782,7 @@ function _pg_render_pending_offers($pending_offers, $post_url, $send_to)
             $action_id = (int)$action['id'];
             $field_base = 'pending_offer_' . $offer_id . '_' . $action_id;
 
-            $label = (string)$offer['description'];
+            $label = pg_offer_public_label($offer);
             if ($multi_action && !empty($action['name'])) {
                 $label .= ' (' . (string)$action['name'] . ')';
             }

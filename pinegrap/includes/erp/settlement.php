@@ -548,12 +548,287 @@ function erp_settle_gift_card($data)
 }
 
 /**
+ * How much of a credit an entry takes back, with its base value. Never more
+ * than what is left of it; taking all of it takes all of its base value, so
+ * no rounding stays behind. Pure.
+ *
+ * @param int   $wanted    minor units of the credit's currency
+ * @param int   $left      what is left of the credit
+ * @param int   $left_base its base value
+ * @param float $rate
+ * @return array amount, base
+ */
+function erp_credit_take($wanted, $left, $left_base, $rate)
+{
+    $amount = max(0, min((int) $wanted, (int) $left));
+
+    if ($amount === 0) {
+        return array('amount' => 0, 'base' => 0);
+    }
+
+    if ($amount === (int) $left) {
+        return array('amount' => $amount, 'base' => max(0, (int) $left_base));
+    }
+
+    return array('amount' => $amount, 'base' => max(0, min((int) $left_base, (int) erp_to_base($amount, (float) $rate))));
+}
+
+/**
+ * How much of a refund's payment money goes on the account: what was given as
+ * store credit and is not on it yet, up to the order's money that is still
+ * there. A payment nobody recorded put no credit on the account, so there is
+ * nothing to turn round until its receipt is recorded. Pure.
+ *
+ * @param int $given    payment money given as store credit
+ * @param int $posted   the part of it the account already carries
+ * @param int $received the order's receipts
+ * @param int $paid_out the order's payments back to the customer
+ * @return int
+ */
+function erp_store_credit_payment_due($given, $posted, $received, $paid_out)
+{
+    return max(0, min((int) $given - (int) $posted, (int) $received - (int) $paid_out - (int) $posted));
+}
+
+/**
+ * The gift card credits of an invoice with what is left of each: the credit
+ * less what refunds given as store credit took back of it. Those entries name
+ * the invoice or a return of it, a cancelled return included.
+ *
+ * @param int $invoice_id
+ * @return array ledger rows with left and left_base
+ */
+function erp_gift_card_credits($invoice_id)
+{
+    $invoice_id = (int) $invoice_id;
+
+    $credits = (array) db_items("SELECT id, account_id, doc_date, amount, currency, exchange_rate,
+            exchange_rate_date, exchange_rate_source, amount_base, description
+        FROM erp_account_transactions
+        WHERE doc_type = 'gift_card' AND doc_id = '" . $invoice_id . "' AND direction = 'credit'
+        ORDER BY id ASC");
+
+    if (empty($credits)) {
+        return array();
+    }
+
+    $back = db_item("SELECT COALESCE(SUM(amount), 0) AS amount, COALESCE(SUM(amount_base), 0) AS base
+        FROM erp_account_transactions
+        WHERE doc_type = 'gift_card' AND direction = 'debit'
+          AND doc_id IN (SELECT id FROM erp_invoices WHERE id = '" . $invoice_id . "' OR parent_invoice_id = '" . $invoice_id . "')");
+    $amount = (int) ($back['amount'] ?? 0);
+    $base = (int) ($back['base'] ?? 0);
+
+    foreach ($credits as $key => $credit) {
+        $taken = min($amount, (int) $credit['amount']);
+        $taken_base = min($base, (int) $credit['amount_base']);
+        $credits[$key]['left'] = (int) $credit['amount'] - $taken;
+        $credits[$key]['left_base'] = (int) $credit['amount_base'] - $taken_base;
+        $amount -= $taken;
+        $base -= $taken_base;
+    }
+
+    return $credits;
+}
+
+/**
+ * The payment money of an order that refunds turned into store credit, as the
+ * account carries it (doc_type store_credit on any of the order's documents).
+ *
+ * @param int $order_id
+ * @return array amount (the documents' currency), base
+ */
+function erp_store_credit_posted($order_id)
+{
+    $row = ((int) $order_id > 0) ? db_item("SELECT COALESCE(SUM(t.amount), 0) AS amount, COALESCE(SUM(t.amount_base), 0) AS base
+        FROM erp_account_transactions t
+        INNER JOIN erp_invoices i ON t.doc_id = i.id
+        WHERE t.doc_type = 'store_credit' AND t.direction = 'debit' AND i.order_id = '" . (int) $order_id . "'") : null;
+
+    return array('amount' => (int) ($row['amount'] ?? 0), 'base' => (int) ($row['base'] ?? 0));
+}
+
+/**
+ * The order's money on the account in the invoice's currency: receipts
+ * allocated to the invoice or recorded for the order, and payments recorded
+ * for the order. The gift card part is not in it.
+ *
+ * @param array $invoice id, order_id, currency, exchange_rate
+ * @return array in, out
+ */
+function erp_store_credit_order_money($invoice)
+{
+    $invoice_id = (int) $invoice['id'];
+    $money = array('in' => (int) db_value("SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s
+        LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
+        WHERE s.invoice_id = '" . $invoice_id . "' AND (t.id IS NULL OR t.doc_type <> 'gift_card')"), 'out' => 0);
+
+    if (!erp_overdue_column_exists('erp_cash_transactions', 'order_id')) {
+        return $money;
+    }
+
+    $currency = strtoupper(trim((string) $invoice['currency']));
+    $rate = (float) $invoice['exchange_rate'];
+
+    foreach ((array) db_items("SELECT c.direction, c.currency, c.amount, c.amount_base FROM erp_cash_transactions c
+        WHERE c.order_id = '" . (int) $invoice['order_id'] . "'
+          AND ((c.direction = 'in' AND c.doc_type = 'collection') OR (c.direction = 'out' AND c.doc_type = 'payment'))
+          AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id)
+          AND NOT EXISTS (SELECT 1 FROM erp_settlements s
+              INNER JOIN erp_account_transactions t ON s.account_txn_id = t.id
+              WHERE s.invoice_id = '" . $invoice_id . "' AND t.doc_type = 'collection' AND t.doc_id = c.id)") as $row) {
+        $amount = ((strtoupper(trim((string) $row['currency'])) === $currency) || ($rate <= 0))
+            ? (int) $row['amount'] : (int) round((int) $row['amount_base'] / $rate);
+        $money[((string) $row['direction'] === 'in') ? 'in' : 'out'] += $amount;
+    }
+
+    return $money;
+}
+
+/**
+ * Put a refund given as store credit on the customer's account.
+ *
+ * The opposite of erp_settle_gift_card(): the customer has been given back
+ * what they paid, as store credit, so the credits their gift card and their
+ * receipts left on the account are turned round. Nothing moves through a till.
+ * The entries carry the invoice's currency and rate, as its return does, and
+ * name the invoice's latest standing return, or the invoice when it has none.
+ * The allocations stay: the invoice was paid, and its return takes it back.
+ *
+ * Runs inside the caller's transaction, which gives the store credit too. The
+ * payment part that has no receipt yet is written with the receipt
+ * (erp_store_credit_catch_up()).
+ *
+ * @param array $data invoice_id, gift_card and payment (minor units of the
+ *                    order's currency), created_by; payment null: what the
+ *                    order's refunds gave and the account does not carry yet
+ * @return bool
+ */
+function erp_store_credit_given($data)
+{
+    $invoice_id = (int) ($data['invoice_id'] ?? 0);
+    $created_by = (int) ($data['created_by'] ?? 0);
+    $account_id = (int) db_value("SELECT account_id FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1");
+
+    // The account is locked before the figures are read, so a receipt saved
+    // at the same moment is either in them or sees this refund.
+    if (($account_id <= 0) || !erp_lock_rows('erp_accounts', array($account_id))) {
+        return false;
+    }
+
+    $invoice = db_item("SELECT id, account_id, order_id, full_number, currency, exchange_rate, exchange_rate_date, exchange_rate_source
+        FROM erp_invoices
+        WHERE id = '" . $invoice_id . "' AND direction = 'sales' AND doc_type = 'invoice' AND status NOT IN ('draft', 'cancelled')
+        LIMIT 1");
+
+    if (!is_array($invoice)) {
+        return false;
+    }
+
+    $returns = erp_invoice_returns($invoice_id);
+    $document = empty($returns) ? $invoice : end($returns);
+    $entries = array();
+    $wanted = max(0, (int) ($data['gift_card'] ?? 0));
+
+    foreach (($wanted > 0) ? erp_gift_card_credits($invoice_id) : array() as $credit) {
+        $take = erp_credit_take($wanted, $credit['left'], $credit['left_base'], (float) $credit['exchange_rate']);
+        $wanted -= $take['amount'];
+        $entries[] = $take + array('doc_type' => 'gift_card');
+    }
+
+    $posted = erp_store_credit_posted((int) $invoice['order_id']);
+    // Read past the transaction's snapshot: the refund may have been written
+    // while this request waited for the account.
+    $given = isset($data['payment'])
+        ? $posted['amount'] + (int) $data['payment']
+        : (int) db_value("SELECT COALESCE(SUM(amount_cents), 0) FROM order_refunds
+            WHERE order_id = '" . (int) $invoice['order_id'] . "' AND refund_type = 'return_credit' LOCK IN SHARE MODE");
+
+    if ($given > $posted['amount']) {
+        $money = erp_store_credit_order_money($invoice);
+        $payment = erp_store_credit_payment_due($given, $posted['amount'], $money['in'], $money['out']);
+        $entries[] = array('amount' => $payment, 'base' => (int) erp_to_base($payment, (float) $invoice['exchange_rate']), 'doc_type' => 'store_credit');
+    }
+
+    foreach ($entries as $entry) {
+        if ($entry['amount'] <= 0) {
+            continue;
+        }
+
+        if (erp_account_post(array(
+            'account_id' => $account_id,
+            'doc_date' => date('Y-m-d'),
+            'kind' => 'adjustment',
+            'direction' => 'debit',
+            'amount' => $entry['amount'],
+            'currency' => (string) $invoice['currency'],
+            'exchange_rate' => (float) $invoice['exchange_rate'],
+            'exchange_rate_date' => (string) $invoice['exchange_rate_date'],
+            'exchange_rate_source' => (string) $invoice['exchange_rate_source'],
+            'amount_base' => $entry['base'],
+            'doc_type' => $entry['doc_type'],
+            'doc_id' => (int) $document['id'],
+            'description' => (string) $document['full_number'] . ' - ' . lang('Store credit'),
+            'created_by' => $created_by,
+        )) === false) {
+            return false;
+        }
+    }
+
+    return erp_account_refresh_balance($account_id);
+}
+
+/**
+ * Put on the account the payment money an order's returns gave as store
+ * credit before its receipt was recorded. Called inside the transaction that
+ * records or allocates the receipt; nothing to do for an order without such a
+ * refund or without a standing invoice.
+ *
+ * @param int $order_id   0: the order of the invoice
+ * @param int $invoice_id the invoice the money went to, 0 for none
+ * @param int $created_by
+ * @return bool false only when a write failed
+ */
+function erp_store_credit_catch_up($order_id, $invoice_id, $created_by = 0)
+{
+    $order_id = (int) $order_id;
+
+    if (($order_id <= 0) && ((int) $invoice_id > 0)) {
+        $order_id = (int) db_value("SELECT order_id FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
+    }
+
+    if (($order_id <= 0) || !pg_schema_has('order_refunds', 'refund_type')) {
+        return true;
+    }
+
+    $invoice_id = erp_invoice_for_order($order_id);
+
+    if ($invoice_id <= 0) {
+        return true;
+    }
+
+    // The account before the refund rows, as the refund takes them: the other
+    // way round each could wait for the other.
+    if (!erp_lock_rows('erp_accounts', array((int) db_value("SELECT account_id FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1")))) {
+        return false;
+    }
+
+    if ((int) db_value("SELECT COUNT(*) FROM order_refunds WHERE order_id = '" . $order_id . "' AND refund_type = 'return_credit' LOCK IN SHARE MODE") === 0) {
+        return true;
+    }
+
+    return erp_store_credit_given(array('invoice_id' => $invoice_id, 'created_by' => (int) $created_by));
+}
+
+/**
  * Take back the gift card credit posted for an invoice that is being cancelled.
  *
  * Runs inside the caller's transaction. The credit is reversed by an opposite
  * movement rather than deleted, like every other correction in the ledger, and
- * the allocation rows that pointed at it go. The invoice status is left to the
- * caller, which is about to set it to cancelled.
+ * the allocation rows that pointed at it go. The part a refund already gave
+ * back as store credit has its own opposite entry (erp_store_credit_given()),
+ * so only the rest is reversed. The invoice status is left to the caller,
+ * which is about to set it to cancelled.
  *
  * @param int $invoice_id
  * @param int $created_by
@@ -563,25 +838,20 @@ function erp_unsettle_gift_card($invoice_id, $created_by = 0)
 {
     $invoice_id = (int) $invoice_id;
 
-    $credits = (array) db_items("SELECT id, account_id, doc_date, amount, currency, exchange_rate,
-            exchange_rate_date, exchange_rate_source, amount_base, description
-        FROM erp_account_transactions
-        WHERE doc_type = 'gift_card' AND doc_id = '" . $invoice_id . "' AND direction = 'credit'");
-
-    foreach ($credits as $credit) {
-        $reversed = erp_account_post(array(
+    foreach (erp_gift_card_credits($invoice_id) as $credit) {
+        $reversed = ($credit['left'] <= 0) ? 0 : erp_account_post(array(
             'account_id' => (int) $credit['account_id'],
             'doc_date' => date('Y-m-d'),
             'kind' => 'adjustment',
             'direction' => 'debit',
             // Reversed in the credit's own currency and base value, so the
             // account returns to where it stood.
-            'amount' => (int) $credit['amount'],
+            'amount' => (int) $credit['left'],
             'currency' => (string) $credit['currency'],
             'exchange_rate' => (float) $credit['exchange_rate'],
             'exchange_rate_date' => (string) $credit['exchange_rate_date'],
             'exchange_rate_source' => (string) $credit['exchange_rate_source'],
-            'amount_base' => (int) $credit['amount_base'],
+            'amount_base' => (int) $credit['left_base'],
             'doc_type' => 'cancel',
             'doc_id' => $invoice_id,
             'description' => lang(array(
@@ -998,12 +1268,6 @@ function erp_settlement_allocate($data)
     // (erp_receipt_cancel()).
     db_item("SELECT id FROM erp_cash_transactions WHERE id = '" . $till_id . "' LIMIT 1 FOR UPDATE");
 
-    if ((int) db_value("SELECT id FROM erp_cash_transactions
-        WHERE doc_type = 'cancel' AND doc_id = '" . $till_id . "' LIMIT 1") > 0) {
-        erp_tx_rollback();
-        return $fail($is_payment ? lang('That payment has been cancelled.') : lang('That receipt has been cancelled.'));
-    }
-
     // Two allocations at the same moment (two tabs, the receipt screen and
     // the API) would both read the same open figures and together allocate
     // more than the invoice is short of or the receipt holds. After the till
@@ -1015,6 +1279,14 @@ function erp_settlement_allocate($data)
         $error = erp_db_error();
         erp_tx_rollback();
         return $fail($error);
+    }
+
+    // A plain read, so it comes after every lock: the first one fixes what
+    // the later ones see.
+    if ((int) db_value("SELECT id FROM erp_cash_transactions
+        WHERE doc_type = 'cancel' AND doc_id = '" . $till_id . "' LIMIT 1") > 0) {
+        erp_tx_rollback();
+        return $fail($is_payment ? lang('That payment has been cancelled.') : lang('That receipt has been cancelled.'));
     }
 
     $locked_txn = db_item("SELECT id FROM erp_account_transactions WHERE id = '" . $txn_id . "' LIMIT 1 FOR UPDATE");
@@ -1056,6 +1328,13 @@ function erp_settlement_allocate($data)
             erp_tx_rollback();
             return $fail($error);
         }
+    }
+
+    // The order's return may have given this money back as store credit.
+    if (!$is_payment && !erp_store_credit_catch_up(0, $invoice_id, $created_by)) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
     }
 
     if (!erp_tx_commit()) {

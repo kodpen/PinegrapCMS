@@ -7100,6 +7100,11 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
             $title = pg_sw_item_text($product['short_description']);
         }
 
+        // Without a Product Name the page would be titled by its page alone.
+        if ($title === '') {
+            $title = trim((string) $product['name']);
+        }
+
         $description = trim((string) $product['meta_description']);
 
         if ($description === '') {

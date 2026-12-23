@@ -534,7 +534,7 @@ function pg_panel_get_product($request, $action)
 
             //if there is image alt tag
             if ($code_image_alt !== false) {
-                $code_content = str_replace("^^image_url^^", PATH . encode_url_path($product_raw['image_name']), str_replace("^^image_alt^^", $product_raw['short_description'], $code_content_raw));
+                $code_content = str_replace("^^image_url^^", PATH . encode_url_path($product_raw['image_name']), str_replace("^^image_alt^^", pg_product_store_name($product_raw['short_description'], $product_raw['name'] ?? ''), $code_content_raw));
                 //if there is no image alt tag
             } else {
                 $code_content = str_replace("^^image_url^^", PATH . encode_url_path($product_raw['image_name']), $code_content_raw);
@@ -543,7 +543,7 @@ function pg_panel_get_product($request, $action)
             while ($image = mysqli_fetch_assoc($image_results)) {
                 //if there is image alt tag
                 if ($code_image_alt !== false) {
-                    $code_content .= str_replace("^^image_url^^", PATH . encode_url_path($image['file_name']), str_replace("^^image_alt^^", $product_raw['short_description'], $code_content_raw));
+                    $code_content .= str_replace("^^image_url^^", PATH . encode_url_path($image['file_name']), str_replace("^^image_alt^^", pg_product_store_name($product_raw['short_description'], $product_raw['name'] ?? ''), $code_content_raw));
                     //if there is no image alt tag
                 } else {
                     $code_content .= str_replace("^^image_url^^", PATH . encode_url_path($image['file_name']), $code_content_raw);
@@ -556,7 +556,7 @@ function pg_panel_get_product($request, $action)
             if ($product_raw['image_name']) {
                 //if there is image alt tag
                 if ($code_image_alt !== false) {
-                    $code_single_content = str_replace("^^image_url^^", PATH . encode_url_path($product_raw['image_name']), str_replace("^^image_alt^^", $product_raw['short_description'], $code_content_raw));
+                    $code_single_content = str_replace("^^image_url^^", PATH . encode_url_path($product_raw['image_name']), str_replace("^^image_alt^^", pg_product_store_name($product_raw['short_description'], $product_raw['name'] ?? ''), $code_content_raw));
                     //if there is no image alt tag
                 } else {
                     $code_single_content = str_replace("^^image_url^^", PATH . encode_url_path($product_raw['image_name']), $code_content_raw);
@@ -615,7 +615,7 @@ function pg_panel_get_product($request, $action)
     if ($_pg_main !== '') {
         $_pg_gallery[] = array(
             'url' => PATH . encode_url_path($_pg_main),
-            'alt' => (string)$product['short_description'],
+            'alt' => pg_product_store_name($product['short_description'], $product['name'] ?? ''),
         );
     }
     $_pg_xref = db_q(
@@ -627,7 +627,7 @@ function pg_panel_get_product($request, $action)
             if (!empty($_pg_row['file_name'])) {
                 $_pg_gallery[] = array(
                     'url' => PATH . encode_url_path($_pg_row['file_name']),
-                    'alt' => (string)$product['short_description'],
+                    'alt' => pg_product_store_name($product['short_description'], $product['name'] ?? ''),
                 );
             }
         }

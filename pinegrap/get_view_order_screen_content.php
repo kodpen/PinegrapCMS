@@ -1723,6 +1723,8 @@ function get_view_order_screen_body($properties)
             $output_delete_button = '&nbsp;&nbsp;&nbsp;<a href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/order_history_delete_order.php?id=' . h($order_id) . get_token_query_string_field() . '" class="software_button_secondary delete_button" onclick="return confirm(\'' . addslashes(lang('The order will be deleted.')) . '\');">' . lang('Delete') . '</a>';
         }
 
+        $output = pg_order_long_words_breakable($output);
+
         return
             '<div class="software_order_view">
                 '  . $output_return_messages . $output . $output_returns . '
@@ -2735,6 +2737,8 @@ function get_view_order_screen_body($properties)
         $content = $form->prepare($content);
 
         $form->remove();
+
+        $content = pg_order_long_words_breakable($content);
 
         return
             '<div class="software_order_view">

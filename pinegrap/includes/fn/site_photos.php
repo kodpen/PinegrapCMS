@@ -186,10 +186,13 @@ function pg_site_photos_pick($records, $n, $used)
  * @param int      $n
  * @param string[] $used    ids tried already, added to
  * @param int      $spare   further photos the request may try, taken from
- * @param callable $keep    function (array $record): array|null, the kept photo
+ * @param callable $keep    function (array $record): array|string|null, the
+ *                          kept photo, or why its source could not be asked
+ *                          for it again
+ * @param string   $refused set to the last such reason, left as it is without one
  * @return array the kept photos
  */
-function pg_site_photos_gather($records, $n, &$used, &$spare, $keep)
+function pg_site_photos_gather($records, $n, &$used, &$spare, $keep, &$refused = '')
 {
     $kept = array();
 
@@ -205,8 +208,10 @@ function pg_site_photos_gather($records, $n, &$used, &$spare, $keep)
         $used[] = pg_photo_route_same($record['id']);
         $photo = call_user_func($keep, $record);
 
-        if ($photo !== null) {
+        if (is_array($photo)) {
             $kept[] = $photo;
+        } elseif (is_string($photo) && ($photo !== '')) {
+            $refused = $photo;
         }
     }
 
@@ -227,20 +232,24 @@ function pg_site_photos_gather($records, $n, &$used, &$spare, $keep)
  * @param int      $spare  further photos the request may try in place of lost
  *                         ones (pg_site_photos_gather())
  * @param callable $search words => ws_canvas_photo_search()'s answer
- * @param callable $keep   function (array $record, string $words): array|null,
- *                         the kept photo; $words are those that found it
+ * @param callable $keep   function (array $record, string $words):
+ *                         array|string|null, pg_site_photos_gather()'s; $words
+ *                         are those that found the photo
  * @return array photos: for each band its kept photos; stopped: the error
- *               ('busy', 'down') of the search that ended the searching, ''
- *               for none
+ *               ('busy', 'down') of the search that ended the searching, or
+ *               of the downloads that left a band without any photo of those
+ *               found; '' for none
  */
 function pg_site_photos_find($asks, $used, $spare, $search, $keep)
 {
     $out = array();
     $answers = array();
     $stopped = '';
+    $lost = '';
 
     foreach ($asks as $ask) {
         $kept = array();
+        $refused = '';
 
         foreach (($ask['n'] > 0) ? ws_canvas_photo_queries($ask['q']) : array() as $words) {
             if (!isset($answers[$words])) {
@@ -254,17 +263,18 @@ function pg_site_photos_find($asks, $used, $spare, $search, $keep)
 
             $kept = array_merge($kept, pg_site_photos_gather($answers[$words]['photos'], $ask['n'] - count($kept), $used, $spare, function ($record) use ($keep, $words) {
                 return call_user_func($keep, $record, $words);
-            }));
+            }, $refused));
 
             if (count($kept) >= $ask['n']) {
                 break;
             }
         }
 
+        $lost = (!$kept && ($refused !== '')) ? $refused : $lost;
         $out[] = $kept;
     }
 
-    return array('photos' => $out, 'stopped' => $stopped);
+    return array('photos' => $out, 'stopped' => ($stopped !== '') ? $stopped : $lost);
 }
 
 /**
@@ -299,11 +309,12 @@ function pg_site_photos_fit($path, $quality)
  * @param array $record ws_canvas_photo_search()'s
  * @param int   $folder
  * @param array $user
+ * @param string $error ws_canvas_photo_bytes()'s
  * @return array|null id, url, width, height; null when it could not be kept
  */
-function pg_site_photos_file($record, $folder, $user)
+function pg_site_photos_file($record, $folder, $user, &$error = '')
 {
-    $file = ws_canvas_photo_keep($record, $folder, $user);
+    $file = ws_canvas_photo_keep($record, $folder, $user, $error);
 
     if ($file === null) {
         return null;
@@ -374,9 +385,9 @@ function pg_site_photos_request($request, $user)
     $found = pg_site_photos_find($in['asks'], $in['skip'], PG_SITE_PHOTOS_SPARE, function ($words) {
         return pg_site_photos_shown(ws_canvas_photo_search('openverse', $words, 1, ''));
     }, function ($record, $words) use ($folder, $user) {
-        $file = pg_site_photos_file($record, (int) $folder['folder'], $user);
+        $file = pg_site_photos_file($record, (int) $folder['folder'], $user, $error);
 
-        return ($file === null) ? null : array('id' => (string) $record['id'], 'url' => (string) $file['url'], 'alt' => pg_site_photos_alt($record['title'], $words),
+        return ($file === null) ? (string) $error : array('id' => (string) $record['id'], 'url' => (string) $file['url'], 'alt' => pg_site_photos_alt($record['title'], $words),
             'width' => (int) $file['width'], 'height' => (int) $file['height']);
     });
 

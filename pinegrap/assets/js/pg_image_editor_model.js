@@ -17957,14 +17957,17 @@
         return layer;
     }
 
+    // Whether a link of a credit leads to Unsplash's own site.
+    function unsplashPage(href) {
+        return (typeof href === 'string') && /^https:\/\/unsplash\.com(\/|\?|$)/.test(href);
+    }
+
     // A picture layer's credit as its panel may show it: an Unsplash one
     // with a name and both links on unsplash.com, else null.
     function pictureCredit(l) {
-        var c = l && l.credit, on = function (href) {
-            return (typeof href === 'string') && /^https:\/\/unsplash\.com(\/|\?|$)/.test(href);
-        };
+        var c = l && l.credit;
 
-        if (!c || (c.source !== 'unsplash') || (typeof c.name !== 'string') || (c.name.trim() === '') || !on(c.profile) || !on(c.page)) {
+        if (!c || (c.source !== 'unsplash') || (typeof c.name !== 'string') || (c.name.trim() === '') || !unsplashPage(c.profile) || !unsplashPage(c.page)) {
             return null;
         }
 
@@ -17980,56 +17983,43 @@
 
     var UNSPLASH = { unsplashLayer: unsplashLayer, pictureCredit: pictureCredit, corsPicture: corsPicture };
 
-    // ---- Free photos from Openverse (pg_image_editor_openverse.js) ----
+    // ---- Free photos (pg_image_editor_openverse.js) ----
 
-    var OPENVERSE_API = 'https://api.openverse.org/v1/images/';
+    // The licences the panel has its own words for.
     var OPENVERSE_LICENCES = ['cc0', 'pdm'];
-
-    // The search address: CC0 and public domain photographs only, twenty a
-    // page (the most a keyless caller gets); '' for an empty search.
-    function openverseListUrl(q, page) {
-        q = String(q || '').trim();
-
-        if (q === '') {
-            return '';
-        }
-
-        return OPENVERSE_API + '?q=' + encodeURIComponent(q) + '&license=' + OPENVERSE_LICENCES.join(',') + '&category=photograph&page_size=20&page=' + Math.max(1, parseInt(page, 10) || 1);
-    }
 
     // A link kept only over https, else ''.
     function openverseLink(href) {
         return ((typeof href === 'string') && /^https:\/\/[^\s"'<>]+$/.test(href)) ? href : '';
     }
 
-    // One record of the answer as the canvas keeps it, or null for one under
-    // another licence or without a proper id. The picture addresses are
-    // built from the id on Openverse's own host (its thumbnail proxy, which
-    // answers CORS), never taken from the record.
-    function openverseRecord(r) {
-        var id = r && (typeof r.id === 'string') ? r.id.toLowerCase() : '', licence = r ? String(r.license || '').toLowerCase() : '';
+    // One photo of the site's answer (action free_photos or free_photo) as
+    // the canvas keeps it, or null for one it cannot show or ask for again.
+    // `full` is there only for a photo shown from its own address (keep
+    // 'link') on the host a canvas reads (corsPicture()); a copied photo's
+    // picture comes from the site.
+    function openverseRecord(p) {
+        var text = function (v) { return (typeof v === 'string') ? v.trim() : ''; };
+        var id = text(p && p.id), keep = text(p && p.keep), thumb = openverseLink(p && p.thumb);
 
-        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id) || (OPENVERSE_LICENCES.indexOf(licence) < 0)) {
+        if (!/^[\x21-\x7e]{1,97}$/.test(id) || !thumb || ((keep !== 'copy') && (keep !== 'link'))) {
             return null;
         }
 
-        var thumb = OPENVERSE_API + id + '/thumb/';
-
         return {
-            id: id, title: String(r.title || '').trim(), creator: String(r.creator || '').trim(), creatorUrl: openverseLink(r.creator_url),
-            license: licence, licenseUrl: openverseLink(r.license_url), page: openverseLink(r.foreign_landing_url),
-            thumb: thumb, full: thumb + '?full_size=true', width: parseInt(r.width, 10) || 0, height: parseInt(r.height, 10) || 0
+            id: id, source: text(p.source) || 'openverse', sourceName: text(p.sourceName), title: text(p.title), creator: text(p.creator), creatorUrl: openverseLink(p.creatorUrl),
+            license: text(p.license), licenseUrl: openverseLink(p.licenseUrl), licenseName: text(p.licenseName), page: openverseLink(p.page),
+            thumb: thumb, full: ((keep === 'link') && corsPicture(p.full)) ? p.full : '', width: parseInt(p.width, 10) || 0, height: parseInt(p.height, 10) || 0,
+            keep: keep, creditRequired: p.creditRequired === true
         };
     }
 
-    // A search's answer: its usable records and whether a next page is there.
+    // A search's answer: its usable photos in the order they came and
+    // whether a next page is there.
     function openverseList(answer) {
-        var list = (answer && Array.isArray(answer.results)) ? answer.results : [];
+        var list = (answer && Array.isArray(answer.photos)) ? answer.photos : [];
 
-        return {
-            photos: list.map(openverseRecord).filter(function (p) { return p !== null; }),
-            more: !!answer && ((parseInt(answer.page, 10) || 1) < (parseInt(answer.page_count, 10) || 0))
-        };
+        return { photos: list.map(openverseRecord).filter(function (p) { return p !== null; }), more: !!answer && (answer.more === true) };
     }
 
     // The credit a layer keeps, from a record or read back from a layer. A
@@ -18058,10 +18048,17 @@
     }
 
     // A picked photo (openverseRecord()) as a picture layer in the middle of
-    // the view, at most 60 % of it; src its own pixels as a data: address,
-    // so a save keeps it as the site's file like any inserted picture; w x h
-    // their size. Null without a record or with an address from elsewhere.
+    // the view, at most 60 % of it; w x h its loaded size. A copied photo's
+    // src is its own pixels as a data: address, so a save keeps it as the
+    // site's file like any inserted picture. A photo shown from its own
+    // address keeps that address and no file, with the credit of a photo
+    // From Unsplash. Null without a record or with another address.
     function openverseLayer(info, src, w, h, vr) {
+        if (info && (info.keep === 'link')) {
+            return (corsPicture(src) && info.creator) ? unsplashLayer({ src: src, name: info.creator, profile: unsplashPage(info.creatorUrl) ? info.creatorUrl : 'https://unsplash.com',
+                page: unsplashPage(info.page) ? info.page : 'https://unsplash.com', alt: info.title }, w, h, vr) : null;
+        }
+
         var credit = openverseCreditOf(info);
 
         if (!credit || (typeof src !== 'string') || (src.indexOf('data:image/') !== 0) || !(w > 0) || !(h > 0)) {
@@ -18070,7 +18067,7 @@
 
         var fit = Math.min(1, 0.6 * vr.w / w, 0.6 * vr.h / h), lw = w * fit, lh = h * fit;
         var layer = {
-            type: 'image', src: src, fileName: credit.title || 'Openverse', x: vr.x + (vr.w - lw) / 2, y: vr.y + (vr.h - lh) / 2, w: lw, h: lh, rot: 0, opacity: 1,
+            type: 'image', src: src, fileName: credit.title || credit.sourceName || 'Openverse', x: vr.x + (vr.w - lw) / 2, y: vr.y + (vr.h - lh) / 2, w: lw, h: lh, rot: 0, opacity: 1,
             credit: credit
         };
 
@@ -18092,15 +18089,9 @@
     var OPENVERSE_TOPICS = ['Nature', 'Office', 'Food', 'City'];
     var OPENVERSE_EXAMPLES = 8;
 
-    // The examples' address: the first topic's first page, built as a
-    // search's.
-    function openverseExamplesUrl() {
-        return openverseListUrl(OPENVERSE_TOPICS[0], 1);
-    }
-
     // The session store's key of an answer, by word and page.
     function openverseKeepKey(q, page) {
-        return 'pgie-openverse:' + String(q || '').trim().toLowerCase() + ':' + Math.max(1, parseInt(page, 10) || 1);
+        return 'pgie-photos:' + String(q || '').trim().toLowerCase() + ':' + Math.max(1, parseInt(page, 10) || 1);
     }
 
     // An answer (openverseList()) as the session keeps it: its records and
@@ -18113,9 +18104,8 @@
         }
     }
 
-    // The answer kept for word and page, or null: read back through
-    // openverseRecord(), so a record changed in the store is rebuilt from
-    // its id or dropped like one from Openverse.
+    // The answer kept for word and page, or null: read back as the site's
+    // answer is, so a record changed in the store is checked again.
     function openverseKept(store, q, page) {
         var kept = null;
 
@@ -18125,21 +18115,34 @@
             return null;
         }
 
-        if (!kept || !Array.isArray(kept.photos)) {
-            return null;
-        }
-
-        return {
-            photos: kept.photos.map(function (p) {
-                return p ? openverseRecord({ id: p.id, title: p.title, creator: p.creator, creator_url: p.creatorUrl, license: p.license,
-                    license_url: p.licenseUrl, foreign_landing_url: p.page, width: p.width, height: p.height }) : null;
-            }).filter(function (p) { return p !== null; }),
-            more: kept.more === true
-        };
+        return (kept && Array.isArray(kept.photos)) ? openverseList(kept) : null;
     }
 
-    // The Photos mode's states of a refused answer.
-    var OPENVERSE_FAILED = ['openverseBusy', 'openverseError'];
+    // The Photos mode's state of a refused answer.
+    var OPENVERSE_FAILED = 'openverseError';
+
+    // The Photos mode's fields once page `page` is asked. The photos shown
+    // stay until an answer replaces them, so a refusal takes none away.
+    function openverseAsked(page) {
+        return { status: 'searching', wanted: page, message: '' };
+    }
+
+    // The fields once page `page` is answered with list (openverseList()):
+    // the first page replaces the photos, a next one adds to them. A topic's
+    // first page shows its first examples, More photos the rest; a search
+    // shows its whole page.
+    function openverseAnswered(st, page, list) {
+        var photos = (page === 1) ? list.photos : st.photos.concat(list.photos);
+
+        return { photos: photos, more: list.more, page: page, wanted: page, message: '', status: photos.length ? '' : 'openverseNone',
+            limit: ((page === 1) && st.topic) ? Math.min(OPENVERSE_EXAMPLES, photos.length) : photos.length };
+    }
+
+    // The fields once the page asked is refused or not answered; message is
+    // the site's own words, '' for the panel's.
+    function openverseRefused(message) {
+        return { status: OPENVERSE_FAILED, message: (typeof message === 'string') ? message : '' };
+    }
 
     // The Photos mode's next state after a change, as the fields to set on
     // its state plus `load`, the page to load (0: draw what is there).
@@ -18154,7 +18157,7 @@
     // - 'more': the rest of the shown answer, else its next page; after a
     //   refused next page the same page is asked again.
     function openverseStep(st, change) {
-        var failed = OPENVERSE_FAILED.indexOf(st.status) >= 0, shown = (st.photos || []).length, text;
+        var shown = (st.photos || []).length, text;
 
         switch (change && change.kind) {
         case 'open':
@@ -18162,7 +18165,7 @@
                 return String(st.search || '').trim() ? { started: true, load: 0 } : { started: true, topic: OPENVERSE_TOPICS[0], before: '', load: 1 };
             }
 
-            return { load: failed ? (shown ? st.page + 1 : 1) : 0 };
+            return { load: (st.status === OPENVERSE_FAILED) ? st.wanted : 0 };
         case 'topic':
             return { topic: change.word, before: '', search: '', load: 1 };
         case 'search':
@@ -18185,16 +18188,27 @@
     }
 
     // Whether More photos is offered: the rest of the shown answer, or a
-    // next page while nothing is asked, again after a refused one.
+    // next page while nothing is asked, again after a refused one. After a
+    // refused first page the photos shown answer an earlier word, so they
+    // have no next page.
     function openverseMoreOffered(st) {
-        var shown = (st.photos || []).length;
+        if (st.limit < (st.photos || []).length) {
+            return true;
+        }
 
-        return (st.limit < shown) || (!!st.more && (!st.status || ((OPENVERSE_FAILED.indexOf(st.status) >= 0) && (shown > 0))));
+        return !!st.more && (st.status !== 'searching') && ((st.status !== OPENVERSE_FAILED) || (st.wanted > 1));
     }
 
-    var OPENVERSE = { openverseListUrl: openverseListUrl, openverseRecord: openverseRecord, openverseList: openverseList, openverseLayer: openverseLayer, openverseCredit: openverseCredit,
-        OPENVERSE_TOPICS: OPENVERSE_TOPICS, OPENVERSE_EXAMPLES: OPENVERSE_EXAMPLES, openverseExamplesUrl: openverseExamplesUrl, openverseKeepKey: openverseKeepKey,
-        openverseKeep: openverseKeep, openverseKept: openverseKept, openverseStep: openverseStep, openverseMoreOffered: openverseMoreOffered };
+    // Whether one of the photos shown is Openverse's, whose terms ask to be
+    // named under the results.
+    function openverseNamed(st) {
+        return st.photos.slice(0, st.limit).some(function (p) { return p.source === 'openverse'; });
+    }
+
+    var OPENVERSE = { openverseRecord: openverseRecord, openverseList: openverseList, openverseLayer: openverseLayer, openverseCredit: openverseCredit,
+        OPENVERSE_TOPICS: OPENVERSE_TOPICS, OPENVERSE_EXAMPLES: OPENVERSE_EXAMPLES, openverseKeepKey: openverseKeepKey,
+        openverseKeep: openverseKeep, openverseKept: openverseKept, openverseAsked: openverseAsked, openverseAnswered: openverseAnswered, openverseRefused: openverseRefused,
+        openverseStep: openverseStep, openverseMoreOffered: openverseMoreOffered, openverseNamed: openverseNamed };
 
     // ---- the Assistant tab (pg_image_editor_assistant.js) ----
 

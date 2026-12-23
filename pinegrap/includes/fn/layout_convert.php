@@ -2090,6 +2090,7 @@ function _pg_lc_my_account_map($none)
             'USER_MEMBER_ID' => $when('member_id'),
             "defined('USER_MEMBER_ID') && USER_MEMBER_ID" => $when('member_id'),
             "USER_EXPIRATION_DATE == '0000-00-00'" => $when('no_expiry'),
+            "pg_membership_ended(USER_EXPIRATION_DATE, date('Y-m-d'))" => $drop,
             '$reward_points' => $when('reward_points'),
             // A link the widget drops when it has nowhere to go.
             '$my_account_profile_url' => $keep,

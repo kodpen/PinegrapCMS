@@ -45,7 +45,8 @@ function pg_cart_gone_line_keep($order_id, $line)
 
 /**
  * What the shopper reads about the lines kept for this order: the checkout's
- * own sentence, once for each product. HTML. The names are forgotten, those
+ * own sentence, once for each product, then what ended meanwhile, an offer or
+ * a gift card (pg_cart_ended_look()). HTML. The names are forgotten, those
  * of an earlier cart too.
  *
  * @param int $order_id
@@ -61,12 +62,15 @@ function pg_cart_gone_line_notices($order_id)
         $notices[] = lang(array('string' => 'We are sorry, {var:1} has been removed from your order because it is not currently available.', 'vars' => array(h((string) $name))));
     }
 
-    return $notices;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_ended_notices.php');
+
+    return array_merge($notices, pg_cart_ended_notices($order_id));
 }
 
 /**
  * Takes the lines whose product can no longer be sold off a cart and keeps
- * their names, as update_order_item_prices() does when it meets one.
+ * their names, as update_order_item_prices() does when it meets one. An offer
+ * and a gift card that ended are looked for with them (pg_cart_ended_look()).
  *
  * @param int $order_id
  * @return void
@@ -76,6 +80,9 @@ function pg_cart_take_gone_lines($order_id)
     if ((int) $order_id <= 0) {
         return;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_ended_notices.php');
+    pg_cart_ended_look($order_id);
 
     $lines = (array) db_items(
         "SELECT order_items.id, order_items.product_name, products.short_description
@@ -238,13 +245,18 @@ function pg_cart_unshipped_line_notices($order_id)
  * Takes the lines whose product no longer ships out of their recipient. A
  * recipient left empty goes, and the shipping of a complete one that keeps
  * other lines is worked out again. A line saved for later is not told: it is
- * in no total. Nothing changes while the order is being paid.
+ * in no total. Nothing changes while the order is being paid. Every pricing
+ * of the cart ends here, before the offers are worked out anew, so the names
+ * of those that ended are kept first.
  *
  * @param int $order_id
  * @return void
  */
 function pg_cart_take_unshipped_lines($order_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_ended_notices.php');
+    pg_cart_ended_offers_keep($order_id);
+
     if (((int) $order_id <= 0) || (ECOMMERCE_SHIPPING != true)
         || pg_cart_payment_waits($_SESSION['ecommerce'] ?? null, $_SERVER['REQUEST_METHOD'] ?? '', pg_payment_is_return_mode($_GET['mode'] ?? ''))) {
         return;

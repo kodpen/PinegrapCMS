@@ -2160,7 +2160,6 @@
     "Free photo": "Kostenloses Foto",
     "Free photo “{var:1}”": "Kostenloses Foto „{var:1}“",
     "Free photos": "Kostenlose Fotos",
-    "Free photos (Openverse)": "Kostenlose Fotos (Openverse)",
     "Free photos are searched this way only for a request of a talk with an assistant; elsewhere use GET /workspace/canvas/photos.": "Kostenlose Fotos werden auf diesem Weg nur für eine Anfrage aus einem Gespräch mit einem Assistenten gesucht; sonst verwenden Sie GET /workspace/canvas/photos.",
     "Free photos cannot be searched here.": "Kostenlose Fotos können hier nicht gesucht werden.",
     "Free preview": "Kostenlose Vorschau",

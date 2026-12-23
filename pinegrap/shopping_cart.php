@@ -825,6 +825,7 @@ if (isset($_POST['special_offer_code'])) {
         $query =
             "SELECT
                 offers.id,
+                offers.code,
                 offers.description,
                 offers.status,
                 offers.start_date,
@@ -903,6 +904,9 @@ if (isset($_POST['special_offer_code'])) {
                         
                         // loop through the offers in order to prepare descriptions
                         foreach ($offers as $offer) {
+                            // an offer without a message is named by its code
+                            $offer['description'] = pg_offer_public_label($offer);
+
                             // if this offer is active and this description has not already been added, then add it
                             if (
                                 pg_offer_is_running($offer, $current_date)

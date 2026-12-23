@@ -153,7 +153,7 @@ function pg_wishlist_widget_row_values($row, $ctx)
     $values = array(
         '__id'                       => (string)$pid,
         '__name'                     => isset($row['name']) ? (string)$row['name'] : '',
-        '__short_description'        => isset($row['short_description']) ? (string)$row['short_description'] : '',
+        '__short_description'        => pg_product_store_name($row['short_description'] ?? '', $row['name'] ?? ''),
         '__detail_url'               => ($prefix !== '' && $address !== '') ? $prefix . encode_url_path($address) : '#',
         '__image_url'                => ($image !== '') ? (isset($ctx['base_path']) ? (string)$ctx['base_path'] : '/') . encode_url_path($image) : '',
         '__image_alt'                => isset($row['name']) ? (string)$row['name'] : '',

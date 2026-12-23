@@ -24,6 +24,9 @@ if (!defined('PG_INIT_LOADED')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/recurrence.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/workdays.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/labels.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
 
 // A person who left the team stays on the newest copy; the next copy goes
 // to the others instead of stopping the whole repeat.
@@ -76,4 +79,33 @@ function test_recurring_job_actor_after_the_setter_left()
 	pg_assert_same(9, ws_recurrence_actor_id(1, array(7, '9', 4), array(4, 9)), 'in the order of the assignees, ids read as numbers');
 	pg_assert_same(0, ws_recurrence_actor_id(1, array(7), array(4, 9)), 'nobody left on the team');
 	pg_assert_same(0, ws_recurrence_actor_id(0, array(), array(4)), 'no setter, nobody assigned');
+}
+
+// Every copy came out without the labels, the channel's field values and
+// the cover the task was given.
+function test_recurring_job_copy_takes_labels_fields_and_cover()
+{
+	$template = array('id' => 40, 'channel_id' => 7, 'cover_file_id' => 12);
+	$labels = array(
+		array('id' => 1, 'channel_id' => null, 'archived' => false),
+		array('id' => 2, 'channel_id' => 7, 'archived' => false),
+		array('id' => 3, 'channel_id' => null, 'archived' => true),
+	);
+
+	pg_assert_same(
+		array('labels' => array(1, 2), 'fields' => array('5' => 'North'), 'cover' => 12),
+		ws_recurrence_copy_parts($template, $labels, array('5' => 'North'), 'See <#file:12>', 7),
+		'all but the archived label'
+	);
+
+	pg_assert_same(
+		array('labels' => array(1), 'fields' => array(), 'cover' => 0),
+		ws_recurrence_copy_parts($template, $labels, array('5' => 'North'), 'No picture', 0),
+		'without the channel its own labels and fields stay behind, and a cover the text no longer tags'
+	);
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/recurrence.php');
+	$spawn = (string) substr($source, (int) strpos($source, 'function ws_recurrence_spawn('));
+	$write = strpos($spawn, 'ws_task_made_write(');
+	pg_assert_true(($write !== false) && ($write < strpos($spawn, 'ws_message_send(')), 'written before the card is posted');
 }

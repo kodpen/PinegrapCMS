@@ -2170,11 +2170,14 @@
 
     // One flow of the table: its name (the row's header, a button that
     // opens it), how it starts, its state, its last run and its home
-    // channel. A click anywhere on the row opens it too.
+    // channel. A click anywhere on the row opens it too. The stopped flow of
+    // a deleted account that the person does not reach (no access) is a row
+    // only: its name and state, and Delete.
     function flowRow(flow) {
-        var row = el('tr', 'wsf-flow-row');
+        var opens = !!flow.access;
+        var row = el('tr', opens ? 'wsf-flow-row' : '');
         var name = el('th', 'wsf-flow-name');
-        var link = el('button', 'wsf-flow-open', flow.name);
+        var link = el(opens ? 'button' : 'span', opens ? 'wsf-flow-open' : '', flow.name);
         var startCell = el('td', 'wsf-flow-start');
         // The icon and sentence sit side by side in a wrapper: the cell
         // itself stays a table cell, as tall as its row.
@@ -2183,11 +2186,14 @@
         var last = el('td', 'wsf-flow-last');
         var channel = el('td', '', flow.channel_name ? '#' + flow.channel_name : '—');
 
-        link.type = 'button';
-        link.setAttribute('data-refocus', 'row-' + flow.id);
-        link.addEventListener('click', function () {
-            openFromList(flow);
-        });
+        if (opens) {
+            link.type = 'button';
+            link.setAttribute('data-refocus', 'row-' + flow.id);
+            link.addEventListener('click', function () {
+                openFromList(flow);
+            });
+        }
+
         name.setAttribute('scope', 'row');
         name.appendChild(link);
 
@@ -2209,12 +2215,24 @@
             name.appendChild(el('span', 'wsf-list-level', t(LEVELS[flow.access])));
         }
 
+        // Nobody else runs a flow whose owner is gone.
+        if (flow.owner_gone) {
+            name.appendChild(el('span', 'wsf-list-level', t('fl_owner_gone')));
+        }
+
         if (START_BOXES[flow.start]) {
             starts.appendChild(K.flowIcon(START_BOXES[flow.start], 'wsf-group-start'));
         }
 
-        starts.appendChild(el('span', '', startSentence(flow)));
+        starts.appendChild(el('span', '', opens ? startSentence(flow) : '—'));
         stateCell.appendChild(statusBadge(flow, true));
+
+        if (flow.gone_bin) {
+            var bin = K.button('pg-icon-button pg-icon-button-sm ms-2', '', 'bi-trash', t('fl_bin') + ': ' + flow.name);
+
+            bin.addEventListener('click', function () { binGone(flow); });
+            stateCell.appendChild(bin);
+        }
 
         if (flow.last_run) {
             last.appendChild(runFlag(flow.last_run, {
@@ -2229,7 +2247,7 @@
                 }
             }));
         } else {
-            last.appendChild(el('span', 'fg-secondary', t('fl_list_never')));
+            last.appendChild(el('span', 'fg-secondary', opens ? t('fl_list_never') : '—'));
         }
 
         var cells = [[startCell, 'fl_col_start'], [stateCell, 'fl_col_state'], [last, 'fl_flag_last']];
@@ -2247,12 +2265,31 @@
         });
 
         row.addEventListener('click', function (event) {
-            if (!(event.target && event.target.closest && event.target.closest('button, a, input'))) {
+            if (opens && !(event.target && event.target.closest && event.target.closest('button, a, input'))) {
                 openFromList(flow);
             }
         });
 
         return row;
+    }
+
+    // The stopped flow of a deleted account, deleted from its row.
+    function binGone(flow) {
+        K.ask(t('fl_bin_ask', flow.name), t('fl_bin'), true).then(function (yes) {
+            if (!yes) {
+                return;
+            }
+
+            K.api('ws_flow_bin', { flow_id: flow.id }).then(function () {
+                state.flows = state.flows.filter(function (item) { return item.id !== flow.id; });
+                drawFlows();
+                K.toast(t('fl_binned'), 'success');
+                whenDialogsClosed(function () {
+                    state.refocus = 'flows-search new';
+                    refocus();
+                });
+            }).catch(K.fail);
+        });
     }
 
     // A flow opened from the list; the flow's name takes the focus.
@@ -2338,7 +2375,7 @@
                 found = true;
                 // The flow's own answer carries no runs: its last one stays.
                 brief.last_run = item.last_run || null;
-                ['start_text', 'channel_name'].forEach(function (key) {
+                ['start_text', 'channel_name', 'owner_gone'].forEach(function (key) {
                     if (brief[key] === undefined) {
                         brief[key] = item[key];
                     }

@@ -446,7 +446,7 @@ function pg_volunteer_document_notices_run($today)
 
         if (validate_email_address((string) $row['email_address'])) {
             $text = pg_volunteer_document_notice_text($row['kind'], $date, '');
-            _pg_volunteer_mail((string) $row['email_address'], array('subject' => $row['programme'] . ': ' . $text['subject'], 'body' => strtr(lang('Hello {name},'), array('{name}' => (string) $row['first_name'])) . "\n\n" . $text['body']));
+            _pg_volunteer_mail((string) $row['email_address'], array('subject' => $row['programme'] . ': ' . $text['subject'], 'body' => pg_volunteer_greeting($row['first_name']) . "\n\n" . $text['body']));
         }
 
         $ids = array_filter(array_map('intval', (array) json_decode((string) $row['coordinators'], true)));

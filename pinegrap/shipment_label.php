@@ -53,6 +53,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     validate_token_field();
 
     include_once('liveform.class.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
 
     // label_request: create-<ship_to_id> (with label_driver from the
     // carrier chooser), return-<ship_to_id>,
@@ -117,9 +118,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $liveform->add_notice(h(lang(array('string' => '{var:1} address(es) are left; run Create Labels again for them.', 'vars' => array(pg_format_number($bulk['left'], 0))))));
         }
 
-        foreach (array_unique($bulk['failed']) as $error) {
-            $liveform->mark_error('_error', h($error));
-        }
+        pg_bulk_result_errors($liveform, pg_shipment_label_bulk_refusals($bulk));
 
         go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php');
     }
@@ -152,9 +151,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $liveform->mark_error('_error', h($result['warning']));
         }
 
-        foreach (array_unique($result['failed']) as $error) {
-            $liveform->mark_error('_error', h($error));
-        }
+        pg_bulk_result_errors($liveform, $result['failed']);
 
         go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . ($ship_to_id ? '/view_order.php?id=' . $order_id . '&send_to=' . urlencode(pg_send_to_url('')) : '/view_orders.php'));
     }
