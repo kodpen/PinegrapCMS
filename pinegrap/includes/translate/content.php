@@ -1499,6 +1499,42 @@ function pg_tr_named_row_segments($row)
 }
 
 /**
+ * The segments of the booking texts the site wrote in Settings › Bookings
+ * and a visitor reads whatever service they book: the words after a booking
+ * and for a time just taken. They are plain text, so none is cut or decoded
+ * as markup. Pure.
+ *
+ * @param string $stored   config_text booking_texts (JSON)
+ * @param int    $position of the first one
+ * @return array
+ */
+function pg_tr_booking_text_segments($stored, $position)
+{
+    $texts = json_decode((string) $stored, true);
+    $texts = pg_booking_settings_texts_clean(is_array($texts) ? $texts : array());
+    $segments = array();
+
+    foreach (array('done', 'taken') as $field) {
+        $text = pg_tr_normalize($texts[$field] ?? '', 'text');
+
+        if (($text === '') || !pg_tr_translatable($text)) {
+            continue;
+        }
+
+        $segments[] = array(
+            'hash'     => pg_tr_hash($text, 'text'),
+            'text'     => $text,
+            'format'   => 'text',
+            'node_id'  => 'field',
+            'field'    => $field,
+            'position' => $position++,
+        );
+    }
+
+    return $segments;
+}
+
+/**
  * Reads the rows of one of these types and replaces the uses of the type, or
  * only those of the row with $owner_id. Nothing is touched while the shop is
  * off (shipping methods) or the table is not there yet.
@@ -1519,8 +1555,14 @@ function pg_tr_extract_named_rows($owner_type, $owner_id = 0)
 
     $by_owner = array();
 
+    // Read from the table: pg_config_text() keeps the value it read first,
+    // which in the save that changed them is the one before.
+    $booking_texts = (($owner_type === 'booking_service') && pg_schema_has('config_text'))
+        ? (string) db_value("SELECT value FROM config_text WHERE name = 'booking_texts'") : '';
+
     foreach ((array) db_items(pg_tr_named_rows_sql($owner_type, $owner_id)) as $row) {
-        $by_owner[(int) $row['id']] = pg_tr_named_row_segments($row);
+        $segments = pg_tr_named_row_segments($row);
+        $by_owner[(int) $row['id']] = array_merge($segments, pg_tr_booking_text_segments($booking_texts, count($segments)));
     }
 
     $by_owner = array_filter($by_owner);
