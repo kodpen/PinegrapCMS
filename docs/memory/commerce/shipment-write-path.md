@@ -23,10 +23,10 @@ description: The single shipment write path (includes/fn/shipping.php): pg_shipm
 
 ## When is a delivery recorded?
 - `update_order()`: `pg_shipment_delivery_entered()`, i.e. the save enters or changes the delivery date to a day not after today (an unchanged estimate records nothing; a future date is an estimate). Tracking: a service's delivered answer, at its time.
-- `pg_shipment_delivered()` stamps `status` delivered and `delivered_at` on the address's numbered rows not yet arrived; it announces `order.delivered` (`pg_announce`) and starts `order_delivered` campaigns only when it changed rows and none had arrived before. Resaves and races give one event; a later parcel is stamped silently; the first arrival stays, unless staff correct the date they typed (`order-changed-by-shop-hunt.md`).
+- `pg_shipment_delivered()` stamps `status` delivered and `delivered_at` on the address's numbered rows not yet arrived; it announces `order.delivered` (`pg_announce`) and starts `order_delivered` campaigns only when it changed rows and none had arrived before. Resaves give one event; a later parcel is stamped silently.
+- One sent 60 days after the goods: `old-order-breaks-hunt.md`. A first arrival stays, unless staff correct the date they typed (`order-changed-by-shop-hunt.md`).
 - Announced `delivery_date`: the day of `$time`, never `ship_tos.delivery_date` (tracking job and marketplace polls leave the estimate there; #4625).
-- An address with no numbered row uses `$opts['first']` (the caller's own transition): there a correction past → past day announces again, and a number added after such a delivery can announce twice.
+- An address without numbers uses `$opts['first']` (the caller's own transition): there a correction past → past day announces again, and a number added after such a delivery can announce twice.
 - `notify` false (API `notify` false, marketplace) skips the customer e-mail and SMS, not the event. The marketplace import calls it per address on each delivered poll; `first` is its "delivery_date was empty" update.
 
-## Where else?
-- `shipment-api-fields.md`, `order-screen-shipments.md`.
+Related: `shipment-api-fields.md`.
