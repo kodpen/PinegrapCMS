@@ -259,6 +259,7 @@
 - my-reviews-hunt.md: Bug hunt of the application programmes' "My reviews" code (application_my_reviews.php, 2026-12-05): three faults fixed, what read clean
 - names-in-alphabet-order.md: Lists that order names in PHP or JavaScript in the panel or page language, so ç, ş, İ, ö, ü do not stand after z: which compare to use, numbers inside names, form list filter values
 - names-in-order-second-round.md: Which lists of names were moved from byte order (strcmp, asort, natcasesort) to the language's order in the second round, and which byte orders were looked at and stay
+- new-colleague-hunt.md: Bug hunt of a new colleague's first day on a running site: who lands in the panel, a right with nothing chosen, a raised member's bell, score links, what was read clean and what is left
 - newsletter-hunt.md: Bug hunt of newsletter sign-up and list subscriptions (2026-12-02): two consent faults fixed (a form's new contact, the contact import), what read clean, the screens, what was left open [decision: here]
 - opt-in-not-asked.md: What a sign-up or checkout writes to contacts.opt_in when the e-mail box was not shown: an existing contact keeps its value, a new one starts at 0 (pg_consent_contact_opt_in()) [decision: decisions-made-product-281.md]
 - output-escaping.md: Escaping output: h() for every value in HTML, liveform values raw, lang() in handlers via json_encode(), raw & in query strings, lang() {var:N} values, form labels as text, _sdT(), PHP tags [decision: decisions-made-product-39.md]
