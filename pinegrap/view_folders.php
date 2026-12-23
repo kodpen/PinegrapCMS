@@ -17093,6 +17093,20 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             design: document.getElementById('file_edit_design').checked ? '1' : '0'
         };
 
+        // The fields as the window was opened: one nobody moved keeps what
+        // the file has now, so a colleague's rename or move stays.
+        var opened = fileEdit.baseline ? JSON.parse(fileEdit.baseline) : null;
+
+        if (opened) {
+            payload.name_was = opened.name;
+            payload.folder_id_was = parseInt(opened.folder, 10) || file.folder_id;
+            payload.description_was = opened.description;
+            payload.design_was = opened.design ? '1' : '0';
+        }
+
+        // What goes out: anything typed until the answer is not saved yet.
+        var sent = JSON.parse(fileEditSnapshot());
+
         // The Theme switch goes only where it can be changed: a system
         // theme's stays as the theme designer keeps it.
         var themeTool = fileEditTheme(file);
