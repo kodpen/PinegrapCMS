@@ -3919,6 +3919,16 @@ function prepare_form_data_for_output($data, $type, $prepare_for_html = true, $d
         $date_format = pg_sw_default_date_format($type);
     }
 
+    // An answer typed before its field became a date is no date: it is printed
+    // as it was given, as the forms that edit the submission show it.
+    if ($data && in_array($type, array('date', 'date and time'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_stored_date.php');
+
+        if (!pg_form_stored_date_readable($type, $data, $date_format != '')) {
+            $type = '';
+        }
+    }
+
     if ($data) {
         switch ($type) {
             case 'date':
@@ -3951,9 +3961,7 @@ function prepare_form_data_for_output($data, $type, $prepare_for_html = true, $d
                     }
                     // else a date format was not passed, so output date with standard format
                 } else {
-                    // A value that is not a stored Y-m-d date (typed or
-                    // imported as text) has fewer parts: they read empty.
-                    $date_parts = array_pad(explode('-', $data), 3, '');
+                    $date_parts = explode('-', trim($data));
                     $month = $date_parts[1];
                     // If the first character of the month is 0, then remove the 0.
                     if (mb_substr($month, 0, 1) == '0') {
@@ -4011,7 +4019,7 @@ function prepare_form_data_for_output($data, $type, $prepare_for_html = true, $d
                     }
                     // else a date format was not passed, so output date with standard format
                 } else {
-                    $date_and_time_parts = explode(' ', $data, 2);
+                    $date_and_time_parts = preg_split('/[ T]/', trim($data), 2);
                     $date = $date_and_time_parts[0];
                     $time = $date_and_time_parts[1];
                     $date_parts = explode('-', $date);
