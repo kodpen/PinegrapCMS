@@ -7329,9 +7329,9 @@ function pg_sitemap_page_types()
  * Whether the filters of a legacy form list view (form_list_view_filters
  * rows) compare a field with the viewer: no fixed value and the dynamic value
  * 'viewer' or 'viewers email address'. Such a list shows each visitor other
- * records (with nobody signed in, every record sent while signed out), so the
- * sitemap, kept for every visitor and drawn by whoever asks first, lists none
- * of them. The designed lists' twin is pg_sw_filters_compare_viewer(). Pure.
+ * records (none when nobody is signed in), so the sitemap, kept for every
+ * visitor and drawn by whoever asks first, lists none of them. The designed
+ * lists' twin is pg_sw_filters_compare_viewer(). Pure.
  *
  * @param array $filters form_list_view_filters rows
  * @return bool
