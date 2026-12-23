@@ -296,6 +296,25 @@ function test_courses_admin_a_page_keeps_its_lesson_row()
 	pg_assert_same(array(), pg_course_lesson_rows(array(), array(41)), 'a new course');
 }
 
+// What takes pages off the site without deleting them is named as such.
+function test_courses_admin_problems_name_what_is_off_the_site()
+{
+	$course = array('folder_id' => 7, 'classroom_page_id' => 40);
+	$lessons = array(array('id' => 1, 'page_id' => 41, 'quiz_page_id' => 0), array('id' => 2, 'page_id' => 42, 'quiz_page_id' => 90));
+	$folders = array(40 => 5, 41 => 5, 42 => 7, 90 => 5);
+	$quizzes = array(90 => 'Quiz');
+
+	$problems = pg_course_problems($course, 'private', $lessons, $folders, $quizzes, array('archived' => true, 'drafts' => array(40, 41, 90)));
+	pg_assert_same(array('folder_archived', 'classroom_draft', 'lesson_draft', 'quiz_draft'), array_column($problems, 'code'), 'the folder, the classroom, a lesson, a quiz');
+
+	foreach ($problems as $problem) {
+		pg_assert_false(pg_course_problem_blocks($problem), $problem['code'] . ' does not say that nothing is closed');
+		pg_assert_true(pg_course_problem_text($problem, 'Week 2') !== '', $problem['code'] . ' has its sentence');
+	}
+
+	pg_assert_same(array('folder_gone'), array_column(pg_course_problems($course, '', $lessons, array(40 => 7, 41 => 7, 42 => 7), $quizzes, array('archived' => true)), 'code'), 'a deleted folder is only that');
+}
+
 // A buyer's first-open row carries the time of the order: it gives their day
 // but no activity, and it still gives the day when the order is not found.
 function test_courses_admin_learner_row_with_the_order_kept()

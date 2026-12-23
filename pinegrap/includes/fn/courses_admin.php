@@ -162,12 +162,16 @@ function pg_course_lesson_row_html(array $lesson, $page_options, $quiz_options)
  * @param array  $page_folders page_id => its folder id, for the lessons' and the classroom's pages
  * @param array|null $quizzes  page_id => name of the quiz forms (pg_course_quiz_pages()),
  *                             null when they were not read
- * @return array list of code ('folder_gone', 'folder_not_private', 'no_lessons',
- *               'no_classroom', 'classroom_outside', 'lesson_outside',
- *               'quiz_gone') and page_id
+ * @param array  $off_site     archived (the folder is archived or in the Recycle
+ *                             Bin) and drafts (the ids of the pages that are drafts)
+ * @return array list of code ('folder_gone', 'folder_not_private',
+ *               'folder_archived', 'no_lessons', 'no_classroom',
+ *               'classroom_draft', 'classroom_outside', 'lesson_draft',
+ *               'lesson_outside', 'quiz_gone', 'quiz_draft') and page_id
  */
-function pg_course_problems(array $course, $folder_access, array $lessons, array $page_folders, $quizzes = null)
+function pg_course_problems(array $course, $folder_access, array $lessons, array $page_folders, $quizzes = null, array $off_site = array())
 {
+    $drafts = array_map('intval', $off_site['drafts'] ?? array());
     $folder_id = (int) ($course['folder_id'] ?? 0);
     $problems = array();
 
@@ -175,6 +179,11 @@ function pg_course_problems(array $course, $folder_access, array $lessons, array
         $problems[] = array('code' => 'folder_gone', 'page_id' => 0);
     } elseif ((string) $folder_access !== 'private') {
         $problems[] = array('code' => 'folder_not_private', 'page_id' => 0);
+    }
+
+    // Every page of such a folder answers "archived" to a member.
+    if (((string) $folder_access !== '') && !empty($off_site['archived'])) {
+        $problems[] = array('code' => 'folder_archived', 'page_id' => 0);
     }
 
     if (!$lessons) {
@@ -185,6 +194,8 @@ function pg_course_problems(array $course, $folder_access, array $lessons, array
 
     if ($classroom === 0) {
         $problems[] = array('code' => 'no_classroom', 'page_id' => 0);
+    } elseif (in_array($classroom, $drafts, true)) {
+        $problems[] = array('code' => 'classroom_draft', 'page_id' => $classroom);
     } elseif (!pg_course_lesson_in_folder($page_folders[$classroom] ?? 0, $folder_id)) {
         $problems[] = array('code' => 'classroom_outside', 'page_id' => $classroom);
     }
@@ -192,7 +203,9 @@ function pg_course_problems(array $course, $folder_access, array $lessons, array
     foreach ($lessons as $lesson) {
         $page_id = (int) $lesson['page_id'];
 
-        if (!pg_course_lesson_in_folder($page_folders[$page_id] ?? 0, $folder_id)) {
+        if (in_array($page_id, $drafts, true)) {
+            $problems[] = array('code' => 'lesson_draft', 'page_id' => $page_id);
+        } elseif (!pg_course_lesson_in_folder($page_folders[$page_id] ?? 0, $folder_id)) {
             $problems[] = array('code' => 'lesson_outside', 'page_id' => $page_id);
         }
 
@@ -202,6 +215,8 @@ function pg_course_problems(array $course, $folder_access, array $lessons, array
 
         if (is_array($quizzes) && ($quiz_page_id > 0) && !isset($quizzes[$quiz_page_id])) {
             $problems[] = array('code' => 'quiz_gone', 'page_id' => $page_id);
+        } elseif (($quiz_page_id > 0) && in_array($quiz_page_id, $drafts, true)) {
+            $problems[] = array('code' => 'quiz_draft', 'page_id' => $page_id);
         }
     }
 
@@ -224,6 +239,14 @@ function pg_course_problem_text(array $problem, $page_name)
             return lang('Its folder was deleted: no lesson is closed.');
         case 'folder_not_private':
             return lang('Its folder is not private: no lesson is closed.');
+        case 'folder_archived':
+            return lang('Its folder is archived or in the Recycle Bin: members cannot open its pages.');
+        case 'classroom_draft':
+            return lang(array('string' => 'The classroom page "{var:1}" is a draft: members cannot open it.', 'vars' => array($page_name)));
+        case 'lesson_draft':
+            return lang(array('string' => 'The lesson "{var:1}" is a draft: members cannot open it.', 'vars' => array($page_name)));
+        case 'quiz_draft':
+            return lang(array('string' => 'The quiz of the lesson "{var:1}" is a draft: members cannot take it.', 'vars' => array($page_name)));
         case 'no_lessons':
             return lang('It has no lessons yet.');
         case 'no_classroom':
@@ -463,7 +486,15 @@ function pg_course_read_problems(array $course, array $lessons)
         $quizzes = pg_schema_has('custom_form_pages', 'quiz') ? pg_course_quiz_pages() : null;
     }
 
-    return pg_course_problems($course, $exists ? (string) get_access_control_type($folder_id) : '', $lessons, pg_course_page_folders($page_ids), $quizzes);
+    $page_folders = pg_course_page_folders(array_merge($page_ids, array_column($lessons, 'quiz_page_id')));
+    // A draft made in the course's folder and one moved into the drafts by
+    // hand are both off the site; where it goes back to is not asked.
+    $off_site = array(
+        'archived' => $exists && (pg_folder_binned($folder_id) || (bool) db_value("SELECT folder_archived FROM folder WHERE folder_id = '" . $folder_id . "'")),
+        'drafts'   => array_keys(pg_course_draft_homes($page_folders)),
+    );
+
+    return pg_course_problems($course, $exists ? (string) get_access_control_type($folder_id) : '', $lessons, $page_folders, $quizzes, $off_site);
 }
 
 /**
