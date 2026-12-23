@@ -460,6 +460,7 @@ function _pg_volunteer_mail($to, array $message)
 {
     email(array(
         'to'                 => $to,
+        'from_name'          => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
         'subject'            => $message['subject'],
         'format'             => 'plain_text',

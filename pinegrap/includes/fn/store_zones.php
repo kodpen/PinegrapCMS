@@ -429,6 +429,7 @@ function pg_zone_whole_country_mail(array $lines)
         try {
             email(array(
                 'to'                 => $address,
+                'from_name'          => ORGANIZATION_NAME,
                 'from_email_address' => EMAIL_ADDRESS,
                 'subject'            => lang('Zones now cover whole countries'),
                 'format'             => 'plain_text',
