@@ -7,7 +7,8 @@ module: membership
 ## What does an ended member see now?
 - An album for members (`get_photo_gallery.php`): "Your membership ended on <date>", answered with 403 (`pg_membership_album_refusal_message()`). Before, it said the membership "could not be verified".
 - My Account (both templates): "(Ended)" after a past Expiration Date. A page with its own saved layout keeps its text; the layout converter drops the condition.
-- A members' page still says "could not be verified": issue #18455.
+- A members' page (`get_page.php`): "Your membership ended on <date>" and a "View your membership status" link to the account page the member may open, the designed one first (`pg_membership_page_ended_message()`, `pg_membership_account_page_url()`); no account page, no link (#18455). The site has no setting that names a renewal page, so none is linked.
+- The page's feed, calendar file and PDF address, and `get_file.php`, keep "could not be verified": `pg_membership_page_view()`.
 
 ## What when staff give an ended member a later date?
 - Architect (2026-12-23): a save that starts an ended membership again puts the contact back into the membership contact group, as a renewal does, and the notice names the group. An unticked box is no exception: it is empty for every ended member; staff who do not want the group untick it in the next save. The e-mail consent does not change.
