@@ -5,7 +5,7 @@ description: tools/merge_train.php --wait (#11186), the merging session's waiter
 
 ## What does it read?
 - Every `--interval` seconds (120 by default, at least 30) the open PRs to `development`, as a tick of the merging session would ([[merger-wake]]): each open `merge-train/*` PR with its head's check runs, and only when no train is open the PRs `--list` would take (`merge_train_candidates()`).
-- A train's CI is `green`, `red` once every gating run finished and one did not pass, `running` while one is unfinished, and `stuck` when none has started 30 minutes after its head commit (`merge_train_train_state()`): a train whose CI never began would otherwise read as running for ever. The channel report jobs do not count ([[merge-train]]).
+- A train's CI is `green`, `red` once every gating run finished and one did not pass, `running` while one is unfinished, and `stuck` when 30 minutes after its head commit none has started, or one it must have is missing and nothing else is unfinished (`merge_train_train_state()`): a train whose CI never began would otherwise read as running for ever. The channel report jobs do not count ([[merge-train]]).
 
 ## When does it exit 0?
 - When a tick would act: an open train whose CI finished or is stuck, or no open train and at least one PR that may ride or land alone. While every open train runs it keeps waiting, as a tick then ends quietly: a docs-only PR and the next train wait for the open train's CI.

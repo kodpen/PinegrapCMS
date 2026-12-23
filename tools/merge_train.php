@@ -207,9 +207,58 @@ function merge_train_gating_runs(array $runs)
 	return array();
 }
 
+// The checks a head to development must have, by the beginning of the job's
+// name in php-checks.yml and install-check.yml: true for one that really runs
+// on every head, false for one a pull request may skip and a train may not.
+function merge_train_required_checks()
+{
+	return array(
+		'lint, consistency checks, unit tests and JS syntax' => true,
+		'syntax with bundled libraries and unit tests' => true,
+		'branch guards' => true,
+		'files the install check depends on' => true,
+		'install and upgrade on ' => false,
+	);
+}
+
+// The runs of a commit and, for each check it must have and has not, an
+// unfinished one marked "missing": GitHub creates the runs of a push one
+// workflow after the other, and a quick one can pass before another exists.
+// A commit without any check stays without one.
+function merge_train_with_missing(array $runs, $train)
+{
+	$gating = merge_train_gating_runs($runs);
+
+	foreach ($gating ? merge_train_required_checks() : array() as $name => $must_run) {
+		foreach ($gating as $run) {
+			$skipped = isset($run['conclusion']) && ($run['conclusion'] === 'skipped');
+
+			if (isset($run['name']) && (strpos($run['name'], $name) === 0) && (!$skipped || (!$must_run && !$train))) {
+				continue 2;
+			}
+		}
+
+		$runs[] = array('name' => $name, 'status' => 'queued', 'conclusion' => null, 'missing' => true);
+	}
+
+	return $runs;
+}
+
+// Whether something that exists is still to finish; a missing check is not.
+function merge_train_checks_unfinished(array $runs)
+{
+	foreach (merge_train_gating_runs($runs) as $run) {
+		if (empty($run['missing']) && (!isset($run['status']) || ($run['status'] !== 'completed'))) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
 // Why a commit's checks keep it out of a train, in a few words, or '' when
-// they are green: the gating checks that finished without passing, then the
-// ones still running.
+// they are green: the gating checks that finished without passing, the ones
+// still running, then the ones GitHub has not created.
 function merge_train_checks_reason(array $runs)
 {
 	if (merge_train_checks_green($runs)) {
@@ -224,11 +273,14 @@ function merge_train_checks_reason(array $runs)
 
 	$failed = array();
 	$running = array();
+	$missing = array();
 
 	foreach ($runs as $run) {
 		$name = isset($run['name']) ? (string) $run['name'] : 'unnamed check';
 
-		if (!isset($run['status']) || ($run['status'] !== 'completed')) {
+		if (!empty($run['missing'])) {
+			$missing[] = $name;
+		} elseif (!isset($run['status']) || ($run['status'] !== 'completed')) {
 			$running[] = $name;
 		} elseif (!in_array(isset($run['conclusion']) ? $run['conclusion'] : '', array('success', 'neutral', 'skipped'), true)) {
 			$failed[] = $name . ' ' . (isset($run['conclusion']) ? (string) $run['conclusion'] : 'no conclusion');
@@ -243,6 +295,10 @@ function merge_train_checks_reason(array $runs)
 
 	if ($running) {
 		$parts[] = 'checks running: ' . implode(', ', $running);
+	}
+
+	if ($missing) {
+		$parts[] = 'checks missing: ' . implode(', ', $missing);
 	}
 
 	return implode('; ', $parts);
@@ -296,8 +352,8 @@ function merge_train_checks_green(array $runs)
 
 // The CI state of a commit as a tick of the merging session reads it:
 // 'green' as merge_train_checks_green() says, 'red' when every gating run has
-// finished and one did not pass, 'running' while one is unfinished or none
-// has started yet.
+// finished and one did not pass, 'running' while one is unfinished or
+// missing or none has started yet.
 function merge_train_checks_state(array $runs)
 {
 	if (merge_train_checks_green($runs)) {
@@ -306,27 +362,28 @@ function merge_train_checks_state(array $runs)
 
 	$runs = merge_train_gating_runs($runs);
 
-	if (!$runs) {
+	if (merge_train_checks_unfinished($runs)) {
 		return 'running';
 	}
 
 	foreach ($runs as $run) {
-		if (!isset($run['status']) || ($run['status'] !== 'completed')) {
-			return 'running';
+		if (empty($run['missing']) && !in_array(isset($run['conclusion']) ? $run['conclusion'] : '', array('success', 'neutral', 'skipped'), true)) {
+			return 'red';
 		}
 	}
 
-	return 'red';
+	return 'running';
 }
 
-// A train's state for the waiter: its CI state, or 'stuck' when no gating
-// run has started half an hour after its head commit was written, a train
-// whose CI never began and that a tick would never see finish.
+// A train's state for the waiter: its CI state, or 'stuck' when half an hour
+// after its head commit was written no gating run has started, or one it must
+// have is missing and nothing else is still to finish: a train whose CI never
+// began, or began in part, and that a tick would never see finish.
 function merge_train_train_state(array $runs, $committed_at, $now)
 {
 	$state = merge_train_checks_state($runs);
 
-	if (($state === 'running') && !merge_train_gating_runs($runs) && ($committed_at > 0) && (($now - $committed_at) >= MERGE_TRAIN_WAIT_STUCK_SECONDS)) {
+	if (($state === 'running') && !merge_train_checks_unfinished($runs) && ($committed_at > 0) && (($now - $committed_at) >= MERGE_TRAIN_WAIT_STUCK_SECONDS)) {
 		return 'stuck';
 	}
 
@@ -1039,7 +1096,7 @@ function merge_train_candidates()
 		$runs = merge_train_gh('GET', 'commits/' . $pr['head']['sha'] . '/check-runs?per_page=100');
 		// The report jobs are left out of the push time and the eligible
 		// time too: a report finishing an hour late moves neither.
-		$runs = merge_train_gating_runs(isset($runs['check_runs']) ? $runs['check_runs'] : array());
+		$runs = merge_train_gating_runs(merge_train_with_missing(isset($runs['check_runs']) ? $runs['check_runs'] : array(), false));
 		$labels = array();
 
 		foreach ($pr['labels'] as $label) {
@@ -1523,8 +1580,10 @@ function merge_train_land()
 
 	$runs = merge_train_gh('GET', 'commits/' . $head . '/check-runs?per_page=100');
 
-	if (!merge_train_checks_green(isset($runs['check_runs']) ? $runs['check_runs'] : array())) {
-		merge_train_fail("CI is not green on $head.");
+	$runs = merge_train_with_missing(isset($runs['check_runs']) ? $runs['check_runs'] : array(), true);
+
+	if (!merge_train_checks_green($runs)) {
+		merge_train_fail("CI is not green on $head: " . merge_train_checks_reason($runs) . '.');
 	}
 
 	// The commit CI has just passed, pushed as it is: tools/pre_push.sh does
@@ -1548,11 +1607,12 @@ function merge_train_wait_read()
 
 	foreach (merge_train_open_trains(merge_train_gh_all('pulls?state=open&base=development')) as $train) {
 		$runs = merge_train_gh('GET', 'commits/' . $train['head']['sha'] . '/check-runs?per_page=100');
-		$runs = isset($runs['check_runs']) ? $runs['check_runs'] : array();
+		$runs = merge_train_with_missing(isset($runs['check_runs']) ? $runs['check_runs'] : array(), true);
 		$committed_at = 0;
 
-		// Only a train without a check run needs its age.
-		if (!merge_train_gating_runs($runs)) {
+		// Only a train that waits for a run GitHub has not created needs its
+		// age.
+		if ((merge_train_checks_state($runs) === 'running') && !merge_train_checks_unfinished($runs)) {
 			$commit = merge_train_gh('GET', 'commits/' . $train['head']['sha']);
 			$committed_at = isset($commit['commit']['committer']['date']) ? (int) strtotime($commit['commit']['committer']['date']) : 0;
 		}
