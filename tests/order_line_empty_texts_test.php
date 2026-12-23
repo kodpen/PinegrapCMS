@@ -4,7 +4,9 @@
  *
  * Tests for what an order prints for a line with an empty text: a recurring
  * product without a Payment Period wrote "Undefined array key" warnings in
- * the Order Preview and the receipts.
+ * the Order Preview and the receipts and left empty commas in the plain-text
+ * receipt, and a product with only a Product ID / SKU, or only a name, was
+ * printed with a dash beside nothing.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -15,6 +17,8 @@
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
+
+require_once PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php';
 
 function order_line_empty_texts_source($file)
 {
@@ -43,4 +47,33 @@ function test_order_view_period_add_starts_an_empty_period()
 	pg_assert_same(35, $periods['']['subtotal']);
 	pg_assert_same(7, $periods['']['tax']);
 	pg_assert_same(false, $periods['Monthly']['exists']);
+}
+
+// The plain-text receipt's lines: an empty part takes its comma with it.
+function test_order_receipt_plain_parts()
+{
+	pg_assert_same('BOX - Coffee box, Monthly, 25.00', pg_order_receipt_plain_parts(array('BOX - Coffee box', 'Monthly', '25.00')));
+	pg_assert_same('BOX - Coffee box, 25.00', pg_order_receipt_plain_parts(array('BOX - Coffee box', '', '25.00')));
+	pg_assert_same('0, 25.00', pg_order_receipt_plain_parts(array('0', null, '25.00')), 'a zero is a text');
+	pg_assert_same('', pg_order_receipt_plain_parts(array('', null)));
+}
+
+function test_order_receipt_plain_text_names_a_product_without_a_lonely_dash()
+{
+	$source = order_line_empty_texts_source('get_order_receipt_in_plain_text.php');
+
+	pg_assert_same(2, substr_count($source, 'pg_product_pair_name($name, $short_description)'), 'both lists');
+	pg_assert_same(0, substr_count($source, "\$name . ' - ' . \$short_description"));
+	// The event and the pre-order words follow an empty name the same way.
+	pg_assert_same(0, substr_count($source, "\$short_description .= ' - '"));
+}
+
+function test_sold_out_notices_and_commissions_name_a_product_without_a_lonely_dash()
+{
+	pg_assert_contains("pg_product_pair_name(\$line['product_name'], \$line['short_description'])", order_line_empty_texts_source('includes/fn/order_completion.php'));
+	pg_assert_contains("pg_product_pair_name(\$component['name'], \$component['short_description'])", order_line_empty_texts_source('includes/fn/bundles.php'));
+
+	$commissions = order_line_empty_texts_source('includes/fn/commission_list.php');
+	pg_assert_same(3, substr_count($commissions, 'pg_product_pair_name('), 'both lists and the detail');
+	pg_assert_same(0, preg_match("/\\? ' - ' \\. \\\$\\w+\\['product_short_description'\\]/", $commissions));
 }
