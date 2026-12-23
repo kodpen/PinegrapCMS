@@ -63,7 +63,7 @@ function test_email_preferences_new_contact_starts_off()
 // INSERT made it.
 function test_checkout_new_contact_starts_off()
 {
-	foreach (array('billing_information.php', 'express_order.php') as $file) {
+	foreach (array('billing_information.php', 'express_order.php', 'submit_order.php') as $file) {
 		_new_contact_starts_off(_new_contact_part($file, 'If we could not find a contact, then create one.', 'add contact to the Orders contact group'));
 	}
 }

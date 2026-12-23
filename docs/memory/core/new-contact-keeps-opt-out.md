@@ -21,7 +21,6 @@ module: email_address_moved
 - Chat and bookings add no contact.
 
 ## What was left?
-- `submit_order.php` still makes the contact of a signed-in buyer who leaves "update my contact" off with the default 1 and no e-mail address; billing information and express order write 0.
 - Edit Contact gives its "Opt-In Status" to every contact of the address on each save (`pg_contact_form_sync_opt_in()`), also when the switch was not moved: a contact that starts at 0 beside a subscribed one switches that one off there.
 
 Test: `tests/new_contact_opt_out_test.php`, `tests/opt_in_not_asked_test.php`.
