@@ -113,3 +113,29 @@ function test_place_map_near_me_shows_the_nearest_place()
 	pg_assert_same(array(array(array(39.9, 32.8), array(38.4, 27.1)), array(array(39.9, 32.8), array(38.32, 26.3)), null, null), $bounds, 'the point and the nearest shown place');
 }
 
+function test_place_map_phone_links_call_one_number()
+{
+	$phones = array(
+		'+90 555 000 00 00' => array('+905550000000'),
+		'+90 (0) 232 555 10 10' => array('+902325551010'),
+		'0044 (0)20 7946 0000' => array('00442079460000'),
+		'(0232) 555 10 10' => array('02325551010'),
+		'0232 555 20 20 / 0532 555 30 30' => array('02325552020', '05325553030'),
+		'0232 555 20 20 / 21' => array('02325552020'),
+		'0232 555 20 20 dahili 12' => array('02325552020'),
+		'Tel: 0232 555 20 20 (ext. 4)' => array('02325552020'),
+		'Ask at the desk' => array(),
+	);
+	$parts = three_branches_test_map_script(json_encode(array_keys($phones), JSON_UNESCAPED_UNICODE) . '.map(function (p) { return m.phoneParts(p); })');
+
+	if ($parts === null) {
+		pg_assert_true(true, 'Node is not installed: the run is skipped');
+		return;
+	}
+
+	foreach (array_keys($phones) as $i => $phone) {
+		pg_assert_same($phones[$phone], array_column($parts[$i], 'tel'), $phone);
+		pg_assert_same($phone, implode('', array_column($parts[$i], 'text')), 'the field is shown as typed');
+	}
+}
+
