@@ -29,6 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_font_fetch.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_motion.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_frames.php');
 
@@ -1496,9 +1497,12 @@ function pg_picture_tr_server_plan($doc, $texts, $can, $until = 0.0, $code = nul
  * @param array $row   the queue's row: file_id, language, name, folder
  * @param array $can   pg_image_draw_can()
  * @param float $until the time this drawing's budget ends
+ * @param float $fonts the time the run's fetching of missing font files
+ *                     ends (pg_image_font_fetch_doc()), 0 for none; a
+ *                     fetch does not shorten the drawing's time
  * @return string '' when drawn, else why the row was left
  */
-function pg_picture_tr_server_draw_row($row, $can, $until)
+function pg_picture_tr_server_draw_row($row, $can, $until, $fonts = 0.0)
 {
     $file_id = (int) $row['file_id'];
     $language = (string) $row['language'];
@@ -1508,6 +1512,12 @@ function pg_picture_tr_server_draw_row($row, $can, $until)
     }
 
     $live = pg_picture_tr_live_doc($file_id, (string) $row['name']);
+
+    if ($live && ($fonts > 0) && ($live['kind'] !== 'photo')) {
+        $before = microtime(true);
+        pg_image_font_fetch_doc($live['doc'], $fonts);
+        $until += microtime(true) - $before;
+    }
 
     if ($live && ($live['kind'] === 'animation')) {
         return pg_picture_tr_frames_row($row, $live, $can, $until);
@@ -1634,8 +1644,9 @@ function pg_picture_tr_draw_due_with($languages, $budget, $query, $draw, $path =
 
 /**
  * The scheduled job's draw: the waiting pictures this server draws whole,
- * inside a time budget. Nothing is read while the mark is clear, and
- * nothing is drawn where the server draws no shapes or no text.
+ * inside a time budget, the font files they lack fetched first. Nothing is
+ * read while the mark is clear, and nothing is drawn where the server draws
+ * no shapes or no text.
  *
  * @param float $budget seconds
  * @return array rows, drawn, left, stopped
@@ -1663,7 +1674,10 @@ function pg_picture_tr_draw_due($budget = 20)
     $ffmpeg = pg_ffmpeg_can();
     $animations = (!empty($ffmpeg['mp4']) || !empty($ffmpeg['webm'])) ? 'video' : 'server';
 
-    return pg_picture_tr_draw_due_with(pg_picture_tr_languages(), $budget, 'db_items', function ($row, $until) use ($can) {
-        return pg_picture_tr_server_draw_row($row, $can, $until);
+    // Font files are fetched in a time beside the drawing's.
+    $fonts = pg_image_font_until(20, $budget);
+
+    return pg_picture_tr_draw_due_with(pg_picture_tr_languages(), $budget, 'db_items', function ($row, $until) use ($can, $fonts) {
+        return pg_picture_tr_server_draw_row($row, $can, $until, $fonts);
     }, null, null, pg_file_versions_ready() ? $animations : true);
 }

@@ -11,7 +11,8 @@
  * once, its API read says drawn, and it can be saved into Files. A member's
  * browser that shows it still draws it with the editor's own renderer, and
  * that picture replaces the server's (ws_canvas_picture_take()). A document
- * the server does not draw stays pending, as before.
+ * the server does not draw stays pending, as before. A font file its words
+ * lack is fetched first (includes/fn/image_font_fetch.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -24,6 +25,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_font_fetch.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split.php');
 
 /**
@@ -88,6 +90,13 @@ function ws_canvas_draw_now($message)
         $before = @file_get_contents(pg_file_versions_path($newest));
         $channel_id = (int) $message['channel_id'];
         $folder_id = (int) $file['folder'];
+
+        // The font files its words lack, while the request has the time;
+        // without them the canvas waits for a browser.
+        if (!empty(pg_image_draw_can()['text'])) {
+            pg_image_font_fetch_doc($doc, pg_image_font_until(10, pg_image_draw_limits()['seconds']));
+        }
+
         $png = pg_image_draw_document($doc, function ($src) use ($channel_id, $folder_id) {
             return ws_canvas_draw_picture_path($src, $channel_id, $folder_id);
         });

@@ -7433,46 +7433,17 @@ function pg_image_editor_font_bytes_ok($bytes)
 function pg_image_editor_action_font($request, $user)
 {
     $face = pg_image_editor_font_face(isset($request['family']) ? $request['family'] : '', isset($request['weight']) ? $request['weight'] : 400, isset($request['italic']) ? $request['italic'] : false);
-    $dir = PG_FUNCTIONS_DIR . '/data/fonts';
-    $refusal = pg_image_editor_refusal(lang('The font file could not be loaded.'));
 
     if ($face['family'] === '') {
         return pg_image_editor_refusal(lang('Invalid request.'));
     }
 
-    $path = $dir . '/' . $face['file'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_font_fetch.php');
 
-    if (!is_file($path)) {
-        // A family name that is not Google's answers nothing; the folder
-        // holds at most a few hundred faces.
-        if (!function_exists('pg_curl_run') || (!is_dir($dir) && !@mkdir($dir, 0755, true)) || (count((array) glob($dir . '/*.ttf')) >= 400)) {
-            return $refusal;
-        }
+    $path = pg_image_font_fetch($face)['path'];
 
-        $bytes = '';
-
-        foreach (pg_image_editor_font_css_urls($face) as $url) {
-            $css = pg_curl_run('GET', $url, array('timeout' => 15, 'cap' => 262144));
-            $file = $css['ok'] ? pg_image_editor_font_file_url($css['body']) : '';
-
-            if ($file !== '') {
-                $font = pg_curl_run('GET', $file, array('timeout' => 30, 'cap' => 16777216));
-                $bytes = $font['ok'] ? (string) $font['body'] : '';
-                break;
-            }
-        }
-
-        if (!pg_image_editor_font_bytes_ok($bytes)) {
-            return $refusal;
-        }
-
-        $temp = $path . '.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.tmp';
-
-        if ((@file_put_contents($temp, $bytes) !== strlen($bytes)) || !@rename($temp, $path)) {
-            @unlink($temp);
-
-            return $refusal;
-        }
+    if ($path === '') {
+        return pg_image_editor_refusal(lang('The font file could not be loaded.'));
     }
 
     return array(array('status' => 'success', 'stream' => $path, 'type' => (substr((string) @file_get_contents($path, false, null, 0, 4), 0, 4) === 'OTTO') ? 'font/otf' : 'font/ttf'), 200);
