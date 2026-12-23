@@ -732,13 +732,7 @@ foreach (pg_booking_settings_text_fields() as $key => $field) {
 
     $value = isset($booking_texts[$key]) ? $booking_texts[$key] : '';
 
-    $output_booking_texts .= ($key === 'title')
-        ? '
-                    <div class="pg-f-lg">
-                        <label for="booking_text_' . $key . '" class="form-label">' . $field[0] . '</label>
-                        <input type="text" name="booking_text_' . $key . '" id="booking_text_' . $key . '" class="form-control" value="' . h($value) . '" maxlength="' . (int) $field[1] . '"/>
-                    </div>'
-        : '
+    $output_booking_texts .= '
                     <div class="col-12">
                         <label for="booking_text_' . $key . '" class="form-label">' . $field[0] . '</label>
                         <textarea name="booking_text_' . $key . '" id="booking_text_' . $key . '" class="form-control" rows="2" maxlength="' . (int) $field[1] . '">' . h($value) . '</textarea>
