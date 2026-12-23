@@ -32,6 +32,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The guest's name follows the tickets page's rule
 // (pg_event_ticket_guest_name()), so the door names whom the ticket names.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets_page.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 
 /** The most rows a name search answers. */
 define('PG_CHECK_IN_SEARCH_LIMIT', 30);
@@ -745,7 +746,8 @@ function pg_check_in_series_first_open(array $numbers, $end_of, $since)
 /**
  * The event dates and products a user may check tickets in for, from the
  * tickets sold: an event's date with its name, date and place, a product
- * with its name. An event that ended more than a day ago is left out.
+ * with its name. An event that ended more than a day ago is left out, and so
+ * is a date that is no longer on the calendar.
  *
  * @param array    $user
  * @param callable $event_access function (int $event_id): bool
@@ -762,6 +764,10 @@ function pg_check_in_picks(array $user, $event_access)
         $event_id = (int) $group['calendar_event_id'];
 
         if (!pg_check_in_allowed($event_id, $user, $event_access) || !function_exists('get_calendar_event')) {
+            continue;
+        }
+
+        if (pg_calendar_event_date_gone_now($event_id, (int) $group['recurrence_number'])) {
             continue;
         }
 
