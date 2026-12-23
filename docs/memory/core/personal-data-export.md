@@ -9,7 +9,7 @@ module: privacy_export
 - The address is POSTed (with the CSRF token), never in the URL; the contact and user links pass only ids (`?contact_id=`, `?user_id=`). Refused without `audit_log` (`pg_audit_ready()`).
 
 ## How is the person found?
-- `pg_privacy_export_find()`: users by id, address or `user_contact`; contacts by id or address (also the users' contacts); then the users of those contacts. One step only, so a shared company address does not pull in a second person through their own records. All addresses found are used for orders, forms, gift cards, watchers, mail and chat; `pg_privacy_export_merge()` is the pure part.
+- `pg_privacy_export_find()`: users by id, address or `user_contact`; contacts by id or address (also the users' contacts); then the users of those contacts. One step only. A request answered for one person never hands out another person's records: [[personal-data-request-one-person]]. All addresses found are used for orders, forms, gift cards, watchers, mail and chat; `pg_privacy_export_merge()` is the pure part.
 
 ## What do the sections read?
 - `pg_privacy_export_sections()` pins the section keys and their order (the file's format, tested). Every section is written, empty ones too; each holds at most 5000 rows (`truncated` when cut); one read in parts is cut by `pg_privacy_export_join()` (#4589).
