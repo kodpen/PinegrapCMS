@@ -292,6 +292,13 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
     public $pg_cells = array();
 
     /**
+     * @var array the rows (row number => true) and columns (0-based => true)
+     * the sheet hides: the hidden flag of a ROW or a COLINFO record, or a
+     * size of 0
+     */
+    public $pg_hidden = array('rows' => array(), 'columns' => array());
+
+    /**
      * The columns of a BIFF5 or BIFF8 sheet, A to IV: a cell past them is a
      * damaged file, not a row to pad out to 65,536 cells.
      */
@@ -579,6 +586,10 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
                 continue;
             }
 
+            if (($code === SPREADSHEET_EXCEL_READER_TYPE_ROW) || ($code === SPREADSHEET_EXCEL_READER_TYPE_COLINFO)) {
+                $this->pg_note_hidden($code, $record);
+            }
+
             $row = ord($record[0]) | (ord($record[1]) << 8);
             $column = ord($record[2]) | (ord($record[3]) << 8);
 
@@ -857,6 +868,39 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
 
             if (!empty($row)) {
                 yield ((int) $index + 1) => $row;
+            }
+        }
+    }
+
+    /**
+     * Notes in pg_hidden the row or the columns a ROW or a COLINFO record
+     * hides.
+     *
+     * ROW: the row, two bytes; its height in the low 15 bits at 6; flags at
+     * 12, 0x20 hidden. COLINFO: first and last column; the width at 4; flags
+     * at 8, 0x01 hidden.
+     *
+     * @param int    $code
+     * @param string $record
+     * @return void
+     */
+    public function pg_note_hidden($code, $record)
+    {
+        $word = function ($at) use ($record) {
+            return ord($record[$at]) | (ord($record[$at + 1]) << 8);
+        };
+
+        if ($code === SPREADSHEET_EXCEL_READER_TYPE_ROW) {
+            if ((strlen($record) >= 14) && (($word(12) & 0x20) || (($word(6) & 0x7FFF) === 0))) {
+                $this->pg_hidden['rows'][$word(0) + 1] = true;
+            }
+
+            return;
+        }
+
+        if ((strlen($record) >= 10) && (($word(8) & 0x01) || ($word(4) === 0))) {
+            for ($column = $word(0); $column <= min($word(2), self::PG_MAX_COLUMNS - 1); $column++) {
+                $this->pg_hidden['columns'][$column] = true;
             }
         }
     }
