@@ -22,6 +22,7 @@
 - affiliate-sign-up-code.md: Which affiliate codes the sign-up form refuses (past 50 characters, a referral code's shape, taken) and that it is refused while the affiliate program is off
 - affiliate-sign-up-email-change.md: The affiliate sign-up form also changes the member's account e-mail; which accounts the new address is checked against and what a changed address clears.
 - affiliate-sign-up-sent-again.md: An affiliate who sends the affiliate sign-up form again keeps the code (approved, or switched off with commissions), the affiliate name and the company; who is mailed; when it approves by itself
+- affiliate-switched-off.md: An affiliate whose Approved switch is off: what My Account still shows of the money owed, how their key codes close and open with the switch, which paths move them, what goes on (#18839) [decision: decisions-made-product-314.md]
 - affiliate-welcome-mail-link.md: The affiliate welcome mail's link is built on the configured address (pg_affiliate_link()), never the request's Host header; what it fixed
 - affiliates-commissions-hunt.md: Bug hunt of affiliates and commissions (2026-12-11): what was fixed, what read clean, what was left
 - all-prices-changed-hunt.md: Bug hunt of a shop that changes all its prices in one afternoon (2026-12-23): open carts, audit lines of the quick edit and the import, the bulk result's wording; what read clean, what was left
