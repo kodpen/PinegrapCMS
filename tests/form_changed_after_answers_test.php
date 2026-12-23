@@ -69,6 +69,17 @@ function test_site_edit_form_keeps_a_removed_choice()
 	pg_assert_contains('pg_submitted_form_pick_list_options($options)', $source, 'options of one label are all offered');
 }
 
+// The API gave a renamed field's older answers under the old name, which its
+// own update then refused as an unknown field.
+function test_api_names_an_answer_by_its_field_today()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
+	$start = (int) strpos($source, 'function api_form_submission_values(');
+	$body = substr($source, $start, (int) strpos($source, "\nfunction ", $start + 10) - $start);
+
+	pg_assert_contains("IF(COALESCE(form_fields.name, '') = '', form_data.name, form_fields.name) AS name", $body, 'the field\'s name, the stored one only when the field is gone');
+}
+
 // Words typed before the field became a date came out as "//next week", and
 // the record could not be saved again until they were deleted.
 function test_an_answer_older_than_the_field_type_is_kept()

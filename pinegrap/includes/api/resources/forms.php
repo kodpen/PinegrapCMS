@@ -1207,9 +1207,11 @@ function api_form_submission_values($ids) {
 
 	$ids = array_values(array_unique(array_map('intval', $ids)));
 
-	// The values for the whole page of submissions in one read. The label comes
-	// from the field when it is still there; form_data keeps the name it had, so
-	// a submission whose field was deleted still says what it was answering.
+	// The values for the whole page of submissions in one read. The label and
+	// the name come from the field when it is still there: form_data keeps the
+	// name it had when it was answered, so a renamed field came under two names
+	// and the old one was refused when it was sent back. A value whose field was
+	// deleted still says by that name what it was answering.
 	$values = array();
 
 	if (empty($ids)) {
@@ -1218,7 +1220,8 @@ function api_form_submission_values($ids) {
 
 	}
 
-	foreach (api_rows("SELECT form_data.form_id, form_data.form_field_id, form_data.name,
+	foreach (api_rows("SELECT form_data.form_id, form_data.form_field_id,
+			IF(COALESCE(form_fields.name, '') = '', form_data.name, form_fields.name) AS name,
 			form_data.data, form_data.file_id,
 			form_fields.label, form_fields.type, files.name AS file_name
 		FROM form_data
