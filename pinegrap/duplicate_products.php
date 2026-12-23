@@ -1661,6 +1661,7 @@ if (!$_POST) {
     }
 
     $number_of_copies = 0;
+    $copied_products = array();
     $number_of_binned_products = 0;
 
     foreach ($products as $product) {
@@ -1678,10 +1679,11 @@ if (!$_POST) {
 
         duplicate_products((int) $product, $_POST['lettertodelete'] ?? '', $_POST['newletter'] ?? '', $option);
         $number_of_copies++;
+        $copied_products[] = (int) $product;
     }
 
     if ($number_of_copies > 0) {
-        $liveform->add_notice(lang(array('string' => '{var:1} product(s) were duplicated.', 'vars' => array($number_of_copies))));
+        $liveform->add_notice(lang(array('string' => '{var:1} product(s) were duplicated.', 'vars' => array($number_of_copies))) . pg_product_copy_barcode_notice($copied_products));
     }
 
     if ($number_of_binned_products > 0) {

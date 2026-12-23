@@ -4,7 +4,8 @@
  *
  * What a product copy takes along after its row, zones, groups and form
  * fields are written: a running pre-order, and the settings of the order
- * form's fields that the copy's column list does not name. Called by every
+ * form's fields that the copy's column list does not name. The barcode is
+ * the one thing taken back: it names one trade item. Called by every
  * screen that copies a product: Duplicate, Duplicate Products and Duplicate
  * Product Group.
  *
@@ -94,7 +95,24 @@ function pg_product_copy_preorder_date($product, $today)
 }
 
 /**
- * Writes the parts above to a copy.
+ * What the notice after copying adds when a copied product had a barcode.
+ *
+ * @param  int[]  $product_ids the products copied
+ * @return string '' when none of them had one
+ */
+function pg_product_copy_barcode_notice($product_ids)
+{
+    $ids = array_filter(array_map('intval', (array) $product_ids));
+
+    if (!$ids || ((int) db_value("SELECT COUNT(*) FROM products WHERE (gtin != '') AND (id IN (" . implode(', ', $ids) . "))") < 1)) {
+        return '';
+    }
+
+    return ' ' . lang('The barcode (GTIN) was left empty, because a barcode names one product only.');
+}
+
+/**
+ * Writes the parts above to a copy and empties its barcode.
  *
  * @param int $product_id     the product copied
  * @param int $new_product_id its copy
@@ -107,6 +125,9 @@ function pg_product_copy_parts($product_id, $new_product_id)
     if (($product_id < 1) || ($new_product_id < 1) || ($product_id === $new_product_id)) {
         return;
     }
+
+    // A GTIN names one trade item and the copy is another one.
+    db("UPDATE products SET gtin = '' WHERE id = '" . $new_product_id . "'");
 
     if (pg_product_preorder_ready()) {
         $date = pg_product_copy_preorder_date(

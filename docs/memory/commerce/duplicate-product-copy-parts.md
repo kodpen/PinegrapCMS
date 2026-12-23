@@ -9,6 +9,9 @@ module: product_copy_parts
 - `preorder` and `preorder_date` while the original's pre-order runs (`pg_preorder_active_date()`).
 - For each copied order form field, the settings the copies' column lists leave out: `upload_folder_id`, `rules`, `validation_regex`, `validation_message`, `translate_values` (`pg_product_copy_field_columns()`). A later column goes there.
 
+## Why is the copy's barcode empty? (architect, 2026-12-23)
+- A GTIN names one trade item and the copy is another one, so `gtin` is emptied in all three ways of copying; `product_barcodes` rows are not copied either. The notice after copying says so when an original had one (`pg_product_copy_barcode_notice()`). Before, two products shared one barcode.
+
 ## How is a field matched to its copy?
 - By name, type, label and sort order; two alike in id order (`pg_product_copy_field_changes()`, pure). Only what differs is written.
 

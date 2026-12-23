@@ -60,6 +60,16 @@ function test_product_copy_keeps_a_running_preorder()
 	pg_assert_same('', pg_product_copy_preorder_date(null, '2026-12-23'), 'no row');
 }
 
+// The copy's barcode is emptied, and each screen's notice says so.
+function test_product_copy_leaves_the_barcode_empty()
+{
+	pg_assert_contains("UPDATE products SET gtin = ''", file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/product_copy_parts.php'));
+
+	foreach (array('duplicate_product.php', 'duplicate_products.php', 'duplicate_product_group.php') as $file) {
+		pg_assert_contains(' . pg_product_copy_barcode_notice(', str_replace('? pg', '. pg', file_get_contents(PG_FUNCTIONS_DIR . '/' . $file)), $file);
+	}
+}
+
 // Every screen that copies a product calls it before the copy is announced.
 function test_product_copy_parts_is_called_by_every_copy()
 {

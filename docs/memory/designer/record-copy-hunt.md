@@ -20,7 +20,7 @@ module: page_copy_parts
 ## What was left, and why?
 - A timed short link that has ended is copied with its end date; the copy keeps the time on purpose.
 - A page or design copy keeps its canonical address.
-- Whether a product copy keeps the barcode, the stock count and its published state is a product choice, not a fault to fix here.
+- Whether a product copy keeps the stock count and its published state is a product choice, not changed here.
 
 ## Tests?
 - `tests/page_copy_parts_test.php`, `tests/custom_form_copy_test.php`, `tests/workspace_recurring_job_test.php`, `tests/product_copy_parts_test.php`, `tests/explorer_catalog_pages_test.php`. No database here: no copy was run.
