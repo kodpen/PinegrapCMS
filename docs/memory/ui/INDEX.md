@@ -326,6 +326,7 @@
 - dashboard-widget-files.md: Adding a dashboard widget: includes/dashboard/widgets/widget_<id>.php and its function contract, the welcome.php registry entry, retired ids never reused, the refresh and solo lists, charts. [decision: decisions-made-product-5.md]
 - date-field-read-only.md: A read-only date, date-and-time or time field keeps a read-only box whose calendar neither opens nor picks, follows the field, and the Site Settings guard mark (#13306)
 - datetime-control-history.md: The one date-and-time control across panel and sites (#2693): which change landed where (P1-P11, F1, S1-S4b), the rules kept from its plan, the risks still open [decision: decisions-made-panel.md]
+- decimal-boxes-are-text.md: A box for a price, rate, size or hours is type=text with inputmode=decimal, never type=number, which loses a typed comma; which boxes changed and which reader each uses
 - default-page-type-screens.md: The default registration entrance, membership entrance and email preferences screens (no page of the type, or maintenance mode): look A cards, the helpers, what stays the system layout's (#17096)
 - deleted-picture-fallback.md: A contact or product picture whose file was deleted in the File Manager falls back to the letters or icon (pg_contact_picture_name(), is_file() on product thumbs)
 - design-canvas-icon.md: The canvas's own icon (two sheets and a wave, owner 2026-11-20): pg_design_canvas_icon() in two colours, pg_design_canvas_icon_one_colour() (#9250), and where each form is shown [decision: decisions-made-panel-10.md, decisions-made-panel-7.md, decisions-made-panel-8.md]
@@ -774,6 +775,7 @@
 - log-screens-merge-census-twice.md: Census MC2, the comparison: what the Site Log, Performance Log, Firewall Log, Sends and Flow runs build twice, what differs for a recorded reason, what differs with no reason found
 - log-screens-merge-census.md: Census MC2, the sides: Site Log, Performance Log, Firewall Log, Sends (the mail queue), Automatic sends, Flow runs: who opens each, filter, period, sort, export, row buttons, failed states
 - log-screens-one-clear.md: Clearing a whole log (Performance, Firewall, 404): one "Clear Log" row in the toolbar's overflow menu, who may (pg_log_clear_allowed()), the refusal of a post, what stays with the screen
+- log-screens-one-notice.md: Log screens (Performance, Firewall, 404, Site Log, Sends) when a read fails or a table is missing: one notice each, a dash for a figure or list, never a zero or an error page
 - log-screens-one-search.md: The log screens' search: Site Log and Audit trail use pg_list_table_search_box(), the Firewall Log has one box (the address's, a !word leaves rows out), pg_log_search_term() repairs the text
 - log-screens-shared-filters.md: Performance Log, Firewall Log and Sends share periods, filter check and address (log_filters.php), pg_filter_select() and the report figure cards
 - login-region-shared-form.md: The login region create and edit screens share includes/forms/login_region_form.php: the columns, the Summary, the save bar, the default, what stays in the screens
@@ -1045,7 +1047,7 @@
 - picker-field.md: The picker field pg_picker_field() (PK5): combobox with the chosen value and its picture, search list, Browse, clear, phone sheet, marks; which screens use it and who prints the script [decision: here]
 - picker-folder-zero-and-name-case.md: The picker leaves out files in no folder (ERP documents) and matches a stored file name without letter case (#13335)
 - picker-frame-hunt.md: Bug hunt of the framed picker on a site page in Edit mode: the dialog closed without a cancel event, the Close button under a theme rule, the frame size on a phone
-- picker-long-selects.md: Selects of every product or account that became picker fields (Short Link, Campaign Profile, Cheques and Notes), pg_picker_product_field(), the required mark, and the screens left
+- picker-long-selects.md: Selects of every product, account or form that became picker fields (short link, campaign, calendar event, page form, product, cheques), pg_picker_product_field(), who still gets a select
 - picker-overview.md: The one picker for a file or a page as a whole: what it is, the decisions that bind it, its two faces and bridges, which file holds each part, what stays outside it, how a new kind is added [decision: decisions-made-panel-7.md, decisions-made-panel-8.md, decisions-made-product-42.md, decisions-made-product-48.md]
 - picker-page-fields-screens.md: Page picker fields outside the page form (#8803): product builder, Edit Offer, short links, menu item, calendar, e-mail campaign profile; why quick edit keeps its lists
 - picker-pages.md: Pages in the picker dialog (kind page, PK4): rows with address and type, the page type chips, archived and binned marks that cannot be chosen, a caller's own entries (extra) [decision: here]

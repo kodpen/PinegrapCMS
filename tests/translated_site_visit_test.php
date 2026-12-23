@@ -114,6 +114,10 @@ function test_translated_site_redirect_to_script_keeps_language()
 		array('/about', 'fr', '/about', 'a page has its directory'),
 		array('https://pay.test' . $software . 'mfa.php', 'fr', 'https://pay.test' . $software . 'mfa.php', 'another site'),
 		array($software . 'mfa.php', '', $software . 'mfa.php', 'the source language'),
+		array($software . 'order_history_reorder.php?id=2', 'fr', $software . 'order_history_reorder.php?id=2&pg_lang=fr', 'Reorder, on its way to the cart'),
+		array($software . 'order_history_retrieve_order.php?id=2', 'fr', $software . 'order_history_retrieve_order.php?id=2&pg_lang=fr', 'a saved cart taken back'),
+		array($software . 'order_history_delete_order.php?id=2', 'fr', $software . 'order_history_delete_order.php?id=2&pg_lang=fr', 'a saved cart deleted'),
+		array($software . 'order_invoice_print.php?order_id=2', 'fr', $software . 'order_invoice_print.php?order_id=2&pg_lang=fr', 'the printed invoice'),
 	);
 	$out = translated_site_visit_child(array_map(function ($case) {
 		return array('pg_tr_redirect_script_url', array($case[0], $case[1]));

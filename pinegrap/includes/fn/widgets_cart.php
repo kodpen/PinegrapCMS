@@ -1476,8 +1476,11 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
             foreach ($rows as $r) {
                 $qty        = (int)$r['quantity'];
                 $unit_cents = (int)$r['price'];                  // effective (post-offer)
-                // The sticker price to strike through; a donation has none.
-                $orig_cents = _pg_cart_row_reference_cents($unit_cents, $r['product_orig_price'] ?? null, (string)($r['selection_type'] ?? ''));
+                // The sticker price to strike through, as this cart charges
+                // the product (a market's cart is not in base currency); a
+                // donation has none.
+                $orig_cents = _pg_cart_row_reference_cents($unit_cents, isset($r['product_orig_price'])
+                    ? pg_market_cart_line_list($r['product_orig_price'], $r['product_id'], $unit_cents, true) : null, (string)($r['selection_type'] ?? ''));
                 $line_cents = $unit_cents * $qty;
                 $orig_line_cents = $orig_cents * $qty;
                 $has_d      = ($unit_cents < $orig_cents) ? 1 : 0;
@@ -5348,7 +5351,12 @@ function _render_system_widget_cart_link($tree_json, $widget_id, $cfg = array(),
 
     // A cart in a market keeps its lines in the market's currency: its
     // subtotal and its mini cart print as they are, as the cart widget's do
-    // (pg_market_cart_drawn()), never converted a second time.
+    // (pg_market_cart_drawn()), never converted a second time. The cart
+    // follows the visitor's market first, as those widgets have it do: this
+    // link may be the first thing drawn after the country was changed.
+    if ($order_id > 0) {
+        pg_market_cart_sync();
+    }
     $display = pg_order_display_begin($order_id);
 
     $count     = 0;

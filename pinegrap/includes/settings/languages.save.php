@@ -78,17 +78,10 @@ if (waf_table_has_column('config', 'translation_prefixes')) {
     // prefix no fallback can free stops the save (pg_tr_prefixes_settle()).
     $translation_posted = post_value('languages');
     $translation_posted = is_array($translation_posted) ? $translation_posted : array();
-    $translation_prefix_wanted = array();
-    // What each language is saved with: a language that keeps it settles
-    // first, so a refusal names the language whose prefix was changed.
-    $translation_prefix_stored = array();
-
-    foreach ($translation_existing as $translation_code => $translation_row) {
-        if (isset($translation_posted[$translation_code]) && is_array($translation_posted[$translation_code]) && empty($translation_posted[$translation_code]['remove'])) {
-            $translation_prefix_wanted[$translation_code] = (string) ($translation_posted[$translation_code]['prefix'] ?? '');
-            $translation_prefix_stored[$translation_code] = (string) $translation_row['prefix'];
-        }
-    }
+    // What each language asks for and what it is saved with: a language that
+    // keeps it settles first, so a refusal names the language whose prefix
+    // was changed.
+    list($translation_prefix_wanted, $translation_prefix_stored) = pg_tr_prefixes_posted($translation_existing, $translation_posted);
 
     // The language to add is served under its code, lower-cased.
     if (($translation_add !== '') && !isset($translation_prefix_wanted[$translation_add])) {
@@ -163,8 +156,19 @@ if (waf_table_has_column('config', 'translation_prefixes')) {
 
     db("UPDATE config SET " . implode(', ', $translation_sets));
 
+    // A target language that is the source from now on is no language to
+    // translate into: an open update of it would go on sending its texts to
+    // the engine, a paid one included, with nothing on the Translations
+    // screen to stop it.
+    if ($translation_effective_source !== $translation_source_before) {
+        foreach ((array) db_items("SELECT id FROM translation_jobs WHERE language = '" . e($translation_effective_source) . "' AND status IN ('queued', 'sent', 'running')") as $translation_job) {
+            pg_tr_job_cancel($translation_job['id']);
+        }
+    }
+
     // ── the target languages ──
     $translation_policy_changed = false;
+    $translation_served_again = array();
 
     foreach ($translation_existing as $translation_code => $translation_row) {
 
@@ -204,6 +208,10 @@ if (waf_table_has_column('config', 'translation_prefixes')) {
 
         if ((string) ($translation_row['index_policy'] ?? '') !== $translation_policy) {
             $translation_policy_changed = true;
+        }
+
+        if (!empty($translation_values['enabled']) && empty($translation_row['enabled'])) {
+            $translation_served_again[] = $translation_code;
         }
 
         $translation_og = trim((string) ($translation_values['og_locale'] ?? ''));
@@ -253,6 +261,14 @@ if (waf_table_has_column('config', 'translation_prefixes')) {
     // is drawn again. A removed language lost its rows in
     // pg_tr_language_purge().
     pg_tr_prefixes_rewrite($translation_effective_source);
+
+    // A language served again loses its answers as well: a page saved while no
+    // language was served dropped none, and an answer from before that edit
+    // would offer an untranslated page to the search engines.
+    foreach ($translation_served_again as $translation_code) {
+        pg_tr_invalidate_pages($translation_code);
+    }
+
     pg_tr_invalidate_pages('', 0, ($translation_effective_source !== $translation_source_before) || $translation_policy_changed);
 }
 

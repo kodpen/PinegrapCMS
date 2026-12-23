@@ -18,6 +18,18 @@
 
 function get_view_order_screen_content($properties)
 {
+    // An order kept in another currency than the base prints in it, as
+    // charged, not converted into the visitor's currency.
+    $order_id = is_scalar($_GET['id'] ?? null) ? (int) $_GET['id'] : 0;
+    $display = pg_order_display_begin($order_id);
+    $output = get_view_order_screen_body($properties);
+    pg_order_display_end($display);
+
+    return $output;
+}
+
+function get_view_order_screen_body($properties)
+{
     // The id is used in SQL, session comparisons and links below, so keep it an
     // integer. An id sent as an array counts as not given (it would read as order 1).
     $order_id = is_scalar($_GET['id'] ?? null) ? (int) $_GET['id'] : 0;
@@ -159,7 +171,7 @@ function get_view_order_screen_content($properties)
     $surcharge = $row['surcharge'] / 100;
     $payment_installment = $row['payment_installment'];
     $installment_charges = $row['installment_charges'] / 100;
-    $payment_method = $row['payment_method'];
+    $payment_method = pg_order_payment_method_shown(array('id' => $order_id) + $row);
     $card_type = $row['card_type'];
     $card_number = $row['card_number'];
     $cardholder = $row['cardholder'];
@@ -492,7 +504,7 @@ function get_view_order_screen_content($properties)
                             $discounted = TRUE;
                         }
                         
-                        $output_product_price = prepare_price_for_output($original_product_price * 100, $discounted, $product_price * 100, 'html');
+                        $output_product_price = pg_order_line_price_output($original_product_price * 100, $product_price * 100, $discounted, 'html');
                     }
 
                     $total_price = $product_price * $quantity;
@@ -562,7 +574,7 @@ function get_view_order_screen_content($properties)
                             
                             // If number of gift cards is greater than 1, then add quantity number to legend.
                             if ($number_of_gift_cards > 1) {
-                                $output_legend_quantity_number .= ' (' . $quantity_number . ' of ' . $number_of_gift_cards . ')';
+                                $output_legend_quantity_number .= ' (' . lang(array('string' => '{var:1} of {var:2}', 'vars' => array($quantity_number, $number_of_gift_cards))) . ')';
                             }
 
                             // Get gift card data from database.
@@ -589,7 +601,7 @@ function get_view_order_screen_content($properties)
                             
                             $output_gift_cards .=
                                 '<fieldset class="software_fieldset" style="margin-bottom: 1em">
-                                    <legend class="software_legend">Gift Card' . $output_legend_quantity_number . '</legend>
+                                    <legend class="software_legend">' . h(lang('Gift Card')) . $output_legend_quantity_number . '</legend>
                                         <table>
                                             <tr>
                                                 <td>' . h(lang('Amount')) . ':</td>
@@ -648,7 +660,7 @@ function get_view_order_screen_content($properties)
                             
                             // if number of forms is greater than 1, then add quantity number to legend
                             if ($number_of_forms > 1) {
-                                $output_legend_content .= ' (' . $quantity_number . ' of ' . $number_of_forms . ')';
+                                $output_legend_content .= ' (' . lang(array('string' => '{var:1} of {var:2}', 'vars' => array($quantity_number, $number_of_forms))) . ')';
                             }
                             
                             $output_legend = '';
@@ -976,7 +988,7 @@ function get_view_order_screen_content($properties)
                         $output_ship_tos .=
                             '<tr class="ship_tos">
                                 <td colspan="5">
-                                    <div class="heading">Ship to' . $output_ship_to_name . '</div>
+                                    <div class="heading">' . h(lang('Ship to')) . $output_ship_to_name . '</div>
                                     <div class="data">
                                         ' . $output_shipping_tracking_numbers . '
                                         ' . $address . '
@@ -1164,7 +1176,7 @@ function get_view_order_screen_content($properties)
                         $output_recurring_ship_tos .=
                             '<tr class="ship_tos">
                                 <td colspan="6">
-                                    <div class="heading">Ship to' . $output_ship_to_name . '</div>
+                                    <div class="heading">' . h(lang('Ship to')) . $output_ship_to_name . '</div>
                                     <div class="data">
                                         ' . $address . '
                                         ' . get_submitted_form_content_with_form_fields(array('type' => 'custom_shipping_form', 'ship_to_id' => $ship_to_id)) . '
@@ -1311,11 +1323,11 @@ function get_view_order_screen_content($properties)
                 $applied_gift_cards[] = $row;
             }
             
-            $output_gift_card_label_plural_suffix = '';
+            $output_gift_card_label = h(lang('Gift Card'));
             
-            // if there is more than 1 applied gift card, then prepare to output gift card label plural suffix
+            // if there is more than 1 applied gift card, then name them in the plural
             if (count($applied_gift_cards) > 1) {
-                $output_gift_card_label_plural_suffix = 's';
+                $output_gift_card_label = h(lang('Gift Cards'));
             }
             
             // update the grand total
@@ -1330,7 +1342,7 @@ function get_view_order_screen_content($properties)
             
             $output_gift_card_discount =
                 '<tr class="gift_card_discount">
-                    <td class="mobile_left" colspan="' . (4 + $number_of_shipped_quantity_columns) . '" style="text-align: right">Gift Card' . $output_gift_card_label_plural_suffix . ':</td>
+                    <td class="mobile_left" colspan="' . (4 + $number_of_shipped_quantity_columns) . '" style="text-align: right">' . $output_gift_card_label . ':</td>
                     <td class="mobile_right" style="text-align: right; white-space: nowrap">-' . prepare_price_for_output($gift_card_discount * 100, FALSE, $discounted_price = '', 'html') . '</td>
                 </tr>';
         }
@@ -1580,7 +1592,7 @@ function get_view_order_screen_content($properties)
             // if tax-exempt was checked, or the reverse charge left a line
             // without VAT
             if ($tax_exempt && pg_vat_order_tax_exempt_shown(array('tax_exempt' => $tax_exempt) + pg_vat_order_columns($order_id))) {
-                $output_billing_information .= 'Tax-Exempt<br />';
+                $output_billing_information .= h(lang('Tax-Exempt')) . '<br />';
             }
         }
 
@@ -1589,7 +1601,7 @@ function get_view_order_screen_content($properties)
 
         // If the visitor's currency is different from the base currency,
         // then show actual base currency amount and disclaimer because the base currency will be charged.
-        if (VISITOR_CURRENCY_CODE != BASE_CURRENCY_CODE) {
+        if (pg_order_display_converts()) {
             $output_unconverted_total = '* <span style="white-space: nowrap">(' . prepare_amount($grand_total) . ' ' . h(BASE_CURRENCY_CODE) . ')</span>';
 
             $base_currency_name = pg_base_currency_label();
@@ -1616,7 +1628,7 @@ function get_view_order_screen_content($properties)
                     $protected_gift_card_code = protect_givex_gift_card_code($applied_gift_card['code']);
                 }
                 
-                $output_applied_gift_cards .= '<li>' . h($protected_gift_card_code) . ' (Remaining Balance: ' . prepare_price_for_output($applied_gift_card['new_balance'], FALSE, $discounted_price = '', 'html') . ')</li>';
+                $output_applied_gift_cards .= '<li>' . h($protected_gift_card_code) . ' (' . h(lang('Remaining Balance')) . ': ' . prepare_price_for_output($applied_gift_card['new_balance'], FALSE, $discounted_price = '', 'html') . ')</li>';
             }
             
             $output_applied_gift_cards .=
@@ -2239,7 +2251,7 @@ function get_view_order_screen_content($properties)
 
                 // If this item is not a donation then prepare price.
                 if ($item['selection_type'] != 'donation') {
-                    $item['price_info'] = prepare_price_for_output($item['product_price'] * 100, $item['discounted'], $item['price'] * 100, 'html');
+                    $item['price_info'] = pg_order_line_price_output($item['product_price'] * 100, $item['price'] * 100, $item['discounted'], 'html');
                 }
 
                 $item['amount_info'] = prepare_price_for_output($item['amount'] * 100, false, $discounted_price = '', 'html');
@@ -2423,7 +2435,7 @@ function get_view_order_screen_content($properties)
         // If the visitor's currency is different from the base currency,
         // then show actual base currency amount and disclaimer
         // because the base currency will be charged.
-        if (VISITOR_CURRENCY_CODE != BASE_CURRENCY_CODE) {
+        if (pg_order_display_converts()) {
             $base_currency_total_info = '<span style="white-space: nowrap">' . prepare_amount($total) . ' ' . h(BASE_CURRENCY_CODE) . '</span>';
 
             $base_currency_name = pg_base_currency_label();
@@ -2712,8 +2724,8 @@ function get_view_order_screen_content($properties)
             'auto_registration_password' => $auto_registration_password,
             'auto_registration_set_password_url' => $auto_registration_set_password_url,
             'auto_registration_for_customer' => $auto_registration_for_customer,
-            'currency_symbol' => VISITOR_CURRENCY_SYMBOL,
-            'currency_code' => VISITOR_CURRENCY_CODE_FOR_OUTPUT,
+            'currency_symbol' => pg_visitor_currency_parts()['symbol'],
+            'currency_code' => pg_visitor_currency_parts()['suffix'],
             'currency' => $currency,
             'currency_attributes' => $currency_attributes,
             'currencies' => $currencies,

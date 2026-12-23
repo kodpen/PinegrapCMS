@@ -40,6 +40,7 @@ validate_area_access($user, 'manager');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/waf_log_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_clear.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_notices.php');
 
 include_once('liveform.class.php');
 $liveform = new liveform('view_waf_log');
@@ -189,10 +190,7 @@ if (!$table_exists) {
     ));
 
     echo '<main id="content" class="container-fluid">
-        <div class="alert theme-warning my-7">
-            <i class="bi bi-exclamation-triangle me-3"></i>'
-            . lang('The firewall tables do not exist yet. Please run the software upgrade to create them.')
-        . '</div>
+        ' . pg_log_missing_table_notice(lang('The firewall tables do not exist yet. Please run the software upgrade to create them.')) . '
     </main>';
 
     echo output_footer();
@@ -454,12 +452,6 @@ if (waf_table_has_column('banned_ip_addresses', 'source')) {
     }
 }
 
-// Made once every read it speaks of has run. The events card names its own
-// failure.
-$unread_notice = ($summary === null || !$suspects_read || !$bans_read)
-    ? '<div class="alert theme-warning" role="alert">' . lang('The database did not finish reading these records. Try again, or choose a shorter period.') . '</div>'
-    : '';
-
 // ---- Content Security Policy reports -------------------------------------
 //
 // Read from the file the report endpoint aggregates into; see
@@ -488,6 +480,11 @@ $list_page = ($list_source === null) ? false : pg_list_table_page($list_source, 
 if ($summary === null) {
     $no_events = ($list_page !== false && (int) $list_page['total'] === 0);
 }
+
+$list_unread = (!$no_events && $list_page === false);
+
+// Made once every read it speaks of has run.
+$unread_notice = pg_log_unread_notice($summary === null || !$suspects_read || !$bans_read || $list_unread);
 
 // ---- Output ----------------------------------------------------------------
 
@@ -611,7 +608,7 @@ if ($suspects) {
 } elseif (!$suspects_read) {
     echo '<div class="card mb-7">
         <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Possible False Positives') . '</h2>
-        <div class="card-body"><p class="fg-secondary mb-0">&mdash;</p></div>
+        <div class="card-body">' . pg_log_unread_list(false) . '</div>
     </div>';
 }
 
@@ -656,7 +653,7 @@ if ($auto_bans) {
 } elseif (!$bans_read) {
     echo '<div class="card mb-7">
         <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Active Automatic Bans') . '</h2>
-        <div class="card-body"><p class="fg-secondary mb-0">&mdash;</p></div>
+        <div class="card-body">' . pg_log_unread_list(false) . '</div>
     </div>';
 }
 
@@ -731,8 +728,8 @@ if ($no_events && ($category !== '' || $search !== '')) {
 } elseif ($no_events) {
     echo '<p class="fg-secondary mb-0">' . lang('No firewall events were recorded in this period.') . '</p>';
 } else {
-    if ($list_page === false) {
-        echo '<p class="fg-danger mb-0">' . lang('Query failed.') . '</p>';
+    if ($list_unread) {
+        echo pg_log_unread_list(false);
     } else {
         echo pg_list_table_html($list_source, $list_page, lang('Recent Events')) . pg_js_bundle_tags('assets/js/pg_list_table.min.js');
     }

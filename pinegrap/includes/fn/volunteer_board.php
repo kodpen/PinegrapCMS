@@ -523,7 +523,7 @@ function pg_volunteer_shift_remove(array $programme, array $shift)
             $told = array_diff($told, array((int) $signup['volunteer_id']));
             _pg_volunteer_mail((string) $signup['email_address'], array(
                 'subject' => strtr(lang('{programme}: a shift was cancelled'), array('{programme}' => $programme['name'])),
-                'body'    => strtr(lang('Hello {name},') . "\n\n" . lang('The shift of {programme} on {when} was cancelled. You do not need to come.'), array('{name}' => (string) $signup['first_name'], '{programme}' => $programme['name'], '{when}' => pg_volunteer_shift_when($shift))),
+                'body'    => pg_volunteer_greeting($signup['first_name']) . "\n\n" . strtr(lang('The shift of {programme} on {when} was cancelled. You do not need to come.'), array('{programme}' => $programme['name'], '{when}' => pg_volunteer_shift_when($shift))),
             ));
         }
     }

@@ -18,6 +18,7 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_clear.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_notices.php');
 $user = validate_user();
 validate_area_access($user, 'manager');
 
@@ -103,9 +104,9 @@ if (!$ready) {
     echo pg_page_shell($shell) . '
 <main id="content" class="container-fluid">
     ' . pg_screen_toolbar(array(
-        'grow' => '<span class="fg-warning"><i class="bi bi-exclamation-triangle me-3" aria-hidden="true"></i>' . h(lang('The 404 log table does not exist yet. Please run the software upgrade to create it.')) . '</span>',
         'view' => $view_switcher,
     ), array('class' => 'my-3')) . '
+    ' . pg_log_missing_table_notice(lang('The 404 log table does not exist yet. Please run the software upgrade to create it.')) . '
 </main>' . output_footer();
 
     $liveform->remove_form();
@@ -139,7 +140,7 @@ $order_by = pg_list_order_by($sort_levels, array(
 $where = pg_not_found_log_where(array('since' => pg_not_found_log_since(), 'who' => $who, 'search' => $search, 'turkish' => pg_list_search_turkish_charset()));
 
 // One row per address, so the counts are sums and the rows are counted.
-$summary = db_item(
+$summary_result = db_q(
     "SELECT
         COUNT(*) AS addresses,
         COALESCE(SUM(hit_count), 0) AS hits,
@@ -147,14 +148,21 @@ $summary = db_item(
     FROM not_found_log
     WHERE " . $where);
 
+// The query always answers one row; null means that the database did not
+// finish it.
+$summary = $summary_result ? mysqli_fetch_assoc($summary_result) : null;
+
 $row_limit = 1000;
 
-$rows = db_items(
+$rows_result = db_q(
     "SELECT id, path, referrer, hit_count, crawler_hits, first_seen, last_seen
     FROM not_found_log
     WHERE " . $where . "
     ORDER BY " . $order_by . "
     LIMIT " . $row_limit);
+
+$rows = $rows_result ? mysqli_fetch_items($rows_result) : array();
+$unread_notice = pg_log_unread_notice(($summary === null) || !$rows_result, false);
 
 $answers = pg_not_found_log_answers(array_column($rows, 'path'));
 
@@ -243,22 +251,28 @@ $list = pg_list_table_printed(array(
     'rows' => $list_rows,
 ));
 
-$addresses = (int) $summary['addresses'];
+$figure = function ($key) use ($summary) {
+    return ($summary === null) ? '—' : pg_format_number((int) $summary[$key], 0);
+};
 
 $output_summary = h(lang(array(
     'string' => '{var:1} address(es), {var:2} request(s), {var:3} of them from search engines.',
-    'vars'   => array(pg_format_number($addresses, 0), pg_format_number((int) $summary['hits'], 0), pg_format_number((int) $summary['crawler_hits'], 0)),
+    'vars'   => array($figure('addresses'), $figure('hits'), $figure('crawler_hits')),
 )));
 
-if ($addresses > $row_limit) {
+if (($summary !== null) && $rows_result && ((int) $summary['addresses'] > $row_limit)) {
     $output_summary .= ' ' . h(lang(array('string' => 'The first {var:1} are shown; search to find the others.', 'vars' => array(pg_format_number($row_limit, 0)))));
 }
 
 // ---- Screen ----------------------------------------------------------------
 
-$output_table = ($list_rows === array())
-    ? '<div class="card my-7"><p class="fg-secondary m-7">' . h(($search !== '' || $who !== '') ? lang('No address in the log matches.') : lang('No missing addresses were recorded in the last 90 days.')) . '</p></div>'
-    : pg_list_table_html($list['source'], $list['page'], lang('404 Log'));
+if (!$rows_result) {
+    $output_table = pg_log_unread_list();
+} elseif ($list_rows === array()) {
+    $output_table = '<div class="card my-7"><p class="fg-secondary m-7">' . h(($search !== '' || $who !== '') ? lang('No address in the log matches.') : lang('No missing addresses were recorded in the last 90 days.')) . '</p></div>';
+} else {
+    $output_table = pg_list_table_html($list['source'], $list['page'], lang('404 Log'));
+}
 
 echo pg_page_shell($shell) . '
 <main id="content" class="container-fluid">
@@ -282,7 +296,7 @@ echo pg_page_shell($shell) . '
         <div class="col-12">
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
-            ' . $liveform->output_notices() . '
+            ' . $liveform->output_notices() . $unread_notice . '
             ' . $output_table . '
         </div>
     </div>

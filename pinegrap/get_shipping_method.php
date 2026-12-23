@@ -368,7 +368,7 @@ function get_shipping_method_content($properties) {
                 $discounted = TRUE;
             }
             
-            $output_product_price = prepare_price_for_output($original_product_price * 100, $discounted, $product_price * 100, 'html');
+            $output_product_price = prepare_price_for_output(pg_market_cart_line_list($original_product_price * 100, $product_id, $product_price * 100, $discounted), $discounted, $product_price * 100, 'html');
             
             // prepare output for this product
             $output_products .=
@@ -519,18 +519,19 @@ function get_shipping_method_content($properties) {
                         $order_items[$key]['shipping_methods'][] = $shipping_method_id;
                     }
                     
-                    // if $smallest_transit_for_order_items has not been set yet or this order item has the smallest transit,
-                    // update smallest transit and remember order item that has the smallest transit
-                    if ((isset($smallest_transit_for_order_items) == false) || ($largest_transit_for_order_item < $smallest_transit_for_order_items)) {
-                        $smallest_transit_for_order_items = $largest_transit_for_order_item;
-                        $order_item_with_smallest_transit = $key;
-                    }
+                    $order_items[$key]['largest_transit'] = $largest_transit_for_order_item;
                     
                     /* end: get valid shipping methods for order item and find largest base transit days */
                 }
                 
-                // valid shipping methods are all valid shipping methods for order item with smallest largest transit
-                $shipping_methods = $order_items[$order_item_with_smallest_transit]['shipping_methods'];
+                // the methods of the order item with the smallest largest transit, or none when an order item has no method at all
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_forced_methods.php');
+                $forced_methods = pg_forced_shipping_methods($order_items);
+                $shipping_methods = $forced_methods['shipping_methods'];
+
+                if ($forced_methods['unserved'] !== null) {
+                    $form->mark_error('shipping_method', h(pg_forced_shipping_unserved_text($order_items[$forced_methods['unserved']])));
+                }
             }
 
             /* end: if necessary, work out issue with no intersecting shipping methods being found for all products */
@@ -1095,7 +1096,7 @@ function get_shipping_method_content($properties) {
                 $item['discounted'] = true;
             }
 
-            $item['price_info'] = prepare_price_for_output($item['product_price'] * 100, $item['discounted'], $item['price'] * 100, 'html');
+            $item['price_info'] = prepare_price_for_output(pg_market_cart_line_list($item['product_price'] * 100, $item['product_id'], $item['price'] * 100, $item['discounted']), $item['discounted'], $item['price'] * 100, 'html');
 
             $item['amount_info'] = prepare_price_for_output($item['amount'] * 100, false, $discounted_price = '', 'html');
 
@@ -1240,18 +1241,19 @@ function get_shipping_method_content($properties) {
                         $items[$key]['shipping_methods'][] = $shipping_method_id;
                     }
                     
-                    // if $smallest_transit_for_order_items has not been set yet or this order item has the smallest transit,
-                    // update smallest transit and remember order item that has the smallest transit
-                    if ((isset($smallest_transit_for_order_items) == false) || ($largest_transit_for_order_item < $smallest_transit_for_order_items)) {
-                        $smallest_transit_for_order_items = $largest_transit_for_order_item;
-                        $order_item_with_smallest_transit = $key;
-                    }
+                    $items[$key]['largest_transit'] = $largest_transit_for_order_item;
                     
                     /* end: get valid shipping methods for order item and find largest base transit days */
                 }
                 
-                // valid shipping methods are all valid shipping methods for order item with smallest largest transit
-                $shipping_methods = $items[$order_item_with_smallest_transit]['shipping_methods'];
+                // the methods of the order item with the smallest largest transit, or none when an order item has no method at all
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_forced_methods.php');
+                $forced_methods = pg_forced_shipping_methods($items);
+                $shipping_methods = $forced_methods['shipping_methods'];
+
+                if ($forced_methods['unserved'] !== null) {
+                    $form->mark_error('shipping_method', h(pg_forced_shipping_unserved_text($items[$forced_methods['unserved']])));
+                }
             }
 
             /* end: if necessary, work out issue with no intersecting shipping methods being found for all products */

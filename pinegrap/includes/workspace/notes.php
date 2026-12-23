@@ -3363,10 +3363,12 @@ function ws_note_file_store_bytes($viewer, $note, $original_name, $binary)
 
     // A picture has to be a picture, and nothing that reads as a page or a
     // program is kept whatever it was called.
-    if ($image && (@getimagesize($path) === false)) {
+    $unread = $image ? ws_upload_picture_refusal($original_name, $binary) : '';
+
+    if ($unread !== '') {
         @unlink($path);
 
-        return $fail(lang('This file type is not allowed.'));
+        return $fail($unread);
     }
 
     if (function_exists('finfo_open')) {

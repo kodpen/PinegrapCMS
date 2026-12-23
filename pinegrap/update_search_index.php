@@ -1067,6 +1067,13 @@ foreach ($pages as $page) {
                     $sql_where .= " AND (" . prepare_sql_operation($filter['operator'], $operand_1, $operand_2) . ")";
                 }
 
+                // A list that compares a field with the viewer shows each
+                // visitor other records; the index is one for everyone, so it
+                // holds none of them.
+                if (pg_sitemap_legacy_filters_compare_viewer($filters)) {
+                    $sql_where .= " AND (TRUE = FALSE)";
+                }
+
                 $sql_join = "";
 
                 // if a submitter join is required, then add join

@@ -148,7 +148,7 @@ if (!defined('PG_INIT_LOADED')) {
 					</label>
 					<div class="input-group">
 						<span class="input-group-addon"><?=$currency_symbol?></span>
-						<input type="number" step="any" name="donation_<?=$product['id']?>" id="donation_<?=$product['id']?>" aria-label="<?=h(lang('Amount'))?>: <?=h($product['short_description'])?>" class="form-control" style="min-width: 6em">
+						<input type="text" inputmode="decimal" autocomplete="off" name="donation_<?=$product['id']?>" id="donation_<?=$product['id']?>" aria-label="<?=h(lang('Amount'))?>: <?=h($product['short_description'])?>" class="form-control" style="min-width: 6em">
 						<?php if ($currency_code): ?>
 						<span class="input-group-addon"><?=h($currency_code)?></span>
 						<?php endif ?>

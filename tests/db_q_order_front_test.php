@@ -136,7 +136,7 @@ function db_q_order_front_test_files()
 		'includes/fn/cart_sign_in.php' => 1,
 		'order_history_reorder.php' => 4,
 		'order_history_retrieve_order.php' => 6,
-		'remove_item_from_cart.php' => 9,
+		'remove_item_from_cart.php' => 8,
 	);
 }
 

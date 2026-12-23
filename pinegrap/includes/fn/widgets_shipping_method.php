@@ -239,7 +239,10 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
         if (is_array($resp) && ($resp['status'] ?? '') === 'success') {
             $methods = array_values((array)$resp['shipping_methods']);
         } else {
-            $none_message = (defined('ECOMMERCE_NO_SHIPPING_METHODS_MESSAGE') && ECOMMERCE_NO_SHIPPING_METHODS_MESSAGE)
+            // The shop's own message names no product: when one line has no
+            // method at all, the message that names it is shown instead.
+            $names_line = is_array($resp) && (($resp['code'] ?? '') === 'line_without_method');
+            $none_message = (!$names_line && defined('ECOMMERCE_NO_SHIPPING_METHODS_MESSAGE') && ECOMMERCE_NO_SHIPPING_METHODS_MESSAGE)
                 ? (string)ECOMMERCE_NO_SHIPPING_METHODS_MESSAGE
                 : (is_array($resp) ? (string)($resp['message'] ?? '') : '');
         }

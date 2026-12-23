@@ -955,6 +955,11 @@ function pg_subscription_renewal_commission_write($row, $order_id)
         return false;
     }
 
+    // A payment the service confirms later comes here without the daily job,
+    // which converts the profiles of a shop that moves to another base
+    // currency before it charges.
+    pg_base_move_settle('recurring_commission_profiles');
+
     $result = db_q("SELECT id, affiliate_code, amount, enabled FROM recurring_commission_profiles
         WHERE (order_id = ?) AND (order_item_id = ?)
         ORDER BY id LIMIT 1", array((int) ($row['order_id'] ?? 0), $item_id));

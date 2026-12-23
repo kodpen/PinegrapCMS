@@ -130,7 +130,7 @@ function test_booking_deposit_mark_paid_query()
 	$confirm = pg_booking_deposit_mark_paid_query(31, 'held', 'confirm', 1700000000);
 
 	pg_assert_contains('INNER JOIN orders ON orders.id = bookings.order_id', $confirm['sql']);
-	pg_assert_contains('bookings.paid_at = 0 AND orders.paid_at > 0', $confirm['sql'], 'an offline completion marks nothing');
+	pg_assert_contains('bookings.paid_at = 0 AND ' . pg_order_payment_settled_sql(), $confirm['sql'], 'an offline completion marks nothing');
 	pg_assert_contains('bookings.order_id = ? AND bookings.status = ?', $confirm['sql'], 'a row changed meanwhile is left alone');
 	pg_assert_contains("SET bookings.status = 'confirmed', bookings.hold_until = 0, bookings.paid_at = ?", $confirm['sql']);
 	pg_assert_same(array(1700000000, 1700000000, 31, 'held'), $confirm['params']);

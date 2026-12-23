@@ -290,7 +290,7 @@ function get_order_receipt_in_plain_text_content($order_id)
                         $discounted = TRUE;
                     }
                     
-                    $output_amount = $quantity . ' x '. prepare_price_for_output($original_product_price * 100, $discounted, $product_price * 100, 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE) . ' = ' . prepare_price_for_output($total_price * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE);
+                    $output_amount = $quantity . ' x '. pg_order_line_price_output($original_product_price * 100, $product_price * 100, $discounted, 'plain_text', false) . ' = ' . prepare_price_for_output($total_price * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE);
                 }
                 
                 // assume that we don't need to output a recurring schedule, until we find out otherwise
@@ -979,7 +979,7 @@ function get_order_receipt_in_plain_text_content($order_id)
     $custom_field_2 = $row['custom_field_2'];
     $po_number = $row['po_number'];
     $tax_exempt = $row['tax_exempt'];
-    $payment_method = $row['payment_method'];
+    $payment_method = pg_order_payment_method_shown(array('id' => $order_id) + $row);
     $payment_confirming_note = pg_order_payment_confirming_note($row);
 
     // Only a card order has a card, but the number is protected below for

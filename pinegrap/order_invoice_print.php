@@ -138,11 +138,12 @@ if ($site_name === '' && defined('HOSTNAME')) $site_name = (string)HOSTNAME;
 // Currency + money formatter — mirror the widget so totals match exactly.
 $currency_symbol = defined('VISITOR_CURRENCY_SYMBOL') ? VISITOR_CURRENCY_SYMBOL : '$';
 $currency_symbol = html_entity_decode((string)$currency_symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-// An order kept in another currency than the base prints in it, as charged
-// (pg_order_money()); any other in the visitor's currency.
+// An order kept in another currency than the base, and any order a visitor in
+// a market reads, prints as charged (pg_order_money()); any other in the
+// visitor's currency.
 $order_charged = array('charged_currency' => pg_order_charged_ready()
     ? (string)db_value("SELECT charged_currency FROM orders WHERE id = '" . e($order_id) . "' LIMIT 1") : '');
-$order_own_currency = (pg_order_display_for($order_charged, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', array()) !== null);
+$order_own_currency = pg_order_prints_as_kept($order_charged, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', pg_market_pricing());
 $fmt = function ($cents) use ($currency_symbol, $order_charged, $order_own_currency) {
     if ($order_own_currency) {
         return pg_order_money($order_charged, (int)$cents);
@@ -221,14 +222,17 @@ header('Content-Type: text/html; charset=utf-8');
     .actions{max-width:820px;margin:0 auto 1rem;text-align:right}
     .actions button{background:#0d6efd;color:#fff;border:0;padding:.55rem 1.25rem;border-radius:.35rem;font-size:.95rem;cursor:pointer}
     .actions button:hover{background:#0b5ed7}
-    /* On a phone the item name keeps room beside the figures. */
+    /* On a phone the item name keeps room beside the figures, and the
+       headings of a longer language do not push the Total column out. */
     @media screen and (max-width:600px){
         body{padding:.5rem}
-        .invoice{padding:1rem}
-        th{font-size:.7rem}
-        td{font-size:.85rem}
-        th:first-child,td:first-child{min-width:7.5rem}
-        .totals{width:100%}
+        .invoice{padding:.75rem}
+        th{font-size:.65rem;padding:.5rem .2rem}
+        td{font-size:.85rem;padding:.65rem .2rem}
+        th:first-child,td:first-child{min-width:6rem}
+        th:nth-child(2),td:nth-child(2){min-width:3.5rem;overflow-wrap:anywhere}
+        .totals{width:100%;max-width:none}
+        .totals .row{gap:1rem}
     }
     @media print{
         body{padding:0;background:#fff}
@@ -307,7 +311,7 @@ header('Content-Type: text/html; charset=utf-8');
                 $line = (int)$it['line_total'];
             ?>
                 <tr>
-                    <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? (string)$it['short_description'] : (string)$it['product_name']) ?><?= $line_address($it) ?></td>
+                    <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? pg_tr_data_text((string)$it['short_description']) : (string)$it['product_name']) ?><?= $line_address($it) ?></td>
                     <td><?= h((string)$it['product_name']) ?></td>
                     <td class="num"><?= h((string)$qty) ?></td>
                     <td class="num"><?= h($fmt($unit)) ?></td>
@@ -344,7 +348,7 @@ header('Content-Type: text/html; charset=utf-8');
             <tbody>
                 <?php foreach ($print_lines['later'] as $it): ?>
                     <tr>
-                        <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? (string)$it['short_description'] : (string)$it['product_name']) ?><?= $line_address($it) ?></td>
+                        <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? pg_tr_data_text((string)$it['short_description']) : (string)$it['product_name']) ?><?= $line_address($it) ?></td>
                         <td><?= h(date('d.m.Y', strtotime((string)$it['starts']))) ?></td>
                         <td class="num"><?= h((string)(int)$it['quantity']) ?></td>
                         <td class="num"><?= h($fmt((int)$it['price'])) ?></td>

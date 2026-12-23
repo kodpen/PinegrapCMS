@@ -471,8 +471,8 @@ function pg_booking_widget_details_clean($input)
     };
 
     $name = $cut(trim((string) preg_replace('/\s+/u', ' ', strip_tags($text('name')))), 100);
-    $email = trim($text('email'));
-    $phone = trim((string) preg_replace('/\s+/u', ' ', $text('phone')));
+    $email = pg_email_address_pasted(trim($text('email')));
+    $phone = pg_phone_number_pasted($text('phone'));
     $notes = str_replace(array("\r\n", "\r"), "\n", $text('notes'));
     $notes = $cut(trim((string) preg_replace('/[\x00-\x09\x0B-\x1F\x7F]/u', '', strip_tags($notes))), 1000);
     $errors = array();

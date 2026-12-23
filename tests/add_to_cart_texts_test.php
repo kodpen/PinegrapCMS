@@ -24,3 +24,14 @@ function test_add_to_cart_texts_refusal_translated()
 	pg_assert_contains("\$message = lang('" . $sentence . "');", $source, 'the refusal goes through lang()');
 	pg_assert_same(0, substr_count($source, "\$message = '" . $sentence . "';"), 'no bare English refusal');
 }
+
+// The cart total the answer writes out carries the cart's currency, as the
+// cart page does: a cart of 149,00 euro read 149,00 with the base symbol.
+function test_add_to_cart_total_in_the_carts_currency()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_to_cart.php');
+
+	pg_assert_same(0, substr_count($source, 'BASE_CURRENCY_SYMBOL'), 'not the base symbol');
+	pg_assert_contains('$cart_display = pg_market_cart_display_begin();', $source, 'drawn as the cart is');
+	pg_assert_contains('$items_total_info = pg_visitor_money($order_total_raw / 100);', $source, 'in the visitor\'s currency');
+}

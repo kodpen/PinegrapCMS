@@ -441,7 +441,8 @@ function pg_volunteer_state_move_allowed($from, $to)
 
 /**
  * A programme message with {name} and {programme} filled in, the standard
- * subject or text where the programme left one empty. Pure.
+ * subject or text where the programme left one empty. Without a name the
+ * space before {name} goes too ("Hello,"). Pure.
  *
  * @param mixed  $texts the programme's texts
  * @param string $kind  welcome, call, reminder or thanks
@@ -450,7 +451,9 @@ function pg_volunteer_state_move_allowed($from, $to)
  */
 function pg_volunteer_message($texts, $kind, array $vars)
 {
-    $hello = lang('Hello {name},') . "\n\n";
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_signup.php');
+    $name = trim((string) ($vars['name'] ?? ''));
+    $hello = pg_volunteer_greeting(($name !== '') ? '{name}' : '') . "\n\n";
     $standard = array(
         'welcome'  => array(lang('Welcome to {programme}'), $hello . lang('Your application to {programme} was approved. Thank you for volunteering with us.')),
         'call'     => array(lang('{programme}: a shift needs you'), $hello . lang('A shift of {programme} still needs volunteers. Sign up if you can come.')),
@@ -458,8 +461,12 @@ function pg_volunteer_message($texts, $kind, array $vars)
         'thanks'   => array(lang('{programme}: thank you'), $hello . lang('Thank you for the hours you gave to {programme}.')),
     );
     $text = pg_volunteer_texts_clean($texts)[$kind] ?? array('subject' => '', 'body' => '');
-    $fill = function ($value) use ($vars) {
-        return strtr($value, array('{name}' => (string) ($vars['name'] ?? ''), '{programme}' => (string) ($vars['programme'] ?? '')));
+    $fill = function ($value) use ($vars, $name) {
+        if ($name === '') {
+            $value = str_replace(' {name}', '', $value);
+        }
+
+        return strtr($value, array('{name}' => $name, '{programme}' => (string) ($vars['programme'] ?? '')));
     };
 
     return array(

@@ -147,7 +147,7 @@ function pg_stock_notify_email($value)
         return '';
     }
 
-    $value = trim($value);
+    $value = pg_email_address_pasted(trim($value));
 
     if (($value === '') || (strlen($value) > 100) || (strpbrk($value, "\r\n") !== false) || !validate_email_address($value)) {
         return '';
