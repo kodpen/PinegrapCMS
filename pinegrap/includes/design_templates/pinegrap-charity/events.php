@@ -45,7 +45,7 @@ $event_pages = array();
 // $weeks weeks: the samples are still to come whenever the template is
 // opened, and no fixed date is written anywhere.
 $event_on = function ($weekday, $weeks = 0) {
-    $day = new DateTime('today');
+    $day = new DateTime(pg_design_template_today());
     do {
         $day->modify('+1 day');
     } while ((int)$day->format('N') !== $weekday);

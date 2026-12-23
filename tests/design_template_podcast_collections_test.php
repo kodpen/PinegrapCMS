@@ -183,7 +183,7 @@ function test_podcast_collections_forms_and_samples()
 		pg_assert_same(call_user_func($d['aired_on'], $e['days']), $r['aired'], "episode sample $n: its day");
 		pg_assert_same($e['guests'] !== '', isset($r['guests']), "episode sample $n: guests only when it has some");
 	}
-	$today = (new DateTime('today'))->format('Y-m-d');
+	$today = pg_design_template_today();
 	foreach ($samples as $n => $r) pg_assert_true($r['aired'] <= $today, "episode sample $n: already out");
 }
 
