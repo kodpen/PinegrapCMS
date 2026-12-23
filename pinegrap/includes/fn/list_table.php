@@ -751,13 +751,36 @@ function pg_list_table_cursor_decode(array $source, $cursor)
 }
 
 /**
+ * The words of a list's search box, cut one way for everything that reads
+ * the list by them: its rows, their count, its export and a whole-list
+ * selection (pg_list_table_selection_where()), or "Select all" would act on
+ * other rows than the ones shown. In a list that searches a phone column by
+ * its digits (pg_phone_search_column()) a number typed with spaces is one
+ * word.
+ *
+ * @param array $source pg_list_table_source()
+ * @param mixed $search the search box
+ * @return array pg_list_search_terms()
+ */
+function pg_list_table_search_terms(array $source, $search)
+{
+    $phones = false;
+
+    foreach ($source['search']['columns'] ?? array() as $column) {
+        $phones = $phones || (is_array($column) && (($column['term'] ?? '') === 'pg_phone_search_digits'));
+    }
+
+    return pg_list_search_terms($search, $phones);
+}
+
+/**
  * The search condition of a source for the words of a search box. A word
  * starting with ! must be missing from the row, as in the browser search
  * (pgListTurkishMatch()): a lone ! or a one-letter !word is skipped and
  * quotes in it are dropped.
  *
  * @param array $source pg_list_table_source()
- * @param array $terms  pg_list_search_terms()
+ * @param array $terms  pg_list_table_search_terms()
  * @return array array('sql', 'params'); 'sql' is '' without a word
  */
 function pg_list_table_search_where(array $source, array $terms)
@@ -807,7 +830,7 @@ function pg_list_table_search_where(array $source, array $terms)
  * count of the condition; else the rows after the cursor, uncounted.
  *
  * @param array       $source pg_list_table_source()
- * @param array       $terms  pg_list_search_terms()
+ * @param array       $terms  pg_list_table_search_terms()
  * @param string|null $cursor the cursor the browser sent back, or null
  * @param int|null    $batch  the rows of a batch; null for
  *                            pg_list_table_batch() (the export reads more)
@@ -1237,6 +1260,9 @@ function pg_list_table_texts()
         'countMany' => lang(array('string' => '{var:1} records', 'vars' => array('%n'))),
         'selected' => lang(array('string' => '{var:1} selected', 'vars' => array('%n'))),
         'all' => lang(array('string' => 'All {var:1} rows selected', 'vars' => array('%n'))),
+        // After the question of a bulk action; worded so that it holds for
+        // one row and for many.
+        'question' => lang(array('string' => 'Rows selected: {var:1}', 'vars' => array('%n'))),
         'clear' => lang('Clear selection'),
         'undo' => lang('Undo the previous selection'),
         'hold' => lang('Press and hold a row to select more than one'),
@@ -1511,7 +1537,7 @@ function pg_list_table_selection_where(array $source, array $selection)
 
     $parts = array();
     $params = array();
-    $search = pg_list_table_search_where($source, pg_list_search_terms($selection['search']));
+    $search = pg_list_table_search_where($source, pg_list_table_search_terms($source, $selection['search']));
 
     if ($search['sql'] !== '') {
         $parts[] = $search['sql'];

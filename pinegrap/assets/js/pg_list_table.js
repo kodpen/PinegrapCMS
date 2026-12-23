@@ -962,6 +962,7 @@
         this.paint();
         this.markEmpty(this.tbody.rows);
         this.lookButtons(this.tbody, this.bar);
+        this.watchQuestions(root.querySelector('.pg-list-table-actions'));
         this.watch();
         this.watchThumbs(this.tbody);
         this.watchPhone();
@@ -2176,6 +2177,47 @@
 
             this.replace(function () { this.selectAll(counted, newest); });
         }
+    };
+
+    /**
+     * The bar's bulk buttons ask their question (data-confirm-content) with
+     * the number of rows selected. It is written on the press, on the way
+     * down to the button, so every handler that asks reads it.
+     */
+    Driver.prototype.watchQuestions = function (actions) {
+        var self = this;
+
+        if (!actions) {
+            return;
+        }
+
+        actions.addEventListener('click', function (event) {
+            var control = event.target.closest('[data-confirm-content]');
+
+            if (control) {
+                self.countQuestion(control);
+            }
+        }, true);
+    };
+
+    /**
+     * The number behind a control's question, in place of the one an earlier
+     * press wrote. The screen may have worded the question again in between
+     * (Submitted forms does, for the rows that go with a form): its words
+     * are kept.
+     */
+    Driver.prototype.countQuestion = function (control) {
+        var count = this.selection.count(this.total);
+        var question = control.getAttribute('data-confirm-content') || '';
+        var before = control.pgListCounted || '';
+        var line = (count > 0) ? ' ' + text(this.texts.question, count.toLocaleString(document.documentElement.lang || undefined)) : '';
+
+        if ((before !== '') && (question.slice(-before.length) === before)) {
+            question = question.slice(0, -before.length);
+        }
+
+        control.pgListCounted = line;
+        control.setAttribute('data-confirm-content', question + line);
     };
 
     Driver.prototype.allSelected = function () {
