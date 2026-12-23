@@ -69,3 +69,22 @@ function test_router_redirects_record_list_address_keeps_language()
 	pg_assert_contains("\$record['address_name'], true, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : null)", $source, 'the record address is built under the language directory');
 	pg_assert_same('/en/blog-post/ilk-yazi', pg_sw_record_url('blog-post', 'ABC', 'ilk-yazi', true, '/en/'), 'record address under a language base');
 }
+
+// /fr/cart?r=CODE answered 404 once French was switched off. The router sends
+// it on only where no file, short link or page has the address, and for now:
+// the language may be switched on again.
+function test_router_redirects_cart_link_of_a_closed_language()
+{
+	$router = router_redirects_test_source('router.php');
+	$call = strpos($router, "\nrouter_closed_language_cart_link(");
+
+	pg_assert_true($call !== false, 'the router asks');
+	pg_assert_true($call > strpos($router, "case 'url':"), 'after the files and the short links');
+	pg_assert_true($call < strpos($router, "define('PG_SHORT_LINK_PATH'"), 'before the page lookup');
+
+	$body = (string) substr($router, (int) strpos($router, 'function router_closed_language_cart_link('));
+	$body = (string) substr($body, 0, (int) strpos($body, "\n}\n"));
+
+	pg_assert_contains("defined('LANGUAGE_PATH')", $body, 'not under a served language');
+	pg_assert_contains('true, 302)', $body);
+}

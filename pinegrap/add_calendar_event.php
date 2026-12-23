@@ -314,6 +314,9 @@ if (!$_POST) {
         }
     }
 
+    // Translate on save: the event's texts go to the engine.
+    pg_tr_owner_auto_saved('calendar_event', (int) $calendar_event_id, (int) $user['id']);
+
     log_activity(lang(array('string'=>'{var:1} ({var:2}) was created','vars'=>array(lang('calendar event'),$liveform->get_field_value('name')))), $_SESSION['sessionusername']);
     $liveform->remove_form();
     $liveform_calendars = new liveform('calendars');

@@ -26,7 +26,6 @@ module: translate, widgets_language, geo
 - An untranslated record or form text stays in the source language on purpose.
 
 ## What was left?
-- Issues: #17918 the saved cart's link on the older cart and express order layouts (the widgets' is fixed), #17920 the event's long date, #17921 one watcher in the plural, #17922 services, shipping methods, events and mailing lists have no translation.
 - A booking reminder is sent by the job in the site's language: `bookings` keeps no language (a column would be a schema question).
 - Not walked: a paid order through a payment service, a booking's mails (the template has no mail profile), a posted comment, product options, the page cache's stored copies.
 

@@ -196,6 +196,8 @@ function test_translate_calendar_events_saves_open_a_job()
 	pg_assert_true(in_array('calendar_event', pg_tr_saved_owner_types(), true));
 	pg_assert_contains("pg_tr_owner_auto_saved('calendar_event', ", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_calendar_event.php'));
 	pg_assert_same(2, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/calendars.php'), "pg_tr_owner_auto_saved('calendar_event', "), 'the API create and update');
+	pg_assert_contains("pg_tr_owner_auto_saved('calendar_event', ", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_calendar_event.php'));
+	pg_assert_same(2, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php'), "pg_tr_owner_auto_saved('calendar_event', "), 'an event added or changed in the Workspace');
 }
 
 // ... and by nothing a visitor does.
