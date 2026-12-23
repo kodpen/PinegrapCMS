@@ -36,7 +36,7 @@ function payment_stripe_methods_test_http($answers = array())
 		$name = $method . ' ' . $path;
 
 		if (!isset($answers[$name])) {
-			return array('status' => 0, 'body' => null, 'error' => 'Could not resolve host: api.stripe.com');
+			return array('status' => 0, 'body' => null, 'error' => 'Could not resolve host: api.stripe.com', 'unsent' => true);
 		}
 
 		return array('status' => $answers[$name][0], 'body' => $answers[$name][1], 'error' => '');

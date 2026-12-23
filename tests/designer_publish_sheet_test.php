@@ -459,7 +459,7 @@ function test_designer_publish_sheet_view_page()
 	$ed = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("return (p && !p.page_draft && !_pgShowsRecord(p)) ? _pgPageViewUrl(p) : '';", $ed);
 	pg_assert_contains("return wrote ? _pgPageViewUrl(p) : '';", $ed);
-	$after = strpos($ed, "_pgTabsAfterSave(res.data);\n                _pgSaveHold = {};");
+	$after = strpos($ed, "_pgTabsAfterSave(res.data);\n                _pgKeepUnsaved(_changedOn);\n                _pgSaveHold = {};");
 	$toast = strpos($ed, 'opts.reportSaved(res.data)');
 	pg_assert_true($after !== false && $toast !== false && $toast > $after, 'the sheet and the toast hear of the save after the tabs took the reply in');
 

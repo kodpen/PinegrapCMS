@@ -296,3 +296,12 @@ function test_visitor_partition_restore_without_partitions()
 
 	pg_assert_same(null, pg_restore_without_partitions("CREATE TABLE `pgr_new_page` (\n  `id` int NOT NULL\n) ENGINE=InnoDB;\n"));
 }
+
+// Two partitions may cut one month (the clock's zone changed after the table
+// was made); the card counts months.
+function test_visitor_partition_counts_a_month_once()
+{
+	pg_assert_same(0, pg_visitor_partition_months_count(array()));
+	pg_assert_same(3, pg_visitor_partition_months_count(array('p202612' => 1798761600, 'p202701' => 1801440000, 'p202702' => 1803859200)));
+	pg_assert_same(3, pg_visitor_partition_months_count(array('p202612' => 1798761600, 'p202701' => 1801440000, 'p202702' => 1803859200, 'p202702_1803880800' => 1803880800)));
+}

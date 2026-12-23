@@ -11,6 +11,7 @@ priority: 6
 ## What holds for every step?
 - Read `designer/site-photos-search.md`, `site-photos.md` and `workspace/agent-canvas-stock-photos.md` first; a step corrects the lines of those files it makes stale.
 - Nothing leaves the site but what part 285 lists. The call sends no `X-Pinegrap-Site`, no licence key and no cookie; a test of the built request proves it.
+- Rules added on 2026-12-23 (a required credit, Pixabay on an open canvas, who downloads a copy in PH4): `plans/photo-search-route-rules-2.md`.
 - No key is typed and no screen asks for one. No schema: the installation id and the hold-back times live in the state file Send feedback uses (`pg_problem_report_state_path()`, `platform/send-feedback.md`), each under a key of its own.
 - The tests use a stand-in; no test asks the route or a photo source. A test address comes from `PG_VENDOR_API_URL`, as for the licence check.
 - A photo already on a page or a canvas is never changed by this plan.

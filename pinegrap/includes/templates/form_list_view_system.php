@@ -58,6 +58,7 @@ if (!defined('PG_INIT_LOADED')) {
 					<select
 						id="<?=$page_id?>_browse_field_id"
 						name="<?=$page_id?>_browse_field_id"
+						aria-label="<?=h(lang('Browse'))?>"
 						class="software_select"
 						></select>
 					<a

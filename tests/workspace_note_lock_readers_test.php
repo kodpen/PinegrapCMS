@@ -61,6 +61,7 @@ function workspace_note_lock_readers()
 		'includes/fn/image.php'                     => 'none: folder ids for image cleanup, no text',
 		'includes/fn/image_editor.php'              => 'ws_note_lock_folder_closed(',
 		'includes/fn/note_docx.php'                 => 'ws_note_lock_closed(',
+		'includes/fn/user_left_behind.php'          => 'none: counts notes before an account is deleted, no text',
 		'includes/panel/actions.php'                => 'none: action names',
 	);
 }

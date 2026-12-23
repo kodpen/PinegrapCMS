@@ -109,7 +109,17 @@ function test_workspace_direct_the_three_gates_by_kind()
 	pg_assert_true(strpos($read, "'direct'") < strpos($read, 'ws_audit_open('), 'a direct message answers before the inspection');
 	pg_assert_contains("if (\$channel['kind'] === 'direct') {\n        return ws_direct_can_post(\$rights, \$channel);", $post);
 	pg_assert_contains("api_current_app()", pg_test_function_source('ws_direct_can_read'), 'an application\'s key reads none');
-	pg_assert_contains("ws_rights_for_id(\$other)['member']", pg_test_function_source('ws_direct_can_post'), 'the other person still of the team');
+	pg_assert_contains('ws_direct_reachable($other)', pg_test_function_source('ws_direct_can_post'), 'the other person still of the team');
+
+	// A disabled account keeps its rights: asked for beside them, or a
+	// message goes to somebody who can no longer sign in to read it.
+	$reachable = pg_test_function_source('ws_direct_reachable');
+	pg_assert_contains('ws_rights_for_id($user_id)[\'member\']', $reachable);
+	pg_assert_contains('!pg_user_id_is_disabled($user_id)', $reachable);
+	pg_assert_contains('ws_direct_reachable($user_id)', pg_test_function_source('ws_direct_open'), 'none is started with one');
+	pg_assert_contains('ws_direct_reachable($user_id)', pg_test_function_source('ws_api_directs_open'), 'nor over the API');
+	pg_assert_contains('ws_direct_reachable($other)', pg_test_function_source('ws_direct_present'), 'the screen says why it is read only');
+	pg_assert_contains('in_array($other, $disabled, true)', pg_test_function_source('ws_directs_for'), 'the list agrees');
 }
 
 function test_workspace_direct_every_action_that_takes_a_channel_is_classed()

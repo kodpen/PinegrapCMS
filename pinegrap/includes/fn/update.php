@@ -5610,7 +5610,7 @@ function pg_update_backup_pack($work, array $state)
         @mkdir($directory, 0777, true);
     }
 
-    if (!$packed || !@rename($archive, $directory . '/' . $name)) {
+    if (!$packed || !pg_backup_move_in($archive, $directory . '/' . $name)) {
         return lang(array('string' => 'The archive {var:1} could not be written.', 'vars' => array($name)));
     }
 

@@ -76,7 +76,7 @@ function workspace_composer_files_test_run($scenario)
 
 	$methods = array();
 
-	foreach (array('waitingFiles', 'hasWaiting', 'waitFiles', 'waitDrawn', 'drawWaiting', 'dropWaiting', 'sendWaiting', 'uploadFiles', 'send') as $name) {
+	foreach (array('waitingFiles', 'hasWaiting', 'waitFiles', 'waitDrawn', 'drawWaiting', 'dropWaiting', 'sendWaiting', 'uploadFiles', 'sending', 'send') as $name) {
 		$methods[] = workspace_composer_files_test_method($source, $name);
 	}
 
@@ -155,6 +155,7 @@ function screen(words) {
   view.meterRefuses = function () { return false; };
   view.clearSent = function (sent) { if (sent === this.words) { this.words = ''; } };
   view.drawReplyBar = function () {};
+  view.draftSlot = function () { return ''; };
   view.voiceSwap = function () { this.swaps++; };
   view.sync = function () { this.synced = true; };
   view.bulkMade = function () {};

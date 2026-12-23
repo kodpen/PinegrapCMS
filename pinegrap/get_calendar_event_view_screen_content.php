@@ -116,7 +116,7 @@ function get_calendar_event_view_screen_content($properties)
         
         // if locations are not blank, then output them to the page
         if ($calendar_event['location'] != '') {
-            $output_location = lang('Location(s)') . ': ' . h($calendar_event['location']) . '<br />';
+            $output_location = lang('Location(s)') . ': ' . h(pg_tr_data_text((string) $calendar_event['location'])) . '<br />';
         }
         
         $output_recurrence_number = '';

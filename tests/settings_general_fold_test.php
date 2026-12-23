@@ -76,6 +76,9 @@ function test_settings_general_fold_lines()
 
 	pg_assert_same('example.com', pg_general_fold_site('example.com')['line'], 'the Hostname');
 	pg_assert_same(lang('No hostname set'), pg_general_fold_site('')['line'], 'no Hostname');
+	$waits = pg_general_fold_site('example.com', true);
+	pg_assert_same(lang('New address'), $waits['pill'][0], 'a moved site is asked whose outside work it is');
+	pg_assert_true($waits['attention'], 'and the row opens');
 
 	pg_assert_same(lang('Licence set'), pg_general_fold_software(true, false)['line'], 'a key');
 	pg_assert_same(lang('No licence key') . ' · ' . lang('verbose database errors on'), pg_general_fold_software(false, true)['line'], 'no key, verbose errors on');

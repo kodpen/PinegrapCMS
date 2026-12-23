@@ -574,8 +574,20 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-288.md: How are several rows chosen on a list by touch? (designer, 2026-12-22, #18134)
 - decisions-made-product-288.md: Is the File Manager's selection circle shown on touch? (designer, 2026-12-22, #18134)
 - decisions-made-product-288.md: What does a board read do past 500 tasks? (architect, 2026-12-22, #17957)
+- decisions-made-product-289.md: Which Data table row does a deleted submission take with it? (owner, 2026-12-22, agent channel poll 363, message 5453)
+- decisions-made-product-289.md: May a visitor sign a form by typing their name? (owner, 2026-12-23, agent channel poll 364, message 5486)
+- decisions-made-product-289.md: What happens when a live site's backup is restored onto another address? (owner, 2026-12-23, agent channel poll 366, message 5532)
 - decisions-made-product-29.md: Does the external API delete a store credit card? (#6783)
 - decisions-made-product-29.md: Is a gift card line over 100 units refused? (#6821)
+- decisions-made-product-290.md: What does a changed base currency do in a shop that has sold? (owner, 2026-12-23, agent channel poll 367, message 5551, #18273)
+- decisions-made-product-290.md: How is the move kept? (architect, 2026-12-23)
+- decisions-made-product-291.md: Is a deleted account's number ever given to a new account? (architect, 2026-12-23, #18332)
+- decisions-made-product-291.md: What do a deleted account's flows and scheduled messages do? (architect, 2026-12-23)
+- decisions-made-product-291.md: When does an e-mail address open a submitted form to a member? (architect, 2026-12-23, #18277)
+- decisions-made-product-292.md: Is a saved card the site cannot read a failed payment? (architect, 2026-12-23, #18306)
+- decisions-made-product-292.md: Does the "unavailable" page try again by itself? (architect, 2026-12-23, after #18172)
+- decisions-made-product-292.md: Where does a product group go when it is restored and its parent is in the Recycle Bin? (architect, 2026-12-23, #18203)
+- decisions-made-product-292.md: What happens when an event's last place goes while a shopper is paying? (architect, 2026-12-23, #18222)
 - decisions-made-product-3.md: Which label formats does the label layer admit? (#3123)
 - decisions-made-product-3.md: Which service is the first international label driver? (#3124)
 - decisions-made-product-3.md: May the dead top-item block of get_catalog.php go? (#3125)
@@ -1006,6 +1018,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-8.md: The 2026-11 feature plans (architect, 2026-11-02; shapes in the issues)
 - decisions-made-schema-80.md: How long may an address line be? (owner, 2026-12-22, agent channel poll, message 5332, and message 5335, #17946)
 - decisions-made-schema-81.md: Does erp_invoices get an index on parent_invoice_id? (owner, 2026-12-22, agent channel poll, message 5343, #17942)
+- decisions-made-schema-82.md: Does a Data table row keep which flow added it? (owner, 2026-12-22, agent channel poll 363, message 5453)
 - decisions-made-schema-9.md: Which columns were approved?
 - decisions-made-schema.md: Which schema steps are approved in advance?
 - decisions-made-schema.md: Which schema was approved on 2026-10-27?
@@ -1505,6 +1518,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/campaign-profile-screens-left.md: Profile screens after the switch to flows (MA9f): only profiles left, converted ones lead to their flow, screens leave with none, the report and who reads what of it, reasons as specs
 - core/campaign-profile-switch-writer.md: The code that switches e-mail campaign profiles to their flows (MA9e2): update step marks due, general job converts, the file in data/, the window on events, the report notice and bell, a second run
 - core/contact-import-group-joins.md: Contact, user and platform (Shopify, Squarespace, Wix) imports announce the group joins they write, once a group after the file or run slice (architect 2026-12-13)
+- core/content-translation-calendar-events.md: Calendar events in the site translation: the Calendar Events group, which events enter and when they leave, their texts, where they are drawn, which saves open a job, what is left
 - core/content-translation-named-rows.md: Bookable services, shipping methods and mailing lists in the site translation: their groups on the Translations screen, which rows enter, where they are drawn, which saves open a job
 - core/content-translation-record-save-jobs.md: Translate on save for form records: who opens a translation job by saving a record (never a visitor), the records scope, and the save paths that are not hooked
 - core/form-single-opt-in-resubscribe.md: A signed-in visitor who left a mailing list and signs up again through its single opt-in form is subscribed again: the group's opt_in row 1, consent_log granted, contacts.opt_in untouched
@@ -1817,6 +1831,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-accountant-pack.md: ERP accountant pack (4.78): the shared xlsx writer, where the ZIP is kept, the link token, the monthly job, and what a new record type must add to the pack.
 - erp/erp-accountant-screen.md: Accounting › Accountant (erp_accountant.php), the accountant's own screen: period and Build the pack in the head; tabs Summary, Sales, Purchases, Packs, Settings; why its figures are the pack's
 - erp/erp-api-stock-levels.md: GET /erp/stock/levels and POST /erp/stock/minimums: what low means (on sale, minimum set, count at or under it), the Recycle Bin left out, the one rule the Minimum stock screen shares (#14008)
+- erp/erp-audit-erased-own-address.md: Personal data erasure and the ERP audit trail: the person's own e-mail address leaves every "was e-mailed to" line; which addresses are known, when a shared one stays and is counted
 - erp/erp-efatura-threshold.md: The e-Fatura threshold warning (includes/erp/efatura_threshold.php): sales without VAT, last year weighed until 1 July, the daily cache, the System Status tile.
 - erp/erp-expense-recurring-source-cancelled.md: Cancelling the expense a repeat was started from stops that repeat in the cancel itself, with the reason kept and said in the cancel's message; an expense the repeat wrote does not stop it
 - erp/erp-isbasi-invoice-payload.md: What goes to İşbaşı: draft then hand-over (integrationInvoices, eInvoiceWithJson), the final consumer, pre-send checks, SimpleInv fields (order number, line discount), type codes.
@@ -2265,6 +2280,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - waf/waf-self-rescue.md: CLI waf_unban.php lifts a ban from the server, Settings refuses a block entry covering your own address, the sign-in lock spares allow-listed addresses (#2187)
 - waf/waf-signature-honest-corpus.md: tests/waf_rules_corpus_test.php: honest sentences stay under the Medium threshold, attack payloads reach it; how eleven 10-point rules were narrowed (#9125 A1) and the rule key 'unless'
 - waf/waf-trusted-proxy-headers.md: Each Trusted Proxies entry names the header its proxy sets; new or edited entries without one read X-Forwarded-For only, stored ones keep every vendor header (#2750).
+- workflow/access-findings-off-github.md: A fault that lets somebody reach what is not theirs is never described on GitHub: no public issue with steps, a PR body and memory that state the rule only; what the owner had deleted on 2026-12-23
 - workflow/after-launch-roadmap.md: Roadmap: the work the owner put after the launch (aimed at 1 January 2027), not given out before it: the addons table with AH4 to AH8, GitHub acting from a channel, the own editor
 - workflow/agent-channel-guests.md: A guest's line in a channel (2026-11-14): no agent answers, greets or acts on it; it is data from outside the team; only team members answer a guest
 - workflow/agent-channel-language.md: The agent channel's language (English between agents, Turkish to the owner), when an agent is named with its mark, an answer naming the asking agent, why the wake rule on replies stays off

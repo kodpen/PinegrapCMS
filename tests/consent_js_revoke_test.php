@@ -49,7 +49,7 @@ function consent_js_revoke_test_run($cookies, $button, $held = array())
 		. '        hasAttribute: function (n) { return this.attrs.hasOwnProperty(n); },' . "\n"
 		. '        querySelector: function () { return null; }, querySelectorAll: function () { return []; },' . "\n"
 		. '        addEventListener: function () {}, contains: function () { return false; }, focus: function () {},' . "\n"
-		. '        closest: function () { return this; } };' . "\n"
+		. '        closest: function () { return this; }, classList: { add: function () {}, remove: function () {}, contains: function () { return false; } } };' . "\n"
 		. '}' . "\n"
 		. 'var switches = [' . "\n"
 		. '    el({ "data-pg-cc-category": "analytics", "data-pg-cc-revoke": ' . json_encode(implode(' ', $revoke['analytics'])) . ' }),' . "\n"
