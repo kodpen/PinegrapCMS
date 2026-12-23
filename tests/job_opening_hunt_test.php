@@ -141,3 +141,17 @@ function test_job_opening_corrected_upload_takes_the_replaced_file()
 	// One upload may be saved before another is refused.
 	pg_assert_true($clear < strpos($page, "if (\$af_saved['ok'])"), 'also after a save that stopped half way');
 }
+
+// A CV over post_max_size sent through the correction link: PHP drops the
+// whole body, the link's token with it, and the page called a good link
+// invalid.
+function test_job_opening_correction_link_survives_a_body_over_the_limit()
+{
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/application_fix.php');
+
+	pg_assert_contains("action=\"' . h(\$af_page . '?t=' . \$af_token) . '\"", $page, 'the token is in the address too');
+	pg_assert_contains('$af_discarded = pg_post_body_discarded();', $page);
+	pg_assert_contains('$af_input = ($af_post && !$af_discarded) ? $_POST : $_GET;', $page, 'then the link is read from it');
+	pg_assert_contains('pg_upload_body_discarded_message(', $page, 'and the reason is said');
+	pg_assert_true(strpos($page, 'if ($af_discarded)') < strpos($page, 'validate_token_field()'), 'before the token check, which the lost body cannot pass');
+}
