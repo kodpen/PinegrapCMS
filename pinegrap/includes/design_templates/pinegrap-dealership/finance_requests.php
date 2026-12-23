@@ -172,8 +172,10 @@ $fin_list = function ($page_key, $staff) use ($widget_root, $el, $loop, $span, $
     if ($staff) {
         $items[] = $item('bi-telephone', lang('Phone'), '+90 555 000 00 00', 'phone');
         $title = $el('span', 'fw-semibold', lang('Customer'), array_merge($fin_person_name(), array(
-            $span(' · ', 'text-body-secondary', lang('Text')),
-            $span($fin_sample_vehicle, 'text-body-secondary fw-normal', lang('Vehicle'), $bind('vehicle')),
+            $el('span', 'pg-hide-if-empty', lang('Vehicle'), array(
+                $span(' · ', 'text-body-secondary', lang('Text')),
+                $span($fin_sample_vehicle, 'pg-field-value text-body-secondary fw-normal', lang('Value'), $bind('vehicle')),
+            )),
         )));
     } else {
         $items[] = $item('bi-chat-left-text', lang('Messages'), '0', 'number_of_comments');

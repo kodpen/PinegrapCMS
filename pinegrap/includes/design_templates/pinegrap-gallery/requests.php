@@ -378,12 +378,14 @@ $sender_name = function () use ($span, $bind) {
         $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
     );
 };
-// The day and the time of day of a viewing.
-$viewing_when = function () use ($span, $bind, $sample_day, $sample_time) {
+// The day and the time of day of a viewing; the dot leaves with an empty time.
+$viewing_when = function () use ($el, $span, $bind, $sample_day, $sample_time) {
     return array(
         $span($sample_day, '', lang('Date'), $bind('viewing_date')),
-        $span(' · ', '', lang('Text')),
-        $span($sample_time, '', lang('Time of day'), $bind('time_of_day')),
+        $el('span', 'pg-hide-if-empty', lang('Time of day'), array(
+            $span(' · ', '', lang('Text')),
+            $span($sample_time, 'pg-field-value', lang('Value'), $bind('time_of_day')),
+        )),
     );
 };
 

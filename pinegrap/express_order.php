@@ -2022,14 +2022,24 @@ if (ECOMMERCE_SHIPPING) {
         ), $state_required, $zip_code_required)) {
 
             // Try to find an existing recipient in address book
-            $address_book_id = db(
-                "SELECT id FROM address_book
+            $address_book_entry = db_item(
+                "SELECT id, first_name, last_name FROM address_book
                 WHERE
                     user = '" . e(USER_ID) . "'
                     AND ship_to_name = '" . e($recipient['ship_to_name']) . "'");
+            $address_book_id = $address_book_entry['id'] ?? '';
+
+            // A present sent to somebody else leaves the customer's own entry as it is.
+            if (pg_address_book_own_left(
+                $recipient['ship_to_name'],
+                array('first_name' => $liveform->get($prefix . 'first_name'), 'last_name' => $liveform->get($prefix . 'last_name')),
+                $address_book_entry,
+                $address_book_id ? null : pg_address_book_account_name()
+            )) {
+                // Nothing to write: the order's recipient has the typed address.
 
             // If recipient is already in the address book, update recipient
-            if ($address_book_id) {
+            } else if ($address_book_id) {
 
                 $sql_address_type = "";
                 $address_type = $liveform->get($prefix . 'address_type');

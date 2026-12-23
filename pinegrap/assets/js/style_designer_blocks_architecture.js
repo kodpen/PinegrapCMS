@@ -68,7 +68,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 kit.p(_sdT('A small studio of architects and interior designers, with one partner leading each project from the first sketch to the keys.'), 'text-body-secondary mb-4'),
                 kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                     kit.link(_sdT('See Our Projects'), '#', 'btn btn-primary rounded-0 px-4', _sdT('Projects Link')),
-                    kit.link(_sdT('Start a Project'), '#', 'btn btn-outline-secondary rounded-0 px-4', _sdT('Enquiry Link'))
+                    kit.link(_sdT('Start a Project'), '#', 'btn btn-secondary rounded-0 px-4', _sdT('Enquiry Link'))
                 ])
             ], '4')
         ], 'g-4 g-lg-5 align-items-end mb-4 mb-lg-5');

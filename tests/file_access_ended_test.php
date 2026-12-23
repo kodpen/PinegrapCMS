@@ -1,0 +1,122 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for what a file tells the signed-in account whose own access or
+ * membership ended (get_file.php, includes/file_access_ended.php).
+ * get_file.php never loads functions.php, so the message is built in a PHP
+ * process of its own that holds only what a file request holds: a function
+ * it needs and the file does not load ends that process, as it would end the
+ * visitor's request.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// The message in a process without functions.php. $call: 'access' or
+// 'membership'. $site: 'date_format', 'until' (the ended row's day), 'order'
+// (the account bought it), 'pages' (the site has its order and account page).
+function _file_access_ended_run($call, array $site = array())
+{
+	$site += array('date_format' => 'day_month', 'until' => '2026-12-20', 'order' => true, 'pages' => true);
+
+	$script = <<<'PHP'
+<?php
+error_reporting(E_ALL);
+ini_set('display_errors', '1');
+$site = json_decode($argv[3], true);
+define('PG_FUNCTIONS_DIR', $argv[1]);
+define('PATH', '/');
+define('USER_LOGGED_IN', true);
+define('USER_ID', '17');
+define('USER_ROLE', 3);
+define('USER_EXPIRATION_DATE', $site['until']);
+class db { public static $con = true; }
+function output_error($message, $code = 0) { exit('ERROR ' . $message); }
+function log_activity($description, $user) {}
+function get_request_uri() { return '/a.pdf'; }
+function escape($text) { return addslashes($text); }
+function db_items($query) { return array(); }
+function db_item($query) {
+	global $site;
+	if (strpos($query, 'page_type = ') !== false) {
+		if (!$site['pages']) { return null; }
+		return array('page_name' => (strpos($query, "'view order'") !== false) ? 'my order' : 'my account', 'page_folder' => 1);
+	}
+	if (strpos($query, 'orders.order_number') !== false) {
+		if (strpos($query, "orders.user_id = '17'") === false) { exit('ERROR another account'); }
+		return $site['order'] ? array('id' => 42, 'order_number' => '1<b>') : null;
+	}
+	if (strpos($query, 'FROM folder') !== false) {
+		return array('folder_id' => 1, 'folder_parent' => 0, 'folder_access_control_type' => 'public');
+	}
+	return null;
+}
+function db_value($query) {
+	global $site;
+	if (strpos($query, 'aclfolder') !== false) {
+		if (strpos($query, "'17'") === false) { exit('ERROR another account'); }
+		return $site['until'];
+	}
+	return (strpos($query, 'folder_access_control_type') !== false) ? 'public' : 0;
+}
+require PG_FUNCTIONS_DIR . '/includes/authentication.php';
+require PG_FUNCTIONS_DIR . '/includes/fn/lang_files.php';
+require PG_FUNCTIONS_DIR . '/includes/fn/lang.php';
+require PG_FUNCTIONS_DIR . '/includes/fn/request_scheme.php';
+require PG_FUNCTIONS_DIR . '/includes/file_access_ended.php';
+$config = array('date_format' => $site['date_format']);
+echo ($argv[2] === 'access') ? pg_file_access_ended_message(5, $config) : pg_file_membership_ended_message($config);
+PHP;
+
+	$file = tempnam(sys_get_temp_dir(), 'pgended');
+	file_put_contents($file, $script);
+	$output = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' ' . escapeshellarg(PG_FUNCTIONS_DIR)
+		. ' ' . escapeshellarg($call) . ' ' . escapeshellarg(json_encode($site)) . ' 2>&1', $output);
+	unlink($file);
+
+	return implode("\n", $output);
+}
+
+const FILE_ACCESS_ENDED_TEST_ORDER = '<a class="pg-error-link" href="/my%20order?id=42">See order #1&lt;b&gt;, where you can buy it again</a>.';
+
+function test_file_access_ended_names_the_day_and_the_order()
+{
+	pg_assert_same('Your access to this page ended on 20/12/2026. ' . FILE_ACCESS_ENDED_TEST_ORDER, _file_access_ended_run('access'));
+	pg_assert_same('Your access to this page ended on 12/20/2026. ' . FILE_ACCESS_ENDED_TEST_ORDER, _file_access_ended_run('access', array('date_format' => 'month_day')), 'the site\'s date format');
+	pg_assert_same('Your access to this page ended on 20/12/2026.', _file_access_ended_run('access', array('order' => false)), 'access given by hand');
+	pg_assert_same('Your access to this page ended on 20/12/2026.', _file_access_ended_run('access', array('pages' => false)), 'no page shows an order');
+}
+
+function test_file_membership_ended_names_the_day_and_the_ways_on()
+{
+	$text = 'Access denied. The page that you requested requires membership. Your membership ended on 5/1/2026. Please contact us for more information.';
+	$account = ' <a class="pg-error-link" href="/my%20account">View your membership status</a>';
+
+	pg_assert_same($text . $account . '. ' . FILE_ACCESS_ENDED_TEST_ORDER, _file_access_ended_run('membership', array('until' => '2026-01-05')));
+	pg_assert_same($text . $account, _file_access_ended_run('membership', array('until' => '2026-01-05', 'order' => false)), 'a membership given by hand');
+	pg_assert_same($text, _file_access_ended_run('membership', array('until' => '2026-01-05', 'pages' => false)), 'no account page');
+}
+
+// The day and the order are the signed-in account's own, on an address a CDN
+// may cache; a picture inside a page shows no message and keeps the sentence.
+function test_file_access_ended_wiring()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_file.php');
+
+	pg_assert_contains("output_error(get_file_ended_message('access', \$file['folder_id'], 'Sorry, you do not have access to view this file because your access has expired.'), 403);", $source);
+	pg_assert_contains("output_error(get_file_ended_message('membership', \$file['folder_id'], 'Sorry, the file that you requested requires membership. Your membership could not be verified.", $source);
+
+	$start = (int) strpos($source, 'function get_file_ended_message(');
+	$body = substr($source, $start, strpos($source, "\n}", $start) - $start);
+
+	pg_assert_contains("header('Cache-Control: no-store');", $body);
+	pg_assert_true(strpos($body, 'get_file_is_subresource()') < strpos($body, '/includes/file_access_ended.php'), 'after the check for a picture');
+}

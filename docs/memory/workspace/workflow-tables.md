@@ -4,9 +4,9 @@ description: Workflow tables (11.0.110, #2746): the four ws_wtable* tables colum
 ---
 
 ## What are the four tables, column by column?
-- `ws_wtables`: `user_id` owner or maker; `name` (120 characters, PHP check); `description` (2000); `row_count` (the 5000-row limit, no `COUNT(*)`); `next_number` (`workflow-table-row-numbers.md`); `revision` bumped on every column change (screens reload columns; a row write is checked against the columns then); `created_at`, `updated_at`. `idx_owner (user_id, updated_at)` lists "my tables"; `channel_id` (11.0.191) names a channel's table (`workflow-table-channel.md`).
+- `ws_wtables`: `user_id` owner or maker; `name` (120 characters, PHP check); `description` (2000); `row_count` (the 5000-row limit, no `COUNT(*)`); `next_number` (`workflow-table-row-numbers.md`); `revision` bumped on every column change (screens reload columns); `created_at`, `updated_at`. `idx_owner (user_id, updated_at)` lists "my tables"; `channel_id` (11.0.191) names a channel's table (`workflow-table-channel.md`).
 - `ws_wtable_columns`: `table_id`, `name`, `type` VARCHAR(16) (one of `ws_wtable_column_types()`), `options` JSON (decimals, currency, choices, expression…), `position`, `created_at`. `idx_table (table_id, position)`.
-- `ws_wtable_rows`: `table_id`, `number` (stable, `idx_number`), `position`, `cells` MEDIUMTEXT JSON object by column id (money integer minor units), `revision` (409 `changed_meanwhile`), `created_by/at`, `updated_by/at`. `idx_table (table_id, position)`.
+- `ws_wtable_rows`: `table_id`, `number` (stable, `idx_number`), `position`, `cells` MEDIUMTEXT JSON object by column id (money integer minor units), `revision` (409 `changed_meanwhile`), `created_by/at`, `updated_by/at`, `added_by_flow` (`…-flow-added-rows.md`). `idx_table (table_id, position)`.
 - `ws_wtable_shares`, as `ws_flow_shares`: `table_id`, `target_type` user|channel, `target_id`, `level` view|edit (channel: view only), `created_by/at`; `UNIQUE (table_id, target_type, target_id)`, `idx_target`.
 - All InnoDB utf8mb4, no ENUM (a new type or share kind needs no MODIFY), no foreign keys: `ws_wtable_delete_final()` removes columns, rows, binned rows and shares.
 

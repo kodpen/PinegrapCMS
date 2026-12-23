@@ -181,3 +181,24 @@ function test_order_view_line_part_caption()
 	pg_assert_contains('fg-secondary">Gift Card (1 of 2)</div>', $html, 'its caption');
 	pg_assert_contains('<div class="card-body"><table></table></div>', $html, 'what it holds');
 }
+
+// A line of a calendar event says which one, and that the date is no longer
+// on the calendar: a deleted event leaves the sentence alone, a date taken
+// out of a series keeps the event's name and time before it.
+function test_order_view_line_event()
+{
+	$event = array('name' => 'Yoga & Tea', 'date_and_time_range' => 'May 5, 2027 <em>10:00</em>');
+	$gone = 'This event date is no longer on the calendar.';
+
+	pg_assert_same('Yoga &amp; Tea May 5, 2027 <em>10:00</em>', pg_order_view_line_event($event, false));
+	pg_assert_same('Yoga &amp; Tea May 5, 2027 <em>10:00</em> - ' . $gone, pg_order_view_line_event($event, true), 'a removed date');
+	pg_assert_same($gone, pg_order_view_line_event(false, true), 'a deleted event');
+}
+
+function test_order_view_both_line_lists_say_an_event_is_gone()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+
+	pg_assert_same(2, substr_count($source, '$output_line_meta[] = pg_order_view_line_event('), 'lines with and without an address');
+	pg_assert_same(false, strpos($source, "h(\$calendar_event['name'])"), 'no name read off a deleted event');
+}

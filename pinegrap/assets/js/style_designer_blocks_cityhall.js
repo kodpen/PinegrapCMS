@@ -142,7 +142,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ].map(doc)),
             kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                 kit.link(_sdT('Make a Request'), '#', 'btn btn-primary px-4', _sdT('Request Link')),
-                kit.link(_sdT('All Services'), '#', 'btn btn-outline-secondary px-4', _sdT('Services Link'))
+                kit.link(_sdT('All Services'), '#', 'btn btn-secondary px-4', _sdT('Services Link'))
             ])
         ], '7');
         var desk = kit.col(_sdT('Department'), [
@@ -216,7 +216,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]),
             kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                 kit.link(_sdT('Council Decisions'), '#', 'btn btn-primary px-4', _sdT('Decisions Link')),
-                kit.link(_sdT('Meet the Council'), '#', 'btn btn-outline-secondary px-4', _sdT('Council Link'))
+                kit.link(_sdT('Meet the Council'), '#', 'btn btn-secondary px-4', _sdT('Council Link'))
             ])
         ], '5');
         var agenda = kit.col(_sdT('Agenda'), [

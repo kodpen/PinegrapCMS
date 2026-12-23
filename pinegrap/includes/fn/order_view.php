@@ -173,6 +173,27 @@ function pg_order_view_line_meta_part($label_html, $value_html)
 }
 
 /**
+ * The calendar event part of a line row's grey line: the event's name and
+ * time, and that the date is no longer on the calendar once it is not. The
+ * order line keeps only the event's id, so nothing else is left to print of
+ * a deleted event; a date taken out of a series still has both.
+ *
+ * @param array|false $event get_calendar_event(), false for a deleted event
+ * @param bool        $gone  pg_calendar_event_date_gone_now()
+ * @return string
+ */
+function pg_order_view_line_event($event, $gone)
+{
+    $parts = is_array($event) ? array(h($event['name']) . ' ' . $event['date_and_time_range']) : array();
+
+    if ($gone) {
+        $parts[] = h(lang('This event date is no longer on the calendar.'));
+    }
+
+    return implode(' - ', $parts);
+}
+
+/**
  * The "Taken from stock: a of b" part of a line row's grey line, for a line
  * whose sale took fewer units than its quantity (stock_taken recorded and
  * below it; a back order line too) while its product tracks stock; ''

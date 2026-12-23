@@ -701,7 +701,56 @@
             var value = (el.tagName === 'IMG') ? el : (el.querySelector('.pg-field-value') || el);
             el.hidden = !showsSomething(value);
             if (el.hidden) el.setAttribute('data-pg-empty-wait', '');
+            if (el.id && el.classList.contains('tab-pane')) settleTab(scope, el);
         }
+    }
+
+    /**
+     * The tab of a pane settleEmptyBoxes() hid or showed goes or comes with
+     * it, as the server leaves it (pg_sw_finish_drop_tabs()). The tab the
+     * visitor has open stays open; when it is the one that goes, or none is
+     * open, the first tab shown opens. With no tab to show, the menu and the
+     * frame are hidden too.
+     */
+    function settleTab(scope, pane) {
+        function targetOf(tab) {
+            return String(tab.getAttribute('data-bs-target') || tab.getAttribute('href') || '');
+        }
+        function wait(el, off) {
+            el.hidden = off;
+            if (off) el.setAttribute('data-pg-empty-wait', '');
+        }
+        // The li or .nav-item around a tab, else the tab.
+        function holderOf(tab) {
+            var up = tab.parentNode;
+            return (up && (up.tagName === 'LI' || up.classList.contains('nav-item'))) ? up : tab;
+        }
+
+        var trigger = Array.prototype.filter.call(scope.querySelectorAll('[data-bs-toggle="tab"], [data-bs-toggle="pill"]'), function (tab) {
+            return targetOf(tab) === '#' + pane.id;
+        })[0];
+        var nav = trigger ? trigger.closest('.nav') : null;
+        if (!nav) return;
+        wait(holderOf(trigger), pane.hidden);
+
+        var tabs = Array.prototype.slice.call(nav.querySelectorAll('[data-bs-toggle="tab"], [data-bs-toggle="pill"]'));
+        var shown = tabs.filter(function (tab) { return !holderOf(tab).hidden; });
+        var frame = pane.closest('.tab-content');
+        wait(nav, !shown.length);
+        if (frame) wait(frame, !shown.length);
+
+        if (shown.some(function (tab) { return tab.classList.contains('active'); })) return;
+        tabs.forEach(function (tab) {
+            var on = (tab === shown[0]);
+            var box = document.getElementById(targetOf(tab).slice(1));
+            tab.classList.toggle('active', on);
+            tab.setAttribute('aria-selected', on ? 'true' : 'false');
+            // Bootstrap takes a closed tab out of the Tab key's order.
+            if (on) tab.removeAttribute('tabindex');
+            if (!box) return;
+            box.classList.toggle('active', on);
+            box.classList.toggle('show', on);
+        });
     }
 
     // Whether an element shows anything inside it (a picture: whether it

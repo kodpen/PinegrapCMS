@@ -309,10 +309,15 @@ function pg_membership_link_refused_message()
  * @param string $send_to    where the visitor goes on to
  * @param string $look       'default' (the screen without a site page),
  *                           'system' or 'custom' (the page's layout type)
+ * @param string $return_to  the designed page the form stands on: every
+ *                           answer goes back there, and the page's own
+ *                           Messages block prints them, not the form
+ * @param int    $widget_id  the membership widget on that page
  * @return string HTML
  */
-function pg_membership_link_screen($form, $action_url, $send_to, $look)
+function pg_membership_link_screen($form, $action_url, $send_to, $look, $return_to = '', $widget_id = 0)
 {
+    $messages = ($return_to === '') ? $form->get_messages() : '';
     $account = pg_membership_link_account(USER_ID);
     $title = lang('Link your membership');
     $verify_url = '';
@@ -349,10 +354,16 @@ function pg_membership_link_screen($form, $action_url, $send_to, $look)
         <input type="hidden" name="send_to" value="' . h($send_to) . '">
         <input type="hidden" name="require_cookies" value="true">';
 
+    if ($return_to !== '') {
+        $hidden .= '
+        <input type="hidden" name="return_to" value="' . h($return_to) . '">
+        <input type="hidden" name="pg_widget_id" value="' . (int) $widget_id . '">';
+    }
+
     if ($look !== 'default') {
         return render(array(
             'template'   => 'membership_link.php',
-            'messages'   => $form->get_messages(),
+            'messages'   => $messages,
             'title'      => $title,
             'lines'      => $lines,
             'verify_url' => $verify_url,
@@ -362,7 +373,7 @@ function pg_membership_link_screen($form, $action_url, $send_to, $look)
             'look'       => $look));
     }
 
-    $body = $form->get_messages();
+    $body = $messages;
 
     foreach ($lines as $line) {
         $body .= '<p>' . h($line) . '</p>';

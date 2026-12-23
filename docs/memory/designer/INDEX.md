@@ -381,7 +381,7 @@
 - design-template-drivingschool-theme.md: Driving School template 1.1.5: fonts only under its own look (bold), no pill buttons or badges, licence plates in a sans under every look, aligned test day, card edges, neutral portraits
 - design-template-drivingschool-theory-lessons.md: Driving School template 1.2.0: the six theory topics as lessons on the course blocks in a private theory folder, My Theory Lessons, the branches' map on the contact page, its features
 - design-template-drivingschool.md: Driving School template (pinegrap-drivingschool): licence classes, courses and pass stories as collections, enrolment and lesson requests, online lessons, no shop, pdr- look, tests.
-- design-template-empty-values.md: Design template record pages: an empty detail takes its label with it: row, link and badge patterns, and their test
+- design-template-empty-values.md: Design template record pages and lists: an empty detail takes its label and its "·" separator with it: row, link, badge and separator patterns, and their test
 - design-template-events-key.md: A template's `events` key (TF1): a sample calendar and events dated from the day of publishing, made by Publish only while the site has no upcoming calendar event
 - design-template-events-map-news.md: Events template 2.2.0: the venue map over the Venue Places list, programme news as a notification, sample calendar events, the passes as the shop's cards and their "Most chosen" mark (2.2.1)
 - design-template-events-pages.md: Events template 2.0.0: home and programme on the Conference blocks: the builders, each page's composition, motion, what left, the test
@@ -735,6 +735,7 @@
 - designer-blocks-restaurant.md: The Restaurant block family (restaurant- prefix): evening hero with a slip and a plate, tasting menu card with wines, chef's counter drawing; blocks placed instead; tests
 - designer-blocks-salon.md: The Salon block family (salon- prefix): in today hero, treatment timeline, aftercare and rebooking; general blocks placed instead; rules, test
 - designer-blocks-school.md: The School block family (school- prefix, own palette group): hero with an age finder, age ladder, school year in terms; general blocks placed instead; rules, test
+- designer-blocks-second-button.md: The second button of a ready-made designer block is filled (btn-secondary), never btn-outline-secondary: 3.29:1 in dark mode without a colour palette; day strips, chips, what stays outlined
 - designer-blocks-skiresort.md: The Ski Resort block family (skiresort- prefix, its own palette group): the five blocks, what each draws, its pg-ski-* rules, why the pass cards are not a pricing or compare block, its test
 - designer-blocks-small-primary-text.md: Small text and text links in a ready block never take the bare primary colour (3.43:1 in dark mode without a palette): the class each one takes, what may stay primary, why saved designs keep theirs
 - designer-blocks-social.md: Social Community block family (social-, own group): community hero with a photo mosaic, feed post with trending tags, member profile with a photo grid; blocks placed instead; test [decision: decisions-made-product-24.md]
@@ -1373,6 +1374,7 @@
 - preview-as-check.md: "Check all cases" of the Preview as built (PW4): where it starts, which cases it draws, how each is measured in the Preview's own window, the list, a row opening its case, the core hooks
 - product-name-sku-and-canvas-placeholders.md: Which product token is the SKU and which the store name, their Bind Data labels and canvas samples; the placeholder of a value with no sample; a bound section's canvas name (#4200)
 - product-option-names.md: Product page options for a screen reader (#18300): names of the attribute controls and the recipient list, the variant picked said in a status region, the no-match notice
+- product-page-empty-tabs.md: Designed product page: tabs without content are not shown (pages saved earlier, a variant without details, a tab set with nothing left); the link to the shop when the product is gone
 - product-page-jsonld.md: What a product page writes in its JSON-LD (2026.11.0): picture and gallery, category, priceValidUntil, BreadcrumbList, Product beside a catalog list, og:type product
 - product-questions-hunt.md: Bug hunt of product questions and answers (2026-12-12, #15169): the questions widget's count and paging, the asker's mail on a later publish, what read clean, what was left
 - product-questions-output.md: Product questions outside the widget: the asker's mail when answered, API kind and answer_of, the Question/Answer JSON-LD on the Product, the templates' questions widget

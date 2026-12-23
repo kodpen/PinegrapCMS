@@ -691,6 +691,8 @@ function pg_privacy_export_summary_html(array $document)
         $html .= '</table>';
     }
 
+    $html .= pg_privacy_export_wtable_form_html($rows_of('workspace'));
+
     // The person's own privacy requests: what was asked and how it ended.
     // Their text and the answer are in the JSON file.
     $privacy_requests = $rows_of('privacy_requests');
@@ -1608,6 +1610,9 @@ function pg_privacy_export_collect(array $found)
         }
 
         $workspace[] = array('rows' => $table_rows, 'truncated' => $read['truncated']);
+        // How many rows link to the person's submissions, by table: those a
+        // flow added go with the submission, the others stay.
+        $workspace[] = array('rows' => pg_privacy_export_wtable_form_rows(pg_privacy_wtable_form_scope($submission_ids)['wtable_form_rows']), 'truncated' => false);
     }
 
     // A person's own plans naming the person's contacts, only those shared

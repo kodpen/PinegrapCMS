@@ -97,7 +97,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ['bi-building', _sdT('Apartment')], ['bi-house', _sdT('House')], ['bi-house-heart', _sdT('Villa')],
             ['bi-briefcase', _sdT('Office')], ['bi-map', _sdT('Land')]
         ].map(function (k) {
-            return kit.tag('a', 'btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1', k[1], [
+            return kit.tag('a', 'btn btn-sm btn-secondary d-inline-flex align-items-center gap-1', k[1], [
                 kit.icon(k[0]),
                 kit.h('span', k[1])
             ], [{ name: 'href', value: '#' }]);

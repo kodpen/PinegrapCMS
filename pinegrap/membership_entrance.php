@@ -63,10 +63,19 @@ if (!$_POST) {
     
     // if a signed-in account sent the member number form
     if ($pg_link_submit) {
+        // Every answer goes back to the designed page the form was on, else
+        // to this screen.
+        $pg_link_page = pg_safe_redirect_path((string) ($_POST['return_to'] ?? ''), '/__none__');
+        $pg_link_designed = ($pg_link_page !== '/__none__');
+
+        if (!$pg_link_designed) {
+            $pg_link_page = PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php' . $query_string;
+        }
+
         // Signed out since the form was drawn, or staff: the screen again.
         if (!$pg_link_visitor) {
             $liveform->remove_form('membership_entrance');
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php' . $query_string);
+            header('Location: ' . URL_SCHEME . HOSTNAME . $pg_link_page);
             exit();
         }
 
@@ -78,16 +87,39 @@ if (!$_POST) {
 
             if ($linked['result'] === 'linked') {
                 $liveform->remove_form('membership_entrance');
+
+                // The designed page: where it leads on to, else itself with
+                // the widget's confirmation message.
+                if ($pg_link_designed) {
+                    $pg_link_done = pg_safe_redirect_path((string) ($_POST['send_to'] ?? ''), '/__none__');
+
+                    if ($pg_link_done === '/__none__') {
+                        $contact = pg_membership_link_account(USER_ID);
+                        $liveform->add_notice(pg_membership_activated_notice(
+                            pg_member_widget_cfg((int) ($_POST['pg_widget_id'] ?? 0), 'membership'),
+                            $contact['member_id'],
+                            $contact['expiration_date'],
+                            date('Y-m-d')));
+                        $pg_link_done = $pg_link_page;
+                    }
+
+                    header('Location: ' . URL_SCHEME . HOSTNAME . $pg_link_done);
+                    exit();
+                }
+
                 header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/membership_confirmation.php' . $query_string);
                 exit();
             }
 
             if ($linked['result'] === 'limit') {
-                http_response_code(429);
-                header('Retry-After: ' . $linked['retry_after']);
                 $liveform->mark_error('member_id', lang('Too many tries. Please try again later.'));
-                print get_membership_entrance_screen();
-                exit();
+
+                if (!$pg_link_designed) {
+                    http_response_code(429);
+                    header('Retry-After: ' . $linked['retry_after']);
+                    print get_membership_entrance_screen();
+                    exit();
+                }
             }
 
             // An account that is not verified reads so on the screen itself.
@@ -96,7 +128,7 @@ if (!$_POST) {
             }
         }
 
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php' . $query_string);
+        header('Location: ' . URL_SCHEME . HOSTNAME . $pg_link_page);
         exit();
     }
 

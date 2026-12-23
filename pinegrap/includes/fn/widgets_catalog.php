@@ -5770,6 +5770,7 @@ function _pg_civ_drop_frames(&$tree, $match)
                     unset($first, $nav);
                 }
             }
+            if ($nav_path !== null) _pg_civ_drop_empty_tab_set($tree, $nav_path, $panes_path);
             continue 2;
         }
 
@@ -5790,6 +5791,58 @@ function _pg_civ_drop_frames(&$tree, $match)
         // c) The region alone, or the element of b).
         _pg_civ_remove_at($tree, $drop);
     }
+}
+
+// Takes a tab set with no tab left out of the tree: the menu at $nav_path and
+// the frame at $panes_path when each is empty, then the element around the
+// menu when it held nothing else.
+function _pg_civ_drop_empty_tab_set(&$tree, $nav_path, $panes_path)
+{
+    $nav = _pg_civ_node_at($tree, $nav_path);
+    if ($nav_path === array() || !empty($nav['children'])) return;
+
+    $panes = _pg_civ_node_at($tree, $panes_path);
+    $drop = array($nav_path);
+    if ($panes_path !== array() && empty($panes['children']) && _pg_civ_has_class($panes, 'tab-content')) $drop[] = $panes_path;
+
+    // The later one first, so the other's path still holds.
+    usort($drop, function ($a, $b) {
+        for ($i = 0; isset($a[$i], $b[$i]); $i++) {
+            if ($a[$i] !== $b[$i]) return $b[$i] - $a[$i];
+        }
+        return count($b) - count($a);
+    });
+    foreach ($drop as $path) _pg_civ_remove_at($tree, $path);
+
+    $around_path = array_slice($nav_path, 0, -1);
+    if ($around_path === array()) return;
+    $around = _pg_civ_node_at($tree, $around_path);
+    if (empty($around['children']) && isset($around['props']['tag']) && in_array($around['props']['tag'], array('div', 'section'), true)
+        && (!isset($around['props']['text']) || $around['props']['text'] === '')) {
+        _pg_civ_remove_at($tree, $around_path);
+    }
+}
+
+// The product starter's Details pane on a page saved before the starter
+// marked it: given pg-hide-if-empty for this drawing, so a product without
+// details shows no empty tab (pg_sw_finish_drop_tabs()). Only the starter's
+// own pane (id civtab_…) holding nothing but the element bound to the
+// product's details; one the designer changed is left as it is.
+function _pg_civ_mark_details_pane(&$node)
+{
+    if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return;
+
+    if (_pg_civ_has_class($node, 'tab-pane')) {
+        $only = (count($node['children']) === 1) ? reset($node['children']) : null;
+        if (isset($node['props']['id']) && is_string($node['props']['id']) && strpos($node['props']['id'], 'civtab_') === 0
+            && isset($only['props']['_bindings']['text']) && $only['props']['_bindings']['text'] === '__details') {
+            _pg_civ_add_classes($node, array('pg-hide-if-empty'));
+        }
+        return;
+    }
+
+    foreach ($node['children'] as &$child) _pg_civ_mark_details_pane($child);
+    unset($child);
 }
 
 // ── Checkout Options table ─────────────────────────────────────────────────
@@ -6187,6 +6240,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     if (_pg_civ_comments_block_will_draw(isset($_civ_ctx['page_id']) ? $_civ_ctx['page_id'] : 0) === false) {
         _pg_civ_drop_comments_frame($tree_decoded);
     }
+    _pg_civ_mark_details_pane($tree_decoded);
     // "Show only when" has_rating / no_rating / can_notify: the tree is drawn
     // before the product is read, so the elements are marked here and kept
     // or cut once the product is known (below). Another widget's flag stays
@@ -7471,9 +7525,12 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     // container and message styling stay. Designer's not_found_message
     // (config "Bulunamadı mesajı") drives the text; default falls back to
     // the legacy "Sorry, the item could not be found." equivalent in TR.
+    // The classic page's link to the shop follows it: a product's page is
+    // opened from old e-mails, in a tab with nothing to go back to.
     if (!$p) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_gone.php');
         return '<div class="pg-sw-civ-not-found">'
-             . _pg_sw_render_message_only($tree_decoded, 'catalog_detail', h($not_found_message), 'warning')
+             . _pg_sw_render_message_only($tree_decoded, 'catalog_detail', h($not_found_message), 'warning', pg_catalog_item_gone_link_html(pg_wishlist_widget_shop_url(0)))
              . '</div>';
     }
 
@@ -7542,7 +7599,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_v_base = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
                      . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software')
                      . '/assets/js/';
-        $_civ_v_v   = '15';  // bump on pg_civ_variants.js source changes
+        $_civ_v_v   = '16';  // bump on pg_civ_variants.js source changes
         $_civ_variant_script = pg_civ_variants_script($variant_data)
             . '<script src="' . h($_civ_v_base) . 'pg_civ_variants.js?v=' . $_civ_v_v . '" defer></script>';
     }

@@ -50,15 +50,45 @@ function test_widget_finish_tabs_empty_pane_takes_its_tab()
 
 function test_widget_finish_tabs_last_pane_takes_menu_and_frame()
 {
-	pg_assert_same("<p>Before</p><div class=\"mt-5\"></div><p>After</p>", pg_sw_finish_hide_empty(_widget_finish_tabs_html(''), 'catalog_item_view'));
+	pg_assert_same('<p>Before</p><p>After</p>', pg_sw_finish_hide_empty(_widget_finish_tabs_html(''), 'catalog_item_view'));
 }
 
-// A variant may fill the pane later: it waits hidden and keeps its tab.
-function test_widget_finish_tabs_waiting_pane_keeps_its_tab()
+// What stands beside the tabs keeps the element around them.
+function test_widget_finish_tabs_holder_with_more_stays()
 {
-	$html = pg_sw_finish_hide_empty('<script>pgCivVariants.push({})</script>' . _widget_finish_tabs_html('', array('Card'), ' data-pg-bind="details"'), 'catalog_item_view');
-	pg_assert_contains('data-pg-empty-wait', $html);
-	pg_assert_contains('data-bs-target="#t_0"', $html);
+	$html = str_replace('<div class="mt-5">', '<div class="mt-5"><h2>More</h2>', _widget_finish_tabs_html(''));
+	pg_assert_same('<p>Before</p><div class="mt-5"><h2>More</h2></div><p>After</p>', pg_sw_finish_hide_empty($html, 'catalog_item_view'));
+}
+
+// Two empty panes at the front: the first pane with content opens.
+function test_widget_finish_tabs_two_empty_panes()
+{
+	$html = str_replace('id="t_1" class="tab-pane fade"', 'id="t_1" class="tab-pane fade pg-hide-if-empty"', _widget_finish_tabs_html('', array('', 'Reviews')));
+	$html = pg_sw_finish_hide_empty($html, 'catalog_item_view');
+	pg_assert_same(1, substr_count($html, '<li '), 'one tab left');
+	pg_assert_contains('id="t_2" class="tab-pane fade show active"', $html, 'and it is the open one');
+	pg_assert_same(1, preg_match('/class="nav-link[^"]* active"[^>]*data-bs-target="#t_2"/', $html));
+}
+
+// A variant may fill the pane later: it waits hidden, its tab with it, and
+// the first tab with content is the open one.
+function test_widget_finish_tabs_waiting_pane_hides_its_tab()
+{
+	$script = '<script>pgCivVariants.push({})</script>';
+	$html = pg_sw_finish_hide_empty($script . _widget_finish_tabs_html('', array('Card'), ' data-pg-bind="text:details"'), 'catalog_item_view');
+	pg_assert_contains('<li class="nav-item" role="presentation" hidden data-pg-empty-wait>', $html, 'the tab waits');
+	pg_assert_contains('id="t_0" class="tab-pane fade pg-hide-if-empty" role="tabpanel" hidden data-pg-empty-wait', $html, 'its pane is closed');
+	pg_assert_contains('id="t_1" class="tab-pane fade show active"', $html, 'the next one is open');
+	pg_assert_same(1, substr_count($html, 'aria-selected="true"'));
+	pg_assert_same(1, preg_match_all('/class="nav-link[^"]*\bactive\b/', $html));
+	pg_assert_same($html, pg_sw_finish_hide_empty($html, 'catalog_item_view'), 'a second pass changes nothing');
+}
+
+function test_widget_finish_tabs_only_waiting_panes_hide_menu_and_frame()
+{
+	$html = pg_sw_finish_hide_empty('<script>pgCivVariants.push({})</script>' . _widget_finish_tabs_html('', array(), ' data-pg-bind="text:details"'), 'catalog_item_view');
+	pg_assert_contains('<ul class="nav nav-tabs" role="tablist" hidden data-pg-empty-wait>', $html);
+	pg_assert_contains('<div class="tab-content p-3 border" hidden data-pg-empty-wait>', $html);
 }
 
 function test_widget_finish_tabs_product_layout_marks_details()
