@@ -7796,9 +7796,6 @@ body.pg-code-field-open {
   background-color: var(--pg-bg-1);
   border-color: var(--pg-border-color);
 }
-.calendar .software_calendar .monthly {
-  margin-bottom: 3rem;
-}
 table.monthly_calendar {
   border-collapse: collapse;
   margin: 0 auto;
@@ -7872,45 +7869,10 @@ table.monthly_calendar td.today {
   border: 2px solid var(--calendars-color);
 }
 
-table.monthly_calendar
-.calendar-event
-  a[href*="edit_calendar_event.php"]:before {
-  font-family: "Material Icons";
-  font-weight: normal;
-  font-style: normal;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
-  display: inline-block;
-  white-space: nowrap;
-  word-wrap: normal;
-  direction: ltr;
-  -webkit-font-smoothing: antialiased;
-  content: "event";
-  padding-right: 5px;
-  vertical-align: middle;
-  content: "event_note";
-}
-
-table.monthly_calendar .calendar-event a {
-  color: #4c4c4c;
-  text-decoration: none;
-  white-space: nowrap;
-  max-width: 12.5rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: inline-block;
-}
-
-table.monthly_calendar .calendar-event a:hover {
-  text-decoration: underline;
-}
-
 /* A removed instance of a repeating event (get_calendar()): struck through
    and muted, so it no longer looks like a live one. */
 .calendar_event_exception,
-.calendar_event_exception a,
-table.monthly_calendar .calendar-event .calendar_event_exception a {
+.calendar_event_exception a {
   color: var(--pg-secondary-ink);
   text-decoration: line-through;
 }
@@ -7930,21 +7892,75 @@ table.monthly_calendar .calendar-event .calendar_event_exception a {
   color: var(--pg-secondary-ink);
 }
 
-/* A day number of the panel's month starts an event on that day
-   (pg_calendar_day_add_link()): drawn as the number it was, underlined
-   when pointed at or focused. */
-table.monthly_calendar .pg-cal-day-add {
-  color: inherit;
-  text-decoration: none;
-}
-table.monthly_calendar .pg-cal-day-add:hover,
-table.monthly_calendar .pg-cal-day-add:focus-visible {
-  text-decoration: underline;
-}
-
 /* The star before an unpublished event's name, inside its link. */
 .pg-cal-unpublished {
   margin-inline-end: .15em;
+}
+
+/* The month of the Calendars screen (includes/fn/calendar_month.php): the
+   Work Calendar's grid and chips inside the screen's card. A chip holds the
+   event and, for a repeating one, the button that removes the date. */
+.pg-calmonth {
+  min-width: 46.5rem;
+  border: 0;
+  border-radius: 0 0 var(--pg-radius-card) var(--pg-radius-card);
+  box-shadow: none;
+}
+.pg-calmonth .ws-cal-day {
+  cursor: default;
+}
+.pg-calmonth-day-name {
+  display: none;
+}
+/* A day's number starts an event on that day. */
+.pg-calmonth .pg-cal-day-add {
+  text-decoration: none;
+}
+.pg-calmonth .ws-cal-day:not(.ws-cal-today) .pg-cal-day-add {
+  color: inherit;
+}
+.pg-calmonth .ws-cal-day:not(.ws-cal-today) .pg-cal-day-add:is(:hover, :focus-visible) {
+  background: var(--pg-hover);
+}
+/* The label for screen readers in a chip is positioned against the chip. */
+.pg-calmonth-chip {
+  position: relative;
+}
+.pg-calmonth-chip:is(:hover, :focus-within) {
+  background: color-mix(in srgb, var(--pg-tone-teal) 26%, transparent);
+}
+.pg-calmonth-event {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.pg-calmonth-event .calendar_event_exception {
+  display: flex;
+  min-width: 0;
+}
+.pg-calmonth-time {
+  color: var(--pg-fg-2);
+}
+.pg-calmonth-change {
+  flex: none;
+  color: var(--pg-fg-2);
+  opacity: 0;
+}
+.pg-calmonth-chip:is(:hover, :focus-within) .pg-calmonth-change {
+  opacity: 1;
+}
+@media (hover: none) {
+  .pg-calmonth-change {
+    opacity: 1;
+  }
+}
+.pg-calmonth-rest > summary {
+  width: fit-content;
+  margin-bottom: .18rem;
+  cursor: pointer;
 }
 
 /* Weekly list: one card per day. */
@@ -7967,10 +7983,6 @@ html[data-bs-theme="dark"]
   .calendar-day-wrapper
   span.today {
   background: #231c17;
-}
-
-html[data-bs-theme="dark"] table.monthly_calendar .calendar-event a {
-  color: #c3c3c3;
 }
 
 html[data-bs-theme="dark"] #product_group_tree ul {
