@@ -157,6 +157,26 @@ function pg_membership_activated_notice($cfg, $member_id, $expiration_date, $tod
 }
 
 /**
+ * The condition that keeps the expiration warning from a member whose user
+ * account was disabled (someone who died, left or was put out). A contact
+ * without an account, or with another account still open, is warned. The
+ * member is not marked, so one enabled again in time gets the warning. Pure.
+ *
+ * @param bool $has_column whether user.user_disabled_at is there
+ * @return string SQL that starts with AND, for a query on contacts; '' without the column
+ */
+function pg_membership_warning_account_sql($has_column)
+{
+    if (!$has_column) {
+        return '';
+    }
+
+    return "
+                AND (NOT EXISTS (SELECT 1 FROM user WHERE user.user_contact = contacts.id AND user.user_disabled_at > 0)
+                    OR EXISTS (SELECT 1 FROM user WHERE user.user_contact = contacts.id AND user.user_disabled_at = 0))";
+}
+
+/**
  * Whether a save starts an ended membership again: the contact was a member
  * whose membership had ended, and is now a member whose membership runs. The
  * one rule for every writer of the end date. Pure.
