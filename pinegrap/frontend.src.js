@@ -2734,16 +2734,33 @@ var software = {
         var page_width = window.innerWidth;
         var enlarged = [];
 
-        function small(field) {
-            return parseFloat(window.getComputedStyle(field).fontSize) < least;
+        // With the fields' transitions off, so that a size read is not one on
+        // its way and a size set is there when the field takes the focus.
+        function at_once(fields, work) {
+            var transitions = fields.map(function(field) {
+                var transition = field.style.transition;
+                field.style.transition = 'none';
+                return transition;
+            });
+
+            work();
+
+            fields.forEach(function(field, index) {
+                size(field);
+                field.style.transition = transitions[index];
+            });
+        }
+
+        function size(field) {
+            return parseFloat(window.getComputedStyle(field).fontSize);
         }
 
         function enlarge(field) {
-            if (/^(hidden|checkbox|radio|submit|button|reset|image|file|range|color)$/.test(field.type) || field.style.getPropertyPriority('font-size') || !small(field)) {
+            if (/^(hidden|checkbox|radio|submit|button|reset|image|file|range|color)$/.test(field.type) || field.style.getPropertyPriority('font-size') || (size(field) >= least)) {
                 return;
             }
 
-            // One whose !important size beats this is not kept twice.
+            // One that a rule marked !important keeps small comes here again.
             if (!enlarged.some(function(one) { return one.field === field; })) {
                 enlarged.push({field: field, own: field.style.fontSize});
             }
@@ -2751,43 +2768,36 @@ var software = {
             field.style.fontSize = least + 'px';
         }
 
+        // The fields go back to the site's own sizes and are measured again:
+        // a turned phone can bring other ones.
         function enlarge_all() {
-            Array.prototype.forEach.call(document.querySelectorAll('input, select, textarea'), enlarge);
+            var fields = Array.prototype.slice.call(document.querySelectorAll('input, select, textarea'));
+
+            at_once(fields, function() {
+                enlarged.forEach(function(one) {
+                    one.field.style.fontSize = one.own;
+                });
+
+                enlarged = [];
+                fields.forEach(enlarge);
+            });
         }
 
         enlarge_all();
 
         document.addEventListener('touchstart', function(event) {
             if (event.target.matches && event.target.matches('input, select, textarea')) {
-                enlarge(event.target);
+                at_once([event.target], function() {
+                    enlarge(event.target);
+                });
             }
         }, {capture: true, passive: true});
 
-        // A turned phone can bring other sizes from the site's own rules: the
-        // fields go back to them and are measured again. Transitions are off
-        // meanwhile, so that the size read is not one on its way.
         window.addEventListener('resize', function() {
-            if (window.innerWidth === page_width) {
-                return;
+            if (window.innerWidth !== page_width) {
+                page_width = window.innerWidth;
+                enlarge_all();
             }
-
-            page_width = window.innerWidth;
-
-            var before = enlarged;
-            enlarged = [];
-
-            before.forEach(function(one) {
-                one.transition = one.field.style.transition;
-                one.field.style.transition = 'none';
-                one.field.style.fontSize = one.own;
-            });
-
-            enlarge_all();
-
-            before.forEach(function(one) {
-                small(one.field);
-                one.field.style.transition = one.transition;
-            });
         });
     },
 
@@ -3244,7 +3254,8 @@ var software = {
     // that was to show them followed the item's own link. The first tap on an
     // item whose sub-items are closed only opens them, the next one follows
     // the link, and a touch outside the item closes them. open(link) and
-    // close(link) do the opening and closing.
+    // close(link) do the opening and closing. Heard on the way down: a
+    // design's own script may stop a menu item's click on its way up.
     open_sub_items_by_touch: function(root, open, close) {
         if (root.pg_sub_items_by_touch) {
             return;
@@ -3265,7 +3276,7 @@ var software = {
 
                 return false;
             });
-        }, {passive: true});
+        }, {capture: true, passive: true});
 
         root.addEventListener('touchstart', function(event) {
             var link = event.target.closest('a');
@@ -3281,12 +3292,12 @@ var software = {
                     opening = link;
                 }
             });
-        }, {passive: true});
+        }, {capture: true, passive: true});
 
         // The finger scrolls the page instead.
         root.addEventListener('touchmove', function() {
             opening = null;
-        }, {passive: true});
+        }, {capture: true, passive: true});
 
         root.addEventListener('click', function(event) {
             var link = opening;
@@ -3302,7 +3313,7 @@ var software = {
             event.preventDefault();
             opened.push(link);
             open(link);
-        });
+        }, true);
     },
 
     init_menu: function(properties) {

@@ -61,7 +61,7 @@ function test_visitor_phone_fields_are_large_enough_for_an_iphone()
 var wide = false;
 function field(type, css, own, rule) {
     var f = { type: type }, inline = own || '', important = rule === 'inline';
-    f.style = { transition: '', getPropertyPriority: function () { return important ? 'important' : ''; } };
+    f.style = { transition: 'color 1s', getPropertyPriority: function () { return important ? 'important' : ''; } };
     Object.defineProperty(f.style, 'fontSize', { get: function () { return inline; }, set: function (v) { inline = v; } });
     // The size the page draws: a rule marked !important beats the attribute.
     f.drawn = function () { return parseFloat((rule !== 'sheet' && inline) || (wide && css.wide) || css.size || css); };
@@ -87,7 +87,7 @@ function run(agent, platform, points, content) {
     var turn = sizes();
     wide = false; window.innerWidth = 390;
     if (turned) { turned(); }
-    return [first, turn, sizes()];
+    return [first, turn, sizes()].concat(fields.some(function (f) { return f.style.transition !== 'color 1s'; }) ? 'transition lost' : []);
 }
 var iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)', mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)';
 out = {
@@ -134,7 +134,7 @@ function test_visitor_phone_first_tap_opens_the_sub_items()
 var said = [], page = null, document = { addEventListener: function (n, f) { page = f; } };
 function open(a) { said.push('open'); a.sub.open = true; }
 function close(a) { said.push('close'); a.sub.open = false; }
-var on = {}, root = { addEventListener: function (n, f) { (on[n] = on[n] || []).push(f); } };
+var on = {}, up = 0, root = { addEventListener: function (n, f, o) { up += (o === true || (o && o.capture)) ? 0 : 1; (on[n] = on[n] || []).push(f); } };
 function link(sub, pencil) {
     var a = { classList: { contains: function () { return !!pencil; } }, closest: function () { return a; }, contains: function (n) { return n === a; } };
     a.sub = sub;
@@ -158,6 +158,7 @@ out.scrolled = fire('click', parent);
 fire('touchstart', parent);
 out.key = fire('click', parent, true);
 out.bound = on.click.length;
+out.up = up;
 JS
 		));
 
@@ -165,7 +166,7 @@ JS
 			return;
 		}
 
-		pg_assert_same(array('first' => true, 'mouse' => false, 'plain' => false, 'pencil' => false, 'second' => false, 'said' => 'open,close', 'scrolled' => false, 'key' => false, 'bound' => 1), $out, $script . ': only the first tap on closed sub-items stays on the page');
+		pg_assert_same(array('first' => true, 'mouse' => false, 'plain' => false, 'pencil' => false, 'second' => false, 'said' => 'open,close', 'scrolled' => false, 'key' => false, 'bound' => 1, 'up' => 0), $out, $script . ': only the first tap on closed sub-items stays on the page');
 	}
 }
 
