@@ -1,6 +1,6 @@
 ---
 name: image-server-pair-kerning
-description: How the server reads a font's pair kerning (GPOS pair adjustments, else the kern table) for the words it draws on a canvas: what is read, which letter moves, the measured fit, the bounds on a broken font file
+description: The server reads a font's pair kerning (GPOS pairs, else the kern table) for a canvas's words: what is read, which letter moves, the measured fit, a broken font file
 module: image_font_pairs
 ---
 
