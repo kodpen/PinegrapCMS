@@ -87,7 +87,9 @@ function test_classic_list_every_reader_asks_the_rule()
 	foreach (array_merge(glob(PG_FUNCTIONS_DIR . '/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/{*,*/*,*/*/*}.php', GLOB_BRACE)) as $path) {
 		$source = (string) file_get_contents($path);
 		$reads  = preg_match_all('/(?<!DELETE )FROM form_list_view_filters/', $source);
-		if (!$reads || basename($path) === 'edit_form_list_view.php') {
+		// record_live_time.php only collects the date fields the filters compare
+		// with the clock, to draw kept pages anew: it shows no record.
+		if (!$reads || in_array(basename($path), array('edit_form_list_view.php', 'record_live_time.php'), true)) {
 			continue;
 		}
 		$found[basename($path)] = $reads;
