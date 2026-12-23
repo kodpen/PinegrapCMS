@@ -102,6 +102,7 @@
 - pinegrap-ai-claude-parity.md: Plan (owner 2026-12-20): Pinegrap AI does all Claude and an app agent do, within the app's scopes and the asker's rights, asking for a permission as Claude does; PP1-PP22
 - pinegrap-ai-dev-trial.md: Plan (owner 2026-12-20): what a day of Pinegrap AI on a test site showed beyond its eight issues: each step's size against the daily tokens, shop questions search_records cannot answer; PT1-PT2
 - pinegrap-ai-icon.md: Plan (owner 2026-12-10): Pinegrap AI gets its own picture, the mascot's helmet crop, in the Workspace and on the dashboard's Assistant card instead of the sparkle; steps PA1-PA2
+- pinegrap-ai-mail-actions.md: Plan (owner 2026-12-23): Pinegrap AI closes, reopens and hands on e-mail conversations, many at once, and names an e-mail by its subject and sender, never by a number; steps MA1-MA3
 - pinegrap-ai-product-pictures.md: Plan (owner 2026-12-22): Pinegrap AI makes products with pictures: guide lines and name fields, pictures in bulk rows, a placeholder, a no-picture warning, pictures for many products; AP1-AP5
 - release-signing-keys-second-signature.md: Plan release-signing-keys: why a release carries a second, post-quantum signature (SLH-DSA-SHA2-192s, checked in plain PHP) beside the curve; what PHP can verify, the size
 - release-signing-keys.md: Plan (owner 2026-12-16): a release is verified with two signatures, ECDSA P-384 and SLH-DSA-SHA2-192s; the software's side, steps RK1-RK5, what the owner's side gives
