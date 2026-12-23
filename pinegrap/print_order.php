@@ -541,6 +541,10 @@ if (AFFILIATE_PROGRAM and $affiliate_code) {
         }
     }
     
+    // The commission's own status, as the order's screen says it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/commission_list.php');
+    $commission_status = pg_commission_order_status_label($id);
+
     $output_affiliate =
         '<div class="card mt-5">
             <div class="card-body">
@@ -552,7 +556,7 @@ if (AFFILIATE_PROGRAM and $affiliate_code) {
                 </div>
                 <div class="row">
                     <span class="translateable col fg-secondary">' . lang('Commission') . ':</span>
-                    <span class="col text-end">' . $order_amount($commission) . '</span>
+                    <span class="col text-end">' . $order_amount($commission) . (($commission_status !== '') ? ' (' . h($commission_status) . ')' : '') . '</span>
                 </div>
             </div>
         </div>';

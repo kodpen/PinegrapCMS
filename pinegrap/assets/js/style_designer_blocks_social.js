@@ -148,7 +148,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             kit.p(_sdT('Post a picture with its story, explore by topic and tag, and talk about it with people who see the world the same way.'), 'lead text-body-secondary mb-4'),
                             kit.div('d-flex flex-wrap gap-2 mb-4', _sdT('Buttons'), [
                                 kit.link(_sdT('Join the Community'), '#', 'btn btn-primary btn-lg px-4', _sdT('Join Link')),
-                                kit.link(_sdT('Look around first'), '#', 'btn btn-outline-primary btn-lg px-4', _sdT('Explore Link'))
+                                kit.link(_sdT('Look around first'), '#', 'btn btn-secondary btn-lg px-4', _sdT('Explore Link'))
                             ]),
                             kit.div('d-flex align-items-center gap-3', _sdT('Members'), [
                                 faces,
@@ -211,7 +211,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     comment('elif', 'Elif Şahin', _sdT('The reflections on the rails are lovely.')),
                     comment('can', 'Can Öztürk', _sdT('Which lens did you use for this one?'))
                 ]),
-                kit.link(_sdT('Read all comments'), '#', 'btn btn-sm btn-outline-primary', _sdT('Post Link'))
+                kit.link(_sdT('Read all comments'), '#', 'btn btn-sm btn-secondary', _sdT('Post Link'))
             ])
         ]);
 

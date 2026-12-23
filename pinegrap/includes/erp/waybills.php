@@ -26,6 +26,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
+
 /** The most lines one delivery note may carry. */
 if (!defined('ERP_WAYBILL_MAX_LINES')) {
     define('ERP_WAYBILL_MAX_LINES', 200);
@@ -1274,14 +1276,19 @@ function erp_waybill_data_from_order($order_id, $created_by = 0, $open_account =
 
     $contact_id = (int) $order['contact_id'];
     $account_id = (int) ($order['erp_account_id'] ?? 0);
+    $long_address = '';
     if (($account_id <= 0) && $open_account) {
-        $account_id = erp_account_for_contact($contact_id, (int) $created_by, $order);
+        $account_id = erp_account_for_contact($contact_id, (int) $created_by, $order, $long_address);
     } elseif (($account_id <= 0) && ($contact_id > 0)) {
         $account_id = (int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . $contact_id . "' LIMIT 1");
     }
     // Read without writing, a customer record that can still open the
     // account is as good as the account.
-    $to_open = (!$open_account && ($account_id <= 0) && ($contact_id > 0) && (erp_account_data_from_contact($contact_id) !== null));
+    $opens = (!$open_account && ($account_id <= 0) && ($contact_id > 0)) ? erp_account_data_for_contact($contact_id, $order) : null;
+    $to_open = ($opens !== null);
+    if (($long_address !== '') || ($to_open && erp_account_address_too_long($opens['address']))) {
+        return $fail(erp_notice_sentence('account_address_long', array(erp_account_address_max())));
+    }
     if (($account_id <= 0) && !$to_open) {
         return $fail(($contact_id > 0)
             ? lang('The contact this order belongs to no longer exists, so there is no account to bill.')
@@ -1704,6 +1711,11 @@ function erp_waybill_document_data($waybill_id)
         'logo_url' => $logo['url'],
         'logo_data_uri' => $logo['data_uri'],
     );
+
+    // A note is issued as it is saved. One drawn again after the company
+    // changed its details (a cancelled one, one without a kept copy) names
+    // the company it was issued by.
+    $seller = (array) erp_document_seller_kept((int) $waybill['created_at']) + $seller;
     $seller['locality'] = erp_seller_locality($seller);
 
     $account_row = erp_account((int) $waybill['account_id']);

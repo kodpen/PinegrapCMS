@@ -205,6 +205,23 @@ function pg_feedback_sms_text($store, $question, $url, $reminder)
  */
 function pg_feedback_message_send($row, $survey, $reminder)
 {
+    // The job and the panel speak the software language, the customer reads
+    // the site's: the standard question, "Reminder:", the scale's ends.
+    return (bool) pg_site_lang(function () use ($row, $survey, $reminder) {
+        return _pg_feedback_message_send($row, $survey, $reminder);
+    });
+}
+
+/**
+ * pg_feedback_message_send() with the site's language held.
+ *
+ * @param array $row
+ * @param array $survey
+ * @param bool  $reminder
+ * @return bool
+ */
+function _pg_feedback_message_send($row, $survey, $reminder)
+{
     $links = pg_feedback_links(pg_feedback_page_url(), (int) $row['id'], (int) $row['due_at'], (int) $survey['kind'], pg_feedback_key());
 
     if (!$links || !in_array((string) $row['channel'], pg_feedback_message_channels(), true)) {

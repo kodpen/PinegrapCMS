@@ -5199,11 +5199,12 @@ function pg_theme_switcher_inject($content)
     // The resolution pg_theme_switcher.js makes, inline: the visitor's
     // stored choice; with nothing stored, the design's colour mode
     // (data-pg-color-mode, pg_design_color_mode_apply()) or, without one,
-    // the system; "auto" follows the system.
-    $early = '<script>(function(){try{var t=localStorage.getItem("pg-theme");'
+    // the system; "auto" follows the system. Reading localStorage throws where
+    // the browser refuses storage: the visitor then has no stored choice.
+    $early = '<script>(function(){var t=null;try{t=localStorage.getItem("pg-theme");}catch(e){}'
            . 'if(!t){t=document.documentElement.getAttribute("data-pg-color-mode");}'
            . 'if(!t||t==="auto"){t=(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light";}'
-           . 'document.documentElement.setAttribute("data-bs-theme",t);}catch(e){}})();</script>' . "\n";
+           . 'document.documentElement.setAttribute("data-bs-theme",t);})();</script>' . "\n";
     $file  = '<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_theme_switcher.js?v='
            . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_theme_switcher.js') . '" defer></script>' . "\n";
 

@@ -13,12 +13,12 @@ description: Small text and text links in a ready block never take the bare prim
 - A colour palette lightens its primary in dark mode, plain Bootstrap does not: `rgb(13, 110, 253)` on the dark page `rgb(33, 37, 41)` is 3.43:1, and small text needs 4.5:1. The eyebrow of the Campsite, Construction and Courses blocks was faint there (#18698).
 
 ## What may stay in the primary colour?
-- An icon and a large figure (24 px, or 18.66 px bold): they need 3:1.
+- An icon and a large figure (24 px, or 18.66 px bold) on the page or a card: they need 3:1. On a grey band (`bg-body-tertiary`) the primary is 2.96:1, so a figure there is `text-body-emphasis`.
 - `text-primary-emphasis`: Bootstrap lightens it in dark mode.
 - The brand of a general navigation bar (`navbar-brand fw-bold text-primary`, [[designer-block-theme-colours]]).
 
 ## Is an outline button readable there?
-- Not without a palette: `btn-outline-secondary` is 3.29:1 on the dark page, 2.84:1 on grey; `btn-outline-primary` 3.43:1. The second button of a family's block is `btn-secondary` ([[designer-blocks-second-button]]).
+- Not without a palette: `btn-outline-secondary` is 3.29:1 on the dark page, 2.84:1 on grey; `btn-outline-primary` 3.43:1. No ready block writes one ([[designer-blocks-outline-buttons]]).
 
 ## Do the design templates have the fault?
 - No: they carry a palette. Campsite, Construction and Courses, drawn as installed at 390 and 1440 px, had no text under its minimum in either mode. A measuring page must load `assets/css/themes/`: without it the texts read in Bootstrap's blue.

@@ -26,6 +26,6 @@ description: Faults a ready block's own rule makes (oval picture, lost overlap, 
 ## Which classes follow the look?
 - No `rounded-pill` on a button or badge ([[design-template-look-wins]]).
 - The small line above a title is `text-body-secondary`: `text-primary` without a palette is 3.4:1 on a dark page and 4.3:1 on `bg-body-tertiary` ([[designer-blocks-small-primary-text]]). A button on such a band is filled, not outline.
-- Left: `btn-outline-primary` on a dark page without a palette is Bootstrap's own 3.4:1 everywhere.
+- No block writes `btn-outline-primary`: 3.4:1 on a dark page without a palette ([[designer-blocks-outline-buttons]]).
 
 Related: docs/memory/designer/designer-block-theme-colours.md, docs/memory/designer/designer-blocks-overview.md

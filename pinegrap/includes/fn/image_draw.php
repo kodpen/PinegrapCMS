@@ -893,6 +893,14 @@ function pg_image_draw_plan($doc, $can, $picture = null, $until = 0.0, $data = n
             $item['layout'] = pg_image_draw_text_layout($item, function ($letter) use ($font, $em) {
                 return pg_image_draw_font_advance($font, $letter) * $em;
             }, round($font['ascent'] * $em), round($font['descent'] * $em));
+
+            // A width that is not the font's own (an agent's estimate) goes
+            // from the side the text is not aligned to, as the editor's
+            // M.textFit() moves the box; the top stays.
+            $free = $item['w'] - $item['layout']['w'];
+            $item['x'] = floor(($item['x'] + (($item['align'] === 'center') ? $free / 2 : (($item['align'] === 'right') ? $free : 0))) * 100 + 0.5) / 100;
+            $item['w'] = $item['layout']['w'];
+            $item['h'] = $item['layout']['h'];
             $plan['items'][] = $item;
         } elseif ($type === 'glyph') {
             $item['color'] = pg_image_draw_color($layer['color'] ?? '#000000');
@@ -1798,6 +1806,7 @@ function pg_image_draw_film_tile($layer, $item = null)
     $grow = 2.0;
 
     if (is_array($item) && isset($item['layout'])) {
+        $box['x'] = isset($item['x']) ? (float) $item['x'] : $box['x'];
         $box['w'] = (float) $item['layout']['w'];
         $box['h'] = (float) $item['layout']['h'];
         $grow += max(0.5, (float) $item['size']);

@@ -212,6 +212,22 @@ function erp_order_flow_state($order_id)
             if ($provider === '') {
                 $step['print'] = array('label' => lang('Print the Invoice'), 'url' => 'get_erp_invoice_pdf.php?id=' . (int) $invoice['id']);
             }
+
+            // Another ship date than the order's: while the invoice can take
+            // it, the step warns and opens the invoice at the button that
+            // does. An invoice without a date (paid and invoiced before it
+            // shipped) is said on the invoice alone.
+            $ship_date = erp_invoice_ship_date_difference($invoice);
+
+            if (($ship_date !== null) && !in_array((string) $invoice['shipment_date'], array('', '0000-00-00'), true)) {
+                if ($ship_date['open']) {
+                    $step['warn'] = true;
+                    $step['reason'] = $ship_date['text'];
+                    $step['links'][] = array('label' => lang('Fix the shipment date'), 'url' => 'edit_erp_invoice.php?id=' . (int) $invoice['id'] . '#ship_date');
+                } else {
+                    $step['facts'][] = array('text' => $ship_date['text']);
+                }
+            }
         }
     } elseif (!$complete) {
         $step['state'] = 'later';

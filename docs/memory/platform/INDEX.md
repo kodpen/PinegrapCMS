@@ -127,6 +127,7 @@
 - end-of-month-hunt.md: Bug hunt of the 29th, 30th and 31st of a month (2026-12-23): periodic surveys, calendar rules on a month's last day, last year's window on a leap day; what read clean, what was left
 - erp-documents-in-file-manager.md: Why a file the ERP module keeps (erp_doc_type set, no folder) is read-only in the file manager, the five doors that refuse it by name, and the Artifact Canvas's save that used to write over it
 - excel-export-hunt.md: Bug hunt of the Excel export (2026-12-04, PR #13277): xlsx writer, lists' Export to Excel, Paraşüt sheets, ERP export, report workbooks; three faults fixed, what read clean
+- export-file-whole-lists.md: Gift Cards, Key Codes, Campaign Profiles, order rhythm (Customers Report) and ShipWorks: a read that fails gives no file (ShipWorks: its XML error) and marks no order
 - export-file-whole.md: ERP Audit Trail, Visitor Report, Orders and Submitted Forms exports: the file is sent only once every row was read; a failed read gives an error page and no file, and marks no order
 - failed-query-answer.md: What a request or scheduled job answers when a database query fails: output_error() asks the guard first, API code database_unavailable, pg_db_failed() for the jobs (#18185)
 - fediverse-hunt.md: Bug hunts of the Fediverse (ActivityPub) feature, 2026-12-11 and 2026-12-18: what was fixed, what read clean, what was left
@@ -204,6 +205,7 @@
 - image-same-address.md: JPEG/PNG answered with its WebP derivative at its own address: switch bits, Vary, private caching behind an unconfirmed CDN, f=original in downloads and mails, no renames [decision: decisions-made-product-21.md]
 - image-server-draw-data.md: The server's draw of a Design Canvas data layer (DV1b): the PHP port of the model's marks, the reader the caller hands in, what waits for a browser, the one row read with the reader's rights
 - image-server-draw-fidelity.md: How the server's canvas drawing matches the editor's Chromium renderer: ImageMagick rounding and antialiasing traps, text placed letter by letter, the measured difference per document kind
+- image-server-draw-font-fetch.md: The server fetches the font file of a canvas's words itself before it draws (the five-minute job, an agent's save): which faces, from where, how long, after a failure
 - image-server-draw-frames.md: An animation's frames painted by the server (image_draw.php, #14711): scenes planned, a tile per layer moved as paintMoving() moves it, transitions, limits
 - image-server-draw.md: The server draws a Artifact Canvas document itself (Canvas Drawing on System Status): what it draws through Imagick, what it leaves to browsers, the probe, the guards and limits, no shell
 - image-settings-and-product-upload.md: Image config keys and defaults, product upload pipeline (image_profile=product), files.image_width/height cache rule, optimizable-percent badge cost. [decision: decisions-made-files.md, decisions-made-workspace-6.md]

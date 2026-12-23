@@ -571,6 +571,14 @@ function mp_order_mark_dates($order_id, $stage) {
 	db("UPDATE ship_tos SET ship_date = CURDATE()
 		WHERE (order_id = '" . e((int)$order_id) . "') AND (ship_date = '0000-00-00')");
 
+	// An invoice written before the parcel left states no ship date yet.
+	if (mysqli_affected_rows(db::$con) > 0) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_correction.php');
+		pg_shipment_correction_invoice_follow($order_id, '0000-00-00');
+
+	}
+
 	if ($stage !== 'delivered') {
 
 		return;

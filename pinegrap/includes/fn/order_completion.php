@@ -1038,7 +1038,7 @@ function pg_order_complete_customer_language(array $context)
  *
  * Then, in this order: the key code used up, the gift cards redeemed (a
  * shortfall kept in orders.gift_card_short), the form record and booking
- * deposit marked paid when the order is paid in full, the affiliate's
+ * deposit marked paid when the order owes nothing, the affiliate's
  * commission, the receipt e-mail, the ship dates and address
  * book, the order_completed campaigns, each line's stage functions (stock,
  * spots, membership, access, gift cards, forms, comments, page, campaigns),
@@ -1240,10 +1240,12 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     $paid_in_full = ((int) ($values['paid_at'] ?? 0) > 0) && ($gift_card_short <= 0);
 
     // A designed form's record whose fee this order charged, or a booking
-    // whose deposit it charged, is now paid; an offline payment (no paid_at
-    // yet) or a part the gift cards left unpaid leaves it unpaid. After the
-    // gift cards, so a shortfall is known first.
-    if ($paid_in_full) {
+    // whose deposit it charged, is now paid, also when the order had nothing
+    // to pay; an offline payment (no paid_at yet) or a part the gift cards
+    // left unpaid leaves it unpaid. After the gift cards, so a shortfall is
+    // known first. Both write only a record still unpaid, so its held e-mails
+    // and the booking's go out once.
+    if (pg_order_nothing_owed($values, $gift_card_short)) {
         pg_form_payment_mark_paid($order_id);
         pg_booking_deposit_mark_paid($order_id);
     }
@@ -1371,6 +1373,26 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
 }
 
 /**
+ * Whether a completed order owes nothing: its payment arrived (paid_at), or
+ * its total is 0 (free, discounted or covered by gift cards), whose paid_at
+ * stays 0; never while its gift cards left a part unpaid. The values' own
+ * total is asked, so a total nobody gave does not count as 0. Pure.
+ *
+ * @param array $values          pg_order_complete()'s column values
+ * @param int   $gift_card_short minor units the gift cards left unpaid
+ * @return bool
+ */
+function pg_order_nothing_owed(array $values, $gift_card_short)
+{
+    if ((int) $gift_card_short > 0) {
+        return false;
+    }
+
+    return ((int) ($values['paid_at'] ?? 0) > 0)
+        || (isset($values['total']) && ((int) round((float) $values['total']) <= 0));
+}
+
+/**
  * Runs each line's stage functions of a completed order, in line order:
  * stock and event spots, membership, folder access, gift cards, event
  * tickets, the
@@ -1452,10 +1474,12 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
             $contact_groups[] = $contact_group_id;
         }
 
-        // A membership renewal adds the contact to the membership contact
-        // group, when one is selected.
+        // A membership renewal adds the contact, and the others on its
+        // member ID that it moved, to the membership contact group, when one
+        // is selected.
         if (pg_order_complete_line_membership($product, $member_contact_id, $order['reference_code'])) {
             $contact_groups = pg_order_membership_group_join($member_contact_id, $contact_id, $contact_groups);
+            pg_order_membership_others_join($member_contact_id);
         }
 
         // Private folder access and the send-to page.
@@ -1906,6 +1930,47 @@ function pg_order_transit_date($start, $days, $direction, $sunday, $saturday, ar
 }
 
 /**
+ * Whether a shipping method ships on a date: its weekday is one of the
+ * method's shipping days and the date is not excluded. Pure.
+ *
+ * @param array    $method   ship_mon … ship_sun
+ * @param string   $date     Y-m-d
+ * @param string[] $excluded Y-m-d dates the method does not carry on
+ * @return bool
+ */
+function pg_shipping_method_ships_on(array $method, $date, array $excluded)
+{
+    return !empty($method['ship_' . strtolower(date('D', strtotime($date)))]) && !in_array($date, $excluded);
+}
+
+/**
+ * The last day, up to the one counted back from a requested arrival date,
+ * that the method ships on. The counted day stays when the shipping day
+ * before it lies before the order's own day (a shipping cut-off let the
+ * order in that late), or when the method has no shipping day. Pure.
+ *
+ * @param string   $ship_date  Y-m-d, pg_order_transit_date()
+ * @param array    $method     ship_mon … ship_sun
+ * @param string[] $excluded   Y-m-d dates the method does not carry on
+ * @param string   $order_date Y-m-d
+ * @return string Y-m-d
+ */
+function pg_order_ship_day_back($ship_date, array $method, array $excluded, $order_date)
+{
+    $date = (string) $ship_date;
+
+    while (!pg_shipping_method_ships_on($method, $date, $excluded)) {
+        $date = date('Y-m-d', strtotime('-1 day', strtotime($date)));
+
+        if ($date < $order_date) {
+            return (string) $ship_date;
+        }
+    }
+
+    return $date;
+}
+
+/**
  * A ship date moved by a ship date adjustment (days, negative is earlier),
  * never before the order date. Pure.
  *
@@ -1978,6 +2043,13 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
             shipping_methods.adjust_transit,
             shipping_methods.transit_on_sunday,
             shipping_methods.transit_on_saturday,
+            shipping_methods.ship_mon,
+            shipping_methods.ship_tue,
+            shipping_methods.ship_wed,
+            shipping_methods.ship_thu,
+            shipping_methods.ship_fri,
+            shipping_methods.ship_sat,
+            shipping_methods.ship_sun,
             countries.id AS country_id,
             countries.transit_adjustment_days
         FROM ship_tos
@@ -1985,19 +2057,34 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
         LEFT JOIN countries ON ship_tos.country = countries.code
         WHERE ship_tos.order_id = '" . $order_id . "'");
 
+    // The name of the account auto-registration created or found. Read by the
+    // account: a payment service's request has no signed-in customer.
+    $account_name = in_array($auto_registration, array('new', 'existing'), true)
+        ? db_item(
+            "SELECT contacts.first_name, contacts.last_name
+            FROM user
+            INNER JOIN contacts ON contacts.id = user.user_contact
+            WHERE user.user_id = '" . (int) $user_id . "'
+            LIMIT 1")
+        : null;
+
     foreach ($ship_tos as $ship_to) {
         // The address book comes before the dates, because the dates below
         // skip to the next recipient when no ship date can be worked out.
+        // A present sent to somebody else is not the account's own address.
         if (
-            $auto_registration == 'new'
-            or (
-                $auto_registration == 'existing'
-                and !db(
-                    "SELECT id FROM address_book
-                    WHERE
-                        user = '" . e($user_id) . "'
-                        AND ship_to_name = '" . e($ship_to['ship_to_name']) . "'")
+            (
+                $auto_registration == 'new'
+                or (
+                    $auto_registration == 'existing'
+                    and !db(
+                        "SELECT id FROM address_book
+                        WHERE
+                            user = '" . e($user_id) . "'
+                            AND ship_to_name = '" . e($ship_to['ship_to_name']) . "'")
+                )
             )
+            and !pg_address_book_own_left($ship_to['ship_to_name'], $ship_to, null, $account_name)
         ) {
             db(
                 "INSERT INTO address_book (
@@ -2063,9 +2150,11 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
 
             $ship_date = $response['ship_date'];
 
-        // A requested arrival date: work back from it by the transit time.
+        // A requested arrival date: work back from it by the transit time,
+        // to a day the method ships on.
         } else if ($ship_to['shipping_method_id'] != '') {
             $ship_date = pg_order_transit_date($ship_to['arrival_date'], $transit_days, -1, ($ship_to['transit_on_sunday'] == 1), ($ship_to['transit_on_saturday'] == 1), $method_excluded);
+            $ship_date = pg_order_ship_day_back($ship_date, $ship_to, $method_excluded, date('Y-m-d', (int) $order_date));
 
             // A ship date adjustment for the zip code prefix and method applies
             // when the requested date is an active arrival date of the store.
@@ -4438,6 +4527,39 @@ function pg_order_membership_group_join($member_contact_id, $contact_id, array $
     }
 
     return $contact_groups;
+}
+
+/**
+ * Puts the other contacts on a renewed member's ID that share its end into
+ * the membership contact group, at once: the renewal moved them along, and
+ * the daily membership job had taken them out when the membership ended.
+ *
+ * @param int $contact_id the contact whose membership was renewed
+ * @return void
+ */
+function pg_order_membership_others_join($contact_id)
+{
+    if (MEMBERSHIP_CONTACT_GROUP_ID == 0) {
+        return;
+    }
+
+    $member = db_item("SELECT member_id, expiration_date FROM contacts WHERE id = '" . (int) $contact_id . "'");
+
+    // An empty member ID is no membership: it would match every contact
+    // without one.
+    if (!is_array($member) || (trim((string) $member['member_id']) === '')) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
+
+    $contacts = db_items("SELECT id, expiration_date FROM contacts WHERE member_id = '" . e($member['member_id']) . "'");
+
+    foreach (pg_order_membership_joining($contact_id, $member['expiration_date'], $contacts) as $joining_id) {
+        if ($joining_id !== (int) $contact_id) {
+            pg_order_membership_group_join($joining_id, 0, array());
+        }
+    }
 }
 
 /**

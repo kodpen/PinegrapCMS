@@ -529,20 +529,29 @@ function pg_credit_refund_cancel_mail(array $order, $amount, $credit)
         : (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : 'Pinegrap');
     $order_number = pg_order_log_number($order);
 
+    // Staff give the credit from the panel: the mail speaks the customer's
+    // language, not theirs.
+    $mail = pg_order_mail_lang($order, function () use ($order, $amount, $credit, $customer, $order_number, $from_name) {
+        return array(
+            'subject' => lang(array('string' => 'Your refund for order #{var:1}', 'vars' => array($order_number))),
+            'body'    => pg_credit_refund_cancel_mail_body(array(
+                'customer'     => $customer,
+                'order_number' => $order_number,
+                'amount'       => pg_credit_refund_order_money($order, $amount),
+                'credit'       => pg_order_log_money($credit),
+                'from_name'    => $from_name,
+            )),
+        );
+    });
+
     return (bool) email(array(
         'to'                 => $to,
         'to_name'            => $customer,
         'from_name'          => $from_name,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => lang(array('string' => 'Your refund for order #{var:1}', 'vars' => array($order_number))),
+        'subject'            => $mail['subject'],
         'format'             => 'html',
-        'body'               => pg_credit_refund_cancel_mail_body(array(
-            'customer'     => $customer,
-            'order_number' => $order_number,
-            'amount'       => pg_credit_refund_order_money($order, $amount),
-            'credit'       => pg_order_log_money($credit),
-            'from_name'    => $from_name,
-        )),
+        'body'               => $mail['body'],
         'type'               => 'system',
         'queue'              => true,
     ));

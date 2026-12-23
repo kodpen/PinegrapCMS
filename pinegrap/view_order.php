@@ -725,6 +725,11 @@ if (!$_POST) {
             }
         }
         
+        // The order keeps the commission it earned; whether it is still owed,
+        // paid or voided is the commission's own status.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/commission_list.php');
+        $commission_status = pg_commission_order_status_label($id);
+
         $output_affiliate =
             '<div class="card pg-card mt-5">
                 <h2 class="card-header bg-reset border-0 pg-title-section">
@@ -738,7 +743,7 @@ if (!$_POST) {
                     </div>
                     <div class="d-flex justify-content-between gap-3">
                         <span class="translateable fg-secondary">' . lang('Commission') . '</span>
-                        <span class="text-end text-break">' . $order_amount($commission) . '</span>
+                        <span class="text-end text-break">' . $order_amount($commission) . (($commission_status !== '') ? ' <span class="fg-secondary">(' . h($commission_status) . ')</span>' : '') . '</span>
                     </div>
                 </div>
             </div>';

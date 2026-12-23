@@ -15,6 +15,7 @@ description: Where ERP work lives, part 1: the core (entry, money, ledger, accou
 | Settlement, `erp_invoice_refresh_paid()`, gift card | `settlement.php` |
 | Document numbers, series | `numbering.php` |
 | Order → invoice | `order_bridge.php` |
+| Ship date of the invoice and the order's own | `invoice_ship_date.php` |
 | Order documents card, cancel and refund steps | `order_flow.php`, `erp_order_flow.php` |
 | Card refund by line and quantity | `order_refund.php` |
 | Returns, cancellation | `returns.php` |

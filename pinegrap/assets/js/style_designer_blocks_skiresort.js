@@ -212,7 +212,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             kit.h('span', text)
                         ]);
                     })),
-                    kit.link(_sdT('Buy this pass'), '#', 'btn mt-auto ' + (featured ? 'btn-primary' : 'btn-outline-primary'), _sdT('Buy Link'))
+                    kit.link(_sdT('Buy this pass'), '#', 'btn mt-auto ' + (featured ? 'btn-primary' : 'btn-secondary'), _sdT('Buy Link'))
                 ]))
             ])
         ], '4', '6');

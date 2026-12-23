@@ -282,3 +282,41 @@ function test_commission_profile_count_label()
 	pg_assert_same('12', pg_commission_profile_count_label(array('number_of_commissions' => '12', 'store_run' => '0')));
 	pg_assert_same('Follows paid renewals', pg_commission_profile_count_label(array('number_of_commissions' => '12', 'store_run' => '1')), 'a store-run line ignores the count');
 }
+
+// A refund moves no commission by itself, and nothing on the screen where it
+// is paid said that part of the sale went back.
+function test_commission_list_refunded_order_badge()
+{
+	$badge = function ($total, $refunded, $status = 'complete') {
+		return pg_commission_list_refunded_badge(array('order_status' => $status, 'order_total' => $total, 'order_refunded' => $refunded));
+	};
+
+	pg_assert_same('', $badge('5990', '0'), 'nothing refunded');
+	pg_assert_same('', pg_commission_list_refunded_badge(array('order_status' => null)), 'no order');
+	pg_assert_contains(lang('Partly refunded order'), $badge('5990', '2995'), 'a part went back');
+	pg_assert_contains('>' . lang('Refunded order') . '<', $badge('5990', '5990'), 'all of it went back');
+	pg_assert_same('', $badge('5990', '5990', 'cancelled'), 'a cancelled order has its own badge');
+
+	$refund = array('order_status' => 'complete', 'order_total' => '5990', 'order_refunded' => '2995');
+	pg_assert_contains(lang('Partly refunded order'), pg_list_row_html(pg_commission_list_row(commission_list_test_commission($refund))), 'on the list');
+	pg_assert_contains(lang('Partly refunded order'), pg_commission_edit_summary($refund + array('affiliate_code' => 'A1', 'amount' => '1797', 'order_id' => '5', 'order_number' => '1005')), 'on Edit Commission');
+
+	pg_assert_same('', pg_commission_order_refund_sql(false), 'no column yet');
+	pg_assert_contains('pg_commission_order_refund_sql(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_commission.php'), 'the screen reads it');
+}
+
+// View Order and its print showed the commission of a cancelled order as if
+// it were still owed; they now say where it stands.
+function test_commission_status_is_said_on_the_order()
+{
+	foreach (array('view_order.php', 'print_order.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains('$commission_status = pg_commission_order_status_label($id);', $source, $file . ' reads it');
+		pg_assert_contains('h($commission_status)', $source, $file . ' prints it');
+	}
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/commission_list.php');
+	$body = substr($source, (int) strpos($source, 'function pg_commission_order_status_label('), 500);
+	pg_assert_contains('(recurring_commission_profile_id = 0)', $body, 'the order\'s own commission, not a period\'s');
+	pg_assert_contains("pg_referral_row_sql('affiliate_code', false)", $body, 'an affiliate\'s, not a referral\'s reward');
+}

@@ -159,7 +159,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 kit.h('span', _sdT('Sold out'), 'small text-body-secondary')
             ]);
         }
-        var link = kit.tag('a', 'btn btn-sm btn-outline-primary', _sdT('Showtime Link'), [
+        var link = kit.tag('a', 'btn btn-sm btn-primary', _sdT('Showtime Link'), [
             kit.time(at, at, 'pg-sky-time', _sdT('Time'))
         ]);
         link.props.href = '#';

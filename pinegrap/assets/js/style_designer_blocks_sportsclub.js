@@ -96,7 +96,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                         kit.p(_sdT('Mill Lane Ground · gates open an hour before kick-off'), 'text-center text-body-secondary mb-4'),
                         kit.div('d-flex flex-wrap justify-content-center gap-2', _sdT('Buttons'), [
                             kit.link(_sdT('Buy tickets'), '#', 'btn btn-primary', _sdT('Tickets Link')),
-                            kit.link(_sdT('Match preview'), '#', 'btn btn-outline-primary', _sdT('Preview Link'))
+                            kit.link(_sdT('Match preview'), '#', 'btn btn-secondary', _sdT('Preview Link'))
                         ])
                     ], '8'),
                     kit.col(_sdT('Last Result Column'), [
@@ -148,7 +148,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     var buildFixtures = function () {
         return kit.section('py-5', _sdT('Sports Club (Fixtures and Results)'), [
             header(_sdT('Fixtures and results'), _sdT('Every first-team match this season, home and away.'),
-                kit.link(_sdT('Full fixture list'), '#', 'btn btn-outline-primary', _sdT('Fixtures Link'))),
+                kit.link(_sdT('Full fixture list'), '#', 'btn btn-secondary', _sdT('Fixtures Link'))),
             kit.row(_sdT('Board Row'), [
                 kit.col(_sdT('Coming Up Column'), [
                     kit.h('h3', _sdT('Coming up'), 'h5 fw-bold mb-2'),
@@ -225,7 +225,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         ]);
         return kit.section('py-5 bg-body-tertiary', _sdT('Sports Club (League Table)'), [
             header(_sdT('League table'), _sdT('Where the first team stands, updated after every match.'),
-                kit.link(_sdT('All results'), '#', 'btn btn-outline-primary', _sdT('Results Link'))),
+                kit.link(_sdT('All results'), '#', 'btn btn-secondary', _sdT('Results Link'))),
             kit.div('card border-0 shadow-sm', _sdT('Table Card'), [
                 kit.div('card-body p-0 p-md-3', _sdT('Card Body'), [
                     kit.div('table-responsive', _sdT('Table Wrap'), [table], kit.region(_sdT('League table after twelve matches')))
@@ -262,7 +262,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     var buildSquad = function () {
         return kit.section('py-5', _sdT('Sports Club (Squad)'), [
             header(_sdT('First team squad'), _sdT('The players wearing the shirt this season, by position.'),
-                kit.link(_sdT('Meet every team'), '#', 'btn btn-outline-primary', _sdT('Teams Link'))),
+                kit.link(_sdT('Meet every team'), '#', 'btn btn-secondary', _sdT('Teams Link'))),
             position(_sdT('Goalkeepers'), [
                 player('squad-keeper', '1', _sdT('Okan Yıldız'), _sdT('Captain')),
                 player('squad-keeper-2', '13', _sdT('Daniel Price'), _sdT('Joined from the academy'))

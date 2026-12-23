@@ -68,3 +68,18 @@ function test_affiliate_offer_running_affiliate_link_asks_the_rule()
 		pg_assert_true(strpos($source, "(\$offer['start_date'] <= \$current_date)") === false, $file . ' keeps no copy of the rule');
 	}
 }
+
+// With "Record visits" off nothing kept ?a=: an order through the link the
+// affiliate shares earned no commission. The code now stays for the visit.
+function test_affiliate_link_counts_when_visits_are_not_recorded()
+{
+	$page = affiliate_offer_running_source('get_page.php');
+	pg_assert_contains("pg_aff_link_arrival(\$_GET['a']);", $page, 'the arrival keeps the code');
+
+	$source = affiliate_offer_running_source('includes/fn/widgets_affiliate_sign_up.php');
+	$start = (int) strpos($source, 'function pg_aff_link_arrival(');
+	$body = substr($source, $start, 700);
+	pg_assert_contains("(defined('VISITOR_TRACKING') && VISITOR_TRACKING)", $body, 'init_tracking() keeps it while visits are recorded');
+	pg_assert_contains('pg_order_affiliate_row($code) !== null', $body, 'only an approved affiliate\'s code');
+	pg_assert_contains("\$_SESSION['software']['affiliate_code'] = \$code;", $body, 'where get_affiliate_code() reads it');
+}

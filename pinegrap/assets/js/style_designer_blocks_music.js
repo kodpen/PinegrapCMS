@@ -212,7 +212,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 kit.h('h4', name, 'h6 fw-semibold mb-0'),
                 kit.p(kind, 'small text-body-secondary mb-0')
             ]),
-            download(_sdT('Download'), 'btn btn-sm btn-outline-primary')
+            download(_sdT('Download'), 'btn btn-sm btn-secondary')
         ]);
     };
     var buildPresskit = function () {

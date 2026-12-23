@@ -106,6 +106,187 @@ function pg_products_import_row_has_text($row)
     return false;
 }
 
+// The products columns that hold a yes or a no.
+function pg_products_import_flag_columns()
+{
+    return array(
+        'enabled', 'taxable', 'inventory', 'backorder', 'form', 'shippable',
+        'container_required', 'free_shipping', 'commissionable', 'recurring',
+        'recurring_schedule_editable_by_customer',
+        'recurring_profile_disabled_perform_actions',
+        'recurring_profile_disabled_expire_membership',
+        'recurring_profile_disabled_revoke_private_access',
+        'recurring_profile_disabled_email', 'grant_private_access',
+        'gift_card', 'submit_form', 'submit_form_create', 'submit_form_update',
+        'add_comment', 'add_comment_only_for_submit_form_update');
+}
+
+// A yes/no cell as '1' or '0', '' when empty, null when it is neither. A
+// word went to the TINYINT column as it stood and was stored as 0: TRUE, and
+// the DOĞRU a Turkish Excel makes of it, took the product off sale.
+function pg_products_import_flag_cell($cell)
+{
+    $cell = trim((string) $cell);
+
+    if ($cell === '') {
+        return '';
+    }
+
+    if (is_numeric($cell)) {
+        return (round((float) $cell) > 0) ? '1' : '0';
+    }
+
+    $flag = pg_import_yes_no($cell);
+
+    if ($flag === null) {
+        $flag = pg_key_code_import_flag($cell);
+    }
+
+    if (!is_int($flag)) {
+        // The yes and no of the panel's languages, and what Excel writes for
+        // TRUE and FALSE in them.
+        $words = pg_yes_no_words() + array(
+            'wahr' => true, 'falsch' => false,
+            'vrai' => true, 'faux' => false,
+            'verdadero' => true, 'falso' => false);
+        $word = mb_strtolower($cell, 'UTF-8');
+
+        if (!isset($words[$word])) {
+            return null;
+        }
+
+        $flag = $words[$word] ? 1 : 0;
+    }
+
+    return (string) $flag;
+}
+
+// A row with its yes/no cells read ($positions: column => position), or
+// false when one of them is neither.
+function pg_products_import_flag_row($row, $positions)
+{
+    foreach ($positions as $position) {
+        if (!isset($row[$position])) {
+            continue;
+        }
+
+        $flag = pg_products_import_flag_cell($row[$position]);
+
+        if ($flag === null) {
+            return false;
+        }
+
+        $row[$position] = $flag;
+    }
+
+    return $row;
+}
+
+// What a row's image_name cell writes: 'cell' ('' leaves the stored picture)
+// and 'problem' ('' or why it is named in the result). A product's picture is
+// the name of a file of the site, so
+// - this site's own address of a file is read as that file's name;
+// - an address on another site is never written ('address'): every page would
+//   ask this site for it and show a broken picture;
+// - a name no file has ('missing') leaves a picture that works, and is stored
+//   on a product without one, whose file may be uploaded after the import.
+// $stored is the product's picture, $base the site's address, $exists
+// answers whether a file of a name is on the site.
+function pg_products_import_picture_cell($cell, $stored, $base, $exists)
+{
+    $cell = trim((string) $cell);
+
+    if (($cell !== '') && ($base !== '') && (strpos($cell, $base) === 0)) {
+        $cell = rawurldecode(substr($cell, strlen($base)));
+    }
+
+    if ($cell === '') {
+        return array('cell' => '', 'problem' => '');
+    }
+
+    if (preg_match('~^([a-z][a-z0-9+.-]*:)?//~i', $cell)) {
+        return array('cell' => '', 'problem' => 'address');
+    }
+
+    if (call_user_func($exists, $cell)) {
+        return array('cell' => $cell, 'problem' => '');
+    }
+
+    $stored = trim((string) $stored);
+    $keeps = ($stored !== '') && call_user_func($exists, $stored);
+
+    return array('cell' => $keeps ? '' : $cell, 'problem' => 'missing');
+}
+
+// A row with its cells of blanks alone (spaces, tabs, a no-break space) made
+// empty, which leaves their columns as stored: a supplier's file pads empty
+// cells, and the blank was written over the product's name and keywords.
+function pg_products_import_blank_cells($row)
+{
+    return array_map(function ($cell) {
+        return (trim(str_replace("\xC2\xA0", ' ', (string) $cell)) === '') ? '' : $cell;
+    }, (array) $row);
+}
+
+// A barcode as it is compared: digits lose their first zeros, since the same
+// GTIN is written with 12, 13 or 14 of them. '' for none.
+function pg_products_import_gtin_key($gtin)
+{
+    $gtin = trim((string) $gtin);
+
+    return ctype_digit($gtin) ? ltrim($gtin, '0') : mb_strtolower($gtin, 'UTF-8');
+}
+
+// The products on file by their barcode: key => product code, the first
+// product of a barcode. $products are rows with name and gtin.
+function pg_products_import_gtin_holders($products)
+{
+    $holders = array();
+
+    foreach ((array) $products as $product) {
+        $key = pg_products_import_gtin_key($product['gtin']);
+
+        if (($key !== '') && !isset($holders[$key])) {
+            $holders[$key] = (string) $product['name'];
+        }
+    }
+
+    return $holders;
+}
+
+// The code of the product that already has a barcode, '' when none has.
+function pg_products_import_gtin_holder($gtin, $holders)
+{
+    $key = pg_products_import_gtin_key($gtin);
+
+    return (($key !== '') && isset($holders[$key])) ? (string) $holders[$key] : '';
+}
+
+// What an import row may write beside the products row itself, as one text to
+// compare: the stock count and mark, the stock and shelf of each location, the
+// fixed market prices and the submit form fields.
+function pg_products_import_side_state($product_id)
+{
+    $id = "'" . (int) $product_id . "'";
+    $state = array(db_items("SELECT inventory_quantity, out_of_stock FROM products WHERE id = " . $id));
+
+    if (pg_stock_has_locations()) {
+        $state[] = db_items("SELECT location_id, quantity FROM product_stock WHERE product_id = " . $id . " ORDER BY location_id");
+    }
+
+    if (pg_bins_ready()) {
+        $state[] = db_items("SELECT location_id, bin FROM product_bins WHERE product_id = " . $id . " ORDER BY location_id");
+    }
+
+    if (pg_market_prices_ready()) {
+        $state[] = db_items("SELECT market_id, price FROM market_prices WHERE product_id = " . $id . " ORDER BY market_id");
+    }
+
+    $state[] = db_items("SELECT action, form_field_id, value FROM product_submit_form_fields WHERE product_id = " . $id . " ORDER BY action, form_field_id, value");
+
+    return serialize($state);
+}
+
 // The columns of a row whose cell is only what a spreadsheet left of the
 // product's stored number (pg_sheet_damaged_number()): a GTIN of 0012345678905
 // comes back as 12345678905 or 1,23457E+10. $positions are the number columns

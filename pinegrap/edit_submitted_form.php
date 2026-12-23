@@ -349,7 +349,19 @@ if (!$_POST) {
                 $field['data'] = prepare_rich_text_editor_content_for_output(pg_sanitize_rich_text($field['data'], 'staff'));
             }
             
+            if (pg_submitted_form_unreadable_answer($field['type'], $field['data'])) {
+                $liveform->assign_field_value($field['form_field_id'], $field['data']);
+                continue;
+            }
+
             $liveform->assign_field_value($field['form_field_id'], prepare_form_data_for_output($field['data'], $field['type'], $prepare_for_html = false));
+        }
+
+        // A field added to the form after this submission was sent.
+        $form_fields = db_items("SELECT id, type, office_use_only FROM form_fields WHERE page_id = '" . (int) $page_id . "'");
+
+        foreach (pg_submitted_form_unanswered_ids($form_fields, array_column($fields, 'form_field_id')) as $unanswered_id) {
+            $liveform->assign_field_value($unanswered_id, '');
         }
     }
     
@@ -828,14 +840,38 @@ if (!$_POST) {
 
         $new_complete = pg_submitted_form_edit_status($pressed_button, $complete);
 
+        // The fields this save leaves as they are stored: an answer older
+        // than the field's type shown as it was given, and a field added
+        // after the submission was sent that is still empty.
+        $stored_answers = array();
+        $untouched_answers = array();
+
+        foreach (db_items("SELECT form_field_id, data FROM form_data WHERE form_id = '" . (int) $id . "' ORDER BY id") as $stored_row) {
+            $stored_answers[(int) $stored_row['form_field_id']][] = (string) $stored_row['data'];
+        }
+
         // Loop through fields in order to validate them.
         foreach ($fields as $field) {
+            $not_asked = false;
+
+            if (($field['type'] != 'file upload') && ($field['type'] != 'signature')) {
+                $stored_answer = $stored_answers[(int) $field['id']] ?? array();
+                $not_asked = pg_submitted_form_not_asked($liveform->get_field_value($field['id']), $stored_answer);
+
+                if ($not_asked || pg_submitted_form_answer_untouched($field, $liveform->get_field_value($field['id']), $stored_answer)) {
+                    $untouched_answers[] = $field['id'];
+                }
+            }
+
             // If field is required and the visitor clicked complete button
             // (for incomplete form) or save button (for complete form), or
             // saved for later a form somebody completed meanwhile,
             // then determine if field appeared on form and should be required.
+            // Staff correcting a complete submission are not asked for the
+            // answer to a question its sender never saw.
             if (
                 $field['required']
+                and !($not_asked and $complete and $submitted_forms_manager)
                 and
                 (
                     $liveform->field_in_session('complete_button')
@@ -883,6 +919,10 @@ if (!$_POST) {
                         $liveform->validate_required_field($field['id'], $error_message);
                     }
                 }
+            }
+
+            if (in_array($field['id'], $untouched_answers, true)) {
+                continue;
             }
 
             pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls, (string) $id);
@@ -1045,7 +1085,7 @@ if (!$_POST) {
                     // Otherwise the field is not a file upload type so save data in a different way.
                     } else {
                         // if field appeared on form
-                        if (isset($_POST[$field['id']]) == true) {
+                        if ((isset($_POST[$field['id']]) == true) && !in_array($field['id'], $untouched_answers, true)) {
                             // delete existing values for this field
                             $query = "DELETE FROM form_data
                                      WHERE (form_id = ?) AND (form_id != '0') AND (form_field_id = ?)";

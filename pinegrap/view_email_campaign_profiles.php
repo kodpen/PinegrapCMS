@@ -21,6 +21,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_area.php');
 // functions.php does not load the list table driver; the list below is drawn
 // with it (pg_list_table_printed() and its cell helpers).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_schedule.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
@@ -98,7 +99,9 @@ if (USER_ROLE == 3) {
 // If user requested to export, then export them.
 if (isset($_GET['export'])) {
     pg_list_excel_capture(array('action_item_id' => 'number', 'page_id' => 'number', 'schedule_length' => 'number', 'created' => 'date', 'last_modified' => 'date'), lang('Campaign Profiles'));
-    pg_csv_download_start('campaign_profiles.csv');
+    pg_export_hold_start();
+
+    echo "\xEF\xBB\xBF";
 
     // Output column headings for CSV data.
     echo
@@ -223,6 +226,8 @@ if (isset($_GET['export'])) {
             array(0, 3, 5, 7, 8, 10, 11, 12, 13, 21, 23)
         );
     }
+
+    pg_export_hold_send(pg_csv_download_headers('campaign_profiles.csv'));
 
     exit;
 
