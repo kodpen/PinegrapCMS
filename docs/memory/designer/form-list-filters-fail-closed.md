@@ -22,8 +22,8 @@ description: A form list filter on a missing field or unknown operator shows no 
 ## What does the editor show?
 - `_swFormListFiltersHtml()` (lists, record views, recent comments lists): besides the "(incompatible — choose again)" option, a row whose field is not in the form (once the fields are loaded) or whose operator is unknown gets an amber line saying no record is shown and what to choose again.
 
-## What is unchanged?
-- Classic list views (`get_form_list_view.php`); no schema change.
+## Does the classic Form List View close too?
+- Yes, by the same rule: `classic-form-list-filters-closed.md`. No schema change.
 
 ## Which filter lists unanswered records?
 - "Number of Comments is less than 1". A numeric operand is not quoted (`prepare_sql_operation()`), so `IFNULL(x, '') < 1` compares numbers, '' reads as 0, and a record with no `submitted_form_info` row on the detail page (never viewed, never commented) is found. Read from the code; not yet run on a database.
