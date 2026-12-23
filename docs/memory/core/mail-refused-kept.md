@@ -12,7 +12,7 @@ module: mail_queue
 
 ## What does email() answer, and what is keep_refused?
 - Left out: kept, answer `false`. The message did not go, and a screen (returns, refund as store credit) says so with the server's reason.
-- `'handed'`: kept, answer `true`, as queueing does. For a caller that would send again or undo its record on false: a flow's e-mail box (it can retry), the satisfaction survey, a mailbox's automatic answer, the overdue reminder to a customer.
+- `'handed'`: kept, answer `true`, as queueing does. For a caller that would send again or undo its record on false: a flow's e-mail box (it can retry; read from its source `flow:<id>` by `pg_mail_refused_mode()`), the satisfaction survey, a mailbox's automatic answer, the overdue reminder to a customer.
 - `false`: nothing kept. For a caller whose own waiting record or whose person sends again: application decisions, the approval link to an outside guest, the overdue digest when nothing else told of the documents.
 - Back in stock and a freed event place ask for no queue while no job runs and give their claim back, so they keep no row.
 - A new caller that sends again on `false` must set one of the two, or the message can go twice.
@@ -25,7 +25,7 @@ module: mail_queue
 - When no connection to the site's own SMTP server could be made: it would wait on that server again and fail again (#18249). `pg_mail_notice_server_silent()`: a campaign server or a mailbox's own server being down does not stop it, unless it is the system's host. A server that answered and refused still gets the notice.
 
 ## Why did #18250 need no change of the consent log?
-- The confirmation mail of a double opt-in form carries `resend_ref` in its properties. Asked again within the day, `pg_mail_refused_again()` tries the kept mail again instead of doing nothing: the pending row stays true and the address still gets one mail. A sent one, one on its way and one refused for good are left alone.
+- The confirmation mail of a double opt-in form, and that of a new address (`pg_eap_request()`), carries `resend_ref` in its properties. Asked again within the day, `pg_mail_refused_again()` tries the kept mail again instead of doing nothing: the pending row stays true and the address still gets one mail. A sent one, one on its way and one refused for good are left alone.
 
 Test: `tests/mail_refused_kept_test.php`.
 

@@ -1371,6 +1371,7 @@
     "{var:1} e-mail(s) of the last day could not be sent. The last error: {var:2}": "{var:1} e-mail(s) du dernier jour n’ont pas pu être envoyés. La dernière erreur : {var:2}",
     "{var:1} e-mail(s) sent in the last 30 days: too few to judge the rates.": "{var:1} e-mail(s) envoyé(s) ces 30 derniers jours : trop peu pour juger les taux.",
     "{var:1} e-mail(s) sent in the last 7 days: too few to judge the rates.": "{var:1} e-mail(s) envoyé(s) ces 7 derniers jours : trop peu pour juger les taux.",
+    "{var:1} e-mail(s) were given up and will not be sent.": "{var:1} e-mail(s) abandonné(s), qui ne seront pas envoyés.",
     "{var:1} e-mailed a link ({var:2}) to a friend": "{var:1} a envoyé un lien ({var:2}) à un ami par e-mail",
     "{var:1} e-mails": "{var:1} e-mails",
     "{var:1} e-mails go now.": "{var:1} e-mails partent maintenant.",

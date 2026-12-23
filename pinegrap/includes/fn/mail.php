@@ -2425,14 +2425,8 @@ function email($properties)
 
     // 'queue' => true asks for the message to be handed to the general job
     // (includes/fn/mail_queue.php) instead of being sent within this request.
-    // What a queued message refused where it was sent at once becomes. Left
-    // out, it is kept to be sent again (pg_mail_keep_refused()) and the
-    // answer is still false: it did not go, and a screen says so. 'handed'
-    // keeps it and answers true, as queueing does, for a caller that would
-    // send again, or undo its record, on false. false keeps nothing, for a
-    // caller whose own waiting record, or whose person, sends it again: a
-    // message kept as well could go twice.
-    $keep_refused = isset($properties['keep_refused']) ? $properties['keep_refused'] : true;
+    // What a queued message refused where it was sent at once becomes.
+    $keep_refused = pg_mail_refused_mode($properties);
     unset($properties['keep_refused']);
 
     if (!empty($properties['queue'])) {

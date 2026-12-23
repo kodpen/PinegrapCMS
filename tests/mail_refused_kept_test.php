@@ -111,6 +111,25 @@ function test_mail_refused_again_due()
 	pg_assert_false(pg_mail_refused_again_due('failed', 1, false), 'refused for good');
 }
 
+// Kept and still answered false, unless the caller says otherwise; a flow's
+// box may try itself again, so its kept message counts as queued.
+function test_mail_refused_mode()
+{
+	pg_assert_same(true, pg_mail_refused_mode(array('source' => 'order:7')));
+	pg_assert_same('handed', pg_mail_refused_mode(array('source' => 'flow:7')));
+	pg_assert_same('handed', pg_mail_refused_mode(array('keep_refused' => 'handed')));
+	pg_assert_same(false, pg_mail_refused_mode(array('keep_refused' => false, 'source' => 'flow:7')));
+}
+
+// The confirmation of a new address is found again by the address it leaves,
+// however that was typed; another person's change is not taken for it.
+function test_mail_refused_address_confirmation_ref()
+{
+	pg_assert_same(pg_eap_resend_ref('ali@example.test'), pg_eap_resend_ref(' Ali@Example.test '));
+	pg_assert_true(pg_eap_resend_ref('ali@example.test') !== pg_eap_resend_ref('veli@example.test'));
+	pg_assert_false(strpos(pg_eap_resend_ref('ali@example.test'), 'ali') !== false);
+}
+
 // Callers with a waiting record of their own, or whose person sends again,
 // keep no row: it could be sent as well. Callers that would send again on
 // false, but have nothing to try later with, take the kept row as queued.
@@ -126,7 +145,6 @@ function test_mail_refused_callers_that_send_again_keep_no_row()
 
 	foreach (array(
 		'includes/fn/feedback_answer.php',
-		'includes/workspace/scheduled.php',
 		'includes/workspace/mail_status.php',
 		'includes/erp/notify.php',
 	) as $file) {

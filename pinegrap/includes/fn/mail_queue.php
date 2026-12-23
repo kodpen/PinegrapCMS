@@ -477,6 +477,23 @@ function pg_mail_enqueue(array $properties, $state = null)
     return (int) mysqli_insert_id(db::$con);
 }
 
+// What email() does with a queued message refused where it was sent at once,
+// from its 'keep_refused' property. true, when it is left out: kept to be
+// sent again (pg_mail_keep_refused()), and the answer is still false: it did
+// not go, and a screen says so. 'handed': kept and answered true, as queueing
+// does, for a caller that would send again, or undo its record, on false; a
+// flow's e-mail box is one, as a box that fails may try itself again. false:
+// nothing is kept, for a caller whose own waiting record, or whose person,
+// sends it again: a message kept as well could go twice. Pure.
+function pg_mail_refused_mode(array $properties)
+{
+    if (isset($properties['keep_refused'])) {
+        return ($properties['keep_refused'] === 'handed') ? 'handed' : (bool) $properties['keep_refused'];
+    }
+
+    return (pg_mail_source_kind($properties) === 'flow') ? 'handed' : true;
+}
+
 // How a message refused where it was sent at once is kept. No job would pick
 // up a waiting row, so it is failed, not queued: Communication › Sends shows
 // the reason and Retry, and nothing sends it unasked weeks later when a job
