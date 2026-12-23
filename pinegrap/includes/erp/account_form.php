@@ -676,7 +676,7 @@ function erp_account_form_contact_card($liveform, $connected, $creating = false)
                 input.value = "";
                 var lines = [];
                 if (contact.company && contact.company !== contact.name) { lines.push(escapeHtml(contact.company)); }
-                if (contact.email) { lines.push(escapeHtml(contact.email)); }
+                if (contact.email && contact.email !== contact.name) { lines.push(escapeHtml(contact.email)); }
                 if (contact.city) { lines.push(escapeHtml(contact.city)); }
                 // The look of a row of pg_person_rows_html().
                 summary.innerHTML = "<div class=\"d-flex flex-column gap-3\"><div class=\"pg-contact-card\">"
@@ -711,7 +711,7 @@ function erp_account_form_contact_card($liveform, $connected, $creating = false)
                     var taken = contact.account_id > 0 && String(contact.account_id) !== card.getAttribute("data-erp-own-account");
                     var details = [];
                     if (contact.company && contact.company !== contact.name) { details.push(escapeHtml(contact.company)); }
-                    if (contact.email) { details.push(escapeHtml(contact.email)); }
+                    if (contact.email && contact.email !== contact.name) { details.push(escapeHtml(contact.email)); }
                     item.innerHTML = escapeHtml(contact.name)
                         + (taken ? " <span class=\"badge theme-warning ms-1\">" + escapeHtml(texts.taken) + "</span>" : "")
                         + (details.length ? "<div class=\"fg-secondary small\">" + details.join(" · ") + "</div>" : "");
