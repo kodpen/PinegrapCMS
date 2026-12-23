@@ -1,6 +1,6 @@
 ---
 name: event-tickets-returns
-description: Event tickets and returns (#10756): a refund voids the returned units' tickets, unchecked first from the highest unit, gives the places back, tells the waiting list; restore keeps them void
+description: Event tickets and refunds (#10756, #19209): a refunded return or refund by lines voids the units' tickets, unchecked first, gives the places back once, tells the waiting list
 module: event_tickets
 ---
 
@@ -12,6 +12,9 @@ module: event_tickets
 - Approved, shipped and received leave the tickets alone (`pg_event_tickets_return_voids()` is true only for `refunded`).
 - A return put back after its refund never gives its tickets back.
 - Tickets are voided whatever the "Tickets" switch says, as a cancel voids them.
+
+## Does View Order's refund by lines do the same?
+- Yes, for the units it gave back (#19209). Before, the money went back but the place stayed taken and the ticket valid. A refund of an amount without lines frees nothing: it names no line.
 
 ## Which tickets of the line?
 - `pg_event_tickets_return_pick()` (pure): as many as the return took of that line, from the line's tickets that are not void; first those not checked in (`valid`), highest unit first; a checked-in (`used`) one only when no valid one is left, highest unit first. More returned than tickets voids all there are.
