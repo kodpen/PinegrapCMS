@@ -79,3 +79,18 @@ function test_gift_for_another_packing_slip_keeps_answers_of_a_gone_product()
 	pg_assert_contains("get_submitted_product_form_content_without_form_fields(\$order_item['id'], \$quantity_number, 'print')", $source);
 	pg_assert_false(strpos($source, "} elseif (\$order_item['form_quantity_type'] == 'One Form per Product') {") !== false, 'every product form has a number of forms');
 }
+
+// The ShipWorks address names the district: without it a parcel to a big
+// city has no town on its label.
+function test_gift_for_another_shipworks_names_the_district()
+{
+	pg_assert_same('Kadıköy, İstanbul', pg_recipient_city_line('Kadıköy', 'İstanbul'));
+	pg_assert_same('Boston', pg_recipient_city_line('', 'Boston'));
+	pg_assert_same('AYDIN', pg_recipient_city_line('Aydın', 'AYDIN'), 'a district that repeats the city is not written twice');
+	pg_assert_same('Çankaya', pg_recipient_city_line('Çankaya', ''));
+
+	$source = gift_for_another_source('shipworks.php');
+
+	pg_assert_contains('(pg_ship_to_district_ready() ? "ship_tos.district," : "")', $source);
+	pg_assert_contains("<City>' . pg_product_feed_xml_text(pg_recipient_city_line(\$ship_to['district'] ?? '', \$ship_to['city'])) . '</City>", $source);
+}

@@ -212,6 +212,8 @@ switch ($_REQUEST['action'] ?? '') {
                 AND (orders.last_modified_timestamp > '$start_timestamp')
             ORDER BY orders.last_modified_timestamp ASC, orders.id ASC");
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/recipient_answers.php');
+
         $output_orders = '';
 
         // Loop through the orders in order to output them.
@@ -225,6 +227,7 @@ switch ($_REQUEST['action'] ?? '') {
                     ship_tos.company,
                     ship_tos.address_1,
                     ship_tos.address_2,
+                    " . (pg_ship_to_district_ready() ? "ship_tos.district," : "") . "
                     ship_tos.city,
                     ship_tos.state,
                     ship_tos.zip_code,
@@ -386,7 +389,7 @@ switch ($_REQUEST['action'] ?? '') {
                                 <Company>' . pg_product_feed_xml_text($ship_to['company']) . '</Company>
                                 <Street1>' . pg_product_feed_xml_text($ship_to['address_1']) . '</Street1>
                                 <Street2>' . pg_product_feed_xml_text($ship_to['address_2']) . '</Street2>
-                                <City>' . pg_product_feed_xml_text($ship_to['city']) . '</City>
+                                <City>' . pg_product_feed_xml_text(pg_recipient_city_line($ship_to['district'] ?? '', $ship_to['city'])) . '</City>
                                 <State>' . pg_product_feed_xml_text($ship_to['state']) . '</State>
                                 <PostalCode>' . pg_product_feed_xml_text($ship_to['zip_code']) . '</PostalCode>
                                 <Country>' . pg_product_feed_xml_text($ship_to['country']) . '</Country>

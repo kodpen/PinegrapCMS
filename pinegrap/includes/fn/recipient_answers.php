@@ -106,3 +106,24 @@ function pg_recipient_answers_html($rows)
 
     return ($output !== '') ? '<table class="ship_to_answers">' . $output . '</table>' : '';
 }
+
+/**
+ * The city of a delivery address for a feed that has no field of its own for
+ * the district: "Kadıköy, İstanbul", the order every address of the panel is
+ * written in. The city alone when there is no district or it repeats the city.
+ *
+ * @param mixed $district ship_tos.district
+ * @param mixed $city     ship_tos.city
+ * @return string
+ */
+function pg_recipient_city_line($district, $city)
+{
+    $district = pg_order_view_district($district, $city);
+    $city = trim((string) $city);
+
+    if ($district === '') {
+        return $city;
+    }
+
+    return ($city !== '') ? $district . ', ' . $city : $district;
+}
