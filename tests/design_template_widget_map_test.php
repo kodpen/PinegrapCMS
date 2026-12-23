@@ -29,20 +29,14 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_widget_map.php');
 // listing's tree; nothing is ever added.
 function _test_dtwm_known()
 {
-	return array(
-		'pinegrap-bookshop|home|product_cards'             => 'catalog products drawn as hand-built cards',
-		'pinegrap-boutique|home|product_cards'             => 'catalog products drawn as hand-built cards',
-		'pinegrap-boutique|home|product_price'             => 'a catalog product\'s price written by hand',
-		'pinegrap-store|home|product_cards'                => 'catalog products drawn as hand-built cards',
-		'pinegrap-store|home|product_price'                => 'a catalog product\'s price written by hand',
-	);
+	return array();
 }
 
 // The most entries the list may hold: 73 when the test came in, less the
 // ones of the templates that left it since.
 function _test_dtwm_known_start()
 {
-	return 5;
+	return 0;
 }
 
 // Blocks that read as an event list or a calendar grid but redraw no
