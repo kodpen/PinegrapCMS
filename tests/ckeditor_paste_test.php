@@ -175,3 +175,22 @@ function test_ckeditor_paste_word_comments()
 	pg_assert_same('<p><del>100 TL</del> 80 TL</p>', $out[2], 'a struck-out price on a web page stays');
 	pg_assert_same(0, $out[3], 'with nothing said');
 }
+
+// What runs on the page the text was copied from does not come along.
+function test_ckeditor_paste_foreign_code()
+{
+	$out = ckeditor_paste_test_run('
+		return clean(el("div", { onclick: "track()", "class": "x" }, [
+			el("script", {}, ["a()"]), el("style", {}, ["p{}"]),
+			el("img", { src: "https://example.com/a.png", onerror: "a()", alt: "on" }),
+			el("a", { href: " java" + "script:a()" }, ["aç"]),
+			el("iframe", { src: "https://example.com/video", srcdoc: "x" })
+		]));
+	');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('<div class="x"><img src="https://example.com/a.png" alt="on"></img>aç<iframe src="https://example.com/video"></iframe></div>', $out, 'content without code');
+}

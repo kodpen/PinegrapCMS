@@ -431,6 +431,15 @@
                         return element;
                     }
 
+                    // What runs or styles the page the text was copied from.
+                    if (/^(?:script|noscript|style|link|meta|base|title|object|embed|applet)$/.test(element.name)) {
+                        return false;
+                    }
+
+                    for (var name in attributes) {
+                        if (/^on/i.test(name) || /^srcdoc$/i.test(name)) delete attributes[name];
+                    }
+
                     if (element.name === 'img' && privatePicture(attributes.src || '')) {
                         left.pictures = true;
                         return false;
@@ -442,6 +451,11 @@
 
                     if (element.name === 'a' && /^\s*file:/i.test(attributes.href || '')) {
                         left.links = true;
+                        delete element.name;
+                        return element;
+                    }
+
+                    if (element.name === 'a' && /^[\s\u0000-\u001f]*(?:javascript|vbscript|data):/i.test(attributes.href || '')) {
                         delete element.name;
                         return element;
                     }
