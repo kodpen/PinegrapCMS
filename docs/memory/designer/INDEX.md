@@ -1343,6 +1343,7 @@
 - page-scroll-components.md: The "Back to top" and "Scroll progress" palette components (DO21, #11564): markup, markers, pg_page_scroll.js and when a page gets it, rules, canvas and Preview, bytes
 - page-tab-link-counts.md: A page tab's tip on the Page Design Studio's page strip lists its outgoing, incoming and broken link counts, counted from the Prototype view's own data (tabCounts()); when, words, what shows none [decision: here]
 - page-type-pane-in-designer.md: Designer settings Page Type pane: a classic page's type fields, Layout Type and form editor links via edit_page.php?properties=1 (JSON), rights shared with edit_page.php.
+- page-type-pane-shown.md: Designer Page Type pane: why it never showed (the page object had no page_type), what else reads that field, the type name on a refusal, "Saving…", picker boxes in the light scheme
 - page-type-pane-type-changed.md: Designer Page Type pane: a save names the type it loaded; a page whose type changed elsewhere meanwhile is refused (409) and the pane reloads, so the new type's settings are not emptied (#13896)
 - page-versions-hunt.md: Bug hunt of a page's revisions and their restore on the server (2026-12-15): nothing to fix; what was read clean and what was left [decision: decisions-made-product-171.md]
 - paging-list-canvas-line.md: The Page links list on the designer canvas (CB2b, #9765): one item of the pagination's line beside Previous and Next; a loop area in a nowrap flex row shares its line
