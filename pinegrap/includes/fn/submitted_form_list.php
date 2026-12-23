@@ -1250,6 +1250,19 @@ function pg_submitted_form_list_waiting($user, $now)
 }
 
 /**
+ * A stored answer as text, for a query over form_data: the row's value, or
+ * the file's name where the answer is a file. The row of a signature or a
+ * file upload holds only the file's id, its value is empty. A file whose
+ * row is gone reads as no answer.
+ *
+ * @return string SQL
+ */
+function pg_submitted_form_answer_text_sql()
+{
+    return "IF(form_data.file_id > 0, COALESCE((SELECT files.name FROM files WHERE files.id = form_data.file_id), ''), form_data.data)";
+}
+
+/**
  * The condition a field's filter value puts on a submitted form: one of its
  * stored values holds the text. A condition, not a join: a check box group
  * keeps one form_data row per ticked box, and a join listed and counted a
@@ -1262,7 +1275,7 @@ function pg_submitted_form_list_waiting($user, $now)
 function pg_submitted_form_list_field_condition($field_id, $value)
 {
     return array(
-        'sql' => '(EXISTS (SELECT 1 FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = ?) AND (form_data.data LIKE ?)))',
+        'sql' => '(EXISTS (SELECT 1 FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = ?) AND (' . pg_submitted_form_answer_text_sql() . ' LIKE ?)))',
         'params' => array((string) (int) $field_id, pg_list_like_pattern((string) $value)),
     );
 }
@@ -2000,7 +2013,7 @@ function pg_submitted_form_answer_cells($fields, $ids)
     }
 
     $result = db_q(
-        'SELECT form_id, form_field_id, data, type
+        'SELECT form_id, form_field_id, ' . pg_submitted_form_answer_text_sql() . ' AS data, type
         FROM form_data
         WHERE (form_id IN (' . implode(', ', array_fill(0, count($ids), '?')) . '))
             AND (form_field_id IN (' . implode(', ', array_fill(0, count($field_ids), '?')) . '))
