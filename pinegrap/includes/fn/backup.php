@@ -1566,6 +1566,20 @@ function pg_backup_run_auto()
 
         list($type, $config) = pg_backup_remote_config();
 
+        // Under the same names this archive would replace the week's archive of
+        // the site at the address before, and the retention would delete its
+        // older ones.
+        if (pg_backup_remote_shared($type, $config) && pg_outside_waits()) {
+            log_activity(lang(array('string' => 'The remote backup copy was not sent: the backups there belong to {var:1}.', 'vars' => array(pg_outside_other_site()))), 'SYSTEM');
+
+            // A failure on record is the other site's: this copy tried nothing.
+            if ($settings['backup_remote_error'] !== '') {
+                db("UPDATE config SET backup_remote_error = ''");
+            }
+
+            return true;
+        }
+
         $sent = pg_backup_remote_send($zip_path, $type, $config);
 
         pg_backup_remote_record($sent);
@@ -1808,6 +1822,26 @@ function pg_backup_remote_config()
     $remote = pg_backup_remote_decode($settings['backup_remote_settings']);
 
     return array($type, $remote[$type]);
+}
+
+
+/**
+ * Whether another site with the same settings writes to the same place: a
+ * server, a bucket and a cloud folder named in the settings are one place
+ * for both, the default cloud folder is named after the site's address.
+ * Pure.
+ *
+ * @param string $type a remote type or ''
+ * @param array $config that destination's settings
+ * @return bool
+ */
+function pg_backup_remote_shared($type, $config)
+{
+    if (pg_backup_cloud_is_type($type)) {
+        return isset($config['folder']) && ((string) $config['folder'] !== '');
+    }
+
+    return ($type === 'ftp') || ($type === 's3');
 }
 
 

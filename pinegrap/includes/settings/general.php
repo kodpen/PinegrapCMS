@@ -146,18 +146,37 @@ foreach (pg_general_site_values(!empty($main_host_redirect), (isset($secure_mode
                             </div>';
 }
 
-// The store and the calendars written in people's accounts still belong to
-// the address before (includes/fn/site_outside.php): asked here, once.
+// The store, the backup copies and the calendars written in people's accounts
+// still belong to the address before (includes/fn/site_outside.php): asked here, once.
 $general_outside_site = pg_outside_other_site();
 $general_outside_html = '';
 
-if ($general_outside_site !== '') {
+// A copy set up from a backup of another address: what it sends out, until
+// "Got it" (includes/fn/site_copy.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_copy.php');
+$general_copy_from = pg_site_copy_from();
+
+if ($general_copy_from !== '') {
+    $general_copy_list = pg_site_copy_list(pg_site_copy_facts());
     $general_outside_html = '
+                    <div class="col-12" id="site_copy_warning">
+                        <div class="alert theme-warning d-flex gap-3 align-items-start mb-4 small">
+                            <i class="bi bi-copy" aria-hidden="true"></i>
+                            <div class="text-break">
+                                <p class="mb-4">' . h(pg_site_copy_sentence($general_copy_from, count($general_copy_list) === 0)) . '</p>
+                                <button type="submit" name="site_copy_seen" value="1" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Got it')) . '</button>
+                            </div>
+                        </div>' . pg_site_copy_rows_html($general_copy_list) . '
+                    </div>';
+}
+
+if ($general_outside_site !== '') {
+    $general_outside_html .= '
                     <div class="col-12" id="outside_site_warning">
                         <div class="alert theme-warning d-flex gap-3 align-items-start mb-0 small">
                             <i class="bi bi-signpost-split" aria-hidden="true"></i>
                             <div class="text-break">
-                                <p class="mb-2">' . h(lang(array('string' => 'The file storage and the calendars written in people\'s own accounts belong to {var:1}. Until you answer, this site sends and deletes nothing there; its files stay on the disk.', 'vars' => array($general_outside_site)))) . '</p>
+                                <p class="mb-2">' . h(lang(array('string' => 'The file storage, the remote backup copies and the calendars written in people\'s own accounts belong to {var:1}. Until you answer, this site sends and deletes nothing there; its files and backups stay on the disk.', 'vars' => array($general_outside_site)))) . '</p>
                                 <p class="mb-4">' . h(lang('If this is a copy and the other site goes on, leave it as it is. Press the button only when the site itself moved here.')) . '</p>
                                 <button type="submit" name="outside_site_take" value="1" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('The site moved here')) . '</button>
                             </div>
@@ -192,7 +211,7 @@ $general_parts['server'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_general_fold_site($hostname, $general_outside_site !== '');
+    </div>') + pg_general_fold_site($hostname, ($general_outside_site !== '') || ($general_copy_from !== ''));
 
 // ── Software ──
 // The licence binds to the Hostname: a name only this machine or its network

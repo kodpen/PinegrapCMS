@@ -140,6 +140,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
     // A new Hostname: the campaigns waiting to be sent take the new address
     // into their stored links, and the save says what still holds the old one.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_address_move.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_copy.php');
 
     if (pg_address_move_moved(HOSTNAME_SETTING, $hostname)) {
         $moved_campaigns = pg_address_move_campaigns(HOSTNAME_SETTING, PATH, URL_SCHEME . $hostname, PATH);
@@ -148,7 +149,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
             $liveform->add_notice(h(lang(array('string' => 'The links of {var:1} e-mail campaign(s) waiting to be sent were changed to the new address.', 'vars' => array(number_format($moved_campaigns))))));
         }
 
-        // The store and people's calendars stay the old address's until an
+        // The store, the backup copies and people's calendars stay the old address's until an
         // administrator says the site itself moved.
         $outside_owner = pg_outside_moved(HOSTNAME_SETTING, PATH, $hostname, PATH);
 
@@ -161,8 +162,13 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
         }
     } elseif ((post_value('outside_site_take') === '1') && (pg_outside_other_site() !== '')) {
         pg_outside_take();
-        log_activity(lang('confirmed that the site moved to this address: its file storage and calendars are written again'), $_SESSION['sessionusername']);
-        $liveform->add_notice(h(lang('The file storage and the calendars are written from this address again.')));
+        pg_site_copy_seen();
+        log_activity(lang('confirmed that the site moved to this address: its file storage, remote backup copies and calendars are written again'), $_SESSION['sessionusername']);
+        $liveform->add_notice(h(lang('The file storage, the remote backup copies and the calendars are written from this address again.')));
+    }
+
+    if (post_value('site_copy_seen') === '1') {
+        pg_site_copy_seen();
     }
 
     // The site's purpose and whether the set-up card shows: only from an
