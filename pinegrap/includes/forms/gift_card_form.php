@@ -350,6 +350,14 @@ function pg_gift_card_form_delete_refusal($gift_card)
 function pg_gift_card_form_write($id, array $save, $user_id)
 {
     $id = (int) $id;
+
+    // Converted first while the shop moves to another base currency: the
+    // balance the screen opened with is then no longer the card's. The whole
+    // table, as the notes written here may lack the mark of a converted card.
+    if (!pg_base_move_settle('gift_cards', null, true)) {
+        return array('ok' => false, 'field' => '', 'balance' => (int) $save['balance']);
+    }
+
     $balance = (int) $save['balance'];
     $balance_was = $save['balance_was'];
     $guard_balance = ($balance_was !== null);

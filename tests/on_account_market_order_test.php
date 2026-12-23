@@ -55,7 +55,7 @@ function lang($text) { return is_array($text) ? (string) $text['string'] . '|' .
 function e($value) { return addslashes((string) $value); }
 function escape($value) { return addslashes((string) $value); }
 function erp_money_out($kurus) { return (string) $kurus; }
-function pg_schema_has($table, $column) { return true; }
+function pg_schema_has($table, $column = '') { return $table !== 'config_text'; }
 function waf_table_has_column($table, $column) { return true; }
 function pg_erp_open_account() { return array('id' => 7); }
 

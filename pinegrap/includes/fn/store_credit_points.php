@@ -106,9 +106,32 @@ function pg_credit_points_settings()
     $rate = (defined('ECOMMERCE_REWARD_PROGRAM') && ECOMMERCE_REWARD_PROGRAM) ? pg_config_text('credit_points_per_unit') : '';
     $smallest = pg_config_text('credit_points_smallest');
 
-    return array(
+    return pg_credit_points_settings_moved(array(
         'rate'     => is_numeric($rate) ? max(0.0, (float) $rate) : 0.0,
         'smallest' => ctype_digit($smallest) ? (int) $smallest : 0,
+    ), pg_base_move_settings_rate(), defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
+}
+
+/**
+ * The conversion settings while the shop moves to another base currency and
+ * the settings are still of the old one: a point keeps its worth, so there
+ * are more or fewer of them to a unit of the new base. Pure.
+ *
+ * @param array        $settings  rate, smallest
+ * @param float|string $moved     units of the new base for one of the old,
+ *                                '' when the settings are read as they are
+ * @param string       $code      the new base's code
+ * @return array  rate, smallest
+ */
+function pg_credit_points_settings_moved(array $settings, $moved, $code)
+{
+    if ((float) $moved <= 0) {
+        return $settings;
+    }
+
+    return array(
+        'rate'     => $settings['rate'] / (float) $moved,
+        'smallest' => pg_base_move_amount($settings['smallest'], $moved, $code),
     );
 }
 

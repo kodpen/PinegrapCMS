@@ -182,7 +182,11 @@ function get_my_account($properties) {
             $affiliate = true;
 
             // Create commission instances from recurring profiles, if necessary.
-            update_recurring_commissions();
+            // While the shop moves to another base currency their amounts are
+            // converted first.
+            if (pg_base_move_settle('recurring_commission_profiles')) {
+                update_recurring_commissions();
+            }
 
             $affiliate_url = URL_SCHEME . HOSTNAME_SETTING . PATH . '?a=' . urlencode($affiliate_code);
 

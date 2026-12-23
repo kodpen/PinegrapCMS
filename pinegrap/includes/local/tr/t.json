@@ -8769,6 +8769,7 @@
     "The shop": "Mağaza",
     "The shop began as a repair bench in a garage, fixing the neighbours' punctures at the weekend. Today the workshop has four stands, the shop floor carries road, gravel, mountain and city bikes, and the Saturday ride still leaves from the door.": "Dükkân, hafta sonları komşuların patlak lastiklerini onaran bir garajdaki tamir tezgâhı olarak başladı. Bugün atölyede dört tamir sehpası var, satış alanında yol, gravel, dağ ve şehir bisikletleri bulunuyor ve cumartesi sürüşü hâlâ kapının önünden başlıyor.",
     "The shop can only move from one currency to another.": "Mağaza yalnızca bir para biriminden başka bir para birimine taşınabilir.",
+    "The shop cannot move to {var:1}: at this rate a gift card, store credit or commission would be higher than the highest amount that can be stored.": "Mağaza {var:1} para birimine taşınamaz: bu kurla bir hediye kartı, mağaza kredisi ya da komisyon, saklanabilen en yüksek tutarı aşar.",
     "The shop cannot move to {var:1}: its exchange rate is missing. Enter the rate, save the currency, then make it the base.": "Mağaza {var:1} para birimine taşınamıyor: döviz kuru eksik. Kuru girip para birimini kaydedin, sonra ana para birimi yapın.",
     "The shop door": "Dükkânın kapısı",
     "The shop is off in Site Settings: this widget draws nothing until it is on.": "Site Ayarları'nda mağaza kapalı: bu bileşen, açılana kadar hiçbir şey göstermez.",

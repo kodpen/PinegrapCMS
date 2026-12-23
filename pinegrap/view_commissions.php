@@ -33,7 +33,10 @@ if (isset($_SESSION['software']['ecommerce']['view_commissions']['advanced_filte
 }
 
 // if necessary create commission instances from recurring profiles
-update_recurring_commissions();
+// (converted first while the shop moves to another base currency)
+if (pg_base_move_settle('recurring_commission_profiles')) {
+    update_recurring_commissions();
+}
 
 // if advanced filters value was passed in the query string
 if (isset($_REQUEST['advanced_filters']) == true) {

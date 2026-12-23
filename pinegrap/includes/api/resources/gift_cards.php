@@ -127,6 +127,10 @@ function api_gift_card_redemption_schema() {
 
 function api_gift_card_load_or_fail($id) {
 
+	// Converted first while the shop moves to another base currency; the whole
+	// table, as an update may write notes without the mark of a converted card.
+	pg_base_move_settle('gift_cards', null, true);
+
 	$row = api_row("SELECT * FROM gift_cards WHERE id = '" . (int)$id . "' LIMIT 1");
 
 	if ($row === null) {
@@ -172,6 +176,9 @@ function api_gift_card_answer($id, $status = 200) {
 
 // Newest first.
 function api_gift_cards_list($params) {
+
+	// Converted first while the shop moves to another base currency.
+	pg_base_move_settle('gift_cards');
 
 	$where = array();
 

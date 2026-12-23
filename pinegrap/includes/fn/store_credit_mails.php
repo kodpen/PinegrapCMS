@@ -328,7 +328,9 @@ function pg_credit_mails_run($now)
     $now = (int) $now;
     $out = array('notified' => 0, 'expired' => 0);
 
-    if (!pg_credit_ready() || !function_exists('pg_config_text_save')) {
+    // While the shop moves to another base currency the pass waits for the
+    // cards: its mails and its notes name their balances.
+    if (!pg_credit_ready() || !function_exists('pg_config_text_save') || !pg_base_move_settle('gift_cards')) {
         return $out;
     }
 

@@ -20,6 +20,10 @@ include('init.php');
 $user = validate_user();
 validate_ecommerce_access($user);
 
+// While the shop moves to another base currency the amounts are converted
+// before they are shown.
+pg_base_move_settle('recurring_commission_profiles');
+
 include_once('liveform.class.php');
 $liveform = new liveform('view_recurring_commission_profiles');
 
