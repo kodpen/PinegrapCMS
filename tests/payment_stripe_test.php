@@ -351,7 +351,7 @@ function test_payment_stripe_prepare_gives_the_page_what_it_needs()
 
 	pg_assert_false(pg_payment_answer('prepare', pg_payment_stripe_prepare_with(array(), 4714, payment_stripe_test_settings(array('publishable_key' => ''))))['success'], 'no publishable key');
 	pg_assert_false(pg_payment_answer('prepare', pg_payment_stripe_prepare_with(array(), 4714, payment_stripe_test_settings(array('secret_key' => ''))))['success'], 'no secret key');
-	pg_assert_false(pg_payment_answer('prepare', pg_payment_stripe_prepare_with(array(), 0, payment_stripe_test_settings()))['success'], 'nothing to pay');
+	pg_assert_false(pg_payment_answer('prepare', pg_payment_stripe_prepare_with(array(), -1, payment_stripe_test_settings()))['success'], 'not an amount');
 }
 
 // Stripe refuses a confirmation when the Payment Element was built with

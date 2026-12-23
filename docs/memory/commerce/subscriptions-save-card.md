@@ -25,9 +25,9 @@ module: subscriptions
 - `pg_subscription_checkout_starts_later_only()` refuses only on `no_renewal`. Its last argument `$can_save_card` is false when not given, so a checkout that does not ask for a saved card keeps refusing even after a driver defines `save_card`. The checkout that calls `save_card` passes it.
 
 ## What must the callers still do?
-- `includes/payments/callback.php` does not complete an order on `saved`: such a message only raises the "order was not changed" alert until that is written with the first `notify()` that answers it.
+- The checkout does not call `save_card()` yet. `includes/payments/callback.php` completes an order on `saved` (`subscriptions-save-card-stripe.md`).
 
 ## Tested?
-- `tests/subscriptions_test.php`, `tests/payment_drivers_test.php`; no driver of the shop defines the operation, a test holds that every order goes as before without one.
+- `tests/subscriptions_test.php`, `tests/payment_drivers_test.php`; a test holds that every order goes as before while the checkout does not call the operation.
 
 Related: docs/memory/commerce/payment-drivers.md, docs/memory/commerce/subscriptions-later-start.md, docs/memory/commerce/subscriptions.md

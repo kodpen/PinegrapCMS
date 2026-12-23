@@ -54,6 +54,16 @@
                 allowedPaymentMethodTypes: client.payment_method_types
             };
 
+            // Nothing is charged today and the card is only saved: the server
+            // makes a SetupIntent, which has no amount and no capture.
+            if (client.mode === 'setup') {
+                options = {
+                    mode: 'setup',
+                    currency: client.currency,
+                    allowedPaymentMethodTypes: client.payment_method_types
+                };
+            }
+
             // An order with a recurring line keeps the card for its renewals:
             // the intent is created with the same setup_future_usage.
             if (client.setup_future_usage) {
