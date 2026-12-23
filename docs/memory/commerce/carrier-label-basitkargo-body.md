@@ -14,7 +14,7 @@ module: shipping
 - `city` = the recipient's `state` (province), `town` = `district`, else `city` (#3654, `tr-district-carriers.md`), `address` = address 1 and 2, whole; empty fields are left out.
 - Its order rule takes an address of 11 to 200 characters ("Adres Çok Kısa" / "Adres Çok Uzun", the reference's Adres Doğrulama). A longer one is refused before the call with a sentence naming the limit, never cut: a cut one loses the door number.
 - `phone`: Basit Kargo's order rule asks for ten digits once all but digits are taken out. `pg_label_basitkargo_phone()` drops +90, 0090 or a leading 0 of a Turkish number (first digit 2-5 or 8); another shape goes as typed, so Basit Kargo's refusal names it (#13700). Before it, a number typed +90 505 … or 0505 … was refused on every create.
-- Its rule also asks for a name of at least three characters; the driver sends the name as entered.
+- Its rule also asks for a name of at least three characters; the driver sends the name as entered, with the company after it ([[carrier-label-recipient-company]]).
 
 ## Which total is sent?
 - `orderTotal` is in lira (the reference) and feeds Basit Kargo's order-total rules and reports: the order total in minor units / 100, only when the shipment's currency is TRY or empty. An order in another currency sends none (#13700); before it, a euro amount went as lira.
