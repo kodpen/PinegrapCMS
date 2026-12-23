@@ -381,6 +381,16 @@ function test_record_files_filter_sql_applies_form_fields()
 	$file = pg_record_file_filter_sql(array(array('field' => 'cover', 'operator' => 'is not equal to', 'value' => '')), $fields);
 	pg_assert_contains('(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id', $file['where']);
 
+	// A signature is a file too: every operator compares its file's name, as
+	// for an upload.
+	$fields['sign'] = array('id' => '45', 'name' => 'sign', 'type' => 'signature', 'multiple' => '0');
+	foreach (array(array('is not equal to', ''), array('is equal to', ''), array('contains', 'sig'), array('does not contain', 'sig'), array('is less than', '2026-01-01'), array('is greater than', '2026-01-01')) as $asked) {
+		$row = array('operator' => $asked[0], 'value' => $asked[1]);
+		$sign = pg_record_file_filter_sql(array(array('field' => 'sign') + $row), $fields);
+		pg_assert_same(pg_record_file_filter_sql(array(array('field' => 'cover') + $row), $fields), $sign, 'a signature, ' . $asked[0]);
+		pg_assert_contains('SELECT files.name', $sign['where'], $asked[0]);
+	}
+
 	$when = pg_record_file_filter_sql(array(array('field' => 'when', 'operator' => 'is less than', 'value' => '2026-01-02T10:30')), $fields);
 	pg_assert_contains("< '2026-01-02 10:30:00'", $when['where']);
 
@@ -606,6 +616,11 @@ function test_record_files_filter_sql_matches_widgets_source()
 	foreach ($ours[1] as $sql) {
 		pg_assert_true(in_array($sql, $original[1], true), $sql);
 	}
+	// The types compared by a file's name.
+	pg_assert_same(1, preg_match('/\} elseif \((\$type === \'file upload\'[^{]*)\) \{/', $builder, $there));
+	pg_assert_same(1, preg_match('/\} elseif \((\$type === \'file upload\'[^{]*)\) \{/', $copy, $here));
+	pg_assert_same($there[1], $here[1]);
+	pg_assert_contains("\$type === 'signature'", $here[1]);
 	// The pick list / check box count, whose value is escaped with e() there.
 	pg_assert_contains("AND (form_data.data = '\" . e(\$value) . \"'))\";", $builder);
 	pg_assert_contains("AND (form_data.data = '\" . escape(\$value) . \"'))\";", $copy);

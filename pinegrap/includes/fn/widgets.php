@@ -1910,7 +1910,9 @@ function pg_sw_form_list_filter_sql($custom_form_page_id, $filters, $request = n
                 if ($url_param !== '') $exact_sql = $operand_1;
                 $value     = '1';
                 $dynamic   = '';
-            } elseif ($type === 'file upload') {
+            } elseif ($type === 'file upload' || $type === 'signature') {
+                // The answer is a file (a signature's drawing too, whose
+                // form_data.data is always empty): compared by its name.
                 $operand_1 = "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '$field_id') LIMIT 1)";
             } else {
                 $operand_1 = "(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '$field_id') LIMIT 1)";
