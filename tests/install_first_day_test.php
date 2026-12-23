@@ -164,7 +164,7 @@ function test_install_first_sign_in_installer_calls()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 
-	pg_assert_contains("VALUES (?, ?, ?, '0', '0', UNIX_TIMESTAMP())", $source, 'the created administrator has no home page');
+	pg_assert_contains("md5(\$liveform->get_field_value('admin_password')) . \"',\n\t\t\t\t'0', '0', UNIX_TIMESTAMP()\")", $source, 'the created administrator has no home page');
 	pg_assert_true(strpos($source, "'294', UNIX_TIMESTAMP()") === false, 'no staff-home start page');
 	$owed = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/install_owed.php');
 
