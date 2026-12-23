@@ -239,7 +239,7 @@ foreach ($order_items as $order_item) {
         '<tr>
             <td>' . h($order_item['name']) . '</td>
             <td>' . h($order_item['short_description']) . '</td>
-            <td>' . pg_format_number($order_item['quantity'], 0) . '</td>
+            <td class="item-quantity">' . pg_format_number($order_item['quantity'], 0) . '</td>
             ' . $output_custom_field_1_cell . '
             ' . $output_custom_field_2_cell . '
             ' . $output_custom_field_3_cell . '
@@ -301,7 +301,7 @@ foreach ($order_items as $order_item) {
     // if there is a form to output, then prepare form row
     if ($output_forms != '') {
         $output_order_item_rows .=
-            '<tr>
+            '<tr class="item-answers">
                 <td>&nbsp;</td>
                 <td colspan="' . ($number_of_columns - 1) . '">
                     ' . $output_forms . '
@@ -357,6 +357,21 @@ foreach ($order_items as $order_item) {
             padding: .3em;
         }
 
+        /* A SKU or a name without a space breaks inside its cell, so it takes
+           no room of another column and none runs off the paper. */
+        .order_items td{
+            overflow-wrap: anywhere;
+        }
+
+        .order_items .product_form td:first-child{
+            overflow-wrap: break-word;
+        }
+
+        .order_items td.item-quantity{
+            overflow-wrap: normal;
+            white-space: nowrap;
+        }
+
         fieldset{
             border: #aaaaaa 1px solid;
         }
@@ -375,11 +390,12 @@ foreach ($order_items as $order_item) {
         }
 
         /* A long slip runs over several sheets: the heading row (a
-           <thead>) repeats on each, and an item row or its form answers
+           <thead>) repeats on each, and an item row or one set of form answers
            never splits between two sheets. */
         @media print {
             thead { display: table-header-group; }
             tr, fieldset { break-inside: avoid; }
+            tr.item-answers { break-inside: auto; }
         }
     }</style>
 

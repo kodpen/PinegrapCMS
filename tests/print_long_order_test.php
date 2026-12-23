@@ -36,3 +36,14 @@ function test_print_long_order_recipient_table_runs_over_sheets()
 	pg_assert_contains("(\$ship_to_exists ? ' print-order-shipments' : '')", $source);
 	pg_assert_same(2, substr_count($source, '<tr class="print-order-answers">'));
 }
+
+function test_print_long_order_packing_slip_keeps_the_quantity_on_paper()
+{
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/print_packing_slip.php');
+
+	pg_assert_true((bool) preg_match('/\.order_items td\{\s*overflow-wrap: anywhere;/', $source), 'long SKU breaks');
+	pg_assert_true((bool) preg_match('/\.order_items td\.item-quantity\{\s*overflow-wrap: normal;\s*white-space: nowrap;/', $source), 'quantity stays whole');
+	pg_assert_contains('<td class="item-quantity">', $source);
+	pg_assert_contains('tr.item-answers { break-inside: auto; }', $source);
+	pg_assert_contains('<tr class="item-answers">', $source);
+}
