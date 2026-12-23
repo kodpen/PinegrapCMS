@@ -1385,8 +1385,10 @@ function ws_agent_brief_task_lines($read, $handed_over, $earlier, $task_id, $req
  */
 function ws_agent_brief($agent, $row, $scopes)
 {
-    $asker = ws_change_viewer_for_id((int) $row['requested_by']);
-    $asker = $asker ? $asker : array('id' => (int) $row['requested_by']);
+    // A person who is gone or whose account is disabled reads nothing: only
+    // their id is kept, over a viewer with no rights.
+    $asker = pg_user_id_is_disabled((int) $row['requested_by']) ? null : ws_change_viewer_for_id((int) $row['requested_by']);
+    $asker = $asker ? $asker : (array('id' => (int) $row['requested_by']) + ws_viewer(array()));
     $channel = ((int) $row['channel_id'] > 0) ? ws_channel($row['channel_id']) : null;
     $wake = ws_agent_wake_of($row);
     $name = trim((string) $agent['name']);
