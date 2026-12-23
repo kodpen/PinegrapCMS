@@ -102,3 +102,19 @@ function test_marketplace_last_pieces_batches_done_together_are_not_sent_again()
 
 	pg_assert_same(array('n11 1=2', 'n11 1=1'), $out['told']);
 }
+
+function test_marketplace_last_pieces_an_account_with_nothing_to_send_does_not_end_the_push()
+{
+	$out = marketplace_last_pieces_run('first_account_has_nothing_to_send');
+
+	pg_assert_same(array('trendyol 1=1'), $out['told'], 'the other marketplace is told on the same pass');
+	pg_assert_same('failed', $out['queue'][0]['status']);
+}
+
+// Closed as "no longer matched", the sale was never sent.
+function test_marketplace_last_pieces_a_sale_of_a_matched_product_is_not_closed()
+{
+	$out = marketplace_last_pieces_run('sale_while_rows_are_closed');
+
+	pg_assert_same(array('n11 1=1'), $out['told']);
+}

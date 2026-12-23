@@ -226,9 +226,12 @@ function mp_sync_push($deadline, &$summary, $only = '') {
 		// price and do not wait on anything.
 		mp_sync_send_listing_updates($account, $summary);
 
+		// Nothing (more) to send for this account; its rows that cannot go are
+		// closed. The others may still have theirs, so the look goes on without
+		// it.
 		if (!mp_sync_send_batch($account, $summary)) {
 
-			return;
+			$only .= ' AND (account_id <> ' . (int)$account['id'] . ')';
 
 		}
 
@@ -2351,13 +2354,20 @@ function mp_sync_close_account_rows($account_id, $error, &$summary) {
 
 }
 
-// Rows whose mapping was removed while they waited.
+// Rows whose mapping was removed while they waited. A stock and price row whose
+// mapping sends is left: it was written by a sale since the look for due rows,
+// and closing it would keep that sale from the marketplace.
 function mp_sync_close_unmapped($account_id, &$summary) {
 
-	$count = (int) db_value("SELECT COUNT(*) FROM marketplace_sync_queue
-		WHERE (account_id = '" . e((int)$account_id) . "')
+	$where = "WHERE (account_id = '" . e((int)$account_id) . "')
 		  AND (status = 'waiting')
-		  AND (run_after <= UNIX_TIMESTAMP())");
+		  AND (run_after <= UNIX_TIMESTAMP())
+		  AND ((operation <> 'stock_price') OR NOT EXISTS (SELECT 1 FROM marketplace_product_map
+			WHERE (marketplace_product_map.account_id = marketplace_sync_queue.account_id)
+			  AND (marketplace_product_map.product_id = marketplace_sync_queue.product_id)
+			  AND (marketplace_product_map.status = 'active')))";
+
+	$count = (int) db_value("SELECT COUNT(*) FROM marketplace_sync_queue " . $where);
 
 	if (!$count) {
 
@@ -2369,9 +2379,7 @@ function mp_sync_close_unmapped($account_id, &$summary) {
 		SET status = 'failed',
 			last_error = '" . e(lang('This product is no longer matched to the marketplace.')) . "',
 			updated_timestamp = UNIX_TIMESTAMP()
-		WHERE (account_id = '" . e((int)$account_id) . "')
-		  AND (status = 'waiting')
-		  AND (run_after <= UNIX_TIMESTAMP())");
+		" . $where);
 
 	$summary['failed'] += $count;
 

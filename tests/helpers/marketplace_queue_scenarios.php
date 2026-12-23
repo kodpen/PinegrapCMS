@@ -150,3 +150,25 @@ function scenario_both_batches_done_at_once(&$out)
 	pass();
 	pass();
 }
+
+// The first marketplace's row waits for a listing that stopped meanwhile.
+function scenario_first_account_has_nothing_to_send(&$out)
+{
+	shop(array('n11', 'trendyol'), 3);
+	stock(1);
+	db("UPDATE marketplace_product_map SET status = 'error' WHERE account_id = 1");
+	pass();
+}
+
+// A sale is written between the look for due rows and the closing of the
+// rows that cannot go.
+function scenario_sale_while_rows_are_closed(&$out)
+{
+	global $summary;
+
+	shop(array('n11'), 3);
+	stock(1);
+	$summary = array('failed' => 0);
+	mp_sync_close_unmapped(1, $summary);
+	pass();
+}
