@@ -2856,6 +2856,7 @@
     "Rows of workflow tables": "İş akışı tablolarının satırları",
     "Rows of {var:1}": "{var:1} tablosunun satırları",
     "Rows on this page": "Bu sayfadaki satır sayısı",
+    "Rows selected: {var:1}": "Seçili satır sayısı: {var:1}",
     "Rows shown": "Gösterilen satırlar",
     "Rows shown, up to 100; 0 shows 100.": "Gösterilen satırlar, en çok 100; 0 ile 100 satır gösterilir.",
     "Rows that link here": "Buraya bağlanan satırlar",

@@ -1237,6 +1237,9 @@ function pg_list_table_texts()
         'countMany' => lang(array('string' => '{var:1} records', 'vars' => array('%n'))),
         'selected' => lang(array('string' => '{var:1} selected', 'vars' => array('%n'))),
         'all' => lang(array('string' => 'All {var:1} rows selected', 'vars' => array('%n'))),
+        // After the question of a bulk action; worded so that it holds for
+        // one row and for many.
+        'question' => lang(array('string' => 'Rows selected: {var:1}', 'vars' => array('%n'))),
         'clear' => lang('Clear selection'),
         'undo' => lang('Undo the previous selection'),
         'hold' => lang('Press and hold a row to select more than one'),
