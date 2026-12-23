@@ -48,7 +48,7 @@ if (!$translations_is_import && !$translations_is_export) {
     // The keys read as text or a number. One sent as a list or an object
     // counts as not given, where (string) logged "Array to string
     // conversion" and (int) read the string or the job it names as 1.
-    foreach (array('action', 'language', 'scope', 'engine', 'fallback_engine', 'auto_update', 'fallback', 'from', 'job_id', 'string_id', 'text', 'page_id') as $translations_key) {
+    foreach (array('action', 'language', 'scope', 'engine', 'fallback_engine', 'auto_update', 'fallback', 'from', 'job_id', 'string_id', 'text', 'page_id', 'drawn') as $translations_key) {
         if (isset($request[$translations_key]) && !is_scalar($request[$translations_key])) {
             unset($request[$translations_key]);
         }
@@ -63,6 +63,49 @@ function translations_respond($response)
     header('Content-Type: application/json; charset=utf-8');
     echo encode_json($response);
     exit;
+}
+
+/**
+ * Stops a write to a translation changed after its row was drawn
+ * (pg_tr_screen_row_changed()) and answers what it reads now, so the screen
+ * can show it. A request without "drawn" (the visual editor) goes through.
+ *
+ * @param int         $string_id
+ * @param string      $language
+ * @param array       $request
+ * @param string|null $typed the text about to be saved; null for an approval
+ */
+function translations_require_unchanged($string_id, $language, $request, $typed = null)
+{
+    if (!isset($request['drawn'])) {
+        return;
+    }
+
+    $stored = db_item("SELECT text, engine, status, suspicious FROM translations WHERE string_id = '" . ((int) $string_id) . "' AND language = '" . e($language) . "' LIMIT 1");
+    $stored = is_array($stored) ? $stored : null;
+
+    if (!pg_tr_screen_row_changed((string) $request['drawn'], $stored, $typed)) {
+        return;
+    }
+
+    if ($typed !== null) {
+        $message = lang(array('string' => 'This translation was changed after this screen was opened. It now reads: “{var:1}”. Your text is not saved; save again to put it in its place.', 'vars' => array((string) $stored['text'])));
+    } elseif ($stored) {
+        $message = lang('This translation was changed after this screen was opened. The box now shows the new wording: read it, then press again.');
+    } else {
+        $message = lang('This translation was deleted after this screen was opened.');
+    }
+
+    translations_respond(array(
+        'status'  => 'error',
+        'message' => $message,
+        'row'     => array(
+            'text'       => $stored ? (string) $stored['text'] : '',
+            'engine'     => $stored ? (string) $stored['engine'] : '',
+            'state'      => $stored ? (string) $stored['status'] : 'pending',
+            'suspicious' => $stored ? (int) $stored['suspicious'] : 0,
+        ),
+    ));
 }
 
 /**
@@ -333,6 +376,8 @@ if (!$translations_is_import && !$translations_is_export) {
 
             $clean = pg_tr_sanitize_incoming($text, $string['format']);
 
+            translations_require_unchanged($string_id, $language, $request, $clean);
+
             if (trim($clean) === '') {
                 // An emptied box takes the translation away: the source shows
                 // again and the text is pending once more.
@@ -421,6 +466,7 @@ if (!$translations_is_import && !$translations_is_export) {
                 translations_require_page_scope($string_id, $translations_page_id, $user);
             }
 
+            translations_require_unchanged($string_id, $language, $request);
             pg_tr_set_status($string_id, $language, $status, (int) $user['id']);
 
             translations_respond(array('status' => 'success', 'state' => $status));

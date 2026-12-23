@@ -927,6 +927,41 @@ function pg_tr_screen_use_lines($uses, $names)
 }
 
 /**
+ * Whether a row's translation was changed after the row was drawn, so that
+ * writing now would undo work the writer has not seen. A save asks only
+ * about a reviewed translation: hand-written words replace an engine's. An
+ * approval ($typed null) asks about any other wording, and about one deleted
+ * since, because it approves what it cannot see.
+ *
+ * @param string|null $drawn  the translation the row showed ('' for none);
+ *                            null when the caller does not say
+ * @param array|null  $stored the row of translations now, null for none
+ * @param string|null $typed  the text about to be saved; null for an approval
+ * @return bool
+ */
+function pg_tr_screen_row_changed($drawn, $stored, $typed = null)
+{
+    if ($drawn === null) {
+        return false;
+    }
+
+    $words = function ($text) {
+        return trim(preg_replace('/\s+/u', ' ', (string) $text));
+    };
+    $now = is_array($stored) ? $words($stored['text']) : '';
+
+    if ($words($drawn) === $now) {
+        return false;
+    }
+
+    if ($typed === null) {
+        return true;
+    }
+
+    return is_array($stored) && ((string) $stored['status'] === 'reviewed') && ($words($typed) !== $now);
+}
+
+/**
  * What a row's "Details" shows for a text in a language: where it is used
  * (pg_tr_screen_use_lines(), the first $limit lines and how many more), the
  * wording it replaced with that wording's translation, and why its

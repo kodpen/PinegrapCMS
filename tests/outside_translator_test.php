@@ -1,0 +1,122 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A translator working on the Translations screen beside its owner and other
+ * translators: a correction made meanwhile is not overwritten unseen, words
+ * typed during a save stay, a sign in a plain text is not cut, and the
+ * earlier wording leads to a translation.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/translate/store.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/translate/screen.php');
+
+// Presses Save on a row of translations.js drawn with "Alt": the box holds
+// $typed, $during is typed before the answer $answer comes back. Answers what
+// was sent and what the row holds afterwards; null without Node.
+function outside_translator_test_save($typed, $during, array $answer)
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/translations.js'));
+	$functions = '';
+
+	foreach (array('setBox', 'saveRow') as $name) {
+		if (preg_match('/\n    function ' . $name . '\([^)]*\) \{\n.*?\n    \}\n/s', $source, $match)) {
+			$functions .= $match[0];
+		}
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$script = 'var box = { defaultValue: "Alt", value: ' . json_encode($typed) . ', focus: function () {} };
+var dirty = true, why = "", sent = null, answer = ' . json_encode($answer) . ';
+var row = { getAttribute: function () { return "7"; }, querySelector: function () { return box; },
+	classList: { add: function () { dirty = true; }, remove: function () { dirty = false; } } };
+function rowState() { dirty = false; why = ""; }
+function refuse(r, message) { why = message; }
+function toast() {}
+function text(key) { return key; }
+function nearBox() { return null; }
+function call(payload) {
+	sent = payload;
+	return Promise.resolve().then(function () {
+		' . (($during !== null) ? 'box.value = ' . json_encode($during) . ';' : '') . '
+		if (answer.status !== "success") { var error = new Error(answer.message); error.row = answer.row || null; throw error; }
+		return answer;
+	});
+}
+' . $functions . '
+saveRow(row, {}, "reviewed");
+setTimeout(function () { console.log(JSON.stringify({ sent: sent, value: box.value, known: box.defaultValue, dirty: dirty, why: why })); }, 20);';
+
+	$file = tempnam(sys_get_temp_dir(), 'pgtrsave');
+	file_put_contents($file, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+	pg_assert_same(0, $code, 'the script runs: ' . implode("\n", $out));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// Two people had one row open: the second save put its words over the
+// first one's correction without a word.
+function test_outside_translator_a_changed_translation_is_not_overwritten_unseen()
+{
+	$reviewed = array('text' => 'Neu', 'status' => 'reviewed');
+	$machine = array('text' => 'Neu', 'status' => 'machine');
+
+	pg_assert_true(pg_tr_screen_row_changed('Alt', $reviewed, 'Meins'), 'a colleague corrected it');
+	pg_assert_true(pg_tr_screen_row_changed('', $reviewed, 'Meins'), 'it was pending when drawn');
+	pg_assert_true(pg_tr_screen_row_changed('Alt', $reviewed, ''), 'an emptied box deletes nothing unseen');
+	pg_assert_false(pg_tr_screen_row_changed('Alt', $reviewed, 'Neu'), 'both wrote the same');
+	pg_assert_false(pg_tr_screen_row_changed('Neu', $reviewed, 'Meins'), 'nobody changed it');
+	pg_assert_false(pg_tr_screen_row_changed("Neu\r\n", $reviewed, 'Meins'), 'a line break the box writes its own way');
+	pg_assert_false(pg_tr_screen_row_changed('Alt', $machine, 'Meins'), 'hand-written words replace an engine\'s');
+	pg_assert_false(pg_tr_screen_row_changed('Alt', null, 'Meins'), 'deleted since: nothing to lose');
+	pg_assert_false(pg_tr_screen_row_changed(null, $reviewed, 'Meins'), 'a caller that does not say');
+}
+
+// An approval marked wording its reader never saw.
+function test_outside_translator_an_approval_is_of_the_wording_shown()
+{
+	pg_assert_true(pg_tr_screen_row_changed('Alt', array('text' => 'Neu', 'status' => 'machine')), 'an engine wrote another wording');
+	pg_assert_true(pg_tr_screen_row_changed('Alt', null), 'deleted since');
+	pg_assert_false(pg_tr_screen_row_changed('Alt', array('text' => 'Alt', 'status' => 'machine')), 'the wording shown');
+}
+
+function test_outside_translator_the_screen_asks_before_it_writes()
+{
+	$action = file_get_contents(PG_FUNCTIONS_DIR . '/translations_action.php');
+	$save = strpos($action, 'translations_require_unchanged($string_id, $language, $request, $clean)');
+
+	pg_assert_true($save !== false, 'a save asks');
+	pg_assert_true($save < strpos($action, 'DELETE FROM translations WHERE string_id'), 'before an emptied box deletes');
+	pg_assert_true((bool) preg_match('/translations_require_unchanged\(\$string_id, \$language, \$request\);\s+pg_tr_set_status\(/', $action), 'an approval asks');
+
+	$result = outside_translator_test_save('Meins', null, array('status' => 'error', 'message' => 'changed', 'row' => array('text' => 'Neu')));
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('Alt', $result['sent']['drawn'], 'the save says what the row showed');
+	pg_assert_same('Meins', $result['value'], 'the typing stays');
+	pg_assert_same('Neu', $result['known'], 'the next save knows the new wording');
+	pg_assert_same('changed', $result['why'], 'the row says why');
+	pg_assert_true($result['dirty'], 'still not saved');
+}

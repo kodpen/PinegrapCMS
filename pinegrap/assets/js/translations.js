@@ -86,7 +86,11 @@
             });
         }).then(function (data) {
             if (!data || data.status !== 'success') {
-                throw new Error((data && data.message) ? data.message : text('network_error'));
+                var refused = new Error((data && data.message) ? data.message : text('network_error'));
+                // The row as it is stored now, when it changed after this
+                // screen was drawn.
+                refused.row = (data && data.row) ? data.row : null;
+                throw refused;
             }
             return data;
         });
@@ -314,6 +318,15 @@
         return same ? text('suspicious_same') : text('suspicious_length');
     }
 
+    // The translation a row is known to hold is its box's defaultValue: as
+    // drawn, then as last stored. A save sends it, so that the server can
+    // tell a row somebody else changed in the meantime.
+    function setBox(row, value) {
+        var box = row.querySelector('.pg-tr-target');
+        box.defaultValue = value;
+        box.value = value;
+    }
+
     // A refused save: the server's sentence under the box, which takes the
     // field's rose ring; the typing stays. An empty message takes it away.
     function refuse(row, message) {
@@ -398,9 +411,10 @@
             action: 'save',
             string_id: parseInt(row.getAttribute('data-string-id'), 10),
             text: box.value,
+            drawn: box.defaultValue,
             status: status
         }).then(function (data) {
-            box.value = data.text;
+            setBox(row, data.text);
             rowState(row, data.state, data.engine, data.suspicious === 1);
             toast(text('saved'), 'success');
             var following = next ? nearBox(row, 1) : null;
@@ -411,6 +425,13 @@
             if (error.transient) {
                 toast(error.message, 'error');
             } else {
+                if (error.row) {
+                    // The typing stays; saving again now knows the new wording.
+                    var typed = box.value;
+                    setBox(row, error.row.text);
+                    box.value = typed;
+                    row.classList.add('pg-tr-dirty');
+                }
                 refuse(row, error.message);
                 box.focus();
             }
@@ -556,7 +577,7 @@
         }).then(function (data) {
             if (data.count > 0) {
                 var source = row.querySelector('.pg-tr-source');
-                row.querySelector('.pg-tr-target').value = source ? source.textContent : '';
+                setBox(row, source ? source.textContent : '');
                 rowState(row, 'reviewed', 'manual', false);
                 toast(data.message, 'success');
             } else {
@@ -633,12 +654,19 @@
             call({
                 action: 'status',
                 string_id: parseInt(reviewRow.getAttribute('data-string-id'), 10),
+                drawn: reviewRow.querySelector('.pg-tr-target').defaultValue,
                 status: next
             }).then(function (data) {
                 var engineEl = reviewRow.querySelector('.pg-tr-engine');
                 rowState(reviewRow, data.state, engineEl ? engineEl.textContent : '', !reviewRow.querySelector('.pg-tr-suspicious').classList.contains('d-none'));
             }).catch(function (error) {
-                toast(error.message, 'error');
+                if (error.row) {
+                    setBox(reviewRow, error.row.text);
+                    rowState(reviewRow, error.row.state, error.row.engine, error.row.suspicious === 1);
+                    refuse(reviewRow, error.message);
+                } else {
+                    toast(error.message, 'error');
+                }
             }).then(function () {
                 review.disabled = false;
             });
@@ -1991,7 +2019,7 @@
 
     // A translation deleted: the row is pending again, its box empty.
     function rowCleared(row) {
-        row.querySelector('.pg-tr-target').value = '';
+        setBox(row, '');
         rowState(row, 'pending', '', false);
     }
 
@@ -2075,7 +2103,7 @@
             call({ action: 'accept_source', string_ids: rowIds(rows) }).then(function (data) {
                 rowsOf(data.ids).forEach(function (row) {
                     var source = row.querySelector('.pg-tr-source');
-                    row.querySelector('.pg-tr-target').value = source ? source.textContent : '';
+                    setBox(row, source ? source.textContent : '');
                     rowState(row, 'reviewed', 'manual', false);
                 });
                 pgUI.dialog.hide(acceptModal);
