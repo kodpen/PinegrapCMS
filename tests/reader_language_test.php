@@ -94,3 +94,10 @@ function test_reader_language_product_answer()
 {
 	reader_language_test_inside('pg_product_question_answer_mail', '$text = pg_site_lang(', 'pg_product_question_answer_mail_text(', 'the site\'s language');
 }
+
+// "Your turn" is sent by the desk; only taking a number is the person's own.
+function test_reader_language_queue_notice()
+{
+	reader_language_test_inside('pg_waiting_notify', '$text = pg_site_lang(', 'pg_waiting_notice_text(', 'the site\'s language');
+	pg_assert_contains("}, \$kind === 'taken');", pg_test_function_source('pg_waiting_notify'), 'a number taken on a translated page');
+}
