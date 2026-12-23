@@ -686,7 +686,10 @@ function pg_product_question_answer_mail($question_id)
     $url = URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path((string) $question['page_name'])
         . pg_comment_view_query(get_query_string_for_page_url((string) $question['page_type'], $question['item_id'], $question['item_type']), $id)
         . '#c-' . $id;
-    $text = pg_product_question_answer_mail_text(pg_comment_item_name($question['item_type'], $question['item_id']), $question['message'], $answer['message'], $url);
+    // The request is the answering staff member's or the job's, not the asker's.
+    $text = pg_site_lang(function () use ($question, $answer, $url) {
+        return pg_product_question_answer_mail_text(pg_comment_item_name($question['item_type'], $question['item_id']), $question['message'], $answer['message'], $url);
+    });
 
     email(array(
         'to' => $email,

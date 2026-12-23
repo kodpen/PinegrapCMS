@@ -88,3 +88,9 @@ function test_reader_language_chat_bell()
 
 	pg_assert_contains("'title' => pg_log_lang(array('string' => 'New site chat message'))", $source, 'the software language');
 }
+
+// The answer to a product question goes to the asker, who made no request.
+function test_reader_language_product_answer()
+{
+	reader_language_test_inside('pg_product_question_answer_mail', '$text = pg_site_lang(', 'pg_product_question_answer_mail_text(', 'the site\'s language');
+}
