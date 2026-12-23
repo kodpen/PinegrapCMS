@@ -238,6 +238,7 @@ function pg_order_item_line_tax($tax_total, $unit_tax, $quantity)
  * export's own rows: a product filter can leave some of them out of the
  * export, and the discount is shared over all of them. Only the last order
  * read is kept, as the exports go through the lines order by order. A
+ * donation takes no share of it (pg_order_discount_order_lines()). A
  * recurring line not charged with the order (pg_order_line_charged_today())
  * keeps its own tax.
  *
@@ -260,6 +261,7 @@ function pg_order_export_line_tax($order_id, $item_id)
         $order_day = date('Y-m-d', (int) ($order['order_date'] ?? 0));
         $clearcommerce = defined('ECOMMERCE_CREDIT_DEBIT_CARD') && (ECOMMERCE_CREDIT_DEBIT_CARD == true)
             && defined('ECOMMERCE_PAYMENT_GATEWAY') && (ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce');
+        $donations = pg_order_donation_items($order_id);
         $lines = array();
 
         foreach ((array) db_items(
@@ -271,12 +273,13 @@ function pg_order_export_line_tax($order_id, $item_id)
                 'amount' => (int) $item['price'] * max(1, (int) $item['quantity']),
                 'rate' => $with_rate ? $item['tax_rate'] : null,
                 'tax' => pg_order_item_line_tax($item['tax_total'], $item['tax'], $item['quantity']),
+                'donation' => isset($donations[(int) $item['id']]),
                 'alone' => !pg_order_line_charged_today((string) $item['recurring_payment_period'] !== '', $item['recurring_start_date'], 0, $order_day, $clearcommerce),
             );
         }
 
         $cache['taxes'] = is_array($order)
-            ? pg_order_line_charged_taxes($lines, (int) $order['discount'], (int) $order['tax'])
+            ? pg_order_line_charged_taxes(pg_order_discount_order_lines($lines, $order_id), (int) $order['discount'], (int) $order['tax'])
             : array_map(function ($line) { return $line['tax']; }, $lines);
     }
 

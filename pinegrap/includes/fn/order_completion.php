@@ -650,7 +650,7 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
     }
 
     $commission = ($affiliate_rate !== null)
-        ? pg_order_commission($charged['nonrecurring'], $affiliate_rate, (int) $order['discount'], (int) $order['subtotal'], (int) $order['gift_card_discount'], (int) $order['total'] - (int) $order['surcharge'])
+        ? pg_order_commission(pg_order_mark_donations($charged['nonrecurring'], $order_id), $affiliate_rate, (int) $order['discount'], (int) $order['subtotal'], (int) $order['gift_card_discount'], (int) $order['total'] - (int) $order['surcharge'])
         : '';
 
     $key_code = pg_order_key_code($order['special_offer_code']);
@@ -5330,10 +5330,12 @@ function pg_order_commission_rate(array $product, $affiliate_rate)
 
 /**
  * The commission of the order's non-recurring commissionable lines, less the
- * order discount's and the gift cards' share, rounded to a minor unit. Pure.
+ * order discount's and the gift cards' share, rounded to a minor unit. A line
+ * marked 'donation' takes no share of the order discount. Pure.
  *
  * @param array $products                nonrecurring lines: commissionable,
- *                                       commission_rate_limit, quantity, price
+ *                                       commission_rate_limit, quantity, price,
+ *                                       donation (pg_order_mark_donations())
  * @param mixed $affiliate_rate
  * @param int   $discount                the order discount, minor units
  * @param int   $subtotal                minor units
@@ -5343,12 +5345,20 @@ function pg_order_commission_rate(array $product, $affiliate_rate)
  */
 function pg_order_commission(array $products, $affiliate_rate, $discount, $subtotal, $gift_card_discount, $total_without_surcharge)
 {
+    $discount_base = $subtotal;
+
+    foreach ($products as $product) {
+        if (!empty($product['donation'])) {
+            $discount_base -= $product['quantity'] * $product['price'];
+        }
+    }
+
     // pg_order_charged_discount() keeps a discount within a subtotal above
     // zero; the check keeps the division safe on its own.
     $discount_percentage = 0;
 
-    if ($discount && ($subtotal > 0)) {
-        $discount_percentage = $discount / $subtotal;
+    if ($discount && ($discount_base > 0)) {
+        $discount_percentage = $discount / $discount_base;
     }
 
     if ($gift_card_discount != 0) {
@@ -5364,7 +5374,7 @@ function pg_order_commission(array $products, $affiliate_rate, $discount, $subto
 
         $product_commission = $product['quantity'] * $product['price'] * (pg_order_commission_rate($product, $affiliate_rate) / 100);
 
-        if ($discount) {
+        if ($discount && empty($product['donation'])) {
             $product_commission = $product_commission - ($product_commission * $discount_percentage);
         }
 

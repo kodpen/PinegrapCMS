@@ -216,3 +216,21 @@ function pg_order_donation_items($order_id)
 
     return $ids;
 }
+
+/**
+ * Order lines with 'donation' set on those that are donations.
+ *
+ * @param array $lines     rows with order_item_id
+ * @param int   $order_id
+ * @return array
+ */
+function pg_order_mark_donations($lines, $order_id)
+{
+    $donations = pg_order_donation_items($order_id);
+
+    foreach ($lines as $key => $line) {
+        $lines[$key]['donation'] = isset($donations[(int) $line['order_item_id']]);
+    }
+
+    return $lines;
+}

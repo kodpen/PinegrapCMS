@@ -20,13 +20,12 @@ module: ecommerce, order_discount_donation
 - All in `includes/fn/order_discount_donation.php`, loaded by `ecommerce.php`. A line is `amount`, `rate`, `tax` and `'donation' => bool`; without the mark the earlier sharing stands.
 - `pg_order_discount_order_lines($lines, $order_id)`: give it lines marked by `selection_type`; it takes the marks off an order placed before the moment (one query, only when a line is marked).
 - `pg_order_discount_shares($discount, $lines)`: the discount per line, 0 on a donation. Not `pg_tax_spread()` with zero weights: when every weight is 0 that puts the whole amount on the first line.
-- `pg_order_discount_amounts($lines)`: the amounts it is taken off. `pg_order_donation_items($order_id)`: the donation lines' ids, for lines read without `selection_type`.
+- `pg_order_discount_amounts($lines)`: the amounts it is taken off. `pg_order_donation_items($order_id)`: the donation lines' ids, for lines read without `selection_type`; `pg_order_mark_donations($lines, $order_id)` sets the mark on rows with `order_item_id`.
 - They take the marked lines as they are: `pg_order_charged_tax()`, `pg_order_line_charged_taxes()`, `pg_order_charges_reachable()`, `pg_gift_card_lines_part()`.
 - A line whose product was deleted is not known as a donation and takes its share.
 
-## Which places are done, which are left?
-- Done: the cart, the express order page, the order preview, `submit_order()` and the order pages reading `pg_order_items_charged_tax()`.
-- Left: `order-discount-donation-callers.md`.
+## Which places follow it?
+- The cart, the express order page, the order preview, `submit_order()` and the order pages reading `pg_order_items_charged_tax()`; the invoice, documents, exports, returns and commission are in `order-discount-donation-callers.md`.
 - Test: `tests/order_discount_donation_test.php`.
 
 Related: docs/memory/commerce/offer-donation-lines.md, docs/memory/commerce/order-discount-charged-today.md, docs/memory/commerce/order-totals-overview.md
