@@ -27,6 +27,7 @@ if (!defined('PG_DASHBOARD_V2')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/short_link_redirects.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/visitors/conversions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/lead_touch.php');
 
 function test_campaign_channels_tagged_visit_joins_only_its_own_campaign()
@@ -112,4 +113,11 @@ function test_campaign_channels_lead_sources_reads_a_campaign_in_any_case()
 
 	pg_assert_same(array('OpenDay', ''), array_column($groups, 'key'), 'the first spelling is kept');
 	pg_assert_same(array(2, 1), array_column($groups, 'leads'));
+}
+
+function test_campaign_channels_forms_tile_says_it_counts_visits()
+{
+	$tiles = pg_visitors_conversions_tiles(array('forms_submitted' => 4), null, false);
+
+	pg_assert_same(lang('Visits in which a form was sent'), $tiles[0]['note']);
 }
