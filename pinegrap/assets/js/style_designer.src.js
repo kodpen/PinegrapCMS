@@ -22808,6 +22808,42 @@ const StyleDesigner = (function () {
         _sdTrackSharedEditing();
     }
 
+    // What an Image element holds before another picture is put in: the
+    // address, its size props and the pixel size of its file (0 while the
+    // canvas has not loaded it, or could not).
+    function _sdPictureHeld(node) {
+        var p = node.props;
+        var el = _sdCanvasInnerOf(node);
+        var img = el && el.tagName !== 'IMG' ? el.querySelector('img') : el;
+        var ok = !!img && !img.hasAttribute('data-sd-img-failed');
+        return { src: p.src || '', width: p.width, height: p.height, cssClass: p.cssClass, fileW: ok ? img.naturalWidth : 0, fileH: ok ? img.naturalHeight : 0 };
+    }
+
+    // The element after its address became another picture's (`was`:
+    // _sdPictureHeld() before it). A width and height that are exactly the
+    // last file's belong to that file and go; a size the author typed stays.
+    // No size is written: the attributes would hold the height while the
+    // column narrows the width, and the page keeps the picture's place
+    // without them (pg_img_place_html()). An image left without a size gets
+    // the class img-fluid, except in a ratio box, its own or the one around
+    // it, and in a design without Bootstrap. A srcset is the last picture's and would be drawn instead of the new one.
+    function _sdPictureFit(node, was) {
+        var p = node.props;
+        if ((p.src || '') === was.src) return;
+        if (Array.isArray(p._attrs)) {
+            p._attrs = p._attrs.filter(function (a) { return !a || (a.name !== 'srcset' && a.name !== 'sizes'); });
+            if (!p._attrs.length) delete p._attrs;
+        }
+        if (was.fileW > 0 && String(p.width || '') === String(was.fileW) && String(p.height || '') === String(was.fileH)) {
+            p.width = '';
+            p.height = '';
+        }
+        if (!p.src || String(p.width || '') !== '' || String(p.height || '') !== '' || p.fluid || _sdImgInRatio(p) || !_sdUsesBootstrap()) return;
+        var classes = function (n) { return String((n && n.props && n.props.cssClass) || '').split(/\s+/).filter(Boolean); };
+        if (classes((_sdAnyParent(node) || {}).parent).indexOf('ratio') !== -1 || classes(node).indexOf('img-fluid') !== -1) return;
+        p.cssClass = classes(node).concat('img-fluid').join(' ');
+    }
+
     function setupInlineEditing(wrapper, innerEl, node) {
         // Icon double-click → open the icon picker
         if (node.type === 'content' && node.props.contentType === 'icon') {
@@ -22844,8 +22880,10 @@ const StyleDesigner = (function () {
                 if (!_sdPickerReady()) return;
                 window.pgEditorPicker.image(node.props.src || '').then(function (newSrc) {
                     if (!newSrc) return;
+                    var was = _sdPictureHeld(node);
                     saveState();
                     node.props.src = newSrc;
+                    _sdPictureFit(node, was);
                     renderProperties();
                     renderTree();
                     renderCanvas();
@@ -69351,30 +69389,37 @@ const StyleDesigner = (function () {
             });
         });
 
-        // ── Auto-size image: when src changes on a content 'image' node, read the
-        //    image's natural dimensions and update width / height props automatically.
-        //    Excluded: images inside components (those have type 'component', not 'content').
+        // ── Another picture in the Image element's address field (typed, picked
+        //    or edited): its size and img-fluid follow the picture
+        //    (_sdPictureFit()) in the undo step of the address. Each key starts
+        //    from what the element had before the first one, so an address
+        //    typed back leaves it as it was.
         if (selectedNode.type === 'content' && selectedNode.props.contentType === 'image') {
             var imgSrcInput = document.querySelector('#sd-properties [data-prop="src"]');
             if (imgSrcInput) {
-                imgSrcInput.addEventListener('change', function() {
-                    var src = imgSrcInput.value.trim();
-                    if (!src || !selectedNode) return;
-                    var tmp = new window.Image();
-                    tmp.onload = function() {
-                        if (!selectedNode || selectedNode.props.contentType !== 'image') return;
-                        var w = tmp.naturalWidth;
-                        var h = tmp.naturalHeight;
-                        if (w > 0 && h > 0) {
-                            saveState();
-                            selectedNode.props.width  = String(w);
-                            selectedNode.props.height = String(h);
-                            renderCanvas();
-                            renderProperties();
-                        }
-                    };
-                    tmp.src = src;
+                var imgNode = selectedNode;
+                var imgWas = null;
+                // Capturing: before the field's own handler writes the address.
+                imgSrcInput.addEventListener('input', function() {
+                    if (!imgWas && selectedNode === imgNode) imgWas = _sdPictureHeld(imgNode);
+                }, true);
+                imgSrcInput.addEventListener('input', function() {
+                    if (!imgWas || selectedNode !== imgNode) return;
+                    var p = imgNode.props;
+                    var had = [p.width, p.height, p.cssClass].join('|');
+                    p.width = imgWas.width;
+                    p.height = imgWas.height;
+                    p.cssClass = imgWas.cssClass;
+                    _sdPictureFit(imgNode, imgWas);
+                    if ([p.width, p.height, p.cssClass].join('|') === had) return;
+                    _sdRenderNode(imgNode, renderCanvas);
+                    // The fields are written, not drawn again: the address
+                    // keeps the focus and the caret.
+                    ['width', 'height', 'cssClass'].forEach(function(k) {
+                        document.querySelectorAll('#sd-properties [data-prop="' + k + '"]').forEach(function(el) { el.value = p[k] || ''; });
+                    });
                 });
+                imgSrcInput.addEventListener('change', function() { imgWas = null; });
             }
         }
     }
