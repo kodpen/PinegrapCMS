@@ -29,6 +29,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// Which card orders wait for the store to charge them; every reader of the
+// payment state asks it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/card_charge.php');
+
 /**
  * The columns a contact's orders list reads (view_orders_for_contact.php):
  * what its status and amount cells need. The Awaiting Payment pill reads
@@ -43,7 +47,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_order_contact_list_columns_sql($charged_ready, $paid_at_exists, $gift_short_ready)
 {
-    return "id, order_number, total, order_date, status, payment_method, transaction_id, parasut_exported, parasut_invoice_id"
+    return "id, order_number, total, order_date, status, type, payment_method, transaction_id, parasut_exported, parasut_invoice_id"
         . ($charged_ready ? ", charged_currency, charged_rate" : "")
         . ($paid_at_exists ? ", paid_at, " . pg_order_gift_card_short_select_sql('orders', (bool) $gift_short_ready) : "");
 }
@@ -1202,7 +1206,7 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
     // the gift cards left unpaid waits whatever the total.
     $awaiting_sql = function ($unpaid) use ($paid_known, $short_known) {
         $awaiting = $paid_known
-            ? "(((orders.payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . ") AND " . $unpaid . " AND (orders.status IN ('complete', 'exported')) AND (orders.total > 0))"
+            ? "(((orders.payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . " OR " . pg_order_card_uncharged_sql() . ") AND " . $unpaid . " AND (orders.status IN ('complete', 'exported')) AND (orders.total > 0))"
             : '(1 = 0)';
 
         return $short_known ? "(" . $awaiting . " OR " . pg_order_gift_card_short_waits_sql('orders') . ")" : $awaiting;

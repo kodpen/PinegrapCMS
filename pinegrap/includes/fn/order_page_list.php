@@ -540,11 +540,11 @@ function pg_order_page_list_payment_word_sql($paid_known, $on_account, $refunded
 
     return 'CASE WHEN ' . $short . " THEN 'short'"
         . " WHEN orders.status = 'incomplete' OR orders.total <= 0 THEN ''"
-        . ' WHEN ' . $awaiting . ' THEN CASE WHEN ' . $on_account . " <> 0 THEN 'account_waits' WHEN orders.payment_method = 'Credit/Debit Card' THEN 'stripe'"
+        . ' WHEN ' . $awaiting . ' THEN CASE WHEN ' . $on_account . " <> 0 THEN 'account_waits' WHEN " . pg_order_card_uncharged_sql() . " THEN 'card' WHEN orders.payment_method = 'Credit/Debit Card' THEN 'stripe'"
         . " WHEN orders.payment_method = 'Offline Payment' THEN 'offline' ELSE 'paypal' END"
         . ' WHEN ' . $refunded . " >= orders.total THEN 'refunded' WHEN " . $refunded . " > 0 THEN 'partly' WHEN " . $on_account . " <> 0 THEN 'account'"
         . (($unknown !== '') ? ' WHEN ' . $unknown . " THEN ''" : '')
-        . ($paid_known ? " WHEN orders.status = 'cancelled' AND orders.paid_at = 0 AND ((orders.payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . ") THEN 'not_received'" : '')
+        . ($paid_known ? " WHEN orders.status = 'cancelled' AND orders.paid_at = 0 AND ((orders.payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . ' OR ' . pg_order_card_uncharged_sql() . ") THEN 'not_received'" : '')
         . " ELSE 'paid' END";
 }
 
@@ -581,6 +581,7 @@ function pg_order_page_list_pill_search(array $filter)
         array('expr' => $payment, 'labels' => array(
             'short' => lang(array('string' => 'Awaiting {var:1} (gift cards)', 'vars' => array(''))),
             'account_waits' => lang('On account'),
+            'card' => pg_order_card_uncharged_label(),
             'stripe' => lang('Payment pending on Stripe'),
             'paypal' => lang('Payment pending on PayPal'),
             'offline' => pg_order_offline_unpaid_label(array('payment_method' => 'Offline Payment')),

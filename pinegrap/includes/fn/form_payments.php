@@ -507,7 +507,7 @@ function pg_form_payment_record($record_id)
 
     $row = db_item(
         "SELECT forms.order_id, forms.paid_at, orders.id AS found_order_id, orders.order_number,
-            orders.payment_method, orders.transaction_id, orders.status, orders.total, orders.paid_at AS order_paid_at,
+            orders.payment_method, orders.transaction_id, orders.status, orders.total, orders.paid_at AS order_paid_at, orders.order_date, orders.type,
             " . pg_order_gift_card_short_select_sql('orders', pg_order_gift_card_short_ready()) . "
         FROM forms
         LEFT JOIN orders ON orders.id = forms.order_id
@@ -528,6 +528,8 @@ function pg_form_payment_record($record_id)
             'status'         => (string) $row['status'],
             'paid_at'        => (int) $row['order_paid_at'],
             'total'          => (int) $row['total'],
+            'order_date'     => (int) $row['order_date'],
+            'type'           => (string) $row['type'],
             'gift_card_short' => (int) $row['gift_card_short'],
         ) : null,
     );

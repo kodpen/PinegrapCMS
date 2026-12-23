@@ -1519,8 +1519,9 @@ function _pg_order_status_stage($status)
 /**
  * Whether an order is still waiting for its money: a bank transfer that has
  * not arrived, a payment its service left pending (a PayPal Checkout capture
- * under review, a Stripe payment still processing), or the part its gift
- * cards left unpaid at completion (pg_order_gift_card_short_waits()).
+ * under review, a Stripe payment still processing), a card the store has yet
+ * to charge (pg_order_card_uncharged()), or the part its gift cards left
+ * unpaid at completion (pg_order_gift_card_short_waits()).
  *
  * Derived, not a status of its own: the order stays 'complete' (or 'exported')
  * so every report, filter and export keyed on orders.status keeps working, and
@@ -1538,17 +1539,18 @@ function pg_order_awaiting_payment(array $order): bool
 }
 
 /**
- * Whether the money of an order's payment has not arrived: a bank transfer
- * or a payment that may pend (pg_order_payment_may_pend()) with paid_at
- * still 0, on a complete or exported order. An order with nothing to pay
+ * Whether the money of an order's payment has not arrived: a bank transfer,
+ * a payment that may pend (pg_order_payment_may_pend()) or a card nobody has
+ * charged (pg_order_card_uncharged()) with paid_at still 0, on a complete or exported order. An order with nothing to pay
  * (total 0: free, discounted or covered by gift cards) waits for none,
  * whatever method was chosen before its total became 0. Nor does a bank
  * transfer order from before the store recorded payments, of which nobody
  * knows (pg_transfer_payment_unknown()).
  *
  * @param array $order Row carrying payment_method, transaction_id, paid_at,
- *                     status, order_date (absent: 0 reads as not arrived) and
- *                     total (absent: taken as owed)
+ *                     status, order_date (absent: a transfer reads as not
+ *                     arrived, a card as charged), type and total (absent:
+ *                     taken as owed)
  * @return bool
  */
 function pg_order_payment_not_arrived(array $order): bool
@@ -1559,7 +1561,7 @@ function pg_order_payment_not_arrived(array $order): bool
 
     $method = (string) ($order['payment_method'] ?? '');
 
-    return (($method === 'Offline Payment') || pg_order_payment_may_pend($method, (string) ($order['transaction_id'] ?? '')))
+    return (($method === 'Offline Payment') || pg_order_payment_may_pend($method, (string) ($order['transaction_id'] ?? '')) || pg_order_card_uncharged($order))
         && ((int) ($order['paid_at'] ?? 0) === 0)
         && in_array((string) ($order['status'] ?? ''), array('complete', 'exported'), true)
         && !pg_transfer_payment_unknown($order);
@@ -1756,7 +1758,7 @@ function pg_order_record_payment_plan(array $order): string
  */
 function pg_order_record_payment(int $order_id, int $user_id = 0): bool
 {
-    $order = db_item("SELECT payment_method, transaction_id, paid_at, status"
+    $order = db_item("SELECT payment_method, transaction_id, paid_at, status, order_date, type"
         . (pg_order_gift_card_short_ready() ? ', gift_card_short' : '')
         . " FROM orders WHERE id = '" . $order_id . "'");
 
@@ -1884,7 +1886,8 @@ function pg_order_payment_pending_label(array $order): string
 /**
  * The line the buyer reads beside the payment method on the order's receipt,
  * its mail and the account's order page while the service has not settled
- * the payment; '' once it has, or when the row cannot tell (no paid_at).
+ * the payment, or that the store has yet to charge the card; '' once it has,
+ * or when the row cannot tell (no paid_at).
  *
  * @param array $order Row carrying payment_method, transaction_id, paid_at
  *                     and status
@@ -1892,6 +1895,10 @@ function pg_order_payment_pending_label(array $order): string
  */
 function pg_order_payment_confirming_note(array $order): string
 {
+    if (pg_order_card_uncharged($order) && pg_order_payment_not_arrived($order)) {
+        return lang('Your card has not been charged yet. We will start on your order once the payment is taken.');
+    }
+
     if (!array_key_exists('paid_at', $order) || !pg_order_payment_pending($order)) {
         return '';
     }
@@ -14000,7 +14007,8 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         (string) ($order['transaction_id'] ?? ''),
         $cancel_driver,
         $auto_refund,
-        ($order['paid_at'] === null) ? null : (int) $order['paid_at']
+        ($order['paid_at'] === null) ? null : (int) $order['paid_at'],
+        pg_order_card_uncharged($order)
     );
 
     $void_lock = '';
@@ -14134,8 +14142,8 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
 // (pg_order_gift_card_owed_sql()), otherwise from the database by the row's
 // id; orders.gift_card_discount is what checkout asked of the cards, not what
 // they gave, so it is never read here. An order cancelled before its payment
-// arrived (Offline Payment or a method whose service left the payment pending,
-// paid_at still 0) owes no payment money: nothing was taken. A row without
+// arrived (Offline Payment, a method whose service left the payment pending or
+// a card nobody charged, pg_order_card_uncharged(), paid_at still 0) owes no payment money: nothing was taken. A row without
 // paid_at (a schema before the column) cannot tell, so its payment counts as
 // arrived. The order screen, the orders list card, the dashboard lane and the
 // cancel notices all read it, so they show one figure.
@@ -14144,7 +14152,7 @@ function pg_order_cancel_refund_owed(array $order)
     $method = (string) ($order['payment_method'] ?? '');
     $unpaid = array_key_exists('paid_at', $order)
         && ((int) $order['paid_at'] === 0)
-        && (($method === 'Offline Payment') || pg_order_payment_may_pend($method, (string) ($order['transaction_id'] ?? '')));
+        && (($method === 'Offline Payment') || pg_order_payment_may_pend($method, (string) ($order['transaction_id'] ?? '')) || pg_order_card_uncharged($order));
 
     $payment = $unpaid ? 0 : max(0, (int) round((float) ($order['total'] ?? 0)) - (int) round((float) ($order['refunded_amount'] ?? 0)));
     if (array_key_exists('gift_card_owed', $order)) {
@@ -14164,7 +14172,7 @@ function pg_order_cancel_refund_owed_sql($has_paid_at, $has_refunded_amount)
     $payment = $has_refunded_amount ? 'GREATEST(0, CAST(orders.total AS SIGNED) - CAST(COALESCE(orders.refunded_amount, 0) AS SIGNED))' : 'orders.total';
 
     if ($has_paid_at) {
-        $payment = "(CASE WHEN ((orders.payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . ") AND orders.paid_at = 0 THEN 0 ELSE " . $payment . " END)";
+        $payment = "(CASE WHEN ((orders.payment_method = 'Offline Payment') OR " . pg_order_card_uncharged_sql() . ' OR ' . pg_order_payment_may_pend_sql('orders') . ") AND orders.paid_at = 0 THEN 0 ELSE " . $payment . " END)";
     }
 
     // order_refunds arrived with refunded_amount (2026.1.14).
@@ -14338,7 +14346,8 @@ function pg_order_log_status($status)
 //  'none'   nothing is left (refunded in full, a free order), no method took
 //           the money, or it never arrived: a bank transfer (Offline Payment)
 //           or a payment that may pend (pg_order_payment_may_pend()) with
-//           $paid_at 0.
+//           $paid_at 0, or a card nobody charged ($card_uncharged,
+//           pg_order_card_uncharged() of the row).
 // $transaction is orders.transaction_id; a bool still says only whether there
 // is one, and then a card payment cannot be told pending.
 // $paid_at is orders.paid_at, null when the schema has not got it; then the
@@ -14347,7 +14356,7 @@ function pg_order_log_status($status)
 // A void takes no amount and reverses the whole payment, so a payment partly
 // refunded already (the order screen's or a return's refund) is not voided:
 // what is left goes to the operator. Amounts are minor units.
-function pg_order_cancel_payment_plan($total_cents, $refunded_cents, $payment_method, $transaction, $cancel_driver, $auto_refund, $paid_at = null)
+function pg_order_cancel_payment_plan($total_cents, $refunded_cents, $payment_method, $transaction, $cancel_driver, $auto_refund, $paid_at = null, $card_uncharged = false)
 {
     $total_cents     = (int) $total_cents;
     $refunded_cents  = max(0, (int) $refunded_cents);
@@ -14356,7 +14365,7 @@ function pg_order_cancel_payment_plan($total_cents, $refunded_cents, $payment_me
     $transaction_id  = is_bool($transaction) ? '' : (string) $transaction;
     $has_transaction = is_bool($transaction) ? $transaction : ($transaction_id !== '');
     $unpaid          = ($paid_at !== null) && ((int) $paid_at === 0)
-        && (($payment_method === 'Offline Payment') || pg_order_payment_may_pend($payment_method, $transaction_id));
+        && (($payment_method === 'Offline Payment') || pg_order_payment_may_pend($payment_method, $transaction_id) || $card_uncharged);
 
     if ($remaining <= 0) {
         $action = 'none';
@@ -14368,7 +14377,14 @@ function pg_order_cancel_payment_plan($total_cents, $refunded_cents, $payment_me
         $action = 'none';
     }
 
-    return array('action' => $action, 'remaining' => $remaining, 'refunded' => $refunded_cents);
+    $plan = array('action' => $action, 'remaining' => $remaining, 'refunded' => $refunded_cents);
+
+    // The cancel window says why it refunds nothing (pg_order_cancel_effects()).
+    if ($card_uncharged && ($remaining > 0)) {
+        $plan['card_uncharged'] = true;
+    }
+
+    return $plan;
 }
 
 // The site log line that tells the operator what a cancelled order took off
@@ -14454,9 +14470,9 @@ function pg_order_refunded_in_full(array $order)
 function pg_order_restore_refused($order_id)
 {
     $order_id = (int) $order_id;
-    $columns  = array('id', 'total', 'payment_method', 'transaction_id');
+    $columns  = array('id', 'total', 'payment_method', 'transaction_id', 'order_date');
 
-    foreach (array('refund_status', 'refunded_amount', 'paid_at') as $column) {
+    foreach (array('refund_status', 'refunded_amount', 'paid_at', 'type') as $column) {
         if (pg_schema_has('orders', $column)) {
             $columns[] = $column;
         }
