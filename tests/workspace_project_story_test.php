@@ -136,3 +136,9 @@ PHP
 		pg_assert_same(array(false, true, false), $run, json_encode($run));
 	}
 }
+
+function test_workspace_project_no_done_line_in_an_archived_channel()
+{
+	pg_assert_true((bool) preg_match('/\(\$task\[\'channel_id\'\]\)\[\'archived_at\'\] \?\? 0\) === 0\)\) \{\s+ws_message_system\(/',
+		workspace_project_story_test_source('ws_task_set_status')), 'the line is written only while the channel is open');
+}
