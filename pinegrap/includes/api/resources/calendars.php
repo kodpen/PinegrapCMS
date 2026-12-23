@@ -1007,6 +1007,9 @@ function api_calendar_events_create($params) {
 
 	}
 
+	// Translate on save: the event's texts go to the engine.
+	pg_tr_owner_auto_saved('calendar_event', $id, $owner_id);
+
 	log_activity(lang(array(
 		'string' => 'Calendar event ({var:1}) was created through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array($set['name'], $app['name'], $app['api_key'])
@@ -1152,6 +1155,8 @@ function api_calendar_events_update($params) {
 		}
 
 	}
+
+	pg_tr_owner_auto_saved('calendar_event', $id, (int)$app['owner']['id']);
 
 	log_activity(lang(array(
 		'string' => 'Calendar event ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',

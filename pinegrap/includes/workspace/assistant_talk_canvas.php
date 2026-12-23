@@ -1658,6 +1658,12 @@ function ws_talk_canvas_photo_steps($row, $state, $ops)
         return array('error' => $found['error'], 'operations' => array(), 'found' => array());
     }
 
+    $unread = ws_canvas_ai_photo_unread($found['found']);
+
+    if ($unread !== '') {
+        return array('error' => $unread, 'operations' => array(), 'found' => array());
+    }
+
     foreach ($found['found'] as $n => $photo) {
         $ops[$n] = ws_talk_canvas_photo_step($ops[$n], $photo['source'], $photo['record']);
     }

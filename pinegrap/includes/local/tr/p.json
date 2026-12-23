@@ -1340,6 +1340,7 @@
     "Photo and home page": "Fotoğraf ve ana sayfa",
     "Photo and status": "Fotoğraf ve durum",
     "Photo by {var:1} on Unsplash": "Fotoğraf: {var:1}, Unsplash",
+    "Photo by {var:1} on {var:2}": "Fotoğraf: {var:1}, {var:2}",
     "Photo by {var:1} via Openverse": "Fotoğraf: {var:1}, Openverse aracılığıyla",
     "Photo caption": "Fotoğraf açıklaması",
     "Photo credit": "Fotoğraf hakkı",

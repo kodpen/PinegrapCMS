@@ -68,6 +68,8 @@ function test_designer_ai_photo_refusals()
 	pg_assert_contains('one <svg>', $run(array('op' => 'draw_illustration', 'node' => 'sd_2', 'svg' => 'a tree'))['error']);
 	pg_assert_contains('bytes', $run(array('op' => 'draw_illustration', 'node' => 'sd_2', 'svg' => '<svg>' . str_repeat('x', PG_DESIGN_AI_DRAWING_MAX) . '</svg>'))['error']);
 
+	pg_assert_same('pixabay:195893', $run(array('op' => 'place_photo', 'node' => 'sd_2', 'id' => 'pixabay:195893'))['place'][0]['photo'], 'another source\'s photo');
+
 	$six = array_fill(0, PG_DESIGN_AI_PHOTOS, $photo);
 	pg_assert_contains('at most 6 photos', pg_design_ai_photo_ready($photo, $six, array())['error'], 'before the source is asked');
 }
@@ -94,10 +96,33 @@ function test_designer_ai_photo_card()
 	pg_assert_same('Free photo “Olive grove”', $lines[0]['line']);
 	pg_assert_same('https://api.openverse.org/v1/images/' . DESIGNER_AI_PHOTO_TEST_ID . '/thumb/', $lines[0]['preview'], 'built from the id, never taken from the proposal');
 	pg_assert_same('Photo by A', $lines[0]['values'][0]['value']);
+
+	$preview = function ($url) {
+		return pg_design_ai_photo_present(array(array('op' => 'place_photo', 'node' => 'sd_2', 'id' => 'pixabay:195893', 'preview' => $url)))[0]['preview'];
+	};
+	pg_assert_same('https://cdn.pixabay.com/a_150.jpg', $preview('https://cdn.pixabay.com/a_150.jpg'), 'the small copy its source named');
+
+	foreach (array('https://elsewhere.example/a.jpg', 'http://cdn.pixabay.com/a.jpg', 'https://cdn.pixabay.com:8443/a.jpg', 'javascript:x()', null) as $url) {
+		pg_assert_same('', $preview($url), 'an address a proposal could bring: ' . json_encode($url));
+	}
+
 	pg_assert_contains('Photos folder', $lines[0]['values'][2]['value']);
 	$svg = base64_decode(substr($lines[1]['preview'], strlen('data:image/svg+xml;base64,')));
 	pg_assert_contains('#88aa66', $svg);
 	pg_assert_false(strpos($svg, 'script') !== false, 'the drawing is cleaned');
+}
+
+// What a photo read again adds to the operation, and the one a page may not show.
+function test_designer_ai_photo_read_again()
+{
+	$record = array('id' => 'pixabay:1', 'source' => 'pixabay', 'sourceName' => 'Pixabay', 'title' => 'Olive grove', 'creator' => 'Ada', 'creatorUrl' => '', 'license' => 'pixabay',
+		'licenseName' => 'Pixabay Content License', 'licenseUrl' => '', 'page' => '', 'thumb' => 'https://cdn.pixabay.com/a_150.jpg', 'full' => 'https://cdn.pixabay.com/a.jpg', 'width' => 40, 'height' => 30, 'creditRequired' => false);
+	$op = pg_design_ai_photo_filled(array('op' => 'place_photo', 'node' => 'sd_2', 'id' => 'pixabay:1'), $record);
+
+	pg_assert_same(array('Olive grove', 'Photo by Ada on Pixabay · Pixabay Content License', array(40, 30), 'https://cdn.pixabay.com/a_150.jpg', 'Olive grove'),
+		array($op['title'], $op['credit'], $op['size'], $op['preview'], $op['alt']));
+	pg_assert_contains('credit', pg_design_ai_photo_filled($op, array('creditRequired' => true) + $record)['error'], 'a page has no place for it');
+	pg_assert_contains("!empty(\$found['record']['creditRequired'])", pg_test_function_source('pg_site_photos_keep'));
 }
 
 function test_designer_ai_photo_tools()

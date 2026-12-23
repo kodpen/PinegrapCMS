@@ -9,7 +9,7 @@ module: widgets
 - `get_page.php` cuts the segment off every `system`-layout page but a form list view; the page used to answer 200 with its canonical (soft 404). Other layouts never matched a page by the full name and already answered 404.
 
 ## Who reads the segment?
-- A widget that reads it calls `pg_sw_segment_read(true)`: `catalog_item_view` (a product address), `catalog_listing` (a group in the page's path, not the home page's `?cat=`), `form_item_view` when the form has pretty URLs on (the router turned the name into `?r=`).
+- A widget that reads it calls `pg_sw_segment_read(true)`: `catalog_item_view` (a product address), `catalog_listing` (a group in the page's path, not the home page's `?cat=`; not beside a record view that reads it, `record-address-beside-product-list.md`), `form_item_view` when the form has pretty URLs on (the router turned the name into `?r=`).
 - `form_item_view` treats a segment as an asked record with pretty URLs off too: no record, a 404 of its own.
 - The classic `catalog` and `catalog detail` page types read it themselves (`get_catalog_item_from_url()`); `pg_sw_unread_segment_missing()` leaves them out.
 - The record-address router (`pg_sw_route_record_address()`) redirects before any of this.

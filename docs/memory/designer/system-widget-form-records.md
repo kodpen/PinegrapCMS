@@ -8,7 +8,7 @@ description: Form list and form detail widgets: one record address (pg_sw_record
 - A link whose `href` is bound to `address_name` is turned into `form_item_view` before rendering (`pg_sw_record_href_bindings()`): the bare name as an href resolves against the list page, which shows the list again. Text bound to the name keeps printing the name.
 
 ## How is such an address answered?
-- `get_page.php` calls `pg_sw_route_record_address($page_id, $segment)`. On the page with the form detail widget the name is looked up and its reference code goes into `$_GET['r']` (no match: empty, the widget shows its not-found state). The classic `/<list>/<name>` shape is sent on with a 301 to the record's own address. A page with a catalog widget keeps its segment; an explicit `?r=` wins.
+- `get_page.php` calls `pg_sw_route_record_address($page_id, $segment)`. On the page with the form detail widget the name is looked up and its reference code goes into `$_GET['r']` (no match: empty, the widget shows its not-found state). The classic `/<list>/<name>` shape is sent on with a 301 to the record's own address. A page whose catalog widget reads the segment keeps it (`record-address-beside-product-list.md`); an explicit `?r=` wins.
 - `layout_type = 'system'` does not mean a visual-editor page: classic pages default to it too. `get_page.php` routes the segment only when `page_type` is not `form list view` (the classic list view resolves `/<list>/<name>` itself); elsewhere use `pg_page_is_visual_design()` (multi-page-design-model.md).
 
 ## Which filters does a form list apply?

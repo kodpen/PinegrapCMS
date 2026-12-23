@@ -165,6 +165,10 @@ function test_erp_audit_erase_runs_with_the_account()
 	$order = array_keys(pg_privacy_erase_tables());
 	pg_assert_true(array_search('erp_audit_log', $order, true) < array_search('erp_accounts', $order, true), 'before the account loses its title');
 
+	foreach (array('erp_invoices', 'orders', 'contacts', 'user') as $table) {
+		pg_assert_true(array_search('erp_audit_log', $order, true) < array_search($table, $order, true), 'before ' . $table . ' loses the addresses looked for');
+	}
+
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention.php');
 	pg_assert_true(in_array('erp_audit_log', pg_privacy_rules_never_entries(), true), 'no retention rule reaches it');
 

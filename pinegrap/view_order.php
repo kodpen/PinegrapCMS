@@ -2417,6 +2417,14 @@ if (!$_POST) {
             'invoice' => (is_array($erp_refund_invoice) && ((string) $erp_refund_invoice['status'] !== 'draft')) ? h((string) $erp_refund_invoice['full_number']) : '',
         ));
 
+        // The membership days its lines sold, by the plan the cancel follows.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
+        $cancel_membership = pg_order_membership_back($cancel_order_id);
+        $cancel_effects = pg_order_membership_cancel_effects_with($cancel_effects, pg_order_membership_cancel_effect(
+            $cancel_membership['action'],
+            ($cancel_membership['action'] === 'update') ? h(prepare_form_data_for_output($cancel_membership['end'], 'date')) : '',
+            ($cancel_membership['action'] === 'update') ? h(prepare_form_data_for_output($cancel_membership['expiration_date'], 'date')) : ''));
+
         $cancel_payment_note = '';
         foreach ($cancel_effects as $cancel_effect) {
             $cancel_payment_note .= '<li class="pg-cancel-effect' . (($cancel_effect['tone'] === 'secondary') ? '' : ' fg-emphasis-' . $cancel_effect['tone']) . '"><i class="bi ' . h($cancel_effect['icon']) . '" aria-hidden="true"></i><span>' . lang($cancel_effect['text']) . '</span></li>';

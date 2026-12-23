@@ -866,7 +866,7 @@ function pg_tr_extract_all($deadline = 0, $from = 0)
     $pages = pg_tr_translatable_pages();
     // The pictures a page in another language has shown join the whole
     // site with the bound of their own group (pg_tr_picture_owner_bound()).
-    $groups = array('catalog', 'services', 'shipping', 'lists', 'forms', 'pictures');
+    $groups = array('catalog', 'services', 'events', 'shipping', 'lists', 'forms', 'pictures');
     $total = count($pages) + count($groups);
     $summary = array('pages' => 0, 'segments' => 0, 'next' => $total, 'total' => $total);
 
@@ -904,7 +904,8 @@ function pg_tr_extract_all($deadline = 0, $from = 0)
  * Lets go of the uses nothing draws any more: those of a page that is not
  * among the translatable pages (deleted, in the recycle bin, no longer of a
  * visual design) - its body, its title and description, its references -
- * and those of a shared component or a menu no page references. They kept
+ * those of a shared component or a menu no page references, and those of a
+ * calendar event that is over (pg_tr_calendar_events_prune()). They kept
  * the texts in the site's counts and among the pending texts sent to the
  * engines. The strings and their translations stay, as source texts always
  * do: a page restored from the bin has its texts back, translations and all,
@@ -947,7 +948,7 @@ function pg_tr_uses_prune($page_ids)
         }
     }
 
-    return $removed;
+    return $removed + pg_tr_calendar_events_prune($page_ids);
 }
 
 /**
@@ -965,6 +966,8 @@ function pg_tr_extract_group($group)
             return pg_tr_extract_catalog();
         case 'services':
             return pg_tr_extract_named_rows('booking_service');
+        case 'events':
+            return pg_tr_extract_calendar_events();
         case 'shipping':
             return pg_tr_extract_named_rows('shipping_method');
         case 'lists':

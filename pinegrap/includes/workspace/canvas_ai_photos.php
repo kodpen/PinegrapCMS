@@ -104,7 +104,7 @@ function ws_canvas_ai_photo_fault($op)
         return 'type photo takes source ' . implode(' or ', ws_canvas_ai_photo_sources()) . ', as the photo search gave it.';
     }
 
-    if (!is_string($id) || (trim($id) === '') || (strlen($id) > 64)) {
+    if (!is_string($id) || (trim($id) === '') || (strlen($id) > PG_PHOTO_ROUTE_ID)) {
         return 'type photo takes id, the photo\'s id from the photo search.';
     }
 
@@ -213,6 +213,25 @@ function ws_canvas_ai_photo_find_all($ops)
     }
 
     return array('error' => '', 'found' => $found);
+}
+
+/**
+ * Why an open canvas cannot take one of the photos found, '' when it takes
+ * them: it reads a free photo's pixels in the browser, which may ask only
+ * Openverse for them (the panel's connect-src). Pure.
+ *
+ * @param array $found ws_canvas_ai_photo_find_all()'s
+ * @return string
+ */
+function ws_canvas_ai_photo_unread($found)
+{
+    foreach ($found as $n => $photo) {
+        if (($photo['source'] === 'openverse') && (strncmp((string) $photo['record']['full'], 'https://api.openverse.org/', 26) !== 0)) {
+            return 'Operation ' . $n . ': an open canvas cannot read the photo "' . $photo['record']['id'] . '" from its source; take one whose id begins with openverse:. Nothing was changed.';
+        }
+    }
+
+    return '';
 }
 
 /**

@@ -27,6 +27,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// How a cell is read as a date or a number.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
+
 /**
  * The column types an import guesses or lets the person choose; a list is
  * never guessed, only chosen.
@@ -86,62 +89,17 @@ function ws_wtable_import_names($header)
 }
 
 /**
- * A number as written in a file, as the store takes it ("1234.5"), or null.
- * Spaces and a thousands separator are dropped, but a mark before a space
- * separates the numbers of a list, which is no number; with both "." and "," the
- * last one is the decimal mark, and the same mark more than once separates
- * thousands (groups of three after one to three digits; 192.168.1.10 is
- * no number). A lone mark is the decimal, unless it stands before three
- * digits and is not the site's decimal mark: in Turkish 1.250 is 1250 and
- * 1,25 is 1.25, in English 1,250 is 1250 and 1.25 is 1.25.
+ * A number as written in a file, as the store takes it ("1234.5"), or null
+ * (pg_import_cell_number()). A lone mark before three digits groups
+ * thousands when the site does not write decimals with it, as
+ * ws_calc_number() reads it.
  *
  * @param string $text
  * @return string|null
  */
 function ws_wtable_import_number($text)
 {
-    // "1.234, 2" is a list of numbers as the download writes one.
-    if (preg_match('/[.,]\s+[-+]?[0-9]/u', (string) $text)) {
-        return null;
-    }
-
-    $text = str_replace(array(' ', "\xC2\xA0", "'"), '', trim((string) $text));
-
-    if (!preg_match('/^[-+]?[0-9.,]+$/', $text) || !preg_match('/[0-9]/', $text)) {
-        return null;
-    }
-
-    $dot = strrpos($text, '.');
-    $comma = strrpos($text, ',');
-
-    if (($dot !== false) && ($comma !== false)) {
-        $mark = ($dot > $comma) ? '.' : ',';
-        $text = str_replace(($mark === '.') ? ',' : '.', '', $text);
-    } else {
-        $mark = ($dot !== false) ? '.' : (($comma !== false) ? ',' : '');
-
-        if (($mark !== '') && (substr_count($text, $mark) > 1)) {
-            // Thousands only in groups of three after a head of one to
-            // three digits, as ws_calc_number() reads them: 192.168.1.10
-            // and 1.2.3 are no number.
-            if (!preg_match('/^[-+]?[1-9][0-9]{0,2}(?:' . preg_quote($mark, '/') . '[0-9]{3})+$/', $text)) {
-                return null;
-            }
-
-            $text = str_replace($mark, '', $text);
-            $mark = '';
-        } elseif (($mark !== '') && ($mark !== (ws_calc_decimal_comma() ? ',' : '.'))
-            && preg_match('/^[-+]?[1-9][0-9]{0,2}[.,][0-9]{3}$/', $text)) {
-            // A lone mark before three digits that the site does not write
-            // decimals with groups thousands, as ws_calc_number() reads it.
-            $text = str_replace($mark, '', $text);
-            $mark = '';
-        }
-    }
-
-    $text = ltrim(($mark === ',') ? str_replace(',', '.', $text) : $text, '+');
-
-    return preg_match('/^-?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/', $text) ? $text : null;
+    return pg_import_cell_number($text, ws_calc_decimal_comma() ? '.' : ',');
 }
 
 /**
@@ -186,40 +144,15 @@ function ws_wtable_import_money($text)
 }
 
 /**
- * A date as written in a file: 2026-10-29, 29.10.2026 or 29/10/2026 (day
- * first), 2026/10/29, each with an optional time (14:30, 14:30:15).
+ * A date as written in a file, day and month in the site's order, with an
+ * optional time (pg_import_cell_date()).
  *
  * @param string $text
  * @return array|null date (YYYY-MM-DD), time (HH:MM, '' for none)
  */
 function ws_wtable_import_date($text)
 {
-    $text = trim((string) $text);
-    $time = '(?:[ T]([0-9]{1,2}):([0-9]{2})(?::[0-9]{2})?)?';
-
-    if (preg_match('#^([0-9]{4})[-/]([0-9]{1,2})[-/]([0-9]{1,2})' . $time . '$#', $text, $parts)) {
-        list($year, $month, $day) = array((int) $parts[1], (int) $parts[2], (int) $parts[3]);
-    } elseif (preg_match('#^([0-9]{1,2})[./]([0-9]{1,2})[./]([0-9]{4})' . $time . '$#', $text, $parts)) {
-        list($year, $month, $day) = array((int) $parts[3], (int) $parts[2], (int) $parts[1]);
-    } else {
-        return null;
-    }
-
-    if (!checkdate($month, $day, $year)) {
-        return null;
-    }
-
-    $clock = '';
-
-    if (isset($parts[4]) && ($parts[4] !== '')) {
-        if (((int) $parts[4] > 23) || ((int) $parts[5] > 59)) {
-            return null;
-        }
-
-        $clock = sprintf('%02d:%02d', (int) $parts[4], (int) $parts[5]);
-    }
-
-    return array('date' => sprintf('%04d-%02d-%02d', $year, $month, $day), 'time' => $clock);
+    return pg_import_cell_date($text);
 }
 
 /**

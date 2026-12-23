@@ -31,7 +31,7 @@ function get_calendar_view_screen_content($properties) {
     $device_type = $properties['device_type'];
     
     // remember the current URL to this calendar view, in case we need to forward user to it in the future
-    $_SESSION['software']['last_calendar_view_url'] = get_request_uri();
+    pg_sw_keep_calendar_address();
     
     // The calendar, view and date are kept in the session for the next visit.
     // A value sent as an array (?date[]=x) counts as not given and leaves the
