@@ -379,6 +379,56 @@ function test_workspace_flow_ai_box_tries_cut_off()
 	pg_assert_contains('ws_step_ai_tries_add(', workspace_flow_ai_box_test_source('ws_step_ai_call'));
 }
 
+// A refusal that names a shorter wait than the hour is followed, a few
+// times a box; a hold that is over, or longer than the next look, leaves
+// the look where it is.
+function test_workspace_flow_ai_box_soon_look()
+{
+	pg_assert_same(1090, ws_step_ai_soon_look(1000, 1090, 4600, 1), 'after the hold');
+	pg_assert_same(1060, ws_step_ai_soon_look(1000, 1015, 4600, 1), 'never within the minute');
+	pg_assert_same(4600, ws_step_ai_soon_look(1000, 0, 4600, 1), 'no hold');
+	pg_assert_same(4600, ws_step_ai_soon_look(1000, 1000, 4600, 1), 'a hold that is over');
+	pg_assert_same(4600, ws_step_ai_soon_look(1000, 90000, 4600, 1), 'the hourly look stays with a used-up allowance');
+	pg_assert_same(1030, ws_step_ai_soon_look(1000, 1015, 1030, 1), 'never past the deadline\'s look');
+	pg_assert_same(1090, ws_step_ai_soon_look(1000, 1090, 4600, WS_STEP_AI_SOON_MAX));
+	pg_assert_same(4600, ws_step_ai_soon_look(1000, 1090, 4600, WS_STEP_AI_SOON_MAX + 1), 'then by the hour');
+
+	$call = workspace_flow_ai_box_test_source('ws_step_ai_call');
+	pg_assert_contains('ws_step_ai_soon_look(', $call);
+	pg_assert_contains('ws_ai_config(true)', $call, 'the hold the call itself has just set');
+}
+
+// An answer the model did not finish is not called unreadable, and a text it
+// writes has the room its 8,000 characters need.
+function test_workspace_flow_ai_box_cut_answer()
+{
+	pg_assert_same('The answer of Pinegrap AI was longer than it may be and stopped half way.', ws_step_ai_unread(array('ok' => true, 'text' => '{"found": tr', 'cut' => true)));
+	pg_assert_same('Pinegrap AI gave an answer the box could not read.', ws_step_ai_unread(array('ok' => true, 'text' => 'no', 'cut' => false)));
+	pg_assert_same('Busy.', ws_step_ai_unread(array('ok' => false, 'text' => '', 'error' => 'Busy.', 'cut' => false)));
+	pg_assert_contains("'max_tokens'  => 4000", workspace_flow_ai_box_test_source('ws_step_ai_call'));
+}
+
+// Another box can fill the settled box's sentence into a customer's e-mail:
+// what a failed call said stands in the tries only, which no box can fill
+// in, also for a box that began to wait before the tries were kept.
+function test_workspace_flow_ai_box_reason_stays_out_of_the_sentence()
+{
+	$stored = ws_flow_result_pack('No answer yet: The key ends in 1234. The box asks again within the hour.', array('prompt' => 'P', 'text' => 'T'));
+	$data = ws_step_ai_look_data(ws_step_ai_stored($stored), 5000, 1000, ws_flow_result_text($stored));
+	pg_assert_same(1, count($data['tries']), 'the old sentence becomes a try');
+	pg_assert_same(1000, $data['tries'][0]['at']);
+	pg_assert_contains('ends in 1234', $data['tries'][0]['why']);
+
+	$end = workspace_flow_ai_box_test_source('ws_step_ai_recheck');
+	pg_assert_false(strpos($end, 'trim(lang(') !== false, 'the deadline\'s sentence takes nothing from the last call');
+
+	foreach (array('Pinegrap AI answered.', 'Pinegrap AI gave no answer within 24 hours.') as $said) {
+		$values = ws_step_node_values(array(array('node_id' => 'a', 'outcome' => 'done', 'status' => 'done',
+			'result' => ws_flow_result_pack($said, array('answer' => 'x', 'tries' => $data['tries'])))));
+		pg_assert_same(array('text' => $said, 'outcome' => 'done', 'status' => 'done', 'answer' => 'x'), $values['a']);
+	}
+}
+
 // A reader who may not change the flow learns only whether it answered.
 function test_workspace_flow_ai_box_reader()
 {

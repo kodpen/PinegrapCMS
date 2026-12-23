@@ -54,6 +54,9 @@ define('WS_STEP_AI_CALLS_PER_REQUEST', 3);
 define('WS_STEP_AI_TRIES_MAX', 8);
 define('WS_STEP_AI_TRY_CHARS', 200);
 
+/** The calls without an answer after which a refusal's own shorter wait is no longer followed: from then on by the hour. */
+define('WS_STEP_AI_SOON_MAX', 5);
+
 /** The bytes of the step's result left free for the sentence and the tries. */
 define('WS_STEP_AI_RESULT_SPARE', 10240);
 
@@ -600,6 +603,44 @@ function ws_step_ai_next_look($now, $deadline)
 }
 
 /**
+ * The next look after a call without an answer: a refusal that holds
+ * Pinegrap AI back for less than the hour (too many calls at once, a
+ * service that is down for a moment) is asked again once the hold is over,
+ * a few times a box. Pure.
+ *
+ * @param int $now
+ * @param int $hold_until when Pinegrap AI may be asked again, 0 for no hold
+ * @param int $look       the next look the box has
+ * @param int $calls      its calls without an answer, this one counted
+ * @return int
+ */
+function ws_step_ai_soon_look($now, $hold_until, $look, $calls)
+{
+    if (((int) $hold_until <= (int) $now) || ((int) $calls > WS_STEP_AI_SOON_MAX)) {
+        return (int) $look;
+    }
+
+    return min((int) $look, max((int) $hold_until, (int) $now + 60));
+}
+
+/**
+ * Why a call has no answer the box can use. Pure but for lang().
+ *
+ * @param array $reply pg_ai_chat()
+ * @return string
+ */
+function ws_step_ai_unread($reply)
+{
+    if (empty($reply['ok'])) {
+        return mb_substr((string) ($reply['error'] ?? ''), 0, 500, 'UTF-8');
+    }
+
+    return !empty($reply['cut'])
+        ? lang('The answer of Pinegrap AI was longer than it may be and stopped half way.')
+        : lang('Pinegrap AI gave an answer the box could not read.');
+}
+
+/**
  * How a box with no answer by its deadline settles: on failed where an
  * arrow leaves on it, else the box fails. Pure.
  *
@@ -725,15 +766,23 @@ function ws_step_ai_tries_text($tries, $waiting)
 /**
  * What a waiting step keeps as its next call is queued: the moment of that
  * call (asked), which the call takes away once it said why it has no answer.
- * One still there is a call that never came back, and is told as one. Pure
- * but for lang().
+ * One still there is a call that never came back, and is told as one. A box
+ * that began to wait before the calls were kept has neither: the sentence it
+ * waits with, which says its last call, becomes the first of them. Pure but
+ * for lang().
  *
- * @param array $data prompt, text, asked, tries
- * @param int   $now
+ * @param array  $data  prompt, text, asked, tries
+ * @param int    $now
+ * @param int    $since when the box began to wait
+ * @param string $said  the sentence it waits with
  * @return array
  */
-function ws_step_ai_look_data($data, $now)
+function ws_step_ai_look_data($data, $now, $since = 0, $said = '')
 {
+    if (!isset($data['asked']) && empty($data['tries']) && (trim((string) $said) !== '')) {
+        $data['tries'] = ws_step_ai_tries_add(array(), (int) $since, $said);
+    }
+
     if (!empty($data['asked'])) {
         $data['tries'] = ws_step_ai_tries_add($data['tries'] ?? array(), (int) $data['asked'], lang('The request ended before the answer was kept.'));
     }
@@ -882,17 +931,20 @@ function ws_step_ai_call($step_id)
 
     $reply = pg_ai_chat(ws_step_ai_messages($config, $prompt, $text, function_exists('ws_ai_site_language_name') ? ws_ai_site_language_name() : 'English'), array(
         'temperature' => ($config['mode'] === 'write') ? 0.5 : 0.1,
-        'max_tokens'  => 2000,
+        'max_tokens'  => 4000,
     ));
 
     $read = !empty($reply['ok']) ? ws_step_ai_parse($config, (string) $reply['text']) : array('ok' => false);
 
     if (empty($read['ok'])) {
-        $why = !empty($reply['ok']) ? lang('Pinegrap AI gave an answer the box could not read.') : mb_substr((string) ($reply['error'] ?? ''), 0, 500, 'UTF-8');
+        $why = ws_step_ai_unread($reply);
         $said = lang(array('string' => 'No answer yet: {var:1} The box asks again within the hour.', 'vars' => $why));
-        $kept = ws_step_ai_kept($prompt, $text) + array('tries' => ws_step_ai_tries_add($tries, $asked, $why));
+        $tries = ws_step_ai_tries_add($tries, $asked, $why);
+        $kept = ws_step_ai_kept($prompt, $text) + array('tries' => $tries);
+        $hold = function_exists('ws_ai_config') ? (int) ws_ai_config(true)['hold_until'] : 0;
+        $look = ws_step_ai_soon_look(time(), $hold, (int) $step['wake_at'], array_sum(array_column($tries, 'count')));
 
-        db("UPDATE ws_flow_run_steps SET result = '" . e(ws_flow_result_pack($said, $kept)) . "'
+        db("UPDATE ws_flow_run_steps SET wake_at = '" . (int) $look . "', result = '" . e(ws_flow_result_pack($said, $kept)) . "'
             WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting' AND wait_key = '" . e(ws_step_ai_key($step['id'])) . "'");
 
         return false;
@@ -932,17 +984,15 @@ function ws_step_ai_recheck($step)
     $config = ws_step_ai_normalize($node['config'] ?? array());
     $deadline = ws_step_ai_deadline($config, (int) $step['claimed_at']);
     $now = time();
-    $data = ws_step_ai_look_data(ws_step_ai_stored($step['result'] ?? ''), $now);
+    $data = ws_step_ai_look_data(ws_step_ai_stored($step['result'] ?? ''), $now, (int) $step['claimed_at'], ws_flow_result_text((string) ($step['result'] ?? '')));
 
     if ($now >= $deadline) {
         $end = ws_step_ai_timeout_settlement(ws_flow_outcome_routed($graph, $step['node_id'], 'failed'));
         $tries = ws_step_ai_tries((string) json_encode(array('data' => $data)));
 
-        // The tries say what each call answered; a box that kept none (it
-        // began to wait before they were kept) says its last sentence.
-        $last = empty($tries) ? ' ' . ws_flow_result_text((string) ($step['result'] ?? '')) : '';
-
-        return ws_flow_step_settle($step, 'waiting', $end['status'], $end['outcome'], trim(lang(array('string' => 'Pinegrap AI gave no answer within {var:1} hours.', 'vars' => $config['closes_in'])) . $last),
+        // What the calls said stays in the tries: a later box can fill the
+        // sentence into a text that leaves the site.
+        return ws_flow_step_settle($step, 'waiting', $end['status'], $end['outcome'], lang(array('string' => 'Pinegrap AI gave no answer within {var:1} hours.', 'vars' => $config['closes_in'])),
             ws_step_result_data('ai', $config, array()) + (!empty($tries) ? array('tries' => $tries) : array()));
     }
 

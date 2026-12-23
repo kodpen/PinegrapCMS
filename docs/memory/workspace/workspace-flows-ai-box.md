@@ -14,7 +14,7 @@ description: The Pinegrap AI box of flows (kind ai, B2): modes, settings, classi
 
 ## What goes out?
 - `ws_step_ai_messages()`: a `writer` system prompt with the mode's task, the site's language for write and summarize; the user message is the filled prompt, then the filled text as `pg_ai_data_block('text', …)`. Nothing else of the run, record or site is sent.
-- Through `pg_ai_chat()` only (site quota, hold, licence bookkeeping), temperature 0.5 for write, 0.1 otherwise, 2,000 tokens.
+- Through `pg_ai_chat()` only (site quota, hold, licence bookkeeping), temperature 0.5 for write, 0.1 otherwise, 4,000 tokens.
 
 ## How does it read the answer? (`ws_step_ai_parse()`, pure)
 - write, summarize: the words, cut to 8,000 → `answer`; asked for without headings, and a `#` heading line outside code becomes a bold line (`ws_step_ai_plain_headings()`): chat messages draw no headings (#18760).
@@ -24,7 +24,7 @@ description: The Pinegrap AI box of flows (kind ai, B2): modes, settings, classi
 ## How does it wait?
 - `ws_step_run()` fills the texts, then `ws_step_ai_wait()`: one conditional UPDATE from running to waiting, `wait_key`/`effect` `ai:<own step id>`, no `wait_event`, `wake_at` = next look (an hour, never past the deadline), the filled prompt and text kept in `result.data` (`ws_step_ai_kept()`: cut to fit); announced as waiting.
 - `ws_step_ai_queue()` registers `ws_step_ai_flush()` at shutdown: `fastcgi_finish_request()`, `ignore_user_abort()`, at most 3 calls a request; `ws_step_ai_call()` settles only from `waiting` with its own key (done, the outcome, the declared values; the kept prompt is dropped).
-- A failed call or unreadable answer stays waiting, its sentence saying why; earlier ones: `workspace-flows-ai-box-tries.md`. `ws_flow_step_recheck()` → `ws_step_ai_recheck()`: run ended → skipped; past `claimed_at + closes_in` → failed path (`ws_step_ai_timeout_settlement()`: done/failed where an arrow leaves on failed, else the box fails), with the last sentence; else queued again.
+- A failed call or unreadable answer stays waiting, its sentence saying why; earlier ones: `workspace-flows-ai-box-tries.md`. `ws_flow_step_recheck()` → `ws_step_ai_recheck()`: run ended → skipped; past `claimed_at + closes_in` → failed path (`ws_step_ai_timeout_settlement()`: done/failed where an arrow leaves on failed, else the box fails); else queued again.
 
 ## Who reads what?
 - `ws_step_outputs_held()['ai'] = *`; non-editors read "Pinegrap AI answered." / "Pinegrap AI gave no answer." (`ws_step_result_shown()`). Not a role-3 member kind (`ws_flow_member_kinds()`): it spends the site's quota.
