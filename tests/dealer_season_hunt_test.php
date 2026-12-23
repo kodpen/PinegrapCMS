@@ -4,7 +4,8 @@
  *
  * Tests for a maker who sells to dealers at their own prices: what an
  * account pays on its price list, on the screen, on paper and in the file
- * (erp_account_price_net() in includes/erp/price_lists.php).
+ * (erp_account_price_net() in includes/erp/price_lists.php), and the totals
+ * of a long quote or invoice kept on one page.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -53,4 +54,13 @@ function test_dealer_season_price_list_file_and_quick_edit_carry_the_net_price()
 	$save = pg_test_function_source('erp_account_price_quick_save');
 	pg_assert_contains("'net' => \$cells['net']", $save, 'a changed term draws the net price again');
 	pg_assert_contains('p.price AS list_price', $save, 'from the list price');
+}
+
+// Sixty lines ended with the grand total alone on a page of its own.
+function test_dealer_season_document_totals_stay_on_one_page()
+{
+	foreach (array('invoice_default', 'purchase_order') as $template) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/templates/' . $template . '.html');
+		pg_assert_true(preg_match('/\.totals \{[^}]*page-break-inside: avoid;/', $source) === 1, $template);
+	}
 }
