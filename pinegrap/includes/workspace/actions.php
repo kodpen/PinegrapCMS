@@ -2623,7 +2623,11 @@ function ws_handle_action($action, $request)
 
             ws_channel_mark_unread($channel['id'], $viewer['id'], $checked['mark']);
 
-            return ws_action_ok(array('read_mark' => $checked['mark']));
+            return ws_action_ok(array(
+                'read_mark' => $checked['mark'],
+                'new_count' => ws_channel_new_since($viewer['id'], $channel['id'], $checked['mark'])['count'],
+                'newest_id' => (int) db_value("SELECT MAX(id) FROM ws_messages WHERE channel_id = '" . (int) $channel['id'] . "'"),
+            ));
 
         // "Mark all as read" of the list's Unread filter (ws_read_all()):
         // the list is asked again after it.
@@ -2759,6 +2763,10 @@ function ws_handle_action($action, $request)
                 // The reader's read mark before this visit moved it: the
                 // channel's "New" line stands over what came after it.
                 'read_mark'  => $membership_before ? (int) $membership_before['last_read_id'] : 0,
+                // How many came after it, up to which message: the line's
+                // count while only a part of them is loaded.
+                'new_count'  => (int) ($briefing['new_count'] ?? 0),
+                'newest_id'  => $window['has_newer'] ? (int) db_value("SELECT MAX(id) FROM ws_messages WHERE channel_id = '" . (int) $channel['id'] . "'") : $last_id,
                 'channel'    => ws_channel_detail($viewer, $channel),
                 // Polls, agent questions, the check-in and approval requests
                 // still open, over the conversation (open_items.php).

@@ -6400,8 +6400,10 @@
     // messages and the reader's own are passed over. Null when there is no
     // mark (not a member, an earlier version), nothing new, or the loaded
     // messages begin after the mark (complete false) so the line's place is
-    // not on the screen. Pure (tests/workspace_new_line_test.php).
-    function newLineAt(messages, mark, upto, complete) {
+    // not on the screen. total is the server's count of the new messages,
+    // taken while the messages loaded end before upto. Pure
+    // (tests/workspace_new_line_test.php).
+    function newLineAt(messages, mark, upto, complete, total) {
         var first = null;
         var count = 0;
 
@@ -6420,6 +6422,10 @@
 
             count++;
         });
+
+        if (messages[messages.length - 1].id < upto) {
+            count = Math.max(count, total || 0);
+        }
 
         return (first === null) ? null : { id: first, count: count };
     }
@@ -16227,7 +16233,8 @@
                 // channel after the server moved the mark, so it keeps them.
                 if (!messageId || !self.channel || (self.channel.id !== data.channel.id)) {
                     self.readMark = data.read_mark || 0;
-                    self.readMarkUpto = data.last_id || 0;
+                    self.readMarkUpto = data.newest_id || data.last_id || 0;
+                    self.readNew = data.new_count || 0;
                     self.newRead = {};
                 }
 
@@ -16823,7 +16830,8 @@
 
                 self.heldUnread = true;
                 self.readMark = data.read_mark;
-                self.readMarkUpto = self.lastId;
+                self.readMarkUpto = Math.max(self.lastId, data.newest_id || 0);
+                self.readNew = data.new_count || 0;
                 self.newRead = {};
                 self.drawMessages();
 
@@ -18202,7 +18210,7 @@
         timelineMarks: function () {
             var self = app;
             var out = [];
-            var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore);
+            var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore, self.readNew);
 
             // The new messages' badge goes once they have been read in this
             // visit, the way an unread count goes; the "New" line in the
@@ -18521,7 +18529,7 @@
             }
 
             var previous = null;
-            var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore);
+            var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore, self.readNew);
 
             // A message deleted leaves no trace in the conversation, unless
             // somebody else had written after it: then its line "This
@@ -31670,6 +31678,7 @@
             // "Mark as unread" holds it (markUnread()).
             readMark: 0,
             readMarkUpto: 0,
+            readNew: 0,
             newRead: {},
             heldUnread: false
         };

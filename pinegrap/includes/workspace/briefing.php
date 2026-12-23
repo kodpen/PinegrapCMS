@@ -99,7 +99,8 @@ function ws_channel_new_since($user_id, $channel_id, $last_read)
  * @param array      $channel
  * @param array|null $membership the reader's membership as it was before this
  *                               visit marked anything read
- * @return array icon, greeting, lines (sentences), advice (label, icon, action, target)
+ * @return array icon, greeting, lines (sentences), advice (label, icon, action, target),
+ *               recap, key, new_count (messages of others since the last visit), catchup
  */
 function ws_channel_briefing($viewer, $channel, $membership)
 {
@@ -344,6 +345,7 @@ function ws_channel_briefing($viewer, $channel, $membership)
         'advice'   => $advice,
         'recap'    => $offer ? array('since_id' => $last_read, 'messages' => $recap['messages']) : null,
         'key'      => $channel_id . ':' . $today,
+        'new_count' => $new_count,
         // What the channel screen shows: one line of what came while the
         // reader was away. A member in the channel for under a week who has
         // not written yet is greeted as a newcomer, but what came after they
