@@ -375,6 +375,8 @@ function pg_mfa_screen_code_field($kind, $active, $error_attrs = '')
 // Narrow screens: the slots shrink with the card instead of running past it.
 $otp_style = '<style>
     @layer custom {
+        /* Slots take their size from the large control height, which is 0 in the panel. */
+        .pg-otp-fluid { --bs-otp-size: 2.75rem; }
         .pg-otp-fluid .otp-slots, .pg-otp-fluid .otp-slot { min-width: 0; }
     }
     </style>';
