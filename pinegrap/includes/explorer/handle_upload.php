@@ -5,7 +5,8 @@
  * The file manager's upload sub-action: a file dragged from the computer into
  * a folder, written to the file directory and recorded, optionally optimized
  * or turned into WebP on the way in. The handler answers through respond(),
- * which ends the request. Called by pg_explorer_handle() and loaded by
+ * which ends the request; the storing itself hands its answer back, so it is
+ * kept for the same file sent again (includes/panel/sent_once.php). Called by pg_explorer_handle() and loaded by
  * view_folder_and_files_f.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -66,10 +67,22 @@ function pg_explorer_upload_max_bytes($json_max)
 // ── Upload (drag files from the computer into the folder) ───────
 function pg_explorer_handle_upload($type, $request, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/panel/sent_once.php');
+
+    // A file sent again after its answer was lost is given that answer, not
+    // stored a second time as "name[1]".
+    respond(pg_panel_sent_once('explorer_upload', $request, (int) $user['id'], function () use ($type, $request, $user) {
+        return pg_explorer_upload_store($type, $request, $user);
+    }));
+}
+
+// Stores the uploaded file and hands back the answer.
+function pg_explorer_upload_store($type, $request, $user)
+{
     $folder_id = (int) (isset($request['target_folder_id']) ? $request['target_folder_id'] : 0);
 
     if (($folder_id <= 0) || (check_edit_access($folder_id) == false) || pg_recycle_is_inside($folder_id)) {
-        respond(array('status' => 'error', 'message' => lang('You do not have access to upload files to this folder.')));
+        return array('status' => 'error', 'message' => lang('You do not have access to upload files to this folder.'));
     }
 
     $name = isset($request['name']) ? $request['name'] : '';
@@ -78,7 +91,7 @@ function pg_explorer_handle_upload($type, $request, $user)
     // a local first, and then trimming the data URL prefix off that local, made
     // two more copies of a file that is already megabytes long.
     if (($name == '') || (isset($request['data']) == false) || ($request['data'] == '')) {
-        respond(array('status' => 'error', 'message' => lang('Invalid request.')));
+        return array('status' => 'error', 'message' => lang('Invalid request.'));
     }
 
     // A name the web server would run or read as its own settings is
@@ -86,7 +99,7 @@ function pg_explorer_handle_upload($type, $request, $user)
     // Checked before a byte of it is decoded.
     if (pg_upload_name_blocked($name)) {
         log_activity(lang(array('string' => 'upload of {var:1} was refused because files of that type are not allowed', 'vars' => $name)), $_SESSION['sessionusername']);
-        respond(array('status' => 'error', 'message' => pg_upload_blocked_message($name)));
+        return array('status' => 'error', 'message' => pg_upload_blocked_message($name));
     }
 
     $upload_limits = pg_upload_limits();
@@ -96,11 +109,11 @@ function pg_explorer_handle_upload($type, $request, $user)
     $expected_size = pg_explorer_base64_length($request['data']);
 
     if (($upload_limits['json_max'] > 0) && ($expected_size > $upload_limits['json_max'])) {
-        respond(array(
+        return array(
             'status' => 'error',
             'message' => lang(array(
                 'string' => 'The file is too large. The maximum allowed size is {var:1}.',
-                'vars' => convert_bytes_to_string($upload_limits['json_max'], 'floor')))));
+                'vars' => convert_bytes_to_string($upload_limits['json_max'], 'floor'))));
     }
 
     // Same rules the upload screen applies: URL-safe ASCII name and
@@ -111,7 +124,7 @@ function pg_explorer_handle_upload($type, $request, $user)
     $file_path = FILE_DIRECTORY_PATH . '/' . $name;
 
     if (pg_explorer_write_base64($request['data'], $file_path) === false) {
-        respond(array('status' => 'error', 'message' => lang('The file could not be saved. Check write permission for the file directory.')));
+        return array('status' => 'error', 'message' => lang('The file could not be saved. Check write permission for the file directory.'));
     }
 
     $file_extension = mb_strtolower(pathinfo($name, PATHINFO_EXTENSION));
@@ -168,7 +181,7 @@ function pg_explorer_handle_upload($type, $request, $user)
         // away the file goes, as the next query would end the request.
         if (!pg_db_guard_wait_back(20)) {
             @unlink($file_path);
-            respond(array('status' => 'error', 'message' => pg_file_not_recorded_message($name)));
+            return array('status' => 'error', 'message' => pg_file_not_recorded_message($name));
         }
 
         if ($convert && ($image_report['status'] === 'success')) {
@@ -247,7 +260,7 @@ function pg_explorer_handle_upload($type, $request, $user)
         'user'        => (int) $user['id']));
 
     if (!$file_id) {
-        respond(array('status' => 'error', 'message' => pg_file_not_recorded_message($name)));
+        return array('status' => 'error', 'message' => pg_file_not_recorded_message($name));
     }
 
     pg_audit_record('create', 'files', (int) $file_id);
@@ -288,5 +301,5 @@ function pg_explorer_handle_upload($type, $request, $user)
         $answer['warning'] = $codec_warning;
     }
 
-    respond($answer);
+    return $answer;
 }

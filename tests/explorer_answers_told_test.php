@@ -78,15 +78,17 @@ function explorer_answers_told_node($names, $code)
 function explorer_answers_told_undo($code)
 {
 	return explorer_answers_told_node(
-		array('moveUndoGroups', 'pushUndo', 'undoEntry', 'operationRequests', 'operationToast', 'liveThemeAction', 'runOperation', 'undoLast', 'redoLast'),
+		array('moveUndoGroups', 'itemsMoved', 'pushUndo', 'undoEntry', 'operationRequests', 'operationToast', 'restoreToast', 'failedText', 'liveThemeAction', 'runOperation', 'undoLast', 'redoLast', 'transferItemsTo', 'undoToast'),
 		"var undoStack = [], redoStack = [], sent = [], toasts = [], reloads = 0, answers = [];
-		var L = { undone: 'undone', redone: 'redone', undone_part: 'part undone', redone_part: 'part redone', request_failed: 'failed', nothing_to_undo: 'nothing', nothing_to_redo: 'nothing', all_themes: 'themes' };
+		var L = { undone: 'undone', redone: 'redone', undone_part: 'part undone', redone_part: 'part redone', request_failed: 'failed', server_busy: 'busy', make_home_again: 'home', open_name_holder: 'open', moved: 'moved', nothing_to_undo: 'nothing', nothing_to_redo: 'nothing', all_themes: 'themes' };
 		function toast(text, ok, action, options) { toasts.push([text, ok !== false, (options && options.tone) || '']); }
 		function reload() { reloads++; }
+		function insideCatalog() { return false; }
+		var state = { folderId: 3, recycle: { available: true } };
 		function api(payload, done, fail) {
 			sent.push(payload);
 			var answer = answers.length ? answers.shift() : { status: 'success' };
-			if (answer === null) { fail({ status: 0 }); return; }
+			if ((answer === null) || (typeof answer === 'number')) { fail({ status: answer || 0 }); return; }
 			done(answer);
 		}
 		function seen() { var now = { sent: sent, toasts: toasts, reloads: reloads, undo: undoStack.length, redo: redoStack.length }; sent = []; toasts = []; reloads = 0; undoStack = []; redoStack = []; return now; }
@@ -243,7 +245,7 @@ function explorer_answers_told_token_js()
 
 function test_explorer_request_renews_a_stale_token()
 {
-	$res = explorer_answers_told_node(array('sendPanelRequest', 'api'), explorer_answers_told_token_js() . "
+	$res = explorer_answers_told_node(array('sendPanelRequest', 'api', 'failedText'), explorer_answers_told_token_js() . "
 		api({ type: 'explorer_file_save', content: 'typed' }, function (first) {
 			answerWith = { xhr: { status: 502 } };
 			api({ type: 'explorer_rename' }, null, function (xhr) {
@@ -310,7 +312,9 @@ function test_explorer_requests_go_through_the_renewal()
 // The upload queue: answers by name, null for a lost answer.
 function explorer_answers_told_upload($code)
 {
-	return explorer_answers_told_node(array('uploadAnswerLost', 'lostUploadsToast', 'uploadEntries'), "
+	return explorer_answers_told_node(array('uploadAnswerLost', 'uploadAnswerUnder503', 'sendUpload', 'lostUploadsToast', 'uploadEntries'), 'var window = { PGWsSendKey: require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/workspace_send_key.js') . ") }, uploadKeys = null, keys = {};
+		var real = window.PGWsSendKey.keeper; window.PGWsSendKey = { keeper: function () { return real({ again: 1 }); } };
+		
 		var toasts = [], reloads = 0, opened = 0, undo = [], answers = {};
 		var state = { folderId: 1, caps: {}, recycle: { available: true } };
 		var L = { upload_done: '{var:1} done', uploading: '', request_failed: 'failed', upload_unanswered: 'perhaps: {var:1}', refresh: 'Refresh' };
@@ -325,24 +329,29 @@ function explorer_answers_told_upload($code)
 		function FileReader() { this.readAsDataURL = function () { this.result = 'data:'; this.onload(); }; }
 		function api(payload, done, fail) {
 			var answer = answers[payload.name];
+			if (payload.type === 'explorer_upload') { (keys[payload.name] = keys[payload.name] || []).push(payload.send_key); }
+			if (Array.isArray(answer)) { answer = answer.length ? answer.shift() : undefined; }
 			if (typeof answer === 'number') { fail({ status: answer }); return; }
+			if (answer && answer.under503) { fail({ status: 503, responseText: JSON.stringify(answer.under503) }); return; }
 			done((answer !== undefined) ? answer : { status: 'success', file: { id: 7, name: payload.name } });
 		}
 		function files() { return Array.prototype.slice.call(arguments).map(function (path) { return { relative: path, file: { name: path.split('/').pop(), size: 1 } }; }); }
 		function seen() { var now = { toasts: toasts, reloads: reloads, undo: undo, opened: opened }; toasts = []; reloads = 0; undo = []; opened = 0; return now; }
+		// The queue ends after its waits; each step runs once the one before it has.
+		function steps(list) { var all = []; (function next() { var step = list.shift(); if (!step) { told(all); return; } answers = step[0]; uploadEntries(step[1], step[2]); setTimeout(function () { all.push(seen()); next(); }, 120); })(); }
 		" . $code);
 }
 
 function test_explorer_upload_without_an_answer()
 {
 	$res = explorer_answers_told_upload("
-		var all = [];
-		answers = { 'a.txt': 0 }; uploadEntries(files('a.txt')); all.push(seen());
-		answers = { 'a.txt': 504, 'b.txt': '<html>', 'c.txt': 0, 'd.txt': 0 }; uploadEntries(files('a.txt', 'b.txt', 'ok.txt', 'c.txt', 'd.txt')); all.push(seen());
-		answers = { 'a.txt': 413 }; uploadEntries(files('a.txt')); all.push(seen());
-		answers = { album: 0 }; uploadEntries(files('album/a.txt', 'album/b.txt')); all.push(seen());
-		answers = { 'a.txt': 0 }; uploadEntries(files('a.txt'), { folderId: 6 }); all.push(seen());
-		told(all);");
+		steps([
+			[{ 'a.txt': 0 }, files('a.txt')],
+			[{ 'a.txt': 504, 'b.txt': '<html>', 'c.txt': 0, 'd.txt': 0 }, files('a.txt', 'b.txt', 'ok.txt', 'c.txt', 'd.txt')],
+			[{ 'a.txt': 413 }, files('a.txt')],
+			[{ album: 0 }, files('album/a.txt', 'album/b.txt')],
+			[{ 'a.txt': 0 }, files('a.txt'), { folderId: 6 }]
+		]);");
 
 	if ($res === null) {
 		return;
@@ -376,4 +385,139 @@ function test_explorer_stock_dot_has_a_role_and_a_name()
 	pg_assert_same('<span class="stock-dot" role="img" aria-label="2 product(s) are out of stock" title="2 product(s) are out of stock"></span>', $res[0]);
 	pg_assert_same('<span class="stock-dot" role="img" aria-label="Out of stock" title="Out of stock"></span>', $res[1]);
 	pg_assert_same('', $res[2]);
+}
+
+// A file whose answer was lost goes again under its own key, by itself and
+// when the person sends it, so the server stores one file.
+function test_explorer_upload_sent_again_is_the_same_upload()
+{
+	$res = explorer_answers_told_upload("
+		var first;
+		answers = { 'a.txt': [0, 0], 'b.txt': [502], 'c.txt': [{ status: 'error', code: 'still_running', message: 'wait' }, 0] };
+		uploadEntries(files('a.txt', 'b.txt', 'c.txt'));
+		setTimeout(function () {
+			first = seen();
+			uploadEntries(files('a.txt'));
+			setTimeout(function () {
+				uploadEntries(files('a.txt'));
+				setTimeout(function () { told({ first: first, second: seen(), keys: keys }); }, 60);
+			}, 60);
+		}, 120);");
+
+	if ($res === null) {
+		return;
+	}
+
+	$a = $res['keys']['a.txt'];
+
+	pg_assert_same(4, count($a), 'sent, again by itself, by hand, and once more after an answer');
+	pg_assert_same(1, preg_match('/^[0-9a-f]{32}$/', (string) $a[0]), 'under a key');
+	pg_assert_same(array($a[0], $a[0]), array($a[1], $a[2]), 'the same one until an answer comes');
+	pg_assert_true($a[3] !== $a[0], 'a file sent on purpose after an answer is a new one');
+	pg_assert_same(2, count(array_unique(array($res['keys']['b.txt'][0], $a[0]))), 'each file has its own');
+	pg_assert_same(array(array('1 done', 'success', false, ''), array('perhaps: a.txt, c.txt', 'warning', true, 'Refresh')), $res['first']['toasts'], 'the second sending of b.txt was answered');
+}
+
+// A 503 with the upload's own answer says whether the file was stored.
+function test_explorer_upload_answer_under_a_503()
+{
+	$res = explorer_answers_told_upload("
+		steps([
+			[{ 'a.txt': { under503: { status: 'error', message: 'a.txt was not saved.' } } }, files('a.txt')],
+			[{ 'a.txt': { under503: { status: 'success', file: { id: 5, name: 'a.txt' } } } }, files('a.txt')],
+			[{ 'a.txt': { under503: { status: 'error', error: 'database_unavailable', message: 'busy' } } }, files('a.txt')]
+		]);");
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('a.txt was not saved.', 'danger', false, '')), $res[0]['toasts'], 'refused, in its own words');
+	pg_assert_same(array(array('1 done', 'success', false, '')), $res[1]['toasts'], 'stored');
+	pg_assert_same(array(array('perhaps: a.txt', 'warning', true, 'Refresh')), $res[2]['toasts'], 'the busy answer knows nothing of the file');
+}
+
+function test_explorer_busy_server_is_told_as_busy()
+{
+	$res = explorer_answers_told_undo("
+		var back = { undo: { type: 'bin', items: [] }, redo: null };
+		answers = [503]; pushUndo(back); undoLast(); var busy = seen();
+		told([busy, failedText({ status: 502 }), failedText(null)]);");
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('busy', false, '')), $res[0]['toasts'], 'a 503');
+	pg_assert_same(1, $res[0]['undo'], 'the step waits');
+	pg_assert_same(array('failed', 'failed'), array_slice($res, 1), 'any other failure');
+}
+
+// Undo of a delete is a restore, and says what the restore says.
+function test_explorer_undo_of_a_delete_shows_the_restores_answer()
+{
+	$res = explorer_answers_told_undo("
+		var bin = { undo: { type: 'restore', items: [{ kind: 'file', id: 5 }] }, redo: null };
+		var group = { undo: { type: 'catalog_restore', items: [{ kind: 'group', id: 6 }] }, redo: null };
+		answers = [{ status: 'success', message: '1 restored. It was put under Root.' }]; pushUndo(bin); undoLast(); var one = seen();
+		answers = [{ status: 'success', count: 1, message: 'Shoes was put under Root.' }]; pushUndo(group); undoLast(); var two = seen();
+		answers = [{ status: 'partial', message: 'b stays.' }]; pushUndo(bin); undoLast(); var three = seen();
+		told([one.toasts, two.toasts, three.toasts]);");
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('1 restored. It was put under Root.', true, '')), $res[0]);
+	pg_assert_same(array(array('Shoes was put under Root.', true, '')), $res[1], 'the Catalog Manager too');
+	pg_assert_same(array(array('part undone b stays.', false, 'warning')), $res[2], 'a part is told as a part');
+}
+
+// Undo and Redo of a move name only what moved.
+function test_explorer_undo_of_a_move_names_what_moved()
+{
+	$res = explorer_answers_told_undo("
+		var items = [{ kind: 'file', id: 5, source_folder_id: 3 }, { kind: 'page', id: 5, source_folder_id: 3 }, { kind: 'file', id: 7, source_folder_id: 90, from_bin: true }];
+		var all = [];
+		answers = [{ status: 'partial', message: 'no', moved: 1, moved_items: [{ kind: 'page', id: 5 }] }];
+		transferItemsTo(8, items, false);
+		all.push([undoStack[0].undo.groups, undoStack[0].redo.groups, toasts]); seen();
+		answers = [{ status: 'success', moved: 0, moved_items: [] }]; transferItemsTo(8, items, false); all.push(seen().undo);
+		answers = [{ status: 'success', moved: 3 }]; transferItemsTo(8, items, false); all.push(undoStack[0].undo.groups.length);
+		told(all);");
+
+	if ($res === null) {
+		return;
+	}
+
+	$page = array(array('kind' => 'page', 'id' => 5));
+
+	pg_assert_same(array(array('target' => 3, 'items' => $page)), $res[0][0], 'the refused file and the one left in the bin are not named');
+	pg_assert_same(array(array('target' => 8, 'items' => $page)), $res[0][1], 'nor by Redo');
+	pg_assert_same(array(array('no', true, 'warning')), $res[0][2], 'a part moved is a warning');
+	pg_assert_same(0, $res[1], 'nothing moved, nothing to undo');
+	pg_assert_same(2, $res[2], 'an answer without the list names all');
+}
+
+// The catalogue's details panel says where a binned group's restore puts it.
+function test_explorer_catalog_details_say_where_a_restore_goes()
+{
+	$res = explorer_answers_told_node(array('renderCatalogPreview', 'itemKey'), "
+		var bin = true, state = { binEntries: { 'group:5': { origin_name: 'Shop <gone>' }, 'product:5': { origin_name: '' } } };
+		var L = { bin_restores_to: 'Restores to' }, path = '/';
+		var document = { getElementById: function () { return null; } };
+		function esc(text) { return String(text).replace(/</g, '&lt;'); }
+		function insideCatalogBin() { return bin; }
+		function isVariantSet() { return false; } function itemTypeLabel() { return 't'; } function priceRangeLabel() { return ''; }
+		function outOfStock() { return false; } function moneyLabel() { return '1'; } function currentSendTo() { return ''; } function loadCatalogPages() {}
+		function html(kind) { var pane = { querySelectorAll: function () { return []; } }; renderCatalogPreview({ kind: kind, id: 5, name: 'n', counts: {}, edit_url: 'x' }, pane); return pane.innerHTML; }
+		var all = [html('group'), html('product')]; bin = false; all.push(html('group')); told(all);");
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_contains('<span>Restores to</span><span>Shop &lt;gone></span>', $res[0]);
+	pg_assert_false(strpos($res[1], 'Restores to'), 'a product keeps its groups');
+	pg_assert_false(strpos($res[2], 'Restores to'), 'not outside the bin');
 }

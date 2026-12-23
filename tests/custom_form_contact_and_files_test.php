@@ -149,8 +149,8 @@ function test_custom_form_uploads_and_signatures_ask_for_the_folder()
 	foreach (array('includes/fn/product_form_uploads.php' => 2, 'includes/forms/submitted_form_form.php' => 1, 'includes/fn/application_jurors.php' => 1) as $file => $writes) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
-		pg_assert_same($writes, substr_count($source, 'INSERT INTO files'), $file . ': places that file an upload');
-		pg_assert_same($writes, substr_count($source, '(string) pg_cf_upload_folder('), $file . ': each asks for the folder');
+		pg_assert_same($writes, substr_count($source, 'INSERT INTO files') + substr_count($source, 'pg_file_record_new('), $file . ': places that file an upload');
+		pg_assert_same($writes, preg_match_all('/\((?:string|int)\) pg_cf_upload_folder\(/', $source), $file . ': each asks for the folder');
 	}
 }
 

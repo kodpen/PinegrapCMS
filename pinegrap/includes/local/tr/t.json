@@ -8892,6 +8892,7 @@
     "The site icon sizes could not be written to the data folder.": "Site simgesi boyutları veri klasörüne yazılamadı.",
     "The site is also open as an MCP server: Claude and other MCP applications can connect with OAuth.": "Site bir MCP sunucusu olarak da açık: Claude ve başka MCP uygulamaları OAuth ile bağlanabilir.",
     "The site is answering in {var:1} ms, quicker than it managed yesterday.": "Site {var:1} ms'de yanıtlıyor, dünkünden hızlı.",
+    "The site is busy right now. Look whether this was carried out, then try again in a few seconds.": "Site şu anda meşgul. İşlemin yapılıp yapılmadığına bakın, sonra birkaç saniye içinde yeniden deneyin.",
     "The site is closed for a few hours while we move to faster servers. Here is where the work stands.": "Daha hızlı sunuculara geçtiğimiz için site birkaç saatliğine kapalı. Çalışmaların son durumu aşağıda.",
     "The site is closed for maintenance": "Site bakım nedeniyle kapalı",
     "The site is connected to the service.": "Site hizmete bağlı.",

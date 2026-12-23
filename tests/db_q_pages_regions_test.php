@@ -164,7 +164,8 @@ function db_q_pages_regions_test_files()
 function test_db_q_pages_regions_value_queries_use_db_q()
 {
 	foreach (db_q_pages_regions_test_files() as $path => $minimum) {
-		$db_q = 0;
+		// pg_file_record_new() binds a new file's row through db_q() itself.
+		$db_q = substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path), 'pg_file_record_new(');
 
 		foreach (db_q_pages_regions_test_calls($path) as $call) {
 			if ($call['call'] === 'db_q') {
