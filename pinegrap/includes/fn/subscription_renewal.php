@@ -1843,7 +1843,11 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
         }
 
         $context = array(
-            'product_name' => (string) $first['item']['product_name'],
+            'product_name' => (string) db_value("SELECT " . pg_subscription_product_name_sql() . "
+                FROM subscriptions AS s
+                LEFT JOIN order_items AS oi ON oi.id = s.order_item_id
+                LEFT JOIN products AS p ON p.id = s.product_id
+                WHERE s.id = '" . e((int) $id) . "'"),
             'order_number' => ((int) $order_id > 0) ? (string) db_value("SELECT order_number FROM orders WHERE id = '" . e((int) $order_id) . "'") : '',
             'confirm_url'  => ((string) $event === 'confirm_needed') ? (string) $detail : '',
             'card_url'     => ($action === 'subscription_failed') ? pg_subscription_card_url((int) $id, time()) : '',

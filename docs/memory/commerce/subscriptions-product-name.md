@@ -1,12 +1,12 @@
 ---
 name: subscriptions-product-name
-description: Which product name a subscription shows (panel list, row page, My Account): pg_subscription_product_name_sql(), the short description before the code; the code kept under it in the panel (#19219)
+description: Which product name a subscription shows (panel, My Account, e-mails): pg_subscription_product_name_sql(), the short description before the code; the panel keeps the code under it (#19219)
 module: subscriptions_operator
 ---
 
 ## Which name is shown?
 - `pg_subscription_product_name_sql()` (`includes/fn/subscriptions_operator.php`): `products.short_description`, else `order_items.product_name` (the code, also of a deleted product), else `products.name`, else `''`. The orders list and the receipt read it the same way.
-- The Subscriptions screen (list and row page) and My Account use it. A new place that shows a subscription's product uses it too, never a COALESCE of its own.
+- The Subscriptions screen (list and row page), My Account and the subscription e-mails (`^^subscription_product^^`, `pg_subscription_mail_send()`) use it. A new place that shows a subscription's product uses it too, never a COALESCE of its own.
 - Symptom before (#19219): "D10" where the order screen said "Recurring Donation".
 
 ## Why does the panel show the code as well?
@@ -18,8 +18,7 @@ module: subscriptions_operator
 
 ## Which places still say the code?
 - The API's `product_name` (`api_customer_subscriptions_select_sql()`) and the webhook's keep the code: integrations read it.
-- The subscription e-mails (`^^subscription_product^^`, `pg_subscription_mail_send()`) fill in the first order line's name.
 
-Tests: `tests/subscriptions_operator_test.php` (the rule on in-memory SQLite rows), `tests/subscriptions_account_test.php`.
+Tests: `tests/subscriptions_operator_test.php` (the rule on in-memory SQLite rows), `tests/subscriptions_account_test.php`, `tests/subscriptions_renewal_test.php`.
 
 Related: commerce/subscriptions-operator-screen.md, commerce/subscriptions-account.md, commerce/subscriptions-mails.md
