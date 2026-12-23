@@ -18,7 +18,7 @@ module: base_move_sums, base_move_told
 - A new part gives its names in `pg_base_move_told_names()` and its count before a move in `pg_base_move_ahead()`.
 
 ## What does the end write?
-- `pg_base_move_tell()`: one Site Log line with the counts group by group and what to look at by hand, and one notice `base_currency_moved` for role 0. Its text is built from the record in the reader's language (`pg_base_move_notice()`), so once a later move replaces the record it has only its title. The bell cuts it after two lines, so what to look at by hand comes first; it opens the Site Log.
+- `pg_base_move_tell()`: one Site Log line with the counts group by group and what to look at by hand, and one notice `base_currency_moved` for role 0. Its text is built from the record in the reader's language (`pg_base_move_notice()`), so once a later move replaces the record it has only its title. The bell cuts it after two lines, so what to look at by hand comes first; it opens the base currency's Edit Currency, whose card shows the whole list.
 - A run killed between the end of the move and these two loses them; each part's own Site Log line is there.
 
 Tests: `tests/base_move_settings_test.php`.

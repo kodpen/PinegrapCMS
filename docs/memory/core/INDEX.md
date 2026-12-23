@@ -148,6 +148,7 @@
 - device-limit-and-session-sign-out.md: Which sessions the device limit signs out, what ends with a session (notifications), and the Sessions screen's confirmations and wording
 - dom-node-html.md: pg_dom_html() instead of $document->saveHTML($node): one DOM node's HTML the same on every PHP version (7.1-7.2 pretty-printed it), its callers and its test
 - dompdf-embedding.md: How dompdf and its chain are embedded in includes/dompdf/: versions, custom autoloader, runtime write location, HTML/charset handling for PDFs.
+- edit-contact-opt-in-moved.md: Edit Contact passes "Opt-In Status" to the other contacts of the address only when its switch was moved; how moved is measured, a changed address, a post without the drawn value
 - edit-submitted-form-id.md: edit_submitted_form.php reads, saves and deletes only the id it checked ($id from $_REQUEST, whole number), never $_POST['id'] or $_GET['id']
 - email-address-moved.md: Bug hunt of a customer who changes their e-mail address (2026-12-22): opt-outs kept, one-click unsubscribe followed, coming bookings and waiting campaign e-mails moved; what read clean, what was left [decision: decisions-made-product-296.md, decisions-made-product-304.md]
 - email-address-proof-hunt.md: Bug hunt of the proof of a new address typed on the e-mail preferences page (confirm_email_address.php): what was fixed, what read clean
@@ -265,9 +266,9 @@
 - names-in-order-second-round.md: Which lists of names were moved from byte order (strcmp, asort, natcasesort) to the language's order in the second round, and which byte orders were looked at and stay
 - names-in-order-third-round.md: Names in the language's order: Entries tab categories, Save to Files folders, pick lists, price rule categories, default sharing image forms; sender name of application programme e-mails
 - new-colleague-hunt.md: Bug hunt of a new colleague's first day on a running site: who lands in the panel, a right with nothing chosen, a raised member's bell, score links, what was read clean and what is left
-- new-contact-keeps-opt-out.md: Every place that adds a contact and its opt-in when the address unsubscribed before: Create Contact on Edit User, the account menu name form, E-mail Preferences, forms, checkout, imports
+- new-contact-keeps-opt-out.md: Every place that adds a contact and the opt-in it starts with: 0 where nobody was asked (Create Contact on Edit User, name form, E-mail Preferences), else the opt-out of the address kept
 - newsletter-hunt.md: Bug hunt of newsletter sign-up and list subscriptions (2026-12-02): two consent faults fixed (a form's new contact, the contact import), what read clean, the screens, what was left open [decision: here]
-- opt-in-not-asked.md: What a sign-up or checkout writes to contacts.opt_in when the e-mail box was not shown: an existing contact keeps its value, a new one starts at 0 (pg_consent_contact_opt_in()) [decision: decisions-made-product-281.md]
+- opt-in-not-asked.md: What is written to contacts.opt_in where the e-mail box was not shown: an existing contact keeps its value, a new one starts at 0 (pg_consent_contact_opt_in()) [decision: decisions-made-product-281.md]
 - output-escaping.md: Escaping output: h() for every value in HTML, liveform values raw, lang() in handlers via json_encode(), raw & in query strings, lang() {var:N} values, form labels as text, _sdT(), PHP tags [decision: decisions-made-product-39.md]
 - page-by-type-recycle-bin.md: A link whose page is found by its type (shop, product, calendar event, import redirect, Mailchimp product address) skips a page in the Recycle Bin: which lookups, which helper, what is left
 - page-messages-defuse.md: Liveform messages (errors, notices, warnings) are HTML printed into the page before the page eval and marker expansion; pg_defuse_page_message() on store and on print, and the escaped upload refusal

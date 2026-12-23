@@ -2135,6 +2135,7 @@
     "Every post": "Her gönderi",
     "Every post in any status, the newest first, with a search.": "Her durumdaki her gönderi, en yenisi önce, aramayla.",
     "Every post members shared, in any status. Set a post to Hidden to take it off the site, or feature it on the home page.": "Üyelerin paylaştığı her gönderi, her durumda. Bir gönderiyi siteden kaldırmak için Gizli yapın ya da ana sayfada öne çıkarın.",
+    "Every post of “{var:1}” needs “{var:2}”, which this box cannot fill in: leave “Publish without asking” off.": "“{var:1}” yerindeki her yazı “{var:2}” ister ve bu kutu onu dolduramaz: “Sormadan yayınla” kapalı kalsın.",
     "Every post takes comments. Sign in, say what you think, and follow a post to get its new comments by e-mail.": "Her yazı yorum alır. Giriş yapın, ne düşündüğünüzü söyleyin ve yeni yorumlarını e-postayla almak için bir yazıyı takip edin.",
     "Every prescription request, newest first. Open one to say it is being prepared, ready to collect or out for delivery.": "Tüm reçete talepleri, en yenisi önce. Hazırlandığını, teslime hazır olduğunu ya da yola çıktığını bildirmek için birini açın.",
     "Every prescription request, newest first: prepare the medicines, set the status and write to the customer under each.": "Tüm reçete talepleri, en yenisi önce: ilaçları hazırlayın, durumu güncelleyin ve her birinin altında müşteriye yazın.",

@@ -362,16 +362,20 @@ function pg_page_schedule_save_plan($page_id, $page, $restricted, $draft_plan, $
  * is cleared before the move and only by the run that read the same time,
  * so two runs that overlap move a page once. A page already where its time
  * would put it only has the time cleared; the home page stays on the site.
- * Pages in the recycle bin are left as they are.
+ * Pages in the recycle bin are left as they are. A draft that an open
+ * experiment or release bundle holds stays a draft, as a save that would
+ * publish it is refused (pg_experiment_variant_hold_message()), and its time
+ * is spent.
  *
  * @param int|null $now
  * @param int      $limit pages per direction
  * @return array published (names), unpublished (names), home (names kept on the site),
- *               held (names of drafts a prototype link holds until approved), cleared (count)
+ *               held (names of drafts a prototype link holds until approved),
+ *               kept (why each draft an experiment or a bundle holds stayed one), cleared (count)
  */
 function pg_page_schedule_run($now = null, $limit = PG_PAGE_SCHEDULE_BATCH)
 {
-    $out = array('published' => array(), 'unpublished' => array(), 'home' => array(), 'held' => array(), 'cleared' => 0);
+    $out = array('published' => array(), 'unpublished' => array(), 'home' => array(), 'held' => array(), 'kept' => array(), 'cleared' => 0);
 
     if (!pg_page_schedule_ready() || !pg_page_draft_ready()) {
         return $out;
@@ -408,7 +412,12 @@ function pg_page_schedule_run($now = null, $limit = PG_PAGE_SCHEDULE_BATCH)
             $audit_before = pg_audit_fetch('page', $page_id);
 
             if ($column === 'publish_at') {
-                if ($draft && pg_page_draft_move($page_id, false, (int) $r['page_folder'], null)) {
+                $hold = ($draft && function_exists('pg_experiment_variant_hold_message'))
+                    ? pg_experiment_variant_hold_message($page_id, (string) $r['page_name']) : '';
+
+                if ($hold !== '') {
+                    $out['kept'][] = $hold;
+                } elseif ($draft && pg_page_draft_move($page_id, false, (int) $r['page_folder'], null)) {
                     pg_audit_record('update', 'page', $page_id, $audit_before);
                     $out['published'][] = (string) $r['page_name'];
                 } elseif ($draft && function_exists('pg_proto_approval_hold') && pg_proto_approval_hold($page_id)) {

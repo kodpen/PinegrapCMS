@@ -2167,18 +2167,16 @@ function pg_contact_quick_save($user_id, $first_name, $last_name, $mobile_phone 
 
         db("UPDATE contacts SET " . implode(', ', $set) . ", timestamp = UNIX_TIMESTAMP() WHERE id = '" . $contact_id . "'");
     } else {
-        db("INSERT INTO contacts (first_name, last_name, mobile_phone, email_address, file_id, user, timestamp)
-            VALUES ('" . e($first) . "', '" . e($last) . "', '" . e($phone) . "', '" . e((string) $user['user_email']) . "', '" . $file_id . "', '" . $user_id . "', UNIX_TIMESTAMP())");
+        // The form asks for no opt-in, so the new contact starts opted out; the
+        // other contacts of the address keep theirs.
+        db("INSERT INTO contacts (first_name, last_name, mobile_phone, email_address, opt_in, file_id, user, timestamp)
+            VALUES ('" . e($first) . "', '" . e($last) . "', '" . e($phone) . "', '" . e((string) $user['user_email']) . "', '" . pg_consent_contact_opt_in(false, true, 0) . "', '" . $file_id . "', '" . $user_id . "', UNIX_TIMESTAMP())");
 
         $contact_id = (int) mysqli_insert_id(db::$con);
 
         if ($contact_id <= 0) {
             return array('ok' => false, 'error' => lang('Your name could not be saved.'));
         }
-
-        // The form asks for no opt-in, so an opt-out of the address stays.
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
-        pg_email_keep_opt_out($contact_id, $user['user_email'], true);
 
         // The group new accounts are put in, as the profile screen does; a
         // group filled by rules (pg_audience_hand_sql()) is skipped.

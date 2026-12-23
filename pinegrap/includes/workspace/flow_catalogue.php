@@ -165,7 +165,8 @@ function ws_flow_kind_settings($kind, $empty)
  * settings: kind, label, starts (it starts the flow), step (a scheduled
  * action's step), outcomes, outputs (key, type, label; a web check's carry
  * the mode they belong to, a report adds one per count it sends), texts (the
- * settings that take {{node.ID.FIELD}}) and settings.
+ * settings that take {{node.ID.FIELD}}) and settings. A kind the canvas does
+ * not draw yet is left out (ws_flow_kinds_unfinished()).
  *
  * @return array[]
  */
@@ -174,7 +175,7 @@ function ws_flow_kind_catalogue()
     $steps = function_exists('ws_step_kinds') ? ws_step_kinds() : array();
     $out = array();
 
-    foreach (ws_flow_kinds() as $kind => $info) {
+    foreach (array_diff_key(ws_flow_kinds(), array_flip(ws_flow_kinds_unfinished())) as $kind => $info) {
         $outputs = array();
 
         foreach ((array) $info['outputs'] as $output) {

@@ -177,6 +177,11 @@ function ws_step_kinds()
         'ai'        => array('label' => lang('Ask Pinegrap AI'), 'type' => 'ai', 'texts' => array('prompt', 'text'), 'lines' => array(),
             'outputs' => array($text('answer', lang('Answer'))),
             'outcomes' => function_exists('ws_step_ai_outcomes') ? ws_step_ai_outcomes() : array('done', 'failed')),
+        // Pinegrap AI writes a post where the site keeps its posts
+        // (flow_post_box.php): it waits for the answer as the box above.
+        'write_post' => array('label' => lang('Write a post'), 'type' => 'write_post', 'texts' => array('prompt'), 'lines' => array(),
+            'outputs' => array($text('title', lang('Title')), $text('link', lang('Link of the post in the panel')), $text('address', lang('Address on the site, empty while it is not live')),
+                $number('live', lang('Live (1 or 0)')), $number('post_id', lang('Post')))),
         // An agent of the registry asked in a channel (flow_agent_box.php):
         // it waits for the agent's answer.
         'agent'     => array('label' => lang('Ask an agent'), 'type' => 'agent', 'texts' => array('prompt'), 'lines' => array(),
@@ -204,7 +209,7 @@ function ws_step_kinds()
 function ws_step_outputs_held()
 {
     return array('change' => array('*'), 'start_flow' => array('*'), 'webhook' => array('body'), 'mcp' => array('result'),
-        'row_add' => array('*'), 'row_set' => array('*'), 'row_get' => array('*'), 'rows_get' => array('*'), 'record_get' => array('*'), 'contact_group' => array('*'), 'ai' => array('*'), 'agent' => array('*'), 'assist' => array('*'), 'for_each' => array('items'), 'for_each_end' => array('list'));
+        'row_add' => array('*'), 'row_set' => array('*'), 'row_get' => array('*'), 'rows_get' => array('*'), 'record_get' => array('*'), 'contact_group' => array('*'), 'ai' => array('*'), 'write_post' => array('*'), 'agent' => array('*'), 'assist' => array('*'), 'for_each' => array('items'), 'for_each_end' => array('list'));
 }
 
 /**
@@ -694,6 +699,9 @@ function ws_step_config_normalize($kind, $config)
         case 'ai':
             return ws_step_ai_normalize($config);
 
+        case 'write_post':
+            return ws_step_post_box_normalize($config);
+
         case 'agent':
             return ws_step_agent_normalize($config);
 
@@ -942,6 +950,10 @@ function ws_step_config_problems($kind, $config, $name, $joined = false)
             $problems = ws_step_ai_problems($config, $name);
             break;
 
+        case 'write_post':
+            $problems = ws_step_post_box_problems($config, $name);
+            break;
+
         case 'agent':
             $problems = ws_step_agent_problems($config, $name);
             break;
@@ -1078,6 +1090,11 @@ function ws_step_check($viewer, $kind, $config, $joined = false)
     // Nor is a Pinegrap AI box: it asks the model itself (flow_ai_box.php).
     if ($kind === 'ai') {
         return ws_step_ai_check($viewer, $config);
+    }
+
+    // Nor is a post box: Pinegrap AI writes its post (flow_post_box.php).
+    if ($kind === 'write_post') {
+        return ws_step_post_box_check($viewer, $config);
     }
 
     // Nor is an agent box: it writes to the agent itself (flow_agent_box.php).
@@ -1333,7 +1350,8 @@ function ws_step_trigger_values_for($owner, $context)
 
 /**
  * Whether the person who started a run may make a change box's change too.
- * A change is made only with the rights of both the flow's owner and the
+ * A change is made, and a post written (flow_post_box.php), only with the
+ * rights of both the flow's owner and the
  * starter, so a colleague who starts someone else's flow has no change made
  * that they may not make themselves. A run an anchor starts has the owner as
  * its starter; the other kinds of box keep the owner's rights alone. A
@@ -1349,6 +1367,10 @@ function ws_step_trigger_values_for($owner, $context)
  */
 function ws_step_starter_refusal($run, $kind, $config, $viewer_for = 'ws_change_viewer_for_id', $check = 'ws_step_change_reach_check')
 {
+    if ($kind === 'write_post') {
+        return ws_step_post_box_starter_refusal($run, $config);
+    }
+
     $starter_id = (int) ($run['started_by'] ?? 0);
 
     if (($kind !== 'change') || (($starter_id > 0) && ($starter_id === (int) ($run['actor_id'] ?? 0)))) {
@@ -1991,7 +2013,7 @@ function ws_step_idempotency_key($run_id, $node_id, $pass)
  */
 function ws_step_result_shown($kind, $outcome, $text, $edit)
 {
-    if ($edit || !in_array((string) $kind, array('change', 'condition', 'start_flow', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'contact_group', 'ai', 'agent', 'assist'), true) || ((string) $text === '')) {
+    if ($edit || !in_array((string) $kind, array('change', 'condition', 'start_flow', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'contact_group', 'ai', 'write_post', 'agent', 'assist'), true) || ((string) $text === '')) {
         return (string) $text;
     }
 
@@ -2004,6 +2026,11 @@ function ws_step_result_shown($kind, $outcome, $text, $edit)
     // reach.
     if ((string) $kind === 'ai') {
         return in_array((string) $outcome, array('', 'failed'), true) ? lang('Pinegrap AI gave no answer.') : lang('Pinegrap AI answered.');
+    }
+
+    // The post may stand where the reader reaches nothing.
+    if ((string) $kind === 'write_post') {
+        return in_array((string) $outcome, array('', 'failed'), true) ? lang('No post was written.') : lang('A post was written.');
     }
 
     // So may what the agent was asked and answered.
@@ -2313,7 +2340,8 @@ function ws_step_run($run, $step, $node, $graph, $owner)
         return;
     }
 
-    $refusal = ws_step_starter_refusal($run, $kind, $config);
+    // The starter is asked about the place the post box found for the owner.
+    $refusal = ws_step_starter_refusal($run, $kind, ($kind === 'write_post') ? $check['action'] : $config);
 
     if ($refusal !== '') {
         if (!ws_flow_retry_wait($step, $node, $refusal)) {
@@ -2346,6 +2374,13 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // only; the box waits for the answer (flow_ai_box.php).
     if ($kind === 'ai') {
         ws_step_ai_wait($step, ws_step_ai_normalize($config), (string) $action['prompt'], (string) $action['text']);
+        return;
+    }
+
+    // So is it for a post, the values kept apart from the instruction.
+    if ($kind === 'write_post') {
+        $parts = ws_step_post_box_parts((string) $check['action']['prompt'], $values);
+        ws_step_ai_wait($step, ws_step_post_box_normalize($config), $parts['prompt'], $parts['text']);
         return;
     }
 
@@ -2779,6 +2814,8 @@ function ws_flow_box_try($viewer, $flow, $data)
             $said = ws_step_contact_group_text($action);
         } elseif ($kind === 'ai') {
             $said = ws_step_ai_text($action);
+        } elseif ($kind === 'write_post') {
+            $said = ws_step_post_box_text($action);
         } elseif ($kind === 'agent') {
             $said = ws_step_agent_text($action);
         } elseif ($kind === 'assist') {
