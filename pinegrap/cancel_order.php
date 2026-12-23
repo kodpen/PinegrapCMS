@@ -150,9 +150,13 @@ if (isset($_POST['admin_context']) && $_POST['admin_context'] === 'view_orders')
                 $liveform_view_orders->add_notice(pg_order_refund_instruction($cancelled_order['payment_method'] ?? ''));
             }
             if ($cancelled_owed['gift_card'] > 0) {
-                $liveform_view_orders->add_notice(lang(array(
-                    'string' => 'Gift cards paid {var:1} of this order. Return the amounts to the cards; the site log names them.',
-                    'vars'   => array(pg_format_money(pg_order_gift_card_owed_base($cancelled_order, $cancelled_owed['gift_card']) / 100, BASE_CURRENCY_SYMBOL)))));
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_parts.php');
+                $cancelled_money = function ($cents) use ($cancelled_order) {
+                    return h(pg_order_money($cancelled_order, $cents));
+                };
+                foreach (pg_order_cancel_parts_lines(pg_order_cancel_parts_of($cancelled_order), $cancelled_money, false) as $cancelled_line) {
+                    $liveform_view_orders->add_notice(lang($cancelled_line));
+                }
             }
             break;
 

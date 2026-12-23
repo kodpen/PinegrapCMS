@@ -14844,12 +14844,22 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
         'vars'   => array($order_number),
     ));
 
+    // What was given back before and what gift cards and store credit paid,
+    // from the function the cancel box reads. The manual sentence is about
+    // payment money: an order that owes card money alone has its own.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_parts.php');
+    $parts = pg_order_cancel_parts_of($order);
+    $parts_rows = pg_order_cancel_parts_mail_html($parts, function ($cents) use ($order) {
+        return pg_order_money($order, $cents);
+    });
+
     $refund_paragraph = '';
     if ($refund_status === 'refunded') {
         $refund_paragraph = '<p style="margin:0 0 12px;">'
             . h(lang('Your payment has been refunded to the original payment method. Bank settlement may take a few business days.'))
             . '</p>';
-    } elseif ($refund_status === 'manual_required' || $refund_status === 'failed' || $refund_status === 'pending') {
+    } elseif (($refund_status === 'manual_required' || $refund_status === 'failed' || $refund_status === 'pending')
+        && (($parts['payment'] > 0) || ($parts['cards'] <= 0))) {
         $refund_paragraph = '<p style="margin:0 0 12px;">'
             . h(lang('Payment refunds are processed manually. Please contact us for refund status.'))
             . '</p>';
@@ -14877,6 +14887,7 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
         . $amount_paragraph
         . $reason_paragraph
         . $refund_paragraph
+        . $parts_rows
         . '<p style="margin:16px 0 0;color:#666;font-size:12px;">' . h($from_name) . '</p>'
         . '</div></body></html>';
 

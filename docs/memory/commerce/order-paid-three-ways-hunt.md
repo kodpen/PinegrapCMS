@@ -19,7 +19,6 @@ module: returns, store_credit_refunds
 - #18430: the receipt, its e-mail and the classic order page print the product's price of today in the Price column.
 - #18431: the classic order page of My Account shows an order of another currency with the base symbol.
 - #18432: the same page says nothing of a cancellation or a refund.
-- #18433: the Cancel Order box, its notice and the e-mail on the gift card part.
 - #18435: reward points when an order is cancelled, restored and cancelled again.
 - #18436: the ERP account after a return given back as store credit.
 

@@ -20,7 +20,7 @@ description: Gift cards on cancel and restore, REFUND ACTION REQUIRED for cards 
 
 ## How much does a cancelled order still owe?
 - `pg_order_cancel_refund_owed($row)`: `payment` = `total - refunded_amount` (min 0), but 0 when cancelled before the payment arrived (`Offline Payment` or a pending-payment method with `paid_at = 0`; no `paid_at` column counts as paid); `gift_card` = what the cards gave less gift card returns, never `gift_card_discount` (`order-gift-card-owed.md`, #10260); `total` both. `pg_order_cancel_refund_owed_sql()` is the SUM form.
-- Read by the view_order.php banner, dialog, provider sentence (only when `payment > 0` or no gift card part) and cancel notice, cancel_order.php, the orders list Refund Pending card and the dashboard lane. Cancel notices name it in base money, `pg_order_gift_card_owed_base()` (View Order since #17078). Fixed #4161 (PR #4221).
+- Read by the view_order.php banner, dialog, provider sentence (only when `payment > 0` or no gift card part) and cancel notice, cancel_order.php, the orders list Refund Pending card and the dashboard lane. Cancel notices: `order-cancel-card-parts.md`. Fixed #4161 (PR #4221).
 
 ## How do order log lines name the order?
 - `pg_order_log_number()` (order number, the id only for a cart without one), `pg_order_log_status()` (panel language), `pg_order_log_money()` (plain symbol), never `prepare_amount()` (HTML entity) or `number_format()` (#4167, PR #4221).
