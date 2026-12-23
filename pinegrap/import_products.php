@@ -406,6 +406,14 @@ if (!$_POST) {
         }
     }
 
+    // The picture column, by position, and what its cells are read against
+    // (pg_products_import_picture_cell()).
+    $picture_position = array_search('image_name', $column_names, true);
+    $picture_base = URL_SCHEME . HOSTNAME_SETTING . PATH;
+    $picture_exists = function ($file_name) {
+        return (bool) db_value("SELECT id FROM files WHERE name = '" . e($file_name) . "' LIMIT 1");
+    };
+
     // The yes/no columns, by position: a row whose cell in one of them is
     // neither is left out whole and named in the result.
     $flag_positions = array_flip(array_intersect($column_names, pg_products_import_flag_columns()));
@@ -471,6 +479,9 @@ if (!$_POST) {
     $rows_text_too_long = array();
     $rows_tax_rate_not_valid = array();
     $rows_not_yes_no = array();
+    // Rows whose picture cell is an address on another site, or names no file.
+    $rows_picture_address = array();
+    $rows_picture_missing = array();
     $rows_no_name = array();
     // Rows of products in the Recycle Bin, never written: Edit Product,
     // Modify Selected and the Catalog Manager leave a binned product alone
@@ -676,6 +687,7 @@ if (!$_POST) {
                     details,
                     seo_analysis_current,
                     contact_group_id,
+                    image_name,
                     address_name" . ($bin_ready ? ', recycled' : '') . (isset($customs_positions['hs_code']) ? ', hs_code' : '') . ($number_positions ? ', ' . implode(', ', array_keys($number_positions)) : '') . "
                 FROM products
                 WHERE name = ?";
@@ -748,6 +760,18 @@ if (!$_POST) {
                         }
 
                         $row[$number_position] = '';
+                    }
+
+                    // A picture the site cannot show leaves the one it can.
+                    if ($picture_position !== false) {
+                        $row_picture = pg_products_import_picture_cell($row[$picture_position], $row_2['image_name'], $picture_base, $picture_exists);
+                        $row[$picture_position] = $row_picture['cell'];
+
+                        if ($row_picture['problem'] === 'address') {
+                            $rows_picture_address[] = $row_label;
+                        } elseif ($row_picture['problem'] === 'missing') {
+                            $rows_picture_missing[] = $row_label;
+                        }
                     }
 
                     $enabled = '';
@@ -1118,6 +1142,17 @@ if (!$_POST) {
                     $number_position = $number_positions[$number_column];
                     $rows_numbers_emptied[] = array($row_number, pg_sheet_shortened_number_problem(trim((string) $columns[$number_position]), $row[$number_position]));
                     $row[$number_position] = '';
+                }
+
+                if ($picture_position !== false) {
+                    $row_picture = pg_products_import_picture_cell($row[$picture_position], '', $picture_base, $picture_exists);
+                    $row[$picture_position] = $row_picture['cell'];
+
+                    if ($row_picture['problem'] === 'address') {
+                        $rows_picture_address[] = $row_label;
+                    } elseif ($row_picture['problem'] === 'missing') {
+                        $rows_picture_missing[] = $row_label;
+                    }
                 }
 
                 // Create new product
@@ -1538,6 +1573,18 @@ if (!$_POST) {
     if ($rows_not_yes_no) {
         $rows_listed = implode(', ', array_slice($rows_not_yes_no, 0, 50)) . ((count($rows_not_yes_no) > 50) ? ', ...' : '');
         $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because a cell that takes yes or no (1 or 0) in them is neither: {var:1}.', 'vars' => array($rows_listed))));
+    }
+
+    // Pictures named by an address on another site, never written.
+    if ($rows_picture_address) {
+        $rows_listed = implode(', ', array_slice($rows_picture_address, 0, 50)) . ((count($rows_picture_address) > 50) ? ', ...' : '');
+        $liveform_view_products->add_warning(lang(array('string' => 'These rows name a picture by an address on another site, which a product cannot show, so the picture was not written: {var:1}. Upload the pictures to Files and write their file names in the image_name column.', 'vars' => array($rows_listed))));
+    }
+
+    // Pictures no file of the site has the name of.
+    if ($rows_picture_missing) {
+        $rows_listed = implode(', ', array_slice($rows_picture_missing, 0, 50)) . ((count($rows_picture_missing) > 50) ? ', ...' : '');
+        $liveform_view_products->add_warning(lang(array('string' => 'These rows name a picture that is not in Files: {var:1}. A product that has a picture keeps it; for the others the name was stored, and the picture shows once a file with that name is uploaded.', 'vars' => array($rows_listed))));
     }
 
     // Cells the workbook cut to the 32,767 characters an Excel cell holds,

@@ -46,3 +46,26 @@ function test_products_import_weekly_yes_no_words()
 	pg_assert_contains('$row_flags = pg_products_import_flag_row($row, $flag_positions);', $source, 'the import reads them');
 	pg_assert_contains('$rows_not_yes_no[] = $row_label;', $source, 'and names the rows left out');
 }
+
+// A picture the site cannot show never takes the place of one it can.
+function test_products_import_weekly_pictures()
+{
+	$exists = function ($name) {
+		return in_array($name, array('own.jpg', 'new cup.jpg'), true);
+	};
+	$read = function ($cell, $stored) use ($exists) {
+		return pg_products_import_picture_cell($cell, $stored, 'https://shop.example/', $exists);
+	};
+
+	pg_assert_same(array('cell' => 'new cup.jpg', 'problem' => ''), $read('new cup.jpg', 'own.jpg'), 'a file on the site is taken');
+	pg_assert_same(array('cell' => 'new cup.jpg', 'problem' => ''), $read('https://shop.example/new%20cup.jpg', 'own.jpg'), 'so is its own address');
+	pg_assert_same(array('cell' => '', 'problem' => 'address'), $read('https://cdn.supplier.example/a.jpg', 'own.jpg'), 'an address elsewhere is not written');
+	pg_assert_same(array('cell' => '', 'problem' => 'address'), $read('//cdn.supplier.example/a.jpg', ''), 'nor on a product without a picture');
+	pg_assert_same(array('cell' => '', 'problem' => 'missing'), $read('gone.jpg', 'own.jpg'), 'a missing file leaves the picture');
+	pg_assert_same(array('cell' => 'later.jpg', 'problem' => 'missing'), $read('later.jpg', ''), 'a product without one keeps the name for a later upload');
+	pg_assert_same(array('cell' => 'later.jpg', 'problem' => 'missing'), $read('later.jpg', 'gone.jpg'), 'as does one whose own file is gone');
+	pg_assert_same(array('cell' => '', 'problem' => ''), $read('', 'own.jpg'), 'an empty cell says nothing');
+
+	$source = import_products_weekly_test_source();
+	pg_assert_same(2, substr_count($source, 'pg_products_import_picture_cell($row[$picture_position],'), 'read on the update and on a new product');
+}

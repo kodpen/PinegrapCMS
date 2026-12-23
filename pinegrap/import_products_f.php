@@ -182,6 +182,42 @@ function pg_products_import_flag_row($row, $positions)
     return $row;
 }
 
+// What a row's image_name cell writes: 'cell' ('' leaves the stored picture)
+// and 'problem' ('' or why it is named in the result). A product's picture is
+// the name of a file of the site, so
+// - this site's own address of a file is read as that file's name;
+// - an address on another site is never written ('address'): every page would
+//   ask this site for it and show a broken picture;
+// - a name no file has ('missing') leaves a picture that works, and is stored
+//   on a product without one, whose file may be uploaded after the import.
+// $stored is the product's picture, $base the site's address, $exists
+// answers whether a file of a name is on the site.
+function pg_products_import_picture_cell($cell, $stored, $base, $exists)
+{
+    $cell = trim((string) $cell);
+
+    if (($cell !== '') && ($base !== '') && (strpos($cell, $base) === 0)) {
+        $cell = rawurldecode(substr($cell, strlen($base)));
+    }
+
+    if ($cell === '') {
+        return array('cell' => '', 'problem' => '');
+    }
+
+    if (preg_match('~^([a-z][a-z0-9+.-]*:)?//~i', $cell)) {
+        return array('cell' => '', 'problem' => 'address');
+    }
+
+    if (call_user_func($exists, $cell)) {
+        return array('cell' => $cell, 'problem' => '');
+    }
+
+    $stored = trim((string) $stored);
+    $keeps = ($stored !== '') && call_user_func($exists, $stored);
+
+    return array('cell' => $keeps ? '' : $cell, 'problem' => 'missing');
+}
+
 // The columns of a row whose cell is only what a spreadsheet left of the
 // product's stored number (pg_sheet_damaged_number()): a GTIN of 0012345678905
 // comes back as 12345678905 or 1,23457E+10. $positions are the number columns
