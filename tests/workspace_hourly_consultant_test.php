@@ -133,6 +133,22 @@ function test_hourly_consultant_time_whose_line_was_taken_off_is_found()
 	pg_assert_same(array(), ws_task_time_lineless($minutes, array('ab12cd34')), 'a purchase order line');
 }
 
+// A draft of hours gets one more line by hand and is then read and written
+// again over the API, which hands out no marks: every hour is still billed on
+// it, so none may be offered for a second invoice.
+function test_hourly_consultant_a_draft_written_again_over_the_api_frees_nothing()
+{
+	$minutes = array(5 => 60, 6 => 90);
+	$stored = array('task5', 'task6', '');
+
+	pg_assert_same(array(), ws_task_time_lineless($minutes, $stored), 'the line added by hand');
+
+	$sent_back = array_map('erp_api_invoice_line_order_key', $stored);
+
+	pg_assert_same(array('', '', ''), $sent_back);
+	pg_assert_same(array(), ws_task_time_lineless($minutes, $sent_back), 'the lines sent back without marks');
+}
+
 // The card offers to release that time alone, on an issued invoice too.
 function test_hourly_consultant_card_offers_time_without_a_line()
 {
