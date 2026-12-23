@@ -28,7 +28,7 @@ description: Flows For each loop (D9, #3312, #3323, #3422): For each / End boxes
 - `ws_flow_loop_end_outputs()`: count, done, failed, and `list`, the JSON array of the gathered value per item (null where none), whole values up to `WS_FLOW_LOOP_LIST_BYTES` (16 KB); the sentence says when it kept fewer.
 
 ## Side effects inside a loop?
-- Allowed; task, task_open, approval and email boxes inside loops begin at most `WS_FLOW_LOOP_EFFECTS_MAX` (20) a run (rows with pass > 0 and an effect written), the next fails with the reason (`ws_flow_loop_effects_check()`). The webhook `Idempotency-Key` and the start-a-flow key carry the pass.
+- Allowed; task, task_open, approval, email, write_post boxes in loops begin at most `WS_FLOW_LOOP_EFFECTS_MAX` (20) a run (rows with pass > 0 and an effect written), the next fails with the reason (`ws_flow_loop_effects_check()`). The webhook `Idempotency-Key` and the start-a-flow key carry the pass.
 
 ## API and retry?
 - A run's box carries `pass` (`ws_api_flow_run_step_present()`); `items` of the For each box and `list` of the End box are held from readers who may not change the flow (`ws_step_outputs_held()`).

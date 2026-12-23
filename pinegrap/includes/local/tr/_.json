@@ -3641,6 +3641,7 @@
     "“{var:1}” could not become a flow and keeps running as a profile: {var:2}": "“{var:1}” akışa dönüştürülemedi ve profil olarak çalışmaya devam ediyor: {var:2}",
     "“{var:1}” from the box “{var:2}”": "“{var:2}” kutusundan “{var:1}”",
     "“{var:1}” has no event yet.": "“{var:1}” içinde henüz etkinlik yok.",
+    "“{var:1}” has no field for the text of a post.": "“{var:1}” içinde yazının metni için bir alan yok.",
     "“{var:1}” has no product yet.": "“{var:1}” içinde henüz ürün yok.",
     "“{var:1}” has no submission yet.": "“{var:1}” henüz hiç gönderim almadı.",
     "“{var:1}” holds a script in the item “{var:2}”.": "“{var:1}”, “{var:2}” öğesinde bir betik içeriyor.",
