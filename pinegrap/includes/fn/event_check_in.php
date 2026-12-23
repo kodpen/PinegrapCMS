@@ -256,6 +256,73 @@ function pg_check_in_undo_cancels_survey($date, $entries)
 }
 
 /**
+ * The satisfaction survey after a check-in was undone: the one waiting for
+ * the ticket is not sent, as its guest was not there. One survey waits per
+ * person, on the first ticket of the order that came in, so when another
+ * ticket of the order is in for the same event, the survey is queued for
+ * that one instead.
+ *
+ * @param array         $ticket  id, order_id, calendar_event_id
+ * @param callable|null $waiting function (int $id): bool, a survey waits
+ * @param callable|null $other   function (array $ticket): int, another
+ *                               ticket of the order that is in, 0 for none
+ * @param callable|null $write   function (string $what, int $id), $what
+ *                               cancel or queue
+ */
+function pg_check_in_survey_after_undo(array $ticket, $waiting = null, $other = null, $write = null)
+{
+    if ($waiting === null) {
+        if (!function_exists('pg_feedback_cancel_record') || !pg_feedback_sends_ready()) {
+            return;
+        }
+
+        $waiting = function ($id) {
+            return (bool) db_value("SELECT id FROM feedback_responses
+                WHERE (record_type = 'ticket') AND (record_id = '" . (int) $id . "') AND (status = " . PG_FEEDBACK_QUEUED . ") LIMIT 1");
+        };
+        $other = 'pg_check_in_other_ticket_in';
+        $write = function ($what, $id) {
+            if ($what === 'cancel') {
+                pg_feedback_cancel_record('ticket', $id);
+            } else {
+                pg_feedback_heard('ticket.checked_in', array('id' => $id));
+            }
+        };
+    }
+
+    $id = (int) $ticket['id'];
+
+    if (!call_user_func($waiting, $id)) {
+        return;
+    }
+
+    call_user_func($write, 'cancel', $id);
+
+    $other_id = (int) call_user_func($other, $ticket);
+
+    if ($other_id > 0) {
+        call_user_func($write, 'queue', $other_id);
+    }
+}
+
+/**
+ * Another ticket of the same order and event that is checked in, a series
+ * ticket on any date.
+ *
+ * @param array $ticket id, order_id, calendar_event_id
+ * @return int 0 when there is none
+ */
+function pg_check_in_other_ticket_in(array $ticket)
+{
+    return (int) db_value("SELECT t.id FROM event_tickets AS t
+        WHERE (t.order_id = '" . (int) $ticket['order_id'] . "') AND (t.calendar_event_id = '" . (int) $ticket['calendar_event_id'] . "')
+            AND (t.id <> '" . (int) $ticket['id'] . "')
+            AND ((t.state = 'used')" . (pg_event_ticket_checkins_ready()
+                ? " OR ((t.state = 'valid') AND EXISTS (SELECT 1 FROM event_ticket_checkins AS c WHERE c.ticket_id = t.id))" : '') . ")
+        ORDER BY t.id LIMIT 1");
+}
+
+/**
  * The date a check-in or an undo writes for a ticket: the pick's date for a
  * series ticket, null for any other (its own row is written). Pure.
  *

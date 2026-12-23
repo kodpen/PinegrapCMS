@@ -503,3 +503,27 @@ function test_check_in_search_by_full_name_phone_and_order_number()
 
 	pg_assert_contains('LIMIT ' . (PG_CHECK_IN_SEARCH_LIMIT + 1), $name['sql'], 'one row more than is shown tells that there are more');
 }
+
+// One survey waits per person, on the first ticket of the order checked in.
+// Undoing that ticket cancelled it though the buyer had come in with the
+// order's other tickets: it goes on with one of them.
+function test_check_in_undo_hands_the_survey_to_another_ticket_that_came()
+{
+	$done = array();
+	$run = function ($waiting, $other) use (&$done) {
+		$done = array();
+		pg_check_in_survey_after_undo(array('id' => 41, 'order_id' => 9, 'calendar_event_id' => 12),
+			function ($id) use ($waiting) { return $waiting; },
+			function ($ticket) use ($other) { return $other; },
+			function ($what, $id) use (&$done) { $done[] = $what . ' ' . $id; });
+
+		return $done;
+	};
+
+	pg_assert_same(array('cancel 41', 'queue 42'), $run(true, 42), 'another ticket of the order is in: its survey waits instead');
+	pg_assert_same(array('cancel 41'), $run(true, 0), 'nobody of the order came: none is sent');
+	pg_assert_same(array(), $run(false, 42), 'no survey waited for this ticket: nothing is queued');
+
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/event_check_in.php');
+	pg_assert_contains('pg_check_in_survey_after_undo($ticket);', $screen, 'the undo runs it');
+}
