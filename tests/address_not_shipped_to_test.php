@@ -20,7 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 // Brings a line back in a PHP process of its own, on a fake db and shipping
 // layer. $goes: the product may go to the address; $method: the answer of
 // check_shipping_method(). Null when PHP cannot be started again.
-function address_not_shipped_test_restore($complete, $goes, $method)
+function address_not_shipped_test_restore($complete, $goes, $method, $call = 'pg_cart_restored_shipping_check(8, 41, \'A & B\')')
 {
 	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
 		return null;
@@ -37,7 +37,7 @@ function address_not_shipped_test_restore($complete, $goes, $method)
 
 	file_put_contents($dir . '/shipping.php', <<<'PHP'
 <?php
-function check_shipping_method($properties) { $GLOBALS['asked'] = $properties; return array('status' => $GLOBALS['argv'][5]); }
+function check_shipping_method($properties) { $GLOBALS['asked'] = $properties; return array('status' => $GLOBALS['argv'][5], 'zone' => array('id' => 4)); }
 function update_shipping_cost_for_ship_to($id) { $GLOBALS['priced'] = $id; }
 PHP
 	);
@@ -52,7 +52,11 @@ function db($sql) { $GLOBALS['wrote'][] = $sql; }
 function db_item($sql) { return array('id' => 8, 'address_1' => 'A 1', 'state' => '', 'zip_code' => '34000', 'country' => 'TR', 'arrival_date' => '0000-00-00', 'shipping_method_id' => 5, 'complete' => $GLOBALS['argv'][3]); }
 function validate_product_for_destination($id, $country, $state) { return $GLOBALS['argv'][4] === '1'; }
 require $argv[2];
-$text = pg_cart_restored_shipping_check(8, 41, 'A & B');
+function db_items($sql) { return array(db_item($sql)); }
+function db_values($sql) { return array('41', '70'); }
+function pg_ship_to_active_sql() { return ''; }
+function pg_order_item_active_sql() { return ''; }
+$text = eval('return ' . $argv[6] . ';');
 echo json_encode(array('text' => $text, 'asked' => $asked, 'priced' => $priced, 'wrote' => $wrote));
 PHP
 	);
@@ -60,7 +64,7 @@ PHP
 	$output = array();
 	exec(implode(' ', array_map('escapeshellarg', array(
 		PHP_BINARY, $dir . '/run.php', $dir, PG_FUNCTIONS_DIR . '/includes/fn/cart_restored_shipping.php',
-		$complete ? '1' : '0', $goes ? '1' : '0', $method))) . ' 2>&1', $output);
+		$complete ? '1' : '0', $goes ? '1' : '0', $method, $call))) . ' 2>&1', $output);
 	unlink($dir . '/run.php');
 	unlink($dir . '/shipping.php');
 	rmdir($dir);
@@ -107,7 +111,7 @@ function test_address_not_shipped_restored_line_that_ships_is_priced()
 	}
 
 	pg_assert_same('', $result['text']);
-	pg_assert_same(array(), $result['wrote'], 'the recipient stays complete');
+	pg_assert_false(strpos(implode('', $result['wrote']), 'complete') !== false, 'the recipient stays complete');
 	pg_assert_same(8, $result['priced']);
 
 	$result = address_not_shipped_test_restore(false, false, 'error');
@@ -154,4 +158,28 @@ function test_address_not_shipped_date_is_not_blamed()
 
 	pg_assert_contains('if ($address_served && ($valid_shipping_methods_exist == false)) {', $source);
 	pg_assert_same(3, substr_count($source, '$address_served = false;'), 'a product that cannot go there, a product no method carries, no method at all');
+}
+
+// A line added to a finished recipient, or its method switched off since, was
+// not looked at when the designer cart went on to the checkout, as the
+// classic cart does.
+function test_address_not_shipped_checkout_checks_every_finished_recipient()
+{
+	$result = address_not_shipped_test_restore(true, true, 'success', 'pg_cart_checkout_shipping_check(3)');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(8, $result['priced'], 'shipping that holds is priced again');
+	pg_assert_same(1, count($result['wrote']), 'the zone only');
+	pg_assert_contains('SET zone_id = \'4\'', (string) ($result['wrote'][0] ?? ''), 'by the zone the method serves now');
+
+	$result = address_not_shipped_test_restore(true, true, 'error', 'pg_cart_checkout_shipping_check(3)');
+	pg_assert_contains('SET complete = 0', (string) ($result['wrote'][0] ?? ''), 'the method no longer serves it');
+
+	$result = address_not_shipped_test_restore(true, false, 'success', 'pg_cart_checkout_shipping_check(3)');
+	pg_assert_contains('SET complete = 0', (string) ($result['wrote'][0] ?? ''), 'a product that cannot go there');
+
+	pg_assert_contains('pg_cart_checkout_shipping_check($oid);', (string) file_get_contents(PG_FUNCTIONS_DIR . '/cart_action.php'));
 }

@@ -751,6 +751,12 @@ if ($checkout && $oid > 0 && !$lf->check_form_errors()) {
     check_quantity($lf);
     check_inventory($lf);
     check_reservations($lf);
+
+    // The shipping chosen before may not carry what the cart holds now.
+    if (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING == true) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_restored_shipping.php');
+        pg_cart_checkout_shipping_check($oid);
+    }
 }
 
 // ── Resolve redirect target ─────────────────────────────────────────────

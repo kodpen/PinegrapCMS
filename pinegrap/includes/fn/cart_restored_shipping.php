@@ -2,9 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * A line that comes back to a recipient whose address and shipping method are
- * already chosen: whether that method still carries everything the recipient
- * holds, and what the shopper is told when it does not. Used by
+ * A recipient whose address and shipping method are already chosen: whether
+ * they still hold for its lines when one comes back to it or the shopper goes
+ * on to the checkout, and what the shopper is told when they do not. Used by
  * cart_action.php. Loaded by its callers.
  *
  * @author      Erdal Güral (Kodpen)
@@ -35,10 +35,57 @@ function pg_cart_restored_shipping_text($deliverable, $product)
 }
 
 /**
- * Checks a complete recipient again after a line came back to it. Shipping
- * that still holds is charged for the lines there are now; otherwise the
- * recipient is marked incomplete, which stops the order until the shopper has
- * been through its shipping again (submit_order.php).
+ * Checks the address and method of a complete recipient against its lines.
+ * Shipping that still holds is charged for the lines there are now, by the
+ * zone the method serves now; otherwise the recipient is marked incomplete,
+ * which stops the order until the shopper has been through its shipping again
+ * (submit_order.php).
+ *
+ * @param array $ship_to     the recipient's id, address_1, state, zip_code,
+ *                           country, arrival_date and shipping_method_id
+ * @param array $product_ids the products that must be allowed at the address
+ * @return string '' when the shipping holds, 'destination' or 'method'
+ */
+function pg_cart_shipping_problem($ship_to, $product_ids)
+{
+    require_once(PG_FUNCTIONS_DIR . '/shipping.php');
+
+    $problem = '';
+
+    foreach ($product_ids as $product_id) {
+        if (!validate_product_for_destination($product_id, $ship_to['country'], $ship_to['state'])) {
+            $problem = 'destination';
+            break;
+        }
+    }
+
+    if ($problem === '') {
+        $check = check_shipping_method(array(
+            'shipping_method_id' => $ship_to['shipping_method_id'],
+            'ship_to_id' => $ship_to['id'],
+            'address_1' => $ship_to['address_1'],
+            'state' => $ship_to['state'],
+            'zip_code' => $ship_to['zip_code'],
+            'country' => $ship_to['country'],
+            'arrival_date' => $ship_to['arrival_date']));
+
+        if ($check['status'] === 'success') {
+            db("UPDATE ship_tos SET zone_id = '" . (int) ($check['zone']['id'] ?? 0) . "' WHERE id = '" . (int) $ship_to['id'] . "'");
+            update_shipping_cost_for_ship_to($ship_to['id']);
+
+            return '';
+        }
+
+        $problem = 'method';
+    }
+
+    db("UPDATE ship_tos SET complete = 0 WHERE id = '" . (int) $ship_to['id'] . "'");
+
+    return $problem;
+}
+
+/**
+ * Checks a complete recipient again after a line came back to it.
  *
  * @param int    $ship_to_id
  * @param int    $product_id   the product that came back
@@ -56,28 +103,30 @@ function pg_cart_restored_shipping_check($ship_to_id, $product_id, $product_name
         return '';
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/shipping.php');
+    $problem = pg_cart_shipping_problem($ship_to, array($product_id));
 
-    $deliverable = validate_product_for_destination($product_id, $ship_to['country'], $ship_to['state']);
+    return ($problem === '') ? '' : pg_cart_restored_shipping_text($problem !== 'destination', $product_name);
+}
 
-    if ($deliverable) {
-        $check = check_shipping_method(array(
-            'shipping_method_id' => $ship_to['shipping_method_id'],
-            'ship_to_id' => $ship_to['id'],
-            'address_1' => $ship_to['address_1'],
-            'state' => $ship_to['state'],
-            'zip_code' => $ship_to['zip_code'],
-            'country' => $ship_to['country'],
-            'arrival_date' => $ship_to['arrival_date']));
+/**
+ * Checks every complete recipient of the cart again on the way to the
+ * checkout, as the classic cart's Checkout button does (shopping_cart.php): a
+ * line added since, or a method switched off since, may leave the chosen
+ * shipping unusable. A recipient that fails is asked for its shipping again.
+ *
+ * @param int $order_id
+ */
+function pg_cart_checkout_shipping_check($order_id)
+{
+    $ship_tos = db_items(
+        "SELECT id, address_1, state, zip_code, country, arrival_date, shipping_method_id
+        FROM ship_tos
+        WHERE (order_id = '" . (int) $order_id . "') AND (complete = 1)" . pg_ship_to_active_sql());
 
-        if ($check['status'] === 'success') {
-            update_shipping_cost_for_ship_to($ship_to['id']);
-
-            return '';
-        }
+    foreach ((array) $ship_tos as $ship_to) {
+        pg_cart_shipping_problem($ship_to, (array) db_values(
+            "SELECT DISTINCT order_items.product_id
+            FROM order_items
+            WHERE order_items.ship_to_id = '" . (int) $ship_to['id'] . "'" . pg_order_item_active_sql('order_items')));
     }
-
-    db("UPDATE ship_tos SET complete = 0 WHERE id = '" . (int) $ship_to['id'] . "'");
-
-    return pg_cart_restored_shipping_text($deliverable, $product_name);
 }
