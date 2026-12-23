@@ -18,6 +18,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_preference_lists.php');
 
 // if user has not yet completed form
 if (!$_POST) {
@@ -171,10 +172,6 @@ if (!$_POST) {
     // says about the link mailed to it.
     $address_proof_notice = '';
     
-    // Set when the signed-in path creates the visitor's contact below: the
-    // screen was drawn without one, so it showed no closed list.
-    $contact_created = false;
-
     // The signed-in account, by the session's id: the session's username is a
     // copy taken at sign-in that goes stale when the account is renamed in
     // another browser, and a later account can take the old name.
@@ -223,6 +220,11 @@ if (!$_POST) {
         $contact_id = $row['user_contact'];
         $current_email_address = $row['user_email'];
 
+        // The boxes as the page showed them, before a contact is created.
+        $address_proven = pg_email_account_proven($user_id);
+        $lists_shown = pg_email_lists_shown((int) $contact_id, $current_email_address, $address_proven);
+        $opt_in_shown = pg_email_opt_in_shown((int) $contact_id, $current_email_address, $address_proven);
+
         // look for contact
         $query = "SELECT id FROM contacts WHERE id = ?";
         $result = db_q($query, array((string) $contact_id)) or output_error('Query failed.');
@@ -241,7 +243,6 @@ if (!$_POST) {
 
             // get contact id so we can connect user to contact
             $contact_id = mysqli_insert_id(db::$con);
-            $contact_created = true;
             pg_audit_site_record('create', 'contacts', (int) $contact_id);
 
             // A visitor who set their e-mail preferences without having a
@@ -307,6 +308,10 @@ if (!$_POST) {
             $liveform->remove_form();
             pg_email_link_left_page($current_email_address, $posted_id, $posted_sig);
         }
+
+        // The signed link proves the address.
+        $lists_shown = pg_email_lists_shown((int) $contact_id, $current_email_address, true);
+        $opt_in_shown = pg_email_opt_in_shown((int) $contact_id, $current_email_address, true);
         
         // A new address takes effect only when its holder presses the
         // button behind a link mailed to it (confirm_email_address.php):
@@ -351,32 +356,9 @@ if (!$_POST) {
     
     // loop through contact groups in order to determine which contact groups appeared on form
     foreach ($contact_groups as $key => $contact_group) {
-        // assume that we should not include contact group, until we find out otherwise
-        $include_contact_group = false;
-        
-        // if contact group's e-mail subscription type is open, then we should include contact group
-        if ($contact_group['email_subscription_type'] == 'open') {
-            $include_contact_group = true;
-            
-        // else contact group's e-mail subscription type is closed
-        } else {
-            // check if contact is in this contact group
-            $query =
-                "SELECT contact_id
-                FROM contacts_contact_groups_xref
-                WHERE
-                    (contact_id = ?)
-                    AND (contact_group_id = ?)";
-            $result = db_q($query, array((string) $contact_id, (string) $contact_group['id'])) or output_error('Query failed.');
-            
-            // if contact is in this contact group, then we should include contact group
-            if (mysqli_num_rows($result) > 0) {
-                $include_contact_group = true;
-            }
-        }
-        
-        // if contact group should not be included, remove contact group from array
-        if ($include_contact_group == false) {
+        // An open list is always on the form, a closed one only for a person
+        // who is in it.
+        if (($contact_group['email_subscription_type'] != 'open') && !isset($lists_shown[(int) $contact_group['id']])) {
             unset($contact_groups[$key]);
         }
     }
@@ -419,6 +401,11 @@ if (!$_POST) {
     $opt_in_saved = $opt_in_posted ? (($liveform->get_field_value('opt_in') === '1') ? '1' : '0') : null;
     $stored_opt_in = (int) db_value("SELECT opt_in FROM contacts WHERE id = '" . (int) $contact_id . "'");
 
+    // The box also stood ticked for another contact of the address.
+    if ($opt_in_shown) {
+        $stored_opt_in = 1;
+    }
+
     // loop through all contacts in order to update them
     foreach ($contacts as $contact) {
         // update contact
@@ -442,6 +429,17 @@ if (!$_POST) {
             if (!pg_sw_posted_control($pg_controls, 'contact_group_' . $contact_group['id'])) {
                 continue;
             }
+
+            // Another contact of the address may be on a list the page did not
+            // show as joined: it takes only an answer that was changed.
+            if (!pg_email_list_answer_for(
+                (int) $contact['id'] === (int) $contact_id,
+                !empty($lists_shown[(int) $contact_group['id']]),
+                (bool) $liveform->get_field_value('contact_group_' . $contact_group['id']))
+            ) {
+                continue;
+            }
+
             // if user opted-in to this group
             if ($liveform->get_field_value('contact_group_' . $contact_group['id'])) {
                 // add contact to contact group unless already in it, announcing
@@ -515,9 +513,7 @@ if (!$_POST) {
     // The answers of this post for the consent log, under the same guards as
     // the writes above: the opt-in and the lists the screen drew. When the
     // opt-in is unticked the lists are left out: the legacy screen hides their
-    // boxes then, and a hidden ticked box still posts '1'. A contact created
-    // by this post was in no closed list when the screen was drawn, so only
-    // the open lists were on it.
+    // boxes then, and a hidden ticked box still posts '1'.
     $consent_answers = array();
 
     // A box that stood ticked for an address that stays opted out is no yes.
@@ -527,10 +523,6 @@ if (!$_POST) {
 
     if (!isset($consent_answers['email:marketing']) || $consent_answers['email:marketing']) {
         foreach ($contact_groups as $contact_group) {
-            if ($contact_created && ($contact_group['email_subscription_type'] != 'open')) {
-                continue;
-            }
-
             if (pg_sw_posted_control($pg_controls, 'contact_group_' . $contact_group['id'])) {
                 $consent_answers['email:group:' . $contact_group['id']] = ($liveform->get_field_value('contact_group_' . $contact_group['id']) === '1');
             }
