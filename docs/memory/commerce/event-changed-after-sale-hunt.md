@@ -20,8 +20,8 @@ module: calendar_event_changed
 - An event that does not repeat, or shares its places, still has Remaining Spots typed by staff on the same screen.
 
 ## What do staff read?
-- The Delete question, the save that moves an event and Remove of one date say how many places are reserved on dates to come and that holders are not told by themselves (`pg_calendar_event_places_reserved()`: placed orders, not cancelled, not returned).
-- Nobody is mailed automatically.
+- The Delete question, the save that moves an event and Remove of one date say how many places are reserved on dates to come and whether holders will be told (`pg_calendar_event_places_reserved()`: placed orders, not cancelled, not returned).
+- Holders are mailed only when staff turn on "Notify the people who reserved" (`event-changed-notice.md`).
 
 ## What was read clean?
 - The cart drops a deleted event and a removed date (`event-reservations-hunt.md`); search leaves unpublished and deleted events out; pages print no Event structured data; the API's tickets and reservations of an event follow the event's own answer (deleted: 404).
