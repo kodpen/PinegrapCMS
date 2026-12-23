@@ -106,3 +106,20 @@ function test_audit_product_list_quick_edit_records_the_cell()
 	pg_assert_true(($read !== false) && ($record !== false), 'read and record');
 	pg_assert_true(($read < $update) && ($update < $refused) && ($refused < $record), 'read before the update, record once it is written');
 }
+
+// A product import changed a whole catalogue's prices and left no line in
+// the trail: each updated row and each new product writes its own.
+function test_audit_product_import_records_every_row()
+{
+	$source = str_replace("\r\n", "\n", audit_panel_writers_test_source('import_products.php'));
+	$read = strpos($source, "\$audit_before = pg_audit_fetch('products', \$product_id)");
+	$update = strpos($source, "UPDATE products \n                        SET\n                            \$update_values");
+	$record = strpos($source, "pg_audit_record('update', 'products', \$product_id, \$audit_before)");
+	$insert = strpos($source, 'INSERT INTO products (');
+	$address = strpos($source, 'UPDATE products SET address_name = ? WHERE id = ?', (int) $insert);
+	$created = strpos($source, "pg_audit_record('create', 'products', \$product_id)");
+
+	pg_assert_true(($read !== false) && ($update !== false) && ($record !== false), 'read, update and record');
+	pg_assert_true(($read < $update) && ($update < $record) && ($record < $insert), 'an updated row is read before its update and recorded after it');
+	pg_assert_true(($insert !== false) && ($address !== false) && ($created !== false) && ($insert < $address) && ($address < $created), 'a new product is recorded once it has its address');
+}
