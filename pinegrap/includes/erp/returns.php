@@ -68,8 +68,8 @@ function erp_invoice_returned_total($invoice_id)
  * cover is not among them.
  *
  * The returns are summed once for the whole query rather than with
- * erp_invoice_returned_total() for each invoice: parent_invoice_id has no
- * index of its own.
+ * erp_invoice_returned_total() for each invoice; idx_parent_invoice holds
+ * every column the sum needs.
  *
  * @return string
  */
