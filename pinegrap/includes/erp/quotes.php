@@ -192,7 +192,7 @@ function erp_quote_lines($quote)
  * the totals printed under the lines.
  *
  * @param array $line  A row of erp_quote_lines()
- * @return array  discount, tax_rate (float), tax and total, in minor units
+ * @return array  discount, tax_rate and tax2_rate (float), tax (both taxes) and total, in minor units
  */
 function erp_quote_line_amounts($line)
 {
@@ -202,9 +202,24 @@ function erp_quote_line_amounts($line)
     return array(
         'discount' => $discount,
         'tax_rate' => (float) ($line['tax_rate'] ?? 0),
+        'tax2_rate' => (float) ($line['tax2_rate'] ?? 0),
         'tax' => $tax,
         'total' => (int) ($line['line_total'] ?? 0) - $discount + $tax,
     );
+}
+
+/**
+ * A quote's VAT and its second tax apart: tax_total holds both, and the
+ * invoice and the PDF print them on a line each. Pure.
+ *
+ * @param array $quote  An erp_quotes row
+ * @return array  tax and tax2, in minor units
+ */
+function erp_quote_tax_split($quote)
+{
+    $tax2 = (int) ($quote['tax2_total'] ?? 0);
+
+    return array('tax' => (int) ($quote['tax_total'] ?? 0) - $tax2, 'tax2' => $tax2);
 }
 
 /**
