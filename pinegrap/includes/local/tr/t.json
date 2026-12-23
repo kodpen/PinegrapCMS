@@ -3459,6 +3459,8 @@
     "The cart quote has a new link; the old one no longer works. Copy it now: it is not shown again.": "Sepet teklifinin yeni bir bağlantısı var; eskisi artık çalışmıyor. Şimdi kopyalayın: bir daha gösterilmez.",
     "The cart quote was cancelled. Its link opens nothing any more.": "Sepet teklifi iptal edildi. Bağlantısı artık hiçbir şey açmıyor.",
     "The cart quote was saved. Copy its link now: it is not shown again.": "Sepet teklifi kaydedildi. Bağlantısını şimdi kopyalayın: bir daha gösterilmez.",
+    "The cart this link opened has already been ordered.": "Bu bağlantının açtığı sepetin siparişi zaten verildi.",
+    "The cart this link opened is no longer kept.": "Bu bağlantının açtığı sepet artık saklanmıyor.",
     "The cart was emptied.": "Sepet boşaltıldı.",
     "The cart, billing, payment and totals are rendered on the server. Customize the labels from <strong>Express Order Settings</strong> in the right-hand panel. The payment methods come from site Settings → E-Commerce → Payment.": "Sepet, fatura, ödeme ve toplamları sunucu çizer. Sağ paneldeki <strong>Hızlı Sipariş Ayarları</strong>'ndan etiketleri özelleştirin. Ödeme yöntemleri site Ayarlar → E-Ticaret → Ödeme bölümünden gelir.",
     "The case chooses the record": "Kaydı durum seçer",
