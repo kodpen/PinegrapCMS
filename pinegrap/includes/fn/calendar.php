@@ -814,7 +814,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                     $output_calendar_pick_list = '<select name="calendar_id" class="form-control my-1" aria-label="' . h(lang('Calendar')) . '" onchange="submit_form(\'form\')">' . $output_calendar_options . '</select>';
                 } else {
                     // else this is for a front-end view
-                    $output_calendar_pick_list = '<select name="calendar_id" class="software_select">' . $output_calendar_options . '</select>';
+                    $output_calendar_pick_list = '<select name="calendar_id" class="software_select" aria-label="' . h(lang('Calendar')) . '">' . $output_calendar_options . '</select>';
                 }
 
             }
@@ -905,7 +905,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
 
                                     <td class="mobile_left mobile_width" style="padding-right: 1em; padding-bottom: .5em;">
 
-                                        <select name="view" class="software_select">
+                                        <select name="view" class="software_select" aria-label="' . h(lang('View')) . '">
 
                                             <option value="monthly"' . $output_view_monthly_selected . '>' . lang('Monthly') . '</option>
 
