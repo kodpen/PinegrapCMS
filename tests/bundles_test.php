@@ -436,3 +436,17 @@ function test_bundle_card_empty_discount_and_refused_save()
 	pg_assert_contains('function syncEmpty()', $script, 'the card follows added and removed rows');
 	pg_assert_contains("pricing.addEventListener('change', syncDiscount);", $script, 'and the pricing');
 }
+
+// The price a bundle takes from its products is a change like a typed one:
+// the audit trail gets its line, and only when the price moved.
+function test_bundle_refresh_writes_the_price_to_the_audit_trail()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/bundles.php');
+	$from = strpos($source, 'function pg_bundle_refresh(');
+	$body = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
+	$branch = strpos($body, "if (\$price_changed) {\n        pg_audit('update', 'product', \$bundle_id,");
+
+	pg_assert_true($branch !== false, 'inside the price branch');
+	pg_assert_same(1, substr_count($body, 'pg_audit('), 'and nowhere else');
+	pg_assert_contains('SELECT name, short_description, price,', $body, 'the label\'s columns are read');
+}
