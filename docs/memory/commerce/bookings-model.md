@@ -27,7 +27,7 @@ module: bookings
 - The larger one counts, never the sum: [[booking-buffers]].
 
 ## How are hold and confirm written?
-- `pg_booking_insert()` runs under `GET_LOCK` per staff member (name carries the database): deletes an expired hold on the same start, refuses a live booking overlapping the slot by the larger buffer of the two, then one INSERT writing `slot_at` = `start_at`; error 1062 on the unique key is `'taken'` ("just taken"), never `ON DUPLICATE KEY` or a second row.
+- `pg_booking_insert()` runs under `GET_LOCK` per staff member (name carries the database): deletes an expired hold on the same start, refuses a live booking overlapping the slot by the larger buffer of the two, then one INSERT writing `slot_at` = `start_at`; error 1062 on the unique key is `'taken'` ("just taken"), never `ON DUPLICATE KEY`.
 - `pg_booking_hold()` writes a `held` row until now + hold minutes. `pg_booking_confirm()` with an id turns a live hold into requested/confirmed (`'expired'` when it ran out); without an id it books at once (staff-made). It stores the token hash and returns the raw token.
 - Status moves: `pg_booking_can_move()`; cancelled, no_show, done are final; nothing goes back to `held`.
 
