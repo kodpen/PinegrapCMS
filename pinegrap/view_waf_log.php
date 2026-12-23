@@ -524,7 +524,7 @@ echo pg_screen_toolbar(array(
         ' . pg_log_filters_hidden($filters, pg_waf_log_list_defaults(), 'search') . '
         <div class="input-group input-group-sm w-auto flex-nowrap">
             <label class="input-group-text" for="search" title="' . h(lang('Every word in the address, request, user agent, rule, reference, match or action')) . '"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Search')) . '</span></label>
-            <input type="search" name="search" id="search" class="form-control form-control-sm" style="min-width:12rem;" value="' . h($search) . '" placeholder="' . h(lang('Search events')) . '"/>
+            <input type="search" name="search" id="search" class="form-control form-control-sm" style="min-width:12rem;" maxlength="200" value="' . h($search) . '" placeholder="' . h(lang('Search events')) . '"/>
         </div>
         <button type="submit" class="pg-icon-button" aria-label="' . h(lang('Search')) . '"><i class="bi bi-search" aria-hidden="true"></i></button>
     </form>',
@@ -734,12 +734,7 @@ if ($no_events && ($category !== '' || $search !== '')) {
     if ($list_page === false) {
         echo '<p class="fg-danger mb-0">' . lang('Query failed.') . '</p>';
     } else {
-        echo '<div class="d-flex justify-content-end mb-3">
-            <label class="form-control form-control-sm form-adorn rounded-pill pg-toolbar-search">
-                <span class="form-adorn-text" aria-hidden="true"><i class="bi bi-search"></i></span>
-                <input type="search" class="form-ghost" data-pg-list-search="view_waf_log" placeholder="' . h(lang('Search')) . '" aria-label="' . h(lang('Search')) . '">
-            </label>
-        </div>' . pg_list_table_html($list_source, $list_page, lang('Recent Events')) . pg_js_bundle_tags('assets/js/pg_list_table.min.js');
+        echo pg_list_table_html($list_source, $list_page, lang('Recent Events')) . pg_js_bundle_tags('assets/js/pg_list_table.min.js');
     }
 }
 

@@ -59,6 +59,9 @@ if ($is_gateway_return) {
 // request that fails the check never loosens the visitor's cookie.
 if (!$is_gateway_return) {
     validate_token_field();
+    // Before anything is written: what a member sends while an update's
+    // database steps have not run is kept, not stored.
+    pg_upgrade_member_post_gate('express_order.php');
     pg_session_cookie_allow_cross_site();
 }
 
@@ -855,7 +858,11 @@ if ($order_submitted == false) {
     $sql_offline_payment_allowed = "";
     
     // if offline payment is enabled and the visitor is logged in, then check if we need to update offline payment allowed for this order
-    if ((ECOMMERCE_OFFLINE_PAYMENT == TRUE) && (isset($_SESSION['sessionusername']) == TRUE)) {
+    // A member back from a payment service while an update's database steps
+    // have not run may have paid already: the order goes on with the choice its
+    // submit saved, where validate_user() would lead to the installer.
+    if ((ECOMMERCE_OFFLINE_PAYMENT == TRUE) && (isset($_SESSION['sessionusername']) == TRUE)
+        && !($is_gateway_return && pg_upgrade_member_waits())) {
         $user = validate_user();
         
         // if the user is at least a manager or if the user has access to set offline payment, then prepare to update offline payment allowed for order
@@ -1379,7 +1386,7 @@ foreach ($order_items as $order_item) {
                 type,
                 required,
                 upload_folder_id,
-                rules,
+                " . (pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules') . ",
                 wysiwyg,
                 multiple
             FROM form_fields

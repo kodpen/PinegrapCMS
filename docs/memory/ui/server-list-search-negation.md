@@ -14,7 +14,7 @@ module: list_table
 - `COALESCE`: a NULL column makes the LIKE NULL and `NOT NULL` would drop the row; the browser keeps a row whose cell is empty.
 
 ## Why not in pg_list_search_where()?
-- The site search, the catalog, the 404 log, the Workspace frame and the contact list's field boxes hand it whole strings as one word; a `!` rule there would change what a visitor's site search for `!…` finds. Lists with their own search (the firewall log summary's `pg_waf_log_list_search()`) keep the old rule.
+- The site search, the catalog, the 404 log, the Workspace frame and the contact list's field boxes hand it whole strings as one word; a `!` rule there would change what a visitor's site search for `!…` finds. The firewall log's figures follow the driver's rule too (`pg_waf_log_list_search()`, `log-screens-one-search.md`).
 
 ## What does a !"quoted phrase" do?
 - It leaves out the rows holding the phrase, as in the browser: `pg_list_search_terms()` (`list_paging.php`) keeps `!"draft page"` (or `!“draft page”`) as one word `!draft page`. Before PR #17040 it split it into `!"draft` and `page"`, so the server left out "draft" and looked for the text `page`.
