@@ -481,6 +481,25 @@ function pg_panel_push_held($notification, $quiet)
     return ((int) $quiet > 0) && is_array($notification) && ((string) ($notification['action'] ?? '') === 'workspace');
 }
 
+// What waits for the person in one list, the newest first: the bell's rows and
+// the chat's conversations. The push says only "look", so what woke the device
+// is found by its time: behind older unread rows it would never be drawn. Rows
+// of one second keep the order given. Pure.
+function pg_panel_push_newest_first($bell, $chat)
+{
+    $items = array();
+
+    foreach (array_merge(array_values((array) $bell), array_values((array) $chat)) as $place => $item) {
+        $items[] = array('at' => (int) ($item['timestamp'] ?? 0), 'place' => $place, 'item' => $item);
+    }
+
+    usort($items, function ($a, $b) {
+        return ($b['at'] <=> $a['at']) ?: ($a['place'] <=> $b['place']);
+    });
+
+    return array_column($items, 'item');
+}
+
 function pg_panel_push_pending($request, $action)
 {
     // Kept global: helpers read the session user through `global $user`;
@@ -541,16 +560,11 @@ function pg_panel_push_pending($request, $action)
     }
 
     // Conversations nobody has answered belong in the same list: the worker
-    // is woken by both kinds and shows whatever is waiting, oldest concern
-    // first.
-    if (count($array) < 3) {
+    // is woken by both kinds. They are read whatever the bell holds, and the
+    // newest of all come first.
+    include_once(PG_FUNCTIONS_DIR . '/chat.php');
 
-        include_once(PG_FUNCTIONS_DIR . '/chat.php');
-
-        foreach (pg_chat_unread_for_push($user['id'], 3 - count($array)) as $conversation) {
-            $array[] = $conversation;
-        }
-    }
+    $chat = pg_chat_unread_for_push($user['id'], 3);
 
     // Mentions and hand-overs in the workspace, the same way - unless the
     // bell carries them already (addressed rows, 4.83), which the loop
@@ -563,6 +577,8 @@ function pg_panel_push_pending($request, $action)
             }
         }
     }
+
+    $array = pg_panel_push_newest_first($array, $chat);
 
     //return success json output
     $response = array(
