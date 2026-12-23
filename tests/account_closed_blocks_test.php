@@ -630,7 +630,7 @@ function account_blocks_test_referral_as_development_printed(array $part)
 		$html .= '</p><div class="input-group mb-2">'
 			. '<input type="text" id="pg_sw_referral_link" class="form-control" value="' . h($part['link']) . '" readonly aria-label="' . h(lang('Your referral link')) . '" onclick="this.select()">'
 			. '<button type="button" class="btn btn-outline-primary" data-pg-done="' . h(lang('Copied')) . '"'
-			. ' onclick="var i=document.getElementById(\'pg_sw_referral_link\');i.select();if(navigator.clipboard){navigator.clipboard.writeText(i.value);}else{document.execCommand(\'copy\');}this.textContent=this.getAttribute(\'data-pg-done\');">'
+			. ' onclick="var i=document.getElementById(\'pg_sw_referral_link\');i.select();var b=this,d=function(){b.textContent=b.getAttribute(\'data-pg-done\');},o=function(){i.select();if(document.execCommand(\'copy\')){d();}};if(navigator.clipboard){navigator.clipboard.writeText(i.value).then(d,o);}else{o();}">'
 			. h(lang('Copy')) . '</button></div>';
 
 		if (!empty($part['share'])) {

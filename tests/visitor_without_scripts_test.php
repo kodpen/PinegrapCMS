@@ -163,3 +163,14 @@ function test_visitor_blocker_map_says_why_it_stays_away()
 	unlink($file);
 	pg_assert_same('true,false,false', implode("\n", $lines), 'the button is offered only where it opens something');
 }
+
+function test_visitor_in_an_app_copy_says_copied_only_when_it_was()
+{
+	$html = html_entity_decode(pg_referral_account_link_html('https://shop.example/?a=R7'), ENT_QUOTES, 'UTF-8');
+	pg_assert_contains('navigator.clipboard.writeText(i.value).then(d,o);', $html, 'the answer is awaited, a refusal copies the old way');
+	pg_assert_contains("if(document.execCommand('copy')){d();}", $html, 'and that one may fail too');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.src.js');
+	pg_assert_true((bool) preg_match('/navigator\.share\(\{title: document\.title, url: url\}\)\[\'catch\'\]\(function\(error\) \{\s*if \(!error \|\| error\.name !== \'AbortError\'\) \{\s*copy\(\);/', $source), 'a refused share sheet copies the comment\'s link');
+	pg_assert_contains('["catch"](function(e){e&&"AbortError"===e.name||n()})', (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.min.js'), 'the twin');
+}
