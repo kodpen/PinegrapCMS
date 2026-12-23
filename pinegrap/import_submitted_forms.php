@@ -99,7 +99,7 @@ if (!$_POST) {
                                         ' . $liveform->output_field(array('type'=>'select', 'name'=>'custom_form_page_id', 'id'=>'custom_form_page_id', 'class'=>'form-control', 'required'=>'required', 'options'=>$custom_form_options)) . (($custom_form_empty !== '') ? '<div class="form-text">' . h($custom_form_empty) . '</div>' : '') . '
                                     </div>
                                 </div>
-                                <div role="status"><div class="alert theme-primary py-3 px-5 small my-3" id="submitted_form_import_dates" hidden><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . h(pg_import_cell_date_order_text()) . '</div></div>
+                                ' . pg_import_dates_line() . '
                             </div>
                         </div>
                         <div class="card mb-7">
@@ -160,7 +160,7 @@ if (!$_POST) {
                     showForm();
                 })();
             </script>
-            ' . pg_submitted_form_import_dates_script() . '
+            ' . pg_import_dates_script('import_submitted_forms.php', 'custom_form_page_id') . '
         </div>
     </div>
 </main>' .

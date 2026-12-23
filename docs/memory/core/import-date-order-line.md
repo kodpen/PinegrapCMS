@@ -1,7 +1,7 @@
 ---
 name: import-date-order-line
 description: The line on Import Contacts, Import Users and Import Key Codes that names the date order before the import: when it shows, the shared parts behind it, why key codes can have two lines
-module: import_cell
+module: import_dates
 ---
 
 ## What do the three screens say about dates?
