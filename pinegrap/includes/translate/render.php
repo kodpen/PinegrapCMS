@@ -37,7 +37,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * the request drew before a reset counts again.
  *
  * @param string $op  reset | get | add | or a counter name to increment
- * @param array  $add for 'add', the counts to add
+ * @param array|int $add for 'add', the counts to add; for a counter, the step
+ *                       (one when left out)
  * @return array|null
  */
 function pg_tr_render_counter($op = 'get', $add = null)
@@ -67,7 +68,7 @@ function pg_tr_render_counter($op = 'get', $add = null)
     $key = pg_tr_render_count_key($op, pg_tr_render_scope());
 
     if ($key !== '') {
-        $counts[$key]++;
+        $counts[$key] += (is_int($add) ? $add : 1);
     }
 
     return null;
@@ -196,6 +197,13 @@ function pg_tr_render_text($text, $format = 'text', $kind = 'content', &$state =
     pg_tr_render_counter('total');
 
     if ($found === null) {
+        // Words of the software a widget wrote into a node: no text of the
+        // site, and in the page's language already.
+        if (pg_tr_render_software_text($normalized, $format)) {
+            pg_tr_render_counter('total', -1);
+            return $text;
+        }
+
         $state = 'missing';
         return $text;
     }
@@ -215,6 +223,110 @@ function pg_tr_render_text($text, $format = 'text', $kind = 'content', &$state =
     }
 
     return (string) $found['text'];
+}
+
+/**
+ * Whether a text without a translation is the software's own wording, which
+ * a widget wrote into a node of its tree with lang(): the name of a search
+ * box the layout left unnamed, the rows of the payment table. lang() gives
+ * it in the page's language, no extraction ever lists it, so counted as a
+ * missing text it kept the page out of the search engines for good. A text
+ * the store has in use is the site's, whatever it reads.
+ *
+ * @param string $normalized
+ * @param string $format
+ * @return bool
+ */
+function pg_tr_render_software_text($normalized, $format)
+{
+    static $known = array();
+    static $index = array();
+
+    $language = pg_tr_language();
+    $key = $language . '|' . $format . '|' . $normalized;
+
+    if (isset($known[$key])) {
+        return $known[$key];
+    }
+
+    if (!isset($index[$language])) {
+        // lang() gives the English wording, the keys of the Turkish file, in
+        // a language with no file or without the key.
+        $map = pg_tr_ui_has_file($language) ? pg_lang_map($language) : array();
+        $index[$language] = pg_tr_software_wording_index(array_merge(array_keys(pg_lang_map('tr')), array_values($map)));
+    }
+
+    $known[$key] = pg_tr_software_wording($normalized, $index[$language])
+        && !db_value("SELECT s.id FROM translation_strings s
+                      WHERE s.hash = '" . e(pg_tr_hash($normalized, $format)) . "'
+                        AND EXISTS (SELECT 1 FROM translation_uses u WHERE u.string_id = s.id AND u.owner_type <> 'ui')
+                      LIMIT 1");
+
+    return $known[$key];
+}
+
+/**
+ * The software's wordings, ready to be asked for one text
+ * (pg_tr_software_wording()): the plain ones, and those with a placeholder
+ * lang() fills in, by the words before and after it.
+ *
+ * @param array $wordings
+ * @return array(plain => array(text => true), filled => array(array(before, after)))
+ */
+function pg_tr_software_wording_index($wordings)
+{
+    $index = array('plain' => array(), 'filled' => array());
+
+    foreach ($wordings as $wording) {
+        $wording = (string) $wording;
+
+        if (strpos($wording, '{var') === false) {
+            $index['plain'][pg_tr_normalize($wording, 'text')] = true;
+            continue;
+        }
+
+        $before = ltrim((string) strstr($wording, '{var', true));
+        $after = rtrim((string) substr($wording, (int) strrpos($wording, '}') + 1));
+
+        // Two values with hardly a word around them fit any text.
+        if (mb_strlen(trim($before . $after)) >= 8) {
+            $index['filled'][] = array($before, $after);
+        }
+    }
+
+    return $index;
+}
+
+/**
+ * Whether a text is one of the software's wordings.
+ *
+ * @param string $text
+ * @param array  $index pg_tr_software_wording_index()
+ * @return bool
+ */
+function pg_tr_software_wording($text, $index)
+{
+    $text = (string) $text;
+
+    if ($text === '') {
+        return false;
+    }
+
+    if (isset($index['plain'][$text])) {
+        return true;
+    }
+
+    foreach ($index['filled'] as $around) {
+        list($before, $after) = $around;
+
+        if ((strlen($text) > strlen($before) + strlen($after))
+            && (strncmp($text, $before, strlen($before)) === 0)
+            && (($after === '') || (substr($text, -strlen($after)) === $after))) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -335,7 +447,7 @@ function pg_tr_render_lang_mark($props, $states, $language, $source)
  */
 function pg_tr_render_rules()
 {
-    return '2026.11.0-3';
+    return '2026.11.0-4';
 }
 
 /**

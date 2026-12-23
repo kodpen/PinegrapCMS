@@ -40,12 +40,11 @@ function pg_container_form_cards($liveform, $status_rows = '', $metric = null)
         $metric = pg_site_metric_units();
     }
 
-    // The boxes take the site's units; the smallest size is the least that
-    // is still above zero once stored at four places of inches.
+    // The boxes take the site's units. They are text boxes: a number box
+    // drops the comma of "12,5" in a browser of another language and posts
+    // 125. pg_container_form_validate() holds the bounds.
     $unit_size = h(pg_measure_unit_label('length', $metric));
     $unit_weight = h(pg_measure_unit_label('weight', $metric));
-    $size_min = $metric ? '0.001' : '0.0001';
-    $size_max = pg_container_measure_max('length', $metric);
 
     return '
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
@@ -63,7 +62,7 @@ function pg_container_form_cards($liveform, $status_rows = '', $metric = null)
                                             <label for="cost" class="form-label">' . lang('Cost') . '</label>
                                             <label class="form-control form-adorn">
                                                 <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
-                                                <input type="number" step="any" min="0" max="' . pg_container_cost_max() . '" id="cost" name="cost" value="' . h($liveform->get_field_value('cost')) . '" class="form-ghost' . ($liveform->check_field_error('cost') ? ' is-invalid' : '') . '" />
+                                                <input type="text" inputmode="decimal" autocomplete="off" id="cost" name="cost" value="' . h($liveform->get_field_value('cost')) . '" class="form-ghost' . ($liveform->check_field_error('cost') ? ' is-invalid' : '') . '" />
                                             </label>
                                         </div>
                                     </div>
@@ -82,21 +81,21 @@ function pg_container_form_cards($liveform, $status_rows = '', $metric = null)
                                                     <label for="length" class="form-label">' . lang('Length') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>
                                                     <label class="form-control form-adorn form-adorn-end">
                                                         <span class="form-adorn-text" aria-hidden="true">' . $unit_size . '</span>
-                                                        <input type="number" step="any" min="' . $size_min . '" max="' . $size_max . '" id="length" name="length" required value="' . h($liveform->get_field_value('length')) . '" class="form-ghost' . ($liveform->check_field_error('length') ? ' is-invalid' : '') . '" />
+                                                        <input type="text" inputmode="decimal" autocomplete="off" id="length" name="length" required value="' . h($liveform->get_field_value('length')) . '" class="form-ghost' . ($liveform->check_field_error('length') ? ' is-invalid' : '') . '" />
                                                     </label>
                                                 </div>
                                                 <div class="col-12 md:col-4">
                                                     <label for="width" class="form-label">' . lang('Width') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>
                                                     <label class="form-control form-adorn form-adorn-end">
                                                         <span class="form-adorn-text" aria-hidden="true">' . $unit_size . '</span>
-                                                        <input type="number" step="any" min="' . $size_min . '" max="' . $size_max . '" id="width" name="width" required value="' . h($liveform->get_field_value('width')) . '" class="form-ghost' . ($liveform->check_field_error('width') ? ' is-invalid' : '') . '" />
+                                                        <input type="text" inputmode="decimal" autocomplete="off" id="width" name="width" required value="' . h($liveform->get_field_value('width')) . '" class="form-ghost' . ($liveform->check_field_error('width') ? ' is-invalid' : '') . '" />
                                                     </label>
                                                 </div>
                                                 <div class="col-12 md:col-4">
                                                     <label for="height" class="form-label">' . lang('Height') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>
                                                     <label class="form-control form-adorn form-adorn-end">
                                                         <span class="form-adorn-text" aria-hidden="true">' . $unit_size . '</span>
-                                                        <input type="number" step="any" min="' . $size_min . '" max="' . $size_max . '" id="height" name="height" required value="' . h($liveform->get_field_value('height')) . '" class="form-ghost' . ($liveform->check_field_error('height') ? ' is-invalid' : '') . '" />
+                                                        <input type="text" inputmode="decimal" autocomplete="off" id="height" name="height" required value="' . h($liveform->get_field_value('height')) . '" class="form-ghost' . ($liveform->check_field_error('height') ? ' is-invalid' : '') . '" />
                                                     </label>
                                                 </div>
                                             </div>
@@ -105,7 +104,7 @@ function pg_container_form_cards($liveform, $status_rows = '', $metric = null)
                                             <label for="weight" class="form-label">' . lang('Weight') . '</label>
                                             <label class="form-control form-adorn form-adorn-end">
                                                 <span class="form-adorn-text" aria-hidden="true">' . $unit_weight . '</span>
-                                                <input type="number" step="any" min="0" max="' . pg_container_measure_max('weight', $metric) . '" id="weight" name="weight" value="' . h($liveform->get_field_value('weight')) . '" class="form-ghost' . ($liveform->check_field_error('weight') ? ' is-invalid' : '') . '" />
+                                                <input type="text" inputmode="decimal" autocomplete="off" id="weight" name="weight" value="' . h($liveform->get_field_value('weight')) . '" class="form-ghost' . ($liveform->check_field_error('weight') ? ' is-invalid' : '') . '" />
                                             </label>
                                         </div>
                                     </div>

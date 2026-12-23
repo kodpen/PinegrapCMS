@@ -174,7 +174,7 @@ if (!defined('PG_INIT_LOADED')) {
 		<label for="quick_add_amount"><?=h(lang('Amount'))?></label>
 		<div class="input-group">
 			<span class="input-group-addon"><?=$currency_symbol?></span>
-			<input type="number" step="any" name="quick_add_amount" id="quick_add_amount" class="form-control">
+			<input type="text" inputmode="decimal" autocomplete="off" name="quick_add_amount" id="quick_add_amount" class="form-control">
 			<?php if ($currency_code): ?>
 			<span class="input-group-addon"><?=h($currency_code)?></span>
 			<?php endif ?>
@@ -454,7 +454,7 @@ if (!defined('PG_INIT_LOADED')) {
 								<span class="input-group-addon">
 								<?=$currency_symbol?>
 								</span>
-								<input type="number" step="any" name="donations[<?=$item['id']?>]" id="donations[<?=$item['id']?>]" aria-label="<?=h(lang('Amount'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 6em">
+								<input type="text" inputmode="decimal" autocomplete="off" name="donations[<?=$item['id']?>]" id="donations[<?=$item['id']?>]" aria-label="<?=h(lang('Amount'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 6em">
 								<?php if ($currency_code): ?>
 								<span class="input-group-addon">
 								<?=h($currency_code)?>
@@ -1106,7 +1106,7 @@ if (!defined('PG_INIT_LOADED')) {
 								<span class="input-group-addon">
 								<?=$currency_symbol?>
 								</span>
-								<input type="number" step="any" name="donations[<?=$item['id']?>]" id="donations[<?=$item['id']?>]" aria-label="<?=h(lang('Amount'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 6em">
+								<input type="text" inputmode="decimal" autocomplete="off" name="donations[<?=$item['id']?>]" id="donations[<?=$item['id']?>]" aria-label="<?=h(lang('Amount'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 6em">
 								<?php if ($currency_code): ?>
 								<span class="input-group-addon">
 								<?=h($currency_code)?>

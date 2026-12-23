@@ -355,7 +355,7 @@ function ws_task_files_read($viewer, $refs)
     if (!empty($product_ids) && defined('ECOMMERCE') && (ECOMMERCE === true)) {
         foreach ((array) db_items("SELECT id, image_name FROM products WHERE id IN (" . implode(',', $product_ids) . ") AND image_name <> ''") as $row) {
             if (ws_task_file_is_picture($row['image_name'])) {
-                $pictures[(int) $row['id']] = ws_file_thumb_url(PATH . encode_url_path($row['image_name']));
+                $pictures[(int) $row['id']] = ws_file_thumb_url(pg_file_page_address($row['image_name']));
             }
         }
     }

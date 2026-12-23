@@ -7,6 +7,8 @@ module: translate
 ## How does the save tell that the source language changed?
 - `includes/settings/languages.save.php` compares the source language before and after the save, both resolved by `pg_tr_effective_source_language($stored, $panel_language)` (`includes/fn/translate.php`): the setting, else the panel language (`config.software_language`), else English when that is empty or `undefined`. init.php resolves `TRANSLATION_SOURCE_LANGUAGE` the same way.
 - Only a change, or a changed index policy, drops the pages' kept index answers (`translation-index-verdict.md`); otherwise only the drawn bodies go.
+- A language served again ("Served" off, then on) loses its own answers too: a page saved while no language was served dropped none, and the old answer offered the edited, untranslated page in sitemap.xml.
+- The open translation jobs of a language that becomes the source are cancelled: they went on sending its texts to the engine, a paid one included, and the Translations screen no longer lists the language.
 - The same resolved language is the one `pg_tr_prefixes_rewrite()` leaves without a prefix and the one Add language is checked against.
 
 ## Why are both sides resolved?

@@ -2112,8 +2112,9 @@ if (!$_POST) {
     $output_payment_refund_modal = '';
     if ($refund_offered) {
         $refund_service = pg_payment_driver_label($refund_driver);
-        // The input takes the machine format; the text shows the site's.
-        $refund_remaining_value = number_format($refund_remaining_cents / 100, 2, '.', '');
+        // A text box: a number box drops the comma of "5,00" in a browser of
+        // another language and gives 500 back.
+        $refund_remaining_value = pg_format_input_amount($refund_remaining_cents / 100);
         $refund_remaining_formatted = $order_amount($refund_remaining_cents / 100);
         $refund_refunded_formatted = $order_amount($refunded_amount_cents / 100);
 
@@ -2123,7 +2124,7 @@ if (!$_POST) {
                                     <label class="form-label fw-semibold" for="payment_refund_amount">' . lang('Refund Amount') . ' (' . lang('max') . ': ' . $refund_remaining_formatted . ')</label>
                                     <label class="form-control form-adorn">
                                         <span class="form-adorn-text" aria-hidden="true">' . (($order_money['symbol'] !== '') ? $order_money['symbol'] : h($charged_code)) . '</span>
-                                        <input type="number" class="form-ghost" id="payment_refund_amount" name="refund_amount" step="0.01" min="0.01" max="' . $refund_remaining_value . '" value="' . $refund_remaining_value . '" required>
+                                        <input type="text" inputmode="decimal" autocomplete="off" class="form-ghost" id="payment_refund_amount" name="refund_amount" value="' . $refund_remaining_value . '" required>
                                     </label>
                                     <p class="form-text fg-secondary mt-3">' . lang(array('string' => 'This will refund the specified amount via {var:1}.', 'vars' => h($refund_service))) . '</p>';
 
@@ -3097,7 +3098,8 @@ if (!$_POST) {
     } elseif ($liveform->get_field_value('submit_payment_refund') == 'refund') {
 
         $order_id = $id;
-        $refund_amount = (float)$liveform->get_field_value('refund_amount');
+        $typed_refund_amount = pg_normalize_amount($liveform->get_field_value('refund_amount'));
+        $refund_amount = is_numeric($typed_refund_amount) ? (float) $typed_refund_amount : 0.0;
 
         // A second request for the same order (the dialog sent twice while the
         // payment service was still answering) is turned away rather than
@@ -3161,6 +3163,9 @@ if (!$_POST) {
             // back; the card refund stops at what is left on it.
             $refund_cents = min((int) $refund_by_lines['amount'], $remaining_cents);
             $refund_amount = round($refund_cents / 100, 2);
+        } elseif (!is_numeric($typed_refund_amount)) {
+            $liveform->mark_error('_error', lang('Please enter a valid amount.'));
+            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
         }
 
         if ($refund_cents <= 0) {

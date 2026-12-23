@@ -278,9 +278,10 @@ function pg_sms_kinds()
 
 /**
  * A mobile number as the drivers take it: the international form in digits,
- * without the plus (E.164). Spaces, dashes, dots, slashes and brackets are
- * dropped. A number without a country code is read as a Turkish mobile
- * number (05xx…, 5xx…, 90 5xx…); any other one needs its "+" or "00".
+ * without the plus (E.164). Spaces, dashes, dots, slashes, brackets and the
+ * invisible marks of a pasted number are dropped (pg_sms_number_separators()).
+ * A number without a country code is read as a Turkish mobile number (05xx…,
+ * 5xx…, 90 5xx…, 90 05xx…); any other one needs its "+" or "00".
  *
  * @param mixed $input
  * @return string '' when it is not such a number
@@ -291,9 +292,9 @@ function pg_sms_number($input)
         return '';
     }
 
-    $plain = preg_replace('/[\s\x{00A0}().\/-]+/u', '', trim((string) $input));
+    $plain = str_replace(pg_sms_number_separators(), '', trim((string) $input));
 
-    if (!is_string($plain) || !preg_match('/^\+?\d+$/', $plain)) {
+    if (!preg_match('/^\+?\d+$/D', $plain)) {
         return '';
     }
 
@@ -301,7 +302,7 @@ function pg_sms_number($input)
         $digits = substr($plain, 1);
     } elseif (strpos($plain, '00') === 0) {
         $digits = substr($plain, 2);
-    } elseif (preg_match('/^(?:90|0)?(5\d{9})$/', $plain, $match)) {
+    } elseif (preg_match('/^(?:900?|0)?(5\d{9})$/', $plain, $match)) {
         $digits = '90' . $match[1];
     } else {
         return '';
@@ -653,8 +654,8 @@ function pg_sms_marketing_refusal($answers, $iys)
 /**
  * The forms a stored phone number can take once pg_sms_number_separators()
  * are dropped, all read back by pg_sms_number() as the same number: the
- * national forms of a Turkish mobile (with the trunk zero kept after +90 or
- * 0090 too), the plus and 00 forms of any number.
+ * national forms of a Turkish mobile (with the trunk zero kept after 90, +90
+ * or 0090 too), the plus and 00 forms of any number.
  *
  * @param string $digits pg_sms_number()
  * @return string[]
@@ -666,7 +667,7 @@ function pg_sms_number_variants($digits)
     if (preg_match('/^905\d{9}$/', $digits)) {
         $national = substr($digits, 2);
 
-        return array($national, '0' . $national, $digits, '+' . $digits, '00' . $digits, '+900' . $national, '00900' . $national);
+        return array($national, '0' . $national, $digits, '+' . $digits, '00' . $digits, '900' . $national, '+900' . $national, '00900' . $national);
     }
 
     return preg_match('/^[1-9]\d{7,14}$/', $digits) ? array('+' . $digits, '00' . $digits) : array();
@@ -674,18 +675,29 @@ function pg_sms_number_variants($digits)
 
 /**
  * Every character pg_sms_number() drops from a number: the brackets, dots,
- * slashes and dashes, and each character its /u pattern reads as white
- * space (PCRE's Unicode \s: ASCII spaces and line breaks, the no-break
- * spaces, the typographic spaces), as UTF-8.
+ * slashes and dashes (the typographic ones and the minus sign too), each
+ * character PCRE's Unicode \s reads as white space, and the invisible marks
+ * a number copied from a contact card or a web page carries (soft hyphen,
+ * zero-width characters, direction marks, byte order mark), as UTF-8.
  *
  * @return string[]
  */
 function pg_sms_number_separators()
 {
+    static $separators = array();
+
+    if ($separators) {
+        return $separators;
+    }
+
     $code_points = array(
         0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0x85, 0xA0, 0x1680, 0x180E,
         0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007,
         0x2008, 0x2009, 0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000,
+        0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2015, 0x2212,
+        0xAD, 0x061C, 0x200B, 0x200C, 0x200D, 0x200E, 0x200F,
+        0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2060,
+        0x2066, 0x2067, 0x2068, 0x2069, 0xFEFF,
     );
 
     $separators = array('-', '(', ')', '.', '/');
@@ -734,6 +746,60 @@ function pg_sms_number_sql($column)
     }
 
     return $stripped;
+}
+
+/**
+ * The digits a phone number typed into a search is looked for by: without
+ * separators, the Turkish country code or the leading 0, so 0532…, +90 532…
+ * and 0090 532… find one another whichever of them is stored. '' when the
+ * text is not a phone number, or is a part too short to tell (fewer than
+ * seven digits).
+ *
+ * @param mixed $text
+ * @return string
+ */
+function pg_phone_search_digits($text)
+{
+    if (!is_scalar($text)) {
+        return '';
+    }
+
+    $digits = str_replace(pg_sms_number_separators(), '', trim((string) $text));
+
+    if (!preg_match('/^\+?\d{7,17}$/D', $digits)) {
+        return '';
+    }
+
+    if (preg_match('/^(?:\+?90|0090|0)([1-9]\d{9})$/D', $digits, $match)) {
+        return $match[1];
+    }
+
+    return (string) preg_replace('/^(?:\+|00(?=[1-9]))/', '', $digits);
+}
+
+/**
+ * A phone column for pg_list_search_where(), compared by digits
+ * (pg_phone_search_digits()); a word that is no phone number skips it.
+ *
+ * @param string $column a trusted column name
+ * @return array
+ */
+function pg_phone_search_column($column)
+{
+    return array('expr' => pg_sms_number_sql($column), 'term' => 'pg_phone_search_digits');
+}
+
+/**
+ * The condition of a phone filter box: the text as typed, or the same number
+ * written another way.
+ *
+ * @param string $column a trusted column name
+ * @param string $value  the box
+ * @return array pg_list_search_where()
+ */
+function pg_phone_search_where($column, $value)
+{
+    return pg_list_search_where(array($value), array($column, pg_phone_search_column($column)));
 }
 
 /**

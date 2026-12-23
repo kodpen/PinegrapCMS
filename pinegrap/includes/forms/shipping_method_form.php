@@ -668,6 +668,36 @@ function pg_shipping_method_form_date_time_column($text)
 }
 
 /**
+ * The state word of the dates fold: from when a method that has not begun
+ * is offered, when one that is over ended, until when a running one is. The
+ * bounds are read as checkout and the list read them.
+ *
+ * @param string $start As the Start Time box shows it
+ * @param string $end   As the End Time box shows it
+ * @param string $now   'Y-m-d H:i:s' on the clock the times are stored in
+ * @return string  Translated, '' without an end
+ */
+function pg_shipping_method_form_dates_state($start, $end, $now)
+{
+    if ($end === '') {
+        return '';
+    }
+
+    $starts_at = pg_shipping_method_form_date_time_column($start);
+    $ends_at = pg_shipping_method_form_date_time_column($end);
+
+    if (($ends_at !== null) && ($ends_at . ':00' < $now)) {
+        return lang(array('string' => 'Ended on {var:1}', 'vars' => $end));
+    }
+
+    if (($starts_at !== null) && ($starts_at . ':00' > $now)) {
+        return lang(array('string' => 'Offered from {var:1}', 'vars' => $start));
+    }
+
+    return lang(array('string' => 'Offered until {var:1}', 'vars' => $end));
+}
+
+/**
  * Whether a posted fee box holds an amount of 0 or more as the money mask
  * writes it (either decimal separator, group separators and spaces
  * allowed); a blank box is 0. The fee columns are unsigned: a negative
@@ -758,6 +788,12 @@ function pg_shipping_method_form_errors($post)
         if (pg_shipping_method_form_date_time_column($post[$field] ?? '') === null) {
             $errors[$field] = lang(array('string' => 'Please enter a valid date &amp; time for {var:1}', 'vars' => $label));
         }
+    }
+
+    // An end before the start is a method no checkout ever offers.
+    if (!isset($errors['start_time']) && !isset($errors['end_time'])
+        && (pg_shipping_method_form_date_time_column($post['end_time']) < pg_shipping_method_form_date_time_column($post['start_time']))) {
+        $errors['end_time'] = lang('The end date must not be before the start date.');
     }
 
     foreach (array(
@@ -1079,7 +1115,7 @@ function pg_shipping_method_form_cards($values, $zone_options)
     }
 
     $carrier_state = ((string) $values['carrier_title'] !== '') ? (string) $values['carrier_title'] : (((string) $values['code'] !== '') ? (string) $values['code'] : lang('Not set'));
-    $dates_state = ((string) $values['end_time'] !== '') ? lang(array('string' => 'Offered until {var:1}', 'vars' => (string) $values['end_time'])) : '';
+    $dates_state = pg_shipping_method_form_dates_state((string) $values['start_time'], (string) $values['end_time'], date('Y-m-d H:i:s'));
 
     // The form column and the status column of the edit screen layout
     // (product_builder.php). The cards follow the job of adding a method:
