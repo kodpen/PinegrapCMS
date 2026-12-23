@@ -34,5 +34,6 @@ description: Decisions made, product part 326 (2026-12-24), architect: a product
 - When a file, its folder or the folder's access stops being public and the Cloudflare connection is on, the file's addresses are cleared there; without a connection the screen says so.
 - Two files stored at one moment never share an address.
 - A mailbox moved to another provider no longer trusts the old provider's check of a sender.
+- A personal data request answered for one person of a shared address never hands out or erases another person's records: staff tick who is meant.
 
 Related: docs/memory/workflow/decisions-made-product-325.md, docs/memory/workflow/decisions-made-workspace-92.md
