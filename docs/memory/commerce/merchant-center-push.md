@@ -17,8 +17,8 @@ module: merchant_center_push
 
 ## How is a change sent?
 - Connector `connectors/merchant_center.php`: `push_stock_price` posts `productInputs:insert?dataSource=<supplement>` one product at a time with the feed's values (`pg_merchant_push_item()`: stored price, offer price only when lower, feed availability; switched off, or flagged out of stock without back orders = out of stock), only what the account's switches allow (`pg_merchant_push_input()`). Not `mp_product_row()`'s tax-inclusive price.
-- A feed priced in a market is pushed in its currency with the feed's figure (`pg_product_feed_market_prices()`, fixed market price first) (since 2026-12-04).
-- The daily feed job queues every product pushed before at priority 9 (`pg_merchant_requeue_pushed()`): an ended offer writes no product row, and the supplement wins over the fetch.
+- A feed priced in a market is pushed in its currency with the feed's figure (`pg_product_feed_market_prices()`, fixed market price first).
+- The daily feed job queues every product pushed before at priority 9 (`pg_merchant_requeue_pushed()`): an ended offer writes no row, and the supplement beats the fetch. `salePriceEffectiveDate` ends it before.
 - No task id: the batch answers `pushed` (`last_pushed` written), `refused` (4xx but 401/403/404/408/429, `pg_merchant_push_verdict()`) and `deferred` (after a failure or the 15 s `PG_MERCHANT_PUSH_BUDGET`), put back after `retry_after` (60 s on 429, else 30 s) with no attempt counted. A failure on the first product is a retryable batch error; 403/404 (verdict `account`: access lost, source deleted) one not retried (`merchant-center-push-hunt.md`).
 - `listing_status`: `products.get` on `{lang}~{country}~{offerId}`; disapproving issues = `rejected` (row in error, read again until approved), found = `approved` (key as `remote_id`, not read again), 404 = unknown (`pg_merchant_listing_state()`).
 

@@ -2076,7 +2076,7 @@ function pg_shipment_label_print_selection($rows, $order_ids)
  */
 function pg_shipment_label_bulk_create($order_ids, $user_id, $limit = 20)
 {
-    $out = array('created' => 0, 'failed' => array(), 'left' => 0);
+    $out = array('created' => 0, 'failed' => array(), 'left' => 0, 'refused' => array());
     $order_ids = array_values(array_filter(array_map('intval', (array) $order_ids)));
 
     if (!$order_ids || !pg_shipment_labels_ready()) {
@@ -2158,11 +2158,12 @@ function pg_shipment_label_bulk_numbered_refusal($numbers)
  * @param int      $limit     service calls a run
  * @param callable $check     function ($ship_to_id): string
  * @param callable $create    function ($ship_to_id): array ok, error
- * @return array created, failed (list of sentences), left
+ * @return array created, failed (list of sentences), left, refused (sentence
+ *               => the ship_to ids it is about)
  */
 function pg_shipment_label_bulk_run($addresses, $limit, $check, $create)
 {
-    $out = array('created' => 0, 'failed' => array(), 'left' => 0);
+    $out = array('created' => 0, 'failed' => array(), 'left' => 0, 'refused' => array());
     $calls = 0;
 
     foreach ($addresses as $ship_to_id) {
@@ -2170,6 +2171,7 @@ function pg_shipment_label_bulk_run($addresses, $limit, $check, $create)
 
         if ($refusal !== '') {
             $out['failed'][] = $refusal;
+            $out['refused'][$refusal][] = $ship_to_id;
             continue;
         }
 
@@ -2185,10 +2187,42 @@ function pg_shipment_label_bulk_run($addresses, $limit, $check, $create)
             $out['created']++;
         } else {
             $out['failed'][] = (string) $result['error'];
+            $out['refused'][(string) $result['error']][] = $ship_to_id;
         }
     }
 
     return $out;
+}
+
+/**
+ * The refusals of a bulk run, each sentence once with the orders it is
+ * about: "The order is not paid. (#1003, #1007)".
+ *
+ * @param array $run pg_shipment_label_bulk_run()
+ * @return array plain sentences
+ */
+function pg_shipment_label_bulk_refusals($run)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+
+    $texts = array();
+
+    foreach ((array) ($run['refused'] ?? array()) as $refusal => $ship_to_ids) {
+        $numbers = array();
+
+        foreach ((array) db_items(
+            "SELECT DISTINCT orders.id, orders.order_number
+            FROM ship_tos
+            INNER JOIN orders ON orders.id = ship_tos.order_id
+            WHERE ship_tos.id IN ('" . implode("','", array_map('intval', $ship_to_ids)) . "')
+            ORDER BY orders.id") as $order) {
+            $numbers[] = '#' . pg_order_log_number($order);
+        }
+
+        $texts[] = $refusal . ($numbers ? ' (' . pg_bulk_result_names($numbers) . ')' : '');
+    }
+
+    return $texts;
 }
 
 /**

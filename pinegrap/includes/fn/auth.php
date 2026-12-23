@@ -4800,16 +4800,132 @@ function validate_token_field()
     $post_token = (isset($_POST['token']) && is_string($_POST['token'])) ? $_POST['token'] : '';
     $get_token = (isset($_GET['token']) && is_string($_GET['token'])) ? $_GET['token'] : '';
     if (($session_token === '') || (!hash_equals($session_token, $post_token) && !hash_equals($session_token, $get_token))) {
-        // If the visitor has cookies disabled, then output unique error for that condition.
-        if (!isset($_COOKIE[session_name()])) {
-            output_error(lang(array('string' => 'Sorry, we could not accept your request, because it appears that cookies are disabled in your web browser. Please enable cookies and then {var:1} and try again. If the problem persists then you might need to refresh the page, after you go back.', 'vars' => '<a href="javascript:history.go(-1)">' . lang('go back') . '</a>')));
-            // Otherwise cookies are enabled, but the token just does not match
-            // so output error for that condition.
-        } else {
-            output_error(lang(array('string' => 'Sorry, we could not accept your request because it appears that your session expired or you logged out. We recommend that you {var:1} and try again. If the problem persists then you might need to refresh the page, after you go back. This issue might happen if you logged out in a different browser tab or window, or cleared your browser cookies.', 'vars' => '<a href="javascript:history.go(-1)">' . lang('go back') . '</a>')));
-
-        }
+        // Which of the three it is: the server could not keep the session, the
+        // browser sent no cookie, or the session has ended.
+        output_error(pg_session_refusal_page($_COOKIE));
     }
+}
+
+/**
+ * Where PHP keeps the sessions, as the setting's name and its value, for the
+ * administrator: the folder of the files handler, else the handler's name
+ * alone, whose save path may hold a password. Pure.
+ *
+ * @param string $handler  session.save_handler
+ * @param string $path     session.save_path: a folder, or "depth;mode;folder"
+ * @param string $fallback the folder PHP takes when none is set
+ * @return string
+ */
+function pg_session_store_place($handler, $path, $fallback)
+{
+    if ($handler !== 'files') {
+        return 'session.save_handler: ' . $handler;
+    }
+
+    $parts = explode(';', (string) $path);
+    $folder = trim((string) end($parts));
+
+    return 'session.save_path: ' . (($folder !== '') ? $folder : $fallback);
+}
+
+/**
+ * Tells the administrator that the server could not keep a session, on the
+ * Site Log: at most one line a day for a place, as every visitor who sends a
+ * form meets the same failure. The log itself is the record of the last line,
+ * a file could not be written on the disk that is full. Never stops the
+ * request.
+ */
+function pg_session_store_report()
+{
+    $throws = pg_error_throws();
+
+    // log_activity() would end the request on a failed query.
+    pg_error_throws(true);
+
+    try {
+        $place = pg_session_store_place((string) ini_get('session.save_handler'), (string) ini_get('session.save_path'), sys_get_temp_dir());
+
+        if (pg_session_store_reported($place, time()) === 0) {
+            log_activity(pg_log_lang(array(
+                'string' => 'The server could not keep a visitor\'s session, so nobody can sign in or send a form. Check that the folder is writable and its disk is not full ({var:1}). This is written at most once a day.',
+                'vars'   => $place,
+            )), 'SYSTEM');
+        }
+    } catch (\Throwable $e) {
+        error_log('Pinegrap: the session failure could not be logged: ' . $e->getMessage());
+    }
+
+    pg_error_throws($throws);
+}
+
+/**
+ * When the last day's Site Log line about this place was written. The place is
+ * looked for rather than the sentence, whose language a setting changes.
+ *
+ * @param string $place pg_session_store_place()
+ * @param int    $now
+ * @return int unix time, 0 for none
+ */
+function pg_session_store_reported($place, $now)
+{
+    $result = db_q(
+        "SELECT MAX(log_timestamp) FROM log WHERE (log_timestamp > ?) AND (log_user = 'SYSTEM') AND (LOCATE(?, log_description) > 0)",
+        array((string) ((int) $now - 86400), (string) $place)
+    );
+    $row = $result ? mysqli_fetch_row($result) : null;
+
+    return isset($row[0]) ? (int) $row[0] : 0;
+}
+
+/**
+ * Whether the folder the sessions are kept in takes a session's file now: one
+ * of 8 KB is written there and removed. Asked by System Status after a
+ * reported failure, so that the problem leaves the screen once it is solved.
+ * A file left behind by a request that ended has the name of a session, which
+ * PHP's own clean-up removes.
+ *
+ * @param string $folder
+ * @return bool
+ */
+function pg_session_folder_takes_file($folder)
+{
+    $file = rtrim((string) $folder, '/\\') . '/sess_pgcheck' . str_replace('.', '', uniqid('', true));
+    $handle = @fopen($file, 'xb');
+
+    if ($handle === false) {
+        return false;
+    }
+
+    $whole = pg_stream_write_all($handle, str_repeat('0', 8192));
+    $whole = @fclose($handle) && $whole;
+    @unlink($file);
+
+    return $whole;
+}
+
+/**
+ * The place of a session failure that was reported within a day and is not
+ * known to be solved, for System Status.
+ *
+ * @param int $now
+ * @return array|null array('place' => pg_session_store_place(), 'timestamp' => int)
+ */
+function pg_session_store_open_failure($now)
+{
+    $place = pg_session_store_place((string) ini_get('session.save_handler'), (string) ini_get('session.save_path'), sys_get_temp_dir());
+    $reported = pg_session_store_reported($place, $now);
+
+    if ($reported === 0) {
+        return null;
+    }
+
+    $setting = 'session.save_path: ';
+
+    if ((strpos($place, $setting) === 0) && pg_session_folder_takes_file(substr($place, strlen($setting)))) {
+        return null;
+    }
+
+    return array('place' => $place, 'timestamp' => $reported);
 }
 
 /**

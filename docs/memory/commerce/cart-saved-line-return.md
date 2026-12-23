@@ -9,6 +9,7 @@ module: ecommerce
 - `pg_cart_restore_line()` then adds its quantity (a donation's amount) to the cart's own line of the same product, recipient and event date, as `add_order_item()` does. Before, two lines stood side by side and passed the product's maximum quantity, which `check_quantity()` checks line by line.
 - A line of a product with a product form, a gift card, a subscription or an offer's gift stays a line of its own (`pg_cart_restore_joins()`): its answers belong to it.
 - A second press on a line already back changes nothing.
+- A recipient whose shipping is chosen is checked again with the line in it (`address-not-shipped-to-hunt.md`).
 
 ## What does Update do to a saved subscription line?
 - Nothing: the schedule loop of `cart_action.php` reads the lines in the cart only. Before, the saved line's boxes, which are not on the page, read as empty: its chosen frequency and number of payments were reset, and on ClearCommerce and First Data the checkout stopped with "Number of Payments is required.".

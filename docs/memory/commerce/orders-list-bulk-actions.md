@@ -15,10 +15,13 @@ module: order_list
 - The log line and the liveform notice are written before the zip is streamed; after it only this export's folder (`data/temp/parasut_<date>/`) is removed and the script `exit`s. Before (#5296) the redirect after the zip added a "headers already sent" warning to the file and the whole `temps/` folder (another export's files too) was deleted.
 
 ## How does a refused Paraşüt export reach the operator?
-- `pgParasutOrderExport()` (backend.src.js) fetches with `redirect: 'manual'`: a refusal (tax rate, nothing exportable) is an `opaqueredirect`, so the list reloads and prints the liveform reason. Followed, the hidden page consumed the message and only the generic toast showed. The tax rate field is checked with `reportValidity()` first (#6513).
+- `pgParasutOrderExport()` (backend.src.js) fetches with `redirect: 'manual'`: a refusal (tax rate, nothing exportable) is an `opaqueredirect`, so the list reloads and prints the liveform reason. Followed, the hidden page consumed the message. The tax rate field is checked with `reportValidity()` first (#6513).
 
 ## What does Cancel Selected say about money?
 - `pg_order_bulk_cancel_refunds()` groups the cancelled orders as `cancel_order.php` decides for one: refunded, refund by bank transfer, refund in the provider's dashboard, gift card part (sum in minor units). `edit_orders.php` adds one notice or warning per group with the order numbers (#6513).
+
+## How are orders left alone named?
+- `pg_order_bulk_left_texts()` (`order_bulk.php`): count, reason, up to ten order numbers. Deleted ones are only counted (#18481).
 
 ## Why does Cancel Selected skip incomplete orders?
 - An `incomplete` order is a customer's open cart; the row's Cancel button is not drawn for it. The bulk cancel skips it with "… were never completed and skipped", as Mark Shipped Selected does (#5297). `process_order_cancellation()` itself is unchanged.

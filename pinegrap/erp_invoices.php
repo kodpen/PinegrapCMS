@@ -65,9 +65,9 @@ $self_url = 'erp_invoices.php' . (!empty($self_query) ? ('?' . http_build_query(
 // GİB, or ask where each one stands. Every document goes through the same
 // function its own screen's button calls, so the gates are the same ones; a
 // document an action does not apply to is counted as skipped, not as a
-// failure. The number per click is capped because each document is at least
-// one call to the provider, and a request has to finish. The action is one
-// value; one posted as an array is no action.
+// failure, and uses no place of the cap. The number per click is capped
+// because each document is at least one call to the provider, and a request
+// has to finish. The action is one value; one posted as an array is no action.
 pg_request_single_values(array('erp_action'));
 
 if ($_POST && $edoc_bulk && in_array((string) ($_POST['erp_action'] ?? ''), array('edoc_bulk_send', 'edoc_bulk_submit', 'edoc_bulk_poll'), true)) {
@@ -84,8 +84,6 @@ if ($_POST && $edoc_bulk && in_array((string) ($_POST['erp_action'] ?? ''), arra
         }
     }
     $bulk_ids = array_keys($bulk_ids);
-    $bulk_left = max(0, count($bulk_ids) - $bulk_limit);
-    $bulk_ids = array_slice($bulk_ids, 0, $bulk_limit);
 
     if (empty($bulk_ids)) {
         $liveform->mark_error('_error', lang('Tick at least one invoice first.'));
@@ -94,45 +92,60 @@ if ($_POST && $edoc_bulk && in_array((string) ($_POST['erp_action'] ?? ''), arra
 
     @set_time_limit(300);
 
-    $bulk_done = 0;
-    $bulk_skipped = 0;
+    // Each document by its number, else its id.
+    $bulk_name = function ($id) {
+        $number = (string) db_value("SELECT full_number FROM erp_invoices WHERE id = '" . (int) $id . "'");
+
+        return ($number !== '') ? $number : ('#' . (int) $id);
+    };
+
+    // Whether the action applies at all, asked before any call is made.
+    $bulk_check = function ($id) use ($bulk_action) {
+        $invoice = db_item("SELECT * FROM erp_invoices WHERE id = '" . (int) $id . "' LIMIT 1");
+
+        if (!is_array($invoice)) {
+            return lang('The invoice could not be found.');
+        }
+
+        if ($bulk_action === 'edoc_bulk_send') {
+            $gate = erp_edoc_invoice_can_send($invoice);
+
+            return $gate['ok'] ? null : (string) $gate['reason'];
+        }
+
+        if ($bulk_action === 'edoc_bulk_submit') {
+            return ((string) $invoice['edoc_status'] !== 'created') ? '' : ((erp_edoc_invoice_submit_refusal($invoice) === '') ? null : (string) erp_edoc_invoice_submit_refusal($invoice));
+        }
+
+        return ((string) ($invoice['edoc_external_id'] ?? '') !== '') ? null : '';
+    };
+
+    $bulk_call = function ($id) use ($bulk_action, $user) {
+        if ($bulk_action === 'edoc_bulk_send') {
+            return erp_edoc_invoice_send($id, (int) $user['id']);
+        }
+
+        return ($bulk_action === 'edoc_bulk_submit') ? erp_edoc_invoice_submit($id, (int) $user['id']) : erp_edoc_invoice_poll($id);
+    };
+
+    if ($bulk_action === 'edoc_bulk_poll') {
+        $bulk_asked = (array) ($_SESSION['software']['erp_edoc_polled'] ?? array());
+        $bulk_ids = erp_edoc_bulk_poll_order($bulk_ids, $bulk_asked);
+    }
+
+    $bulk_run = erp_edoc_bulk_run($bulk_ids, $bulk_limit, $bulk_check, $bulk_call);
+
+    if ($bulk_action === 'edoc_bulk_poll') {
+        $_SESSION['software']['erp_edoc_polled'] = array_slice(array_fill_keys($bulk_run['asked'], time()) + $bulk_asked, 0, 2000, true);
+    }
+
+    $bulk_done = $bulk_run['done'];
+    $bulk_skipped = $bulk_run['skipped'] ? count(array_merge(...array_values($bulk_run['skipped']))) : 0;
+    $bulk_left = count($bulk_run['left']);
     $bulk_failed = array();
 
-    foreach ($bulk_ids as $bulk_id) {
-        $bulk_invoice = db_item("SELECT * FROM erp_invoices WHERE id = '" . (int) $bulk_id . "' LIMIT 1");
-
-        if (!is_array($bulk_invoice)) {
-            $bulk_skipped++;
-            continue;
-        }
-
-        // Whether the action applies at all, asked before any call is made.
-        if ($bulk_action === 'edoc_bulk_send') {
-            $bulk_applies = erp_edoc_invoice_can_send($bulk_invoice)['ok'];
-        } elseif ($bulk_action === 'edoc_bulk_submit') {
-            $bulk_applies = (((string) $bulk_invoice['edoc_status'] === 'created') && (erp_edoc_invoice_submit_refusal($bulk_invoice) === ''));
-        } else {
-            $bulk_applies = ((string) ($bulk_invoice['edoc_external_id'] ?? '') !== '');
-        }
-
-        if (!$bulk_applies) {
-            $bulk_skipped++;
-            continue;
-        }
-
-        if ($bulk_action === 'edoc_bulk_send') {
-            $bulk_result = erp_edoc_invoice_send($bulk_id, (int) $user['id']);
-        } elseif ($bulk_action === 'edoc_bulk_submit') {
-            $bulk_result = erp_edoc_invoice_submit($bulk_id, (int) $user['id']);
-        } else {
-            $bulk_result = erp_edoc_invoice_poll($bulk_id);
-        }
-
-        if ($bulk_result['success']) {
-            $bulk_done++;
-        } else {
-            $bulk_failed[] = (((string) $bulk_invoice['full_number'] !== '') ? (string) $bulk_invoice['full_number'] : ('#' . (int) $bulk_id)) . ': ' . (string) $bulk_result['error'];
-        }
+    foreach ($bulk_run['failed'] as $bulk_id => $bulk_error) {
+        $bulk_failed[] = $bulk_name($bulk_id) . ': ' . $bulk_error;
     }
 
     $bulk_words = array(
@@ -145,6 +158,15 @@ if ($_POST && $edoc_bulk && in_array((string) ($_POST['erp_action'] ?? ''), arra
 
     if ($bulk_left > 0) {
         $liveform->add_notice(lang(array('string' => 'Only the first {var:1} ticked documents are handled per click; {var:2} were left for the next one.', 'vars' => array($bulk_limit, $bulk_left))));
+    }
+
+    // Which were skipped, by reason.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+
+    foreach ($bulk_run['skipped'] as $bulk_reason => $bulk_skipped_ids) {
+        $bulk_names = pg_bulk_result_names(array_map($bulk_name, array_slice($bulk_skipped_ids, 0, 10)))
+            . ((count($bulk_skipped_ids) > 10) ? ' ' . lang(array('string' => 'and {var:1} more', 'vars' => array(count($bulk_skipped_ids) - 10))) : '');
+        $liveform->add_warning(h(lang(array('string' => 'Skipped: {var:1}', 'vars' => array($bulk_names))) . (((string) $bulk_reason !== '') ? ' – ' . $bulk_reason : '')));
     }
 
     if (!empty($bulk_failed)) {

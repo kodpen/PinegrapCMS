@@ -123,6 +123,7 @@
 - collection-history.md: History section of a collection item (C7b, #3099): list, compare with the current values, Load, the save with source restore, what happens to files and signatures
 - collection-inputs.md: Inputs of a collection's fields by kind (C3, C3b, C3c): number, image, reference, product and page controls on the site form and the panel, radios and boxes, image preview, server checks
 - collection-lists.md: Collection fields in lists and feeds (C4a, C4b2, C5a): numeric sort, reference filters printing the label, records referencing the shown record, feed categories by label, images
+- collection-number-as-typed.md: Data table number field (site form, Add / Edit Submitted Form, New record window): a text box, how a typed comma, point or thousands mark is read, drawn min and max held by pg_form_rules.js
 - collection-pages-hunt.md: Bug hunt of "New collection with pages" (designer, DO23), 2026-12-18: what was fixed, what read clean, what was left
 - collection-pages-made.md: What "Create" of "New collection with pages" (DO23) makes: one call per thing, the collections' folder closed to visitors, drafts, upload folder, tabs, a stop half way, the closing line
 - collection-pages.md: "New collection with pages" (DO23): the Pages window's last row and palette row, the part 'collection', the two steps, how a field is stored, tests and sizes
@@ -1440,6 +1441,7 @@
 - publish-check-server-hunt.md: Bug hunt of the designer's Publish check, server side (2026-11-26): three faults fixed in seo_check and the weight measure, what was read clean
 - quantity-box-name.md: The accessible name of a quantity box (screen reader): product page and cart widgets, order form rows, classic cart, express order and order form layouts; which name wins, what is left (#17779)
 - record-address-beside-product-list.md: Who reads /<page>/<name> on a page with a record view and a product list: pg_sw_record_reads_segment(), the list with group navigation "none" leaves it, a list that opens groups wins (#18309)
+- record-copy-hunt.md: Bug hunt of a record made from a copy (2026-12-23): design copy parts, repeating task parts, product pre-order and upload fields, group names; what read clean
 - record-delete-hunt.md: Bug hunt of what goes with a deleted record (includes/fn/record_files.php, includes/fn/notification_records.php, 2026-12-19): faults fixed, what read clean, what was left
 - record-edit-in-place-canvas-row.md: The canvas row "Edit this record's content" / "Open the record" (RE4, #11690): where it shows, preview_record_open, a click, the bar's link for a product or an event
 - record-edit-in-place-overview.md: Start file of record edit in place: "Edit content here" in the Preview, "Edit this record's content" / "Open the record" on the canvas; why, what binds it, which file holds what [decision: decisions-made-product-108.md, decisions-made-product-159.md]
@@ -1637,7 +1639,7 @@
 - widget-default-parts-order-forms-labels.md: The order view's form parts: which control a label and a help line name (pg_sw_form_label_for()), and the send_to field with its carets written as entities (#14094)
 - widget-default-parts-order-forms.md: The order view's cancel form, return request form and each return's moves as parts with controls (W16): bindings the system wires, lists, restored controls [decision: here]
 - widget-default-parts-order-items.md: The order view's item form and gift card parts (W16, #1863): the three item lists, their keys and tokens, the loop tail, the boxes' flags, raw tokens, what the cart keeps
-- widget-default-parts-order.md: The order view's default parts (W16): timeline, status badge, the returns and legal documents cards added after it, their flags and tokens, e-mail look
+- widget-default-parts-order.md: The order view's default parts (W16): timeline, status badge, the returns and legal documents cards added after it, their flags and tokens, e-mail look [decision: decisions-made-product-299.md]
 - widget-default-parts-returns.md: The order view's returns list part (W16, #2067): order.returns and order.return_lines lists replacing __returns, tokens, badges, where the customer's moves are
 - widget-default-parts.md: W16 placed beats pushed: the one placement rule (pg_sw_placed()), default parts drawing old HTML tokens with design elements, tail and lead parts, slices left
 - widget-designability-decisions-2.md: Owner's 2026-10-27 widget designability answers: OR conditions, hide-if-empty, words beside a value, converter (W22), page facts, placement settings, form parts, express lists, W12, W19. [decision: decisions-made-widgets.md]

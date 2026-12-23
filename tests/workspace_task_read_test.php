@@ -1321,3 +1321,62 @@ console.log(JSON.stringify({ shown: shown, left: left, entered: entered, unsent:
 	pg_assert_same(array('New'), $result['unsent'], 'one never sent is saved as the box is left');
 	pg_assert_same('T', $result['stored'], 'with nothing carried the stored title is shown');
 }
+
+// The estimate is typed in a text box: a number box drops a comma or a
+// point the browser's language does not use, and "2,5" was saved as 25.
+function test_workspace_task_read_estimate_reads_a_comma()
+{
+	$parts = '';
+
+	foreach (array('typedHours', 'pickEstimate') as $name) {
+		$part = workspace_task_read_test_function($name);
+		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
+		$parts .= $part;
+	}
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
+El.prototype.removeAttribute = function (key) { delete this.attrs[key]; };
+El.prototype.focus = function () { this.focused = true; };
+var closed = 0; var saved = [];
+function closePicker() { closed++; }
+function saveValue(ctx, key, shown) { saved.push([key, shown]); }
+function type(text) {
+	made = []; closed = 0; saved = [];
+	var field = new El("input"); field.value = "1.5";
+	var box = new El("div");
+	pickEstimate({ h: h, drawer: { fields: { estimate: field } } }, box);
+	var input = made.filter(function (node) { return node.tag === "input"; })[0];
+	var opened = input.value;
+	input.value = text;
+	made.filter(function (node) { return node.tag === "button"; })[0].dispatchEvent(new Event("click"));
+	return { type: input.type, mode: input.inputMode, opened: opened, field: field.value, saved: saved, closed: closed,
+		invalid: input.getAttribute("aria-invalid"), focused: !!input.focused };
+}
+var out = {};
+["2,5", "2.5", " 3 ", ",5", "", "abc", "1,2,3", "-2"].forEach(function (text) { out["t:" + text] = type(text); });
+console.log(JSON.stringify(out));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same('text', $result['t:2,5']['type'], 'a text box');
+	pg_assert_same('decimal', $result['t:2,5']['mode'], 'with the decimal keyboard');
+	pg_assert_same('1.5', $result['t:2,5']['opened'], 'it opens on the stored hours');
+
+	foreach (array('2,5' => '2.5', '2.5' => '2.5', ' 3 ' => '3', ',5' => '0.5', '' => '') as $typed => $hours) {
+		$row = $result['t:' . $typed];
+		pg_assert_same($hours, $row['field'], '"' . $typed . '" is written as ' . $hours);
+		pg_assert_same(array(array('estimate', $hours)), $row['saved'], '"' . $typed . '" is saved once');
+	}
+
+	foreach (array('abc', '1,2,3', '-2') as $typed) {
+		$row = $result['t:' . $typed];
+		pg_assert_same('1.5', $row['field'], '"' . $typed . '" is not written');
+		pg_assert_same(array(), $row['saved'], '"' . $typed . '" is not saved');
+		pg_assert_same(0, $row['closed'], 'the picker stays open');
+		pg_assert_same('true', $row['invalid'], 'the box is marked');
+		pg_assert_true($row['focused'], 'and focused');
+	}
+}

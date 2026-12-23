@@ -28,12 +28,12 @@ function offline_payment_sweep_test_read(array $sql, array $facts)
 
 	$pdo = new PDO('sqlite::memory:');
 	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-	$pdo->exec("CREATE TABLE orders (id INTEGER, order_number INTEGER, payment_method TEXT, paid_at INTEGER, status TEXT, order_date INTEGER, erp_invoice_id INTEGER, erp_on_account INTEGER)");
+	$pdo->exec("CREATE TABLE orders (id INTEGER, order_number INTEGER, payment_method TEXT, paid_at INTEGER, status TEXT, order_date INTEGER, erp_invoice_id INTEGER, erp_on_account INTEGER, total INTEGER)");
 	$pdo->exec("CREATE TABLE shipping_tracking_numbers (order_id INTEGER, number TEXT)");
 	$pdo->exec("CREATE TABLE order_items (order_id INTEGER, shipped_quantity INTEGER)");
 	$pdo->exec("CREATE TABLE audit_log (entity_type TEXT, entity_id INTEGER, action TEXT, created_at INTEGER)");
 	$pdo->exec("CREATE TABLE bookings (order_id INTEGER, status TEXT)");
-	$pdo->exec("INSERT INTO orders VALUES (1, 1001, 'Offline Payment', 0, 'complete', 1000, 0, 0), (2, 1002, 'Offline Payment', 0, 'complete', 2000, 0, 0)");
+	$pdo->exec("INSERT INTO orders VALUES (1, 1001, 'Offline Payment', 0, 'complete', 1000, 0, 0, 9900), (2, 1002, 'Offline Payment', 0, 'complete', 2000, 0, 0, 9900)");
 	$pdo->exec("INSERT INTO order_items VALUES (1, 0), (2, 0)");
 
 	foreach ($sql as $statement) {

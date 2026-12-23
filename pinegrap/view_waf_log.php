@@ -39,6 +39,7 @@ $user = validate_user();
 validate_area_access($user, 'manager');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/waf_log_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_clear.php');
 
 include_once('liveform.class.php');
 $liveform = new liveform('view_waf_log');
@@ -54,10 +55,14 @@ $table_exists = pg_schema_has('waf_log');
 $filters = pg_waf_log_list_filters($_GET);
 $list_url = pg_waf_log_list_url($filters);
 
-// Clear the log. Same CSRF-token + POST pattern as the performance log, so a
-// stray GET URL cannot wipe the evidence of an attack in progress.
+// Clear the log. Same CSRF-token + POST pattern and the same rule as the
+// performance log (pg_log_clear_allowed()), so a stray GET URL cannot wipe the
+// evidence of an attack in progress.
+$can_clear = pg_log_clear_allowed(MASS_DELETION, defined('USER_ROLE') ? USER_ROLE : null);
+
 if (isset($_POST['submit_clear'])) {
     validate_token_field();
+    pg_log_clear_require($can_clear);
 
     if ($table_exists) {
         mysqli_query(db::$con, "TRUNCATE waf_log") or output_error(lang('Query failed.'));
@@ -501,16 +506,11 @@ echo '<main id="content" class="container-fluid">';
 $list_keep = array_keys(pg_waf_log_list_defaults());
 
 // Clearing the log and the policy reports is screen-wide work: the overflow
-// menu, each row its own token form. The policy reports live in a file the
-// log clear does not reach, so they keep their own row.
-$clear_menu = '<div class="pg-menu-wrap">
-    <button type="button" class="pg-icon-button" data-bs-toggle="menu" data-bs-placement="bottom-end" aria-expanded="false" title="' . h(lang('More')) . '" aria-label="' . h(lang('More')) . '"><i class="bi bi-three-dots-vertical" aria-hidden="true"></i></button>
-    <ul class="menu pg-menu-end">
-        <li><form method="post" action="' . h($list_url) . '" class="disable_shortcut" onsubmit="return confirm(\'' . escape_javascript(lang('Clear all firewall log data?')) . '\');">' . get_token_field() . '<button type="submit" name="submit_clear" value="1" class="menu-item pg-link-body-emphasis"><i class="bi bi-trash me-3" aria-hidden="true"></i>' . lang('Clear Log') . '</button></form></li>'
-    . ($csp_entries ? '
-        <li><form method="post" action="' . h($list_url) . '" class="disable_shortcut">' . get_token_field() . '<button type="submit" name="submit_csp_clear" value="1" class="menu-item pg-link-body-emphasis" data-confirm-content="' . h(lang(array('string' => 'Delete all {var:1} Content Security Policy reports? This cannot be undone.', 'vars' => count($csp_entries)))) . '"><i class="bi bi-trash me-3" aria-hidden="true"></i>' . lang('Clear Reports') . '</button></form></li>' : '') . '
-    </ul>
-</div>';
+// menu, each row its own token form. Clear Log is drawn for whoever may clear a
+// log; the policy reports live in a file it does not reach, so they keep their
+// own row.
+$clear_menu = pg_log_clear_menu(($can_clear ? pg_log_clear_item($list_url, lang('Clear all firewall log data?') . ' ' . lang('This cannot be undone.')) : '')
+    . ($csp_entries ? '<li><form method="post" action="' . h($list_url) . '" class="disable_shortcut">' . get_token_field() . '<button type="submit" name="submit_csp_clear" value="1" class="menu-item pg-link-body-emphasis" data-confirm-content="' . h(lang(array('string' => 'Delete all {var:1} Content Security Policy reports? This cannot be undone.', 'vars' => count($csp_entries)))) . '"><i class="bi bi-trash me-3" aria-hidden="true"></i>' . lang('Clear Reports') . '</button></form></li>' : ''));
 
 echo pg_screen_toolbar(array(
     'grow'   => '<span class="small fg-secondary">' . lang(array(

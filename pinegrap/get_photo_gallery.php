@@ -164,17 +164,14 @@ function get_photo_gallery($properties) {
                             if (check_edit_access($folder_id) == false) {
                                 // The signed-in account's own membership (read by its user id
                                 // when the user was loaded), as get_file.php reads it.
+                                $membership_end = defined('USER_EXPIRATION_DATE') ? USER_EXPIRATION_DATE : '';
                                 $membership_refusal = pg_gal_membership_refusal(
                                     defined('USER_MEMBER_ID') ? USER_MEMBER_ID : '',
-                                    defined('USER_EXPIRATION_DATE') ? USER_EXPIRATION_DATE : '',
+                                    $membership_end,
                                     date('Y-m-d'));
 
-                                if ($membership_refusal === 'member_id') {
-                                    output_error(lang(array('string' => 'Access denied. The album that you requested requires membership. Your {var:1} could not be found. You can view your membership status in your account area. Please contact us for more information.', 'vars' => array(h(MEMBER_ID_LABEL)))));
-                                }
-
-                                if ($membership_refusal === 'expired') {
-                                    output_error(lang('Access denied. The album that you requested requires membership. Your membership could not be verified.  You can view your membership status in your account area. Please contact us for more information.'));
+                                if ($membership_refusal !== '') {
+                                    output_error(pg_membership_album_refusal_message($membership_refusal, $membership_end), 403);
                                 }
                             }
                             break;
@@ -693,17 +690,14 @@ function get_photo_gallery($properties) {
                         if (check_edit_access($folder_id) == false) {
                             // The signed-in account's own membership (read by its user id
                             // when the user was loaded), as get_file.php reads it.
+                            $membership_end = defined('USER_EXPIRATION_DATE') ? USER_EXPIRATION_DATE : '';
                             $membership_refusal = pg_gal_membership_refusal(
                                 defined('USER_MEMBER_ID') ? USER_MEMBER_ID : '',
-                                defined('USER_EXPIRATION_DATE') ? USER_EXPIRATION_DATE : '',
+                                $membership_end,
                                 date('Y-m-d'));
 
-                            if ($membership_refusal === 'member_id') {
-                                output_error(lang(array('string' => 'Access denied. The album that you requested requires membership. Your {var:1} could not be found. You can view your membership status in your account area. Please contact us for more information.', 'vars' => array(h(MEMBER_ID_LABEL)))));
-                            }
-
-                            if ($membership_refusal === 'expired') {
-                                output_error(lang('Access denied. The album that you requested requires membership. Your membership could not be verified.  You can view your membership status in your account area. Please contact us for more information.'));
+                            if ($membership_refusal !== '') {
+                                output_error(pg_membership_album_refusal_message($membership_refusal, $membership_end), 403);
                             }
                         }
                         break;

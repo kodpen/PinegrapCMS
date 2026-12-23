@@ -165,24 +165,25 @@ function pg_catalog_group_tree_level($rows, $listing_path_base, $active_group_id
 
 /**
  * The catalog listing's price filter form: hidden inputs keep the other
- * parameters, two amounts and Apply. Pure; the designer canvas draws its
- * twin (_sdCatalogFiltersHtml()).
+ * parameters, two amounts and Apply. The boxes are text boxes: a number box
+ * drops the decimal mark the browser's language does not use ("12,50" arrives
+ * as 1250) and holds back an amount between two steps. Pure; the designer
+ * canvas draws its twin (_sdCatalogPriceFilterHtml()).
  *
  * @param string $hidden  the hidden inputs (_pg_sw_hidden_query_inputs())
- * @param string $cur_min the minimum asked, or ''
+ * @param string $cur_min the minimum asked (pg_catalog_price_filter_text()), or ''
  * @param string $cur_max the maximum asked, or ''
- * @param int    $step    the amounts' step
  * @return string
  */
-function pg_catalog_price_filter_html($hidden, $cur_min, $cur_max, $step)
+function pg_catalog_price_filter_html($hidden, $cur_min, $cur_max)
 {
     return
             '<form method="get" class="pg-sw-price-filter mb-3 d-flex align-items-center gap-2 flex-wrap">' .
                 $hidden .
                 '<span class="form-label mb-0 small text-muted">' . h(lang('Price')) . ':</span>' .
-                '<input type="number" class="form-control form-control-sm" name="pmin" value="' . h($cur_min) . '" placeholder="' . h(lang('Min')) . '" aria-label="' . h(lang('Minimum price')) . '" min="0" step="' . (int)$step . '" style="max-width:100px">' .
+                '<input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm" name="pmin" value="' . h($cur_min) . '" placeholder="' . h(lang('Min')) . '" aria-label="' . h(lang('Minimum price')) . '" style="max-width:100px">' .
                 '<span class="text-muted" aria-hidden="true">–</span>' .
-                '<input type="number" class="form-control form-control-sm" name="pmax" value="' . h($cur_max) . '" placeholder="' . h(lang('Max')) . '" aria-label="' . h(lang('Maximum price')) . '" min="0" step="' . (int)$step . '" style="max-width:100px">' .
+                '<input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm" name="pmax" value="' . h($cur_max) . '" placeholder="' . h(lang('Max')) . '" aria-label="' . h(lang('Maximum price')) . '" style="max-width:100px">' .
                 '<button type="submit" class="btn btn-sm btn-outline-secondary">' . h(lang('Apply')) . '</button>' .
             '</form>';
 }
@@ -1531,8 +1532,40 @@ function _pg_catalog_variant_flags_keep($html, $flags, $switched = array('has_ra
 }
 
 /**
+ * One bound of the catalog's price filter as the address carries it, typed
+ * with a decimal comma or a point (pg_parse_amount()). An exponent is read
+ * too, as a number box let one through into addresses since shared.
+ *
+ * @param mixed $value ?pmin or ?pmax
+ * @return float|null not below zero, rounded to the cent; null for no bound
+ */
+function pg_catalog_price_filter_amount($value)
+{
+    if (!is_scalar($value) || !preg_match('/[0-9]/', (string)$value)) return null;
+
+    $value  = trim((string)$value);
+    $amount = (is_numeric($value) && stripos($value, 'e') !== false) ? (float)$value : pg_parse_amount($value);
+
+    return min(1e12, max(0.0, round($amount, 2)));
+}
+
+/**
+ * A bound of the price filter as its box and its chip show it: in the page's
+ * decimal mark, the cents only when there are any.
+ *
+ * @param float|null $amount pg_catalog_price_filter_amount()
+ * @return string '' for no bound
+ */
+function pg_catalog_price_filter_text($amount)
+{
+    if ($amount === null) return '';
+
+    return pg_format_input_amount($amount, (round($amount) == $amount) ? 0 : 2);
+}
+
+/**
  * One bound of the catalog price filter in base minor units. The visitor
- * types a whole amount in the currency prices are shown in; dividing by the
+ * types an amount in the currency prices are shown in; dividing by the
  * display rate gives a float that can carry noise (11 / 10 * 100 is
  * 110.00000000000001), so it is rounded to six places before the lower bound
  * goes down and the upper bound goes up to a whole cent. Pure.
@@ -1700,7 +1733,6 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     if (!$sort_options) $sort_options = $valid_sort_options;  // empty → enable all by default
 
     $price_filter_enabled = !empty($cfg['price_filter_enabled']);
-    $price_filter_step    = isset($cfg['price_filter_step']) ? max(1, (int)$cfg['price_filter_step']) : 1;
 
     $stock_filter_enabled = !empty($cfg['stock_filter_enabled']);
     $stock_filter_default = !empty($cfg['stock_filter_default']);
@@ -1862,8 +1894,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     if (!in_array($sort_url_key, $valid_sort_options, true)) $sort_url_key = '';
 
     // ?pmin / ?pmax — values are in display units (TL, USD), converted to cents for SQL
-    $pmin_param = ($price_filter_enabled && isset($_GET['pmin']) && $_GET['pmin'] !== '') ? max(0, (int)$_GET['pmin']) : null;
-    $pmax_param = ($price_filter_enabled && isset($_GET['pmax']) && $_GET['pmax'] !== '') ? max(0, (int)$_GET['pmax']) : null;
+    $pmin_param = ($price_filter_enabled && isset($_GET['pmin'])) ? pg_catalog_price_filter_amount($_GET['pmin']) : null;
+    $pmax_param = ($price_filter_enabled && isset($_GET['pmax'])) ? pg_catalog_price_filter_amount($_GET['pmax']) : null;
     if ($pmin_param !== null && $pmax_param !== null && $pmax_param < $pmin_param) {
         $pmax_param = $pmin_param;  // swap-resistant: clamp upper to at least lower
     }
@@ -2500,7 +2532,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             '__id'                  => (string)$pid,
             '__name'                => isset($p['name']) ? (string)$p['name'] : '',
             '__address_name'        => isset($p['address_name']) ? (string)$p['address_name'] : '',
-            '__short_description'   => isset($p['short_description']) ? (string)$p['short_description'] : '',
+            '__short_description'   => pg_product_store_name($p['short_description'] ?? '', $p['name'] ?? ''),
             '__description'         => isset($p['full_description']) ? (string)$p['full_description'] : '',
             '__details'             => isset($p['details']) ? (string)$p['details'] : '',
             '__detail_url'          => $detail_url,
@@ -2809,9 +2841,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     $price_filter_html = '';
     if ($price_filter_enabled) {
         $hidden_for_price = _pg_sw_hidden_query_inputs(array('pmin', 'pmax', (string)$page_param));
-        $cur_min = ($pmin_param !== null) ? (string)$pmin_param : '';
-        $cur_max = ($pmax_param !== null) ? (string)$pmax_param : '';
-        $price_filter_html = pg_catalog_price_filter_html($hidden_for_price, $cur_min, $cur_max, $price_filter_step);
+        $cur_min = pg_catalog_price_filter_text($pmin_param);
+        $cur_max = pg_catalog_price_filter_text($pmax_param);
+        $price_filter_html = pg_catalog_price_filter_html($hidden_for_price, $cur_min, $cur_max);
     }
 
     // Stock filter checkbox --------------------------------------------------
@@ -3175,7 +3207,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                     '__id'                => (string)(int)$cg['id'],
                     '__name'              => (string)$cg['name'],
                     '__address_name'      => (string)$cg['address_name'],
-                    '__short_description' => (string)$cg['short_description'],
+                    '__short_description' => pg_product_store_name($cg['short_description'], $cg['name']),
                     '__description'       => (string)$cg['full_description'],
                     '__details'           => (string)$cg['details'],
                     '__keywords'          => trim((string)$cg['keywords']),
@@ -3282,7 +3314,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         );
     }
     if ($price_filter_enabled && ($pmin_param !== null || $pmax_param !== null)) {
-        $lbl = lang(array('string' => 'Price: {var:1}', 'vars' => array(($pmin_param !== null ? $pmin_param : '∞') . '–' . ($pmax_param !== null ? $pmax_param : '∞'))));
+        $lbl = lang(array('string' => 'Price: {var:1}', 'vars' => array(($pmin_param !== null ? pg_catalog_price_filter_text($pmin_param) : '∞') . '–' . ($pmax_param !== null ? pg_catalog_price_filter_text($pmax_param) : '∞'))));
         $chips[] = array(
             'label' => $lbl,
             'href'  => '?' . _pg_sw_build_query('pmin', '', $page_param, '') . (
@@ -4338,13 +4370,33 @@ function _civ_price_shown($original_cents, $effective_cents, $currency_symbol)
 }
 
 /**
- * A product photo's alt text on the product detail page: the name the
- * store shows (the short description), else the Product ID / SKU (name),
- * as the cart's ^^__item_image_alt^^. Plain text; the token map escapes it.
+ * The name the store shows for a product: its Product Name (the short
+ * description), else its Product ID / SKU (name), the one box the product
+ * screen insists on. A card, a cart line or a heading without either would
+ * be an empty link. A product group's name stands in the same way. Plain
+ * text; the token map escapes it.
+ *
+ * @param string|null $short_description
+ * @param string|null $name
+ * @return string
  */
-function _civ_image_alt($short_description, $name)
+function pg_product_store_name($short_description, $name)
 {
-    return ((string)$short_description !== '') ? (string)$short_description : (string)$name;
+    return (trim((string)$short_description) !== '') ? (string)$short_description : (string)$name;
+}
+
+/**
+ * A product named by both its boxes, "SKU - Product Name", for a message or
+ * a picker. A product with one of them is named by it alone, without the
+ * dash that would join them. Plain text.
+ *
+ * @param string|null $name
+ * @param string|null $short_description
+ * @return string
+ */
+function pg_product_pair_name($name, $short_description)
+{
+    return implode(' - ', array_filter(array(trim((string)$name), trim((string)$short_description)), 'strlen'));
 }
 
 /**
@@ -5176,7 +5228,7 @@ function _civ_layout_values($p, array $products, array $cfg, $back_url, $currenc
         $disc = function_exists('get_discounted_product_prices') ? (array)get_discounted_product_prices() : array();
         $cents = isset($disc[(int)$p['id']]) ? (int)$disc[(int)$p['id']] : (int)$p['price'];
         $out = (!empty($p['inventory']) && (int)$p['inventory_quantity'] <= 0 && empty($p['backorder'])) ? (string)$p['out_of_stock_message'] : '';
-        $own = pg_civ_product_line((string)$p['short_description'], _civ_price_shown((int)$p['price'], $cents, $currency_symbol), $out);
+        $own = pg_civ_product_line(pg_product_store_name($p['short_description'], $p['name'] ?? ''), _civ_price_shown((int)$p['price'], $cents, $currency_symbol), $out);
         $lines = array($own);
     }
     $label = function ($key, $default) use ($cfg) {
@@ -6478,7 +6530,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'id'              => $_pid,
                         'name'            => (string)$_vr['product_name'],
                         'address_name'    => (string)$_vr['product_address'],
-                        'short_description' => (string)$_vr['product_short_desc'],
+                        'short_description' => pg_product_store_name($_vr['product_short_desc'], $_vr['product_name']),
                         'description'     => (string)$_vr['product_full_desc'],
                         'details'         => (string)$_vr['product_details'],
                         // Price tokens — `price` reflects the EFFECTIVE
@@ -6506,7 +6558,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'discount_amount_formatted' => $_p_save_cents > 0 ? pg_visitor_money($_p_save_cents / 100, $currency_symbol) : '',
                         'discount_percent'         => $_p_save_pct > 0 ? (string)$_p_save_pct : '',
                         'image_url'       => $_p_image_url,
-                        'image_alt'       => _civ_image_alt($_vr['product_short_desc'], $_vr['product_name']),
+                        'image_alt'       => pg_product_store_name($_vr['product_short_desc'], $_vr['product_name']),
                         'thumbnail_url'   => $_p_image_url,
                         'mpn'             => (string)$_vr['product_mpn'],
                         'gtin'            => (string)$_vr['product_gtin'],
@@ -7083,7 +7135,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             '__id'                   => (string)$p_id,
             '__name'                 => isset($p['name']) ? (string)$p['name'] : '',
             '__address_name'         => isset($p['address_name']) ? (string)$p['address_name'] : '',
-            '__short_description'    => isset($p['short_description']) ? (string)$p['short_description'] : '',
+            '__short_description'    => pg_product_store_name($p['short_description'] ?? '', $p['name'] ?? ''),
             '__description'          => isset($p['full_description']) ? (string)$p['full_description'] : '',
             '__details'              => isset($p['details']) ? (string)$p['details'] : '',
             // A sentence while a text shown here is a "Write with AI" draft
@@ -7131,7 +7183,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
 
             // Image
             '__image_url'            => $image_url,
-            '__image_alt'            => _civ_image_alt(isset($p['short_description']) ? $p['short_description'] : '', isset($p['name']) ? $p['name'] : ''),
+            '__image_alt'            => pg_product_store_name(isset($p['short_description']) ? $p['short_description'] : '', isset($p['name']) ? $p['name'] : ''),
             '__thumbnail_url'        => $image_url,   // alias — no separate thumb yet
             '__gallery_count'        => (string)$gallery_count,
             '__gallery_image_1'      => isset($gallery_urls[0]) ? $gallery_urls[0] : '',

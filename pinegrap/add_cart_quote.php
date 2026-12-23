@@ -47,7 +47,7 @@ if ($request !== '') {
                 WHERE enabled = '1' AND selection_type != 'donation'
                     AND (name LIKE '%" . $like . "%' OR short_description LIKE '%" . $like . "%')
                 ORDER BY short_description, name LIMIT 20") as $row) {
-                $results[] = array('id' => (int) $row['id'], 'text' => trim((string) $row['short_description'] . ' (' . (string) $row['name'] . ')'));
+                $results[] = array('id' => (int) $row['id'], 'text' => pg_product_pair_name($row['name'], $row['short_description']));
             }
         } elseif ($request === 'contacts') {
             // A person with the user role finds only the contacts of their
@@ -218,7 +218,7 @@ for ($row = 1; $row <= ADD_CART_QUOTE_ROWS; $row++) {
                         <div class="col-8 md:col-6">
                             <select class="form-control" id="product_' . $row . '" name="product_' . $row . '" aria-label="' . h(lang(array('string' => 'Product {var:1}', 'vars' => $row))) . '" data-pg-combobox data-pg-source="add_cart_quote.php?request=products" data-pg-min-length="2" data-placeholder="' . h(lang('Search for a product')) . '">
                                 <option value=""></option>
-                                ' . (is_array($product_row) ? $selected($product_row['id'], trim($product_row['short_description'] . ' (' . $product_row['name'] . ')')) : '') . '
+                                ' . (is_array($product_row) ? $selected($product_row['id'], pg_product_pair_name($product_row['name'], $product_row['short_description'])) : '') . '
                             </select>
                         </div>
                         <div class="col-4 md:col-3">

@@ -430,7 +430,7 @@ function pg_calendar_event_form_stored_product($calendar_event_id)
 }
 
 /**
- * The Reservation Product picker's options. Every product needs the shop:
+ * The Reservation Product select's options. Every product needs the shop:
  * while it is switched off only the one the stored event has is left, marked.
  *
  * @param array     $options label => product id, '' for the empty choice
@@ -447,6 +447,51 @@ function pg_calendar_event_form_product_options(array $options, $stored, $shop_o
     $options = array_map('strval', $options);
 
     return pg_shop_choices($options, array_values(array_diff($options, array(''))), $stored, $shop_on);
+}
+
+/**
+ * Whether the Reservation Product is searched on the server: the user may
+ * ask the picker for products and the shop is on. The others get the select.
+ *
+ * @param array     $user    The signed-in user (validate_user())
+ * @param bool|null $shop_on null reads the site's switch
+ * @return bool
+ */
+function pg_calendar_event_form_product_searched($user, $shop_on = null)
+{
+    return !pg_shop_off($shop_on)
+        && (pg_picker_access_verdict('product', $user['role'], pg_picker_role_rights('product', $user)) === 'ok');
+}
+
+/**
+ * The Reservation Product field: a picker field that carries only the chosen
+ * product, or a select of every product for a user the picker refuses and
+ * while the shop is off. The stored event's own product stays in the picker
+ * field and is posted however it is, a deleted one too, so an event can be
+ * saved without its product being chosen again.
+ *
+ * @param liveform   $liveform
+ * @param array      $user    The signed-in user (validate_user())
+ * @param string     $stored  the stored event's product, '' for none
+ * @param int|string $product_id the product the select lists though it is binned, 0 for none
+ * @return string
+ */
+function pg_calendar_event_form_product_field($liveform, $user, $stored, $product_id)
+{
+    if (!pg_calendar_event_form_product_searched($user)) {
+        return $liveform->output_field(array('type'=>'select', 'name'=>'product_id', 'id'=>'product_id', 'class'=>'form-control', 'options'=>pg_calendar_event_form_product_options(get_product_options(true, $product_id), $stored)));
+    }
+
+    $value = $liveform->get_field_value('product_id');
+    $options = array('invalid' => $liveform->check_field_error('product_id'));
+
+    if (($stored !== '') && is_scalar($value) && ((string) $value === $stored)) {
+        return pg_picker_field('product', 'product_id', $value, $options + array(
+            'title' => lang('Choose a product'),
+            'browse' => false));
+    }
+
+    return pg_picker_product_field('product_id', $value, $stored, $options);
 }
 
 /**
@@ -1421,7 +1466,7 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
                                                         </div>
                                                         <div class="col-12 md:col-6 my-3">
                                                             <label for="product_id" class="form-label">' . lang('Reservation Product') . '</label>
-                                                            ' . $liveform->output_field(array('type'=>'select', 'name'=>'product_id', 'id'=>'product_id', 'class'=>'form-control', 'options'=>pg_calendar_event_form_product_options(get_product_options(true, $product_id), $stored_product_id))) . $output_product_shop_off . '
+                                                            ' . pg_calendar_event_form_product_field($liveform, $user, $stored_product_id, $product_id) . $output_product_shop_off . '
                                                         </div>
                                                         <div class="col-12 md:col-6 my-3">
                                                             <label for="next_page_id" class="form-label">' . lang('Next Page') . '</label>

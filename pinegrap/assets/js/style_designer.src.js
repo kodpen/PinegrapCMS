@@ -46981,18 +46981,13 @@ const StyleDesigner = (function () {
 
                     // ── Price filter ─────────────────────────────────────
                     var _priceOn = !!_cfg.price_filter_enabled;
-                    var _priceStep = (_cfg.price_filter_step != null) ? parseInt(_cfg.price_filter_step, 10) : 1;
-                    if (!(_priceStep >= 1)) _priceStep = 1;
                     var _priceSection =
                         row(_sdT('Price filter'),
                             '<label class="sd-prop-switch">' +
                                 '<input type="checkbox" class="sd-sw-inp" id="sd-sw-price-enabled" data-sw-id="' + sid + '"' + (_priceOn ? ' checked' : '') + '>' +
                                 '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
                             '</label>'
-                        ) +
-                        (_priceOn ? row(_sdT('Price step'),
-                            '<input type="number" class="form-control form-control-sm" id="sd-sw-price-step" data-sw-id="' + sid + '" value="' + _priceStep + '" min="1" max="10000">'
-                        ) : '');
+                        );
 
                     // ── Stock filter ─────────────────────────────────────
                     var _stockOn = !!_cfg.stock_filter_enabled;
@@ -49914,18 +49909,6 @@ const StyleDesigner = (function () {
                 var on = !!this.checked;
                 _patchSysCfg(sid, function (cfg) { cfg.price_filter_enabled = on; },
                     { afterSave: function () { render(); renderProperties(); } });
-            });
-        }
-        var priceStepEl = document.getElementById('sd-sw-price-step');
-        if (priceStepEl) {
-            priceStepEl.addEventListener('change', function () {
-                var sid = parseInt(this.dataset.swId, 10);
-                if (!sid) return;
-                var v = parseInt(this.value, 10);
-                if (!(v >= 1)) v = 1;
-                if (v > 10000) v = 10000;
-                this.value = v;
-                _patchSysCfg(sid, function (cfg) { cfg.price_filter_step = v; });
             });
         }
 
@@ -55225,13 +55208,12 @@ const StyleDesigner = (function () {
 
     // The price filter form (pg_catalog_price_filter_html()).
     /* @pg-site-output */
-    function _sdCatalogPriceFilterHtml(hidden, min, max, step) {
-        var st = parseInt(step, 10) || 0;
+    function _sdCatalogPriceFilterHtml(hidden, min, max) {
         return '<form method="get" class="pg-sw-price-filter mb-3 d-flex align-items-center gap-2 flex-wrap">' + hidden
             + '<span class="form-label mb-0 small text-muted">' + esc(_sdT('Price')) + ':</span>'
-            + '<input type="number" class="form-control form-control-sm" name="pmin" value="' + esc(min) + '" placeholder="' + esc(_sdT('Min')) + '" aria-label="' + esc(_sdT('Minimum price')) + '" min="0" step="' + st + '" style="max-width:100px">'
+            + '<input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm" name="pmin" value="' + esc(min) + '" placeholder="' + esc(_sdT('Min')) + '" aria-label="' + esc(_sdT('Minimum price')) + '" style="max-width:100px">'
             + '<span class="text-muted" aria-hidden="true">–</span>'
-            + '<input type="number" class="form-control form-control-sm" name="pmax" value="' + esc(max) + '" placeholder="' + esc(_sdT('Max')) + '" aria-label="' + esc(_sdT('Maximum price')) + '" min="0" step="' + st + '" style="max-width:100px">'
+            + '<input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm" name="pmax" value="' + esc(max) + '" placeholder="' + esc(_sdT('Max')) + '" aria-label="' + esc(_sdT('Maximum price')) + '" style="max-width:100px">'
             + '<button type="submit" class="btn btn-sm btn-outline-secondary">' + esc(_sdT('Apply')) + '</button>'
             + '</form>';
     }
@@ -55315,7 +55297,7 @@ const StyleDesigner = (function () {
         if (section === 'filters_offcanvas') {
             if (!c.price_filter_enabled && !c.stock_filter_enabled && !c.show_attribute_filters) return '';
             return _sdCatalogFiltersInnerHtml('pgFilters0', '',
-                c.price_filter_enabled ? _sdCatalogPriceFilterHtml('', '', '', Math.max(1, parseInt(c.price_filter_step, 10) || 1)) : '',
+                c.price_filter_enabled ? _sdCatalogPriceFilterHtml('', '', '') : '',
                 c.stock_filter_enabled ? _sdCatalogStockFilterHtml(0, !!c.stock_filter_default, c.stock_filter_default ? '' : 'stock=1') : '',
                 attrs());
         }
@@ -95918,6 +95900,64 @@ const StyleDesigner = (function () {
         return _loadSnapshots().some(function (one) { return one.id === id; });
     }
 
+    // The shared components a tree places: id => the name it was placed by.
+    function _sdTreeSharedNames(node, acc) {
+        acc = acc || {};
+        if (!node) return acc;
+        if (node.type === 'shared_ref') {
+            var sid = parseInt(node.props && node.props.sharedId, 10) || 0;
+            if (sid > 0) acc[sid] = String((node.props && node.props.sharedName) || '') || ('#' + sid);
+            return acc;
+        }
+        (node.children || []).forEach(function (child) { _sdTreeSharedNames(child, acc); });
+        return acc;
+    }
+
+    // What loading a snapshot does to the shared components, once the ones it
+    // holds are in the cache: `shared` the trees to put back (a component
+    // deleted since has no row to write), `back` the names of those that
+    // differ from what the site has, `gone` the names of the deleted ones its
+    // page places.
+    function _sdSnapshotShared(snap) {
+        var out = { shared: {}, back: [], gone: [] };
+        var here = function (sid) { return !!(_sharedCache[sid] && _sharedCache[sid].tree); };
+        Object.keys(snap.shared || {}).forEach(function (sid) {
+            if (!here(sid)) return;
+            try {
+                if (_sdSharedTreeJSON(JSON.parse(snap.shared[sid])) !== _sdSharedTreeJSON(_sharedCache[sid].tree)) {
+                    out.back.push(_sharedCache[sid].name || ('#' + sid));
+                }
+                out.shared[sid] = snap.shared[sid];
+            } catch (e) {}
+        });
+        var placed = _sdTreeSharedNames(snap.tree);
+        Object.keys(placed).forEach(function (sid) { if (!here(sid)) out.gone.push(placed[sid]); });
+        return out;
+    }
+
+    // The question before a snapshot is loaded: whose design it is when it is
+    // another one's, and what `_sdSnapshotShared()` found.
+    function _sdSnapshotQuestion(snap, shared, designName) {
+        var lines = [_sdT('This will replace your current work. Are you sure?')];
+        if (snap.styleName && designName && snap.styleName !== designName) {
+            lines.push(_sdT('This snapshot was taken in the design "{var}".', snap.styleName));
+        }
+        if (shared.back.length) {
+            lines.push(_sdT('These shared components go back too; once you publish, on every page that shows them: {var}.', shared.back.join(', ')));
+        }
+        if (shared.gone.length) {
+            lines.push(_sdT('Deleted since, so they do not come back: {var}.', shared.gone.join(', ')));
+        }
+        return lines.join('\n\n');
+    }
+
+    // A snapshot the person asked for, said when the browser did not keep it.
+    function _sdSnapshotTake(name) {
+        if (saveSnapshot(name)) return true;
+        sdToast(esc(_sdT('The snapshot was not kept: this browser\'s storage for this site may be full. Delete older snapshots and try again.')), 'error', 0);
+        return false;
+    }
+
     // The Variables tab's input set to a whole model: the next save writes it.
     function _sdVarsInputSet(model) {
         var input = document.getElementById('sd-style-variables');
@@ -96314,7 +96354,7 @@ const StyleDesigner = (function () {
             if (newBtn) newBtn.addEventListener('click', function() {
                 var name = window.prompt(_sdT('Snapshot name:'));
                 if (!name || !name.trim()) return;
-                saveSnapshot(name.trim());
+                _sdSnapshotTake(name.trim());
                 renderList();
             });
 
@@ -96348,24 +96388,36 @@ const StyleDesigner = (function () {
                         ? _readAutosaveAsSnapshot()
                         : _loadSnapshots().filter(function(s) { return s.id === id; })[0];
                     if (!snap) return;
-                    if (!window.confirm(_sdT('This will replace your current work. Are you sure?'))) return;
-                    // saveState() captures the current state (tree + assets
-                    // + shared) so the user can Ctrl+Z back to where they
-                    // were before the snapshot replaced everything.
-                    saveState();
-                    // Restore the captured assets + shared cache BEFORE the
-                    // tree replace, so the first render paints with the
-                    // snapshot's exact styles + components. Missing fields
-                    // (older v1 snapshots) are no-ops — nothing breaks.
-                    if (snap.assets) _restoreAssetFields(snap.assets);
-                    if (snap.shared) _restoreShared(snap.shared);
-                    if (snap.vars) _sdVarsInputSet(snap.vars);
-                    _replaceTreeWithPrefetch(cloneTree(snap.tree), {
-                        selectedNodeId: snap.selectedNodeId || null
-                    });
-                    // A snapshot with its own variables model has put it back.
-                    if (!snap.vars) _sdVarsLoadStep();
-                    closePanel();
+                    var pageKey = _activeKey;
+                    var go = function () {
+                        // Another tab opened while the components were read.
+                        if (_activeKey !== pageKey) return;
+                        var shared = _sdSnapshotShared(snap);
+                        var nameEl = document.querySelector('[name="name"]');
+                        if (!window.confirm(_sdSnapshotQuestion(snap, shared, nameEl ? nameEl.value.trim() : ''))) return;
+                        // saveState() captures the current state (tree + assets
+                        // + shared) so the user can Ctrl+Z back to where they
+                        // were before the snapshot replaced everything.
+                        saveState();
+                        // Restore the captured assets + shared cache BEFORE the
+                        // tree replace, so the first render paints with the
+                        // snapshot's exact styles + components. Missing fields
+                        // (older v1 snapshots) are no-ops — nothing breaks.
+                        if (snap.assets) _restoreAssetFields(snap.assets);
+                        _restoreShared(shared.shared);
+                        if (snap.vars) _sdVarsInputSet(snap.vars);
+                        _replaceTreeWithPrefetch(cloneTree(snap.tree), {
+                            selectedNodeId: snap.selectedNodeId || null
+                        });
+                        // A snapshot with its own variables model has put it back.
+                        if (!snap.vars) _sdVarsLoadStep();
+                        closePanel();
+                    };
+                    // The question names the components that go back, so those
+                    // this session has not read yet are read first.
+                    var unread = Object.keys(_sdTreeSharedNames(snap.tree)).concat(Object.keys(snap.shared || {}))
+                        .map(Number).filter(function (sid, i, all) { return sid > 0 && !_sharedCache[sid] && all.indexOf(sid) === i; });
+                    prefetchShared(unread, go);
                 });
             });
 
@@ -96440,6 +96492,20 @@ const StyleDesigner = (function () {
         return '';
     }
 
+    // The question before a revision is loaded: its tree alone comes back, and
+    // what the tree needs that was deleted since (pg_page_revision_gone())
+    // does not.
+    function _sdRevisionQuestion(rev) {
+        var lines = [
+            _sdT('The page on the canvas is replaced by this revision. Nothing is published until you save.'),
+            _sdT('The page\'s title, description, address and folder, and the content of its shared components, stay as they are now.')
+        ];
+        if (rev.gone && rev.gone.length) {
+            lines.push(_sdT('Deleted since, so they do not come back: {var}.', rev.gone.join(', ')));
+        }
+        return lines.join(' ');
+    }
+
     function _sdRevisionRestore(pageId, no, done) {
         var refusal = _sdRevisionLoadRefusal();
         if (refusal) {
@@ -96464,10 +96530,10 @@ const StyleDesigner = (function () {
             if (typeof window.pgConfirm === 'function') {
                 window.pgConfirm({
                     title: _sdT('Load revision #{var}?', no),
-                    message: _sdT('The page on the canvas is replaced by this revision. Nothing is published until you save.'),
+                    message: _sdRevisionQuestion(rev),
                     confirmText: _sdT('Load'), cancelText: _sdT('Cancel'), variant: 'warning'
                 }).then(function (ok) { if (ok) go(); });
-            } else if (window.confirm(_sdT('The page on the canvas is replaced by this revision. Nothing is published until you save.'))) {
+            } else if (window.confirm(_sdRevisionQuestion(rev))) {
                 go();
             }
         });
@@ -104480,7 +104546,7 @@ const StyleDesigner = (function () {
             (_sdStyleGuideReady() ? { id: 'act_style_guide', label: _sdT('Style guide'), icon: 'bi-journal-richtext', hint: _sdT('Preview'), action: function() { _sdStyleGuideOpen(); } } : null),
             { id: 'act_pages', label: _sdT('Pages'), icon: 'bi-files', hint: 'Ctrl+P', action: function() { _pgPagesOpen(); } },
             (_pgPagesHost().canAdd() ? { id: 'act_new_collection', label: _sdT('New collection with pages'), icon: 'bi-collection', meta: _sdT('Pages'), action: function() { _pgPagesOpen('collection'); } } : null),
-            { id: 'act_snapshot', label: _sdT('Take a Snapshot'), icon: 'bi-camera', action: function() { var n = window.prompt(_sdT('Snapshot name:')); if (n && n.trim()) saveSnapshot(n.trim()); } },
+            { id: 'act_snapshot', label: _sdT('Take a Snapshot'), icon: 'bi-camera', action: function() { var n = window.prompt(_sdT('Snapshot name:')); if (n && n.trim()) _sdSnapshotTake(n.trim()); } },
             // ── Selection ───────────────────────────────────────────
             { id: 'act_select_body', label: _sdT('Select the Body'), icon: 'bi-filetype-html', action: function() {
                 if (!tree) return;

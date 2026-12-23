@@ -1,0 +1,490 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A calendar event that changes after places on it were reserved: whether a
+ * reserved date still takes place, the messages that wait for it (the
+ * campaign profiles of the "calendar event reserved" action), which move
+ * with the event and are cancelled when their date no longer takes place,
+ * the places left on each date when the event is made larger or smaller, and
+ * what staff read of those who reserved.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_campaigns.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/reservation_spots.php');
+
+/**
+ * Whether a reserved date of an event no longer takes place: the event is
+ * deleted, the date was removed from the calendar, or the series was cut
+ * short before it or no longer repeats. Whole series, reserved on date 0,
+ * are gone when no date is left. An event that is only unpublished is not
+ * gone: the general job unpublishes every old event. Pure.
+ *
+ * @param array|false|null $event      get_calendar_event() of the date
+ * @param int              $number     the reserved date's number
+ * @param array            $exceptions the event's removed date numbers
+ * @return bool
+ */
+function pg_calendar_event_date_gone($event, $number, array $exceptions)
+{
+    if (!is_array($event)) {
+        return true;
+    }
+
+    $number = max(0, (int) $number);
+
+    if ((int) ($event['recurrence'] ?? 0) !== 1) {
+        return $number > 0;
+    }
+
+    $dates = pg_event_ticket_series_numbers($event['total_recurrence_number'] ?? 0, $exceptions);
+
+    if (($number === 0) && ((int) ($event['separate_reservations'] ?? 0) !== 1)) {
+        return !$dates;
+    }
+
+    return !in_array($number, $dates, true);
+}
+
+/**
+ * pg_calendar_event_date_gone() with the event and its removed dates read.
+ *
+ * @param int $event_id
+ * @param int $number
+ * @return bool
+ */
+function pg_calendar_event_date_gone_now($event_id, $number)
+{
+    $exceptions = array_map('intval', array_column(
+        (array) db_items("SELECT recurrence_number FROM calendar_event_exceptions WHERE calendar_event_id = '" . (int) $event_id . "'"),
+        'recurrence_number'));
+
+    return pg_calendar_event_date_gone(get_calendar_event((int) $event_id, (int) $number), $number, $exceptions);
+}
+
+/**
+ * When a message set from an event's start goes, as
+ * create_auto_email_campaigns() works it out: the length before or after the
+ * start, then on to the profile's time of day in the same direction. Pure.
+ *
+ * @param array $profile schedule_period, schedule_length, schedule_unit,
+ *                       schedule_time ('00:00:00' for none)
+ * @param int   $base    the event's start
+ * @return int
+ */
+function pg_calendar_event_message_start(array $profile, $base)
+{
+    $before = ((string) ($profile['schedule_period'] ?? 'before') !== 'after');
+    $length = (int) ($profile['schedule_length'] ?? 0);
+    $unit = ((string) ($profile['schedule_unit'] ?? 'days') === 'hours') ? 'hours' : 'days';
+    $time = (string) ($profile['schedule_time'] ?? '00:00:00');
+    $start = ($length > 0) ? (int) strtotime(($before ? '-' : '+') . $length . ' ' . $unit, (int) $base) : (int) $base;
+
+    if (($time === '00:00:00') || ($time === date('H:i:s', $start))) {
+        return $start;
+    }
+
+    if ($before && ($time > date('H:i:s', $start))) {
+        $start = (int) strtotime('-1 day', $start);
+    } elseif (!$before && ($time < date('H:i:s', $start))) {
+        $start = (int) strtotime('+1 day', $start);
+    }
+
+    return (int) strtotime(date('Y-m-d', $start) . ' ' . $time);
+}
+
+/**
+ * A waiting message's time once its event has moved. One that stands where
+ * its profile put it is worked out again from the new start; one a person
+ * gave another time, or whose profile changed since, moves by as many days
+ * as the event did. Pure.
+ *
+ * @param int   $stored    the message's time
+ * @param int   $was       the event's start before
+ * @param int   $now_start the event's start now
+ * @param array $profile
+ * @return int
+ */
+function pg_calendar_event_message_moved_start($stored, $was, $now_start, array $profile)
+{
+    if (((int) $stored <= 0) || ((int) $was <= 0) || ((int) $now_start <= 0) || ((int) $was === (int) $now_start)) {
+        return (int) $stored;
+    }
+
+    if (pg_calendar_event_message_start($profile, $was) === (int) $stored) {
+        return pg_calendar_event_message_start($profile, $now_start);
+    }
+
+    $days = (int) (new DateTime(date('Y-m-d', (int) $was)))->diff(new DateTime(date('Y-m-d', (int) $now_start)))->format('%r%a');
+
+    return (int) strtotime(sprintf('%+d days', $days), (int) $stored);
+}
+
+/**
+ * The messages that wait for an event and are timed from its start, each
+ * with the start its date has now. Read before the event is saved and
+ * handed to pg_calendar_event_messages_follow() after.
+ *
+ * @param int $event_id
+ * @return array email_campaigns rows with their profile's schedule and event_start
+ */
+function pg_calendar_event_messages_waiting($event_id)
+{
+    $rows = (array) db_items(
+        "SELECT
+            email_campaigns.id,
+            email_campaigns.start_time,
+            email_campaigns.calendar_event_recurrence_number,
+            email_campaign_profiles.schedule_period,
+            email_campaign_profiles.schedule_length,
+            email_campaign_profiles.schedule_unit,
+            email_campaign_profiles.schedule_time
+        FROM email_campaigns
+        INNER JOIN email_campaign_profiles ON email_campaign_profiles.id = email_campaigns.email_campaign_profile_id
+        WHERE
+            (email_campaigns.action = 'calendar_event_reserved')
+            AND (email_campaigns.action_item_id = '" . (int) $event_id . "')
+            AND (email_campaigns.status IN ('ready', 'paused'))
+            AND (email_campaign_profiles.schedule_base = 'calendar_event_start_time')");
+
+    foreach ($rows as $i => $row) {
+        $rows[$i]['event_start'] = pg_calendar_event_date_start($event_id, $row['calendar_event_recurrence_number']);
+    }
+
+    return $rows;
+}
+
+/**
+ * The start of one date of an event as stored now, read once for each of
+ * the messages of a date.
+ *
+ * @param int  $event_id
+ * @param int  $number
+ * @param bool $forget   whether to read the event again (it was saved)
+ * @return int 0 when the event is gone
+ */
+function pg_calendar_event_date_start($event_id, $number, $forget = false)
+{
+    static $starts = array();
+
+    if ($forget) {
+        $starts = array();
+    }
+
+    $key = (int) $event_id . ':' . (int) $number;
+
+    if (!isset($starts[$key])) {
+        $event = get_calendar_event((int) $event_id, (int) $number);
+        $starts[$key] = is_array($event) ? (int) strtotime((string) $event['start_date_and_time']) : 0;
+    }
+
+    return $starts[$key];
+}
+
+/**
+ * Moves the waiting messages of a saved event with it.
+ *
+ * @param int   $event_id
+ * @param array $waiting  pg_calendar_event_messages_waiting(), read before the save
+ * @return int how many moved
+ */
+function pg_calendar_event_messages_follow($event_id, array $waiting)
+{
+    $moved = 0;
+    $forget = true;
+
+    foreach ($waiting as $row) {
+        $start = pg_calendar_event_date_start($event_id, $row['calendar_event_recurrence_number'], $forget);
+        $forget = false;
+        $stored = pg_messages_campaign_start_time($row['start_time']);
+        $moved_start = pg_calendar_event_message_moved_start($stored, $row['event_start'], $start, $row);
+
+        if ($moved_start === $stored) {
+            continue;
+        }
+
+        // One sent or changed since it was read keeps its time.
+        $result = db_q(
+            "UPDATE email_campaigns SET start_time = ?
+            WHERE (id = ?) AND (start_time = ?) AND (status IN ('ready', 'paused'))",
+            array(date('Y-m-d H:i:s', $moved_start), (string) (int) $row['id'], (string) $row['start_time']));
+
+        if ($result && (mysqli_affected_rows(db::$con) === 1)) {
+            $moved++;
+        }
+    }
+
+    return $moved;
+}
+
+/**
+ * Cancels the messages that are due for a reserved date that no longer
+ * takes place. Asked by the campaign job before it picks recipients, so a
+ * date put back before its message is due loses nothing.
+ *
+ * @param string $log_user
+ * @return int how many were cancelled
+ */
+function pg_calendar_event_messages_cancel_gone($log_user)
+{
+    $cancelled = 0;
+
+    $dates = (array) db_items(
+        "SELECT DISTINCT action_item_id, calendar_event_recurrence_number
+        FROM email_campaigns
+        WHERE
+            (status = 'ready')
+            AND (action = 'calendar_event_reserved')
+            AND (start_time <= NOW())");
+
+    foreach ($dates as $date) {
+        $event_id = (int) $date['action_item_id'];
+        $number = (int) $date['calendar_event_recurrence_number'];
+
+        if (!pg_calendar_event_date_gone_now($event_id, $number)) {
+            continue;
+        }
+
+        $result = db_q(
+            "UPDATE email_campaigns
+            SET status = 'cancelled', last_modified_user_id = '', last_modified_timestamp = UNIX_TIMESTAMP()
+            WHERE
+                (status = 'ready')
+                AND (action = 'calendar_event_reserved')
+                AND (action_item_id = ?)
+                AND (calendar_event_recurrence_number = ?)
+                AND (start_time <= NOW())",
+            array((string) $event_id, (string) $number));
+        $count = $result ? (int) mysqli_affected_rows(db::$con) : 0;
+
+        if ($count > 0) {
+            $cancelled += $count;
+            $name = (string) db_value("SELECT name FROM calendar_events WHERE id = '" . $event_id . "'");
+
+            log_activity(lang(array(
+                'string' => '{var:1} message{suffix:1} about the event "{var:2}" cancelled: the reserved date no longer takes place.',
+                'vars'   => array($count, ($name !== '') ? $name : lang('Deleted')),
+                'suffix' => array(($count === 1) ? '' : 's'),
+            )), $log_user);
+        }
+    }
+
+    return $cancelled;
+}
+
+/**
+ * Whether an event counts its places on each of its dates: a repeating event
+ * with separate, limited reservations. Pure.
+ *
+ * @param array $event recurrence, separate_reservations, reservations,
+ *                     limit_reservations
+ * @return bool
+ */
+function pg_calendar_event_spots_by_date(array $event)
+{
+    foreach (array('recurrence', 'separate_reservations', 'reservations', 'limit_reservations') as $flag) {
+        if ((int) ($event[$flag] ?? 0) !== 1) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * How many places a date gains (or loses, below 0) when its event's initial
+ * places change. Fewer places take the whole difference off. More places add
+ * the difference, but never more than the orders leave free: a date sold
+ * past its smaller size first fills up again. Pure.
+ *
+ * @param int      $current the date's places left
+ * @param int|null $free    the new initial places less those sold on the date
+ *                          (pg_reservation_spots_recount()), null when unknown
+ * @param int      $was     the initial places before
+ * @param int      $now     the initial places after
+ * @return int
+ */
+function pg_calendar_event_spots_shift($current, $free, $was, $now)
+{
+    $shift = (int) $now - (int) $was;
+
+    if (($shift <= 0) || ($free === null)) {
+        return $shift;
+    }
+
+    return max(0, min($shift, (int) $free - (int) $current));
+}
+
+/**
+ * How an event counts its places, as stored now.
+ *
+ * @param int $event_id
+ * @return array
+ */
+function pg_calendar_event_spots_settings($event_id)
+{
+    return (array) db_item(
+        "SELECT recurrence, separate_reservations, reservations, limit_reservations, number_of_initial_spots
+        FROM calendar_events
+        WHERE id = '" . (int) $event_id . "'");
+}
+
+/**
+ * Moves the places left on the dates of a series by the difference its
+ * initial places changed by. A date nobody reserved has no row and reads the
+ * new number by itself. Read the settings before the event is saved, call
+ * this after.
+ *
+ * @param int      $event_id
+ * @param array    $before pg_calendar_event_spots_settings() before the save
+ * @param int|null $except a date whose places were typed in the same save
+ * @return int[] the dates that gained places and still take place
+ */
+function pg_calendar_event_spots_follow($event_id, array $before, $except = null)
+{
+    $event_id = (int) $event_id;
+    $after = pg_calendar_event_spots_settings($event_id);
+    $was = (int) ($before['number_of_initial_spots'] ?? 0);
+    $now = (int) ($after['number_of_initial_spots'] ?? 0);
+    $gained = array();
+
+    if (($was === $now) || !pg_calendar_event_spots_by_date($before) || !pg_calendar_event_spots_by_date($after)) {
+        return $gained;
+    }
+
+    $rows = (array) db_items(
+        "SELECT recurrence_number, MIN(number_of_remaining_spots) AS spots
+        FROM remaining_reservation_spots
+        WHERE calendar_event_id = '" . $event_id . "'
+        GROUP BY recurrence_number");
+
+    foreach ($rows as $row) {
+        $date = (int) $row['recurrence_number'];
+
+        if (($except !== null) && ($date === (int) $except)) {
+            continue;
+        }
+
+        $free = ($now > $was) ? pg_reservation_spots_recount($event_id, $date, $now) : null;
+        $shift = pg_calendar_event_spots_shift((int) $row['spots'], $free, $was, $now);
+
+        if (($shift !== 0) && pg_reservation_spots_write($event_id, $date, ($shift > 0) ? 'give' : 'take', abs($shift), $now)
+            && ($shift > 0) && !pg_calendar_event_date_gone_now($event_id, $date)) {
+            $gained[] = $date;
+        }
+    }
+
+    return $gained;
+}
+
+/**
+ * The places reserved on the dates that are still to come. Pure; whether a
+ * date is still to come is handed in.
+ *
+ * @param array    $groups  rows of recurrence_number and places
+ * @param callable $to_come function (int $number): bool
+ * @return int
+ */
+function pg_calendar_event_places_to_come(array $groups, $to_come)
+{
+    $places = 0;
+
+    foreach ($groups as $group) {
+        if (((int) $group['places'] > 0) && call_user_func($to_come, (int) $group['recurrence_number'])) {
+            $places += (int) $group['places'];
+        }
+    }
+
+    return $places;
+}
+
+/**
+ * How many places placed orders hold on an event's dates that are still to
+ * come, or on one of them. Shared places are held on date 0 for every date
+ * of the series, so they count for any date of it.
+ *
+ * @param int      $event_id
+ * @param int|null $number one date only
+ * @return int
+ */
+function pg_calendar_event_places_reserved($event_id, $number = null)
+{
+    $event_id = (int) $event_id;
+    $event = get_calendar_event($event_id, 0);
+
+    if (!is_array($event) || (defined('ECOMMERCE') && (ECOMMERCE != true))) {
+        return 0;
+    }
+
+    $shared = ((int) ($event['recurrence'] ?? 0) === 1) && ((int) ($event['separate_reservations'] ?? 0) !== 1);
+
+    if (($number !== null) && !$shared) {
+        $where = " AND (order_items.recurrence_number = '" . max(0, (int) $number) . "')";
+    } else {
+        $where = '';
+    }
+
+    $groups = (array) db_items(
+        "SELECT order_items.recurrence_number, SUM(order_items.quantity) AS places
+        FROM order_items
+        JOIN orders ON orders.id = order_items.order_id
+        WHERE (order_items.calendar_event_id = '" . $event_id . "')
+            AND (orders.status NOT IN ('incomplete', 'cancelled'))" . pg_order_item_active_sql() . $where . "
+        GROUP BY order_items.recurrence_number");
+
+    return pg_calendar_event_places_to_come($groups, function ($date) use ($event_id, $event, $shared, $number) {
+        if (pg_calendar_event_date_gone_now($event_id, $date)) {
+            return false;
+        }
+
+        $asked = ($shared && ($number !== null)) ? (int) $number : ($shared ? (int) $event['total_recurrence_number'] : $date);
+        $row = get_calendar_event($event_id, $asked);
+
+        return is_array($row) && ((int) strtotime((string) $row['end_date_and_time']) >= time());
+    });
+}
+
+/**
+ * What staff read when an event others have reserved is moved, removed or
+ * deleted. Plain text.
+ *
+ * @param int $places
+ * @return string '' when nobody reserved
+ */
+function pg_calendar_event_reserved_text($places)
+{
+    if ((int) $places <= 0) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'Places reserved here: {var:1}. Those who reserved are not told of the change by themselves: write to them, and refund their orders where needed.',
+        'vars'   => array((int) $places)));
+}
+
+/**
+ * When and where an event takes place, as stored now: two of these that
+ * differ mean the event was moved.
+ *
+ * @param int $event_id
+ * @return string
+ */
+function pg_calendar_event_when_and_where($event_id)
+{
+    return (string) json_encode(db_item(
+        "SELECT start_time, end_time, all_day, location, recurrence, recurrence_number, recurrence_type,
+            recurrence_day_sun, recurrence_day_mon, recurrence_day_tue, recurrence_day_wed,
+            recurrence_day_thu, recurrence_day_fri, recurrence_day_sat, recurrence_month_type
+        FROM calendar_events
+        WHERE id = '" . (int) $event_id . "'"));
+}

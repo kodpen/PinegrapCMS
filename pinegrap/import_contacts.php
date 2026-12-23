@@ -246,7 +246,12 @@ if (!$_POST) {
     }
 
     // get file handle for uploaded CSV file
-    $handle = pg_csv_open($_FILES['file']['tmp_name']);
+    $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error);
+
+    if (!$handle) {
+        output_error(h(pg_csv_open_message($open_error)) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
+
     // The header line says which separator the file uses (Excel in Turkish
     // writes ';').
     $separator = pg_csv_read_separator($handle);
@@ -445,7 +450,15 @@ if (!$_POST) {
                 $problems[] = array($line, $email_address['problem']);
             }
 
-            switch ($_POST['import_mode']) {
+            // A member's row with an unreadable end date makes no contact; a no
+            // to e-mail in it still counts below.
+            $member_end_problem = pg_contact_import_member_end_problem($row, $column_names);
+
+            if ($member_end_problem !== '') {
+                $problems[] = array($line, $member_end_problem);
+            }
+
+            switch (($member_end_problem === '') ? $_POST['import_mode'] : '') {
                 case 'import_all_contacts':
                     $data_list = $contact_values($row, $line) . "'$user[id]', UNIX_TIMESTAMP()";
                     

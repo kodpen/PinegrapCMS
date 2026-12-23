@@ -4283,6 +4283,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     $method = (isset($options['method']) && in_array($options['method'], array('driver', 'credit'), true)) ? (string) $options['method'] : 'manual';
     $amount = isset($options['amount']) ? (int) $options['amount'] : -1;
     list($lock, $payment_lock) = pg_return_refund_lock_names($return['order_id']);
+    $erp_lock = 0;
 
     if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 5)") !== 1) {
         return $fail(lang('Another return is being saved for this order. Try again in a moment.'), 'busy');
@@ -4298,7 +4299,11 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         return $fail(lang('A refund is being sent for this order. Try again in a moment.'), 'busy');
     }
 
-    $release = function () use ($lock, $payment_lock) {
+    $release = function () use ($lock, $payment_lock, $return, &$erp_lock) {
+        if ($erp_lock === 1) {
+            erp_order_invoice_lock((int) $return['order_id'], false);
+        }
+
         pg_payment_refund_locks_release(array($lock, $payment_lock));
     };
 
@@ -4382,6 +4387,23 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         return $fail($plan['payment_waiting'] ? pg_return_refund_waiting_text() : lang('The refund amount exceeds the remaining refundable amount.'), 'amount_exceeds');
     }
 
+    // With the ERP on, store credit goes on the customer's account as well.
+    // The order's invoicing lock is held until the refund is written: an
+    // invoice written meanwhile is either found below or finds the refund.
+    $erp_on = ($method === 'credit') && defined('ERP_ENABLED') && ERP_ENABLED;
+
+    if ($erp_on) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+        $erp_lock = erp_order_invoice_lock((int) $return['order_id']);
+
+        if ($erp_lock === 0) {
+            $release();
+
+            return $fail(erp_notice_text(erp_notice_key('order_busy')), 'busy');
+        }
+    }
+
     $before = db_item("SELECT * FROM order_returns WHERE id = '" . (int) $return['id'] . "'");
     $moved = pg_return_move($return['id'], 'refunded', array('by' => 'staff', 'user_id' => (int) $user_id));
 
@@ -4396,7 +4418,36 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     $kept = pg_schema_has('order_returns', 'refund_method');
     $credit = 0;
 
+    $unmove = function () use ($return) {
+        db("UPDATE order_returns SET status = 'received', refunded_at = 0" . pg_return_touch_sql() . "
+            WHERE (id = '" . (int) $return['id'] . "') AND (status = 'refunded')");
+    };
+
     if ($method === 'credit') {
+        // The account's entries come first and are committed with the card
+        // and the refund rows: books that refuse them leave no card behind.
+        if ($erp_on) {
+            $erp_invoice_id = erp_invoice_for_order((int) $return['order_id']);
+            $erp_account_id = ($erp_invoice_id > 0) ? (int) db_value("SELECT account_id FROM erp_invoices WHERE id = '" . $erp_invoice_id . "' LIMIT 1") : 0;
+
+            // The account is locked before the transaction's first plain
+            // read, which fixes what the later ones see: a receipt committed
+            // during the wait has to be counted.
+            if (!erp_tx_begin() || (($erp_invoice_id > 0) && (!erp_lock_rows('erp_accounts', array($erp_account_id)) || !erp_store_credit_given(array(
+                'invoice_id' => $erp_invoice_id,
+                'gift_card'  => $split['gift_card'],
+                'payment'    => $split['payment'],
+                'created_by' => (int) $user_id,
+            ))))) {
+                $erp_error = erp_db_error();
+                erp_tx_rollback();
+                $unmove();
+                $release();
+
+                return $fail(trim(lang('The store credit could not be written.') . ' ' . $erp_error), 'credit');
+            }
+        }
+
         // The card is the refund: its id is the reference, the bonus is on
         // the card only and only on its payment money part, never on what
         // gift cards or store credit paid. No card written puts the return
@@ -4406,9 +4457,11 @@ function pg_return_refund($return_id, $options, $user_id = 0)
             $split['payment'], $credit_rate);
 
         if ($issued['card_id'] <= 0) {
-            db("UPDATE order_returns SET status = 'received', refunded_at = 0" . pg_return_touch_sql() . "
-                WHERE (id = '" . (int) $return['id'] . "') AND (status = 'refunded')");
+            if ($erp_on) {
+                erp_tx_rollback();
+            }
 
+            $unmove();
             $release();
 
             return $fail(lang('The store credit could not be written.'), 'credit');
@@ -4499,6 +4552,14 @@ function pg_return_refund($return_id, $options, $user_id = 0)
                 '" . e($reference) . "',
                 '" . e($refund_note) . "',
                 NOW())");
+    }
+
+    if ($erp_on && !erp_tx_commit()) {
+        erp_tx_rollback();
+        $unmove();
+        $release();
+
+        return $fail(lang('The store credit could not be written.'), 'credit');
     }
 
     // The refund is kept on the return (11.0.34): what order.return.refunded

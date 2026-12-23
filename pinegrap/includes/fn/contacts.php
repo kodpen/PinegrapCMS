@@ -2212,6 +2212,7 @@ function pg_contact_photo_store($user_id, $data)
     }
 
     $path = FILE_DIRECTORY_PATH . '/' . $name;
+    $binary = pg_photo_location_remove($binary)['bytes'];
 
     if (file_exists($path) || !pg_file_write_whole($path, $binary)) {
         return $fail(lang('The picture could not be saved.'));

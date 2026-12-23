@@ -187,6 +187,20 @@ function pg_volunteer_page_throttled()
 }
 
 /**
+ * The first line of a volunteer's mail. A contact made from an application
+ * that asks only for an e-mail address has no first name. Pure.
+ *
+ * @param string|null $first_name
+ * @return string
+ */
+function pg_volunteer_greeting($first_name)
+{
+    $first_name = trim((string) $first_name);
+
+    return ($first_name !== '') ? strtr(lang('Hello {name},'), array('{name}' => $first_name)) : lang('Hello,');
+}
+
+/**
  * The address of a volunteer's signed page.
  *
  * @param int    $volunteer_id
@@ -221,7 +235,7 @@ function pg_volunteer_link_send(array $programme, array $volunteer)
 
     _pg_volunteer_mail((string) $volunteer['email_address'], array(
         'subject' => strtr(lang('{programme}: your shifts'), array('{programme}' => $programme['name'])),
-        'body'    => strtr(lang('Hello {name},') . "\n\n" . lang('Sign up for the shifts of {programme}, cancel or offer your place on this page. Keep the link to yourself: it opens your shifts without a password.'), array('{name}' => (string) $volunteer['first_name'], '{programme}' => $programme['name']))
+        'body'    => pg_volunteer_greeting($volunteer['first_name']) . "\n\n" . strtr(lang('Sign up for the shifts of {programme}, cancel or offer your place on this page. Keep the link to yourself: it opens your shifts without a password.'), array('{programme}' => $programme['name']))
             . "\n\n" . pg_volunteer_link_url((int) $volunteer['id'], $token),
     ));
 
@@ -417,7 +431,7 @@ function pg_volunteer_waitlist_write(array $programme, $shift_id, $role, &$signe
             if (($row['id'] === $id) && validate_email_address((string) $row['person']['email_address'])) {
                 _pg_volunteer_mail((string) $row['person']['email_address'], array(
                     'subject' => strtr(lang('{programme}: a place opened for you'), array('{programme}' => $programme['name'])),
-                    'body'    => strtr(lang('Hello {name},') . "\n\n" . lang('A place opened on the shift you waited for. You are signed up now.'), array('{name}' => (string) $row['person']['first_name']))
+                    'body'    => pg_volunteer_greeting($row['person']['first_name']) . "\n\n" . lang('A place opened on the shift you waited for. You are signed up now.')
                         . "\n\n" . pg_volunteer_shift_when($shift),
                 ));
             }
@@ -559,7 +573,7 @@ function _pg_volunteer_swap_finish(array $programme, array $shift, array $offere
         if (($taken || ((int) $signup['id'] === (int) $taker)) && validate_email_address((string) $signup['email_address'])) {
             _pg_volunteer_mail((string) $signup['email_address'], array(
                 'subject' => strtr(lang('{programme}: a shift changed hands'), array('{programme}' => $programme['name'])),
-                'body'    => strtr(lang('Hello {name},') . "\n\n" . ($taken ? lang('Another volunteer took the place you offered. You do not need to come.') : lang('You took the offered place. You are signed up now.')), array('{name}' => (string) $signup['first_name']))
+                'body'    => pg_volunteer_greeting($signup['first_name']) . "\n\n" . ($taken ? lang('Another volunteer took the place you offered. You do not need to come.') : lang('You took the offered place. You are signed up now.'))
                     . "\n\n" . pg_volunteer_shift_when($shift),
             ));
         }

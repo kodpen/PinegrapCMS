@@ -1769,7 +1769,7 @@ function pg_image_editor_single_keys()
         'token', 'action', 'mode', 'file_id', 'file_name', 'folder_id', 'version_id', 'base', 'name',
         'kind', 'object_type', 'object_id', 'column', 'from', 'to', 'target', 'upload', 'family',
         'weight', 'italic', 'search', 'svg', 'png', 'on', 'picture', 'overlay', 'colour', 'size',
-        'offset', 'table', 'language', 'stamp', 'fit', 'copy_name', 'after',
+        'offset', 'table', 'language', 'stamp', 'fit', 'copy_name', 'after', 'page',
     );
 }
 
@@ -3465,6 +3465,23 @@ function pg_file_versions_restore_row($row)
 }
 
 /**
+ * Whether restoring a version adds a row: always, but for the version the
+ * file already holds. The newest version adds one too when the file was
+ * changed outside the editor: that change was just kept as a row of its own,
+ * and without a newer row the file would not match its newest version and
+ * would open flat, its layers gone. Pure.
+ *
+ * @param array      $row     version_id of the version restored
+ * @param array|null $newest  the newest version before the restore
+ * @param bool       $outside the file no longer held that version
+ * @return bool
+ */
+function pg_file_versions_restore_adds($row, $newest, $outside)
+{
+    return $outside || ((int) $row['version_id'] !== (int) ($newest ? $newest['version_id'] : 0));
+}
+
+/**
  * A version's kind in the drawer: original, restored (a 'restore' row, or an
  * animation row a restore wrote), redacted or saved. Pure.
  */
@@ -3592,7 +3609,9 @@ function pg_image_editor_action_restore($request, $user)
 
     // The file changed outside the editor since its newest version: kept
     // first, as a save would keep it.
-    if ($newest && !pg_file_versions_matches_file($newest, $file['path']) && !pg_file_versions_add($file_id, $file['path'], '', 'save', $user['id'])) {
+    $outside = $newest && !pg_file_versions_matches_file($newest, $file['path']);
+
+    if ($outside && !pg_file_versions_add($file_id, $file['path'], '', 'save', $user['id'])) {
         return pg_image_editor_refusal(lang('Sorry, the file could not be saved.'));
     }
 
@@ -3611,7 +3630,7 @@ function pg_image_editor_action_restore($request, $user)
         return $record;
     }
 
-    if ((int) $row['version_id'] !== (int) ($newest ? $newest['version_id'] : 0)) {
+    if (pg_file_versions_restore_adds($row, $newest, $outside)) {
         // An animation's version is restored as the animation it is: the
         // words over its scenes, a PDF of the scenes none, as action
         // animation writes them.
@@ -9736,25 +9755,24 @@ function pg_image_editor_unsplash_config($key)
     );
 }
 
-// -- Free photos from Openverse (pg_image_editor_openverse.js) --
+// -- Free photos (pg_image_editor_openverse.js) --
 
 /**
- * Free photos (Openverse): the Photos mode of the Photo rail item, Import's
- * row that opens it, the credit and licence line of a picture layer's
- * panel, and the refusals. Openverse needs no key, so the mode is on every
- * canvas.
+ * Free photos: the Photos mode of the Photo rail item, Import's row that
+ * opens it, the credit and licence line of a picture layer's panel, and the
+ * refusals. They need no key, so the mode is on every canvas.
  *
  * @return array key => translated text
  */
 function pg_image_editor_strings_openverse()
 {
     return array(
-        'openverseImport'     => lang('Free photos (Openverse)'),
+        'openverseImport'     => lang('Free photos'),
         'openverseFind'       => lang('Search free photos'),
-        'openverseNote'       => lang('Only photos free of copyright are shown: CC0 and public domain.'),
+        'openverseNote'       => lang('Each photo\'s credit stays with its picture on the canvas.'),
         'openverseNone'       => lang('No photos found.'),
-        'openverseError'      => lang('Openverse could not be reached.'),
-        'openverseBusy'       => lang('Openverse is busy. Try again later.'),
+        'openverseError'      => lang('Free photos cannot be searched for now. Try again later.'),
+        'openverseMade'       => lang('Made using Openverse'),
         'openverseMore'       => lang('More photos'),
         'photoCredit'         => lang('Photo by {var:1} on {var:2}'),
         'openverseCredit'     => lang('Photo by {var:1} via Openverse'),
@@ -9764,7 +9782,7 @@ function pg_image_editor_strings_openverse()
         'openverseUnknown'    => lang('an unknown author'),
         'openversePlaceError' => lang('The photo could not be placed.'),
         // The Photos mode of the Photo rail item: its parts and topics
-        // (a topic is asked of Openverse in English).
+        // (a topic is asked in English).
         'openversePart'       => lang('Free photos'),
         'openverseYours'      => lang('Your pictures'),
         'openverseTopics'     => lang('Topic'),
@@ -9774,6 +9792,138 @@ function pg_image_editor_strings_openverse()
         'openverseTopicCity'   => lang('City'),
         'openverseSearching'   => lang('Searching…'),
     );
+}
+
+/** The free photo requests one user may send in a minute, searches and picks. */
+define('PG_FREE_PHOTOS_PER_MINUTE', 60);
+
+/**
+ * Before a free photo request: whether this user may ask now. Loads the
+ * photo sources and lets the session go, which a slow source would hold.
+ *
+ * @param array $user
+ * @return bool
+ */
+function pg_image_editor_free_photos_ready($user)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
+
+    if (function_exists('waf_rate_exceeded') && waf_rate_exceeded('free_photos|' . (int) $user['id'], 'free_photos', PG_FREE_PHOTOS_PER_MINUTE, 60)) {
+        return false;
+    }
+
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+
+    return true;
+}
+
+/**
+ * A free photo as the canvas reads it (M.openverseRecord()). The address of
+ * the picture itself goes only with a photo shown from there; one that is
+ * copied comes through the site (action free_photo). Pure.
+ *
+ * @param array $record ws_canvas_photo_api_record()'s or ws_canvas_photo_openverse_record()'s
+ * @return array
+ */
+function pg_image_editor_free_photo_row($record)
+{
+    $keep = (string) ($record['keep'] ?? 'copy');
+    $row = array('source' => (string) ($record['source'] ?? 'openverse'), 'sourceName' => (string) ($record['sourceName'] ?? 'Openverse'), 'licenseName' => (string) ($record['licenseName'] ?? ''),
+        'keep' => $keep, 'creditRequired' => !empty($record['creditRequired']));
+
+    foreach (array('id', 'title', 'creator', 'creatorUrl', 'license', 'licenseUrl', 'page', 'thumb') as $key) {
+        $row[$key] = (string) $record[$key];
+    }
+
+    if ($keep === 'link') {
+        $row['full'] = (string) $record['full'];
+    }
+
+    return $row + array('width' => (int) $record['width'], 'height' => (int) $record['height']);
+}
+
+/**
+ * A search's answer for the canvas. A site with its own Unsplash key offers
+ * that source by its key, so its photos are left out here. Pure but for
+ * lang().
+ *
+ * @param array $found ws_canvas_photo_openverse_search()'s
+ * @param bool  $keyed whether the site has its own Unsplash key
+ * @return array array(payload, HTTP status)
+ */
+function pg_image_editor_free_photos_answer($found, $keyed)
+{
+    if ($found['error'] !== '') {
+        return pg_image_editor_refusal(lang('Free photos cannot be searched for now. Try again later.'));
+    }
+
+    $photos = array();
+
+    foreach ($found['photos'] as $record) {
+        if (!$keyed || (($record['source'] ?? '') !== 'unsplash')) {
+            $photos[] = pg_image_editor_free_photo_row($record);
+        }
+    }
+
+    return array(array('status' => 'success', 'photos' => $photos, 'more' => (bool) $found['more']), 200);
+}
+
+/**
+ * Action free_photos: a page of the free photos a person picks from.
+ *
+ *   { q: string, page?: int } -> { status, photos: [M.openverseRecord()'s], more }
+ *
+ * @return array array(payload, HTTP status)
+ */
+function pg_image_editor_action_free_photos($request, $user)
+{
+    $q = (isset($request['q']) && is_string($request['q'])) ? trim($request['q']) : '';
+    $page = max(1, (int) ($request['page'] ?? 1));
+
+    if (!pg_image_editor_free_photos_ready($user)) {
+        return pg_image_editor_free_photos_answer(array('error' => 'busy'), false);
+    }
+
+    return pg_image_editor_free_photos_answer(ws_canvas_photo_openverse_search($q, $page, null, null, 'person'), pg_unsplash_key() !== '');
+}
+
+/**
+ * Action free_photo: one free photo picked, read again from its source by
+ * its id. A photo the site may copy is downloaded and answered as its bytes;
+ * one shown from its own address as its record, with nothing kept.
+ *
+ *   { id: string } -> the picture, or { status, photo: M.openverseRecord()'s }
+ *
+ * @return array array(payload, HTTP status)
+ */
+function pg_image_editor_action_free_photo($request, $user)
+{
+    $busy = pg_image_editor_refusal(lang('The photo source did not answer. Try again later.'));
+
+    if (!pg_image_editor_free_photos_ready($user)) {
+        return $busy;
+    }
+
+    $id = pg_photo_route_id($request['id'] ?? null);
+    $found = ($id === '') ? array('error' => 'missing', 'record' => null) : ws_canvas_photo_openverse_find($id, null, null, true);
+
+    if (($found['error'] !== '') && ($found['error'] !== 'missing')) {
+        return $busy;
+    }
+
+    if ($found['record'] && (($found['record']['keep'] ?? 'copy') === 'link')) {
+        return array(array('status' => 'success', 'photo' => pg_image_editor_free_photo_row($found['record'])), 200);
+    }
+
+    $picture = $found['record'] ? ws_canvas_photo_bytes($found['record'], ws_canvas_photo_cap()) : null;
+
+    if ($picture === null) {
+        return pg_image_editor_refusal(lang('The photo could not be placed.'));
+    }
+
+    return array(array('data' => $picture[0], 'type' => ($picture[1] === 'png') ? 'image/png' : 'image/jpeg'), 200);
 }
 
 // -- The Assistant tab (pg_image_editor_assistant.js) --
