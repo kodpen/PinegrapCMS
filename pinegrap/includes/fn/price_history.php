@@ -225,31 +225,75 @@ function pg_price_history_ids($product_ids)
  * A product with no history gets its first row. One whose newest row has the
  * same price in the same currency gets none. A change of the base currency is
  * a new price even when the number stays: 100 lira and 100 dollars are not
- * the same price.
+ * the same price. After the shop's move to another base the row before it is
+ * read at the move's rate, so a price the move carried over is no change. Nor
+ * is one it has not reached yet, whose number is still the row's.
  *
- * @param array  $current  product id => price now stored (minor units)
- * @param array  $newest   product id => array('price' => ..., 'currency' => ...), the newest row of each product that has one
- * @param string $currency the base currency code
+ * @param array      $current  product id => price now stored (minor units)
+ * @param array      $newest   product id => array('price' => ..., 'currency' => ...), the newest row of each product that has one
+ * @param string     $currency the base currency code
+ * @param array|null $move     pg_price_history_move()
  * @return array product id => price (int), in the order of $current
  */
-function pg_price_history_changes($current, $newest, $currency)
+function pg_price_history_changes($current, $newest, $currency, $move = null)
 {
     $changes = array();
+    $waits = is_array($move) && !array_key_exists('catalogue', $move['done']);
 
     foreach ($current as $id => $price) {
         $id = (int) $id;
         $price = (int) $price;
 
-        if (isset($newest[$id])
-            && ((int) $newest[$id]['price'] === $price)
-            && ((string) $newest[$id]['currency'] === (string) $currency)) {
-            continue;
+        if (isset($newest[$id])) {
+            $row = pg_price_history_rebased($newest[$id], $move, $currency);
+
+            if (((string) $row['currency'] === (string) $currency)
+                && (((int) $row['price'] === $price) || ($waits && ($row !== $newest[$id]) && ((int) $newest[$id]['price'] === $price)))) {
+                continue;
+            }
         }
 
         $changes[$id] = $price;
     }
 
     return $changes;
+}
+
+/**
+ * A history row as it is read after the shop's move to another base currency
+ * (base_move.php): one of the old base at the move's rate, with the new
+ * base's code; any other as it is. No row is rewritten. Pure.
+ *
+ * @param array      $row      price, currency
+ * @param array|null $move     pg_price_history_move()
+ * @param string     $currency the base currency code now
+ * @return array  $row
+ */
+function pg_price_history_rebased($row, $move, $currency)
+{
+    if (!is_array($move) || ($move['new'] !== pg_price_history_currency_code($currency))
+        || (pg_price_history_currency_code($row['currency'] ?? '') !== $move['old'])) {
+        return $row;
+    }
+
+    return array('price' => pg_base_move_amount($row['price'], $move['rate'], $move['new']), 'currency' => $move['new']) + $row;
+}
+
+/**
+ * The record of the shop's last move to another base currency, null when it
+ * never moved.
+ *
+ * @param bool $fresh  asks the database, not the request's first reading: for
+ *                     a writer, which may have begun before the move
+ * @return array|null
+ */
+function pg_price_history_move($fresh = false)
+{
+    if (!function_exists('pg_config_text') || !function_exists('pg_base_move_decode')) {
+        return null;
+    }
+
+    return pg_base_move_decode($fresh ? (string) pg_base_move_read() : pg_config_text('base_currency_move'));
 }
 
 /**
@@ -480,7 +524,8 @@ function pg_price_history_record($product_ids, $source)
             $newest[(int) $row['product_id']] = $row;
         }
 
-        $changes = pg_price_history_changes($current, $newest, $currency);
+        $move = pg_price_history_move(true);
+        $changes = pg_price_history_changes($current, $newest, $currency, $move);
         $sql = pg_price_history_insert_sql($changes, PG_PRICE_HISTORY_WEB, $currency, $source, time());
 
         if ($sql === '') {
@@ -493,6 +538,13 @@ function pg_price_history_record($product_ids, $source)
         }
 
         $written += count($changes);
+
+        // Written in the base this request began with, which the shop has
+        // left since.
+        if (is_array($move) && ($move['old'] === $currency)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_catalogue.php');
+            pg_base_move_catalogue_settle($changes, $currency, $move);
+        }
     }
 
     return $written;
@@ -729,7 +781,9 @@ function pg_price_history_offer_pass_due()
 
     $state = pg_price_history_offer_state(@json_decode((string) @file_get_contents(pg_price_history_offer_marker()), true));
 
-    return pg_price_history_offer_pass_due_at($state, time());
+    // While the shop moves to another base currency a price not carried over
+    // yet would be recorded as one that applied in the new base.
+    return pg_price_history_offer_pass_due_at($state, time()) && !pg_base_move_catalogue_waits();
 }
 
 /**
@@ -822,7 +876,7 @@ function pg_price_history_offer_pass_run($seconds)
                 $newest[(int) $row['product_id']] = $row;
             }
 
-            $changes = pg_price_history_changes($current, $newest, $currency);
+            $changes = pg_price_history_changes($current, $newest, $currency, pg_price_history_move(true));
             $sql = pg_price_history_insert_sql($changes, PG_PRICE_HISTORY_WEB, $currency, 'offer', time());
 
             if (($sql !== '') && !@mysqli_query(db::$con, $sql)) {
@@ -1478,12 +1532,13 @@ function pg_price_history_window_sql($ids, $channel, $start, $end)
  * kind 'current' rather than a lowest read from part of the window.
  *
  * With $currency given, a row in another currency (written before the base
- * currency was changed; products.price keeps its numbers) is no price of the
- * window. When the price at the window's start is such a row, or the oldest
- * row left is younger than the window while older rows are in another
- * currency, the price before the change is unknown as before an 'initial'
- * row, and the current price comes back with the kind 'current'. A row
- * without a currency counts as the base currency's.
+ * currency was changed, and not of the shop's last move, whose rows arrive
+ * at its rate: pg_price_history_rebased()) is no price of the window. When
+ * the price at the window's start is such a row, or the oldest row left is
+ * younger than the window while older rows are in another currency, the price
+ * before the change is unknown as before an 'initial' row, and the current
+ * price comes back with the kind 'current'. A row without a currency counts
+ * as the base currency's.
  *
  * For manual it is the compare-at price, only when above the current price.
  *
@@ -1788,9 +1843,10 @@ function pg_price_reference_page($items, $now = null)
     $since = db_value(pg_price_history_page_since_sql($reduced, 'web', $now));
     $start = min(is_numeric($since) ? (int) $since : $now, $now) - $days[$rule] * 86400;
     $by_product = array();
+    $move = pg_price_history_move();
 
     foreach ((array) db_items(pg_price_history_window_sql($reduced, 'web', $start, $now + 1)) as $row) {
-        $by_product[(int) $row['product_id']][] = $row;
+        $by_product[(int) $row['product_id']][] = pg_price_history_rebased($row, $move, $currency);
     }
 
     foreach ($reduced as $id) {

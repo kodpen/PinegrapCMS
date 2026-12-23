@@ -1,7 +1,7 @@
 ---
 name: base-currency-move-catalogue
 description: Which catalogue amounts a base currency move converts (BC5a; owner poll 369, architect 2026-12-23): prices, shipping, offers, listings; supplier feeds, open carts, the price history
-module: store_currencies
+module: base_move_catalogue
 ---
 
 ## Which amounts are converted?
@@ -26,5 +26,7 @@ Rows as in the count, `base-currency-amounts-catalogue.md`; the rule is the owne
 ## What happens to the price history?
 - No row is written and none is rewritten. A row with the old base's code is read at the move's rate instead of being skipped, so the lowest price of the last 30 days is not lost.
 - Price endings are not tidied.
+
+How it is done: `base-currency-move-catalogue-job.md`.
 
 Related: docs/memory/commerce/base-currency-move-rules.md, docs/memory/commerce/base-currency-move-settings.md, docs/memory/plans/base-currency-move.md

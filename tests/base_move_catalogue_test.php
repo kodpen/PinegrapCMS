@@ -1,0 +1,251 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the catalogue's part of the move to another base currency
+ * (includes/fn/base_move_catalogue.php): what an amount, a tier text and a
+ * variant rule set get, how an amount saved meanwhile is told, how the copy
+ * and a batch are cut, what waits, and how the price history is read.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_catalogue.php');
+
+// A shop that moved from USD to EUR at 0.8 on second 1000.
+function base_move_catalogue_test_move(array $more = array())
+{
+	return $more + pg_base_move_record('USD', 'EUR', '0.80000000', 1000, array());
+}
+
+function base_move_catalogue_test_values($table, array $row, array $copy, array $more = array())
+{
+	return pg_base_move_catalogue_values($table, $row, $copy, base_move_catalogue_test_move($more));
+}
+
+// An amount still as the copy has it is converted; none stays none.
+function test_base_move_catalogue_amounts()
+{
+	$values = base_move_catalogue_test_values('products', array('price' => '2400', 'compare_at_price' => null, 'extra_shipping_cost' => '0'), array('price' => 2400, 'compare_at_price' => null, 'extra_shipping_cost' => 0));
+
+	pg_assert_same(array('price' => 2400), $values['was']);
+	pg_assert_same(array('price' => 1920), $values['set']);
+	pg_assert_same(false, $values['kept']);
+
+	pg_assert_same(1, base_move_catalogue_test_values('products', array('price' => '10', 'compare_at_price' => null, 'extra_shipping_cost' => '0'), array('price' => 10, 'compare_at_price' => null, 'extra_shipping_cost' => 0), array('rate' => '0.02417000'))['set']['price'], 'never free');
+	pg_assert_same(-400, base_move_catalogue_test_values('marketplace_price_rules', array('fixed' => '-500', 'step' => '0'), array('fixed' => -500, 'step' => 0))['set']['fixed'], 'a rule may take off');
+}
+
+// Value by value: a form posts back the amounts nobody touched.
+function test_base_move_catalogue_saved_meanwhile_stays()
+{
+	$values = base_move_catalogue_test_values('products', array('price' => '3000', 'compare_at_price' => '5000', 'extra_shipping_cost' => '700'), array('price' => 2400, 'compare_at_price' => 5000, 'extra_shipping_cost' => 0));
+
+	pg_assert_same(array('compare_at_price' => 4000), $values['set'], 'the price and the new fee are of the new base');
+	pg_assert_same(true, $values['kept']);
+
+	$again = base_move_catalogue_test_values('products', array('price' => '1920', 'compare_at_price' => null, 'extra_shipping_cost' => '0'), array('price' => 2400, 'compare_at_price' => null, 'extra_shipping_cost' => 0));
+	pg_assert_same(array(), $again['set'], 'a converted row planned again');
+}
+
+function test_base_move_catalogue_tiers()
+{
+	$text = '0:3,10000:5,20050:10';
+
+	pg_assert_same('0:3,8000:5,16040:10', pg_base_move_catalogue_tiers($text, $text, '0.80000000', 'EUR'));
+	pg_assert_same('0:3,8000:7,30000:15', pg_base_move_catalogue_tiers('0:3,10000:7,30000:15', $text, '0.80000000', 'EUR'), 'a rung added meanwhile is of the new base');
+
+	foreach (array('10000:5,x', '10000', '100.5:5', '10000:5,', ':5', '-100:5', '10000:5:6') as $broken) {
+		pg_assert_same(null, pg_base_move_catalogue_tiers($broken, $broken, '0.80000000', 'EUR'), $broken);
+	}
+
+	$values = base_move_catalogue_test_values('offer_conditions', array('text_value' => '10000:5,x'), array('text_value' => '10000:5,x'));
+	pg_assert_same(array(), $values['set']);
+	pg_assert_same(true, $values['broken']);
+}
+
+// Multipliers and percentages stay, and so does everything unknown.
+function test_base_move_catalogue_variant_rules()
+{
+	$rules = '{"version":1,"base":10000,"attributes":['
+		. '{"attribute_id":3,"mode":"set","options":[{"option_id":7,"amount":12050},{"option_id":8,"amount":0}]},'
+		. '{"attribute_id":4,"mode":"multiply","options":[{"option_id":9,"factor":1.15}]},'
+		. '{"attribute_id":5,"mode":"adjust","options":[{"option_id":10,"amount":-500},{"option_id":11,"percent":12.5}]}],"note":"Größe"}';
+	$moved = '{"version":1,"base":8000,"attributes":['
+		. '{"attribute_id":3,"mode":"set","options":[{"option_id":7,"amount":9640},{"option_id":8,"amount":0}]},'
+		. '{"attribute_id":4,"mode":"multiply","options":[{"option_id":9,"factor":1.15}]},'
+		. '{"attribute_id":5,"mode":"adjust","options":[{"option_id":10,"amount":-400},{"option_id":11,"percent":12.5}]}],"note":"Größe"}';
+
+	pg_assert_same($moved, pg_base_move_catalogue_variants($rules, '0.80000000', 'EUR'));
+
+	foreach (array('{"version":1,"base":100', '[]', '"x"', '{"base":100}', '{"base":"a","attributes":[]}', '{"base":100,"attributes":[{"mode":"set"}]}', '{"base":100,"attributes":[{"mode":"set","options":[{"amount":"x"}]}]}') as $broken) {
+		pg_assert_same(null, pg_base_move_catalogue_variants($broken, '0.80000000', 'EUR'), $broken);
+	}
+
+	$same = base_move_catalogue_test_values('product_groups', array('variant_price_rules' => $rules), array('variant_price_rules' => md5($rules)));
+	pg_assert_same($moved, $same['set']['variant_price_rules']);
+	pg_assert_same(array(), base_move_catalogue_test_values('product_groups', array('variant_price_rules' => $moved), array('variant_price_rules' => md5($rules)))['set']);
+}
+
+// The copy is cut into texts that fit config_text, each with its table.
+function test_base_move_catalogue_copy_is_cut()
+{
+	$rows = array();
+
+	for ($id = 1; $id <= 9000; $id++) {
+		$rows[] = array($id, 2400 + $id, null, 0);
+	}
+
+	$texts = pg_base_move_catalogue_copy('products', $rows);
+	$read = array();
+
+	pg_assert_true(count($texts) > 1);
+
+	foreach ($texts as $text) {
+		pg_assert_true(strlen($text) <= PG_BASE_MOVE_CATALOGUE_BYTES);
+		$copy = json_decode($text, true);
+		pg_assert_same('products', $copy['table']);
+		$read = array_merge($read, $copy['rows']);
+	}
+
+	pg_assert_same($rows, $read);
+	pg_assert_same(array(), pg_base_move_catalogue_copy('zones', array()));
+}
+
+// Rows with the same values share a write; an account's price names the
+// account beside the product; a batch ends where the record would be full.
+function test_base_move_catalogue_writes()
+{
+	$move = base_move_catalogue_test_move();
+	$built = pg_base_move_catalogue_writes('erp_account_prices', array(
+		array(9, 500, 1), array(8, 500, 1), array(9, 500, 2), array(7, 500, 1),
+	), array('9|1' => array('price' => '500'), '8|1' => array('price' => '500'), '9|2' => array('price' => '500'), '7|1' => array('price' => '600')), $move, 5000);
+
+	pg_assert_same(2, count($built['writes']));
+	pg_assert_same(array(9, 8), $built['writes'][0]['ids']);
+	pg_assert_same(array('account_id' => 1), $built['writes'][0]['where']);
+	pg_assert_same('product_id', $built['writes'][0]['key']);
+	pg_assert_same(array('erp_account_prices' => 3, 'kept' => 1), $built['counts']);
+	pg_assert_same(4, $built['taken']);
+
+	$query = pg_base_move_write_query($built['writes'][0]);
+	pg_assert_true(strpos($query[0], 'WHERE product_id IN (9, 8) AND `account_id` = ?') !== false, $query[0]);
+	pg_assert_same(array('400', '1', '500'), $query[1]);
+	$missed = pg_base_move_missed_query($built['writes'][0]);
+	pg_assert_true(strpos($missed[0], '`account_id` = ? AND NOT (`price` = ?)') !== false, 'the same product of another account is not missed');
+	pg_assert_same(array('1', '400'), $missed[1]);
+
+	$rows = array();
+	$now = array();
+
+	for ($id = 1; $id <= 300; $id++) {
+		$rows[] = array($id, 100000 + $id, 200000 + $id, 300000 + $id);
+		$now[$id . '|'] = array('price' => 100000 + $id, 'compare_at_price' => 200000 + $id, 'extra_shipping_cost' => 300000 + $id);
+	}
+
+	$built = pg_base_move_catalogue_writes('products', $rows, $now, $move, 5000);
+	pg_assert_true(($built['taken'] > 50) && ($built['taken'] < 300));
+	pg_assert_same($built['taken'], $built['counts']['products']);
+	pg_assert_true(strlen(json_encode($built['writes'])) <= PG_BASE_MOVE_CATALOGUE_BATCH_BYTES);
+	pg_assert_same(5000, $built['writes'][0]['set']['timestamp'], 'a sync that reads what changed sees the product');
+	pg_assert_same(false, isset($built['writes'][0]['was']['timestamp']));
+	pg_assert_same(1, pg_base_move_catalogue_writes('products', $rows, $now, $move, 5000, 1)['taken']);
+}
+
+// A row deleted since the copy is passed over.
+function test_base_move_catalogue_deleted_row()
+{
+	$built = pg_base_move_catalogue_writes('zones', array(array(4, 100, 0, 0, 0)), array(), base_move_catalogue_test_move(), 5000);
+
+	pg_assert_same(array(array(), array(), 1), array($built['writes'], $built['counts'], $built['taken']));
+}
+
+// What the columns could not keep refuses the move when it is opened.
+function test_base_move_catalogue_too_large()
+{
+	pg_assert_same(false, pg_base_move_catalogue_too_large('shipping_methods', array(99999999), '41.37500000'));
+	pg_assert_same(true, pg_base_move_catalogue_too_large('shipping_methods', array(999999999), '41.37500000'));
+	pg_assert_same(true, pg_base_move_catalogue_too_large('products', array(1, 99999999), '41.37500000'), 'a signed column');
+	pg_assert_same(true, pg_base_move_catalogue_too_large('marketplace_price_rules', array(-99999999), '41.37500000'));
+	pg_assert_same(false, pg_base_move_catalogue_too_large('erp_account_prices', array(99999999999), '41.37500000'));
+	pg_assert_same(false, pg_base_move_catalogue_too_large('products', array(null, 0), '41.37500000'));
+}
+
+// A product saved by a request that began before the change is in the old
+// base although it differs from the copy: its history row says so.
+function test_base_move_catalogue_late_prices()
+{
+	$writes = pg_base_move_catalogue_late_writes(array(
+		array('product_id' => '5', 'price' => '3000', 'currency' => 'USD', 'price_now' => '3000'),
+		array('product_id' => '6', 'price' => '3000', 'currency' => 'USD', 'price_now' => '2400'),
+		array('product_id' => '7', 'price' => '3000', 'currency' => 'EUR', 'price_now' => '3000'),
+	), base_move_catalogue_test_move(), 5000);
+
+	pg_assert_same(1, count($writes));
+	pg_assert_same(array(array(5), array('price' => 3000), array('price' => 2400, 'timestamp' => 5000)), array($writes[0]['ids'], $writes[0]['was'], $writes[0]['set']));
+}
+
+// Feeds and the offer pass wait from the opening until the part is through,
+// and in a request that still counts in the old base.
+function test_base_move_catalogue_waits()
+{
+	$open = base_move_catalogue_test_move();
+	$through = base_move_catalogue_test_move(array('done' => array('catalogue' => array())));
+
+	pg_assert_same(true, pg_base_move_catalogue_waits_for($open, 'EUR', 'EUR'));
+	pg_assert_same(false, pg_base_move_catalogue_waits_for($through, 'EUR', 'EUR'));
+	pg_assert_same(true, pg_base_move_catalogue_waits_for($through, 'USD', 'EUR'));
+	pg_assert_same(false, pg_base_move_catalogue_waits_for(array('finished' => 9) + $through, 'USD', 'USD'), 'the base was set back by hand');
+	pg_assert_same(false, pg_base_move_catalogue_waits_for(null, 'USD', 'USD'));
+
+	$parts = pg_base_move_parts();
+	pg_assert_same('erp', $parts[array_search('catalogue', $parts, true) - 1]);
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_choice.php');
+	pg_assert_true(strpos($source, 'pg_base_move_catalogue_waits()') !== false);
+}
+
+// A history row of the old base is read at the move's rate.
+function test_base_move_catalogue_history_row()
+{
+	$move = base_move_catalogue_test_move();
+
+	pg_assert_same(array('price' => 1920, 'currency' => 'EUR'), pg_price_history_rebased(array('price' => '2400', 'currency' => 'USD'), $move, 'EUR'));
+	pg_assert_same(array('price' => '2400', 'currency' => 'EUR'), pg_price_history_rebased(array('price' => '2400', 'currency' => 'EUR'), $move, 'EUR'));
+	pg_assert_same(array('price' => '2400', 'currency' => 'TRY'), pg_price_history_rebased(array('price' => '2400', 'currency' => 'TRY'), $move, 'EUR'), 'a base before the last one');
+	pg_assert_same(array('price' => '2400', 'currency' => 'USD'), pg_price_history_rebased(array('price' => '2400', 'currency' => 'USD'), $move, 'TRY'), 'the base was changed again by hand');
+	pg_assert_same(array('price' => '2400', 'currency' => 'USD'), pg_price_history_rebased(array('price' => '2400', 'currency' => 'USD'), null, 'EUR'));
+}
+
+// No row is written for a price the move carried over, nor for a save that
+// left an unconverted one alone while the job runs.
+function test_base_move_catalogue_history_changes()
+{
+	$newest = array(5 => array('price' => '2400', 'currency' => 'USD'));
+	$open = base_move_catalogue_test_move();
+	$through = base_move_catalogue_test_move(array('done' => array('catalogue' => array())));
+
+	pg_assert_same(array(), pg_price_history_changes(array(5 => 1920), $newest, 'EUR', $through));
+	pg_assert_same(array(), pg_price_history_changes(array(5 => 1920), $newest, 'EUR', $open));
+	pg_assert_same(array(), pg_price_history_changes(array(5 => 2400), $newest, 'EUR', $open));
+	pg_assert_same(array(5 => 2400), pg_price_history_changes(array(5 => 2400), $newest, 'EUR', $through));
+	pg_assert_same(array(5 => 3000), pg_price_history_changes(array(5 => 3000), $newest, 'EUR', $open));
+	pg_assert_same(array(5 => 2400), pg_price_history_changes(array(5 => 2400), $newest, 'EUR'), 'a base changed without the move');
+}
+
+// The recorder converts what a request of the old base has just saved.
+function test_base_move_catalogue_request_of_the_old_base()
+{
+	pg_assert_same(0, pg_base_move_catalogue_settle(array(5 => 3000), 'EUR', base_move_catalogue_test_move()), 'a request of the new base');
+	pg_assert_same(0, pg_base_move_catalogue_settle(array(5 => 3000), 'USD', null));
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/price_history.php');
+	pg_assert_true(strpos($source, 'pg_base_move_catalogue_settle($changes, $currency, $move)') !== false);
+}

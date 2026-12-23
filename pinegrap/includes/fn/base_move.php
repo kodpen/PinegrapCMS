@@ -68,7 +68,7 @@ define('PG_BASE_MOVE_SETTLE_SECONDS', 10);
  */
 function pg_base_move_parts()
 {
-    return array('balances', 'orders', 'erp');
+    return array('balances', 'orders', 'erp', 'catalogue');
 }
 
 /**
@@ -281,6 +281,51 @@ function pg_base_move_save_refusal($currency_id, array $values, array $kept = ar
     return pg_base_move_save_refused($move, $now, ($is_base || $becomes) ? (string) ($values['code'] ?? '') : $now)
         ? pg_base_move_open_text($move)
         : '';
+}
+
+/**
+ * Removes the texts a part kept beside the record (config_text,
+ * base_currency_move_<part>_<number>).
+ *
+ * @return bool
+ */
+function pg_base_move_texts_forget()
+{
+    return db_q("DELETE FROM config_text WHERE name LIKE 'base\\_currency\\_move\\_%'") !== false;
+}
+
+/**
+ * Whether what works out or records a price has to wait for the catalogue's
+ * part (base_move_catalogue.php). Pure.
+ *
+ * @param array|null $move  the move's record
+ * @param string     $base  the base this request counts in
+ * @param string     $now   the base's code in the database
+ * @return bool  true until the part is through, and in a request that began
+ *               before the change of the base
+ */
+function pg_base_move_catalogue_waits_for($move, $base, $now)
+{
+    if (!is_array($move)) {
+        return false;
+    }
+
+    return (pg_base_move_is_open($move) && !array_key_exists('catalogue', $move['done']))
+        || ((pg_order_currency_code($base) === $move['old']) && (pg_order_currency_code($now) === $move['new']));
+}
+
+/**
+ * pg_base_move_catalogue_waits_for() now: a supplier feed's recalculation
+ * and the offer prices of the price history ask it.
+ *
+ * @return bool
+ */
+function pg_base_move_catalogue_waits()
+{
+    $move = pg_base_move_decode((string) pg_base_move_read());
+
+    return ($move !== null) && pg_base_move_catalogue_waits_for($move, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '',
+        (string) db_value("SELECT code FROM currencies WHERE base = 1 ORDER BY id LIMIT 1"));
 }
 
 /**
@@ -503,14 +548,16 @@ function pg_base_move_turn($text, array $parts, array $ops)
  * Pure.
  *
  * @param array      $write  table, ids, was (column => value), set (column =>
- *                           value), key (the key column, 'id' without it)
+ *                           value), key (the key column, 'id' without it),
+ *                           where (column => value the rows are found by
+ *                           beside the key; not written)
  * @param array|null $extra  column, token, text
  * @return array|null  array(sql, params); null for a name that is not one
  */
 function pg_base_move_write_query(array $write, $extra = null)
 {
     $key = $write['key'] ?? 'id';
-    $names = array_merge(array($write['table'], $key), array_keys($write['set']), array_keys($write['was']), ($extra === null) ? array() : array($extra['column']));
+    $names = array_merge(array($write['table'], $key), array_keys($write['where'] ?? array()), array_keys($write['set']), array_keys($write['was']), ($extra === null) ? array() : array($extra['column']));
 
     foreach ($names as $name) {
         if (preg_match('/^[a-z][a-z0-9_]*$/', (string) $name) !== 1) {
@@ -536,9 +583,11 @@ function pg_base_move_write_query(array $write, $extra = null)
         $params[] = (string) $extra['text'];
     }
 
-    foreach ($write['was'] as $column => $value) {
-        $where[] = '`' . $column . '` = ?';
-        $params[] = (string) $value;
+    foreach (array($write['where'] ?? array(), $write['was']) as $columns) {
+        foreach ($columns as $column => $value) {
+            $where[] = '`' . $column . '` = ?';
+            $params[] = (string) $value;
+        }
     }
 
     if ($extra !== null) {
@@ -563,11 +612,17 @@ function pg_base_move_write_query(array $write, $extra = null)
 function pg_base_move_missed_query(array $write, $extra = null)
 {
     $same = array();
+    $where = '';
     $params = array();
 
     if ($extra !== null) {
         return array("SELECT id FROM `" . $write['table'] . "`
         WHERE id IN (" . implode(', ', array_map('intval', $write['ids'])) . ") AND INSTR(`" . $extra['column'] . "`, ?) = 0", array((string) $extra['token']));
+    }
+
+    foreach ($write['where'] ?? array() as $column => $value) {
+        $where .= '`' . $column . '` = ? AND ';
+        $params[] = (string) $value;
     }
 
     foreach ($write['set'] as $column => $value) {
@@ -578,7 +633,7 @@ function pg_base_move_missed_query(array $write, $extra = null)
     $key = $write['key'] ?? 'id';
 
     return array("SELECT " . $key . " FROM `" . $write['table'] . "`
-        WHERE " . $key . " IN (" . implode(', ', array_map('intval', $write['ids'])) . ") AND NOT (" . implode(' AND ', $same) . ")", $params);
+        WHERE " . $key . " IN (" . implode(', ', array_map('intval', $write['ids'])) . ") AND " . $where . "NOT (" . implode(' AND ', $same) . ")", $params);
 }
 
 /**
@@ -804,6 +859,7 @@ function pg_base_move_run($seconds = PG_BASE_MOVE_SECONDS, $only = '')
 
     if ($ready === 'drop') {
         if (db_q("DELETE FROM config_text WHERE name = 'base_currency_move' AND value = ?", array($text)) && (mysqli_affected_rows(db::$con) === 1)) {
+            pg_base_move_texts_forget();
             log_activity(pg_log_lang(array(
                 'string' => 'The move from {var:1} to {var:2} was given up: the base currency was not changed. No record was written.',
                 'vars' => array($move['old'], $move['new']),

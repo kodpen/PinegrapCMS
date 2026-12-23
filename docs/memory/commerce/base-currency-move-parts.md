@@ -6,8 +6,8 @@ module: base_move
 
 ## How is a part added?
 - Its name in `pg_base_move_parts()` (the order they run in) and a module `base_move_<name>.php` with three functions:
-  - `pg_base_move_<name>_start($move)`: the first place, read when the move is opened (an upper id, so later rows are left out). A text refuses the move with it, null with "Query failed."
-  - `pg_base_move_<name>_plan($move, $place, $again, $limit)`: `writes` (each `table`, `ids`, `was`, `set`; `key` when the key column is not `id`), `place`, `done`, `counts`; null when a read failed. It writes nothing. `$place` is `array()` for a part that joined after the move was opened.
+  - `pg_base_move_<name>_start($move)`: the first place, read when the move is opened (an upper id, so later rows are left out; for rows staff may save meanwhile a copy of the amounts, `base-currency-move-catalogue-job.md`). A text refuses the move with it, null with "Query failed."
+  - `pg_base_move_<name>_plan($move, $place, $again, $limit)`: `writes` (each `table`, `ids`, `was`, `set`; `key` when the key column is not `id`; `where`, columns the rows are found by beside the key, for a key of two columns), `place`, `done`, `counts`; null when a read failed. It writes nothing. `$place` is `array()` for a part that joined after the move was opened.
   - `pg_base_move_<name>_log($move, $counts)`: its Site Log line, in `pg_log_lang()`.
 - A write may name its part in `extra`: `pg_base_move_<name>_extra($move, $write)` answers `column`, `token`, `text` (a line added in the same UPDATE, only to a row without the token) and `lock` (the row is written under the named lock `<lock><id>`, or tried again).
 - `$again` holds ids without their table: a part with several tables leaves one only after a batch that read nothing.
