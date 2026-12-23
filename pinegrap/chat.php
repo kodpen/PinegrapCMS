@@ -767,7 +767,7 @@ function pg_chat_user_row($user_id)
             contacts.image AS image,
             contacts.file_id AS image_file_id,
             files.name AS image_file_name,
-            files.timestamp AS image_file_timestamp
+            files.timestamp AS image_file_timestamp" . (pg_user_has_disabled_at() ? ', user.user_disabled_at' : '') . "
         FROM user
         LEFT JOIN contacts ON contacts.id = user.user_contact
         LEFT JOIN files ON files.id = contacts.file_id
@@ -2255,14 +2255,61 @@ function pg_chat_page_styles()
 // SITE CHANNEL — visitor / member ↔ operator
 // ═════════════════════════════════════════════════════════════════════════
 
-// Is site chat enabled as a whole? The master switch (CHAT_ENABLED) is
-// absolute; the site bubble additionally requires its own switch and a
-// valid operator.
+// The row of the person chosen to answer visitors, null when the account is
+// gone. Kept for the request: the bubble asks on every page view.
+function pg_chat_operator_row($user_id)
+{
+    static $rows = array();
+
+    $user_id = (int) $user_id;
+
+    if (!array_key_exists($user_id, $rows)) {
+        $row = pg_chat_user_row($user_id);
+        $rows[$user_id] = $row ? $row : null;
+    }
+
+    return $rows[$user_id];
+}
+
+// Can the person chosen under "Who answers visitors" answer? '' when so,
+// else why not: 'none' (nobody is chosen), 'deleted' or 'disabled' (the
+// account signs in nowhere). The one check behind the bubble, the site
+// actions and the settings screen.
+function pg_chat_operator_state($user_id)
+{
+    if ((int) $user_id <= 0) {
+        return 'none';
+    }
+
+    $row = pg_chat_operator_row($user_id);
+
+    if (!$row) {
+        return 'deleted';
+    }
+
+    return pg_user_is_disabled($row) ? 'disabled' : '';
+}
+
+// The chat's master switch (CHAT_ENABLED) and the site bubble's own.
+function pg_chat_site_switched_on()
+{
+    return (pg_chat_enabled() && defined('CHAT_SITE_ENABLED') && CHAT_SITE_ENABLED);
+}
+
+// May a visitor start a chat? Both switches are on and somebody can answer.
 function pg_chat_site_enabled()
 {
-    return (pg_chat_enabled()
-        && defined('CHAT_SITE_ENABLED') && CHAT_SITE_ENABLED
-        && defined('CHAT_OPERATOR_USER_ID') && CHAT_OPERATOR_USER_ID > 0);
+    return (pg_chat_site_switched_on()
+        && defined('CHAT_OPERATOR_USER_ID') && pg_chat_operator_state(CHAT_OPERATOR_USER_ID) === '');
+}
+
+// While nobody can answer, a chat that is already open goes on: an
+// administrator reads and answers it in the operator's place. A poll always
+// passes, so the page learns that its chat was closed or deleted.
+function pg_chat_site_continues($action = '')
+{
+    return (pg_chat_site_switched_on()
+        && ($action == 'site_chat_poll' || pg_chat_site_conversation()));
 }
 
 // Member mode: a signed-in visitor gets the PANEL's chat on the front of the
@@ -2282,17 +2329,10 @@ function pg_chat_site_member_enabled()
         && defined('USER_ID') && (int) USER_ID > 0);
 }
 
+// The person who answers visitors, null while nobody can.
 function pg_chat_site_operator()
 {
-    static $operator = null;
-    static $loaded = false;
-
-    if (!$loaded) {
-        $loaded = true;
-        $operator = pg_chat_user_row(CHAT_OPERATOR_USER_ID);
-    }
-
-    return $operator;
+    return (pg_chat_operator_state(CHAT_OPERATOR_USER_ID) === '') ? pg_chat_operator_row(CHAT_OPERATOR_USER_ID) : null;
 }
 
 function pg_chat_site_operator_online()
@@ -2970,7 +3010,7 @@ function pg_chat_site_token_ok($request)
 
 function pg_chat_handle_site_action($action, $request)
 {
-    if (!pg_chat_site_enabled()) {
+    if (!pg_chat_site_enabled() && !pg_chat_site_continues($action)) {
         return array('status' => 'error', 'message' => lang('Chat is not available right now.'));
     }
 
@@ -3092,7 +3132,7 @@ function pg_chat_render_site_widget()
 {
     $member = pg_chat_site_member_enabled();
 
-    if (!$member && !pg_chat_site_enabled()) {
+    if (!$member && !pg_chat_site_enabled() && !pg_chat_site_continues()) {
         return '';
     }
 

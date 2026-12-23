@@ -26,7 +26,7 @@ description: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-d
 - `disk_low`: `disk_free_space()` of `data/`. `mail_failures`: a day's `mail_outbox` rows failed or retrying. `webhook_failing`: `api_webhooks.status` failing.
 - `security_finding`: a new open critical or high finding, told once (`waf/security-scan-card.md`); not in development mode.
 - `supplier_feed`: a feed's brake (`commerce/supplier-feed-sync.md`).
-- `accounting_sync_failed`: `api/accounting-sync-log.md`. `payment_notice`: a payment callback's log line (`commerce/payment-callback.md`).
+- `accounting_sync_failed`: `api/accounting-sync-log.md`. `payment_notice`: `commerce/payment-callback.md`, `commerce/payment-unclear-alert.md`.
 - `group => 'sales'`: the sales watch's sources (`commerce/sales-watch.md`); `'shipping'`: the delivery tower's pass (`commerce/delivery-tower-alerts-events.md`).
 - `cert_expiring`: https and a public host only; read daily (`pg_ops_certificate_end()`), judged each pass; a failed read is silent. Chain: `certificate-chain-key-check.md`.
 

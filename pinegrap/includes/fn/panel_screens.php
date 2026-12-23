@@ -129,8 +129,9 @@ function pg_panel_search_screens()
         array('design', 'Design', 'Find & Replace', 'bi-search', 'find_and_replace.php', array('bul degistir', 'find replace', 'degistir', 'bul')),
         // view_regions.php lists dynamic regions for administrators only.
         array('dynamic_regions', 'Design', 'Dynamic Regions', 'bi-arrow-repeat', 'view_regions.php?filter=all_dynamic_regions', array('dinamik bolge', 'dynamic region', 'dyna', 'din')),
-        // The keyboard shortcuts are a dialog of the header: the chip handler in
-        // backend.src.js opens it for the fragment, as the ? key does.
+        // The keyboard shortcuts are a dialog of the header: the search box
+        // (assets/js/pg_panel_search.js) opens it for the fragment, as the ?
+        // key does.
         array('help', 'Help', 'Keyboard Shortcuts', 'bi-keyboard', '#keyboard-shortcuts', array('klavye', 'kisayol', 'kısayol', 'keyboard', 'shortcut', 'tus', 'tuş')),
     );
 

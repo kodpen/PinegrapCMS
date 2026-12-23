@@ -2664,7 +2664,7 @@
     "{var:1} started the flow {var:2}.": "{var:1} a lancé le scénario {var:2}.",
     "{var:1} started this discussion": "{var:1} a ouvert cette discussion",
     "{var:1} starter site": "Site de départ {var:1}",
-    "{var:1} starts at {var:2}": "{var:1} commence à {var:2}",
+    "{var:1} starts at {var:2}": "{var:1} commence le {var:2}",
     "{var:1} statements": "{var:1} instructions",
     "{var:1} stays a user and no longer reads the accounting.": "{var:1} reste un utilisateur et ne lit plus la comptabilité.",
     "{var:1} stays connected: the site's e-mail is still sent through it.": "{var:1} reste connecté : les e-mails du site passent toujours par là.",

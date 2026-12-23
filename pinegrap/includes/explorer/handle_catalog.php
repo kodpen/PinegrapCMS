@@ -1060,6 +1060,21 @@ function pg_explorer_handle_catalog_recycle($type, $request, $user)
         'message' => $message));
 }
 
+// Tells the integrations about the rows a restore took out of the bin, with the
+// events the other product screens send for a change. product.deleted went out
+// when a product was binned, and an integration that dropped it then learns
+// from this that it is back.
+function pg_explorer_catalog_announce_restored($item_type, $rows)
+{
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        if ($item_type === 'product_group') {
+            pg_announce('product_group.updated', array('id' => (int) $row['id'], 'name' => (string) $row['name']));
+        } else {
+            pg_announce('product.updated', array('id' => (int) $row['id'], 'name' => (string) $row['name']));
+        }
+    }
+}
+
 // ── Put one back ────────────────────────────────────────────────
 function pg_explorer_handle_catalog_restore($type, $request, $user)
 {
@@ -1104,13 +1119,20 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
                 }
             }
 
+            // The groups this restore really brings back, for the
+            // announcement: one restored earlier in the batch is not told
+            // twice.
+            $restored_groups = db_items("SELECT id, name FROM product_groups WHERE (id IN (" . $sql_ids . ")) AND (recycled = '1')");
+
             // The full refresh scored the groups while binning held them
             // off; the enabled state that comes back needs a fresh score.
+            // The timestamp is what updated_since of the API reads.
             db(
                 "UPDATE product_groups
                 SET recycled = '0',
                     enabled = recycled_enabled,
-                    seo_analysis_current = '0'
+                    seo_analysis_current = '0',
+                    timestamp = UNIX_TIMESTAMP()
                 WHERE id IN (" . $sql_ids . ")");
 
             // The descendants carry no record of their own, but one may
@@ -1118,6 +1140,8 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
             // it is out of the bin now either way, so the stale record
             // goes with it.
             db("DELETE FROM recycle_bin WHERE (item_type = 'product_group') AND (item_id IN (" . $sql_ids . "))");
+
+            pg_explorer_catalog_announce_restored('product_group', $restored_groups);
 
             // A variant set deleted from the product list took its
             // variants with it, each recorded with the set as the place
@@ -1135,6 +1159,7 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
                 $sql_variant_ids = implode(',', $variant_ids);
 
                 $audit_before = pg_audit_fetch_many('products', $variant_ids);
+                $restored_variants = db_items("SELECT id, name FROM products WHERE (id IN (" . $sql_variant_ids . ")) AND (recycled = '1')");
 
                 // The SEO score was last worked out for a product off sale
                 // (the full refresh scores binned rows too), and binning
@@ -1144,12 +1169,15 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
                     "UPDATE products
                     SET recycled = '0',
                         enabled = recycled_enabled,
-                        seo_analysis_current = '0'
+                        seo_analysis_current = '0',
+                        timestamp = UNIX_TIMESTAMP()
                     WHERE (id IN (" . $sql_variant_ids . ")) AND (recycled = '1')");
 
                 pg_audit_record_many('restore', 'products', $audit_before);
 
                 db("DELETE FROM recycle_bin WHERE (item_type = 'product') AND (item_id IN (" . $sql_variant_ids . "))");
+
+                pg_explorer_catalog_announce_restored('product', $restored_variants);
 
                 if (function_exists('pg_marketplace_product_changed')) {
                     foreach ($variant_ids as $variant_id) {
@@ -1172,7 +1200,8 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
                 "UPDATE products
                 SET recycled = '0',
                     enabled = recycled_enabled,
-                    seo_analysis_current = '0'
+                    seo_analysis_current = '0',
+                    timestamp = UNIX_TIMESTAMP()
                 WHERE (id = '" . e($item_id) . "') AND (recycled = '1')");
 
             if (mysqli_affected_rows(db::$con) <= 0) {
@@ -1182,6 +1211,8 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
             pg_audit_record('restore', 'products', $item_id, $audit_before);
 
             db("DELETE FROM recycle_bin WHERE (item_type = 'product') AND (item_id = '" . e($item_id) . "')");
+
+            pg_explorer_catalog_announce_restored('product', db_items("SELECT id, name FROM products WHERE id = '" . e($item_id) . "'"));
 
             // Binning sent the marketplaces quantity 0; the listing
             // follows the enabled state that comes back.

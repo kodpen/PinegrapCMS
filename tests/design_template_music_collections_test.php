@@ -180,7 +180,7 @@ function test_music_collections_forms_and_samples()
 	// stands before it: the notes and the order tell one story.
 	pg_assert_same(array('nightbus', 'rooftop', 'alive', 'harbour', 'firstlight'), array_keys($d['releases']), 'newest first');
 	// The sample shows: six from today on, three before today.
-	$today = (new DateTime('today'))->format('Y-m-d');
+	$today = pg_design_template_today();
 	$to_come = 0;
 	foreach ($d['pages']['show_new']['form']['sample_records'] as $r) {
 		if ($r['show_date'] >= $today) $to_come++;

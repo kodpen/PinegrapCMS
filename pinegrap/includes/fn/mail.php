@@ -513,7 +513,7 @@ function send_comment_email_to_administrators($comment_id)
 
             FROM forms
 
-            LEFT JOIN user ON forms.form_editor_user_id = user.user_id
+            LEFT JOIN user ON forms.form_editor_user_id = user.user_id" . pg_user_enabled_sql('user') . "
 
             WHERE forms.id = '" . $comment['item_id'] . "'");
     }

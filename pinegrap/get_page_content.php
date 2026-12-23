@@ -4767,14 +4767,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         // if there is a registration entrance page
                         if ($entrance_row !== null) {
                             // set the link url
-                            $link_url = OUTPUT_PATH . h(get_page_name($entrance_row['page_id'])) . '?send_to=' . h(urlencode(get_request_uri() . '#software_add_comment'));
+                            $link_url = OUTPUT_PATH . h(get_page_name($entrance_row['page_id'])) . '?send_to=' . h(urlencode(pg_url_without_send_to(get_request_uri()) . '#software_add_comment'));
                             
                         // else there is not a registration entrance page, so use the
                         // designed sign-in page when the site has one, else the default screen
                         } else {
-                            $link_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . h(urlencode(get_request_uri() . '#software_add_comment'));
+                            $link_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . h(urlencode(pg_url_without_send_to(get_request_uri()) . '#software_add_comment'));
                             if (function_exists('pg_sw_sign_in_url')) {
-                                $link_url = h(pg_sw_sign_in_url(get_request_uri() . '#software_add_comment', html_entity_decode($link_url, ENT_QUOTES, 'UTF-8'), 'registration entrance', $cm_bs, (int)$system_region_properties['page_id']));
+                                $link_url = h(pg_sw_sign_in_url(pg_url_without_send_to(get_request_uri()) . '#software_add_comment', html_entity_decode($link_url, ENT_QUOTES, 'UTF-8'), 'registration entrance', $cm_bs, (int)$system_region_properties['page_id']));
                             }
                         }
                         
@@ -5444,7 +5444,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 // Same trap as the add-comment link above: the
                                 // current page travels in send_to, so this is a
                                 // distinct URL on every article.
-                                $output_watcher_action = '<div class="watcher_action">' . lang(array('string'=>'Please {var:1} first.','vars'=>array('<a rel="nofollow" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(get_request_uri() . '#software_watcher') . '">' . lang('login or register') . '</a>') )) . '</div>';
+                                $output_watcher_action = '<div class="watcher_action">' . lang(array('string'=>'Please {var:1} first.','vars'=>array('<a rel="nofollow" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(pg_url_without_send_to(get_request_uri()) . '#software_watcher') . '">' . lang('login or register') . '</a>') )) . '</div>';
 							}
                         }
                         
@@ -5761,7 +5761,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     $current_product_group_id = '';
     
     // if page is a catalog or a catalog detail page, and if meta data for item exists, then set item meta data for page
-    if (($page_type == 'catalog') || (($page_type == 'catalog detail'))) {
+    // (while the shop is switched off the page draws no item, so it keeps its own title and description)
+    if ((($page_type == 'catalog') || ($page_type == 'catalog detail')) && !pg_shop_off_page_feed($page_type)) {
         // if there is a forward slash in the page name then get the items information
         if (isset($_GET['page']) && (mb_strpos($_GET['page'], '/') !== FALSE)) {
             $item = get_catalog_item_from_url();
@@ -6083,7 +6084,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $og_image = pg_og_image_from_file_name($image_name);
         }
 
-        if ($page_type == 'catalog detail') {
+        if (($page_type == 'catalog detail') && !pg_shop_off_page_feed($page_type)) {
             $og_item = get_catalog_item_from_url();
 
             if (($og_item['type'] ?? '') == 'product') {

@@ -81,19 +81,18 @@ function pg_contact_fold_chat($on)
 
 /**
  * Chat on the site's line: whether the bubble shows and who answers
- * visitors. Visitors who are not signed in see the bubble only while an
- * operator is chosen (pg_chat_site_enabled()).
+ * visitors. Visitors who are not signed in see the bubble only while the
+ * chosen operator can answer (pg_chat_site_enabled()).
  *
  * @param bool   $chat_on   the Chat switch
  * @param bool   $bubble_on the bubble switch (chat_site_enabled)
  * @param string $operator  the chosen operator's name, '' for none
- * @param bool   $found     the chosen operator's account still exists: a
- *                          deleted one keeps the bubble open (the id alone
- *                          decides it) but chat.php refuses a visitor's
- *                          first message
+ * @param string $state     why the chosen operator cannot answer
+ *                          (pg_chat_operator_state()): 'deleted',
+ *                          'disabled', '' when they can
  * @return array line, pill, attention
  */
-function pg_contact_fold_chat_site($chat_on, $bubble_on, $operator, $found = true)
+function pg_contact_fold_chat_site($chat_on, $bubble_on, $operator, $state = '')
 {
     $operator = trim((string) $operator);
 
@@ -109,7 +108,11 @@ function pg_contact_fold_chat_site($chat_on, $bubble_on, $operator, $found = tru
         return array('line' => lang('Only signed-in members see the bubble: no one answers visitors'), 'pill' => array(lang('No one answers'), 'pg-tone-amber'), 'attention' => true);
     }
 
-    if (!$found) {
+    if ($state === 'disabled') {
+        return array('line' => lang('The chosen operator\'s account is disabled: visitors cannot start a chat'), 'pill' => array(lang('No one answers'), 'pg-tone-amber'), 'attention' => true);
+    }
+
+    if ($state === 'deleted') {
         return array('line' => lang('The chosen operator\'s account is deleted: visitors cannot start a chat'), 'pill' => array(lang('No one answers'), 'pg-tone-amber'), 'attention' => true);
     }
 

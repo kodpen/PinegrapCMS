@@ -100,6 +100,19 @@ if (!$_POST) {
         exit();
     }
 
+    // One change of the base at a time: the records of the last one are
+    // still being carried over (includes/fn/base_move.php).
+    $move_error = pg_base_move_save_refusal(0, array(
+        'code' => (string) $liveform->get_field_value('code'),
+        'base' => (int) $liveform->get_field_value('base'),
+    ));
+
+    if ($move_error !== '') {
+        $liveform->mark_error('base', $move_error);
+        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/add_currency.php');
+        exit();
+    }
+
     $exchange_rate = pg_currency_form_exchange_rate($liveform->get_field_value('exchange_rate'), $liveform->get_field_value('base'));
     
     // The shared write path (includes/fn/store_currencies.php) also keeps a

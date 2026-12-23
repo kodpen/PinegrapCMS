@@ -25,6 +25,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/chat.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/iys/settings.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_inbox.php');
@@ -74,7 +75,14 @@ $contact_parts['chat'] = array('html' => '
 // who are not signed in may send (pg_chat_site_enabled(), chat.php). Drawn
 // whatever Chat's switch says; the row's line says when nothing shows.
 $contact_operator_name = ($chat_operator_user_id > 0) ? pg_user_picker_label($chat_operator_user_id) : '';
-$contact_operator_found = ($chat_operator_user_id > 0) && ((int) db_value("SELECT COUNT(*) FROM user WHERE user_id = '" . (int) $chat_operator_user_id . "'") > 0);
+$contact_operator_state = pg_chat_operator_state($chat_operator_user_id);
+$contact_operator_warning = '';
+
+if ($contact_operator_state === 'deleted') {
+    $contact_operator_warning = lang('This person\'s account is deleted, so visitors see no bubble. Choose someone else.');
+} elseif ($contact_operator_state === 'disabled') {
+    $contact_operator_warning = lang('This person\'s account is disabled, so visitors see no bubble. Choose someone else, or enable the account again.');
+}
 
 $contact_parts['chat-site'] = array('html' => '
                         <div id="pgset-chat-site" class="pg-set-card">
@@ -88,7 +96,8 @@ $contact_parts['chat-site'] = array('html' => '
                                         . $contact_switch('chat_site_enabled', $chat_site_enabled_checked, lang('Chat bubble on the site')) . '
                                         <div class="pg-f-md">
                                             <label for="chat_operator_user_id" class="form-label">' . lang('Who answers visitors') . '</label>
-                                            <select name="chat_operator_user_id" id="chat_operator_user_id" class="form-control" data-pg-combobox aria-describedby="chat_operator_user_id_help">' . $output_chat_operator_options . '</select>' . pg_fields_script() . '
+                                            <select name="chat_operator_user_id" id="chat_operator_user_id" class="form-control" data-pg-combobox aria-describedby="chat_operator_user_id_help' . (($contact_operator_warning !== '') ? ' chat_operator_user_id_warning' : '') . '">' . $output_chat_operator_options . '</select>' . pg_fields_script() . (($contact_operator_warning !== '') ? '
+                                            <p class="pg-field-help pg-text-meta fg-warning mb-0" id="chat_operator_user_id_warning">' . h($contact_operator_warning) . '</p>' : '') . '
                                         </div>
                                         <div class="col-12 mt-3">
                                             <div class="form-text mt-0" id="chat_operator_user_id_help">' . h(lang('Visitors who are not signed in see the bubble only while someone is chosen here. Signed-in members write to the team from their own chat list.')) . '</div>
@@ -129,7 +138,7 @@ $contact_parts['chat-site'] = array('html' => '
                                     </div>
                                 </div>
                             </div>
-                        </div>') + pg_contact_fold_chat_site($chat_enabled == 1, $chat_site_enabled == 1, $contact_operator_name, $contact_operator_found);
+                        </div>') + pg_contact_fold_chat_site($chat_enabled == 1, $chat_site_enabled == 1, $contact_operator_name, $contact_operator_state);
 
 // ── SMS ──
 $contact_sms_providers = pg_sms_providers();

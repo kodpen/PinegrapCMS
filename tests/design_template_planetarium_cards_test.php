@@ -239,7 +239,7 @@ function test_planetarium_cards_no_fixed_dates()
 	$json = rawurldecode(str_replace('http://www.w3.org/2000/svg', '', json_encode($plain, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
 	pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b/', $json), 'no year in the parts');
 	pg_assert_false((bool)preg_match('/\b(January|February|March|April|June|July|August|September|October|November|December)\b/', $json), 'no month in the parts');
-	$today = date('d.m.Y');
+	$today = date('d.m.Y', pg_design_template_now());
 	pg_assert_contains($today, json_encode($d['cards']['show_facts']['solar_tour']), 'a show of today is dated today');
 }
 

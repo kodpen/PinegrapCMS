@@ -2,9 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Pins, by source, the panel header details: the search dialog and the bell
- * have an accessible name, the Ctrl+K hints follow the platform's modifier,
- * Enter in the search box does not submit it, the licence diagnostic is
+ * Pins, by source, the panel header details: the search buttons and the bell
+ * have an accessible name, the Ctrl+K hint follows the platform's modifier,
+ * the licence diagnostic is
  * translated and shown for technical failures only, and the legacy layers
  * (json2, the Ctrl+Y outline toggle, the feedback popup) are gone.
  *
@@ -20,26 +20,23 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/source_reader.php');
 
-function test_panel_shell_search_dialog_and_bell_are_named()
+function test_panel_shell_search_and_bell_are_named()
 {
 	$header = pg_test_function_source('output_header');
 
-	pg_assert_contains('id="SearchBox" aria-label="\' . h(lang(\'Search\')) . \'"', $header, 'the search dialog is named');
-	pg_assert_false(strpos($header, 'SearchBoxLabel') !== false, 'no reference to a missing id');
+	pg_assert_same(2, substr_count($header, 'data-pg-search-open aria-haspopup="dialog" aria-label="\' . lang(\'Search\') . \'"'), 'the field and the button open the search box and are named');
+	pg_assert_false(strpos($header, 'SearchBox') !== false, 'the box is drawn by its script, no markup of its own');
 	pg_assert_contains('<span class="visually-hidden">\' . h(lang(\'Notifications\')) . \'</span>', $header, 'the bell is named beside its count');
 	pg_assert_false(strpos($header, '⌘+Q') !== false, 'Command+Q quits the browser: not offered');
-	pg_assert_same(2, substr_count($header, '<span data-pg-mod>Ctrl</span>+K'), 'both Ctrl+K hints follow the platform');
+	pg_assert_same(1, substr_count($header, '<span data-pg-mod>Ctrl</span>+K'), 'the Ctrl+K hint follows the platform');
 }
 
-function test_panel_shell_search_enter_and_stale_answers()
+function test_panel_shell_script_leftovers()
 {
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
-	pg_assert_contains("\$modal.find('form.search_form').on('submit', function (e) {\n            e.preventDefault();", $js, 'Enter does not reload the screen');
-	pg_assert_contains("(String(e.key).toLowerCase() === 'k')", $js, 'Ctrl+K with Caps Lock or Shift');
-	pg_assert_contains('if (loading && offset > 0) return;', $js, 'only Load More waits for the running request');
-	pg_assert_same(2, substr_count($js, 'if (seq !== searchSeq) return;'), 'an older answer is dropped on success and on error');
-	pg_assert_contains("document.querySelectorAll('[data-pg-mod]')", $js, 'the modifier rewrite reaches the header hints');
+	pg_assert_contains("document.querySelectorAll('[data-pg-mod]')", $js, 'the modifier rewrite reaches the header hint');
+	pg_assert_same(0, preg_match('/SearchBox|#search_results|srch-/', $js), 'nothing of the old search box is left');
 	pg_assert_false(strpos($js, 'show_draw_lines') !== false, 'the Ctrl+Y outline toggle is gone');
 }
 

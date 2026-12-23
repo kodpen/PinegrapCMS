@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The visitor report's filter columns, its paid / organic channel, the
- * check of a "day(s) ago" count, its period presets and its export columns
+ * check of a "day(s) ago" count, its period presets, its export columns and
+ * the names its groups are filed under
  * (view_visitor_report.php).
  *
  * @author      Erdal Güral (Kodpen)
@@ -330,4 +331,34 @@ function pg_visitor_report_detail_page($requested, $total, $size)
 function pg_visitor_report_share($part, $whole)
 {
     return ($whole > 0) ? (float) ($part / $whole * 100) : 0.0;
+}
+
+/**
+ * The name a group of the report is filed under: the one the database's
+ * GROUP BY makes of the same words (utf8mb4_unicode_ci). Case and the marks
+ * of a letter do not count ("Şişli" and "SISLI" are one group there), the
+ * dotless ı is a letter of its own. Pure.
+ *
+ * @param mixed $name
+ * @return string
+ */
+function pg_visitor_report_group_key($name)
+{
+    return str_replace(array('ß', 'œ', "\u{0307}"), array('ss', 'oe', ''), mb_strtolower(pg_list_search_bare(trim((string) $name)), 'UTF-8'));
+}
+
+/**
+ * Two group names in the order the database gives them: by their key, ı
+ * between i and j. Answers like strcmp(). Pure.
+ *
+ * @param mixed $x
+ * @param mixed $y
+ * @return int
+ */
+function pg_visitor_report_group_compare($x, $y)
+{
+    return strcmp(
+        str_replace('ı', "i\x7f", pg_visitor_report_group_key($x)),
+        str_replace('ı', "i\x7f", pg_visitor_report_group_key($y))
+    );
 }

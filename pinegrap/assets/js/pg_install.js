@@ -197,6 +197,15 @@
         }
     }
 
+    // A text as the template search compares it: lower case, i, I, ı and İ one
+    // letter and the Turkish marks dropped, so "cicek" finds "Çiçek". The
+    // panel's own fold (backend.src.js) is not loaded in the installer.
+    function foldText(text) {
+        return String(text).replace(/[\u0130\u0131I]/g, 'i').toLowerCase()
+            .replace(/\u015f/g, 's').replace(/\u011f/g, 'g').replace(/\u00fc/g, 'u')
+            .replace(/\u00f6/g, 'o').replace(/\u00e7/g, 'c');
+    }
+
     // The Design step's tiles narrowed to the purpose pressed and the words
     // searched. A purpose no template is made for shows them all, and says
     // so. A chosen template the narrowing hides gives way to the first one
@@ -208,14 +217,14 @@
         var count = document.getElementById('pg_design_count');
         var search = document.getElementById('pg_design_search');
         var purpose = (document.getElementById('site_purpose') || {}).value || '';
-        var query = search ? search.value.trim().toLocaleLowerCase() : '';
+        var query = search ? foldText(search.value.trim()) : '';
         var made = Array.prototype.some.call(tiles, function (tile) {
             return tile.getAttribute('data-purpose') === purpose;
         });
         var shown = [];
 
         Array.prototype.forEach.call(tiles, function (tile) {
-            var text = (tile.textContent + ' ' + (tile.getAttribute('data-description') || '') + ' ' + (tile.getAttribute('data-highlights') || '')).toLocaleLowerCase();
+            var text = foldText(tile.textContent + ' ' + (tile.getAttribute('data-description') || '') + ' ' + (tile.getAttribute('data-highlights') || ''));
             var show = ((purpose === '') || !made || (tile.getAttribute('data-purpose') === purpose)) && ((query === '') || (text.indexOf(query) !== -1));
 
             tile.classList.toggle('d-none', !show);

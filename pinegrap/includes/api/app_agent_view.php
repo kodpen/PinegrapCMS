@@ -122,7 +122,7 @@ function api_app_agent_channels_html($prefix, $channels) {
 		$id = $prefix . '_ch_' . (int)$channel['id'];
 
 		$rows .= '
-					<div class="pg-card-inner-row" data-channel-name="' . h(mb_strtolower($channel['name'])) . '">
+					<div class="pg-card-inner-row" data-channel-name="' . h($channel['name']) . '">
 						<input class="pg-checkbox" type="checkbox" name="agent_channels[]" value="' . (int)$channel['id'] . '" id="' . $id . '">
 						<label class="flex-grow-1 min-w-0 pg-list-row-title" for="' . $id . '"><i class="bi ' . (($channel['kind'] === 'private') ? 'bi-lock' : 'bi-hash') . ' me-1" aria-hidden="true"></i>' . h($channel['name']) . '</label>
 						<a class="pg-button pg-button-ghost pg-button-sm" href="workspace.php?channel=' . (int)$channel['id'] . '" target="_blank" rel="noopener" aria-label="' . h(lang(array('string' => 'Open #{var:1}', 'vars' => $channel['name']))) . '">' . lang('Open the channel') . '<i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
@@ -452,9 +452,9 @@ function api_app_agent_script($data, $back_id, $typed = null) {
 
 	document.addEventListener("input", function (e) {
 		if (!e.target.hasAttribute("data-agent-search")) { return; }
-		var words = e.target.value.trim().toLowerCase();
+		var words = window.pgFoldTR(e.target.value.trim());
 		e.target.closest("#d_agent, #n_agent").querySelectorAll("[data-channel-name]").forEach(function (row) {
-			row.hidden = (words !== "") && (row.dataset.channelName.indexOf(words) === -1);
+			row.hidden = (words !== "") && (window.pgFoldTR(row.dataset.channelName).indexOf(words) === -1);
 		});
 	});
 

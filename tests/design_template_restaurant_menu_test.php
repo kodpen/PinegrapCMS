@@ -183,7 +183,7 @@ function test_restaurant_events_form_lists_and_links()
 	pg_assert_same(count($d['events']), count($form['sample_records']), 'a sample record per event');
 	foreach ($form['sample_records'] as $n => $r) {
 		pg_assert_same(array(), array_diff(array_keys($r), $names), "record $n: only the form's fields");
-		pg_assert_true($r['event_date'] > date('Y-m-d'), "record $n: still to come");
+		pg_assert_true($r['event_date'] > pg_design_template_today(), "record $n: still to come");
 	}
 	foreach (array('events_list', 'home_events') as $key) {
 		$cfg = $w[$key]['config'];

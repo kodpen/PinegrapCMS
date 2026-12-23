@@ -196,7 +196,7 @@ function test_theatre_data_hangs_together()
 	// access mark and ticket state; the ones to come lie after today, the
 	// past ones before it.
 	pg_assert_same(10, count($d['performances']), 'ten sample performances');
-	$today = date('Y-m-d');
+	$today = pg_design_template_today();
 	$featured = 0;
 	$past = 0;
 	$access = array();

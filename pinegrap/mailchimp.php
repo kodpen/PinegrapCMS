@@ -27,6 +27,7 @@ if (!defined('PG_INIT_LOADED')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mailchimp_sync.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mailchimp_opt_out.php');
 
 // Get MailChimp settings from the DB and create global constants that various functions will use.
@@ -106,7 +107,8 @@ function mailchimp_sync() {
 }
 
 // Set to unsubscribed in the audience every member whose address is opted out on the site (all
-// its contacts), once per opt-out: the addresses sent are recorded in config_text rows
+// its contacts), or that those contacts moved off on the site (pg_mailchimp_opt_out_moved()),
+// once per opt-out: the addresses sent are recorded in config_text rows
 // (pg_mailchimp_opt_out_sent_rows()), and an address that opts in again leaves the record. An
 // address that is no member is not added. A refusal leaves the address for the next run; three
 // stop the step for this run, so a MailChimp outage is not logged and mailed once per address.
@@ -129,8 +131,10 @@ function mailchimp_sync_opt_outs() {
         $stored[$row['name']] = $row['value'];
     }
 
+    $addresses = pg_mailchimp_opt_out_addresses($rows);
+
     $plan = pg_mailchimp_opt_out_plan(
-        pg_mailchimp_opt_out_addresses($rows),
+        array_merge($addresses, pg_mailchimp_opt_out_moved($addresses)),
         pg_mailchimp_opt_out_sent_keys($stored),
         pg_mailchimp_opt_out_batch(MAILCHIMP_SYNC_LIMIT));
 

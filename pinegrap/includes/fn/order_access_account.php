@@ -6,7 +6,7 @@
  * lines grant a folder and so open an account whatever the checkout page's
  * auto-registration switch says, the line a visitor who is not signed in
  * reads about it before paying, and, for an order that ended without an
- * account, the order screen's notice that the access waits.
+ * account, the bell row and the order screen's notice that the access waits.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -56,6 +56,19 @@ function pg_order_access_folders(array $lines)
 function pg_order_access_opens_account($switch, array $lines)
 {
     return !empty($switch) || (pg_order_access_folders($lines) !== array());
+}
+
+/**
+ * Whether a completed order's folder access found nobody: a line grants a
+ * folder and the order has no account to give it to. Pure.
+ *
+ * @param int|string $user_id the order's account, 0 or '' for none
+ * @param array      $lines   the order's lines (pg_order_lines_sql())
+ * @return bool
+ */
+function pg_order_access_waits($user_id, array $lines)
+{
+    return ((int) $user_id <= 0) && (pg_order_access_folders($lines) !== array());
 }
 
 /**
@@ -212,4 +225,28 @@ function pg_order_access_waiting_html(array $waiting)
                     <div class="small">' . h($why) . '</div>
                 </div>
             </div>';
+}
+
+/**
+ * The bell row of an order whose folder access waits, written by the request
+ * that completed the order. None when the order screen would show no notice:
+ * the account with the billing e-mail may already hold the folders.
+ *
+ * @param int        $order_id
+ * @param string|int $order_number
+ * @return int|false the notification id, false for none
+ */
+function pg_order_access_notify($order_id, $order_number)
+{
+    if (pg_order_access_waiting($order_id)['folders'] === array()) {
+        return false;
+    }
+
+    return create_notification(array(
+        'action'   => 'access_waits',
+        'type'     => 'warning',
+        'title'    => (string) $order_number,
+        'order_id' => (int) $order_id,
+        'user'     => 'system',
+    ));
 }

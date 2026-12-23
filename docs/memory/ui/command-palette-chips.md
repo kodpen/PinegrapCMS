@@ -1,6 +1,6 @@
 ---
 name: command-palette-chips
-description: Which Ctrl+K search chips a viewer gets (the main-menu entry's gate), how typed text matches their keys, Enter, fast typing and reopening the box
+description: Which screens and settings the panel's Ctrl+K box offers a viewer (the main-menu entry's gate), how typed text matches their keys, their order, Enter, fast typing and reopening
 ---
 ## Which chips does a viewer get?
 - The chips follow the main-menu gates: each one is offered under the rule of the `output_menu()` entry (`fn/output.php`) that opens the same screen, module switches included. `pg_panel_search_chip_gates()` (pure) takes the role, the rights and the query-backed rights read once for role 3 (`no_acl_check()`, `validate_contacts_access($user, true)`, `validate_calendars_access($user, true)`, an ad region) and returns one flag per group.
@@ -15,11 +15,13 @@ description: Which Ctrl+K search chips a viewer gets (the main-menu entry's gate
 - The add chips read like the menu: `Create {var:1}` with the menu's noun (Page, Product, Page Style); the style list chip is `Page Styles`; Create Page Style opens `add_custom_style.php`, not the deprecated `add_style.php` redirect.
 
 ## How does typed text match a chip's keys?
-- `actionMatches()` (`backend.src.js`): a key that starts with the query always matches; a query that starts with a key matches only when the key has four letters or more, equals the query or is followed by a space in it. Before, the short abbreviation keys (`ad`, `ip`, `kis`) matched every longer word: "adres" offered Ads, "ipek" four IP settings chips. Pinned in Node by `tests/panel_search_action_match_test.php`; `tests/settings_search_test.php` mirrors the rule in PHP.
+- `screenRank()` (`pg_panel_search.js`): a key that starts with the query always matches; a query that starts with a key matches only when the key has four letters or more, equals the query or is followed by a space in it. Before, the short abbreviation keys (`ad`, `ip`, `kis`) matched every longer word: "adres" offered Ads, "ipek" four IP settings chips. Pinned in Node by `tests/panel_search_box_test.php`; `tests/settings_search_test.php` mirrors the rule in PHP.
+- Order: a key equal to the query, then a label that starts with it, then the list's order; Enter opens the first.
 
 ## What do Enter and fast typing do?
-- Enter in the box does nothing: the one-field form's `submit` is cancelled. Before, it reloaded the screen as `?query=…`, losing unsaved input.
-- A first-page search aborts the request still running and every answer carries a number (`searchSeq`); an older one is dropped. Before, a query typed while one loaded was never sent and the old results stayed. Load More still waits for the running request.
+- Enter opens the active line; before the answer to the last words is drawn it opens nothing (`search-window.md`). An answer to older words is dropped.
+
 
 ## What does the box show when it opens again?
-- The last query and its results, kept across close and reopen, with the query selected (the `shown` handler focuses the field and triggers `select`): Enter-free repeat of the last search, and the first key typed replaces it. Before, the caret sat at the end, so a new word was added to the old one ("pg-test-navayar", no results) (#8996, PR #9071). The clear button still empties the box.
+- The last query, selected, searched again at once over its old lines: the first key typed replaces it. Before #9071 the caret sat at the end and a new word was added to the old one (#8996). Emptied, it says "Type for results".
+

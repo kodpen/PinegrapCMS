@@ -268,7 +268,26 @@ function ws_mail_conversation_check($viewer, $conversation_id, $changes)
         return array_merge($out, array('error' => $changed['error']));
     }
 
+    // Opened again, it is not left with somebody who is gone (gone_work.php).
+    if (ws_mail_reopen_asks_holder($conversation, $changed['fields']) && !ws_user_in_team_now((int) $conversation['assignee_id'])) {
+        $changed['fields']['assignee_id'] = 0;
+    }
+
     return array('ok' => true, 'error' => '', 'conversation' => $conversation, 'channel' => $channel, 'fields' => $changed['fields']);
+}
+
+/**
+ * Does a change open a closed conversation in the name it was closed with?
+ * Whoever that is may be gone since. Pure.
+ *
+ * @param array $conversation the row before the change
+ * @param array $fields       ws_mail_conversation_changes() fields
+ * @return bool
+ */
+function ws_mail_reopen_asks_holder($conversation, $fields)
+{
+    return ((string) $conversation['status'] === 'closed') && isset($fields['status']) && ((string) $fields['status'] !== 'closed')
+        && !isset($fields['assignee_id']) && ((int) $conversation['assignee_id'] > 0);
 }
 
 /**
