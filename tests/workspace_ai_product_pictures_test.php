@@ -18,6 +18,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_cards.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_product_pictures.php');
 
 function workspace_ai_product_pictures_test_pair($files, $codes)
@@ -102,4 +110,19 @@ function test_ws_ai_pp_starts()
 	$starts = ws_ai_pp_starts(array('Ab-1.jpg'));
 
 	pg_assert_same(array('ab-1', 'ab-', 'ab', 'a'), array_map('strval', array_keys($starts)));
+}
+
+// Named, offered to whoever may change products, run, and told by the
+// words of a request that asks for it.
+function test_ws_ai_pp_tool_is_wired()
+{
+	pg_assert_true(in_array('match_product_pictures', ws_ai_tool_names(), true));
+	pg_assert_true(in_array('match_product_pictures', ws_ai_tool_groups()['change']['tools'], true));
+	pg_assert_contains("ws_change_allowed(\$asker, 'product', 0)) {\n                \$tools[] = ws_ai_pp_tool(\$tool);", pg_test_function_source('ws_ai_tools'));
+	pg_assert_contains('ws_ai_pp_tool_run($asker, $state, (array) $args)', pg_test_function_source('ws_ai_tool_run'));
+	pg_assert_same(lang('Searched'), ws_talk_work_label('match_product_pictures'));
+
+	foreach (array('Resimleri ürünlere yerleştir', 'Add the pictures of the folder to the products') as $words) {
+		pg_assert_true(in_array('change', ws_ai_tool_groups_called($words, false, array()), true), $words);
+	}
 }
