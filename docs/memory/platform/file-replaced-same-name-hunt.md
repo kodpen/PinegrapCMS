@@ -1,11 +1,11 @@
 ---
 name: file-replaced-same-name-hunt
 description: Bug hunt of a file or picture replaced under its name (2026-12-23): documents, CSS backgrounds, posters, panel thumbnails, turned pictures; read clean, left
-module: output, picture_file_actions
+module: asset_version, picture_file_actions
 ---
 
 ## Which area and files?
-- A price list, logo, product or hero picture, video or download changed for a newer one under the same name, followed to every place that showed the old one: `includes/http_range.php`, `pg_version_assets()` (`includes/fn/output.php`), the panel's lists, the picture menu.
+- A price list, logo, product or hero picture, video or download changed for a newer one under the same name, followed to every place that showed the old one: `includes/http_range.php`, `pg_version_assets()` (`includes/fn/asset_version.php`), the panel's lists, the picture menu.
 
 ## What was fixed?
 - A PDF, Word, Excel or zip was answered `max-age=604800`: a returning visitor opened the old price list for up to a week. It is `no-cache` at its bare address now (`get-file-script-revalidate.md`).
@@ -14,13 +14,16 @@ module: output, picture_file_actions
 - A picture turned from the picture menu or with the File Manager's Rotate stayed unturned in the other languages until the daily sweep.
 - Tests: `tests/replaced_background_stamp_test.php`, `replaced_product_picture_test.php`, `replaced_picture_languages_test.php`, `get_file_script_cache_test.php`.
 
+## Which places followed later (#18550, #18525, #18526)?
+- The variant payload, the `get_product` answer and the classic product page's script; the packing screen; the Catalog Manager's product and group cards.
+- A `url()` inside an uploaded `.css` file (`designer/stored-picture-stamp-output.md`).
+
 ## What read clean?
 - Deleting the old file for good after the new one is up: the bin parks the old file under its own name, so the new file is not touched.
 - The page cache after a change; the site icon and the app's icons (their stamp is from name, time and size); srcset of a narrower new picture; smaller copies (their signature holds the time); a contact's picture; the stored width and height after an upload, a turn or Optimize.
 - The plain addresses in feeds and share cards: kept as they are.
 
 ## What is left?
-- The pictures a picked variant brings (the page's payload in `widgets_catalog.php`, the `get_product` answer) have bare addresses: the old picture comes back and the photo loses its `srcset` (issue #18550).
-- Thumbnails in the packing screen, the order and product lists and the File Manager's product cards; a `url()` inside an uploaded `.css` file: issues #18525, #18526.
+- The thumbnails of the order and product lists (`includes/fn/ecommerce.php`): issue #18525.
 - The Artifact Canvas pickers give bare addresses: a stamp there would be stored in the canvas document.
 - A short link to a file follows the file's record, so after a delete and a new upload it still names the old one.

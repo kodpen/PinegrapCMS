@@ -72,12 +72,17 @@ register_shutdown_function(function () {
 	echo "\n" . json_encode($GLOBALS['queries']);
 });
 
+// The pictures' addresses, as the site makes them.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/asset_version.php');
+
 eval($handler);
 
 pg_panel_get_product(array('product' => array('id' => '7')), 'get_product');
 PHP;
 
 	file_put_contents($file, '<?php' . "\n"
+		. 'define(\'PG_FUNCTIONS_DIR\', ' . var_export(PG_FUNCTIONS_DIR, true) . ");\n"
+		. "define('FILE_DIRECTORY_PATH', PG_FUNCTIONS_DIR . '/data/files');\n"
 		. '$GLOBALS[\'row\'] = ' . var_export($row, true) . ";\n"
 		. '$GLOBALS[\'discounts\'] = ' . var_export($discounts, true) . ";\n"
 		. '$handler = ' . var_export($handler, true) . ";\n"

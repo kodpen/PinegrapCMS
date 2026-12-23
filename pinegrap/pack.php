@@ -267,7 +267,7 @@ if ($ship_to_id > 0 && !$address) {
         $line = $pack['lines'][$index];
         $full = (pg_pack_line_left($line) === 0);
         $image = ($line['image'] !== '')
-            ? '<img class="pg-pick-image" src="' . h(pg_image_panel_thumb_url(PATH . encode_url_path($line['image']))) . '" alt="" loading="lazy" width="48" height="48">'
+            ? '<img class="pg-pick-image" src="' . h(pg_image_panel_thumb_url(pg_file_page_address($line['image']))) . '" alt="" loading="lazy" width="48" height="48">'
             : '<span class="pg-icon-tile pg-tone-gray pg-pick-image" aria-hidden="true"><span class="bi bi-box-seam"></span></span>';
 
         $cards .= '

@@ -484,7 +484,7 @@ function pg_bundle_refresh($bundle_id)
     }
 
     $bundle = db_item(
-        "SELECT price, inventory, inventory_quantity, out_of_stock, backorder, bundle, bundle_pricing, bundle_discount_bp"
+        "SELECT name, short_description, price, inventory, inventory_quantity, out_of_stock, backorder, bundle, bundle_pricing, bundle_discount_bp"
             . (pg_bundle_backorder_ready() ? ', bundle_backorder' : '') . "
         FROM products
         WHERE id = '" . $bundle_id . "'
@@ -518,6 +518,7 @@ function pg_bundle_refresh($bundle_id)
         LIMIT 1");
 
     if ($price_changed) {
+        pg_audit('update', 'product', $bundle_id, array('price' => $bundle['price']), array('price' => (string) $price), pg_audit_label_of('products', $bundle));
         pg_price_history_record($bundle_id, 'panel');
     }
 

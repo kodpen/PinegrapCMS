@@ -1622,7 +1622,24 @@ if(isset($_SERVER['HTTP_IF_MODIFIED_SINCE'])){
     $if_modified_since = preg_replace( '/;.*$/', '', $_SERVER['HTTP_IF_MODIFIED_SINCE']);
 }
 
-$last_modified = gmdate('D, d M Y H:i:s', filemtime($file['path'])) . ' GMT';
+$file_changed = filemtime($file['path']);
+$stylesheet = null;
+
+// A stylesheet's pictures and fonts are sent with their versions, like a
+// page's (pg_version_css()): one replaced under its name is asked for again.
+// The stylesheet is then as new as the newest of them, or a browser's copy
+// with the old address in it would be answered 304. Read here, after the
+// access checks above; a stylesheet inside a workspace or an ERP document is
+// sent as it is.
+if (($extension == 'css') && !$erp_document && !$workspace_file && !$chat_attachment && ($file['attachment'] != 1)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/asset_version.php');
+    initialize_url_constants();
+
+    $stylesheet = pg_css_placeholders((string) file_get_contents($file['path']));
+    $file_changed = pg_css_version($file['path'], $stylesheet);
+}
+
+$last_modified = gmdate('D, d M Y H:i:s', $file_changed) . ' GMT';
 
 // if user's cache is current, then output 304 not modified header
 if ($if_modified_since == $last_modified) {
@@ -1770,18 +1787,22 @@ if ($if_modified_since == $last_modified) {
     ($extension == 'css')
     || ($extension == 'js')
 ) {
-    // get content of the file
-    $content = file_get_contents($file['path']);
+    if ($stylesheet !== null) {
+        $content = pg_version_css($stylesheet, '&');
+    } else {
+        // get content of the file
+        $content = file_get_contents($file['path']);
 
-    // set PATH constant
-    initialize_url_constants();
-    
-    // replace path placeholders
-    $content = preg_replace('/{path}/i', PATH, $content);
+        // set PATH constant
+        initialize_url_constants();
 
-    // Replace software directory placeholders.
-    $content = preg_replace('/{software_directory}/i', SOFTWARE_DIRECTORY, $content);
-    
+        // replace path placeholders
+        $content = preg_replace('/{path}/i', PATH, $content);
+
+        // Replace software directory placeholders.
+        $content = preg_replace('/{software_directory}/i', SOFTWARE_DIRECTORY, $content);
+    }
+
     // We are purposely using strlen instead of mb_strlen,
     // because we want to know the number of bytes and not the number of characters.
     header('Content-length: ' . strlen($content));

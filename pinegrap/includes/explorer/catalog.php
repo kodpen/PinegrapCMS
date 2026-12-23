@@ -471,6 +471,8 @@ function pg_catalog_group_item($row)
         'catalog_role' => pg_catalog_group_role($row['display_type']),
         'featured' => ($row['featured'] == '1'),
         'image_name' => (string) $row['image_name'],
+        // What the cards draw: a picture replaced under its name shows at once.
+        'image_url' => pg_file_page_address($row['image_name']),
         'short_description' => (string) $row['short_description'],
         'address_name' => (string) $row['address_name'],
         'seo_score' => (int) $row['seo_score'],
@@ -504,6 +506,8 @@ function pg_catalog_product_item($row)
         'enabled' => ($row['enabled'] == '1'),
         'price' => (int) $row['price'],
         'image_name' => (string) $row['image_name'],
+        // What the cards draw: a picture replaced under its name shows at once.
+        'image_url' => pg_file_page_address($row['image_name']),
         // The storefront prints this, not the name: the name is the ID / SKU.
         // The grid keeps calling rows by their name, so this rides along beside
         // it rather than replacing it.
