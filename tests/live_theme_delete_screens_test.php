@@ -4,7 +4,8 @@
  *
  * Tests that the screens and requests outside the File Manager refuse to
  * delete the site's live theme too: Edit Theme, All Design Files, the older
- * panel requests, the design clean-up and a trial design's take-back.
+ * panel requests, the design clean-up, a trial design's take-back, the
+ * external API's file delete and a file delete proposed in the Workspace.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -95,4 +96,32 @@ function test_live_theme_screens_trial_design()
 {
 	$code = live_theme_screens_source('includes/fn/legacy_bootstrap_trial.php', 'function pg_lbs_trial_take_back(', "\n}\n");
 	live_theme_screens_asks_first($code, array('pg_delete_file_record('), 'trial design');
+}
+
+// The external API answers the reason before its rehearsal stop, so a dry
+// run meets the same refusal.
+function test_live_theme_screens_external_api()
+{
+	$code = live_theme_screens_source('includes/api/resources/files.php', 'function api_files_delete(', "\n}\n");
+	live_theme_screens_asks_first($code, array("api_dry_run_stop('recycled'", 'pg_recycle_folder_id(true', 'UPDATE files'), 'External API');
+	pg_assert_true(strpos($code, 'cannot edit this folder') < strpos($code, 'pg_recycle_live_theme_refusal('), 'the access check stays first');
+	pg_assert_contains("api_fail(409, 'live_theme', \$live_theme_refusal);", $code, 'the reason is the message');
+}
+
+// A proposed file delete is refused when it is proposed, applied and run in
+// bulk: each of them asks ws_change_delete_blocked() with the whole row.
+function test_live_theme_screens_workspace_change()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+
+	$row = array('id' => 5, 'name' => 'site.css', 'folder' => 3, 'activated_desktop_theme' => '1', 'activated_mobile_theme' => '0');
+	$reason = ws_change_delete_blocked('file', $row);
+	pg_assert_contains('site.css', $reason, 'desktop');
+	pg_assert_same(pg_recycle_live_theme_refusal($row), $reason, 'the words of the File Manager');
+
+	$mobile = array('activated_desktop_theme' => '0', 'activated_mobile_theme' => '1') + $row;
+	pg_assert_contains('site.css', ws_change_delete_blocked('file', $mobile), 'mobile');
+
+	$other = array('activated_desktop_theme' => '0', 'activated_mobile_theme' => '0') + $row;
+	pg_assert_same('', ws_change_delete_blocked('file', $other), 'a theme that is not live');
 }

@@ -136,7 +136,7 @@ function db_q_zones_currencies_jobs_test_files()
 		'edit_orders.php' => 2,
 		'view_orders_for_contact.php' => 2,
 		'membership_job.php' => 6,
-		'recurring_payment_job.php' => 3,
+		'recurring_payment_job.php' => 2,
 		'view_recurring_commission_profiles.php' => 0,
 	);
 }

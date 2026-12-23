@@ -59,7 +59,8 @@
 - base-currency-amounts-settings.md: Base currency count, settings with an amount: minimum order, referral, points, ERP limits, cost rates, form fees, group rules, flows, goals, recurrences; the unit of each
 - base-currency-amounts-tried.md: Sandbox trial of a changed base currency (2026-12-23), USD to EUR at 0.8: what orders, returns, cards, ERP screens, reports, export and API printed before and after
 - base-currency-amounts.md: Every amount kept in the base currency or read as it, the map (#18273): how the count was made and is complete, the rows per group, what is not known, where a conversion with round() loses [decision: decisions-made-product-290.md, decisions-made-product-293.md]
-- base-currency-move-balances.md: Base currency move, balances (BC3, #18445): gift cards, store credit, unpaid commissions; how each is converted once and not spent before, requests under way, what is left open [decision: decisions-made-product-298.md]
+- base-currency-move-balances.md: Base currency move, balances (BC3, #18445): gift cards, store credit, unpaid commissions; how each is converted once and not spent before, requests under way, a card short by the rounding [decision: decisions-made-product-298.md]
+- base-currency-move-card-rounding.md: Base currency move (BC3b, #18580): an order whose gift card or store credit falls short only by the move's rounding counts as paid; the four conditions, the rest the card gives, what is written
 - base-currency-move-catalogue.md: Which catalogue amounts a base currency move converts (BC5a; owner poll 369, architect 2026-12-23): prices, shipping, offers, listings; supplier feeds, open carts, the price history [decision: decisions-made-product-293.md]
 - base-currency-move-in-flight.md: An order priced before a move to another base currency and completed after it (BC2b) keeps the old code and the move's rate; how it is told, which orders keep what they have, what stays open [decision: decisions-made-product-298.md]
 - base-currency-move-job.md: The job that moves a shop to another base currency (BC2, #18273): its config_text record, how it is started, why every row is written once on InnoDB and MyISAM, refusals, what is not offered yet [decision: decisions-made-product-290.md]
@@ -510,6 +511,7 @@
 - order-returns-events.md: The order.return.* webhooks (requested, approved, received, refunded): payload, where each is announced and why refunded is not from the move, what is not announced, the Workspace trigger
 - order-returns-hunt.md: Bug hunt of order returns and refunds (2026-12-11): the fault fixed, the issue opened, what read clean
 - order-returns-panel.md: Panel side of returns (PR #808): list and bulk approve, one return's moves, pg_return_staff_move() (audit, log, mail), decision mails, suggested return carrier and code
+- order-returns-refund-amount-box.md: View Return's "Amount to refund" box is a text box (5,00 was sent as 500) and what the server makes of 5,00, 5.00, 1.234,56 and 1.500
 - order-returns-refund-cancelled-order.md: A received return of a cancelled (or incomplete) order is never refunded: pg_return_refund_order_open(), code order_cancelled, API 409 refund_order_cancelled (#7559, PR #7579)
 - order-returns-refund-columns.md: The refund kept on a return (order_returns.refund_*, step 11.0.34, owner 2026-10-24): columns, the one writer, the backfill from audit trail and order_refunds, OrderReturn.refund, panel [decision: here]
 - order-returns-refund.md: Refund of a received return (PR #936): driver or recorded, suggested amount, the lock, revert on refusal, what is written, the ERP return invoice hand-off, the refund mail
@@ -662,6 +664,7 @@
 - product-mass-edit-checks.md: Products › Modify Selected (edit_products.php) refuses an empty stock figure, a tax rate missing or outside 0..100, a zone in both cards and an empty submit, before any write
 - product-name-label.md: In the panel a product's short_description is "Product Name" (Turkish "Ürün Adı"), the first box of the product screen before "Product ID / SKU"; which screens say it, what stays "Short Description" [decision: here]
 - product-name-less-than-sign.md: A product's name with a "<" ("Cable <5 m, red") is read with pg_product_title_text(), never strip_tags(); where it is used and what still cuts it
+- product-own-picture.md: A product on sale without a picture of its own is said, never refused (AP4): what counts as a picture, the one condition, where the line stands, the products list's view "On Sale Without a Picture"
 - product-preorder-hunt.md: Bug hunt of product pre-order (2026-12-04): what was fixed, what read clean, what was left
 - product-preorder.md: Product pre-order (11.0.151, PR #5550): columns, the date an order line keeps (11.0.313, #13255), back order path, when it runs, tokens and notes, arrival date bound, hourly end, API field [decision: decisions-made-schema-63.md]
 - product-price-bound-and-export.md: Catalog Manager and Edit Selected refuse a price past PG_PRODUCT_PRICE_MAX instead of MySQL's silent cut; the Catalog Manager export leaves the Recycle Bin out (#4441, #4443, PR #4515)
@@ -880,6 +883,7 @@
 - verified-shipping-address-screens.md: Verified shipping address screens: state labels via pg_geo_state_option_labels(), country sort by shown name, required state picker, state filter fit to the bar (#9080), Turkish name
 - verified-shipping-addresses-hunt.md: Bug hunt of the verified shipping addresses (2026-12-06, #13927): what was read, the one fault fixed (a deleted state saved from Create/Edit), what read clean
 - visitor-currency-zero-rate.md: init.php uses a visitor's chosen currency only while its exchange rate is above zero (pg_visitor_currency_row()); a 0 rate, or the shop off, gives the base currency
+- visitor-other-currency-hunt.md: Bug hunt of a German visitor paying in EUR on a Turkish TRY shop, landing page to panel (2026-12-23, #18483): display rate and a market's own prices; what was fixed, what read clean, what is left
 - walk-in-desk-report-hunt.md: Bug hunt of the walk-in queue desk at work and the queue's report, 2026-12-06: one fault fixed (Call next at a desk closed meanwhile), what was left and why, what read clean
 - walk-in-overview.md: Start file for the walk-in-queue-* files: the walk-in queue (Calendars › Queue), its decisions, its screens by label, which file holds each part, adding one
 - walk-in-queue-arrivals.md: Walk-in queue arrivals (WQ5): priority from staff, the kiosk and the desk row; I have a booking (today's booking by phone or e-mail); I'm on my way; where a moved-back number stands

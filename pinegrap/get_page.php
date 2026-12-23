@@ -531,6 +531,10 @@ case 'membership':
 		{
 			output_error(lang(array('string'=>'Access denied. The page that you requested requires membership. Your {var:1} could not be found. You can view your membership status in your account area. Please contact us for more information.','vars'=>h(MEMBER_ID_LABEL))), 403);
 		}
+		if (($membership_refusal === 'expired') && pg_membership_page_view($_GET))
+		{
+			output_error(pg_membership_page_ended_message(USER_EXPIRATION_DATE, pg_membership_account_page_url()), 403);
+		}
 		if ($membership_refusal === 'expired')
 		{
 			require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');

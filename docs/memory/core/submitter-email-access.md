@@ -16,8 +16,10 @@ module: forms, widgets, widgets_comments, application_decisions
 - The submitter check is `pg_email_address_matches()`; a watcher lookup by address adds `AND (email_address != '')` (#5015, #5100, #6992).
 - In SQL, `pg_viewer_email_match_sql($column, $address)` gives `(TRUE = FALSE)` for a blank address, else the comparison plus `$column != ''` (#13977).
 
-## What does a filter on the viewer's e-mail address compare with?
-- The proven address too (`get_dynamic_value()`, "viewers email address"), in every list, feed, directory and record view. A not proven one matches no record; "is not equal to" and "does not contain" let every record through (`pg_filter_unproven_value()`, `prepare_sql_operation()`). Panel reports keep the stored address.
+## What does a filter on the viewer compare with?
+- "Viewer": the signed-in username; "viewer's e-mail address": the proven address (`get_dynamic_value()`, every list, feed, directory and record view).
+- It matches only when the viewer is known. Signed out, no address or one not proven: no record matches; "is not equal to" and "does not contain" let every record through (`pg_filter_viewer_value()`, `prepare_sql_operation()`).
+- Panel reports keep both as stored. The sitemap and the search index leave out such a list ([[sitemap-listed-pages]]).
 
 ## Where do the helpers live?
 - `pg_proven_email_address($user_id, $address)` gives the address when it is proven, else '' (which matches nothing), asked once per account and request; its pure rule is `pg_email_verified_at_counts()`. A new reader passes it to the two match helpers, never `USER_EMAIL_ADDRESS` itself. It sits beside `pg_email_address_matches()`.

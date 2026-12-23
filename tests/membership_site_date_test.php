@@ -37,10 +37,12 @@ function test_get_file_member_flag_uses_the_site_zone()
 
 function test_recurring_job_previous_date_is_a_calendar_day()
 {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
+
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/recurring_payment_job.php');
 
 	pg_assert_false(strpos($source, 'time() - 86400') !== false, 'yesterday is not 24 hours ago');
-	pg_assert_true(strpos($source, "\$previous_date = date('Y-m-d', strtotime('-1 day', strtotime(\$current_date)));") !== false, 'yesterday is the calendar day before today');
+	pg_assert_true(strpos($source, 'pg_order_membership_payment_ended(') !== false, 'the shared function ends the membership');
 
 	// The 25-hour day of the autumn change: 24 hours before 23:30 is 00:30 on
 	// the same day, the calendar day before is the 26th.
@@ -49,6 +51,6 @@ function test_recurring_job_previous_date_is_a_calendar_day()
 	$now = mktime(23, 30, 0, 10, 27, 2024);
 	$current_date = date('Y-m-d', $now);
 	pg_assert_same('2024-10-27', date('Y-m-d', $now - 86400), '24 hours back stays on the same day');
-	pg_assert_same('2024-10-26', date('Y-m-d', strtotime('-1 day', strtotime($current_date))), 'the calendar day before');
+	pg_assert_same('2024-10-26', pg_order_membership_closed_end($current_date), 'the calendar day before');
 	date_default_timezone_set($zone);
 }

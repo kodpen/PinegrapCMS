@@ -41,6 +41,7 @@ validate_ecommerce_access($user);
 
 include_once('liveform.class.php');
 include_once('product_builder.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
 
 $liveform = new liveform('edit_product');
 
@@ -211,6 +212,12 @@ if ($_POST) {
         if ($stock_warning !== '') {
             $liveform_target->add_warning($stock_warning);
         }
+
+        $picture_warning = pg_product_no_picture_warning(array($product_id));
+
+        if ($picture_warning !== '') {
+            $liveform_target->add_warning($picture_warning);
+        }
     }
 
     go($send_to);
@@ -224,6 +231,15 @@ if ($_POST) {
 // The record this screen shows, named to the top bar's "Ask the assistant".
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 pg_assistant_panel_subject('product', $product_id);
+
+// On sale without a picture of its own: said above the form each time the
+// screen opens, with a way down to the Pictures card. The screen drops its
+// messages once it is drawn. A product in the Recycle Bin is not on sale.
+$picture_warning = $product_binned ? '' : pg_product_no_picture_warning(array($product_id), true);
+
+if ($picture_warning !== '') {
+    $liveform->add_warning($picture_warning);
+}
 
 pg_pb_render_product_screen($product, array(
     'mode'       => 'edit',

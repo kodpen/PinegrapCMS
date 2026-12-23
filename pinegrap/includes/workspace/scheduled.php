@@ -1269,25 +1269,58 @@ function ws_scheduled_date_ok($date)
 }
 
 /**
- * The number a count is compared with, as a whole count (money in minor
- * units, rounded, never truncated); a comma reads as a point. Null when it
- * is no number, or one past the largest whole number a float keeps exactly
- * (1e999, 1e30): an integer cast of such a figure gives a wrong count, and
- * a different one on PHP 7 and 8. Pure.
+ * A count's number as a person types it, read the way the site writes
+ * figures (pg_parse_amount(): in Turkish 1.500 is fifteen hundred, in English
+ * one and a half). An int or a float is a number already read and keeps its
+ * value. Null when it is no number: marks that group nothing (1.2.3) are
+ * refused, never guessed. Pure but for the site's language.
  *
- * @param string $text
- * @param bool   $money
- * @return int|null
+ * @param mixed $typed
+ * @return float|null INF for a figure past a float (1e999)
  */
-function ws_scheduled_count_number($text, $money)
+function ws_scheduled_typed_number($typed)
 {
-    $text = str_replace(',', '.', trim((string) $text));
+    if (is_int($typed) || is_float($typed)) {
+        return (float) $typed;
+    }
 
-    if (!is_numeric($text)) {
+    if (!is_scalar($typed)) {
         return null;
     }
 
-    $number = round(((float) $text) * ($money ? 100 : 1));
+    $text = str_replace(array("\u{00A0}", "\u{202F}", ' '), '', trim((string) $typed));
+
+    // Digits with at most one mark, or whole groups of three between one
+    // kind of mark with the other kind before the decimals.
+    if (preg_match('/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+|\d{1,3}([.,])\d{3}(?:\1\d{3})*(?:(?!\1)[.,]\d*)?)$/', $text)) {
+        return pg_parse_amount($text);
+    }
+
+    // 1e3
+    return is_numeric($text) ? (float) $text : null;
+}
+
+/**
+ * The number a count is compared with, as a whole count (money in minor
+ * units, rounded, never truncated), read by ws_scheduled_typed_number(). Null
+ * when it is no number, or one past the largest whole number a float keeps
+ * exactly (1e999, 1e30): an integer cast of such a figure gives a wrong
+ * count, and a different one on PHP 7 and 8. Pure but for the site's
+ * language.
+ *
+ * @param mixed $typed
+ * @param bool  $money
+ * @return int|null
+ */
+function ws_scheduled_count_number($typed, $money)
+{
+    $number = ws_scheduled_typed_number($typed);
+
+    if ($number === null) {
+        return null;
+    }
+
+    $number = round($number * ($money ? 100 : 1));
     $limit = (PHP_INT_SIZE >= 8) ? 9007199254740991 : PHP_INT_MAX;
 
     return (is_finite($number) && (abs($number) <= $limit)) ? (int) $number : null;
@@ -1529,14 +1562,14 @@ function ws_scheduled_rule_input($viewer, $rule)
                 return $fail(lang('Choose how the value is compared.'));
             }
 
-            $raw = str_replace(',', '.', trim((string) ($rule['value'] ?? '')));
+            $typed = ws_scheduled_typed_number($rule['value'] ?? '');
 
-            if (!is_numeric($raw)) {
+            if ($typed === null) {
                 return $fail(lang('Give the number the count is compared with.'));
             }
 
             // Money is compared in minor units, like it is kept.
-            $value = ws_scheduled_count_number($raw, $metric['kind'] === 'money');
+            $value = ws_scheduled_count_number($typed, $metric['kind'] === 'money');
 
             if ($value === null) {
                 return $fail(lang('The number the count is compared with is too large.'));

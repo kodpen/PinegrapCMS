@@ -2238,7 +2238,7 @@ body.api-drawer-open .pg-chat-launcher { display: none !important; }
 	), array('class' => 'mb-5')) . '
 
 	<div class="row">
-	<div class="col-12 lg:col-8 2xl:col-9 order-1">
+	' . /* From xl, not lg: beside it, a turned tablet hid the table's last columns. */ '<div class="col-12 xl:col-8 2xl:col-9 order-1">
 	<div class="card">
 		<h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Applications') . '</h2>
 		<div class="card-body px-3 py-5">
@@ -2265,7 +2265,7 @@ body.api-drawer-open .pg-chat-launcher { display: none !important; }
 
 	<!-- Status column: what is read, not filled. Written after the list so that
 	     on a narrow screen the applications come first. -->
-	<div class="col-12 lg:col-4 2xl:col-3 order-2">
+	<div class="col-12 xl:col-4 2xl:col-3 order-2">
 		<div class="position-sticky mt-5 lg:mt-0" style="top:3.3rem;">
 			<div class="card" id="api_summary">
 				<h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('Summary')) . '</h2>

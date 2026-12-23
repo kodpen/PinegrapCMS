@@ -1,6 +1,6 @@
 ---
 name: explorer-live-theme-refusal
-description: The File Manager refuses to delete the site's live theme (desktop or mobile): bin, permanent delete, a folder holding it; which paths still delete it
+description: The File Manager refuses to delete the site's live theme (desktop or mobile): bin, permanent delete, a folder holding it; which paths ask
 ---
 
 ## What happens when the site's live theme is deleted in the File Manager?
@@ -29,6 +29,6 @@ description: The File Manager refuses to delete the site's live theme (desktop o
 
 ## Which screens still delete a live theme?
 - None: All Themes has no delete, and Edit Theme, All Design Files, the older panel requests and Clean Up refuse it too (`live-theme-delete-other-screens.md`).
-- The External API's file delete and a file delete the Workspace assistant proposes still move it to the bin with their own code (#17859).
+- The External API's file delete and a file delete proposed in the Workspace refuse it as well (same file).
 
 Related: docs/memory/ui/explorer-folder-bin-rights.md, docs/memory/core/recycle-bin-stale-records.md

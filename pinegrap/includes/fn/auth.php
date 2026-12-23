@@ -6108,14 +6108,19 @@ function pg_secure_cards(array $cards, $messages = '')
  * pg_secure_card() / pg_secure_cards(), on look A's field recipes. $field is
  * the input's HTML (liveform::field() keeps the posted value and marks an
  * error); $id the input's id; $help a line under it (HTML), tied to the input
- * by aria-describedby. Pure but for h().
+ * by aria-describedby, before the error's text when the field was refused.
+ * Pure but for h().
  */
 function pg_secure_field_row($label, $id, $field, $help = '')
 {
     $help_id = $id . '_help';
 
     if ($help !== '') {
-        $field = preg_replace('/^(\s*<input)\b/', '$1 aria-describedby="' . h($help_id) . '"', (string) $field, 1);
+        $field = preg_replace('/^(\s*<input\b[^>]*\saria-describedby=")/', '$1' . h($help_id) . ' ', (string) $field, 1, $described);
+
+        if (!$described) {
+            $field = preg_replace('/^(\s*<input)\b/', '$1 aria-describedby="' . h($help_id) . '"', (string) $field, 1);
+        }
     }
 
     return
@@ -6124,6 +6129,76 @@ function pg_secure_field_row($label, $id, $field, $help = '')
             ' . $field
             . (($help === '') ? '' : '<div class="pg-field-help" id="' . h($help_id) . '">' . $help . '</div>') . '
         </div>';
+}
+
+/**
+ * Ties the refused fields of a site's own layout to the alert that says why:
+ * the alert in $messages gets $id, and every refused field is given
+ * aria-invalid and an aria-describedby to it, which liveform::prepare()
+ * writes into the layout's own tags. liveform::field() does the same for the
+ * fields it draws, with a text under each.
+ *
+ * @param liveform $form
+ * @param string   $messages the form's get_messages()
+ * @param string   $id       the alert's id
+ * @return string $messages
+ */
+function pg_form_errors_named($form, $messages, $id)
+{
+    $errors = $form->field_error_texts();
+
+    if (!$errors) {
+        return $messages;
+    }
+
+    $messages = preg_replace('/<div class="software_error\b/', '<div id="' . h($id) . '" class="software_error', (string) $messages, 1, $named);
+
+    foreach ($named ? array_keys($errors) : array() as $field) {
+        $form->set($field, 'aria-invalid', 'true');
+        $form->set($field, 'aria-describedby', $id);
+    }
+
+    return $messages;
+}
+
+/**
+ * Moves a layout's autofocus to the first refused control, which names the
+ * reason (pg_form_mark_invalid_controls()): with the focus on another field
+ * a screen reader reads that field alone. A layout that focuses nothing, or
+ * whose focused control was refused itself, stays as it is.
+ *
+ * @param array $tree   the widget's tree
+ * @param array $errors liveform::field_error_texts()
+ * @return void
+ */
+function pg_form_focus_refused_control(&$tree, $errors)
+{
+    $refused = '';
+    $focused = array();
+
+    foreach ($errors ? _pg_member_controls($tree) : array() as $control) {
+        if (($refused === '') && array_key_exists($control['name'], $errors)) {
+            $refused = $control['name'];
+        }
+
+        if (array_key_exists('autofocus', _pg_cf_node_attrs($control['node']))) {
+            $focused[] = $control['name'];
+        }
+    }
+
+    if (($refused === '') || !$focused || array_intersect($focused, array_keys($errors))) {
+        return;
+    }
+
+    foreach ($focused as $name) {
+        _pg_member_edit_control($tree, $name, function (&$node) {
+            _pg_member_set_attr($node, 'autofocus', null);
+        });
+    }
+
+    _pg_member_edit_control($tree, $refused, function (&$node) {
+        _pg_member_set_attr($node, 'autofocus', '');
+    });
 }
 
 /**
@@ -6307,7 +6382,7 @@ function pg_membership_entrance_default_cards(array $args)
             ' . get_token_field() . '
             <input type="hidden" name="login" value="true">
             ' . $hidden
-        . pg_secure_field_row(h(lang('Email')), 'login_email_address', $form->field(array(
+        . pg_secure_field_row(h(lang('Email or username')), 'login_email_address', $form->field(array(
             'type' => 'text',
             'id' => 'login_email_address',
             'name' => 'u',
@@ -6423,9 +6498,11 @@ function pg_login_captcha_screen($identifier, $liveform, $screen, $message)
     }
 
     $messages = '';
+    $password_refused = false;
 
     if (is_object($liveform) && method_exists($liveform, 'output_errors')) {
         $messages .= $liveform->output_errors();
+        $password_refused = method_exists($liveform, 'check_field_error') && $liveform->check_field_error($screen['password']);
 
         // The caller copied the posted fields into the session before asking;
         // the password does not stay there while the question is pending.
@@ -6436,6 +6513,15 @@ function pg_login_captcha_screen($identifier, $liveform, $screen, $message)
 
     if ($message !== '') {
         $messages .= '<div class="alert theme-danger" role="alert"><i class="bi bi-exclamation-triangle-fill me-3" aria-hidden="true"></i>' . h($message) . '</div>';
+    }
+
+    // The focused password field names the message, and so does the answer's
+    // field when the message is about the answer.
+    $described = '';
+
+    if ($messages !== '') {
+        $messages = '<div id="login_captcha_message">' . $messages . '</div>';
+        $described = ' aria-describedby="login_captcha_message"';
     }
 
     // The forgot password link and the other ways in the sign-in card offers.
@@ -6481,11 +6567,11 @@ function pg_login_captcha_screen($identifier, $liveform, $screen, $message)
                         </div>
                         <div class="mb-5">
                             <label for="' . h($screen['password']) . '" class="form-label">' . lang('Password') . '</label>
-                            <input type="password" id="' . h($screen['password']) . '" name="' . h($screen['password']) . '" class="form-control" required="required" autocomplete="current-password" autofocus="autofocus"/>
+                            <input type="password" id="' . h($screen['password']) . '" name="' . h($screen['password']) . '" class="form-control" required="required" autocomplete="current-password" autofocus="autofocus"' . $described . ($password_refused ? ' aria-invalid="true"' : '') . '/>
                         </div>
                         <div class="mb-7">
                             <label for="login_captcha_answer" class="form-label fw-semibold">' . h($question) . '</label>
-                            <input type="number" id="login_captcha_answer" name="login_captcha_answer" class="form-control" style="max-width: 8rem;" min="0" max="18" required="required" autocomplete="off" inputmode="numeric"/>
+                            <input type="number" id="login_captcha_answer" name="login_captcha_answer" class="form-control" style="max-width: 8rem;" min="0" max="18" required="required" autocomplete="off" inputmode="numeric"' . (($message !== '') ? $described : '') . '/>
                         </div>
                         <button type="submit" class="btn btn-solid theme-primary w-100">' . lang('Login') . '</button>
                     </form>

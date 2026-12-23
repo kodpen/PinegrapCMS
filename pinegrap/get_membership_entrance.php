@@ -408,7 +408,7 @@ function get_membership_entrance($properties = array()) {
 
         $output = render_layout(array(
             'page_id' => $page_id,
-            'messages' => $form->get_messages(),
+            'messages' => pg_form_errors_named($form, $form->get_messages(), 'membership-entrance-error'),
             'form' => $form,
             'attributes' => $attributes,
             'login_system' => $login_system,

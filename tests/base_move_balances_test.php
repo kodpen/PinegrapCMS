@@ -190,3 +190,79 @@ function test_base_move_balances_full_batch_fits_the_record()
 	pg_assert_same(PG_BASE_MOVE_BATCH, count($built['writes']), 'the widest case');
 	pg_assert_true(strlen(pg_base_move_encode(base_move_balances_test_move(array(), array('batch' => $built)))) < 60000);
 }
+
+// A converted card that falls short by no more than one smallest step of the new base has paid.
+function test_base_move_card_short_by_rounding()
+{
+	$move = pg_base_move_record('USD', 'EUR', '0.02417000', 1000, array());
+	$order = array('charged_currency' => 'USD', 'charged_rate' => '0.02417000');
+	$card = array('moved' => true, 'taken' => 242, 'left' => 0);
+
+	// One cent of the new base is 41.37 cents of the old: 42 rounded up.
+	foreach (array(1, 3, 9, 42) as $short) {
+		pg_assert_same(true, pg_base_move_card_short_rounded($short, $order, $card, $move), $short . ' short');
+	}
+
+	pg_assert_same(false, pg_base_move_card_short_rounded(43, $order, $card, $move), 'one minor unit beyond the step');
+	pg_assert_same(false, pg_base_move_card_short_rounded(0, $order, $card, $move), 'nothing is short');
+	pg_assert_same(true, pg_base_move_card_short_rounded(9, $order, $card, array('finished' => 1010) + $move), 'the move is through');
+
+	pg_assert_same(false, pg_base_move_card_short_rounded(3, array('charged_currency' => '', 'charged_rate' => '0.00000000'), $card, $move), 'an order priced after the move');
+	pg_assert_same(false, pg_base_move_card_short_rounded(3, array('charged_currency' => 'EUR', 'charged_rate' => '1.00000000'), $card, $move), 'one that names the new base');
+	pg_assert_same(false, pg_base_move_card_short_rounded(3, array('charged_currency' => 'USD', 'charged_rate' => '0.02500000'), $card, $move), 'a market in the old currency, priced after the move at its day\'s rate');
+	pg_assert_same(false, pg_base_move_card_short_rounded(3, $order, array('moved' => false) + $card, $move), 'a balance the move did not convert');
+	pg_assert_same(false, pg_base_move_card_short_rounded(3, $order, array('left' => 1) + $card, $move), 'its rest is worth more than one unit of the order');
+	pg_assert_same(false, pg_base_move_card_short_rounded(3, $order, array('taken' => 0) + $card, $move), 'a card that was empty before');
+	pg_assert_same(false, pg_base_move_card_short_rounded(3, $order, $card, null), 'no move');
+}
+
+// At a rate above 1 a card rounded down keeps a rest worth less than one unit of the order: it gives that too.
+function test_base_move_card_short_rest_below_one_unit()
+{
+	$rounded = function ($balance, $asked, $rate) {
+		$move = pg_base_move_record('USD', 'EUR', $rate, 1000, array());
+		$held = pg_base_move_amount($balance, $move['rate'], 'EUR');
+		$take = pg_order_card_take($asked, $held, (float) $move['rate']);
+		$card = array('moved' => true, 'taken' => $take['base'], 'left' => $held - $take['base']);
+
+		return array($asked - $take['order'], $card['left'], pg_base_move_card_short_rounded($asked - $take['order'], array('charged_currency' => 'USD', 'charged_rate' => $move['rate']), $card, $move));
+	};
+
+	pg_assert_same(array(1, 41, true), $rounded(1001, 1001, '41.37500000'), '10.01 became 414.16 and covers 10.00 for 413.75');
+	pg_assert_same(array(1, 1, true), $rounded(1001, 1001, '1.25000000'), '10.01 became 12.51 and covers 10.00 for 12.50');
+	pg_assert_same(array(3, 0, true), $rounded(1037, 1037, '0.02417000'), 'below 1 the card is empty already');
+	pg_assert_same(array(1, 41, true), $rounded(1, 1, '41.37500000'), 'a card of one unit covers nothing and gives all');
+	pg_assert_same(false, $rounded(1002, 1001, '41.37500000')[2], 'an order that asks for a part of the card leaves the rest on it');
+
+	$move = pg_base_move_record('USD', 'EUR', '41.37500000', 1000, array());
+	$order = array('charged_currency' => 'USD', 'charged_rate' => '41.37500000');
+	pg_assert_same(true, pg_base_move_card_short_rounded(1, $order, array('moved' => true, 'taken' => 100, 'left' => 41), $move));
+	pg_assert_same(false, pg_base_move_card_short_rounded(1, $order, array('moved' => true, 'taken' => 100, 'left' => 42), $move), 'the rest still pays one unit');
+}
+
+// The step in the order's currency: rounded up, whole units for a currency without decimals.
+function test_base_move_card_short_step()
+{
+	$short = function ($short, $old, $new, $rate) {
+		return pg_base_move_card_short_rounded($short, array('charged_currency' => $old, 'charged_rate' => $rate), array('moved' => true, 'taken' => 5, 'left' => 0), pg_base_move_record($old, $new, $rate, 1000, array()));
+	};
+
+	pg_assert_same(array(true, false), array($short(2, 'USD', 'EUR', '0.80000000'), $short(3, 'USD', 'EUR', '0.80000000')), '1.25 is 2');
+	pg_assert_same(array(true, false), array($short(50, 'TRY', 'USD', '0.02000000'), $short(51, 'TRY', 'USD', '0.02000000')), 'a whole number stays');
+	pg_assert_same(array(true, false), array($short(1, 'USD', 'TRY', '41.37500000'), $short(2, 'USD', 'TRY', '41.37500000')), 'never below one');
+	pg_assert_same(array(true, false), array($short(1, 'USD', 'JPY', '147.50000000'), $short(2, 'USD', 'JPY', '147.50000000')), '100 of 147.5 is 1');
+	pg_assert_same(array(true, false), array($short(77, 'EUR', 'JPY', '1.30000000'), $short(78, 'EUR', 'JPY', '1.30000000')), 'whole units of the new base');
+}
+
+// Decided only when the cards fell short and none of them failed; the order is then paid in full.
+function test_base_move_card_short_is_asked_before_the_order_waits()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+	$start = (int) strpos($source, "\nfunction pg_order_complete_gift_cards(");
+	$body = substr($source, $start, (int) strpos($source, "\n}\n", $start) - $start);
+	$asked = strpos($body, 'pg_base_move_card_short_settle(');
+
+	pg_assert_true(($asked !== false) && ($asked > strpos($body, 'pg_order_gift_card_short_amount(')) && ($asked < strpos($body, 'SET gift_card_short = ?')));
+	pg_assert_true($asked < strpos($body, "pg_credit_announce('credit.used'"), 'the event says all the card gave');
+	pg_assert_contains("(\$gift_card_errors === array())", $body, 'a card another order spent, or that failed, is no rounding');
+}

@@ -1014,8 +1014,15 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
     $rows = $product ? $values : (array) ($values['answers'] ?? array());
     $title = '';
 
-    foreach ($rows as $value) {
-        $title = (($title === '') && is_scalar($value)) ? trim(strip_tags((string) $value)) : $title;
+    $product_kind = $product ? (ws_change_types()['product_new'] ?? array()) : array();
+
+    // A product's name is plain text, whole ("Size <M>"); an answer may be
+    // formatted.
+    foreach ($rows as $name => $value) {
+        if (($title === '') && is_scalar($value)) {
+            $title = ($product ? ws_change_name_value($product_kind, ws_change_field($product_kind, (string) $name), $value) : null)
+                ?? trim(strip_tags((string) $value));
+        }
     }
 
     // Undone, the record is deleted: nothing to open.
@@ -1038,8 +1045,10 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
         foreach ($rows as $name => $value) {
             // A product's value as the card prints it: a price is kept in
             // minor units and a switch as true or false.
-            $value = $product ? ws_change_show('product_new', (string) $name, $value) : $value;
-            $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $value), ENT_QUOTES, 'UTF-8')));
+            // It comes as plain text: a "<" in it is part of the value.
+            $text = $product
+                ? ws_change_show('product_new', (string) $name, $value)
+                : trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $value), ENT_QUOTES, 'UTF-8')));
 
             if ($text !== '') {
                 $list .= '<tr class="ws-fn-row"><td>' . h((string) ($labels[$name] ?? $name)) . '</td><td>' . h((mb_strlen($text) > 300) ? rtrim(mb_substr($text, 0, 299)) . '…' : $text) . '</td></tr>';

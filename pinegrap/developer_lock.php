@@ -90,6 +90,8 @@ if (!$_POST) {
     </main>
     <style>
     @layer custom {
+        /* Slots take their size from the large control height, which is 0 in the panel. */
+        .pg-otp-fluid { --bs-otp-size: 2.75rem; }
         .pg-otp-fluid .otp-slots, .pg-otp-fluid .otp-slot { min-width: 0; }
     }
     </style>

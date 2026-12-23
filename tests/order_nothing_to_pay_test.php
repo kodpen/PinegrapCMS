@@ -211,3 +211,19 @@ function test_order_nothing_to_pay_names_no_payment_method()
 		pg_assert_contains('$payment_method = pg_order_payment_method_shown(', $source, $file);
 	}
 }
+
+// The checkout stores no payment method for such an order: it is dropped once
+// nothing sends the visitor back any more, before the order is completed. A
+// payment service's return keeps its method. Print Order names older orders'
+// method as the receipt does.
+function test_order_nothing_to_pay_stores_and_prints_no_payment_method()
+{
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/submit_order.php');
+	$drop = strpos($source, "pg_order_payment_method_shown(array('total' => \$total, 'payment_method' => ");
+	pg_assert_true($drop !== false, 'the checkout drops the method');
+	pg_assert_true($drop > strpos($source, 'pg_stock_hold_place('), 'after the last check that sends the visitor back');
+	pg_assert_true($drop < strpos($source, '$order_number = pg_order_complete('), 'before the order is completed');
+
+	$print = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/print_order.php');
+	pg_assert_contains('$payment_method = pg_order_payment_method_shown(', $print, 'print_order.php');
+}

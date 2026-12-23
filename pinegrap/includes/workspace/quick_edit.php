@@ -255,7 +255,8 @@ function ws_quick_edit_check($viewer, $type, $id)
  * @param int    $id
  * @return array ok, error, code, name, tag, label, fields (list of meta +
  *               value + shown), short (the names shown first), stock (the
- *               product's quantity, when it may be set)
+ *               product's quantity, when it may be set), picture (the
+ *               line of a product on sale without one, or null)
  */
 function ws_quick_edit_fields($viewer, $type, $id)
 {
@@ -292,6 +293,8 @@ function ws_quick_edit_fields($viewer, $type, $id)
         'fields' => $fields,
         'short'  => ws_quick_edit_short_list($type),
         'stock'  => null,
+        // On sale without a picture: said over the fields.
+        'picture' => ($type === 'product') ? ws_picture_line_product($record) : null,
     );
 
     // The product's stock, one more field the drawer draws after the others.
@@ -589,13 +592,19 @@ function ws_quick_create_missing_error($type, $label)
 /**
  * The fields of a kind's create the drawer does not draw: a group's
  * products are put in from each product (its groups) or with a proposal,
- * not picked one by one in an empty group's form.
+ * not picked one by one in an empty group's form; a product's pictures are
+ * a list the drawer has no input for, and its options, compare-at price,
+ * prices by market and catalog name are set once the product is made.
  *
  * @param string $type
  * @return string[]
  */
 function ws_quick_create_left_out($type)
 {
+    if ($type === 'product') {
+        return ws_pr_field_names();
+    }
+
     return ($type === 'product_group') ? array('product_ids') : array();
 }
 
@@ -802,7 +811,9 @@ function ws_quick_create_choices($form, $viewer)
  *
  * @param array  $viewer
  * @param string $type
- * @return array ok, error, code, title, label, tag, fields, short, required
+ * @return array ok, error, code, title, label, tag, fields, short, required,
+ *               picture (what the "On sale" tick says of a product, '' of
+ *               another kind)
  */
 function ws_quick_create_fields($viewer, $type)
 {
@@ -824,6 +835,7 @@ function ws_quick_create_fields($viewer, $type)
         'fields'   => ws_quick_create_choices(ws_quick_create_form($type, $types[$type]), $viewer),
         'short'    => ws_quick_create_short_list($type),
         'required' => ws_quick_create_starred((array) ($types[$type]['required'] ?? array())),
+        'picture'  => ($type === 'product') ? ws_picture_line_new_text() : '',
     );
 }
 
@@ -899,12 +911,13 @@ function ws_quick_create_input($viewer, $type, $fields, $channel_id = 0)
  * @param int    $channel_id the channel it was made from, or 0
  * @param bool   $decision   keep it in that channel as a decision
  * @return array ok, error, id, name, tag, lines (what it holds, in words),
- *               decision_id
+ *               decision_id, picture (the line of a product on sale without
+ *               one, or null)
  */
 function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decision = false)
 {
     $fail = function ($error) {
-        return array('ok' => false, 'error' => $error, 'id' => 0, 'name' => '', 'tag' => '', 'lines' => array(), 'decision_id' => 0);
+        return array('ok' => false, 'error' => $error, 'id' => 0, 'name' => '', 'tag' => '', 'lines' => array(), 'decision_id' => 0, 'picture' => null);
     };
 
     $input = ws_quick_create_input($viewer, $type, $fields, $channel_id);
@@ -984,5 +997,6 @@ function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decisio
         }
     }
 
-    return array('ok' => true, 'error' => '', 'id' => $id, 'name' => $name, 'tag' => $tag, 'lines' => $lines, 'decision_id' => $decision_id);
+    return array('ok' => true, 'error' => '', 'id' => $id, 'name' => $name, 'tag' => $tag, 'lines' => $lines, 'decision_id' => $decision_id,
+        'picture' => ($type === 'product') ? ws_picture_line_product(ws_change_record('product', $id)) : null);
 }

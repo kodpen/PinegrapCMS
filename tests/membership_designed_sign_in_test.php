@@ -52,7 +52,7 @@ function test_membership_page_refuses_an_account_without_a_membership()
 	pg_assert_contains('if (pg_session_signed_in() == false)', $parts[0]);
 	pg_assert_same(1, substr_count($cases[0], 'header('), 'one redirect');
 	pg_assert_same(0, substr_count($parts[1], 'header('), 'no redirect after signing in');
-	pg_assert_same(2, substr_count($parts[1], 'output_error('), 'both refusals');
+	pg_assert_same(3, substr_count($parts[1], 'output_error('), 'no member id, an ended membership on the page, and on its feed');
 }
 
 // Both layouts of the classic gallery page, every album that needs an

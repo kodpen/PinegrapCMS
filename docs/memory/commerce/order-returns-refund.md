@@ -7,7 +7,7 @@ description: Refund of a received return (PR #936): driver or recorded, suggeste
 - `view_return.php` draws the Payment Refund card only on `received`; post `action=refund` → `pg_return_refund($id, amount, method, reference)`.
 - `credit`: store-credit-refunds.md.
 - `driver`: the order's own driver (`pg_payment_refund_driver()`) under the order screen's conditions (`transaction_id`, not cancelled/incomplete, money left); `pg_payment_call(…, 'refund', [orders row, minor units, order_items rows])`, its `log` lines written, a refusal shows the service's words. `manual`: money given back another way (bank transfer, cash), optional reference; 0 marks the return refunded when the order screen already paid it back.
-- Amount: `pg_return_amount_cents()` (dot or comma), more than 0 for a driver; its cap by method: `gift-card-part-owed.md`.
+- Amount: `pg_return_amount_cents()` (`order-returns-refund-amount-box.md`), more than 0 for a driver; its cap by method: `gift-card-part-owed.md`.
 
 ## What does the card suggest?
 - ERP off: `pg_return_refund_estimate()` from order_items (unit price, the line tax's share, the order discount spread by line value with the tax taken on what is left), never below 0. ERP on: `erp_order_refund_amount()` on `erp_order_refund_lines()`, the return invoice's own figure. Shipping is never included; staff add it for a whole return.
@@ -31,4 +31,4 @@ description: Refund of a received return (PR #936): driver or recorded, suggeste
 - The daily job, its two stages, the once-only stamps on the return and the test: order-returns-reminders.md.
 
 ## Tests?
-- `tests/returns_test.php` (amount, estimate, line map, refund mail). Sandbox runs: PR #936 body.
+- `tests/returns_test.php` (amount, estimate, line map, refund mail).

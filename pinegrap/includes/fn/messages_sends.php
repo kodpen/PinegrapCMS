@@ -890,37 +890,24 @@ function pg_messages_sends_list_source($user, $params, $now = null)
  *
  * @param array $user
  * @param int   $now
- * @return array queued, sending, sent, failed, uncertain
+ * @return array queued, sending, sent, failed, uncertain; null for a figure
+ *               of which a read did not finish
  */
 function pg_messages_sends_tiles(array $user, $now)
 {
-    $counts = array('queued' => 0, 'sending' => 0, 'sent' => 0, 'failed' => 0, 'uncertain' => 0);
+    $reads = array();
 
     if ((int) $user['role'] <= 2) {
         if (pg_mail_queue_ready()) {
-            $row = db_item(
-                "SELECT
-                    SUM(CASE WHEN status = 'queued' THEN 1 ELSE 0 END) AS queued,
-                    SUM(CASE WHEN status = 'sending' THEN 1 ELSE 0 END) AS sending,
-                    SUM(CASE WHEN (status = 'sent') AND (sent_at >= " . ((int) $now - 86400) . ") THEN 1 ELSE 0 END) AS sent,
-                    SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed
-                FROM mail_outbox");
-
-            foreach (array('queued', 'sending', 'sent', 'failed') as $key) {
-                $counts[$key] += is_array($row) ? (int) $row[$key] : 0;
-            }
+            $reads[] = pg_messages_sends_queue_counts('mail_outbox', array('queued', 'sending', 'sent', 'failed'), $now);
         }
 
         if (pg_sms_queue_ready()) {
-            foreach (pg_sms_queue_counts() as $key => $value) {
-                $counts[$key] += (int) $value;
-            }
+            $reads[] = pg_messages_sends_queue_counts('sms_outbox', array('queued', 'sending', 'sent', 'failed', 'uncertain'), $now);
         }
 
         if (pg_messages_sends_whatsapp_ready()) {
-            foreach (pg_messages_sends_whatsapp_counts($now) as $key => $value) {
-                $counts[$key] += (int) $value;
-            }
+            $reads[] = pg_messages_sends_queue_counts('whatsapp_outbox', array('queued', 'sending', 'sent', 'failed', 'uncertain'), $now);
         }
     }
 
@@ -930,11 +917,58 @@ function pg_messages_sends_tiles(array $user, $now)
         WHERE (r.complete = 0) AND (c.status = 'ready')" . (((int) $user['role'] > 2) ? ' AND (c.created_user_id = ?)' : ''),
         ((int) $user['role'] > 2) ? array((int) $user['id']) : array());
 
-    if ($waiting) {
-        $counts['queued'] += (int) mysqli_fetch_row($waiting)[0];
+    $reads[] = array('queued' => $waiting ? (int) mysqli_fetch_row($waiting)[0] : false);
+
+    return pg_messages_sends_counts_total($reads);
+}
+
+/**
+ * One queue's figures for the tiles, from its idx_due.
+ *
+ * @param string $table    mail_outbox, sms_outbox or whatsapp_outbox
+ * @param array  $statuses the states the queue has; 'sent' counts the last
+ *                         24 hours
+ * @param int    $now
+ * @return array status => count, null in an empty queue, false when the
+ *               database did not finish the read
+ */
+function pg_messages_sends_queue_counts($table, array $statuses, $now)
+{
+    $sums = array();
+
+    foreach ($statuses as $status) {
+        $sums[] = "SUM(CASE WHEN (status = '" . $status . "')" . (($status === 'sent') ? ' AND (sent_at >= ' . ((int) $now - 86400) . ')' : '') . " THEN 1 ELSE 0 END) AS " . $status;
     }
 
-    return $counts;
+    $result = db_q("SELECT " . implode(', ', $sums) . " FROM " . $table);
+    $row = $result ? mysqli_fetch_assoc($result) : null;
+
+    return is_array($row) ? $row : array_fill_keys($statuses, false);
+}
+
+/**
+ * The tiles' figures out of the queues' and the campaigns' counts. A figure
+ * with a read that did not finish is null: the sum of the others would read
+ * as the whole.
+ *
+ * @param array $reads each status => count, null for none, false for not read
+ * @return array queued, sending, sent, failed, uncertain
+ */
+function pg_messages_sends_counts_total(array $reads)
+{
+    $totals = array('queued' => 0, 'sending' => 0, 'sent' => 0, 'failed' => 0, 'uncertain' => 0);
+
+    foreach ($reads as $read) {
+        foreach ($read as $key => $count) {
+            if ($count === false) {
+                $totals[$key] = null;
+            } elseif ($totals[$key] !== null) {
+                $totals[$key] += (int) $count;
+            }
+        }
+    }
+
+    return $totals;
 }
 
 /**
@@ -1204,33 +1238,6 @@ function pg_messages_sends_whatsapp_delete($id)
     }
 
     return true;
-}
-
-/**
- * The WhatsApp queue's figures for the tiles, from the queue's idx_due.
- *
- * @param int $now
- * @return array queued, sending, sent (in the last 24 hours), failed,
- *               uncertain
- */
-function pg_messages_sends_whatsapp_counts($now)
-{
-    $row = db_item(
-        "SELECT
-            SUM(CASE WHEN status = 'queued' THEN 1 ELSE 0 END) AS queued,
-            SUM(CASE WHEN status = 'sending' THEN 1 ELSE 0 END) AS sending,
-            SUM(CASE WHEN (status = 'sent') AND (sent_at >= " . ((int) $now - 86400) . ") THEN 1 ELSE 0 END) AS sent,
-            SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed,
-            SUM(CASE WHEN status = 'uncertain' THEN 1 ELSE 0 END) AS uncertain
-        FROM whatsapp_outbox");
-
-    $counts = array();
-
-    foreach (array('queued', 'sending', 'sent', 'failed', 'uncertain') as $status) {
-        $counts[$status] = (is_array($row) && isset($row[$status])) ? (int) $row[$status] : 0;
-    }
-
-    return $counts;
 }
 
 /**
