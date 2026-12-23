@@ -493,6 +493,7 @@
 - order-completion-hunt.md: Bug hunt of order completion (pg_order_complete()): the payment message's receipt language, a market order's total, the reward goal reached twice; what read clean, what was left
 - order-completion-line-comments.md: Order completion stage functions for a line's comments, its e-mailed page and the product_ordered and order_completed campaigns (A2c4): inputs, unit rules, what changed
 - order-completion-lines.md: Per-line stage functions of the order completion (#2713, #2740, #2766, A2c3b): stock, reservations, membership, folder access, gift cards, product forms, submitted forms, watcher
+- order-completion-own-address.md: Which recipients an order completed with auto-registration saves into the account's address book, and why a guest's present under the own recipient ("myself") is left out
 - order-completion-shipping-less.md: The recipient that gives up the shipping's minor units is lowered by a compare-and-set in the checkout and on a payment callback, so a return and a message lower it once
 - order-completion-stock-and-spots.md: What a completed order or local sale does to stock and event spots: fresh stock read, the hold released with the take, the out_of_stock flag, what is announced [decision: here]
 - order-completion.md: pg_order_complete() (#2638, every stage since #2972): the session-free completion of an incomplete order, the once-only lock, its context, what it writes in order
@@ -519,7 +520,7 @@
 - order-list-product-filter.md: All Orders' exact product filter (product_id=) beside the Product Name search; what Edit Product's Performance card links open (#13145)
 - order-long-words.md: A long product code, answer or address without a space breaks inside its cell on View Order, the receipt page, My Account's order and the receipt e-mail (PR #18537)
 - order-mark-shipped.md: "Mark as shipped" on View Order's shipment card (DW1, #12335): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status() [decision: here]
-- order-nothing-to-pay-hunt.md: Bug hunt of an order whose total is 0 (free product, whole discount, gift cards): paid_at stays 0, how it is told from an unpaid order, what was fixed, what read clean, what is left
+- order-nothing-to-pay-hunt.md: Bug hunt of an order whose total is 0 (free product, whole discount, gift cards): paid_at stays 0, how it is told from an unpaid order, what was fixed, what read clean
 - order-oversold-warning.md: Oversold warning (#10682): a sale line short of stock with back orders off raises one oversold bell line per order; the order screen notes "Taken from stock: a of b" [decision: decisions-made-product-181.md]
 - order-page-stored-figures.md: Order view (My Account) and receipt page/e-mail show a placed order's own orders.discount, tax and total (pg_order_page_figures), never the session cart's order_discount; what an unplaced order shows
 - order-paid-three-ways-hunt.md: Bug hunt of an order paid by gift card, store credit and transfer, in USD and EUR, returned, cancelled, restored; a return's refund moves modified_at, GET /orders names refunded_amount
@@ -570,6 +571,7 @@
 - order-screen-side-panel.md: View Order's side panel (Customer, Billing, Order Information) and Payment card with the totals (OS2, #11139): address block, "Same as the shipping address", the contact's order count, no sticking
 - order-screen-toolbar.md: The order screen's toolbar (view_order.php): which buttons stay on the bar, which are rows of the three-dots menu, why menu rows lost their colours
 - order-several-addresses-hunt.md: Bug hunt of one order sent to several recipients (2026-12-23, PR #18493), from the cart to the invoice, delivery note, labels, reports and Site API; the faults fixed, what read clean, what was left
+- order-ship-date-shipping-day.md: On which day an order with a Requested Arrival Date ships: the last day the shipping method ships on (its Shipping Days, no excluded date) that still arrives in time; one rule with arrival at once
 - order-ship-mark-hunt.md: Bug hunt of View Order's "Mark as shipped" for one address (#16440): label parcel and second address fixed, carrier select kept, numbers once; what read clean, what was left [decision: decisions-made-product-7.md]
 - order-status-moves.md: pg_order_status_move(), the one order status rule the API and the Workspace follow; cancel only through process_order_cancellation(), restore only through its helper; full refund cancels (PR #1500)
 - order-stock-taken.md: order_items.stock_taken and stock_returned (steps 11.0.268, 11.0.299): what a sale took, who writes it, the put-back that gives only that and records it, the take again on restore [decision: decisions-made-product-141.md, decisions-made-product-181.md, decisions-made-product-214.md, decisions-made-schema-62.md]
