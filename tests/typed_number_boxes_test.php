@@ -204,3 +204,20 @@ function test_task_time_invoice_refuses_an_unreadable_tax_rate()
 	pg_assert_true($refusal < strpos($source, 'erp_tx_begin()', $refusal), 'before anything is written');
 	pg_assert_contains("lang('Enter a tax rate between 0 and 100.'), 'tax_rate')", $source, 'and the box is named');
 }
+
+// "5,00" typed as the refund of an order gave 500 back.
+function test_order_refund_amount_keeps_the_comma_typed()
+{
+	typed_number_boxes_assert_text('view_order.php', 'refund_amount', 1);
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
+	pg_assert_contains("\$refund_remaining_value = pg_format_input_amount(\$refund_remaining_cents / 100);", $source, 'the box is filled in the panel\'s format');
+	pg_assert_contains("pg_normalize_amount(\$liveform->get_field_value('refund_amount'))", $source, 'and read back by the shared reader');
+	pg_assert_same(5.0, (float) pg_normalize_amount('5,00'));
+	pg_assert_same(1234.56, (float) pg_normalize_amount('1.234,56'));
+	pg_assert_false(is_numeric(pg_normalize_amount('5 lira')), 'words are no amount');
+
+	$refusal = strpos($source, '} elseif (!is_numeric($typed_refund_amount)) {');
+	pg_assert_true($refusal !== false, 'an unreadable amount is refused');
+	pg_assert_true($refusal < strpos($source, "pg_payment_call(\$refund_driver, 'refund'", $refusal), 'before the payment service is asked');
+}
