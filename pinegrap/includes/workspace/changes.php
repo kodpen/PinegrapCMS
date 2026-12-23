@@ -5960,7 +5960,9 @@ function ws_change_write_order($viewer, $action, $record, $values)
             // ($restore_refusal 'refunded'); nothing was written then.
             $restore_refusal = '';
             if (!pg_order_restore_cancelled((int) $record['id'], $status, $restore_refusal)) {
-                return array('ok' => false, 'error' => ($restore_refusal === 'refunded') ? pg_order_restore_refunded_message() : lang('Only cancelled orders can be restored.'), 'id' => 0);
+                $restore_answers = array('refunded' => pg_order_restore_refunded_message(), 'busy' => pg_order_cancel_busy_message());
+
+                return array('ok' => false, 'error' => $restore_answers[$restore_refusal] ?? lang('Only cancelled orders can be restored.'), 'id' => 0);
             }
         } else {
             // Only while the order still has the status it was read with: a

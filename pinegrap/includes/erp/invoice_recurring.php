@@ -581,7 +581,7 @@ function erp_invoice_recurring_write($id, $date, $skipped = array())
     };
 
     if (!erp_tx_begin()) {
-        return $answer('failed', '', lang('Could not start a database transaction.'));
+        return $answer('failed', '', erp_tx_error());
     }
 
     // Nothing is written on the row here: whoever holds it would be waited

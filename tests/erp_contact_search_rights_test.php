@@ -45,6 +45,14 @@ function escape_like($value) { return (string) $value; }
 function validate_contacts_access($user, $only_return = false) { return ($user['role'] < 3) || (!empty($user['manage_contacts']) && ($user['groups'] > 0)); }
 function db_value($sql) { throw new Exception('unexpected db_value: ' . $sql); }
 function db_item($sql) { throw new Exception('unexpected db_item: ' . $sql); }
+// The name rule of includes/fn/contacts.php.
+function pg_contact_heading_name($contact)
+{
+	foreach (array(trim($contact['first_name'] . ' ' . $contact['last_name']), $contact['company'] ?? '', $contact['email_address'] ?? '') as $name) {
+		if ($name !== '') { return $name; }
+	}
+	return '';
+}
 
 // Answers the search: a row matches when a column compared with LIKE holds
 // the word, and only the columns the query selects come back.
@@ -55,6 +63,8 @@ function db_items($sql)
 			'business_phone' => '02120000000', 'business_city' => 'Izmir', 'business_state' => '', 'business_country' => 'DE', 'account_id' => 0),
 		array('id' => 8, 'first_name' => 'Can', 'last_name' => 'Demir', 'company' => '', 'email_address' => 'info@example.test',
 			'business_phone' => '05320000000', 'business_city' => 'Bursa', 'business_state' => '', 'business_country' => 'DE', 'account_id' => 3),
+		array('id' => 9, 'first_name' => '', 'last_name' => null, 'company' => '', 'email_address' => 'nameless@example.test',
+			'business_phone' => '', 'business_city' => '', 'business_state' => '', 'business_country' => 'DE', 'account_id' => 0),
 	);
 	list($select, $where) = explode('WHERE c.', $sql, 2);
 	preg_match_all("/(\w+) LIKE '%(.*?)%'/", 'c.' . $where, $likes, PREG_SET_ORDER);
@@ -139,6 +149,7 @@ function test_erp_contact_search_rights_all_and_none()
 {
 	$answer = erp_contact_search_rights_run("array(
 		'email' => erp_contact_search('ayse@example', 15, 'all'),
+		'nameless' => erp_contact_search('nameless', 15, 'all'),
 		'none' => erp_contact_search('yilmaz', 15, 'none'))");
 
 	if ($answer === null) {
@@ -146,6 +157,7 @@ function test_erp_contact_search_rights_all_and_none()
 	}
 
 	pg_assert_same(array(array('id' => 7, 'name' => 'Ayse Yilmaz', 'company' => 'Mavi Ltd', 'account_id' => 0, 'email' => 'ayse@example.test', 'city' => 'Izmir')), $answer['email'], 'with the contacts right an e-mail address finds the contact with its details');
+	pg_assert_same('nameless@example.test', $answer['nameless'][0]['name'] ?? null, 'a contact with an e-mail address alone goes by it, not by its number');
 	pg_assert_same(array(), $answer['none'], 'no search answers nothing');
 }
 

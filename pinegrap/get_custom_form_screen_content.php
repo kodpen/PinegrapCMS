@@ -675,6 +675,12 @@ function get_custom_form_screen_content($properties) {
                             $attributes['required'] = true;
                         }
 
+                        // What the browser may fill in by itself.
+                        $autocomplete = pg_cf_autocomplete($field['type'], $field['contact_field']);
+                        if ($autocomplete !== '') {
+                            $attributes['autocomplete'] = $autocomplete;
+                        }
+
                         // If there is at least one attribute to set, then set them.
                         if ($attributes) {
                             $form->set_field($field['id'], $attributes);

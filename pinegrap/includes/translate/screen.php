@@ -269,7 +269,7 @@ function pg_tr_screen_reason_lines($rows, $names = array())
 
         $by_kind = strcmp($a['kind'], $b['kind']);
 
-        return ($by_kind !== 0) ? $by_kind : strcmp($a['name'], $b['name']);
+        return ($by_kind !== 0) ? $by_kind : pg_geo_label_compare($a['name'], $b['name']);
     });
 
     return $lines;
@@ -918,7 +918,7 @@ function pg_tr_screen_use_lines($uses, $names)
             return $rank[$a['kind']] - $rank[$b['kind']];
         }
 
-        $by_name = strcasecmp($a['label'], $b['label']);
+        $by_name = pg_geo_label_compare($a['label'], $b['label']);
 
         return ($by_name !== 0) ? $by_name : ($a['id'] - $b['id']);
     });

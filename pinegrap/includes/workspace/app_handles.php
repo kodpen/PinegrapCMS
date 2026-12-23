@@ -164,7 +164,7 @@ function ws_app_picker_entries($apps, $hooks, $chain, $claude_app_id, $ai_app_id
     }
 
     usort($entries, function ($a, $b) {
-        return strcmp($a['label'], $b['label']);
+        return pg_geo_label_compare($a['label'], $b['label']);
     });
 
     return $entries;

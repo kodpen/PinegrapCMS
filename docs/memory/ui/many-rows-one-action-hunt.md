@@ -1,12 +1,13 @@
 ---
 name: many-rows-one-action-hunt
-description: Bug hunt of many selected rows, one action (#18481): later rows in Select all, refused, gone and skipped rows named in orders, returns, contacts, e-documents; what is left
+description: Bug hunt of many selected rows, one action (#18481, #18597): later rows in Select all, refused, gone and skipped rows named, the number in the question, the File Manager and Users; what is left
 module: bulk_result, order_bulk
 ---
 
 ## What does a list say after an action on many rows?
 - Three things: how many were done, how many were not, and which with the reason. One row that cannot take the action never ends the run, and "0 done" is not said as a success.
-- `includes/fn/bulk_result.php`: `pg_bulk_result_names()` (ten names, "and 4 more"), `pg_bulk_result_errors()` (each refusal its own line; `mark_error()` with one key keeps only the last), `pg_bulk_result_gone_text()` (picked rows the list no longer holds).
+- `includes/fn/bulk_result.php`: `pg_bulk_result_names()` (ten names, "and 4 more"), `pg_bulk_result_errors()` (each refusal its own line; `mark_error()` with one key keeps only the last), `pg_bulk_result_gone_text()` (picked rows the list no longer holds), `pg_bulk_result_gone_sentence()` (the same sentence for a screen that counts them itself).
+- The question before the action ends with "Rows selected: 3" (`list-table-bulk-question.md`).
 
 ## What was fixed? (#18481)
 - Select all took rows made after the list was drawn: a contact that arrived meanwhile was deleted for good though the bar never counted it. See `list-table-select-all.md`.
@@ -18,6 +19,11 @@ module: bulk_result, order_bulk
 - Design files: a file already deleted was counted as deleted or changed.
 - Delivery problems: closing several did not say that some were closed already.
 
+## What do the File Manager and Users say? (#18597)
+- Users: the same line as the other lists; until then a user deleted meanwhile was dropped without a word.
+- File Manager, Delete: an item that no longer exists or already lies in the Recycle Bin is counted (`gone`) and told; before, the first was passed over and the second refused as "Access denied". Nothing moved is an error and the list is read again, not "0 item(s) moved".
+- The answer names what went (`binned_items`); Undo restores those only, never an item somebody else binned.
+
 ## What read clean?
 - Tried: contacts held by a user or ERP account are named; a locked return, a cancelled order and an open cart are left alone; after Back the selection is empty in the bar and in the form; Cancel Selected by keyboard and at 390 px.
 - Read: a selection over 10,000 rows is refused, not cut (labels 500); users the person may not delete are not in the list; Workflow tables' Data list names the tables it left; the File Manager goes on past a refused item.
@@ -27,7 +33,8 @@ module: bulk_result, order_bulk
 ## What was left?
 - Whole-list selections (Select all) name no rows, so a row deleted meanwhile is only missing from the number done.
 - A picked row that changed but is still in the view is acted on as it is now.
-- Issues: the minimum stock list's purchase order address (#18522), the File Manager and the users list silent about rows that are gone (#18523), the bulk questions without a number (#18524).
+- Issue: the minimum stock list's purchase order address (#18522).
+- File Manager, deleting for good from the bin: a file already gone is counted as deleted (`pg_recycle_hard_delete_item()`).
 - More than 1,000 `ids[]` fields of a printed list (returns, design files, invoices): `max_input_vars`, taken by #18421.
 
 Related: docs/memory/ui/list-table-driver.md, docs/memory/commerce/products-bulk-edit-hunt.md, docs/memory/ui/page-bulk-edit-hunt.md

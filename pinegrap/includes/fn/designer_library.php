@@ -890,7 +890,9 @@ function pg_library_groups($items)
         if ($g !== '') $groups[$g] = true;
     }
     $groups = array_keys($groups);
-    natcasesort($groups);
+    usort($groups, function ($a, $b) {
+        return pg_geo_label_compare($a, $b, true);
+    });
     return array_values($groups);
 }
 
@@ -1094,7 +1096,7 @@ function pg_library_list()
     }
     usort($out, function ($a, $b) {
         if ($a['order'] !== $b['order']) return $a['order'] < $b['order'] ? -1 : 1;
-        $c = strcasecmp($a['name'], $b['name']);
+        $c = pg_geo_label_compare($a['name'], $b['name']);
         return $c !== 0 ? $c : ($a['id'] - $b['id']);
     });
     return $out;

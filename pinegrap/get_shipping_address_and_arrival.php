@@ -109,16 +109,9 @@ function get_shipping_address_and_arrival($properties) {
 
         // If the user is logged in and not ghosting, get recipient info from address book.
         if (USER_LOGGED_IN and !$ghost) {
-
-            $query =
-                "SELECT * FROM address_book
-                WHERE user = ? AND ship_to_name = ?";
-            $result = db_q($query, array((string) USER_ID, (string) $ship_to_name)) or output_error('Query failed.');
-            // if recipient was found in the address book, get field data and take note
-            if (mysqli_num_rows($result) > 0) {
-                $row = mysqli_fetch_assoc($result);
-                $used_address_book = true;
-            }
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+            $row = pg_checkout_saved_address((int) $_GET['ship_to_id'], (string) $ship_to_name, (int) USER_ID);
+            $used_address_book = ($row !== null);
         }
 
         // if recipient data was not found in address book, get data from ship to

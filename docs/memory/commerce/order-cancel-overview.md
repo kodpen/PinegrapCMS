@@ -6,7 +6,7 @@ description: Start file for the order-cancel-* files: the one cancel path, what 
 ## Where does a cancel start?
 - One path, `process_order_cancellation()`, for the order screen, the list, the customer, the API, the Workspace, the marketplaces and the unpaid transfer job: `order-cancellation-flow.md`; its settings: `order-cancellation-config.md`.
 - Who is refused because the parcel left (the customer, never staff): `order-cancel-shipping-gate.md`.
-- What staff read before they confirm: `order-cancel-box-effects.md`.
+- What staff read before they confirm: `order-cancel-box-effects.md`; what the box, the notice and the e-mail say of gift cards and store credit: `order-cancel-card-parts.md`.
 
 ## What does each step do, and what does a restore give again?
 - The gift cards it issued, those that paid it: `order-cancel-gift-cards.md`; their waiting e-mail: `order-cancel-gift-card-email.md`.

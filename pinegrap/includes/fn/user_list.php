@@ -330,11 +330,10 @@ function pg_user_list_view($user, $filter)
 
     if ($shows_contact) {
         $select .= ', contacts.id as contact_id,
-            contacts.salutation as contact_salutation,
             contacts.first_name as contact_first_name,
             contacts.last_name as contact_last_name,
-            contacts.nickname as contact_nickname,
-            contacts.suffix as contact_suffix';
+            contacts.company as contact_company,
+            contacts.email_address as contact_email_address';
     }
 
     // The default view sorts by the member id, so it joins the contact too.
@@ -695,27 +694,12 @@ function pg_user_list_row($row, $view, $providers)
     $cells['last_modified'] = pg_list_cell(pg_list_when($row['timestamp'], $row['user'] ?? ''));
 
     if (isset($view['columns']['user_contact'])) {
-        if (($row['contact_nickname'] ?? '') != '') {
-            $contact_name = h($row['contact_nickname']);
-        } else {
-            $contact_name = '';
-
-            if (($row['contact_salutation'] ?? '') != '') {
-                $contact_name = h($row['contact_salutation']) . ' ';
-            }
-
-            if (($row['contact_first_name'] ?? '') != '') {
-                $contact_name .= h($row['contact_first_name']) . ' ';
-            }
-
-            if (($row['contact_last_name'] ?? '') != '') {
-                $contact_name .= h($row['contact_last_name']);
-            }
-
-            if (($row['contact_suffix'] ?? '') != '') {
-                $contact_name .= ' ' . h($row['contact_suffix']);
-            }
-        }
+        $contact_name = h(pg_contact_heading_name(array(
+            'first_name'    => $row['contact_first_name'] ?? '',
+            'last_name'     => $row['contact_last_name'] ?? '',
+            'company'       => $row['contact_company'] ?? '',
+            'email_address' => $row['contact_email_address'] ?? '',
+        )));
 
         $cells['user_contact'] = ($contact_name != '')
             ? pg_list_cell('<a class="btn btn-link pg-link-secondary py-0 m-1" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_contact.php?id=' . (int) $row['contact_id'] . '">' . $contact_name . '</a>', '')

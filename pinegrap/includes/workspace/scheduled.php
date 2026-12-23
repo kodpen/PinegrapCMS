@@ -4930,15 +4930,20 @@ function ws_scheduled_mail($to, $subject, $body, $format = 'plain_text', $market
 
         // A page body carries the campaigns' commercial footer already, its
         // preferences link waiting for the address; any other marketing
-        // mail gets the footer here.
+        // mail gets the footer here. The links are for the contact that has
+        // the address at the send.
+        if ($marketing) {
+            $properties['contact_id'] = pg_contact_of_address($address);
+        }
+
         if ($marketing && ws_flow_mail_footer_waiting($body, $format)) {
             $properties['type'] = 'campaign';
             $properties['purpose'] = 'commercial';
-            $properties['body'] = str_replace(ws_flow_mail_preferences_placeholder(), pg_email_preferences_placeholder_value($address), (string) $body);
+            $properties['body'] = str_replace(ws_flow_mail_preferences_placeholder(), pg_email_preferences_placeholder_value($address, $properties['contact_id']), (string) $body);
         } elseif ($marketing) {
             $properties['type'] = 'campaign';
             $properties['purpose'] = 'commercial';
-            $properties['body'] = ws_flow_mail_unsubscribe_footer($body, $format, pg_email_preferences_url($address), pg_mail_organization_line(pg_mail_organization()));
+            $properties['body'] = ws_flow_mail_unsubscribe_footer($body, $format, pg_email_preferences_url($address, $properties['contact_id']), pg_mail_organization_line(pg_mail_organization()));
         }
 
         // A message with a source goes through the queue while a job works

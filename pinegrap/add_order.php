@@ -145,14 +145,13 @@ if ($request === 'search_customers') {
          LIMIT 10"
     );
     foreach ((array) $contacts as $row) {
-        $person = trim(trim((string) $row['first_name']) . ' ' . trim((string) $row['last_name']));
-        $company = trim((string) $row['company']);
+        $name = pg_contact_heading_name($row);
         $results[] = array(
             'kind' => 'contact',
             'contact_id' => (int) $row['id'],
             'account_id' => (int) $row['account_id'],
-            'label' => ($person !== '') ? $person : (($company !== '') ? $company : ('#' . (int) $row['id'])),
-            'sub' => trim(implode(' · ', array_filter(array(($person !== '') ? $company : '', trim((string) $row['email_address']), trim((string) $row['business_state']))))),
+            'label' => ($name !== '') ? $name : ('#' . (int) $row['id']),
+            'sub' => trim(implode(' · ', array_filter(array_diff(array(trim((string) $row['company']), trim((string) $row['email_address']), trim((string) $row['business_state'])), array($name))))),
         );
     }
 

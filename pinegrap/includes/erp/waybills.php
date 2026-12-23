@@ -712,7 +712,7 @@ function erp_waybill_create_locked($data)
     $now = time();
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     $numbered = erp_next_number($series, 'waybill', $issue_year);

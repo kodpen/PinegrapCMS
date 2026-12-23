@@ -40,6 +40,38 @@ function pg_booking_widget_policy()
 }
 
 /**
+ * A text the site wrote in Settings › Bookings, in the language of the
+ * request. The widget gets these in JSON answers and in its settings
+ * attribute, which the pass over the finished page does not read.
+ *
+ * @param string $text
+ * @return string
+ */
+function pg_booking_widget_site_text($text)
+{
+    return function_exists('pg_tr_data_text') ? (string) pg_tr_data_text((string) $text) : (string) $text;
+}
+
+/**
+ * Whether a save changed one of the site's own texts the widget shows, the
+ * words after a booking or for a time just taken. Pure.
+ *
+ * @param array $before as pg_booking_texts()
+ * @param array $after  as pg_booking_texts()
+ * @return bool
+ */
+function pg_booking_widget_texts_changed($before, $after)
+{
+    foreach (array('done', 'taken') as $key) {
+        if ((string) ($before[$key] ?? '') !== (string) ($after[$key] ?? '')) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * The words for a time another visitor took first: the site's own from
  * Settings › Bookings, else the widget's.
  *
@@ -49,7 +81,7 @@ function pg_booking_widget_taken_text()
 {
     $texts = function_exists('pg_booking_texts') ? pg_booking_texts() : array();
 
-    return isset($texts['taken']) ? (string) $texts['taken'] : lang('This time was just taken. Please pick another one.');
+    return isset($texts['taken']) ? pg_booking_widget_site_text($texts['taken']) : lang('This time was just taken. Please pick another one.');
 }
 
 /**
@@ -234,39 +266,40 @@ function pg_booking_month_days($service, $staff, $month, $busy, $now, $policy)
 }
 
 /**
- * The busy ranges of Workspace calendar events, per staff member. An
- * all-day event, stored up to 23:59:59 of its last day, takes that whole
- * second too. A holiday read from a calendar and left out (skipped) is a
- * working day and takes none, as in the Workspace calendar.
+ * The busy ranges of Workspace calendar events, per staff member: the events
+ * that are theirs, read by pg_booking_ws_ranges() with their special hours.
  *
- * @param array $events     rows with starts_at, ends_at, all_day, scope,
+ * @param array $events     rows with kind, starts_at, ends_at, all_day, scope,
  *                          department_id, people (user ids), skipped
- * @param array $staff      rows with id, user_id
+ * @param array $staff      rows with id, user_id, exceptions
  * @param array $departments user id => department ids
- * @return array staff id => list of array(start, end)
+ * @return array staff id => list of pg_booking_ws_ranges() ranges
  */
 function pg_booking_ws_busy($events, $staff, $departments)
 {
     $busy = array();
+    $zone = new DateTimeZone(date_default_timezone_get());
 
     foreach ((array) $staff as $row) {
         $user_id = (int) $row['user_id'];
+        $theirs = array();
         $own = isset($departments[$user_id]) ? array_map('intval', (array) $departments[$user_id]) : array();
 
         foreach ((array) $events as $event) {
-            if (!empty($event['skipped'])) {
-                continue;
-            }
-
             $scope = isset($event['scope']) ? (string) $event['scope'] : 'people';
             $people = isset($event['people']) ? array_map('intval', (array) $event['people']) : array();
 
             if (($scope === 'company')
                 || (($scope === 'department') && in_array((int) $event['department_id'], $own, true))
                 || (($scope === 'people') && in_array($user_id, $people, true))) {
-                $end = (int) $event['ends_at'] + (!empty($event['all_day']) ? 1 : 0);
-                $busy[(int) $row['id']][] = array((int) $event['starts_at'], $end);
+                $theirs[] = $event;
             }
+        }
+
+        $ranges = pg_booking_ws_ranges($theirs, isset($row['exceptions']) ? $row['exceptions'] : '', $zone);
+
+        if ($ranges) {
+            $busy[(int) $row['id']] = $ranges;
         }
     }
 
@@ -534,7 +567,7 @@ function pg_booking_widget_mailed($id = 0)
 function pg_booking_widget_done_text($status, $texts, $id = 0)
 {
     if (isset($texts['done']) && ((string) $texts['done'] !== '')) {
-        return (string) $texts['done'];
+        return pg_booking_widget_site_text($texts['done']);
     }
 
     if ($status !== 'confirmed') {
@@ -615,11 +648,11 @@ function pg_booking_widget_data()
  * hold past its time and a cancelled booking take none) and the events of
  * their Workspace calendars, synced ones included.
  *
- * @param array $staff rows with id, user_id
+ * @param array $staff rows with id, user_id, exceptions
  * @param int   $from
  * @param int   $until
  * @param int   $now
- * @return array staff id => list of array(start, end)
+ * @return array staff id => list of ranges, as pg_booking_overlaps() reads them
  */
 function pg_booking_busy_between($staff, $from, $until, $now)
 {
@@ -654,13 +687,13 @@ function pg_booking_busy_between($staff, $from, $until, $now)
     // skipped arrived with the holiday calendars' "Do not count".
     $skipped = pg_schema_has('ws_events', 'skipped') ? 'skipped' : '0 AS skipped';
     $events = (array) db_items(
-        "SELECT id, scope, department_id, starts_at, ends_at, all_day, " . $skipped . " FROM ws_events
+        "SELECT id, kind, scope, department_id, starts_at, ends_at, all_day, " . $skipped . " FROM ws_events
         WHERE starts_at < '" . (int) $until . "' AND ends_at >= '" . (int) $from . "'");
 
     // A holiday marked "Every year" is a day off in every later year too.
     if (pg_schema_has('ws_events', 'yearly')) {
         $yearly = (array) db_items(
-            "SELECT id, scope, department_id, starts_at, ends_at, all_day, yearly, " . $skipped . " FROM ws_events
+            "SELECT id, kind, scope, department_id, starts_at, ends_at, all_day, yearly, " . $skipped . " FROM ws_events
             WHERE yearly = 1 AND starts_at < '" . (int) $until . "'");
         $events = array_merge($events, pg_booking_ws_yearly($yearly, $from, $until, new DateTimeZone(date_default_timezone_get())));
     }

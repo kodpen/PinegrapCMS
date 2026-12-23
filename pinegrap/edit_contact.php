@@ -77,9 +77,7 @@ if (!$_POST) {
     if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
         $workspace_contact = db_item("SELECT first_name, last_name, company FROM contacts WHERE id = '" . $id . "'");
-        $workspace_label = is_array($workspace_contact)
-            ? trim(trim($workspace_contact['first_name'] . ' ' . $workspace_contact['last_name']) ?: (string) $workspace_contact['company'])
-            : '';
+        $workspace_label = is_array($workspace_contact) ? pg_contact_heading_name($workspace_contact) : '';
         $output_bar_links .= ws_record_button($user, 'contact', $id, $workspace_label, 'btn btn-link pg-link-secondary py-0 mb-3');
     }
 

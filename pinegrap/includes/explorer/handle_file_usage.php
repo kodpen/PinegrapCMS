@@ -237,20 +237,16 @@ function pg_explorer_file_usage_comment_item($row)
         'url' => 'edit_comment.php?id=' . (int) $row['id']);
 }
 
-// A contact: the name, or the e-mail address when there is no name.
+// A contact: its name on the panel (pg_contact_heading_name()), the e-mail
+// address as the note unless it is the name already.
 function pg_explorer_file_usage_contact_item($row)
 {
-    $email = (string) $row['email_address'];
-    $name = trim(trim((string) $row['first_name']) . ' ' . trim((string) $row['last_name']));
-
-    if ($name === '') {
-        $name = ($email !== '') ? $email : ('#' . (int) $row['id']);
-        $email = ($name === $email) ? '' : $email;
-    }
+    $email = trim((string) $row['email_address']);
+    $name = pg_contact_heading_name($row);
 
     return array(
-        'name' => $name,
-        'note' => $email,
+        'name' => ($name !== '') ? $name : ('#' . (int) $row['id']),
+        'note' => ($email !== $name) ? $email : '',
         'url' => 'edit_contact.php?id=' . (int) $row['id']);
 }
 
@@ -638,7 +634,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
         $usage_bound[] = array(
             lang('Contacts'),
             db_q(
-                "SELECT id, first_name, last_name, email_address
+                "SELECT id, first_name, last_name, company, email_address
                 FROM contacts
                 WHERE contacts.file_id = ?
                 ORDER BY id DESC

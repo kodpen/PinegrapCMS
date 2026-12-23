@@ -21,7 +21,7 @@ module: translate
 - `get_shipping_methods()` (`shipping.php`) translates too: the express order draws its methods from the JSON answer.
 
 ## Which saves open a job?
-- `pg_tr_owner_auto_saved()`, by a signed-in user who may edit the record or an API key: Site Settings, Bookings (only services that are new or whose name, description or on/off changed: `pg_booking_settings_services_changed()`); `pg_shipping_method_save()` (screen, API, Workspace) and the list's quick edit; Create and Edit Contact Group, the API and the Workspace.
+- `pg_tr_owner_auto_saved()`, by a signed-in user who may edit the record or an API key: Site Settings, Bookings (only services that are new or whose name, description or on/off changed: `pg_booking_settings_services_changed()`; its two booking texts: `content-translation-booking-texts.md`); `pg_shipping_method_save()` (screen, API, Workspace) and the list's quick edit; Create and Edit Contact Group, the API and the Workspace.
 - Never a visitor's booking, checkout or subscription change. Design templates, imports and the installer open none.
 
 ## Why?

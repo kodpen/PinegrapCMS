@@ -66,7 +66,7 @@ function test_router_redirects_record_list_address_keeps_language()
 	$lines = file($function->getFileName());
 	$source = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 
-	pg_assert_contains("\$record['address_name'], true, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : null)", $source, 'the record address is built under the language directory');
+	pg_assert_contains("pg_sw_record_named_on_page(\$detail_page_id, \$form_page_id), defined('LANGUAGE_PATH') ? LANGUAGE_PATH : null)", $source, 'the record address is built under the language directory');
 	pg_assert_same('/en/blog-post/ilk-yazi', pg_sw_record_url('blog-post', 'ABC', 'ilk-yazi', true, '/en/'), 'record address under a language base');
 }
 

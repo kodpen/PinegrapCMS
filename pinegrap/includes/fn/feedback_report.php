@@ -396,7 +396,7 @@ function pg_feedback_words(array $comments, $lang, $max)
 
     $words = array_keys($counts);
     usort($words, function ($a, $b) use ($counts) {
-        return ($counts[$b] - $counts[$a]) ?: strcmp($a, $b);
+        return ($counts[$b] - $counts[$a]) ?: pg_geo_label_compare($a, $b);
     });
     $out = array();
 

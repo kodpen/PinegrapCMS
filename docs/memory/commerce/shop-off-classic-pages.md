@@ -23,7 +23,7 @@ module: shop_switch
 - No Reserve button and no "Tell me when a place frees" line: the classic event page, the event widget (`pg_sw_calendar_reserve_form_html()`, `pg_stock_notify_event_line()`). The classic calendar's dot reads as closed.
 
 ## Where are Reorder and Retrieve?
-- My Account lists no order while the shop is off. The classic View Order page and its layout template still show a placed order, without the two buttons; the order view widget draws nothing. A layout a site saved before keeps its buttons, and the endpoint refuses.
+- My Account lists no order while the shop is off. The classic View Order page and its layout template still show a placed order, without the two buttons. The order view widget draws only the order this session has just completed, and in the receipt e-mail the order it is sent for (`pg_shop_off_order_drawn()`), without Cancel, Print Invoice and returns, whose endpoints refuse; for any other order it draws nothing (#18111). A layout a site saved before keeps its buttons, and the endpoint refuses.
 - `cart_quote.php` and `reorder.php` answered "This link is not valid." with the shop off before this.
 
 ## What is not checked?

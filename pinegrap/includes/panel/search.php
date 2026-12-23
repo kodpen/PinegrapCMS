@@ -334,19 +334,19 @@ function pg_panel_backend_search($request, $action)
         // The picture's file is read apart, as the join is this box's alone.
         $rows = $find(
             'contact',
-            'TRIM(' . ws_record_name_sql('contacts.first_name', 'contacts.last_name') . ") AS name,
+            "contacts.first_name, contacts.last_name, contacts.company, contacts.email_address,
              COALESCE(NULLIF(contacts.email_address,''), NULLIF(contacts.company,'')) AS sub,
              (SELECT files.name FROM files WHERE files.id = contacts.file_id AND contacts.file_id > 0) AS file_name,
              contacts.image"
         );
         foreach ($rows as $r) {
-            $name = $r['name'] ?: lang('Unknown');
+            $name = pg_contact_heading_name($r);
             $add(
                 'contact',
                 $r['id'],
-                $name,
-                $r['sub'],
-                pg_panel_search_score($r['name'], $words, $r['sub']),
+                ($name !== '') ? $name : lang('Unknown'),
+                ((string) $r['sub'] !== $name) ? $r['sub'] : '',
+                pg_panel_search_score($name, $words, $r['sub']),
                 array('image' => pg_panel_search_picture($r['file_name'], $r['image']))
             );
         }

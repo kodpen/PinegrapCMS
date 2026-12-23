@@ -458,7 +458,7 @@ if (!empty($_POST['orders'])) {
             $cancel_admin_user_id = (int) (isset($user['id']) ? $user['id'] : 0);
             $bulk_cancelled = 0;
             // The orders left as they are, by reason, each by its number.
-            $bulk_left = array('already' => array(), 'incomplete' => array(), 'shipped' => array(), 'gone' => array(), 'failed' => array());
+            $bulk_left = array('already' => array(), 'incomplete' => array(), 'shipped' => array(), 'busy' => array(), 'gone' => array(), 'failed' => array());
             // The cancelled orders with their refund outcome, for the money
             // notices below (pg_order_bulk_cancel_refunds()).
             $bulk_cancelled_refunds = array();
@@ -488,7 +488,8 @@ if (!empty($_POST['orders'])) {
                 switch ($res['status']) {
                     case 'success':   $bulk_cancelled++; break;
                     case 'already':
-                    case 'shipped':   $bulk_left[$res['status']][] = pg_order_log_number((array) $bulk_order); break;
+                    case 'shipped':
+                    case 'busy':      $bulk_left[$res['status']][] = pg_order_log_number((array) $bulk_order); break;
                     case 'not_found': $bulk_left['gone'][] = (string) (int) $order_id; break;
                     default:          $bulk_left['failed'][] = pg_order_log_number((array) $bulk_order); break;
                 }

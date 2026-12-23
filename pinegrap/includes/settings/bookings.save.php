@@ -204,6 +204,7 @@ $booking_policy = pg_booking_settings_policy_clean(array(
     'step_minutes'   => post_value('booking_step_minutes'),
 ));
 
+$booking_texts_before = pg_booking_texts();
 $booking_texts = array();
 
 foreach (array_keys(pg_booking_settings_text_fields()) as $key) {
@@ -246,7 +247,12 @@ if (!$booking_written) {
     $liveform->add_warning(lang('Some services or staff members could not be saved. Open Bookings again to see what was kept.'));
 }
 
+// Translate on save: once the texts a visitor reads are written, they are
+// read again with the services, in one job a language.
 if (!pg_config_text_save('booking_policy', json_encode($booking_policy))
     || !pg_config_text_save('booking_texts', $booking_texts ? json_encode($booking_texts, JSON_UNESCAPED_UNICODE) : '')) {
     $liveform->add_warning(lang('The booking rules could not be saved: the settings texts table is missing. Run the upgrade.'));
+} elseif (pg_booking_widget_texts_changed($booking_texts_before, $booking_texts) && pg_tr_ready() && ($booking_auto = pg_tr_auto_languages())) {
+    pg_tr_load();
+    pg_tr_auto_update($booking_auto, 'group:services', (int) $user['id']);
 }

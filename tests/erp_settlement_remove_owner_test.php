@@ -52,6 +52,7 @@ function db_item($sql)
 }
 
 function erp_tx_begin() { $GLOBALS['began'] = true; return false; }
+function erp_tx_error() { return 'not begun'; }
 
 require $pg_dir . '/includes/erp/settlement.php';
 

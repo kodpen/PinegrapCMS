@@ -324,7 +324,7 @@ function erp_stock_count_add($count_id, $product, $quantity = 1, $set = false)
     // cancel that got there first is seen, and a read is never added to a
     // count that has already set the stock.
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     if (!erp_stock_count_lock_open($count_id)) {
@@ -462,7 +462,7 @@ function erp_stock_count_save($count_id, $values, $shown = null)
     // Written with the count row locked, as a scan is: an apply or a cancel
     // that got there first leaves the lines as they were applied.
     if (!erp_tx_begin()) {
-        return array('success' => false, 'error' => lang('Could not start a database transaction.'));
+        return array('success' => false, 'error' => erp_tx_error());
     }
 
     if (!erp_stock_count_lock_open($count_id)) {
@@ -669,7 +669,7 @@ function erp_stock_count_apply($count_id, $user_id)
     };
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     $count = db_item("SELECT id, status FROM erp_stock_counts WHERE id = '" . (int) $count_id . "' LIMIT 1 FOR UPDATE");

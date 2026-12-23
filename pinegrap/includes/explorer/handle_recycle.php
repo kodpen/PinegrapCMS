@@ -233,6 +233,10 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
     $bin_id = pg_recycle_folder_id(true);
     $bin_level = (int) db_value("SELECT folder_level FROM folder WHERE folder_id = '" . e($bin_id) . "'");
     $binned = 0;
+    // What went, for the screen's undo, and how many were not there any
+    // more: deleted, or put in the bin, by somebody else meanwhile.
+    $binned_items = array();
+    $gone = 0;
     $errors = array();
     $live_theme_refused = false;
 
@@ -259,14 +263,14 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
 
                 $file = db_item("SELECT id, name, folder, design, activated_desktop_theme, activated_mobile_theme FROM files WHERE id = '" . e($item_id) . "'");
 
-                if (!$file) {
+                if (!$file || pg_recycle_is_inside($file['folder'])) {
+                    $gone++;
                     break;
                 }
 
                 if (
                     (check_edit_access($file['folder']) == false)
                     || (($file['design'] == 1) && ($user['role'] > 1))
-                    || pg_recycle_is_inside($file['folder'])
                 ) {
                     $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => pg_explorer_own_name($file['name'], $item_id)));
                     break;
@@ -291,17 +295,19 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
                     WHERE id = '" . e($item_id) . "'");
 
                 $binned++;
+                $binned_items[] = array('kind' => $item_kind, 'id' => $item_id);
                 break;
 
             case 'page':
 
                 $page = db_item("SELECT page_id, page_name, page_folder FROM page WHERE page_id = '" . e($item_id) . "'");
 
-                if (!$page) {
+                if (!$page || pg_recycle_is_inside($page['page_folder'])) {
+                    $gone++;
                     break;
                 }
 
-                if ((check_edit_access($page['page_folder']) == false) || pg_recycle_is_inside($page['page_folder'])) {
+                if (check_edit_access($page['page_folder']) == false) {
                     $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => pg_explorer_own_name($page['page_name'], $item_id)));
                     break;
                 }
@@ -332,13 +338,15 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
                     WHERE page_id = '" . e($item_id) . "'");
 
                 $binned++;
+                $binned_items[] = array('kind' => $item_kind, 'id' => $item_id);
                 break;
 
             case 'folder':
 
                 $folder = db_item("SELECT folder_id, folder_name, folder_parent FROM folder WHERE folder_id = '" . e($item_id) . "'");
 
-                if (!$folder) {
+                if (!$folder || (($item_id != $bin_id) && pg_recycle_is_inside($item_id))) {
+                    $gone++;
                     break;
                 }
 
@@ -346,7 +354,6 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
                     ((int) $folder['folder_parent'] == 0)
                     || ($item_id == $bin_id)
                     || (check_edit_access($item_id) == false)
-                    || pg_recycle_is_inside($item_id)
                 ) {
                     $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => pg_explorer_own_name($folder['folder_name'], $item_id)));
                     break;
@@ -408,6 +415,7 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
                 pg_explorer_change_level($item_id, $bin_level + 1);
 
                 $binned++;
+                $binned_items[] = array('kind' => $item_kind, 'id' => $item_id);
                 break;
 
             default:
@@ -448,6 +456,11 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
         }
     }
 
+    if ($gone > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+        $errors[] = pg_bulk_result_gone_sentence($gone);
+    }
+
     if ($binned > 0) {
         log_activity(lang(array('string' => '{var:1} item(s) moved to the Recycle Bin', 'vars' => $binned)), $_SESSION['sessionusername']);
     }
@@ -456,6 +469,8 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
         'status' => pg_explorer_bin_status($binned, $errors),
         'request' => $type,
         'binned' => $binned,
+        'binned_items' => $binned_items,
+        'gone' => $gone,
         'errors' => $errors,
         'live_theme_url' => pg_recycle_live_theme_url($live_theme_refused, $user),
         'message' => (count($errors) > 0)

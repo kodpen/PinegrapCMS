@@ -78,6 +78,12 @@ function test_file_usage_bound_items()
 		'contact');
 
 	pg_assert_same('ada@example.com', pg_explorer_file_usage_contact_item(array('id' => 9, 'first_name' => '', 'last_name' => null, 'email_address' => 'ada@example.com'))['name'], 'a contact without a name');
+
+	pg_assert_same(
+		array('name' => 'Kodpen', 'note' => 'ada@example.com', 'url' => 'edit_contact.php?id=9'),
+		pg_explorer_file_usage_contact_item(array('id' => 9, 'first_name' => '', 'last_name' => '', 'company' => 'Kodpen', 'email_address' => 'ada@example.com')),
+		'a contact with a company alone goes by it');
+	pg_assert_same('#9', pg_explorer_file_usage_contact_item(array('id' => 9, 'first_name' => '', 'last_name' => '', 'company' => '', 'email_address' => ''))['name'], 'a contact with none of them');
 }
 
 // The submitted form screen opens for a Manager and above, or for a user

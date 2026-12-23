@@ -41,6 +41,14 @@ if ($user_ids === null) {
     output_error(lang('Too many users are selected. Select fewer users and try again.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
 }
 
+// Users picked that the list no longer holds are counted aloud.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+$bulk_gone_text = pg_bulk_result_gone_text($_POST['selection'] ?? '', $user_ids);
+
+if ($bulk_gone_text !== '') {
+    $liveform_view_users->add_warning(h($bulk_gone_text));
+}
+
 // if at least one user was selected
 if ($user_ids) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');

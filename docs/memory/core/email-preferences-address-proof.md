@@ -8,7 +8,7 @@ module: email_address_proof
 - Only the branch of `email_preferences.php` for a visitor who is not signed in (signed `id`/`sig` link); a signed-in member still changes the own address at once.
 - A posted address other than the link's (`pg_eap_needed()`: a change of case or spaces is no change) is not written. The other preferences (lists, all e-mail) are saved as before, under the old address, consent rows included; the form shows the old address again.
 - `pg_eap_request()` mails a link to the new address when the limits allow it. The page adds one notice, the same whether the address is a contact's or a mail went: "A confirmation link was sent to … Until it is confirmed, the e-mails go to …". The "already in use" error left this branch.
-- Both faces post here: the legacy layout (`get_email_preferences.php`) and the `email_preferences` widget read the field back from the liveform, so neither needed a change.
+- Both faces post here: the legacy layout (`get_email_preferences.php`) and the `email_preferences` widget.
 
 ## How is the link made and checked?
 - `includes/fn/email_address_proof.php`. HMAC-SHA256 of `email-address-confirm`, issue time, old and new address (normalised, joined by a line break) under `ENCRYPTION_KEY`; query `o`, `n` (as typed), `t`, `s`; nothing stored; 7 days, 5 min clock skew. Its own purpose: a double opt-in or preferences signature never passes.
@@ -17,7 +17,7 @@ module: email_address_proof
 ## What does the page do?
 - `confirm_email_address.php`, beside `confirm_subscription.php`: GET shows both addresses and "Confirm my new e-mail address", never writes; POST checks `validate_token_field()` and the signature again. Headers `no-store`, `noindex`, `no-referrer`; `output_header_secure()` with `pg_secure_card()`, button `pg-button pg-button-fill`. `waf_credential_params()` masks `s` in the firewall log.
 - A sentence per state: confirmed, done already, nothing changed (`gone`: the old address is no longer in use), run out, not valid, taken, and "could not be saved" on a failed write (button again).
-- Confirmed, taken and done show "Manage your e-mail preferences"; `gone` never: the new address's own signed link, read only by whoever opened the mail sent to it. In `taken` nothing changes.
+- Confirmed, taken and done show "Manage your e-mail preferences"; `gone` never: the new address's own signed link, read only by whoever opened the mail sent to it; signed for the contact moved, in `taken` for the address alone (`unsubscribe-old-link.md`). In `taken` nothing changes.
 
 ## What does confirming write?
 - `pg_eap_confirm()`: one `UPDATE contacts SET email_address` over every contact of the old address (through `mysqli_query`, so a failure shows the sentence), audit rows (`pg_audit_site_record_many()`), `log_activity()`, and `pg_mail_bounce_clear()` on the new address, as a double opt-in confirmation does.

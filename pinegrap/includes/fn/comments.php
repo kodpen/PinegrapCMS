@@ -302,9 +302,9 @@ function pg_comment_thread_decision($page_type, $has_record_widget, $item_type, 
  *
  * - A product or product group: any that exists. A catalog or catalog detail
  *   page finds its item by the address name in the URL, with no tie to the
- *   page's own product group, and draws its comment block under a disabled
- *   item too ("not currently available"). An id that names nothing is drawn
- *   only under "the item could not be found" (a 404).
+ *   page's own product group. Under a disabled item ("not on sale") the
+ *   block keeps the comments and leaves the form out
+ *   (pg_comment_catalog_item_state()).
  * - A calendar event: one that exists, is published and sits in a calendar
  *   this calendar event view page takes (calendar_event_views_calendars_xref).
  *   For any other event get_calendar_event_view_screen_content() ends the
@@ -355,6 +355,42 @@ function pg_comment_classic_item_shown($page_id, $item_type, $item_id)
     }
 
     return ((int) db_value($sql) > 0);
+}
+
+/**
+ * Whether the product or product group a catalog or catalog detail page is
+ * drawn for can be commented on: '' when it can, 'missing' when the address
+ * names nothing in the shop, 'off' when the item is switched off. The page
+ * answers 404 or 410 for the last two, so its comment block offers no form.
+ *
+ * An item id of 0 is the page opened without an item: its own thread, ''.
+ *
+ * @param mixed    $item_type 'product' or 'product_group'
+ * @param mixed    $item_id   '' when the address found nothing
+ * @param callable $fetch     runs a SELECT and returns its rows (db_items)
+ * @return string
+ */
+function pg_comment_catalog_item_state($item_type, $item_id, $fetch = 'db_items')
+{
+    $tables = array('product' => 'products', 'product_group' => 'product_groups');
+
+    if (!is_scalar($item_id) || ((string) $item_id === '')) {
+        return 'missing';
+    }
+
+    $id = (int) $item_id;
+
+    if (($id <= 0) || !is_string($item_type) || !isset($tables[$item_type])) {
+        return '';
+    }
+
+    $rows = call_user_func($fetch, "SELECT enabled FROM " . $tables[$item_type] . " WHERE id = '" . $id . "'");
+
+    if (!is_array($rows) || !isset($rows[0]['enabled'])) {
+        return 'missing';
+    }
+
+    return ((int) $rows[0]['enabled'] === 1) ? '' : 'off';
 }
 
 /**
