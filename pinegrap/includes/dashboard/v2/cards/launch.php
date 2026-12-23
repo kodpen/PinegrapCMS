@@ -6,7 +6,8 @@
  * marked from the setting that decides it (includes/fn/launch_journey_site.php
  * reads the facts, includes/fn/launch_journey.php judges them), blockers
  * first, with "Do it" opening the screen where the step is done. While no
- * purpose is stored the card asks for one ("What is this site for?").
+ * purpose is stored the card asks for one ("What is this site for?"), once a
+ * sign-in: "Later" keeps the question away until the next.
  *
  * When every step is done or hidden and the go-live check has no blocker
  * left the journey ends by itself: the card is closed and answers denied, which takes it off the dashboard; Site Settings
@@ -70,6 +71,23 @@ function pg_dashboard_v2_launch_labels()
 }
 
 /**
+ * Whether the card opens the purpose dialog by itself: no purpose is stored
+ * and the reader has not said "Later" in this sign-in. The mark is the form
+ * token it was said under, which every sign-in renews, so an older one
+ * lapses by itself (pg_panel_launch_journey_save() keeps it).
+ *
+ * @param string $purpose the stored purpose, '' for none
+ * @param array  $session $_SESSION['software']
+ * @return bool
+ */
+function pg_dashboard_v2_launch_asks($purpose, $session)
+{
+    $later = (string) ($session['launch_ask_later'] ?? '');
+
+    return ($purpose === '') && (($later === '') || ($later !== (string) ($session['token'] ?? '')));
+}
+
+/**
  * @param array $user
  * @param int   $period
  * @param int   $compare
@@ -106,8 +124,8 @@ function pg_dashboard_v2_card_launch($user, $period, $compare)
         'status'   => $card['status'],
         'rows'     => $card['rows'],
         // No purpose yet: the dialog opens by itself, with a template's
-        // suggestion picked.
-        'ask'      => ($stored['purpose'] === ''),
+        // suggestion picked, unless the reader said "Later".
+        'ask'      => pg_dashboard_v2_launch_asks($stored['purpose'], $_SESSION['software'] ?? array()),
         'purpose'  => ($stored['purpose'] !== '') ? $stored['purpose'] : $stored['suggested'],
         'purposes' => $purposes,
         'labels'   => pg_dashboard_v2_launch_labels(),
