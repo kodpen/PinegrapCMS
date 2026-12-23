@@ -74,10 +74,10 @@ function pg_local_order_lines($rows)
  * What one counter line costs the account the sale is made to: the agreed
  * price (its own price for the product, the product's discount or the
  * account's general one) when it is lower than the list price, else the list
- * price (erp_storefront_price()). A donation keeps the amount given, a line
- * an offer wrote or changed the offer's price, a product that is gone the
- * price it was added at; a gift card is money and sells at its face value.
- * Pure.
+ * price (erp_storefront_price()). A line an offer wrote or changed keeps the
+ * offer's price, a product that is gone the price it was added at; a gift
+ * card is money and sells at its face value, and so does a donation with a
+ * price: one without keeps its amount. Pure.
  *
  * @param array      $line   price, list_price (products.price, null when the
  *                           product is gone), selection_type, gift_card,
@@ -87,8 +87,10 @@ function pg_local_order_lines($rows)
  */
 function local_sale_line_price($line, $terms)
 {
+    $donation = ((string) ($line['selection_type'] ?? '') === 'donation');
+
     if (!isset($line['list_price'])
-        || ((string) ($line['selection_type'] ?? '') === 'donation')
+        || ($donation && ((int) $line['list_price'] <= 0))
         || ((int) ($line['added_by_offer'] ?? 0) !== 0)
         || ((int) ($line['offer_id'] ?? 0) !== 0)) {
         return array('price' => (int) $line['price'], 'agreed' => false);
@@ -96,7 +98,7 @@ function local_sale_line_price($line, $terms)
 
     $list = (int) $line['list_price'];
 
-    if (!is_array($terms) || ((int) ($line['gift_card'] ?? 0) === 1)) {
+    if (!is_array($terms) || $donation || ((int) ($line['gift_card'] ?? 0) === 1)) {
         return array('price' => $list, 'agreed' => false);
     }
 

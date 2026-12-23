@@ -52,7 +52,8 @@ function test_local_sale_agreed_price_leaves_a_donation_and_an_offer_line()
 {
 	$terms = local_sale_agreed_terms(8000);
 
-	pg_assert_same(array('price' => 2500, 'agreed' => false), local_sale_line_price(local_sale_agreed_line(array('price' => 2500, 'selection_type' => 'donation')), $terms), 'the amount given');
+	pg_assert_same(array('price' => 2500, 'agreed' => false), local_sale_line_price(local_sale_agreed_line(array('price' => 2500, 'list_price' => 0, 'selection_type' => 'donation')), $terms), 'the amount given');
+	pg_assert_same(array('price' => 10000, 'agreed' => false), local_sale_line_price(local_sale_agreed_line(array('price' => 2500, 'selection_type' => 'donation')), $terms), 'a donation with a price sells at it');
 	pg_assert_same(array('price' => 0, 'agreed' => false), local_sale_line_price(local_sale_agreed_line(array('price' => 0, 'added_by_offer' => 1)), $terms), 'a line an offer added');
 	pg_assert_same(array('price' => 9500, 'agreed' => false), local_sale_line_price(local_sale_agreed_line(array('price' => 9500, 'offer_id' => 3)), $terms), 'a line an offer changed');
 	pg_assert_same(array('price' => 10000, 'agreed' => false), local_sale_line_price(local_sale_agreed_line(array('gift_card' => 1)), $terms), 'a gift card sells at its face value');

@@ -99,7 +99,7 @@ $overlap = array(
 	array('value', "/FROM product_barcodes WHERE barcode = '8690001'/", 7),
 	array('value', "/FROM products\s+WHERE \(name = '8690001'\) AND \(id != '7'\)/", 9),
 	array('item', "/^SELECT id, short_description FROM products WHERE id = '7'/", array('id' => 7, 'short_description' => 'Blue mug')),
-	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card FROM products WHERE id = '7'/", $mug),
+	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card, selection_type, price FROM products WHERE id = '7'/", $mug),
 	array('item', "/FROM products WHERE name = '8690001'/", $cup),
 );
 
@@ -120,7 +120,7 @@ $out['overlap_add'] = array('ok' => $added['ok'], 'message' => $added['message']
 // 8690002 is the mug's barcode and nobody's product code.
 fake_case(array(
 	array('value', "/FROM product_barcodes WHERE barcode = '8690002'/", 7),
-	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card FROM products WHERE id = '7'/", $mug),
+	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card, selection_type, price FROM products WHERE id = '7'/", $mug),
 ));
 $found = local_sale_find_product('8690002');
 $out['barcode_find'] = array('product' => $found['product'] ? (int) $found['product']['id'] : 0, 'refusal' => (string) ($found['refusal'] ?? ''));
@@ -128,7 +128,7 @@ $out['barcode_find'] = array('product' => $found['product'] ? (int) $found['prod
 // MUG-7 is the mug's product code and no barcode.
 fake_case(array(
 	array('value', "/FROM products\s+WHERE \(name = 'MUG-7'\)/", 7),
-	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card FROM products WHERE id = '7'/", $mug),
+	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card, selection_type, price FROM products WHERE id = '7'/", $mug),
 	array('item', "/FROM products WHERE name = 'MUG-7'/", $mug),
 ));
 $found = local_sale_find_product('MUG-7');
@@ -139,7 +139,7 @@ $out['code_find'] = array('product' => $found['product'] ? (int) $found['product
 $card = array('id' => 40, 'name' => 'GIFT-40', 'short_description' => 'Gift card', 'enabled' => 1, 'inventory' => 0, 'inventory_quantity' => 0, 'gift_card' => 1);
 $gift_rules = array(
 	array('value', "/FROM product_barcodes WHERE barcode = '8690040'/", 40),
-	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card FROM products WHERE id = '40'/", $card),
+	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card, selection_type, price FROM products WHERE id = '40'/", $card),
 );
 
 foreach (array('gift_scan' => array('8690040', 0), 'gift_pick' => array('', 40)) as $key => $how) {
@@ -199,7 +199,7 @@ fake_case(array(
 	array('items', "/p\.price AS list_price, p\.selection_type.*oi\.order_id = '50'.*o\.status = 'incomplete'/s", array(
 		array('id' => 21, 'price' => 1000) + $row,
 		array('id' => 22, 'price' => 1200) + $row,
-		array('id' => 23, 'price' => 500, 'selection_type' => 'donation') + $row,
+		array('id' => 23, 'price' => 500, 'list_price' => 0, 'selection_type' => 'donation') + $row,
 		array('id' => 24, 'price' => 0, 'added_by_offer' => 1) + $row,
 		array('id' => 25, 'price' => 900, 'offer_id' => 3) + $row,
 	)),
@@ -391,7 +391,7 @@ function test_local_sale_cart_lines_take_the_price_now()
 		return stripos($sql, 'UPDATE order_items') !== false;
 	}));
 
-	pg_assert_same(1, count($updates), 'only the line whose price moved: not a donation, not an offer\'s line');
+	pg_assert_same(1, count($updates), 'only the line whose price moved: not a donation without a price, not an offer\'s line');
 	$sql = (string) ($updates[0] ?? '');
 	pg_assert_true(strpos($sql, "SET oi.price = '1200'") !== false, 'the product\'s price');
 	pg_assert_true(strpos($sql, "oi.id = '21'") !== false, 'on that line');

@@ -70,7 +70,7 @@ function add_to_cart($request) {
     // its stock, is refused here rather than written as a line the cart then
     // takes out again.
     $stock_row = ($product_id !== '') ? db_item(
-        "SELECT name, short_description, selection_type, inventory, inventory_quantity, backorder
+        "SELECT name, short_description, selection_type, price, inventory, inventory_quantity, backorder
         FROM products
         WHERE (id = '" . e($product_id) . "') AND (enabled = '1')") : null;
 
@@ -88,11 +88,26 @@ function add_to_cart($request) {
         }
     }
 
+    // A donation is one unit of an amount: its price times the quantity, in
+    // the cart's market (catalog_detail.php). One without a price needs the
+    // amount box, which this request has not: it would write a line of 0.
+    $donation_amount = 0;
+
+    if ($stock_row && ($stock_row['selection_type'] === 'donation')) {
+        if (pg_catalog_product_open_amount($stock_row)) {
+            return error_response(lang('Please enter an amount.'));
+        }
+
+        pg_market_cart_sync();
+        $donation_amount = pg_market_cart_price($stock_row['price'], $product_id) * $quantity;
+        $quantity = 1;
+    }
+
     initialize_order();
 
     $item = array();
 
-    $item['id'] = add_order_item($product_id, $quantity, $donation_amount = 0, 'myself', '');
+    $item['id'] = add_order_item($product_id, $quantity, $donation_amount, 'myself', '');
 
     $form = '';
 
