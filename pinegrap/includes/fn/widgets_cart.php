@@ -1913,7 +1913,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
             $row_values = array(
                 '__item_id'                => (string)(int)$item['item_id'],   // numeric ID, safe
                 '__item_name'              => h($item['name']),                 // products.name (often SKU)
-                '__item_short_description' => h($item['short_description']),    // products.short_description (display title)
+                '__item_short_description' => h(pg_product_store_name($item['short_description'], $item['name'])), // the name the store shows
                 // RAW HTML — products.full_description is the operator's rich
                 // text, printed raw by every classic template and by the
                 // catalog and express-order widgets. short_description above

@@ -2500,7 +2500,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             '__id'                  => (string)$pid,
             '__name'                => isset($p['name']) ? (string)$p['name'] : '',
             '__address_name'        => isset($p['address_name']) ? (string)$p['address_name'] : '',
-            '__short_description'   => isset($p['short_description']) ? (string)$p['short_description'] : '',
+            '__short_description'   => pg_product_store_name($p['short_description'] ?? '', $p['name'] ?? ''),
             '__description'         => isset($p['full_description']) ? (string)$p['full_description'] : '',
             '__details'             => isset($p['details']) ? (string)$p['details'] : '',
             '__detail_url'          => $detail_url,
@@ -3175,7 +3175,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                     '__id'                => (string)(int)$cg['id'],
                     '__name'              => (string)$cg['name'],
                     '__address_name'      => (string)$cg['address_name'],
-                    '__short_description' => (string)$cg['short_description'],
+                    '__short_description' => pg_product_store_name($cg['short_description'], $cg['name']),
                     '__description'       => (string)$cg['full_description'],
                     '__details'           => (string)$cg['details'],
                     '__keywords'          => trim((string)$cg['keywords']),
@@ -4338,13 +4338,19 @@ function _civ_price_shown($original_cents, $effective_cents, $currency_symbol)
 }
 
 /**
- * A product photo's alt text on the product detail page: the name the
- * store shows (the short description), else the Product ID / SKU (name),
- * as the cart's ^^__item_image_alt^^. Plain text; the token map escapes it.
+ * The name the store shows for a product: its Product Name (the short
+ * description), else its Product ID / SKU (name), the one box the product
+ * screen insists on. A card, a cart line or a heading without either would
+ * be an empty link. A product group's name stands in the same way. Plain
+ * text; the token map escapes it.
+ *
+ * @param string|null $short_description
+ * @param string|null $name
+ * @return string
  */
-function _civ_image_alt($short_description, $name)
+function pg_product_store_name($short_description, $name)
 {
-    return ((string)$short_description !== '') ? (string)$short_description : (string)$name;
+    return (trim((string)$short_description) !== '') ? (string)$short_description : (string)$name;
 }
 
 /**
@@ -5176,7 +5182,7 @@ function _civ_layout_values($p, array $products, array $cfg, $back_url, $currenc
         $disc = function_exists('get_discounted_product_prices') ? (array)get_discounted_product_prices() : array();
         $cents = isset($disc[(int)$p['id']]) ? (int)$disc[(int)$p['id']] : (int)$p['price'];
         $out = (!empty($p['inventory']) && (int)$p['inventory_quantity'] <= 0 && empty($p['backorder'])) ? (string)$p['out_of_stock_message'] : '';
-        $own = pg_civ_product_line((string)$p['short_description'], _civ_price_shown((int)$p['price'], $cents, $currency_symbol), $out);
+        $own = pg_civ_product_line(pg_product_store_name($p['short_description'], $p['name'] ?? ''), _civ_price_shown((int)$p['price'], $cents, $currency_symbol), $out);
         $lines = array($own);
     }
     $label = function ($key, $default) use ($cfg) {
@@ -6478,7 +6484,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'id'              => $_pid,
                         'name'            => (string)$_vr['product_name'],
                         'address_name'    => (string)$_vr['product_address'],
-                        'short_description' => (string)$_vr['product_short_desc'],
+                        'short_description' => pg_product_store_name($_vr['product_short_desc'], $_vr['product_name']),
                         'description'     => (string)$_vr['product_full_desc'],
                         'details'         => (string)$_vr['product_details'],
                         // Price tokens — `price` reflects the EFFECTIVE
@@ -6506,7 +6512,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'discount_amount_formatted' => $_p_save_cents > 0 ? pg_visitor_money($_p_save_cents / 100, $currency_symbol) : '',
                         'discount_percent'         => $_p_save_pct > 0 ? (string)$_p_save_pct : '',
                         'image_url'       => $_p_image_url,
-                        'image_alt'       => _civ_image_alt($_vr['product_short_desc'], $_vr['product_name']),
+                        'image_alt'       => pg_product_store_name($_vr['product_short_desc'], $_vr['product_name']),
                         'thumbnail_url'   => $_p_image_url,
                         'mpn'             => (string)$_vr['product_mpn'],
                         'gtin'            => (string)$_vr['product_gtin'],
@@ -7083,7 +7089,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             '__id'                   => (string)$p_id,
             '__name'                 => isset($p['name']) ? (string)$p['name'] : '',
             '__address_name'         => isset($p['address_name']) ? (string)$p['address_name'] : '',
-            '__short_description'    => isset($p['short_description']) ? (string)$p['short_description'] : '',
+            '__short_description'    => pg_product_store_name($p['short_description'] ?? '', $p['name'] ?? ''),
             '__description'          => isset($p['full_description']) ? (string)$p['full_description'] : '',
             '__details'              => isset($p['details']) ? (string)$p['details'] : '',
             // A sentence while a text shown here is a "Write with AI" draft
@@ -7131,7 +7137,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
 
             // Image
             '__image_url'            => $image_url,
-            '__image_alt'            => _civ_image_alt(isset($p['short_description']) ? $p['short_description'] : '', isset($p['name']) ? $p['name'] : ''),
+            '__image_alt'            => pg_product_store_name(isset($p['short_description']) ? $p['short_description'] : '', isset($p['name']) ? $p['name'] : ''),
             '__thumbnail_url'        => $image_url,   // alias — no separate thumb yet
             '__gallery_count'        => (string)$gallery_count,
             '__gallery_image_1'      => isset($gallery_urls[0]) ? $gallery_urls[0] : '',
