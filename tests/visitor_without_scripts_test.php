@@ -62,7 +62,7 @@ function test_visitor_without_scripts_designed_site()
 
 	$preview = (string) file_get_contents(PG_FUNCTIONS_DIR . '/design_preview.php');
 	pg_assert_contains("'<html data-pg-still'", $preview, 'the picture carries the mark');
-	pg_assert_same(1, substr_count($preview, 'pg_design_preview_strip_scripts('), 'both pictures go through it');
+	pg_assert_same(2, substr_count($preview, '$pg_design_preview_still(pg_design_preview_strip_scripts('), 'both pictures carry it');
 }
 
 function test_visitor_without_scripts_booking()
