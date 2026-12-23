@@ -3894,8 +3894,31 @@ function pg_form_output_time($time, $time_format = null)
 
     return date(pg_time_format_code($time_format), mktime((int) $parts[1], (int) $parts[2], 0, 1, 1, 2000));
 }
+
+/**
+ * Whether a date with the `relative` format may read "2 minutes ago": only
+ * while a page is drawn. An e-mail is read later, so it gets the absolute
+ * date. get_page_content() names what it draws for the whole render
+ * (pg_sw_render_context()'s 'email'); a subject, a plain text body or a
+ * campaign is filled in outside any render, where the context names nothing.
+ *
+ * @return bool
+ */
+function pg_form_relative_dates_ok()
+{
+    $context = pg_sw_render_context();
+
+    return isset($context['email']) && !$context['email'];
+}
+
 function prepare_form_data_for_output($data, $type, $prepare_for_html = true, $date_format = '')
 {
+    // The absolute date takes the shape a widget's date has without a
+    // format, in the site's time zone: the sender's own is not the reader's.
+    if (($date_format == 'relative') && in_array($type, array('date', 'date and time'), true) && !pg_form_relative_dates_ok()) {
+        $date_format = pg_sw_default_date_format($type);
+    }
+
     if ($data) {
         switch ($type) {
             case 'date':
@@ -3977,7 +4000,7 @@ function prepare_form_data_for_output($data, $type, $prepare_for_html = true, $d
                         // and the user has a specific timezone set,
                         // and the date format contains a timezone,
                         // then get date & time in user's timezone.
-                        if ((USER_LOGGED_IN) && (USER_TIMEZONE != '') && ((preg_match("/[^\\\]T/", $date_format) == 1) || (preg_match("/[^\\\]e/", $date_format) == 1))) {
+                        if (pg_time_uses_user_zone(array()) && ((preg_match("/[^\\\]T/", $date_format) == 1) || (preg_match("/[^\\\]e/", $date_format) == 1))) {
                             $date = new DateTime('@' . strtotime($data));
                             $date->setTimezone(pg_timezone_object(USER_TIMEZONE));
                             $output = $date->format($date_format);
