@@ -176,6 +176,7 @@ function test_address_line_boxes_take_the_columns_width()
 		'get_my_account_profile.php'                      => 4,
 		'get_affiliate_sign_up_form_screen_content.php'   => 2,
 		'includes/forms/contact_form.php'                 => 2,
+		'get_express_order.php'                           => 4,
 	);
 
 	foreach ($boxes as $file => $count) {

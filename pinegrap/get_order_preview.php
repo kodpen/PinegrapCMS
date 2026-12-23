@@ -1983,7 +1983,7 @@ function get_order_preview_content($properties) {
             // If PayPal method is shown, then store PayPal label in purchase now button so that,
             // init_payment_method can update button label to that when necessary.
             if ($show_paypal_express_checkout_payment_method) {
-                $paypal_label = ' data-paypal-label="Continue to PayPal"';
+                $paypal_label = ' data-paypal-label="' . h(lang('Continue to PayPal')) . '"';
             }
 
             $iyzico_label = '';

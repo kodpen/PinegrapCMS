@@ -322,7 +322,7 @@ if (!$_POST) {
         // whether or not the daily limits let a mail go, so it never tells
         // which addresses are known.
         if (pg_eap_needed($current_email_address, $liveform->get_field_value('email_address'))) {
-            pg_eap_request($current_email_address, trim((string) $liveform->get_field_value('email_address')));
+            pg_eap_request($current_email_address, trim((string) $liveform->get_field_value('email_address')), (int) $contact_id);
 
             $address_proof_notice = lang(array(
                 'string' => 'A confirmation link was sent to {var:1}. Until it is confirmed, the e-mails go to {var:2}.',

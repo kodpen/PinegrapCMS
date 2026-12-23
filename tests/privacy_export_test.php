@@ -195,6 +195,37 @@ function test_privacy_export_clean_rows()
 	pg_assert_same('', pg_privacy_export_code_hint(''), 'no code');
 }
 
+// How a signature was given, beside what the export already said of it: the
+// method, and the name of a typed one as it was typed. The strokes of a drawing
+// stay out, and a record that holds none was drawn.
+function test_privacy_export_signature_says_how_it_was_given()
+{
+	$row = array('id' => 4, 'form_id' => 9, 'consent_text' => 'I agree', 'ip_address' => '3232235777', 'stamp_token' => 'der');
+
+	foreach (array('Şükrü Çağlayan Iğdır', 'Ada <b>Lovelace') as $name) {
+		$typed = pg_privacy_export_signature_row($row + array('strokes' => pg_signature_typed_strokes($name)));
+
+		pg_assert_same('typed', $typed['method'], 'method of ' . $name);
+		pg_assert_same($name, $typed['typed_name'], 'name of ' . $name);
+		pg_assert_false(array_key_exists('strokes', $typed), 'no strokes column of ' . $name);
+	}
+
+	foreach (array('a drawing' => '[[[1,2,0],[3,4,16]]]', 'no strokes' => '', 'null' => null) as $case => $strokes) {
+		$drawn = pg_privacy_export_signature_row($row + array('strokes' => $strokes));
+
+		pg_assert_same('drawn', $drawn['method'], 'method of ' . $case);
+		pg_assert_same('', $drawn['typed_name'], 'name of ' . $case);
+		pg_assert_false(array_key_exists('strokes', $drawn), 'no strokes of ' . $case);
+	}
+
+	$old = pg_privacy_export_signature_row($row);
+
+	pg_assert_same('drawn', $old['method'], 'a record read without the column');
+	pg_assert_false(array_key_exists('stamp_token', $old), 'the timestamp token stays out');
+	pg_assert_same('192.168.1.1', $old['ip_address'], 'cleaned like every row');
+	pg_assert_same('I agree', $old['consent_text'], 'the rest of the row is kept');
+}
+
 // Every section is written, empty ones too, and rows are cleaned again even
 // when a collector forgot.
 function test_privacy_export_document_shape()

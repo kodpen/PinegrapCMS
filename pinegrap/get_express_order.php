@@ -419,10 +419,10 @@ function get_express_order_content($properties) {
 
         $form->set($prefix . 'company', 'maxlength', 50);
         
-        $form->set($prefix . 'address_1', 'maxlength', 50);
+        $form->set($prefix . 'address_1', 'maxlength', pg_address_line_length());
         $form->set($prefix . 'address_1', 'required', true);
 
-        $form->set($prefix . 'address_2', 'maxlength', 50);
+        $form->set($prefix . 'address_2', 'maxlength', pg_address_line_length());
 
         $form->set($prefix . 'city', 'maxlength', 50);
         $form->set($prefix . 'city', 'required', true);
@@ -2079,7 +2079,7 @@ function get_express_order_content($properties) {
                                                         'id' => $prefix . 'address_1',
                                                         'name' => $prefix . 'address_1',
                                                         'size' => '40',
-                                                        'maxlength' => '50',
+                                                        'maxlength' => pg_address_line_length(),
                                                         'class' => 'software_input_text',
                                                         'required' => 'true',
                                                         'autocomplete' => 'section-shipping-' . $ship_to_id . ' shipping address-line1',
@@ -2094,7 +2094,7 @@ function get_express_order_content($properties) {
                                                         'id' => $prefix . 'address_2',
                                                         'name' => $prefix . 'address_2',
                                                         'size' => '40',
-                                                        'maxlength' => '50',
+                                                        'maxlength' => pg_address_line_length(),
                                                         'class' => 'software_input_text',
                                                         'autocomplete' => 'section-shipping-' . $ship_to_id . ' shipping address-line2',
                                                         'spellcheck' => 'false')) . '
@@ -3407,7 +3407,7 @@ function get_express_order_content($properties) {
                         $paypal_express_checkout_checked = '';
                     }
                     
-                    $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_paypal_express_checkout', 'value'=>'PayPal Express Checkout', 'checked'=>$paypal_express_checkout_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_paypal_express_checkout"> <img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/images/paypal.png" width="40" height="26" border="0" alt="PayPal" onclick="document.getElementById(\'payment_method_paypal_express_checkout\').checked = true;"></label></div>';
+                    $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_paypal_express_checkout', 'value'=>'PayPal Express Checkout', 'checked'=>$paypal_express_checkout_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_paypal_express_checkout"> <img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/paypal.png" width="40" height="26" border="0" alt="PayPal" onclick="document.getElementById(\'payment_method_paypal_express_checkout\').checked = true;"></label></div>';
                 }
                 
                 // A redirect driver's method: its own radio, selected when it is the only method.
@@ -3565,7 +3565,7 @@ function get_express_order_content($properties) {
                 // If PayPal method is shown, then store PayPal label in purchase now button so that,
                 // init_payment_method can update button label to that when necessary.
                 if ($show_paypal_express_checkout_payment_method) {
-                    $paypal_label = ' data-paypal-label="Continue to PayPal"';
+                    $paypal_label = ' data-paypal-label="' . h(lang('Continue to PayPal')) . '"';
                 }
 
                 $output_purchase_now_button = '<input type="submit" name="submit_purchase_now" id="submit_purchase_now" value="' .  h($standard_purchase_now_button_label) . '" class="software_input_submit_primary purchase_button" style="margin: 0 0 .5em .5em"' . $paypal_label . '>';
@@ -3588,6 +3588,9 @@ function get_express_order_content($properties) {
                     </script>';
             }
             
+            // The tax boxes' widths, and a signed-in customer's own number and office.
+            pg_vat_tax_boxes_prepare($form);
+
             $output_express_order =
                 '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/express_order.php" method="post"' . ($pg_form_has_file ? ' enctype="multipart/form-data"' : '') . ' style="margin: 0px 0px 15px 0px">
                     ' . get_token_field() . '
@@ -3650,7 +3653,7 @@ function get_express_order_content($properties) {
                                         'type' => 'text',
                                         'id' => 'billing_first_name',
                                         'name' => 'billing_first_name',
-                                        'maxlength' => '30',
+                                        'maxlength' => '50',
                                         'class' => 'software_input_text',
                                         'required' => 'true',
                                         'autocomplete' => 'section-billing billing given-name',
@@ -3664,7 +3667,7 @@ function get_express_order_content($properties) {
                                         'type' => 'text',
                                         'id' => 'billing_last_name',
                                         'name' => 'billing_last_name',
-                                        'maxlength' => '30',
+                                        'maxlength' => '50',
                                         'class' => 'software_input_text',
                                         'required' => 'true',
                                         'autocomplete' => 'section-billing billing family-name',
@@ -3678,7 +3681,7 @@ function get_express_order_content($properties) {
                                         'type' => 'text',
                                         'id' => 'billing_company',
                                         'name' => 'billing_company',
-                                        'maxlength' => '30',
+                                        'maxlength' => '50',
                                         'class' => 'software_input_text',
                                         'autocomplete' => 'section-billing billing organization',
                                         'spellcheck' => 'false')) . '
@@ -3691,7 +3694,7 @@ function get_express_order_content($properties) {
                                         'type' => 'text',
                                         'id' => 'billing_address_1',
                                         'name' => 'billing_address_1',
-                                        'maxlength' => '30',
+                                        'maxlength' => pg_address_line_length(),
                                         'class' => 'software_input_text',
                                         'required' => 'true',
                                         'autocomplete' => 'section-billing billing address-line1',
@@ -3705,7 +3708,7 @@ function get_express_order_content($properties) {
                                         'type' => 'text',
                                         'id' => 'billing_address_2',
                                         'name' => 'billing_address_2',
-                                        'maxlength' => '30',
+                                        'maxlength' => pg_address_line_length(),
                                         'class' => 'software_input_text',
                                         'autocomplete' => 'section-billing billing address-line2',
                                         'spellcheck' => 'false')) . '
@@ -3718,7 +3721,7 @@ function get_express_order_content($properties) {
                                         'type' => 'text',
                                         'id' => 'billing_city',
                                         'name' => 'billing_city',
-                                        'maxlength' => '30',
+                                        'maxlength' => '50',
                                         'class' => 'software_input_text',
                                         'required' => 'true',
                                         'autocomplete' => 'section-billing billing address-level2',
@@ -3786,7 +3789,7 @@ function get_express_order_content($properties) {
                                         'type' => 'tel',
                                         'id' => 'billing_phone_number',
                                         'name' => 'billing_phone_number',
-                                        'maxlength' => '20',
+                                        'maxlength' => '50',
                                         'class' => 'software_input_text',
                                         'required' => 'true',
                                         'autocomplete' => 'section-billing billing tel',
@@ -3800,9 +3803,34 @@ function get_express_order_content($properties) {
                                         'type' => 'email',
                                         'id' => 'billing_email_address',
                                         'name' => 'billing_email_address',
+                                        'maxlength' => '100',
                                         'class' => 'software_input_text',
                                         'required' => 'true',
                                         'autocomplete' => 'section-billing billing email',
+                                        'spellcheck' => 'false')) . '
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><label for="tax_number">' . h(lang('VKN / TCKN')) . '</label></td>
+                                <td>' .
+                                    $form->output_field(array(
+                                        'type' => 'text',
+                                        'id' => 'tax_number',
+                                        'name' => 'tax_number',
+                                        'maxlength' => (string) pg_vat_tax_number_width(pg_erp_store_country()),
+                                        'class' => 'software_input_text',
+                                        'spellcheck' => 'false')) . '
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><label for="tax_office">' . h(lang('Tax Office')) . '</label></td>
+                                <td>' .
+                                    $form->output_field(array(
+                                        'type' => 'text',
+                                        'id' => 'tax_office',
+                                        'name' => 'tax_office',
+                                        'maxlength' => '100',
+                                        'class' => 'software_input_text',
                                         'spellcheck' => 'false')) . '
                                 </td>
                             </tr>
@@ -5649,10 +5677,10 @@ function get_express_order_content($properties) {
 
             $form->set('billing_company', 'maxlength', 50);
             
-            $form->set('billing_address_1', 'maxlength', 50);
+            $form->set('billing_address_1', 'maxlength', pg_address_line_length());
             $form->set('billing_address_1', 'required', true);
 
-            $form->set('billing_address_2', 'maxlength', 50);
+            $form->set('billing_address_2', 'maxlength', pg_address_line_length());
 
             $form->set('billing_city', 'maxlength', 50);
             $form->set('billing_city', 'required', true);
@@ -6004,7 +6032,7 @@ function get_express_order_content($properties) {
                         $form->set('payment_method', 'PayPal Express Checkout');
                     }
 
-                    $paypal_express_checkout_image_url = PATH . SOFTWARE_DIRECTORY . '/images/paypal.png';
+                    $paypal_express_checkout_image_url = PATH . SOFTWARE_DIRECTORY . '/assets/images/paypal.png';
                 }
 
                 // A redirect driver's method that is the only payment method is selected by default.

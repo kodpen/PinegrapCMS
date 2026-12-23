@@ -31,8 +31,8 @@ function test_form_reply_mark_sql()
 	pg_assert_same(pg_form_reply_sql(), pg_form_reply_sql(array('c')), 'a non-string alias falls back');
 }
 
-// Answered: a published comment in the thread on any page or none, by a
-// signed-in person other than the submitter.
+// Answered: the newest published comment of the thread, on any page or
+// none, is by a signed-in person other than the submitter.
 function test_form_reply_answered_sql()
 {
 	$sql = pg_form_answered_sql();
@@ -44,6 +44,23 @@ function test_form_reply_answered_sql()
 	pg_assert_contains('answer_comment.created_user_id <> forms.user_id', $sql, 'not the submitter');
 	pg_assert_false(strpos($sql, 'page_id') !== false, 'any page or none');
 	pg_assert_contains('answer_comment.item_id = f.id', pg_form_answered_sql('f'), 'forms alias');
+	pg_assert_contains('answer_comment.created_user_id <> f.user_id', pg_form_answered_sql('f'), 'forms alias, the submitter');
+}
+
+// The last word decides: the author is asked of the newest published comment
+// alone, so a visitor who writes after a reply opens the record again. Who
+// wrote it is no condition of the search, else an older reply would be found
+// behind the visitor's words.
+function test_form_reply_answered_by_the_newest_comment()
+{
+	$sql = pg_form_answered_sql();
+
+	pg_assert_contains('ORDER BY answer_comment.created_timestamp DESC, answer_comment.id DESC LIMIT 1', $sql, 'the newest; of one second the later row');
+
+	$where = (string) strstr($sql, ' WHERE ');
+	pg_assert_true($where !== '', 'the search');
+	pg_assert_false(strpos($where, 'created_user_id') !== false, 'the author does not narrow the search');
+	pg_assert_true((strpos($sql, '(COALESCE(') === 0) && (substr($sql, -9) === ', 0) = 1)'), 'a thread without a comment is 0, never NULL, under NOT');
 }
 
 // The text is trimmed and its line breaks made "\n"; nothing else changes.
@@ -286,6 +303,95 @@ function test_form_reply_send_mails_then_writes()
 	$write = strpos($source, 'pg_form_reply_write(');
 
 	pg_assert_true(($mail !== false) && ($refused > $mail) && ($write > $refused), 'written once the mailer took it');
+}
+
+function form_reply_test_quote(array $answers, $code = 'ABC-1')
+{
+	return pg_form_reply_quote($answers, array('message' => 'Your message', 'code' => 'Reference code'), $code);
+}
+
+// The text under the reply: a separator, the visitor's message, the
+// reference code last. One answer needs no label; several carry theirs.
+function test_form_reply_quote_order_and_labels()
+{
+	pg_assert_same("----------\nYour message\n\nIs it in stock?\n\nReference code: ABC-1", form_reply_test_quote(array(array('label' => 'Message', 'text' => 'Is it in stock?'))), 'one answer');
+	pg_assert_same("----------\nYour message\n\nQuestion:\nHow much?\n\nNotes:\nBy Friday\n\nReference code: ABC-1", form_reply_test_quote(array(
+		array('label' => 'Question', 'text' => 'How much?'),
+		array('label' => '<b>Notes</b> &amp; more:', 'text' => ''),
+		array('label' => ' <b>Notes</b>: ', 'text' => 'By Friday'),
+	)), 'several, in the order given, an empty one left out, the label as text');
+	pg_assert_contains("\n\nR&D <2:\nx", form_reply_test_quote(array(array('label' => 'A', 'text' => 'y'), array('label' => 'R&amp;D &lt;2', 'text' => 'x'))), 'entities of a label');
+	pg_assert_contains("Your message\n\ny\n\nB:\nx", form_reply_test_quote(array(array('label' => '', 'text' => 'y'), array('label' => 'B', 'text' => 'x'))), 'no label, no line for it');
+}
+
+// Without a text area answer only the reference code is added; with neither
+// nothing is.
+function test_form_reply_quote_without_a_message()
+{
+	pg_assert_same("----------\nReference code: ABC-1", form_reply_test_quote(array()), 'no text area');
+	pg_assert_same("----------\nReference code: ABC-1", form_reply_test_quote(array(array('label' => 'Message', 'text' => " \r\n "))), 'left blank');
+	pg_assert_same("----------\nYour message\n\nHi", form_reply_test_quote(array(array('label' => 'Message', 'text' => 'Hi')), ''), 'no code');
+	pg_assert_same('', form_reply_test_quote(array(), ''), 'neither');
+}
+
+// The visitor's words stay as typed: "<" is no markup, line ends are kept.
+function test_form_reply_quote_keeps_the_text()
+{
+	pg_assert_contains("\n\nif a<b &amp; <b>c</b>\nsecond\n\nthird\n\n", form_reply_test_quote(array(array('label' => 'M', 'text' => "if a<b &amp; <b>c</b>\r\nsecond\r\n\rthird\n"))), 'as typed');
+}
+
+// 2,000 characters in all, labels included, the last one a "…"; the
+// reference code is never cut.
+function test_form_reply_quote_is_cut()
+{
+	$message = function ($quote) {
+		return substr($quote, strlen("----------\nYour message\n\n"), -strlen("\n\nReference code: ABC-1"));
+	};
+
+	$whole = str_repeat('ş', 2000);
+	pg_assert_same($whole, $message(form_reply_test_quote(array(array('label' => 'M', 'text' => $whole)))), 'at the limit');
+
+	$cut = $message(form_reply_test_quote(array(array('label' => 'M', 'text' => $whole . 'x'))));
+	pg_assert_same(str_repeat('ş', 1999) . '…', $cut, 'over the limit, in characters');
+
+	$several = $message(form_reply_test_quote(array(array('label' => 'One', 'text' => str_repeat('a', 1500)), array('label' => 'Two', 'text' => str_repeat('b', 1500)))));
+	pg_assert_same(2000, mb_strlen($several, 'UTF-8'), 'several count together, labels included');
+	pg_assert_contains("\n\nTwo:\nb", $several, 'the second is cut, not dropped');
+}
+
+// A rich text answer is stored as HTML and quoted as its words; any other
+// answer is text already.
+function test_form_reply_answer_text()
+{
+	pg_assert_same("Hello there\nline two\n\na < b & c", pg_form_reply_answer_text("<p>Hello\n <b>there</b><br />line two</p>\n<p>a &lt; b &amp;&nbsp;c</p>", 'html'), 'html');
+	pg_assert_same("one\ntwo", pg_form_reply_answer_text('<style>p{}</style><ul><li>one</li><li>two</li></ul>', 'html'), 'a list, no style');
+	pg_assert_same('<p>a &lt; b</p>', pg_form_reply_answer_text('<p>a &lt; b</p>', 'standard'), 'typed in a plain box');
+}
+
+// What is quoted: the form's text areas the visitor saw, in form order, and
+// no other field. The words are in the site's source language, never in the
+// panel language of whoever replies.
+function test_form_reply_quote_reads_text_areas_only()
+{
+	$source = pg_test_function_source('pg_form_reply_quote_for');
+
+	pg_assert_contains("form_fields.type = 'text area'", $source, 'text areas only');
+	pg_assert_contains('form_fields.office_use_only = 0', $source, 'a field the visitor never saw is not shown');
+	pg_assert_contains('ORDER BY form_fields.sort_order, form_fields.id', $source, 'form order');
+	pg_assert_contains('pg_tr_hold_language(', $source, 'not the panel language');
+	pg_assert_contains('pg_tr_source_language()', $source, 'the site\'s language');
+}
+
+// The e-mail carries the quote; the kept reply and the length check do not.
+function test_form_reply_send_quotes_in_the_mail_only()
+{
+	$source = pg_test_function_source('pg_form_reply_send');
+
+	pg_assert_contains("'body'               => pg_form_reply_mail_body(\$message, pg_form_reply_quote_for(\$submitted_form_id))", $source, 'the mail');
+	pg_assert_contains('pg_form_reply_write($submitted_form_id, $user_id, $message)', $source, 'kept as typed');
+	pg_assert_contains('pg_form_reply_check($submitted_form_id, $message)', $source, 'the typed text is measured');
+	pg_assert_same("Yes.\n\n----------\nReference code: A", pg_form_reply_mail_body('Yes.', "----------\nReference code: A"), 'under the text');
+	pg_assert_same('Yes.', pg_form_reply_mail_body('Yes.', ''), 'nothing to add');
 }
 
 // The checks before any mail, with a code the API answers by: the text is

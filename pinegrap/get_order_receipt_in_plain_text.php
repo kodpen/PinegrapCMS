@@ -16,6 +16,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
+
 function get_order_receipt_in_plain_text($order_id)
 {
     // An order kept in another currency than the base prints in it.
@@ -46,6 +48,7 @@ function get_order_receipt_in_plain_text_content($order_id)
         WHERE id = ?";
     $result = db_q($query, array((string) $order_id)) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
+    $status = $row['status'];
     $order_date = $row['order_date'];
     $gift_card_discount = $row['gift_card_discount'] / 100;
     $surcharge = $row['surcharge'] / 100;
@@ -290,7 +293,8 @@ function get_order_receipt_in_plain_text_content($order_id)
                         $discounted = TRUE;
                     }
                     
-                    $output_amount = $quantity . ' x '. pg_order_line_price_output($original_product_price * 100, $product_price * 100, $discounted, 'plain_text', false) . ' = ' . prepare_price_for_output($total_price * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE);
+                    $original_minor = pg_order_line_original($status, $order_date, $product_id, $original_product_price * 100, $product_price * 100, $discounted);
+                    $output_amount = $quantity . ' x '. pg_order_line_price_output($original_minor, $product_price * 100, $original_minor !== null, 'plain_text', false) . ' = ' . prepare_price_for_output($total_price * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE);
                 }
                 
                 // assume that we don't need to output a recurring schedule, until we find out otherwise

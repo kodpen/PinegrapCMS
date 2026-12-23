@@ -505,6 +505,22 @@ function pg_signature_typed_name_message($problem)
     return '';
 }
 
+// The sentence a form marks a refused signature with ($value is what was
+// posted): the reason a typed name was refused, the same words
+// pg_signature_field() prints under the box, so the list of errors at the top
+// of the form does not give another one. Plain text without markup. Pure.
+function pg_signature_refusal_message($value)
+{
+    $message = '';
+
+    if (is_string($value) && (strpos($value, PG_SIGNATURE_TYPED_PREFIX) === 0)) {
+        $name = pg_signature_typed_name_clean(substr($value, strlen(PG_SIGNATURE_TYPED_PREFIX)));
+        $message = pg_signature_typed_name_message(pg_signature_typed_name_problem($name));
+    }
+
+    return ($message !== '') ? $message : lang('The signature could not be read. Please clear the box and sign again.');
+}
+
 // Writes the signature: the drawing as a file, the evidence as a row.
 //
 // The file is written first. A row pointing at a file that was never created

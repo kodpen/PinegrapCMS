@@ -170,9 +170,10 @@ function pg_campaign_test_merge($contact)
  * @param string $address  the address the test goes to
  * @param string $base     scheme, host and software directory, no trailing
  *                         slash (null: this site's)
+ * @param int    $contact_id the contact of the address, 0 for none
  * @return string
  */
-function pg_campaign_test_body(array $campaign, array $fields, $address, $base = null)
+function pg_campaign_test_body(array $campaign, array $fields, $address, $base = null, $contact_id = 0)
 {
     $format = ((string) ($campaign['format'] ?? '') === 'plain_text') ? 'plain_text' : 'html';
     $body = replace_variables(array('content' => (string) $campaign['body'], 'fields' => $fields, 'format' => $format));
@@ -188,7 +189,7 @@ function pg_campaign_test_body(array $campaign, array $fields, $address, $base =
 
         $body .= "\n\n\n" . pg_mail_organization_line(pg_mail_organization()) . "\n\n"
             . lang('Update email preferences or unsubscribe') . ':' . "\n\n"
-            . $base . '/email_preferences.php?' . pg_email_preferences_query((string) $address);
+            . $base . '/email_preferences.php?' . pg_email_preferences_query((string) $address, $contact_id);
     }
 
     return $body;
@@ -215,7 +216,8 @@ function pg_campaign_test_send(array $campaign, array $addresses, $user_id)
     $failed = array();
 
     foreach ($addresses as $address) {
-        $body = pg_campaign_test_body($campaign, $merge['fields'], $address);
+        $campaign['contact_id'] = pg_contact_of_address($address);
+        $body = pg_campaign_test_body($campaign, $merge['fields'], $address, null, $campaign['contact_id']);
 
         if (email(pg_email_campaign_mail_properties($campaign, $address, $merge['name'], $subject, $body))) {
             $sent++;

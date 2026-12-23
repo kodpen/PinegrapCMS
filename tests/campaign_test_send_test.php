@@ -77,6 +77,7 @@ function test_campaign_test_plain_text_footer()
 	pg_assert_contains('Hello Ann', $body, 'merge fields filled');
 	pg_assert_contains(lang('Update email preferences or unsubscribe') . ':', $body, 'a commercial plain text test ends as the campaign does');
 	pg_assert_contains('https://site.example/email_preferences.php?' . pg_email_preferences_query('me@example.com'), $body, 'the preferences link of the address it goes to');
+	pg_assert_contains(pg_email_preferences_query('me@example.com', 7), pg_campaign_test_body($campaign, $fields, 'me@example.com', 'https://site.example', 7), 'signed for its contact');
 
 	$campaign['purpose'] = 'transactional';
 	pg_assert_false(strpos(pg_campaign_test_body($campaign, $fields, 'me@example.com', 'https://site.example'), 'email_preferences.php') !== false, 'no footer on a transactional one');

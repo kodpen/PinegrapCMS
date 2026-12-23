@@ -1139,12 +1139,15 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         // off the tax as the checkout takes it (pg_cart_estimate_tax()): the
         // stored taxes are of the lines before the discount, and the cart
         // used to show the discount's tax share on top of what is charged.
+        // Stored taxes at a rate the order's address no longer gives
+        // (pg_cart_tax_lines_today()) are previewed again too.
         // The lines go in the order of their ids, as the checkout reads
         // them, so a minor unit left over by the spread lands alike.
         $tax_cents = 0;
         $_pg_tax_lines = db_items(
             "SELECT oi.price, oi.quantity, oi.tax_total, oi.recurring_start_date,
-                    p.taxable, p.tax_rate, p.recurring, p.start AS start_days"
+                    oi.ship_to_id, p.taxable, p.tax_rate, p.recurring, p.start AS start_days"
+             . (pg_schema_has('products', 'tax_class') ? ", p.tax_class" : "")
              . (pg_schema_has('order_items', 'tax_rate') ? ", oi.tax_rate AS charged_rate" : "") . "
              FROM order_items oi
              LEFT JOIN products p ON oi.product_id = p.id
@@ -1154,6 +1157,11 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         if (is_array($_pg_tax_lines)) {
             $_pg_def_rate = ((!defined('ECOMMERCE_TAX') || ECOMMERCE_TAX == true) && function_exists('get_tax_rate_for_address'))
                 ? get_default_tax_rate() : false;
+            // The rates the order's own address gives now: a zone's or a
+            // product's rate may have changed since the checkout.
+            if (function_exists('pg_tax_switched_on') && pg_tax_switched_on()) {
+                $_pg_tax_lines = pg_cart_tax_lines_today($_pg_tax_lines, $order_id);
+            }
             $tax_cents = pg_cart_estimate_tax(
                 $_pg_tax_lines,
                 $_pg_def_rate,
@@ -2578,6 +2586,111 @@ function pg_express_order_live_tax_answer($totals)
 }
 
 /**
+ * The rates one cart line is taxed at now, by the rules of the checkout's
+ * tax pass (update_order_item_taxes()): its address's zone or EU list rate,
+ * the product's own rate and rate class, the tax-exempt box and the reverse
+ * charge. The address of a recipient can be on the checkout's form only and
+ * not in ship_tos; its line is then trusted at any rate that is in use, and
+ * previewed on the billing address. Pure.
+ *
+ * @param array      $line    ship_to_id, taxable, tax_rate and tax_class of the product
+ * @param array|null $address country, zone_rate (pg_tax_buyer_zone_rate()) and list_country
+ *                            (pg_tax_buyer_list_country()); null when the order has none
+ * @param bool       $known   the address is the line's own; false for a stand-in or none
+ * @param array      $order   mode (pg_vat_order_tax_mode()), site_country, date (Y-m-d)
+ *                            and rates: every tax zone's and listed rate of now
+ * @return array today_rate => float|null (null without an address), today_rates => float[]
+ */
+function pg_cart_line_today_rates($line, $address, $known, $order)
+{
+    if ($order['mode'] === 'exempt') {
+        return array('today_rate' => 0.0, 'today_rates' => array(0.0));
+    }
+
+    $rate = null;
+
+    if ($address !== null) {
+        $rate = pg_tax_class_line_rate(true, $line['taxable'] ?? 0, $line['tax_rate'] ?? null, $address['zone_rate'],
+            (string) $address['list_country'], (string) ($line['tax_class'] ?? 'standard'), $order['date']);
+        $charged = pg_vat_reverse_charge_lines(array(array(
+            'rate'       => $rate,
+            'country'    => (string) $address['country'],
+            'ship_to_id' => (int) ($line['ship_to_id'] ?? 0),
+        )), $order['mode'], $order['site_country']);
+        $rate = (float) $charged[0]['rate'];
+    }
+
+    if ($known && ($rate !== null)) {
+        return array('today_rate' => $rate, 'today_rates' => array($rate));
+    }
+
+    // No tax is always possible: an address in no zone, or the reverse charge.
+    $rates = array(0.0);
+
+    if (!empty($line['taxable'])) {
+        $own = $line['tax_rate'] ?? null;
+        $rates = array_merge($rates, array_map('floatval', (($own === null) || ($own === '')) ? $order['rates'] : array($own)));
+    }
+
+    return array('today_rate' => $rate, 'today_rates' => array_values(array_unique($rates)));
+}
+
+/**
+ * The cart's lines with the rates the order's own address gives now
+ * (pg_cart_line_today_rates()), for pg_cart_estimate_tax().
+ *
+ * @param array $lines    rows: ship_to_id, taxable, tax_rate, tax_class
+ * @param int   $order_id the cart
+ * @return array the lines, each with today_rate and today_rates
+ */
+function pg_cart_tax_lines_today($lines, $order_id)
+{
+    $order_id = (int) $order_id;
+    $with_vat = function_exists('pg_vat_order_ready') && pg_vat_order_ready();
+    $row = db_item("SELECT billing_country, billing_state, tax_exempt" . ($with_vat ? ", vat_id" : "")
+        . " FROM orders WHERE id = '" . $order_id . "'");
+
+    if (!is_array($row) || !$row || !$lines) return $lines;
+
+    $date = date('Y-m-d');
+    $read = function ($country, $state) use ($date) {
+        if (trim((string) $country) === '') return null;
+        $list_country = '';
+        $zone_rate = pg_tax_rate_for_buyer_address((string) $country, (string) $state, $date, $list_country);
+        return array('country' => (string) $country, 'zone_rate' => $zone_rate, 'list_country' => $list_country);
+    };
+    $billing = $read($row['billing_country'], $row['billing_state']);
+    $recipients = array();
+
+    foreach ((array) db_items("SELECT id, country, state FROM ship_tos WHERE order_id = '" . $order_id . "'") as $ship_to) {
+        $recipients[(int) $ship_to['id']] = $read($ship_to['country'], $ship_to['state']);
+    }
+
+    $rates = (array) db_values("SELECT DISTINCT tax_rate FROM tax_zones");
+
+    if (pg_tax_by_country_on()) {
+        foreach (pg_eu_vat_rates() as $listed) {
+            $rates[] = pg_eu_vat_rate($listed[0], $listed[1], $date);
+        }
+    }
+
+    $order = array(
+        'mode'         => pg_vat_order_tax_mode($row['tax_exempt'], (string) ($row['vat_id'] ?? '')),
+        'site_country' => function_exists('pg_erp_store_country') ? (string) pg_erp_store_country() : '',
+        'date'         => $date,
+        'rates'        => array_filter($rates),
+    );
+
+    foreach ($lines as $key => $line) {
+        $ship_to_id = (int) ($line['ship_to_id'] ?? 0);
+        $own = ($ship_to_id > 0) ? ($recipients[$ship_to_id] ?? null) : $billing;
+        $lines[$key] = pg_cart_line_today_rates($line, ($own !== null) ? $own : $billing, $own !== null, $order) + $line;
+    }
+
+    return $lines;
+}
+
+/**
  * The tax of each cart line before the checkout: the stored line taxes
  * (order_items.tax_total, written by the checkout's tax pass on the buyer's
  * address) with the rate each was charged at while every taxable line has
@@ -2602,6 +2715,13 @@ function pg_express_order_live_tax_answer($totals)
  * checkout decided it, and previewing it on the default rate showed a tax
  * that is never charged.
  *
+ * A line may carry the rates its address gives now
+ * (pg_cart_line_today_rates()). A line the checkout charged at a rate that
+ * is not among them is stale, as after a tax zone's rate changed, and the
+ * preview takes a line at its today_rate where that is known: a buyer abroad
+ * is shown their own zone's rate, not the default country's. A line without
+ * them is trusted and previewed on the default rate.
+ *
  * A line not charged with the order (a recurring line that starts later,
  * pg_order_line_charged_today()) is taxed alone, as the checkout takes it
  * (pg_order_line_taxes()), both in the check of the stored taxes and in the
@@ -2616,7 +2736,8 @@ function pg_express_order_live_tax_answer($totals)
  * @param array       $lines         per active line: price, quantity, tax_total,
  *                                   taxable, tax_rate (products.tax_rate, null for the zone's),
  *                                   charged_rate (order_items.tax_rate, when the column exists),
- *                                   recurring, recurring_start_date, start_days
+ *                                   recurring, recurring_start_date, start_days,
+ *                                   today_rate and today_rates (pg_cart_line_today_rates()) where read
  * @param float|false $default_rate  get_default_tax_rate(): false when the default country is in no zone
  * @param string|null $today         Y-m-d; null for today
  * @param bool        $clearcommerce the gateway charges recurring lines itself
@@ -2652,10 +2773,20 @@ function pg_cart_estimate_line_taxes($lines, $default_rate, $today = null, $clea
                 // The checkout charged it at 0: exempt, or in no tax zone.
                 $checkout_took_none = true;
             }
+            // Charged at a rate its address does not give any more.
+            if ((($charged_rate > 0) || $checkout_took_none) && isset($line['today_rates'])
+                && !in_array(sprintf('%.3F', $charged_rate), array_map(function ($rate) { return sprintf('%.3F', $rate); }, $line['today_rates']), true)) {
+                $untaxed = true;
+            }
         }
         $estimate[$key] = array('tax' => $tax_total, 'rate' => ($stored_rate === null && $tax_total === 0) ? 0.0 : $stored_rate);
-        if (empty($line['taxable']) || $default_rate === false) continue;
-        $rate = (float) get_effective_tax_rate($line['tax_rate'] ?? null, $default_rate);
+        if (empty($line['taxable'])) continue;
+        if (isset($line['today_rate'])) {
+            $rate = (float) $line['today_rate'];
+        } else {
+            if ($default_rate === false) continue;
+            $rate = (float) get_effective_tax_rate($line['tax_rate'] ?? null, $default_rate);
+        }
         if ($rate <= 0) continue;
         $preview[$key] = array('amount' => $amount, 'rate' => $rate, 'alone' => $alone);
         if (($tax_total === 0) && !$checkout_took_none) $untaxed = true;
