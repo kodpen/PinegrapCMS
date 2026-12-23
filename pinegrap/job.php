@@ -630,14 +630,20 @@ try {
 // After the job stood still for more than a day the sweep waits another day,
 // so the team can enter the transfers that came in meanwhile
 // (includes/fn/transfer_cancel_wait.php).
+//
+// An order placed before the store's first recorded payment is never touched:
+// its paid_at 0 means not known. The limit is looked for whatever the setting
+// says, so it is the same whenever the sweep is turned on.
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/transfer_cancel_wait.php');
+
+$cancel_limit = (ECOMMERCE and pg_schema_has('orders', 'paid_at')) ? pg_transfer_cancel_limit_find(time()) : 0;
 
 if (
     ECOMMERCE
     and defined('ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS')
     and (ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS > 0)
-    and pg_schema_has('orders', 'paid_at')
+    and ($cancel_limit > 0)
     and pg_transfer_cancel_may_run(time())
 ) {
 
@@ -652,7 +658,7 @@ if (
     // and so is a cash-on-delivery order: it expects no transfer. A restored
     // order counts its days from the restore, and a booking's deposit is paid
     // on arrival.
-    $cancel_facts = array('restores' => pg_audit_ready(), 'bookings' => pg_booking_deposit_ready());
+    $cancel_facts = array('restores' => pg_audit_ready(), 'bookings' => pg_booking_deposit_ready(), 'limit' => $cancel_limit);
     $unpaid_orders = db_items(pg_offline_payment_cancel_sql($cancel_before_timestamp, pg_schema_has('orders', 'erp_on_account'), 50, pg_cod_event_on(), $cancel_facts));
 
     $cancel_reason = lang(array('string' => 'Cancelled automatically: bank transfer not received within {var:1} days.', 'vars' => array($cancel_days)));
@@ -661,7 +667,8 @@ if (
 
         // The orders before it took their time (each cancellation mails the
         // customer): one paid, shipped or invoiced meanwhile is left alone.
-        if (!db_item(pg_offline_payment_cancel_sql($cancel_before_timestamp, pg_schema_has('orders', 'erp_on_account'), 1, pg_cod_event_on(), array('order_id' => (int) $unpaid_order['id']) + $cancel_facts))) {
+        if (!pg_transfer_cancel_may_touch($unpaid_order['order_date'], $cancel_limit)
+            || !db_item(pg_offline_payment_cancel_sql($cancel_before_timestamp, pg_schema_has('orders', 'erp_on_account'), 1, pg_cod_event_on(), array('order_id' => (int) $unpaid_order['id']) + $cancel_facts))) {
             continue;
         }
 
