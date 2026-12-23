@@ -15,7 +15,11 @@
  *                                  field's file, multipart), gift-card
  *                                  recipient rows and the recurring schedule
  *                                  of every recurring row
- *   submit_special_offer_code    — special_offer_code → orders.special_offer_code
+ *   submit_special_offer_code    — the offer code box → orders.special_offer_code
+ *   submit_checkout              — the update, then on to the checkout page
+ *
+ * The offer code box is sent with every one of them; the update and the
+ * checkout take it when it differs from the order's code.
  *
  * Required fields on every POST:
  *   send_to                      — same-host path the user returns to (the
@@ -534,8 +538,12 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
 // ── Apply / clear coupon ────────────────────────────────────────────────
 // Same isset() reasoning — bindable apply_coupon buttons could submit an
 // empty value if the btn renderer ever stripped their `value` attr.
-if (isset($_POST['submit_special_offer_code']) && $oid > 0) {
-    $code = isset($_POST['special_offer_code']) ? trim((string)$_POST['special_offer_code']) : '';
+// A code typed, replaced or emptied and sent with Update or Checkout is taken
+// the same way; an untouched box changes nothing.
+$stored_code = ($oid > 0) ? (string)db_value("SELECT special_offer_code FROM orders WHERE id = '$oid'") : '';
+$code = pg_cart_posted_offer_code($_POST, $stored_code);
+if ($oid > 0 && $code !== null && (isset($_POST['submit_special_offer_code'])
+    || ((isset($_POST['submit_update_cart']) || $checkout) && !pg_offer_codes_same($code, trim($stored_code))))) {
     if ($code === '') {
         // Empty submit → clear current code.
         db("UPDATE orders SET special_offer_code = '' WHERE id = '$oid'");
@@ -550,10 +558,13 @@ if (isset($_POST['submit_special_offer_code']) && $oid > 0) {
                           ? get_offer_code_for_special_offer_code($code) : '';
         if ($offer_code && pg_special_offer_code_running($code)) {
             db("UPDATE orders SET special_offer_code = '" . e($code) . "' WHERE id = '$oid'");
-            $lf->add_notice(lang(array(
-                'string' => 'Coupon "{var:1}" applied.',
-                'vars'   => array(h($code))
-            )));
+            // A notice would hold the visitor on the cart on the way to checkout.
+            if (!$checkout) {
+                $lf->add_notice(lang(array(
+                    'string' => 'Coupon "{var:1}" applied.',
+                    'vars'   => array(h($code))
+                )));
+            }
             $did_mutate = true;
         } else {
             $lf->mark_error('special_offer_code', lang(array(
