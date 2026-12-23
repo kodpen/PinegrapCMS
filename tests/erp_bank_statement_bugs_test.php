@@ -44,8 +44,9 @@ function test_erp_bank_statement_kinds_used()
 function test_erp_bank_statement_match_skips_cancels()
 {
 	$import = erp_bank_statement_bugs_source('includes/erp/bank_import.php');
-	$match = substr($import, strpos($import, 'function erp_bank_statement_match('), 2000);
+	$match = substr($import, strpos($import, 'function erp_bank_line_movement('), 1100);
 
+	pg_assert_contains('$cash_id = erp_bank_line_movement($line);', $import, 'the match asks for the movement');
 	pg_assert_contains("AND t.doc_type <> 'cancel'", $match, 'reversing row is no candidate');
 	pg_assert_contains("NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = t.id)", $match, 'cancelled movement is no candidate');
 }

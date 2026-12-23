@@ -1090,6 +1090,28 @@ function erp_bank_line_key($till_id, $date, $amount, $description)
 }
 
 /**
+ * The till movement that is a statement line's money: the same till, way and
+ * amount, within three days, not cancelled and on no other line. The nearest
+ * date wins.
+ *
+ * @param array $line  erp_bank_statement_lines row: cash_account_id, doc_date, amount
+ * @return int  erp_cash_transactions.id, 0 when there is none
+ */
+function erp_bank_line_movement($line)
+{
+    return (int) db_value("SELECT t.id FROM erp_cash_transactions t
+        WHERE t.cash_account_id = '" . (int) $line['cash_account_id'] . "'
+          AND t.direction = '" . (((int) $line['amount'] > 0) ? 'in' : 'out') . "'
+          AND t.amount = '" . abs((int) $line['amount']) . "'
+          AND t.doc_date BETWEEN DATE_SUB('" . escape($line['doc_date']) . "', INTERVAL 3 DAY) AND DATE_ADD('" . escape($line['doc_date']) . "', INTERVAL 3 DAY)
+          AND t.doc_type <> 'cancel'
+          AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = t.id)
+          AND NOT EXISTS (SELECT 1 FROM erp_bank_statement_lines l WHERE l.cash_id = t.id)
+        ORDER BY ABS(DATEDIFF(t.doc_date, '" . escape($line['doc_date']) . "')) ASC, t.id ASC
+        LIMIT 1");
+}
+
+/**
  * Match the statement's open lines to the till's movements: the same amount,
  * the same way, within three days, and not matched to another line yet. A
  * cancel's reversing row and a cancelled movement never happened at the bank,
@@ -1105,16 +1127,7 @@ function erp_bank_statement_match($statement_id)
     foreach ((array) db_items("SELECT id, cash_account_id, doc_date, amount FROM erp_bank_statement_lines
         WHERE statement_id = '" . (int) $statement_id . "' AND status = 'new'") as $line) {
 
-        $cash_id = (int) db_value("SELECT t.id FROM erp_cash_transactions t
-            WHERE t.cash_account_id = '" . (int) $line['cash_account_id'] . "'
-              AND t.direction = '" . (((int) $line['amount'] > 0) ? 'in' : 'out') . "'
-              AND t.amount = '" . abs((int) $line['amount']) . "'
-              AND t.doc_date BETWEEN DATE_SUB('" . escape($line['doc_date']) . "', INTERVAL 3 DAY) AND DATE_ADD('" . escape($line['doc_date']) . "', INTERVAL 3 DAY)
-              AND t.doc_type <> 'cancel'
-              AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = t.id)
-              AND NOT EXISTS (SELECT 1 FROM erp_bank_statement_lines l WHERE l.cash_id = t.id)
-            ORDER BY ABS(DATEDIFF(t.doc_date, '" . escape($line['doc_date']) . "')) ASC, t.id ASC
-            LIMIT 1");
+        $cash_id = erp_bank_line_movement($line);
 
         if ($cash_id > 0) {
             db("UPDATE erp_bank_statement_lines SET status = 'matched', cash_id = '" . $cash_id . "' WHERE id = '" . (int) $line['id'] . "' AND status = 'new'");
@@ -1556,8 +1569,30 @@ function erp_bank_line_reopenable($line)
 }
 
 /**
+ * Match a line whose movement was cancelled to the one entered in its place.
+ *
+ * Cancelled and entered again on the right account, the money is in the
+ * books: left open, the line was recorded once more and the till and the
+ * account counted it twice.
+ *
+ * @param array $line  erp_bank_statement_lines row: id, cash_account_id, doc_date, amount
+ * @return int  The movement it now stands on, 0 when there is none
+ */
+function erp_bank_line_rematch($line)
+{
+    $cash_id = erp_bank_line_movement($line);
+
+    if ($cash_id > 0) {
+        db("UPDATE erp_bank_statement_lines SET status = 'matched', cash_id = '" . $cash_id . "' WHERE id = '" . (int) $line['id'] . "' AND status = 'new'");
+    }
+
+    return $cash_id;
+}
+
+/**
  * Undo a line's match: the line goes back to the open lines and the till
- * movement can be matched again. A recorded line goes back only when its
+ * movement can be matched again. One whose movement was cancelled goes to the
+ * movement entered in its place, when there is one (erp_bank_line_rematch()). A recorded line goes back only when its
  * movement was cancelled (erp_bank_line_reopenable()); otherwise its
  * movement was written for it.
  *
@@ -1566,12 +1601,25 @@ function erp_bank_line_reopenable($line)
  */
 function erp_bank_line_unmatch($line_id)
 {
+    $line = db_item("SELECT l.id, l.cash_account_id, l.doc_date, l.amount,
+            EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = l.cash_id) AS cancelled
+        FROM erp_bank_statement_lines l
+        WHERE l.id = '" . (int) $line_id . "' AND l.cash_id > 0 LIMIT 1");
+
     db("UPDATE erp_bank_statement_lines SET status = 'new', cash_id = 0
         WHERE id = '" . (int) $line_id . "'
           AND (status = 'matched'
             OR (status = 'recorded' AND EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = erp_bank_statement_lines.cash_id)))");
 
-    return mysqli_affected_rows(db::$con) > 0;
+    if (mysqli_affected_rows(db::$con) < 1) {
+        return false;
+    }
+
+    if (is_array($line) && ((int) $line['cancelled'] === 1)) {
+        erp_bank_line_rematch($line);
+    }
+
+    return true;
 }
 
 /**
