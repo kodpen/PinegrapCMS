@@ -441,6 +441,7 @@ function pg_eu_vat_rate_notice_mail($changes)
         try {
             email(array(
                 'to'                 => $address,
+                'from_name'          => ORGANIZATION_NAME,
                 'from_email_address' => EMAIL_ADDRESS,
                 'subject'            => lang('EU VAT rates changed'),
                 'format'             => 'plain_text',

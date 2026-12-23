@@ -233,7 +233,7 @@ function test_form_mail_links_custom_form_order()
 	));
 
 	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/form_mails.php');
-	pg_assert_contains("'subject' => \$subject,", $source, 'the filled copy of the subject is sent');
+	pg_assert_contains("'subject' => pg_cf_form_mail_subject(\$subject,", $source, 'the filled copy of the subject is sent');
 }
 
 function test_form_mail_links_notifications_order()

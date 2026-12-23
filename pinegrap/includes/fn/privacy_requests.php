@@ -1252,6 +1252,7 @@ function pg_privacy_requests_remind($now = null)
 
             email(array(
                 'to'                 => $to,
+                'from_name'          => ORGANIZATION_NAME,
                 'from_email_address' => EMAIL_ADDRESS,
                 'subject'            => $line,
                 'format'             => 'plain_text',
