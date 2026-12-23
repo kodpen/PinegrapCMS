@@ -234,18 +234,25 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                         break;
                         
                     case 'donation':
-                        // remove commas from donation amount if they exist
-                        $donation_amount = pg_parse_amount($liveform->get_field_value('donation_' . $product['id']));
-                        // PHP 8+ error fix.
-                        if($donation_amount == ''){
-                            $donation_amount = 0;
+                        $typed_donation = (string) $liveform->get_field_value('donation_' . $product['id']);
+
+                        // A box left blank is a product not chosen.
+                        if (trim($typed_donation) === '') {
+                            break;
                         }
+
+                        $donation_amount = pg_parse_amount($typed_donation);
                         // Minor units: the cart's own currency in a market's cart, else
                         // the visitor's display currency divided back into base.
                         $donation_amount = pg_market_cart_typed_minor($donation_amount);
                         
-                        // if donation entered is greater than zero, then add donation to cart
-                        if ($donation_amount > 0) {
+                        // An amount that cannot be taken ("abc", 0, one past what a line
+                        // holds) says so instead of leaving the gift out in silence.
+                        $donation_refusal = pg_donation_amount_refusal($typed_donation, $donation_amount, pg_donation_amount_in_cart($product['id']));
+
+                        if ($donation_refusal !== '') {
+                            $liveform->mark_error('donation_' . $product['id'], $donation_refusal);
+                        } else {
                             // if the product is available, then add donation
                             if ($available == TRUE) {
                                 $selected = true;
@@ -400,6 +407,23 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                                     $liveform->mark_error('recurring_start_date_' . $product['id'], lang('Start Date may not contain a date in the past.'));
                                 }
                             }
+                        }
+
+                        // A second add joins the line the cart already holds, which has
+                        // one schedule: another frequency would rewrite the first one's.
+                        if (
+                            !$liveform->check_field_error('recurring_payment_period_' . $product['id'])
+                            && !$liveform->check_field_error('recurring_number_of_payments_' . $product['id'])
+                            && !$liveform->check_field_error('recurring_start_date_' . $product['id'])
+                            && pg_recurring_schedule_clashes($product['id'], array(
+                                'recurring_payment_period'     => (string) $liveform->get_field_value('recurring_payment_period_' . $product['id']),
+                                'recurring_number_of_payments' => $payments_check[0],
+                                'recurring_start_date'         => ((ECOMMERCE_CREDIT_DEBIT_CARD == false) || (ECOMMERCE_PAYMENT_GATEWAY != 'ClearCommerce'))
+                                    ? prepare_form_data_for_input($liveform->get_field_value('recurring_start_date_' . $product['id']), 'date')
+                                    : date('Y-m-d'),
+                            ))
+                        ) {
+                            $liveform->mark_error('recurring_payment_period_' . $product['id'], lang('Your cart already holds this with another payment schedule. Change it in your cart, or place a separate order for this one.'));
                         }
                     }
 
