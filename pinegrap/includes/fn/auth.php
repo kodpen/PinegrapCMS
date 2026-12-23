@@ -6307,7 +6307,7 @@ function pg_membership_entrance_default_cards(array $args)
             ' . get_token_field() . '
             <input type="hidden" name="login" value="true">
             ' . $hidden
-        . pg_secure_field_row(h(lang('Email')), 'login_email_address', $form->field(array(
+        . pg_secure_field_row(h(lang('Email or username')), 'login_email_address', $form->field(array(
             'type' => 'text',
             'id' => 'login_email_address',
             'name' => 'u',
