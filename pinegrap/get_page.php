@@ -3273,13 +3273,6 @@ if (function_exists('pg_course_notice_inject') && $rendered_html_page) {
 	$content = pg_course_notice_inject($content, $page_id);
 }
 
-// A site form sent a second time as it was: the page it leads to says that
-// the form was received already, once.
-if ($rendered_html_page && isset($_SESSION['software']['form_sent_again'])) {
-	require_once(dirname(__FILE__) . '/includes/fn/form_sent_once.php');
-	$content = pg_form_sent_again_notice_inject($content);
-}
-
 // A record that is not live, drawn for staff who may edit it
 // (pg_sw_record_staff_preview()): the strip that says so, noindex and no
 // cache. Before the page cache, which then neither keeps nor serves it.

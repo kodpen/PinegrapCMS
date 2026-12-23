@@ -11,7 +11,7 @@
  * are a new submission. A form with a fee has its own check
  * (pg_form_payment_resent()).
  *
- * Loaded by custom_form.php and get_page.php (require_once), not by
+ * Loaded by custom_form.php and courses.php (require_once), not by
  * functions.php.
  *
  * @author      Erdal Güral (Kodpen)

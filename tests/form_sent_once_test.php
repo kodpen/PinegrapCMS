@@ -169,5 +169,5 @@ function test_form_sent_once_custom_form_asks_first_and_keeps_last()
 	$fee = strpos($source, 'pg_form_payment_start(');
 	pg_assert_true(($fee !== false) && ($fee < $quiz), 'a failed quiz is kept with its result');
 	pg_assert_same(4, substr_count($source, 'pg_form_sent_once_remember('), 'saved for later, a failed quiz, the message and the next page');
-	pg_assert_contains('pg_form_sent_again_notice_inject($content)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page.php'));
+	pg_assert_contains('pg_form_sent_again_notice_inject($content)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/courses.php'));
 }

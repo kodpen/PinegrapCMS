@@ -16,7 +16,7 @@ module: form_sent_once
 - A page from the page cache or a proxy may give two visitors one key: the list is in each visitor's session, so neither is taken for the other. The page file cache never stores a page that carries a form token.
 
 ## Where is it checked and kept?
-- `includes/fn/form_sent_once.php`, loaded by `custom_form.php` and `get_page.php`, not by `functions.php`.
+- `includes/fn/form_sent_once.php`, loaded by `custom_form.php` and `courses.php`, not by `functions.php`.
 - `pg_form_sent_once_open()` runs after the form token and before every check the first submission changed: a spent CAPTCHA question, a title in use, a trial membership granted, a programme closed since.
 - `pg_form_sent_once_remember()` runs right before each redirect of a success. A submission that ended earlier (an error, a hook that ends the request) is not remembered.
 - `$_SESSION['software']['forms_sent_once']` holds the last 20 as SHA-256 digests with the address to go to, never the answers.
@@ -32,6 +32,6 @@ module: form_sent_once
 - Two requests at once: PHP's session lock runs them one after the other, so one submission is made.
 
 ## Where is the sentence drawn?
-- `pg_form_sent_again_notice_inject()` in `get_page.php`: above the confirmation message, or at the top of a next page. Said once, dropped after a minute; the look is the lesson notice's (`pg_course_notice_html()`).
+- `pg_form_sent_again_notice_inject()`, called by `pg_course_notice_inject()`, which `get_page.php` runs on every page it draws: above the confirmation message, or at the top of a next page. Said once, dropped after a minute; the look is the lesson notice's (`pg_course_notice_html()`).
 
 Tests: `tests/form_sent_once_test.php`.
