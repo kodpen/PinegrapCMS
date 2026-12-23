@@ -490,7 +490,7 @@ function ws_settings_department_archive($department_id)
         : lang(array('string' => 'workspace department ({var:1}) was brought back', 'vars' => $department['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
 
     return array('error' => '', 'notice' => $archive
-        ? lang(array('string' => 'The department was archived: {var:1}. Its tasks keep it; new ones cannot choose it.', 'vars' => h($department['name'])))
+        ? lang(array('string' => 'The department was archived: {var:1}. Its tasks keep it; new ones cannot choose it.', 'vars' => h($department['name']))) . ' ' . lang('Its lead keeps its tasks, but not the rights over its people.')
         : lang(array('string' => 'The department is back: {var:1}.', 'vars' => h($department['name']))));
 }
 
