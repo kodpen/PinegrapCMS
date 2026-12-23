@@ -3393,6 +3393,7 @@
     "Products of product group ({var:1}) were changed through the API by the application {var:2} (key {var:3}).": "Ürün grubunun ({var:1}) ürünleri, {var:2} uygulaması tarafından API üzerinden değiştirildi (anahtar {var:3}).",
     "Products of the delivery": "Teslimatın ürünleri",
     "Products of the return request": "İade talebindeki ürünler",
+    "Products on sale that have no picture of their own, or only a placeholder.": "Satışta olup kendi görseli olmayan ya da yalnız yer tutucu görseli olan ürünler.",
     "Products only (ECOMMERCE required)": "Sadece ürünler (ECOMMERCE gerekli)",
     "Products retrieved successfully.": "Ürünler başarıyla getirildi.",
     "Products scoring under 55 out of 100 on title, description, keywords and content.": "Başlık, açıklama, anahtar kelime ve içerik açısından 100 üzerinden 55 altında kalan ürünler.",
