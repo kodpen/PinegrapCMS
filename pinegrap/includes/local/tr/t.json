@@ -11774,6 +11774,7 @@
     "This is a demonstration site: nothing is installed or upgraded here.": "Bu bir tanıtım sitesi: burada hiçbir şey kurulmaz ya da yükseltilmez.",
     "This is a demonstration site: the connection is not tested and nothing is installed.": "Bu bir tanıtım sitesi: bağlantı sınanmaz ve hiçbir şey kurulmaz.",
     "This is a paragraph. Click it and write your own text.": "Bu bir paragraf. Tıklayıp kendi metninizi yazın.",
+    "This is a preview of the template: it takes no order.": "Bu, şablonun önizlemesidir: sipariş almaz.",
     "This is a promotion, campaign and information message.": "Tanıtım, kampanya ve bilgilendirme mesajıdır.",
     "This is a referral's reward: its order sets the status, so it cannot be changed here.": "Bu bir tavsiye ödülüdür: durumunu siparişi belirler, bu yüzden burada değiştirilemez.",
     "This is a reminder of your booking for {{node.again.service}} on {{node.again.start}}. We look forward to seeing you.": "{{node.again.start}} tarihindeki {{node.again.service}} rezervasyonunuzu hatırlatmak isteriz. Sizi görmeyi dört gözle bekliyoruz.",
