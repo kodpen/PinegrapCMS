@@ -228,6 +228,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         ? "iyzipay_protected_currency_code = '" . escape(post_value('iyzipay_protected_currency_code')) . "',"
         : '';
 
+    $mail_senders_before = pg_mail_queue_senders();
+
     // Only what the cards on this screen edit.
     db("UPDATE config
         SET
@@ -302,6 +304,14 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             affiliate_group_offer_id = '" . escape(post_value('affiliate_group_offer_id')) . "',
             last_modified_user_id = '" . USER_ID . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
+
+    // A new Commerce e-mail address: the shop's mail still waiting to be sent
+    // leaves from it.
+    $mail_senders_moved = pg_mail_queue_senders_follow($mail_senders_before);
+
+    if ($mail_senders_moved > 0) {
+        $liveform->add_notice(h(lang(array('string' => '{var:1} e-mail(s) in the mail queue will leave from the new address.', 'vars' => array(number_format($mail_senders_moved))))));
+    }
 
     // With Tax or Allow tax-exempt off, the carts that are open lose what the
     // switch gave them, so the checkout charges what it shows.

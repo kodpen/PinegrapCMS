@@ -734,6 +734,120 @@ function pg_mail_queue_retry($id)
     return pg_mail_queue_retry_outcome($sent, (string) db_value("SELECT status FROM mail_outbox WHERE id = '" . $id . "'"));
 }
 
+// The addresses the site's own mail leaves from, as the config row holds
+// them now. Read before a save of the settings and compared after it.
+function pg_mail_queue_senders()
+{
+    $row = db_item("SELECT email_address, ecommerce_email_address FROM config");
+
+    return is_array($row) ? $row : array('email_address' => '', 'ecommerce_email_address' => '');
+}
+
+// Which of those addresses a save replaced: old => new, old in lower case.
+// The shop's address is the site's while its own box is empty. An address
+// still in use in the other box is left out, as is one with no valid
+// successor. Pure.
+function pg_mail_queue_senders_changed($before, $after)
+{
+    $read = function ($row) {
+        $site = trim((string) ($row['email_address'] ?? ''));
+        $shop = trim((string) ($row['ecommerce_email_address'] ?? ''));
+
+        return array('site' => $site, 'shop' => ($shop !== '') ? $shop : $site);
+    };
+
+    $before = $read($before);
+    $after = $read($after);
+    $used = array_map('strtolower', $after);
+    $moved = array();
+
+    foreach ($before as $box => $address) {
+        $address = strtolower($address);
+
+        if (($address === '') || isset($moved[$address]) || in_array($address, $used, true) || !filter_var($after[$box], FILTER_VALIDATE_EMAIL)) {
+            continue;
+        }
+
+        $moved[$address] = $after[$box];
+    }
+
+    return $moved;
+}
+
+// A stored message with its From and Reply-To at the new address, or null
+// when it is not one of the site's own: a mailbox's mail (its own server,
+// account or outcome handler) and a campaign keep the sender they name. The
+// text is never touched. Pure.
+function pg_mail_queue_sender_moved($properties, $moved)
+{
+    if (!empty($properties['smtp']) || !empty($properties['connection']) || !empty($properties['on_outcome']) || (($properties['type'] ?? 'system') === 'campaign')) {
+        return null;
+    }
+
+    $changed = false;
+
+    foreach (array('from_email_address', 'reply_to') as $field) {
+        $address = is_string($properties[$field] ?? null) ? strtolower(trim($properties[$field])) : '';
+
+        if (isset($moved[$address])) {
+            $properties[$field] = $moved[$address];
+            $changed = true;
+        }
+    }
+
+    return $changed ? $properties : null;
+}
+
+// After a save of the settings: the messages that wait, and the given-up ones
+// a Retry would send, leave from the new address. A sending service refuses a
+// From at a domain it does not know, for good. One being sent now is changed
+// too: the run has read it already, and one that fails waits for another try.
+// Returns how many were changed.
+function pg_mail_queue_senders_follow($before)
+{
+    $moved = pg_mail_queue_senders_changed($before, pg_mail_queue_senders());
+
+    if (!$moved || !pg_mail_queue_ready()) {
+        return 0;
+    }
+
+    $count = 0;
+
+    foreach (array_keys($moved) as $old) {
+        $like = "'%" . escape(escape_like($old)) . "%'";
+        $last = 0;
+
+        // A few rows at a time: a row carries its attachments.
+        do {
+            $rows = db_items(
+                "SELECT id, properties
+                FROM mail_outbox
+                WHERE
+                    (id > '" . $last . "')
+                    AND (status IN ('queued', 'sending', 'failed'))
+                    AND (LOWER(properties) LIKE " . $like . ")
+                ORDER BY id
+                LIMIT 20");
+
+            foreach ($rows as $row) {
+                $last = (int) $row['id'];
+                $properties = json_decode((string) $row['properties'], true);
+                $properties = is_array($properties) ? pg_mail_queue_sender_moved($properties, $moved) : null;
+                $json = is_array($properties) ? pg_mail_properties_encode($properties) : false;
+
+                if ($json === false) {
+                    continue;
+                }
+
+                db_q("UPDATE mail_outbox SET properties = ? WHERE (id = ?) AND (status IN ('queued', 'sending', 'failed'))", array($json, $last));
+                $count += (mysqli_affected_rows(db::$con) > 0) ? 1 : 0;
+            }
+        } while (count($rows) === 20);
+    }
+
+    return $count;
+}
+
 // How a Retry sent at once ended, from the run's sent count and the row's
 // status after it: 'sent'; 'given_up' when the failure was permanent (the
 // queue tries it no more); 'blocked' when the send gate stopped every
