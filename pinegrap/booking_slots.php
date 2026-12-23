@@ -18,8 +18,9 @@
  *        with "visitor": {name, email, phone} of a signed-in account
  *   {"action": "confirm", "name", "email", "phone", "notes", "consent"?,
  *    "service": id, "staff": id, "start": unix} (the time the form shows)
- *        -> {"ok": true, "status": "confirmed"|"requested", "message": …}
- *        (the same again when it is sent twice for one time)
+ *        -> {"ok": true, "status": "confirmed"|"requested", "message": …,
+ *            "manage": {"url", "label"}|null}
+ *        (sent twice for one time: the same again, without the manage link)
  *        or {"ok": false, "error": "invalid", "fields": {field: sentence}}
  *        or {"ok": false, "error": "expired"|"taken"|"cookies", "message": …}
  *        or {"ok": false, "error": "other_window", "message": …} when the
@@ -28,6 +29,7 @@
  *        with a deposit (includes/fn/booking_deposit_pay.php)
  *   {"action": "payment"}
  *        -> {"ok": true, "state": "open"|"done"|"expired"|"none", …}
+ *        ("done" carries message and manage as confirm does, once)
  *   {"action": "release"}
  *        -> {"ok": true}
  *

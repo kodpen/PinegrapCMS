@@ -28,4 +28,4 @@ module: design_template_booking
 ## What is left?
 - Save on a draft tab or Ctrl+S on a never-saved template design runs no set-up: `includes/designer_screen.php` was held by another PR (`design-template-features.md`).
 
-Related: docs/memory/designer/design-template-features.md, docs/memory/designer/booking-templates.md, docs/memory/commerce/bookings-model.md, docs/memory/ui/launch-journey-catalogue.md
+Related: docs/memory/designer/design-template-booking-mail.md, docs/memory/designer/design-template-features.md, docs/memory/designer/booking-templates.md, docs/memory/commerce/bookings-model.md, docs/memory/ui/launch-journey-catalogue.md
