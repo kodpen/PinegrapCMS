@@ -194,8 +194,17 @@ $out['remove_deleted'] = array('ok' => $set['ok'], 'message' => $set['message'])
 
 // The cart read for the screen and for completion: every line takes the
 // product's price now, as the site's cart does (update_order_item_prices()).
-fake_case(array());
-local_sale_lines(50);
+$row = array('product_id' => 7, 'list_price' => 1200, 'selection_type' => 'checkbox', 'gift_card' => 0, 'added_by_offer' => 0, 'offer_id' => 0);
+fake_case(array(
+	array('items', "/p\.price AS list_price, p\.selection_type.*oi\.order_id = '50'.*o\.status = 'incomplete'/s", array(
+		array('id' => 21, 'price' => 1000) + $row,
+		array('id' => 22, 'price' => 1200) + $row,
+		array('id' => 23, 'price' => 500, 'selection_type' => 'donation') + $row,
+		array('id' => 24, 'price' => 0, 'added_by_offer' => 1) + $row,
+		array('id' => 25, 'price' => 900, 'offer_id' => 3) + $row,
+	)),
+));
+local_sale_reprice(50);
 $out['reprice'] = array('writes' => $GLOBALS['fake_writes']);
 
 echo json_encode($out);
@@ -382,12 +391,10 @@ function test_local_sale_cart_lines_take_the_price_now()
 		return stripos($sql, 'UPDATE order_items') !== false;
 	}));
 
-	pg_assert_same(1, count($updates), 'one update of the lines\' prices');
+	pg_assert_same(1, count($updates), 'only the line whose price moved: not a donation, not an offer\'s line');
 	$sql = (string) ($updates[0] ?? '');
-	pg_assert_true(strpos($sql, 'SET oi.price = p.price') !== false, 'the product\'s price');
+	pg_assert_true(strpos($sql, "SET oi.price = '1200'") !== false, 'the product\'s price');
+	pg_assert_true(strpos($sql, "oi.id = '21'") !== false, 'on that line');
 	pg_assert_true(strpos($sql, "oi.order_id = '50'") !== false, 'the counter cart only');
 	pg_assert_true(strpos($sql, "o.status = 'incomplete'") !== false, 'while it is a cart');
-	pg_assert_true(strpos($sql, "p.selection_type <> 'donation'") !== false, 'a donation keeps its amount');
-	pg_assert_true(strpos($sql, "oi.added_by_offer = '0'") !== false, 'an offer\'s line keeps its price');
-	pg_assert_true(strpos($sql, "oi.offer_id = '0'") !== false, 'a line an offer changed keeps its price');
 }
