@@ -215,3 +215,24 @@ function test_affiliate_sign_up_next_page_from_row()
 	pg_assert_contains('pg_aff_handler_next_page_id(', $source, 'the handler reads the next page from the row');
 	pg_assert_false(strpos($source, "\$_POST['next_page_id']") !== false, 'the posted next page is not read');
 }
+
+// An affiliate known as "Ada Blog" whose company is "Ada Ltd" opened the form
+// to change the phone: the name box held the company, and the save renamed
+// the affiliate on the Commissions screen. Each name now stays its own.
+function test_affiliate_sign_up_name_and_company_stay_apart()
+{
+	$v = pg_aff_prefill(array('affiliate_name' => 'Ada Blog', 'company' => 'Ada Ltd'));
+	pg_assert_same('Ada Blog', $v['affiliate_name'], 'the box opens with the affiliate name');
+	pg_assert_same('Ada Ltd', pg_aff_name_box(' ', 'Ada Ltd'), 'the company while there is none');
+	pg_assert_same('', pg_aff_name_box(null, null), 'a new contact');
+
+	pg_assert_same('Ada Ltd', pg_aff_company('Ada Blog 2', 'Ada Blog', 'Ada Ltd'), 'a company of another name stays');
+	pg_assert_same('Ada Blog 2', pg_aff_company('Ada Blog 2', 'Ada Blog', 'Ada Blog'), 'one that was the affiliate name follows it');
+	pg_assert_same('Ada Blog', pg_aff_company('Ada Blog', 'Ada Blog', ''), 'no company yet');
+	pg_assert_same('Ada Blog', pg_aff_company('Ada Blog', null, 'Ada Ltd'), 'a first application writes both, as before');
+
+	$classic = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_affiliate_sign_up_form_screen_content.php');
+	pg_assert_contains("pg_aff_name_box(\$row['affiliate_name'], \$row['company'])", $classic, 'the classic screen too');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/affiliate_sign_up_form.php');
+	pg_assert_contains('pg_aff_company($liveform->get_field_value(\'affiliate_name\'), $existing_affiliate_name, $existing_company)', $source, 'the handler asks it');
+}

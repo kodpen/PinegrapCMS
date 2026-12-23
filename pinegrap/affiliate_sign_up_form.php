@@ -58,7 +58,9 @@ if (!isset($_POST['submit'])) {
             contacts.id as contact_id,
             contacts.email_address AS contact_email,
             contacts.affiliate_approved,
-            contacts.affiliate_code
+            contacts.affiliate_name,
+            contacts.affiliate_code,
+            contacts.company
         FROM user
         LEFT JOIN contacts ON user.user_contact = contacts.id
         WHERE user.user_id = ?";
@@ -70,6 +72,8 @@ if (!isset($_POST['submit'])) {
     $current_contact_email = (string) $row['contact_email'];
     $existing_affiliate_approved = $row['affiliate_approved'];
     $existing_affiliate_code = $row['affiliate_code'];
+    $existing_affiliate_name = $row['affiliate_name'];
+    $existing_company = $row['company'];
 
     $liveform->add_fields_to_session();
 
@@ -264,7 +268,7 @@ if (!isset($_POST['submit'])) {
                 (string) $liveform->get_field_value('fax_number'),
                 (string) $liveform->get_field_value('email_address'),
                 (string) $liveform->get_field_value('affiliate_name'),
-                (string) $liveform->get_field_value('affiliate_name'),
+                pg_aff_company($liveform->get_field_value('affiliate_name'), $existing_affiliate_name, $existing_company),
                 (string) $liveform->get_field_value('affiliate_website'),
                 (string) $affiliate_approved,
                 (string) $liveform->get_field_value('affiliate_code'),

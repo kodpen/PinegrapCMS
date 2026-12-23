@@ -71,7 +71,7 @@ function pg_aff_handler_next_page_id($row)
 
 /**
  * The form's starting values for a visitor who has not posted it: the
- * contact's business address, company and website, as the classic page
+ * contact's business address, affiliate name and website, as the classic page
  * prefills them; the website box opens empty when there is none
  * (pg_aff_website_box()).
  *
@@ -97,10 +97,41 @@ function pg_aff_prefill($contact)
         'phone_number'      => $v('business_phone'),
         'fax_number'        => $v('business_fax'),
         'email_address'     => $v('email_address'),
-        'affiliate_name'    => $v('company'),
+        'affiliate_name'    => pg_aff_name_box($v('affiliate_name'), $v('company')),
         'affiliate_website' => pg_aff_website_box($v('website')),
         'affiliate_code'    => pg_aff_kept_code('', $v('affiliate_code'), $v('affiliate_approved'), !empty($c['affiliate_earned'])),
     );
+}
+
+/**
+ * The value the Affiliate / Company Name box opens with: the affiliate name
+ * the contact has, else its company. Pure.
+ *
+ * @param mixed $affiliate_name contacts.affiliate_name
+ * @param mixed $company        contacts.company
+ * @return string
+ */
+function pg_aff_name_box($affiliate_name, $company)
+{
+    return (trim((string) $affiliate_name) !== '') ? (string) $affiliate_name : (string) $company;
+}
+
+/**
+ * The company the sign-up form writes beside the affiliate name: the posted
+ * name, unless the contact is known under an affiliate name and has a
+ * company of another name, which stays. Pure.
+ *
+ * @param mixed $posted         the posted affiliate_name
+ * @param mixed $affiliate_name contacts.affiliate_name before the save
+ * @param mixed $company        contacts.company before the save
+ * @return string
+ */
+function pg_aff_company($posted, $affiliate_name, $company)
+{
+    $affiliate_name = trim((string) $affiliate_name);
+    $own_company = trim((string) $company);
+
+    return (($affiliate_name !== '') && ($own_company !== '') && ($own_company !== $affiliate_name)) ? (string) $company : (string) $posted;
 }
 
 /**
