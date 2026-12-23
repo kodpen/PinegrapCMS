@@ -134,11 +134,13 @@
 - assist-upkeep-hunt.md: Bug hunt of the assistant's site upkeep (assist-upkeep, comment and redirect kinds): five faults fixed, one issue opened, what read clean, what was left
 - assistant-answer-census.md: Census of what an assistant answer carries (each change card, a task, a picture, a link button) on each place it is drawn: finished there, a link on, or a dead end with its bug issue [decision: here]
 - assistant-background-pieces.md: A talk's pieces drawn in the background (AC6): make_video, the server's frame runs and ffmpeg, else the asker's open panel tab; the progress lines, the day a piece waits [decision: here]
+- assistant-board-writes.md: Pinegrap AI proposes a board's columns, its task fields and a Trello board brought in (PP5f): kinds, who may, what a deletion takes, late cards, how an import goes on
 - assistant-canvas-photos.md: Free photos for both assistants' canvases: Pinegrap AI's find_photos, Claude's canvas-photos route, an add of type photo by source and id on the open canvas and on a talk's design, six an answer [decision: decisions-made-product-254.md]
 - assistant-canvas-picture.md: Both assistants see the open Artifact Canvas as a picture: the rules that bind it, Claude's canvas-picture route, and the words on laying a design over a photo [decision: here]
 - assistant-channel-tools.md: An assistant's actions in the request's channel (PP6, #17192): pin, react, its own messages, summary, topic; the asking-words gate, the rule, Claude's channel route, what stays out
 - assistant-claude-canvas-routes.md: Claude's two canvas routes in a person's talk: a design drawn, read and edited in the chat, and steps sent to the open Artifact Canvas; the channel route's refusal in a talk
 - assistant-design-card.md: A design the assistant draws in a talk (AC9): the canvas tools in a talk, its hidden line, the design's card, Download of a design, a video and a document [decision: here]
+- assistant-disabled-writer.md: An assistant's answer, digest, suggestion or work card is not written in the name of a disabled account: who writes instead, what says why nothing was written
 - assistant-feedback-draft.md: "Feedback to Kodpen": draft_feedback puts an editable Send feedback draft under an answer of a person's talk; only the person's press sends it, through feedback_send
 - assistant-files-cards-hunt.md: Bug hunt of the files an assistant reads and the cards of its talk (ai_files.php, ai_cards.php, api_claude_talk.php, #17686), 2026-12-22: eight faults fixed, what read clean, what was left
 - assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job [decision: here]
@@ -218,6 +220,7 @@
 - board-trello-import-hunt.md: Hunt of the Workspace board's Trello import (plan workspace-board-depth BD6): what it fixed, what read clean, what was left
 - board-view-hunt.md: The bug hunt of a channel's Board view (columns, cards, covers, task drawer; 2026-12-11): two keyboard faults fixed, issue #14997 opened, what read clean
 - calendar-feed-hunt.md: Bug hunt of the calendar subscription address and the calendars it reads (2026-12-16): plan items read for the person, not the site; what read clean
+- calendar-later-days.md: An item with hours over several days on the Work Calendar and My calendar (plan item, booking, own iCal calendar, site event): first, last and continues, no time on the later days, one row in the List
 - calendar-sync-hunt.md: Bug hunts of calendar sync (2026-12-01, 2026-12-22): tasks, plans and bookings written to a person's Google or Outlook calendar, iCal addresses; what was fixed, read clean and left
 - calendars-merge-census-2.md: MC4 census (2026-12-22), part 2: what the calendars build twice (repeat rules, .ics text, month grids), who else draws one, the shared parts proposed, what needs the owner
 - calendars-merge-census.md: MC4 census (2026-12-22), part 1: what the site's Calendars and events can do and what the Work Calendar and My calendar can, side by side: fields, repeats, rooms, views, rights, code [decision: here]
@@ -563,7 +566,7 @@
 - pinegrap-ai-design-writes.md: PP4f design writes: change kinds page_restore, bundle_publish and page_times a person presses every time (person_only), and ad, ad_region, auto_dialog, common_region; rights, holds, card, ids [decision: here]
 - pinegrap-ai-overview.md: Start file of Pinegrap AI's writes: what a change kind is, the rules that bind every one, which file holds which kinds, how a new kind is added, the register beside Claude
 - pinegrap-ai-parity-register.md: ws_ai_parity() holds every Site API route in a family against Pinegrap AI's tools, a step or a reason; the test fails on an unplaced route; drawn under the Pinegrap AI card
-- pinegrap-ai-parity-writes.md: The parity register's writes lists (PP5c): each write route of files, tasks, notes and plans against Pinegrap AI's tool or the step that owes it (PP5f); the test; commands as plumbing
+- pinegrap-ai-parity-writes.md: The parity register's writes lists (PP5c): each write route of files, tasks, notes and plans against Pinegrap AI's tool or the step that owes it; the test; commands as plumbing
 - pinegrap-ai-store-writes-more.md: Change kinds commission (status) and cart_quote (made, cancelled) of ai_store_kinds.php, and the store kinds search_records reads (gift_card, commission, cart_quote): scopes, rights, always asked
 - pinegrap-ai-store-writes.md: Change kinds return (moved, refunded) and gift_card (issued, deleted) of ai_store_kinds.php (PP4a): the app's write permission, Claude's route, always asked [decision: here]
 - pinegrap-ai-translation-writes.md: PP4f writes: change kinds glossary_term, translation_update and group_members (ai_content_more_kinds.php); rights, ids, what is always asked, the functions shared with the Site API
@@ -810,7 +813,7 @@
 - workspace-card-long-words.md: Task card in a channel and template card in the New channel drawer wrap a long word or link (overflow-wrap anywhere)
 - workspace-cards-of-a-kind.md: Workspace cards of a kind without the coloured left bar (SS2): icon tile and tone per card, the pin and open items strips, the guest page's quote lines [decision: here]
 - workspace-cart-quote-tag.md: The cart quote's Workspace tag (cart_quote, #3256): prefixes, the ecommerce right, orders:read, what the chip shows, the search, view_cart_quotes.php?id= and its Workspace button
-- workspace-change-card-names.md: How a change card, quick edit, bulk change and scheduled action name a record: ws_change_name_text() keeps a "<" ("Cable <5 m, red"), drops editor markup and message tags; what still uses strip_tags()
+- workspace-change-card-names.md: How a change card, quick edit, bulk change and scheduled action name a record whole when it holds a "<": ws_change_name_text(), and ws_ai_store_name_text() for the plain-text store kinds
 - workspace-change-moves.md: Change card fields with no stored value (a note's group, a workbook's cells, a checklist tick): which stand alone, pairs Pinegrap AI names one by one, a late approval
 - workspace-change-names.md: What a change card and its decision call their record and who reads the values: a booking's customer hidden, a channel, file or note named to its readers only
 - workspace-change-proposal-display.md: How an application's proposal is shown: its name on cards, bells, push, Site Log (every bulk slice) and decisions, the task drawer's "Proposed for" line, the agent GET /workspace/decisions gives

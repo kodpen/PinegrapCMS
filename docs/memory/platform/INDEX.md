@@ -175,6 +175,7 @@
 - guarded-frame-anchors-store.md: The guarded frame's mail pictures in the object store (the store origin in img-src) and anchor links (#name written as about:srcdoc#name), both #13872
 - guarded-frame-hunt.md: Bug hunt of the guarded frame (2026-12-17, PR #16133): the reading pane that grew without end under a mail sized by its window, and what was read clean
 - guarded-frame.md: The guarded frame (#8802): how a stored page or a mail's HTML is shown in the panel: the shell, srcdoc, the three modes and their policies, the messages, live_page.php, the browser proofs [decision: decisions-made-workspace-16.md, decisions-made-workspace-17.md]
+- heic-photo-refused.md: A HEIC phone photo is refused with what to do at the doors that take pictures alone (product pictures, editor Image dialog, picker, launch summary); read from its bytes
 - home-page-website-jsonld.md: What JSON-LD the home page writes (2026.11.0): Organization with @id and an ImageObject logo, and a WebSite block beside it naming the site and its language.
 - host-403-after-burst.md: The web server's own 403 page on every address after a burst of heavy requests is the host blocking the client's address, not Pinegrap's firewall; how to tell them apart (2026-12-10)
 - hostname-in-mail-links.md: HOSTNAME (request Host header) for redirects back to the visitor, HOSTNAME_SETTING for links that leave the request (e-mails, documents); the mails that used the request host [decision: decisions-made-product-39.md]
@@ -397,6 +398,7 @@
 - office-sheet-format-merges.md: A format range of an .xlsx is widened to every merged area it touches before it is written, as Excel's own selection does; why, the limits, what stays out [decision: here]
 - office-sheet-format-styles.md: How the format of selected cells of an .xlsx writes its styles (office_format.php): copies beside the old ones, reuse, reserved fills, font order, number format ids
 - office-sheet-format.md: Format of selected cells of an .xlsx (office_format.php, OE3a): the save entry, how new styles are written beside the old ones, the number formats, what is refused and why [decision: decisions-made-product-115.md]
+- office-sheet-formula-follows-change.md: Sheet editor formulas after a cell changed without typing (#18414): number format, row or column inserted or deleted, undo, sort; the day counts (row.at) sent for dates and times
 - office-sheet-formula-save.md: Simple formulas in a workbook save (office_edit.php, SF2): typed "=" formulas, open formula cells, the changed sheet worked out in dependency order, circles, what loses its result
 - office-sheet-formula-view.md: Simple formulas in the workbook grid: typed with "=", the editor shows the formula, the hint, the Functions list, the decimal comma, values drawn by the twin pg_office_formula.js, refusals
 - office-sheet-formulas.md: Start file for simple formulas in the Excel editor (SUM, IF, ROUND, + - * / ^, %, TOPLA, EĞER): decisions, the nineteen functions, "a result is a number", which file holds what, adding a function [decision: decisions-made-product-115.md, decisions-made-product-120.md, decisions-made-product-126.md]
@@ -653,7 +655,7 @@
 - windows-folder-is-writable.md: Ask pg_dir_writable(), never is_writable(), about a folder: PHP on Windows reads its read-only attribute (OneDrive, Explorer), which stops nothing; where it bit, how each check asks now
 - workspace-recurring-job-hunt.md: Bug hunt of the Workspace repeating tasks job (2026-12-10): a copy stopped by an assignee who left, twin holiday days from overlapping reads; a copy made as an assignee once the setter left (#14887)
 - x-rewrite-url-iis-only.md: X-Rewrite-URL chooses the request's address only on IIS when REQUEST_URI is the running script (the ISAPI_Rewrite shape); else a client header could replace it [decision: here]
-- xlsx-early-1900-dates.md: Dates of January and February 1900 in a .xlsx, read by the product import and the file preview as Excel shows them (#17866); the 1,462 days of a 1904 workbook, Excel's day 60, what is left
+- xlsx-early-1900-dates.md: Dates of January and February 1900 in a .xlsx, read by the product import and the file preview as Excel shows them (#17866); the 1,462 days of a 1904 workbook, Excel's day 60
 - xlsx-export-hunt.md: Second bug hunt of the Excel (xlsx) exports (2026-12-18, PR #16228): the shared writer and its callers; six faults fixed, what read clean, what was opened in LibreOffice
 - xlsx-sheet-names.md: The sheet names the shared xlsx writer gives (pg_xlsx_sheet_title()): what Excel refuses and how each is changed, PR #13277
 - xlsx-workbook-part.md: Where .xlsx readers and editors find the workbook part: through _rels/.rels (pg_sheet_xlsx_workbook(), PR #10905), else xl/workbook.xml; which editor refuses one kept elsewhere
