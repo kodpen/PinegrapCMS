@@ -66,6 +66,29 @@ function submit_order($type) {
 
     if (($type == 'order preview') || pg_payment_is_return_mode($_GET['mode'] ?? '')) {
 
+        // Sends the customer back to a step of the checkout with an error on
+        // its form. A page kept in the session that was deleted or lies in the
+        // Recycle Bin is replaced by the site's live page of that step, else by
+        // an express order page (which takes every recipient itself), else by
+        // the cart.
+        $go_to_step = function ($next_step, $form_name, $field, $message, $query = '') {
+            $kept = $_SESSION['ecommerce'];
+            $step_page_id = pg_checkout_next_page_id($next_step, $kept['shopping_cart_page_id'] ?? 0, $kept[$form_name . '_page_id'] ?? 0);
+            $url = PATH . encode_url_path(pg_live_page_name($step_page_id)) . $query;
+
+            if ($step_page_id <= 0) {
+                $form_name = 'shopping_cart';
+                $url = pg_sw_cart_url() ?: PATH;
+            } elseif (pg_checkout_page_is_express($step_page_id)) {
+                $form_name = 'express_order';
+                $url = PATH . encode_url_path(pg_live_page_name($step_page_id));
+            }
+
+            $step_form = new liveform($form_name);
+            $step_form->mark_error($field, $message);
+            go($url);
+        };
+
         // Check for an incomplete recipient: its shipping cost was not worked
         // out for the address it holds now.
         $incomplete_recipient_id = db("
@@ -83,11 +106,7 @@ function submit_order($type) {
             // If the customer came from order preview, then send customer to shipping address page.
             if ($type == 'order preview') {
 
-                $liveform_shipping_address_and_arrival = new liveform('shipping_address_and_arrival');
-                $liveform_shipping_address_and_arrival->mark_error('incomplete_ship_tos_error',
-                    $message);
-
-                go(PATH . encode_url_path(get_page_name($_SESSION['ecommerce']['shipping_address_and_arrival_page_id'])) .
+                $go_to_step('shopping_cart_shipping', 'shipping_address_and_arrival', 'incomplete_ship_tos_error', $message,
                     '?ship_to_id=' . $incomplete_recipient_id);
 
             // Otherwise the customer came from PayPal, by way of express order, so send customer
@@ -115,11 +134,7 @@ function submit_order($type) {
             // If the customer came from order preview, then send customer to billing info page.
             if ($type == 'order preview') {
 
-                $liveform_billing_information = new liveform('billing_information');
-                $liveform_billing_information->mark_error('incomplete_billing_error',
-                    $message);
-
-                go(PATH . encode_url_path(get_page_name($_SESSION['ecommerce']['billing_information_page_id'])));
+                $go_to_step('shopping_cart', 'billing_information', 'incomplete_billing_error', $message);
 
             // Otherwise the customer came from PayPal, by way of express order, so send customer
             // to express order page.
