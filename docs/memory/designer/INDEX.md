@@ -723,6 +723,7 @@
 - designer-blocks-music.md: The Music block family (music- prefix, own palette group): release hero, tour dates, press kit; general blocks placed instead; rules, test
 - designer-blocks-new-family.md: How a new block family is added to the Blocks palette: search first, copy the sample family file, labels and colours, the Node test, its memory file and families line
 - designer-blocks-news-maintenance-creative.md: Maintenance, news and creative blocks (2026.11.0): palette groups, the family branch and helpers, maintenance blocks without site links, attribute-dropping nodes, block details, the palette test.
+- designer-blocks-outline-buttons.md: Why a ready-made designer block writes no btn-outline-primary or btn-outline-secondary button (dark mode without a colour palette), the class each button takes, toggle labels, figures on grey
 - designer-blocks-overview.md: Start file for the designer-blocks-* files: what a block family is in the Blocks palette, the rule that binds it, where the families list and the adding steps are [decision: here]
 - designer-blocks-pharmacy.md: The Pharmacy block family (pharmacy- prefix): duty panel, reference readings, travel vaccines, medicine schedule; general blocks reused instead; no motion; rule and test
 - designer-blocks-photo.md: The Photo block family (photo- prefix, its own palette group): filmstrip hero, proof contact sheet, behind the shot; the general blocks a photography site places instead; rules and test
@@ -735,7 +736,7 @@
 - designer-blocks-restaurant.md: The Restaurant block family (restaurant- prefix): evening hero with a slip and a plate, tasting menu card with wines, chef's counter drawing; blocks placed instead; tests
 - designer-blocks-salon.md: The Salon block family (salon- prefix): in today hero, treatment timeline, aftercare and rebooking; general blocks placed instead; rules, test
 - designer-blocks-school.md: The School block family (school- prefix, own palette group): hero with an age finder, age ladder, school year in terms; general blocks placed instead; rules, test
-- designer-blocks-second-button.md: The second button of a ready-made designer block is filled (btn-secondary), never btn-outline-secondary: 3.29:1 in dark mode without a colour palette; day strips, chips, what stays outlined
+- designer-blocks-second-button.md: The second button of a ready-made designer block is filled (btn-secondary), never btn-outline-secondary: 3.29:1 in dark mode without a colour palette; day strips, chips
 - designer-blocks-skiresort.md: The Ski Resort block family (skiresort- prefix, its own palette group): the five blocks, what each draws, its pg-ski-* rules, why the pass cards are not a pricing or compare block, its test
 - designer-blocks-small-primary-text.md: Small text and text links in a ready block never take the bare primary colour (3.43:1 in dark mode without a palette): the class each one takes, what may stay primary, why saved designs keep theirs
 - designer-blocks-social.md: Social Community block family (social-, own group): community hero with a photo mosaic, feed post with trending tags, member profile with a photo grid; blocks placed instead; test [decision: decisions-made-product-24.md]
