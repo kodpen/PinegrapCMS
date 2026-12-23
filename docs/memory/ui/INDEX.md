@@ -93,6 +93,7 @@
 - brand-logo.md: The Pinegrap logo (the squirrel's space window, the single-line wordmark): its files, which shape goes where, the panel's moving loop, the still frames, private label [decision: decisions-made-product-28.md]
 - browser-prepared-submit.md: A form that prepares data in the browser before posting it (Artifact Canvas, Edit File's SVG to raster conversion) sends once, through requestSubmit(), and only when the data is ready.
 - button-busy-state.md: Buttons never change their label or lock for a fixed time while a request runs; the window-level guard against double submits and double clicks (3 s); how an Ajax button disables itself.
+- calendar-back-address.md: Where the event page's "Back to Calendar" leads: the last calendar page opened with GET, never an endpoint such as reserve_calendar_event.php (#18309)
 - calendar-event-duplicate.md: A duplicated calendar event starts unpublished, named "… (copy)", with its calendars, cancelled repeats and locations copied; the location check asks on its first save [decision: decisions-made-product-20.md]
 - calendar-event-edit-screen.md: Edit calendar event screen (edit_calendar_event.php): which recurring instance it edits (recurrence_number) and how a missing or array value is read [decision: decisions-made-product-168.md]
 - calendar-event-exception-endpoint.md: update_calendar_event_exception.php (Remove / Unremove a repeating event's instance): parameter check, instance range, no second row; the panel month box that holds the hidden "Removed:" label
@@ -989,6 +990,7 @@
 - panel-screenshots.md: tools/screenshots/shoot.js shoots panel screens (light/dark, wide/phone) on a setup_sandbox.sh instance with sample records: running it, adding a screen, the private page [decision: here]
 - panel-script-number-format.md: Panel scripts and size labels write figures with pg_number_separators(), never toLocaleString() or a bare toFixed()
 - panel-shell-foot.md: Panel foot at the window's bottom, none on the Workspace channel view; top bar description ends 16px before the search field; no Ctrl+K there on Workspace screens [decision: decisions-made-workspace-48.md]
+- panel-slow-connection-hunt.md: Bug hunt of the panel and the Workspace on a slow or broken line (2026-12-22): answers held back, requests dropped, answers lost after the work was done; what was fixed, what read clean, what is left
 - panel-small-select-arrow.md: A small select (select.form-control.form-control-sm) keeps its longest option clear of the arrow: 1.75rem end padding, the arrow 0.5rem in
 - panel-spacing-tokens.md: B10 spacing (#5356): cards on Bootstrap 6's card padding with the header in line, menu rows inset with rounded corners, on Bootstrap 6's --bs-spacer-N scale
 - panel-stale-token-callers.md: Which api.php requests of the panel's scripts renew a stale form token by themselves (pgTokenFetch, pg_token_ajax, window.pgPanelToken) and which do not; how a new request joins (#17615, #17641)
