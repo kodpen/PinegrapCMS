@@ -2899,6 +2899,7 @@
     "The bar across the top": "Üstteki çubuk",
     "The bar and the kitchen stay open all evening": "Bar ve mutfak akşam boyunca açık",
     "The bar at the top of the site: brand, menu links, and a menu button on small screens.": "Sitenin üstündeki çubuk: marka, menü bağlantıları ve küçük ekranlarda menü düğmesi.",
+    "The barcode (GTIN) was left empty, because a barcode names one product only.": "Barkod (GTIN) boş bırakıldı, çünkü bir barkod yalnızca bir ürünü tanımlar.",
     "The barcode does not match the site's barcode format ({var:1}).": "Barkod sitenin barkod biçimine ({var:1}) uymuyor.",
     "The barcode {var:1} belongs to several products in Amazon's catalogue on {var:2} ({var:3}), so the offer is not guessed.": "{var:1} barkodu {var:2} üzerindeki Amazon kataloğunda birden fazla ürüne ait ({var:3}), bu yüzden teklif tahminle verilmedi.",
     "The barcode {var:1} is the product code of another variant.": "{var:1} barkodu, başka bir varyantın ürün kodu.",
