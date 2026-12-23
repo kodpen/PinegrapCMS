@@ -305,7 +305,9 @@ if (!$_POST) {
             . (($order_stock_put_back_text !== null) ? pg_order_view_kv(lang('Stock put back'), h(lang($order_stock_put_back_text))) : '');
     }
     $order_refund_reference = isset($row['refund_reference']) ? (string) $row['refund_reference'] : '';
-    $order_customer_id = (int) $row['user_id'];
+    // Who may get a refund as store credit: the buyer's account. A counter
+    // sale's user_id is the operator who rang it up, and a walk-in has none.
+    $order_customer_id = pg_order_rights_user_id(array('id' => (int) $id) + $row);
     $commission = $row['commission'] / 100;
     $transaction_id = $row['transaction_id'];
     $authorization_code = $row['authorization_code'];

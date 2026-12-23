@@ -278,6 +278,17 @@ function test_local_order_rights_user()
 	pg_assert_same(0, substr_count($points, "pg_credit_points_take_back(\$order['user_id']"), 'never the order\'s user_id');
 }
 
+// The order screen offers a refund as store credit by the buyer's account,
+// never by the operator's who rang the sale up.
+function test_local_order_screen_offers_credit_to_the_buyer()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+
+	pg_assert_contains("\$order_customer_id = pg_order_rights_user_id(array('id' => (int) \$id) + \$row);", $screen, 'the account the order belongs to');
+	pg_assert_same(2, substr_count($screen, 'pg_credit_refund_possible($order_customer_id)'), 'the refund card and the cancel window ask with it');
+	pg_assert_same(0, preg_match('/pg_credit_refund_possible\(\$row/', $screen), 'never the order\'s user_id');
+}
+
 // The tax rate (or a price) changes while the cart is open at the till: the
 // total the operator read out is not the one the sale would be written at.
 function test_local_order_check_refuses_a_total_that_moved()
