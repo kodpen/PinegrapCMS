@@ -94,3 +94,24 @@ function test_order_nothing_to_pay_ship_by_counts_from_the_order_date()
 	pg_assert_same(0, pg_pick_payable_from(0, 1764000000, false, 1000), 'waits for its payment');
 	pg_assert_same(1765000000, pg_pick_payable_from(1765000000, 1764000000, false, 1000), 'paid');
 }
+
+// The automatic label counts its days from the payment; an order nobody pays
+// counts them from the day it was placed.
+function test_order_nothing_to_pay_gets_its_automatic_label()
+{
+	$db = _order_nothing_to_pay_db();
+
+	if ($db === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$rows = $db->query('SELECT orders.id, ' . pg_shipment_label_auto_payable_sql() . ' AS payable FROM orders ORDER BY orders.id')->fetchAll(PDO::FETCH_KEY_PAIR);
+	pg_assert_same(array(1 => 1764000000, 2 => 1764000000, 3 => 1764000000, 4 => 0, 5 => 1765000000, 6 => 0), array_map('intval', $rows));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipment_label_auto.php');
+	$query = substr($source, strpos($source, 'function pg_shipment_label_auto_candidates('));
+	$query = substr($query, 0, strpos($query, "\n}\n"));
+	pg_assert_false(strpos($query, 'orders.paid_at') !== false, 'the query reads that moment alone');
+	pg_assert_contains('pg_order_gift_card_short_none_sql(', $query, 'a part the gift cards left unpaid still waits');
+}
