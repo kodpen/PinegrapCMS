@@ -175,9 +175,9 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     ]),
                     kit.h('h3', _sdT('Areas'), 'h5 fw-bold mb-2'),
                     kit.tag('ul', 'list-unstyled d-flex flex-wrap gap-2 mb-4', _sdT('Area List'), [
-                        kit.tag('li', '', _sdT('Area {var}', 1), [kit.link(_sdT('Summit'),  '#', 'btn btn-sm btn-outline-secondary', _sdT('Area Link'))]),
-                        kit.tag('li', '', _sdT('Area {var}', 2), [kit.link(_sdT('Forest'),  '#', 'btn btn-sm btn-outline-secondary', _sdT('Area Link'))]),
-                        kit.tag('li', '', _sdT('Area {var}', 3), [kit.link(_sdT('Village'), '#', 'btn btn-sm btn-outline-secondary', _sdT('Area Link'))])
+                        kit.tag('li', '', _sdT('Area {var}', 1), [kit.link(_sdT('Summit'),  '#', 'btn btn-sm btn-secondary', _sdT('Area Link'))]),
+                        kit.tag('li', '', _sdT('Area {var}', 2), [kit.link(_sdT('Forest'),  '#', 'btn btn-sm btn-secondary', _sdT('Area Link'))]),
+                        kit.tag('li', '', _sdT('Area {var}', 3), [kit.link(_sdT('Village'), '#', 'btn btn-sm btn-secondary', _sdT('Area Link'))])
                     ]),
                     kit.link(_sdT('All slopes'), '#', 'btn btn-primary', _sdT('Slopes Link'))
                 ], '4')

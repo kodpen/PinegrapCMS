@@ -118,7 +118,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]),
             kit.div('d-flex flex-wrap gap-2', _sdT('Buttons'), [
                 kit.link(_sdT('Ask for This Room'), '#', 'btn btn-primary px-4', _sdT('Request Link')),
-                kit.link(_sdT('All Rooms'), '#', 'btn btn-outline-secondary px-4', _sdT('Rooms Link'))
+                kit.link(_sdT('All Rooms'), '#', 'btn btn-secondary px-4', _sdT('Rooms Link'))
             ])
         ], '5');
         return kit.section('py-5', _sdT('Hotel (Room Showcase)'), [

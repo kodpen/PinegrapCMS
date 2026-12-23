@@ -309,8 +309,10 @@ $enquiry_row = function ($staff = false) use ($el, $span, $icon, $bind, $couple_
     if ($staff) {
         $items[] = $item('bi-telephone', lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone'))));
         $title = $el('span', 'fw-semibold', lang('Couple'), array_merge($couple_name(), array(
-            $span(' · ', 'text-body-secondary', lang('Text')),
-            $span($sample_package, 'text-body-secondary fw-normal', lang('Package'), $bind('package')),
+            $el('span', 'pg-hide-if-empty', lang('Package'), array(
+                $span(' · ', 'text-body-secondary', lang('Text')),
+                $span($sample_package, 'pg-field-value text-body-secondary fw-normal', lang('Value'), $bind('package')),
+            )),
         )));
     } else {
         $items[] = $item('bi-chat-left-text', lang('Messages'), array($span('0', '', lang('Reply Count'), $bind('number_of_comments'))));
