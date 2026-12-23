@@ -42890,7 +42890,10 @@ const StyleDesigner = (function () {
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
-        }).then(function (r) { return r.json(); }).then(function (data) {
+        }).then(function (r) { return r.json(); }).catch(function () {
+            // The browser's own words for a failed line are not for people.
+            throw new Error(_sdT('Network error.'));
+        }).then(function (data) {
             if (!data || data.status !== 'success') throw new Error((data && data.message) ? data.message : _sdT('The request failed.'));
             return data;
         });
@@ -97032,6 +97035,7 @@ const StyleDesigner = (function () {
         var _asSid = _sdAutosaveSid();
         var _asPageKeys = _pages.filter(function (p) { return !_pgSaveHold[p.key]; }).map(function (p) { return p.key; });
         if (prepareFormData() === false) { _abandon(); return; }
+        var _asSent = _pgSentMark();
 
         // The button is off for the duration of the request to prevent
         // double-submits on slow connections. Restore on completion.
@@ -97086,8 +97090,11 @@ const StyleDesigner = (function () {
                     _lmLabel.textContent = _sdT('Saved {var:1} by {var:2}', [_lmStr, res.data.saved_by]);
                 }
                 // New tabs learn their page ids, every baseline resets, the
-                // dirty dots clear.
+                // dirty dots clear. What was changed while the save was on
+                // its way was not in it and stays unsaved.
+                var _changedOn = _pgChangedSince(_asSent);
                 _pgTabsAfterSave(res.data);
+                _pgKeepUnsaved(_changedOn);
                 _pgSaveHold = {};
                 var _legalMap = {};
                 (Array.isArray(res.data.pages) ? res.data.pages : []).forEach(function (m) { if (m.key && m.page_id > 0) _legalMap[m.key] = m.page_id; });
@@ -97156,6 +97163,30 @@ const StyleDesigner = (function () {
     // stacks and id counter on the outgoing page object and pulls the
     // incoming page's set in, so nothing else in the file has to know that
     // more than one page exists.
+
+    // What a save sends, as the dirty checks read it: each page, and the
+    // design's own settings.
+    function _pgSentMark() {
+        _pgReadFieldsIntoPage(_pgActivePage());
+        return { style: _pgStyleJSON(), pages: _pages.map(function (p) { return { page: p, sent: _pgBaselineOf(p) }; }) };
+    }
+
+    // The pages, and whether the design's settings, that differ now from what
+    // was sent. Asked before the reply writes its ids into them.
+    function _pgChangedSince(mark) {
+        _pgReadFieldsIntoPage(_pgActivePage());
+        return {
+            style: _pgStyleJSON() !== mark.style ? mark.style : null,
+            pages: mark.pages.filter(function (m) { return _pages.indexOf(m.page) !== -1 && _pgBaselineOf(m.page) !== m.sent; })
+        };
+    }
+
+    // Those stay unsaved after the save: their baseline is what was sent.
+    function _pgKeepUnsaved(changed) {
+        if (changed.style !== null) _styleBaseline = changed.style;
+        changed.pages.forEach(function (m) { m.page.baseline = m.sent; });
+        if (changed.style !== null || changed.pages.length) _pgTabsRender();
+    }
 
     // Keys of the pages the save in flight leaves out (_saveAjaxImpl()).
     var _pgSaveHold = {};
