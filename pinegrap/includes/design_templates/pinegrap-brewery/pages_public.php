@@ -266,7 +266,7 @@ foreach ($beers as $b) {
         $bw_tap_title[] = $span($availabilities[$b['availability']]['title'], 'badge text-wrap text-start ' . $availabilities[$b['availability']]['badge'], lang('Beer Availability'));
     }
     $bw_taps[] = $el('li', 'col', str_replace('{var}', $bw_tap_n, lang('Tap {var}')), array(
-        $el('div', 'd-flex align-items-center gap-2 gap-sm-3 py-3 border-bottom', lang('Tap Row'), array(
+        $el('div', 'd-flex align-items-center gap-2 gap-sm-3 py-3 border-bottom tpl-large-wrap', lang('Tap Row'), array(
             $span(sprintf('%02d', $bw_tap_n), 'pg-brewery-tap text-primary fw-bold', lang('Tap')),
             $bw_glass($bw_tones[$b['style']], 'pg-brewery-mini'),
             $el('div', 'flex-grow-1', lang('Beer'), array(

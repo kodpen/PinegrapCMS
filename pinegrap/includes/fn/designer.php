@@ -2768,6 +2768,7 @@ function pg_design_template_user_styles($names, $extra_css = '')
     $content = pg_designer_block_css($names);
     $extra_css = trim((string)$extra_css);
     if ($extra_css !== '') $content .= $extra_css . "\n";
+    $content .= pg_design_template_large_text_css() . "\n";
     return json_encode(array(array(
         'id'      => 'tpl-user-styles',
         'name'    => lang('User Styles'),
@@ -2802,6 +2803,44 @@ function pg_design_template_large_text_nav_css($expand)
         $bands[] = '(min-width:' . $px . 'px) and (max-width:' . number_format($px / 16 - 0.01, 2, '.', '') . 'rem)';
     }
     return '@media ' . implode(',', $bands) . '{.navbar-expand-' . $expand . ' .navbar-nav{flex-wrap:wrap}}';
+}
+
+/**
+ * The rules every design template carries for a visitor whose text is larger
+ * than the usual 16 px: the columns open at px breakpoints while gutters,
+ * pictures and words grow in rem, so a row could run off the window. None of
+ * them changes anything at 16 px.
+ *
+ * - From 992 to 1199 px the container leaves 34 px beside a row at 24 px
+ *   text and half a 3rem gutter is 36 px: the gutter stops at 48 px.
+ * - In the bands below (each ends just under the rem width its px start has
+ *   at 16 px, as in pg_design_template_large_text_nav_css(); close enough
+ *   together to cover every window from 18 px text on): a word longer than
+ *   its column breaks, also in a line that is a flex paragraph (an icon and
+ *   its text); a badge and .text-nowrap may take a second line, but not a
+ *   menu's links, whose row wraps. !important only over Bootstrap's own.
+ * - Two classes for a template's own rows, without effect at 16 px:
+ *   .tpl-large-wrap, a flex row whose items may go under each other, and
+ *   .tpl-large-fit, an item of such a row that may get narrower than its
+ *   content (a picture, a word that may break).
+ *
+ * @return string  CSS, appended by pg_design_template_user_styles()
+ */
+function pg_design_template_large_text_css()
+{
+    $bands = array();
+    foreach (array(320, 360, 400, 450, 500, 560, 630, 700, 768, 860, 960, 1080, 1200, 1350, 1500, 1680, 1880, 2100, 2350) as $px) {
+        $bands[] = '(min-width:' . $px . 'px) and (max-width:' . number_format($px / 16 - 0.01, 2, '.', '') . 'rem)';
+    }
+    return '@media (min-width:992px) and (max-width:1199.98px){.g-lg-5,.gx-lg-5{--bs-gutter-x:min(3rem,48px)}}' . "\n"
+        . '@media ' . implode(',', $bands) . '{'
+        . 'body{overflow-wrap:break-word}'
+        . '.badge{white-space:normal}'
+        . '.text-nowrap:not(.nav-link){white-space:normal!important}'
+        . 'p.d-flex span,p.d-flex a{min-width:0}'
+        . '.tpl-large-wrap{flex-wrap:wrap}'
+        . '.tpl-large-fit{min-width:0;flex-shrink:1!important}'
+        . '}';
 }
 
 /**

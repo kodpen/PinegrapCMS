@@ -4966,7 +4966,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Café'),
-    'version'     => '1.5.1',
+    'version'     => '1.5.2',
     // Switched on at the first Publish where they are off: the forms the
     // booking, catering and contact pages are, the contact page's map and
     // the calendars the calendar page shows.

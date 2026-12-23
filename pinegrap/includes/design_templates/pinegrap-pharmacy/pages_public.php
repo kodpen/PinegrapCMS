@@ -511,7 +511,7 @@ foreach ($services as $key => $s) {
                             $para($s['text'], 'lead mb-4'),
                             $heading('h2', lang('What it covers'), 'prx-display h4 mb-3'),
                             $check_list($s['points'], 'list-unstyled mb-4'),
-                            $para($service_price($key), 'prx-price h5 fw-bold mb-4'),
+                            $para($service_price($key), 'prx-price text-nowrap h5 fw-bold mb-4'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), $buttons),
                         ), '', '6'),
                         $col(array($framed($photo('service-' . $key, 1200, 900), $s['title'])), '', '6'),

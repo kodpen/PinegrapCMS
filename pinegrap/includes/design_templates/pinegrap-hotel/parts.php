@@ -1214,7 +1214,7 @@ $room_showcase = function ($key, $id, $tag = 'h2', $class = 'py-5', $buttons = n
         ));
     };
     $fact = function ($icon_name, $label, $value) use ($el, $icon, $span) {
-        return $el('div', '', $label, array(
+        return $el('div', 'tpl-large-wrap', $label, array(
             $el('dt', 'd-flex align-items-center gap-2', lang('Label'), array(
                 $icon($icon_name, 'text-primary'),
                 $span($label, '', lang('Label')),

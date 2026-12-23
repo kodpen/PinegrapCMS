@@ -1330,7 +1330,7 @@ $masthead = function () use ($el, $link, $icon, $span, $attr, $lang_switcher, $w
         $link(lang('Skip to main content'), '#main', 'visually-hidden-focusable position-absolute p-2 bg-body text-body'),
         // The quiet row on top.
         $el('div', 'border-bottom', lang('Top Bar'), array(
-            $el('div', 'container d-flex align-items-center gap-3 py-2 pm-meta', lang('Top Bar Container'), array(
+            $el('div', 'container d-flex align-items-center gap-3 py-2 pm-meta tpl-large-wrap', lang('Top Bar Container'), array(
                 $el('nav', 'd-none d-md-flex gap-3', lang('Quick Links'), array(
                     $quick(lang('Every issue'), '{{page:issues}}'),
                     $quick(lang('Contributors'), '{{page:author}}'),
@@ -4842,7 +4842,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Long-Read Magazine'),
-    'version'     => '1.5.0',
+    'version'     => '1.5.1',
     'framework'   => 'bootstrap5',
     'order'       => 80,
     'icon'        => 'bi-journal-richtext',

@@ -192,7 +192,7 @@ $departure_board = function () use ($el, $heading, $para, $link, $span, $icon, $
 // route's page. $header is the section's heading.
 $crossing_strip = function ($header, $id, $topics, $class = 'py-5') use ($el, $heading, $span, $link, $icon, $container, $rise, $routes, $ports, $sailings_a_day, $from_fare, $searchable) {
     $end = function ($port, $right) use ($el, $span, $ports) {
-        return $el('div', 'flex-shrink-0' . ($right ? ' text-end' : ''), lang('Port End'), array(
+        return $el('div', 'flex-shrink-0 tpl-large-fit' . ($right ? ' text-end' : ''), lang('Port End'), array(
             $span($ports[$port]['title'], 'd-block fw-bold', lang('Port')),
             $span($ports[$port]['points'][0], 'd-none d-sm-block small text-body-secondary', lang('Note')),
         ));

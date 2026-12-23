@@ -928,7 +928,7 @@ $campaign_offer = function ($surface, $kicker, $kicker_class, $title, $more, $ca
                 $icon('bi-arrow-right', ''),
             )),
         )),
-        $image('{{product_group_image:' . $category . '}}', $alt, 'pg-store-offer-pic'),
+        $image('{{product_group_image:' . $category . '}}', $alt, 'pg-store-offer-pic tpl-large-fit'),
     ), array('href' => $category_url($category)));
 };
 
@@ -941,7 +941,7 @@ $look_pin = function ($n) use ($span, $attr) {
     return $span((string)$n, 'pg-store-pin pg-store-pin-' . $n . ' text-bg-primary', lang('Pin'), array('_attrs' => array($attr('aria-hidden', 'true'))));
 };
 $look_piece = function ($n, $icon_name, $title, $kind, $price) use ($el, $span, $icon, $heading, $para, $attr) {
-    return $el('li', 'd-flex align-items-center gap-3', $title, array(
+    return $el('li', 'd-flex align-items-center gap-3 tpl-large-wrap', $title, array(
         $span((string)$n, 'pg-store-num text-bg-primary', lang('Number')),
         $el('span', 'pg-store-thumb d-flex align-items-center justify-content-center fs-4 text-body-secondary', lang('Thumbnail'), array(
             $icon($icon_name, ''),
@@ -3246,7 +3246,7 @@ $store_css = implode("\n", array(
 
 return array(
     'name'        => lang('Online Store'),
-    'version'     => '1.5.1',
+    'version'     => '1.5.2',
     // Switched on at the first Publish where they are off: the shop, and
     // the forms the newsletter, the contact page and the blog's staff form
     // are.
