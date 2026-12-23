@@ -139,3 +139,20 @@ function test_order_page_names_the_recurring_totals_in_the_sites_language()
 		pg_assert_contains("h(lang(\$payment_period_name)) . ' ' . h(lang('$word')) . ':", $source, $word . ' as on the receipt');
 	}
 }
+
+function test_receipt_email_recurring_charges_fit_a_phone()
+{
+	pg_assert_same('', pg_order_receipt_frequency_line('Monthly', false), 'the page has a column of its own');
+	pg_assert_same('', pg_order_receipt_frequency_line('', true), 'nothing for a line without one');
+	pg_assert_same('<div>' . h(lang('Frequency')) . ': ' . h(lang('Monthly')) . '</div>', pg_order_receipt_frequency_line('Monthly', true), 'under the description in the e-mail');
+
+	$source = order_page_facts_test_source('get_order_receipt.php');
+	pg_assert_contains("\$output_description . pg_order_receipt_frequency_line(\$recurring_payment_period, \$email)", $source, 'the system layout');
+	pg_assert_contains("\$recurring_columns = \$email ? 5 : 6;", $source, 'one column fewer in the e-mail');
+	pg_assert_contains("'email' => \$email,", $source, 'the custom layout is told');
+
+	$template = order_page_facts_test_source('includes/templates/order_receipt.php');
+	pg_assert_contains("pg_order_receipt_frequency_line(\$item['payment_period'], !empty(\$email))", $template, 'the custom layout');
+	pg_assert_same(2, substr_count($template, '<?php if (empty($email)): ?>'), 'its heading and its cell');
+	pg_assert_same(3, substr_count($template, "h(lang(\$payment_period['name']))"), 'the totals name the period in the site\'s language');
+}

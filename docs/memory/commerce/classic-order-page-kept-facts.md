@@ -23,6 +23,10 @@ module: order_page_facts
 - "A receipt is shown on this page only right after an order. Its copy is sent by e-mail.", with the link into the shop, or to the site when there is no shop page or the shop is off (`pg_order_receipt_none_html()`). Answer 404 as before.
 - It never says whether an order exists: the page only knows that this session has none (#18454).
 
+## Why has the receipt e-mail no Frequency column?
+- Six columns made "Recurring Charges" 430 px wide on a 390 px phone (#18505). In the e-mail the frequency stands under the description (`pg_order_receipt_frequency_line()`), in the system layout and in `includes/templates/order_receipt.php`, which is told by `$email`. The page keeps six: its stylesheet stacks them.
+- A custom layout copied from the template before keeps its own six columns.
+
 Test: `tests/order_page_facts_test.php`.
 
 Related: docs/memory/commerce/order-page-stored-figures.md, docs/memory/commerce/order-currency-screens.md, docs/memory/commerce/mail-link-thing-gone.md

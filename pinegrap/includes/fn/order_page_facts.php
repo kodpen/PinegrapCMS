@@ -205,3 +205,21 @@ function pg_order_receipt_none_html($shop_url = null)
             ' . pg_mail_link_way_on_html($shop_url, ((string) $shop_url !== '') ? lang('Continue Shopping') : '') . '
         </div>';
 }
+
+/**
+ * How often a recurring line is charged, for the receipt e-mail, whose
+ * recurring charges have no column for it. The words are those of the page's
+ * column.
+ *
+ * @param string $frequency the payment period as stored, "Monthly"
+ * @param bool   $email     the receipt is drawn for an e-mail
+ * @return string HTML, '' on the page and for a line without one
+ */
+function pg_order_receipt_frequency_line($frequency, $email)
+{
+    if (!$email || ((string) $frequency === '')) {
+        return '';
+    }
+
+    return '<div>' . h(lang('Frequency')) . ': ' . h(lang((string) $frequency)) . '</div>';
+}

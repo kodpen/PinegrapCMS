@@ -573,7 +573,9 @@ if (!defined('PG_INIT_LOADED')) {
 			<tr>
 				<th><?=h(lang('Item'))?></th>
 				<th><?=h(lang('Description'))?></th>
+				<?php if (empty($email)): ?>
 				<th><?=h(lang('Frequency'))?></th>
+				<?php endif ?>
 				<th class="text-center">
 					<?php if ($recipient['non_donations_in_recurring']): ?>
 					<?=h(lang('Qty'))?>
@@ -659,6 +661,7 @@ if (!defined('PG_INIT_LOADED')) {
 						</div>
 					</div>
 					<?php endif ?>
+					<?=pg_order_receipt_frequency_line($item['payment_period'], !empty($email))?>
 					<?php
 						// If the recurring schedule is editable
 						
@@ -742,10 +745,12 @@ if (!defined('PG_INIT_LOADED')) {
 					<?php endforeach ?>
 					<?php endif ?>
 				</td>
+				<?php if (empty($email)): ?>
 				<td>
 					<span class="visible-xs-inline"><?=h(lang('Frequency'))?>:</span>
-					<?=h($item['payment_period'])?>
+					<?=h(lang($item['payment_period']))?>
 				</td>
+				<?php endif ?>
 				<td class="text-center">
 					<?php
 						// If the item is not a donation then show quantity.
@@ -784,7 +789,7 @@ if (!defined('PG_INIT_LOADED')) {
 				?>
 			<tr>
 				<th scope="row" class="text-right" style="width: 100%">
-					<?=h($payment_period['name'])?> <?=h(lang('Subtotal'))?>:
+					<?=h(lang($payment_period['name']))?> <?=h(lang('Subtotal'))?>:
 				</th>
 				<td class="text-right">
 					<?=$payment_period['subtotal_info']?>
@@ -793,7 +798,7 @@ if (!defined('PG_INIT_LOADED')) {
 			<?php if ($payment_period['tax_info']): ?>
 			<tr>
 				<th scope="row" class="text-right" style="width: 100%">
-					<?=h($payment_period['name'])?> <?=h(lang('Tax'))?>:
+					<?=h(lang($payment_period['name']))?> <?=h(lang('Tax'))?>:
 				</th>
 				<td class="text-right">
 					<?=$payment_period['tax_info']?>
@@ -802,7 +807,7 @@ if (!defined('PG_INIT_LOADED')) {
 			<?php endif ?>
 			<tr>
 				<th scope="row" class="text-right" style="width: 100%">
-					<?=h($payment_period['name'])?> <?=h(lang('Total'))?>:
+					<?=h(lang($payment_period['name']))?> <?=h(lang('Total'))?>:
 				</th>
 				<td class="text-right">
 					<strong><?=$payment_period['total_info']?></strong>
