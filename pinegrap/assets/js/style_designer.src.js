@@ -80543,8 +80543,10 @@ const StyleDesigner = (function () {
                         ])
                     ]),
                     createNode('semantic', { tag: 'div', cssClass: 'tab-content p-3 border border-top-0', customName: _sdT('Tab Contents') }, [
-                        // Pane 1 — Details: product details (rich text field)
-                        createNode('semantic', { tag: 'div', cssClass: 'tab-pane fade show active', id: civTabPfx + '_0', customName: _sdT('Details Pane'),
+                        // Pane 1 — Details: product details (rich text field). Marked to
+                        // hide when empty: the site takes the pane and its tab away
+                        // for a product without details (pg_sw_finish_drop_tabs()).
+                        createNode('semantic', { tag: 'div', cssClass: 'tab-pane fade show active pg-hide-if-empty', id: civTabPfx + '_0', customName: _sdT('Details Pane'),
                             _attrs: [{ name: 'role', value: 'tabpanel' }] }, [
                             createNode('content', { contentType: 'paragraph',
                                 text: _sdT('The product details will appear here.'), cssClass: 'mb-0',
@@ -101310,7 +101312,8 @@ const StyleDesigner = (function () {
                         after(350, function () {
                             curtain.done();
                             sdToast('<strong>' + esc(_sdT('“{var}” is ready.', res.template && res.template.name ? res.template.name : (tpl.name || ''))) + '</strong><br>' +
-                                    esc(_sdT('Its pages are open as tabs. Change what you like, then press Publish — nothing is created on the site until then.')),
+                                    esc(_sdT('Its pages are open as tabs. Change what you like, then press Publish — nothing is created on the site until then.')) +
+                                    (res.notes || []).map(function (note) { return '<br>' + esc(note); }).join(''),
                                     'success', 9000);
                         });
                     });

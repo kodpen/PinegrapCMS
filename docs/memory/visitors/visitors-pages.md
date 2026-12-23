@@ -24,6 +24,7 @@ module: visitor_pages
 ## Where do the figures come from?
 - Google: `pg_gsc_top('page', …, 1000)`. Visits, forms, orders: `pg_visitor_breakdown('landing_page_name', …, 1000)`. Page views: `visitor_content_hourly` summed by `page_name` (read per name and item, so a record address finds its record); a product or form row counts on the page name it recorded.
 - Scores: `page` rows whose name is a key (keys with a slash are not page names), plus the home pages; `pg_seo_row_scored()` decides whether a score is shown.
+- The score links to Edit Page or Edit Submitted Form only for a reader who may open it (`pg_visitors_pages_opens_for()`): a User-role person needs edit access to the folder, for a record the forms right too. Before, the link ended on "Access denied." (#18656).
 
 ## How is it tested?
 - `tests/visitors_pages_test.php`: the key on Google addresses, pretty paths, the root and its aliases, encoded Turkish letters; the join with rows one side knows; the sort; escaping and dropped columns.

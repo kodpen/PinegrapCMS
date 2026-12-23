@@ -113,6 +113,8 @@ function design_template_shop_off_test_load()
 		. 'function mysqli_insert_id($con) { return \PgTestTplShopOff::$last_id; }'
 		. 'function pg_pb_zones() { return array(array("id" => 1)); }'
 		. 'function pg_pb_create_product($product, $relations = array()) { return \PgTestTplShopOff::product($product); }'
+		. 'function pg_catalog_open_parent($id) { return array("id" => $id, "reason" => ""); }'
+		. 'function pg_catalog_bin_live_sql($table) { return ""; }'
 		. 'function prepare_catalog_item_address_name($name) { return $name; }'
 		. pg_test_function_source('_pg_tpl_root_product_group')
 		. pg_test_function_source('_pg_tpl_catalog'));
@@ -177,7 +179,7 @@ function test_design_template_shop_off_nothing_made_when_it_stays_off()
 	PgTestTplShopOff::reset();
 	list($root, $catalog) = design_template_shop_off_test_open(false);
 	pg_assert_same(0, $root, 'no root group');
-	pg_assert_same(array('groups' => array(), 'paths' => array(), 'images' => array(), 'products' => array()), $catalog, 'an empty catalog');
+	pg_assert_same(array('groups' => array(), 'paths' => array(), 'images' => array(), 'products' => array(), 'notes' => array()), $catalog, 'an empty catalog');
 	pg_assert_same(0, PgTestTplShopOff::$statements, 'the database is not touched');
 }
 

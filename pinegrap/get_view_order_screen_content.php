@@ -1227,8 +1227,22 @@ function get_view_order_screen_body($properties)
         $result = db_q($query, array((string) $order_id)) or output_error('Query failed.');
         
         $output_order_receipt_messages = '';
-            
+
+        // What stands in place of the products' own messages while the
+        // purchase is not open, or once the order is cancelled.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+        $access_messages = pg_order_access_receipt_messages($order_id);
+
+        foreach (array_filter($access_messages) as $access_message) {
+            $output_order_receipt_messages .=
+                '<fieldset style="margin-bottom: 15px" class="software_fieldset">' . $access_message . '</fieldset>';
+        }
+
         while ($row = mysqli_fetch_assoc($result)) {
+            if (isset($access_messages[$row['product_id']])) {
+                continue;
+            }
+
             $order_receipt_message = $row['order_receipt_message'];
             
             $output_order_receipt_messages .=
@@ -1788,7 +1802,10 @@ function get_view_order_screen_body($properties)
 
         $recipients = array_merge($recipients, $ship_tos);
 
-        $order_receipt_messages = array();
+        // A product named here keeps its own message off the page (the loop
+        // over the items below adds one only for a product not yet set).
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+        $order_receipt_messages = pg_order_access_receipt_messages($order_id);
         $taxable_items = false;
         $shippable_items = false;
         $nonrecurring_items = false;

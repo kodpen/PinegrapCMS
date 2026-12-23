@@ -179,7 +179,7 @@ $home_classes = $el('section', 'py-5', lang('Group Classes'), array(
                 $heading('h2', lang('Find your class'), 'pgy-display h2 mb-3'),
                 $para(lang('Every class shows how long it lasts, who it suits and how hard it is, so you know what to expect before you come.'), 'text-body-secondary mb-0'),
             ), '', '7'),
-            $col(array($focus_pills(function ($fkey) { return '{{page:classes}}#gy-classes-' . $fkey; }, 'justify-content-lg-end')), '', '5'),
+            $col(array($focus_pills(function ($fkey) { return '{{page:classes}}#gy-classes-' . $fkey; }, 'justify-content-lg-end pgy-focus')), '', '5'),
         ), '4', '', 'align-items-end mb-4'), $fade_in),
         $class_list(array('barbell', 'hiit', 'yoga')),
         $el('div', 'text-center mt-4', lang('Buttons'), array(

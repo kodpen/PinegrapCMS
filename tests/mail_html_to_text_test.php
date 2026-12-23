@@ -111,3 +111,14 @@ function test_mail_html_to_text_keeps_escaped_angle_brackets()
 	pg_assert_same('&copy; &lt; &nosuch; a&b;', convert_html_to_text('&amp;copy; &#38;lt; &amp;nosuch; a&amp;b;'), 'an entity typed as text is text');
 	pg_assert_same('go (https://e.com/?a=1&b=2)', convert_html_to_text('<a href="https://e.com/?a=1&amp;b=2">go</a>'), 'a link\'s address');
 }
+
+// A button's address stays whatever stands before its href: a receipt's
+// download button reads class="btn" first.
+function test_mail_html_to_text_link_address_after_other_attributes()
+{
+	pg_assert_contains('Download (https://x.test/A.pdf?s=1)', convert_html_to_text('<a class="btn" href="https://x.test/A.pdf?s=1" target="_blank">Download</a>'));
+	pg_assert_contains("Get it (https://x.test/a)", convert_html_to_text("<a target='_blank' href='https://x.test/a'>Get it</a>"));
+	pg_assert_contains('Go (https://x.test/b)', convert_html_to_text('<a data-href="https://x.test/no" href="https://x.test/b">Go</a>'));
+	pg_assert_same('Top', trim(convert_html_to_text('<a name="top">Top</a>')));
+	pg_assert_same(false, strpos(convert_html_to_text('<abbr title="a">AB</abbr> <a class="btn" href="https://x.test/c">C</a>'), 'AB ('));
+}

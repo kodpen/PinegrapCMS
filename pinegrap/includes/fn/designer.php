@@ -9603,7 +9603,9 @@ function _pg_tpl_catalog_file($tpl_id, $source, $folder_id, $user_id)
  * Opening the same template again makes nothing twice: a group is known by
  * its name ('title', in the language the template is opened in) under its
  * parent, and a group already there is used as it is - with whatever
- * products the operator has put in it or taken out since. Only a group that
+ * products the operator has put in it or taken out since; one in the Recycle
+ * Bin is not taken, nor is a parent that is gone or in it
+ * (pg_catalog_open_parent()): 'notes' says so. Only a group that
  * is not there is made, with its products; a product already on the site
  * with the template's SKU is placed in it rather than made again. The pictures go to a folder of their own under the site's root
  * folder ('folder'), found again by its name.
@@ -9631,14 +9633,15 @@ function _pg_tpl_catalog_file($tpl_id, $source, $folder_id, $user_id)
  * be in a bundle make no product.
  *
  * Returns array('groups' => key => id, 'paths' => key => address name,
- * 'images' => key => picture address, 'products' => fee key => id). Empty
+ * 'images' => key => picture address, 'products' => fee key => id,
+ * 'notes' => sentences for the person opening it, plain text). Empty
  * without the shop: $shop is true when it is on, or when Publish of this
  * template switches it on (pg_design_template_requirement_met()), since the
  * listings written now name the groups made here.
  */
 function _pg_tpl_catalog($tpl, $user_id, $root_group_id, $folders, $shop)
 {
-    $out = array('groups' => array(), 'paths' => array(), 'images' => array(), 'products' => array());
+    $out = array('groups' => array(), 'paths' => array(), 'images' => array(), 'products' => array(), 'notes' => array());
     if (!$shop) return $out;
     $def = (isset($tpl['catalog']) && is_array($tpl['catalog'])) ? $tpl['catalog'] : array();
     $fees = (isset($def['fees']) && is_array($def['fees'])) ? $def['fees'] : array();
@@ -9735,14 +9738,23 @@ function _pg_tpl_catalog($tpl, $user_id, $root_group_id, $folders, $shop)
         $parent_key = isset($g['parent']) ? (string)$g['parent'] : 'root';
         $parent = ($parent_key === 'root') ? (int)$root_group_id : (isset($out['groups'][$parent_key]) ? (int)$out['groups'][$parent_key] : -1);
         if ($parent < 0) continue;
+        $open = pg_catalog_open_parent($parent);
+        $parent = $open['id'];
 
-        $row = db_item("SELECT id, address_name, image_name FROM product_groups
-                        WHERE name = '" . e($name) . "' AND parent_id = '" . (int)$parent . "' ORDER BY id LIMIT 1");
+        $same = "SELECT id, address_name, image_name FROM product_groups
+                 WHERE name = '" . e($name) . "' AND parent_id = '" . (int)$parent . "'";
+        $row = db_item($same . pg_catalog_bin_live_sql('product_groups') . " ORDER BY id LIMIT 1");
         if (is_array($row) && (int)$row['id'] > 0) {
             $out['groups'][$key] = (int)$row['id'];
             $out['paths'][$key]  = (string)$row['address_name'];
             if ((string)$row['image_name'] !== '') $out['images'][$key] = $base_path . encode_url_path((string)$row['image_name']);
             continue;
+        }
+
+        if ($open['reason'] !== '') {
+            $out['notes'][] = pg_catalog_restore_note($name, $open, $open['live'], $open['binned']);
+        } elseif (is_array(db_item($same . " LIMIT 1"))) {
+            $out['notes'][] = lang(array('string' => 'A new product group {var:1} was made: the one there was is in the Recycle Bin.', 'vars' => array($name)));
         }
 
         $image = isset($g['image']) ? _pg_tpl_catalog_file($tpl['id'], $g['image'], $folder_id, $user_id) : '';
@@ -10742,6 +10754,9 @@ function pg_design_template_prepare_from($tpl, $user)
         'shared'     => $shared_out,
         'folders'    => $folders,
         'assets'     => $assets,
+        // What the person opening it is told: a product group made anew or
+        // put under the top because the one there was is in the bin.
+        'notes'      => $catalog['notes'],
     );
 }
 

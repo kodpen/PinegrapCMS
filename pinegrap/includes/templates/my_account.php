@@ -167,6 +167,17 @@ if (!defined('PG_INIT_LOADED')) {
 		</dl>
 	</div>
 	<?php endif ?>
+	<?php if (!empty($bought_access)): ?>
+	<div class="col-sm-6">
+		<h2><?=h(lang('Purchased Access'))?></h2>
+		<dl>
+			<?php foreach ($bought_access as $access): ?>
+			<dt><?=h($access['name'])?></dt>
+			<dd><?=h(pg_order_access_bought_until($access))?></dd>
+			<?php endforeach ?>
+		</dl>
+	</div>
+	<?php endif ?>
 </div>
 <?php if ($affiliate): ?>
 <h2><?=h(lang('Affiliate'))?></h2>

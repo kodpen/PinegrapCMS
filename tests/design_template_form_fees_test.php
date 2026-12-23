@@ -152,5 +152,5 @@ function test_tpl_prepare_passes_fee_products()
 {
 	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 	pg_assert_true(strpos($src, "'products'  => \$catalog['products'],") !== false, 'the fill gets the products');
-	pg_assert_true(strpos($src, "'products' => array());") !== false, 'the catalog answers products even when empty');
+	pg_assert_true(strpos($src, "'products' => array(), 'notes' => array());") !== false, 'the catalog answers products even when empty');
 }

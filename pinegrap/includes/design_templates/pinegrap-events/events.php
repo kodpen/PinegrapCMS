@@ -468,6 +468,15 @@ $detail = function ($label, $class, $name, $value, $children = false) use ($el) 
     );
 };
 
+// A fact of the event's card: an icon and its label over the value of the
+// Events form's field $token. A field left empty takes its label with it.
+$event_fact = function ($icon_name, $label, $class, $name, $sample, $token) use ($el, $icon, $span, $bind) {
+    return $el('div', 'pg-hide-if-empty', $label, array(
+        $el('dt', 'd-flex align-items-center gap-2 fw-semibold', lang('Label'), array($icon($icon_name, 'text-primary'), $span($label, '', lang('Text')))),
+        $el('dd', 'pg-field-value ' . $class, $name, array(), array_merge(array('text' => $sample), $bind($token))),
+    ));
+};
+
 // The events lists: from today on, the nearest first.
 $events_list = function ($page_key, $count) use ($widget_root, $row, $loop, $event_card) {
     $config = array(
@@ -537,14 +546,10 @@ $event_widgets = array(
                             $el('div', 'card border-0 shadow-sm rounded-4', lang('Event Card'), array(
                                 $el('div', 'card-body p-4', lang('Card Body'), array(
                                     $el('dl', 'small mb-4', lang('Details'), array(
-                                        $el('dt', 'd-flex align-items-center gap-2 fw-semibold', lang('Label'), array($icon('bi-calendar3', 'text-primary'), $span(lang('Date'), '', lang('Text')))),
-                                        $el('dd', 'mb-3', lang('Date'), array(), array_merge(array('text' => $sample_events[0]['event_date']), $bind('event_date'))),
-                                        $el('dt', 'd-flex align-items-center gap-2 fw-semibold', lang('Label'), array($icon('bi-clock', 'text-primary'), $span(lang('Starts at'), '', lang('Text')))),
-                                        $el('dd', 'mb-3', lang('Time'), array(), array_merge(array('text' => '18:30'), $bind('event_time'))),
-                                        $el('dt', 'd-flex align-items-center gap-2 fw-semibold', lang('Label'), array($icon('bi-geo-alt', 'text-primary'), $span(lang('Location'), '', lang('Text')))),
-                                        $el('dd', 'mb-3', lang('Location'), array(), array_merge(array('text' => lang('Galata Co-working, Istanbul')), $bind('location'))),
-                                        $el('dt', 'd-flex align-items-center gap-2 fw-semibold', lang('Label'), array($icon('bi-ticket-perforated', 'text-primary'), $span(lang('Price'), '', lang('Text')))),
-                                        $el('dd', 'mb-0', lang('Price'), array(), array_merge(array('text' => lang('Free')), $bind('price'))),
+                                        $event_fact('bi-calendar3', lang('Date'), 'mb-3', lang('Date'), $sample_events[0]['event_date'], 'event_date'),
+                                        $event_fact('bi-clock', lang('Starts at'), 'mb-3', lang('Time'), '18:30', 'event_time'),
+                                        $event_fact('bi-geo-alt', lang('Location'), 'mb-3', lang('Location'), lang('Galata Co-working, Istanbul'), 'location'),
+                                        $event_fact('bi-ticket-perforated', lang('Price'), 'mb-0', lang('Price'), lang('Free'), 'price'),
                                     )),
                                     $link(lang('Register'), '{{page:registration}}', 'btn btn-primary w-100', array(),
                                         $page_link('registration', array('event' => 'title'))),

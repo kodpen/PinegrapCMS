@@ -255,22 +255,44 @@ function test_payment_paytr_authorize_frames_the_payment_page()
 	pg_assert_same(pg_payment_paytr_token_hash($sent, 'KEYkey', 'SALTsalt'), $sent['paytr_token']);
 }
 
-// PayTR takes at most 60 letters of the name and 400 of the address: a
-// longer one is cut there, between two letters, never inside a Turkish one.
-function test_payment_paytr_authorize_cuts_name_and_address_between_letters()
+// PayTR takes at most 60 letters of the name: a longer one is cut there,
+// between two letters, never inside a Turkish one.
+function test_payment_paytr_authorize_cuts_the_name_between_letters()
 {
 	$order = array_merge(payment_paytr_test_order(), array(
 		'billing_first_name' => str_repeat('a', 58),
 		'billing_last_name'  => 'şb',
-		'billing_address_1'  => str_repeat('k', 399) . 'ğü',
 	));
 	$http = payment_paytr_test_http(200, array('status' => 'success', 'token' => 'abc123TOKEN'));
 	pg_payment_paytr_authorize_with($order, 12350, payment_paytr_test_payment(), payment_paytr_test_settings(), $http);
 	$sent = $GLOBALS['payment_paytr_test_sent'];
 
 	pg_assert_same(str_repeat('a', 58) . ' ş', $sent['user_name'], 'the name keeps its 60th letter whole');
-	pg_assert_same(str_repeat('k', 399) . 'ğ', $sent['user_address'], 'the address keeps its 400th letter whole');
-	pg_assert_true(mb_check_encoding($sent['user_name'], 'UTF-8') && mb_check_encoding($sent['user_address'], 'UTF-8'), 'both stay UTF-8');
+	pg_assert_true(mb_check_encoding($sent['user_name'], 'UTF-8'), 'it stays UTF-8');
+}
+
+// PayTR takes at most 400 letters of the address. A longer one is not cut:
+// the customer is told before anything is sent.
+function test_payment_paytr_authorize_refuses_an_address_over_the_limit()
+{
+	$order = array_merge(payment_paytr_test_order(), array(
+		'billing_address_1' => str_repeat('ğ', 255),
+		'billing_address_2' => str_repeat('k', 400 - 255 - strlen('  Kadikoy Istanbul TR')),
+	));
+	$http = payment_paytr_test_http(200, array('status' => 'success', 'token' => 'abc123TOKEN'));
+	$GLOBALS['payment_paytr_test_sent'] = null;
+	pg_payment_paytr_authorize_with($order, 12350, payment_paytr_test_payment(), payment_paytr_test_settings(), $http);
+
+	pg_assert_same($order['billing_address_1'] . ' ' . $order['billing_address_2'] . ' Kadıköy İstanbul TR', $GLOBALS['payment_paytr_test_sent']['user_address'], '400 letters go whole');
+
+	$order['billing_address_2'] .= 'k';
+	$GLOBALS['payment_paytr_test_sent'] = null;
+	$answer = pg_payment_paytr_authorize_with($order, 12350, payment_paytr_test_payment(), payment_paytr_test_settings(), $http);
+
+	pg_assert_false($answer['success']);
+	pg_assert_contains('billing address', $answer['error']);
+	pg_assert_contains('400', $answer['error']);
+	pg_assert_same(null, $GLOBALS['payment_paytr_test_sent'], 'nothing reaches PayTR');
 }
 
 function test_payment_paytr_authorize_refusals()

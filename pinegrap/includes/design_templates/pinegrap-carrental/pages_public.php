@@ -281,7 +281,7 @@ $quote_band = function () use ($el, $heading, $para, $link, $span, $icon, $attr,
                     )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 800)),
                 ), '', '5'),
                 $col(array(
-                    $fx($el('div', 'pg-carrental-receipt bg-body p-4 p-lg-5 shadow', lang('Your quote'), array(
+                    $fx($el('div', 'pg-carrental-receipt pcr-quote bg-body p-4 p-lg-5 shadow', lang('Your quote'), array(
                         $el('div', 'd-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-3', lang('Header'), array(
                             $span(lang('Your quote'), 'small fw-semibold text-uppercase text-primary', lang('Text')),
                             $model_line($class_car('compact'), 'small'),

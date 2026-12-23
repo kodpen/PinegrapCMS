@@ -17,6 +17,8 @@ description: Bug hunt of the Campsite, City Hall, Library and Marina templates o
 - A detail: `$detail(label, class, name, value)`; do not add `pg-hide-if-empty` to the value, the helper marks the pair.
 - A link in a marked box: first a hidden `$span(sample, 'pg-field-value d-none', …, $bind('<field>'))` with the same field, then the link.
 
+- The Library's title facts and "Where it is now", and the Events template's event card (date, time, location, price), are built the same way (#18536): `design_template_empty_labels_test.php`.
+
 ## What read clean?
 - Links and buttons, sign-up, sign-in, every form with all and with only the required fields, bookings to the end, calendars, 24 e-mail pages with a record.
 - A second publish doubles pages and forms with `-2` names, and makes no second products, calendar events or booking services.

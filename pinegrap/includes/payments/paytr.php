@@ -396,6 +396,23 @@ function pg_payment_paytr_curl_unsent_codes()
 }
 
 /**
+ * The billing address as PayTR takes it, in one text. Pure.
+ *
+ * @param array $order the orders row
+ * @return string
+ */
+function pg_payment_paytr_address($order)
+{
+    $parts = array();
+
+    foreach (array('billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_country') as $name) {
+        $parts[] = (is_array($order) && isset($order[$name]) && is_scalar($order[$name])) ? trim((string) $order[$name]) : '';
+    }
+
+    return implode(' ', array_filter($parts, 'strlen'));
+}
+
+/**
  * The fields of a get-token request.
  *
  * @param array  $order    the orders row
@@ -429,7 +446,7 @@ function pg_payment_paytr_token_fields($order, $amount, $payment, $settings, $oi
         // PayTR's limits count letters: cut in bytes, a Turkish letter at
         // the limit was split and the text was no longer UTF-8.
         'user_name'         => mb_substr(trim($value('billing_first_name') . ' ' . $value('billing_last_name')), 0, 60, 'UTF-8'),
-        'user_address'      => mb_substr(trim($value('billing_address_1') . ' ' . $value('billing_address_2') . ' ' . $value('billing_city') . ' ' . $value('billing_state') . ' ' . $value('billing_country')), 0, 400, 'UTF-8'),
+        'user_address'      => pg_payment_paytr_address($order),
         'user_phone'        => mb_substr($value('billing_phone_number'), 0, 20, 'UTF-8'),
         'merchant_ok_url'   => $settings['ok_url'],
         'merchant_fail_url' => $settings['fail_url'],
@@ -531,6 +548,12 @@ function pg_payment_paytr_authorize_with($order, $amount, $payment, $settings, $
 
     if (($order_id <= 0) || (pg_payment_paytr_amount($amount) === '')) {
         return pg_payment_failure(lang('The payment was not accepted.'));
+    }
+
+    // user_address holds 400 characters: a longer one is not cut, the
+    // customer is told while the order can still be changed.
+    if (mb_strlen(pg_payment_paytr_address($order), 'UTF-8') > 400) {
+        return pg_payment_failure(lang(array('string' => 'The billing address is too long for this payment method: with the city, state and country it can be at most {var:1} characters long. Please shorten Address 1 or Address 2.', 'vars' => array(400))));
     }
 
     $oid = pg_payment_paytr_merchant_oid($order_id, isset($settings['time']) ? (int) $settings['time'] : time());
