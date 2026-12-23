@@ -130,3 +130,27 @@ function test_order_part_payment_on_the_printed_order()
 	pg_assert_contains('.print-order-info > tbody > tr > td { display: block;', $print, 'the address columns stand under each other');
 	pg_assert_contains('<div class="print-order-items" role="region" tabindex="0"', $print);
 }
+
+// The way to record the rest is for who may record a receipt, and only while
+// something is open; the receipt that closes the invoice takes it all away.
+function test_order_part_payment_record_the_rest()
+{
+	$url = 'add_erp_receipt.php?direction=collection&invoice_id=7&back_order=5';
+
+	foreach (array(0, 1765000000) as $paid_at) {
+		$order = order_part_payment_test_order(array('erp_invoice_id' => 7, 'paid_at' => $paid_at));
+		$part = pg_order_part_payment($order, 5000000);
+
+		pg_assert_same($url, pg_order_part_payment_receipt_url($order, $part, true));
+		pg_assert_same('', pg_order_part_payment_receipt_url($order, $part, false), 'no right, no link');
+		pg_assert_contains('href="' . h($url) . '"', pg_order_part_payment_rows($order, $part, $url));
+		pg_assert_true(strpos(pg_order_part_payment_rows($order, $part), 'Record a Receipt') === false);
+
+		$closed = pg_order_part_payment($order, 9764500);
+		pg_assert_same(null, $closed, 'closed by a later receipt');
+		pg_assert_same('', pg_order_part_payment_rows($order, $closed, pg_order_part_payment_receipt_url($order, $closed, true)));
+	}
+
+	$cancelled = order_part_payment_test_order(array('erp_invoice_id' => 7, 'status' => 'cancelled'));
+	pg_assert_same('', pg_order_part_payment_receipt_url($cancelled, pg_order_part_payment($cancelled, 5000000), true));
+}

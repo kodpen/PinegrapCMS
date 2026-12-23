@@ -75,13 +75,15 @@ function pg_order_part_payment_of(array $order)
 
 /**
  * The Payment card's rows of View Order: what came in, and what is still to
- * be paid or, once the payment was marked, open on the invoice.
+ * be paid or, once the payment was marked, open on the invoice, with the way
+ * to record the receipt of the rest for a viewer who may.
  *
- * @param array      $order the orders row (its currency)
- * @param array|null $part  pg_order_part_payment()
+ * @param array      $order       the orders row (its currency)
+ * @param array|null $part        pg_order_part_payment()
+ * @param string     $receipt_url pg_order_part_payment_receipt_url()
  * @return string HTML, '' for null
  */
-function pg_order_part_payment_rows(array $order, $part)
+function pg_order_part_payment_rows(array $order, $part, $receipt_url = '')
 {
     if (!is_array($part)) {
         return '';
@@ -93,8 +95,40 @@ function pg_order_part_payment_rows(array $order, $part)
 
     return pg_order_view_kv(lang('Received so far'), $amount($part['received']))
         . (($part['left'] > 0)
-            ? pg_order_view_kv(($part['state'] === 'marked') ? lang('Open on the invoice') : lang('Still to be paid'), $amount($part['left']))
+            ? pg_order_view_kv(($part['state'] === 'marked') ? lang('Open on the invoice') : lang('Still to be paid'), $amount($part['left'])
+                . (($receipt_url !== '') ? '<br><a href="' . h($receipt_url) . '">' . h(lang('Record a Receipt')) . '</a>' : ''))
             : '');
+}
+
+/**
+ * Record a Receipt for the rest of a partly paid order's invoice, back to the
+ * order once saved. A receipt that closes the invoice of an order already
+ * marked paid leaves its paid date alone (pg_order_mark_paid()).
+ *
+ * @param array      $order   the orders row, with id and erp_invoice_id
+ * @param array|null $part    pg_order_part_payment()
+ * @param bool|null  $can_record given right; null reads the viewer's
+ *                            (erp_can_record_receipt())
+ * @return string '' when nothing is open or the viewer may not record it
+ */
+function pg_order_part_payment_receipt_url(array $order, $part, $can_record = null)
+{
+    if (!is_array($part) || ($part['left'] <= 0) || ((int) ($order['erp_invoice_id'] ?? 0) <= 0)) {
+        return '';
+    }
+
+    if ($can_record === null) {
+        if (!defined('ERP_ENABLED') || !ERP_ENABLED) {
+            return '';
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        $can_record = erp_can_record_receipt();
+    }
+
+    return $can_record
+        ? 'add_erp_receipt.php?direction=collection&invoice_id=' . (int) $order['erp_invoice_id'] . '&back_order=' . (int) ($order['id'] ?? 0)
+        : '';
 }
 
 /**

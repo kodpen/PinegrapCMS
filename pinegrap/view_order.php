@@ -565,7 +565,7 @@ if (!$_POST) {
         }
 
         $output_payment_rows = ((($order_paid_at !== null) && ($order_paid_at > 0)) ? pg_order_view_kv(lang('Paid on'), get_absolute_time(array('timestamp' => $order_paid_at))) : '')
-            . pg_order_part_payment_rows($head_order, $head_order['part_payment'])
+            . pg_order_part_payment_rows($head_order, $head_order['part_payment'], pg_order_part_payment_receipt_url($head_order, $head_order['part_payment']))
             . $output_card_rows
             . pg_order_view_kv(lang('Transaction ID'), h($transaction_id))
             . pg_order_view_kv(lang('Authorization Code'), h($authorization_code))

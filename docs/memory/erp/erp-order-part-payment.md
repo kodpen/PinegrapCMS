@@ -13,6 +13,7 @@ module: order_part_payment
 ## What does Payment Received do with the rest?
 - Its question names what came in, what is still to be paid, and that the invoice stays open for the rest until a receipt is recorded. It marks the order paid and writes nothing in the ERP.
 - Afterwards the pill reads "Paid" and the Payment card still names "Received so far" and "Open on the invoice". My Account shows no notice then: the shop has said the order is paid.
+- The open amount carries a Record a Receipt link for who may record one (`erp_can_record_receipt()`), and the save returns to the order. The receipt that closes the invoice takes the open amount away; the order keeps its paid date and the steps of a paid order do not run a second time (`pg_order_mark_paid()` writes only while `paid_at` is 0).
 
 ## And a cancelled order?
 - The Payment card names only what came in; there is no payment pill and nothing is asked of the customer.
