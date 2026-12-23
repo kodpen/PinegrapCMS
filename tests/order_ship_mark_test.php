@@ -172,3 +172,22 @@ function test_order_ship_mark_screens()
 
 	pg_assert_contains("el.attr('data-confirm-link-href')", $js);
 }
+
+// An import and an API shipment read an address's numbers and write the list
+// back whole: both under the order's lock, or one drops the other's number.
+function test_order_ship_mark_lock_holds_import_and_api()
+{
+	foreach (array(
+		'/includes/fn/shipping_import.php' => array('function pg_shipping_import_order(', 'pg_shipping_import_order_write($order', 'pg_shipment_rows($recipient['),
+		'/includes/api/resources/orders.php' => array('function api_orders_ship($params)', 'update_order(array(', 'update_order(array('),
+	) as $file => $marks) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . $file);
+		$source = substr($source, (int) strpos($source, $marks[0]));
+		$lock = strpos($source, 'pg_order_ship_mark_lock(');
+		$unlock = strpos($source, 'pg_order_ship_mark_unlock(');
+
+		pg_assert_true($lock !== false && $unlock !== false, $file . ' takes the lock and lets it go');
+		pg_assert_true($lock < strpos($source, $marks[1]) && strpos($source, $marks[1]) < $unlock, $file . ' writes under the lock');
+		pg_assert_true($lock < strpos($source, $marks[2]), $file . ' reads the numbers after the lock');
+	}
+}

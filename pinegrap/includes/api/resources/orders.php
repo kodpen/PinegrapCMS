@@ -1410,6 +1410,16 @@ function api_orders_ship($params) {
 
 		api_fail_server();
 
+	// One shipment of an order at a time: an import reads the address's numbers
+	// and writes the list back whole, and would drop the one recorded here
+	// between the two. A request that ends lets the lock go.
+	if (!pg_order_ship_mark_lock($id)) {
+
+		api_fail(409, 'shipment_in_progress',
+			lang('Another shipment of this order is being recorded. Send the request again in a moment.'));
+
+	}
+
 	}
 
 	log_activity(lang(array(
@@ -1434,6 +1444,8 @@ function api_orders_ship($params) {
 // there would mail its owner that an order they never placed has shipped.
 // Pure.
 function api_orders_ship_refusal($status) {
+
+	pg_order_ship_mark_unlock($id);
 
 	if ($status === 'cancelled') {
 
