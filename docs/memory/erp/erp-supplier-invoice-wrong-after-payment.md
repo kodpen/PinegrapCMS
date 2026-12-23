@@ -24,4 +24,4 @@ description: A supplier's invoice found wrong after it was paid, followed from t
 - Goods given back after some were sold and entered again: the return says the missing pieces, a stock count corrects them (`erp-stock-shortage-message.md`).
 - The issues opened by this hunt: a supplier's refund at another rate, and a cent of VAT over returns in parts.
 
-Related: docs/memory/erp/erp-return-documents.md, docs/memory/erp/erp-invoice-cancel-and-open-amount.md
+Related: docs/memory/erp/erp-fx-square-account.md (a supplier's refund at another rate), docs/memory/erp/erp-return-documents.md, docs/memory/erp/erp-invoice-cancel-and-open-amount.md

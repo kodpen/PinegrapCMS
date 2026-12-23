@@ -95,6 +95,9 @@ function erp_tx_begin()
 
             return false;
         }
+
+        $GLOBALS['_erp_tx_moves'] = array();
+        $GLOBALS['_erp_tx_withdrawn'] = array();
     }
 
     $GLOBALS['_erp_tx_depth'] = $depth + 1;
@@ -129,13 +132,24 @@ function erp_tx_depth()
 /**
  * Commit, once the outermost caller is done.
  *
- * @return bool
+ * What the posting left on an account kept in a foreign currency is settled
+ * first (erp_fx_square_settle()): only here is it known where the account
+ * ended, whichever path moved it.
+ *
+ * @return bool  false with the reason in erp_db_error() and the caller
+ *               expected to roll back
  */
 function erp_tx_commit()
 {
     $depth = erp_tx_depth();
 
     if ($depth <= 1) {
+        if (!empty($GLOBALS['_erp_tx_moves']) && !erp_fx_square_settle()) {
+            return false;
+        }
+
+        $GLOBALS['_erp_tx_moves'] = array();
+        $GLOBALS['_erp_tx_withdrawn'] = array();
         $GLOBALS['_erp_tx_depth'] = 0;
         return @mysqli_commit(db::$con);
     }
@@ -156,6 +170,8 @@ function erp_tx_commit()
 function erp_tx_rollback()
 {
     $GLOBALS['_erp_tx_depth'] = 0;
+    $GLOBALS['_erp_tx_moves'] = array();
+    $GLOBALS['_erp_tx_withdrawn'] = array();
 
     return @mysqli_rollback(db::$con);
 }
@@ -215,7 +231,9 @@ function erp_lock_rows($table, array $ids)
  * @param array $movement  account_id, doc_date, kind, direction, amount (kurus),
  *                         currency, exchange_rate, exchange_rate_date,
  *                         exchange_rate_source, amount_base, doc_type, doc_id,
- *                         description, created_by
+ *                         description, created_by; reverses is the ledger row
+ *                         a 'cancel' movement turns round, when doc_id is not
+ *                         the invoice or return it takes back
  * @return int|false  Row id, or false with the caller expected to roll back
  */
 function erp_account_post($movement)
@@ -273,7 +291,19 @@ function erp_account_post($movement)
         return false;
     }
 
-    return (int) mysqli_insert_id(db::$con);
+    $id = (int) mysqli_insert_id(db::$con);
+
+    // For the commit, which looks where the account ended (erp_tx_commit()).
+    $GLOBALS['_erp_tx_moves'][$account_id][$id] = array(
+        'currency' => $currency,
+        'kind' => (string) ($movement['kind'] ?? 'adjustment'),
+        'doc_type' => (string) ($movement['doc_type'] ?? ''),
+        'doc_id' => (int) ($movement['doc_id'] ?? 0),
+        'reverses' => (int) ($movement['reverses'] ?? 0),
+        'created_by' => (int) ($movement['created_by'] ?? 0),
+    );
+
+    return $id;
 }
 
 /**
