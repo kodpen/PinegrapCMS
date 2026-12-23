@@ -259,11 +259,13 @@ docker compose -f docker/docker-compose.yml up -d
 **Sihirbazsız:** ilk yöneticiyi ilk başlatmadan önce verin, başlangıç sitesi sizin yerinize kurulsun:
 
 ```bash
-PG_INSTALL_ADMIN_EMAIL=siz@example.com PG_INSTALL_ADMIN_PASSWORD='uzun bir parola seçin' \
+PG_INSTALL_ADMIN_EMAIL=siz@example.com PG_INSTALL_ADMIN_PASSWORD='<parolanız>' \
 PG_INSTALL_STARTER=turkish_default \
   docker compose -f docker/docker-compose.yml up -d
 docker compose -f docker/docker-compose.yml logs install
 ```
+
+Parola en az 10 karakter olmalı, bir büyük harf, iki rakam ve bir simge içermelidir; daha zayıf bir parolayla hiçbir şey kurulmaz ve günlük bunu yazar.
 
 Site bundan sonra `http://localhost:8080/` adresinde, yönetim paneli `http://localhost:8080/pinegrap/` adresindedir.
 

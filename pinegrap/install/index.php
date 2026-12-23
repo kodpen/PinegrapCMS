@@ -3719,9 +3719,9 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					admin_username: "' . escape_javascript(lang('Username is required.')) . '",
 					admin_password: "' . escape_javascript(lang('Password is required.')) . '"
 				});
-				// The server counts characters (mb_strlen()), so an emoji is one.
-				if ($("#admin_password").val() && (Array.from($("#admin_password").val()).length < ' . (int) pg_password_min_length() . ')) {
-					problems.push({ field: "admin_password", message: "' . escape_javascript(pg_password_refusal('', false, '')) . '" });
+				// The rule the server asks (validate_password_strength()), as the meter reads it.
+				if ($("#admin_password").val() && window.pgPasswordStrength && !window.pgPasswordStrength.isStrong($("#admin_password").val())) {
+					problems.push({ field: "admin_password", message: "' . escape_javascript(pg_install_admin_password_refusal('')) . '" });
 				}
 			}
 
@@ -5077,11 +5077,11 @@ else {
 
 		}
 
-		// The administrator's password has the site's minimum length: a new
-		// site starts with Require Strong Password off (pg_password_refusal()).
+		// The administrator's password is asked by the strong password rule, which a
+		// new site starts with (pg_install_secure_settings()).
 		if (($liveform->check_field_error('admin_password') == false) && ($liveform->check_field_error('admin_confirm_password') == false)) {
 
-			$admin_password_refusal = pg_password_refusal($liveform->get_field_value('admin_password'), false, '');
+			$admin_password_refusal = pg_install_admin_password_refusal($liveform->get_field_value('admin_password'));
 
 			if ($admin_password_refusal !== '') {
 

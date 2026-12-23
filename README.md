@@ -259,10 +259,12 @@ Open `http://localhost:8080/pinegrap/install/` and run the installation wizard. 
 **Without the wizard:** name the first administrator before the first start and the starter site is installed for you:
 
 ```bash
-PG_INSTALL_ADMIN_EMAIL=you@example.com PG_INSTALL_ADMIN_PASSWORD='choose a long one' \
+PG_INSTALL_ADMIN_EMAIL=you@example.com PG_INSTALL_ADMIN_PASSWORD='<your password>' \
   docker compose -f docker/docker-compose.yml up -d
 docker compose -f docker/docker-compose.yml logs install
 ```
+
+The password needs at least 10 characters, with a capital letter, two numbers and a symbol; with a weaker one nothing is installed and the log says so.
 
 The site is then at `http://localhost:8080/` and its control panel at `http://localhost:8080/pinegrap/`.
 

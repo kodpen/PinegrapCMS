@@ -192,10 +192,12 @@ docker compose -f docker/docker-compose.yml up -d
 **Ohne Assistent:** den ersten Administrator vor dem ersten Start angeben, dann wird die Startwebsite automatisch installiert:
 
 ```bash
-PG_INSTALL_ADMIN_EMAIL=you@example.com PG_INSTALL_ADMIN_PASSWORD='choose a long one' \
+PG_INSTALL_ADMIN_EMAIL=you@example.com PG_INSTALL_ADMIN_PASSWORD='<Ihr Passwort>' \
   docker compose -f docker/docker-compose.yml up -d
 docker compose -f docker/docker-compose.yml logs install
 ```
+
+Das Passwort braucht mindestens 10 Zeichen, darunter einen Großbuchstaben, zwei Ziffern und ein Sonderzeichen; mit einem schwächeren wird nichts installiert, und das Protokoll sagt es.
 
 Die Website ist dann unter `http://localhost:8080/` erreichbar, ihr Control Panel unter `http://localhost:8080/pinegrap/`.
 
