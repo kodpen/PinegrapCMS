@@ -28,6 +28,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
 
 /**
  * The plain text columns a posted contact is saved with as they are posted.
@@ -1416,15 +1417,15 @@ function pg_contact_form_send_to_query()
 }
 
 /**
- * The posted e-mail address, trimmed; pg_contact_form_problem() refuses
- * one that is not an address.
+ * The posted e-mail address, trimmed and without the marks it was pasted
+ * with; pg_contact_form_problem() refuses one that is not an address.
  *
  * @param mixed $email_address
  * @return string
  */
 function pg_contact_form_email($email_address)
 {
-    return trim(is_scalar($email_address) ? (string) $email_address : '');
+    return pg_email_address_pasted(trim(is_scalar($email_address) ? (string) $email_address : ''));
 }
 
 /**

@@ -110,16 +110,16 @@ function test_cod_order_is_in_the_lane_the_wave_pack_and_the_list()
 	pg_assert_same($before['pick'], $agreed($before['lane']));
 }
 
-// With the event off the SQL is the one from before the rule.
-function test_cod_event_off_leaves_the_sql_as_it_was()
+// With the event off the SQL asks nothing about cash on delivery.
+function test_cod_event_off_asks_the_payment_alone()
 {
-	pg_assert_same('orders.paid_at > 0 AND (orders.gift_card_short = 0)', pg_pick_payment_ready_sql(false, true, true));
-	pg_assert_same('orders.paid_at > 0', pg_pick_payment_ready_sql(false, true, false));
-	pg_assert_same('(orders.paid_at = 0)', pg_order_payment_waits_sql(false, true));
-	pg_assert_same(" AND NOT ((orders.payment_method = 'Offline Payment') AND (orders.paid_at = 0))", pg_dashboard_ops_shipping_paid_sql(true, false, true));
+	pg_assert_same('NOT ((orders.paid_at = 0) AND (orders.total > 0)) AND (orders.gift_card_short = 0)', pg_pick_payment_ready_sql(false, true, true));
+	pg_assert_same('NOT ((orders.paid_at = 0) AND (orders.total > 0))', pg_pick_payment_ready_sql(false, true, false));
+	pg_assert_same('(orders.paid_at = 0) AND (orders.total > 0)', pg_order_payment_waits_sql(false, true));
+	pg_assert_same(" AND NOT ((orders.payment_method = 'Offline Payment') AND (orders.paid_at = 0) AND (orders.total > 0))", pg_dashboard_ops_shipping_paid_sql(true, false, true));
 
 	$off = pg_order_list_quick_sql('to_ship', '2026-12-22', true, true, false, false, true);
-	pg_assert_contains(") AND (orders.paid_at = 0) AND (orders.status IN ('complete', 'exported')) AND (orders.total > 0)) AND EXISTS", $off);
+	pg_assert_contains(") AND (orders.paid_at = 0) AND (orders.total > 0) AND (orders.status IN ('complete', 'exported')) AND (orders.total > 0)) AND EXISTS", $off);
 	pg_assert_false(strpos($off, 'erp_on_account') !== false);
 	pg_assert_same(
 		pg_order_list_quick_sql('awaiting_payment', '2026-12-22', true, true, false, false, true),
@@ -135,11 +135,11 @@ function test_cod_ship_by_day_counts_from_the_order_date()
 	$placed = mktime(15, 30, 0, 12, 20, 2026);
 	$paid = mktime(9, 0, 0, 12, 21, 2026);
 
-	pg_assert_same($placed, pg_pick_payable_from(0, $placed, true));
-	pg_assert_same($paid, pg_pick_payable_from($paid, $placed, true));
-	pg_assert_same($paid, pg_pick_payable_from($paid, $placed, false));
-	pg_assert_same(0, pg_pick_payable_from(0, $placed, false));
-	pg_assert_same(mktime(0, 0, 0, 12, 22, 2026), pg_pick_ship_by(0, pg_pick_payable_from(0, $placed, true), 2), 'placed day plus handling days');
+	pg_assert_same($placed, pg_pick_payable_from(0, $placed, true, 1000));
+	pg_assert_same($paid, pg_pick_payable_from($paid, $placed, true, 1000));
+	pg_assert_same($paid, pg_pick_payable_from($paid, $placed, false, 1000));
+	pg_assert_same(0, pg_pick_payable_from(0, $placed, false, 1000));
+	pg_assert_same(mktime(0, 0, 0, 12, 22, 2026), pg_pick_ship_by(0, pg_pick_payable_from(0, $placed, true, 1000), 2), 'placed day plus handling days');
 }
 
 // The waves and the units Pack counts as held ask the one condition, so

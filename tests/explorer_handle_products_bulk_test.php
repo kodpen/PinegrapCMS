@@ -308,3 +308,15 @@ function test_explorer_bulk_edit_counts_only_written_products()
 	// "stock quantity changed" only when a count was written.
 	pg_assert_contains('if ($quantity_changed > 0) {' . "\n        \$notes[] = lang('stock quantity changed');", $handler, 'note only for a written count');
 }
+
+// A marketplace is sent the price with tax inside, so a bulk change of the tax
+// rate moves it like a bulk price does and has to queue the products too.
+function test_explorer_products_bulk_tax_rate_reaches_the_marketplaces()
+{
+	$handlers = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_products_bulk.php');
+	$end = strpos($handlers, 'pg_marketplace_product_changed($product_id);');
+	$start = strrpos(substr($handlers, 0, (int) $end), 'if (');
+
+	pg_assert_true(($end !== false) && ($start !== false), 'the call and its condition');
+	pg_assert_contains('$bulk_tax_sql', substr($handlers, (int) $start, (int) $end - (int) $start), 'asked for a tax rate as well');
+}

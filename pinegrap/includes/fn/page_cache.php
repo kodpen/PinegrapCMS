@@ -617,7 +617,8 @@ function pg_page_cache_apply($content, array $context)
     $running_unserved = ($served === null) && !empty($context['page_id']) && function_exists('pg_experiment_for_page')
         && (pg_experiment_for_page((int) $context['page_id']) !== null);
 
-    foreach (pg_page_cache_headers($ttl, pg_page_cache_shared_private($served, $running_unserved, pg_audience_cache_vary())) as $line) {
+    foreach (pg_page_cache_headers(pg_page_cache_life_left($ttl, time(), pg_page_cache_day_end(pg_page_cache_drawn_at())),
+        pg_page_cache_shared_private($served, $running_unserved, pg_audience_cache_vary())) as $line) {
         header($line);
     }
 
@@ -882,21 +883,66 @@ function pg_page_cache_serve_check(array $r)
 }
 
 /**
+ * When the day of $drawn is over: the next midnight of the request's zone,
+ * which init.php sets to the site's. An offer, a pre-order or a list of
+ * coming events changes at that moment without anybody saving anything, so a
+ * page drawn before it is not shown after it. Read once the page is drawn.
+ *
+ * @param int $drawn
+ * @return int
+ */
+function pg_page_cache_day_end($drawn)
+{
+    return (int) strtotime('tomorrow', (int) $drawn);
+}
+
+/**
+ * When this request began to draw its page: its start, not the moment the
+ * page is stored, which may be the next day.
+ *
+ * @return int
+ */
+function pg_page_cache_drawn_at()
+{
+    return isset($_SERVER['REQUEST_TIME']) ? (int) $_SERVER['REQUEST_TIME'] : time();
+}
+
+/**
+ * The seconds a shared cache may keep a page: what is left of its lifetime,
+ * and no longer than its day.
+ *
+ * @param int $left what is left of the lifetime
+ * @param int $now
+ * @param int $ends pg_page_cache_day_end(); 0 when not known
+ * @return int
+ */
+function pg_page_cache_life_left($left, $now, $ends)
+{
+    if ((int) $ends > 0) {
+        $left = min((int) $left, (int) $ends - (int) $now);
+    }
+
+    return max(0, (int) $left);
+}
+
+/**
  * How a copy made at $created stands at $now: 'fresh' within the lifetime,
  * 'stale' within twice the lifetime (served while one request draws it
- * again), 'expired' after that, with the cache off, or made in the future.
+ * again), 'expired' after that, with the cache off, made in the future, or
+ * once the day it was drawn on is over (pg_page_cache_day_end()).
  *
  * @param int $created
  * @param int $now
  * @param int $ttl
+ * @param int $ends when the day it was drawn on ends; 0 when not known
  * @return string
  */
-function pg_page_cache_freshness($created, $now, $ttl)
+function pg_page_cache_freshness($created, $now, $ttl, $ends = 0)
 {
     $ttl = (int) $ttl;
     $age = (int) $now - (int) $created;
 
-    if (($ttl <= 0) || ($age < 0)) {
+    if (($ttl <= 0) || ($age < 0) || (((int) $ends > 0) && ((int) $now >= (int) $ends))) {
         return 'expired';
     }
 
@@ -1003,7 +1049,8 @@ function pg_page_cache_kept_headers(array $headers)
  * @param array  $meta created, headers, page_id, exp (the running experiment
  *                     the copy was drawn under, pg_page_cache_experiment_meta()),
  *                     aud (the audience kinds the page is kept by,
- *                     pg_audience_vary_clean())
+ *                     pg_audience_vary_clean()), ends (when the day it was
+ *                     drawn on is over, pg_page_cache_day_end())
  * @param string $body
  * @return string '' when the headers cannot be written as JSON
  */
@@ -1016,6 +1063,7 @@ function pg_page_cache_pack(array $meta, $body)
         'page_id' => max(0, (int) ($meta['page_id'] ?? 0)),
         'exp' => pg_page_cache_experiment_meta($meta['exp'] ?? null),
         'aud' => pg_audience_vary_clean($meta['aud'] ?? null),
+        'ends' => max(0, (int) ($meta['ends'] ?? 0)),
     ), JSON_UNESCAPED_SLASHES);
 
     return is_string($line) ? $line . "\n" . (string) $body : '';
@@ -1026,7 +1074,7 @@ function pg_page_cache_pack(array $meta, $body)
  * empty or cut file, another layout).
  *
  * @param string $raw
- * @return array|null ['meta' => [created, headers, page_id, exp, aud], 'body' => string]
+ * @return array|null ['meta' => [created, headers, page_id, exp, aud, ends], 'body' => string]
  */
 function pg_page_cache_unpack($raw)
 {
@@ -1051,6 +1099,7 @@ function pg_page_cache_unpack($raw)
             'page_id' => max(0, (int) ($meta['page_id'] ?? 0)),
             'exp' => pg_page_cache_experiment_meta($meta['exp'] ?? null),
             'aud' => pg_audience_vary_clean($meta['aud'] ?? null),
+            'ends' => max(0, (int) ($meta['ends'] ?? 0)),
         ),
         'body' => (string) substr($raw, $eol + 1),
     );
@@ -1241,7 +1290,7 @@ function pg_page_cache_lookup(array $config, array $server, array $cookies, $uri
         return $out;
     }
 
-    $freshness = pg_page_cache_freshness($entry['meta']['created'], $now, $ttl);
+    $freshness = pg_page_cache_freshness($entry['meta']['created'], $now, $ttl, (int) ($entry['meta']['ends'] ?? 0));
 
     if (($freshness === 'fresh') || (($freshness === 'stale') && !pg_page_cache_lock($out['file']))) {
         $out['state'] = ($freshness === 'fresh') ? 'hit' : 'stale';
@@ -1498,7 +1547,7 @@ function pg_page_cache_send(array $lookup, $method)
         header($line);
     }
 
-    foreach (pg_page_cache_headers(max(0, pg_page_cache_ttl() - (int) $lookup['age']),
+    foreach (pg_page_cache_headers(pg_page_cache_life_left(pg_page_cache_ttl() - (int) $lookup['age'], time(), (int) ($lookup['entry']['meta']['ends'] ?? 0)),
         !empty($lookup['entry']['meta']['exp']) || !empty($lookup['entry']['meta']['aud'])) as $line) {
         header($line);
     }
@@ -1591,7 +1640,7 @@ function pg_page_cache_store_page($content, $page_id, $page_name, $stored_name =
     pg_page_cache_write(
         pg_page_cache_file_path(pg_page_cache_directory(), $generation, $store['key']),
         pg_page_cache_pack(array('created' => time(), 'headers' => headers_list(), 'page_id' => (int) $page_id,
-            'exp' => $store['exp'], 'aud' => $store['aud']), $body));
+            'exp' => $store['exp'], 'aud' => $store['aud'], 'ends' => pg_page_cache_day_end(pg_page_cache_drawn_at())), $body));
 
     pg_page_cache_unlock();
 }

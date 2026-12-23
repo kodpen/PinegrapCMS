@@ -284,7 +284,13 @@ function mp_products_thumb($image_name) {
 
 	$image_name = trim((string) $image_name);
 
-	return ($image_name === '') ? '' : PATH . encode_url_path($image_name) . '?w=480&f=webp';
+	if ($image_name === '') {
+		return '';
+	}
+
+	$address = pg_file_page_address($image_name);
+
+	return $address . ((strpos($address, '?') === false) ? '?' : '&') . 'w=480&f=webp';
 
 }
 

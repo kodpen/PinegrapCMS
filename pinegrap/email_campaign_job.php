@@ -29,6 +29,7 @@ require('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 
 // The scheduler (CLI or the job.php dispatcher) has no session. A web request
 // must come from a signed-in manager, the same gate the scheduled jobs
@@ -98,6 +99,7 @@ db(
 // person, and a message set to go before an event that has begun is closed.
 pg_email_campaign_held_bells_prune();
 pg_email_campaigns_hold_late(time(), $email_campaign_job_log_user);
+pg_calendar_event_messages_cancel_gone($email_campaign_job_log_user);
 pg_email_campaigns_close_begun(time(), $email_campaign_job_log_user);
 
 // Mail merge and footer for one recipient: everything that happens between
