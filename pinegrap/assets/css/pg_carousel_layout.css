@@ -108,6 +108,24 @@ a[data-fancybox] img,
     text-align: center;
 }
 
+/* ── Text colours in dark mode ───────────────────────────────────────── */
+/* The colours of a white page read 2.9:1 to 3.4:1 on a dark one. A light
+   section inside a dark page keeps them, and so does paper. */
+@media screen {
+    [data-bs-theme=dark] {
+        --pg-price-now: var(--bs-success-text-emphasis, #75b798);
+        --pg-price-was: var(--bs-danger-text-emphasis, #ea868f);
+        --pg-order-date: var(--bs-secondary-color, #adb5bd);
+        --pg-liked: var(--bs-link-color, #6ea8fe);
+    }
+    [data-bs-theme=light] {
+        --pg-price-now: #198754;
+        --pg-price-was: #dc3545;
+        --pg-order-date: #6c757d;
+        --pg-liked: var(--bs-primary);
+    }
+}
+
 /* ── Unified price block — discount strike-through ───────────────────── */
 /* Used by _pg_format_price_with_discount() across catalog cards, cart    */
 /* rows, product detail, and cross-sell — same visual language for prices */
@@ -123,10 +141,10 @@ a[data-fancybox] img,
     font-weight: 600;
 }
 .pg-price-block.has-discount .pg-price-current {
-    color: #198754;          /* Bootstrap success green for the discount */
+    color: var(--pg-price-now, #198754);          /* Bootstrap success green for the discount */
 }
 .pg-price-block .pg-price-original {
-    color: #dc3545;          /* Bootstrap danger red for the strike */
+    color: var(--pg-price-was, #dc3545);          /* Bootstrap danger red for the strike */
     text-decoration: line-through;
     font-weight: 400;
     opacity: 0.85;
@@ -184,7 +202,7 @@ button.pg-civ-out-of-stock {
 .pg-ov-timeline-item:not(:last-child)::before{content:"";position:absolute;left:1.15rem;top:.5rem;bottom:-.5rem;width:2px;background:#dee2e6}
 .pg-ov-timeline-icon{position:absolute;left:0;top:0;width:2.3rem;height:2.3rem;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1rem}
 .pg-ov-timeline-label{font-weight:600;line-height:1.2}
-.pg-ov-timeline-ts{color:#6c757d;font-size:.875rem}
+.pg-ov-timeline-ts{color:var(--pg-order-date,#6c757d);font-size:.875rem}
 /* A delivery step's note (how many parcels arrived) stands on a line of its
    own, without the dash a cancellation's reason follows. */
 .pg-ov-timeline-item:has(.bi-box-seam) .pg-ov-timeline-label>span+span{display:none}
@@ -197,7 +215,7 @@ button.pg-civ-out-of-stock {
 /* The starter layout's Like, once the member liked the comment
    (pg-comment-liked, set by the widget and the script): the colour of a
    link, over the link-secondary it is drawn in. */
-.pg-comment-like.pg-comment-liked{color:var(--bs-primary)!important}
+.pg-comment-like.pg-comment-liked{color:var(--pg-liked,var(--bs-primary))!important}
 
 /* ── Products bought together (the catalog detail view's cross-sell part) */
 /* Square pictures, cropped; the grey box without a picture keeps the same

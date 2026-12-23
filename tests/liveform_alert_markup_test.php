@@ -74,3 +74,37 @@ function test_liveform_output_notices_site_without_panel_frame()
 	pg_assert_contains('alert-success alert-dismissible', $html, 'site notice');
 	pg_assert_contains('Saved.', $html, 'notice text');
 }
+
+// A site page is light or dark by its own design and the visitor's choice; the
+// cookie of the panel's theme says nothing about it.
+function test_liveform_warning_on_a_site_page_follows_the_page()
+{
+	if (defined('PG_PANEL_OUTPUT')) {
+		return;
+	}
+
+	$saved = isset($_SESSION) ? $_SESSION : null;
+	$cookies = $_COOKIE;
+	$_SESSION = array();
+
+	$form = new liveform('liveform_warning_test');
+	$form->add_warning('Below the minimum.');
+	$html = array();
+
+	foreach (array('', 'light', 'dark') as $panel_theme) {
+		$_COOKIE['prefers-color-scheme'] = $panel_theme;
+		$html[] = $form->get_warnings();
+	}
+
+	$_COOKIE = $cookies;
+
+	if ($saved === null) {
+		unset($_SESSION);
+	} else {
+		$_SESSION = $saved;
+	}
+
+	pg_assert_contains('<p class="warning" style="color:var(--bs-warning-text-emphasis,#664d03);">Below the minimum.</p>', $html[0], 'the ink of the alert it stands in');
+	pg_assert_same($html[0], $html[1], 'a light panel changes nothing');
+	pg_assert_same($html[0], $html[2], 'a dark panel changes nothing');
+}

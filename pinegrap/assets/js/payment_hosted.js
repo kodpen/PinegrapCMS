@@ -33,6 +33,21 @@
 
     var CARD = 'Credit/Debit Card';
 
+    // Whether the element stands on a dark part of the page: the nearest
+    // colour mode around it, as Bootstrap reads it.
+    function onDark(node) {
+        var holder = node && node.closest ? node.closest('[data-bs-theme]') : null;
+
+        return !!holder && (holder.getAttribute('data-bs-theme') === 'dark');
+    }
+
+    // Calls fn when the page's colour mode, kept on <html>, changes.
+    function whenModeChanges(fn) {
+        if (typeof window.MutationObserver === 'function' && document.documentElement) {
+            new window.MutationObserver(fn).observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
+        }
+    }
+
     var adapters = {
         // Stripe's Payment Element in deferred mode: the PaymentIntent is
         // created on the server, for the order's own total, only when the
@@ -70,9 +85,25 @@
                 options.setupFutureUsage = client.setup_future_usage;
             }
 
+            // Stripe draws its labels in a frame of its own, dark on nothing:
+            // on a dark page they take Stripe's dark theme.
+            var dark = onDark(mount);
+
+            if (dark) {
+                options.appearance = { theme: 'night' };
+            }
+
             var elements = stripe.elements(options);
 
             elements.create('payment').mount(mount);
+
+            // The visitor's theme switch, or their device's own change.
+            whenModeChanges(function () {
+                if (onDark(mount) !== dark) {
+                    dark = !dark;
+                    elements.update({ appearance: { theme: dark ? 'night' : 'stripe' } });
+                }
+            });
 
             return {
                 token: function (billing) {

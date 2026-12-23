@@ -1488,16 +1488,10 @@ class liveform {
         $output = '';
         $panel = self::panel_output();
 
-        // The panel colours the text through theme-warning; site output keeps
-        // its own ink, lighter when the visitor's theme is dark.
-        $warning_style = '';
-        if (!$panel) {
-            if (isset($_COOKIE['prefers-color-scheme']) && $_COOKIE['prefers-color-scheme'] == 'dark') {
-                $warning_style = ' style="color:#dfb846;"';
-            } else {
-                $warning_style = ' style="color:#664d03;"';
-            }
-        }
+        // The panel colours the text through theme-warning; site output takes
+        // the alert's own ink, which follows the page's colour mode, and the
+        // dark brown where the page's framework has none.
+        $warning_style = $panel ? '' : ' style="color:var(--bs-warning-text-emphasis,#664d03);"';
 
         if ($panel) {
             $warning_icon = self::alert_icon('bi-exclamation-circle-fill', true);
