@@ -845,7 +845,13 @@ function pg_launch_summary_files_add_held($state, $id, $uploads)
             continue;
         }
 
-        $stored = pg_file_store_upload($upload['tmp_name'], pg_launch_summary_file_name($name, $extension), $upload['size'], array(
+        // The place where a photo was taken is removed before it is stored.
+        if (!pg_photo_location_clean_file($upload['tmp_name'])) {
+            $out['refused'][] = lang(array('string' => 'The server could not accept {var:1}. Please try again.', 'vars' => array($name)));
+            continue;
+        }
+
+        $stored = pg_file_store_upload($upload['tmp_name'], pg_launch_summary_file_name($name, $extension), (int) @filesize($upload['tmp_name']), array(
             'folder'      => $folder,
             'description' => mb_substr(lang('From the customer') . ': ' . (string) $line['line_text'], 0, 250, 'UTF-8'),
             'file_max'    => $limits['file_max'],
