@@ -1609,7 +1609,9 @@ function pg_catalog_listing_sort_sql($field, $dir, $active_group_id, $spans_subt
         case 'price':
             return array('sql' => 'products.price ' . $dir, 'xref' => false);
         case 'created_at':
-            return array('sql' => 'products.timestamp ' . $dir, 'xref' => false);
+            // products.timestamp is the last edit, so the id, given in the
+            // order the products were added, is read.
+            return array('sql' => 'products.id ' . $dir, 'xref' => false);
         case 'sort_order':
             if ((int) $active_group_id <= 0) {
                 return array('sql' => 'products.id ' . $dir, 'xref' => false);
@@ -7805,6 +7807,28 @@ function _pg_catalog_rss_product_columns()
             products.google_product_category";
 }
 
+// The feed's ORDER BY for the listing's own sort setting: 'created_at',
+// 'newest' and 'id' are the order the products were added, as in
+// pg_catalog_listing_sort_sql(). In a group anything else is the group's
+// order (_pg_sort); without one, the products added last come first.
+function _pg_catalog_rss_order_sql($field, $direction, $in_group)
+{
+    $direction = ($direction === 'ASC') ? 'ASC' : 'DESC';
+
+    switch ((string) $field) {
+        case 'name':
+            return 'products.short_description ' . $direction . ', products.id DESC';
+        case 'price':
+            return 'products.price ' . $direction . ', products.id DESC';
+        case 'newest':
+        case 'created_at':
+        case 'id':
+            return 'products.id ' . $direction;
+    }
+
+    return $in_group ? ('_pg_sort ' . $direction . ', products.id DESC') : 'products.id DESC';
+}
+
 // Pull the enabled product rows a catalog_listing RSS/JSON-LD feed should
 // list, without the search/attribute-filter/pagination state (a feed lists
 // the browsable set, not one visitor's current page/query).
@@ -7824,7 +7848,6 @@ function _pg_catalog_listing_rss_products($active_group_id, $order_by_field = 's
 
     $group_join    = '';
     $extra_select  = '';
-    $order_sql     = 'products.id DESC';
     if ($active_group_id > 0) {
         $subtree = _pg_catalog_group_subtree_ids(array($active_group_id));
         $ids     = isset($subtree[$active_group_id]) ? $subtree[$active_group_id] : array($active_group_id);
@@ -7837,23 +7860,9 @@ function _pg_catalog_listing_rss_products($active_group_id, $order_by_field = 's
         // per-group sort_order has to be aggregated rather than read raw —
         // otherwise which row wins is arbitrary.
         $extra_select = ", MIN(xref.sort_order) AS _pg_sort";
-        $field_map = array(
-            'sort_order' => '_pg_sort',
-            'name'       => 'products.short_description',
-            'price'      => 'products.price',
-            'newest'     => 'products.timestamp',
-        );
-        $field = isset($field_map[$order_by_field]) ? $field_map[$order_by_field] : '_pg_sort';
-        $order_sql = "$field $order_by_direction, products.id DESC";
+        $order_sql = _pg_catalog_rss_order_sql($order_by_field, $order_by_direction, true);
     } else {
-        $field_map = array(
-            'name'   => 'products.short_description',
-            'price'  => 'products.price',
-            'newest' => 'products.timestamp',
-        );
-        if (isset($field_map[$order_by_field])) {
-            $order_sql = $field_map[$order_by_field] . " $order_by_direction, products.id DESC";
-        }
+        $order_sql = _pg_catalog_rss_order_sql($order_by_field, $order_by_direction, false);
     }
 
     return db_items(
