@@ -644,7 +644,7 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
             return "(" . $member . " AND contacts.expiration_date >= ? AND contacts.expiration_date <= ?)";
 
         case 'customer':
-            return pg_audience_sql_in("SELECT orders.contact_id FROM orders WHERE " . $complete, $op === 'yes');
+            return pg_audience_sql_did("SELECT orders.contact_id FROM orders WHERE " . $complete, $op === 'yes', array(), $params);
 
         case 'order_count':
         case 'order_total':
@@ -677,24 +677,18 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
             return pg_audience_sql_in($grouped . ' > ?', false);
 
         case 'last_order':
-            $params[] = $since;
-
-            return pg_audience_sql_in("SELECT orders.contact_id FROM orders WHERE " . $complete . " AND orders.order_date >= ?", $op === 'within');
+            return pg_audience_sql_did("SELECT orders.contact_id FROM orders WHERE " . $complete . " AND orders.order_date >= ?", $op === 'within', array($since), $params);
 
         case 'bought_product':
-            $params[] = $value;
-
-            return pg_audience_sql_in("SELECT orders.contact_id FROM orders"
+            return pg_audience_sql_did("SELECT orders.contact_id FROM orders"
                 . " INNER JOIN order_items ON order_items.order_id = orders.id"
-                . " WHERE " . $complete . " AND order_items.product_id = ?", $op === 'yes');
+                . " WHERE " . $complete . " AND order_items.product_id = ?", $op === 'yes', array($value), $params);
 
         case 'bought_product_group':
-            $params[] = $value;
-
-            return pg_audience_sql_in("SELECT orders.contact_id FROM orders"
+            return pg_audience_sql_did("SELECT orders.contact_id FROM orders"
                 . " INNER JOIN order_items ON order_items.order_id = orders.id"
                 . " INNER JOIN products_groups_xref ON products_groups_xref.product = order_items.product_id"
-                . " WHERE " . $complete . " AND products_groups_xref.product_group = ?", $op === 'yes');
+                . " WHERE " . $complete . " AND products_groups_xref.product_group = ?", $op === 'yes', array($value), $params);
 
         case 'left_cart':
             $params[] = $since;
@@ -742,10 +736,8 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
                 . " WHERE feedback_responses.contact_id <> 0 AND feedback_responses.answered_at >= ?", $op === 'within');
 
         case 'submitted_form':
-            $params[] = $value;
-
-            return pg_audience_sql_in("SELECT forms.contact_id FROM forms"
-                . " WHERE forms.contact_id <> 0 AND forms.complete = 1 AND forms.page_id = ?", $op === 'yes');
+            return pg_audience_sql_did("SELECT forms.contact_id FROM forms"
+                . " WHERE forms.contact_id <> 0 AND forms.complete = 1 AND forms.page_id = ?", $op === 'yes', array($value), $params);
 
         case 'form_field':
             $params[] = $c['field'];
@@ -851,6 +843,34 @@ function pg_audience_sql_visits($extra)
 function pg_audience_sql_in($sub, $in)
 {
     return '(contacts.id ' . ($in ? 'IN' : 'NOT IN') . ' (' . $sub . '))';
+}
+
+/**
+ * The contacts who did something, or did not. A visitor who is not signed in
+ * gets a new contact with every form and order, so an imported contact has no
+ * row of what the same person did on the site. "Did not" therefore leaves out
+ * every contact with the e-mail address of one who did, as an excluded group
+ * of a campaign does; a contact without an address is judged alone.
+ *
+ * @param string $sub    the contact ids of those who did it
+ * @param bool   $did
+ * @param array  $values the values of $sub's placeholders
+ * @param array  $params
+ * @return string
+ */
+function pg_audience_sql_did($sub, $did, array $values, array &$params)
+{
+    $params = array_merge($params, $values);
+
+    if ($did) {
+        return pg_audience_sql_in($sub, true);
+    }
+
+    $params = array_merge($params, $values);
+
+    return '(' . pg_audience_sql_in($sub, false)
+        . " AND COALESCE(contacts.email_address, '') NOT IN (SELECT same.email_address FROM contacts AS same"
+        . " WHERE same.email_address <> '' AND same.id IN (" . $sub . ')))';
 }
 
 /**

@@ -33,4 +33,4 @@ module: audiences
 ## Tests?
 - `tests/audiences_rules_test.php`: every key and operator compiles, nesting, nobody for no condition, hostile text in parameters only, bounds.
 
-Related: docs/memory/core/contact-holders.md, docs/memory/core/consent-log-writers.md
+Related: [[audiences-did-not]], docs/memory/core/contact-holders.md
