@@ -6,7 +6,6 @@ description: Which lists of names were moved from byte order (strcmp, asort, nat
 ## Which lists follow the language's order now?
 - Reports whose equal figures go by name: the sales map, volunteer hours, walk-in queue, delivery scorecard, survey results (screen and API), application states, cart recovery, lead topics, feedback words, Search Console queries.
 - Pick lists and lists: volunteer places, booking staff and deposit products, Xero and QuickBooks accounts, digest channels, flows to run, pages of a shared component, library items and groups, unused design parts, forms and transfers of the privacy centre, translation uses.
-- The tag cloud's keywords: the widget (`pg_tcw_rows()`) and the classic region (`get_page_content.php`) are one list drawn twice and change together.
 - Workspace: applications in the @ picker, a channel's people by state, project headings of the Memory tab.
 - The compare is `pg_geo_label_compare()`; its third argument `true` where the list was in natural order before ("Depo 2" before "Depo 10"). Test: `tests/panel_names_alphabet_test.php`.
 

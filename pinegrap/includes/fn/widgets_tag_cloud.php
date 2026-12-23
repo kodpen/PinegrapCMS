@@ -94,8 +94,8 @@ function pg_tcw_rows($keywords, $page_name, $translate = null)
     $max = (int)$list[0]['count'];
     $min = (int)$list[count($list) - 1]['count'];
     $step = ($max !== $min) ? 100 / ($max - $min) : 1;
-    // The classic region's own order: by keyword, as the language puts them.
-    $list = pg_geo_sort_by_label($list, 'keyword');
+    // The classic region's own sort: by keyword, then by count.
+    sort($list);
 
     $base = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path((string)$page_name) . '?query=';
     $rows = array();
@@ -232,7 +232,7 @@ function pg_tcw_merge_keywords(array $counts, array $lists, $limit = 25)
     foreach ($total as $key => $n) $rows[] = array('keyword' => $shown[$key], 'count' => $n);
     usort($rows, function ($a, $b) {
         if ($a['count'] !== $b['count']) return ($a['count'] > $b['count']) ? -1 : 1;
-        return pg_geo_label_compare($a['keyword'], $b['keyword']);
+        return strcmp($a['keyword'], $b['keyword']);
     });
     return array_slice($rows, 0, max(0, (int)$limit));
 }

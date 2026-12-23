@@ -187,26 +187,6 @@ function test_panel_names_memory_projects()
 	pg_assert_same(array_merge(panel_names_test_expected(), array('')), array_column(ws_memory_groups($entries), 'project'), 'no project last');
 }
 
-// The Tag Cloud widget and the classic region are one list drawn twice.
-function test_panel_names_tag_cloud()
-{
-	$classic = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
-	pg_assert_true(strpos($classic, "pg_geo_sort_by_label(\$tag_cloud_keywords, 'keyword')") !== false, 'the classic region');
-
-	if (!class_exists('Collator')) {
-		return;
-	}
-
-	$keywords = array();
-
-	foreach (panel_names_test_given() as $keyword) {
-		$keywords[] = array('keyword' => $keyword, 'count' => 2);
-	}
-
-	pg_assert_same(panel_names_test_expected(), array_column(pg_tcw_rows($keywords, 'search'), '__tag_keyword'), 'the widget');
-	pg_assert_same(panel_names_test_expected(), array_column(pg_tcw_merge_keywords(array_fill_keys(panel_names_test_given(), 2), array()), 'keyword'), 'keywords used as often');
-}
-
 // The lists drawn from the database hand their names to the shared compare.
 function test_panel_names_lists_use_the_language()
 {
