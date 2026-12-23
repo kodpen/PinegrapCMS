@@ -112,7 +112,8 @@ function api_menu_item_present($row) {
 
 	} elseif ((string)$row['link_url'] !== '') {
 
-		$url = (string)$row['link_url'];
+		// Where the site leads it: a row stored without its start is whole here.
+		$url = pg_menu_item_url_whole($row['link_url'], PATH);
 
 	}
 

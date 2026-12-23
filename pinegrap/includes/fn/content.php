@@ -754,8 +754,9 @@ function get_menu_content($menu_id, $parent_id = 0, $current_menu_item_id = 0, $
                     pg_speculation_note(array(PATH . encode_url_path($menu_item['link_page_name'])));
                     // else there is not a link page name, so prepare link to URL
                 } else {
-                    $output_link_href = h($menu_item['link_url']);
-                    pg_speculation_note(array($menu_item['link_url']));
+                    $link_url = pg_menu_item_url_whole($menu_item['link_url'], PATH);
+                    $output_link_href = h($link_url);
+                    pg_speculation_note(array($link_url));
                 }
                 // if link should open in a new window, then prepare target
                 if ($menu_item['link_target'] == 'New Window') {
