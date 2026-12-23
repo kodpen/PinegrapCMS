@@ -127,3 +127,90 @@ function test_csv_full_folder_refused_handle_stops_the_import()
 	pg_assert_same($was, pg_error_throws(), 'the setting is put back');
 	pg_assert_true(strpos($message, 'The server could not write a temporary file.') === 0, $message);
 }
+
+// The Translations screen's import holds the posted text in memory: a UTF-8
+// or UTF-16 file is read whole without the temporary folder, and a file that
+// has to be copied there (Windows-1254) is refused with the reason when it
+// does not fit. None is read in part, over 2 MB or under it.
+function test_csv_full_folder_translations_are_whole_or_refused()
+{
+	$folder = pg_test_full_disk_folder();
+	$paths = array();
+
+	foreach (array('small' => 20, 'large' => 2000) as $size => $count) {
+		$text = "hash;translation\n" . str_repeat('not-a-hash;' . str_repeat('ş', 1600) . "\n", $count);
+		$files = array(
+			'utf8'       => $text,
+			'cr'         => str_replace("\n", "\r", $text),
+			'utf16le'    => "\xFF\xFE" . mb_convert_encoding($text, 'UTF-16LE', 'UTF-8'),
+			'utf16be'    => "\xFE\xFF" . mb_convert_encoding($text, 'UTF-16BE', 'UTF-8'),
+			'win1254'    => mb_convert_encoding($text, 'Windows-1254', 'UTF-8'),
+			'no_mark_le' => mb_convert_encoding($text, 'UTF-16LE', 'UTF-8'),
+			'no_mark_be' => mb_convert_encoding($text, 'UTF-16BE', 'UTF-8'),
+		);
+
+		foreach ($files as $name => $bytes) {
+			$paths[$size . '_' . $name] = $folder . '/' . $size . '_' . $name . '.csv';
+			file_put_contents($paths[$size . '_' . $name], $bytes);
+		}
+	}
+
+	// Each row has a bad hash, so the rows read are the rows rejected.
+	$code = 'foreach (array("store", "engines", "context", "jobs") as $part) { require_once PG_FUNCTIONS_DIR . "/includes/translate/" . $part . ".php"; }
+		$out = array();
+		foreach (array_slice($argv, 1) as $path) {
+			$summary = pg_tr_csv_import("tr", file_get_contents($path));
+			$out[basename($path, ".csv")] = array($summary["rejected"], $summary["error"]);
+		}
+		echo json_encode($out);';
+
+	$write = 'The server could not write a temporary file.';
+	$columns = 'The file has no hash and translation columns. Import a file the Export CSV button wrote.';
+	$expected = array();
+
+	foreach (array('small' => 20, 'large' => 2000) as $size => $count) {
+		foreach (array('utf8', 'cr', 'utf16le', 'utf16be', 'win1254') as $name) {
+			$expected[$size . '_' . $name] = array($count, '');
+		}
+
+		// UTF-16 without its mark cannot be told from other bytes.
+		$expected[$size . '_no_mark_le'] = array(0, $columns);
+		$expected[$size . '_no_mark_be'] = array(0, $columns);
+	}
+
+	foreach (array(8, 1024, 3000, 100000) as $kilobytes) {
+		$answer = pg_test_full_disk_run($code, array_values($paths), $kilobytes);
+
+		if ($answer === null) {
+			continue;
+		}
+
+		foreach ($expected as $name => $want) {
+			$got = isset($answer[$name]) ? $answer[$name] : $answer;
+
+			// A file that is not UTF-8 is copied, so past 2 MB it needs room.
+			if (($kilobytes < 100000) && ($name === 'large_win1254')) {
+				$want = array(0, $write);
+			}
+
+			pg_assert_same($want, $got, $name . ', ' . $kilobytes . ' KB of room');
+		}
+	}
+
+	pg_test_full_disk_clean($folder);
+}
+
+// Each import screen looks at the handle before it reads on, so the refusal
+// is said where the screen says its others.
+function test_csv_full_folder_screens_check_the_handle()
+{
+	foreach (array('import_users.php', 'import_submitted_forms.php', 'import_email_campaign_profiles.php', 'import_contacts.php', 'import_products.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$open = strpos($source, 'pg_csv_open(');
+		$check = strpos($source, 'if (!$handle)', (int) $open);
+		$message = strpos($source, 'pg_csv_open_message($open_error)', (int) $open);
+		$read = strpos($source, 'pg_csv_read_separator($handle)', (int) $open);
+
+		pg_assert_true($open && $check && $message && ($check < $message) && ($message < $read), $file);
+	}
+}
