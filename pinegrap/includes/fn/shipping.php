@@ -2631,3 +2631,101 @@ function pg_address_book_writable(array $values, $state_required, $zip_required)
 
     return true;
 }
+
+/**
+ * Whether the address book is left as it is after a shipping step: the
+ * customer's own recipient ("myself" in some language) carries the name of
+ * somebody else, that is a present sent without choosing a recipient, whose
+ * address must not become the customer's own. The name is compared with the
+ * saved entry's, or, when there is no entry yet, with the account's own. A
+ * part the entry leaves empty differs from nothing, and an account without a
+ * full name decides nothing. Case, blanks at the ends and the Turkish İ, I
+ * and ı do not count. An entry under another recipient's name is always
+ * written. Pure.
+ *
+ * @param string     $ship_to_name the order's recipient
+ * @param array      $typed        first_name, last_name as posted
+ * @param array|null $entry        first_name, last_name of the saved entry; null when none
+ * @param array|null $account      first_name, last_name of the account's contact
+ * @return bool
+ */
+function pg_address_book_own_left($ship_to_name, $typed, $entry, $account)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+
+    if (!pg_own_recipient_is($ship_to_name)) {
+        return false;
+    }
+
+    $has_entry = is_array($entry);
+    $known = $has_entry ? $entry : $account;
+    $differs = false;
+
+    foreach (array('first_name', 'last_name') as $field) {
+        $own = pg_list_search_fold(trim((string) ($known[$field] ?? '')));
+        $given = pg_list_search_fold(trim((string) ($typed[$field] ?? '')));
+
+        if ($own === '') {
+            if (!$has_entry) {
+                return false;
+            }
+
+            continue;
+        }
+
+        if (($given !== '') && ($given !== $own)) {
+            $differs = true;
+        }
+    }
+
+    return $differs;
+}
+
+/**
+ * Whether an order's own recipient carries a present's address, so its
+ * shipping form shows that address again and not the customer's saved one:
+ * posted a second time, the saved one would send the present to the
+ * customer's own home. An address that came with a cart opened through its
+ * link was typed by whoever built the cart and does not count. Pure.
+ *
+ * @param array      $cart    $_SESSION['ecommerce']: order_id, link_addresses
+ * @param array|null $ship_to ship_tos row
+ * @param array      $saved   address_book row of the same recipient
+ * @return bool
+ */
+function pg_ship_to_present_stands($cart, $ship_to, $saved)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+
+    $print = pg_guest_address_print($ship_to);
+
+    if ($print === '') {
+        return false;
+    }
+
+    $link = $cart['link_addresses'] ?? null;
+
+    if (
+        is_array($link)
+        && ((int) ($link['order_id'] ?? 0) === (int) $ship_to['order_id'])
+        && ($print === (string) ($link['recipients'][(int) $ship_to['id']] ?? ''))
+    ) {
+        return false;
+    }
+
+    return pg_address_book_own_left((string) $ship_to['ship_to_name'], $ship_to, $saved, null);
+}
+
+/**
+ * The first and last name of the signed-in customer's contact, null when the
+ * account has none.
+ *
+ * @return array|null
+ */
+function pg_address_book_account_name()
+{
+    $contact_id = defined('USER_CONTACT_ID') ? (int) USER_CONTACT_ID : 0;
+    $name = ($contact_id > 0) ? db_item("SELECT first_name, last_name FROM contacts WHERE id = '" . $contact_id . "'") : null;
+
+    return is_array($name) ? $name : null;
+}
