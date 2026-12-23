@@ -6,8 +6,9 @@ module: audience_doors
 
 ## How does the checkout find its "Orders" contact group?
 - `pg_audience_orders_group_id()` (`includes/fn/audience_doors.php`), called by `submit_order.php`, `billing_information.php` and `express_order.php`. The id is the `config_text` row `orders_contact_group_id`; `pg_audience_orders_group_choice()` (pure) decides.
-- An id is stored and the group exists: that group, whatever its name. No id: the first group named "Orders", else a new one; its id is stored.
-- The stored group was deleted: a new "Orders" group is made and its id stored, also when another group has that name. Contact groups have no Recycle Bin: Delete removes the row.
+- An id is stored and the group exists: that group, whatever its name. No id: the first group named "Orders", else the first one named as the site's language says it (`lang('Orders')`, "Siparişler"), else a new one; its id is stored.
+- A new group takes its name in the site's source language (`pg_site_lang()`), not in the language of the buyer's page; before, a Turkish site got an English "Orders" between its own groups. A group that exists is never renamed.
+- The stored group was deleted: a new group is made and its id stored, also when another group has that name. Contact groups have no Recycle Bin: Delete removes the row.
 - A group turned into one filled by rules stays the stored one; `pg_audience_door_join()` then adds nobody by hand.
 
 ## Why by id?
