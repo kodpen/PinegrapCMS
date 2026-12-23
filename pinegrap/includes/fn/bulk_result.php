@@ -34,3 +34,25 @@ function pg_bulk_result_names(array $names, $max = 10)
     return implode(', ', array_slice($names, 0, (int) $max))
         . (($more > 0) ? ' ' . lang(array('string' => 'and {var:1} more', 'vars' => array(pg_format_number($more, 0)))) : '');
 }
+
+/**
+ * The refusals of a run as error lines of a screen's liveform, each on its
+ * own (mark_error() keeps one message a field, so the last would replace the
+ * others); the same sentence once, a long list cut.
+ *
+ * @param liveform $liveform
+ * @param array    $errors plain sentences
+ * @param int      $max
+ */
+function pg_bulk_result_errors($liveform, array $errors, $max = 10)
+{
+    $errors = array_values(array_unique(array_map('strval', $errors)));
+
+    foreach (array_slice($errors, 0, (int) $max) as $error) {
+        $liveform->add_error(h($error));
+    }
+
+    if (count($errors) > (int) $max) {
+        $liveform->add_error(h(lang(array('string' => 'and {var:1} more', 'vars' => array(pg_format_number(count($errors) - (int) $max, 0))))));
+    }
+}

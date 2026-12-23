@@ -61,9 +61,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $liveform->add_notice(h(lang(array('string' => '{var:1} return(s) were no longer waiting for an answer and were left as they are.', 'vars' => array($result['skipped'])))));
     }
 
-    foreach ($result['errors'] as $error) {
-        $liveform->mark_error('_error', h($error));
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+    pg_bulk_result_errors($liveform, $result['errors']);
 
     if (($result['approved'] === 0) && ($result['skipped'] === 0) && empty($result['errors'])) {
         $liveform->mark_error('_error', h(lang('Choose at least one return request.')));

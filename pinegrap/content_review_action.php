@@ -108,11 +108,11 @@ if ($review_counts['done'] > 0) {
 }
 
 if ($review_counts['person'] > 0) {
-    $liveform->mark_error('', h(lang(array('string' => '{var:1} items were left as they were: the person may not edit them.', 'vars' => array($review_counts['person'])))));
+    $liveform->add_error(h(lang(array('string' => '{var:1} items were left as they were: the person may not edit them.', 'vars' => array($review_counts['person'])))));
 }
 
 if ($review_counts['refused'] > 0) {
-    $liveform->mark_error('', h(lang(array('string' => '{var:1} items could not be changed.', 'vars' => array($review_counts['refused'])))));
+    $liveform->add_error(h(lang(array('string' => '{var:1} items could not be changed.', 'vars' => array($review_counts['refused'])))));
 }
 
 go($review_back);
