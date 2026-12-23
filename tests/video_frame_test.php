@@ -402,7 +402,7 @@ function test_video_upload_warning_skips_other_files()
 function test_video_upload_warning_in_the_answer()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_upload.php');
-	$insert = strpos($source, 'INSERT INTO files');
+	$insert = strpos($source, 'pg_file_record_new($file_path');
 	$warning = strpos($source, 'pg_video_upload_warning($file_path, (int) $file_id)');
 
 	pg_assert_true(($insert !== false) && ($warning !== false) && ($warning > $insert), 'read after the file is kept and listed');

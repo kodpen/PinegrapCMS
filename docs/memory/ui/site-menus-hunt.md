@@ -22,5 +22,6 @@ description: Bug hunt of site menus (2026-12-13, #15326): menu and item screens,
 - Site: printing order (sort order, then id), current item (first by id), holds-current, translated names, offline and secured pages with their subtree, noopener, encoded page addresses, a duplicate's name (dash suffix, so `#software_menu_<name>` stays a valid selector).
 
 ## What was left?
-- A Pop-up menu opens only on hover or focus: a parent item that links somewhere may be hard to open on a touch screen. Not checked on a device.
 - An item row made with timestamp 0 shows 1969 in Created and Last Modified; the screens always stamp the time, so only hand-made rows show it.
+
+Related: docs/memory/ui/site-by-touch.md

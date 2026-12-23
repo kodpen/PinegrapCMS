@@ -45,6 +45,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_placeholder.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_pictures.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_product_pictures.php');
 
 /**
  * The most records one bulk change takes.
@@ -140,6 +142,8 @@ function ws_bulk_operations()
         'add'      => array('money', 'int', 'decimal'),
         'generate' => array('text', 'long', 'keywords'),
         'values'   => array(''),
+        // Its rows name the products and their files (bulk_pictures.php).
+        'pictures' => array('images'),
     );
 }
 
@@ -304,6 +308,12 @@ function ws_bulk_match($spec, $viewer = null)
         return array('ids' => ($count > 0) ? range(0, $count - 1) : array(), 'total' => $count);
     }
 
+    // Pictures for products: every row, a product deleted since included,
+    // which the write names as left out.
+    if (ws_bulk_pictures_is($spec)) {
+        return array('ids' => array_map('intval', array_keys((array) $spec['values'])), 'total' => count((array) $spec['values']));
+    }
+
     $types = ws_change_types();
     $type = $types[$spec['type']];
     $table = $type['table'];
@@ -417,6 +427,11 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
     // New records (products only): the rows are checked as a single create.
     if ($action === 'create') {
         return ws_bulk_create_input($asker, $type, $bulk['rows'] ?? null);
+    }
+
+    // Pictures for many products: rows of a product and its files.
+    if (($action === 'update') && ws_bulk_pictures_is($bulk)) {
+        return ($type === 'product') ? ws_bulk_pictures_input($asker, $bulk) : $fail(lang(array('string' => 'The operation {var:1} is for products (type product).', 'vars' => 'pictures')));
     }
 
     if (($action === 'delete') && !in_array('delete', $types[$type]['actions'], true)) {
@@ -892,6 +907,10 @@ function ws_bulk_summary($spec, $count)
 
     $what = implode(', ', $labels);
 
+    if (ws_bulk_pictures_is($spec)) {
+        return ws_bulk_pictures_summary((string) $spec['value'], $count);
+    }
+
     if ($spec['action'] === 'create') {
         return lang(array('string' => 'Make {var:1} new records ({var:2}), off sale unless a row puts it on sale', 'vars' => array($count, $type['label'])));
     }
@@ -1126,6 +1145,11 @@ function ws_bulk_step($change_id)
 
         if ($spec['action'] === 'create') {
             ws_bulk_create_row($viewer, (int) $change['id'], $spec, $state, (int) $id);
+            continue;
+        }
+
+        if (ws_bulk_pictures_is($spec)) {
+            ws_bulk_pictures_write($viewer, (int) $change['id'], $spec, $state, (int) $id);
             continue;
         }
 
@@ -1544,6 +1568,7 @@ function ws_bulk_guide($asker)
     return '- When the request asks to change many records the same way (every product, the products of a group, every page whose meta description is empty, all files), call propose_bulk_change once instead of propose_change for each: kinds ' . implode(', ', $kinds) . '. '
         . 'scope all, group (group_id of a product group, for products), search (a word of the name) or ids (a list); one bulk change reaches at most ' . WS_BULK_MAX . ' records, so narrow the scope or propose it in parts when there are more. '
         . 'operation set (value), percent (value such as 50 or -10), add (value; money in minor units, so 200 TL is 20000), generate (instruction: Pinegrap AI writes the text of field for each record; field may name up to three text fields separated by commas, such as title,meta_description) or values (values: a JSON object of id => new value). '
+        . (in_array('product', $kinds, true) ? ws_bulk_pictures_guide() : '')
         . 'only_empty names a text field the records must have empty ("fill in the missing ones"). round whole rounds money to whole units. '
         . (ws_bulk_delete_allowed() ? 'action delete deletes the records reached (they go to the Recycle Bin where there is one). ' : 'Deleting in bulk is switched off on this site: do not propose it, say an administrator can allow it under Site Settings › Assistants and agents › Bulk changes. ')
         . (in_array('product', $kinds, true) ? 'To make many new products at once (a list in the request, or products written from a description), call propose_bulk_change once with type product, action create and rows: a JSON list of at most ' . WS_BULK_CREATE_MAX . ' objects of the fields a new product takes, each with a name (its Product ID / SKU, unique) and usually short_description (its Product Name, which customers see) and price in minor units; a row takes images as one new product does, or placeholder: true in place of images, a plain tile with the product\'s name drawn by the site as the row is made; when no picture is named, offer the choice in your answer (no pictures, files already on the site, or placeholders) and add none on your own; they are made off sale unless a row sets enabled. More than that goes through the product import, so say so. ' : '')
@@ -1663,6 +1688,9 @@ function ws_bulk_js_strings()
         'bulk_make_ignored'   => ws_js_template('Columns not read: {var:1}.', 1),
         'bulk_create_result'  => ws_js_template('{var:1} made · {var:2} left out · {var:3} could not be made', 3),
         'bulk_create_warning' => ws_js_template('This makes {var:1} new records at once. Go on?', 1),
+        'bulk_rows_all'       => ws_js_template('Show all {var:1}', 1),
+        'bulk_rows_fewer'     => lang('Show fewer'),
+        'bulk_take_out'       => ws_js_template('Leave {var:1} out', 1),
         'bulk_delete_warning' => ws_js_template('This deletes {var:1} records at once. Records with a Recycle Bin go there; the others are deleted for good. Go on?', 1),
     );
 }

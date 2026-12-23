@@ -8,7 +8,7 @@ description: Bug hunt of the Site Settings fold modules (includes/fn/*_settings_
 - Read by #12469 (2026-11-29). The other hunts on the same panes that day: Languages (#12459), Maintenance and Accounting (#12454); their panes were left to them.
 
 ## What did it fix?
-- Contact › "Chat on the site": a chosen operator whose account was deleted kept the row at "On, answered by #5 (deleted)". `pg_chat_site_enabled()` reads only the id, so the bubble still shows, and chat.php refuses a visitor's first message ("Chat is not available right now."). Now `pg_contact_fold_chat_site()` takes `$found` (contact.php checks the user row) and says "The chosen operator's account is deleted: visitors cannot start a chat", amber "No one answers", the row opened.
+- Contact › "Chat on the site": a chosen operator whose account was deleted kept the row at "On, answered by #5 (deleted)". `pg_contact_fold_chat_site()` takes why the operator cannot answer (`site-chat-operator-gone.md`) and says "The chosen operator's account is deleted: visitors cannot start a chat", amber "No one answers", the row opened.
 - SEO › "Social sharing": with "Share card" on where the server draws no card (no Imagick, drawing paused, or failed text check; `pg_share_card_active()` false), the row said "Share card on" while pages shared the default image. Now `pg_seo_fold_social()` takes `$drawn` (`$share_card_drawn` of prep.php): "Share card on, but this server cannot draw it", amber "Not drawn", the row opened.
 - Tests: `tests/settings_communication_fold_test.php`, `tests/settings_seo_fold_test.php`.
 

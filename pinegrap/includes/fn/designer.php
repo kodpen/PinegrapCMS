@@ -25,7 +25,7 @@ function get_system_style_code($layout, $areas, $style_name, $empty_cell_width_p
     // if the layout is one column mobile, then add viewport meta tag,
     // so that mobile devices will know that a page has been optimized for mobile
     if ($layout == 'one_column_mobile') {
-        $output_viewport_meta_tag = '<meta name="viewport" content="width=device-width,minimum-scale=1,maximum-scale=1,user-scalable=no">';
+        $output_viewport_meta_tag = '<meta name="viewport" content="width=device-width,minimum-scale=1">';
     }
     // prepare HTML header
     $code = '<!DOCTYPE html>
@@ -9002,6 +9002,23 @@ function pg_design_template_thin($tpl)
     $tpl['pages'] = $pages;
     $tpl['preview_pages'] = $preview;
     return $tpl;
+}
+
+// The moment the shipped templates date their samples from: the time it was
+// first asked for in this request. A template is read in parts and kept
+// (pg_design_template()), so a part that read the clock itself could fall on
+// the other side of midnight and date an event a day off its twin.
+function pg_design_template_now()
+{
+    static $now = null;
+    if ($now === null) $now = time();
+    return $now;
+}
+
+// The day of pg_design_template_now() as Y-m-d, in the default time zone.
+function pg_design_template_today()
+{
+    return date('Y-m-d', pg_design_template_now());
 }
 
 // Runs a template file in a scope of its own: the variables it sets while

@@ -9,6 +9,7 @@ description: Designer node props.text: innerHTML (content nodes) vs plain text (
 | `content` (paragraph/heading) | innerHTML — the writing side does `esc()` |
 | `semantic` | text node on the canvas, `esc()` in `generateHTML()` — written raw |
 - Mixing them is silent in both directions: one applies tags, the other prints `&lt;div&gt;` to the visitor.
+- Reading it as words follows the same split: `_pg_cf_node_text()` strips and decodes a content node's text and leaves a semantic node's alone (#18119, `tests/custom_form_node_text_test.php`).
 - The HTML importer (`pg_di_node()`) escapes `<` and `>` in the words it puts beside an element, as the parser has decoded them; until #18008 `&lt;b&gt;` in an imported text became an element.
 - `esc()` writes `& < >` and the double quote as entities, as `h()` does on the server (`_render_tree_node()`), so one helper serves text and double-quoted attribute values alike; a `"` in an id, a link or a custom attribute no longer ends the attribute. The apostrophe stays raw.
 

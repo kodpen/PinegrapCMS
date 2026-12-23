@@ -251,7 +251,7 @@ function test_sportsclub_data_hangs_together()
 function test_sportsclub_matches_fall_around_today()
 {
 	$d = _test_sp_load();
-	$today = date('Y-m-d');
+	$today = pg_design_template_today();
 	foreach ($d['matches'] as $key => $m) {
 		$day = call_user_func($d['match_on'], $m['weekday'], $m['weeks']);
 		pg_assert_true((bool)preg_match('/^\d{4}-\d{2}-\d{2}$/', $day), "match $key: an ISO date");

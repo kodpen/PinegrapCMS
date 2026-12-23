@@ -120,7 +120,7 @@ function test_design_template_cafe_event_weekdays()
 
 function test_design_template_cafe_event_dates_ahead()
 {
-	$today = strtotime(date('Y-m-d'));
+	$today = strtotime(pg_design_template_today());
 	foreach (_test_tpl_cafe_events() as $e) {
 		$day = strtotime($e['event_date']);
 		pg_assert_true($day > $today, $e['title'] . ': after today');

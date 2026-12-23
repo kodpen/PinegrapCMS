@@ -4439,6 +4439,10 @@ function _civ_variant_attr_order($vattrs, $attribute_sort, $option_sort)
  * cfg.labelClass / controlClass / itemClass let the designer tune the
  * Bootstrap classes on each piece without touching backend code.
  *
+ * The attribute's label names its control: `for` the list, aria-labelledby
+ * on the radio group of the other styles. Later copies of a template placed
+ * more than once end these ids in _2, _3 and so on.
+ *
  * @param string $html       The rendered HTML containing markers.
  * @param array  $vattrs     [attr_id => ['label'=>..., 'options'=>[oid=>label, …]]]
  * @param array  $defaults   Selected option per attr — [attr_id => option_id]
@@ -4452,10 +4456,12 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
         return preg_replace('/<!--pg-variant-attr:[A-Za-z0-9+\/=]+-->/', '', $html);
     }
     if (!is_array($defaults)) $defaults = array();
+    $copy = 0;
 
     return preg_replace_callback(
         '/<!--pg-variant-attr:([A-Za-z0-9+\/=]+)-->/',
-        function ($m) use ($vattrs, $defaults) {
+        function ($m) use ($vattrs, $defaults, &$copy) {
+            $copy++;
             $cfg = json_decode(base64_decode($m[1]), true);
             if (!is_array($cfg)) $cfg = array();
             $style    = isset($cfg['renderStyle']) ? $cfg['renderStyle'] : 'select';
@@ -4476,13 +4482,18 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
                 $label    = isset($adef['label']) ? (string)$adef['label'] : '';
                 $options  = isset($adef['options']) && is_array($adef['options']) ? $adef['options'] : array();
                 $name_attr = 'pg_civ_attr_' . $aid_int;
+                $copy_end  = ($copy > 1) ? '_' . $copy : '';
+                $label_id  = $name_attr . '_label' . $copy_end;
+                $list_id   = $name_attr . $copy_end;
 
                 $out .= '<div class="pg-civ-variant-attr-wrap ' . h($rootCls) . '" data-pg-civ-attr-wrap="' . $aid_int . '">';
-                $out .= '<label class="' . h($lblCls) . '">' . h($label) . '</label>';
+                $out .= '<label class="' . h($lblCls) . '" '
+                      . ($style === 'select' ? 'for="' . $list_id . '"' : 'id="' . $label_id . '"')
+                      . '>' . h($label) . '</label>';
 
                 switch ($style) {
                     case 'radio':
-                        $out .= '<div class="' . h($ctlCls) . '" data-pg-civ-attr-control="' . $aid_int . '">';
+                        $out .= '<div class="' . h($ctlCls) . '" role="radiogroup" aria-labelledby="' . $label_id . '" data-pg-civ-attr-control="' . $aid_int . '">';
                         // Hidden mirror <select> so the existing JS hook
                         // (.pg-civ-variant-attr) keeps working unchanged
                         // — the visible radios update its value on change.
@@ -4521,7 +4532,7 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
                             $out .= '<option value="' . (int)$oid . '"' . $sel . '>' . h((string)$olbl) . '</option>';
                         }
                         $out .= '</select>';
-                        $out .= '<div class="' . $grp_cls . ' ' . h($ctlCls) . '" role="group" data-pg-civ-attr-control="' . $aid_int . '">';
+                        $out .= '<div class="' . $grp_cls . ' ' . h($ctlCls) . '" role="radiogroup" aria-labelledby="' . $label_id . '" data-pg-civ-attr-control="' . $aid_int . '">';
                         foreach ($options as $oid => $olbl) {
                             $rid    = $name_attr . '_' . (int)$oid;
                             $chk    = ((int)$oid === $sel_oid) ? ' checked' : '';
@@ -4546,7 +4557,7 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
 
                     case 'select':
                     default:
-                        $out .= '<select class="form-select pg-civ-variant-attr ' . h($ctlCls) . '" data-pg-civ-attr="' . $aid_int . '">';
+                        $out .= '<select class="form-select pg-civ-variant-attr ' . h($ctlCls) . '" id="' . $list_id . '" data-pg-civ-attr="' . $aid_int . '">';
                         $out .= '<option value="">' . h(lang('Select...')) . '</option>';
                         foreach ($options as $oid => $olbl) {
                             $sel = ((int)$oid === $sel_oid) ? ' selected' : '';
@@ -5395,7 +5406,17 @@ function _apply_catalog_item_view_bindings(&$node, $context)
         // `required` left off — the placeholder is disabled, so the field
         // always has a non-empty value (the first real option). `required`
         // would only ever block the visitor needlessly.
-        $selectHtml = '<select name="ship_to" data-pg-recipient-select="1"'
+        // The caption above the list is an element of the design's own, so the
+        // list carries its name: the one the design gives it, else
+        // "Recipient".
+        $sel_name = ' aria-label="' . h(lang('Recipient')) . '"';
+        foreach (isset($node['props']['_attrs']) && is_array($node['props']['_attrs']) ? $node['props']['_attrs'] : array() as $a) {
+            if (is_array($a) && isset($a['name'], $a['value']) && in_array($a['name'], array('aria-label', 'aria-labelledby'), true)
+                && trim((string)$a['value']) !== '') {
+                $sel_name = ' ' . $a['name'] . '="' . h((string)$a['value']) . '"';
+            }
+        }
+        $selectHtml = '<select name="ship_to" data-pg-recipient-select="1"' . $sel_name
                     . ($cls !== '' ? ' class="' . h($cls) . '"' : '')
                     . '>' . $optsHtml . '</select>';
         // Companion JS (idempotent — safe to emit per render). Wires every
@@ -6474,6 +6495,9 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'price_formatted' => _civ_price_shown($_p_orig_cents, $_p_disc_cents, $currency_symbol),
                         'price_range'     => _civ_price_shown($_p_orig_cents, $_p_disc_cents, $currency_symbol),
                         'price_block_html' => _pg_format_price_with_discount($_p_orig_cents, $_p_disc_cents, $currency_symbol),
+                        // The price to pay as plain text, for the words said
+                        // when the variant is picked.
+                        'price_text'      => pg_visitor_money_text($_p_disc_cents / 100, $currency_symbol),
                         'original_price'           => number_format($_p_orig_cents / 100, 2, '.', ''),
                         'original_price_cents'     => $_p_orig_cents,
                         'original_price_formatted' => pg_visitor_money($_p_orig_cents / 100, $currency_symbol),
@@ -6682,6 +6706,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             // Visitor-facing text the script renders itself.
             'labels'            => array(
                 'no_match'           => lang('No products match this selection.'),
+                'out_of_stock'       => lang('Out of stock'),
                 // The words of pg_carousel_image_label(), numbers filled in
                 // by the script when it rebuilds the gallery.
                 'image_of'           => lang(array('string' => 'Image {var:1} of {var:2}', 'vars' => array('{n}', '{total}'))),
@@ -7460,7 +7485,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_v_base = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
                      . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software')
                      . '/assets/js/';
-        $_civ_v_v   = '13';  // bump on pg_civ_variants.js source changes
+        $_civ_v_v   = '14';  // bump on pg_civ_variants.js source changes
         $_civ_variant_script = pg_civ_variants_script($variant_data)
             . '<script src="' . h($_civ_v_base) . 'pg_civ_variants.js?v=' . $_civ_v_v . '" defer></script>';
     }

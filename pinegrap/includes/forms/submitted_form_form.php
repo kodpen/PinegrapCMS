@@ -548,10 +548,18 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 // form that arrived on paper, or sitting with the customer, signs here;
                 // nothing about the record differs, and who was logged in is part of it.
                 } else {
+                    // The pad marks a required field itself, so the mark put at the
+                    // end of the label above is taken off again.
+                    $pad_field = $field;
+
+                    if ($field['required'] && (substr($field['label'], -1) === '*')) {
+                        $pad_field['label'] = substr($field['label'], 0, -1);
+                    }
+
                     $output_fields .=
                     '<div class="col-12 my-3 ' . $row_class . '">
                         <div class="pg-card-inner p-4">
-                            ' . pg_signature_field($field) . '
+                            ' . pg_signature_field($pad_field) . '
                             ' . $field_required . '
                         </div>
                     </div>';

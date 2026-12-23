@@ -32,6 +32,9 @@ if (pg_hosted()) {
     output_error(lang('Software updates are managed by the hosting platform.'));
 }
 
+// A replacement the server stopped wrote no Site Log line itself.
+pg_extract_archive_unfinished(pg_update_run_key());
+
 
 // --- PRE-UPGRADE PREPARATION ---
 // Only run if current VERSION is 2026

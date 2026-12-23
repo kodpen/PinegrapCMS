@@ -290,7 +290,8 @@ function pg_feedback_reminder_due(array $row, $now)
 
 /**
  * Whether a periodic survey starts a new round: never asked, or its months
- * have passed since the last round started. Pure.
+ * have passed since the last round started, by the site's calendar: a month
+ * without the last round's day has its round on its last day. Pure.
  *
  * @param int $last_at feedback_surveys.last_periodic_at
  * @param int $every   months
@@ -305,9 +306,11 @@ function pg_feedback_periodic_due($last_at, $every, $now)
         return true;
     }
 
-    $next = (new DateTime('@' . $last_at))->modify('+' . max(1, (int) $every) . ' months')->getTimestamp();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/repeat_date.php');
 
-    return (int) $now >= $next;
+    $next = strtotime(pg_repeat_date(date('Y-m-d', $last_at), 'monthly', $every, 1) . ' ' . date('H:i:s', $last_at));
+
+    return (int) $now >= (int) $next;
 }
 
 /**

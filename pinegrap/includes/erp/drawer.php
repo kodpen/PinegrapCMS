@@ -175,15 +175,7 @@ function erp_drawer_account($account_id)
         erp_address_locality($account, (string) $account['country_code']),
     ))));
 
-    $contact = ((int) $account['contact_id'] > 0) ? erp_contact_summary((int) $account['contact_id']) : null;
-    $output_contact = '';
-    if (is_array($contact)) {
-        $output_contact = h((string) ($contact['name'] ?? ('#' . (int) $account['contact_id'])));
-        // Linked only for a viewer edit_contact.php would let in.
-        if (pg_can_open_contact(null, (int) $account['contact_id'])) {
-            $output_contact = '<a href="edit_contact.php?id=' . (int) $account['contact_id'] . '" class="pg-link-body-emphasis">' . $output_contact . '</a>';
-        }
-    }
+    $output_connected = erp_connected_records_html(erp_connected_records($account_id, (int) $account['contact_id']));
 
     $output_card = '
     <div class="d-flex align-items-baseline flex-wrap gap-3 mb-5">
@@ -199,7 +191,6 @@ function erp_drawer_account($account_id)
         lang('Email') => ((string) $account['email'] !== '') ? '<a href="mailto:' . h($account['email']) . '" class="pg-link-body-emphasis">' . h($account['email']) . '</a>' : '',
         lang('Phone') => h((string) $account['phone']),
         lang('Address') => h($address),
-        lang('Contact') => $output_contact,
     ));
 
     // The tail of the statement: the running balance was worked out over
@@ -266,8 +257,8 @@ function erp_drawer_account($account_id)
 
     $output_actions = '
     <div class="d-flex flex-wrap gap-3 mb-7">
-        ' . ($can_record_receipt ? '<a class="btn btn-sm btn-outline theme-secondary" href="add_erp_receipt.php?direction=collection&amp;account_id=' . $account_id . '"><i class="bi bi-box-arrow-in-down me-1" aria-hidden="true"></i>' . lang('Record a Receipt') . '</a>' : '') . '
-        <a class="btn btn-sm btn-outline theme-secondary" href="erp_reconciliation.php?id=' . $account_id . '"><i class="bi bi-envelope-paper me-1" aria-hidden="true"></i>' . lang('Reconciliation Letter') . '</a>
+        ' . ($can_record_receipt ? '<a class="pg-button pg-button-quiet pg-button-sm" href="add_erp_receipt.php?direction=collection&amp;account_id=' . $account_id . '"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>' . lang('Record a Receipt') . '</a>' : '') . '
+        <a class="pg-button pg-button-quiet pg-button-sm" href="erp_reconciliation.php?id=' . $account_id . '"><i class="bi bi-envelope-paper" aria-hidden="true"></i>' . lang('Reconciliation Letter') . '</a>
     </div>';
 
     return array(
@@ -275,6 +266,7 @@ function erp_drawer_account($account_id)
         'url' => 'edit_erp_account.php?id=' . $account_id,
         'html' => $output_actions
             . erp_drawer_section(lang('Card'), $output_card)
+            . (($output_connected !== '') ? erp_drawer_section(lang('Connected records'), $output_connected) : '')
             . erp_drawer_section(lang('Latest movements'), $output_statement)
             . erp_drawer_section(lang('Invoices'), $output_documents),
     );
@@ -378,9 +370,9 @@ function erp_drawer_invoice($invoice_id)
 
     $output_actions = '
     <div class="d-flex flex-wrap gap-3 mb-7">
-        ' . ((!$is_draft && erp_archive_keeps_rendering((string) $invoice['direction'])) ? '<a class="btn btn-sm btn-outline theme-secondary" href="get_erp_invoice_pdf.php?id=' . $invoice_id . '" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>' . lang('PDF') . '</a>' : '') . '
+        ' . ((!$is_draft && erp_archive_keeps_rendering((string) $invoice['direction'])) ? '<a class="pg-button pg-button-quiet pg-button-sm" href="get_erp_invoice_pdf.php?id=' . $invoice_id . '" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>' . lang('PDF') . '</a>' : '') . '
         ' . ($can_record_receipt && !$is_draft && ($open > 0) && ((int) $invoice['account_id'] > 0)
-            ? '<a class="btn btn-sm btn-outline theme-secondary" href="add_erp_receipt.php?direction=' . (((string) $invoice['direction'] === 'purchase') ? 'payment' : 'collection') . '&amp;invoice_id=' . $invoice_id . '"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i>' . h(erp_record_receipt_label((string) $invoice['direction'])) . '</a>'
+            ? '<a class="pg-button pg-button-quiet pg-button-sm" href="add_erp_receipt.php?direction=' . (((string) $invoice['direction'] === 'purchase') ? 'payment' : 'collection') . '&amp;invoice_id=' . $invoice_id . '"><i class="bi bi-cash-coin" aria-hidden="true"></i>' . h(erp_record_receipt_label((string) $invoice['direction'])) . '</a>'
             : '') . '
     </div>';
 
@@ -450,7 +442,7 @@ function erp_drawer_waybill($waybill_id)
 
     $output_actions = '
     <div class="d-flex flex-wrap gap-3 mb-7">
-        <a class="btn btn-sm btn-outline theme-secondary" href="get_erp_waybill_pdf.php?id=' . $waybill_id . '" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>' . lang('PDF') . '</a>
+        <a class="pg-button pg-button-quiet pg-button-sm" href="get_erp_waybill_pdf.php?id=' . $waybill_id . '" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>' . lang('PDF') . '</a>
     </div>';
 
     return array(

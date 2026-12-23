@@ -564,12 +564,9 @@ function pg_load_user_row($user_id)
         WHERE user.user_id = '" . (int) $user_id . "'");
 }
 
-// What a session keeps when another account signs in to it without a
-// sign-out in between (a password reset link or a provider's button used in a
-// browser somebody else is signed in to): the visit itself, and what the
-// sign-in under way left for its own later steps. The cart, the last
-// receipt, typed forms, the submissions and comments counted as this
-// browser's own and every panel state belong to the account before. Pure.
+// What a session keeps when another account signs in to it: the visit itself,
+// and what the sign-in under way left for its own later steps. Everything
+// else belongs to the account before and is dropped. Pure.
 function pg_session_leave_account(array $session)
 {
     $kept = array();
@@ -754,8 +751,7 @@ function pg_session_unbind_token()
 /**
  * Whether a "log in as" session (login_as_user.php) must end: one of its
  * operators was deleted, disabled or demoted, or the account was given a role
- * the operator may not sign in as. Without it a manager signed in as a user
- * would become an administrator the moment that user is made one. Pure.
+ * the operator may not sign in as. Pure.
  *
  * @param int[] $operators the accounts that logged in as the next one, first to last
  * @param int   $user_id   the session's account

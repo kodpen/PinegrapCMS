@@ -793,6 +793,9 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         _eo_restore_cart_from_reference_code();
     }
 
+    // A link whose cart was ordered or removed meanwhile says so.
+    if (pg_preview_as_may_write()) pg_cart_link_note_add($_pg_cart_form_lf);
+
     // Make sure offers/prices/inventory checks have run for this cart so the
     // discount / shipping / tax computed below reflect the latest state.
     // initialize_order() only runs for an order already in the session (it
@@ -3182,6 +3185,9 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     if (function_exists('_eo_restore_cart_from_reference_code')) {
         _eo_restore_cart_from_reference_code();
     }
+
+    // A link whose cart was ordered or removed meanwhile says so.
+    if ($_eo_write) pg_cart_link_note_add($_eo_lf);
 
     // Only an order already in the session is brought up to date; viewing
     // the page creates none (see the shopping cart widget above). Without

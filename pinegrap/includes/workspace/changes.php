@@ -2308,6 +2308,27 @@ function ws_change_recycle_ready()
 }
 
 /**
+ * A name as plain text, whole: a text editor's markup goes, any other "<" is
+ * part of the name ("Cable <5 m"; pg_product_title_text()). A name is posted
+ * in decisions, so what a message would read as a tag ("<@user:5>",
+ * "<#task:3>") goes as well, one that closes as another is taken out
+ * included. Unescaped. Pure.
+ *
+ * @param string|null $value
+ * @return string
+ */
+function ws_change_name_text($value)
+{
+    $text = pg_product_title_text($value);
+
+    do {
+        $text = (string) preg_replace('/<[@#!][a-z_]+(?::[0-9]*)?>/i', '', $text, -1, $count);
+    } while ($count > 0);
+
+    return trim($text);
+}
+
+/**
  * What a record is called, from its own columns.
  *
  * @param string $type
@@ -2321,7 +2342,7 @@ function ws_change_record_name($type, $row, $kind = null)
     $parts = array();
 
     foreach ($kind['names'] ?? array() as $column) {
-        $value = trim(strip_tags((string) ($row[$column] ?? '')));
+        $value = ws_change_name_text($row[$column] ?? '');
 
         if ($value === '') {
             continue;
@@ -3991,8 +4012,13 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
             return ws_pr_show($field, $value, $limit);
     }
 
-    // Descriptions may carry markup: the card shows the words.
-    $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $value), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+    // Descriptions may carry markup: the card shows the words. A field that
+    // names the record is shown whole, as the record is named.
+    $names = in_array((string) ($field[3] ?? ''), (array) ($types[$type]['names'] ?? array()), true);
+    $text = $names
+        ? ws_change_name_text(html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8'))
+        : html_entity_decode(strip_tags((string) $value), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $text = trim(preg_replace('/\s+/u', ' ', $text));
 
     if ($text === '') {
         return lang('(empty)');
@@ -6653,7 +6679,7 @@ function ws_change_write_channel($viewer, $action, $record, $values)
 }
 
 /**
- * A person's role, as the user screen writes it.
+ * A person's role and e-mail address, as the user screen writes them.
  *
  * @return array ok, error, id
  */
@@ -6662,8 +6688,17 @@ function ws_change_write_user($viewer, $action, $record, $values)
     if (array_key_exists('role', $values)) {
         $role = (int) $values['role'];
 
+        // A role without the Workspace takes the person out of its team: the
+        // channels they own pass on after the write (pg_user_update()).
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+        $was_in_team = pg_user_ws_in_team((int) $record['id']);
+
         db("UPDATE user SET user_role = '" . $role . "', user_user = '" . (int) $viewer['id'] . "', user_timestamp = UNIX_TIMESTAMP()
             WHERE user_id = '" . (int) $record['id'] . "' AND user_role <> '0' LIMIT 1");
+
+        if ($was_in_team && !pg_user_ws_in_team((int) $record['id'])) {
+            ws_channels_user_left_team((int) $record['id'], (int) $viewer['id']);
+        }
 
         ws_change_log(lang(array(
             'string' => 'User ({var:1}) was given the role {var:2} in the Workspace, on Claude\'s proposal.',

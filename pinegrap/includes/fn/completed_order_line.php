@@ -94,22 +94,6 @@ function pg_completed_order_line_boxed($line)
 }
 
 /**
- * The settings tables a checkout page's next page is looked for in, the
- * likelier one first. A classic page's type names its table; a page with the
- * designer's checkout widget has another type and a row in the widget's
- * table. Pure.
- *
- * @param string $page_type page.page_type
- * @return string[]
- */
-function pg_completed_order_checkout_tables($page_type)
-{
-    return ((string) $page_type === 'order preview')
-        ? array('order_preview_pages', 'express_order_pages')
-        : array('express_order_pages', 'order_preview_pages');
-}
-
-/**
  * The page a checkout page leads to once the order is completed.
  *
  * @param mixed $page_id orders.checkout_page_id
@@ -117,23 +101,9 @@ function pg_completed_order_checkout_tables($page_type)
  */
 function pg_completed_order_next_page_id($page_id)
 {
-    $page_id = pg_order_checkout_page_id($page_id);
+    $row = pg_order_checkout_page_row($page_id);
 
-    if ($page_id <= 0) {
-        return 0;
-    }
-
-    $page_type = (string) db_value("SELECT page_type FROM page WHERE page_id = '" . $page_id . "'");
-
-    foreach (pg_completed_order_checkout_tables($page_type) as $table) {
-        $next_page_id = (int) db_value("SELECT next_page_id FROM " . $table . " WHERE page_id = '" . $page_id . "'");
-
-        if ($next_page_id > 0) {
-            return $next_page_id;
-        }
-    }
-
-    return 0;
+    return (int) ($row['next_page_id'] ?? 0);
 }
 
 /**

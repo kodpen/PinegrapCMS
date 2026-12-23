@@ -116,6 +116,30 @@ function test_order_ship_mark_request()
 
 // The screens: the card's button and its post branch through update_order(),
 // the hidden default button, and the bulk question read from the one status.
+// Two people marking one shipment in the same second each found it unmarked,
+// and the customer got the shipping e-mail once for each of them.
+function test_order_ship_mark_is_checked_and_written_under_one_lock()
+{
+	pg_assert_same(pg_order_ship_mark_lock_name('shop', 12), pg_order_ship_mark_lock_name('shop', 12));
+	pg_assert_true(pg_order_ship_mark_lock_name('shop', 12) !== pg_order_ship_mark_lock_name('shop', 13), 'one lock for each order');
+	pg_assert_true(pg_order_ship_mark_lock_name('shop', 12) !== pg_order_ship_mark_lock_name('other', 12), 'names belong to the whole server');
+	pg_assert_true(strlen(pg_order_ship_mark_lock_name(str_repeat('d', 64), PHP_INT_MAX)) <= 64);
+
+	foreach (array(
+		'/view_order.php' => array("get_field_value('submit_mark_shipped') !== ''", 'pg_order_ship_mark_read(', 'update_order(array('),
+		'/edit_orders.php' => array("case 'mark_shipped':", 'SELECT status FROM orders', 'update_order(array('),
+		'/includes/workspace/change_order_ship.php' => array('function ws_order_ship_write(', 'ws_order_ship_check(', 'update_order(array('),
+	) as $file => $marks) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . $file);
+		$source = substr($source, (int) strpos($source, $marks[0]));
+		$lock = strpos($source, 'pg_order_ship_mark_lock(');
+
+		pg_assert_true($lock !== false, $file . ' takes the lock');
+		pg_assert_true($lock < strpos($source, $marks[1]), $file . ' reads after the lock');
+		pg_assert_true(strpos($source, $marks[2]) < strrpos($source, 'pg_order_ship_mark_unlock('), $file . ' lets it go after the write');
+	}
+}
+
 function test_order_ship_mark_screens()
 {
 	$order = file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');

@@ -15,4 +15,4 @@ description: The calendar event form's day from the grid (?date), its default ti
 - Start and End each take half the schedule row from md up (`md:col-6`). At a third (`md:col-4`) the date box, whose `min-width` is 13rem (`assets/css/pg_datetime.css`), ran out of its card between about 1100 and 1250 px.
 - The notes box is labelled "Notes shown on the event's page" (was "Special Event Notes for display on any Calendar Event Pages").
 
-Related: docs/memory/ui/calendar-event-shared-form.md, docs/memory/ui/calendar-grid-day-link.md
+Related: docs/memory/ui/calendar-event-shared-form.md, docs/memory/ui/calendar-grid-day-link.md, docs/memory/ui/event-form-without-calendar.md

@@ -18,7 +18,8 @@
  * scheduled screen, and changes, sends or deletes it there. Once posted it
  * leaves a line in the activity log and the row is deleted. One that cannot
  * be posted (the writer left the channel, the channel was archived), or whose
- * request died while it was posted, stays, marked failed, and the writer is told in the inbox.
+ * request died before the message was in the channel, stays, marked failed,
+ * and the writer is told in the inbox.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -53,11 +54,13 @@ function ws_can_schedule_messages($viewer)
 }
 
 /**
- * One of this person's own scheduled messages.
+ * One of this person's own scheduled messages. A claim a request that died
+ * left on it is let go first, so it can be changed, sent and deleted again
+ * (ws_scheduled_message_let_go()).
  *
  * @param array $viewer
  * @param int   $id
- * @return array|null decoded
+ * @return array|null decoded; null as well when it turns out to be posted
  */
 function ws_scheduled_message_mine($viewer, $id)
 {
@@ -67,7 +70,104 @@ function ws_scheduled_message_mine($viewer, $id)
         return null;
     }
 
-    return $row;
+    return ws_scheduled_message_let_go($row);
+}
+
+/**
+ * Is the claim on a scheduled message older than any posting takes? The same
+ * limit as a run keeps before it claims a row again. Pure.
+ *
+ * @param array    $row
+ * @param int|null $now
+ * @return bool
+ */
+function ws_scheduled_message_claim_stale($row, $now = null)
+{
+    $claimed = (int) ($row['running_at'] ?? 0);
+
+    return ($claimed > 0) && ($claimed < (($now === null) ? time() : (int) $now) - WS_SCHEDULED_LOCK);
+}
+
+/**
+ * Lets go of a scheduled message a request claimed and died with, without
+ * waiting for its time: what was begun is closed as the run would close it
+ * (ws_scheduled_settle()): posted, the row goes; not found in the channel,
+ * it stays as failed. When nothing was begun only the claim is dropped. A
+ * message still being posted is left as it is.
+ *
+ * @param array $row decoded
+ * @return array|null the row as it is now, stopped true when it was just told
+ *                    as failed; null when it was posted
+ */
+function ws_scheduled_message_let_go($row)
+{
+    if (!ws_scheduled_message_claim_stale($row)) {
+        return $row;
+    }
+
+    $left = ws_scheduled_settle((int) $row['id']);
+
+    if ($left === null) {
+        db("UPDATE ws_scheduled_actions SET running_at = 0
+            WHERE id = '" . (int) $row['id'] . "' AND kind = 'message' AND running_at = '" . (int) $row['running_at'] . "'");
+    }
+
+    $again = ws_scheduled((int) $row['id']);
+
+    if (!$again) {
+        return null;
+    }
+
+    $again['stopped'] = ($left === 'failed');
+
+    return $again;
+}
+
+/**
+ * The message a run that stopped half way did post, looked for in its
+ * channel: its writer's, with the same words, written while the run could
+ * still be at work. One edited or deleted since is not known again.
+ *
+ * @param array $row decoded
+ * @param array $run ws_scheduled_runs row: started_at
+ * @return int ws_messages id, 0 when none is found
+ */
+function ws_scheduled_message_found($row, $run)
+{
+    $channel = ws_scheduled_message_channel($row);
+    $started = (int) $run['started_at'];
+
+    if (!$channel) {
+        return 0;
+    }
+
+    $action = is_array($row['action']) ? $row['action'] : array();
+    // As ws_message_send_check() writes it.
+    $body = ws_mentions_typed_channel(ws_tokens_normalise(trim((string) ($action['body'] ?? ''))), $channel);
+
+    return ws_scheduled_message_same((array) db_items("SELECT id, body FROM ws_messages
+        WHERE channel_id = '" . (int) $channel['id'] . "' AND sender_kind = 'user' AND sender_id = '" . (int) $row['created_by'] . "'
+        AND parent_id IN (0, '" . (int) ($action['parent_id'] ?? 0) . "') AND kind = 'message' AND deleted_at = 0
+        AND created_at BETWEEN '" . $started . "' AND '" . ($started + WS_SCHEDULED_LOCK) . "'
+        ORDER BY id"), $body);
+}
+
+/**
+ * The first of some messages with exactly these words. Pure.
+ *
+ * @param array[] $messages id, body
+ * @param string  $body
+ * @return int its id, 0 for none
+ */
+function ws_scheduled_message_same($messages, $body)
+{
+    foreach ($messages as $message) {
+        if (($body !== '') && ((string) $message['body'] === (string) $body)) {
+            return (int) $message['id'];
+        }
+    }
+
+    return 0;
 }
 
 /**
@@ -315,6 +415,13 @@ function ws_scheduled_messages_list($viewer, $channel_id = 0)
 
     $out = array();
 
+    // What a request that died left is closed first, so the list says how it went.
+    foreach ((array) db_items("SELECT * FROM ws_scheduled_actions
+        WHERE kind = 'message' AND created_by = '" . (int) $viewer['id'] . "' AND status IN ('active', 'failed')
+        AND running_at > 0 AND running_at < '" . (time() - WS_SCHEDULED_LOCK) . "'") as $row) {
+        ws_scheduled_message_let_go(ws_scheduled_decode($row));
+    }
+
     foreach ((array) db_items("SELECT * FROM ws_scheduled_actions
         WHERE kind = 'message' AND created_by = '" . (int) $viewer['id'] . "' AND status IN ('active', 'failed')"
         . (((int) $channel_id > 0) ? " AND channel_id = '" . (int) $channel_id . "'" : '') . "
@@ -367,6 +474,11 @@ function ws_scheduled_message_send_check($viewer, $row)
         return array('ok' => false, 'error' => lang('It is being posted right now.'), 'busy' => true, 'channel' => null);
     }
 
+    // Just told as failed, it may have been posted: said once before a send.
+    if (!empty($row['stopped'])) {
+        return array('ok' => false, 'error' => ws_scheduled_message_present($viewer, $row)['error'], 'busy' => false, 'channel' => null);
+    }
+
     $action = is_array($row['action']) ? $row['action'] : array();
     $channel = ws_channel((int) ($action['channel_id'] ?? $row['channel_id']));
 
@@ -393,6 +505,11 @@ function ws_scheduled_message_send_check($viewer, $row)
  */
 function ws_scheduled_message_send_now($viewer, $row)
 {
+    // Just told as failed, it may have been posted: said once before a send.
+    if (!empty($row['stopped'])) {
+        return array('ok' => false, 'error' => ws_scheduled_message_present($viewer, $row)['error']);
+    }
+
     $ran = ws_scheduled_execute((int) $row['id'], true);
 
     if ($ran === 'ran') {
@@ -416,7 +533,9 @@ function ws_scheduled_message_send_now($viewer, $row)
  */
 function ws_scheduled_message_run($row, $by_hand = false)
 {
-    $started = time();
+    // The second of the claim names the run (ws_scheduled_settle()): the clock
+    // may have moved on since.
+    $started = (int) $row['running_at'];
     $action = is_array($row['action']) ? $row['action'] : array();
     $viewer = ws_change_viewer_for_id((int) $row['created_by']);
     $channel = ws_scheduled_message_channel($row);
@@ -426,7 +545,7 @@ function ws_scheduled_message_run($row, $by_hand = false)
     // A burst of messages due in the same minute waits for the rate the
     // writing box keeps, rather than failing.
     if (is_array($viewer) && ws_rate_limited((int) $viewer['id'])) {
-        db("UPDATE ws_scheduled_actions SET running_at = 0, next_run_at = '" . ($started + 60) . "' WHERE id = '" . (int) $row['id'] . "'");
+        db("UPDATE ws_scheduled_actions SET running_at = 0, next_run_at = '" . (time() + 60) . "' WHERE id = '" . (int) $row['id'] . "'");
 
         return '';
     }

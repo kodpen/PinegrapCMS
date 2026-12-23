@@ -675,6 +675,12 @@ function pg_notify_deliver($row, &$reached = null)
     $target = $targets[$id];
     $outcome = pg_notify_post($target, json_encode($payload['body'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
+    // A database restarted while the chat service answered would leave the row
+    // queued, and the same message would be posted again.
+    if (function_exists('pg_db_guard_wait_back')) {
+        pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+    }
+
     if ($outcome['ok']) {
         db("DELETE FROM api_webhook_queue WHERE id = '" . (int) $row['id'] . "'");
         pg_notify_target_note($id, null);

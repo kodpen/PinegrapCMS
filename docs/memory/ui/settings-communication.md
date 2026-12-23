@@ -12,7 +12,7 @@ module: communication_settings_fold
 
 ## What does each row say?
 - Chat (`pgset-chat`): "Team members chat in the panel" / "No chat shows anywhere", pill On/Off.
-- Chat on the site (`pgset-chat-site`): with Chat off "Chat is off: nothing shows on the site"; bubble off "The bubble is off"; bubble on without an operator "Only signed-in members see the bubble: no one answers visitors", amber pill "No one answers", attention (the row opens first); else "On, answered by <name>".
+- Chat on the site (`pgset-chat-site`): with Chat off "Chat is off: nothing shows on the site"; bubble off "The bubble is off"; bubble on without an operator "Only signed-in members see the bubble: no one answers visitors", amber pill "No one answers", attention (the row opens first); the operator deleted or disabled: `site-chat-operator-gone.md`; else "On, answered by <name>".
 - SMS: "On, sent through Netgsm"; switched on without a connection asks for attention; "Netgsm is connected; sending is off"; "Not set up".
 - SMS messages and WhatsApp messages: "2 of 5 messages on", "No message is switched on", or "Not set up: no message is sent" while the channel does not send. SMS counts only the events the card offers (ERP, bookings).
 - WhatsApp and İYS: Connected / Not set up.

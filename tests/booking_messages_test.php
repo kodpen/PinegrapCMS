@@ -227,7 +227,7 @@ function test_booking_messages_ics_status_and_sequence()
 function test_booking_messages_ics_fold_keeps_characters_whole()
 {
 	$line = 'SUMMARY:' . str_repeat('ğ', 60);
-	$folded = pg_booking_ics_fold($line);
+	$folded = pg_ics_fold($line);
 
 	foreach (explode("\r\n", $folded) as $part) {
 		pg_assert_true(strlen($part) <= 75, 'within 75 octets');
@@ -235,7 +235,7 @@ function test_booking_messages_ics_fold_keeps_characters_whole()
 	}
 
 	pg_assert_same($line, str_replace("\r\n ", '', $folded), 'unfolds to the line');
-	pg_assert_same('SHORT', pg_booking_ics_fold('SHORT'));
+	pg_assert_same('SHORT', pg_ics_fold('SHORT'));
 }
 
 // The day and times in the site's zone and formats, the zone named.

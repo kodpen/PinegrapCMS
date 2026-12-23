@@ -64,6 +64,10 @@ if (isset($_POST['selection'])) {
         output_error(lang('Too many orders are selected. Select fewer orders and try again.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
     }
 
+    // The list opens again after the action with the filters of its own tab.
+    $_SESSION['software']['ecommerce']['view_orders'] = pg_list_tab_state('view_orders', $_POST['list_tab'] ?? '')
+        ?? ($_SESSION['software']['ecommerce']['view_orders'] ?? array());
+
     require(PG_FUNCTIONS_DIR . '/' . $bulk_file);
     exit;
 }
@@ -71,26 +75,30 @@ if (isset($_POST['selection'])) {
 // The last opening ended in an error: its filters are not opened again.
 $_SESSION['software'] = pg_order_page_list_drop_failed($_SESSION['software'] ?? array());
 
-// If the reset parameter was sent in the query string,
-// then clear all session values for this screen.
-// The shipping report screen uses this feature in order to link to this screen
-// with a fresh view.
-if ((isset($_GET['reset'])) && ($_GET['reset'] == 'true')) {
-    unset($_SESSION['software']['ecommerce']['view_orders']);
+// The filters of the page this request came from, not of the tab opened last
+// (pg_order_page_list_opening_state()).
+$orders_state = pg_order_page_list_opening_state((array) ($_SESSION['software']['ecommerce']['view_orders'] ?? array()), $_REQUEST);
+$orders_reads_tab = pg_order_page_list_reads_tab($_REQUEST);
 
-    // The sort is kept apart by pg_list_state(); a fresh view starts from
-    // the default sort as well.
-    unset($_SESSION['software']['list_state']['view_orders']);
+// An export writes and marks only the orders its page showed.
+if ($orders_state === null) {
+    if (($_GET['summary'] ?? '') === '1') {
+        http_response_code(409);
+        exit;
+    }
+
+    validate_token_field();
+    $liveform->mark_error('list_tab', lang('The filters of this list are no longer known, so nothing was changed. Check the list and try again.'));
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_orders.php');
+    exit;
 }
 
-// store all values collected in request to session
-foreach ($_REQUEST as $key => $value) {
-    // if the value is a string then add it to the session
-    // we have to do this check because cookie arrays are sometimes included in the $_REQUEST array,
-    // for certain php.ini settings
-    if (is_string($value) == TRUE) {
-        $_SESSION['software']['ecommerce']['view_orders'][$key] = trim($value);
-    }
+$_SESSION['software']['ecommerce']['view_orders'] = $orders_state;
+
+// A fresh view starts from the default sort as well, which pg_list_state()
+// keeps apart.
+if (($_GET['reset'] ?? '') === 'true') {
+    unset($_SESSION['software']['list_state']['view_orders']);
 }
 
 // A sales map link opens one exact country (billing_country_code with its
@@ -128,7 +136,10 @@ if (isset($_SESSION['software']['ecommerce']['view_orders']['date_type']) == fal
 // A month ago to today, worked out on every request, unless the user picked
 // a range (pg_list_period_state()); a non-numeric date part falls back to the
 // default, since the year math and mktime() below throw a TypeError for one.
-$_SESSION['software']['ecommerce']['view_orders'] = pg_list_period_state($_SESSION['software']['ecommerce']['view_orders'] ?? array(), $_REQUEST, time());
+// An export keeps the period its page was drawn with.
+if (!$orders_reads_tab) {
+    $_SESSION['software']['ecommerce']['view_orders'] = pg_list_period_state($_SESSION['software']['ecommerce']['view_orders'] ?? array(), $_REQUEST, time());
+}
 
 if (isset($_SESSION['software']['ecommerce']['view_orders']['status']) == false) {
     $_SESSION['software']['ecommerce']['view_orders']['status'] = 'complete_or_exported';
@@ -234,6 +245,10 @@ if (!empty($_SESSION['software']['ecommerce']['view_orders']['advanced_filters']
     $_SESSION['software']['ecommerce']['view_orders'] += array('payment_method' => 'any', 'address_type' => 'any', 'shipping_status' => 'any');
 }
 
+// The filters as they are now, under the key this page's forms and links send.
+$list_tab = pg_list_tab_keep('view_orders', $_SESSION['software']['ecommerce']['view_orders']);
+$list_tab_query = array('list_tab' => $list_tab);
+
 // Every filter of the screen as SQL (pg_order_page_list_filter()): the
 // figures, the exports and each batch of the list read the same orders.
 $orders_filter = pg_order_page_list_filter($_SESSION['software']['ecommerce']['view_orders'], $user);
@@ -271,7 +286,7 @@ $output_product_filter = '';
 
 if ($order_product_id > 0) {
     $order_product = db_item("SELECT name, short_description FROM products WHERE id = '" . $order_product_id . "'");
-    $output_product_filter = pg_order_list_product_note_html($order_product_id, (string) ($order_product['short_description'] ?? ''), (string) ($order_product['name'] ?? ''));
+    $output_product_filter = pg_order_list_product_note_html($order_product_id, (string) ($order_product['short_description'] ?? ''), (string) ($order_product['name'] ?? ''), $list_tab);
 }
 
 // The question of "Mark Shipped Selected" promises the shipping e-mail only
@@ -2282,7 +2297,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     $hidden_narrowed = ($quick_filter !== '') || (trim($sql_type_rest) !== '') || ($order_product_id > 0)
         || (($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] ?? false)
             && pg_advanced_filters_count($_SESSION['software']['ecommerce']['view_orders'] ?? array(), pg_order_advanced_filters_empty(AFFILIATE_PROGRAM == true, ECOMMERCE_MULTICURRENCY === true, ECOMMERCE_SHIPPING == true)) > 0);
-    $output_hidden = pg_order_list_hidden_html($hidden_note, USER_MANAGE_ECOMMERCE, $hidden_narrowed);
+    $output_hidden = pg_order_list_hidden_html($hidden_note, USER_MANAGE_ECOMMERCE, $hidden_narrowed, $list_tab);
 
     // The first rows of the list; the browser asks for the rest as the
     // person scrolls (includes/panel/lists.php).
@@ -2441,8 +2456,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
 
         $output_advanced_filters =
             '<div class="advanced_filters advanced-filter-bar" id="advanced_filters">
-                ' . pg_advanced_filters_head('view_orders.php?advanced_filters=' . $output_advanced_filters_value, $output_advanced_filters_label, pg_advanced_filters_count($_SESSION['software']['ecommerce']['view_orders'] ?? array(), $advanced_filters_empty)) . '
+                ' . pg_advanced_filters_head('view_orders.php?advanced_filters=' . $output_advanced_filters_value . '&list_tab=' . $list_tab, $output_advanced_filters_label, pg_advanced_filters_count($_SESSION['software']['ecommerce']['view_orders'] ?? array(), $advanced_filters_empty)) . '
                 <form class="advanced-filter-body disable_shortcut" id="search_advanced" action="view_orders.php" method="get">
+                    ' . pg_list_tab_field($list_tab) . '
                     <div class="advanced-filter-scroll">
                     <div class="row">
                         <div class="col-12"><h3 class="pg-group-label mt-7 mb-3">' . lang('Order') . '</h3></div>
@@ -2665,7 +2681,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                         ' . get_date_picker_format() . pg_fields_script() . '
                     </div>
                     </div>
-                    ' . pg_advanced_filters_foot(pg_advanced_filters_clear_url('view_orders.php', $advanced_filters_empty)) . '
+                    ' . pg_advanced_filters_foot(pg_advanced_filters_clear_url('view_orders.php', $advanced_filters_empty, $list_tab_query)) . '
                 </form>
             </div>';
     }
@@ -2744,7 +2760,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         'week'  => array($decrease_week, $current_week, $increase_week),
         'month' => array($decrease_month, $current_month, $increase_month),
         'year'  => array($decrease_year, $current_year, $increase_year),
-    ), $output_date_range_time, ' pg-orders-period');
+    ), $output_date_range_time, ' pg-orders-period', $list_tab_query);
 
     // ── Statistics strip ──
     // Daily buckets over the range on screen; a range longer than a year is
@@ -2807,7 +2823,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     $change_count = pg_order_list_change_html((int) $number_of_results, (int) ($previous_figures['n'] ?? 0));
 
     // The quick filters and their counts over the list without them.
-    $output_quick_filters = pg_order_list_quick_html($quick_filter, (array) db_item(pg_order_list_quick_counts_sql($orders_quick_base_sql, $quick_today, $paid_at_column_exists, $quick_status_ready)));
+    $output_quick_filters = pg_order_list_quick_html($quick_filter, (array) db_item(pg_order_list_quick_counts_sql($orders_quick_base_sql, $quick_today, $paid_at_column_exists, $quick_status_ready)), $list_tab);
 
     // Today's four figures as cells of one card; Summary at its end opens the
     // best sellers and the payment methods under it, read when it opens
@@ -2822,7 +2838,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     <div class="pg-figure-strip-end">
                         <button type="button" class="pg-button pg-button-quiet pg-button-sm" id="pg_orders_summary_toggle" aria-expanded="false" aria-controls="pg_orders_summary" data-pg-user="' . (defined('USER_ID') ? (int) USER_ID : 0) . '"><i class="bi bi-bar-chart" aria-hidden="true"></i>' . h(lang('Summary')) . '<i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                     </div>
-                    <div class="pg-figure-strip-more" id="pg_orders_summary" data-src="view_orders.php?summary=1" data-failed="' . h(lang('The summary could not be loaded.')) . '" hidden></div>
+                    <div class="pg-figure-strip-more" id="pg_orders_summary" data-src="view_orders.php?summary=1&amp;list_tab=' . h($list_tab) . '" data-failed="' . h(lang('The summary could not be loaded.')) . '" hidden></div>
                 </section>';
 
     // The list named to the assistant: the heading, the period and the
@@ -2862,6 +2878,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     <div class="pg-toolbar-tools"><div class="pg-toolbar-part">
                     <form id="search" action="view_orders.php" class="disable_shortcut" method="get">
                         ' . get_token_field() . '
+                        ' . pg_list_tab_field($list_tab) . '
                         <div class="pg-menu-wrap d-inline-block">
                             <button type="button" class="btn btn-sm btn-text theme-secondary no-popover pg-menu-caret" data-bs-toggle="menu" aria-expanded="false"><i class="bi bi-file-earmark-arrow-down me-1" aria-hidden="true"></i>' . lang('Export') . '</button>
                             <ul class="menu shadow">
@@ -2876,11 +2893,11 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     <span class="pg-orders-bar-rule" aria-hidden="true"></span>
                     ' . $output_period_navigator . '
                     <div class="pg-orders-bar-end">
-                    ' . pg_list_sort_menu('view_orders.php', $sort_columns, $sort_levels, $sort_default) . '
-                    ' . pg_filter_select('status', $status_filter_options, (string) ($_SESSION['software']['ecommerce']['view_orders']['status'] ?? ''), array('label' => lang('Status'), 'action' => 'view_orders.php', 'id' => 'status')) . '
-                    ' . pg_filter_select('type', $type_filter_options, (string) ($_SESSION['software']['ecommerce']['view_orders']['type'] ?? ''), array('label' => lang('Order Type'), 'action' => 'view_orders.php', 'id' => 'type')) . '
-                    ' . ($order_profit_on ? pg_filter_select('profit', array('' => lang('Any profit'), 'loss' => lang('Sold at a loss')), (string) ($_SESSION['software']['ecommerce']['view_orders']['profit'] ?? ''), array('label' => lang('Profit'), 'action' => 'view_orders.php', 'id' => 'profit')) : '') . '
-                    <a class="btn btn-sm btn-text theme-secondary' . $output_advanced_filters_class . '" title="' . $output_advanced_filters_label . '" aria-label="' . $output_advanced_filters_label . '" href="view_orders.php?advanced_filters=' . $output_advanced_filters_value . '"><i class="bi ' . $advanced_filters_icon . '" aria-hidden="true"></i></a>
+                    ' . pg_list_sort_menu('view_orders.php', $sort_columns, $sort_levels, $sort_default, $list_tab_query) . '
+                    ' . pg_filter_select('status', $status_filter_options, (string) ($_SESSION['software']['ecommerce']['view_orders']['status'] ?? ''), array('label' => lang('Status'), 'action' => 'view_orders.php', 'hidden' => $list_tab_query, 'id' => 'status')) . '
+                    ' . pg_filter_select('type', $type_filter_options, (string) ($_SESSION['software']['ecommerce']['view_orders']['type'] ?? ''), array('label' => lang('Order Type'), 'action' => 'view_orders.php', 'hidden' => $list_tab_query, 'id' => 'type')) . '
+                    ' . ($order_profit_on ? pg_filter_select('profit', array('' => lang('Any profit'), 'loss' => lang('Sold at a loss')), (string) ($_SESSION['software']['ecommerce']['view_orders']['profit'] ?? ''), array('label' => lang('Profit'), 'action' => 'view_orders.php', 'hidden' => $list_tab_query, 'id' => 'profit')) : '') . '
+                    <a class="btn btn-sm btn-text theme-secondary' . $output_advanced_filters_class . '" title="' . $output_advanced_filters_label . '" aria-label="' . $output_advanced_filters_label . '" href="view_orders.php?advanced_filters=' . $output_advanced_filters_value . '&amp;list_tab=' . h($list_tab) . '"><i class="bi ' . $advanced_filters_icon . '" aria-hidden="true"></i></a>
                     </div>
                     </div></div>
                 </nav>
@@ -2890,6 +2907,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 ' . $output_order_stats . '
                 <form name="form" action="view_orders.php" method="post" class="view_orders disable_shortcut">
                     ' . get_token_field() . '
+                    ' . pg_list_tab_field($list_tab) . '
                     <input type="hidden" name="action">
                     <input type="hidden" name="selection">
                     ' . (((int) $number_of_results === 0) ? $output_hidden : $output_hidden . pg_list_table_html($list_source, $list_page, lang('View Orders'), '
@@ -2913,7 +2931,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                             <input type="hidden" name="order_id" value="">
                             <input type="hidden" name="cancellation_reason" value="">
                             <input type="hidden" name="admin_context" value="view_orders">
-                            <input type="hidden" name="send_to" value="' . h(PATH . SOFTWARE_DIRECTORY . '/view_orders.php') . '">
+                            <input type="hidden" name="send_to" value="' . h(PATH . SOFTWARE_DIRECTORY . '/view_orders.php?list_tab=' . $list_tab) . '">
                         </form>
             </div>
         </div>
