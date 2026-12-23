@@ -254,10 +254,12 @@ function ws_flow_condition_check($viewer, $config)
         return ws_flow_condition_label_check($viewer, ws_flow_condition_normalize(array('rule' => $rule))['rule']);
     }
 
-    // The canvas keeps a count's number as typed; the scheduled check reads
-    // only a machine number, so 1.500 typed on a Turkish site was 1.5.
+    // The canvas keeps a count's number as typed and it is read here. It goes
+    // on as a float: the scheduled check reads a text the site's way again,
+    // and the 1.234 read from a Turkish 1,234 would become 1234 there.
     if ($rule['type'] === 'metric') {
-        $rule['value'] = ws_flow_condition_count_number($rule['value'] ?? '');
+        $number = ws_flow_condition_count_number($rule['value'] ?? '');
+        $rule['value'] = is_numeric($number) ? (float) $number : $number;
     }
 
     return ws_scheduled_rule_input($viewer, $rule);
