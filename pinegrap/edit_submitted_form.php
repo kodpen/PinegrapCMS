@@ -351,6 +351,13 @@ if (!$_POST) {
             
             $liveform->assign_field_value($field['form_field_id'], prepare_form_data_for_output($field['data'], $field['type'], $prepare_for_html = false));
         }
+
+        // A field added to the form after this submission was sent.
+        $form_fields = db_items("SELECT id, type, office_use_only FROM form_fields WHERE page_id = '" . (int) $page_id . "'");
+
+        foreach (pg_submitted_form_unanswered_ids($form_fields, array_column($fields, 'form_field_id')) as $unanswered_id) {
+            $liveform->assign_field_value($unanswered_id, '');
+        }
     }
     
     // The History section of a collection item: Compare shows one revision

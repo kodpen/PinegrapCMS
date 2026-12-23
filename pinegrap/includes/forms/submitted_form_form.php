@@ -92,6 +92,62 @@ function pg_submitted_form_keep_stored_options($options, $stored, $field_id, $fi
 }
 
 /**
+ * The fields of a form a stored submission has no form_data row for: added
+ * after it was sent, so never asked. Edit Submitted Form shows them empty; a
+ * default value drawn there would be saved as an answer nobody gave. An
+ * office use only field keeps its default: the site's form never writes one.
+ * Uploads, signatures and information blocks are drawn from elsewhere. Pure.
+ *
+ * @param array $fields    form_fields rows: id, type, office_use_only
+ * @param array $answered  the field ids that have a row
+ * @return int[]
+ */
+function pg_submitted_form_unanswered_ids($fields, $answered)
+{
+    $answered = array_map('intval', (array) $answered);
+    $ids = array();
+
+    foreach ((array) $fields as $field) {
+        if (
+            !in_array((int) $field['id'], $answered, true)
+            && ((int) $field['office_use_only'] === 0)
+            && !in_array($field['type'], array('file upload', 'signature', 'information'), true)
+        ) {
+            $ids[] = (int) $field['id'];
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * The options of a single pick list whose stored answer is empty, with an
+ * empty choice first when the list has none: the browser would otherwise
+ * show, and post, the first option. Other lists come back as they are. Pure.
+ *
+ * @param array $options  form_field_options rows
+ * @param mixed $stored   the stored value
+ * @param array $field    form_fields row: id, type, multiple
+ * @return array
+ */
+function pg_submitted_form_empty_choice($options, $stored, $field)
+{
+    if (
+        ($field['type'] !== 'pick list')
+        || ((int) $field['multiple'] === 1)
+        || is_array($stored)
+        || (trim((string) $stored) !== '')
+        || in_array('', array_map('strval', array_column($options, 'value')), true)
+    ) {
+        return $options;
+    }
+
+    array_unshift($options, array('id' => $field['id'] . '_empty', 'label' => '', 'value' => '', 'default_selected' => 0));
+
+    return $options;
+}
+
+/**
  * A pick list's options as liveform's select takes them. Each option is
  * keyed by its place and carries its label, so two options with the same
  * label (two records or products of one name) are both offered: keyed by the
@@ -361,6 +417,10 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
         // field neither drops it nor turns it into the first option.
         if ($existing && ($coll_choices === null) && in_array($field['type'], array('pick list', 'radio button', 'check box'), true)) {
             $options = pg_submitted_form_keep_stored_options($options, $liveform->get_field_value($field['id']), $field['id'], $field);
+
+            if ($liveform->field_in_session($field['id'])) {
+                $options = pg_submitted_form_empty_choice($options, $liveform->get_field_value($field['id']), $field);
+            }
         }
 
         // if field should have spacing above, add spacing
