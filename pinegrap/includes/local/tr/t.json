@@ -8813,6 +8813,7 @@
     "The shop is switched off on this site.": "Bu sitede mağaza kapalı.",
     "The shop moves from {var:1} to {var:2} at the rate 1 {var:1} = {var:3} {var:2}. The scheduled job carries the past records over.": "Mağaza {var:1} para biriminden {var:2} para birimine 1 {var:1} = {var:3} {var:2} kuruyla taşınıyor. Geçmiş kayıtları zamanlanmış görev aktarır.",
     "The shop ships to several recipients per order": "Mağaza bir siparişte birden çok alıcıya gönderiyor",
+    "The shop's currency has changed, so the amounts of your order were updated. Please review the new total and submit the order again.": "Mağazanın para birimi değişti, bu yüzden siparişinizin tutarları güncellendi. Lütfen yeni toplamı inceleyin ve siparişi yeniden gönderin.",
     "The shop's free group rides from today on: the day, the start time, the pace, the distance and where to meet.": "Dükkânın bugünden itibaren ücretsiz grup sürüşleri: gün, başlangıç saati, tempo, mesafe ve buluşma yeri.",
     "The shop's products are listed on this page.": "Mağazanın ürünleri bu sayfada listelenir.",
     "The short address was removed. Your meeting link still works.": "Kısa adres kaldırıldı. Görüşme bağlantınız çalışmaya devam ediyor.",
