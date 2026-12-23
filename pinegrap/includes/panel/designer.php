@@ -1622,6 +1622,9 @@ function pg_panel_designer($request, $action)
                 respond(array('status' => 'error', 'message' => lang('The revision could not be found.')));
             }
             $rv_tree = json_decode($rv['tree_json']);
+            // What the revision needs that is no longer there, for the
+            // question before it is loaded.
+            $rv['gone'] = pg_page_revision_gone($rv['tree_json']);
             unset($rv['tree_json'], $rv['revision_id']);
             $rv['tree'] = is_object($rv_tree) ? $rv_tree : null;
             respond(array('status' => 'success', 'revision' => $rv));

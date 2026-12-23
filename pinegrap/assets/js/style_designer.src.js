@@ -96510,6 +96510,20 @@ const StyleDesigner = (function () {
         return '';
     }
 
+    // The question before a revision is loaded: its tree alone comes back, and
+    // what the tree needs that was deleted since (pg_page_revision_gone())
+    // does not.
+    function _sdRevisionQuestion(rev) {
+        var lines = [
+            _sdT('The page on the canvas is replaced by this revision. Nothing is published until you save.'),
+            _sdT('The page\'s title, description, address and folder, and the content of its shared components, stay as they are now.')
+        ];
+        if (rev.gone && rev.gone.length) {
+            lines.push(_sdT('Deleted since, so they do not come back: {var}.', rev.gone.join(', ')));
+        }
+        return lines.join(' ');
+    }
+
     function _sdRevisionRestore(pageId, no, done) {
         var refusal = _sdRevisionLoadRefusal();
         if (refusal) {
@@ -96534,10 +96548,10 @@ const StyleDesigner = (function () {
             if (typeof window.pgConfirm === 'function') {
                 window.pgConfirm({
                     title: _sdT('Load revision #{var}?', no),
-                    message: _sdT('The page on the canvas is replaced by this revision. Nothing is published until you save.'),
+                    message: _sdRevisionQuestion(rev),
                     confirmText: _sdT('Load'), cancelText: _sdT('Cancel'), variant: 'warning'
                 }).then(function (ok) { if (ok) go(); });
-            } else if (window.confirm(_sdT('The page on the canvas is replaced by this revision. Nothing is published until you save.'))) {
+            } else if (window.confirm(_sdRevisionQuestion(rev))) {
                 go();
             }
         });

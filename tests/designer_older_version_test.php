@@ -83,6 +83,22 @@ function test_designer_older_version_snapshot_names_the_components()
 	pg_assert_same('This will replace your current work. Are you sure?', $r['same'], 'nothing more to say');
 }
 
+// The question before a revision is loaded: what stays as it is now, and
+// what the revision needs that is no longer there.
+function test_designer_older_version_revision_question()
+{
+	$r = _designer_older_version_run(array('_sdRevisionQuestion'), '',
+		'console.log(JSON.stringify({ plain: _sdRevisionQuestion({}), gone: _sdRevisionQuestion({ gone: ["Banner", "photo.jpg"] }) }));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_contains('title, description, address', $r['plain']);
+	pg_assert_true(strpos($r['plain'], 'Deleted since') === false);
+	pg_assert_contains('do not come back: Banner, photo.jpg.', $r['gone']);
+}
+
 // A snapshot the browser had no room for was not kept, and nothing said so.
 function test_designer_older_version_snapshot_not_kept_is_said()
 {
@@ -100,4 +116,23 @@ function test_designer_older_version_snapshot_not_kept_is_said()
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_same(2, preg_match_all('~_sdSnapshotTake\(n(?:ame)?\.trim~', $source), 'the panel\'s button and the command palette');
+}
+
+// What a revision's tree names: its shared components by id, and the site's
+// own pictures and videos, each once; an address elsewhere is none of them.
+function test_designer_older_version_revision_uses()
+{
+	$tree = array('type' => 'root', 'children' => array(
+		array('type' => 'shared_ref', 'props' => array('sharedId' => 7, 'sharedName' => 'Header'), 'children' => array()),
+		array('type' => 'semantic', 'props' => array('tag' => 'section'), 'children' => array(
+			array('type' => 'content', 'props' => array('contentType' => 'image', 'src' => '/shop/a%20b.jpg?v=1'), 'children' => array()),
+			array('type' => 'content', 'props' => array('contentType' => 'image', 'src' => '/shop/a%20b.jpg'), 'children' => array()),
+			array('type' => 'content', 'props' => array('contentType' => 'image', 'src' => 'https://elsewhere.test/c.jpg'), 'children' => array()),
+			array('type' => 'content', 'props' => array('contentType' => 'image', 'src' => ''), 'children' => array()),
+		)),
+		array('type' => 'shared_ref', 'props' => array('sharedId' => '9'), 'children' => array()),
+	));
+
+	pg_assert_same(array('components' => array(7 => 'Header', 9 => '#9'), 'files' => array('a b.jpg')), pg_page_revision_uses($tree, '/shop/', array()));
+	pg_assert_same(array('components' => array(), 'files' => array()), pg_page_revision_uses(null, '/', array()));
 }
