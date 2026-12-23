@@ -194,3 +194,42 @@ function test_ckeditor_paste_foreign_code()
 
 	pg_assert_same('<div class="x"><img src="https://example.com/a.png" alt="on"></img>aç<iframe src="https://example.com/video"></iframe></div>', $out, 'content without code');
 }
+
+// Plain black on white takes the page's colours; a chosen colour stays and is
+// readable on the background it was chosen for.
+function test_ckeditor_paste_plain_colors()
+{
+	$out = ckeditor_paste_test_run('
+		function span(style, children) { return el("span", { style: style }, children || ["a"]); }
+		return [
+			span("color:black"), span("font-size:11pt; color:#000000; background-color:transparent"),
+			span("background:white; color:rgb(33, 37, 41)"), span("color:windowtext"), span("color:#ffffff"),
+			span("color:#c00000"), span("border-color:black"), span("color:#2f5496"),
+			span("background:yellow"), span("background-color:#fff2cc", [span("color:black")]),
+			span("background-color:#1f3864", [span("color:white"), span("background:white;color:black")]),
+			el("font", { color: "#000000" }, ["a"]), el("td", { bgcolor: "#FFFFFF" }, ["a"]),
+			span("background-color:rgba(0, 0, 0, 0)")
+		].map(function (element) { return clean(element); });
+	');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'<span>a</span>',
+		'<span style="font-size:11pt; background-color:transparent">a</span>',
+		'<span>a</span>',
+		'<span>a</span>',
+		'<span>a</span>',
+		'<span style="color:#c00000">a</span>',
+		'<span style="border-color:black">a</span>',
+		'<span style="color:#2f5496">a</span>',
+		'<span style="background:yellow;color:#000000">a</span>',
+		'<span style="background-color:#fff2cc;color:#000000"><span style="color:black">a</span></span>',
+		'<span style="background-color:#1f3864"><span style="color:white">a</span><span style="background:white;color:black">a</span></span>',
+		'<font>a</font>',
+		'<td>a</td>',
+		'<span style="background-color:rgba(0, 0, 0, 0)">a</span>',
+	), $out, 'colours');
+}

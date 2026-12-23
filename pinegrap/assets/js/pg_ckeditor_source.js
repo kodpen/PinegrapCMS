@@ -377,6 +377,34 @@
     });
 
     // ── Text pasted from another program ───────────────────────────────────
+    // [red, green, blue] of a CSS colour; null for one not read here (a name
+    // beyond these, a see-through colour, a variable).
+    function colorParts(value) {
+        var text = String(value).trim().toLowerCase();
+        var names = { black: '#000000', windowtext: '#000000', white: '#ffffff', window: '#ffffff',
+            yellow: '#ffff00', lime: '#00ff00', aqua: '#00ffff', cyan: '#00ffff', fuchsia: '#ff00ff', silver: '#c0c0c0' };
+        var hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/.exec(names[text] || text);
+        var rgb = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)\s*(?:[,\/]\s*1(?:\.0+)?\s*)?\)$/.exec(text);
+
+        if (rgb) return [+rgb[1], +rgb[2], +rgb[3]];
+        if (!hex) return null;
+
+        var digits = (hex[1].length === 3) ? hex[1].replace(/./g, '$&$&') : hex[1];
+        return [0, 2, 4].map(function (at) { return parseInt(digits.substr(at, 2), 16); });
+    }
+
+    // The near-black (or near-white) every program gives plain text (or the
+    // paper under it), not a colour the writer chose.
+    function plainDark(value) {
+        var parts = colorParts(value);
+        return !!parts && Math.max.apply(null, parts) <= 72 && (Math.max.apply(null, parts) - Math.min.apply(null, parts)) <= 24;
+    }
+
+    function plainLight(value) {
+        var parts = colorParts(value);
+        return !!parts && Math.min.apply(null, parts) >= 244;
+    }
+
     // The value of one property of a style attribute, '' without it.
     function styleValue(style, name) {
         var found = new RegExp('(?:^|;)\\s*' + name + '\\s*:\\s*([^;]*)', 'i').exec(style || '');
@@ -392,6 +420,50 @@
             element.attributes.style = style;
         } else {
             delete element.attributes.style;
+        }
+    }
+
+    // The background an element shows on its own, '' without one.
+    function ownBackground(element) {
+        var attributes = element.attributes || {};
+        var value = styleValue(attributes.style, 'background-color') || styleValue(attributes.style, 'background') || attributes.bgcolor || '';
+        return /^(?:transparent|none|initial|inherit|unset|auto|rgba\(.*[,\/]\s*0(?:\.0+)?\s*\))?$/i.test(value) ? '' : value;
+    }
+
+    function backgroundAbove(element) {
+        for (var above = element.parent; above; above = above.parent) {
+            var value = ownBackground(above);
+            if (value) return value;
+        }
+        return '';
+    }
+
+    // Plain text takes the page's own colour: Word and Google Docs write
+    // black on white on every line, unreadable on a dark page. On a
+    // background the writer chose, the text colour stays, and a light one
+    // without a text colour of its own gets black, or a dark page's white
+    // text would stand on it.
+    function plainColors(element) {
+        var attributes = element.attributes;
+        var above = backgroundAbove(element);
+        var background = ownBackground(element);
+
+        if (background && !above && plainLight(background)) {
+            restyle(element, 'background(?:-color)?');
+            delete attributes.bgcolor;
+            background = '';
+        }
+
+        var color = styleValue(attributes.style, 'color') || ((element.name === 'font') ? attributes.color : '') || '';
+
+        if (color && !background && !above && (plainDark(color) || plainLight(color))) {
+            restyle(element, 'color');
+            if (element.name === 'font') delete attributes.color;
+        } else if (background && !color) {
+            var parts = colorParts(background);
+            if (parts && (parts[0] * 0.299 + parts[1] * 0.587 + parts[2] * 0.114) > 150) {
+                restyle(element, 'color', 'color:#000000');
+            }
         }
     }
 
@@ -460,6 +532,7 @@
                         return element;
                     }
 
+                    plainColors(element);
                     return element;
                 }
             }
