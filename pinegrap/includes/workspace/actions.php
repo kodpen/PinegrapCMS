@@ -5624,8 +5624,12 @@ function ws_handle_action($action, $request)
             $readable = (ws_agent_channel_is($channel) && ($scope === 'agents')) ? ws_agent_channel_readable($viewer) : array();
             $ids = ws_agent_channel_decision_ids($channel, $readable, $scope);
 
+            $page = ws_channel_decisions_page($viewer, $channel['id'], $ids, (int) ($request['from'] ?? 0));
+
             return ws_action_ok(array(
-                'messages' => ws_agent_channel_decision_names(ws_channel_decisions($viewer, $channel['id'], $ids), $channel['id'], $readable),
+                'messages' => ws_agent_channel_decision_names($page['messages'], $channel['id'], $readable),
+                'more'     => $page['more'],
+                'next'     => $page['next'],
                 'scope'    => (count($ids) > 1) ? 'agents' : 'channel',
             ));
 

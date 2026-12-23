@@ -39,6 +39,11 @@ define('WS_DELETE_TRACE_DEPTH', 8);
 define('WS_MESSAGES_SINCE_MAX', 200);
 
 /**
+ * How many decisions the Decisions tab reads at once.
+ */
+define('WS_DECISIONS_PAGE', 300);
+
+/**
  * One message row.
  *
  * @param int $message_id
@@ -3409,33 +3414,74 @@ function ws_message_mark($viewer, $message, $kind, $app_id = 0)
 }
 
 /**
- * The decisions and notes of a channel, newest first, with its answered
- * agent questions among them by the time they were answered.
+ * The rows of a channel's Decisions tab, the last marked first: its decisions
+ * and notes, and the agent questions answered in it.
  *
- * @param array      $viewer
- * @param int        $channel_id
- * @param int[]|null $channel_ids the channels read instead of the one alone
- *                                (an agent channel's All agent channels)
- * @return array[]
+ * @param int[] $channel_ids
+ * @param int   $from  how many of them to pass over
+ * @param int   $limit
+ * @return array[] ws_messages rows
  */
-function ws_channel_decisions($viewer, $channel_id, $channel_ids = null)
+function ws_channel_decision_rows($channel_ids, $from, $limit)
 {
-    $ids = array_values(array_unique(array_map('intval', ($channel_ids === null) ? array($channel_id) : (array) $channel_ids)));
+    $ids = array_values(array_unique(array_map('intval', (array) $channel_ids)));
 
     if (!$ids) {
         return array();
     }
 
+    // The two lists are put together before the cut, so each is read down
+    // to the end of the page.
+    $end = max(0, (int) $from) + max(1, (int) $limit);
     $rows = (array) db_items("SELECT * FROM ws_messages
         WHERE channel_id IN (" . implode(',', $ids) . ") AND kind IN ('decision', 'note') AND deleted_at = 0
         ORDER BY marked_at DESC, id DESC
-        LIMIT 300");
+        LIMIT " . $end);
 
     if (function_exists('ws_agent_question_decision_messages')) {
-        $rows = ws_agent_question_decisions_merge($rows, ws_agent_question_decision_messages($ids, 300), 300);
+        $rows = ws_agent_question_decisions_merge($rows, ws_agent_question_decision_messages($ids, $end), $end);
     }
 
-    return ws_message_payloads($viewer, $rows);
+    return array_slice($rows, max(0, (int) $from));
+}
+
+/**
+ * The decisions, notes and answered agent questions of a channel, the last
+ * marked first.
+ *
+ * @param array      $viewer
+ * @param int        $channel_id
+ * @param int[]|null $channel_ids the channels read instead of the one alone
+ *                                (an agent channel's All agent channels)
+ * @param int        $limit
+ * @return array[]
+ */
+function ws_channel_decisions($viewer, $channel_id, $channel_ids = null, $limit = 5000)
+{
+    return ws_message_payloads($viewer, ws_channel_decision_rows(($channel_ids === null) ? array($channel_id) : $channel_ids, 0, $limit));
+}
+
+/**
+ * One page of them for the Decisions tab: a channel some years old has more
+ * than one answer should carry.
+ *
+ * @param array      $viewer
+ * @param int        $channel_id
+ * @param int[]|null $channel_ids as for ws_channel_decisions()
+ * @param int        $from        where the page before ended (its next), 0 for the first
+ * @return array messages, more (older ones are left), next
+ */
+function ws_channel_decisions_page($viewer, $channel_id, $channel_ids = null, $from = 0)
+{
+    $from = max(0, (int) $from);
+    $rows = ws_channel_decision_rows(($channel_ids === null) ? array($channel_id) : $channel_ids, $from, WS_DECISIONS_PAGE + 1);
+    $page = array_slice($rows, 0, WS_DECISIONS_PAGE);
+
+    return array(
+        'messages' => ws_message_payloads($viewer, $page),
+        'more'     => (count($rows) > WS_DECISIONS_PAGE),
+        'next'     => $from + count($page),
+    );
 }
 
 /**

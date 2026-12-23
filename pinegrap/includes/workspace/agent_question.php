@@ -223,7 +223,7 @@ function ws_agent_question_decisions_merge($decisions, $answered, $limit)
     $all = array_merge(array_values((array) $decisions), array_values((array) $answered));
 
     usort($all, function ($a, $b) {
-        return (int) $b['marked_at'] - (int) $a['marked_at'];
+        return ((int) $b['marked_at'] - (int) $a['marked_at']) ?: ((int) ($b['id'] ?? 0) - (int) ($a['id'] ?? 0));
     });
 
     return array_slice($all, 0, max(0, (int) $limit));

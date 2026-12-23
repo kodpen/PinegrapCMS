@@ -853,7 +853,7 @@ function ws_channel_export_collect($viewer, $channel, $range)
     $messages = ws_channel_export_tasks($viewer, $messages);
 
     // Oldest first, as the messages.
-    $decisions = array_reverse(ws_channel_export_keep(ws_channel_decisions($viewer, (int) $channel['id']), $range['from'], $range['to']));
+    $decisions = array_reverse(ws_channel_export_keep(ws_channel_decisions($viewer, (int) $channel['id'], null, WS_CHANNEL_EXPORT_MAX), $range['from'], $range['to']));
     $bodies = ws_channel_export_bodies(array_map(function ($decision) { return (int) $decision['id']; }, $decisions));
 
     foreach ($decisions as $index => $decision) {

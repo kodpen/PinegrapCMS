@@ -274,3 +274,34 @@ echo json_encode(array(count($found), $found[0]["id"], $found[1]["id"], $found[0
 	pg_assert_contains('ws_message_readable_rows(', pg_test_function_source('ws_message_search'), 'the search');
 	pg_assert_contains('ws_message_readable_rows(', pg_test_function_source('ws_palette_message_rows'), 'the decisions and files of the search box');
 }
+
+// Decisions past the first 300 are read too, a page at a time: the tab's
+// count said how many there are while the oldest could not be reached, and
+// the export left them out without a word.
+function test_workspace_channel_long_every_decision_is_reached()
+{
+	$result = pg_test_php_run('
+define("PG_FUNCTIONS_DIR", $pg_dir);
+function db_items($sql) {
+	preg_match("/LIMIT (\d+)/", $sql, $limit);
+	$rows = array();
+	for ($id = 750; ($id > 0) && (count($rows) < (int) $limit[1]); $id--) { $rows[] = array("id" => $id, "marked_at" => $id); }
+	return $rows;
+}
+require $pg_dir . "/includes/workspace/messages.php";
+$out = array();
+foreach (array(array(0, 301), array(300, 301), array(600, 301), array(0, 5000)) as $ask) {
+	$rows = ws_channel_decision_rows(array(1), $ask[0], $ask[1]);
+	$out[] = array(count($rows), $rows[0]["id"], $rows[count($rows) - 1]["id"]);
+}
+echo json_encode($out);');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(301, 750, 450), array(301, 450, 150), array(150, 150, 1), array(750, 750, 1)), $result, 'three pages, one row more telling that older ones are left, and the whole list for the export');
+	pg_assert_contains('WS_DECISIONS_PAGE + 1)', pg_test_function_source('ws_channel_decisions_page'), 'the page asks for that one more');
+	pg_assert_contains('WS_CHANNEL_EXPORT_MAX', (string) strstr(pg_test_function_source('ws_channel_export_collect'), 'ws_channel_decisions('), 'the export reads up to its own limit');
+	pg_assert_contains("params.from = next;", workspace_channel_long_test_method('loadList'), 'the tab asks for the next page');
+}

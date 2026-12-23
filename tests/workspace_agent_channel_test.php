@@ -155,5 +155,5 @@ function test_workspace_agent_channel_decisions_read_across()
 
 	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	pg_assert_contains("ws_agent_channel_scope(\$request['scope'] ?? '')", $actions);
-	pg_assert_contains('ws_channel_decisions($viewer, $channel[\'id\'], $ids)', $actions);
+	pg_assert_contains('ws_channel_decisions_page($viewer, $channel[\'id\'], $ids,', $actions);
 }

@@ -30302,7 +30302,9 @@
 
         // ── Other tabs ──
 
-        loadList: function (action, emptyText) {
+        // next: where the page before ended; the older ones are drawn under
+        // those on the screen.
+        loadList: function (action, emptyText, next) {
             var self = this;
             var pane = self.pane;
             var channel = self.channel;
@@ -30312,16 +30314,27 @@
             var scoped = (action === 'ws_channel_decisions') && !!channel.agent_channel;
             var scope = scoped ? decisionScope(self.decisionScope) : 'channel';
 
-            pane.appendChild(skeleton(2, 'ws-skeleton-sm'));
+            var params = { channel_id: channel.id, scope: scope };
+            var waiting = skeleton(2, 'ws-skeleton-sm');
 
-            api(action, { channel_id: channel.id, scope: scope }).then(function (data) {
-                if ((self.channel !== channel) || (self.pane !== pane)) {
+            if (next) {
+                params.from = next;
+            }
+
+            pane.appendChild(waiting);
+
+            api(action, params).then(function (data) {
+                if ((self.channel !== channel) || (self.pane !== pane) || !waiting.isConnected) {
                     return;
                 }
 
-                clear(pane);
+                if (next) {
+                    waiting.remove();
+                } else {
+                    clear(pane);
+                }
 
-                if (scoped) {
+                if (scoped && !next) {
                     var holder = el('div', 'ws-decisions-scope');
                     var seg = formParts.seg(t('dec_scope'), [['channel', t('dec_scope_channel')], ['agents', t('dec_scope_agents')]], function (value) {
                         if (value !== scope) {
@@ -30339,7 +30352,7 @@
                     pane.appendChild(holder);
                 }
 
-                if (!data.messages.length) {
+                if (!data.messages.length && !next) {
                     var empty = el('div', 'ws-empty');
                     empty.appendChild(icon(action === 'ws_channel_files' ? 'bi-paperclip' : 'bi-patch-check'));
                     empty.appendChild(document.createTextNode(emptyText));
@@ -30373,7 +30386,20 @@
                 });
 
                 self.foldLong(bodies);
-            }).catch(fail);
+
+                if (data.more) {
+                    var older = lookButton('pg-button pg-button-quiet pg-button-sm ws-files-older', t('decisions_older'), 'bi-chevron-down');
+
+                    older.addEventListener('click', function () {
+                        older.remove();
+                        self.loadList(action, emptyText, data.next);
+                    });
+                    pane.appendChild(older);
+                }
+            }).catch(function (error) {
+                waiting.remove();
+                fail(error);
+            });
         },
 
         // A decision longer than about eight lines stays folded (.ws-folded
