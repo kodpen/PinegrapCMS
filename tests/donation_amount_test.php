@@ -1,0 +1,68 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the amount a giver types (includes/fn/donation_amount.php) and
+ * for the places that read one: the order form, the cart, express order, the
+ * storefront button, the counter and POST /orders.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+// A text with no figure is unreadable; a blank box was not typed in.
+function test_donation_amount_unreadable()
+{
+	pg_assert_true(pg_donation_amount_unreadable('abc'), 'letters');
+	pg_assert_true(pg_donation_amount_unreadable(' - '), 'a dash');
+	pg_assert_false(pg_donation_amount_unreadable(''), 'blank');
+	pg_assert_false(pg_donation_amount_unreadable('   '), 'spaces');
+	pg_assert_false(pg_donation_amount_unreadable('0'), 'zero is a figure');
+	pg_assert_false(pg_donation_amount_unreadable('₺ 12,50'), 'a symbol beside the figure');
+	pg_assert_false(pg_donation_amount_unreadable(array('5')), 'not one value');
+}
+
+function test_donation_amount_refusal()
+{
+	pg_assert_same('', pg_donation_amount_refusal('12,50', 1250), 'an amount');
+	pg_assert_same(lang('Please enter an amount.'), pg_donation_amount_refusal('', 0), 'blank');
+	pg_assert_same(lang('Please enter an amount.'), pg_donation_amount_refusal('abc', 0), 'letters');
+	pg_assert_same(lang('The amount must be greater than 0.'), pg_donation_amount_refusal('0', 0), 'zero');
+	pg_assert_same(lang('The amount must be greater than 0.'), pg_donation_amount_refusal('-5', -500), 'negative');
+	pg_assert_same(lang('The amount must be greater than 0.'), pg_donation_amount_refusal('0,004', 0), 'under one minor unit');
+}
+
+// The columns are signed INT: 30,000,000.00 was stored as 21,474,836.47.
+function test_donation_amount_refusal_too_large()
+{
+	$max = pg_donation_amount_max();
+	$large = lang('The amount is too large.');
+
+	pg_assert_true($max < 2147483647, 'under the column');
+	pg_assert_same('', pg_donation_amount_refusal('10000000', $max), 'the most');
+	pg_assert_same($large, pg_donation_amount_refusal('30000000', 3000000000), 'past the column');
+	pg_assert_same($large, pg_donation_amount_refusal('10000000', $max, 1), 'with what the line holds');
+	pg_assert_same($large, pg_donation_amount_refusal('99999999999999999999', 0), 'a figure the integer cannot hold');
+}
+
+// Every amount box refuses what it cannot take, before a line is written.
+function test_donation_amount_boxes_refuse()
+{
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/order_form.php');
+	$cart = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/cart_action.php');
+	$express = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/express_order.php');
+
+	pg_assert_contains("pg_donation_amount_refusal(\$typed_donation, \$donation_amount, pg_donation_amount_in_cart(\$product['id']))", $form, 'order form');
+	pg_assert_contains('pg_donation_amount_refusal($qa_typed, $qa_cents', $cart, 'quick add of the cart');
+	pg_assert_contains('pg_donation_amount_unreadable($raw)', $cart, 'a row of the cart');
+	pg_assert_contains('pg_donation_amount_refusal($typed_donation, $donation_amount', $express, 'quick add of express order');
+	pg_assert_contains("pg_donation_amount_unreadable(\$_POST['donations'][\$order_item['id']])", $express, 'a row of express order');
+}
