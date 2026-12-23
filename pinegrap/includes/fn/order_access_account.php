@@ -6,7 +6,8 @@
  * lines grant a folder and so open an account whatever the checkout page's
  * auto-registration switch says, the line a visitor who is not signed in
  * reads about it before paying, and, for an order that ended without an
- * account, the bell row and the order screen's notice that the access waits.
+ * account, the bell row and the order screen's notice that the folder access
+ * or the membership days wait.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -59,8 +60,30 @@ function pg_order_access_opens_account($switch, array $lines)
 }
 
 /**
- * Whether a completed order's folder access found nobody: a line grants a
- * folder and the order has no account to give it to. Pure.
+ * The units of the lines that sell membership days, a line with no units left
+ * counting for nothing. Pure.
+ *
+ * @param array $lines rows: membership_renewal (days), quantity (optional:
+ *                     absent counts as held)
+ * @return int
+ */
+function pg_order_access_membership_units(array $lines)
+{
+    $units = 0;
+
+    foreach ($lines as $line) {
+        if ((int) ($line['membership_renewal'] ?? 0) > 0) {
+            $units += max(0, (int) ($line['quantity'] ?? 1));
+        }
+    }
+
+    return $units;
+}
+
+/**
+ * Whether a completed order may have sold something nobody was given: a line
+ * grants a folder or sells membership days and the order has no account.
+ * pg_order_access_waiting() then says what waits. Pure.
  *
  * @param int|string $user_id the order's account, 0 or '' for none
  * @param array      $lines   the order's lines (pg_order_lines_sql())
@@ -68,7 +91,8 @@ function pg_order_access_opens_account($switch, array $lines)
  */
 function pg_order_access_waits($user_id, array $lines)
 {
-    return ((int) $user_id <= 0) && (pg_order_access_folders($lines) !== array());
+    return ((int) $user_id <= 0)
+        && ((pg_order_access_folders($lines) !== array()) || (pg_order_access_membership_units($lines) > 0));
 }
 
 /**
@@ -127,22 +151,98 @@ function pg_order_access_reason($found_user_id, $verified_at)
 }
 
 /**
- * The folders of an order whose access still waits, and why. Read from the
- * order as it stands: a cancelled or incomplete order, a counter sale and
- * lines refunded in full wait for nothing, and a folder the account with the
- * billing e-mail was given since is left out.
+ * Whether membership days an order gave the contact made at checkout are
+ * missing from the account they were bought for: that account's own contact
+ * has no membership, or one that ends sooner. A date of zeros never ends.
+ * Pure.
+ *
+ * @param array|null $bought the order's contact: member_id, expiration_date
+ * @param array|null $held   the account's contact, the same; null for none
+ * @return bool
+ */
+function pg_order_access_membership_missing($bought, $held)
+{
+    if (!is_array($bought) || ((string) ($bought['member_id'] ?? '') === '')) {
+        return false;
+    }
+
+    if (!is_array($held) || ((string) ($held['member_id'] ?? '') === '')) {
+        return true;
+    }
+
+    $end = function ($date) {
+        $date = (string) $date;
+
+        return (($date === '') || ($date === '0000-00-00')) ? '9999-12-31' : $date;
+    };
+
+    return $end($held['expiration_date'] ?? '') < $end($bought['expiration_date'] ?? '');
+}
+
+/**
+ * Whether an order's membership days went to a contact that is not the one of
+ * the account with the billing e-mail, and that account still lacks them.
+ * Staff who write the end date on the account's contact end it.
  *
  * @param int $order_id
- * @return array folders (names by folder id), reason ('' when nothing waits),
- *               user_id (the account with the billing e-mail, 0 for none)
+ * @param int $contact_id the order's contact
+ * @param int $user_id    the account with the billing e-mail
+ * @return bool
+ */
+function pg_order_access_membership_waits($order_id, $contact_id, $user_id)
+{
+    $lines = db_items(
+        "SELECT
+            order_items.id AS order_item_id,
+            order_items.quantity,
+            products.membership_renewal
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE
+            (order_items.order_id = '" . (int) $order_id . "')
+            AND (products.membership_renewal > 0)" . pg_order_item_active_sql());
+
+    if (!is_array($lines) || ($lines === array())) {
+        return false;
+    }
+
+    $lines = pg_order_folder_access_held($lines, pg_credit_points_order_refunded($order_id)['returned']);
+
+    if (pg_order_access_membership_units($lines) === 0) {
+        return false;
+    }
+
+    $held_contact_id = pg_order_rights_contact_id($user_id, 0);
+
+    if ($held_contact_id === (int) $contact_id) {
+        return false;
+    }
+
+    return pg_order_access_membership_missing(
+        db_item("SELECT member_id, expiration_date FROM contacts WHERE id = '" . (int) $contact_id . "'"),
+        db_item("SELECT member_id, expiration_date FROM contacts WHERE id = '" . $held_contact_id . "'"));
+}
+
+/**
+ * What an order sold and gave to no account, and why. Read from the order as
+ * it stands: a cancelled or incomplete order, a counter sale and lines
+ * refunded in full wait for nothing, and what the account with the billing
+ * e-mail was given since is left out. Membership days wait only for an
+ * account that exists: without one they are the contact's, who becomes a
+ * member by registering.
+ *
+ * @param int $order_id
+ * @return array folders (names by folder id), membership (bool), reason (''
+ *               when nothing waits), user_id (the account with the billing
+ *               e-mail, 0 for none)
  */
 function pg_order_access_waiting($order_id)
 {
-    $nothing = array('folders' => array(), 'reason' => '', 'user_id' => 0);
+    $nothing = array('folders' => array(), 'membership' => false, 'reason' => '', 'user_id' => 0);
     $order_id = (int) $order_id;
 
     $order = db_item(
-        "SELECT status, user_id, billing_email_address" . (pg_schema_has('orders', 'type') ? ", type" : ", '' AS type") . "
+        "SELECT status, user_id, contact_id, billing_email_address" . (pg_schema_has('orders', 'type') ? ", type" : ", '' AS type") . "
         FROM orders
         WHERE id = '$order_id'");
 
@@ -150,12 +250,6 @@ function pg_order_access_waiting($order_id)
         || ((int) $order['user_id'] > 0)
         || ((string) $order['type'] === 'local')
         || !in_array((string) $order['status'], array('complete', 'exported'), true)) {
-        return $nothing;
-    }
-
-    $folders = pg_order_access_folders(pg_order_folder_access_lines($order_id));
-
-    if ($folders === array()) {
         return $nothing;
     }
 
@@ -171,7 +265,10 @@ function pg_order_access_waiting($order_id)
 
     $user_id = is_array($account) ? (int) $account['user_id'] : 0;
 
-    $rows = db_items(
+    $reason = pg_order_access_reason($user_id, is_array($account) ? $account['user_email_verified_at'] : null);
+    $folders = pg_order_access_folders(pg_order_folder_access_lines($order_id));
+
+    $rows = ($folders === array()) ? array() : db_items(
         "SELECT folder_id, folder_name
         FROM folder
         WHERE
@@ -190,45 +287,74 @@ function pg_order_access_waiting($order_id)
         $names[(int) $row['folder_id']] = (string) $row['folder_name'];
     }
 
-    if ($names === array()) {
+    $membership = ($reason === 'unproven') && pg_order_access_membership_waits($order_id, (int) $order['contact_id'], $user_id);
+
+    if (($names === array()) && !$membership) {
         return $nothing;
     }
 
     return array(
         'folders' => $names,
-        'reason' => pg_order_access_reason($user_id, is_array($account) ? $account['user_email_verified_at'] : null),
+        'membership' => $membership,
+        'reason' => $reason,
         'user_id' => $user_id,
     );
 }
 
 /**
- * The order screen's notice of access that waits: the folders, the reason
- * and what staff do about it.
+ * The order screen's notice of access that waits: the folders and the
+ * membership, the reason and what staff do about it.
  *
  * @param array $waiting pg_order_access_waiting()
  * @return string '' when nothing waits
  */
 function pg_order_access_waiting_html(array $waiting)
 {
-    if (empty($waiting['folders'])) {
-        return '';
+    $out = '';
+
+    if (!empty($waiting['folders'])) {
+        $out .= pg_order_access_waiting_alert(
+            'bi-folder-x',
+            lang('Folder access waits'),
+            implode(', ', $waiting['folders']),
+            ($waiting['reason'] === 'unproven')
+                ? lang('The account with the buyer\'s e-mail address has not verified it, so the order was not joined to it. Give the access by hand on the user\'s screen once you know the account is the buyer\'s.')
+                : lang('The order has no account. Give the access by hand to the buyer\'s account.'));
     }
 
-    $why = ($waiting['reason'] === 'unproven')
-        ? lang('The account with the buyer\'s e-mail address has not verified it, so the order was not joined to it. Give the access by hand on the user\'s screen once you know the account is the buyer\'s.')
-        : lang('The order has no account. Give the access by hand to the buyer\'s account.');
+    if (!empty($waiting['membership'])) {
+        $out .= pg_order_access_waiting_alert(
+            'bi-person-x',
+            lang('Membership waits'),
+            '',
+            lang('The account with the buyer\'s e-mail address has not verified it, so the days went to the contact made with this order and the account does not have them. Set the end date on the account\'s own contact by hand once you know the account is the buyer\'s.'));
+    }
 
+    return $out;
+}
+
+/**
+ * One alert of that notice.
+ *
+ * @param string $icon  a Bootstrap icon class
+ * @param string $title
+ * @param string $what  what waits, '' when the title says it
+ * @param string $why
+ * @return string
+ */
+function pg_order_access_waiting_alert($icon, $title, $what, $why)
+{
     return '<div class="alert theme-warning d-flex align-items-center gap-3 pg-print-none" role="alert">
-                <i class="bi bi-folder-x" aria-hidden="true"></i>
+                <i class="bi ' . $icon . '" aria-hidden="true"></i>
                 <div class="flex-grow-1 text-break">
-                    <strong>' . h(lang('Folder access waits')) . '</strong> · ' . h(implode(', ', $waiting['folders'])) . '
+                    <strong>' . h($title) . '</strong>' . (($what !== '') ? ' · ' . h($what) : '') . '
                     <div class="small">' . h($why) . '</div>
                 </div>
             </div>';
 }
 
 /**
- * The bell row of an order whose folder access waits, written by the request
+ * The bell row of an order whose access waits, written by the request
  * that completed the order. None when the order screen would show no notice:
  * the account with the billing e-mail may already hold the folders.
  *
@@ -238,7 +364,7 @@ function pg_order_access_waiting_html(array $waiting)
  */
 function pg_order_access_notify($order_id, $order_number)
 {
-    if (pg_order_access_waiting($order_id)['folders'] === array()) {
+    if (pg_order_access_waiting($order_id)['reason'] === '') {
         return false;
     }
 

@@ -119,7 +119,7 @@ function test_order_access_bell_row()
 	$row = array('action' => 'access_waits', 'title' => '10<b>', 'order_id' => '9', 'target_user_id' => 0);
 	$display = pg_notification_display($row);
 
-	pg_assert_same(lang(array('string' => 'Folder access waits #{var:1}', 'vars' => array('10&lt;b&gt;'))), $display['short'], 'the number, escaped');
+	pg_assert_same(lang(array('string' => 'Access waits #{var:1}', 'vars' => array('10&lt;b&gt;'))), $display['short'], 'the number, escaped');
 	pg_assert_same(lang('Give the access by hand; the order says why.'), $display['brief']);
 	pg_assert_same('view_order.php?id=9', $display['url'], 'opens the order');
 	pg_assert_same('access_waits', $display['action']);
@@ -160,4 +160,37 @@ function test_order_access_waiting_html()
 	pg_assert_contains('A &lt;b&gt;, Course', $unproven);
 	pg_assert_same(false, strpos($unproven, '<b>'), 'escaped');
 	pg_assert_true($unproven !== $none, 'each reason has its words');
+}
+
+// A signed-out renewal of a member whose address was never proven: the days
+// reach the contact made at checkout, so the order waits like a folder does.
+function test_order_access_membership_waits()
+{
+	$sells = array(array('membership_renewal' => '365', 'quantity' => '2'), array('membership_renewal' => '0', 'quantity' => '1'));
+
+	pg_assert_same(2, pg_order_access_membership_units($sells));
+	pg_assert_same(0, pg_order_access_membership_units(array(array('membership_renewal' => '365', 'quantity' => 0))), 'refunded in full');
+	pg_assert_same(true, pg_order_access_waits('', $sells), 'a guest order');
+	pg_assert_same(false, pg_order_access_waits('17', $sells), 'an account got it');
+
+	$bought = array('member_id' => 'NEW', 'expiration_date' => '2027-12-23');
+
+	pg_assert_same(true, pg_order_access_membership_missing($bought, null), 'the account has no contact');
+	pg_assert_same(true, pg_order_access_membership_missing($bought, array('member_id' => '', 'expiration_date' => '0000-00-00')), 'no membership');
+	pg_assert_same(true, pg_order_access_membership_missing($bought, array('member_id' => 'OLD', 'expiration_date' => '2027-01-06')), 'ends sooner');
+	pg_assert_same(false, pg_order_access_membership_missing($bought, array('member_id' => 'OLD', 'expiration_date' => '2027-12-23')), 'staff gave it');
+	pg_assert_same(false, pg_order_access_membership_missing($bought, array('member_id' => 'OLD', 'expiration_date' => '0000-00-00')), 'a lifetime');
+	pg_assert_same(true, pg_order_access_membership_missing(array('member_id' => 'NEW', 'expiration_date' => '0000-00-00'), $bought), 'a lifetime bought');
+	pg_assert_same(false, pg_order_access_membership_missing(array('member_id' => '', 'expiration_date' => ''), null), 'the order gave none');
+}
+
+// The order screen says each thing that waits in its own words.
+function test_order_access_membership_waiting_html()
+{
+	$membership = pg_order_access_waiting_html(array('folders' => array(), 'membership' => true, 'reason' => 'unproven', 'user_id' => 17));
+	$both = pg_order_access_waiting_html(array('folders' => array(7 => 'Course'), 'membership' => true, 'reason' => 'unproven', 'user_id' => 17));
+
+	pg_assert_contains(h(lang('Membership waits')), $membership);
+	pg_assert_same(false, strpos($membership, h(lang('Folder access waits'))), 'no folder');
+	pg_assert_same(2, substr_count($both, 'role="alert"'));
 }
