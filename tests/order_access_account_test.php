@@ -266,3 +266,33 @@ function test_order_access_bought_rows()
 		pg_assert_contains("<?=h(\$access['name'])?>", file_get_contents(__DIR__ . '/../pinegrap/includes/templates/' . $template), $template);
 	}
 }
+
+// The receipt: one sentence in place of the messages of what waits, whatever
+// the reason; the other products keep theirs. A cancelled order keeps none.
+function test_order_access_receipt_texts()
+{
+	$line = function ($product_id, $folder, $days = '0') {
+		return array('product_id' => $product_id, 'grant_private_access' => ($folder > 0) ? '1' : '0', 'private_folder' => $folder, 'membership_renewal' => $days);
+	};
+
+	$lines = array($line('3', '0'), $line('5', '7'), $line('6', '7'), $line('8', '9'), $line('4', '0', '365'), $line('5', '7'));
+	$nothing = array('folders' => array(), 'membership' => false, 'reason' => '', 'user_id' => 0);
+	$sentence = '<p>What you bought is not open yet. The shop has been told; write to them with your order number if it takes long.</p>';
+
+	pg_assert_same(array(), pg_order_access_receipt_texts($lines, $nothing, false), 'nothing waits');
+
+	foreach (array('unproven', 'none') as $reason) {
+		pg_assert_same(array(5 => $sentence, 6 => ''), pg_order_access_receipt_texts($lines, array('folders' => array(7 => 'eBook'), 'reason' => $reason) + $nothing, false), 'the folder that waits, once');
+	}
+
+	pg_assert_same(array(4 => $sentence), pg_order_access_receipt_texts($lines, array('membership' => true) + $nothing, false), 'membership');
+	pg_assert_same(array(3 => '<p>This order was cancelled.</p>', 5 => '', 6 => '', 8 => '', 4 => ''), pg_order_access_receipt_texts($lines, $nothing, true), 'cancelled');
+}
+
+// All the places a buyer reads the messages ask the same function.
+function test_order_access_receipt_places()
+{
+	foreach (array('get_order_receipt.php' => 2, 'get_view_order_screen_content.php' => 2, 'get_order_receipt_in_plain_text.php' => 1) as $path => $places) {
+		pg_assert_same($places, substr_count(order_access_account_test_source($path), 'pg_order_access_receipt_messages($order_id)'), $path);
+	}
+}

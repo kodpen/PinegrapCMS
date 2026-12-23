@@ -451,6 +451,71 @@ function pg_order_access_waiting($order_id)
 }
 
 /**
+ * What the receipt page, the receipt e-mail in both its halves and My
+ * Account's order print in place of the products' own receipt messages: one
+ * sentence while what the order sold is not open yet, or that the order is
+ * cancelled. A product's message is written for a purchase that is open
+ * ("Download now"), so it must not be shown before or after that.
+ *
+ * @param int $order_id
+ * @return array product id => HTML, pg_order_access_receipt_texts()
+ */
+function pg_order_access_receipt_messages($order_id)
+{
+    $order_id = (int) $order_id;
+
+    $lines = db_items(
+        "SELECT
+            order_items.product_id,
+            products.grant_private_access,
+            products.private_folder,
+            products.membership_renewal
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE order_items.order_id = '$order_id'
+        ORDER BY order_items.id ASC");
+
+    return pg_order_access_receipt_texts(
+        is_array($lines) ? $lines : array(),
+        pg_order_access_waiting($order_id),
+        (string) db_value("SELECT status FROM orders WHERE id = '$order_id'") === 'cancelled');
+}
+
+/**
+ * The products whose own receipt message is not shown, with what stands in
+ * its place: the sentence once, at the first of them, '' at the others. The
+ * reason something waits is for the staff only, so the sentence is the same
+ * for each. Pure.
+ *
+ * @param array $lines     rows with product_id, grant_private_access,
+ *                         private_folder and membership_renewal
+ * @param array $waiting   pg_order_access_waiting()
+ * @param bool  $cancelled the order is cancelled
+ * @return array product id => HTML
+ */
+function pg_order_access_receipt_texts(array $lines, array $waiting, $cancelled)
+{
+    $text = $cancelled
+        ? lang('This order was cancelled.')
+        : lang('What you bought is not open yet. The shop has been told; write to them with your order number if it takes long.');
+
+    $texts = array();
+
+    foreach ($lines as $line) {
+        $product_id = (int) ($line['product_id'] ?? 0);
+
+        $waits = (!empty($line['grant_private_access']) && isset($waiting['folders'][(int) ($line['private_folder'] ?? 0)]))
+            || (!empty($waiting['membership']) && ((int) ($line['membership_renewal'] ?? 0) > 0));
+
+        if (($cancelled || $waits) && !isset($texts[$product_id])) {
+            $texts[$product_id] = ($texts === array()) ? '<p>' . h($text) . '</p>' : '';
+        }
+    }
+
+    return $texts;
+}
+
+/**
  * The order screen's notice of access that waits: the folders and the
  * membership, the reason and what staff do about it.
  *

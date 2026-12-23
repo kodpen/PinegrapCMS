@@ -775,10 +775,23 @@ function get_order_receipt_in_plain_text_content($order_id)
     $result = db_q($query, array((string) $order_id)) or output_error('Query failed.');
     
     $output_order_receipt_messages = '';
-    
+
+    // What stands in place of the products' own messages while the purchase
+    // is not open, or once the order is cancelled.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+    $access_messages = pg_order_access_receipt_messages($order_id);
+
+    foreach (array_filter($access_messages) as $access_message) {
+        $output_order_receipt_messages .= trim(convert_html_to_text($access_message)) . "\n" . "\n";
+    }
+
     // loop through the order receipt messages in order to output them
     // we are going to convert them from HTML to plain text
     while ($row = mysqli_fetch_assoc($result)) {
+        if (isset($access_messages[$row['product_id']])) {
+            continue;
+        }
+
         $output_order_receipt_messages .=
             trim(convert_html_to_text($row['order_receipt_message'])) . "\n" .
             "\n";
