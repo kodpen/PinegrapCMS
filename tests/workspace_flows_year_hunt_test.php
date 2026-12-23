@@ -58,3 +58,13 @@ function test_workspace_flow_event_right_lost()
 	pg_assert_true(ws_events_right_lost(array('type' => 'event'), 'forms', null), 'nobody holds it');
 	pg_assert_false(ws_events_right_lost(array('type' => 'row'), '', array()), 'a table row is asked by its table');
 }
+
+function test_workspace_flow_approval_asks_the_others_when_one_account_is_deleted()
+{
+	$gone = pg_test_function_source('ws_step_approvers_gone');
+
+	pg_assert_contains('ws_disabled_ids($ids)', $gone, 'a disabled account');
+	pg_assert_contains('array_diff($ids, $there)', $gone, 'and one that is no longer there');
+	pg_assert_contains("ws_step_approvers_gone(\$config['approvers'])", pg_test_function_source('ws_step_run'), 'the run leaves both out');
+	pg_assert_contains("ws_step_approvers_gone(\$config['approvers'])", pg_test_function_source('ws_flow_box_try'), 'and so does Try');
+}
