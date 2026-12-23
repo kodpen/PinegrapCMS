@@ -946,6 +946,8 @@ function ws_task_time_channel($viewer, $user, $channel)
         'people'         => $by_person,
         'invoices'       => $invoices,
         'can_invoice'    => ws_task_time_can_invoice($viewer, $user, $channel),
+        // The home currency, which the draft and its rate are in.
+        'currency'       => defined('BASE_CURRENCY_CODE') ? strtoupper((string) BASE_CURRENCY_CODE) : '',
         'today'          => ws_task_time_last_day(),
         // The first day the draft form opens with.
         'from'           => ws_task_time_form_from(date('Y-m-01'), $sums['unbilled_from'] ?? null),
@@ -1566,7 +1568,7 @@ function ws_task_time_js_strings()
         'tt_invoice_help'    => lang('The unbilled billable time between the two days, one line per task, the hours as the quantity. The draft is not issued.'),
         'tt_from'            => lang('First day'),
         'tt_to'              => lang('Last day'),
-        'tt_rate'            => lang('Hourly rate'),
+        'tt_rate'            => ws_js_template('Hourly rate ({var:1})', 1),
         'tt_tax'             => lang('VAT rate (%)'),
         'tt_invoiced'        => ws_js_template('Invoice draft #{var:1} was created: {var:2} time entries.', 2),
         'tt_open_draft'      => lang('Open the draft'),

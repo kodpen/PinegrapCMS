@@ -108,3 +108,13 @@ function test_hourly_consultant_every_way_of_writing_time_reads_the_same_today()
 		pg_assert_true(strpos($body, "date('Y-m-d'") === false, $name . ' and not the site\'s day');
 	}
 }
+
+// The draft is in the home currency whatever the customer's account is kept
+// in: the box for the rate names it.
+function test_hourly_consultant_rate_box_names_the_currency()
+{
+	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_time.js');
+
+	pg_assert_true(strpos($script, "cell(h.t('tt_rate', data.currency)") !== false);
+	pg_assert_true(strpos(ws_task_time_js_strings()['tt_rate'], '{1}') !== false, ws_task_time_js_strings()['tt_rate']);
+}
