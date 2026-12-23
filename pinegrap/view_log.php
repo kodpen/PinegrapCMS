@@ -413,10 +413,7 @@ if (!$_POST) {
                 ' . pg_screen_toolbar(array(
                     'secondary' => $output_control_buttons,
                     'search'  => array(
-                        '<label class="form-control form-control-sm form-adorn rounded-pill pg-toolbar-search">
-                            <span class="form-adorn-text" aria-hidden="true"><i class="bi bi-search"></i></span>
-                            <input type="search" class="form-ghost" data-pg-list-search="view_log" placeholder="' . h(lang('Search')) . '" aria-label="' . h(lang('Search')) . '">
-                        </label>',
+                        pg_list_table_search_box('view_log'),
                         pg_list_sort_menu('view_log.php', $sort_columns, $sort_levels, $sort_default, array(
                             'start_month' => $start_month,
                             'start_day'   => $start_day,

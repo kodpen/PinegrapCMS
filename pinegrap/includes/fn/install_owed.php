@@ -24,6 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function pg_install_owed_keys()
 {
     return array(
+        'old_address',
         'legal_documents',
         'image_preview',
         'structured_data',
@@ -121,7 +122,8 @@ function pg_install_owed_legal_language($owed)
 }
 
 // The steps still owed, in order. A restored backup (no starter language) is
-// owed only the new dashboard of an administrator the installer created. With
+// owed only the new dashboard of an administrator the installer created and,
+// at another address than its own ('moved'), the note of the old one. With
 // a design template the template's own request switches on the shipping
 // e-mail. Pure.
 function pg_install_owed_pending($owed)
@@ -137,6 +139,7 @@ function pg_install_owed_pending($owed)
     $design = (isset($owed['design']) && is_array($owed['design']));
 
     $applies = array(
+        'old_address' => !$starter && !empty($owed['moved']['hostname']),
         'legal_documents' => $starter,
         'image_preview' => $starter,
         'structured_data' => $starter,
@@ -289,6 +292,19 @@ function pg_install_owed_step($key, array $owed)
     $user_id = (int) $owed['user_id'];
 
     switch ($key) {
+
+        // A backup set up at another address: what is kept outside the site stays the old
+        // address's, and General settings says what this copy sends. An older backup has
+        // the table both are kept in only now.
+        case 'old_address':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_outside.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_copy.php');
+            $here = db_item("SELECT hostname, path FROM config");
+            if (is_array($here)) {
+                pg_outside_moved($owed['moved']['hostname'], $owed['moved']['path'], $here['hostname'], $here['path']);
+                pg_site_copy_note($owed['moved']['hostname'], $owed['moved']['path']);
+            }
+            break;
 
         // A site installed in Turkish asks for the pre-information form and the distance
         // sales contract at checkout from its first day, whatever its content's language

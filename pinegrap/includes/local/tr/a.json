@@ -1664,6 +1664,7 @@
     "A label is being created for this address. Wait a moment, then open the order again.": "Bu adres için bir etiket oluşturuluyor. Biraz bekleyin, sonra siparişi yeniden açın.",
     "A label is cancelled on the order's screen.": "Etiket siparişin ekranında iptal edilir.",
     "A label is created only for a completed order.": "Etiket yalnızca tamamlanmış bir sipariş için oluşturulur.",
+    "A label is made when an order is paid.": "Sipariş ödendiğinde etiket oluşturulur.",
     "A label of the same place already has this name.": "Aynı yerdeki bir etiket bu adı zaten taşıyor.",
     "A label of this pickup is not a valid label at Sendcloud (cancelled or never made).": "Bu kurye çağrısındaki bir etiket Sendcloud'da geçerli değil (iptal edilmiş ya da hiç oluşturulmamış).",
     "A label of this pickup is not a valid label at Shippo (refunded or not bought).": "Bu kurye talebindeki bir etiket Shippo'da geçerli değil (iade edilmiş ya da satın alınmamış).",

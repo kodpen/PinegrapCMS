@@ -160,6 +160,7 @@
 - catalog-manager-hunt.md: Bug hunt of the Catalog Manager write paths (2026-12-05, PR #13647): paste and its Undo, membership removal, Publish, restore; six faults fixed, one issue opened, what read clean
 - catalog-page-hunt.md: Legacy Catalog page hunt (get_catalog.php, catalog_detail.php): donation price in the list, mobile and unknown-group warnings, oversold product added
 - catalog-restore-announced.md: A product, variant or product group restored from the Catalog Manager's Recycle Bin moves its timestamp and announces product.updated or product_group.updated; the only way back out of the bin
+- catalog-restore-parent.md: Where a product group restored from the Catalog Manager's Recycle Bin goes: its parent, or the root group when the parent is gone or in the bin; the bin's list and the answer say it from one function [decision: decisions-made-product-292.md]
 - catalog-search-term.md: Which search term a legacy catalog page uses (Clear button, page query, general ?query=, custom layouts) and why its RSS link asks the same helper
 - catalog-stock-quantity-input.md: How the Catalog Manager stock edits and the product list's Modify Selected read a typed quantity: grouped the panel's way (1.200), whole counts only, else refused
 - catalog-variant-set-writer.md: pg_catalog_variant_set_create(): input array, shared check, prices in minor units, callers (product screen, POST /product-groups/variant-sets), what it skips
