@@ -244,31 +244,45 @@ function test_payment_refunds_log_name()
 
 function test_payment_refunds_refund_sends_the_order_screens_request()
 {
+	$card = array('payment_method' => 'Credit/Debit Card', 'charged_currency' => 'TRY');
+	$detail = array('/payment/detail' => payment_refunds_test_success(array('paymentId' => '24680', 'currency' => 'TRY')));
+
 	foreach (array(1250 => 12.5, 4714 => 47.14, 1999 => 19.99, 1 => 0.01) as $hundredths => $refund_amount) {
-		$http = payment_refunds_test_http(array('/v2/payment/refund' => payment_refunds_test_success(array('paymentId' => 'r-' . $hundredths))));
+		$http = payment_refunds_test_http($detail + array('/v2/payment/refund' => payment_refunds_test_success(array('paymentId' => 'r-' . $hundredths))));
 
-		$answer = pg_payment_call(pg_payment_refund_driver('Credit/Debit Card', 'Iyzipay'), 'refund', array(payment_refunds_test_order(array('payment_method' => 'Credit/Debit Card')), $hundredths, array()));
+		$answer = pg_payment_call(pg_payment_refund_driver('Credit/Debit Card', 'Iyzipay'), 'refund', array(payment_refunds_test_order($card), $hundredths, array()));
 
-		pg_assert_same(1, count($http->posts), (string) $hundredths);
-		pg_assert_same('/v2/payment/refund', $http->posts[0]['path']);
-		pg_assert_same(legacy_refunds_view_order_request('24680', $refund_amount), payment_refunds_test_without_conversation($http->posts[0]['body']), (string) $hundredths);
-		pg_assert_true(preg_match('/^[0-9]{9}$/', (string) $http->posts[0]['body']['conversationId']) === 1, 'nine random digits');
+		pg_assert_same(2, count($http->posts), (string) $hundredths);
+		pg_assert_same('/payment/detail', $http->posts[0]['path'], 'the payment\'s currency is asked first');
+		pg_assert_same('/v2/payment/refund', $http->posts[1]['path']);
+		pg_assert_same(legacy_refunds_view_order_request('24680', $refund_amount), payment_refunds_test_without_conversation($http->posts[1]['body']), (string) $hundredths);
+		pg_assert_true(preg_match('/^[0-9]{9}$/', (string) $http->posts[1]['body']['conversationId']) === 1, 'nine random digits');
 		pg_assert_true($answer['success']);
 		pg_assert_same('r-' . $hundredths, $answer['refund_reference'], 'kept as order_refunds.transaction_id');
 		pg_assert_same(array(), $answer['log']);
 	}
 
-	payment_refunds_test_http(array('/v2/payment/refund' => array('status' => 'failure', 'errorMessage' => 'İade tutarı fazla')));
-	$refused = pg_payment_call('iyzico', 'refund', array(payment_refunds_test_order(), 99999, array()));
+	payment_refunds_test_http($detail + array('/v2/payment/refund' => array('status' => 'failure', 'errorMessage' => 'İade tutarı fazla')));
+	$refused = pg_payment_call('iyzico', 'refund', array(payment_refunds_test_order($card), 99999, array()));
 
 	pg_assert_false($refused['success']);
 	pg_assert_same('İade tutarı fazla', $refused['error'], 'iyzico\'s sentence, shown to the operator');
 
 	payment_refunds_test_http(array(), 'connection reset');
-	$unreached = pg_payment_call('iyzico', 'refund', array(payment_refunds_test_order(), 1250, array()));
+	$unreached = pg_payment_call('pay_with_iyzico', 'refund', array(payment_refunds_test_order(), 1250, array()));
 
 	pg_assert_false($unreached['success'], 'a dropped connection is a refusal, not an error page');
 	pg_assert_same(lang('The payment service could not be reached.'), $unreached['error']);
+
+	// The card's connection drops at the question, before the refund.
+	$http = payment_refunds_test_http(array(), 'connection reset');
+	$unasked = pg_payment_call('iyzico', 'refund', array(payment_refunds_test_order($card), 1250, array()));
+
+	pg_assert_same(array('/payment/detail'), array_map(function ($post) { return $post['path']; }, $http->posts));
+	pg_assert_false($unasked['success']);
+	pg_assert_false($unasked['unclear'], 'no refund went out, so it can be asked for again');
+	pg_assert_false(strpos($unasked['error'], 'connection reset') !== false, 'PHP\'s text is not shown');
+	pg_assert_same('connection reset', $unasked['raw']['message'], 'it is kept for the log');
 }
 
 /* ---------------------------------------------------------------------------
