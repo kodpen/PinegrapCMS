@@ -2695,6 +2695,7 @@
     "No results": "Sonuç yok",
     "No results found": "Sonuç bulunamadı",
     "No results found.": "Sonuç bulunamadı.",
+    "No results in this list.": "Bu listede sonuç yok.",
     "No results message": "Sonuç bulunamadı mesajı",
     "No results were found for &quot;{var:1}&quot;.": "&quot;{var:1}&quot; için sonuç bulunamadı.",
     "No results were found for: {var:1}": "Şunun için sonuç bulunamadı: {var:1}",
