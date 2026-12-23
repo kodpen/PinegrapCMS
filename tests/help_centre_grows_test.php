@@ -113,3 +113,18 @@ function test_help_centre_grows_delta_reads_named_records()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/site_search.php');
 	pg_assert_contains('pg_search_index_delta_records($record_rows, $forms) + pg_search_index_delta_named_targets()', $source, 'the hourly run asks for them');
 }
+
+// The articles a form offers on a page in another language: asked in that
+// language, and leading to its pages.
+function test_help_centre_grows_suggestions_in_the_pages_language()
+{
+	$found = array('featured' => array(), 'pages' => array(array('title' => 'Return', 'url' => '/help-article/iade', 'excerpt' => '')));
+	$rows = pg_article_suggest_rows($found, 5, function ($url) { return '/en' . $url; });
+	pg_assert_same('/en/help-article/iade', $rows[0]['url'], 'the address of the language');
+	pg_assert_same('/help-article/iade', pg_article_suggest_rows($found, 5)[0]['url'], 'as found without one');
+
+	$endpoint = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/article_suggest.php');
+	pg_assert_contains("'pg_article_suggest_address'", $endpoint, 'the endpoint writes them so');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
+	pg_assert_contains("pg_tr_script_url(\$endpoint . '?folder=' . \$folder)", $form, 'the control asks in the language of its page');
+}

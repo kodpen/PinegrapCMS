@@ -1618,11 +1618,13 @@ function pg_article_suggest_query($raw)
  * catalog item, at most $limit; the excerpt cut to 160 characters. Raw
  * values: the script writes them as text. Pure.
  *
- * @param array $found ['featured' => rows, 'pages' => rows]
- * @param int   $limit
+ * @param array         $found   ['featured' => rows, 'pages' => rows]
+ * @param int           $limit
+ * @param callable|null $address turns a row's address into the one offered
+ *                               (pg_article_suggest_address())
  * @return array[] ['title', 'url', 'excerpt']
  */
-function pg_article_suggest_rows(array $found, $limit)
+function pg_article_suggest_rows(array $found, $limit, $address = null)
 {
     $rows = array();
     $seen = array();
@@ -1639,12 +1641,27 @@ function pg_article_suggest_rows(array $found, $limit)
             if (mb_strlen($excerpt, 'UTF-8') > 160) $excerpt = rtrim(mb_substr($excerpt, 0, 160, 'UTF-8')) . '…';
             $rows[] = array(
                 'title'   => isset($r['title']) ? (string) $r['title'] : '',
-                'url'     => $url,
+                'url'     => ($address !== null) ? (string) call_user_func($address, $url) : $url,
                 'excerpt' => $excerpt,
             );
         }
     }
     return $rows;
+}
+
+/**
+ * A suggestion's address in the language the form's page is in: the answer
+ * is no page, whose links get the language's directory on their way out
+ * (pg_tr_rewrite_links()).
+ *
+ * @param string $url root-relative
+ * @return string
+ */
+function pg_article_suggest_address($url)
+{
+    if (!pg_tr_active() || (string) pg_tr_language() === '') return (string) $url;
+    pg_tr_load();
+    return html_entity_decode(pg_tr_rewrite_url(h($url), pg_tr_prefix(pg_tr_language()), true), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 }
 
 /**
