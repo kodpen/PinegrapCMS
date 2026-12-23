@@ -143,7 +143,37 @@ function erp_quote($quote_id)
         LEFT JOIN erp_invoices i ON i.id = q.invoice_id
         WHERE q.id = '" . (int) $quote_id . "' LIMIT 1");
 
-    return is_array($quote) ? $quote : null;
+    return is_array($quote) ? (erp_quote_rate_origin($quote) + $quote) : null;
+}
+
+/**
+ * Where a quote's stored rate came from and the day it is of. erp_quotes has
+ * no column for either; the form kept with the quote (form_data) names them
+ * for the rate and currency it was saved with. When these are not the stored
+ * ones, the source is unknown ('') and the day is the quote's own.
+ *
+ * Without the source the rate box of an edited quote read as typed by hand:
+ * a quote moved to another day kept the old day's rate (erp_fx_rate_pick()).
+ * Pure.
+ *
+ * @param array $quote  An erp_quotes row
+ * @return array  exchange_rate_source and exchange_rate_date
+ */
+function erp_quote_rate_origin($quote)
+{
+    $form = json_decode((string) ($quote['form_data'] ?? ''), true);
+    $kept = function ($name) use ($form) {
+        return (is_array($form) && is_scalar($form[$name] ?? null)) ? (string) $form[$name] : '';
+    };
+    $same = ($kept('currency') !== '')
+        && (strtoupper(trim($kept('currency'))) === strtoupper(trim((string) ($quote['currency'] ?? ''))))
+        && erp_rate_same($kept('exchange_rate'), $quote['exchange_rate'] ?? 0);
+    $date = $same ? $kept('exchange_rate_date') : '';
+
+    return array(
+        'exchange_rate_source' => $same ? $kept('exchange_rate_source') : '',
+        'exchange_rate_date' => (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1) ? $date : (string) ($quote['issue_date'] ?? ''),
+    );
 }
 
 /**
@@ -672,7 +702,7 @@ function erp_quote_document_source($quote)
         'parent_invoice_id' => 0,
         'currency' => (string) $quote['currency'],
         'exchange_rate' => (float) $quote['exchange_rate'],
-        'exchange_rate_date' => (string) $quote['issue_date'],
+        'exchange_rate_date' => (string) ($quote['exchange_rate_date'] ?? $quote['issue_date']),
         'grand_total_base' => (int) $quote['grand_total_base'],
         'is_internet_sale' => 0,
         'payment_method' => '',

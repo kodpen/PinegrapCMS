@@ -47,18 +47,18 @@ function test_erp_quote_second_tax_is_printed_on_both_pages()
 
 // Where the stored rate came from is kept with the form: erp_quotes has no
 // column for it.
-function test_erp_form_rate_origin_from_the_stored_form()
+function test_erp_quote_rate_origin_from_the_stored_form()
 {
 	$quote = array('currency' => 'EUR', 'exchange_rate' => '1.20000000', 'issue_date' => '2026-12-20', 'form_data' => json_encode(array(
 		'currency' => 'EUR', 'exchange_rate' => 1.2, 'exchange_rate_date' => '2026-12-18', 'exchange_rate_source' => 'frankfurter')));
 
-	pg_assert_same(array('exchange_rate_source' => 'frankfurter', 'exchange_rate_date' => '2026-12-18'), erp_form_rate_origin($quote));
+	pg_assert_same(array('exchange_rate_source' => 'frankfurter', 'exchange_rate_date' => '2026-12-18'), erp_quote_rate_origin($quote));
 
 	$unknown = array('exchange_rate_source' => '', 'exchange_rate_date' => '2026-12-20');
-	pg_assert_same($unknown, erp_form_rate_origin(array('exchange_rate' => '1.30000000') + $quote), 'the form names another rate');
-	pg_assert_same($unknown, erp_form_rate_origin(array('currency' => 'GBP') + $quote), 'the form names another currency');
-	pg_assert_same($unknown, erp_form_rate_origin(array('form_data' => null) + $quote), 'no form');
-	pg_assert_same($unknown, erp_form_rate_origin(array('form_data' => '{"currency":["EUR"],"exchange_rate":[1.2]}') + $quote), 'a form that cannot be read');
+	pg_assert_same($unknown, erp_quote_rate_origin(array('exchange_rate' => '1.30000000') + $quote), 'the form names another rate');
+	pg_assert_same($unknown, erp_quote_rate_origin(array('currency' => 'GBP') + $quote), 'the form names another currency');
+	pg_assert_same($unknown, erp_quote_rate_origin(array('form_data' => null) + $quote), 'no form');
+	pg_assert_same($unknown, erp_quote_rate_origin(array('form_data' => '{"currency":["EUR"],"exchange_rate":[1.2]}') + $quote), 'a form that cannot be read');
 }
 
 // A quote moved to another day takes that day's recorded rate, as a draft
@@ -69,14 +69,14 @@ function test_erp_quote_rate_follows_a_changed_date()
 		'currency' => 'EUR', 'exchange_rate' => 1.2, 'exchange_rate_date' => '2026-12-18', 'exchange_rate_source' => 'frankfurter')));
 	$recorded = array('rate' => 1.05, 'rate_date' => '2026-11-20', 'source' => 'frankfurter');
 
-	$pick = erp_invoice_form_rate(1.2, $recorded, '2026-11-20', erp_form_rate_origin($quote) + $quote, 'EUR');
+	$pick = erp_invoice_form_rate(1.2, $recorded, '2026-11-20', erp_quote_rate_origin($quote) + $quote, 'EUR');
 	pg_assert_same(1.05, $pick['rate']);
 	pg_assert_same('frankfurter', $pick['source']);
 
 	$quote['form_data'] = str_replace('frankfurter', 'manual', $quote['form_data']);
-	$pick = erp_invoice_form_rate(1.2, $recorded, '2026-11-20', erp_form_rate_origin($quote) + $quote, 'EUR');
+	$pick = erp_invoice_form_rate(1.2, $recorded, '2026-11-20', erp_quote_rate_origin($quote) + $quote, 'EUR');
 	pg_assert_same(1.2, $pick['rate']);
 
-	pg_assert_contains('erp_form_rate_origin($quote) + $quote', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/quotes.php'), 'erp_quote() reads it');
+	pg_assert_contains('erp_quote_rate_origin($quote) + $quote', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/quotes.php'), 'erp_quote() reads it');
 	pg_assert_contains("'exchange_rate_date' => (string) (\$quote['exchange_rate_date'] ??", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/quotes.php'), 'the PDF names the day of the rate');
 }
