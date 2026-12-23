@@ -10,12 +10,6 @@ module: designer_ai_photo
 - `draw_illustration` `{node, where, svg, alt, name}`: one SVG Pinegrap AI writes, at most 60,000 bytes and 120 elements, by the drawing guide's part Illustration in the tool's description (`workspace/agent-canvas-guide-illustration.md`). `draw_picture` stays for a chosen file or a colour with words over it (`assistant-draw-picture.md`).
 - A bound picture, an element that is no image and a shared component are refused.
 
-## How is a picture added where the page has none?
-- By the same call: `where` (before, after, first_inside, last_inside) makes `node` the element the new picture goes beside or into, so one request is one proposal. A refused call adds no empty image.
-- A picture an earlier call of the proposal added is a place too: page_insert, page_replace and page_rewrite answer the ids of the pictures they added (`new_pictures`).
-- Before (#18937), only an image already on the page was a place: "draw a picture under the heading" took a sample picture, Apply and a second request.
-- One sample picture alone (`picsum.photos`, `placehold.co`) in page_insert or page_replace is refused (`pg_design_ai_photo_sample_alone()`): it reads as the answer to the request. A new section's sample pictures stay, and the answer names them as samples.
-
 ## Who may have one drawn?
 - The banner's right (`pg_site_banner_state()`, `pg_site_banner_refusal()`, `site-banner.md`), asked at the call and again at Apply for the person applying. The refusal names the setting that allows it (`pg_design_ai_photo_refusal()`): Workspace Settings, Pinegrap AI; or the "May use assistants" permission.
 - The refusal stands before the place is looked at, and the request's first message carries it (`pg_design_ai_photo_start_line()`), so the first answer to "draw a picture" says why and offers a free photo, with nothing proposed. Before, a place that was no image hid it (#18937).
@@ -32,4 +26,4 @@ module: designer_ai_photo
 ## Tests?
 - `tests/designer_ai_photo_test.php`; no photo source is asked.
 
-Related: docs/memory/designer/site-photos.md, docs/memory/designer/site-banner.md, docs/memory/designer/assistant-site-add.md
+Related: docs/memory/designer/assistant-page-photo-new-place.md, docs/memory/designer/site-photos.md, docs/memory/designer/site-banner.md, docs/memory/designer/assistant-site-add.md
