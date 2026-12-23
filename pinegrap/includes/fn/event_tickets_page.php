@@ -224,12 +224,13 @@ function pg_event_tickets_guest_names_from_rows(array $rows)
  *
  * @param array  $row     a pg_event_tickets_page_rows() row
  * @param string $key     the tickets key
- * @param array  $context event (name, when, place, ics_url), guest, buyer,
+ * @param array  $context event (name, when, place, ics_url, over), guest, buyer,
  *                        number and count (this ticket's place in the order),
  *                        used_on (the check-in's date written out),
  *                        order_cancelled (false: a void ticket was returned)
  * @return array state, code, show_code, title, when, place, name, number,
- *               count, used_on, void_why (cancelled or returned), ics_url
+ *               count, used_on, void_why (cancelled or returned), over (a
+ *               valid ticket whose event has passed), ics_url
  */
 function pg_event_ticket_view(array $row, $key, array $context)
 {
@@ -254,7 +255,8 @@ function pg_event_ticket_view(array $row, $key, array $context)
         'count'     => (int) ($context['count'] ?? 1),
         'used_on'   => ($state === 'used') ? (string) ($context['used_on'] ?? '') : '',
         'void_why'  => ($state !== 'void') ? '' : ((($context['order_cancelled'] ?? true) === false) ? 'returned' : 'cancelled'),
-        'ics_url'   => ($state === 'void') ? '' : (string) ($event['ics_url'] ?? ''),
+        'over'      => ($state === 'valid') && !empty($event['over']),
+        'ics_url'   => (($state === 'void') || !empty($event['over'])) ? '' : (string) ($event['ics_url'] ?? ''),
     );
 }
 
@@ -329,6 +331,24 @@ function pg_event_ticket_series_when(array $first, array $last, $date_format, $t
 }
 
 /**
+ * Whether an event is over: a whole day after its end, so an all-day event
+ * lasts its last day and one that runs late, or shows no end, is not called
+ * over at the door. False without a date. Pure.
+ *
+ * @param array $event get_calendar_event()
+ * @param int   $now
+ * @return bool
+ */
+function pg_event_ticket_event_over(array $event, $now)
+{
+    $start = strtotime((string) ($event['start_date_and_time'] ?? ''));
+    $end = strtotime((string) ($event['end_date_and_time'] ?? ''));
+    $end = max((int) $start, (int) $end);
+
+    return ($end > 0) && ((int) $now >= $end + 86400);
+}
+
+/**
  * The parts of one VEVENT each of several calendar files holds, as one
  * file: the first file's head, every event, one end. Pure.
  *
@@ -363,7 +383,7 @@ function pg_event_tickets_ics_merge(array $files)
  * and last date, the place; null when the event gives no series tickets.
  *
  * @param int $event_id
- * @return array|null name, when, place, event (its first date), dates
+ * @return array|null name, when, place, over, event (its first date), dates
  */
 function pg_event_tickets_page_series($event_id)
 {
@@ -377,6 +397,7 @@ function pg_event_tickets_page_series($event_id)
     $last = get_calendar_event((int) $event_id, (int) end($series['dates']));
     $first['when'] = pg_event_ticket_series_when($first['event'], is_array($last) ? $last : $first['event'], pg_sw_default_date_format('date'),
         (defined('TIME_FORMAT') && (TIME_FORMAT == 'twelve_hours')) ? 'g:i A' : 'H:i');
+    $first['over'] = pg_event_ticket_event_over(is_array($last) ? $last : $first['event'], time());
     $first['dates'] = $series['dates'];
 
     return $first;
@@ -389,7 +410,7 @@ function pg_event_tickets_page_series($event_id)
  *
  * @param int $event_id
  * @param int $recurrence_number
- * @return array|null name, when, place, event (get_calendar_event())
+ * @return array|null name, when, place, over, event (get_calendar_event())
  */
 function pg_event_tickets_page_event($event_id, $recurrence_number)
 {
@@ -411,6 +432,7 @@ function pg_event_tickets_page_event($event_id, $recurrence_number)
         'when'  => pg_event_ticket_when($event, pg_sw_default_date_format('date'),
             (defined('TIME_FORMAT') && (TIME_FORMAT == 'twelve_hours')) ? 'g:i A' : 'H:i'),
         'place' => trim(html_entity_decode(strip_tags((string) $event['location']), ENT_QUOTES, 'UTF-8')),
+        'over'  => pg_event_ticket_event_over($event, time()),
         'event' => $event,
     );
 }
@@ -538,7 +560,7 @@ function pg_event_ticket_card_html(array $view)
         'used'  => array('gray', lang('Used')),
         'void'  => array('rose', lang('Voided')),
     );
-    $badge = $badges[$view['state']] ?? $badges['void'];
+    $badge = !empty($view['over']) ? array('gray', lang('Event is over')) : ($badges[$view['state']] ?? $badges['void']);
 
     $html = '<article class="pg-card mb-7 pg-ticket' . (($view['state'] === 'void') ? ' pg-ticket-void' : '') . '">'
         . '<div class="p-7"><div class="d-flex flex-wrap gap-7 align-items-start">';
@@ -604,7 +626,7 @@ function pg_event_ticket_card_html(array $view)
 function pg_event_tickets_page_html(array $order, array $views)
 {
     $valid = count(array_filter($views, function ($view) {
-        return $view['state'] === 'valid';
+        return ($view['state'] === 'valid') && empty($view['over']);
     }));
 
     $html = '<main class="container py-7 md:py-12 pg-tickets" style="max-width: 44rem;">'

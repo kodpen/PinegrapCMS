@@ -164,6 +164,40 @@ function test_event_tickets_page_cards()
 	pg_assert_same(2, substr_count($page, '<article'), 'a card per ticket');
 }
 
+function test_event_tickets_page_event_is_over_a_day_after_its_end()
+{
+	$event = array('all_day' => '0', 'start_date_and_time' => '2026-12-04 20:00:00', 'end_date_and_time' => '2026-12-04 23:00:00');
+
+	pg_assert_false(pg_event_ticket_event_over($event, strtotime('2026-12-04 22:00:00')), 'while it runs');
+	pg_assert_false(pg_event_ticket_event_over($event, strtotime('2026-12-05 22:59:59')), 'a day is left for one that runs late or shows no end');
+	pg_assert_true(pg_event_ticket_event_over($event, strtotime('2026-12-05 23:00:00')), 'a day later');
+	pg_assert_false(pg_event_ticket_event_over(array('all_day' => '1', 'end_date_and_time' => '2026-12-04 00:00:00') + $event, strtotime('2026-12-04 23:59:59')), 'an all-day event lasts its last day');
+	pg_assert_false(pg_event_ticket_event_over(array(), strtotime('2026-12-05 23:00:00')), 'no date, no claim');
+	pg_assert_true(pg_event_ticket_event_over(array('end_date_and_time' => '') + $event, strtotime('2026-12-06 00:00:00')), 'the start stands in for a missing end');
+}
+
+function test_event_tickets_page_past_event_promises_no_entrance()
+{
+	$key = event_tickets_page_test_key();
+	$event = event_tickets_page_test_context()['event'] + array('over' => true);
+	$past = pg_event_ticket_view(event_tickets_page_test_row(), $key, event_tickets_page_test_context(array('event' => $event)));
+	$card = pg_event_ticket_card_html($past);
+
+	pg_assert_contains(h(lang('Event is over')), $card, 'says so');
+	event_tickets_page_test_lacks('pg-tone-teal', $card, 'not as a valid ticket');
+	event_tickets_page_test_lacks('ics=12-0', $card, 'no Add to calendar');
+	pg_assert_contains('<svg', $card, 'the ticket itself is still shown');
+
+	$entrance = h(lang('Show the QR code of each ticket at the entrance. Keep this link to yourself: whoever holds it can open your tickets.'));
+	event_tickets_page_test_lacks($entrance, pg_event_tickets_page_html(array('order_number' => '1'), array($past)), 'no entrance to show it at');
+
+	$next = pg_event_ticket_view(event_tickets_page_test_row(), $key, event_tickets_page_test_context());
+	pg_assert_contains($entrance, pg_event_tickets_page_html(array('order_number' => '1'), array($past, $next)), 'another event is still to come');
+
+	$used = pg_event_ticket_view(event_tickets_page_test_row(array('state' => 'used', 'used_at' => 1700000000)), $key, event_tickets_page_test_context(array('event' => $event)));
+	pg_assert_contains(h(lang('Used')), pg_event_ticket_card_html($used), 'a used ticket stays used');
+}
+
 function test_event_tickets_page_account_rows_carry_signed_links()
 {
 	$key = event_tickets_page_test_key();
