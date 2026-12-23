@@ -306,7 +306,7 @@ header('Content-Type: text/html; charset=utf-8');
                 $line = (int)$it['line_total'];
             ?>
                 <tr>
-                    <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? (string)$it['short_description'] : (string)$it['product_name']) ?></td>
+                    <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? pg_tr_data_text((string)$it['short_description']) : (string)$it['product_name']) ?></td>
                     <td><?= h((string)$it['product_name']) ?></td>
                     <td class="num"><?= h((string)$qty) ?></td>
                     <td class="num"><?= h($fmt($unit)) ?></td>
@@ -343,7 +343,7 @@ header('Content-Type: text/html; charset=utf-8');
             <tbody>
                 <?php foreach ($print_lines['later'] as $it): ?>
                     <tr>
-                        <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? (string)$it['short_description'] : (string)$it['product_name']) ?></td>
+                        <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? pg_tr_data_text((string)$it['short_description']) : (string)$it['product_name']) ?></td>
                         <td><?= h(date('d.m.Y', strtotime((string)$it['starts']))) ?></td>
                         <td class="num"><?= h((string)(int)$it['quantity']) ?></td>
                         <td class="num"><?= h($fmt((int)$it['price'])) ?></td>

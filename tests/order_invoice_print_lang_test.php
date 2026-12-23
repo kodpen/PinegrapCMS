@@ -34,3 +34,10 @@ function test_order_invoice_print_html_language()
 	pg_assert_same(false, strpos($source, '<html lang="tr">') !== false, 'no fixed Turkish language');
 	pg_assert_contains("<html lang=\"<?= h(lang(array('info' => true))) ?>\">", $source, 'the visitor language');
 }
+
+function test_order_invoice_print_names_a_product_in_the_visitors_language()
+{
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/order_invoice_print.php');
+
+	pg_assert_same(2, substr_count($source, "pg_tr_data_text((string)\$it['short_description'])"), 'the lines charged today and the later ones');
+}
