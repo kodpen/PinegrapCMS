@@ -172,3 +172,35 @@ function test_return_address_hops_stay_bounded()
 		pg_assert_same(count($pages), count($seen));
 	}
 }
+
+// A link or redirect to a sign-in, registration or password page that puts
+// the request's whole address into send_to nests the addresses again.
+// remove_recipient.php is no page: its request carries the form token, and
+// the address it goes back to once the visitor is signed in.
+function test_return_address_no_link_names_the_whole_request()
+{
+	$found = array();
+	$pattern = '/(?:registration_entrance|membership_entrance|forgot_password|logout)\.php[^;\n]{0,80}send_to=\' \. (?:h\()?urlencode\((?:\(string\) ?)?(?:get_request_uri\(\)|REQUEST_URL|\$page_url)/';
+
+	foreach (array_merge(glob(PG_FUNCTIONS_DIR . '/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/fn/*.php')) as $file) {
+		if ((basename($file) !== 'remove_recipient.php') && (preg_match($pattern, (string) file_get_contents($file)) === 1)) {
+			$found[] = basename($file);
+		}
+	}
+
+	pg_assert_same(array(), $found);
+}
+
+// The router asks before the page cache and every lookup, the screens of the
+// software directory after the firewall.
+function test_return_address_redirect_comes_early()
+{
+	$router = (string) file_get_contents(PG_FUNCTIONS_DIR . '/router.php');
+	$at = strpos($router, "pg_membership_redirect(REQUEST_URL, 'router_translation_prefixes');");
+	pg_assert_true($at !== false);
+	pg_assert_true(strpos($router, "waf_run('router');") < $at, 'after the firewall');
+	pg_assert_true($at < strpos($router, "\nrouter_page_cache_serve();"), 'before the page cache');
+
+	$init = (string) file_get_contents(PG_FUNCTIONS_DIR . '/init.php');
+	pg_assert_true(strpos($init, "waf_run('init');") < strpos($init, "pg_membership_redirect(REQUEST_URL, 'pg_tr_prefix_map', true);"));
+}

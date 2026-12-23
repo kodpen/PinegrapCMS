@@ -1051,6 +1051,13 @@ initialize_user();
 // (who edits HTML, JavaScript and SQL for a living) or from a stranger.
 waf_run('init');
 
+// A sign-in screen of this directory asked for with a sign-in, registration
+// or password page as its send_to is sent on to its plain address; router.php
+// does the same for the pages.
+if (defined('REQUEST_URL')) {
+    pg_membership_redirect(REQUEST_URL, 'pg_tr_prefix_map', true);
+}
+
 // Ban notices waf.php queued without a database or mail (includes/fn/
 // waf_notice.php): sent by this request, and by the general job, which loads
 // this file too. One file check when nothing is queued.

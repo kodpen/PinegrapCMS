@@ -65,7 +65,7 @@ function get_set_password($properties) {
 
                 log_activity(pg_log_lang(array('string' => 'Set Password: invalid token')));
 
-                output_error(lang(array('string' => 'Sorry, the token is not valid, so we can\'t allow you to set a password. Please check if your email client possibly broke the link. If so, then you might try fixing the link. Otherwise, the token might be old, so please <a href="{var:1}">request a new email</a>.', 'vars' => array(h(pg_sign_in_screen_url('forgot password', 'forgot_password.php'))))));
+                output_error(lang(array('string' => 'Sorry, the token is not valid, so we can\'t allow you to set a password. Please check if your email client possibly broke the link. If so, then you might try fixing the link. Otherwise, the token might be old, so please <a href="{var:1}">request a new email</a>.', 'vars' => array(h(pg_url_with_send_to(pg_sign_in_screen_url('forgot password', 'forgot_password.php'), pg_local_return_address($send_to)))))));
             }
 
             $token_timestamp = $user['token_timestamp'];
@@ -76,7 +76,7 @@ function get_set_password($properties) {
                 
                 log_activity(pg_log_lang(array('string' => 'Set Password: expired token')));
 
-                output_error(lang(array('string' => 'Sorry, the token has expired. Please <a href="{var:1}">request a new email</a>.', 'vars' => array(h(pg_sign_in_screen_url('forgot password', 'forgot_password.php'))))));
+                output_error(lang(array('string' => 'Sorry, the token has expired. Please <a href="{var:1}">request a new email</a>.', 'vars' => array(h(pg_url_with_send_to(pg_sign_in_screen_url('forgot password', 'forgot_password.php'), pg_local_return_address($send_to)))))));
             }   
 
 

@@ -429,8 +429,7 @@ function pg_acct_login_url_send_to($login_url, $page_url)
 {
     $login_url = (string)$login_url;
     $page_url  = (string)$page_url;
-    if ($page_url === '') return $login_url;
-    return $login_url . (strpos($login_url, '?') === false ? '?' : '&') . 'send_to=' . urlencode($page_url);
+    return pg_url_with_send_to($login_url, pg_url_without_send_to($page_url));
 }
 
 // A widget for signed-in members, seen by a visitor who is not: the controls
@@ -774,6 +773,7 @@ function _render_system_widget_set_password($tree_json, $widget_id, $cfg = array
     $lf         = new liveform('set_password');
     $forgot_url = _pg_acct_page_url(isset($cfg['forgot_password_page_id']) ? $cfg['forgot_password_page_id'] : 0, 'forgot password');
     if ($forgot_url === '') $forgot_url = _pg_acct_software_path() . '/forgot_password.php';
+    $forgot_url = pg_url_with_send_to($forgot_url, _pg_member_query_path('send_to'));
 
     $token = (isset($_GET['k']) && is_scalar($_GET['k'])) ? trim((string)$_GET['k']) : '';
     $state = 'form';
@@ -2431,17 +2431,17 @@ function pg_acct_part($section)
 // ============================================================================
 
 // A link from the login region to the sign-in or sign-up page, carrying
-// ?send_to= the page the visitor is on, so they come back where they were.
-// On that page itself the send_to it was reached with is passed on instead:
-// a sign-in page never sends the visitor back to the sign-in page.
+// ?send_to= the page the visitor is on, so they come back where they were
+// ($page_url, pg_visitor_return_url(): a sign-in, registration or password
+// page passes on the send_to it was reached with instead). So does a page
+// that links to itself, a page with a sign-in form beside other content.
 function _pg_login_region_return_link($url, $page_url)
 {
     if ($url === '') return '';
     $target = explode('?', $url, 2);
     $here   = explode('?', (string)$page_url, 2);
     $send   = (rtrim($target[0], '/') === rtrim($here[0], '/')) ? _pg_member_query_path('send_to') : (string)$page_url;
-    if ($send === '') return $url;
-    return $url . (strpos($url, '?') === false ? '?' : '&') . 'send_to=' . urlencode($send);
+    return pg_url_with_send_to($url, $send);
 }
 
 // Whether the signed-in person has work in the control panel: the test
@@ -2633,9 +2633,10 @@ function _render_system_widget_login_region($tree_json, $widget_id, $cfg = array
             $flags['has_panel_access'] = true;
         }
     } else {
+        $return_url = ($page_url === '') ? '' : pg_visitor_return_url();
         $login = _pg_acct_page_url(isset($cfg['login_page_id']) ? $cfg['login_page_id'] : 0, 'login');
         if ($login === '') $login = $software . '/index.php';
-        $links['__login_url'] = _pg_login_region_return_link($login, $page_url);
+        $links['__login_url'] = _pg_login_region_return_link($login, $return_url);
 
         // Sign-up: the chosen page; otherwise, unless switched off, the site's
         // registration page (a designed one first).
@@ -2646,7 +2647,7 @@ function _render_system_widget_login_region($tree_json, $widget_id, $cfg = array
             if (!empty($cfg['register_page_id'])) $register = _pg_member_page_url($cfg['register_page_id']);
             if ($register === '') $register = _pg_acct_page_url(0, 'registration entrance');
         }
-        $links['__register_url'] = _pg_login_region_return_link($register, $page_url);
+        $links['__register_url'] = _pg_login_region_return_link($register, $return_url);
     }
 
     _eo_apply_visibility_bindings($tree, $flags);

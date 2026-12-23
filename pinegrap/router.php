@@ -336,6 +336,18 @@ if ($query_string_position !== false) {
 // code page (%F0 for ğ) is looked up in UTF-8 like every name.
 $item_name = router_utf8_name(rawurldecode($item_name));
 
+// A sign-in, registration or password page asked for with such a page as its
+// send_to again is sent on to its plain address (includes/fn/return_address.php),
+// before the page cache, the lookups below and the session.
+if (strpos(REQUEST_URL, '?') !== false) {
+    if (!defined('PG_FUNCTIONS_DIR')) {
+        define('PG_FUNCTIONS_DIR', dirname(__FILE__));
+    }
+
+    require_once(dirname(__FILE__) . '/includes/fn/return_address.php');
+    pg_membership_redirect(REQUEST_URL, 'router_translation_prefixes');
+}
+
 // The page cache (includes/fn/page_cache.php): an anonymous visit to a page
 // kept on disk is answered here and the request ends, before any lookup. A
 // miss goes on as before; only the two requires of get_page.php below that
