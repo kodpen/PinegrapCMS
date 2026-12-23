@@ -454,15 +454,95 @@
         card.hidden = true;
         rest();
         fab.setAttribute('aria-expanded', 'false');
+        edge(false);
 
         if (had_focus) {
-            if (!fab.hidden) {
-                fab.focus();
-            } else if (opener && document.contains(opener)) {
-                opener.focus();
+            var back = !fab.hidden ? fab : ((opener && document.contains(opener)) ? opener : settings_link());
+
+            // To a pointer the page stays where it is: the link that opens
+            // the settings is usually in the footer.
+            if (back) {
+                back.focus({ preventScroll: !by_keys });
             }
         }
     }
+
+    // The page's own link to the settings that can take the focus; it stands
+    // in for the corner button, so an answer given with the keyboard does not
+    // send its visitor back to the top of the page.
+    function settings_link() {
+        var links = document.querySelectorAll(OPENER);
+
+        for (var i = 0; i < links.length; i++) {
+            if (links[i].getClientRects().length) {
+                return links[i];
+            }
+        }
+
+        return null;
+    }
+
+    // ── Out of the way of the keyboard ──────────────────────────────────
+
+    // The open notice lies over the page's lower corner, and Tab goes on in
+    // the page below it: the field or link that has the focus was under the
+    // notice. It then moves to the top edge, and back once the focus is
+    // under it there.
+    function covers(at, box) {
+        return at.left < box.right && at.right > box.left && at.top < box.bottom && at.bottom > box.top;
+    }
+
+    function edge(top) {
+        root.classList[top ? 'add' : 'remove']('pg-cc-top');
+    }
+
+    function clear_focus() {
+        var focused = document.activeElement;
+
+        if (!by_keys || card.hidden || !focused || focused === document.body || root.contains(focused)) {
+            return;
+        }
+
+        var box = focused.getBoundingClientRect();
+
+        if (!covers(card.getBoundingClientRect(), box)) {
+            return;
+        }
+
+        var top = root.classList.contains('pg-cc-top');
+
+        edge(!top);
+
+        // No better there (a tall text box, the settings open on a phone).
+        if (covers(card.getBoundingClientRect(), box)) {
+            edge(top);
+        }
+    }
+
+    // Whether the visitor's last move was Tab: a press on a field half under
+    // the notice must not move the notice under the pointer.
+    var by_keys = false;
+    var waiting = 0;
+
+    // Once now and once the page has stopped scrolling to the focus.
+    function check_focus() {
+        window.clearTimeout(waiting);
+        waiting = window.setTimeout(clear_focus, 120);
+    }
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Tab' || root.contains(event.target)) {
+            by_keys = true;
+        }
+    }, true);
+    document.addEventListener('pointerdown', function () {
+        by_keys = false;
+    }, true);
+    document.addEventListener('focusin', function () {
+        clear_focus();
+        check_focus();
+    });
+    window.addEventListener('scroll', check_focus, { passive: true });
 
     var opener = null;
 
