@@ -38,6 +38,9 @@ $liveform = new liveform('view_order');
 // what was changed.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_opened_earlier.php');
 
+// Whether the event date of a line still takes place.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+
 // Handle Parasut API actions submitted from the order detail page.
 if (isset($_POST['parasut_action'])) {
     validate_token_field();
@@ -1498,8 +1501,10 @@ if (!$_POST) {
                 }
 
                 if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-                    $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
-                    $output_line_meta[] = h($calendar_event['name']) . ' ' . $calendar_event['date_and_time_range'];
+                    $output_line_meta[] = pg_order_view_line_event(
+                        get_calendar_event($calendar_event_id, $recurrence_number),
+                        pg_calendar_event_date_gone_now($calendar_event_id, $recurrence_number)
+                    );
                 }
                 
                 $output_shipped_quantity_field = '';
@@ -1822,8 +1827,10 @@ if (!$_POST) {
             }
 
             if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-                $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
-                $output_line_meta[] = h($calendar_event['name']) . ' ' . $calendar_event['date_and_time_range'];
+                $output_line_meta[] = pg_order_view_line_event(
+                    get_calendar_event($calendar_event_id, $recurrence_number),
+                    pg_calendar_event_date_gone_now($calendar_event_id, $recurrence_number)
+                );
             }
             
             $output_recurring_payment_period = '';
