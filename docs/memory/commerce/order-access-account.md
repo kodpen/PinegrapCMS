@@ -7,7 +7,6 @@ module: order_access_account
 ## When does an order open an account although the page's switch is off?
 - When a line's product has Grant Private Access on and a folder chosen (`pg_order_access_folders()`): nobody could open the folder without an account. `pg_order_access_opens_account($switch, $lines)` is asked by the checkout (`submit_order()`) and the payment service's message (`pg_order_complete_from_payment()`). Any other order follows the switch.
 - A product that only sets the start page (send-to page, no folder) does not count.
-- Before, such an order completed as a guest order with the switch off and nobody was told (#17809).
 
 ## What does each address get?
 - `pg_order_auto_register()` decides, as for the switch (`order-completion-account.md`). No account: one is opened, the access given, the receipt e-mail carries the set password link. A verified account: the order joins it, the access is given.
@@ -15,7 +14,7 @@ module: order_access_account
 - The link travels in the receipt: a checkout page whose Order Receipt E-mail is off mails none, as with the switch on.
 
 ## What does the visitor read before paying?
-- `pg_order_access_checkout_line($order_id, $signed_in)`: one `alert-info` line, for a visitor not signed in whose cart sells a folder or membership days: an account will be opened (folder), and whoever has one signs in first, with a Login link that comes back to the checkout with the cart (#18612). Bought signed out, the access of an existing account waited for the staff.
+- `pg_order_access_checkout_line($order_id, $signed_in)`: one `alert-info` line, for a visitor not signed in whose cart sells a folder or membership days: an account will be opened (folder), and whoever has one signs in first, with a Login link that comes back to the checkout with the cart (#18612).
 - Signed in as a site user (role 3), the line names instead what the account already holds without an end (`pg_order_access_held_lines()`): buying it again adds nothing. Staff ordering for a customer read neither.
 - Drawn by the express order page (system layout, and `$messages` of a custom layout), the Express Order widget (above the form, designed or plain), and Order Preview (page and widget).
 - It is printed directly, never added to the form's messages: those stay in the session and a Messages element prints them once, so a line removed from the cart would still be told.
