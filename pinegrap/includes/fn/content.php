@@ -4436,7 +4436,7 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
         foreach ($conditionals as $conditional) {
             $whole_string = $conditional[0];
             $positive_string = $conditional[1];
-            $negative_string = $conditional[4];
+            $negative_string = $conditional[4] ?? '';
             $field_name = $conditional[2];
             // if field name is reference code and there is another field, use the other field,
             // because we don't want to use reference code for conditional checking
