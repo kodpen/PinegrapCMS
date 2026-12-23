@@ -797,7 +797,17 @@ function pg_pack_after_short(array $address, array $pack, array $fixes, $user_id
         $code = (string) db_value("SELECT name FROM products WHERE id = '" . (int) $product_id . "'");
 
         if (!empty($set['ok'])) {
-            pg_marketplace_product_changed((int) $product_id);
+            // A count is a stock write like any other: the sold-out mark
+            // follows the new total and the change is announced.
+            pg_stock_refresh_out_of_stock((int) $product_id);
+
+            if ((int) $set['total_before'] !== (int) $set['total']) {
+                pg_product_stock_changed((int) $product_id, (int) $set['total_before'], (int) $set['total'], 'count',
+                    $set['location_id'] ? array('id' => (int) $set['location_id'], 'name' => pg_stock_location_name($set['location_id']), 'quantity' => (int) $set['after']) : null);
+            } else {
+                pg_marketplace_product_changed((int) $product_id);
+            }
+
             $rows[] = array('tone' => 'teal', 'text' => lang(array('string' => 'The count of {var:1} was set to {var:2}', 'vars' => array($code, (int) $units))));
         } else {
             $rows[] = array('tone' => 'amber', 'text' => lang(array('string' => 'The count of {var:1} was not changed', 'vars' => array($code))));
