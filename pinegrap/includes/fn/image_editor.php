@@ -8859,7 +8859,7 @@ function pg_image_editor_folder_choices($folders, $editable, $closed)
     $sort = function ($a, $b) use ($folders) {
         $order = (int) ($folders[$a]['order'] ?? 0) - (int) ($folders[$b]['order'] ?? 0);
 
-        return ($order !== 0) ? $order : strnatcasecmp((string) ($folders[$a]['name'] ?? ''), (string) ($folders[$b]['name'] ?? ''));
+        return ($order !== 0) ? $order : pg_geo_label_compare($folders[$a]['name'] ?? '', $folders[$b]['name'] ?? '', true);
     };
     $closed = array_flip(array_map('intval', (array) $closed));
     $out = array();

@@ -1875,7 +1875,9 @@ function pg_record_forms_sharing_default_image()
         $labels[$form['id']] = $label;
     }
 
-    natcasesort($labels);
+    uasort($labels, function ($a, $b) {
+        return pg_geo_label_compare($a, $b, true);
+    });
 
     return $labels;
 }
