@@ -746,6 +746,9 @@ function pg_mcp_gate() {
 
 	if (@mysqli_query(db::$con, "SELECT 1 FROM api_apps LIMIT 1") === false) {
 
+		// Lost half way: an outage, not a missing upgrade.
+		api_fail_if_database_lost();
+
 		api_fail(503, 'not_installed', 'The API is not installed on this site yet. Run the software upgrade to finish it.');
 
 	}

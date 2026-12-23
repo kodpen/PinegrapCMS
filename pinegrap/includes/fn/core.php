@@ -275,12 +275,30 @@ function pg_db_run($query)
         if ((function_exists('install_query_failed')) && (install_query_failed($query, mysqli_errno(db::$con), $err))) {
             return null;
         }
-        error_log('Pinegrap: query failed: ' . $err);
-
-        output_error(lang('Query failed.'));
+        pg_db_failed($err);
     }
 
     return $result;
+}
+
+/**
+ * Ends the request on a failed query: the database's reason goes to the
+ * server log, the answer is output_error()'s. For a query run through db_q()
+ * or mysqli_query() by a scheduled job, whose run nobody watches:
+ * db_q(...) or pg_db_failed().
+ *
+ * @param string|null $reason mysqli_error() where the caller has read it
+ * @return void does not return, except as output_error() throws
+ */
+function pg_db_failed($reason = null)
+{
+    if ($reason === null) {
+        $reason = (isset(db::$con) && db::$con) ? mysqli_error(db::$con) : '';
+    }
+
+    error_log('Pinegrap: query failed: ' . $reason);
+
+    output_error(lang('Query failed.'));
 }
 
 /**
@@ -2111,6 +2129,13 @@ function output_error($error_message, $response_code = 0)
     // the page. Same for a caller that asked for JSON.
     if (pg_seo_rendering() || pg_error_throws()) {
         throw new RuntimeException(trim(strip_tags((string) $error_message)));
+    }
+
+    // A connection lost half way is a busy site: the guard answers 503, in
+    // JSON for api.php, the Site API and MCP. The installer and the update do
+    // not load the guard and show their own error.
+    if (function_exists('pg_db_guard_stop_if_lost')) {
+        pg_db_guard_stop_if_lost();
     }
 
     // A missing address may be one that a short link with a * in its name

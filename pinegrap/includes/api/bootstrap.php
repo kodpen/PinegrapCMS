@@ -184,6 +184,18 @@ function api_fail_database_unavailable() {
 
 }
 
+// The same answer when the connection was lost half way through the request;
+// returns when the failed query had another reason.
+function api_fail_if_database_lost() {
+
+	if (function_exists('pg_db_guard_errno') && (pg_db_guard_lost_status(pg_db_guard_errno(), 0) !== 0)) {
+
+		api_fail_database_unavailable();
+
+	}
+
+}
+
 // Narrows a call that carries an assistant job's token (X-Pinegrap-Job) to
 // that job, before the handler runs: the Workspace module checks the token
 // and passes the call through the job's gate. Without the module no job
@@ -225,6 +237,9 @@ function api_run() {
 	$installed = @mysqli_query(db::$con, "SELECT 1 FROM api_apps LIMIT 1");
 
 	if ($installed === false) {
+
+		// Lost half way: an outage, not a missing upgrade.
+		api_fail_if_database_lost();
 
 		api_fail(503, 'not_installed', lang('The API is not installed on this site yet. Run the software upgrade to finish it.'));
 
