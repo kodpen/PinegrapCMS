@@ -3205,6 +3205,7 @@
     "erp expense was paid": "erp gideri ödendi",
     "erp expense was recorded": "erp gideri kaydedildi",
     "erp export ({var:1}) was made with {var:2} record(s)": "erp dışa aktarımı ({var:1}) {var:2} kayıtla oluşturuldu",
+    "erp invoice ({var:1}) took its order's ship date: {var:2} instead of {var:3}": "erp faturası ({var:1}) siparişinin nakliye tarihini aldı: {var:3} yerine {var:2}",
     "erp invoice ({var:1}) was created": "fatura ({var:1}) oluşturuldu",
     "erp invoice ({var:1}) was handed to GİB through {var:2}": "erp faturası ({var:1}) {var:2} üzerinden GİB'e gönderildi",
     "erp invoice ({var:1}) was moved from {var:2} to {var:3} before it went to the provider": "erp faturası ({var:1}) sağlayıcıya gitmeden önce {var:2} tarihinden {var:3} tarihine alındı",

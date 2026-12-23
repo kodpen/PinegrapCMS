@@ -225,6 +225,20 @@ if ($_POST) {
         go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
     }
 
+    // The order's ship date onto the invoice, where the two differ.
+    if (($_POST['erp_action'] ?? '') === 'ship_date_order') {
+
+        $result = erp_invoice_ship_date_use_order($invoice_id);
+
+        if ($result['success']) {
+            $liveform->add_notice(h($result['message']));
+        } else {
+            $liveform->mark_error('_error', h($result['error']));
+        }
+
+        go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
+    }
+
     if (($_POST['erp_action'] ?? '') === 'edoc_fix') {
 
         $result = erp_edoc_invoice_party_fix($invoice_id, array(
@@ -766,6 +780,31 @@ if ((int) ($invoice['is_internet_sale'] ?? 0) === 1) {
                         <dt>' . lang('Carrier') . '</dt><dd>' . $output_carrier . '</dd>
                         <dt>' . lang('Web Address') . '</dt><dd>' . $output_web_address . '</dd>
                     </dl>';
+}
+
+// The order's ship date beside the invoice's own, where the two differ: with
+// the button that takes it over while the e-document has not gone, as one
+// plain line after that.
+$output_ship_date = '';
+$ship_date = erp_invoice_ship_date_difference($invoice);
+
+if (($ship_date !== null) && $ship_date['open']) {
+    $output_ship_date = '
+                    <div class="mt-5" id="ship_date">
+                        <div class="alert theme-warning d-flex align-items-start gap-3 mb-3" role="alert">
+                            <i class="bi bi-calendar-x" aria-hidden="true"></i>
+                            <div>' . h($ship_date['text']) . '</div>
+                        </div>
+                        ' . ($erp_readonly ? '' : '<form method="post" action="' . $self_action . '">
+                            ' . get_token_field() . '
+                            <input type="hidden" name="id" value="' . $invoice_id . '" />
+                            <input type="hidden" name="erp_action" value="ship_date_order" />
+                            <button type="submit" class="pg-button pg-button-ghost pg-button-sm"><i class="bi bi-calendar-check" aria-hidden="true"></i>' . h(lang(array('string' => 'Use the order\'s date ({var:1})', 'vars' => prepare_form_data_for_output($ship_date['date'], 'date', false)))) . '</button>
+                        </form>') . '
+                    </div>';
+} elseif ($ship_date !== null) {
+    $output_ship_date = '
+                    <div class="small fg-secondary mt-3" id="ship_date">' . h($ship_date['text']) . '</div>';
 }
 
 // The overdue reminders, for a claim that can be late. The card appears once
@@ -1749,6 +1788,7 @@ pg_page_shell([
                         </dl>'
                             : '') . '
                         ' . $output_internet_sale . '
+                        ' . $output_ship_date . '
                     </div>
                 </div>
             </div>
