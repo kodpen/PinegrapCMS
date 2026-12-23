@@ -3384,6 +3384,36 @@
                 .replace(/\s+/g, ' '));
     }
 
+    /* A catalog field as the text the page's title and meta description make of
+       it, cut at a word before max characters (0: no limit). The same rule as
+       pg_sw_item_text() in includes/fn/seo.php. */
+    function pageText(html, max) {
+
+        var text = String(html || '')
+            .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
+            .replace(/<\s*(br|\/p|\/div|\/li|\/h[1-6])\b[^>]*>/gi, ' ')
+            .replace(/<\/?[a-z!][^>]*>/gi, '');
+
+        /* A textarea decodes entities and builds no elements. */
+        text = $.trim($('<textarea>').html(text).val().replace(/\s+/g, ' '));
+
+        /* Whole characters: an emoji is two units of a JavaScript string. */
+        var chars = text.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\s\S]/g) || [];
+
+        if (!max || chars.length <= max) {
+            return text;
+        }
+
+        var cut = chars.slice(0, max - 1);
+        var space = cut.lastIndexOf(' ');
+
+        if (chars[max - 1] !== ' ' && space >= max * 0.5) {
+            cut = cut.slice(0, space);
+        }
+
+        return cut.join('').replace(/[ ,.;:-]+$/, '') + '\u2026';
+    }
+
     function updateDetails() {
 
         var text = plainText(richTextValue('details'));
@@ -3410,6 +3440,11 @@
                 event.editor.on('blur', updateDetails);
                 updateDetails();
             }
+            if (event.editor.name === 'full_description') {
+                event.editor.on('change', updateSerp);
+                event.editor.on('blur', updateSerp);
+                updateSerp();
+            }
         });
     }
 
@@ -3423,12 +3458,16 @@
         $('#pg_pb_wf_url').text(
             host + ' › …' + (address ? ' › ' + address : ''));
 
-        /* Falls back to what the page would actually put there rather than to a
-           bar: an empty browser title is not an empty result, the product name
-           ends up in it. Showing a grey bar would suggest the field has to be
-           filled in for anything to appear. */
-        previewSetLine($('#pg_pb_wf_title'), title || $.trim($('#name').val() || ''));
-        previewSetLine($('#pg_pb_wf_desc'),  desc  || $.trim($('#short_description').val() || ''));
+        /* With an empty field, what the product's page sends instead, as
+           pg_sw_page_item() picks it: the product name, and the stock code
+           only without one; for the description the start of the full
+           description. Without that either the bar stays: the page then sends
+           its own or the site's description, not known here. */
+        previewSetLine($('#pg_pb_wf_title'), title
+            || pageText($('#short_description').val())
+            || $.trim($('#name').val() || ''));
+        previewSetLine($('#pg_pb_wf_desc'), desc
+            || pageText(richTextValue('full_description'), 160));
     }
 
     function updatePreview() {
