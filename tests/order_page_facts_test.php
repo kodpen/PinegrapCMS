@@ -97,8 +97,8 @@ function test_order_page_draws_the_state_above_both_layouts()
 	$source = order_page_facts_test_source('get_view_order_screen_content.php');
 
 	pg_assert_contains('$output_order_state = pg_order_page_state_html($row);', $source, 'read from the order');
-	pg_assert_contains("\$output_return_messages . \$output_order_state . \$output . ", $source, 'the system layout');
-	pg_assert_contains("\$output_return_messages . \$output_order_state . \$content . ", $source, 'the custom layout');
+	pg_assert_contains("\$output_order_state . \$output_return_messages . \$output . ", $source, 'the system layout');
+	pg_assert_contains("\$output_order_state . \$output_return_messages . \$content . ", $source, 'the custom layout');
 
 	foreach (array('refunded_amount', 'refund_status', 'cancellation_reason') as $column) {
 		pg_assert_contains("'" . $column . "'", $source, $column . ' is read once the schema has it');

@@ -1762,7 +1762,7 @@ function get_view_order_screen_body($properties)
 
         return
             '<div class="software_order_view">
-                '  . $output_return_messages . $output_order_state . $output . $output_returns . '
+                '  . $output_order_state . $output_return_messages . $output . $output_returns . '
             </div>
             <div>' . $output_primary_button . '<a href="' . h(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY)) . '" class="software_button_secondary back_button">' . h(lang('Back')) . '</a>' . $output_delete_button . '</div>';
 
@@ -2786,7 +2786,7 @@ function get_view_order_screen_body($properties)
 
         return
             '<div class="software_order_view">
-                '  . $output_return_messages . $output_order_state . $content . $output_returns . '
+                '  . $output_order_state . $output_return_messages . $content . $output_returns . '
             </div>';
 
     }
