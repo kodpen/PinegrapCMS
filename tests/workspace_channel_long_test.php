@@ -215,3 +215,26 @@ function test_workspace_channel_long_reading_on_is_a_known_action()
 	pg_assert_same(pg_panel_action('ws_messages_before'), pg_panel_action('ws_messages_after'), 'the same gate as the page before');
 	pg_assert_same('message', ws_direct_action_classes()['ws_messages_after'], 'offered in a direct message');
 }
+
+// Everything written since the last visit is counted: the line said
+// "500 new messages" of any number above it.
+function test_workspace_channel_long_new_messages_are_all_counted()
+{
+	$result = pg_test_php_run('
+define("PG_FUNCTIONS_DIR", $pg_dir);
+$asked = "";
+function ws_file_group_counted_sql() { return " AND head"; }
+function ws_unread_hidden_sql($id) { return " AND shown"; }
+function db_items($sql) { global $asked; $asked = $sql; return array(
+	array("sender_kind" => "user", "sender_id" => "4", "written" => "900", "first_id" => "31", "newest_id" => "2000"),
+	array("sender_kind" => "user", "sender_id" => "9", "written" => "236", "first_id" => "20", "newest_id" => "1999"),
+	array("sender_kind" => "app", "sender_id" => "4", "written" => "10", "first_id" => "25", "newest_id" => "2010")); }
+require $pg_dir . "/includes/workspace/briefing.php";
+echo json_encode(array(ws_channel_new_since(7, 1, 19), strpos($asked, "LIMIT") === false, strpos($asked, " AND head AND shown") !== false));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('count' => 1146, 'first' => 20, 'newest' => 2010, 'by' => array(4 => 900, 9 => 236)), true, true), $result, 'the whole count, its first and newest message, and who wrote how many');
+}
