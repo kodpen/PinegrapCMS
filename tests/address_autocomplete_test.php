@@ -465,7 +465,7 @@ function test_address_autocomplete_form_hook_script()
 	pg_assert_contains('f.elements.token', $script);
 	pg_assert_contains('/^(.*)address_1$/', $script);
 	pg_assert_contains('e[p+"state"]||e[p+"state_id"]', $script);
-	pg_assert_contains('if(!ev.isTrusted)return;', $script);
+	pg_assert_contains('if(!typed(ev)){if(ev.isTrusted){clearTimeout(timer);++seq;close();}return;}', $script);
 	pg_assert_contains('put(e[p+"address_2"],b.address_2,true)', $script, 'the second line only while empty');
 	pg_assert_true(strpos($script, 'p+"country"') < strpos($script, 'e[p+"state"]'), 'country first');
 	pg_assert_contains('role","combobox"', $script);
@@ -636,4 +636,27 @@ function test_address_autocomplete_form_hook_cancels_the_waiting_request()
 
 	pg_assert_contains('function choose(k){var it=items[k];clearTimeout(timer);++seq;close();', $script);
 	pg_assert_contains('if(q.length<3){++seq;close();return;}', $script);
+}
+
+// The browser's autofill writes the street box with a trusted input event
+// that has no inputType (Firefox: insertReplacementText); only what the
+// visitor types or pastes asks the provider and opens the list.
+function test_address_autocomplete_form_hook_skips_the_browser_fill()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/address_autocomplete.php');
+	pg_assert_same(1, preg_match('/^function typed\(ev\)\{.*\}$/m', $source, $match), 'the script tells the two apart');
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$events = '[{isTrusted:true,inputType:"insertText"},{isTrusted:true,inputType:"insertFromPaste"},{isTrusted:true,inputType:"insertCompositionText"},'
+		. '{isTrusted:true},{isTrusted:true,inputType:"insertReplacementText"},{isTrusted:false,inputType:"insertText"}]';
+	$out = array();
+	exec('node -e ' . escapeshellarg($match[0] . 'console.log(JSON.stringify(' . $events . '.map(typed)))') . ' 2>&1', $out, $code);
+	pg_assert_same('[true,true,true,false,false,false]', implode("\n", $out));
 }
