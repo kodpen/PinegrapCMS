@@ -128,3 +128,14 @@ function test_workspace_mail_three_stale_state()
 	$offer = ws_mail_state_offer(array('conversation' => $conversation), 3, 7);
 	pg_assert_same(500, $offer['last_in'], 'the screen knows which mail it shows');
 }
+
+// ── A month later ────────────────────────────────────────────────────────
+
+function test_workspace_mail_three_search_finds_files_and_subjects()
+{
+	$where = ws_mail_list_where(array('view' => 'all', 'status' => 'all', 'holder' => 'all', 'overdue' => false, 'q' => 'lamp'), 7, array(3), '');
+
+	pg_assert_contains("i.subject LIKE '%lamp%'", $where, 'a subject the customer changed on the way');
+	pg_assert_contains("m.file_name LIKE '%lamp%'", $where, 'an attachment\'s name');
+	pg_assert_contains('m.deleted_at = 0', $where, 'not a file taken away');
+}
