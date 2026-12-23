@@ -57,7 +57,7 @@ description: Generated from the module field of the memory files: each includes/
 - `application_jurors`: [[application-jurors-hunt]], [[application-review-correction-link]], [[application-review-jurors]]
 - `application_my_reviews`: [[application-review-my-reviews]], [[my-reviews-hunt]]
 - `application_programs`: [[application-entry-paths]], [[application-programs-hunt]], [[application-review-criterion-ids]], [[application-review-programme]]
-- `application_ranking`: [[application-entries-hunt]], [[application-review-next-round]], [[application-review-ranking]]
+- `application_ranking`: [[application-entries-hunt]], [[application-review-next-round]], [[application-review-ranking]], [[names-in-order-third-round]]
 - `application_report`: [[application-review-hunt]], [[application-review-report]]
 - `application_review`: [[application-review-rules]]
 - `application_reviewers`: [[application-review-reviewers]]
