@@ -1315,8 +1315,11 @@ function ws_mail_items_map($rows)
         $writers = array();
 
         if ($answered && function_exists('ws_person_name')) {
+            // A mail that did not leave answered nobody.
+            $left = ws_mail_send_ready() ? " AND send_state <> 'failed'" : '';
+
             foreach ((array) db_items("SELECT conversation_id, user_id FROM ws_mail_items
-                WHERE conversation_id IN (" . implode(',', $answered) . ") AND direction = 'out' AND user_id > 0
+                WHERE conversation_id IN (" . implode(',', $answered) . ") AND direction = 'out' AND user_id > 0" . $left . "
                     AND " . ws_mail_drafts_excluded_sql() . "
                 ORDER BY id DESC") as $writer) {
                 if (!isset($writers[(int) $writer['conversation_id']])) {
