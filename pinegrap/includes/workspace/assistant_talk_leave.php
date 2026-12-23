@@ -587,16 +587,38 @@ function ws_talk_job_settled_lines($talk, $lines)
         return (array) $lines;
     }
 
+    $files = array();
+
     foreach ((array) db_items("SELECT id, reply_message_id FROM ws_ai_requests WHERE channel_id = '" . (int) $talk['id'] . "'
-        AND reply_message_id IN (" . implode(',', $ids) . ") ORDER BY reply_message_id") as $row) {
-        if (ws_talk_job_settling(ws_talk_work_file((int) $row['id']))) {
-            return array_values(array_filter((array) $lines, function ($line) use ($row) {
-                return (int) $line['id'] < (int) $row['reply_message_id'];
-            }));
-        }
+        AND reply_message_id IN (" . implode(',', $ids) . ")") as $row) {
+        $files[(int) $row['reply_message_id']] = ws_talk_work_file((int) $row['id']);
     }
 
-    return (array) $lines;
+    return ws_talk_job_lines_before($lines, $files);
+}
+
+/**
+ * The lines before the first answer still being settled, all of them where
+ * none is. Pure.
+ *
+ * @param array[]  $lines
+ * @param array    $files answer line id => its request's work file
+ * @param int|null $now
+ * @return array[]
+ */
+function ws_talk_job_lines_before($lines, $files, $now = null)
+{
+    $out = array();
+
+    foreach ((array) $lines as $line) {
+        if (isset($files[(int) $line['id']]) && ws_talk_job_settling($files[(int) $line['id']], $now)) {
+            break;
+        }
+
+        $out[] = $line;
+    }
+
+    return $out;
 }
 
 /**

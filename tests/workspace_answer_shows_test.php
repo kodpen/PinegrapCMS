@@ -279,3 +279,46 @@ function test_answer_shows_lines_read_again()
 	pg_assert_same(array(), pg_assistant_talk_again(array(4)));
 	pg_assert_same(20, count(pg_assistant_talk_again(implode(',', range(1, 60)))));
 }
+
+// A talk read between the answer's line and its changes: the line is held,
+// then drawn whole, and the job goes on.
+function test_answer_shows_never_half_done()
+{
+	$id = 999999912;
+	$path = ws_talk_work_path($id);
+	@unlink($path);
+	$lines = array(array('id' => 40), array('id' => 41));
+	$ids = function ($lines) {
+		return array_column($lines, 'id');
+	};
+	$leave = array('stands' => true, 'go_on' => $id, 'newest' => true);
+
+	// The mark, then the stored line, its change still waiting.
+	ws_talk_work_file_change($id, function ($file) {
+		$file['settling'] = time();
+
+		return $file;
+	});
+	pg_assert_same('', ws_talk_job_next(array('waiting' => 1) + $leave, array(array('status' => 'pending'))), 'drawn now, the job would never go on');
+	pg_assert_same(array(40), $ids(ws_talk_job_lines_before($lines, array(41 => ws_talk_work_file($id)))), 'so the answer is held');
+
+	// Applied under the leave, the mark off.
+	ws_talk_job_settled(array('id' => $id));
+	pg_assert_same(array(40, 41), $ids(ws_talk_job_lines_before($lines, array(41 => ws_talk_work_file($id)))), 'the next read draws it');
+	pg_assert_same('on', ws_talk_job_next(array('waiting' => 0) + $leave, array(array('status' => 'applied'))), 'and the job goes on');
+	@unlink($path);
+
+	// The order in the step: marked, stored, applied; the mark off last.
+	foreach (array('ws_ai_finish_answer($row, $state, $text,', 'ws_ai_finish_answer($row, $state, $said,') as $call) {
+		$step = pg_test_function_source('ws_ai_step');
+		$at = strpos($step, $call);
+		pg_assert_true($at > 0, $call . ' is in the step');
+		$before = strrpos(substr($step, 0, (int) $at), 'ws_talk_job_settle($row);');
+		pg_assert_true(($before !== false) && ($at - $before < 120), 'marked right before ' . $call);
+		$after = substr($step, (int) $at, 900);
+		pg_assert_true((strpos($after, 'ws_talk_job_answered($row') > 0) && (strpos($after, 'ws_talk_job_settled($row)') > 0), 'settled after it');
+	}
+
+	$answered = pg_test_function_source('ws_talk_job_answered');
+	pg_assert_true(strpos($answered, 'ws_talk_job_settled($row)') > strpos($answered, 'ws_talk_job_leave_run($row)'), 'the mark goes once the changes are applied');
+}
