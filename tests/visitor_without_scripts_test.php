@@ -75,3 +75,18 @@ function test_visitor_without_scripts_product_options()
 	pg_assert_true($fill !== false && $fill < strpos($page, 'FROM products'), 'asked before the product is read, so every check of the sale still follows');
 	pg_assert_contains("if ((string) \$liveform->get_field_value('product_id') === '') {", $page, 'a product the page posted is kept');
 }
+
+function test_visitor_with_an_ended_session_goes_back_to_what_was_typed()
+{
+	$link = array('type' => 'link', 'props' => array('_bindings' => array('href' => '__back_url')));
+	$own = array('type' => 'link', 'props' => array('_bindings' => array('href' => '__back_url'), '_attrs' => array(array('name' => 'onClick', 'value' => 'mine()'))));
+	$home = array('type' => 'link', 'props' => array('_bindings' => array('href' => '__home_url')));
+	$tree = array('type' => 'root', 'children' => array(array('type' => 'div', 'children' => array($link, $own, $home))));
+
+	pg_sw_error_back_links($tree);
+	$links = $tree['children'][0]['children'];
+
+	pg_assert_same(array(array('name' => 'onclick', 'value' => 'if(window.history.length>1){window.history.back();return false}')), $links[0]['props']['_attrs'], 'the browser\'s own way back; a new window follows the address');
+	pg_assert_same($own, $links[1], 'a link with an onclick of its own');
+	pg_assert_same($home, $links[2], 'another link');
+}
