@@ -19,7 +19,7 @@ description: A foreign invoice given back in parts cancels out in the ERP VAT re
 ## How far does a filed period move?
 - Only the completing return's figures, by the rounding rest: at most half a minor unit for each document (the invoice and its returns), so one minor unit for an invoice given back in two parts and two for three to four parts; By rate also half a unit for each line of those documents.
 
-## What is not covered?
-- Profit and loss (`erp_profit_report()`) converts line by line on its own, so its sales less returns can keep a minor unit or two of such an invoice.
+## Does profit and loss follow it?
+- Yes: `erp_profit_report()` asks the same function and splits the rest by product ([[erp-profit-report-returns-rest]]).
 
 Test: `tests/erp_vat_return_rest_test.php`.
