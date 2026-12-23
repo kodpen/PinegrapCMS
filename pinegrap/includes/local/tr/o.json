@@ -636,6 +636,7 @@
     "On, {var:1}% commission": "Açık, %{var:1} komisyon",
     "On-site": "Yerinde",
     "On: its visitors see its prices": "Açık: ziyaretçileri bu pazarın fiyatlarını görür",
+    "On: live at once, read by nobody first. Off: the post is saved as a draft.": "Açık: kimse okumadan hemen yayına girer. Kapalı: yazı taslak olarak kaydedilir.",
     "On: managers and the users given access to it can change its text and images, and everything inside its editable areas, on every page that shows it.": "Açıkken yöneticiler ve erişim verilen kullanıcılar bileşenin metinlerini, görsellerini ve düzenlenebilir alanlarının içindeki her şeyi değiştirebilir; değişiklik bileşeni gösteren her sayfaya yansır.",
     "On: reviewers do not see who applied.": "Açık: değerlendiriciler kimin başvurduğunu görmez.",
     "On: {var:1} points to the goal": "Açık: hedefe {var:1} puan",
