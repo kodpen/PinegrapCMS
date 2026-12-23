@@ -42,3 +42,15 @@ function test_cart_rows_use_reference_cents()
 	// figure stood struck through as a discount nobody gave.
 	pg_assert_true(strpos($src, "pg_market_cart_line_list(\$r['product_orig_price'], \$r['product_id'], \$unit_cents, true)") !== false, 'in the cart\'s currency');
 }
+
+// The cart link moves the cart to the visitor's market before it reads the
+// subtotal: right after the country was changed the header named the old
+// currency until a cart page was opened.
+function test_cart_link_follows_the_market_before_its_subtotal()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
+	$link = substr($src, (int) strpos($src, 'function _render_system_widget_cart_link('));
+	$sync = strpos($link, 'pg_market_cart_sync();');
+	pg_assert_true(($sync !== false) && ($sync < strpos($link, 'pg_order_display_begin($order_id)')), 'synced before it is drawn');
+	pg_assert_true($sync < strpos($link, 'AS subtotal'), 'and before the subtotal');
+}
