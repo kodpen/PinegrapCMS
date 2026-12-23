@@ -1067,9 +1067,18 @@ function api_customers_create($params) {
 
 	$id = (int)api_insert_id();
 
-	pg_audit_record('create', 'contacts', $id);
-
 	api_customer_sync_opt_in($id, isset($params['email']) ? $params['email'] : '', api_customer_opt_in_sent($params));
+
+	// An address without an opt_in: one its contacts opted out stays so.
+	if ((api_customer_opt_in_sent($params) === null) && isset($params['email'])) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+
+		pg_email_keep_opt_out($id, (string)$params['email']);
+
+	}
+
+	pg_audit_record('create', 'contacts', $id);
 
 	if ($group !== null) {
 

@@ -19,6 +19,7 @@
 include('init.php');
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_notice.php');
 $user = validate_user();
 validate_calendars_access($user);
 
@@ -76,6 +77,30 @@ if ($request !== null) {
 
             $places_reserved = pg_calendar_event_places_reserved($calendar_event_id, $recurrence_number);
 
+            // A reserved date is taken off only after the question about
+            // those who reserved it; its answer is posted back here.
+            if (($places_reserved > 0) && ($_SERVER['REQUEST_METHOD'] !== 'POST')) {
+                $date = get_calendar_event($calendar_event_id, $recurrence_number);
+
+                echo pg_page_shell(array(
+                    'title' => lang('Remove this date?'),
+                    'extra classes' => 'calendar pg-measure-edit',
+                    'icon' => 'calendar',
+                    'heading' => lang('Remove this date?'),
+                    'cancel' => array('enable' => 'true', 'url' => 'calendars.php'),
+                    'breadcrumb' => array(array('label' => lang('View Calendars'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/calendars.php'), array('label' => lang('Remove this date?'))),
+                )) . '
+<main id="content" class="container-fluid">
+    <div class="row justify-content-center"><div class="col-12 lg:col-8 2xl:col-6">
+    ' . pg_calendar_event_notice_remove_question($date['name'], html_entity_decode(strip_tags((string) $date['date_and_time_range']), ENT_QUOTES, 'UTF-8'), $places_reserved, $request) . '
+    </div></div>
+</main>' . output_footer();
+                exit();
+            }
+
+            $notify_reserved = is_string($_POST['notify_reserved'] ?? null) && ($_POST['notify_reserved'] === '1');
+            $reserved_before = pg_calendar_event_notice_before($calendar_event_id, $notify_reserved);
+
             // Insert the exception into the database.
             $query =
                 "INSERT INTO calendar_event_exceptions (
@@ -90,9 +115,8 @@ if ($request !== null) {
             $liveform = new liveform('calendars');
             $liveform->add_notice(lang('The instance of the repeating event has been removed.'));
 
-            if ($places_reserved > 0) {
-                $liveform->add_warning(pg_calendar_event_reserved_text($places_reserved));
-            }
+            pg_calendar_event_notice_show($liveform, pg_calendar_event_notice_words(
+                $places_reserved, true, $notify_reserved, pg_calendar_event_notice_send($reserved_before, $_SESSION['sessionusername'])));
 
             // Redirect back to calendars.php
             header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/calendars.php');

@@ -730,10 +730,14 @@ function pg_cart_typed_base_minor($typed_major, $rate, $current_minor = null)
 
 /**
  * A member's agreed prices (pg_erp_member_prices(), base) in the cart's
- * currency, at its rate. Pure.
+ * currency, at its rate. The list price and the terms go with the price: the
+ * cart weighs them against an offer's price, which is in the cart's currency
+ * (erp_storefront_price()). The terms become the converted price itself, so
+ * a discount is not taken and rounded a second time. Pure.
  *
  * @param array|null $state
- * @param array      $member_prices  product id => row with 'price'
+ * @param array      $member_prices  product id => row with 'price', and
+ *                                   'list' and 'terms' where they are known
  * @return array
  */
 function pg_market_cart_member_prices_for($state, $member_prices)
@@ -744,7 +748,18 @@ function pg_market_cart_member_prices_for($state, $member_prices)
 
     foreach ((array) $member_prices as $product_id => $row) {
         if (is_array($row) && isset($row['price'])) {
-            $member_prices[$product_id]['price'] = pg_market_cart_amount_for($state, $row['price']);
+            $price = pg_market_cart_amount_for($state, $row['price']);
+            $member_prices[$product_id]['price'] = $price;
+
+            if (isset($row['list'])) {
+                $member_prices[$product_id]['list'] = pg_market_cart_amount_for($state, $row['list']);
+            }
+
+            // A price of 0 in the terms means "none agreed": a product that
+            // is free to the account keeps its whole discount.
+            if (isset($row['terms'])) {
+                $member_prices[$product_id]['terms'] = array('price' => $price, 'discount_rate' => ($price > 0) ? 0 : 100);
+            }
         }
     }
 

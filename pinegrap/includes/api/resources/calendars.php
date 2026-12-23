@@ -1107,7 +1107,9 @@ function api_calendar_events_update($params) {
 	if (!empty($set)) {
 
 		// The reminders that wait for the event go with it to its new time.
-		require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_notice.php');
+
+		$reserved_before = pg_calendar_event_notice_before($id, !empty($params['notify_reserved']));
 
 		$waiting_messages = $moved ? pg_calendar_event_messages_waiting($id) : array();
 
@@ -1170,6 +1172,12 @@ function api_calendar_events_update($params) {
 		'vars'   => array(isset($set['name']) ? $set['name'] : (string)$row['name'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
+	if (!empty($set)) {
+
+		pg_calendar_event_notice_send($reserved_before, $app['owner']['username']);
+
+	}
+
 	api_calendar_event_answer($id);
 
 }
@@ -1188,6 +1196,10 @@ function api_calendar_events_delete($params) {
 
 	api_dry_run_stop('deleted', 'calendar_event', array('id' => $id, 'name' => (string)$row['name']));
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_notice.php');
+
+	$reserved_before = pg_calendar_event_notice_before($id, !empty($params['notify_reserved']));
+
 	api_exec("DELETE FROM calendar_events WHERE id = '" . $id . "'");
 
 	api_exec("DELETE FROM calendar_event_exceptions WHERE calendar_event_id = '" . $id . "'");
@@ -1204,6 +1216,8 @@ function api_calendar_events_delete($params) {
 		'string' => 'Calendar event ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array((string)$row['name'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
+
+	pg_calendar_event_notice_send($reserved_before, $app['owner']['username']);
 
 	api_ok(array('id' => $id, 'deleted' => true));
 
