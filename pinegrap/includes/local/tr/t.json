@@ -4112,6 +4112,7 @@
     "The customer spends store credit at checkout when signed in. Every issue and void is kept in the audit trail.": "Müşteri mağaza kredisini oturum açıkken ödeme adımında harcar. Her verme ve geçersiz kılma denetim kaydında tutulur.",
     "The customer types a code and a percentage comes off the order.": "Müşteri bir kod yazar, siparişten yüzde iner.",
     "The customer was e-mailed on {var:1}.": "Müşteriye {var:1} tarihinde e-posta gönderildi.",
+    "The customer wrote again meanwhile. Read their e-mail first; the status was not changed.": "Müşteri bu arada yeniden yazdı. Önce e-postasını okuyun; durum değiştirilmedi.",
     "The customer's answer to this line is removed with it. Files already sent stay in the From the customer folder.": "Müşterinin bu satıra verdiği yanıt da satırla birlikte silinir. Gönderilmiş dosyalar Müşteriden gelenler klasöründe kalır.",
     "The customer's link stops working at once. Their answers are kept.": "Müşterinin bağlantısı hemen çalışmaz olur. Yanıtları saklanır.",
     "The customer's moves": "Müşterinin işlemleri",

@@ -1392,7 +1392,13 @@
     // kept and asks its list again, a channel's card is only drawn again.
     // A refused change puts the select back on what is kept (was).
     function changeState(message, view, h, data, control, was) {
+        var shown = message.mail_state || {};
+
         data.conversation_id = message.mail_reply || message.whatsapp_reply || message.sms_reply;
+        // What this screen shows: the server refuses a change made over a
+        // mail or a holder it does not.
+        data.seen_in = shown.last_in || 0;
+        data.holder_was = shown.assignee || 0;
         control.disabled = true;
 
         h.api('ws_mail_conversation', data).then(function () {
@@ -1406,6 +1412,11 @@
 
             if (was !== undefined) {
                 control.value = was;
+            }
+
+            // Drawn again with the mail or the holder it did not show.
+            if (error.code === 'moved' || error.code === 'holder_moved') {
+                view.sync();
             }
 
             h.fail(error);

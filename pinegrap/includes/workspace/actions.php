@@ -4224,10 +4224,13 @@ function ws_handle_action($action, $request)
                 'status' => is_scalar($request['status'] ?? '') ? (string) ($request['status'] ?? '') : '',
                 'assign' => is_scalar($request['assign'] ?? '') ? (string) ($request['assign'] ?? '') : '',
                 'priority' => is_scalar($request['priority'] ?? '') ? (string) ($request['priority'] ?? '') : '',
+                // What the screen showed (ws_mail_state_stale()).
+                'seen_in' => is_scalar($request['seen_in'] ?? '') ? (string) ($request['seen_in'] ?? '') : '',
+                'holder_was' => is_scalar($request['holder_was'] ?? '') ? (string) ($request['holder_was'] ?? '') : '',
             ));
 
             if (!$result['ok']) {
-                return ws_action_error(ws_mail_conversation_error_text($result['error']));
+                return ws_action_error(ws_mail_conversation_error_text($result['error'])) + array('code' => $result['error']);
             }
 
             return ws_action_ok();

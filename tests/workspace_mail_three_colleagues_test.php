@@ -108,3 +108,23 @@ function test_workspace_mail_three_stale_answer_wiring()
 	pg_assert_contains('post.seen', $script);
 	pg_assert_contains("error.code === 'moved'", $script);
 }
+
+function test_workspace_mail_three_stale_state()
+{
+	$conversation = array('assignee_id' => 4, 'last_in_at' => 500, 'status' => 'open');
+
+	pg_assert_same('', ws_mail_state_stale($conversation, array('status' => 'closed')), 'a caller that names nothing (the API)');
+	pg_assert_same('', ws_mail_state_stale($conversation, array('status' => 'closed', 'seen_in' => '500')), 'the newest mail was on the screen');
+	pg_assert_same('moved', ws_mail_state_stale($conversation, array('status' => 'closed', 'seen_in' => '400')), 'the customer wrote since');
+	pg_assert_same('moved', ws_mail_state_stale($conversation, array('status' => 'waiting', 'seen_in' => '400')));
+	pg_assert_same('', ws_mail_state_stale($conversation, array('status' => 'open', 'seen_in' => '400')), 'opening hides nothing');
+	pg_assert_same('', ws_mail_state_stale($conversation, array('priority' => '3', 'seen_in' => '400', 'holder_was' => '0')));
+	pg_assert_same('holder_moved', ws_mail_state_stale($conversation, array('assign' => 'me', 'holder_was' => '0')), 'a colleague took it meanwhile');
+	pg_assert_same('holder_moved', ws_mail_state_stale($conversation, array('assign' => 'none', 'holder_was' => '7')));
+	pg_assert_same('', ws_mail_state_stale($conversation, array('assign' => '9', 'holder_was' => '4')));
+	pg_assert_same('', ws_mail_state_stale($conversation, array('assign' => '4', 'holder_was' => '0')), 'given to who holds it already');
+	pg_assert_contains("AND assignee_id = '", pg_test_function_source('ws_mail_conversation_set'), 'two at the same moment: one of them');
+
+	$offer = ws_mail_state_offer(array('conversation' => $conversation), 3, 7);
+	pg_assert_same(500, $offer['last_in'], 'the screen knows which mail it shows');
+}
