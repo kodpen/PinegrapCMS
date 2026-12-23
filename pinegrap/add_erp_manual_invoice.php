@@ -35,6 +35,7 @@ if (!validate_erp_access($user)
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 include_once('liveform.class.php');
 $liveform = new liveform('add_erp_manual_invoice');
 
@@ -110,7 +111,7 @@ if (!$_POST) {
     ' . $liveform->output_notices() . '
 
     <form name="form" action="add_erp_manual_invoice.php" method="post" autocomplete="off">
-        ' . get_token_field() . '
+        ' . get_token_field() . pg_form_saved_once_field() . '
         ' . erp_invoice_form_cards($liveform, array_merge($card_options, array(
             'account_picker' => true,
             'columns' => true,
@@ -135,6 +136,7 @@ if (!$_POST) {
 } else {
 
     validate_token_field();
+    pg_form_saved_once_open('add_erp_manual_invoice');
 
     // Every field of the form but the lines is one value. One posted as an
     // array counts as not given: (int) read an array account as account 1,
@@ -180,6 +182,8 @@ if (!$_POST) {
             $liveform_document->add_warning(h($credit_warning));
         }
 
+        pg_form_saved_once_remember('add_erp_manual_invoice', PATH . SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . (int) $result['invoice_id'], 'edit_erp_invoice');
+
         go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . (int) $result['invoice_id']);
     }
 
@@ -195,6 +199,8 @@ if (!$_POST) {
     $liveform->remove_form();
     $liveform_draft = new liveform('edit_erp_invoice_draft');
     $liveform_draft->add_notice(lang('The draft has been saved. It has no number yet; issue it when it is ready.'));
+
+    pg_form_saved_once_remember('add_erp_manual_invoice', PATH . SOFTWARE_DIRECTORY . '/edit_erp_invoice_draft.php?id=' . (int) $result['invoice_id'], 'edit_erp_invoice_draft');
 
     go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice_draft.php?id=' . (int) $result['invoice_id']);
 }

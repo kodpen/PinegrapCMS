@@ -34,6 +34,7 @@ if (!validate_erp_access($user)
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 include_once('liveform.class.php');
 $liveform = new liveform('add_erp_quote');
 
@@ -103,7 +104,7 @@ if (!$_POST) {
     ' . $liveform->output_notices() . '
 
     <form name="form" action="add_erp_quote.php" method="post" autocomplete="off">
-        ' . get_token_field() . '
+        ' . get_token_field() . pg_form_saved_once_field() . '
         ' . erp_invoice_form_cards($liveform, array_merge($card_options, array(
             'account_picker' => true,
             'columns' => true,
@@ -127,6 +128,7 @@ if (!$_POST) {
 } else {
 
     validate_token_field();
+    pg_form_saved_once_open('add_erp_quote');
 
     // Every field of the form but the lines is one value. One posted as an
     // array counts as not given: (int) read an array account as account 1,
@@ -237,6 +239,8 @@ if (!$_POST) {
     $liveform->remove_form();
     $liveform_quote = new liveform('edit_erp_quote');
     $liveform_quote->add_notice(h(lang(array('string' => 'Quote {var:1} saved.', 'vars' => $result['full_number']))));
+
+    pg_form_saved_once_remember('add_erp_quote', PATH . SOFTWARE_DIRECTORY . '/edit_erp_quote.php?id=' . (int) $result['quote_id'], 'edit_erp_quote');
 
     go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_quote.php?id=' . (int) $result['quote_id']);
 }
