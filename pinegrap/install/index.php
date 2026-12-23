@@ -308,6 +308,10 @@ require_once(dirname(__FILE__) . '/../includes/fn/install_seed.php');
 
 require_once(dirname(__FILE__) . '/../includes/fn/install_region.php');
 
+// What a copy of a site sends out, and what waits on it.
+require_once(dirname(__FILE__) . '/../includes/fn/site_outside.php');
+require_once(dirname(__FILE__) . '/../includes/fn/site_copy.php');
+
 // A backup restored on another address.
 require_once(dirname(__FILE__) . '/../includes/fn/site_address_move.php');
 
@@ -5644,6 +5648,11 @@ else {
 
 			pg_address_move_campaigns($install_old_address['hostname'], $install_old_address['path'], db_value("SELECT url_scheme FROM config") . $_SERVER['HTTP_HOST'], (string) PATH);
 
+			// What is kept outside the site stays the old address's until an administrator
+			// says that the site itself moved. A backup without the table for it is noted
+			// again by the last steps ('old_address').
+			pg_outside_moved($install_old_address['hostname'], $install_old_address['path'], (string) $_SERVER['HTTP_HOST'], (string) PATH);
+
 		}
 
 		
@@ -6242,6 +6251,12 @@ else {
 		// folder; the classic sample site, a backup and the command line are not.
 		$install_restore['owed']['baseline'] = ($install_baseline == true);
 
+		// The address the backup was taken at, when this is another one: the last steps and
+		// the result need it, and either may be a later request's.
+		$install_restore['owed']['moved'] = ($install_address_moved == true)
+			? array('hostname' => (string) $install_old_address['hostname'], 'path' => (string) $install_old_address['path'])
+			: null;
+
 		$install_restore_save();
 
 		if ($install_cli == false) {
@@ -6531,12 +6546,34 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 
 		}
 
-		// A backup restored on another address: what still holds the old one.
+		// A backup restored on another address: the work this copy sends out, what waits, and
+		// what still holds the old address.
 		$install_result_moved = array();
 
-		if ($install_address_moved == true) {
+		$install_result_copy = '';
 
-			$install_result_moved = array_map('h', pg_address_move_lines($install_old_address['hostname'], pg_address_move_left($install_old_address['hostname'], (string) $_SERVER['HTTP_HOST'])));
+		if (!empty($install_restore['owed']['moved'])) {
+
+			$install_moved_from = $install_restore['owed']['moved'];
+
+			$install_result_copy = pg_install_ui_copy(
+				pg_outside_address($install_moved_from['hostname'], $install_moved_from['path']),
+				pg_site_copy_list(pg_site_copy_facts()),
+				PATH . SOFTWARE_DIRECTORY . '/');
+
+			$install_result_moved = pg_address_move_lines($install_moved_from['hostname'], pg_address_move_left($install_moved_from['hostname'], (string) $_SERVER['HTTP_HOST']));
+
+			// Asked of the table, not of pg_config_text(), which may have looked before the
+			// versions made it.
+			$install_outside_owner = pg_schema_has('config_text') ? (string) db_value("SELECT value FROM config_text WHERE name = 'outside_site'") : '';
+
+			if (pg_outside_differs($install_outside_owner, pg_outside_address((string) $_SERVER['HTTP_HOST'], (string) PATH))) {
+
+				array_unshift($install_result_moved, pg_outside_line($install_outside_owner));
+
+			}
+
+			$install_result_moved = array_map('h', $install_result_moved);
 
 		}
 
@@ -6550,7 +6587,8 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 			array_merge($install_result_moved, array(
 				$install_result_email,
 				lang('Your database login information has been stored in the config.php file in the software directory. If you need to change the database login information in the future, you will need to update the config.php file.')
-			))
+			)),
+			$install_result_copy
 		);
 
 		// When the installation was streamed we answer with a short result instead of a whole page,

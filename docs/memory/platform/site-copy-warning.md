@@ -1,7 +1,7 @@
 ---
 name: site-copy-warning
 description: A backup restored at another address - the warning on the installer's result and in General settings that lists what the copy still sends, and the remote backup copy that waits there.
-module: site_outside
+module: site_copy
 ---
 
 ## When does the warning show?
@@ -14,7 +14,7 @@ module: site_outside
 ## What is on the list?
 
 - `pg_site_copy_list()` (`includes/fn/site_copy.php`) is pure and takes the facts `pg_site_copy_facts()` reads: work that is on and whose stored secret this copy can open, each with the link to the screen that switches it off.
-- With a new `ENCRYPTION_KEY` that leaves the server's own mail, push, webhooks, search engines and IndexNow; the table is in `platform/test-copy-what-goes-out.md`.
+- With a new `ENCRYPTION_KEY` that leaves the server's own mail, push, webhooks, search engines, IndexNow and a Fediverse account with followers; the table is in `platform/test-copy-what-goes-out.md`.
 - A new sender adds its fact and its row there.
 - E-documents are not listed (nothing sends them by itself), and neither are the file storage, the calendars and the remote backup copy, which wait (`pg_outside_waits()`).
 
@@ -22,11 +22,12 @@ module: site_outside
 
 - The weekly archive's name does not tell which site it is of. A copy that sends to the same place would replace the live site's archive and delete by its own number of weeks.
 - So the automatic backup sends and deletes nothing outside while `pg_outside_waits()` is true (`pg_backup_remote_shared()`): S3, FTP, and a cloud account with a folder name typed in. A cloud account without one uses a folder named after the Hostname and goes on.
-- The backup on the server is made and thinned out as always. The Site Log and the Backups card say that the remote copy waits; it is not a failure and raises no alert.
+- The backup on the server is made and thinned out as always. The Site Log and the Backups card say that the remote copy waits; it is not a failure and raises no alert; a failure the live site had on record is cleared.
 - "The site moved here" under Site address lets it go on.
 
 ## What does the installer do for a backup without a record of its address?
 
-- It calls `pg_outside_moved()` with the address of the backup, before the versions run and again after them. The old address is kept in the restore's state, as the versions may finish in another request.
+- It calls `pg_outside_moved()` with the address of the backup before the versions run, and again after them in the owed step `old_address` (`includes/fn/install_owed.php`), which also writes `site_copy_from`. The old address is in the state as `owed['moved']`, as the versions may finish in another request; the result reads it there too.
+- With one server and one `config.php` the key stays, so the list is the long one; a new `config.php` gets a new key and the short one.
 
 Tests: `tests/site_copy_test.php`, `tests/site_outside_test.php`, `tests/backup_remote_waits_test.php`.
