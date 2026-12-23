@@ -11,6 +11,7 @@ description: Stock Planning screen (erp_stock_plan.php, #10693): filters, column
 - Toolbar: "Minimum stock", the day the record began in the grow slot, a State filter (counts; Dead stock is a filter value) and a Supplier filter (`erp_stock_plan_filters()`, `erp_stock_plan_row_matches()`).
 - Summary: counts of Runs out / Order now / Soon, the dead stock value over every planned product (products with no cost are counted apart), the three settings and a link to their card.
 - A product in the catalogue's Recycle Bin is not listed, nor counted in the summary (`erp-stock-plan-bell-api.md`).
+- A product off sale is listed for its stock, dimmed with "Not on sale", and left out of New purchase order.
 - Only products that track stock and are not bundles are listed (`erp_stock_plan_screen_sql()`), as the API and the bell read them. Why: `erp-stock-plan-hunt.md`.
 
 ## Where are the settings?
@@ -27,7 +28,7 @@ description: Stock Planning screen (erp_stock_plan.php, #10693): filters, column
 - "Lead time (days)" on the account card (add and edit), shown once `erp_accounts.lead_days` exists; 0–365, empty or 0 is not set. It is P6's fallback after the measured median.
 
 ## What was not verified?
-- No database and no browser run in the session that wrote it (`workflow/screen-described-in-plan.md`): the screen, the settings save and the filled order form were not opened.
+- The settings save and the filled order form were not opened in a browser.
 
 Tests: `tests/erp_stock_plan_screen_test.php`, `tests/erp_account_form_test.php`.
 

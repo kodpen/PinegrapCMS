@@ -1009,10 +1009,10 @@ function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0)
 
         FROM offer_actions
 
-        LEFT JOIN products ON offer_actions.add_product_product_id = products.id
+        " . pg_offer_gift_product_join_sql('products') . "
 
         WHERE offer_actions.id = '" . e($offer_action_id) . "'"));
-    // The action no longer adds anything, or the product is gone.
+    // The action no longer adds anything, or the product is gone or off sale.
     if (!$action || !$action['add_product_product_id'] || !$action['add_product_quantity'] || ($action['product_name'] === NULL)) {
         return true;
     }
@@ -6822,6 +6822,21 @@ function pg_order_offer_use_check($order_id)
 }
 
 /**
+ * The join an 'add product' result reads its gift with: a product that was
+ * deleted, switched off or put in the Recycle Bin (which switches it off)
+ * comes back empty, so the offer gives nothing. The cart takes the line of a
+ * product that is not on sale off with a notice; an offer that still gave it
+ * put the line back, and the notice with it, on every pass. Pure.
+ *
+ * @param string $alias the name the query reads the product under
+ * @return string
+ */
+function pg_offer_gift_product_join_sql($alias)
+{
+    return "LEFT JOIN products AS " . $alias . " ON (" . $alias . ".id = offer_actions.add_product_product_id) AND (" . $alias . ".enabled = 1)";
+}
+
+/**
  * Whether an offer's gift line names a product that was deleted: the
  * product row its LEFT JOIN reads is gone. Such a line is taken off the
  * cart, as a line an offer discounted is when its product is gone. Pure.
@@ -7931,7 +7946,7 @@ function apply_offers_to_cart()
 
             LEFT JOIN products AS discount_products ON offer_actions.discount_product_product_id = discount_products.id
 
-            LEFT JOIN products AS add_products ON offer_actions.add_product_product_id = add_products.id
+            " . pg_offer_gift_product_join_sql('add_products') . "
 
             WHERE offers_offer_actions_xref.offer_id = ?";
         $result = db_q($query, array((string) $offer['id'])) or output_error(lang('Query failed.'));
@@ -8724,7 +8739,7 @@ function get_best_offer_id($offer_code, $scope = '')
 
             LEFT JOIN products AS discount_products ON offer_actions.discount_product_product_id = discount_products.id
 
-            LEFT JOIN products AS add_products ON offer_actions.add_product_product_id = add_products.id
+            " . pg_offer_gift_product_join_sql('add_products') . "
 
             WHERE offers_offer_actions_xref.offer_id = ?";
         $result = db_q($query, array((string) $offer['id'])) or output_error(lang('Query failed.'));
@@ -9215,7 +9230,7 @@ function add_pending_offers($liveform, $redirect = true)
 
                     LEFT JOIN offers ON offers_offer_actions_xref.offer_id = offers.id
 
-                    LEFT JOIN products AS add_products ON offer_actions.add_product_product_id = add_products.id
+                    " . pg_offer_gift_product_join_sql('add_products') . "
 
                     WHERE
 

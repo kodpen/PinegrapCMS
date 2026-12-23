@@ -165,3 +165,30 @@ function test_seo_link_router_parity_path_after_a_custom_page_is_broken()
 	pg_assert_same(array('page', 3), array_values(array_slice(pg_link_resolve_item('shop/', $maps), 0, 2)), 'a slash after a custom catalog');
 	pg_assert_same(array('page', 8), array_values(array_slice(pg_link_resolve_item('blog/', $maps), 0, 2)), 'a slash after a custom form list view');
 }
+
+// A product or product group switched off (or in the Recycle Bin, which
+// switches it off) answers 410 on the shop's pages: a link to it leads
+// nowhere, though its address is still a known name.
+function test_seo_link_router_parity_off_sale_item_is_broken()
+{
+	$maps = seo_link_router_parity_maps();
+	$maps['products'] = array('red-shirt' => 20, 'old-shirt' => 21);
+	$maps['product_groups'] = array('shirts' => 20, 'old-shirts' => 21);
+	$maps['gone_products'] = array(21 => true);
+	$maps['gone_product_groups'] = array(21 => true);
+	$verdict = function ($item) use ($maps) {
+		$result = pg_link_seo_verdict(pg_link_resolve_item($item, $maps), $item, $maps);
+
+		return array($result['type'], $result['id'], $result['class']);
+	};
+
+	pg_assert_same(array('unknown', 0, 'gone'), $verdict('shop/old-shirt'), 'a product off sale');
+	pg_assert_same(array('unknown', 0, 'gone'), $verdict('shop/old-shirts'), 'a group off sale');
+	pg_assert_same(array('product', 20, 'product'), $verdict('shop/red-shirt'), 'a product on sale');
+	pg_assert_same(array('product_group', 20, 'product_group'), $verdict('shop/shirts'), 'a group on sale');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/link_resolve.php');
+	$body = substr($source, (int) strpos($source, 'function pg_seo_link_maps()'));
+	pg_assert_contains("\$maps['gone_products'][", $body, 'the SEO pass reads the products off sale');
+	pg_assert_contains("\$maps['gone_product_groups'][", $body, 'and the groups off sale');
+}
