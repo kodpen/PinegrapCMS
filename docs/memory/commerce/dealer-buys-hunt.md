@@ -26,7 +26,6 @@ module: market_cart, local_order
 
 ## What was left?
 - The custom layouts of the express order and order preview pages never offer "Put it on my account" (issue #18746).
-- `POST /orders` charges the list price for a customer with agreed prices; a later step.
 
 Tests: `tests/dealer_market_offer_test.php`, `tests/local_sale_agreed_price_test.php`, `tests/market_cart_test.php`.
 
