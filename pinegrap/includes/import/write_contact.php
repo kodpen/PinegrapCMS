@@ -16,8 +16,9 @@
  * - An item carrying its row's cells (data.columns, Wix's contacts file,
  *   whose headings no page lists) is read with the pairs of the import's
  *   plan step (contact_<part> => col_<n>).
- * - Undo deletes the contact as the contact list does, unless a user account
- *   or an order points at it since: then it stays and the report names it.
+ * - Undo deletes the contact as the contact list does, unless a record points
+ *   at it or another contact was merged into it since: then it stays and the
+ *   report names it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -326,8 +327,44 @@ function pg_import_contact_joins_announce()
 }
 
 /**
- * Deletes an imported contact as the contact list does, unless an account or
- * an order points at it now.
+ * Whether a contact is somebody's by now: a record of what they did or of
+ * what staff keeps on them points at it (pg_contact_holders()), or another
+ * contact was merged into it and lives on in it alone. What the software
+ * writes about any contact by itself (mailings, flow runs, visits, scores)
+ * does not count, or a file mailed once could never be taken back.
+ *
+ * @param int $contact_id
+ * @return bool
+ */
+function pg_import_contact_in_use($contact_id)
+{
+    $by_itself = array('email_recipients', 'ws_flow_runs', 'whatsapp_outbox', 'lead_browsers', 'lead_visits', 'contact_journey', 'customer_rhythm');
+
+    foreach (pg_contact_holders() as $key => $holder) {
+        $table = $holder['table'] ?? $key;
+
+        if (in_array($table, $by_itself, true) || !in_array($holder['merge'], array('move', 'one', 'survivor'), true) || !pg_schema_has($table)) {
+            continue;
+        }
+
+        $where = $holder['column'] . " = '" . (int) $contact_id . "'";
+
+        foreach ((array) ($holder['type'] ?? array()) as $column => $value) {
+            $where .= " AND " . $column . " = '" . e($value) . "'";
+        }
+
+        if ((int) db_value("SELECT COUNT(*) FROM " . $table . " WHERE " . $where) > 0) {
+            return true;
+        }
+    }
+
+    return pg_audit_ready() && ((int) db_value("SELECT COUNT(*) FROM audit_log
+        WHERE entity_type = 'contact' AND entity_id = '" . (int) $contact_id . "' AND action = 'merge'") > 0);
+}
+
+/**
+ * Deletes an imported contact as the contact list does, unless it is in use
+ * (pg_import_contact_in_use()).
  *
  * @param int $contact_id
  * @return true|array{kept:string}
@@ -341,10 +378,7 @@ function pg_import_unwrite_contact($contact_id)
         return true;
     }
 
-    $held = (int) db_value("SELECT COUNT(*) FROM user WHERE user_contact = '" . $contact_id . "'")
-        + (int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "'");
-
-    if ($held > 0) {
+    if (pg_import_contact_in_use($contact_id)) {
         return array('kept' => pg_contact_heading_name($row));
     }
 
