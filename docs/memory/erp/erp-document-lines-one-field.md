@@ -17,7 +17,10 @@ description: The ERP editor sends its lines as one JSON field (lines_packed) wit
 - The post fills the form, replaces one left in the session and saves nothing, as Stock Planning's does (`erp-stock-plan-screen.md`).
 - An order holds 200 lines (`ERP_MANUAL_MAX_LINES`). The products past that are counted above the form with "Open another order for them", which posts them to a new window, order after order. They ride in `products_rest`, so a refused save keeps the offer.
 
-## What still has the fault?
-- The delivery note editor (`includes/erp/waybill_form.php`) uses the same script but draws neither field, so its lines past `max_input_vars` are still cut. The return hand-offs of View Order and View Return still carry a quantity per line in the address (both: #18544).
+## Why does the delivery note editor not have the field?
+- It loses no line. `pg_post_vars_restore()` (`includes/fn/post_vars.php`, run by `init.php`) completes any form that is not multipart and carries the session's token, up to 10,000 fields. Tried with 200 lines (1,021 fields) at `max_input_vars` 300: all saved (`tests/erp_long_documents_test.php`).
+
+## What about the quantities after a refund?
+- View Return keeps them in the session (`erp-return-refund-hand-off.md`). View Order still carries a quantity per line in the address (#18544).
 
 Tests: `tests/erp_purchase_order_many_products_test.php`.

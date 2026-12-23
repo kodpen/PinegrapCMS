@@ -152,7 +152,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             go(PATH . SOFTWARE_DIRECTORY . '/add_erp_return.php?' . http_build_query(array(
                 'invoice_id' => (int) $erp['invoice_id'],
                 'back_order' => (int) $return['order_id'],
-                'qty'        => $erp['quantities'],
+                'refund'     => erp_return_hand_off_keep((int) $erp['invoice_id'], $erp['quantities']),
             )));
         }
 
