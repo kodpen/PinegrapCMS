@@ -31,7 +31,8 @@ function escape_like($value) { return str_replace(array('\\', '%', '_'), array('
 
 function db_value($sql)
 {
-	global $pg_moved_input;
+	global $pg_moved_input, $pg_moved_seen;
+	$pg_moved_seen['values'][] = _pg_moved_sql($sql);
 	return array_shift($pg_moved_input['values']);
 }
 
@@ -58,7 +59,9 @@ function db_item($sql) { return null; }
 function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 function lang($text) { return is_array($text) ? str_replace('{var:1}', $text['vars'][0], $text['string']) : $text; }
 function validate_email_address($email) { return strpos((string) $email, '@') !== false; }
-function pg_email_preferences_signature_valid($email, $signature) { return $signature === 'good'; }
+function pg_email_preferences_signature_valid($email, $signature) { return in_array($signature, array('good', '7-good'), true); }
+function pg_email_preferences_signature_contact($signature) { return (int) $signature; }
+function pg_contact_of_address($address) { return (int) db_value('contact of ' . $address); }
 function get_token_field() { return '<input type="hidden" name="token" value="t">'; }
 
 function pg_consent_log_answers(array $person, array $answers, $source)
@@ -87,7 +90,21 @@ function pg_audit_site_record_many($action, $table, array $rows)
 	$pg_moved_seen['audit'][] = array('site', array_keys($rows));
 }
 
+function db_q($sql, $params = array())
+{
+	global $pg_moved_seen;
+	$pg_moved_seen['writes'][] = array(_pg_moved_sql($sql), $params);
+
+	return true;
+}
+
 require(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+
+// The Workspace's part of a contact's write, out of the module it is in.
+if ($pg_moved_input['call'] === 'ws_change_contact_address_kept') {
+	preg_match('/^function ws_change_contact_address_kept\(.*?^}/ms', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php'), $pg_moved_source);
+	eval($pg_moved_source[0]);
+}
 
 $pg_moved_seen['answer'] = call_user_func_array($pg_moved_input['call'], $pg_moved_input['args']);
 

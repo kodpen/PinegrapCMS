@@ -44,6 +44,7 @@
 - audiences-group-loop.md: Contact group rules: a group naming itself is refused (#11789), a deleted group selects nobody, two passes of one group never run together (the per-group lock)
 - audiences-hunt.md: Second audiences bug hunt (#16362): the large-pass announce, the membership job and rule rows, Refresh now's request loop; what read clean and what was left
 - audiences-interest.md: Contact group rule conditions on the visitor journey's interest (LJ4b): interest score at least / at most, interested in a folder or a product group, how each reads contact_scores
+- audiences-orders-group.md: The "Orders" contact group the checkout puts every buyer into: found by its id in config_text (orders_contact_group_id), so a rename keeps it; what a deleted group and an older second group do
 - audiences-overview.md: Contact groups filled by rules as a whole (owner 2026-11-02): why they exist, the decisions that bind them, and which file holds each part (rules, recompute, editor, doors, token, joined triggers) [decision: decisions-made-product-25.md, decisions-made-product-27.md, decisions-made-schema-10.md]
 - audiences-recompute.md: How a contact group filled by rules is recomputed: pages of contact ids, the rule-row diff, the hour and 20-second budget of the general job, the announce once a pass, Refresh now (audience_refresh) [decision: decisions-made-product-25.md]
 - audiences-rules.md: Contact groups filled by rules: the 11.0.155 columns, the condition catalogue, the one rule shape, the pure SQL builder pg_audience_sql() and what each condition family reads
@@ -103,7 +104,8 @@
 - contact-import-shortened-numbers.md: Import Contacts and a number a spreadsheet shortened to 9,05321E+11 (issue #17998): left empty and named by line, which columns, a row with nothing else, mail_status passed over, first zeros
 - contact-lead-source.md: contacts.lead_source picked from referral_sources on the add/edit contact screens (#3427, decided #3416 3(a)); old free text kept; the same check on the external API (#4043); writers left as they were [decision: decisions-made-product-11.md, decisions-made-workspace-4.md]
 - contact-merge-columns.md: merge_contacts(): the one SELECT list of both merge screens, which value wins (addresses, membership, affiliate, IYS), group opt-outs and SMS refusals, the write order and the lock
-- contact-merge-hunt.md: Bug hunt of Merge Contacts / Merge Selected (#18458): what was lost or mixed when two contacts became one, what read clean, what is left (two affiliates, old links)
+- contact-merge-hunt.md: Bug hunt of Merge Contacts / Merge Selected (#18458): what was lost or mixed when two contacts became one, what read clean, what is left (old links, a second member ID)
+- contact-merge-refused.md: Which groups of duplicate contacts a merge leaves (two ERP accounts, two affiliate codes that earn), why, and the one notice of both merge screens
 - contact-merge-role.md: Who may merge duplicate contacts: a role above user (3) on both merge paths; view_contacts.php checks it itself (#5124)
 - contact-of-address.md: pg_contact_of_address(): the contact an e-mail address belongs to, the oldest when several share it; who asks it, which queries of their own are left and why Mailchimp keeps the newest
 - content-translation-calendar-events.md: Calendar events in the site translation: the Calendar Events group, which events enter and when they leave, their texts, where they are drawn, which saves open a job [decision: decisions-made-product-284.md]
@@ -417,7 +419,7 @@
 - two-step-sign-in-expiry.md: Second step (mfa.php) and device-limit question that waited past 10 minutes, and Cancel: the reason on the origin sign-in screen or designed login page, account name and send_to kept (PR #3309)
 - two-step-sign-in-hunt.md: Bug hunt of two-step sign-in (2026-12-15): the second step's way back to a designed login page and the account page's recovery code field fixed; what read clean
 - two-step-sign-in.md: Two-step sign-in (TOTP + recovery codes, 2026.4.8 step 8.40): where the gate sits in every sign-in path, storage, API and ShipWorks behaviour, recovery, encryption key risk [decision: decisions-made-product-232.md]
-- unsubscribe-old-link.md: The unsubscribe / e-mail preferences link of an old e-mail once no contact has its address (changed, merged or deleted): the card with an Unsubscribe button, what it may do, what it never tells
+- unsubscribe-old-link.md: An e-mail's preferences link opens the whole page only for the contact it was sent to: how it is signed, who builds it, the unsubscribe card in every other case, what the card may do and never tells
 - user-disabled.md: Disabled users (2026.11.0, 11.0.160): user.user_disabled_at, the helpers every sign-in path asks, the gates, the Account enabled switch and its guards (#6186) [decision: decisions-made-product-263.md]
 - user-number.md: A new account never takes a number used before: pg_user_insert() is the only INSERT INTO user, the kept value in config_text user_number_highest, its lock, its first value (11.0.345) [decision: decisions-made-product-291.md]
 - user-write.md: Creating, saving and deleting a panel account goes through includes/fn/user_write.php, shared by add_user.php, edit_user.php, delete_users.php and the /users API writes [decision: decisions-made-product-291.md]

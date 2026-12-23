@@ -237,7 +237,7 @@ pg_page_shell([
                 ' . $output_direction_filter . '
             </nav>
         </div>
-        <div class="col-12 lg:col-8 2xl:col-9 order-1">
+        ' . /* From xl, not lg: beside it, a turned tablet hid the table's last columns. */ '<div class="col-12 xl:col-8 2xl:col-9 order-1">
             <div class="card pg-card erp-list-card my-7" id="erp_cheques">
                 <div class="card-body p-0 table-responsive">
                     <table class="table erp-list-table table-hover align-middle mb-0" data-pg-sort>
@@ -258,7 +258,7 @@ pg_page_shell([
             </div>
             ' . $output_new . '
         </div>
-        <div class="col-12 lg:col-4 2xl:col-3 order-2">
+        <div class="col-12 xl:col-4 2xl:col-3 order-2">
             <div class="position-sticky my-7" style="top:3.3rem;">
                 <div class="card pg-card">
                     <h2 class="card-header bg-reset border-0 pg-title-status">' . h(lang('Summary')) . '</h2>

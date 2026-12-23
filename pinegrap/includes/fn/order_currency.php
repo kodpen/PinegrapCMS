@@ -748,6 +748,25 @@ function pg_order_display($set = null)
 }
 
 /**
+ * Whether a site's screen prints an order's amounts as they are kept: an
+ * order in another currency than the base, a market's order, and any order
+ * a visitor in a market reads. Such a visitor's prices are converted at
+ * today's rate and rounded one by one by the market's rule, so an order's
+ * lines no longer added up to its total, nor the total to what was charged.
+ * Else (an order in base, no market) the amounts are shown in the currency
+ * the visitor picked. Pure.
+ *
+ * @param array  $row            charged_currency and, when read, market_id
+ * @param string $base           base currency code
+ * @param bool   $market_pricing pg_market_pricing()
+ * @return bool
+ */
+function pg_order_prints_as_kept($row, $base, $market_pricing)
+{
+    return $market_pricing || !empty($row['market_id']) || (pg_order_display_for((array) $row, $base, array()) !== null);
+}
+
+/**
  * Starts drawing an order on the site: until pg_order_display_end(), the
  * site's money functions (prepare_price_for_output(), pg_visitor_amount(),
  * pg_visitor_money()) print that order's amounts in its own currency when it
@@ -770,9 +789,8 @@ function pg_order_display_begin($order_id)
     $base = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
 
     if (($code === '') || ($code === pg_order_currency_code($base))) {
-        // A market's order in the base currency is priced and rounded
-        // already: printed as it is, never rounded again by the market.
-        if (!empty($row['market_id'])) {
+        // Printed as it is, never rounded again by the market.
+        if (is_array($row) && pg_order_prints_as_kept($row, $base, pg_market_pricing())) {
             pg_order_display(array(
                 'code'   => pg_order_currency_code($base),
                 'symbol' => defined('BASE_CURRENCY_SYMBOL') ? (string) BASE_CURRENCY_SYMBOL : '',
@@ -800,6 +818,47 @@ function pg_order_display_begin($order_id)
 function pg_order_display_end($before)
 {
     pg_order_display(is_array($before) ? $before : false);
+}
+
+/**
+ * The price an order page strikes through beside a line an offer lowered:
+ * the product's price, null when there is none to print and the line's own
+ * price stands alone. products.price is a base figure and an order keeps no
+ * other, so an order in another currency has none. Pure.
+ *
+ * @param int|float|string $product_minor products.price
+ * @param int|float|string $line_minor    order_items.price
+ * @param bool             $discounted    an offer lowered the line
+ * @param bool             $own_currency  the order is kept in another currency than the base
+ * @return int|null
+ */
+function pg_order_line_was_minor_for($product_minor, $line_minor, $discounted, $own_currency)
+{
+    if (!$discounted || $own_currency) {
+        return null;
+    }
+
+    return (int) round((float) $product_minor);
+}
+
+/**
+ * A placed order's line price as its pages print it, inside
+ * pg_order_display_begin(): the price before the offer and the line's.
+ *
+ * @param int|float|string $product_minor
+ * @param int|float|string $line_minor
+ * @param bool             $discounted
+ * @param string           $format        html or plain_text
+ * @param bool             $entity        whether the symbol may be an entity
+ * @return string
+ */
+function pg_order_line_price_output($product_minor, $line_minor, $discounted, $format, $entity = true)
+{
+    $display = pg_order_display();
+    $base = pg_order_currency_code(defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '');
+    $was = pg_order_line_was_minor_for($product_minor, $line_minor, $discounted, ($display !== null) && ($display['code'] !== $base));
+
+    return prepare_price_for_output(($was === null) ? $line_minor : $was, $was !== null, $line_minor, $format, true, $entity);
 }
 
 /**

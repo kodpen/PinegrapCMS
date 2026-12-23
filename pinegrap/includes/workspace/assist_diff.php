@@ -263,6 +263,13 @@ function ws_assist_diff_text($type, $name, $field, $value, $record_id = 0)
         return ws_change_show($type, $name, $value, 60000, $record_id);
     }
 
+    // A name whole: "<M>" in it is no markup.
+    $name_text = ws_change_name_value(ws_change_types()[$type] ?? array(), $field, $value);
+
+    if ($name_text !== null) {
+        return $name_text;
+    }
+
     $text = preg_replace('~<\s*br\s*/?\s*>|</\s*(p|div|li|h[1-6])\s*>~i', "\n", (string) $value);
     $text = html_entity_decode(ws_assist_diff_untag((string) $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $lines = array();

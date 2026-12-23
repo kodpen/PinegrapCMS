@@ -99,11 +99,12 @@ $pg_eap_content = '<p>' . h($pg_eap_message) . '</p>';
 
 // The preferences link of the new address: read here only by whoever opened
 // the link mailed to that address. "done" means this link moved a contact
-// to it; "gone" (another contact may hold it) shows no link.
+// to it; "gone" (another contact may hold it) shows no link. It is signed for
+// the contact this link moved; in "taken" there is none.
 $pg_eap_preferences_url = '';
 
 if (in_array($pg_eap_state, array('confirmed', 'taken', 'done'), true)) {
-    $pg_eap_preferences_url = pg_email_preferences_url($pg_eap_new);
+    $pg_eap_preferences_url = pg_email_preferences_url($pg_eap_new, ($pg_eap_state === 'taken') ? 0 : pg_eap_moved_contact($pg_eap_link['o'], $pg_eap_new, $pg_eap_link['t']));
 }
 
 if ($pg_eap_preferences_url !== '') {

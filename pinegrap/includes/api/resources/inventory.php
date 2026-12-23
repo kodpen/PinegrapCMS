@@ -443,7 +443,7 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 		);
 
 		pg_catalog_query("UPDATE products
-			SET out_of_stock = IF(inventory_quantity <= 0, '1', '0'),
+			SET " . pg_stock_out_flag_sql('inventory_quantity') . ",
 			    timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . $id . "'
 			LIMIT 1", 'exec', $db);
@@ -451,7 +451,7 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 	} else {
 
 		pg_catalog_query("UPDATE products
-			SET out_of_stock = IF((" . $quantity_sql . ") <= 0, '1', '0'),
+			SET " . pg_stock_out_flag_sql($quantity_sql) . ",
 			    inventory_quantity = " . $quantity_sql . ",
 			    " . $tracking_sql . "
 			    timestamp = UNIX_TIMESTAMP()

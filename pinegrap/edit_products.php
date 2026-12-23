@@ -603,6 +603,17 @@ if (!$_POST) {
                             log_activity($message, $_SESSION['sessionusername']);
                             $liveform->add_notice(h($message));
                         }
+
+                        // Put on sale: how many of them have no picture of
+                        // their own, in one line.
+                        if ($_POST['edit_enabled'] == '1') {
+                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+                            $picture_warning = pg_product_no_picture_warning($product_ids);
+
+                            if ($picture_warning !== '') {
+                                $liveform->add_warning($picture_warning);
+                            }
+                        }
                     }
                 } elseif (!$price_value_refused) {
                     // Nothing was chosen: the list comes back with a word

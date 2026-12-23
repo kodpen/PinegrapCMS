@@ -70,6 +70,7 @@ function get_catalog_detail($properties) {
         $query =
             "SELECT
                 parent_id,
+                name,
                 image_name,
                 short_description,
                 full_description,
@@ -87,6 +88,7 @@ function get_catalog_detail($properties) {
         $query =
             "SELECT
                 id,
+                name,
                 image_name,
                 short_description,
                 full_description,
@@ -111,7 +113,8 @@ function get_catalog_detail($properties) {
     // Not every catalog item query selects these columns.
     $item['parent_id'] = isset($row['parent_id']) ? $row['parent_id'] : '';
     $item['image_name'] = $row['image_name'];
-    $item['short_description'] = $row['short_description'];
+    // The name shown: an item saved without a Product Name has only its own name.
+    $item['short_description'] = pg_product_store_name($row['short_description'], $row['name']);
     $item['full_description'] = $row['full_description'];
     $item['keywords'] = $row['keywords'];
     $item['details'] = $row['details'];
@@ -789,7 +792,7 @@ function get_catalog_detail($properties) {
                                 $output_products .= '<br />' . "\n";
                             }
                             
-                            $output_product_description = h($product['short_description']) . ' (' . prepare_price_for_output($product['price'], $product['discounted'], $product['discounted_price'], 'html') . ')';
+                            $output_product_description = h(pg_product_store_name($product['short_description'], $product['name'])) . ' (' . prepare_price_for_output($product['price'], $product['discounted'], $product['discounted_price'], 'html') . ')';
                             
                             // if inventory is enabled for the product,
                             // and the product is out of stock,
@@ -816,7 +819,7 @@ function get_catalog_detail($properties) {
                             
                         // else the customer is allowed to add a product to the order and there is more than one product, so prepare to output product in pick list
                         } else {
-                            $output_product_description = h($product['short_description']) . ' (' . prepare_price_for_output($product['price'], $product['discounted'], $product['discounted_price'], 'plain_text') . ')';
+                            $output_product_description = h(pg_product_store_name($product['short_description'], $product['name'])) . ' (' . prepare_price_for_output($product['price'], $product['discounted'], $product['discounted_price'], 'plain_text') . ')';
                             
                             // if inventory is enabled for the product,
                             // and the product is out of stock,
@@ -1339,7 +1342,7 @@ function get_catalog_detail($properties) {
 
                     foreach ($products as $key => $product) {
 
-                        $product['description'] = h($product['short_description']) . ' (' . prepare_price_for_output($product['price'], $product['discounted'], $product['discounted_price'], $format) . ')';
+                        $product['description'] = h(pg_product_store_name($product['short_description'], $product['name'])) . ' (' . prepare_price_for_output($product['price'], $product['discounted'], $product['discounted_price'], $format) . ')';
 
                         // if inventory is enabled for the product,
                         // and the product is out of stock,

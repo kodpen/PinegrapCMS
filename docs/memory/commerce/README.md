@@ -23,7 +23,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 ## Clusters
 
 - `back-in-*`: 7 files.
-- `base-currency-*`: 17 files; start at `base-currency-overview.md`.
+- `base-currency-*`: 19 files; start at `base-currency-overview.md`.
 - `booking-deposit-*`: 6 files; start at `booking-deposits.md`.
 - `carrier-label-*`: 20 files; start at `carrier-label-overview.md`.
 - `carrier-webhook-*`: 6 files; start at `carrier-webhook.md`.
@@ -35,10 +35,10 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `express-order-*`: 14 files; start at `express-order-overview.md`.
 - `gift-card-*`: 15 files; start at `gift-card-overview.md`.
 - `marketplace-order-*`: 6 files.
-- `order-cancel-*`: 12 files; start at `order-cancel-overview.md`.
+- `order-cancel-*`: 13 files; start at `order-cancel-overview.md`.
 - `order-completion-*`: 11 files; start at `order-completion.md`.
 - `order-report-*`: 7 files.
-- `order-returns-*`: 16 files; start at `order-returns.md`.
+- `order-returns-*`: 17 files; start at `order-returns.md`.
 - `order-screen-*`: 9 files.
 - `orders-list-*`: 9 files.
 - `payment-driver-*`: 11 files; start at `payment-drivers.md`.

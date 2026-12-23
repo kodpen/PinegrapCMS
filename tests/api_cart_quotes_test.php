@@ -274,7 +274,7 @@ function test_api_cart_quotes_events_are_announced_where_the_change_is_written()
 	pg_assert_true(strpos($cancel, "pg_cart_quote_announce('cart_quote.cancelled'") > strpos($cancel, 'mysqli_affected_rows(db::$con) < 1'), 'cancelled, once the row moved');
 
 	$apply = api_cart_quotes_test_code('pg_cart_quote_apply');
-	pg_assert_contains("if (\$remembered && (\$added > 0)) {\n        pg_cart_quote_announce('cart_quote.applied', (int) \$quote['id'], array('added' => \$added));", $apply, 'applied, for a cart the open quote took with a line in it');
+	pg_assert_contains("if (\$remembered && !\$again) {\n        pg_cart_quote_announce('cart_quote.applied', (int) \$quote['id'], array('added' => \$added));", $apply, 'applied, for a cart the open quote took with a line in it');
 	pg_assert_true(strpos($apply, "'again' => true") < strpos($apply, 'pg_cart_quote_announce('), 'the same cart again returns first');
 
 	$ordered = api_cart_quotes_test_code('pg_cart_quote_order_completed');

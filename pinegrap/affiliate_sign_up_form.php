@@ -18,6 +18,7 @@
 
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
 // With the program switched off nobody applies: the form would approve an
 // affiliate or ask the staff to, and mail a welcome to a program that pays
@@ -55,6 +56,7 @@ if (!isset($_POST['submit'])) {
             user.user_id,
             user.user_email,
             contacts.id as contact_id,
+            contacts.email_address AS contact_email,
             contacts.affiliate_approved,
             contacts.affiliate_code
         FROM user
@@ -64,6 +66,8 @@ if (!isset($_POST['submit'])) {
     $row = mysqli_fetch_assoc($result);
     $user_id = $row['user_id'];
     $contact_id = $row['contact_id'];
+    $current_user_email = (string) $row['user_email'];
+    $current_contact_email = (string) $row['contact_email'];
     $existing_affiliate_approved = $row['affiliate_approved'];
     $existing_affiliate_code = $row['affiliate_code'];
 
@@ -262,6 +266,14 @@ if (!isset($_POST['submit'])) {
                 (string) $liveform->get_field_value('affiliate_code'),
                 (int) $user_id,
                 (int) $contact_id)) or output_error('Query failed.');
+
+            // An opt-out of the new address stays, and the e-mails waiting
+            // for their send time go to it.
+            if (pg_email_given($current_contact_email, $liveform->get_field_value('email_address'))) {
+                pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('email_address'), true);
+            }
+
+            pg_email_move_waiting_mail($current_contact_email, $liveform->get_field_value('email_address'));
             pg_audit_site_record('update', 'contacts', (int) $contact_id, $audit_before);
 
         // else a contact was not found, so create contact
@@ -334,6 +346,9 @@ if (!isset($_POST['submit'])) {
             // get contact id so we can connect user to contact
             $contact_id = mysqli_insert_id(db::$con);
 
+            // The form asks for no opt-in, so an opt-out of the address stays.
+            pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('email_address'), true);
+
             // The affiliate sign-up form just created this contact.
             pg_audit_site_record('create', 'contacts', (int) $contact_id);
             pg_announce_contact_created($contact_id);
@@ -360,6 +375,8 @@ if (!isset($_POST['submit'])) {
                     user_timestamp = UNIX_TIMESTAMP()
                  WHERE user_id = ?";
         $result = db_q($query, array((string) $liveform->get_field_value('email_address'), (string) $contact_id, (string) $user_id, (string) $user_id)) or output_error('Query failed.');
+
+        pg_email_move_bookings((int) $user_id, $current_user_email, $liveform->get_field_value('email_address'));
         
         // if there is a group offer and the affiliate has been approved, then determine if we need to add a key code for group offer for this affiliate
         if ((AFFILIATE_GROUP_OFFER_ID != 0) && ($affiliate_approved == 1)) {

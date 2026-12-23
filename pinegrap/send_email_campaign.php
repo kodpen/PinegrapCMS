@@ -457,7 +457,7 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
                 "\n" .
                 '' . lang('Update email preferences or unsubscribe') . ':' . "\n" .
                 "\n" .
-                URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/email_preferences.php?' . pg_email_preferences_query($email_recipient['email_address']);
+                URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/email_preferences.php?' . pg_email_preferences_query($email_recipient['email_address'], $email_recipient['contact_id']);
 
 			}
 
@@ -465,11 +465,11 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
         } else {
 
             $body = preg_replace('/<reference_code><\/reference_code>/', $email_recipient['reference_code'], $body);
-            $body = preg_replace('/<email_address_id><\/email_address_id>/', pg_email_preferences_placeholder_value($email_recipient['email_address']), $body);
+            $body = preg_replace('/<email_address_id><\/email_address_id>/', pg_email_preferences_placeholder_value($email_recipient['email_address'], $email_recipient['contact_id']), $body);
 
         }
         
-        $properties = pg_email_campaign_mail_properties(array('id' => $id, 'reference_code' => $email_recipient['reference_code']) + $email_campaign, $email_recipient['email_address'], $mail_merge_dynamic_data, $subject, $body);
+        $properties = pg_email_campaign_mail_properties(array('id' => $id, 'reference_code' => $email_recipient['reference_code'], 'contact_id' => $email_recipient['contact_id']) + $email_campaign, $email_recipient['email_address'], $mail_merge_dynamic_data, $subject, $body);
 
         if ($retry_ready) {
 

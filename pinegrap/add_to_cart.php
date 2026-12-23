@@ -156,6 +156,11 @@ function add_to_cart($request) {
             LEFT JOIN products ON order_items.product_id = products.id
             WHERE order_items.order_id = ?" . pg_order_item_active_sql();
 
+        // As the cart page writes it: a market's cart as it is kept, any
+        // other in the visitor's currency. Begun before the lines are read,
+        // as it may price them again for the visitor's market.
+        $cart_display = pg_market_cart_display_begin();
+
         // Execute query
         $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
 
@@ -172,7 +177,8 @@ function add_to_cart($request) {
 
         // Format totals
         $items_total = number_format($order_total_raw / 100, 2, '.', ','); // without symbol
-        $items_total_info = pg_format_money($order_total_raw / 100, BASE_CURRENCY_SYMBOL); // with symbol, site separators
+        $items_total_info = pg_visitor_money($order_total_raw / 100);
+        pg_order_display_end($cart_display);
     }
 
     // Return response array

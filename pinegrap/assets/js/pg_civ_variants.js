@@ -202,28 +202,36 @@
             sel.addEventListener('change', function () {
                 var attrId = sel.getAttribute('data-pg-civ-attr');
                 selection[attrId] = sel.value;
+                showChoice(attrId, sel.value);
                 onSelectionChanged();
             });
         });
 
+        // Shows option `oid` of attribute `aid` ('' for none) in every place
+        // the design draws the attribute: the lists, the radios and the
+        // buttons' .active, which the server put on the option drawn first
+        // (a button stays lit by it, checked or not). Setting a value fires
+        // no change event, so one pick stays one pick.
+        function showChoice(aid, oid) {
+            scopeForm.querySelectorAll('select.pg-civ-variant-attr[data-pg-civ-attr="' + aid + '"]').forEach(function (s) {
+                if (s.value !== oid) s.value = oid;
+            });
+            scopeForm.querySelectorAll('.pg-civ-variant-attr-radio[data-pg-civ-attr-mirror="' + aid + '"]').forEach(function (r) {
+                r.checked = (r.value === oid);
+                var lbl = scopeForm.querySelector('label[for="' + r.id + '"]');
+                if (lbl && lbl.classList.contains('btn')) lbl.classList.toggle('active', r.checked);
+            });
+        }
+
         // Visible radios / checkboxes from the variant_attr templates →
         // mirror their value into the hidden <select> + dispatch its
-        // change event so the existing flow runs. Single-pick semantics
-        // for checkboxes are enforced by un-checking siblings on click.
+        // change event so the existing flow runs (showChoice() then
+        // unchecks the attribute's other options).
         var radios = scopeForm.querySelectorAll('.pg-civ-variant-attr-radio');
         radios.forEach(function (r) {
             r.addEventListener('change', function () {
                 var aid = r.getAttribute('data-pg-civ-attr-mirror');
                 if (!aid) return;
-                // One option at a time: the others of the attribute are
-                // unchecked, and only the label of the one picked keeps
-                // .active, which the server put on the option drawn first
-                // (a button stays lit by it, checked or not).
-                scopeForm.querySelectorAll('.pg-civ-variant-attr-radio[data-pg-civ-attr-mirror="' + aid + '"]').forEach(function (other) {
-                    if (other !== r) other.checked = false;
-                    var lbl = scopeForm.querySelector('label[for="' + other.id + '"]');
-                    if (lbl && lbl.classList.contains('btn')) lbl.classList.toggle('active', other.checked);
-                });
                 // Mirror value to the hidden select.
                 var mirror = scopeForm.querySelector('select.pg-civ-variant-attr[data-pg-civ-attr="' + aid + '"]');
                 if (mirror) {

@@ -328,6 +328,14 @@ function pg_chat_store_upload($original_name, $data, $allow_images, $allow_files
         }
     }
 
+    // The place where a photo was taken is removed; the size below is the
+    // file's after it.
+    if (!pg_photo_location_clean_file($stored_path)) {
+        @unlink($stored_path);
+
+        return array('error' => lang('The file could not be saved.'));
+    }
+
     $file_id = pg_file_record_new($stored_path, $stored_name, $extension, array(
         'folder'    => (int) $upload_folder_id,
         'size'      => (int) filesize($stored_path),

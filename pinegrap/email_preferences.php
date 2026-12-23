@@ -21,8 +21,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
 // if user has not yet completed form
 if (!$_POST) {
-    // The link of an old e-mail whose address no contact has any more. A
-    // signed-in visitor gets their own preferences, whatever the link.
+    // A link whose person has another address by now opens the unsubscribe
+    // card only. A signed-in visitor gets their own preferences, whatever the
+    // link.
     $left_address = (pg_session_signed_in() == true) ? '' : pg_email_link_left($_GET['id'] ?? '', $_GET['sig'] ?? '');
 
     if ($left_address !== '') {
@@ -298,23 +299,13 @@ if (!$_POST) {
             output_error(lang('The email preferences link is not valid.'));
         }
         
-        // get contact information
-        $query =
-            "SELECT id
-            FROM contacts
-            WHERE email_address = ?";
-        $result = db_q($query, array((string) $current_email_address)) or output_error('Query failed.');
-        
-        // No contact has the address any more: it was changed, merged or
-        // deleted while the form stood open. Nothing is saved.
-        if (mysqli_num_rows($result) == 0) {
+        // The person the link was sent to has the address no more, or it is
+        // another contact's by now. Nothing is saved.
+        $contact_id = pg_email_link_contact($current_email_address, $posted_sig);
+
+        if ($contact_id === 0) {
             $liveform->remove_form();
             pg_email_link_left_page($current_email_address, $posted_id, $posted_sig);
-            
-        // else get contact id
-        } else {
-            $row = mysqli_fetch_assoc($result);
-            $contact_id = $row['id'];
         }
         
         // A new address takes effect only when its holder presses the

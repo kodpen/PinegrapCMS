@@ -107,10 +107,13 @@ function pg_list_page_clamp($page, $total, $per_page)
  * holding it). Empty words and repeats are dropped; at most ten words of
  * the first 200 characters count.
  *
- * @param mixed $value the search box
+ * @param mixed $value  the search box
+ * @param bool  $phones a phone number typed with spaces is one word
+ *                      (pg_list_search_phone_words()); for a list that has a
+ *                      phone search column (pg_list_table_search_terms())
  * @return array list of strings
  */
-function pg_list_search_terms($value)
+function pg_list_search_terms($value, $phones = false)
 {
     if (!is_scalar($value)) {
         return array();
@@ -123,6 +126,10 @@ function pg_list_search_terms($value)
     }
 
     preg_match_all('/(!?)["“]([^"“”]*)["”]|(\S+)/u', $value, $matches, PREG_SET_ORDER);
+
+    if ($phones) {
+        $matches = pg_list_search_phone_words($matches);
+    }
 
     $terms = array();
 
@@ -141,6 +148,70 @@ function pg_list_search_terms($value)
     }
 
     return $terms;
+}
+
+/**
+ * The pieces of a search box with a phone number typed in groups put back
+ * together: "Ali +90 532 000 00 01" is Ali and one number. Neighbouring
+ * pieces of digits and phone separators are joined when they make a whole
+ * number, ten digits or more (pg_phone_search_digits()); a + begins a new
+ * one. A piece that is a whole number by itself takes only a country code or
+ * the leading 0 before it, so a postcode or a second number beside it stays
+ * a word of its own. Quoted phrases and !words are left as they are.
+ *
+ * @param array $matches the matches of pg_list_search_terms()'s pattern
+ * @return array the same, a joined number in one match
+ */
+function pg_list_search_phone_words(array $matches)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
+
+    $separators = pg_sms_number_separators();
+    $answer = array();
+    $run = array();
+
+    $close = function () use (&$run, &$answer) {
+        $long = false;
+
+        foreach ($run as $piece) {
+            $long = $long || (strlen(ltrim($piece['digits'], '+')) >= 10);
+        }
+
+        $number = implode(' ', array_column($run, 'text'));
+        $joins = (count($run) > 1)
+            && (strlen(pg_phone_search_digits($number)) >= 10)
+            && (!$long || ((count($run) === 2) && preg_match('/^(?:\+\d{1,3}|0|90|00\d{1,3})$/D', $run[0]['digits'])));
+
+        if ($joins) {
+            $answer[] = array($number, '', '', $number);
+        } else {
+            foreach ($run as $piece) {
+                $answer[] = $piece['match'];
+            }
+        }
+
+        $run = array();
+    };
+
+    foreach ($matches as $match) {
+        $digits = isset($match[3]) ? str_replace($separators, '', $match[3]) : null;
+
+        if (($digits === null) || !preg_match('/^\+?\d*$/D', $digits)) {
+            $close();
+            $answer[] = $match;
+            continue;
+        }
+
+        if (substr($digits, 0, 1) === '+') {
+            $close();
+        }
+
+        $run[] = array('text' => $match[3], 'digits' => $digits, 'match' => $match);
+    }
+
+    $close();
+
+    return $answer;
 }
 
 /**

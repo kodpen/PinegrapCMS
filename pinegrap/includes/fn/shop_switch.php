@@ -111,6 +111,22 @@ function pg_shop_off_refuse()
 }
 
 /**
+ * Whether the designer's order view may go on to the order asked for: always
+ * while the shop is on, only to the order this session has just completed
+ * while it is off. The widget's own access rule still decides who reads the
+ * order. Pure with $on given.
+ *
+ * @param mixed     $order_id           the order asked for, 0 for none
+ * @param mixed     $completed_order_id the session's completed order, 0 for none
+ * @param bool|null $on                 null reads the site's switch
+ * @return bool
+ */
+function pg_shop_off_order_drawn($order_id, $completed_order_id, $on = null)
+{
+    return !pg_shop_off($on) || (((int) $order_id > 0) && ((int) $order_id === (int) $completed_order_id));
+}
+
+/**
  * Whether a visitor coming back from a payment service while the shop is off
  * may go on to finish the order: the session holds one still waiting for its
  * payment. Pure.

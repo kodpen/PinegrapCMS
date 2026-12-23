@@ -9765,7 +9765,7 @@
     "The version before the bundle is no longer kept in the page's History.": "Die Version vor dem Paket wird nicht mehr im Verlauf der Seite aufbewahrt.",
     "The version before this edit has no picture yet. Try again in a moment.": "Die Version vor dieser Bearbeitung hat noch kein Bild. Versuchen Sie es gleich noch einmal.",
     "The version in the database ({var:1}) is not part of this package, so the upgrade is not offered. Correct the version in the config table, or install the site again.": "Die Version in der Datenbank ({var:1}) gehört nicht zu diesem Paket, daher wird das Upgrade nicht angeboten. Korrigieren Sie die Version in der config-Tabelle oder installieren Sie die Website neu.",
-    "The version is back in the note. Undo takes it back again.": "Die Version ist wieder in der Notiz. Rückgängig nimmt sie wieder zurück.",
+    "The version is back in the note. What it replaced is among the earlier versions.": "Die Version ist wieder in der Notiz. Was sie ersetzt hat, steht bei den früheren Versionen.",
     "The version is back.": "Die Version ist zurück.",
     "The version of the app and the device you use, with a screenshot if it helps.": "Die Version der App und das Gerät, das Sie nutzen, mit einem Screenshot, falls es hilft.",
     "The version of the app it applies to": "Die Version der App, für die es gilt",

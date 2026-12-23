@@ -753,7 +753,7 @@ function erp_invoice_return($data)
     $series = erp_return_series((string) $parent['series']);
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     // Locked, then read and built again: two presses at once (a double
@@ -804,10 +804,11 @@ function erp_invoice_return($data)
     // gives back what the invoice asked for, and a full return has to cancel
     // the invoice's base value to the kurus as well.
     $currency = strtoupper(trim((string) $parent['currency']));
-    $exchange_rate = ($currency === erp_base_currency()) ? 1.0 : (float) $parent['exchange_rate'];
+    $in_base = erp_document_in_base($parent);
+    $exchange_rate = $in_base ? 1.0 : (float) $parent['exchange_rate'];
     $grand_total_base = (int) $totals['grand_total'];
 
-    if ($currency !== erp_base_currency()) {
+    if (!$in_base) {
         // What earlier returns gave back, read under the lock above.
         $earlier = db_item("SELECT COALESCE(SUM(grand_total), 0) AS total, COALESCE(SUM(grand_total_base), 0) AS base
             FROM erp_invoices
@@ -944,7 +945,7 @@ function erp_invoice_return($data)
     // currency, as it does when a receipt closes it (erp_post_receipt()). No
     // later receipt closes a paid invoice, so without this the account kept
     // the gap for good.
-    if (($currency !== erp_base_currency()) && erp_fx_auto_diff()) {
+    if (!$in_base && erp_fx_auto_diff()) {
         $status_now = (string) db_value("SELECT status FROM erp_invoices WHERE id = '" . $parent_id . "' LIMIT 1");
 
         if (($status_now === 'paid') && !erp_fx_post_difference($parent, $created_by)) {
@@ -1023,13 +1024,21 @@ function erp_invoice_cancel($invoice_id, $created_by = 0)
     }
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_tx_error());
     }
 
     // A return's own invoice too, before the account (erp_lock_rows()): its
     // paid state is worked out again below, and another return against it
     // holds it while it waits for the account.
     if (!erp_lock_rows('erp_invoices', array($invoice_id, ((string) $invoice['doc_type'] === 'return') ? (int) $invoice['parent_invoice_id'] : 0))) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
+    }
+
+    // The account before the first plain read, which fixes what the later
+    // ones see: a receipt or a refund as store credit saved meanwhile counts.
+    if (!erp_lock_rows('erp_accounts', array((int) $invoice['account_id']))) {
         $error = erp_db_error();
         erp_tx_rollback();
         return $fail($error);
@@ -1096,6 +1105,15 @@ function erp_invoice_cancel($invoice_id, $created_by = 0)
 
     if (erp_query("UPDATE erp_invoices SET status = 'cancelled', updated_at = '" . time() . "'
         WHERE id = '" . $invoice_id . "'") === false) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
+    }
+
+    // A cancelled order given back as store credit: without its invoice the
+    // refund stands against the order's receipts alone, at their rate.
+    if (!$is_return && ((string) $invoice['direction'] === 'sales') && ((int) $invoice['order_id'] > 0)
+        && !erp_store_credit_catch_up((int) $invoice['order_id'], 0, (int) $created_by)) {
         $error = erp_db_error();
         erp_tx_rollback();
         return $fail($error);

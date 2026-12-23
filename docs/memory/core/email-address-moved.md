@@ -10,7 +10,8 @@ module: email_address_moved
 
 ## Does an unsubscribe hold for the new address?
 - Yes. `pg_email_keep_opt_out()`: when any contact of the new address is opted out, all of them become so. Campaigns go to an address while one of its contacts is opted in.
-- Before, Edit Contact and the Contacts list gave the address the moved contact's own status: a contact moved to an address that had unsubscribed switched its e-mails on again. The API without `opt_in` and E-mail Preferences left the contacts of the address as they were, with the same result.
+- Before, Edit Contact and the Contacts list gave the address the moved contact's own status: a contact moved to an address that had unsubscribed switched its e-mails on again.
+- A contact changed in the Workspace (`ws_change_contact_address_kept()`) and the affiliate sign-up form keep it as well (#18333, #18334).
 - A switch turned in the same save is an answer (`pg_email_opt_in_answered()`): Edit Contact then gives its status to the whole address, and a member's own yes on E-mail Preferences stands. A box that only stood ticked is no yes, and none goes to `consent_log`.
 
 ## What does the unsubscribe button of an old mail do?
@@ -18,8 +19,8 @@ module: email_address_moved
 - Only lines with source `site` are followed (E-mail Preferences, the confirmation link, checkout, the affiliate sign-up). An address staff corrected may have been a stranger's.
 
 ## Which address do later e-mails go to?
-- Bookings: `pg_email_move_bookings()` gives an account's coming bookings made with its old address the new one (E-mail Preferences). One made with another address, a past one and a guest's stay.
-- Campaigns not sent yet: `pg_email_move_waiting_mail()` moves the recipient row of a contact (Edit Contact, the Contacts list, the API's customers, E-mail Preferences and `pg_eap_confirm()`). Before, a commercial one was dropped silently and any other went to the old mailbox.
+- Bookings: `pg_email_move_bookings()` gives an account's coming bookings made with its old address the new one (E-mail Preferences, the affiliate sign-up, Edit User, the Users list, the `/users` API, a user's address changed in the Workspace). One made with another address, a past one and a guest's stay.
+- Campaigns not sent yet: `pg_email_move_waiting_mail()` moves the recipient row of a contact (Edit Contact, the Contacts list, the API's customers, the Workspace, the affiliate sign-up, E-mail Preferences and `pg_eap_confirm()`). Before, a commercial one was dropped silently and any other went to the old mailbox.
 - Subscriptions, membership warnings and back-in-stock notices read the account's or contact's address at the send.
 
 ## What read clean?
@@ -32,6 +33,8 @@ module: email_address_moved
 - An address changed on Edit User does not change the contact, nor the reverse: a question for the owner (`person-records-merge-proposal.md`).
 - Orders keep the billing e-mail they were placed with, so their later e-mails go there.
 - A satisfaction survey already queued goes to the address it was queued for.
-- Not on this module yet: checkout writing the billing e-mail to the contact (#18244), a Workspace change of a contact or user (#18245), the affiliate sign-up (#18278). MailChimp: an unsubscribe reaches the old address too, the member keeps it (`api/mailchimp-opt-out-moved-address.md`).
+- A new contact made in the Workspace does not keep the opt-out of its address yet.
+- Undo of a Workspace change gives the earlier address back, not an opt-in the new address had switched off.
+- Not on this module yet: checkout writing the billing e-mail to the contact (#18244). MailChimp: an unsubscribe reaches the old address too, the member keeps it (`api/mailchimp-opt-out-moved-address.md`).
 
 Related: docs/memory/core/reset-link-revoked-on-change.md, docs/memory/core/email-preferences-address-proof.md, docs/memory/core/person-records-merge-census-links.md

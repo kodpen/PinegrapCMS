@@ -45,6 +45,18 @@ function test_order_cancel_effects_bare_order_names_only_the_mail()
 	pg_assert_same('The customer gets an e-mail.', _order_cancel_effects_text($effects, 'mail'), 'the customer is mailed');
 }
 
+function test_order_cancel_effects_card_part_after_the_payment()
+{
+	$effects = pg_order_cancel_effects(array(
+		'payment' => array('action' => 'manual', 'remaining' => 4000, 'refunded' => 0),
+		'card_lines' => array(array('string' => 'gift'), array('string' => 'credit')),
+		'credit_offer' => 'EUR 89.50',
+		'gift_cards' => 1,
+	));
+	pg_assert_same(array('payment', 'card_part', 'card_part', 'credit_offer', 'mail', 'gift_cards'), _order_cancel_effects_keys($effects), 'what cards paid, then the offer');
+	pg_assert_same(array('EUR 89.50'), $effects[3]['text']['vars'], 'the offer names all that is owed');
+}
+
 function test_order_cancel_effects_every_line_in_the_cancel_order()
 {
 	$effects = pg_order_cancel_effects(array(

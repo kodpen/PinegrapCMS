@@ -68,7 +68,7 @@ define('PG_BASE_MOVE_SETTLE_SECONDS', 10);
  */
 function pg_base_move_parts()
 {
-    return array('balances', 'orders');
+    return array('balances', 'orders', 'erp');
 }
 
 /**
@@ -502,13 +502,15 @@ function pg_base_move_turn($text, array $parts, array $ops)
  * statement, and a row whose text carries the line's token is left alone.
  * Pure.
  *
- * @param array      $write  table, ids, was (column => value), set (column => value)
+ * @param array      $write  table, ids, was (column => value), set (column =>
+ *                           value), key (the key column, 'id' without it)
  * @param array|null $extra  column, token, text
  * @return array|null  array(sql, params); null for a name that is not one
  */
 function pg_base_move_write_query(array $write, $extra = null)
 {
-    $names = array_merge(array($write['table']), array_keys($write['set']), array_keys($write['was']), ($extra === null) ? array() : array($extra['column']));
+    $key = $write['key'] ?? 'id';
+    $names = array_merge(array($write['table'], $key), array_keys($write['set']), array_keys($write['was']), ($extra === null) ? array() : array($extra['column']));
 
     foreach ($names as $name) {
         if (preg_match('/^[a-z][a-z0-9_]*$/', (string) $name) !== 1) {
@@ -545,7 +547,7 @@ function pg_base_move_write_query(array $write, $extra = null)
     }
 
     return array("UPDATE `" . $write['table'] . "` SET " . implode(', ', $sets)
-        . " WHERE id IN (" . implode(', ', array_map('intval', $write['ids'])) . ") AND " . implode(' AND ', $where), $params);
+        . " WHERE " . $key . " IN (" . implode(', ', array_map('intval', $write['ids'])) . ") AND " . implode(' AND ', $where), $params);
 }
 
 /**
@@ -573,8 +575,10 @@ function pg_base_move_missed_query(array $write, $extra = null)
         $params[] = (string) $value;
     }
 
-    return array("SELECT id FROM `" . $write['table'] . "`
-        WHERE id IN (" . implode(', ', array_map('intval', $write['ids'])) . ") AND NOT (" . implode(' AND ', $same) . ")", $params);
+    $key = $write['key'] ?? 'id';
+
+    return array("SELECT " . $key . " FROM `" . $write['table'] . "`
+        WHERE " . $key . " IN (" . implode(', ', array_map('intval', $write['ids'])) . ") AND NOT (" . implode(' AND ', $same) . ")", $params);
 }
 
 /**

@@ -552,6 +552,50 @@ function pg_market_cart_price($base_minor, $product_id = 0)
 }
 
 /**
+ * The price a cart page prints for a line before its discount, in the
+ * cart's currency: the line's own price when no offer lowered it (a market
+ * price, an agreed one), else the product's price as the cart charges it.
+ * products.price itself is a base figure and must never stand beside a
+ * line of a market's cart. Pure.
+ *
+ * @param array|null       $state         pg_market_cart_state_for()
+ * @param int|float|string $product_minor products.price
+ * @param int|float|string $line_minor    order_items.price
+ * @param bool             $discounted    an offer lowered the line
+ * @param int|null         $fixed         the product's fixed price in the market
+ * @return int
+ */
+function pg_market_cart_line_list_for($state, $product_minor, $line_minor, $discounted, $fixed = null)
+{
+    if (!$discounted) {
+        return (int) round((float) $line_minor);
+    }
+
+    if (($state !== null) && ($fixed !== null)) {
+        return pg_round_to_step($fixed, pg_market_cart_step_for($state));
+    }
+
+    return pg_market_cart_price_for($state, (int) round((float) $product_minor));
+}
+
+/**
+ * pg_market_cart_line_list_for() for a line of the session's cart.
+ *
+ * @param int|float|string $product_minor
+ * @param int|string       $product_id
+ * @param int|float|string $line_minor
+ * @param bool             $discounted
+ * @return int
+ */
+function pg_market_cart_line_list($product_minor, $product_id, $line_minor, $discounted)
+{
+    $state = pg_market_cart();
+    $fixed = (($state === null) || !$discounted) ? null : pg_market_fixed_price($state['market_id'], $product_id);
+
+    return pg_market_cart_line_list_for($state, $product_minor, $line_minor, $discounted, $fixed);
+}
+
+/**
  * A base amount (offer, shipping, member price) in the session's cart
  * currency.
  *

@@ -538,6 +538,117 @@ function pg_base_move_order_cards_rate(array $order, $rate)
 }
 
 /**
+ * Whether what a card left unpaid of an order is only the rounding of the
+ * move: the order was priced in the old base (it carries that code at the
+ * move's own rate; a market's order priced since has its day's rate), the
+ * card's balance is one the move converted, the card cannot pay one more
+ * smallest unit of the order's currency, and the shortfall is not more than
+ * one smallest unit of the new base in the order's currency, rounded up.
+ * Such an order is paid; any other waits for its payment. Pure.
+ *
+ * @param int        $short  minor units of the order's currency
+ * @param array      $order  charged_currency, charged_rate
+ * @param array      $card   moved (it carries the move's mark; a Givex card
+ *                           never does), taken (base minor units it gave
+ *                           now), left (its balance after)
+ * @param array|null $move   pg_base_move_decode(), under way or through
+ * @return bool
+ */
+function pg_base_move_card_short_rounded($short, array $order, array $card, $move)
+{
+    if (!is_array($move) || ((int) $short <= 0) || empty($card['moved']) || (((int) $card['taken'] + (int) $card['left']) <= 0)) {
+        return false;
+    }
+
+    if ((pg_order_currency_code($order['charged_currency'] ?? '') !== $move['old'])
+        || (pg_store_currency_rate_storable($order['charged_rate'] ?? '') !== pg_store_currency_rate_storable($move['rate']))) {
+        return false;
+    }
+
+    if ((int) $card['left'] >= pg_currency_minor_step($move['old']) * (float) $move['rate']) {
+        return false;
+    }
+
+    // The margin of pg_order_card_to_base(): a whole quotient stays whole.
+    return (int) $short <= (int) ceil(pg_currency_minor_step($move['new']) / (float) $move['rate'] - 1e-6);
+}
+
+/**
+ * Settles an order whose cards fell short by the move's rounding alone
+ * (pg_base_move_card_short_rounded()): the card gives the rest it holds, less
+ * than one unit of the order's currency, its use is written as the amount
+ * asked of it, so the order's figures add up, and its notes say the
+ * difference and where it comes from.
+ *
+ * @param int    $order_id
+ * @param string $order_number
+ * @param int    $short  minor units of the order's currency
+ * @param array  $uses   the order's cards of this system in the order they
+ *                       were used: applied_id, card_id, taken, left, amount
+ *                       (minor units of the order's currency)
+ * @param int    $actor  the signed-in user (0 for a guest or a service)
+ * @return array|null  $uses with what the card gave now; null when the order
+ *                     waits for the rest
+ */
+function pg_base_move_card_short_settle($order_id, $order_number, $short, array $uses, $actor)
+{
+    $move = pg_base_move_decode((string) pg_base_move_read());
+
+    if (($move === null) || !pg_order_charged_ready()) {
+        return null;
+    }
+
+    $order = db_item("SELECT charged_currency, charged_rate FROM orders WHERE id = '" . (int) $order_id . "'");
+    $money = function ($minor, $code) {
+        return number_format($minor / 100, 2, '.', '') . ' ' . $code;
+    };
+
+    // The last card first: it is the one asked for the rest.
+    foreach (is_array($order) ? array_reverse($uses, true) : array() as $key => $use) {
+        $use['moved'] = ((int) db_value("SELECT INSTR(notes, '" . e(pg_base_move_balances_token($move)) . "') FROM gift_cards WHERE id = '" . (int) $use['card_id'] . "'") > 0);
+
+        if (!pg_base_move_card_short_rounded($short, $order, $use, $move)) {
+            continue;
+        }
+
+        $asked = (int) $use['amount'] + (int) $short;
+        $vars = array($order_number, $money($asked, $move['old']), $money((int) $use['amount'], $move['old']), $money((int) $short, $move['old']), $move['old'], $move['new']);
+        $line = ((int) $use['left'] > 0)
+            ? pg_log_lang(array(
+                'string' => 'Order {var:1}: {var:2} was asked of this card and its balance covered {var:3}. Its rest of {var:7} was taken too. The difference of {var:4} is the rounding of its conversion from {var:5} to {var:6}; the order counts as paid.',
+                'vars' => array_merge($vars, array($money((int) $use['left'], $move['new']))),
+            ))
+            : pg_log_lang(array(
+                'string' => 'Order {var:1}: {var:2} was asked of this card and its balance covered {var:3}. The difference of {var:4} is the rounding of its conversion from {var:5} to {var:6}; the order counts as paid.',
+                'vars' => $vars,
+            ));
+
+        // Only over the balance this order left: a card changed since is not
+        // emptied, and the order waits.
+        db_q("UPDATE gift_cards
+            SET balance = 0,
+                notes = CONCAT(notes, IF(notes = '', '', '\n'), ?),
+                last_modified_user_id = ?,
+                last_modified_timestamp = UNIX_TIMESTAMP()
+            WHERE (id = ?) AND (balance = ?)", array($line, (string) (int) $actor, (string) (int) $use['card_id'], (int) $use['left'])) or output_error('Query failed.');
+
+        if (mysqli_affected_rows(db::$con) !== 1) {
+            return null;
+        }
+
+        db_q("UPDATE applied_gift_cards SET amount = ?, new_balance = 0 WHERE id = ?", array((string) $asked, (string) (int) $use['applied_id'])) or output_error('Query failed.');
+
+        $uses[$key]['taken'] = (int) $use['taken'] + (int) $use['left'];
+        $uses[$key]['left'] = 0;
+        $uses[$key]['amount'] = $asked;
+
+        return $uses;
+    }
+
+    return null;
+}
+
+/**
  * A card a request just wrote, in the base the card is kept in: a request
  * that began before the change wrote an amount of the old one.
  *

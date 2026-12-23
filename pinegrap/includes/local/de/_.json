@@ -1191,7 +1191,6 @@
     "{var:1} contact(s) have been merged successfully.": "{var:1} Kontakt(e) wurden erfolgreich zusammengeführt.",
     "{var:1} contact(s) have placed orders but have no account. Open an account for each of them from their contact card?": "{var:1} Kontakt(e) haben Bestellungen aufgegeben, aber kein Konto. Für jeden von ihnen ein Konto aus seiner Kontaktkarte eröffnen?",
     "{var:1} contact(s) were deleted": "{var:1} Kontakt(e) wurden gelöscht",
-    "{var:1} contact(s) were merged successfully": "{var:1} Kontakt(e) wurden erfolgreich zusammengeführt",
     "{var:1} contact(s) were not deleted because a user account or an ERP account holds them: {var:2}.": "{var:1} Kontakt(e) wurden nicht gelöscht, weil ein Benutzerkonto oder ein ERP-Konto sie hält: {var:2}.",
     "{var:1} contact(s) were not taken out of their groups: a contact must stay in at least one of your contact groups.": "{var:1} Kontakt(e) wurden nicht aus ihren Gruppen genommen: Ein Kontakt muss in mindestens einer Ihrer Kontaktgruppen bleiben.",
     "{var:1} contact(s) were opted-in": "{var:1} Kontakt(e) wurden angemeldet",

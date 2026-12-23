@@ -788,7 +788,7 @@ function erp_expense_recurring_write($id, $date, $skipped = array())
     };
 
     if (!erp_tx_begin()) {
-        return $answer('failed', '', false, lang('Could not start a database transaction.'));
+        return $answer('failed', '', false, erp_tx_error());
     }
 
     $recurrence = db_item("SELECT * FROM erp_expense_recurrences

@@ -37,6 +37,15 @@ function base_move_in_flight_test_message(array $more = array())
 	return $more + array('success' => true, 'status' => 'paid', 'transaction_id' => 'pi_1', 'amount' => 10000, 'installments' => 0, 'raw' => array('currency' => 'USD'));
 }
 
+// The source of one function.
+function base_move_in_flight_test_body($file, $name)
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . $file);
+	$start = (int) strpos($source, "\nfunction " . $name . '(');
+
+	return substr($source, $start, (int) strpos($source, "\n}\n", $start) - $start);
+}
+
 // A request that began before the move writes the old currency and the rate of the move.
 function test_base_move_in_flight_request_before_the_move()
 {
@@ -152,4 +161,39 @@ function test_base_move_in_flight_callers()
 		pg_assert_same(false, strpos($source($file), 'base_move_in_flight'), $file);
 	}
 	pg_assert_contains('pg_local_order_complete(', $source('/includes/api/resources/orders_create.php'));
+}
+
+// The commission of an order a request of the old base completes is written in the new one.
+function test_base_move_in_flight_commission()
+{
+	$order = array('charged_currency' => 'USD', 'charged_rate' => '0.80000000');
+
+	pg_assert_same(500, pg_order_commission_base(500.0, $order, 'USD'), 'the base as the request read it');
+	pg_assert_same(400, pg_order_commission_base(500.0, $order, 'EUR'), 'the base the shop moved to');
+
+	$body = base_move_in_flight_test_body('/includes/fn/order_completion.php', 'pg_order_complete_commission');
+	pg_assert_contains("\$base = (\$old === null) ? null : \$old['new'];", $body);
+	pg_assert_same(2, substr_count($body, '$charged, $base);'), 'the commission and the recurring profile');
+}
+
+// A payment's answer brings its cards to the new base before it reads what the cart remembers of them.
+function test_base_move_in_flight_cards_converted_before_they_are_read()
+{
+	$body = base_move_in_flight_test_body('/includes/fn/order_completion.php', 'pg_order_complete_gift_cards');
+	$rate = strpos($body, 'pg_order_card_rate_for($order_id)');
+
+	pg_assert_true(($rate !== false) && ($rate < strpos($body, 'FROM applied_gift_cards')), 'the rate is asked first');
+	pg_assert_same(1, substr_count($body, 'pg_order_card_rate_for('), 'once');
+}
+
+// Renewals write a recurring commission's amount: only once the profiles are in the new base.
+function test_base_move_in_flight_renewals_wait_for_the_profiles()
+{
+	$job = (string) file_get_contents(PG_FUNCTIONS_DIR . '/recurring_payment_job.php');
+
+	pg_assert_same(1, preg_match("/if \\(pg_base_move_settle\\('recurring_commission_profiles'\\)\\) \\{\\s+pg_subscription_renewals_run\\(time\\(\\)\\);\\s+\\}/", $job));
+
+	$body = base_move_in_flight_test_body('/includes/fn/subscription_renewal.php', 'pg_subscription_renewal_commission_write');
+	$settled = strpos($body, "pg_base_move_settle('recurring_commission_profiles');");
+	pg_assert_true(($settled !== false) && ($settled < strpos($body, 'FROM recurring_commission_profiles')), 'a renewal the payment service confirms later');
 }

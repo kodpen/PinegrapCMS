@@ -1202,7 +1202,7 @@ function erp_import_run($plan, $mode, $user_id)
         $failed_message = '';
 
         if (!erp_tx_begin()) {
-            $failed_message = lang('Could not start a database transaction.');
+            $failed_message = erp_tx_error();
         }
 
         if ($failed_message === '') {
