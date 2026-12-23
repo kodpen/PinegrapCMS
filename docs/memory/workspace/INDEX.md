@@ -532,6 +532,7 @@
 - note-media-missing.md: A note picture whose file does not load becomes a "This file is not available." card, drawn in the browser on the error event; Edit the picture hidden, text unchanged
 - note-media.md: A note line linking only to a file of this site is drawn as the file in the read view (ws_render_body, note_media.php) and as a media card in the writing box (workspace_editor.js)
 - note-share-refused.md: Sharing a locked note on My Notes: the share rows shut with the reason, a refusal told in the open share window (ask() with run), a locked note put into a shared group
+- note-version-put-back.md: When a Workspace note's state is kept as a version, and what putting an older version back does: the replaced text kept, the title with it, the source version held at the limit of 30, Keep mine
 - note-word-file-hunt.md: The bug hunt of a note written as a Word file (note_docx.php, its download and a channel's Send as Word): what was fixed, what read clean, what was left
 - notes-census-hunt.md: Bug hunt of My Notes and of the personal plans the calendar census shaped (2026-12-17): a racing note save, Close during a save, own plans lost to a row cap; what read clean
 - notes-import-hunt.md: The bug hunt of the notes import (zip, Evernote, Keep, web page, Notion, OneNote), 2026-11-29, PR #12495: three faults fixed (tags made by a file, OneNote page size, YAML escapes); what read clean

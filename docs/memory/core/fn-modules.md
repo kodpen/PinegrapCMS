@@ -630,7 +630,7 @@ description: Generated from the module field of the memory files: each includes/
 - `shipping_methods`: [[api-store-shipping-method-writes]], [[measure-units-shipping-tests-hunt]], [[shipping-method-label-link]]
 - `shop_switch`: [[shop-off-campaign-profile-import]], [[shop-off-classic-pages]], [[shop-off-event-short-link-window]], [[shop-off-form-choices]], [[shop-off-order-form-feed]]
 - `short_link_list_edit`: [[list-table-quick-edit-short-links]], [[short-link-quick-edit-hunt]]
-- `short_link_redirects`: [[helper-fixes-2026-11]], [[short-link-binned-destination]], [[short-link-csv-hunt]], [[short-link-csv-mode-expiry]], [[short-link-gone-destination]], [[short-link-once-timed-hunt]]
+- `short_link_redirects`: [[helper-fixes-2026-11]], [[language-old-addresses]], [[short-link-binned-destination]], [[short-link-csv-hunt]], [[short-link-csv-mode-expiry]], [[short-link-gone-destination]], [[short-link-once-timed-hunt]]
 - `signature`: [[form-upload-folder-fallback]], [[signature-field-delete-lock]], [[signature-record-outside-text]], [[signature-typed-name]]
 - `signin`: [[account-email-proven]], [[account-email-proven-reset-link]], [[affiliate-provider-text-lengths]], [[membership-entrance-hunt]], [[memberships-hunt]], [[social-sign-in-hunt]]
 - `site_address_move`: [[site-moved-address-hunt]]
