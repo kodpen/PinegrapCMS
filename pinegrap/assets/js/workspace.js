@@ -34898,8 +34898,8 @@
                                 eventForm(null, { people: [row.person.id], start: day.date }, load);
                             } },
                             { icon: 'bi-airplane', label: t('mark_leave_day'), action: function () {
-                                api('ws_event_save', { kind: 'leave', scope: 'people', people: [row.person.id], start: day.date, end: day.date, all_day: 1 }).then(function () {
-                                    toast(t('plan_saved'), 'success');
+                                api('ws_event_save', { kind: 'leave', scope: 'people', people: [row.person.id], start: day.date, end: day.date, all_day: 1 }).then(function (answer) {
+                                    planItemSaved(answer);
                                     load();
                                 }).catch(fail);
                             } },
@@ -35623,8 +35623,8 @@
                 { icon: 'bi-check2-square', label: t('new_task_here'), action: function () { taskDrawer.open(0, { due_date: day.date, assignees: forWhom() }, load); } },
                 { icon: 'bi-calendar-plus', label: t('add_plan_item'), action: function () { eventForm(null, { start: day.date, people: forWhom() }, load); } },
                 { icon: 'bi-airplane', label: t('mark_leave_day'), action: function () {
-                    api('ws_event_save', { kind: 'leave', scope: 'people', people: forWhom(), start: day.date, end: day.date, all_day: 1 }).then(function () {
-                        toast(t('plan_saved'), 'success');
+                    api('ws_event_save', { kind: 'leave', scope: 'people', people: forWhom(), start: day.date, end: day.date, all_day: 1 }).then(function (answer) {
+                        planItemSaved(answer);
                         load();
                     }).catch(fail);
                 } },
@@ -35975,6 +35975,20 @@
         }
     }
 
+    // The notice after a plan item is saved. A leave or a holiday over
+    // bookings already made says so, with the way to them; the server sends
+    // that only to somebody who may see them (leave_bookings.php). It stays
+    // longer than a plain notice, as nothing else says it.
+    function planItemSaved(answer) {
+        var bookings = answer && answer.bookings;
+
+        if (bookings) {
+            toast(bookings.text, 'warning', { href: bookings.url, label: bookings.label, delay: 20000 });
+        } else {
+            toast(t('plan_saved'), 'success');
+        }
+    }
+
     // The plan item form: a meeting, a visit, leave, a holiday. Built from
     // the drawer form parts in look A, in the order and words of My
     // calendar's "New plan": Kind, Title, the days, All day, the hours, Who,
@@ -36229,10 +36243,10 @@
                     note: note.value,
                     meeting_url: meeting ? meeting.value.trim() : undefined,
                     contact_id: (customer && customer.changed) ? customer.id : undefined
-                }).then(function () {
+                }).then(function (answer) {
                     save.disabled = false;
                     hideOffcanvas(node);
-                    toast(t('plan_saved'), 'success');
+                    planItemSaved(answer);
 
                     if (onDone) {
                         onDone();
