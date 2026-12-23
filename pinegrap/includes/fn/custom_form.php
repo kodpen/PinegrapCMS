@@ -6708,8 +6708,27 @@ function pg_cf_retry_noted($protected, $has_errors, $issued)
 }
 
 /**
- * The hidden field every form posting to custom_form.php carries. Empty on a
- * site without an encryption key.
+ * The hidden key of one drawing of a site form, by which the same form sent
+ * again is known (includes/fn/form_sent_once.php). Back loads the page anew,
+ * as it is never stored, and the browser fills the answers in again: the
+ * history entry keeps the drawing's key and the script puts it back. A page
+ * may hold several forms, so each has its own place in the entry. A reload
+ * and a form opened anew keep the new key.
+ *
+ * @return string
+ */
+function pg_cf_drawing_field()
+{
+    return '<input type="hidden" name="pg_form_drawing" value="' . bin2hex(random_bytes(16)) . '">'
+        . '<script>(function(f){try{var i=document.getElementsByName("pg_form_drawing").length,s=history.state||{},d=Object.assign({},s.pgFormDrawing),n=performance.getEntriesByType("navigation")[0];'
+        . 'if(d[i]&&n&&n.type==="back_forward"){f.value=d[i];}'
+        . 'else{d[i]=f.value;history.replaceState(Object.assign({},s,{pgFormDrawing:d}),"");}}catch(e){}})(document.currentScript.previousElementSibling);</script>';
+}
+
+/**
+ * The hidden fields every form posting to custom_form.php carries: when it
+ * was drawn (left out on a site without an encryption key) and the drawing's
+ * key.
  *
  * @return string
  */
@@ -6724,11 +6743,8 @@ function pg_cf_issued_field()
 
     $token = pg_cf_issued_token(pg_cf_issued_time(time(), $retry_at), pg_cf_issued_key());
 
-    if ($token === '') {
-        return '';
-    }
-
-    return '<input type="hidden" name="pg_form_issued" value="' . h($token) . '">';
+    return (($token === '') ? '' : '<input type="hidden" name="pg_form_issued" value="' . h($token) . '">')
+        . pg_cf_drawing_field();
 }
 
 /**

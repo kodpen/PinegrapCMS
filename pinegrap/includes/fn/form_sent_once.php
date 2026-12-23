@@ -28,11 +28,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('PG_FORM_SENT_ONCE_KEPT', 20);
 
 /**
- * One value for a drawing of a form (page_id and pg_form_issued, see
- * pg_cf_issued_field()) and the answers posted with it: a digest, so the
- * session holds no answer. The form token and the CAPTCHA's fields are no
- * answers. '' when the post names no drawing, as on a site without an
- * encryption key.
+ * One value for a drawing of a form (page_id and pg_form_drawing, see
+ * pg_cf_drawing_field()) and the answers posted with it: a digest, so the
+ * session holds no answer. What a page loaded again on Back draws anew (the
+ * form token, the drawn time, the CAPTCHA's fields) is no answer. '' when the
+ * post names no drawing.
  *
  * @param array $post  $_POST as it arrived
  * @param array $files $_FILES as it arrived
@@ -40,13 +40,14 @@ define('PG_FORM_SENT_ONCE_KEPT', 20);
  */
 function pg_form_sent_once_key($post, $files)
 {
-    $issued = $post['pg_form_issued'] ?? '';
+    $drawing = $post['pg_form_drawing'] ?? '';
 
-    if (!is_string($issued) || !preg_match('/^\d{1,12}\.[0-9a-f]{32}\z/', $issued)) {
+    if (!is_string($drawing) || !preg_match('/^[0-9a-f]{32}\z/', $drawing)) {
         return '';
     }
 
-    unset($post['token'], $post['captcha_submitted_answer'], $post['captcha_validation'],
+    unset($post['token'], $post['pg_form_issued'],
+        $post['captcha_submitted_answer'], $post['captcha_validation'], $post['captcha_correct_answer'],
         $post['cf-turnstile-response'], $post['h-captcha-response'], $post['g-recaptcha-response']);
     ksort($post);
 

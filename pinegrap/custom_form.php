@@ -280,7 +280,7 @@ while ($row = mysqli_fetch_assoc($result)) {
 // The hidden fields the form carries, the CAPTCHA answer, and every field but a
 // check box group or a multi-select post a single value. The CAPTCHA honeypot
 // (body) is left out: anything in it, an array too, marks the submitter a bot.
-$single_value_fields = array('folder_id', 'send_to', 'add_watcher', 'add_watcher_page_id', 'captcha_submitted_answer', 'captcha_validation', 'pg_form_issued');
+$single_value_fields = array('folder_id', 'send_to', 'add_watcher', 'add_watcher_page_id', 'captcha_submitted_answer', 'captcha_validation', 'pg_form_issued', 'pg_form_drawing');
 
 foreach ($fields as $field) {
     // A file control sends one file. One sent as name[] arrives with every key an

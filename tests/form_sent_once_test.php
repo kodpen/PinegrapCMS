@@ -22,12 +22,12 @@ if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/form_sent_once.php')) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_sent_once.php');
 }
 
-// A posted form, drawn at $time.
-function _test_form_sent_post($answers = array(), $time = 1764400000)
+// A posted form of the given drawing.
+function _test_form_sent_post($answers = array(), $drawing = 1)
 {
 	return $answers + array(
 		'page_id' => '472', 'send_to' => '/mailing-list', 'token' => 'aa', '12' => 'Ada', '13' => array('a', 'b'),
-		'pg_form_issued' => $time . '.' . str_repeat('ab', 16));
+		'pg_form_issued' => '1764400000.' . str_repeat('ab', 16), 'pg_form_drawing' => str_pad(dechex($drawing), 32, 'a', STR_PAD_LEFT));
 }
 
 function _test_form_sent_file($path, $name = 'cv.pdf')
@@ -42,9 +42,10 @@ function test_form_sent_once_the_same_drawing_and_answers_are_found()
 
 	pg_assert_same('/thanks?r=ABC', pg_form_sent_once_find($kept, pg_form_sent_once_key($post, array()))['url'] ?? null, 'sent again as it was');
 
-	$again = array('token' => 'bb', 'captcha_validation' => 'k2', 'captcha_submitted_answer' => '7',
+	$again = array('token' => 'bb', 'pg_form_issued' => '1764400050.' . str_repeat('cd', 16),
+		'captcha_validation' => 'k2', 'captcha_submitted_answer' => '7', 'captcha_correct_answer' => '3',
 		'cf-turnstile-response' => 't', 'h-captcha-response' => 'h') + $post;
-	pg_assert_same('/thanks?r=ABC', pg_form_sent_once_find($kept, pg_form_sent_once_key($again, array()))['url'] ?? null, 'a new form token and CAPTCHA answer are no answers of the form');
+	pg_assert_same('/thanks?r=ABC', pg_form_sent_once_find($kept, pg_form_sent_once_key($again, array()))['url'] ?? null, 'what the page loaded again on Back draws anew is no answer');
 	pg_assert_same('/thanks?r=ABC', pg_form_sent_once_find($kept, pg_form_sent_once_key(array_reverse($post, true), array()))['url'] ?? null, 'the order of the fields does not count');
 }
 
@@ -58,16 +59,16 @@ function test_form_sent_once_changed_answers_and_a_new_drawing_are_new()
 
 	pg_assert_same(null, $find(array('12' => 'Grace') + $post), 'another answer');
 	pg_assert_same(null, $find(array('13' => array('a')) + $post), 'one choice less');
-	pg_assert_same(null, $find(_test_form_sent_post(array(), 1764400050)), 'the form opened anew, same answers');
-	pg_assert_same(null, $find(array('page_id' => '473') + $post), 'another form drawn in the same second');
+	pg_assert_same(null, $find(_test_form_sent_post(array(), 2)), 'the form opened anew, same answers');
+	pg_assert_same(null, $find(array('page_id' => '473') + $post), 'another form');
 	pg_assert_same(null, $find(array('save_button' => 'Save') + $post), 'saved for later is not submitted');
 	pg_assert_same(null, pg_form_sent_once_find(null, pg_form_sent_once_key($post, array())), 'a visitor who sent nothing: the same drawing from the page cache');
 }
 
-function test_form_sent_once_needs_a_drawn_time()
+function test_form_sent_once_needs_a_drawing()
 {
-	foreach (array('', 'x', array('1764400000.' . str_repeat('ab', 16)), '1764400000', "1764400000." . str_repeat('ab', 16) . "\n") as $issued) {
-		$post = array('pg_form_issued' => $issued) + _test_form_sent_post();
+	foreach (array('', 'x', array(str_repeat('ab', 16)), str_repeat('AB', 16), str_repeat('ab', 16) . "\n") as $drawing) {
+		$post = array('pg_form_drawing' => $drawing) + _test_form_sent_post();
 		pg_assert_same('', pg_form_sent_once_key($post, array()), 'no drawing is named');
 	}
 
@@ -101,16 +102,26 @@ function test_form_sent_once_an_attached_file_is_an_answer()
 function test_form_sent_once_keeps_a_bounded_list_of_fingerprints()
 {
 	$kept = array();
-	$first = pg_form_sent_once_key(_test_form_sent_post(array(), 1764400000), array());
+	$first = pg_form_sent_once_key(_test_form_sent_post(array(), 0), array());
 
 	for ($i = 0; $i < PG_FORM_SENT_ONCE_KEPT + 5; $i++) {
-		$kept = pg_form_sent_once_keep($kept, pg_form_sent_once_key(_test_form_sent_post(array(), 1764400000 + $i), array()), '/x');
+		$kept = pg_form_sent_once_keep($kept, pg_form_sent_once_key(_test_form_sent_post(array(), $i), array()), '/x');
 	}
 
 	pg_assert_same(PG_FORM_SENT_ONCE_KEPT, count($kept));
 	pg_assert_same(null, pg_form_sent_once_find($kept, $first), 'the oldest is gone');
 	pg_assert_true(strpos(serialize($kept), 'Ada') === false, 'the answers are not kept');
 	pg_assert_true(preg_match('/^[0-9a-f]{64}\z/', (string) key($kept)) === 1, 'a digest is');
+}
+
+function test_form_sent_once_every_drawing_has_its_own_key()
+{
+	$first = pg_cf_issued_field();
+
+	pg_assert_same(1, preg_match('/<input type="hidden" name="pg_form_drawing" value="([0-9a-f]{32})"><script>/', $first, $one));
+	pg_assert_same(1, preg_match('/name="pg_form_drawing" value="([0-9a-f]{32})"/', pg_cf_issued_field(), $two));
+	pg_assert_true($one[1] !== $two[1], 'two forms drawn in the same second');
+	pg_assert_contains('back_forward', $first, 'Back puts the first key back');
 }
 
 function test_form_sent_once_notice_place()
