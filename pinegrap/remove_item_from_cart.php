@@ -95,28 +95,24 @@ if (mysqli_num_rows($result) == 0) {
     // if user removed item from a shipping method screen, check to see if there is another recipient to send user to
     if (($_GET['screen'] ?? '') == 'shipping_method') {
         // check to see if there is another recipient in this order that the user needs to fill out information for
-        $query = "SELECT id FROM ship_tos WHERE (order_id = ?) AND (complete = 0) AND (id > ?)";
-        $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $ship_to_id)) or output_error(lang('Query failed.'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_next_recipient.php');
+        $next_ship_to_id = pg_checkout_next_recipient($_SESSION['ecommerce']['order_id'] ?? 0, $ship_to_id);
 
         // if there is another recipient, send user to shipping address & arrival screen for that recipient
-        if (mysqli_num_rows($result) > 0) {
-            // get next recipient ship to id
-            $row = mysqli_fetch_assoc($result);
-            $next_ship_to_id = $row['id'];
-
+        if ($next_ship_to_id > 0) {
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . get_page_name($_SESSION['ecommerce']['shipping_address_and_arrival_page_id']) . '?ship_to_id=' . $next_ship_to_id);
             exit();
         // else there is not another recipient, so find out where we should send the user
         } else {
             // if user came from an express order page, then forward user to express order page
-            if ($_SESSION['ecommerce']['express_order_page_id']) {
+            if (!empty($_SESSION['ecommerce']['express_order_page_id'])) {
                 header('Location: ' . URL_SCHEME . HOSTNAME . PATH . get_page_name($_SESSION['ecommerce']['express_order_page_id']));
                 exit();
                 
             // else user did not come from an express order page, so figure out where user should be forwarded
             } else {
-                // check to see if there is at least one item in cart
-                $query = "SELECT id FROM order_items WHERE order_id = ?";
+                // check to see if there is at least one item in cart (a line saved for later is not)
+                $query = "SELECT id FROM order_items WHERE order_id = ?" . pg_order_item_active_sql();
                 $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
                 
                 // if there is at least one item in the cart

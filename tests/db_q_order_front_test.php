@@ -135,7 +135,7 @@ function db_q_order_front_test_files()
 		'get_shipping_address_and_arrival.php' => 5,
 		'order_history_reorder.php' => 4,
 		'order_history_retrieve_order.php' => 6,
-		'remove_item_from_cart.php' => 9,
+		'remove_item_from_cart.php' => 8,
 	);
 }
 
