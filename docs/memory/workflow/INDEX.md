@@ -301,6 +301,8 @@
 - decisions-made-product-295.md: Decisions made, product part 295 (2026-12-23, architect): a filter's viewer value, an erased person's shared address, the import's date order line, a new site's date order
 - decisions-made-product-296.md: Decisions made, product part 296 (2026-12-23, architect): a return on an unpaid order, points after Undo of a cancel, a credit refund on the ERP account, whom a preferences link opens for
 - decisions-made-product-297.md: Decisions made, product part 297 (2026-12-23, architect): a gone owner's flow, a product copy's barcode, the checkout's Orders group, a restarted membership's group, a member row's end date
+- decisions-made-product-298.md: Decisions made, product part 298 (2026-12-23, architect): a recurring payment's end closes the membership; a base currency move's market rate, order preview and card rounding
+- decisions-made-product-299.md: Decisions made, product part 299 (2026-12-23, architect): the Price step setting, a photo's location, the timeline's Delivered step, a language's old addresses, a link's contact, an unshippable line
 - decisions-made-product-3.md: Decisions list, product part 3 (2026-10-29 on): SVG and ZPL labels, the first international label driver, get_catalog.php's dead top-item block, the PHP 5 remnants, converted common regions' rows
 - decisions-made-product-30.md: Decisions list, product part 30 (2026-11-05 on): a loop in one flow (Read a row, Repeat N times, date words in a value box); the image editor's eraser on shapes and touch corners
 - decisions-made-product-31.md: Decisions list, product part 31 (2026-11-05 evening on): the image editor's move recorded by dragging, sound in an animation's video, the hole a cut leaves
