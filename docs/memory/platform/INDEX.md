@@ -92,6 +92,7 @@
 - conversation-sums-hunt.md: Bug hunt of the sums worked out over a conversation (includes/workspace/calc.php, 2026-12-08, PR #14285): four faults fixed, what read clean, what was left
 - cookie-consent-catalogue.md: Which cookies the cookie notice lists (pg_consent_catalogue()), the conditional rows, and what a new cookie needs
 - cookie-consent-hunt.md: Cookie consent bug hunts (#15061, 2026-12-17): close label, card height on phones, right-to-left pages, held modules, encoded pop-up cookies; what read clean
+- cookie-consent-marked-players.md: A video player (iframe) the site marks data-pg-consent waits for the cookie notice: how it is held, listed and started, what stands in its place, what is not held
 - cookie-consent-new-cookies.md: Adding a front-end cookie or third-party tag under the cookie notice: necessary or not, pg_consent_setcookie() plus a session copy, pg_consent_catalogue(), revoke names, pg_consent_hold_scripts(). [decision: decisions-made-product-194.md]
 - cookie-consent-new-question.md: A page that asks about a category the visitor has not answered yet: allowed scripts start while it waits, closing refuses only the new category (PR #11461)
 - cookie-consent-notice.md: Cookie notice: Settings, Reject all and Accept all drawn alike, nothing pre-ticked; Consent Mode v2 default at the top of <head>, update before held scripts start; focus [decision: decisions-made-product-194.md, decisions-made-product-87.md, decisions-made-product.md]
@@ -210,6 +211,7 @@
 - image-server-draw-font-fetch.md: The server fetches the font file of a canvas's words itself before it draws (the five-minute job, an agent's save): which faces, from where, how long, after a failure
 - image-server-draw-frames.md: An animation's frames painted by the server (image_draw.php, #14711): scenes planned, a tile per layer moved as paintMoving() moves it, transitions, limits
 - image-server-draw.md: The server draws a Artifact Canvas document itself (Canvas Drawing on System Status): what it draws through Imagick, what it leaves to browsers, the probe, the guards and limits, no shell
+- image-server-pair-kerning.md: The server reads a font's pair kerning (GPOS pairs, else the kern table) for a canvas's words: what is read, which letter moves, the measured fit, a broken font file
 - image-settings-and-product-upload.md: Image config keys and defaults, product upload pipeline (image_profile=product), files.image_width/height cache rule, optimizable-percent badge cost. [decision: decisions-made-files.md, decisions-made-workspace-6.md]
 - image-upload-cap.md: Upload size cap (config.image_upload_max_dimension, 11.0.142, #4700): library uploads above N px shrunk in their own format; 0 off, 2560 on a new site; the doors
 - image-vary-check-hunt.md: Bug hunt of the WebP-through-a-CDN self-test (2026-12-06): the private address on a confirmed site, Age 0 as a hit, the Check through Cloudflare message; what read clean, what was left
