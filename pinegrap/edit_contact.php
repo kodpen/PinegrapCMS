@@ -246,7 +246,7 @@ if (!$_POST) {
                                             <label for="email_address" class="form-label pg-field-label">' . lang('Email') . '</label>
                                             <span class="pg-input">
                                                 <input value="' . $email_address . '" type="text" name="email_address" id="email_address" autocomplete="off" maxlength="100" inputmode="email" data-inputmask-alias="email" />
-                                                <a class="pg-icon-button pg-icon-button-sm" href="mailto:' . $email_address . '" aria-label="' . h(lang('Send Email')) . '"><span class="bi bi-envelope" aria-hidden="true"></span></a>
+                                                ' . (($email_address !== '') ? '<a class="pg-icon-button pg-icon-button-sm" href="mailto:' . $email_address . '" aria-label="' . h(lang('Send Email')) . '"><span class="bi bi-envelope" aria-hidden="true"></span></a>' : '') . '
                                             </span>
                                         </div>
                                         <div class="col-12 my-3">
