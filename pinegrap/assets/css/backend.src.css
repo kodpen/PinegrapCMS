@@ -46173,14 +46173,30 @@ textarea.pg-campaign-text {
     font-size: var(--pg-text-meta);
     color: var(--pg-fg-3);
   }
+  /* The box whose calendar is open takes the row: half of it cut the
+     month's last day and the arrow to the next month. */
+  .pg-embedded-table.pg-booking-hours > tbody > tr > td:has(> .pg-date-inline:not([hidden])) {
+    grid-column: 1 / -1;
+  }
 }
 
 /* From 576 px the tables keep their columns inside the drawer: in an
    automatic layout each time and date box asks for its natural width, and
-   the table grew past the drawer and scrolled sideways. */
+   the table grew past the drawer and scrolled sideways. An open calendar is
+   wider than its column: the row's boxes stand at its top and the month
+   runs over the empty part of the next columns. */
 @media (min-width: 576px) {
   .pg-embedded-table.pg-booking-hours {
     table-layout: fixed;
+  }
+  .pg-embedded-table.pg-booking-hours > tbody > tr > td {
+    vertical-align: top;
+  }
+  .pg-embedded-table.pg-booking-hours > tbody > tr > td > .pg-date-inline {
+    position: relative;
+    z-index: 1;
+    width: max-content;
+    max-width: none;
   }
 }
 
