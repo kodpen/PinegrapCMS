@@ -89,3 +89,27 @@ function test_help_centre_grows_name_kept_as_a_record_leaves()
 	$list = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
 	pg_assert_contains('pg_record_old_address_taken_off(', $list, 'the list keeps it for a form that is no collection');
 }
+
+// The hourly index run reads an article changed since its row also when the
+// row stands at its address name, and moves the row of a renamed one.
+function test_help_centre_grows_delta_reads_named_records()
+{
+	$rows = array('iade' => 100, 'kargo' => 100, 'eski' => 100, 'alinan' => 100, '2024' => 100);
+	$live = array(
+		array('reference_code' => 'A', 'address_name' => 'iade', 'last_modified_timestamp' => '150'),
+		array('reference_code' => 'B', 'address_name' => 'kargo', 'last_modified_timestamp' => '90'),
+		array('reference_code' => 'C', 'address_name' => 'alinan', 'last_modified_timestamp' => '90'),
+		array('reference_code' => 'E', 'address_name' => '2024', 'last_modified_timestamp' => '101'),
+	);
+	$old = array(
+		array('old_name' => 'eski', 'reference_code' => 'D', 'address_name' => 'yeni'),
+		array('old_name' => 'eski', 'reference_code' => 'B', 'address_name' => 'kargo'),
+		array('old_name' => 'alinan', 'reference_code' => 'D', 'address_name' => 'yeni'),
+	);
+	$found = pg_search_index_delta_named($rows, $live, $old);
+	pg_assert_same(array('A' => true, 'E' => true, 'D' => true), $found['records'], 'changed after its row, or renamed');
+	pg_assert_same(array('eski' => array('reference_code' => 'D', 'address_name' => 'yeni')), $found['moved'], 'the newest holder of the name; a name in use again is not moved');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/site_search.php');
+	pg_assert_contains('pg_search_index_delta_records($record_rows, $forms) + pg_search_index_delta_named_targets()', $source, 'the hourly run asks for them');
+}
