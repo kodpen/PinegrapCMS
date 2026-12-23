@@ -9285,11 +9285,11 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // Unicode glyph by the time it hits h(). ENT_QUOTES | ENT_HTML5 covers
     // numeric (&#8378;), hex (&#x20BA;), and named (&#nbsp;) entities.
     $currency_symbol = html_entity_decode((string)$currency_symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-    // An order kept in another currency than the base prints in it, as
-    // charged (pg_order_money()); any other in the visitor's currency.
-    $order_charged = array('charged_currency' => pg_order_charged_ready()
-        ? (string)db_value("SELECT charged_currency FROM orders WHERE id = '$oid_esc' LIMIT 1") : '');
-    $order_own_currency = (pg_order_display_for($order_charged, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', array()) !== null);
+    // An order kept in another currency than the base, a market's order, and
+    // any order a visitor in a market reads print as charged
+    // (pg_order_money()); any other in the visitor's currency.
+    $order_charged = pg_order_kept_in($order['id']);
+    $order_own_currency = pg_order_prints_as_kept($order_charged, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', pg_market_pricing());
     $fmt_money = function ($cents) use ($currency_symbol, $order_charged, $order_own_currency) {
         if ($order_own_currency) {
             return pg_order_money($order_charged, (int)$cents);
