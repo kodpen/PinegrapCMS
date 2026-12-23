@@ -16,6 +16,7 @@
     "WARNING: Selected {var:1} will be permanently deleted.": "UYARI: Seçili {var:1} kalıcı olarak silinecek.",
     "WARNING: Selected {var:1}{var:2} will be permanently deleted.": "UYARI: Seçilen {var:1}{var:2} kalıcı olarak silinecektir.",
     "WARNING: The changes you make will be applied permanently.": "UYARI: Yaptığınız değişiklikler kalıcı olarak uygulanacaktır.",
+    "WARNING: The options you removed are on {var:1} product(s). They lose the option but stay on sale, and can no longer be chosen on the page of their variant set. Turn off the ones you no longer sell.": "UYARI: Kaldırdığınız seçenekler {var:1} üründe var. Bu ürünler seçeneği kaybeder ama satışta kalır ve varyant setinin sayfasında artık seçilemez. Artık satmadıklarınızı kapatın.",
     "WARNING: The selected duplicate {var:1} will be merged together.": "UYARI: Seçilen kopya {var:1} birleştirilecek.",
     "WARNING: The selected duplicate {var}(s) will be merged together.": "UYARI: Seçilen yinelenen {var} kayıtları birleştirilecek.",
     "WARNING: The selected field(s) will be permanently deleted.": "UYARI: Seçili alan(lar) kalıcı olarak silinecek.",

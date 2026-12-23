@@ -247,9 +247,11 @@ function pg_product_attribute_form_label_keys($label)
  *
  * @param liveform $liveform
  * @param array|null $usage  list of (products, product groups) on edit, null on create
+ * @param array $option_products  option id => products that have it, for the
+ *                                question Save asks when such an option was removed
  * @return string
  */
-function pg_product_attribute_form_cards($liveform, $usage = null)
+function pg_product_attribute_form_cards($liveform, $usage = null, $option_products = array())
 {
     $output_options = pg_product_attribute_form_output_options($liveform->get_field_value('options'));
     $option_count = count(pg_product_attribute_form_clean_options(json_decode((string) $liveform->get_field_value('options'), true)));
@@ -315,12 +317,14 @@ function pg_product_attribute_form_cards($liveform, $usage = null)
                                     <script>
                                         init_product_attribute_options({
                                             options: ' . $output_options . ',
+                                            products: ' . json_encode((object) $option_products) . ',
                                             labels:{
                                                 "\'No Thanks\' Option":"' . lang('\'No Thanks\' Option') . '",
                                                 "Option":"' . lang('Option') . '",
                                                 "Move Up":"' . lang('Move Up') . '",
                                                 "Move Down":"' . lang('Move Down') . '",
-                                                "Remove":"' . lang('Remove') . '"
+                                                "Remove":"' . lang('Remove') . '",
+                                                "Removed": ' . json_encode(lang(array('string' => 'WARNING: The options you removed are on {var:1} product(s). They lose the option but stay on sale, and can no longer be chosen on the page of their variant set. Turn off the ones you no longer sell.', 'vars' => array('{count}'))), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) . '
                                             }
                                         });
                                     </script>
@@ -427,6 +431,24 @@ function pg_product_attribute_form_check($liveform, $id)
     }
 
     return $options;
+}
+
+/**
+ * How many products have each option of an attribute, options nobody has left
+ * out: removing one takes it off them.
+ *
+ * @param int $attribute_id
+ * @return array option id => products
+ */
+function pg_product_attribute_form_option_products($attribute_id)
+{
+    $products = array();
+
+    foreach (db_items("SELECT option_id, COUNT(DISTINCT product_id) AS products FROM products_attributes_xref WHERE attribute_id = '" . (int) $attribute_id . "' GROUP BY option_id") as $row) {
+        $products[(int) $row['option_id']] = (int) $row['products'];
+    }
+
+    return $products;
 }
 
 /**
