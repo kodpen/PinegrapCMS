@@ -8,7 +8,7 @@ description: The assistant plans for people, a department or the whole company, 
 - A create that names nobody is for the person who applies it. An update keeps what it does not name; an empty `meeting_url` or a `contact_id` of 0 takes the call or the customer away.
 
 ## Who may plan for whom?
-- `ws_event_save_check()` alone decides, for the screen, the route and the assistant, and its words are the refusal: the company by whoever manages the Workspace settings, a department by its lead, people outside the led departments by nobody else, a customer only by who may open the contact.
+- `ws_event_save_check()` alone decides, for the screen, the route and the assistant, and its words are the refusal: the company by whoever manages the Workspace settings, a department by its lead, other people by whoever may assign work to them (`ws_can_assign_to()`: the lead of their department, or the right to assign to anyone), a customer only by who may open the contact.
 
 ## When does an item without an end end?
 - An hour after its start, in `ws_event_save_check()`: 15:00 ends 16:00, 23:30 ends 00:30 the next day. With a later end day named, it ends on that day at the hour after the start's.
