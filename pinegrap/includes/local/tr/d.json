@@ -618,6 +618,7 @@
     "Deleted": "Silindi",
     "Deleted Data table rows a flow had added for the submissions": "Gönderimler için bir akışın eklediği, silinmiş Veri tablosu satırları",
     "Deleted Data table rows naming the person": "Kişiyi anan silinmiş Veri tablosu satırları",
+    "Deleted after it was counted: applying leaves it out.": "Sayıldıktan sonra silindi: sayım uygulanırken dışarıda bırakılır.",
     "Deleted barcode #{var:1} for product #{var:2}.": "Ürün #{var:2} için #{var:1} numaralı barkod silindi.",
     "Deleted barcode {var:1} from product {var:2}.": "{var:2} ürününden {var:1} barkodu silindi.",
     "Deleted by {var:1}, {var:2}": "{var:1} sildi, {var:2}",

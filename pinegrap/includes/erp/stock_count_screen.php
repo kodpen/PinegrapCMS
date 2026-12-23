@@ -150,3 +150,46 @@ function erp_stock_count_screen_save($count_id, $values, $shown)
         'vars' => implode(', ', $lines),
     )));
 }
+
+/**
+ * A count's lines whose product has been deleted since: erp_stock_count_items()
+ * reads the product with each line, so these are not among them.
+ *
+ * @param int $count_id
+ * @return array  erp_stock_count_items rows
+ */
+function erp_stock_count_gone_items($count_id)
+{
+    return (array) db_items("SELECT i.* FROM erp_stock_count_items i
+        LEFT JOIN products p ON p.id = i.product_id
+        WHERE i.count_id = '" . (int) $count_id . "' AND p.id IS NULL
+        ORDER BY i.product_id ASC");
+}
+
+/**
+ * What the line of a deleted product shows: the figures of the apply, or
+ * that applying leaves it out. Pure.
+ *
+ * @param array      $item     erp_stock_count_items row
+ * @param string     $status   the count's status
+ * @param array|null $moved    erp_stock_count_moved()
+ * @return array ['name', 'system' (null without one), 'counted', 'diff', 'note']
+ */
+function erp_stock_count_gone_row($item, $status, $moved)
+{
+    $row = array(
+        'name' => lang('Deleted product') . ' #' . (int) $item['product_id'],
+        'system' => null,
+        'counted' => (int) $item['counted'],
+        'diff' => 0,
+        'note' => ($status === 'open') ? lang('Deleted after it was counted: applying leaves it out.') : '',
+    );
+
+    if ($status === 'applied') {
+        $row['system'] = (int) $item['system_before'];
+        $diff = erp_stock_count_target($row['counted'], erp_stock_count_line_scan_stock($item), $row['system']) - $row['system'];
+        list($row['diff'], $row['note']) = erp_stock_count_line_made($moved, (int) $item['product_id'], $row['system'], $diff);
+    }
+
+    return $row;
+}

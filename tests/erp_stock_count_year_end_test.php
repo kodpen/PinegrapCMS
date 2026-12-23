@@ -94,3 +94,20 @@ function test_erp_stock_count_scan_carries_the_corrections()
 	pg_assert_contains('id="erp_stock_count_scan"', $screen, 'the scan form');
 	pg_assert_contains('box.value === box.defaultValue', $screen, 'only the changed boxes are sent');
 }
+
+// The Counts list counts every line; the count's own screen joined the
+// products, so a product deleted later left it without a trace.
+function test_erp_stock_count_keeps_the_lines_of_deleted_products()
+{
+	$row = erp_stock_count_gone_row(array('product_id' => 76, 'counted' => 3, 'scan_stock' => 10, 'system_before' => 10), 'applied', null);
+	pg_assert_same(array('name' => 'Deleted product #76', 'system' => 10, 'counted' => 3, 'diff' => -7, 'note' => ''), $row, 'an applied line keeps its figures');
+
+	$row = erp_stock_count_gone_row(array('product_id' => 76, 'counted' => 3, 'scan_stock' => 10, 'system_before' => 0), 'open', null);
+	pg_assert_same(0, $row['diff'], 'an open count changes nothing for it');
+	pg_assert_true($row['note'] !== '', 'and says so');
+	pg_assert_same(null, $row['system'], 'it has no stock');
+
+	$screen = erp_stock_count_year_end_screen();
+	pg_assert_contains('erp_stock_count_gone_items(', $screen, 'the screen lists them');
+	pg_assert_contains('count($items) + count($gone)', $screen, 'and counts them, as the list of counts does');
+}

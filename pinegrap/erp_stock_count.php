@@ -197,6 +197,22 @@ foreach ($items as $item) {
         </tr>';
 }
 
+// The lines of products deleted since, so the count tells the same number of
+// products as the list of counts.
+$gone = erp_stock_count_gone_items($count_id);
+
+foreach ($gone as $item) {
+    $row = erp_stock_count_gone_row($item, (string) $count['status'], $moved);
+    $total_diff += abs($row['diff']);
+    $output_rows .= '
+        <tr>
+            <td class="text-wrap text-break fg-secondary" style="max-width:14rem">' . h($row['name']) . '</td>
+            <td class="text-end" data-sort="' . (int) $row['system'] . '">' . (($row['system'] === null) ? '&ndash;' : h(erp_quantity_text($row['system']))) . (($row['note'] !== '') ? '<div class="pg-text-2 fg-secondary">' . h($row['note']) . '</div>' : '') . '</td>
+            <td style="width:6rem" data-sort="' . $row['counted'] . '"><span class="d-block text-end">' . h(erp_quantity_text($row['counted'])) . '</span></td>
+            <td class="text-end fw-semibold ' . (($row['diff'] < 0) ? 'fg-danger' : (($row['diff'] > 0) ? 'fg-success' : 'fg-secondary')) . '" data-sort="' . $row['diff'] . '">' . ($applied ? (($row['diff'] > 0) ? '+' : '') . h(erp_quantity_text($row['diff'])) : '&ndash;') . '</td>
+        </tr>';
+}
+
 if ($output_rows === '') {
     // Only an open count the user can change has the scan form above.
     $output_rows = '<tr data-pg-sort-fixed><td colspan="4" class="text-center fg-secondary py-7">'
@@ -289,7 +305,7 @@ pg_page_shell([
                             <tbody>' . $output_rows . '</tbody>
                         </table>
                     </div>
-                    <div class="form-text px-5 pb-5">' . h(lang(array('string' => '{var:1} product(s) on the count; {var:2} piece(s) of difference in all. Products not on the count are left as they are.', 'vars' => array(count($items), erp_quantity_text($total_diff))))) . '</div>
+                    <div class="form-text px-5 pb-5">' . h(lang(array('string' => '{var:1} product(s) on the count; {var:2} piece(s) of difference in all. Products not on the count are left as they are.', 'vars' => array(count($items) + count($gone), erp_quantity_text($total_diff))))) . '</div>
             </form>
         </div>
         <div class="col-12 lg:col-4 2xl:col-3 order-2">
@@ -307,7 +323,7 @@ pg_page_shell([
                             </div>
                             <div class="d-flex justify-content-between gap-3 py-2 border-bottom">
                                 <dt class="fw-normal">' . lang('Products') . '</dt>
-                                <dd class="mb-0 fw-bold text-end">' . count($items) . '</dd>
+                                <dd class="mb-0 fw-bold text-end">' . (count($items) + count($gone)) . '</dd>
                             </div>
                             <div class="d-flex justify-content-between gap-3 py-2 border-bottom">
                                 <dt class="fw-normal">' . lang('Difference') . '</dt>
