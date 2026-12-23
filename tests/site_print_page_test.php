@@ -42,6 +42,16 @@ function test_site_print_page_is_the_content()
 	pg_assert_contains('[data-pg-fx="sticky"] { position: static !important; }', $block, 'no bar over the text');
 }
 
+// One under the other, the picture of a page's opening went to the second
+// sheet and the first one stayed half empty.
+function test_site_print_page_opening_stays_on_the_first_sheet()
+{
+	$block = site_print_page_block();
+
+	pg_assert_contains('main > section:first-of-type > .container > .row:has(img):has(> :nth-child(2):last-child) > [class*="col-lg-"] { flex: 1 1 0; width: auto; }', $block, 'words beside the picture');
+	pg_assert_contains('main > section:first-of-type > .container > .row img[height]:not(.ratio > *, [class*="object-fit-"]) { height: auto; }', $block, 'the picture keeps its shape');
+}
+
 function test_site_print_page_dark_page_is_ink()
 {
 	$block = site_print_page_block();

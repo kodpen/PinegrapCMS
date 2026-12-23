@@ -695,6 +695,20 @@ a:hover > .card,
         width: 50%;
     }
 
+    /* The page's opening keeps its words beside its picture, as on a wide
+       window: one under the other, the picture is carried to the second
+       sheet and leaves the first one half empty. */
+    main > section:first-of-type > .container > .row:has(img):has(> :nth-child(2):last-child) > [class*="col-lg-"] {
+        flex: 1 1 0;
+        width: auto;
+    }
+
+    /* Its picture keeps its shape there: a height attribute alone would
+       leave it as tall as the file. */
+    main > section:first-of-type > .container > .row img[height]:not(.ratio > *, [class*="object-fit-"]) {
+        height: auto;
+    }
+
     main ~ footer .row {
         --bs-gutter-y: 0;
     }
