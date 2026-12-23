@@ -3325,6 +3325,12 @@ if (!$_POST) {
         } elseif (pg_order_unmark_paid($order_id, (int) (isset($user['id']) ? $user['id'] : 0))) {
             pg_audit_record('update', 'orders', $order_id, $audit_before);
             $liveform->add_notice(lang('The payment was taken back. The order waits for its payment again.'));
+        } else {
+            // Somebody changed the order between the check and the write: the
+            // order as it stands now gives the reason.
+            $paid_row = db_item("SELECT * FROM orders WHERE id = '" . e($order_id) . "'");
+            $undo_refusal = $paid_row ? pg_order_payment_undo_refusal($paid_row, pg_order_has_return($order_id)) : lang('Order not found.');
+            $liveform->mark_error('_error', ($undo_refusal !== '') ? $undo_refusal : lang('This order has no bank transfer recorded as received.'));
         }
 
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
