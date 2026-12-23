@@ -14,7 +14,6 @@ description: A talk's leave for one job: what a job is ("Go on"), the card that 
 - On the job's newest answer when it proposes two changes or more, or the job says more steps follow, while something is left to decide (`ws_talk_leave_state()`). Once every change is decided it closes, in this tab, after a reload and in another tab; "Go on" stays (`assistant-job-goes-on.md`).
 - With nothing to follow, it asks only while a change it may apply waits. The quiet line "Leave given" stays on the first answer.
 - "May the assistant apply this job's steps without asking?", "Steps that cannot be undone are still asked one by one.", "For this job" (filled), "This time" (quiet, while a change it may apply waits), "No". `pgAssistantCards.leave()`, above the first card, in every holder of the talk.
-- The "Apply all" row stays beside it.
 
 ## What does each choice do?
 - `api.php assistant_talk_leave` (assistant, request_id, choice) → `ws_talk_leave_decide()`: only the person's own job's first request.
@@ -27,14 +26,7 @@ description: A talk's leave for one job: what a job is ("Go on"), the card that 
 - `ws_talk_leave_kinds()` classes every kind of `ws_change_types()` may or asks; a kind not listed asks and `tests/assistant_job_leave_test.php` fails. Asks: order (its fields reach the customer), comment (a reply goes to a visitor), page_publish (a post), user, setting, erp_account, erp_quote, return, gift_card.
 - A may kind still asks when `ws_change_tier()` gives tier 3 (deletion, invoice, money field, a field it does not know, an order's status).
 - Under a standing leave such a card says "This cannot be undone, so it is asked." (`asks` on the card).
-- A change the person could not make is refused by `ws_change_apply()` and stays a proposal, with the refusal's sentence on its card (`refused` in the work file). The Studio's proposals and Console are not reached.
+- Bulk asks, but `mail_state` (`pinegrap-ai-mail-state.md`).
+- A change the person could not make is refused by `ws_change_apply()` and stays a proposal, with the refusal's sentence on its card (`refused` in the work file). Not reached: Studio, Console.
 
-## Where is it kept?
-- In the work file of the job's first request, `data/assistant_talk/request-<id>.json` (`ws_talk_work_file_change()` under one lock, the work list kept): `leave` {choice job|no, by, at, back_at}, `job` [request ids], and on each request `more`, `continues` (its first), `continued_by`. No table or column.
-- Only the card's buttons write `leave`, and only "Go on" (`ws_talk_job_continue()`) writes the job's ties. A missing or unreadable file, or one naming another person's or talk's request, is no leave.
-
-## How is an applied change marked and undone?
-- `ws_change_apply($person, $id, 'assist')`: `applied_by_kind = 'assist'` with `assist_job_id` 0. Undo is `ws_agent_change_undo()` for 7 days, on the change's card.
-- The job card and "Undo this run" select by `assist_job_id` and never see it; `can_undo` and the undo need no job; the decision reads "Applied at once under the leave given for this job; …" where a flow job's names the work card.
-
-Related: ui/assistant-panel-cards.md, workspace-flows-assist-applies.md, agent-risk-tiers.md
+Related: assistant-job-leave-kept.md, assistant-job-goes-on.md, ui/assistant-panel-cards.md, workspace-flows-assist-applies.md, agent-risk-tiers.md

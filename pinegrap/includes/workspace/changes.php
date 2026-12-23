@@ -2615,6 +2615,11 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
             LIMIT 1");
     }
 
+    // An e-mail conversation: whoever reads its channel and may answer there.
+    if ($type === 'mail_state') {
+        return ws_ai_mk_allowed($viewer, $record_id);
+    }
+
     // An event: in one of the person's calendars.
     if (($type === 'calendar_event') && ($record_id > 0) && ((int) $viewer['role'] >= 3)) {
         foreach ((array) db_values("SELECT calendar_id FROM calendar_events_calendars_xref WHERE calendar_event_id = '" . (int) $record_id . "'") as $calendar_id) {
@@ -3069,6 +3074,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'plan_item':
         case 'memory':
         case 'mail_reply':
+        case 'mail_state':
             return function_exists('ws_ai_wk_check') ? ws_ai_wk_check($viewer, $type, $action, $record, (array) $values) : '';
         // The rest of a task (ai_task_kinds.php).
         case 'task_note_edit':
@@ -4247,9 +4253,17 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $sees = ($right === '') || !empty($viewer[$right]);
             $asker = ((int) $row['requested_by'] === (int) $viewer['id']);
             $pending = ($row['status'] === 'pending');
-            $may = $asker && $sees && ws_change_allowed($viewer, $type, 0);
             $bulk = ws_bulk_present($row);
             $spec = json_decode((string) $row['fields'], true);
+
+            // E-mail conversations: only those of a channel the reader reads.
+            if (ws_ai_mk_is($spec)) {
+                $bulk['sample'] = ws_ai_mk_sample_for($viewer, $bulk['sample']);
+                $bulk['rows'] = ws_ai_mk_sample_for($viewer, $bulk['rows']);
+                $sees = !empty($bulk['sample']);
+            }
+
+            $may = $asker && $sees && ws_change_allowed($viewer, $type, 0);
             $items = array();
 
             foreach ($sees ? $bulk['sample'] : array() as $sample) {
@@ -4278,6 +4292,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                     'mine'     => $asker,
                     // The rows "Compare" shows its asker (ws_talk_change_table()).
                     'rows'     => ($sees && $asker) ? $bulk['rows'] : array(),
+                    'undone'   => $bulk['undone'],
                 ),
                 'status'       => (string) $row['status'],
                 'error'        => (string) $row['error'],
@@ -4289,6 +4304,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 'no_right'     => $pending && $asker && !$may,
                 'can_dismiss'  => $pending && !empty($can_post[$place]) && ($asker || ((int) $viewer['role'] < 3)),
                 'proposer'     => $proposer,
+                'can_undo'     => !empty($can_post[$place]) && $sees && ws_agent_undo_open($row, time()) && ws_ai_mk_undo_allowed($viewer, $row),
+                'undone_by'    => (string) ($people[(int) ($row['undone_by'] ?? 0)]['name'] ?? ''),
+                'undone'       => ((int) ($row['undone_at'] ?? 0) > 0) ? ws_time_label($row['undone_at']) : '',
             );
 
             continue;
@@ -4496,10 +4514,10 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         $record_html = '';
 
         // Applied at once within the tier the channel allows the agent, or
-        // by an assistant's job (agent_tiers.php): a member who may change
-        // the record may undo it.
+        // by an assistant's job (agent_tiers.php), or a kind undone whoever
+        // applied it: a member who may change the record may undo it.
         $by_agent = in_array((string) ($row['applied_by_kind'] ?? 'user'), ws_agent_undo_kinds(), true);
-        $can_undo = $by_agent && !empty($can_post[$place]) && $sees && ws_agent_undo_open($row, time())
+        $can_undo = !empty($can_post[$place]) && $sees && ws_agent_undo_open($row, time())
             && (ws_agent_undo_reverse($row, $types) !== null) && ws_change_allowed($viewer, $type, (int) $row['record_id']);
 
         if (((int) $row['record_id'] > 0) && !(($action === 'delete') && ($row['status'] === 'applied'))) {

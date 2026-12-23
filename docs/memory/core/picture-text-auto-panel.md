@@ -1,11 +1,12 @@
 ---
 name: picture-text-auto-panel
-description: Pictures drawn by an open panel page in the background (picture_auto.js): the footer's tag, the lock, the order, the stop, a failed row, the draw after a Save, the shared drawing
-module: picture_translation, output
+description: Pictures drawn by an open panel page in the background (picture_auto.js): the footer's tag, the lock, the order, a failed row, a drawing into Files, the draw after a Save
+module: picture_translation, picture_drawing, output
 ---
 
 ## When does a panel page draw?
-- `output_footer()` prints `pg_picture_tr_auto_tag()`: the Artifact Canvas's loader (`pg_image_editor_includes()`) and `<script id="pg_picture_auto" defer>` with `data-rows` (file id, language, `anim` on an animation's row: `picture-text-animation-queue.md`). Only for a signed-in person, only while the mark is set (`pg_picture_tr_marked()`, no query while it is clear) and the person's queue (folders they may edit, not binned) is not empty.
+- `output_footer()` prints `pg_picture_tr_auto_tag()`: the Artifact Canvas's loader (`pg_image_editor_includes()`) and `<script id="pg_picture_auto" defer>` with `data-rows` (file id, language, `anim` on an animation's row: `picture-text-animation-queue.md`). Only for a signed-in person, only while a mark is set (`pg_picture_tr_marked()`, the translations' or the drawings' own; no query while both are clear) and the person's queue (folders they may edit, not binned) is not empty.
+- It draws the drawings into Files that wait too: `picture-drawing-waiting.md`.
 - Never on the site's pages, nor in `output_footer_secure()`.
 - The queue view (`#pg_pq`, "Draw the waiting pictures") draws its own rows: the script does nothing there, though the footer still asks the queue once for its tag. The tag reads `pg_picture_tr_queue_kinds(200)`.
 

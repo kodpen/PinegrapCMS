@@ -4,7 +4,7 @@ description: The Pinegrap AI box of flows (kind ai, B2): modes, settings, classi
 ---
 
 ## What is it?
-- Step kind `ai` ("Ask Pinegrap AI") in `ws_step_kinds()`, functions in `includes/workspace/flow_ai_box.php` (prefix `ws_step_ai_`; `ws_flow_ai_*` is the flow-drafting AI). Decision #7110 (`workflow/decisions-made-product-33.md`).
+- Step kind `ai` ("Ask Pinegrap AI") in `ws_step_kinds()`, functions in `includes/workspace/flow_ai_box.php` (prefix `ws_step_ai_`, shared by `write_post`; `ws_flow_ai_*` is the flow-drafting AI). Decision #7110 (`workflow/decisions-made-product-33.md`).
 - Settings (`ws_step_ai_normalize()`): `mode` write | summarize | extract | classify (unknown → write), `prompt` (4,000), `text` (20,000), `classes` (up to 8 names of 60 characters, each kept in its place), `closes_in` hours (default 24, 1-720). Both texts take values.
 - Publish problems: write needs the prompt; summarize and classify the text; extract both; classify its classes, named, once in any case (`ws_label_names_same()`), never `other` (`flow-ai-box-hunt.md`). `ws_step_ai_check()` also refuses while Pinegrap AI is not set up (`ws_ai_ready()`); a hold is no refusal.
 

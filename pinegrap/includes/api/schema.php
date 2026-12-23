@@ -2389,13 +2389,14 @@ function api_schema() {
 			'returns' => 'StoreCurrency',
 			'status'  => 201,
 			'summary' => 'Create a currency',
-			'description' => 'Adds a currency visitors can see prices in, as the currency screen does. A blank name, a code that is not three letters or a rate of zero is 422; a code another currency has is 409 code_taken. Announces currency.created.',
+			'description' => 'Adds a currency visitors can see prices in, as the currency screen does. A blank name, a code that is not three letters or a rate of zero is 422; a code another currency has is 409 code_taken. Created as the base in a shop with orders or balances, it needs base_change: correction (the old one was wrong all along, nothing is converted); a move needs the currency saved with its rate first. Announces currency.created.',
 			'params'  => array(
 				array('name' => 'name',          'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'The name the currency picker shows.'),
 				array('name' => 'code',          'in' => 'body', 'type' => 'string', 'max_length' => 3, 'required' => true, 'description' => 'The three-letter ISO 4217 code (USD, EUR), taken in capitals; the rate refresh matches currencies by it. Anything else is 422; a code another currency has is 409 code_taken.'),
 				array('name' => 'symbol',        'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'The symbol prices are shown with, as plain text (€, ₺). At most 10 characters once stored; < > & and quotes count as their escaped form.'),
 				array('name' => 'exchange_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 9999999999, 'description' => 'How much of the currency one unit of the base currency buys, kept to eight decimals. Above zero for a currency that is not the base; ignored for the base, which is 1.'),
-				array('name' => 'base',          'in' => 'body', 'type' => 'bool', 'description' => 'true makes it the base currency prices are kept in and orders are charged in, and takes the switch off the previous base. The base cannot be switched off: make another currency the base instead (422).')
+				array('name' => 'base',          'in' => 'body', 'type' => 'bool', 'description' => 'true makes it the base currency prices are kept in and orders are charged in, and takes the switch off the previous base. The base cannot be switched off: make another currency the base instead (422).'),
+				array('name' => 'base_change',   'in' => 'body', 'type' => 'enum', 'values' => array('move', 'correction'), 'description' => 'Needed when the base changes in a shop with orders or balances. move: from today it trades in the new currency; amounts are converted, which cannot be undone. correction: the old one was wrong all along; nothing is converted.')
 			)
 		),
 
@@ -2422,14 +2423,16 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'StoreCurrency',
 			'summary' => 'Change a currency',
-			'description' => 'Only the fields sent change. A new code another currency has is 409 code_taken; a new code for a currency a market is priced in is 409 market_currency (give the market another currency, or delete it, first); keeping the stored code is never refused. Making it the base rebases every rate in the same save: each divided by its old rate, eight decimals. Announces currency.updated, also for each rebased rate. PATCH is accepted as well; on an IIS server send POST.',
+			'description' => 'Only the fields sent change. A new code another currency has is 409 code_taken; a new code for a currency a market is priced in is 409 market_currency (give the market another currency, or delete it, first); keeping the stored code is never refused. Making it the base rebases every rate in the same save: each divided by its old rate, eight decimals. In a shop with orders or balances it needs base_change, else 422. Announces currency.updated, also for each rebased rate. PATCH is accepted as well; on an IIS server send POST.',
+			'details' => 'base_change is asked for in a shop with orders, gift cards, store credit or accounting records. move converts prices, settings and balances at the currency\'s stored rate and cannot be taken back; no order is taken until the prices are converted. correction converts nothing. While a move is under way another change of the base is 409 base_move_open.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',          'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'The name the currency picker shows.'),
 				array('name' => 'code',          'in' => 'body', 'type' => 'string', 'max_length' => 3, 'description' => 'The three-letter ISO 4217 code (USD, EUR), taken in capitals; the rate refresh matches currencies by it. Anything else is 422; a code another currency has is 409 code_taken.'),
 				array('name' => 'symbol',        'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'The symbol prices are shown with, as plain text (€, ₺). At most 10 characters once stored; < > & and quotes count as their escaped form.'),
 				array('name' => 'exchange_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 9999999999, 'description' => 'How much of the currency one unit of the base currency buys, kept to eight decimals. Above zero for a currency that is not the base; ignored for the base, which is 1.'),
-				array('name' => 'base',          'in' => 'body', 'type' => 'bool', 'description' => 'true makes it the base currency prices are kept in and orders are charged in, and takes the switch off the previous base. The base cannot be switched off: make another currency the base instead (422).')
+				array('name' => 'base',          'in' => 'body', 'type' => 'bool', 'description' => 'true makes it the base currency prices are kept in and orders are charged in, and takes the switch off the previous base. The base cannot be switched off: make another currency the base instead (422).'),
+				array('name' => 'base_change',   'in' => 'body', 'type' => 'enum', 'values' => array('move', 'correction'), 'description' => 'Needed when the base changes in a shop with orders or balances. move: from today it trades in the new currency; amounts are converted, which cannot be undone. correction: the old one was wrong all along; nothing is converted.')
 			)
 		),
 
@@ -2442,7 +2445,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
 			'summary' => 'Delete a currency',
-			'description' => 'Deletes the currency outright, as the currency screen does; orders keep the code they were written with. The base currency is refused with 409 base_currency: make another currency the base first. A currency a market is priced in, enabled or not, is refused with 409 market_currency: give the market another currency, or delete it, first. Announces currency.deleted. Cannot be undone.',
+			'description' => 'Deletes the currency outright, as the currency screen does; orders keep the code they were written with. The base currency is refused with 409 base_currency: make another currency the base first. A currency a market is priced in, enabled or not, is refused with 409 market_currency: give the market another currency, or delete it, first. The two currencies of a base currency move under way are refused with 409 base_move_open. Announces currency.deleted. Cannot be undone.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -5691,6 +5694,30 @@ function api_schema() {
 				array('name' => 'image_profile',  'in' => 'body', 'type' => 'enum', 'values' => array('product'), 'description' => 'product scales the image to the shop\'s own dimension and quality, the same as an upload from the product screen. Left out, the file is stored byte for byte, unless the site shrinks pictures above a size on upload (Image Optimization settings).'),
 				array('name' => 'form_id',        'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'A picture for a post on this form (needs forms:read as well). Only an image is taken (jpg, png, gif, webp), and it is filed in the public upload folder of the form\'s own file upload field (the media field first), else the applications\' folder. Put its url in the src of an <img> in a rich text answer: the site keeps it and stores it relative to the site.'),
 				array('name' => 'field',          'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'With form_id: the name of a file upload field of that form. The file is filed in that field\'s upload folder and served only to people who may see the record; a collection\'s image field takes jpg, png, gif or webp. Send its id as {name, file_id} in the values of POST /forms/{id}/submissions or its update.')
+			)
+		),
+
+		array(
+			'id'      => 'files.drawings.create',
+			'method'  => 'POST',
+			'path'    => '/files/drawings',
+			'scope'   => 'files:write',
+			'handler' => 'api_file_drawings_create',
+			'dry_run' => true,
+			'returns' => array('file' => 'File', 'texts' => 'integer', 'texts_left' => array(array('text' => 'string', 'reason' => 'string')), 'pictures_left' => array(array('picture' => 'string', 'reason' => 'string')), 'pending' => 'boolean', 'layers_kept' => 'boolean', 'layers_why' => 'string'),
+			'status'  => 201,
+			'summary' => 'Draw a picture with words into Files',
+			'description' => 'A new file in the applications\' folder whose words stay text layers, so another language shows it translated. Send svg, or layers (texts and shapes); file lays a picture of the site under them. The answer gives texts (words that became layers) and texts_left with reasons; pending is true while an open panel page still has to draw it.',
+			'details' => 'The file opens in the Artifact Canvas with its layers. The application\'s owner has to be allowed to edit the folder (403 forbidden). texts_left gives a reason word: filter, mask, clip, blend, path, slant, font, part, line, fill, stroke, style, rtl, long, covered or reused; pictures_left the same for the SVG\'s pictures, file for one that is not a public file of the site. Words and shapes over file alone keep that file\'s format (JPEG, PNG, WebP or AVIF); any other drawing is a PNG. layers_kept is false when the picture was saved but its layers were not, and layers_why says why. A rehearsal answers name, width, height, texts, texts_left and pictures_left and writes nothing.',
+			'params'  => array(
+				array('name' => 'name',        'in' => 'body', 'type' => 'string', 'max_length' => 80, 'description' => 'File name; the extension is set by the picture. A name already in use gets a [1] suffix.'),
+				array('name' => 'description', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'What the picture shows: the site uses it as the image\'s alternative text.'),
+				array('name' => 'svg',         'in' => 'body', 'type' => 'string', 'max_length' => 1048576, 'description' => 'The drawing as SVG, at most 1 MB. Its texts, at any depth, become text layers; its pictures are public files of the site, named by their address. Send this or layers.'),
+				array('name' => 'layers',      'in' => 'body', 'type' => 'list', 'of' => array('type' => 'string', 'text' => 'string', 'preset' => 'string', 'shape' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'x1' => 'number', 'y1' => 'number', 'x2' => 'number', 'y2' => 'number', 'size' => 'number', 'weight' => 'number', 'align' => 'string', 'font' => 'string', 'color' => 'string', 'fill' => 'string', 'opacity' => 'number'), 'max_items' => 12, 'description' => 'Texts and shapes from back to front: type text (text; preset heading, subheading or body; font, size, weight, align, color) or shape (shape rectangle or ellipse with w and h, or line with x1, y1, x2, y2; color, fill solid or none), x and y the top left corner in pixels of the board, centred when left out; opacity 0 to 1. Send this or svg.'),
+				array('name' => 'file',        'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'A picture of the site under the drawing, by its id or address, filling the board and cut to it. One that GET /files lists.'),
+				array('name' => 'width',       'in' => 'body', 'type' => 'int', 'min' => 16, 'max' => 4000, 'description' => 'Pixels. Left out: the SVG\'s own, else the file\'s, else 1200. An SVG is fitted into the size asked for.'),
+				array('name' => 'height',      'in' => 'body', 'type' => 'int', 'min' => 16, 'max' => 4000, 'description' => 'Pixels. Left out: the SVG\'s own, else the file\'s, else 600.'),
+				array('name' => 'background',  'in' => 'body', 'type' => 'string', 'max_length' => 20, 'description' => '#rrggbb or transparent; white when left out.')
 			)
 		),
 

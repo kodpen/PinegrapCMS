@@ -186,6 +186,13 @@
         svg.setAttribute('height', String(Math.max(1, Math.ceil(box.h * k))));
         svg.appendChild(node);
 
+        // The fonts of a drawing's words, as its own picture has them.
+        var fonts = this.svgWordStyle ? this.svgWordStyle(l) : null;
+
+        if (fonts) {
+            svg.insertBefore(fonts, node);
+        }
+
         Array.prototype.forEach.call(svg.querySelectorAll('path, line, polyline, polygon, rect, ellipse, circle'), function (s) {
             // The eraser's mask (pg_image_editor_draw.js) is not drawn on.
             if (s.closest('mask')) {

@@ -5687,6 +5687,74 @@ function ws_scheduled_start_text($name, $delay, $due)
 }
 
 /**
+ * What a scheduled action says of a change it made, by the rules of a
+ * decision (ws_change_decision_text()), which every member of the channel
+ * reads: how the record is named, and which values are listed. A deleted
+ * record goes by its name and number, by its number alone where it may not
+ * be named, holds no name or is of a private kind. An update of a record that
+ * may not be named lists the changed fields without their values.
+ *
+ * @param array      $types       ws_change_types()
+ * @param string     $type
+ * @param string     $action      update | delete
+ * @param array      $fields      name, from, to (ws_changes_input())
+ * @param array      $values      field => new value
+ * @param array|null $record      the record before the change
+ * @param int        $record_id
+ * @param array      $done        the writer's answer
+ * @param string     $action_name the scheduled action's name
+ * @param string     $label       ws_assist_up_record_label()
+ * @param bool       $named       ws_change_decision_named()
+ * @return array body (the channel's message), text (the run's sentence, which
+ *               is read as plain text too: a tag goes by its number)
+ */
+function ws_scheduled_change_said($types, $type, $action, $fields, $values, $record, $record_id, $done, $action_name, $label, $named)
+{
+    $kind = $types[$type];
+    $numbered = $kind['label'] . ' #' . (int) $record_id;
+
+    if ((string) $action === 'delete') {
+        $name = ($named && !ws_change_decision_private($type)) ? ws_change_record_name($type, (array) $record, $kind) : '';
+        $name = ($name !== '') ? '“' . $name . '” (' . $numbered . ')' : $numbered;
+
+        return array(
+            'body' => lang(array('string' => '{var:1} was deleted by the scheduled action “{var:2}”.', 'vars' => array($name, $action_name))),
+            'text' => lang(array('string' => '{var:1} deleted', 'vars' => $name)),
+        );
+    }
+
+    if ($named) {
+        $name = ws_change_decision_name($kind, $type, ws_change_name_after($kind, $type, $values, $record, true), $record_id, $label);
+        $lines = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, true)['lines'];
+    } else {
+        // A name the change gives is a value too.
+        $name = ws_change_decision_name($kind, $type, '', $record_id);
+        $lines = array();
+
+        foreach ($fields as $item) {
+            $field = ws_change_field($kind, (string) $item['name']);
+
+            if (($field === null) || in_array((string) $item['name'], ws_change_decision_left_out($type, false), true)
+                || (ws_change_decision_private($type) && !in_array((string) $item['name'], ws_change_decision_open($type), true))) {
+                continue;
+            }
+
+            $lines[] = $field[2];
+        }
+    }
+
+    $plain_name = (strpos($name, '<#') === 0) ? $numbered : $name;
+    $plain_lines = preg_replace('/<#[a-z_]+:([0-9]+)>/', '#$1', implode(', ', $lines));
+
+    return array(
+        'body' => trim(lang(array('string' => '{var:1} was changed by the scheduled action “{var:2}”. {var:3}', 'vars' => array($name, $action_name, implode(' · ', $lines))))),
+        'text' => empty($lines)
+            ? lang(array('string' => '{var:1} changed', 'vars' => $plain_name))
+            : lang(array('string' => '{var:1} changed ({var:2})', 'vars' => array($plain_name, $plain_lines))),
+    );
+}
+
+/**
  * A change to a record, through the same checks and writers as a change
  * Claude proposes: checked again as the record is now, written with the
  * creator's rights, and - when the action was written in a channel - kept
@@ -5763,17 +5831,25 @@ function ws_scheduled_change($viewer, $row, $action)
         }
     }
 
-    $tag = '<#' . $types[$type]['tag'] . ':' . (int) $action['id'] . '>';
     $text = ($change['action'] === 'delete')
         ? lang(array('string' => '{var:1} deleted', 'vars' => '“' . $name . '”'))
         : lang(array('string' => '{var:1} changed ({var:2})', 'vars' => array('“' . $name . '”', implode(', ', $lines))));
+    $log = $text;
     $decision_id = 0;
     $channel = ((int) $row['channel_id'] > 0) ? ws_channel($row['channel_id']) : null;
 
+    // Written in a channel, the run's sentence is read there as well
+    // (ws_scheduled_report(), {{result}} in a follow-up): it keeps the
+    // decision's rule. The Site Log keeps the whole sentence, and so does a
+    // flow's box, which has no channel (ws_step_result_shown()).
+    if ((int) $row['channel_id'] > 0) {
+        $label = (($types[$type]['tag'] === '') && ($change['action'] !== 'delete') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, (int) $action['id']) : '';
+        $said = ws_scheduled_change_said($types, $type, $change['action'], $change['fields'], $values, $record, (int) $action['id'], $done, (string) $row['name'], $label, ws_change_decision_named($viewer, $type, $record, $channel));
+        $text = $said['text'];
+    }
+
     if ($channel && ws_can_post_channel($viewer, $channel)) {
-        $body = ($change['action'] === 'delete')
-            ? lang(array('string' => '{var:1} was deleted by the scheduled action “{var:2}”.', 'vars' => array('“' . $name . '” (' . $types[$type]['label'] . ' #' . (int) $action['id'] . ')', $row['name'])))
-            : lang(array('string' => '{var:1} was changed by the scheduled action “{var:2}”. {var:3}', 'vars' => array($tag, $row['name'], implode(' · ', $lines))));
+        $body = $said['body'];
         $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $row['message_id']));
 
         if ($sent['ok']) {
@@ -5782,7 +5858,7 @@ function ws_scheduled_change($viewer, $row, $action)
         }
     }
 
-    log_activity(lang(array('string' => 'scheduled action “{var:1}”: {var:2}', 'vars' => array($row['name'], $text))), ws_person_name($viewer['id']));
+    log_activity(lang(array('string' => 'scheduled action “{var:1}”: {var:2}', 'vars' => array($row['name'], $log))), ws_person_name($viewer['id']));
 
     return array('ok' => true, 'text' => $text, 'message_id' => $decision_id, 'data' => array('record_id' => (int) $action['id']));
 }

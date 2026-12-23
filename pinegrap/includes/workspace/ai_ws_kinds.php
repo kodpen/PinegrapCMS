@@ -5,8 +5,8 @@
  * Workspace - the Workspace writes Pinegrap AI proposes as change kinds of
  * ws_change_types(), beside tasks and notes: a row of a data table added or
  * changed, a flow switched on or off or run, a plan item put on the board,
- * an entry written into a channel's memory, and an answer to an e-mail
- * conversation drafted or sent. Each is applied by the person who asked, in
+ * an entry written into a channel's memory, an answer to an e-mail
+ * conversation drafted or sent, and its status and holder (ai_mail_kinds.php). Each is applied by the person who asked, in
  * their own name and with the module's own checks (the screens' and the
  * Site API's), so nothing here reaches further than they do. Claude and the
  * applications propose the same kinds through workspace.changes.propose.
@@ -24,6 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_file_kinds.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_task_kinds.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_board_kinds.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_mail_kinds.php');
 
 /**
  * The permissions of the application each kind is proposed under: the
@@ -44,7 +45,8 @@ function ws_ai_wk_scopes()
         'plan_item'  => array('scopes' => array('tasks:read', 'tasks:write'), 'fields' => array()),
         'memory'     => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array()),
         'mail_reply' => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array('send' => array('workspace:mail_send'))),
-    ) + ws_ai_tk_scopes()
+    ) + ws_ai_mk_scopes()
+        + ws_ai_tk_scopes()
         + ws_ai_bk_scopes()
         + (function_exists('ws_ai_nk_scopes') ? ws_ai_nk_scopes() : array())
         + (function_exists('ws_ai_pk_scopes') ? ws_ai_pk_scopes() : array());
@@ -211,6 +213,9 @@ function ws_ai_wk_kinds()
             'guide'    => 'An answer to a conversation read_mail_conversation gave (conversation_id), kept as a draft for the person to send; send true sends it in their name when they apply it, which is asked every time and cannot be taken back',
         );
     }
+
+    // An e-mail conversation's status and holder (ai_mail_kinds.php).
+    $kinds += ws_ai_mk_kinds();
 
     // A file posted in a channel, a message's file edited (ai_file_kinds.php).
     $kinds += ws_ai_wf_kinds();
@@ -402,7 +407,7 @@ function ws_ai_wk_plan_data($values)
 /**
  * What ws_change_record() adds to a record of these kinds: a table row's
  * cells by column name and its label, whether a flow is switched on, a plan
- * item's days, times and people.
+ * item's days, times and people, an e-mail conversation's holder and name.
  *
  * @param string $type
  * @param array  $row  as read from the kind's table
@@ -423,6 +428,10 @@ function ws_ai_wk_record_of($type, $row)
 
     if ($type === 'plan_item') {
         $row = ws_ai_pk_record_of($row);
+    }
+
+    if ($type === 'mail_state') {
+        $row = ws_ai_mk_record_of($row);
     }
 
     return ws_ai_bk_record_of($type, ws_ai_tk_record_of($type, $row));
@@ -447,6 +456,9 @@ function ws_ai_wk_check($viewer, $type, $action, $record, $values)
         case 'channel_file':
         case 'message_file':
             return ws_ai_wf_check($viewer, $type, $action, $record, $values);
+
+        case 'mail_state':
+            return ws_ai_mk_check($viewer, $record, $values);
 
         case 'table_row':
             $table = ws_wtable(($action === 'create') ? (int) ($values['table_id'] ?? 0) : (int) ($record['table_id'] ?? 0));

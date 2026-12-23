@@ -81,6 +81,11 @@ function pg_base_move_sale_held()
         return false;
     }
 
+    // A save that was killed before it wrote the base holds nothing.
+    if (pg_base_move_orphan_drop()) {
+        return false;
+    }
+
     pg_base_move_sale_tell(time());
 
     return true;

@@ -107,7 +107,7 @@ function test_panel_open_overnight_canvas_saves_with_the_renewed_token()
 
 function test_panel_open_overnight_canvas_parts_send_through_it()
 {
-	foreach (array('artboard', 'outline', 'render', 'upload', 'versions') as $part) {
+	foreach (array('artboard', 'render', 'svg', 'upload', 'versions') as $part) {
 		$source = panel_overnight_source('assets/js/pg_image_editor_' . $part . '.js');
 		pg_assert_contains('X.post(', $source, $part);
 		pg_assert_false(strpos($source, 'cfg.token'), $part . ' keeps no token of its own');

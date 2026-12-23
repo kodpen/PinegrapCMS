@@ -147,7 +147,7 @@ if (!$_POST) {
     // A chosen page wins over the URL.
     $link = pg_menu_item_form_link($_POST);
     $link_page_id = $link['link_page_id'];
-    $link_url = $link['link_url'];
+    $link_url = pg_menu_item_url_stored($link['link_url'], PATH);
 
     // The new item goes last on its level.
     $new_parent_id = (int) ($_POST['parent_id'] ?? 0);

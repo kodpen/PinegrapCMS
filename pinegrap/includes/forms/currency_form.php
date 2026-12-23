@@ -75,7 +75,11 @@ function pg_currency_form_cards($liveform, $locked_base = false)
     // Making this currency the base of a store that has one: said while the
     // switch is on. A code not typed yet stands as "this currency".
     if (!$locked_base && defined('BASE_CURRENCY_ID') && ((int) BASE_CURRENCY_ID > 0)) {
-        $base_move_note = pg_store_currency_base_move_note($base_code, (string) $liveform->get_field_value('code'));
+        // A shop with orders or balances is asked on the save instead.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_door.php');
+        $base_move_note = pg_base_move_has_records()
+            ? lang('This shop has orders or balances: saving first asks whether it moves to this currency, with its amounts converted, or whether the currency was wrong until now.')
+            : pg_store_currency_base_move_note($base_code, (string) $liveform->get_field_value('code'));
         $base_help = '<div id="base_move_note" class="alert theme-warning mt-3 mb-0 py-3 small"' . ($is_base ? '' : ' hidden') . '>'
             . h(($base_move_note !== '') ? $base_move_note : lang(array(
                 'string' => 'A new base currency converts no amount: product prices, shipping rates, offers, gift card balances and the orders already placed keep their figures and are read in this currency instead of {var:1}. Enter the new prices yourself.',
@@ -273,6 +277,66 @@ function pg_currency_form_layout($cards, $buttons)
                             </nav>
                         </div>
                     </div>';
+}
+
+/**
+ * The question a changed base currency is answered with, drawn from the form
+ * in the session ('' when the typed form changes no base).
+ *
+ * @param liveform $liveform
+ * @param int      $currency_id  0 on the create screen
+ * @param string   $action       the screen the answer is posted to
+ * @return string
+ */
+function pg_currency_form_question($liveform, $currency_id, $action)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/base_move_form.php');
+
+    $fields = ((int) $currency_id > 0) ? array('id' => (int) $currency_id) : array();
+
+    foreach (array('name', 'code', 'symbol', 'exchange_rate', 'base') as $name) {
+        $fields[$name] = (string) $liveform->get_field_value($name);
+    }
+
+    $change = pg_base_move_change($currency_id, $fields);
+
+    return ($change === null) ? '' : pg_base_move_question(pg_base_move_ask($change, $currency_id), $action, $fields);
+}
+
+/**
+ * Marks why a currency was not saved. A change of the base that comes back
+ * for its answer the first time is the question itself, no error.
+ *
+ * @param liveform $liveform
+ * @param array    $saved   pg_base_move_save()
+ * @param array    $answer  pg_base_move_posted_answer()
+ * @return void
+ */
+function pg_currency_form_not_saved($liveform, array $saved, array $answer)
+{
+    $message = ($saved['code'] === 'question') ? $answer['error'] : $saved['message'];
+
+    if ($message !== '') {
+        $liveform->mark_error(($saved['code'] === 'open') ? 'base' : '', h($message));
+    }
+}
+
+/**
+ * What is said once after a save that changed the base and started no move.
+ *
+ * @param array  $saved   pg_base_move_save()
+ * @param string $answer  the answer given
+ * @return string  plain text, '' for none
+ */
+function pg_currency_form_saved_note(array $saved, $answer)
+{
+    if (($saved['change'] === null) || $saved['move']) {
+        return '';
+    }
+
+    return ($answer === 'correction')
+        ? lang(array('string' => 'The base currency is now {var:1}. No amount was converted: every figure stays and is read in {var:1}.', 'vars' => array($saved['change']['new'])))
+        : pg_store_currency_base_move_note($saved['change']['old'], $saved['change']['new']);
 }
 
 /**

@@ -107,3 +107,17 @@ function test_starter_blog_layouts_draw_each_player_outside_a_link()
 		}
 	}
 }
+
+// The video gallery holds many players on one page: each is named after its
+// video and fetched only as the visitor comes near it.
+function test_starter_video_gallery_players_are_named_and_wait()
+{
+	preg_match_all('/<iframe[^>]*(?:youtube|vimeo)-id\^\^[^>]*>/', stripcslashes(starter_blog_players_dump()), $frames);
+	pg_assert_same(36, count($frames[0]), 'the blog\'s and the video gallery\'s frames');
+
+	foreach ($frames[0] as $frame) {
+		pg_assert_contains('title="^^title^^"', $frame);
+		pg_assert_contains('loading="lazy"', $frame);
+		pg_assert_contains('allow="fullscreen; picture-in-picture"', $frame);
+	}
+}

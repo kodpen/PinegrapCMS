@@ -14,7 +14,7 @@ description: News template publishing: who may submit, the three-row live rule, 
 - Renaming a status option in the panel breaks the filters; change both.
 
 ## How does scheduling work?
-- A future publish_date holds the piece back ("Scheduled to go live"). Lists, feeds and the sitemap compare with now per request; site search adds it only at the next index run (daily, or Update Search Index).
+- A future publish_date holds the piece back ("Scheduled to go live"). Lists, feeds and the sitemap compare with now per request (kept copies: `platform/record-live-time.md`); site search adds it only at the next index run (daily, or Update Search Index).
 
 ## Where could a draft leak?
 - Closed: lists, ticker and feeds by the live rule (feeds and the sitemap merge the detail view's filters); the article page by its record filters (404 + noindex); desk, My Articles and `submission` by private folders plus `submitter_only` / viewer filter; mail pages by `submitter_only`.
@@ -24,7 +24,7 @@ description: News template publishing: who may submit, the three-row live rule, 
 
 ## What do the structured data and the feeds reveal?
 - BlogPosting `author` is the byline (`schema_author = field:byline`; empty: the account's name); `datePublished` is the desk-arrival time. The desk note says so (#4584).
-- RSS feeds order and date items by `submitted_timestamp`: a piece set live days later has the old pubDate. Follow-up: author, published date and feed order from fields with roles.
+- RSS feeds order and date items by `submitted_timestamp`: a piece set live days later has the old pubDate. Open: #18887.
 
 ## What can an author's rich HTML still do?
 - Sanitizing keeps `class` and `style`; `.pn-body{position:relative;contain:paint}` keeps a `stretched-link` or a fixed overlay inside the body box. An `<img>` from another site still loads for the editor.

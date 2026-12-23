@@ -749,6 +749,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $content = pg_fx_inject($content);
         }
 
+        // ── Sliders that play by themselves ─────────────────────────────────────────
+        // Bootstrap turns such a carousel whatever the visitor asked for: the page
+        // brings the script that keeps it still under reduced motion and holds it
+        // while the keyboard is inside it. Not in an e-mail.
+        if (!$email && stripos($content, 'data-bs-ride') !== false && function_exists('pg_carousel_calm_inject')) {
+            $content = pg_carousel_calm_inject($content);
+        }
+
         // ── Tooltips and popovers ───────────────────────────────────────────────────
         // Bootstrap starts neither by itself: a visual editor page holding a
         // tooltip (the panel's Tooltip option) or a popover gets the small script
@@ -1902,26 +1910,16 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $menu_first_level_popup_position = $row['first_level_popup_position'];
             $menu_second_level_popup_position = $row['second_level_popup_position'];
             
-            // get the first menu item id that has a link page id equal to the current page id,
-            // so that we can mark the current menu item and know which menu items should be opened, if this is an accordion menu
-            // We don't currently support multiple menu items being set as the current menu item
-            // because it causes problems for the accordion menu.  The logic for the accordion menu
-            // assumes there is only one current menu item.  If multiple are set,
-            // then menu items do not collapse properly.  We should eventually spend some time and resolve this
-            // in order to add support for multiple current menu items.
-            $query =  "SELECT id FROM menu_items WHERE (link_page_id = ?) AND (menu_id = ?) ORDER BY id LIMIT 1";
-            $result = db_q($query, array((string) $page_id, (string) $menu_id)) or output_error('Query failed.');
-            $row = mysqli_fetch_row($result);
-            if(isset($row)){
-                $current_menu_item_id = $row[0];
-            }else{
-                $current_menu_item_id = '';
-            }
-            
-            
-            if ($current_menu_item_id == '') {
-                $current_menu_item_id = 0;
-            }
+            // The first item by id, among those the visitor sees, that links to this page:
+            // it is marked as the current one and tells an accordion menu what to open.
+            // Only one item is marked, because the accordion's script assumes there is
+            // one current item and would not close the others.
+            $menu_tree = pg_menu_tree($menu_id);
+            $current_menu_item_id = pg_menu_shown_current_id(
+                $menu_tree['children'] ? call_user_func_array('array_merge', array_values($menu_tree['children'])) : array(),
+                $page_id,
+                function ($folder_id) { return check_view_access($folder_id) == true; },
+                'pg_menu_page_offline');
             
             // Only a manager or a user granted this menu edits its items: the
             // pencils and the edit frame open screens that refuse anyone else.

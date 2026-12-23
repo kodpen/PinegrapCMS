@@ -211,3 +211,136 @@ function test_menu_item_to_a_page_off_the_site()
 	pg_assert_same(array('Bags'), array_column($rows[2], '__menu_item_name'), 'the draft and what is under it are left out');
 	pg_assert_false(isset($rows[3]));
 }
+
+// The item of the page shown is one the visitor sees: a hidden item with a
+// lower id, or one under a hidden item, left the whole menu unmarked.
+function test_menu_widget_current_item_is_shown()
+{
+	$item = function ($id, $parent, $page_id, $folder = 1, $security = 0) {
+		return array('id' => $id, 'parent_id' => $parent, 'name' => 'I' . $id, 'link_page_id' => $page_id,
+			'link_page_name' => $page_id ? 'p' . $page_id : '', 'link_page_folder_id' => $folder, 'link_url' => '',
+			'link_target' => 'Same Window', 'security' => $security, 'class' => '');
+	};
+	// 1 (members only) > 2 (page 50); 3 > 4 (page 50); 5 (page 50); 6 sits under an item that is gone.
+	$items = array($item(1, 0, 60, 9, 1), $item(2, 1, 50), $item(3, 0, 0), $item(5, 0, 50), $item(4, 3, 50), $item(6, 99, 70));
+	$visitor = function ($folder) { return (int)$folder !== 9; };
+	$staff = function ($folder) { return true; };
+
+	pg_assert_same(4, pg_menu_shown_current_id($items, 50, $visitor), 'the first by id the visitor sees');
+	pg_assert_same(2, pg_menu_shown_current_id($items, 50, $staff), 'who sees every item gets the first of all');
+	pg_assert_same(0, pg_menu_shown_current_id($items, 70, $visitor), 'an item no level draws is not the current one');
+	pg_assert_same(0, pg_menu_shown_current_id($items, 0, $visitor), 'no page');
+	pg_assert_same(0, pg_menu_shown_current_id(null, 50), 'no menu');
+
+	$rows = pg_sw_list_menu_rows($items, 50, $visitor);
+	pg_assert_same('1', $rows[3][0]['__menu_item_is_current'], 'the widget marks it');
+	pg_assert_same('1', $rows[0][0]['__menu_item_holds_current'], 'and the item above it');
+
+	pg_assert_contains('pg_menu_shown_current_id(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php'), 'the classic menu asks the same');
+}
+
+function _mw_links($node, $class)
+{
+	$found = array();
+	if (isset($node['props']['cssClass'], $node['props']['tag']) && $node['props']['tag'] === 'a'
+		&& in_array($class, explode(' ', $node['props']['cssClass']), true)) {
+		$found[] = $node;
+	}
+	foreach (isset($node['children']) ? $node['children'] : array() as $child) {
+		$found = array_merge($found, _mw_links($child, $class));
+	}
+	return $found;
+}
+
+// The starter's link of an item without sub-items carries the item's address
+// and name beside its condition, and one saved without them gets them back.
+function test_menu_widget_starter_plain_link()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/designer_import.php';
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/widgets_region_starters.php';
+
+	$tree = pg_ltd_widget_tree('menu_region');
+	$whole = array('href' => '__menu_item_url', 'text' => '__menu_item_name', 'show_if' => '__menu_item_has_children');
+	$links = _mw_links($tree, 'nav-link');
+	pg_assert_same($whole, $links[0]['props']['_bindings'], 'address, name and condition');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$at = strpos($js, "case 'menu_region': {");
+	pg_assert_contains('p[k] = Object.assign({}, p[k], extra[k]);', substr($js, $at, 2500), 'the editor\'s starter joins them too');
+
+	$saved = array('type' => 'root', 'props' => array(), 'children' => array($links[0], $links[1], $links[0], $links[0]));
+	$saved['children'][0]['props']['_bindings'] = array('show_if' => '__menu_item_has_children');
+	$saved['children'][2]['props']['_bindings'] = array('show_if' => '__menu_item_has_children');
+	$saved['children'][2]['props']['href'] = '/offers';
+	$saved['children'][3]['props']['_bindings'] = array('show_if' => '__menu_item_has_children');
+	$saved['children'][3]['props']['_bindParams']['show_if']['op'] = 'not_empty';
+	pg_mw_heal_starter_links($saved);
+	pg_assert_same('__menu_item_url', $saved['children'][0]['props']['_bindings']['href'], 'a saved starter link gets its address');
+	pg_assert_same('__menu_item_name', $saved['children'][0]['props']['_bindings']['text'], 'and its name');
+	pg_assert_same($links[1], $saved['children'][1], 'the toggle stays');
+	pg_assert_false(isset($saved['children'][2]['props']['_bindings']['href']), 'a link with an address of its own stays');
+	pg_assert_false(isset($saved['children'][3]['props']['_bindings']['href']), 'so does one with another condition');
+}
+
+// An item's anchor names a part of the page: the suffix the widget's own ids
+// and anchors take on each row would lead it nowhere.
+function test_menu_widget_item_anchor_kept()
+{
+	$items = array(
+		array('id' => 1, 'parent_id' => 0, 'name' => 'Contact', 'link_page_id' => 0, 'link_page_name' => '', 'link_url' => '#contact', 'link_target' => '', 'security' => 0),
+		array('id' => 2, 'parent_id' => 1, 'name' => 'Map', 'link_page_id' => 0, 'link_page_name' => '', 'link_url' => '#map', 'link_target' => '', 'security' => 0),
+	);
+	$rows = pg_mw_hold_anchors(pg_sw_list_menu_rows($items, 0));
+	$html = pg_mw_open_anchors(pg_sw_uniquify_loop_row_ids('<a href="' . $rows[0][0]['__menu_item_url'] . '">x</a><button data-bs-target="#sub"></button><a href="#sub">y</a>', 7, 1, 2));
+	pg_assert_contains('<a href="#contact">', $html, 'the item\'s anchor');
+	pg_assert_contains('href="#sub_pgw7r1_pgw7r1002"', $html, 'the design\'s own anchor follows its row');
+	pg_assert_same('#', pg_mw_hold_anchors(pg_sw_list_menu_rows(array(array('id' => 3, 'parent_id' => 0, 'name' => 'Head')), 0))[0][0]['__menu_item_url'], 'an item without a link');
+
+	$list = array('type' => 'loop_area', 'props' => array('source' => 'menu.children'), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'a', 'cssClass' => 'sub', 'text' => 'x', 'href' => '#',
+			'_bindings' => array('href' => '__menu_item_url', 'text' => '__menu_item_name')), 'children' => array()),
+	));
+	$scope = pg_sw_finish_open(array('sid' => 92, 'kind' => 'menu_region', 'email' => false));
+	try {
+		$tpl = _render_tree_node($list, 0, 0);
+		pg_sw_list_publish('menu', array('menu.children' => $rows));
+		$html = pg_sw_uniquify_loop_row_ids(pg_sw_sweep_tokens(_pg_sw_fill_tokens($tpl, pg_sw_escape_token_values($rows[0][0]))), 92, 1, 0);
+		$html = pg_sw_finish_widget_html($html, $scope);
+	} finally {
+		pg_sw_finish_close();
+	}
+	pg_assert_contains('href="#map"', $html, 'a sub-item\'s anchor');
+	pg_assert_false(strpos($html, 'pg-menu-anchor') !== false, 'no held word left');
+}
+
+// The ready layout draws three levels, as the classic menu does: the items
+// of the third were on no page once a site's menu became a widget.
+function test_menu_widget_starter_third_level()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/designer_import.php';
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/widgets_region_starters.php';
+
+	$by_parent = pg_sw_list_menu_rows(_mw_items(), 0);
+	$tree = pg_ltd_widget_tree('menu_region');
+	pg_mw_stamp_targets($tree);
+	$scope = pg_sw_finish_open(array('sid' => 93, 'kind' => 'menu_region', 'email' => false));
+	try {
+		$split = _split_widget_tree($tree);
+		$tpl = '';
+		foreach ($split['loop_children'] as $child) $tpl .= _render_tree_node($child, 0, 0);
+		pg_sw_list_publish('menu', array('menu.children' => $by_parent));
+		$rows = '';
+		foreach ($by_parent[0] as $row) $rows .= pg_sw_sweep_tokens(_pg_sw_fill_tokens($tpl, pg_sw_escape_token_values($row)));
+		$html = pg_sw_finish_widget_html($rows, $scope);
+	} finally {
+		pg_sw_finish_close();
+	}
+
+	preg_match_all('#<a [^>]*>([^<]*)</a>#', $html, $m);
+	pg_assert_same(array('Home', 'Shop', 'Shoes', 'Boots', 'Bags', 'Members', 'Directory', 'Help'), $m[1], 'every item once, the third level under the second');
+	pg_assert_same(1, substr_count($html, 'list-unstyled ps-3'), 'an item without sub-items draws no empty list');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$at = strpos($js, "case 'menu_region': {");
+	pg_assert_same(2, substr_count(substr($js, $at, strpos($js, "case 'affiliate_sign_up_form': {", $at) - $at), "source: 'menu.children'"), 'the editor\'s starter too');
+}

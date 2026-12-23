@@ -1151,6 +1151,18 @@ function ws_channel_archive_changes($channel, $archive)
 }
 
 /**
+ * A channel's row as it reads once brought back from the archive, to ask who
+ * could write in it then. Pure.
+ *
+ * @param array|null $channel
+ * @return array|null
+ */
+function ws_channel_unarchived($channel)
+{
+    return is_array($channel) ? array_merge($channel, array('archived_at' => 0)) : $channel;
+}
+
+/**
  * Archives a channel, or brings it back. Asking for what already is changes
  * nothing and writes no line (ws_channel_archive_changes()).
  *
