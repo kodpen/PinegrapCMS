@@ -23,7 +23,7 @@ module: subscription_renewal
 - First order or its line gone: not charged, a ladder step as for a refusal.
 
 ## What is the renewal order?
-- `pg_subscription_renewal_order_write()`: an `incomplete` online order copying the first order's customer, billing and currency (new `reference_code`), its recipient, one line at the stored price, the rest of the amount as `tax_total` (`pg_subscription_renewal_figures()`); then `pg_order_complete()` with the checkout page's receipt and `pg_erp_auto_invoice()`.
+- `pg_subscription_renewal_order_write()`: an `incomplete` online order copying the first order's customer, billing and currency (new `reference_code`), its recipient, one line and its tax making up the amount (`subscriptions-renewal-tax-rate.md`); then `pg_order_complete()` with the checkout page's receipt and `pg_erp_auto_invoice()`.
 - Stock, membership, folder access, receipt, webhooks, invoice as for any order; no shipping or discount; commission: `subscriptions-affiliate-commission.md`. Marked only through `subscription_events.order_id`.
 - `charge_renewal` gets the first order as `order` (iyzico's buyer and address).
 

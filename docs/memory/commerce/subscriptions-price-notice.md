@@ -6,7 +6,7 @@ module: subscription_renewal
 
 ## When is a price change told?
 - `pg_subscription_price_notices_run()` runs at the end of `pg_subscription_renewals_run()` (daily job): every active or past_due row with a next charge, read in batches of 200 with the first order's line, `products.price` and the latest `price_notice` amount (`pg_subscription_price_notice_sql()`).
-- New amount: `pg_subscription_price_amount()` = product price × line quantity + the line's `tax_total` scaled to the new price (the rate it was charged at). Compared with the amount last told (the latest notice, else `subscriptions.amount`): an increase and a decrease alike; the same amount is never told twice. A price set back before its date is told again (the old amount), which cancels the pending one.
+- New amount: `pg_subscription_price_amount()` = product price × line quantity + the tax at today's rate (`subscriptions-renewal-tax-rate.md`). Compared with the amount last told (the latest notice, else `subscriptions.amount`): an increase and a decrease alike; the same amount is never told twice. A price set back before its date is told again (the old amount), which cancels the pending one.
 - Effective date (`pg_subscription_price_effective_at()`): `next_charge_at` when at least 14 days away (`pg_subscription_price_notice_days()`), else the next date of the series after it (one period later).
 - Written under the renewal's lock and checked again inside it: event kind `price_notice`, `amount` = the new charge amount (minor units, tax included), `detail` = the date `Y-m-d`. No column.
 - Only a subscription kept in the base currency is compared (`pg_subscription_price_comparable()`); one of a market's order, or older than a move of the base currency, keeps its amount (`subscriptions-market-currency.md`).
@@ -14,7 +14,7 @@ module: subscription_renewal
 
 ## How is it applied?
 - `pg_subscription_renewal_run_row()` reads the latest notice (`$io['price_notice']`); `pg_subscription_price_due()` gives its amount once `date(now) >= detail` and while the row charges another. That amount is charged and written to `subscriptions.amount` with any outcome of the charge (a retry or Stripe's later paid report then sees the same amount).
-- The renewal order's line moves with it: `pg_subscription_renewal_figures()` scales the unit price by amount / (price × quantity + tax_total) when the first line's `tax_total` is known and differs; the tax keeps the line's rate.
+- The renewal order's line moves with it (`pg_subscription_renewal_figures()`): the product's price and today's tax rate (`subscriptions-renewal-tax-rate.md`).
 
 ## Which mail?
 - `pg_subscription_mail_action('price_notice')` → `subscription_price_changed`, sent by `pg_subscription_mail_send()` like the other subscription mails (no profile → no mail). Fields: the six of `pg_subscription_mail_fields()` plus `^^subscription_new_amount^^` and `^^subscription_new_date^^` (type date) from `pg_subscription_price_mail_fields()`.
