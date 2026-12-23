@@ -91,7 +91,7 @@ $hours_list = function ($class = 'list-unstyled mb-0') use ($el, $span, $opening
     foreach ($opening_hours as $h) {
         $items[] = $el('li', 'd-flex justify-content-between gap-3 py-2 border-bottom', $h['days'], array(
             $span($h['days'], '', lang('Days')),
-            $span($h['hours'], 'pvt-price fw-semibold', lang('Hours')),
+            $span($h['hours'], 'pvt-price text-nowrap fw-semibold', lang('Hours')),
         ));
     }
     return $el('ul', $class, lang('Opening Hours'), $items);
