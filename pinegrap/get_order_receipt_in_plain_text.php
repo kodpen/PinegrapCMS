@@ -255,7 +255,7 @@ function get_order_receipt_in_plain_text_content($order_id)
                 if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
                     $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
                     
-                    $short_description .= ' - ' . $calendar_event['name'] . ' - ' . $calendar_event['date_and_time_range'];
+                    $short_description .= ' - ' . pg_tr_data_text((string) $calendar_event['name']) . ' - ' . $calendar_event['date_and_time_range'];
                 }
 
                 // "Pre-order, ships from <date>" when the line was sold on

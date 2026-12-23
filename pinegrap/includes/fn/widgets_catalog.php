@@ -1810,6 +1810,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         $next_slash = mb_strpos($segment, '/', 0, 'UTF-8');
         if ($next_slash !== false) $segment = mb_substr($segment, 0, $next_slash, 'UTF-8');
         $segment = urldecode(trim($segment));
+        // Beside a record view with pretty addresses, a list that opens no
+        // group by address leaves the segment to it: it is the record's name.
+        if ($segment !== '' && $group_navigation === 'none' && pg_sw_record_reads_segment(pg_sw_page_widgets(_pg_sw_current_page_id()))) $segment = '';
     }
     // A group segment in the page's path is this widget's to answer: a
     // drill-down or its own 404 below.
