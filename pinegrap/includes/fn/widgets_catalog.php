@@ -1639,6 +1639,46 @@ function _pg_catalog_listing_offer_prices()
 }
 
 /**
+ * What a group's card says of its products' prices: the lowest and highest
+ * they sell at, whether an offer reduces any, and the price before the
+ * discount, given only when all of them cost the same before and cost the
+ * same now. Beside a range, one product's old price would read as the
+ * group's. Pure.
+ *
+ * @param array $prices     product id => products.price
+ * @param array $discounted product id => the visitor's offer price
+ * @return array|null min, max, count, discounted, original (0 for none);
+ *                    null without a product
+ */
+function pg_catalog_group_card_price($prices, $discounted)
+{
+    if (!$prices) {
+        return null;
+    }
+
+    $now = array();
+
+    foreach ($prices as $id => $price) {
+        $now[$id] = isset($discounted[$id]) ? (int) round($discounted[$id]) : (int) $price;
+    }
+
+    $before = array_map('intval', $prices);
+    $min = min($now);
+    $max = max($now);
+    $same = ($min === $max) && (min($before) === max($before));
+
+    return array(
+        'min'        => $min,
+        'max'        => $max,
+        'count'      => count($prices),
+        'discounted' => (bool) array_filter($now, function ($price, $id) use ($before) {
+            return $price < $before[$id];
+        }, ARRAY_FILTER_USE_BOTH),
+        'original'   => ($same && ($min < min($before))) ? min($before) : 0,
+    );
+}
+
+/**
  * The ORDER BY part of the catalog listing for one sort field, and whether it
  * needs the products_groups_xref join. "Name" is the title the visitor reads
  * (short_description; products.name is the SKU). Catalog order lives on the
@@ -3183,22 +3223,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                         if (!isset($_pg_prod_by_group[$_i])) continue;
                         foreach ($_pg_prod_by_group[$_i] as $_pid => $_price) $_seen[$_pid] = $_price;
                     }
-                    if (!$_seen) continue;
-                    $_min = null; $_max = null; $_disc = false; $_orig_of_disc = 0;
-                    foreach ($_seen as $_pid => $_orig) {
-                        // round() for the same fractional-cents reason as the product loop.
-                        $_eff = isset($_pg_disc_prices[$_pid]) ? (int)round($_pg_disc_prices[$_pid]) : (int)$_orig;
-                        if ($_min === null || $_eff < $_min) $_min = $_eff;
-                        if ($_max === null || $_eff > $_max) $_max = $_eff;
-                        if ($_eff < (int)$_orig) { $_disc = true; $_orig_of_disc = (int)$_orig; }
-                    }
-                    $_pg_grp_price[(int)$_root] = array(
-                        'min'        => (int)$_min,
-                        'max'        => (int)$_max,
-                        'count'      => count($_seen),
-                        'discounted' => $_disc,
-                        'original'   => $_orig_of_disc,
-                    );
+                    $_pg_folded = pg_catalog_group_card_price($_seen, $_pg_disc_prices);
+                    if ($_pg_folded !== null) $_pg_grp_price[(int)$_root] = $_pg_folded;
                 }
             }
             $g_rows = '';
