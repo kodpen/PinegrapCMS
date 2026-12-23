@@ -5,11 +5,11 @@
  * Free photos for the pages a "Describe it" run builds (designer/site_photos).
  * Each picture band the run draws carries the English words of its photo
  * (pg_sketch_ai_box_asks()); once a page is built, the run asks here for one
- * photo per sample picture of each band. The photos are searched on
- * Openverse under its free licences only (CC0 and public domain, no credit
- * needed: ws_canvas_photo_openverse_licences()) and kept as the site's files
- * in the public folder "Photos" under the top folder, so the page shows
- * them from the site itself. A band whose words find too few photos is
+ * photo per sample picture of each band. The free photos are searched
+ * through the Kodpen API (photo_route.php), those that need their credit
+ * shown are left out, and the rest are kept as the site's files in the
+ * public folder "Photos" under the top folder, so the page shows them from
+ * the site itself. A band whose words find too few photos is
  * searched again by fewer of them; one with no photo found keeps its sample.
  *
  * Memory: docs/memory/designer/site-photos.md, site-photos-search.md
@@ -218,8 +218,8 @@ function pg_site_photos_gather($records, $n, &$used, &$spare, $keep)
  * than it asks for, or whose found photos are lost on the way past what
  * $spare makes up for, is searched again by the shorter forms of its words
  * (ws_canvas_photo_queries()) until it has enough. Words searched for an
- * earlier band are not searched again. Once a search fails (Openverse is busy
- * or does not answer) nothing more is searched, for this band or the next
+ * earlier band are not searched again. Once a search fails (the Kodpen API is
+ * held back or down, Openverse itself is busy) nothing more is searched, for this band or the next
  * ones; the photos found before it are kept.
  *
  * @param array    $asks   pg_site_photos_input()'s
