@@ -12,7 +12,9 @@ description: The warning row above the ERP invoice list for invoices closed with
 - An allocation that closed only a part of the invoice counts too: the figure is as wrong.
 - Both currencies are read with `erp_fx_money_currency($row, false)`, whatever the switch says now: a row old versions wrote `TRY` at rate 1 is home money, on either side.
 - A cancelled receipt and a gift card's credit do not count. An allocation taken off with Remove is gone, so it does not either.
-- `erp_fx_same_figure_invoices()` is the one query, run at every opening of the list.
+- `erp_fx_same_figure_invoices()` is the one query, run at every opening of the list; `erp_fx_same_figure_summary()` turns its rows into the invoice ids and the earliest receipt's date.
+- Its `STRAIGHT_JOIN` is deliberate: it starts from the few foreign invoices. MariaDB's own order started from the ledger and took 0.24 s at 100,000 invoices instead of 0.03 s.
+- `tests/erp_invoices_closed_wrongly_test.php` holds the cases (#18749).
 
 ## How is one put right?
 - By hand: cancel the receipt (or payment) on its screen, then record it again in the invoice's currency. The invoice is open in between.
