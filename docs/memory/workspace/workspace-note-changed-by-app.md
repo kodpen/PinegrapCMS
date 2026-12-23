@@ -12,7 +12,7 @@ description: The application that changed a Workspace note: updated_app_id / app
 - `ws_note_save()` writes `updated_app_id = ws_note_saver_app($data)` on a new note and on every change, beside `updated_by`. `$data['app_id']` comes only from the API: `ws_api_notes_create()` / `ws_api_notes_update()` set it from `ws_api_message_writer()['app_id']`, `ws_note_channel_write()` passes the route's. A person's own device and an OAuth client give 0, as for messages.
 - The panel's `ws_note_save` action builds `$data` from a fixed field list, so a screen can never name an application.
 - `ws_note_claude_deliver()` (the answer the person's screen writes in) sets 0.
-- `ws_note_version_keep()` stores the kept state with the `updated_app_id` it had, and keeps a version when the application changes, as it does when the person changes.
+- `ws_note_version_keep()` stores the kept state with the `updated_app_id` it had, and keeps a version when the application changes, as it does when the person changes (all the reasons: `note-version-put-back.md`).
 
 ## How is it shown?
 - `ws_notes_present()` (so the card map `ws_note_cards_map()` too) gives `updated_app` (`ws_app_sender()`, null for a person) and `changed_by`, the words "Changed by @handle" (`ws_note_changed_by_words()` over `ws_note_changer()`): a person by `@username`, an application by its name (it has no handle).

@@ -7419,8 +7419,9 @@ function ws_change_write_task_note($viewer, $action, $record, $values)
 function ws_change_write_note($viewer, $action, $record, $values)
 {
     // Its version is kept and the others who keep it are told, as on the
-    // notes screen.
-    $saved = ws_note_save($viewer, ws_ai_ws_note_data($action, $record, $values));
+    // notes screen; the text is the assistant's whole new one, so what the
+    // note held is kept even when the person saved it a moment ago.
+    $saved = ws_note_save($viewer, ws_ai_ws_note_data($action, $record, $values) + array('keep_before' => 1));
 
     if (!$saved['ok']) {
         return array('ok' => false, 'error' => $saved['error'], 'id' => 0);

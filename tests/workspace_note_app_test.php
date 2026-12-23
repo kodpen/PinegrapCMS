@@ -114,7 +114,7 @@ function test_ws_note_save_writes_the_application()
 	pg_assert_contains('$app_id = ws_note_saver_app($data);', $save, 'read from the save');
 	pg_assert_contains("'updated_app_id, '", $save, 'on a new note');
 	pg_assert_contains('"updated_app_id = \'" . $app_id . "\'"', $save, 'on a change');
-	pg_assert_contains('ws_note_version_keep($viewer, $note, $sets, $app_id);', $save, 'the version keeps it');
+	pg_assert_contains('ws_note_version_keep($viewer, $note, $sets, $app_id, ', $save, 'the version keeps it');
 
 	$keep = ws_note_app_test_source('includes/workspace/notes.php', 'ws_note_version_keep');
 

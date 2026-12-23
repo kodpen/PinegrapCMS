@@ -38264,7 +38264,12 @@
                 // person's own on another screen or device included; base is
                 // for a site whose schema step has not run yet.
                 revision: force ? 0 : (current.revision || 0),
-                base: force ? 0 : (current.updated_at || 0)
+                base: force ? 0 : (current.updated_at || 0),
+                // What the note held is kept as a version: before an earlier
+                // one put back, and before "Keep mine" writes over a text
+                // not seen here.
+                version: current.putBack || 0,
+                keep_before: force ? 1 : 0
             };
         }
 
@@ -38343,6 +38348,11 @@
             saving = api('ws_note_save', sent).then(function (data) {
                 saving = null;
                 unreached = false;
+
+                if (sent.version && sent.version === note.putBack) {
+                    note.putBack = 0;
+                }
+
                 noteSaved(note, data);
 
                 if (note === current) {
@@ -38858,8 +38868,9 @@
         }
 
         // The note's earlier versions: one is looked at on the right and may
-        // be put back into the writing box, where it is saved as any change
-        // and Ctrl+Z takes it back out.
+        // be put back with its title. What was typed a moment ago is saved
+        // first and the version right after it, so that what it replaces is
+        // among the versions; Ctrl+Z takes the text back out as well.
         function showVersions(note) {
             var node = el('dialog', 'dialog ws-nb-versions dialog-xl md-down:dialog-fullscreen');
             node.tabIndex = -1;
@@ -38887,13 +38898,41 @@
             footer.appendChild(restore);
 
             restore.addEventListener('click', function () {
-                if (!chosen || !field || current !== note || !editable()) {
+                // By its id: somebody else's change drawn meanwhile makes
+                // the open note another object.
+                var here = function () {
+                    return chosen && field && current && current.id === note.id && editable();
+                };
+
+                if (!here()) {
                     return;
                 }
 
-                field.rich.setMarkup(chosen.body || '', chosen.labels || {}, true);
-                toast(t('notes_version_restored'));
-                pgUI.dialog.hide(node);
+                restore.disabled = true;
+
+                savedToLeave().then(function (saved) {
+                    if (!saved || !here()) {
+                        pgUI.dialog.hide(node);
+                        return null;
+                    }
+
+                    field.rich.setMarkup(chosen.body || '', chosen.labels || {}, true);
+                    current.titleInput.value = chosen.title || '';
+
+                    if (head) {
+                        head.setName(current.titleInput.value.trim() || t('notes_untitled'));
+                    }
+
+                    current.putBack = chosen.id;
+                    dirty = true;
+                    pgUI.dialog.hide(node);
+
+                    return savedToLeave().then(function (done) {
+                        if (done) {
+                            toast(t('notes_version_restored'));
+                        }
+                    });
+                });
             });
 
             api('ws_note_get', { note_id: note.id, versions: 1 }).then(function (data) {
