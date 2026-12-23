@@ -20,7 +20,7 @@ module: user_write
 - Orders: cancel (one guarded UPDATE, the second answers "already"), Payment Received (`paid_at = 0` in the UPDATE), restore, Mark as shipped (read again under a lock per order, #18420), a shipment on a cancelled order, a full refund and a refund by lines.
 - Returns: every move posts the status it showed (`commerce/order-returns-stale-moves.md`).
 - Gift cards (balance, notes, expiry), key codes (Enabled; an offer code renamed meanwhile is refused with a message), a product's stock, an event's remaining spots, a user's reward points: each has its `_was` guard.
-- Menus: the posted parent is checked against the menu as it is now, Save Order refuses a stale tree. A record deleted meanwhile answers "not found" on every screen read.
+- Menus: the posted parent is checked against the menu as it is now, Save Order refuses a stale tree. What an old form or tree still undid is fixed in `menu-changed-live-site-hunt.md` (#18877). A record deleted meanwhile answers "not found" on every screen read.
 - ERP: receipts, allocations, invoice issue and cancel run under row locks and read the status again; a payment typed by two people is two receipts, held to the invoice's open amount.
 
 ## What was left?
