@@ -153,6 +153,9 @@ function test_restaurant_menu_form_and_dishes()
 		pg_assert_true(in_array($f, $names, true), "the form asks for $f");
 	}
 	pg_assert_same(count($d['dishes']), count($form['sample_records']), 'a sample record per dish');
+	// The first record is dated the newest, the lists start at the oldest.
+	pg_assert_same(array_column($d['dishes'], 'name'), array_reverse(array_column($form['sample_records'], 'name')), 'the menu opens in the order of the dishes');
+	pg_assert_same('ASC', $w['menu_snacks']['config']['order_by_direction'], 'the oldest dish first');
 	foreach ($form['sample_records'] as $n => $r) {
 		pg_assert_same(array(), array_diff(array_keys($r), $names), "record $n: only the form's fields");
 		pg_assert_true(in_array($r['course'], $d['course_titles'], true), "record $n: a Course answer");

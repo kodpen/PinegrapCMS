@@ -330,8 +330,10 @@ $menu_pages[] = $menu_staff_page('dish_new', lang('new-dish'), lang('New Dish'),
         'confirmation_page_id' => '{{tab:menu}}',
         // The template's dishes are written in when the form is made, so
         // the menu and the home page do not open empty
-        // (pg_cf_seed_sample_records()).
-        'sample_records'       => $dish_records,
+        // (pg_cf_seed_sample_records()). It dates the first record the
+        // newest and the lists start at the oldest, so the last dish goes
+        // first.
+        'sample_records'       => array_reverse($dish_records),
         // The photo is the dish's share image (pg_cf_share_image_field_id()).
         'share_image_field'    => 'photo',
     ));
