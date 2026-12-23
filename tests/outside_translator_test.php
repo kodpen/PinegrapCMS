@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/store.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/translate/engines.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/translate/jobs.php');
 
 // Presses Save on a row of translations.js drawn with "Alt": the box holds
 // $typed, $during is typed before the answer $answer comes back. Answers what
@@ -213,4 +215,34 @@ function test_outside_translator_the_earlier_wording_reads_in_its_direction()
 
 	$action = file_get_contents(PG_FUNCTIONS_DIR . '/translations_action.php');
 	pg_assert_contains('"\u{2068}" . (string) $stored[\'text\'] . "\u{2069}"', $action, 'the stored wording isolated inside the refusal');
+}
+
+// ---------------------------------------------------------------------------
+// An exported file sent back
+// ---------------------------------------------------------------------------
+
+// The export marks each translation, so the import can tell a row nobody
+// touched from one edited in the file.
+function test_outside_translator_an_untouched_row_of_a_file_is_known()
+{
+	$mark = pg_tr_csv_mark('de', "Zeile eins\nZeile zwei");
+
+	pg_assert_true(pg_tr_csv_row_untouched($mark, 'de', "Zeile eins\r\nZeile zwei "), 'line breaks and the end as a spreadsheet writes them');
+	pg_assert_true(!pg_tr_csv_row_untouched($mark, 'de', "Zeile eins\nZeile drei"), 'edited in the file');
+	pg_assert_true(!pg_tr_csv_row_untouched('', 'de', "Zeile eins\nZeile zwei"), 'a file without the column');
+	pg_assert_true(!pg_tr_csv_row_untouched($mark, 'fr', "Zeile eins\nZeile zwei"), 'a file read into another language');
+	pg_assert_true(!pg_tr_csv_row_untouched(pg_tr_csv_mark('de', 'Andere Zeile'), 'de', "Zeile eins\nZeile zwei"), 'a mark moved to another row');
+}
+
+function test_outside_translator_the_export_writes_the_mark()
+{
+	$row = array('hash' => str_repeat('a', 40), 'format' => 'text', 'source_text' => 'One', 'text' => '=Eins', 'status' => 'reviewed');
+	$lines = explode("\n", trim(pg_tr_csv_build(array($row, array('text' => null) + $row), 'de')));
+
+	pg_assert_contains('exported', $lines[0], 'its own column');
+	pg_assert_contains(pg_tr_csv_mark('de', '=Eins'), $lines[1], 'of the wording without the formula guard');
+	pg_assert_true(strpos($lines[2], pg_tr_csv_mark('de', '')) === false, 'none for a pending text');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/jobs.php');
+	pg_assert_contains("pg_tr_csv_row_untouched(isset(\$columns['exported'])", $source, 'the import asks');
 }
