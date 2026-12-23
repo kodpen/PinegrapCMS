@@ -221,7 +221,8 @@ if (!empty($_POST['orders'])) {
                     // order: each line carries its share in İNDİRİM TUTARI, so the
                     // invoice Paraşüt builds comes to what the customer paid. A
                     // donation takes none.
-                    $line_discounts = pg_order_parasut_line_discounts((int) $row['discount'], pg_order_discount_amounts(pg_order_discount_order_lines($lines, $order_id)));
+                    $line_totals = pg_order_discount_amounts(pg_order_discount_order_lines($lines, $order_id));
+                    $line_discounts = pg_order_parasut_line_discounts((int) $row['discount'], $line_totals);
 
                     foreach ($order_items as $line_key => $order_item) {
                         $order_item_product_id = $order_item['product_id'];
