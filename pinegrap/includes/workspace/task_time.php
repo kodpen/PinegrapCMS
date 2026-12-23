@@ -363,7 +363,27 @@ function ws_task_time_detail($viewer, $task, $assignees)
             'number'     => ws_task_number($running['task_id']),
         ) : null,
         'now'         => time(),
-        'today'       => date('Y-m-d'),
+        // Where the reader is, and the last day time may be written for.
+        'today'       => ws_task_reader_today(),
+        'last_day'    => ws_task_time_last_day(),
+    );
+}
+
+/**
+ * The last day time may be written for: today, on the site or where the
+ * reader is, whichever is later. A person ahead of the site is already on
+ * the next day, and one behind it still has their timer's rows and a
+ * colleague's to change. Pure when both days are given.
+ *
+ * @param string|null $site   Y-m-d, the site's today when null
+ * @param string|null $reader Y-m-d, the reader's when null (ws_task_reader_today())
+ * @return string Y-m-d
+ */
+function ws_task_time_last_day($site = null, $reader = null)
+{
+    return max(
+        ($site === null) ? date('Y-m-d') : (string) $site,
+        ($reader === null) ? ws_task_reader_today() : (string) $reader
     );
 }
 
@@ -441,7 +461,7 @@ function ws_task_time_start($viewer, $task)
     $now = time();
 
     db("INSERT INTO ws_task_time (task_id, user_id, started_at, minutes, worked_on, note, billable, invoice_id, created_at)
-        VALUES ('" . (int) $task['id'] . "', '" . (int) $viewer['id'] . "', '" . $now . "', 0, '" . e(date('Y-m-d', $now)) . "', '', 1, 0, '" . $now . "')");
+        VALUES ('" . (int) $task['id'] . "', '" . (int) $viewer['id'] . "', '" . $now . "', 0, '" . e(ws_task_reader_today()) . "', '', 1, 0, '" . $now . "')");
 
     $id = (int) mysqli_insert_id(db::$con);
 
@@ -570,9 +590,9 @@ function ws_task_time_add_check($viewer, $task, $data)
         return $fail(lang('Write the date as day.month.year.'), 'worked_on');
     }
 
-    $day = $day ?: date('Y-m-d');
+    $day = $day ?: ws_task_reader_today();
 
-    if ($day > date('Y-m-d')) {
+    if ($day > ws_task_time_last_day()) {
         return $fail(lang('Time cannot be written for a day that has not come yet.'), 'worked_on');
     }
 
@@ -678,7 +698,7 @@ function ws_task_time_note($text)
  * @param array       $viewer
  * @param array       $entry   ws_task_time row
  * @param array       $changes any of minutes, worked_on, note, billable
- * @param string|null $today   Y-m-d, the site's today when null
+ * @param string|null $today   Y-m-d, ws_task_time_last_day() when null
  * @return array ok, error, field, status (403 or 422), data (minutes, worked_on, note, billable)
  */
 function ws_task_time_update_check($viewer, $entry, $changes, $today = null)
@@ -687,7 +707,7 @@ function ws_task_time_update_check($viewer, $entry, $changes, $today = null)
         return array('ok' => false, 'error' => $error, 'field' => $field, 'status' => $status, 'data' => array());
     };
 
-    $today = ($today === null) ? date('Y-m-d') : (string) $today;
+    $today = ($today === null) ? ws_task_time_last_day() : (string) $today;
 
     if (((int) $entry['user_id'] !== (int) $viewer['id']) && !ws_task_time_is_manager($viewer)) {
         return $fail(lang('Only the one who wrote the time, or staff, can change it.'), '', 403);
@@ -926,7 +946,7 @@ function ws_task_time_channel($viewer, $user, $channel)
         'people'         => $by_person,
         'invoices'       => $invoices,
         'can_invoice'    => ws_task_time_can_invoice($viewer, $user, $channel),
-        'today'          => date('Y-m-d'),
+        'today'          => ws_task_time_last_day(),
         // The first day the draft form opens with.
         'from'           => ws_task_time_form_from(date('Y-m-01'), $sums['unbilled_from'] ?? null),
     );

@@ -213,7 +213,7 @@
             var day = h.el('input', 'pg-input pg-input-sm');
             h.dateField(day, 'date');
             day.value = time.today;
-            day.max = time.today;
+            day.max = time.last_day;
             cell('col-6 md:col-4', h.t('tt_day'), day);
 
             var person = null;
@@ -344,7 +344,7 @@
             var day = h.el('input', 'pg-input pg-input-sm');
             h.dateField(day, 'date');
             day.value = entry.worked_on;
-            day.max = time.today;
+            day.max = time.last_day;
             cell('col-6 md:col-4', h.t('tt_day'), day);
 
             var note = h.el('input', 'pg-input pg-input-sm');

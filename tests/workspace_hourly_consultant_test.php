@@ -79,3 +79,32 @@ function test_hourly_consultant_form_opens_at_the_oldest_unbilled_day()
 	pg_assert_same('2026-12-01', ws_task_time_form_from('2026-12-01', null), 'nothing unbilled');
 	pg_assert_same('2026-12-01', ws_task_time_form_from('2026-12-01', '0000-00-00'));
 }
+
+// Nine in the morning of the 24th in Tokyo is still the 23rd on a site in
+// Istanbul: the day a person there is living was refused as one to come.
+function test_hourly_consultant_a_person_ahead_of_the_site_writes_their_own_day()
+{
+	pg_assert_same('2026-12-24', ws_task_time_last_day('2026-12-23', '2026-12-24'));
+	pg_assert_same('2026-12-24', ws_task_time_last_day('2026-12-24', '2026-12-23'), 'behind the site');
+
+	$viewer = array('id' => 7, 'role' => 3);
+	$entry = array('id' => 1, 'user_id' => 7, 'invoice_id' => 0, 'minutes' => 60, 'started_at' => 0, 'worked_on' => '2026-12-23', 'note' => '', 'billable' => 1);
+	$last = ws_task_time_last_day('2026-12-23', '2026-12-24');
+
+	pg_assert_true(ws_task_time_update_check($viewer, $entry, array('worked_on' => '2026-12-24'), $last)['ok']);
+	pg_assert_false(ws_task_time_update_check($viewer, $entry, array('worked_on' => '2026-12-25'), $last)['ok']);
+}
+
+// The drawer, a row written with no day and the timer take the same day.
+function test_hourly_consultant_every_way_of_writing_time_reads_the_same_today()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/task_time.php');
+
+	foreach (array('ws_task_time_detail', 'ws_task_time_start', 'ws_task_time_add_check') as $name) {
+		$start = strpos($source, 'function ' . $name . '(');
+		$body = substr($source, $start, strpos($source, "\n}", $start) - $start);
+
+		pg_assert_true(strpos($body, 'ws_task_reader_today()') !== false, $name);
+		pg_assert_true(strpos($body, "date('Y-m-d'") === false, $name . ' and not the site\'s day');
+	}
+}
