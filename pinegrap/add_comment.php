@@ -618,6 +618,22 @@ if (
     );
 }
 
+// Staff's answer in a customer's conversation carries the site's name when
+// none was typed (includes/fn/comments.php).
+$name_by_site = ($item_type == 'submitted_form') && pg_comment_signed_by_site(
+    pg_comment_is_conversation($item_type, $comment_record, $form_item_view['submitter_security'] ?? 0),
+    pg_comments_widget_name_mode(
+        isset($_SESSION['sessionusername']),
+        $user['role'],
+        check_folder_access_in_array($folder_id, $folders_that_user_has_access_to ?? array()) == true,
+        ((int) $user_id > 0) && ((int) $user_id === (int) $submitted_form['form_editor_user_id']),
+        ($comments_allow_user_to_select_name == 1)
+    ),
+    $user_id,
+    $submitted_form['submitter_user_id']
+);
+$name = pg_comment_answer_name($name, $name_by_site, pg_comment_site_name(ORGANIZATION_NAME, HOSTNAME_SETTING));
+
 // if there is not a name to save, then save anonymous
 if ($name == '') {
     $name = 'Anonymous';
@@ -920,7 +936,10 @@ if ($page_type == 'form item view') {
     $form_editor_email_address = (string) ($submitted_form['form_editor_email_address'] ?? '');
 }
 
-$administrator_email_addresses = pg_comment_admin_addresses($comments_administrator_email_to_email_address, $conditional_option_addresses, $form_editor_email_address);
+// A published comment needs nothing from its own writer. One still held keeps
+// the writer's address: that e-mail carries the link to publish it.
+$administrator_email_addresses = pg_comment_admin_addresses($comments_administrator_email_to_email_address, $conditional_option_addresses, $form_editor_email_address,
+    (($published == '1') && USER_LOGGED_IN) ? USER_EMAIL_ADDRESS : '');
 
 // if there is at least one administrator e-mail address to e-mail, then prepare to send an e-mail to the administrator
 if (count($administrator_email_addresses) > 0) {
@@ -1128,8 +1147,10 @@ if (count($administrator_email_addresses) > 0) {
 // if comment is published, and if this is a form item view, and if there is a page to send
 // then send e-mail to submitter letting them know a comment has been added
 // (not when the one writing is the submitter: nobody needs an e-mail about
-// their own reply)
-if (($published == '1') && ($page_type == 'form item view') && ($comments_submitter_email_page_id != '0')
+// their own reply; a guest is known by the form sent in this session)
+$writer_is_guest_submitter = !USER_LOGGED_IN && isset($submitted_form['reference_code'])
+    && in_array((string) $submitted_form['reference_code'], (array) ($_SESSION['software']['submitted_form_reference_codes'] ?? array()), true);
+if (($published == '1') && ($page_type == 'form item view') && ($comments_submitter_email_page_id != '0') && !$writer_is_guest_submitter
     && !(USER_LOGGED_IN && isset($submitted_form['submitter_user_id']) && ((int)$submitted_form['submitter_user_id'] > 0)
          && ((int)USER_ID === (int)$submitted_form['submitter_user_id']))) {
     send_comment_email_to_custom_form_submitter($comment_id);

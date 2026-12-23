@@ -1084,6 +1084,92 @@ function pg_comment_member_name($username, $contact, $designed, $select = false,
 }
 
 /**
+ * Whether a thread is a customer's conversation: the comments of a form
+ * record on a page only its sender may open. A blog post or a topic is a form
+ * record too, but its page is open to others. Pure.
+ *
+ * @param mixed $item_type          comments.item_type
+ * @param mixed $record             the designed page's record
+ *                                  (pg_sw_record_comment_context()), null on
+ *                                  a classic Form Item View page
+ * @param mixed $submitter_security form_item_view_pages.submitter_security,
+ *                                  read for a classic page only
+ * @return bool
+ */
+function pg_comment_is_conversation($item_type, $record, $submitter_security)
+{
+    if ($item_type !== 'submitted_form') {
+        return false;
+    }
+
+    if (is_array($record)) {
+        return (($record['access_control'] ?? '') === 'submitter_only');
+    }
+
+    return ((int) $submitter_security === 1);
+}
+
+/**
+ * Whether a comment left without a name is signed with the site's name:
+ * staff's answer in a customer's conversation. Whoever may type a name and is
+ * signed in answers for the site, unless the record is their own. Pure.
+ *
+ * @param bool   $conversation      pg_comment_is_conversation()
+ * @param string $name_mode         pg_comments_widget_name_mode()
+ * @param mixed  $writer_user_id    0 or null for a guest
+ * @param mixed  $submitter_user_id forms.user_id, 0 or null for a guest
+ * @return bool
+ */
+function pg_comment_signed_by_site($conversation, $name_mode, $writer_user_id, $submitter_user_id)
+{
+    return $conversation
+        && ($name_mode === 'typed')
+        && ((int) $writer_user_id > 0)
+        && ((int) $writer_user_id !== (int) $submitter_user_id);
+}
+
+/**
+ * The site's name as a comment carries it: the organization name (Site
+ * Settings), else the host, cut to the size of comments.name. Pure.
+ *
+ * @param mixed $organization ORGANIZATION_NAME
+ * @param mixed $host         HOSTNAME_SETTING
+ * @return string
+ */
+function pg_comment_site_name($organization, $host)
+{
+    $name = trim((string) $organization);
+
+    return mb_substr(($name !== '') ? $name : trim((string) $host), 0, 100, 'UTF-8');
+}
+
+/**
+ * The name given to a comment, or the site's name for staff's answer left
+ * without one (pg_comment_signed_by_site()). Pure.
+ *
+ * @param mixed  $name
+ * @param bool   $by_site
+ * @param string $site_name pg_comment_site_name()
+ * @return string
+ */
+function pg_comment_answer_name($name, $by_site, $site_name)
+{
+    $name = (string) $name;
+
+    return ($by_site && (trim($name) === '')) ? $site_name : $name;
+}
+
+/**
+ * What the empty name field of staff's answer says.
+ *
+ * @return string Plain text.
+ */
+function pg_comment_name_hint()
+{
+    return lang(array('string' => 'If left empty: {var:1}', 'vars' => pg_comment_site_name(ORGANIZATION_NAME, HOSTNAME_SETTING)));
+}
+
+/**
  * A comment's name as the panel and the site show it: the literal 'Anonymous' the name
  * choice stores, or no name at all, reads in the panel language.
  *
@@ -1516,14 +1602,16 @@ function pg_comment_watcher_addresses($watchers, $writer_user_id, $writer_email)
  * chosen options name (an option may hold several, separated by commas) and
  * the record's form editor. Each address once, whatever its case. An empty
  * one, as a stray comma in an option leaves, is no address: the mailer
- * refuses a message with an empty recipient as a whole. Pure.
+ * refuses a message with an empty recipient as a whole. The writer of a
+ * published comment is not told of it. Pure.
  *
  * @param mixed $page_address     page.comments_administrator_email_to_email_address
  * @param mixed $option_addresses form_field_options.email_address values
  * @param mixed $editor_address   the form editor's address, '' for none
+ * @param mixed $writer_address   the address left out, '' for none
  * @return string[]
  */
-function pg_comment_admin_addresses($page_address, $option_addresses, $editor_address)
+function pg_comment_admin_addresses($page_address, $option_addresses, $editor_address, $writer_address = '')
 {
     $candidates = array($page_address);
 
@@ -1537,7 +1625,8 @@ function pg_comment_admin_addresses($page_address, $option_addresses, $editor_ad
 
     $candidates[] = $editor_address;
     $addresses = array();
-    $seen = array();
+    $writer = mb_strtolower(trim((string) $writer_address), 'UTF-8');
+    $seen = ($writer !== '') ? array($writer => true) : array();
 
     foreach ($candidates as $address) {
         $address = (is_scalar($address) && !is_bool($address)) ? trim((string) $address) : '';

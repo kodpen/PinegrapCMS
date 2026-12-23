@@ -394,9 +394,20 @@ function test_shop_comments_email_card()
 		pg_assert_contains(h(lang('View or Reply')), $preview, $id . ': with the card');
 		pg_assert_false(strpos(preg_replace('/href="[^"]*"/', '', $preview), '^^') !== false, $id . ': and no ^^ outside an address');
 
-		foreach (array('blog_post', 'conversation') as $key) {
+		// The answer in a conversation says that it is one; a post's
+		// followers get the e-mail about a page they follow.
+		$said = array(
+			'email_reply' => lang('We have answered your message. You can read our answer below and write back on the page.'),
+			'email_comment' => lang('Something new was written on a page you follow. You can read it below and answer it on the page.'),
+		);
+		if (!in_array($id, array('hello-pinegrap'), true)) {
+			$said['email_reply'] = $said['email_comment'];
+		}
+		foreach (array('conversation' => 'email_reply', 'blog_post' => ($id === 'hello-pinegrap') ? 'email_comment' : 'email_reply') as $key => $mail) {
 			$page = _shop_comments_page($tpl, $key);
-			pg_assert_same('{{tab:email_reply}}', $page['comments']['email_page'], $id . ' ' . $key . ': e-mails through it');
+			pg_assert_same('{{tab:' . $mail . '}}', $page['comments']['email_page'], $id . ' ' . $key . ': e-mails through ' . $mail);
+			pg_assert_contains($said[$mail], json_encode(_shop_comments_page($tpl, $mail)['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $id . ' ' . $mail . ': its opening');
+			pg_assert_true(in_array('email_comment', _shop_comments_order(_shop_comments_page($tpl, $mail)['tree']), true), $id . ' ' . $mail . ': draws the comment');
 		}
 		$order = _shop_comments_order(_shop_comments_page($tpl, 'email_reply')['tree']);
 		$at = array_search('#system', $order, true);

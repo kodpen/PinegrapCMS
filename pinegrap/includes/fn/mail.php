@@ -516,6 +516,8 @@ function send_comment_email_to_administrators($comment_id)
 
             name,
 
+            created_user_id,
+
             message$parent_column
 
         FROM comments
@@ -582,7 +584,9 @@ function send_comment_email_to_administrators($comment_id)
 
             WHERE forms.id = '" . $comment['item_id'] . "'");
     }
-    $administrator_email_addresses = pg_comment_admin_addresses($page['comments_administrator_email_to_email_address'], (array) $conditional_option_addresses, $form_editor_email_address);
+    // The comment is published: its own writer needs no e-mail about it.
+    $writer_email_address = ((int) $comment['created_user_id'] > 0) ? db_value("SELECT user_email FROM user WHERE user_id = '" . (int) $comment['created_user_id'] . "'") : '';
+    $administrator_email_addresses = pg_comment_admin_addresses($page['comments_administrator_email_to_email_address'], (array) $conditional_option_addresses, $form_editor_email_address, $writer_email_address);
     // If there is at least one administrator email address to e-mail,
     // then send emails to administrators.
     if (count($administrator_email_addresses) > 0) {

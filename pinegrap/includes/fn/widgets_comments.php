@@ -2263,6 +2263,11 @@ function _pg_comments_wire_control(&$node, $value, $field, $ctx)
         $add['type'] = 'text';
         $add['maxlength'] = '50';
         $add['value'] = '^^pg_comment_form_name^^';
+
+        // Staff's answer in a conversation: what an empty name gives.
+        if (!empty($ctx['name_hint'])) {
+            $add['placeholder'] = '^^pg_comment_form_name_hint^^';
+        }
     } elseif ($value === 'comment_name_type') {
         $node['children'] = array(array('type' => 'content', 'props' => array('contentType' => 'custom_html', 'html' => '^^pg_comment_form_name_options^^'), 'children' => array()));
     } elseif ($value === 'comment_file') {
@@ -2276,7 +2281,13 @@ function _pg_comments_wire_control(&$node, $value, $field, $ctx)
         }
     }
 
-    _pg_comments_set_attrs($node, array('id' => 1, 'name' => 1, 'required' => 1, 'type' => 1, 'maxlength' => 1, 'value' => 1, 'checked' => 1), $add);
+    $replaced = array('id' => 1, 'name' => 1, 'required' => 1, 'type' => 1, 'maxlength' => 1, 'value' => 1, 'checked' => 1);
+
+    if (isset($add['placeholder'])) {
+        $replaced['placeholder'] = 1;
+    }
+
+    _pg_comments_set_attrs($node, $replaced, $add);
 }
 
 /**
@@ -6226,6 +6237,12 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         $name_value = pg_contact_display_name($contact['first_name'], $contact['last_name'], $contact['nickname']);
     }
 
+    // Staff's answer in a customer's conversation is signed with the site's
+    // name when the name is left empty (add_comment.php); the box says so.
+    $name_hint = !$questions && pg_comment_signed_by_site(
+        pg_comment_is_conversation($post_type, $record, 0),
+        $name_mode, $user_id, ($record !== null) ? $record['form']['user_id'] : 0);
+
     $options_html = '';
 
     if (($name_mode === 'chosen') && $can_comment) {
@@ -6238,6 +6255,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     $slots = array(
         'pg_comment_form_message' => pg_sw_filter_value_html($field('message')),
         'pg_comment_form_name' => pg_sw_filter_value_html($name_value),
+        'pg_comment_form_name_hint' => $name_hint ? pg_sw_filter_value_html(pg_comment_name_hint()) : '',
         'pg_comment_form_name_options' => $options_html,
         'pg_comment_form_label' => pg_sw_filter_value_html($label_lower),
     );
@@ -6361,6 +6379,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
             : '',
         'multipart' => $settings['attachments'],
         'label_slot' => 'pg_comment_form_label',
+        'name_hint' => $name_hint,
         'watcher_checked' => !$lf || !$lf->field_in_session('page_id') || ($field('watcher') === '1'),
         // A staff comment from a form without the publish options follows
         // the page's setting, as the classic form's default does.

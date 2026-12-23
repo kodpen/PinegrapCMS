@@ -1124,7 +1124,7 @@ $pages[] = array(
     'meta_description' => lang('A post from our blog.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New comment on the blog'),
+                                'email_page' => '{{tab:email_comment}}', 'email_subject' => lang('New comment on the blog'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page('blog', array(
         $widget('blog_post'),
@@ -1761,11 +1761,11 @@ $mail_comment_tree = $widget_root(array(
     )),
 ));
 
-// A new reply or comment: sent to the sender of a conversation and to the
-// visitors watching a page. Its Comments widget draws the comment in the
-// layout above, with its "View or Reply" button; the System region after it
-// keeps the fixed comment and its own button for an e-mail the widget does
-// not draw (a card edited so it lost its link to the comment).
+// The site's answer in a conversation: sent to whoever wrote the message.
+// Its Comments widget draws the comment in the layout above, with its "View
+// or Reply" button; the System region after it keeps the fixed comment and
+// its own button for an e-mail the widget does not draw (a card edited so it
+// lost its link to the comment).
 $pages[] = array(
     'key'     => 'email_reply',
     'name'    => lang('email-new-reply'),
@@ -1776,6 +1776,23 @@ $pages[] = array(
     'noindex' => true,
     'tree'    => $mail_page(array(
         $mail_heading(lang('There is a new reply')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
+        $widget('email_comment'),
+        array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
+    )),
+);
+// A new comment under a post: sent to the visitors who follow it. Drawn as
+// the reply e-mail above, by the same widget.
+$pages[] = array(
+    'key'     => 'email_comment',
+    'name'    => lang('email-new-comment'),
+    'folder'  => 'private',
+    'title'   => lang('New Comment E-mail'),
+    'search'  => false,
+    'sitemap' => false,
+    'noindex' => true,
+    'tree'    => $mail_page(array(
+        $mail_heading(lang('There is a new comment')),
         $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
         $widget('email_comment'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
@@ -2937,7 +2954,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Say hello to Pinegrap'),
-    'version'     => '2.8.2',
+    'version'     => '2.8.3',
     'framework'   => 'bootstrap5',
     'order'       => 10,
     'icon'        => 'bi-hand-thumbs-up',
