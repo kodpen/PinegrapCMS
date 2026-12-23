@@ -5484,12 +5484,72 @@ function pg_member_widget_published($type)
     return $cache[$type];
 }
 
+// The name a member form's control is called by in a message: the text of the
+// label tied to it, without its required mark, else its aria-label, else ''.
+function _pg_member_control_label($tree, $node)
+{
+    $attrs = _pg_cf_node_attrs($node);
+    $id = isset($node['props']['id']) ? (string)$node['props']['id'] : (string)($attrs['id'] ?? '');
+    $find = function ($n) use (&$find, $id) {
+        if (!is_array($n)) return '';
+        if (strtolower((string)($n['props']['tag'] ?? '')) === 'label' && (string)(_pg_cf_node_attrs($n)['for'] ?? '') === $id) {
+            return trim(_pg_cf_node_text($n), " \t*:");
+        }
+        foreach ((!empty($n['children']) && is_array($n['children'])) ? $n['children'] : array() as $c) {
+            $text = $find($c);
+            if ($text !== '') return $text;
+        }
+        return '';
+    };
+    $label = ($id !== '') ? $find($tree) : '';
+    return ($label !== '') ? $label : trim((string)($attrs['aria-label'] ?? ''));
+}
+
+// Marks the controls of a member form whose text is longer than the contact
+// column they are bound to: the session is not strict, so the end of the text
+// would be cut without a word. Only what the visitor types is held to the
+// column, as on a custom form (pg_cf_contact_width()). The columns the
+// handler fills itself are left to its own checks (pg_member_text_lengths()).
+// $lengths: contacts column => length, null to read them.
+function pg_member_contact_lengths($tree, $form, $type, $lengths = null)
+{
+    $own = array('image', 'first_name', 'last_name', 'email_address', 'opt_in');
+    if ((string)$type === 'membership') array_push($own, 'member_id', 'expiration_date');
+
+    foreach (_pg_member_controls($tree) as $c) {
+        if (in_array($c['contact_field'], $own, true) || !$form->field_in_session($c['name'])
+            || $form->check_field_error($c['name'])) continue;
+
+        $tag = strtolower((string)$c['node']['props']['tag']);
+        if ($tag === 'textarea') {
+            $kind = 'text area';
+        } elseif ($tag === 'input' && !in_array($c['type'], array('checkbox', 'radio', 'hidden', 'file'), true)) {
+            $kind = 'text box';
+        } else {
+            continue;
+        }
+
+        $field = array('type' => $kind, 'contact_field' => $c['contact_field']);
+        $width = pg_cf_contact_width($field, $lengths);
+        if ($width <= 0) continue;
+
+        $label = _pg_member_control_label($tree, $c['node']);
+        if ($label === '') $label = (string)(pg_cf_contact_fields()[$c['contact_field']] ?? $c['name']);
+
+        $value = $form->get_field_value($c['name']);
+        if (is_array($value)) $value = implode(', ', array_map('strval', $value));
+        $error = pg_cf_answer_length_error($field + array('label' => $label), $value, $width);
+        if ($error !== null) $form->mark_error($c['name'], $error);
+    }
+}
+
 // The entrance scripts' extras for a post that came from a member widget
 // (registration or membership): the address-book columns its contact-bound
 // controls fill, read from the widget's own tree (the visitor names the
 // widget, the tree names the columns), and the contact group the widget
-// chose. $type is the widget type the caller serves; another type's id is
-// ignored.
+// chose. An answer too long for its column is marked on $form, which the
+// handler then refuses. $type is the widget type the caller serves; another
+// type's id is ignored.
 function pg_member_widget_register_opts($widget_id, $form, $type = 'registration')
 {
     $opts = array('contact_fields' => array());
@@ -5507,6 +5567,7 @@ function pg_member_widget_register_opts($widget_id, $form, $type = 'registration
         if (!pg_cf_contact_column($c['contact_field']) || !$form->field_in_session($c['name'])) continue;
         $opts['contact_fields'][$c['contact_field']] = $form->get_field_value($c['name']);
     }
+    pg_member_contact_lengths($tree, $form, $type);
     if (!empty($cfg['contact_group_id']) && (int)$cfg['contact_group_id'] > 0) {
         $opts['contact_group_id'] = (int)$cfg['contact_group_id'];
     }
