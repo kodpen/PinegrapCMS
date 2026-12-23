@@ -159,7 +159,7 @@ function get_view_order_screen_content($properties)
     $surcharge = $row['surcharge'] / 100;
     $payment_installment = $row['payment_installment'];
     $installment_charges = $row['installment_charges'] / 100;
-    $payment_method = $row['payment_method'];
+    $payment_method = pg_order_payment_method_shown(array('id' => $order_id) + $row);
     $card_type = $row['card_type'];
     $card_number = $row['card_number'];
     $cardholder = $row['cardholder'];

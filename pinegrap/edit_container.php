@@ -55,17 +55,19 @@ if (!$_POST) {
         $liveform->assign_field_value('name', $container['name']);
         $liveform->assign_field_value('enabled', $container['enabled']);
 
-        // The figures in the site's units, without extra zeros; a zero
-        // weight is left blank.
+        // The figures in the site's units, without extra zeros and with the
+        // panel's decimal mark; a zero weight is left blank.
+        $decimal = pg_number_separators()['decimal'];
+
         foreach (array('length', 'width', 'height', 'weight') as $field) {
             if (($field !== 'weight') || ($container['weight'] > 0)) {
-                $liveform->assign_field_value($field, pg_pb_measure_for_screen($container[$field] + 0, $field, pg_site_metric_units()));
+                $liveform->assign_field_value($field, str_replace('.', $decimal, (string) pg_pb_measure_for_screen($container[$field] + 0, $field, pg_site_metric_units())));
             }
         }
 
         // If there is a cost, convert from cents to dollars; otherwise leave blank.
         if ($container['cost']) {
-            $liveform->assign_field_value('cost', $container['cost'] / 100);
+            $liveform->assign_field_value('cost', str_replace('.', $decimal, (string) ($container['cost'] / 100)));
         }
     }
 

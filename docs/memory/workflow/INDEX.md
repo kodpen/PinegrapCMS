@@ -34,6 +34,7 @@
 - auto-memory-off.md: Claude Code's auto memory (MEMORY.md) is off for this repository (2026-11-23, #11186): memory lives in docs/memory; what it cost
 - branch-guards.md: tools/check_pr.php (#1878): fails a trailer, a wrong author or committer, a changelog.txt or config.php change; warns above 1,000 product lines; asks a Screen check where markup is added
 - bug-hunt.md: A bug hunt (owner 2026-11-15): in a place no plan step or bug issue fills, in an area the coordinator picks itself (owner 2026-11-30); fixes in its own PR, facts in the topic folder [decision: here]
+- ci-outdated-runs.md: A newer push to a pull request or merge train cancels the CI runs of its older push; pushes, drafts and edited bodies never cancel; what each reader makes of a cancelled run
 - ci-runners.md: GitHub Actions runner labels: ubuntu-latest (26.04 since 2026-11-19) for the checks, ubuntu-24.04 and its arm twin for the Docker publish builds, nothing pinned
 - ci-workflows.md: GitHub Actions workflows: what each runs and when, the PHP versions of the checks (8.6 and 7.1), action versions (major tags, node24) and how to bump them, the Node line [decision: here]
 - claim-work.md: How a session claims work before starting it: the open-PR check, the claiming draft PR and its title, the race between two drafts, finishing without a mark in the plan file, marking ready
@@ -300,6 +301,8 @@
 - decisions-made-product-295.md: Decisions made, product part 295 (2026-12-23, architect): a filter's viewer value, an erased person's shared address, the import's date order line, a new site's date order
 - decisions-made-product-296.md: Decisions made, product part 296 (2026-12-23, architect): a return on an unpaid order, points after Undo of a cancel, a credit refund on the ERP account, whom a preferences link opens for
 - decisions-made-product-297.md: Decisions made, product part 297 (2026-12-23, architect): a gone owner's flow, a product copy's barcode, the checkout's Orders group, a restarted membership's group, a member row's end date
+- decisions-made-product-298.md: Decisions made, product part 298 (2026-12-23, architect): a recurring payment's end closes the membership; a base currency move's market rate, order preview and card rounding
+- decisions-made-product-299.md: Decisions made, product part 299 (2026-12-23, architect): the Price step setting, a photo's location, the timeline's Delivered step, a language's old addresses, a link's contact, an unshippable line
 - decisions-made-product-3.md: Decisions list, product part 3 (2026-10-29 on): SVG and ZPL labels, the first international label driver, get_catalog.php's dead top-item block, the PHP 5 remnants, converted common regions' rows
 - decisions-made-product-30.md: Decisions list, product part 30 (2026-11-05 on): a loop in one flow (Read a row, Repeat N times, date words in a value box); the image editor's eraser on shapes and touch corners
 - decisions-made-product-31.md: Decisions list, product part 31 (2026-11-05 evening on): the image editor's move recorded by dragging, sound in an animation's video, the hole a cut leaves

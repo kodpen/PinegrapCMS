@@ -8653,6 +8653,9 @@ function pg_asset_decoded_path($path)
  * is a stamp of this function's own form (a ?v= of nine digits or more) that
  * a saved region stored: it is written afresh, or a file replaced since
  * would keep its old address, and its old copy in every browser and cache.
+ *
+ * A document (.pdf, .docx) is not stamped: get_file.php has browsers ask for
+ * it again each time (pg_file_cache_lifetime()), so its link stays as written.
  */
 function pg_version_assets($html)
 {
@@ -8660,11 +8663,45 @@ function pg_version_assets($html)
         return $html;
     }
 
-    $html = preg_replace_callback(
-        '#\b(src|href)(\s*=\s*)(["\'])([^"\'>]+?\.(?:css|js|mjs|png|jpe?g|gif|svg|webp|avif|ico|bmp|woff2?|ttf|otf|eot|mp4|webm|ogg|mp3)(?:\?v=\d{9,})?)(\3)#i',
+    $extensions = pg_version_extension_pattern();
+
+    // A #fragment (a video's #t=0.1, a sprite's #icon) stays after the stamp.
+    $html = pg_version_replace(
+        '#\b(src|href)(\s*=\s*)(["\'])([^"\'>]+?\.(?:css|js|mjs|' . $extensions . ')(?:\?v=\d{9,})?)((?:\#[^"\'>]*)?\3)#i',
         'pg_version_assets_callback',
         $html
     );
+
+    // A video's poster: a picture, or a frame of the video itself, asked for
+    // by the video's address and ?w=&f=.
+    if (stripos($html, 'poster') !== false) {
+        $html = pg_version_replace(
+            '#(\sposter\s*=\s*)(["\'])([^"\'>]*)(\2)#i',
+            function ($match) {
+                return $match[1] . $match[2] . pg_version_address($match[3], 'pg_asset_version') . $match[4];
+            },
+            $html
+        );
+    }
+
+    // CSS backgrounds and fonts of the page itself: a hero picture is mostly
+    // a url() in an element's style, or in a <style> block of the design.
+    if (stripos($html, 'url(') !== false) {
+        $html = pg_version_replace(
+            '#(\sstyle\s*=\s*)("[^"]*"|\'[^\']*\')#i',
+            function ($match) {
+                return $match[1] . pg_version_css($match[2], '&amp;');
+            },
+            $html
+        );
+        $html = pg_version_replace(
+            '#(<style\b[^>]*>)(.*?)(</style>)#is',
+            function ($match) {
+                return $match[1] . pg_version_css($match[2], '&') . $match[3];
+            },
+            $html
+        );
+    }
 
     // A srcset lists several addresses of one picture: the responsive ones
     // the visual designer writes (pg_img_responsive_sets()) carry their own
@@ -8688,6 +8725,117 @@ function pg_version_assets($html)
     }
 
     return $html;
+}
+
+/**
+ * preg_replace_callback() that leaves the text as it was when PCRE gives up
+ * (a limit reached on a very large page): a page without its stamps, not an
+ * empty one.
+ *
+ * @param string   $pattern
+ * @param callable $callback
+ * @param string   $text
+ * @return string
+ */
+function pg_version_replace($pattern, $callback, $text)
+{
+    $replaced = preg_replace_callback($pattern, $callback, $text);
+
+    return ($replaced === null) ? $text : $replaced;
+}
+
+/**
+ * The extensions pg_version_assets() stamps beside scripts and styles, as a
+ * part of a pattern.
+ *
+ * @return string
+ */
+function pg_version_extension_pattern()
+{
+    return implode('|', pg_file_stamped_extensions());
+}
+
+/**
+ * One address as written in a page, with the version of its local picture,
+ * font, video or sound: joined to a query the address already has (?w=&f=).
+ * A stored stamp (a v= of nine digits or more at its end) is written afresh;
+ * any other v= is someone's deliberate choice and stays.
+ *
+ * @param string   $address    as written, its ampersands as $ampersand
+ * @param callable $version_of address (no query, decoded) => version or false
+ * @param string   $ampersand  '&amp;' in an attribute, '&' in a <style> block
+ * @return string
+ */
+function pg_version_address($address, $version_of, $ampersand = '&amp;')
+{
+    $address = (string) $address;
+    $hash = preg_match('/(?<!&)#/', $address, $found, PREG_OFFSET_CAPTURE) ? $found[0][1] : strlen($address);
+    $fragment = substr($address, $hash);
+    $url = preg_replace('/(?:\?|&amp;|&)v=\d{9,}$/D', '', substr($address, 0, $hash));
+    $question = strpos($url, '?');
+    $base = ($question === false) ? $url : substr($url, 0, $question);
+
+    if (!preg_match('#\.(?:' . pg_version_extension_pattern() . ')$#Di', $base)) {
+        return $address;
+    }
+
+    if (($question !== false) && preg_match('/(?:^|&amp;|&)v=/', substr($url, $question + 1))) {
+        return $address;
+    }
+
+    $version = call_user_func($version_of, html_entity_decode($base, ENT_QUOTES, 'UTF-8'));
+
+    if (!$version) {
+        return $address;
+    }
+
+    // "font.eot?#iefix": the question mark stands with nothing after it.
+    if (($question !== false) && ($question === strlen($url) - 1)) {
+        return $url . 'v=' . $version . $fragment;
+    }
+
+    return $url . (($question === false) ? '?' : $ampersand) . 'v=' . $version . $fragment;
+}
+
+/**
+ * The address a picture or another file of Files is drawn by where the
+ * page's output cannot stamp it (a JSON answer, a script's data, a panel
+ * list): its encoded name with the file's change time, so a file replaced
+ * under its name shows at once. A name with no file here stays bare.
+ *
+ * @param string|null $name files.name
+ * @param string|null $base PATH when not given
+ * @return string '' for no name
+ */
+function pg_file_page_address($name, $base = null)
+{
+    if ((string) $name === '') {
+        return '';
+    }
+
+    return pg_version_address((($base === null) ? PATH : (string) $base) . encode_url_path($name), 'pg_asset_version', '&');
+}
+
+/**
+ * CSS with every url() of a local picture or font versioned.
+ *
+ * @param string $css       a style attribute's value or a <style> block
+ * @param string $ampersand pg_version_address()
+ * @return string
+ */
+function pg_version_css($css, $ampersand)
+{
+    if (stripos($css, 'url(') === false) {
+        return $css;
+    }
+
+    return pg_version_replace(
+        '~(url\(\s*)(&quot;|&#0*39;|&apos;|"|\'|)([^"\'()<>]*?)(\2)(\s*\))~i',
+        function ($match) use ($ampersand) {
+            return $match[1] . $match[2] . pg_version_address($match[3], 'pg_asset_version', $ampersand) . $match[4] . $match[5];
+        },
+        $css
+    );
 }
 
 function pg_version_assets_callback($match)
@@ -8748,25 +8896,13 @@ function pg_version_srcset($value, $version_of)
     foreach ($candidates as $i => $candidate) {
 
         $parts = preg_split('/\s+/', trim($candidate), 2);
-        $url = preg_replace('/(?:\?|&amp;|&)v=\d{9,}$/D', '', $parts[0]);
-        $question = strpos($url, '?');
-        $base = ($question === false) ? $url : substr($url, 0, $question);
+        $address = pg_version_address($parts[0], $version_of);
 
-        if (!preg_match('#\.(?:png|jpe?g|gif|svg|webp|avif|bmp)$#i', $base)) {
+        if ($address === $parts[0]) {
             continue;
         }
 
-        if (($question !== false) && preg_match('/(?:^|&amp;|&)v=/', substr($url, $question + 1))) {
-            continue;
-        }
-
-        $version = call_user_func($version_of, html_entity_decode($base, ENT_QUOTES, 'UTF-8'));
-
-        if (!$version) {
-            continue;
-        }
-
-        $parts[0] = $url . (($question === false) ? '?' : '&amp;') . 'v=' . $version;
+        $parts[0] = $address;
         $candidates[$i] = implode(' ', $parts);
     }
 
