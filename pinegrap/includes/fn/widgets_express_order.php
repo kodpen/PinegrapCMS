@@ -1351,6 +1351,14 @@ function _eo_apply_field_bindings(&$tree, $lf, $ship_rid = 0, &$renamed = null)
         $tree['props']['_attrs'][] = array('name' => 'name', 'value' => $field);
         $tree['props']['id']       = $field;
 
+        // The default layout once wrote `false` as this field's class, and
+        // layouts saved from it still hold it: a bare input keeps its own
+        // width and runs out of its card on a phone. Only that boolean is
+        // replaced, a class emptied in the designer is a string.
+        if ($field === 'special_offer_code' && isset($tree['props']['cssClass']) && $tree['props']['cssClass'] === false) {
+            $tree['props']['cssClass'] = 'form-control';
+        }
+
         // Pre-fill value from liveform session. Skip for type=submit/button
         // (those are action triggers, not data fields).
         if ($lf && $tag_lc !== 'button') {
@@ -2279,7 +2287,7 @@ function _eo_default_designer_tree()
                     // ┌── CARD: offer code ("Special Offer Code") ──────┐
                     $card(lang('Special Offer Code'), array(
                         $sem('div', 'input-group mb-1', array(
-                            $input('special_offer_code', 'text', lang('Enter your code if you have one'), false),
+                            $input('special_offer_code', 'text', lang('Enter your code if you have one')),
                             $sem('button', 'btn btn-outline-primary', lang('Apply'),
                                  array('bindings' => array('action' => 'eo_submit_update'))),
                         )),
