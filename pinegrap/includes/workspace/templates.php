@@ -1134,6 +1134,37 @@ function ws_template_kept_choices($template, $departments, $team_ids)
    --------------------------------------------------------------------------- */
 
 /**
+ * The lead a task goes to: the first who is on the team, so a department with
+ * two leads is not left without one when the first is gone. Pure.
+ *
+ * @param int[] $lead_ids
+ * @param int[] $team_ids
+ * @return int 0 for none
+ */
+function ws_template_lead_pick($lead_ids, $team_ids)
+{
+    $leads = array_values(array_intersect(array_map('intval', (array) $lead_ids), array_map('intval', (array) $team_ids)));
+
+    return $leads[0] ?? 0;
+}
+
+/**
+ * What a task given to a department gets: the department's pool, nobody on it
+ * until its lead hands it out. One in the archive takes no new work, so the
+ * task is then one whose people were not found, and whoever applies the
+ * template or runs the flow is told. Pure.
+ *
+ * @param array|null $department ws_departments row
+ * @return array department_id, wanted
+ */
+function ws_template_pool($department)
+{
+    $open = is_array($department) && empty($department['archived']);
+
+    return array('department_id' => $open ? (int) $department['id'] : 0, 'wanted' => !$open);
+}
+
+/**
  * The people a task of a template goes to, and the department it is given,
  * by its rule - before anybody's right to give it is asked.
  *
@@ -1155,20 +1186,15 @@ function ws_template_assignees($viewer, $rule, $department_id)
 
         if ($department && empty($department['archived'])) {
             $out['department_id'] = (int) $department['id'];
-            $lead = (int) db_value("SELECT user_id FROM ws_department_members
-                WHERE department_id = '" . (int) $department['id'] . "' AND is_lead = 1 ORDER BY user_id LIMIT 1");
+            $lead = ws_template_lead_pick(db_values("SELECT user_id FROM ws_department_members
+                WHERE department_id = '" . (int) $department['id'] . "' AND is_lead = 1 ORDER BY user_id"), ws_team_ids());
 
-            if (($lead > 0) && ws_is_team_member($lead)) {
+            if ($lead > 0) {
                 $out['user_ids'] = array($lead);
             }
         }
     } elseif (strpos($rule, 'department:') === 0) {
-        $department = ws_department((int) substr($rule, 11));
-
-        // The department's pool: nobody on it until its lead hands it out.
-        if ($department && empty($department['archived'])) {
-            $out['department_id'] = (int) $department['id'];
-        }
+        $out = array_merge($out, ws_template_pool(ws_department((int) substr($rule, 11))));
     } elseif (strpos($rule, 'user:') === 0) {
         $out['wanted'] = true;
         $user_id = (int) substr($rule, 5);

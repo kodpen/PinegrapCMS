@@ -1448,7 +1448,15 @@
             department: { name: t('department'), fill: function (box) {
                 var items = [{ key: 0, node: h.el('span', '', t('no_department')), save: 'department', text: t('no_department') }];
 
-                (boot.departments || []).forEach(function (item) {
+                // One in the archive is listed only while the task has it.
+                var own = ctx.task && ctx.task.department;
+                var listed = (boot.departments || []).slice();
+
+                if (own && !listed.some(function (item) { return item.id === own.id; })) {
+                    listed.push(own);
+                }
+
+                listed.forEach(function (item) {
                     var node = dotText(ctx, 'gray', item.name);
 
                     if (item.color) {
@@ -2747,6 +2755,24 @@
 
     // ── The page ─────────────────────────────────────────────────────────
 
+    // The form's department select lists the departments in use. A task keeps
+    // one moved to the archive, and every save sends the form whole: it is put
+    // in the select, chosen, or the save would take it off the task.
+    function keepDepartment(ctx) {
+        var department = ctx.task.department;
+        var select = ctx.drawer.fields.department;
+
+        if (!department || Array.prototype.some.call(select.options, function (option) { return String(option.value) === String(department.id); })) {
+            return;
+        }
+
+        var kept = ctx.h.el('option', '', department.name);
+
+        kept.value = String(department.id);
+        select.appendChild(kept);
+        select.value = kept.value;
+    }
+
     function page(drawer, task, h) {
         var node = drawer.node;
         var body = node.querySelector('.drawer-body');
@@ -2765,6 +2791,8 @@
         if (opened.task !== task.id) {
             opened = { task: task.id, keys: {} };
         }
+
+        keepDepartment(ctx);
 
         // The form stays, hidden: a row writes its field and saves the whole
         // task, as the form's "Save" did.

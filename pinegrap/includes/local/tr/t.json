@@ -7502,6 +7502,7 @@
     "The person who made the link can no longer post in the channel. Link the repository again.": "Bağlantıyı kuran kişi artık kanala yazamıyor. Depoyu yeniden bağlayın.",
     "The person who set the time can no longer publish release bundles.": "Zamanı ayarlayan kişi artık yayın paketi yayınlayamıyor.",
     "The person who set this repeat has left the team, so the repeat now runs in the name of {var:1}.": "Bu tekrarı kuran kişi ekipten ayrıldı; tekrar artık {var:1} adına sürüyor.",
+    "The person who set this repeat may no longer give work to the people on it, so the repeat now runs in the name of {var:1}.": "Bu tekrarı kuran kişi artık görevdeki kişilere iş veremiyor; tekrar bundan sonra {var:1} adına sürüyor.",
     "The person who set this repeat no longer writes in its channel, so the repeat now runs in the name of {var:1}.": "Bu tekrarı kuran kişi artık görevin kanalında yazamıyor; tekrar bundan sonra {var:1} adına sürüyor.",
     "The person who started the run may not make this change.": "Akışı başlatan kişi bu değişikliği yapamaz.",
     "The person who started the run may not publish posts there.": "Çalışmayı başlatan kişi orada yazı yayınlayamaz.",

@@ -254,12 +254,38 @@ function ws_rights_for_id($user_id)
 }
 
 /**
- * The departments an account leads.
+ * The departments in use an account leads: whose people it may give work to,
+ * whose board and plan it reads and changes. An archived department gives its
+ * lead no rights over people; its own tasks stay with the lead
+ * (ws_lead_task_departments()).
  *
  * @param int $user_id
  * @return int[]
  */
 function ws_lead_departments($user_id)
+{
+    static $cache = array();
+
+    $user_id = (int) $user_id;
+
+    if (!isset($cache[$user_id])) {
+        $cache[$user_id] = array_map('intval', (array) db_values("SELECT m.department_id FROM ws_department_members m
+            INNER JOIN ws_departments d ON d.id = m.department_id
+            WHERE m.user_id = '" . $user_id . "' AND m.is_lead = 1 AND d.archived = 0"));
+    }
+
+    return $cache[$user_id];
+}
+
+/**
+ * The departments whose own tasks an account sees and edits as their lead,
+ * archived ones included: a department in the archive keeps its tasks. Never
+ * asked for a right over people.
+ *
+ * @param int $user_id
+ * @return int[]
+ */
+function ws_lead_task_departments($user_id)
 {
     static $cache = array();
 
@@ -274,7 +300,8 @@ function ws_lead_departments($user_id)
 }
 
 /**
- * The people in the departments an account leads, the account itself left out.
+ * The people in the departments in use an account leads, the account itself
+ * left out.
  *
  * @param int $user_id
  * @return int[]
@@ -747,7 +774,7 @@ function ws_can_see_task($rights, $task, $assignees = null)
         return true;
     }
 
-    return ((int) $task['department_id'] > 0) && in_array((int) $task['department_id'], ws_lead_departments($rights['id']), true);
+    return ((int) $task['department_id'] > 0) && in_array((int) $task['department_id'], ws_lead_task_departments($rights['id']), true);
 }
 
 /**
@@ -776,7 +803,7 @@ function ws_can_edit_task($rights, $task, $assignees = null)
         return true;
     }
 
-    return ((int) $task['department_id'] > 0) && in_array((int) $task['department_id'], ws_lead_departments($rights['id']), true);
+    return ((int) $task['department_id'] > 0) && in_array((int) $task['department_id'], ws_lead_task_departments($rights['id']), true);
 }
 
 /**
