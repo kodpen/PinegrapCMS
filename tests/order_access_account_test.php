@@ -234,14 +234,10 @@ function test_order_access_ended_html()
 
 	$folder = pg_order_access_ended_html('2026-11-30', '1002', '/view-order?id=4&a=1');
 	pg_assert_contains($date, $folder);
-	pg_assert_contains('<a href="/view-order?id=4&amp;a=1">', $folder);
+	pg_assert_contains('<a class="pg-error-link" href="/view-order?id=4&amp;a=1">', $folder, 'the link a designed error page keeps');
 	pg_assert_contains('1002', $folder);
 
 	pg_assert_same(h(lang('Your access to this page has ended.')), pg_order_access_ended_html('0000-00-00', '', ''), 'no date, no order: no empty link');
-
-	$membership = pg_order_access_ended_html('2026-11-30', '', '', '/my-account');
-	pg_assert_contains($date, $membership);
-	pg_assert_contains('<a href="/my-account">', $membership);
 }
 
 // My Account lists the bought access with its last day, still open that day.

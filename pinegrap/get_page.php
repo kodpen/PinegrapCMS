@@ -533,12 +533,12 @@ case 'membership':
 		}
 		if (($membership_refusal === 'expired') && pg_membership_page_view($_GET))
 		{
-			output_error(pg_membership_page_ended_message(USER_EXPIRATION_DATE, pg_membership_account_page_url()), 403);
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+			output_error(pg_membership_page_ended_message(USER_EXPIRATION_DATE, pg_membership_account_page_url(), ...pg_order_access_last_order(USER_ID, 'products.membership_renewal > 0')), 403);
 		}
 		if ($membership_refusal === 'expired')
 		{
-			require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
-			output_error(pg_order_access_membership_ended_message(USER_EXPIRATION_DATE, USER_ID), 403);
+			output_error(lang('Access denied. The page that you requested requires membership. Your membership could not be verified.  You can view your membership status in your account area. Please contact us for more information.'), 403);
 		}
 	}
 	break;
