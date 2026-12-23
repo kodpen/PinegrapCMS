@@ -81,6 +81,22 @@ function test_recurring_job_actor_after_the_setter_left()
 	pg_assert_same(0, ws_recurrence_actor_id(0, array(), array(4)), 'no setter, nobody assigned');
 }
 
+// A repeated task stays in its channel: the copy is made as somebody who may
+// write there, or not at all.
+function test_recurring_job_actor_writes_in_the_channel()
+{
+	pg_assert_same(1, ws_recurrence_actor_id(1, array(4, 9), array(1, 4, 9), array(1, 9)), 'the setter while they write in it');
+	pg_assert_same(9, ws_recurrence_actor_id(1, array(4, 9), array(1, 4, 9), array('9')), 'the first assignee who does');
+	pg_assert_same(0, ws_recurrence_actor_id(1, array(4), array(1, 4), array()), 'nobody: the series stops');
+	pg_assert_same(0, ws_recurrence_actor_id(1, array(4), array(1), array(4)), 'in the channel, out of the team');
+	pg_assert_same(1, ws_recurrence_actor_id(1, array(4), array(1, 4), null), 'a task with no channel asks for none');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/recurrence.php');
+	$spawn = (string) substr($source, (int) strpos($source, 'function ws_recurrence_spawn('));
+	$spawn = substr($spawn, 0, (int) strpos($spawn, "\n}"));
+	pg_assert_same(false, strpos($spawn, '$channel_id = 0'), 'no copy without the channel');
+}
+
 // Every copy came out without the labels, the channel's field values and
 // the cover the task was given.
 function test_recurring_job_copy_takes_labels_fields_and_cover()

@@ -112,7 +112,7 @@ function test_workspace_project_repeat_stays_in_its_archived_channel()
 	pg_assert_same(null, ws_channel_unarchived(null));
 
 	$spawn = workspace_project_story_test_source('ws_recurrence_spawn');
-	pg_assert_contains('ws_can_post_channel($actor, ws_channel_unarchived(', $spawn);
+	pg_assert_contains('ws_channel_unarchived(', workspace_project_story_test_source('ws_recurrence_actor'));
 	pg_assert_contains("'channel_archived' => true", $spawn);
 
 	$run = workspace_project_story_test_run(<<<'PHP'
