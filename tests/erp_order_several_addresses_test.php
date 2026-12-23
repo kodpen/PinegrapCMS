@@ -101,3 +101,20 @@ function test_erp_waybill_order_line_keeps_the_recipient_of_a_long_name()
 	pg_assert_same(255, mb_strlen($read['lines'][0]['description']));
 	pg_assert_same(' (1. Ayşe Yılmaz)', mb_substr($read['lines'][0]['description'], -17));
 }
+
+// The note's address holds 255 letters and an order's two lines up to 511:
+// the whole address goes into the notes, so no door number is lost.
+function test_erp_order_delivery_note_keeps_a_long_address_in_its_notes()
+{
+	$recipient = array('id' => 11, 'first_name' => 'Ayşe', 'last_name' => 'Yılmaz', 'company' => '',
+		'address_1' => str_repeat('Cumhuriyet ', 22) . 'No 12', 'address_2' => 'Gül Apartmanı Daire 17', 'zip_code' => '34710',
+		'city' => 'İstanbul', 'state' => '', 'district' => 'Kadıköy', 'country' => 'TR');
+	$item = array(_erp_several_addresses_item(1, 11, 'Mug'));
+
+	$read = erp_waybill_order_deliveries($item, array($recipient));
+	pg_assert_contains('No 12 Gül Apartmanı Daire 17 34710', $read['notes']);
+
+	$recipient['address_1'] = 'Moda Cad. 12';
+	$read = erp_waybill_order_deliveries($item, array($recipient));
+	pg_assert_same('', $read['notes'], 'an address that fits is written once');
+}

@@ -1059,7 +1059,8 @@ function erp_waybill_recipient_address(array $recipient)
  * to several, each line ends with its recipient's number and name, and the
  * notes list every address under the same numbers: without them the note
  * said that everything goes to the first one. The number tells two people
- * with one name apart. A recipient no line goes to is left out. Pure.
+ * with one name apart. A recipient no line goes to is left out. An address
+ * longer than the note's own address holds stands whole in the notes. Pure.
  *
  * @param array $items      order_items rows: product_id, product_name,
  *                          short_description, quantity, ship_to_id
@@ -1083,6 +1084,13 @@ function erp_waybill_order_deliveries(array $items, array $recipients)
             $names[(int) $recipient['id']] = rtrim(($index + 1) . '. ' . $address['title']);
             $notes[] = $names[(int) $recipient['id']] . ', ' . implode(', ', array_filter(
                 array($address['address'], $address['district'], $address['city'], $address['state'], $address['country']), 'strlen'));
+        }
+    } elseif (isset($served[0])) {
+        $address = erp_waybill_recipient_address($served[0]);
+
+        // The note's own address holds 255 letters, an order's lines more.
+        if (mb_strlen($address['address']) > 255) {
+            $notes[] = lang('The whole delivery address:') . ' ' . $address['address'];
         }
     }
 

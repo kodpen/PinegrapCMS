@@ -351,6 +351,12 @@ foreach ($order_items as $order_item) {
             text-align: left;
         }
 
+        /* A long address line wraps inside its half of the slip. */
+        .slip_addresses td{
+            overflow-wrap: anywhere;
+            width: 50%;
+        }
+
         .order_items td,
         .order_items th{
             border: #aaaaaa 1px solid;
@@ -401,7 +407,7 @@ foreach ($order_items as $order_item) {
 
 
             <div id="content">
-            <table style="margin-bottom: 1em">
+            <table class="slip_addresses" style="margin-bottom: 1em">
                 <tr>
                     <td style="padding-right: 1em">
                         <h1>' . lang('Packing Slip') . '</h1>
