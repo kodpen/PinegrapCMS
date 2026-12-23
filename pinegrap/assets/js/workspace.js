@@ -8750,6 +8750,30 @@
             return node;
         },
 
+        // The last day goes along with the first, as the API moves an item
+        // (ws_api_plan_item_input()): a day moved earlier would else stretch
+        // it over every day between, one moved later end it before it starts.
+        keepDays: function (first, last) {
+            var before = first.value;
+
+            function day(value) {
+                return /^\d{4}-\d{2}-\d{2}$/.test(value) ? Date.parse(value + 'T00:00:00Z') : NaN;
+            }
+
+            first.addEventListener('change', function () {
+                var start = day(first.value);
+                var length = day(last.value) - day(before);
+
+                if (isNaN(start)) {
+                    return;
+                }
+
+                last.value = new Date(start + (length > 0 ? length : 0)).toISOString().slice(0, 10);
+                before = first.value;
+                dateShown(last);
+            });
+        },
+
         // Two fields side by side, on every width.
         pair: function () {
             var row = el('div', 'ws-plan-pair');
@@ -35712,6 +35736,7 @@
         var start = part.input('date', event ? event.start : (defaults.start || CFG.today));
         var end = part.input('date', event ? event.end : (defaults.start || CFG.today));
         body.appendChild(part.pair(part.field(t('first_day'), start), part.field(t('end_date'), end)));
+        part.keepDays(start, end);
 
         var allDaySwitch = part.switchRow(t('all_day'), event ? (String(event.all_day) === '1') : false);
         var allDay = allDaySwitch.input;

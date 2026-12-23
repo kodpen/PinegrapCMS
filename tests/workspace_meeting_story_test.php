@@ -118,3 +118,57 @@ function test_workspace_plan_reminder_replaces_the_unread_one()
 	pg_assert_true($delete !== false, 'the unread line of an earlier time is taken away');
 	pg_assert_true(($delete !== false) && ($delete < strpos($body, "ws_notify((int) \$plan['user_id'], 'plan_reminder'")), 'before the new one is written');
 }
+
+// The last day goes along with the first, in both plan drawers.
+function test_workspace_plan_drawers_keep_the_length_in_days()
+{
+	$kit = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
+	$mine = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_calendar.js');
+
+	pg_assert_true(strpos($kit, 'part.keepDays(start, end);') !== false, '"Add to the plan" keeps it');
+	pg_assert_true(strpos($mine, 'part.keepDays(first, last);') !== false, '"New plan" keeps it');
+
+	if (!preg_match('/\n        keepDays: (function \(first, last\) \{.*?\n        \}),\n/s', $kit, $match)) {
+		pg_assert_true(false, 'formParts.keepDays() is there');
+		return;
+	}
+
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgkeep');
+	file_put_contents($file, 'process.env.TZ = "Europe/Berlin";
+var shown = 0;
+function dateShown() { shown++; }
+var keepDays = ' . $match[1] . ';
+function run(from, to, moves) {
+	var heard, first = { value: from, addEventListener: function (type, run) { heard = run; } }, last = { value: to };
+	keepDays(first, last);
+	moves.forEach(function (move) {
+		if (move.last !== undefined) { last.value = move.last; return; }
+		first.value = move.first;
+		heard();
+	});
+	return last.value;
+}
+console.log(JSON.stringify([
+	run("2026-12-23", "2026-12-23", [{ first: "2026-12-21" }]),
+	run("2026-12-23", "2026-12-23", [{ first: "2027-01-04" }]),
+	run("2027-03-26", "2027-03-29", [{ first: "2027-03-27" }]),
+	run("2026-12-23", "2026-12-23", [{ last: "2026-12-24" }, { first: "2026-12-28" }]),
+	run("2026-12-23", "2026-12-24", [{ first: "" }, { first: "2026-12-30" }]),
+	run("2026-12-23", "", [{ first: "2026-12-30" }]),
+	shown > 0
+]));');
+	$lines = array();
+	$code = 1;
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+
+	if ($code === 127) {
+		return;
+	}
+
+	pg_assert_same(array('2026-12-21', '2027-01-04', '2027-03-30', '2026-12-29', '2026-12-31', '2026-12-30', true), json_decode(implode('', $lines), true), 'earlier, later, over a clock change, after a new last day, over an emptied field, without a last day');
+}
