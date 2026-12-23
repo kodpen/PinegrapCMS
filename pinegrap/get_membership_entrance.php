@@ -206,32 +206,32 @@ function get_membership_entrance($properties = array()) {
                         <table style="margin-bottom: 1em">
                             <tr>
                                 <td>' . h(MEMBER_ID_LABEL) . '*:</td>
-                                <td>' . $form->output_field(array('type'=>'text', 'name'=>'member_id', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                                <td>' . $form->output_field(array('type'=>'text', 'name'=>'member_id', 'autocomplete'=>'off', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                             </tr>
                             <tr>
                                 <td>' . lang('First Name') . '*:</td>
-                                <td>' . $form->output_field(array('type'=>'text', 'name'=>'first_name', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                                <td>' . $form->output_field(array('type'=>'text', 'name'=>'first_name', 'autocomplete'=>'given-name', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                             </tr>
                             <tr>
                                 <td>' . lang('Last Name') . '*:</td>
-                                <td>' . $form->output_field(array('type'=>'text', 'name'=>'last_name', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                                <td>' . $form->output_field(array('type'=>'text', 'name'=>'last_name', 'autocomplete'=>'family-name', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                             </tr>
                             <tr>
                                 <td>' . lang('Username') . '*:</td>
-                                <td>' . $form->output_field(array('type'=>'text', 'name'=>'username', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                                <td>' . $form->output_field(array('type'=>'text', 'name'=>'username', 'autocomplete'=>'username', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                             </tr>
                             <tr>
                                 <td>' . lang('Email') . '*:</td>
-                                <td>' . $form->output_field(array('type'=>'email', 'name'=>'email_address', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                                <td>' . $form->output_field(array('type'=>'email', 'name'=>'email_address', 'autocomplete'=>'email', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                             </tr>
                             ' . $output_strong_password_requirement_row . '
                             <tr>
                                 <td>' . lang('Password') . '*:</td>
-                                <td>' . $form->output_field(array('type'=>'password', 'name'=>'password', 'class'=>'software_input_password', 'required' => $password_required)) . '</td>
+                                <td>' . $form->output_field(array('type'=>'password', 'name'=>'password', 'autocomplete'=>'new-password', 'class'=>'software_input_password', 'required' => $password_required)) . '</td>
                             </tr>
                             <tr>
                                 <td>' . lang('Confirm Password') . '*:</td>
-                                <td>' . $form->output_field(array('type'=>'password', 'name'=>'password_verify', 'class'=>'software_input_password', 'required' => $password_required)) . '</td>
+                                <td>' . $form->output_field(array('type'=>'password', 'name'=>'password_verify', 'autocomplete'=>'new-password', 'class'=>'software_input_password', 'required' => $password_required)) . '</td>
                             </tr>
                             ' . $output_password_hint_field . '
                             ' . $output_register_remember_me_checkbox . '
@@ -294,32 +294,32 @@ function get_membership_entrance($properties = array()) {
                             <table style="margin-bottom: 1em">
                                 <tr>
                                     <td>' . h(MEMBER_ID_LABEL) . '*:</td>
-                                    <td>' . $form->output_field(array('type'=>'text', 'name'=>'member_id', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                                    <td>' . $form->output_field(array('type'=>'text', 'name'=>'member_id', 'autocomplete'=>'off', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                                 </tr>
                                 <tr>
                                     <td>' . lang('First Name') . '*:</td>
-                                    <td>' . $form->output_field(array('type'=>'text', 'name'=>'first_name', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                                    <td>' . $form->output_field(array('type'=>'text', 'name'=>'first_name', 'autocomplete'=>'given-name', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                                 </tr>
                                 <tr>
                                     <td>' . lang('Last Name') . '*:</td>
-                                    <td>' . $form->output_field(array('type'=>'text', 'name'=>'last_name', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                                    <td>' . $form->output_field(array('type'=>'text', 'name'=>'last_name', 'autocomplete'=>'family-name', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                                 </tr>
                                 <tr>
                                     <td>' . lang('Username') . '*:</td>
-                                    <td>' . $form->output_field(array('type'=>'text', 'name'=>'username', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                                    <td>' . $form->output_field(array('type'=>'text', 'name'=>'username', 'autocomplete'=>'username', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                                 </tr>
                                 <tr>
                                     <td>' . lang('Email') . '*:</td>
-                                    <td>' . $form->output_field(array('type'=>'email', 'name'=>'email_address', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                                    <td>' . $form->output_field(array('type'=>'email', 'name'=>'email_address', 'autocomplete'=>'email', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                                 </tr>
                                 ' . $output_strong_password_requirement_row . '
                                 <tr>
                                     <td>' . lang('Password') . '*:</td>
-                                    <td>' . $form->output_field(array('type'=>'password', 'name'=>'password', 'class'=>'software_input_password', 'required' => $password_required)) . '</td>
+                                    <td>' . $form->output_field(array('type'=>'password', 'name'=>'password', 'autocomplete'=>'new-password', 'class'=>'software_input_password', 'required' => $password_required)) . '</td>
                                 </tr>
                                 <tr>
                                     <td>' . lang('Confirm Password') . '*:</td>
-                                    <td>' . $form->output_field(array('type'=>'password', 'name'=>'password_verify', 'class'=>'software_input_password', 'required' => $password_required)) . '</td>
+                                    <td>' . $form->output_field(array('type'=>'password', 'name'=>'password_verify', 'autocomplete'=>'new-password', 'class'=>'software_input_password', 'required' => $password_required)) . '</td>
                                 </tr>
                                 ' . $output_password_hint_field . '
                                 ' . $output_register_remember_me_checkbox . '
@@ -357,6 +357,11 @@ function get_membership_entrance($properties = array()) {
         $form->set('u', 'required', true);
         $form->set('p', 'required', true);
 
+        // For the browser and password managers, on a site's own copy of the
+        // layout too: the saved sign-in goes into the sign-in form only.
+        $form->set('u', 'autocomplete', 'username');
+        $form->set('p', 'autocomplete', 'current-password');
+
         $login_system =
             get_token_field() . '
             <input type="hidden" name="login" value="true">
@@ -379,6 +384,14 @@ function get_membership_entrance($properties = array()) {
         $form->set('member_id', 'required', true);
         $form->set('username', 'required', true);
         $form->set('email_address', 'required', true);
+
+        $form->set('member_id', 'autocomplete', 'off');
+        $form->set('first_name', 'autocomplete', 'given-name');
+        $form->set('last_name', 'autocomplete', 'family-name');
+        $form->set('username', 'autocomplete', 'username');
+        $form->set('email_address', 'autocomplete', 'email');
+        $form->set('password', 'autocomplete', 'new-password');
+        $form->set('password_verify', 'autocomplete', 'new-password');
 
         // A password is required for a typed sign-up, but not when Google has
         // already proved who this is (see the pending record below). The
