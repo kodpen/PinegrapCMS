@@ -604,11 +604,12 @@ function pg_stock_move_list_source($user, $params)
         ),
         'levels' => $state['sorts'],
         'created' => 'stock_moves.created_at',
-        'rows' => function ($records) use ($labels, $names) {
+        'rows' => function ($records) use ($labels, $names, $user) {
             $rows = array();
+            $refs = pg_stock_move_refs(array_column((array) $records, 'ref'), $user);
 
             foreach ($records as $record) {
-                $rows[] = pg_stock_move_row($record, $labels, $names);
+                $rows[] = pg_stock_move_row($record, $labels, $names, $refs);
             }
 
             return $rows;
@@ -618,15 +619,89 @@ function pg_stock_move_list_source($user, $params)
 }
 
 /**
+ * The ids in the marks the ERP leaves as a move's reference: erp_count:<count>
+ * of an applied stock count and erp:<erp_stock_moves row> of a document. Pure.
+ *
+ * @param array $refs
+ * @return array 'counts' and 'moves': lists of ids, each once
+ */
+function pg_stock_move_ref_ids(array $refs)
+{
+    $ids = array('counts' => array(), 'moves' => array());
+
+    foreach ($refs as $ref) {
+        if (preg_match('/^erp(_count)?:(\d{1,10})$/', (string) $ref, $match)) {
+            $ids[($match[1] !== '') ? 'counts' : 'moves'][(int) $match[2]] = (int) $match[2];
+        }
+    }
+
+    return array('counts' => array_values($ids['counts']), 'moves' => array_values($ids['moves']));
+}
+
+/**
+ * What the ERP marks among the references stand for. A user without the
+ * right to the ERP reads what kind of record it is, not its name.
+ *
+ * @param array $refs
+ * @param array $user
+ * @return array reference => array('text', 'url' ('' without a link))
+ */
+function pg_stock_move_refs(array $refs, $user)
+{
+    $ids = pg_stock_move_ref_ids($refs);
+    $may = defined('ERP_ENABLED') && ERP_ENABLED && (((int) $user['role'] < 3) || !empty($user['manage_erp']));
+    $out = array();
+
+    if ($ids['counts']) {
+        foreach ((array) db_items("SELECT id, title FROM erp_stock_counts WHERE id IN (" . implode(',', $ids['counts']) . ")") as $row) {
+            $out['erp_count:' . (int) $row['id']] = $may
+                ? array('text' => lang('Stock count') . ': ' . $row['title'], 'url' => 'erp_stock_count.php?id=' . (int) $row['id'])
+                : array('text' => lang('Stock count'), 'url' => '');
+        }
+    }
+
+    if ($ids['moves']) {
+        foreach ((array) db_items("SELECT m.id, m.invoice_id, i.full_number FROM erp_stock_moves m
+            INNER JOIN erp_invoices i ON i.id = m.invoice_id
+            WHERE m.id IN (" . implode(',', $ids['moves']) . ")") as $row) {
+            $out['erp:' . (int) $row['id']] = $may
+                ? array('text' => lang('Invoice') . ' ' . (((string) $row['full_number'] !== '') ? $row['full_number'] : '#' . (int) $row['invoice_id']), 'url' => 'edit_erp_invoice.php?id=' . (int) $row['invoice_id'])
+                : array('text' => lang('Invoice'), 'url' => '');
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * A move's reference as the history shows it. Pure.
+ *
+ * @param string $ref
+ * @param array  $refs pg_stock_move_refs()
+ * @return string HTML
+ */
+function pg_stock_move_ref_cell($ref, array $refs)
+{
+    if (!isset($refs[$ref])) {
+        return h($ref);
+    }
+
+    return ($refs[$ref]['url'] !== '')
+        ? '<a class="pg-link-body-emphasis" href="' . h($refs[$ref]['url']) . '">' . h($refs[$ref]['text']) . '</a>'
+        : h($refs[$ref]['text']);
+}
+
+/**
  * One line of the history. The date, the change and the quantity after
  * carry their values for "Export this view to Excel".
  *
  * @param array $record a record of pg_stock_move_list_source()'s read
  * @param array $labels pg_stock_move_reason_labels()
  * @param array $names  location id => name
+ * @param array $refs   pg_stock_move_refs()
  * @return array array('id', 'class', 'cells')
  */
-function pg_stock_move_row(array $record, array $labels, array $names)
+function pg_stock_move_row(array $record, array $labels, array $names, array $refs = array())
 {
     $delta = (int) $record['delta'];
     $product = ((string) $record['product_name'] !== '')
@@ -645,7 +720,7 @@ function pg_stock_move_row(array $record, array $labels, array $names)
             'reason' => pg_list_cell(h(isset($labels[$record['reason']]) ? $labels[$record['reason']] : (string) $record['reason'])),
             'delta' => pg_list_cell_export(pg_list_cell('<span class="' . (($delta < 0) ? 'fg-danger' : 'fg-success') . '">' . (($delta > 0) ? '+' : '') . $delta . '</span>'), 'number', $delta),
             'after' => pg_list_cell_export(pg_list_cell((string) (int) $record['quantity_after']), 'number', (int) $record['quantity_after']),
-            'ref' => pg_list_cell(h($record['ref'])),
+            'ref' => pg_list_cell(pg_stock_move_ref_cell((string) $record['ref'], $refs)),
             'note' => pg_list_cell(h($record['note'])),
             'who' => pg_list_cell(h((string) $record['username'])),
         ),
