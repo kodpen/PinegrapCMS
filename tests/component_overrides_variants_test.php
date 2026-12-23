@@ -382,7 +382,9 @@ function test_component_overrides_case_only_rename_keeps_its_places()
 
 // A variant asked for by a typed name: İ, I, i and ı are one letter, after
 // the exact name and the name in any case; names that differ in those
-// letters alone stay two variants and none is guessed between them.
+// letters alone stay two variants and none is guessed between them. PHP
+// before 7.3 lower-cases İ to a plain i, so the names that must not match
+// without the fold differ in ı and i.
 function test_component_overrides_variant_found_with_turkish_letters()
 {
 	$tree = component_overrides_variants_tree();
@@ -391,6 +393,8 @@ function test_component_overrides_variant_found_with_turkish_letters()
 		array('name' => 'IŞIKLI', 'nodes' => array('root' => array('cssClass' => 'card p-2'))),
 		array('name' => 'Kısa', 'nodes' => array('root' => array('cssClass' => 'card p-3'))),
 		array('name' => 'kisa', 'nodes' => array('root' => array('cssClass' => 'card p-4'))),
+		array('name' => 'Kısı', 'nodes' => array()),
+		array('name' => 'Kisi', 'nodes' => array()),
 		array('name' => 'Dark', 'nodes' => array()),
 	);
 	$name = function ($typed) use ($tree) {
@@ -398,7 +402,7 @@ function test_component_overrides_variant_found_with_turkish_letters()
 		return $variant ? $variant['name'] : null;
 	};
 
-	pg_assert_same(array('İnce', 'IŞIKLI', 'Kısa', 'kisa', 'Dark'), array_column(pg_co_variants($tree), 'name'), 'no stored variant is dropped');
+	pg_assert_same(array('İnce', 'IŞIKLI', 'Kısa', 'kisa', 'Kısı', 'Kisi', 'Dark'), array_column(pg_co_variants($tree), 'name'), 'no stored variant is dropped');
 	pg_assert_same('İnce', $name('ince'), 'a capital İ typed as i');
 	pg_assert_same('İnce', $name('INCE'), 'and as a capital I');
 	pg_assert_same('IŞIKLI', $name('ışıklı'), 'a capital I typed as ı');
@@ -407,16 +411,16 @@ function test_component_overrides_variant_found_with_turkish_letters()
 	pg_assert_same('Kısa', $name('Kısa'), 'the exact name first');
 	pg_assert_same('Kısa', $name('kısa'), 'then the name in any case, before the letters are folded');
 	pg_assert_same('kisa', $name('KISA'), 'the same for the other one');
-	pg_assert_same(null, $name('Kİsa'), 'two variants match: none is chosen');
+	pg_assert_same(null, $name('Kısi'), 'two variants match: none is chosen');
 	pg_assert_same(null, $name('gone'), 'an unknown name still finds none');
 
 	// A place keeps the variant's own name, so drawing does not fold: the
 	// place of a deleted variant never takes on another one's look, and the
 	// site draws what the canvas draws.
 	pg_assert_same('card p-1', pg_co_apply_variant($tree, 'İnce')['props']['cssClass'], 'a place draws its variant');
-	pg_assert_same($tree, pg_co_apply_variant($tree, 'ince'), 'a name that differs in those letters draws the default');
+	pg_assert_same($tree, pg_co_apply_variant($tree, 'ışıklı'), 'a name that differs in those letters draws the default');
 	$js = component_overrides_test_node('var tree = ' . json_encode($tree, JSON_UNESCAPED_UNICODE) . ';'
-		. ' out = {same: C.applyVariant(tree, "ince") === tree};');
+		. ' out = {same: C.applyVariant(tree, "ışıklı") === tree};');
 	if ($js === null) {
 		return;
 	}
