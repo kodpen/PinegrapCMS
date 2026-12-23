@@ -72,6 +72,8 @@ function api_product_present($row, $extras = array(), $with_issues = false) {
 		// The groups this product sits in. A marketplace listing needs the
 		// parent that gathers the variants, and this is it.
 		'group_ids'         => isset($extras['groups'][$id]) ? $extras['groups'][$id] : array(),
+		// The shipping zones it ships to. Empty means it ships nowhere.
+		'zone_ids'          => isset($extras['zones'][$id]) ? $extras['zones'][$id] : array(),
 		'taxable'           => ((int)$row['taxable'] === 1),
 		// The article's own rate, as a percentage. Null means the product has
 		// no rate of its own and the tax zone of the delivery address decides -
@@ -193,14 +195,14 @@ function api_product_compare_at_price($row) {
 
 // Everything that hangs off a product, for a whole page of them at once.
 //
-// Three queries for the page instead of three per row. The list is allowed to
+// A few queries for the page instead of a few per row. The list is allowed to
 // return 250 products, and a per-row lookup for images, attributes and groups
 // would be 750 round trips to render one page - the classic N+1, and the reason
 // a listing endpoint that looks fine on a demo catalogue falls over on a real
 // one.
 function api_product_extras($ids) {
 
-	$extras = array('images' => array(), 'attributes' => array(), 'groups' => array(), 'bundles' => array());
+	$extras = array('images' => array(), 'attributes' => array(), 'groups' => array(), 'zones' => array(), 'bundles' => array());
 
 	$ids = array_values(array_unique(array_map('intval', $ids)));
 
@@ -289,6 +291,20 @@ function api_product_extras($ids) {
 		if (!isset($extras['groups'][$key])) { $extras['groups'][$key] = array(); }
 
 		$extras['groups'][$key][] = (int)$row['product_group'];
+
+	}
+
+	$zones = api_rows("SELECT product_id, zone_id FROM products_zones_xref
+		WHERE product_id IN (" . $in . ")
+		ORDER BY product_id ASC, zone_id ASC");
+
+	foreach ($zones as $row) {
+
+		$key = (int)$row['product_id'];
+
+		if (!isset($extras['zones'][$key])) { $extras['zones'][$key] = array(); }
+
+		$extras['zones'][$key][] = (int)$row['zone_id'];
 
 	}
 
@@ -721,12 +737,16 @@ function api_products_create($params) {
 
 	$group_ids = api_products_create_group_ids($params);
 
+	$zone_ids = api_products_zone_ids($params);
+
 	$attributes = api_products_create_attributes($params);
 
 	api_products_create_variant_set_hold($attributes, $group_ids, array_key_exists('attributes', $params));
 
 	$relations = array(
 		'group_ids'   => $group_ids,
+		// Null, the field left out, gives it every zone.
+		'zone_ids'    => $zone_ids,
 		'attributes'  => $attributes,
 		'images'      => ($images === null) ? array() : $images,
 		// No form behind this request, so the builder is told not to look for
@@ -969,6 +989,42 @@ function api_products_create_group_ids($params) {
 		}
 
 		$ids[] = $group_id;
+
+	}
+
+	return $ids;
+
+}
+
+// The shipping zones sent, null when the field was left out: a new product
+// then gets every zone and an update leaves the stored ones. An empty list is
+// an answer of its own, no zone. An id that is not a zone is refused.
+function api_products_zone_ids($params) {
+
+	if (!isset($params['zone_ids'])) {
+
+		return null;
+
+	}
+
+	if (!function_exists('pg_pb_unknown_zone_id')) {
+
+		$directory = defined('PG_FUNCTIONS_DIR') ? PG_FUNCTIONS_DIR : dirname(dirname(dirname(__FILE__)));
+
+		require_once($directory . '/product_builder.php');
+
+	}
+
+	$ids = array_values(array_unique(array_map('intval', $params['zone_ids'])));
+
+	$unknown = pg_pb_unknown_zone_id($ids);
+
+	if ($unknown !== null) {
+
+		api_fail_validation(lang(array(
+			'string' => 'There is no shipping zone with the id {var:1}.',
+			'vars'   => array($unknown)
+		)), 'zone_ids');
 
 	}
 
@@ -1487,6 +1543,8 @@ function api_products_update($params) {
 
 	$group_ids = array_key_exists('group_ids', $params) ? api_products_create_group_ids($params) : null;
 
+	$zone_ids = api_products_zone_ids($params);
+
 	$attributes = array_key_exists('attributes', $params) ? api_products_create_attributes($params) : null;
 
 	$images = api_products_images($params);
@@ -1510,7 +1568,7 @@ function api_products_update($params) {
 
 	// A barcode the product already carries is a field that was sent and
 	// needs no write, not an empty request.
-	if (empty($set) && ($group_ids === null) && ($attributes === null) && !array_key_exists('barcode', $params)
+	if (empty($set) && ($group_ids === null) && ($zone_ids === null) && ($attributes === null) && !array_key_exists('barcode', $params)
 		&& (($bundle === null) || ($bundle['items'] === null))) {
 
 		api_fail_validation(lang('No writable field was sent.'));
@@ -1589,6 +1647,16 @@ function api_products_update($params) {
 
 		// A variant set it joined gives it the set's form.
 		pg_variant_set_form_joined_groups($id, $stored_groups);
+
+	}
+
+	if ($zone_ids !== null) {
+
+		if (!pg_pb_save_zones($id, $zone_ids)) {
+
+			api_fail_server(lang('The shipping zones could not be saved.'));
+
+		}
 
 	}
 
@@ -2690,6 +2758,7 @@ function api_product_schema() {
 			'option'       => 'string'
 		)),
 		'group_ids'         => 'integer[]',
+		'zone_ids'          => 'integer[]',
 		'taxable'           => 'boolean',
 		'tax_rate'          => 'number?',
 		'shippable'         => 'boolean',
