@@ -42,3 +42,12 @@ function test_mail_provider_changed_imported_mail_is_not_new()
 	pg_assert_same('imported', ws_mail_fetch_step(array('RFC822.SIZE' => 10), false, 'a@example.com', array(), 0, null, true), 'passed over without a download');
 	pg_assert_same('known', ws_mail_fetch_step(array('RFC822.SIZE' => 10), true, 'a@example.com', array(), 0, null, true), 'one the box has is marked as before');
 }
+
+// The mail that came while the old account could no longer be read is looked
+// for from the last good read: a Test connection before the first read of the
+// new server is not one.
+function test_mail_provider_changed_test_connection_is_no_read()
+{
+	pg_assert_false(ws_mail_box_test_counts_as_read(array('uidvalidity' => '0')), 'the box was moved and not read yet');
+	pg_assert_true(ws_mail_box_test_counts_as_read(array('uidvalidity' => '1700')), 'a box that is being read');
+}

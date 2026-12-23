@@ -936,7 +936,7 @@ function ws_mail_settings_post($viewer, $action, $liveform, $input = null, $file
         $settings = ws_mail_box_settings($box);
         $now = time();
         $set = "checked_at = '" . $now . "', last_error = '" . e($result['ok'] ? '' : ws_mail_last_error($result['error'], $result['detail'])) . "'"
-            . ($result['ok'] ? ", ok_at = '" . $now . "'" : '');
+            . (($result['ok'] && ws_mail_box_test_counts_as_read($box)) ? ", ok_at = '" . $now . "'" : '');
 
         // The receiving server named by the newest mail fills an empty
         // checking server; one an editor typed is never replaced.
@@ -972,6 +972,20 @@ function ws_mail_settings_post($viewer, $action, $liveform, $input = null, $file
 
     ws_mail_box_save_write($viewer, $box, $checked, $username);
     $liveform->add_notice(lang('The mailbox was saved.'));
+}
+
+/**
+ * Whether a passed Test connection moves the time of the box's last good
+ * read (ok_at). A box with no position is read by date from that time
+ * (ws_mail_fetch_plan()): moved by the test, the mail that came since the old
+ * account was last read was never looked for. Pure.
+ *
+ * @param array $box ws_mail_boxes row
+ * @return bool
+ */
+function ws_mail_box_test_counts_as_read($box)
+{
+    return (int) ($box['uidvalidity'] ?? 0) > 0;
 }
 
 /**
