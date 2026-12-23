@@ -16,7 +16,7 @@ module: preorder
 ## When does a pre-order run?
 - `pg_preorder_active()`: flag set, date after today, and no stock in hand (a tracked product with quantity above 0 ships now; untracked: the date alone). Readers decide live, so an ended pre-order disappears at once.
 - `pg_preorder_end_hourly()` (job.php) clears the flag where the date has come or stock is in, 500 rows a pass; the date and the back order stay (the operator turns the back order off).
-- A copied product (duplicate) starts without a pre-order: the copy path does not carry the two columns.
+- A copied product keeps a running pre-order, never an ended one (`pg_product_copy_preorder_date()`, `duplicate-product-copy-parts.md`).
 
 ## Where is the note shown?
 - Catalog list and product page widgets: `__preorder` (0/1), `__preorder_date`, `__preorder_label` ("Pre-order, ships from <date>"), next to the `__out_of_stock` family; the product starter places `__preorder_label`.
