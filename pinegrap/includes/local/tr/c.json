@@ -3788,6 +3788,7 @@
     "Commission {var:1} %": "Komisyon %{var:1}",
     "Commissionable": "Komisyona Tabi",
     "Commissions": "Komisyonlar",
+    "Commissions that already name this affiliate code: {var:1}. Approving gives them to this person.": "Bu ortaklık kodunu taşıyan komisyon sayısı: {var:1}. Onaylarsanız bunlar bu kişinin olur.",
     "Committees": "Komisyonlar",
     "Common Questions": "Sıkça Sorulanlar",
     "Common Region": "Ortak Bölge",

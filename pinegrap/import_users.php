@@ -1058,6 +1058,10 @@ if (!$_POST) {
         $contact_id = mysqli_insert_id(db::$con);
         $opted_in = ($contact_opt_in['values']['opt_in'] === '1');
 
+        if (isset($contact_opt_in['values']['affiliate_approved'])) {
+            pg_affiliate_codes_open_for($contact_id, $user['id']);
+        }
+
         // If there is an existing contact with this email address
         // that is currently opted-out, then opt-out the new contact also.
         if (db_value("SELECT id FROM contacts WHERE (opt_in = 0) AND (email_address = '" . escape($email_address) . "') AND (id != '$contact_id')")) {
