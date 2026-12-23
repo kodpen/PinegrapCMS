@@ -18,4 +18,4 @@ module: page_cache
 - Writers: experiments (`experiments_sheet.php`), page schedule, imports, translations, bulk moves, supplier feeds, Workspace undo (goes through `ws_change_write()`), the settings save bumping on a TTL change and the sweep emptying everything while off.
 
 ## What was left open?
-- Time-driven changes wait for the lifetime, as `page-cache-invalidation.md` says: an offer's start or end, a record's publish date, stock.
+- A change at a time of day (a record published at 14:00) and stock wait for the lifetime. What changes with the day does not: a copy ends at the site's midnight (`page-file-cache.md`).
