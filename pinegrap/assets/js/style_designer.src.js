@@ -83422,7 +83422,9 @@ const StyleDesigner = (function () {
                 var mrLink = function (cls, name, extra) {
                     var p = { tag: 'a', cssClass: cls, text: _sdT('Menu item'), href: '#', customName: name,
                         _bindings: { href: '__menu_item_url', text: '__menu_item_name' } };
-                    Object.keys(extra || {}).forEach(function (k) { p[k] = extra[k]; });
+                    // The condition joins the link's own bindings: in their
+                    // place, the link kept no address and no name.
+                    Object.keys(extra || {}).forEach(function (k) { p[k] = Object.assign({}, p[k], extra[k]); });
                     return createNode('semantic', p);
                 };
                 var mrLoop = createNode('loop_area', {}, [
@@ -83435,8 +83437,17 @@ const StyleDesigner = (function () {
                                 _bindings: { text: '__menu_item_name' } }),
                             createNode('semantic', { tag: 'ul', cssClass: 'dropdown-menu', customName: _sdT('Sub-items of a menu item') }, [
                                 createNode('loop_area', { source: 'menu.children' }, [
+                                    // The third level stands under its item, set in.
                                     createNode('semantic', { tag: 'li', cssClass: '', customName: _sdT('Sub-item') }, [
-                                        mrLink('dropdown-item', _sdT('Link'))
+                                        mrLink('dropdown-item text-wrap', _sdT('Link')),
+                                        createNode('semantic', Object.assign({ tag: 'ul', cssClass: 'list-unstyled ps-3', customName: _sdT('Sub-items of a menu item') },
+                                            mrWhen('__menu_item_has_children', 'not_empty')), [
+                                            createNode('loop_area', { source: 'menu.children' }, [
+                                                createNode('semantic', { tag: 'li', cssClass: '', customName: _sdT('Sub-item') }, [
+                                                    mrLink('dropdown-item text-wrap', _sdT('Link'))
+                                                ])
+                                            ])
+                                        ])
                                     ])
                                 ])
                             ])

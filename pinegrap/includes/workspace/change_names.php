@@ -229,6 +229,39 @@ function ws_change_name_after($kind, $type, $values, $record, $named)
 }
 
 /**
+ * How the message of an undo names its record, as the decision of the change
+ * does: a record put back by ws_change_decision_name(), one taken away, whose
+ * tag cannot stand in any more, by its name and number. Without $named, and
+ * for a private kind taken away, by its kind and number alone. Pure, but for
+ * a setting's heading.
+ *
+ * @param array      $kind      the kind (ws_change_types())
+ * @param string     $type
+ * @param string     $action    of the way back: update | delete
+ * @param array      $values    field => the value put back
+ * @param array|null $record    the record before the undo
+ * @param int        $record_id
+ * @param string     $label     ws_assist_up_record_label()
+ * @param bool       $named     ws_change_decision_named()
+ * @return string
+ */
+function ws_change_undo_name($kind, $type, $action, $values, $record, $record_id, $label, $named)
+{
+    if ((string) $type === 'setting') {
+        return ws_change_setting_heading(array_keys((array) $values));
+    }
+
+    if ((string) $action !== 'delete') {
+        return ws_change_decision_name($kind, $type, $named ? ws_change_name_after($kind, $type, $values, $record, true) : '', $record_id, $label);
+    }
+
+    $name = ($named && !ws_change_decision_private($type)) ? ws_change_record_name($type, (array) $record, $kind) : '';
+    $tag = $kind['label'] . ' #' . (int) $record_id;
+
+    return ($name !== '') ? '“' . $name . '” (' . $tag . ')' : $tag;
+}
+
+/**
  * What a field that holds a record's number points at: a channel, a file, a
  * note or a group of notes; '' for any other field. Pure.
  *
