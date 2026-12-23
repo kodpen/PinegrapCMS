@@ -634,13 +634,15 @@ if ($short_link) {
         case 'url':
             // The address is completed as a 301 link's is (a full address
             // as it is, /x from the host's root, x below the site) by
-            // pg_short_link_location(), without the visitor's query string.
+            // pg_short_link_location(), without the visitor's query string but
+            // for the tracking code on an address of this site.
             // Rebuilt from parse_url() before, it lost the port and the user
             // part of a full address and sent other characters unencoded.
             $result = mysqli_query(db::$con, "SELECT url_scheme, hostname FROM config") or router_output_error('Query failed.');
             $config = mysqli_fetch_assoc($result);
 
-            $url = pg_short_link_location($short_link, array(), '', $config['url_scheme'] . $config['hostname'], PATH, PATH);
+            $carried = pg_short_link_carried_query((string) $short_link['url'], $_GET['t'] ?? '', $config['hostname']);
+            $url = pg_short_link_location($short_link, array(), $carried, $config['url_scheme'] . $config['hostname'], PATH, PATH);
 
             // A link that closes is not remembered by the browser as a
             // permanent move: the next visit has to ask again.

@@ -26,6 +26,7 @@ if (!defined('PG_DASHBOARD_V2')) {
 	define('PG_DASHBOARD_V2', true);
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/short_link_redirects.php');
 
 function test_campaign_channels_tagged_visit_joins_only_its_own_campaign()
 {
@@ -67,4 +68,28 @@ function test_campaign_channels_head_request_is_no_visit()
 	foreach (array('function init_tracking()', 'function update_visitor_page_data(') as $name) {
 		pg_assert_contains('pg_request_is_head($_SERVER)', substr($seo, (int) strpos($seo, $name), 900), $name);
 	}
+}
+
+function test_campaign_channels_short_link_takes_the_code_along_on_this_site()
+{
+	$code = 'Open day_23/12/2026_09:00_AM';
+	$query = 't=Open%20day_23%2F12%2F2026_09%3A00_AM';
+
+	pg_assert_same($query, pg_short_link_carried_query('/open-day', $code, 'example.com'), 'a path');
+	pg_assert_same($query, pg_short_link_carried_query('open-day', $code, 'example.com'), 'below the site');
+	pg_assert_same($query, pg_short_link_carried_query('https://www.Example.com/open-day', $code, 'example.com'), 'the full address');
+	pg_assert_same($query, pg_short_link_carried_query('http://example.com:8000/open-day', $code, 'example.com:8000'), 'a site on a port');
+	pg_assert_same('', pg_short_link_carried_query('https://tickets.example.net/x', $code, 'example.com'), 'another site is told nothing');
+	pg_assert_same('', pg_short_link_carried_query('/open-day', '', 'example.com'), 'no code');
+	pg_assert_same('', pg_short_link_carried_query('/open-day', array('x'), 'example.com'), 'a list is no code');
+
+	$link = array('destination_type' => 'url', 'name' => 'od', 'url' => '/open-day?utm_source=post#form');
+	pg_assert_same('https://example.com/open-day?utm_source=post&t=mail', pg_strip_test_fragment(pg_short_link_location($link, array(), pg_short_link_carried_query($link['url'], 'mail', 'example.com'), 'https://example.com')), 'after the tags of the address');
+}
+
+function pg_strip_test_fragment($url)
+{
+	pg_assert_same('#form', (string) strstr($url, '#'), 'the fragment stays last');
+
+	return substr($url, 0, (int) strpos($url, '#'));
 }
