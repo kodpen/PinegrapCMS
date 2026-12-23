@@ -369,32 +369,15 @@ function pg_explorer_handle_create_file($type, $request, $user)
 
     $file_extension = mb_strtolower(pathinfo($name, PATHINFO_EXTENSION));
 
-    db(
-        "INSERT INTO files (
-            name,
-            folder,
-            type,
-            size,
-            design,
-            optimized,
-            user,
-            timestamp)
-        VALUES (
-            '" . e($name) . "',
-            '" . e($parent_id) . "',
-            '" . e($file_extension) . "',
-            '0',
-            '0',
-            '0',
-            '" . e($user['id']) . "',
-            UNIX_TIMESTAMP())");
+    $file_id = pg_file_record_new($file_path, $name, $file_extension, array(
+        'folder'    => $parent_id,
+        'size'      => 0,
+        'design'    => '0',
+        'optimized' => '0',
+        'user'      => (int) $user['id']));
 
-    $file_id = (int) mysqli_insert_id(db::$con);
-
-    // A file on the disk with no row is on no list and holds its name.
-    if ($file_id <= 0) {
-        @unlink($file_path);
-        respond(array('status' => 'error', 'message' => lang('The file could not be saved. Check write permission for the file directory.')));
+    if (!$file_id) {
+        respond(array('status' => 'error', 'message' => pg_file_not_recorded_message($name)));
     }
 
     pg_audit_record('create', 'files', $file_id);
@@ -445,31 +428,15 @@ function pg_explorer_handle_create_office($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('The file could not be saved. Check write permission for the file directory.')));
     }
 
-    db(
-        "INSERT INTO files (
-            name,
-            folder,
-            type,
-            size,
-            design,
-            optimized,
-            user,
-            timestamp)
-        VALUES (
-            '" . e($name) . "',
-            '" . e($parent_id) . "',
-            '" . e($kind) . "',
-            '" . e((int) filesize($file_path)) . "',
-            '0',
-            '0',
-            '" . e($user['id']) . "',
-            UNIX_TIMESTAMP())");
+    $file_id = pg_file_record_new($file_path, $name, $kind, array(
+        'folder'    => $parent_id,
+        'size'      => (int) filesize($file_path),
+        'design'    => '0',
+        'optimized' => '0',
+        'user'      => (int) $user['id']));
 
-    $file_id = (int) mysqli_insert_id(db::$con);
-
-    if ($file_id <= 0) {
-        @unlink($file_path);
-        respond(array('status' => 'error', 'message' => lang('The file could not be saved. Check write permission for the file directory.')));
+    if (!$file_id) {
+        respond(array('status' => 'error', 'message' => pg_file_not_recorded_message($name)));
     }
 
     pg_audit_record('create', 'files', $file_id);

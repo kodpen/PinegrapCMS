@@ -165,21 +165,22 @@ function pg_explorer_handle_zip_create($type, $request, $user)
             'message' => (count($errors) > 0) ? implode(' ', $errors) : lang('There was nothing to compress.')));
     }
 
-    db(
-        "INSERT INTO files (name, folder, description, type, size, design, attachment, optimized, user, timestamp)
-        VALUES (
-            '" . e($zip_name) . "',
-            '" . e($target_id) . "',
-            '',
-            'zip',
-            '" . e(filesize($zip_path)) . "',
-            '0',
-            '" . ($holds_attachment ? 1 : 0) . "',
-            '0',
-            '" . e($user['id']) . "',
-            UNIX_TIMESTAMP())");
+    // The database may have closed the connection while a large archive was
+    // written; one that stays away is answered when the record is refused.
+    pg_db_guard_wait_back(20);
 
-    $new_file_id = (int) mysqli_insert_id(db::$con);
+    $new_file_id = pg_file_record_new($zip_path, $zip_name, 'zip', array(
+        'folder'      => $target_id,
+        'description' => '',
+        'size'        => (int) filesize($zip_path),
+        'design'      => '0',
+        'attachment'  => $holds_attachment ? 1 : 0,
+        'optimized'   => '0',
+        'user'        => (int) $user['id']));
+
+    if (!$new_file_id) {
+        respond(array('status' => 'error', 'message' => pg_file_not_recorded_message($zip_name)));
+    }
 
     pg_audit_record('create', 'files', $new_file_id);
 
@@ -288,6 +289,7 @@ function pg_explorer_handle_zip_extract($type, $request, $user)
     $extracted = 0;
     $blocked = array();
     $renamed = array();
+    $not_recorded = array();
 
     for ($index = 0; $index < $zip->numFiles; $index++) {
 
@@ -328,20 +330,21 @@ function pg_explorer_handle_zip_extract($type, $request, $user)
             continue;
         }
 
-        db(
-            "INSERT INTO files (name, folder, description, type, size, design, optimized, user, timestamp)
-            VALUES (
-                '" . e($new_name) . "',
-                '" . e($extract_folder_id) . "',
-                '',
-                '" . e(mb_strtolower(pathinfo($new_name, PATHINFO_EXTENSION))) . "',
-                '" . e(filesize($new_path)) . "',
-                '0',
-                '0',
-                '" . e($user['id']) . "',
-                UNIX_TIMESTAMP())");
+        $new_file_id = pg_file_record_new($new_path, $new_name, mb_strtolower(pathinfo($new_name, PATHINFO_EXTENSION)), array(
+            'folder'      => $extract_folder_id,
+            'description' => '',
+            'size'        => (int) filesize($new_path),
+            'design'      => '0',
+            'optimized'   => '0',
+            'user'        => (int) $user['id']));
 
-        pg_audit_record('create', 'files', (int) mysqli_insert_id(db::$con));
+        // Named in the answer; the rest of the archive goes on.
+        if (!$new_file_id) {
+            $not_recorded[] = pg_file_not_recorded_message($entry_name);
+            continue;
+        }
+
+        pg_audit_record('create', 'files', $new_file_id);
 
         // A file name is its address, so a name that had to change (taken,
         // or letters an address cannot carry) is told to the screen.
@@ -367,12 +370,22 @@ function pg_explorer_handle_zip_extract($type, $request, $user)
         log_activity(lang(array('string' => '{var:1} file(s) were blocked while extracting {var:2}', 'vars' => array(count($blocked), $file['name']))), $_SESSION['sessionusername']);
     }
 
+    // Three names are enough to read; the count of extracted files says the
+    // rest.
+    $refusals = implode(' ', array_slice($not_recorded, 0, 3)) . ((count($not_recorded) > 3) ? ' +' . (count($not_recorded) - 3) : '');
+
+    if ($extracted > 0) {
+        $message = ($refusals !== '') ? $refusals . ' ' . $message : $message;
+    } else {
+        $message = ($refusals !== '') ? $refusals : lang('There was nothing in this archive that can be stored on a web site.');
+    }
+
     respond(array(
-        'status' => ($extracted > 0) ? 'success' : 'error',
+        'status' => ($extracted > 0) ? (($refusals !== '') ? 'partial' : 'success') : 'error',
         'request' => $type,
         'extracted' => $extracted,
         'blocked' => array_slice($blocked, 0, 20),
         'renamed' => array_slice($renamed, 0, 20),
         'created' => ($extracted > 0) ? array(array('kind' => 'folder', 'id' => $extract_folder_id)) : array(),
-        'message' => ($extracted > 0) ? $message : lang('There was nothing in this archive that can be stored on a web site.')));
+        'message' => $message));
 }

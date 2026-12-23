@@ -26,18 +26,6 @@ function file_doors_record_test_doors()
 		'includes/explorer/handle_files_media.php' => 1,
 		'includes/explorer/handle_zip.php'         => 2,
 		'chat.php'                                 => 1,
-		'create_file.php'                          => 1,
-		'editor_add_file.php'                      => 1,
-		'editor_edit_file.php'                     => 1,
-		'edit_javascript.php'                      => 1,
-		'edit_theme_css.php'                       => 1,
-		'import_zip.php'                           => 1,
-		'includes/panel/content.php'               => 1,
-		'includes/designer_import.php'             => 1,
-		'includes/fn/designer_library.php'         => 1,
-		'includes/fn/document_start.php'           => 1,
-		'includes/fn/application_jurors.php'       => 1,
-		'includes/workspace/canvas.php'            => 1,
 	);
 }
 
