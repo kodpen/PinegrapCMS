@@ -463,7 +463,7 @@ function test_variant_set_form_written_on_every_way_in()
 {
 	foreach (array(
 		'add_product.php', 'edit_product.php', 'edit_product_group.php', 'duplicate_products.php',
-		'includes/explorer/handle_products_bulk.php', 'includes/workspace/changes.php',
+		'includes/explorer/handle_products_bulk.php', 'includes/explorer/handle_catalog.php', 'includes/workspace/changes.php',
 		'includes/api/resources/product_groups.php', 'includes/api/resources/products.php',
 	) as $file) {
 		pg_assert_contains('pg_variant_set_form_joined', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
