@@ -281,3 +281,34 @@ function test_menu_widget_starter_plain_link()
 	pg_assert_false(isset($saved['children'][2]['props']['_bindings']['href']), 'a link with an address of its own stays');
 	pg_assert_false(isset($saved['children'][3]['props']['_bindings']['href']), 'so does one with another condition');
 }
+
+// An item's anchor names a part of the page: the suffix the widget's own ids
+// and anchors take on each row would lead it nowhere.
+function test_menu_widget_item_anchor_kept()
+{
+	$items = array(
+		array('id' => 1, 'parent_id' => 0, 'name' => 'Contact', 'link_page_id' => 0, 'link_page_name' => '', 'link_url' => '#contact', 'link_target' => '', 'security' => 0),
+		array('id' => 2, 'parent_id' => 1, 'name' => 'Map', 'link_page_id' => 0, 'link_page_name' => '', 'link_url' => '#map', 'link_target' => '', 'security' => 0),
+	);
+	$rows = pg_mw_hold_anchors(pg_sw_list_menu_rows($items, 0));
+	$html = pg_mw_open_anchors(pg_sw_uniquify_loop_row_ids('<a href="' . $rows[0][0]['__menu_item_url'] . '">x</a><button data-bs-target="#sub"></button><a href="#sub">y</a>', 7, 1, 2));
+	pg_assert_contains('<a href="#contact">', $html, 'the item\'s anchor');
+	pg_assert_contains('href="#sub_pgw7r1_pgw7r1002"', $html, 'the design\'s own anchor follows its row');
+	pg_assert_same('#', pg_mw_hold_anchors(pg_sw_list_menu_rows(array(array('id' => 3, 'parent_id' => 0, 'name' => 'Head')), 0))[0][0]['__menu_item_url'], 'an item without a link');
+
+	$list = array('type' => 'loop_area', 'props' => array('source' => 'menu.children'), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'a', 'cssClass' => 'sub', 'text' => 'x', 'href' => '#',
+			'_bindings' => array('href' => '__menu_item_url', 'text' => '__menu_item_name')), 'children' => array()),
+	));
+	$scope = pg_sw_finish_open(array('sid' => 92, 'kind' => 'menu_region', 'email' => false));
+	try {
+		$tpl = _render_tree_node($list, 0, 0);
+		pg_sw_list_publish('menu', array('menu.children' => $rows));
+		$html = pg_sw_uniquify_loop_row_ids(pg_sw_sweep_tokens(_pg_sw_fill_tokens($tpl, pg_sw_escape_token_values($rows[0][0]))), 92, 1, 0);
+		$html = pg_sw_finish_widget_html($html, $scope);
+	} finally {
+		pg_sw_finish_close();
+	}
+	pg_assert_contains('href="#map"', $html, 'a sub-item\'s anchor');
+	pg_assert_false(strpos($html, 'pg-menu-anchor') !== false, 'no held word left');
+}

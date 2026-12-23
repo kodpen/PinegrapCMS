@@ -77,6 +77,37 @@ function pg_mw_heal_starter_links(&$node)
 }
 
 /**
+ * The rows of a menu with every address that is an anchor ("#contact")
+ * under a word of its own. A widget's own anchors get its rows' suffix
+ * (pg_sw_uniquify_row_ids()), so each copy finds its own part; an item's
+ * anchor names a part of the page and led nowhere with the suffix.
+ * pg_mw_open_anchors() writes them back on the drawn markup.
+ *
+ * @param array $by_parent pg_sw_list_menu_rows()
+ * @return array
+ */
+function pg_mw_hold_anchors($by_parent)
+{
+    foreach ($by_parent as $parent => $rows) {
+        foreach ($rows as $i => $row) {
+            if (strlen($row['__menu_item_url']) > 1 && $row['__menu_item_url'][0] === '#') {
+                $by_parent[$parent][$i]['__menu_item_url'] = 'pg-menu-anchor/' . substr($row['__menu_item_url'], 1);
+            }
+        }
+    }
+    return $by_parent;
+}
+
+/**
+ * @param string $html drawn from pg_mw_hold_anchors() rows
+ * @return string
+ */
+function pg_mw_open_anchors($html)
+{
+    return str_replace('href="pg-menu-anchor/', 'href="#', $html);
+}
+
+/**
  * Whether the user may edit the items of menu $menu_id, as the classic
  * region's edit button asks: a manager or above, or a user granted the
  * menu.
@@ -137,6 +168,7 @@ function _render_system_widget_menu_region($tree_json, $widget_id, $cfg = array(
         foreach ($by_parent as $level) {
             foreach ($level as $row) pg_speculation_note(array(html_entity_decode($row['__menu_item_url'], ENT_QUOTES | ENT_HTML5, 'UTF-8')));
         }
+        $by_parent = pg_mw_hold_anchors($by_parent);
     }
     $top = isset($by_parent[0]) ? $by_parent[0] : array();
 
@@ -165,7 +197,7 @@ function _render_system_widget_menu_region($tree_json, $widget_id, $cfg = array(
     if ($loop_template !== '') {
         foreach ($top as $row) {
             $row_html = pg_sw_sweep_tokens(_pg_sw_fill_tokens($loop_template, pg_sw_escape_token_values($row)));
-            $loop_rendered .= pg_sw_uniquify_loop_row_ids($row_html, $widget_id, (int)$row['__menu_item_id'], $again);
+            $loop_rendered .= pg_mw_open_anchors(pg_sw_uniquify_loop_row_ids($row_html, $widget_id, (int)$row['__menu_item_id'], $again));
         }
     }
 
