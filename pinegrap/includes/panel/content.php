@@ -455,11 +455,15 @@ function pg_panel_sort_menu_items($request, $action)
     require_once(PG_FUNCTIONS_DIR . '/includes/forms/menu_item_form.php');
 
     $parent_of = array();
-    foreach (db_items("SELECT id, parent_id FROM menu_items WHERE menu_id = '$menu_id'") as $row) {
+    $rows = db_items("SELECT id, parent_id FROM menu_items WHERE menu_id = '$menu_id' ORDER BY sort_order, id");
+    foreach ($rows as $row) {
         $parent_of[(int) $row['id']] = (int) $row['parent_id'];
     }
 
-    $plan = pg_menu_item_sort_plan($groups, $parent_of);
+    // An order another editor saved meanwhile is not undone by the tree of a
+    // screen drawn before it.
+    $unchanged = pg_menu_item_sort_base_unchanged(isset($request['base']) ? $request['base'] : null, $rows);
+    $plan = $unchanged ? pg_menu_item_sort_plan($groups, $parent_of) : null;
 
     if ($plan === null) {
         respond(array('status' => 'error', 'message' => lang('The menu has changed since this page was opened. Reload the page and try again.')));

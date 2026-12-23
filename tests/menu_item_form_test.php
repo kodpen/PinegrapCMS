@@ -395,3 +395,27 @@ function test_menu_item_form_keep_unmoved()
 	pg_assert_contains('name="item_was"', $source, 'the form carries the values it was drawn with');
 	pg_assert_true(strpos($source, 'pg_menu_item_form_keep_unmoved($_POST') < strpos($source, '$liveform->add_fields_to_session()'), 'kept before the form is checked');
 }
+
+// Sort Items saves over the tree it was drawn from only while the menu still
+// has that order: an old screen undid another editor's moves.
+function test_menu_item_sort_base_unchanged()
+{
+	$rows = array(
+		array('id' => 1, 'parent_id' => 0),
+		array('id' => 2, 'parent_id' => 0),
+		array('id' => 3, 'parent_id' => 1),
+	);
+	$base = array(array('parent_id' => 0, 'order' => array(1, 2)), array('parent_id' => 1, 'order' => array(3)));
+
+	pg_assert_true(pg_menu_item_sort_base_unchanged($base, $rows), 'the menu is as it was drawn');
+	pg_assert_false(pg_menu_item_sort_base_unchanged($base, array($rows[1], $rows[0], $rows[2])), 'another order on a level');
+	pg_assert_false(pg_menu_item_sort_base_unchanged($base, array($rows[0], $rows[1], array('id' => 3, 'parent_id' => 2))), 'an item moved to another parent');
+	pg_assert_true(pg_menu_item_sort_base_unchanged($base, array_merge($rows, array(array('id' => 9, 'parent_id' => 0)))), 'an item created meanwhile undoes nothing');
+	pg_assert_true(pg_menu_item_sort_base_unchanged($base, array($rows[0], $rows[1])), 'nor does one deleted meanwhile');
+	pg_assert_true(pg_menu_item_sort_base_unchanged(null, $rows), 'a screen that sends no drawn tree is not held back');
+	pg_assert_false(pg_menu_item_sort_base_unchanged(array('x', array('parent_id' => 0, 'order' => array(2, 1))), $rows), 'a group that cannot be read is skipped');
+
+	$content = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/content.php');
+	pg_assert_true(strpos($content, 'pg_menu_item_sort_base_unchanged(') < strpos($content, 'pg_menu_item_sort_plan($groups'), 'asked before the plan');
+	pg_assert_contains('base: drawnGroups', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_menu_items.php'), 'the screen sends the tree it was drawn with');
+}

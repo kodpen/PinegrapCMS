@@ -299,6 +299,24 @@ pg_page_shell( array(
                 var sortables = [];
                 // The tree as drawn, put back on Cancel.
                 var savedTree = $(\'#sortable_tree\').html();
+                // Its order as drawn, sent beside the new one: the server
+                // refuses the save once another editor has moved items.
+                var drawnGroups = readGroups();
+
+                // Every level of the tree: the parent and its items in order.
+                function readGroups() {
+                    var groups = [];
+                    $(\'#sortable_tree .sort-group\').each(function() {
+                        var order = [];
+                        $(this).children(\'.sort-item\').each(function() {
+                            order.push($(this).data(\'id\'));
+                        });
+                        if (order.length > 0) {
+                            groups.push({ parent_id: $(this).data(\'parent-id\'), order: order });
+                        }
+                    });
+                    return groups;
+                }
 
                 $(\'#toggle_reorder\').on(\'click\', function() {
                     $(\'#menu_items_table_card\').hide();
@@ -407,23 +425,11 @@ pg_page_shell( array(
                     var btn = $(this);
                     btn.prop(\'disabled\', true);
 
-                    var groups = [];
-                    $(\'#sortable_tree .sort-group\').each(function() {
-                        var parentId = $(this).data(\'parent-id\');
-                        var order = [];
-                        $(this).children(\'.sort-item\').each(function() {
-                            order.push($(this).data(\'id\'));
-                        });
-                        if (order.length > 0) {
-                            groups.push({ parent_id: parentId, order: order });
-                        }
-                    });
-
                     $.ajax({
                         url: saveUrl,
                         type: \'POST\',
                         contentType: \'application/json\',
-                        data: JSON.stringify({ action: \'sort_menu_items\', token: software_token, menu_id: menuId, groups: groups }),
+                        data: JSON.stringify({ action: \'sort_menu_items\', token: software_token, menu_id: menuId, groups: readGroups(), base: drawnGroups }),
                         success: function(response) {
                             if (response.status === \'success\') {
                                 window.location.reload();

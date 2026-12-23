@@ -746,3 +746,61 @@ function pg_menu_item_form_keep_unmoved(array $post, $was, array $stored)
 
     return $post;
 }
+
+/**
+ * Whether the menu still has the order Sort Items was drawn with: every item
+ * both know stands under the same parent and in the same order among the
+ * others. A new item and a deleted one change nothing the save would undo.
+ * Pure.
+ *
+ * @param mixed $base  the drawn tree, posted like pg_menu_item_sort_plan()'s
+ *                     groups; null from a screen that sends none
+ * @param array $rows  the menu's items now (id, parent_id), in the site's order
+ * @return bool
+ */
+function pg_menu_item_sort_base_unchanged($base, array $rows)
+{
+    if (!is_array($base)) {
+        return true;
+    }
+
+    $drawn = array();
+    $drawn_ids = array();
+
+    foreach ($base as $group) {
+        if (!is_array($group) || !isset($group['order']) || !is_array($group['order'])) {
+            continue;
+        }
+
+        $parent = (isset($group['parent_id']) && is_scalar($group['parent_id'])) ? (int) $group['parent_id'] : 0;
+
+        foreach ($group['order'] as $item_id) {
+            $item_id = is_scalar($item_id) ? (int) $item_id : 0;
+            $drawn[$parent][] = $item_id;
+            $drawn_ids[$item_id] = true;
+        }
+    }
+
+    $now = array();
+    $now_ids = array();
+
+    foreach ($rows as $row) {
+        $now_ids[(int) $row['id']] = true;
+
+        if (isset($drawn_ids[(int) $row['id']])) {
+            $now[(int) $row['parent_id']][] = (int) $row['id'];
+        }
+    }
+
+    foreach ($drawn as $parent => $ids) {
+        $drawn[$parent] = array_values(array_filter($ids, function ($id) use ($now_ids) {
+            return isset($now_ids[$id]);
+        }));
+    }
+
+    $drawn = array_filter($drawn);
+    ksort($drawn);
+    ksort($now);
+
+    return $drawn === $now;
+}
