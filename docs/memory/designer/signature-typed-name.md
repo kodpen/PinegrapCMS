@@ -21,7 +21,7 @@ module: signature
 
 ## Which names are refused?
 - Empty or without a letter, over 100 characters (`PG_SIGNATURE_NAME_MAX`), or with a character the font lacks: `pg_signature_typed_name_problem()`. The reason is printed under the box when the form comes back.
-- Font: dompdf's `DejaVuSerif-Italic.ttf` (Latin with Turkish, Greek, Cyrillic, Armenian, Georgian). Arabic, Hebrew, Indic and East Asian names are refused with "Type it in Latin letters, or draw your signature": GD neither joins letters nor writes right to left, and a missing glyph is an empty box.
+- Font: dompdf's `DejaVuSerif-Italic.ttf` (Latin with Turkish, Greek, Cyrillic, Armenian, Georgian). Arabic, Hebrew, Indic and East Asian names are refused with "Type it in Latin letters, or draw your signature" (chosen over drawing an unreadable picture; it names both ways out, and the pad is one press away with the typed text kept): GD neither joins letters nor writes right to left, and a missing glyph is an empty box.
 - `#` and `;` are refused because `imagettftext()` reads `&#65;` as the character it names.
 - GD built without FreeType: the field offers drawing only (`pg_signature_typing_ready()`).
 
@@ -30,6 +30,7 @@ module: signature
 - A `^^field_name^^` token prints the picture alone, without the note.
 
 ## Does the ERP quote pad offer typing?
-- No. It shares `signature_pad.js`, which offers typing only where the markup carries the name box and the button; `erp_signature` has no column that could say how a quote was signed.
+- No. It shares `signature_pad.js`, which offers typing only where the markup carries the name box and the button.
+- A quote's signature is a drawing: `erp_signature_store()` refuses a picture written from a typed name (`erp_signature_is_drawing()`), because the ERP record has no column that could say so.
 
 Related: docs/memory/designer/signature-field-evidence.md, docs/memory/designer/signature-receipt-and-output.md
