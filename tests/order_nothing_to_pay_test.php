@@ -1,0 +1,96 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for an order with nothing to pay (a free product, a whole discount,
+ * gift cards that cover it): it waits for no payment, so it is shipped,
+ * labelled and reviewed as a paid order is.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_9.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_label_auto.php');
+
+/**
+ * An in-memory SQLite copy of the columns the conditions read, or null
+ * without pdo_sqlite. Each order has one address not shipped:
+ * 1 free, no payment method; 2 free, a bank transfer chosen before the total
+ * became 0; 3 free, but its gift cards gave less than asked; 4 an unpaid bank
+ * transfer; 5 a paid card payment; 6 a card number kept for manual
+ * processing.
+ */
+function _order_nothing_to_pay_db()
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		return null;
+	}
+
+	$db = new PDO('sqlite::memory:');
+	$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, payment_method TEXT, transaction_id TEXT, paid_at INT, erp_on_account INT, gift_card_short INT, total INT, order_date INT)');
+	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, quantity INT, shipped_quantity INT, show_shipped_quantity INT)');
+	$db->exec('CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, ship_date TEXT, delivery_date TEXT)');
+	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT)');
+
+	$orders = array(
+		1 => array('', '', 0, 0, 0, 0),
+		2 => array('Offline Payment', '', 0, 0, 0, 0),
+		3 => array('', '', 0, 0, 500, 0),
+		4 => array('Offline Payment', '', 0, 0, 0, 1000),
+		5 => array('Credit/Debit Card', 'ch_1', 1765000000, 0, 0, 1000),
+		6 => array('Credit/Debit Card', '', 0, 0, 0, 1000),
+	);
+
+	foreach ($orders as $id => $order) {
+		$db->prepare("INSERT INTO orders VALUES (?, 'complete', ?, ?, ?, ?, ?, ?, 1764000000)")->execute(array_merge(array($id), $order));
+		$db->exec("INSERT INTO ship_tos VALUES (" . $id . ", '0000-00-00', '0000-00-00')");
+		$db->exec("INSERT INTO order_items (order_id, ship_to_id, quantity, shipped_quantity, show_shipped_quantity) VALUES (" . $id . ", " . $id . ", 1, 0, 1)");
+	}
+
+	return $db;
+}
+
+function _order_nothing_to_pay_ids($db, $where)
+{
+	$st = $db->query('SELECT orders.id FROM orders WHERE ' . $where . ' ORDER BY orders.id');
+	pg_assert_true($st !== false, 'the condition runs');
+
+	return $st ? array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)) : array();
+}
+
+function test_order_nothing_to_pay_is_picked_packed_and_to_ship()
+{
+	$db = _order_nothing_to_pay_db();
+
+	if ($db === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	pg_assert_same(array(1, 2, 5), _order_nothing_to_pay_ids($db, pg_pick_payment_ready_sql(false, true, true)), 'the waves and Pack');
+	pg_assert_same(array(1, 2, 4, 5), array_values(array_diff(_order_nothing_to_pay_ids($db, pg_pick_payment_ready_sql(true, true, true)), array(6))), 'cash on delivery on');
+
+	$lane = _order_nothing_to_pay_ids($db, '(1 = 1)' . pg_dashboard_ops_shipping_paid_sql(true, false, true));
+	pg_assert_true(in_array(2, $lane, true), 'the To ship lane keeps the free order');
+	pg_assert_false(in_array(4, $lane, true), 'and still leaves out the unpaid transfer');
+
+	$list = _order_nothing_to_pay_ids($db, pg_order_list_quick_sql('to_ship', '2026-12-22', true, true, true, false, true));
+	pg_assert_true(in_array(1, $list, true) && in_array(2, $list, true) && !in_array(4, $list, true), 'the orders list');
+}
+
+// Nobody pays it, so its handling days are counted from the day it was placed.
+function test_order_nothing_to_pay_ship_by_counts_from_the_order_date()
+{
+	pg_assert_same(1764000000, pg_pick_payable_from(0, 1764000000, false, 0), 'free');
+	pg_assert_same(0, pg_pick_payable_from(0, 1764000000, false, 1000), 'waits for its payment');
+	pg_assert_same(1765000000, pg_pick_payable_from(1765000000, 1764000000, false, 1000), 'paid');
+}
