@@ -106,6 +106,82 @@ function pg_products_import_row_has_text($row)
     return false;
 }
 
+// The products columns that hold a yes or a no.
+function pg_products_import_flag_columns()
+{
+    return array(
+        'enabled', 'taxable', 'inventory', 'backorder', 'form', 'shippable',
+        'container_required', 'free_shipping', 'commissionable', 'recurring',
+        'recurring_schedule_editable_by_customer',
+        'recurring_profile_disabled_perform_actions',
+        'recurring_profile_disabled_expire_membership',
+        'recurring_profile_disabled_revoke_private_access',
+        'recurring_profile_disabled_email', 'grant_private_access',
+        'gift_card', 'submit_form', 'submit_form_create', 'submit_form_update',
+        'add_comment', 'add_comment_only_for_submit_form_update');
+}
+
+// A yes/no cell as '1' or '0', '' when empty, null when it is neither. A
+// word went to the TINYINT column as it stood and was stored as 0: TRUE, and
+// the DOĞRU a Turkish Excel makes of it, took the product off sale.
+function pg_products_import_flag_cell($cell)
+{
+    $cell = trim((string) $cell);
+
+    if ($cell === '') {
+        return '';
+    }
+
+    if (is_numeric($cell)) {
+        return (round((float) $cell) > 0) ? '1' : '0';
+    }
+
+    $flag = pg_import_yes_no($cell);
+
+    if ($flag === null) {
+        $flag = pg_key_code_import_flag($cell);
+    }
+
+    if (!is_int($flag)) {
+        // The yes and no of the panel's languages, and what Excel writes for
+        // TRUE and FALSE in them.
+        $words = pg_yes_no_words() + array(
+            'wahr' => true, 'falsch' => false,
+            'vrai' => true, 'faux' => false,
+            'verdadero' => true, 'falso' => false);
+        $word = mb_strtolower($cell, 'UTF-8');
+
+        if (!isset($words[$word])) {
+            return null;
+        }
+
+        $flag = $words[$word] ? 1 : 0;
+    }
+
+    return (string) $flag;
+}
+
+// A row with its yes/no cells read ($positions: column => position), or
+// false when one of them is neither.
+function pg_products_import_flag_row($row, $positions)
+{
+    foreach ($positions as $position) {
+        if (!isset($row[$position])) {
+            continue;
+        }
+
+        $flag = pg_products_import_flag_cell($row[$position]);
+
+        if ($flag === null) {
+            return false;
+        }
+
+        $row[$position] = $flag;
+    }
+
+    return $row;
+}
+
 // The columns of a row whose cell is only what a spreadsheet left of the
 // product's stored number (pg_sheet_damaged_number()): a GTIN of 0012345678905
 // comes back as 12345678905 or 1,23457E+10. $positions are the number columns

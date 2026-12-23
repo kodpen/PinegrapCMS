@@ -1,0 +1,48 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Import Products, the same supplier file imported every week over products
+ * the shop has changed: yes/no words, blank cells, pictures, products given
+ * another code, one code twice, and rows that change nothing.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/import_products_f.php');
+
+function import_products_weekly_test_source()
+{
+	return str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_products.php'));
+}
+
+// A yes/no cell written as a word: TRUE and Evet were stored as 0, so the
+// weekly file took products off sale and stopped following their stock.
+function test_products_import_weekly_yes_no_words()
+{
+	foreach (array('1', 'TRUE', 'DOĞRU', 'Evet', 'yes', 'Ja', 'Oui', 'WAHR', ' true ', '1.0') as $cell) {
+		pg_assert_same('1', pg_products_import_flag_cell($cell), $cell . ' is yes');
+	}
+
+	foreach (array('0', 'FALSE', 'YANLIŞ', 'Hayır', 'HAYIR', 'no', 'Nein', 'FAUX') as $cell) {
+		pg_assert_same('0', pg_products_import_flag_cell($cell), $cell . ' is no');
+	}
+
+	pg_assert_same('', pg_products_import_flag_cell(''), 'an empty cell stays empty');
+	pg_assert_same(null, pg_products_import_flag_cell('perhaps'), 'another word is neither');
+
+	$row = pg_products_import_flag_row(array('A1', 'DOĞRU', '', 'TRUE'), array('enabled' => 1, 'taxable' => 2));
+	pg_assert_same(array('A1', '1', '', 'TRUE'), $row, 'only the yes/no columns are read');
+	pg_assert_same(false, pg_products_import_flag_row(array('A1', 'perhaps'), array('enabled' => 1)), 'an unreadable cell refuses the row');
+
+	$source = import_products_weekly_test_source();
+	pg_assert_contains('$row_flags = pg_products_import_flag_row($row, $flag_positions);', $source, 'the import reads them');
+	pg_assert_contains('$rows_not_yes_no[] = $row_label;', $source, 'and names the rows left out');
+}

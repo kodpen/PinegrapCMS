@@ -406,6 +406,10 @@ if (!$_POST) {
         }
     }
 
+    // The yes/no columns, by position: a row whose cell in one of them is
+    // neither is left out whole and named in the result.
+    $flag_positions = array_flip(array_intersect($column_names, pg_products_import_flag_columns()));
+
     $inventory_quantity_position = array_search('inventory_quantity', $column_names, true);
 
     // The name and short description columns, by position: a row whose cell
@@ -466,6 +470,7 @@ if (!$_POST) {
     $rows_quantity_too_large = array();
     $rows_text_too_long = array();
     $rows_tax_rate_not_valid = array();
+    $rows_not_yes_no = array();
     $rows_no_name = array();
     // Rows of products in the Recycle Bin, never written: Edit Product,
     // Modify Selected and the Catalog Manager leave a binned product alone
@@ -631,6 +636,15 @@ if (!$_POST) {
             }
 
             $row = $customs_row;
+
+            $row_flags = pg_products_import_flag_row($row, $flag_positions);
+
+            if ($row_flags === false) {
+                $rows_not_yes_no[] = $row_label;
+                continue;
+            }
+
+            $row = $row_flags;
 
             // The shelf addresses: an empty cell clears one, a cell longer
             // than the column holds leaves the row out.
@@ -1518,6 +1532,12 @@ if (!$_POST) {
     if ($rows_contact_group_denied) {
         $rows_listed = implode(', ', array_slice($rows_contact_group_denied, 0, 50)) . ((count($rows_contact_group_denied) > 50) ? ', ...' : '');
         $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because they name a contact group you have no access to: {var:1}.', 'vars' => array($rows_listed))));
+    }
+
+    // Rows left out because a yes/no cell is neither.
+    if ($rows_not_yes_no) {
+        $rows_listed = implode(', ', array_slice($rows_not_yes_no, 0, 50)) . ((count($rows_not_yes_no) > 50) ? ', ...' : '');
+        $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because a cell that takes yes or no (1 or 0) in them is neither: {var:1}.', 'vars' => array($rows_listed))));
     }
 
     // Cells the workbook cut to the 32,767 characters an Excel cell holds,
