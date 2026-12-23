@@ -69,3 +69,15 @@ function test_products_import_weekly_pictures()
 	$source = import_products_weekly_test_source();
 	pg_assert_same(2, substr_count($source, 'pg_products_import_picture_cell($row[$picture_position],'), 'read on the update and on a new product');
 }
+
+// A cell of blanks is an empty cell: it leaves the column as it is.
+function test_products_import_weekly_blank_cells()
+{
+	pg_assert_same(
+		array('A1', '', '', '', ' x ', '0'),
+		pg_products_import_blank_cells(array('A1', ' ', "\xC2\xA0 ", "\t", ' x ', '0')),
+		'only cells without text are emptied');
+
+	$source = import_products_weekly_test_source();
+	pg_assert_contains('$row = pg_products_import_blank_cells($row);', $source, 'every row is read so');
+}

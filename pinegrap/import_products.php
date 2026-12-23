@@ -508,6 +508,7 @@ if (!$_POST) {
     while ($row = pg_products_import_read_row($handle, $separator)) {
         $row_number++;
         $row = pg_products_import_unguard_row($row);
+        $row = pg_products_import_blank_cells($row);
         $row[$name_key] = pg_products_import_row_name($row, $name_key);
 
         // If product name is not blank, do something with the rows data.

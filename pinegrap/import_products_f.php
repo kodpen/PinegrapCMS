@@ -218,6 +218,16 @@ function pg_products_import_picture_cell($cell, $stored, $base, $exists)
     return array('cell' => $keeps ? '' : $cell, 'problem' => 'missing');
 }
 
+// A row with its cells of blanks alone (spaces, tabs, a no-break space) made
+// empty, which leaves their columns as stored: a supplier's file pads empty
+// cells, and the blank was written over the product's name and keywords.
+function pg_products_import_blank_cells($row)
+{
+    return array_map(function ($cell) {
+        return (trim(str_replace("\xC2\xA0", ' ', (string) $cell)) === '') ? '' : $cell;
+    }, (array) $row);
+}
+
 // The columns of a row whose cell is only what a spreadsheet left of the
 // product's stored number (pg_sheet_damaged_number()): a GTIN of 0012345678905
 // comes back as 12345678905 or 1,23457E+10. $positions are the number columns
