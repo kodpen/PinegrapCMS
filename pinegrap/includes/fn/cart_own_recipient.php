@@ -87,3 +87,23 @@ function pg_own_recipient_pick($rows, $current)
 
     return $found;
 }
+
+/**
+ * Whom an order was for, from its recipients' names: 'S' the shopper, 'G'
+ * somebody else, 'B' both. An order without a recipient has nothing to ship
+ * and counts as the shopper's own.
+ *
+ * @param array $names ship_tos.ship_to_name of the order
+ * @return string
+ */
+function pg_own_recipient_mix($names)
+{
+    $names = (array) $names;
+    $own = count(array_filter($names, 'pg_own_recipient_is'));
+
+    if ($own === count($names)) {
+        return 'S';
+    }
+
+    return ($own > 0) ? 'B' : 'G';
+}
