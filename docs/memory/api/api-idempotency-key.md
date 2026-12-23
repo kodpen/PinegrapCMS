@@ -5,7 +5,6 @@ description: External API Idempotency-Key: reservation row before the write, 409
 
 ## What does an Idempotency-Key do on a write?
 - `includes/api/idempotency.php`, called from `includes/api/bootstrap.php` for every POST/PUT/PATCH/DELETE that is not a dry run. The key is stored per application (`api_idempotency`, unique on `app_id, idem_key`); a device session's key is hashed with the device id (`api_idempotency_scoped_key()`).
-- The column compares without case and accents, so `api_idempotency_column_key()` (`includes/api/idempotency_key.php`, PR #19110) keeps a key of `a-z0-9_-` as sent and any other as its SHA-256. Before, a key that differed only in case got the other call's answer, and its order was never made.
 - The fingerprint is the method, the path and the parsed input (`api_idempotency_hash()`), with a form file part's name, size and SHA-256 (`api_idempotency_input()`). Input JSON cannot write (bytes that are not UTF-8) is taken as `serialize()` text (`api_idempotency_input_text()`, `api-response-json-encoding.md`).
 
 ## Why is a row written before the write runs?
