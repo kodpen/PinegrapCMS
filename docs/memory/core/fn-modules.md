@@ -708,7 +708,7 @@ description: Generated from the module field of the memory files: each includes/
 - `submitted_form_list_edit`: [[list-table-quick-edit-submitted-forms]], [[submitted-forms-quick-edit-hunt]]
 - `submitted_form_writes`: [[api-form-submission-writes]], [[api-form-upload-answers]], [[custom-form-quiz-panel-import]], [[submitted-form-writes-hunt]]
 - `subscription_renewal`: [[subscriptions-affiliate-commission]], [[subscriptions-held-renewal]], [[subscriptions-mails]], [[subscriptions-market-currency]], [[subscriptions-number-of-payments]], [[subscriptions-price-notice]], [[subscriptions-renewal]], [[subscriptions-renewal-tax-rate]], [[subscriptions-unreadable-card]]
-- `subscriptions`: [[base-currency-amounts-past-shop]], [[subscriptions]], [[subscriptions-completion-paths]], [[subscriptions-hunt]], [[subscriptions-iyzico]], [[subscriptions-later-start]], [[subscriptions-market-currency]], [[subscriptions-resume-charge-date]], [[subscriptions-stripe]]
+- `subscriptions`: [[base-currency-amounts-past-shop]], [[subscriptions]], [[subscriptions-completion-paths]], [[subscriptions-hunt]], [[subscriptions-iyzico]], [[subscriptions-later-start]], [[subscriptions-market-currency]], [[subscriptions-resume-charge-date]], [[subscriptions-save-card]], [[subscriptions-stripe]]
 - `subscriptions_account`: [[account-subscription-credit-open-blocks]], [[subscriptions-account]], [[subscriptions-move-lock]]
 - `subscriptions_operator`: [[subscriptions-operator-screen]], [[subscriptions-operator-words-errors]]
 - `supplier_feed`: [[base-currency-amounts-catalogue]], [[csv-import-full-temporary-folder]], [[supplier-feed-price-rule]], [[supplier-feed-readers]]
