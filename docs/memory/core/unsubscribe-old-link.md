@@ -12,12 +12,12 @@ module: email_address_moved
 
 ## Which e-mails sign for a contact?
 - Campaigns by the job, by Send now and in the web version (the recipient row's `contact_id`), a flow's marketing mail (the contact that has the address at the send), the `List-Unsubscribe` address of both, the link on `confirm_email_address.php` after a confirmed change.
-- The address alone: a recipient typed by hand, a campaign's test, a form's `^^email_preferences_url^^`. The API's campaigns go through the job.
+- A form's `^^email_preferences_url^^` and a campaign's plain text test: the contact known, else the address's (`pg_contact_of_recipient()`).
+- The address alone: a campaign recipient typed by hand, and an address no contact has.
 
 ## What does the link open in the other cases?
 - A card of its own (`pg_email_link_left_html()`), on every site, whichever Email Preferences page the site has.
 - It says that the link no longer opens the preferences of its address, the same sentence in every case, and offers "Unsubscribe" for a person who still gets e-mails and "Sign in" for choosing single lists.
-- Before (#18405) it ended in an error with no way on.
 - A save of the preferences form whose contact moved meanwhile gets the same card.
 - A page of the type on the system layout, opened at its own address with such a link, leads to the card. A designed page opened that way shows its signed-out state.
 

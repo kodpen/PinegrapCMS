@@ -119,14 +119,14 @@ function test_form_mail_links_values_build_with_context()
 	$values = pg_cf_mail_link_values_build(
 		array('email_address' => 'ayse@example.com', 'contact_id' => 5, 'custom_form_page_id' => 3, 'form_id' => 9),
 		false,
-		function ($email_address) use (&$seen) { $seen[] = $email_address; return 'https://example.com/p?for=' . $email_address; },
+		function ($email_address, $contact_id) use (&$seen) { $seen[] = array($email_address, $contact_id); return 'https://example.com/p?for=' . $email_address; },
 		function ($form_id, $contact_id, $email_address) use (&$seen) { $seen[] = array($form_id, $contact_id, $email_address); return 'https://example.com/c/' . $form_id . '/' . $contact_id; });
 
 	pg_assert_same(array(
 		'email_preferences_url' => 'https://example.com/p?for=ayse@example.com',
 		'confirm_subscription_url' => 'https://example.com/c/9/5',
 	), $values, 'both links');
-	pg_assert_same(array('ayse@example.com', array(9, 5, 'ayse@example.com')), $seen, 'builders called with the context');
+	pg_assert_same(array(array('ayse@example.com', 5), array(9, 5, 'ayse@example.com')), $seen, 'builders called with the context');
 
 	$never = function () { throw new Exception('builder called'); };
 	pg_assert_same(array('email_preferences_url' => '', 'confirm_subscription_url' => ''), pg_cf_mail_link_values_build(null, false, $never, $never), 'no context: builders not called');

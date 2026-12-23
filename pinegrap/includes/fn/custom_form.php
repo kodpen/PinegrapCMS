@@ -6269,7 +6269,9 @@ function pg_cf_mail_link_values()
     return pg_cf_mail_link_values_build(
         pg_cf_mail_links_context(),
         function_exists('pg_tr_suspend') && pg_tr_suspend(),
-        'pg_email_preferences_url',
+        function ($email_address, $contact_id) {
+            return pg_email_preferences_url($email_address, pg_contact_of_recipient($email_address, $contact_id));
+        },
         'pg_cf_confirm_subscription_url');
 }
 
@@ -6280,7 +6282,7 @@ function pg_cf_mail_link_values()
  *
  * @param array|null $context
  * @param bool       $suspended
- * @param callable   $preferences_url function (string $email_address): string
+ * @param callable   $preferences_url function (string $email_address, int $contact_id): string
  * @param callable   $confirm_url     function (int $form_id, int $contact_id, string $email_address): string
  * @return array name => value
  */
@@ -6292,7 +6294,7 @@ function pg_cf_mail_link_values_build($context, $suspended, $preferences_url, $c
         return $values;
     }
 
-    $values['email_preferences_url'] = (string) call_user_func($preferences_url, (string)($context['email_address'] ?? ''));
+    $values['email_preferences_url'] = (string) call_user_func($preferences_url, (string)($context['email_address'] ?? ''), (int)($context['contact_id'] ?? 0));
     $values['confirm_subscription_url'] = (string) call_user_func($confirm_url, (int)($context['form_id'] ?? 0), (int)($context['contact_id'] ?? 0), (string)($context['email_address'] ?? ''));
 
     return $values;

@@ -11,7 +11,7 @@ description: ^^email_preferences_url^^ and ^^confirm_subscription_url^^ in form 
 
 ## Who gets a link?
 - Only the e-mail to the person who sent the form: the submitter copy in `pg_cf_form_mails_send()` (`includes/fn/form_mails.php`), the resend in `pg_send_custom_form_notifications()`, a product submit form's billing address copy (`submit_order.php`, no confirmation link: no contact).
-- A watcher's copy, the administrator's e-mail (also drawn under `pg_tr_suspend()`) and the confirmation page get ''. The link lets its holder change that address's subscriptions; it is signed for the address alone (`core/unsubscribe-old-link.md`).
+- A watcher's copy, the administrator's e-mail (also drawn under `pg_tr_suspend()`) and the confirmation page get ''. The link lets its holder change that address's subscriptions; it is signed for the recipient's contact, if any (`core/unsubscribe-old-link.md`).
 - A message with a link is sent `'secret' => true` (`pg_cf_mail_links_in()`): its body stays out of the failure log and the delivery-failed notice.
 
 ## In which order is an e-mail filled, and why?
