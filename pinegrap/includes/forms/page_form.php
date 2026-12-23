@@ -3894,6 +3894,11 @@ function pg_page_form_save_type_links($page_type, $page_id, $user, $properties)
                 }
             }
 
+            // So does a changed form name.
+            if (isset($properties['form_name'])) {
+                pg_cf_page_form_name_spread($page_id, $properties['form_name']);
+            }
+
             break;
 
         case 'search results':
