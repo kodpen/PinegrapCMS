@@ -6,7 +6,7 @@ description: The "reviewed" policy's one rule for a translated page's robots met
 ## What does the verdict count?
 - Only the page's own words (owner decision 2026-11-09, `workflow/decisions-made-product-38.md`): its texts, title and description, shared components, menus, custom HTML blocks, and on a record view the record it shows (`pg_tr_record_fields($fields, true)`, list rows `'own'`).
 - `pg_tr_render_counter()` keeps them in `total` / `hits` / `machine`. A list's records, `pg_tr_db_text()` swaps (`pg_tr_render_db_texts()`), products and `pg_tr_data_text()` (search results, recent comments' titles, tag cloud) count in `data_*` under `pg_tr_render_scope('data')`: drawn in the source language until translated, never noindex. `google` counts in both (attribution).
-- `pg_tr_render_noindex()` makes the robots verdict; `pg_tr_render_counts_reviewed()` the cached body's flag (`page_translations.reviewed`). A custom HTML block's machine output is counted at its node (`pg_tr_render_custom_html()`). Rules `2026.11.0-3`. Tests: `tests/translate_own_words_test.php`.
+- `pg_tr_render_noindex()` makes the robots verdict; `pg_tr_render_counts_reviewed()` the cached body's flag (`page_translations.reviewed`). A custom HTML block's machine output is counted at its node (`pg_tr_render_custom_html()`). Rules `2026.11.0-4`. Tests: `tests/translate_own_words_test.php`.
 - A body drawn now (`pg_tr_render_page_body()`) counts from zero for its flag, then adds back the title and description (`pg_tr_render_counter('add')`); the first draw used to drop them (indexed, noindex once cached).
 
 ## Which decision do sitemap.xml and the alternates follow?

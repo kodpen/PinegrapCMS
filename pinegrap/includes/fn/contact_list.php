@@ -33,6 +33,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_list_edit.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
 
 /**
  * Whether this user may merge duplicate contacts: a role above the user role
@@ -847,12 +848,15 @@ function pg_contact_list_filter($user, $filter, $groups)
 
         // The boxes match the way the table search does, with the Turkish
         // I/ı folding (pg_list_search_where()): a plain LIKE missed
-        // "Açıklama" for "AÇIKLAMA". The whole box is one term.
+        // "Açıklama" for "AÇIKLAMA". The whole box is one term. A phone
+        // is found however it is written (pg_phone_search_where()).
         foreach ($boxes as $box) {
             $value = pg_contact_list_value($state, $box);
 
             if ($value !== '') {
-                $box_where = pg_list_search_where(array($value), array('contacts.' . $box));
+                $box_where = in_array($box, array('business_phone', 'home_phone', 'mobile_phone'), true)
+                    ? pg_phone_search_where('contacts.' . $box, $value)
+                    : pg_list_search_where(array($value), array('contacts.' . $box));
                 $conditions[] = $box_where['sql'];
                 $params = array_merge($params, $box_where['params']);
             }
@@ -1016,6 +1020,10 @@ function pg_contact_list_search_columns($filter, $shows_groups, $groups)
 
     if ($prefix === '') {
         $columns = array_merge($columns, array('contacts.email_address', 'contacts.business_phone', 'contacts.home_phone', 'contacts.mobile_phone', 'contact_user.user_username'));
+
+        foreach (array('business_phone', 'home_phone', 'mobile_phone') as $column) {
+            $columns[] = pg_phone_search_column('contacts.' . $column);
+        }
     } else {
         foreach (array('address_1', 'address_2', 'city', 'state', 'zip_code', 'country') as $column) {
             $columns[] = 'contacts.' . $prefix . $column;

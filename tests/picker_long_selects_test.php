@@ -4,8 +4,10 @@
  *
  * Tests for the screens whose product or account select became a picker
  * field that searches on the server: Create and Edit Short Link, Create and
- * Edit Campaign Profile, Cheques and Notes. The posted names, the required
- * mark and what a gone or binned product posts stay as the select had them.
+ * Edit Campaign Profile, Cheques and Notes, Create and Edit Calendar Event,
+ * the Custom Form settings of Create and Edit Page. The posted names, the
+ * required mark and what a gone or binned product posts stay as the select
+ * had them.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -81,4 +83,43 @@ function test_long_selects_became_picker_fields()
 	pg_assert_contains("pg_picker_erp_account_field(\$liveform->get_field_value('account_id'), \$liveform->check_field_error('account_id'), true)", $cheques);
 	pg_assert_contains('pg_picker_script()', $cheques);
 	pg_assert_false(strpos($cheques, 'erp_accounts(') !== false, 'cheques: no list of every account');
+}
+
+// The search answers 403 to a user without the product right, and while the
+// shop is off only the event's own product is offered: both keep the select.
+function test_event_product_is_searched_only_by_who_may()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
+
+	pg_assert_true(pg_calendar_event_form_product_searched(array('id' => 1, 'role' => 0), true), 'administrator');
+	pg_assert_true(pg_calendar_event_form_product_searched(array('id' => 1, 'role' => 2), true), 'manager');
+	pg_assert_false(pg_calendar_event_form_product_searched(array('id' => 1, 'role' => 3, 'manage_ecommerce' => false), true), 'a user with the calendar right only');
+	pg_assert_false(pg_calendar_event_form_product_searched(array('id' => 1, 'role' => 0), false), 'the shop off');
+}
+
+function test_event_product_became_a_picker_field()
+{
+	$form = picker_long_selects_test_source('includes/forms/calendar_event_form.php');
+
+	pg_assert_contains('pg_calendar_event_form_product_field($liveform, $user, $stored_product_id, $product_id)', $form, 'the card');
+	pg_assert_contains("pg_picker_product_field('product_id', \$value, \$stored, \$options)", $form, 'a product chosen');
+	pg_assert_contains("pg_picker_field('product', 'product_id', \$value, \$options", $form, 'the event\'s own product, a deleted one too');
+}
+
+function test_page_form_custom_form_became_a_picker_field()
+{
+	$form = picker_long_selects_test_source('includes/forms/page_form.php');
+
+	pg_assert_contains("pg_page_form_custom_form_field('form_list_view_custom_form_page_id', (\$form_list_view_properties['custom_form_page_id'] ?? ''), \$user)", $form);
+	pg_assert_contains("pg_page_form_custom_form_field('form_item_view_custom_form_page_id', (\$form_item_view_properties['custom_form_page_id'] ?? ''), \$user)", $form);
+	pg_assert_contains("pg_picker_field('page_form', \$name, \$value)", $form, 'the kind that lists the form pages');
+	pg_assert_same(1, substr_count($form, 'select_custom_form('), 'one list left, for a form the picker may not name');
+}
+
+function test_required_product_became_a_picker_field()
+{
+	$builder = picker_long_selects_test_source('product_builder.php');
+
+	pg_assert_contains("pg_picker_field('product', 'required_product', \$v('required_product'), array('title' => lang('Choose a product'), 'browse' => false))", $builder, 'the stored product, a deleted one too');
+	pg_assert_false(strpos($builder, 'select_product(') !== false, 'no list of every product');
 }

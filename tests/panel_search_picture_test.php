@@ -24,6 +24,11 @@ if (!defined('PG_PANEL_ACTIONS')) {
 }
 require_once(PG_FUNCTIONS_DIR . '/includes/panel/search.php');
 
+// The picture's change time is looked up in the files folder.
+if (!defined('FILE_DIRECTORY_PATH')) {
+	define('FILE_DIRECTORY_PATH', PG_FUNCTIONS_DIR . '/data/files');
+}
+
 function test_panel_search_picture_addresses()
 {
 	pg_assert_same(PATH . 'my%20photo.jpg', pg_panel_search_picture('my photo.jpg'), 'a file name after the path, encoded');

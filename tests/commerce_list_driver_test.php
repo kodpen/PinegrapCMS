@@ -148,7 +148,7 @@ function test_erp_lists_on_the_driver()
 	// The quick edit answers name the product and stock cells by these keys.
 	pg_assert_contains("'product' => pg_list_cell(\$cells['product']['html']", commerce_list_driver_test_source('erp_account_prices.php'));
 	pg_assert_contains("'stock' => pg_list_cell(\$cells['stock']['html']", commerce_list_driver_test_source('erp_stock_minimums.php'));
-	pg_assert_contains('input.name = "products[]";', commerce_list_driver_test_source('erp_stock_minimums.php'), 'the selection opens a purchase order');
+	pg_assert_contains('form.elements.products.value = ids.join(",");', commerce_list_driver_test_source('erp_stock_minimums.php'), 'the selection opens a purchase order');
 }
 
 function test_commerce_quick_edit_answers_carry_the_new_sort_values()
