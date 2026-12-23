@@ -520,7 +520,8 @@ function api_menu_link_page_or_fail($page_id) {
 
 // An address an item may link to: http, https, mailto or tel, or one on this
 // site (a path, or an anchor). Anything a browser would run is refused. The
-// rule is shared with the panel's menu item screens.
+// rule is shared with the panel's menu item screens, and so is the address
+// stored whole.
 function api_menu_link_url_or_fail($url) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/forms/menu_item_form.php');
@@ -533,7 +534,7 @@ function api_menu_link_url_or_fail($url) {
 
 	}
 
-	return trim((string)$url);
+	return pg_menu_item_url_stored($url, PATH);
 
 }
 

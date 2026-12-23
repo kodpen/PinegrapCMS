@@ -41,7 +41,7 @@ function pg_agent_guide_content_sections() {
 				'A page\'s title, description, keywords, indexing switches or folder: {tool:pages.update}; only what is sent changes.',
 				'A new page: {tool:design.pages.create}. It starts in the drafts folder and a person publishes it in the Visual Page Editor; read guide topic designer before filling it.',
 				'Folders: {tool:folders.list} (with access and counts), {tool:folders.create}, {tool:folders.update} (rename, sort, archive, move, a stricter rule), {tool:folders.delete} (empty only).',
-				'Files: {tool:files.list}, {tool:files.create} (content_base64, or source_url for the site to fetch), {tool:files.update} (the description), {tool:files.delete} (to the recycle bin).',
+				'Files: {tool:files.list}, {tool:files.create} (content_base64, or source_url for the site to fetch), {tool:files.drawings.create} (a picture with words from svg or layers: its words stay text a translation reaches), {tool:files.update} (the description), {tool:files.delete} (to the recycle bin).',
 				'A page to the recycle bin: {tool:pages.delete}.'
 			)
 		),

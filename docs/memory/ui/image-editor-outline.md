@@ -14,6 +14,7 @@ module: image_editor
 
 ## Where does the font file come from?
 - Every font that is not a system stack is a Google family (`g:<family>`, site fonts included, `image-editor-text.md`). Action `font` { family, weight, italic } (`pg_image_editor_action_font()`) asks Google's css2 API as a non-browser, which names a TrueType file (browsers get WOFF2, which needs Brotli to read), fetches it once into `data/fonts/<family>-<weight>[i].ttf` (at most 400 files) and streams it. Faces are tried nearest first: the weight and style, the weight upright, the family's own face.
+- The browser asks through `X.fontFile()`, one fetch a face, shared with the words of a drawing (`image-editor-svg-fonts.md`).
 
 ## What is refused?
 - A system font (no file: `outlineSystemFont`), scripts that need a shaper (Arabic, Indic and others, `M.outlineNeedsShaping()`: `outlineShaping`), letters the font lacks (`outlineMissing` names them), a file that does not load (`outlineFontError`). Locked or empty texts are left as they are.
