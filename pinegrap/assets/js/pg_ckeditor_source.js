@@ -18,6 +18,8 @@
  * region or a visitor fills a rich text field. When neither can be had the
  * textarea stays, which is what CKEditor shows without a code editor.
  *
+ * It also reads the answer of a pasted picture's upload.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -333,6 +335,44 @@
                 if (element) element['default'] = values[tab][field];
             }
         }
+    });
+
+    // ── Pictures uploaded by a paste ───────────────────────────────────────
+    // editor_add_file.php answers every upload with the script the dialogs'
+    // hidden frame runs: callFunction(number, address, message). A pasted
+    // picture is sent by XMLHttpRequest, where CKEditor expects JSON; it
+    // took the script for a failure and removed the picture from the text.
+    // Returns {url, message}, or null when the answer is something else.
+    function uploadAnswer(text) {
+        var string = '"((?:[^"\\\\]|\\\\[\\s\\S])*)"';
+        var found = new RegExp('callFunction\\(\\s*' + string + '\\s*,\\s*' + string + '\\s*,\\s*' + string + '\\s*\\)').exec(String(text || ''));
+
+        function plain(value) {
+            return value.replace(/\\([\s\S])/g, function (all, sign) { return (sign === 'n') ? '\n' : sign; });
+        }
+
+        return found ? { url: plain(found[2]), message: plain(found[3]) } : null;
+    }
+
+    function onUploadResponse(event) {
+        var answer = uploadAnswer(event.data.fileLoader.xhr.responseText);
+
+        if (!answer) {
+            return;
+        }
+
+        event.stop();
+
+        if (answer.url) {
+            event.data.url = answer.url;
+        } else {
+            if (answer.message) event.data.message = answer.message;
+            event.cancel();
+        }
+    }
+
+    CKEDITOR.on('instanceCreated', function (event) {
+        event.editor.on('fileUploadResponse', onUploadResponse);
     });
 
     // ── Source dialog ──────────────────────────────────────────────────────
