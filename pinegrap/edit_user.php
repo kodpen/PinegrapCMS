@@ -1437,7 +1437,17 @@ if (!$_POST) {
 
         $username = $_POST['username'];
 
+        $was_in_panel = pg_panel_entry_open($audit_user_id);
+
         pg_user_update($audit_user_id, $_POST, array('id' => $user['id'], 'role' => $user['role']));
+
+        // A member of the site raised to the panel starts, as a new account
+        // does, with the notifications kept so far read: none of them waited
+        // for this person.
+        if (!$was_in_panel && pg_panel_entry_open($audit_user_id)) {
+            include_once(dirname(__FILE__) . '/includes/notifications.php');
+            pg_notification_seed_user($audit_user_id);
+        }
 
         // The session keeps its own copy of the username from sign-in; the
         // greeting, the account menu, the Site Log and the developer lock

@@ -41,6 +41,64 @@ function pg_panel_entry_by_record($user)
 }
 
 /**
+ * The columns of the user table that each open the panel to a User-role
+ * person.
+ *
+ * @return string[]
+ */
+function pg_panel_entry_columns()
+{
+    return array(
+        'user_manage_calendars', 'user_manage_forms', 'user_manage_visitors', 'user_manage_contacts',
+        'user_manage_emails', 'user_manage_ecommerce', 'manage_ecommerce_reports', 'manage_erp',
+        'manage_workspace', 'manage_packing',
+    );
+}
+
+/**
+ * Whether a user row's role or one of its columns opens the panel. Pure.
+ *
+ * @param array $row user_role and the pg_panel_entry_columns() the site has
+ * @return bool
+ */
+function pg_panel_entry_by_row($row)
+{
+    if ((int) ($row['user_role'] ?? 3) < 3) {
+        return true;
+    }
+
+    foreach (pg_panel_entry_columns() as $column) {
+        if (in_array((string) ($row[$column] ?? ''), array('yes', '1'), true)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether an account is in the panel now: by its role, a right, a folder or
+ * an ad region it edits, or a record that names it.
+ *
+ * @param int $user_id
+ * @return bool
+ */
+function pg_panel_entry_open($user_id)
+{
+    $user_id = (int) $user_id;
+    $row = ($user_id > 0) ? db_item("SELECT * FROM user WHERE user_id = '" . $user_id . "'") : array();
+
+    if (!$row) {
+        return false;
+    }
+
+    return pg_panel_entry_by_row($row)
+        || no_acl_check($user_id)
+        || pg_waiting_user_is_staff(array('id' => $user_id, 'role' => 3))
+        || (count(get_items_user_can_edit('ad_regions', $user_id)) > 0);
+}
+
+/**
  * The rights of a User-role account that open nothing yet, as nothing is
  * chosen for them. Pure.
  *

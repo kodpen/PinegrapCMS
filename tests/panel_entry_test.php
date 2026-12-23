@@ -43,6 +43,29 @@ function test_panel_entry_by_record_is_for_a_user_role_account_only()
 	pg_assert_false(pg_panel_entry_by_record(null), 'nobody');
 }
 
+function test_panel_entry_by_row_reads_the_role_and_every_right()
+{
+	pg_assert_true(pg_panel_entry_by_row(array('user_role' => 2)), 'manager');
+	pg_assert_false(pg_panel_entry_by_row(array('user_role' => 3, 'user_manage_forms' => 'no', 'manage_erp' => '0')), 'a member of the site');
+	pg_assert_true(pg_panel_entry_by_row(array('user_role' => 3, 'user_manage_forms' => 'yes')), 'a yes/no right');
+	pg_assert_true(pg_panel_entry_by_row(array('user_role' => 3, 'manage_packing' => '1')), 'a 0/1 right');
+	pg_assert_false(pg_panel_entry_by_row(array()), 'no row');
+}
+
+// The bell of a member raised to the panel opened onto every order notice the
+// site had kept. Read before the save, marked after it.
+function test_panel_entry_raised_account_starts_with_a_read_bell()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_user.php');
+	$before = strpos($source, '$was_in_panel = pg_panel_entry_open($audit_user_id);');
+	$save = strpos($source, 'pg_user_update($audit_user_id, $_POST');
+	$seed = strpos($source, 'pg_notification_seed_user($audit_user_id);');
+
+	pg_assert_true(($before !== false) && ($save !== false) && ($seed !== false), 'the three steps are there');
+	pg_assert_true(($before < $save) && ($save < $seed), 'asked before the save, marked after it');
+	pg_assert_contains('if (!$was_in_panel && pg_panel_entry_open($audit_user_id)) {', $source);
+}
+
 function test_panel_entry_a_right_with_nothing_chosen_is_named()
 {
 	$none = array('calendars' => 0, 'contacts' => 0, 'forms' => 0);
