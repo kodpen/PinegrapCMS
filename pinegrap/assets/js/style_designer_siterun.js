@@ -437,15 +437,9 @@ StyleDesigner.definePart('siterun', function (K) {
                 }
                 slot.node.props.src = ph.url;
                 if (ph.alt) slot.node.props.alt = String(ph.alt);
-                // The kept file's size as the picture's width and height,
-                // so the page does not jump while it loads; a size given
-                // already stays.
-                var w = parseInt(ph.width, 10) || 0;
-                var h = parseInt(ph.height, 10) || 0;
-                if (w > 0 && h > 0 && String(slot.node.props.width || '') === '' && String(slot.node.props.height || '') === '') {
-                    slot.node.props.width = String(w);
-                    slot.node.props.height = String(h);
-                }
+                // No size is written: the block's classes give the picture its
+                // shape, and a height attribute would outrank their ratio. The
+                // page keeps its place without one (pg_img_place_html()).
             });
         });
         return { used: used, missed: missed, past: past };

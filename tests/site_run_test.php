@@ -907,7 +907,7 @@ JS
 	pg_assert_same(array(array('links' => 2, 'forms' => 1, 'h1' => 1), array('links' => 0, 'forms' => 0, 'h1' => 0)), $out['left'], 'what is left; a fixed H1 is not');
 	pg_assert_same('Check before you publish: About: 2 links lead nowhere, a form sends nothing, no H1; Contact: 1 link leads nowhere.', $out['line'], 'a page already named for its form is not named for it again');
 	pg_assert_same('', $out['empty']);
-	pg_assert_same(array(array('1200', '800'), array('50%', '')), $out['sizes'], 'a photo\'s size on its picture; a size given stays');
+	pg_assert_same(array(array(null, null), array('50%', '')), $out['sizes'], 'no size is written on a photo\'s picture, the block shapes it; a size given stays');
 }
 
 /**
@@ -1070,7 +1070,7 @@ JS
 	pg_assert_same(array(array('q' => 'olive grove', 'name' => 'Olive Farm', 'about' => 'Olive oil from our grove.')), $out['drawn'], 'the banner asked from the intro band\'s words and the brief');
 	pg_assert_same(array(array(1, 1), array(2, 1)), $out['askedA'], 'with a banner the intro band asks one free photo less');
 	pg_assert_same(array('p100', 'p110'), $out['skipA'], 'the banner has no id to skip');
-	pg_assert_same(array(array('/banner-olive-grove.png', 'olive grove', '1600'), array('/p100.jpg', 'Picture', '')), $out['homeA'], 'the banner is the intro band\'s first picture, a free photo the next');
+	pg_assert_same(array(array('/banner-olive-grove.png', 'olive grove', ''), array('/p100.jpg', 'Picture', '')), $out['homeA'], 'the banner is the intro band\'s first picture, a free photo the next; neither gets a size');
 	pg_assert_true($out['lineA'], 'the last line says the banner was drawn');
 	pg_assert_same(array(array(2, 1), array(2, 1)), $out['askedB'], 'refused: the intro band asks all its free photos');
 	pg_assert_same(array('/p100.jpg', '/p101.jpg'), $out['homeB'], 'refused: the run keeps the free photos');
