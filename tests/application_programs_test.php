@@ -324,3 +324,12 @@ function test_application_programs_entry_follows_a_changed_answer()
 
 	pg_assert_contains('pg_application_entry_recheck($form_id)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/record_revisions.php'), 'every save of a record\'s answers asks it');
 }
+
+// A form page in the Recycle Bin takes no entry: it is not offered for a new
+// programme, while a programme that runs on one stays on the list.
+function test_application_programs_offer_no_binned_form()
+{
+	pg_assert_contains('pg_application_program_forms($user, true)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_application_programs.php'), 'the drawer');
+	pg_assert_contains('isset(pg_application_program_forms($user, true)[$ap_new_page])', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_application_program.php'), 'the add');
+	pg_assert_contains('$to_choose ? pg_designer_not_binned_sql(\'page.page_folder\')', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/application_programs.php'), 'the list keeps them');
+}

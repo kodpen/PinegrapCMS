@@ -598,14 +598,17 @@ function pg_application_program_get($id)
  * The form pages a user may run a programme on: page id => form name with
  * the page's folder, by the folder rule (check_edit_access()).
  *
- * @param array $user validate_user()
+ * @param array $user     validate_user()
+ * @param bool  $to_choose a form for a new programme is chosen: a form page
+ *                        in the Recycle Bin, which takes no entry, is left out
  * @return array page id => array('name', 'folder_id')
  */
-function pg_application_program_forms(array $user)
+function pg_application_program_forms(array $user, $to_choose = false)
 {
     $forms = array();
+    $not_binned = $to_choose ? pg_designer_not_binned_sql('page.page_folder') : '';
 
-    foreach (_pg_application_rows("SELECT page.page_id, page.page_folder, custom_form_pages.form_name FROM custom_form_pages INNER JOIN page ON page.page_id = custom_form_pages.page_id ORDER BY custom_form_pages.form_name") as $row) {
+    foreach (_pg_application_rows("SELECT page.page_id, page.page_folder, custom_form_pages.form_name FROM custom_form_pages INNER JOIN page ON page.page_id = custom_form_pages.page_id WHERE 1 = 1" . $not_binned . " ORDER BY custom_form_pages.form_name") as $row) {
         if (((int) $user['role'] < 3) || check_edit_access($row['page_folder'])) {
             $forms[(int) $row['page_id']] = array('name' => (string) $row['form_name'], 'folder_id' => (int) $row['page_folder']);
         }
