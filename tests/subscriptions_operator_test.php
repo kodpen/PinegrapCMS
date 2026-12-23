@@ -390,3 +390,69 @@ function test_subscription_operator_moves_fit_a_phone_toolbar()
 	pg_assert_same(false, strpos($screen, 'btn btn-sm btn-outline'), 'no Bootstrap outline button for a move');
 	pg_assert_true(strpos($screen, "'class' => 'pg-button-danger'") !== false, 'cancel is the danger recipe');
 }
+
+// The name a subscription is shown by, read from the rows of a small
+// database: products and the first order's line as the shop writes them.
+function subscriptions_operator_test_names()
+{
+	if (!class_exists('SQLite3')) {
+		return null;
+	}
+
+	$db = new SQLite3(':memory:');
+	$db->exec("CREATE TABLE subscriptions (id INTEGER, product_id INTEGER, order_item_id INTEGER)");
+	$db->exec("CREATE TABLE order_items (id INTEGER, product_id INTEGER, product_name TEXT)");
+	$db->exec("CREATE TABLE products (id INTEGER, name TEXT, short_description TEXT)");
+	// 10 is described, 11 is not, 12 and 13 are two variants of one set; 14 is gone.
+	$db->exec("INSERT INTO products VALUES (10, 'D10', 'Recurring Donation'), (11, 'BOX', ''), (12, 'COF-250', 'Coffee, 250 g'), (13, 'COF-1000', 'Coffee, 1 kg')");
+	$db->exec("INSERT INTO order_items VALUES (1, 10, 'D10-OLD'), (2, 11, 'BOX-OLD'), (3, 14, 'GONE'), (4, 13, 'COF-1000'), (6, 11, '')");
+	$db->exec("INSERT INTO subscriptions VALUES (1, 10, 1), (2, 11, 2), (3, 14, 3), (4, 13, 4), (5, 11, 99), (6, 11, 6), (7, 14, 99)");
+
+	$result = $db->query('SELECT s.id, ' . pg_subscription_product_name_sql() . ' AS product_name
+		FROM subscriptions AS s
+		LEFT JOIN order_items AS oi ON oi.id = s.order_item_id
+		LEFT JOIN products AS p ON p.id = s.product_id');
+	$names = array();
+
+	while ($row = $result->fetchArray(SQLITE3_ASSOC)) {
+		$names[(int) $row['id']] = $row['product_name'];
+	}
+
+	return $names;
+}
+
+function test_subscription_product_name_reads_the_name_the_buyer_knows()
+{
+	pg_assert_same("COALESCE(NULLIF(p.short_description, ''), NULLIF(oi.product_name, ''), p.name, '')", pg_subscription_product_name_sql());
+
+	$names = subscriptions_operator_test_names();
+
+	if ($names === null) {
+		return;
+	}
+
+	pg_assert_same('Recurring Donation', $names[1], 'the short description, not the code');
+	pg_assert_same('BOX-OLD', $names[2], 'no short description: the name on the order');
+	pg_assert_same('GONE', $names[3], 'a deleted product: the name on the order');
+	pg_assert_same('Coffee, 1 kg', $names[4], 'a variant of a set: its own name');
+	pg_assert_same('BOX', $names[5], 'the order line is gone: the product\'s name');
+	pg_assert_same('BOX', $names[6], 'a line without a name: the product\'s name');
+	pg_assert_same('', $names[7], 'nothing left to read, never NULL');
+}
+
+function test_subscription_operator_list_shows_the_name_and_keeps_the_code()
+{
+	$sql = pg_subscription_operator_select_sql();
+	pg_assert_contains(pg_subscription_product_name_sql() . ' AS product_name', $sql, 'the shared reading');
+	pg_assert_contains("COALESCE(NULLIF(oi.product_name, ''), p.name, '') AS product_code", $sql, 'the code beside it');
+
+	pg_assert_same('Recurring Donation<div class="small fg-secondary">D10</div>',
+		pg_subscription_operator_product_html(array('product_name' => 'Recurring Donation', 'product_code' => 'D10')), 'the name first: the list sorts by it, its search box reads both');
+	pg_assert_same('BOX', pg_subscription_operator_product_html(array('product_name' => 'BOX', 'product_code' => 'BOX')), 'the same text once');
+	pg_assert_same('A &lt;b&gt;<div class="small fg-secondary">&quot;c&quot;</div>',
+		pg_subscription_operator_product_html(array('product_name' => 'A <b>', 'product_code' => '"c"')), 'escaped');
+	pg_assert_same('', pg_subscription_operator_product_html(array('product_name' => '', 'product_code' => '')), 'nothing to show');
+
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
+	pg_assert_same(2, substr_count($screen, 'pg_subscription_operator_product_html($row)'), 'the list and the row page print the helper');
+}
