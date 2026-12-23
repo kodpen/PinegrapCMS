@@ -354,6 +354,9 @@ function test_submitted_form_list_payment_cell()
 	pg_assert_same('', pg_submitted_form_list_payment_badge(array('order_id' => 0, 'paid_at' => 0)), 'no fee');
 	pg_assert_contains(lang('Unpaid'), pg_submitted_form_list_payment_badge(array('order_id' => '7', 'paid_at' => '0')));
 	pg_assert_contains(lang('Paid'), pg_submitted_form_list_payment_badge(array('order_id' => '7', 'paid_at' => '1700000000')));
+	pg_assert_contains(h(lang('Refunded')), pg_submitted_form_list_payment_badge(array('order_id' => '7', 'paid_at' => '1700000000', 'fee_ended' => 'refunded')));
+	pg_assert_contains(h(lang('Cancelled')), pg_submitted_form_list_payment_badge(array('order_id' => '7', 'paid_at' => '0', 'fee_ended' => 'cancelled')));
+	pg_assert_contains("pg_form_payment_ended_sql('forms') . ' AS fee_ended'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php'), 'the list reads how the order ended');
 
 	$record = array(
 		'id' => '3', 'complete' => '1', 'form_name' => 'F', 'reference_code' => 'R',

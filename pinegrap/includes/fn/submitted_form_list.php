@@ -1544,7 +1544,8 @@ function pg_submitted_form_list_kept_source($user)
             forms.page_id,
             page.page_name' : '') . ($payment ? ',
             forms.order_id,
-            forms.paid_at' : '') . ($seo ? ',
+            forms.paid_at,
+            ' . pg_form_payment_ended_sql('forms') . ' AS fee_ended' : '') . ($seo ? ',
             seo_record.seo_score,
             seo_record.seo_flags,
             COALESCE(seo_record.seo_checked_at, 0) AS seo_checked_at' : ''),
@@ -1753,10 +1754,10 @@ function pg_submitted_form_list_insert_after($items, $after, $key, $value)
 }
 
 /**
- * The Payment badge of a record: nothing without a fee order, else Paid or
- * Unpaid (pg_form_payment_state()). Pure.
+ * The Payment badge of a record: nothing without a fee order, else Paid,
+ * Unpaid, Refunded or Cancelled (pg_form_payment_state()). Pure.
  *
- * @param array $row a record with order_id and paid_at
+ * @param array $row a record with order_id, paid_at and fee_ended
  * @return string HTML
  */
 function pg_submitted_form_list_payment_badge($row)
@@ -1769,6 +1770,14 @@ function pg_submitted_form_list_payment_badge($row)
 
     if ($state === 'unpaid') {
         return '<span class="pg-pill pg-tone-amber">' . h(lang('Unpaid')) . '</span>';
+    }
+
+    if ($state === 'refunded') {
+        return '<span class="pg-pill pg-tone-gray">' . h(lang('Refunded')) . '</span>';
+    }
+
+    if ($state === 'cancelled') {
+        return '<span class="pg-pill pg-tone-gray">' . h(lang('Cancelled')) . '</span>';
     }
 
     return '';
