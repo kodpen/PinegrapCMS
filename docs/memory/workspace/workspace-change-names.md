@@ -18,6 +18,9 @@ description: What a change card and its decision call their record and who reads
 - A field holding a number points at a channel, a file, a note or a note group by `ws_change_points_to()`: its name for a reader who may see it, its number for the others (`ws_change_point_show()`); the API gives the same words. In the decision a channel and a file are tags, which each reader reads by their own rights (#17544).
 - A new kind with such a field, or without a tag, gets its line in these functions.
 
+## Does a scheduled action keep the same rule?
+- Yes: what the channel of a scheduled action reads of a change it made names the record and lists its values as a decision does (`ws_scheduled_change_said()`, `scheduled.php`).
+
 ## Where is it tested?
 - `tests/workspace_change_names_test.php`. The queries were not run against a database.
 
