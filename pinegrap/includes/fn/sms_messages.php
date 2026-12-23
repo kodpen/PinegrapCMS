@@ -564,15 +564,19 @@ function pg_sms_order_texted($order)
 
 /**
  * The order's own fields and its customer's number; null for an order the
- * shop does not text (pg_sms_order_texted()).
+ * shop does not text (pg_sms_order_texted()). The fields, the shipped
+ * address's among them, are written in the language the customer ordered in
+ * (pg_order_mail_lang()): staff and the job send these messages too.
  *
- * @param int $order_id
- * @return array|null phone, fields
+ * @param int      $order_id
+ * @param int      $ship_to_id the address that was shipped, 0 for none
+ * @param string[] $numbers    its tracking numbers as stored
+ * @return array|null phone, fields, language (a row for pg_order_mail_lang())
  */
-function pg_sms_message_order($order_id)
+function pg_sms_message_order($order_id, $ship_to_id = 0, $numbers = array())
 {
     $order = db_item(
-        "SELECT order_number, billing_first_name, billing_phone_number, total, type" . (pg_order_charged_ready() ? ", charged_currency" : "") . "
+        "SELECT order_number, billing_first_name, billing_phone_number, total, type" . (pg_order_charged_ready() ? ", charged_currency" : "") . (pg_schema_has('orders', 'legal_acceptance') ? ", legal_acceptance" : "") . "
         FROM orders
         WHERE id = '" . (int) $order_id . "'");
 
@@ -580,13 +584,22 @@ function pg_sms_message_order($order_id)
         return null;
     }
 
-    return array(
-        'phone'  => (string) $order['billing_phone_number'],
-        'fields' => pg_sms_order_fields($order, pg_order_money_parts(
+    $language = array('legal_acceptance' => $order['legal_acceptance'] ?? null);
+
+    $fields = pg_order_mail_lang($language, function () use ($order, $ship_to_id, $numbers) {
+        $fields = pg_sms_order_fields($order, pg_order_money_parts(
             pg_order_amount_currency($order, BASE_CURRENCY_CODE),
             BASE_CURRENCY_CODE,
             BASE_CURRENCY_SYMBOL,
-            pg_sms_order_symbols($order))),
+            pg_sms_order_symbols($order)));
+
+        return $ship_to_id ? $fields + pg_sms_order_shipped_fields($ship_to_id, $numbers) : $fields;
+    });
+
+    return array(
+        'phone'    => (string) $order['billing_phone_number'],
+        'fields'   => $fields,
+        'language' => $language,
     );
 }
 
@@ -632,6 +645,22 @@ function pg_sms_order_symbols($order)
 }
 
 /**
+ * Queues an order's message in the language its customer ordered in: the
+ * built-in text is written in it, the site's own text stays as it was typed.
+ *
+ * @param string $event
+ * @param array  $order     pg_sms_message_order()
+ * @param string $reference
+ * @return bool
+ */
+function pg_sms_order_message_queue($event, $order, $reference)
+{
+    return pg_order_mail_lang($order['language'], function () use ($event, $order, $reference) {
+        return pg_sms_message_queue($event, $order['phone'], $order['fields'], $reference);
+    });
+}
+
+/**
  * An order was placed: called by submit_order() once the order has its
  * number.
  *
@@ -646,7 +675,7 @@ function pg_sms_order_received($order_id)
 
     $order = pg_sms_message_order($order_id);
 
-    return $order && pg_sms_message_queue('order_received', $order['phone'], $order['fields'], 'order:' . (int) $order_id . ':received');
+    return $order && pg_sms_order_message_queue('order_received', $order, 'order:' . (int) $order_id . ':received');
 }
 
 /**
@@ -668,15 +697,9 @@ function pg_sms_order_shipped($order_id, $ship_to_id, $numbers)
         return false;
     }
 
-    $order = pg_sms_message_order($order_id);
+    $order = pg_sms_message_order($order_id, $ship_to_id, $numbers);
 
-    if (!$order) {
-        return false;
-    }
-
-    $order['fields'] += pg_sms_order_shipped_fields($ship_to_id, $numbers);
-
-    return pg_sms_message_queue('order_shipped', $order['phone'], $order['fields'], 'order:' . (int) $order_id . ':shipped:' . (int) $ship_to_id);
+    return $order && pg_sms_order_message_queue('order_shipped', $order, 'order:' . (int) $order_id . ':shipped:' . (int) $ship_to_id);
 }
 
 /**
@@ -695,7 +718,7 @@ function pg_sms_order_delivered($order_id, $ship_to_id)
 
     $order = pg_sms_message_order($order_id);
 
-    return $order && pg_sms_message_queue('order_delivered', $order['phone'], $order['fields'], 'order:' . (int) $order_id . ':delivered:' . (int) $ship_to_id);
+    return $order && pg_sms_order_message_queue('order_delivered', $order, 'order:' . (int) $order_id . ':delivered:' . (int) $ship_to_id);
 }
 
 /**

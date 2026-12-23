@@ -79,3 +79,19 @@ function test_customer_other_language_order_keeps_it_first()
 	customer_other_language_test_order('pg_order_complete', array('pg_legal_documents_store(', 'pg_order_complete_keep_language($order_id, $documents, $context);', 'pg_sms_order_received(', 'pg_order_complete_receipt('), 'the order of the steps');
 	pg_assert_contains("!empty(\$context['renewal']) || isset(\$context['legal_acceptance'])", pg_test_function_source('pg_order_complete_keep_language'));
 }
+
+// The order's text and WhatsApp messages were written in the language of
+// whoever pressed the button, or of the job.
+function test_customer_other_language_order_texts()
+{
+	customer_other_language_test_order('pg_sms_message_order', array(', legal_acceptance"', 'pg_order_mail_lang($language, function () use (', 'pg_sms_order_fields(', 'pg_sms_order_shipped_fields('), 'the fields');
+	customer_other_language_test_order('pg_sms_order_message_queue', array("pg_order_mail_lang(\$order['language'], function () use (", 'pg_sms_message_queue('), 'the built-in text');
+
+	foreach (array('received', 'shipped', 'delivered') as $event) {
+		pg_assert_contains("pg_sms_order_message_queue('order_" . $event . "', \$order, ", pg_test_function_source('pg_sms_order_' . $event));
+	}
+
+	foreach (array('pg_sms_order_shipped', 'pg_whatsapp_order_shipped') as $function) {
+		pg_assert_contains('pg_sms_message_order($order_id, $ship_to_id, $numbers)', pg_test_function_source($function), $function);
+	}
+}
