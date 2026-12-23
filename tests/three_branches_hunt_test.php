@@ -57,7 +57,8 @@ function test_booking_past_midnight_stops_where_the_next_day_is_closed()
 	pg_assert_same($until_midnight, three_branches_test_starts('2027-01-08', array('hours' => $hours), $taken), 'a booking after midnight');
 }
 
-// The script's pure functions, run under Node; null when Node is missing.
+// The script's pure functions, run under Node; null when Node is missing,
+// what Node printed when the run failed.
 function three_branches_test_map_script($expression)
 {
 	@exec('node --version 2>&1', $out, $code);
@@ -72,7 +73,10 @@ function three_branches_test_map_script($expression)
 	exec('node ' . escapeshellarg($file) . ' 2>&1', $lines);
 	unlink($file);
 
-	return json_decode(implode("\n", $lines), true);
+	$text = implode("\n", $lines);
+	$result = json_decode($text, true);
+
+	return ($result === null) ? $text : $result;
 }
 
 function test_place_map_samples_leave_the_published_page()
@@ -133,7 +137,9 @@ function test_place_map_phone_links_call_one_number()
 		return;
 	}
 
-	foreach (array_keys($phones) as $i => $phone) {
+	pg_assert_true(is_array($parts), 'the script runs under Node');
+
+	foreach (is_array($parts) ? array_keys($phones) : array() as $i => $phone) {
 		pg_assert_same($phones[$phone], array_column($parts[$i], 'tel'), $phone);
 		pg_assert_same($phone, implode('', array_column($parts[$i], 'text')), 'the field is shown as typed');
 	}
