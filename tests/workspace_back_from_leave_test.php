@@ -172,3 +172,44 @@ echo json_encode(array("past" => $look(1767607200, 1767609000), "soon" => $look(
 	pg_assert_same(false, $run['other']);
 	pg_assert_contains('ws_push_outdated($row, time())', workspace_back_from_leave_source('includes/workspace/notify.php', 'ws_push_still_relevant'));
 }
+
+// A task a colleague finished, or gave a later date, meanwhile: its held
+// banner is not sent, and the line says it was overdue, not that it is.
+function test_workspace_back_from_leave_a_finished_or_moved_task_is_not_overdue()
+{
+	$run = pg_test_php_run(workspace_back_from_leave_stubs() . '
+date_default_timezone_set("UTC");
+$task = array();
+function pg_schema_has($table, $column = "") { return false; }
+function db_item($sql) { return null; }
+function db_items($sql) { return array(); }
+function db_value($sql) { return 0; }
+function db_values($sql) { return array(); }
+function ws_person_name($id) { return ""; }
+function ws_task($id) { global $task; return $task; }
+function ws_task_number($id) { return "T-" . $id; }
+function ws_task_due_label($task) { return $task["due_date"]; }
+function ws_task_is_open($status) { return in_array($status, array("todo", "doing", "waiting"), true); }
+require $pg_dir . "/includes/workspace/notify.php";
+require $pg_dir . "/includes/workspace/reminders.php";
+$look = function ($kind, $status, $due) use (&$task) {
+	$task = array("id" => 4, "title" => "Report", "status" => $status, "due_date" => $due, "due_time" => "");
+	$row = array("id" => 5, "kind" => $kind, "actor_id" => 0, "channel_id" => 0, "message_id" => 0, "task_id" => 4, "created_at" => 1);
+	return array(ws_inbox_describe(array("id" => 75), $row)["title"], ws_push_outdated($row, time()));
+};
+$past = date("Y-m-d", time() - 86400 * 3); $later = date("Y-m-d", time() + 86400 * 9);
+echo json_encode(array($look("task_overdue", "doing", $past), $look("task_overdue", "done", $past), $look("task_overdue", "todo", $later), $look("task_overdue", "todo", ""),
+	$look("task_reminder", "todo", $later), $look("task_reminder", "cancelled", $later), $look("assigned", "done", $past)));');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('T-4 is overdue', false), $run[0] ?? $run, 'still late');
+	pg_assert_same(array('T-4 was overdue', true), $run[1], 'finished');
+	pg_assert_same(array('T-4 was overdue', true), $run[2], 'given a later date');
+	pg_assert_same(array('T-4 was overdue', true), $run[3], 'its date taken off');
+	pg_assert_same(false, $run[4][1], 'a reminder of an open task goes');
+	pg_assert_same(true, $run[5][1], 'one of a cancelled task does not');
+	pg_assert_same(false, $run[6][1], 'who gave the task is news still');
+}

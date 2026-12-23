@@ -1100,7 +1100,10 @@ function ws_inbox_describe($viewer, $row)
 
         case 'task_overdue':
             return array(
-                'title' => lang(array('string' => '{var:1} is overdue', 'vars' => $task ? ws_task_number($task['id']) : '')),
+                // Finished or given a later date before the line was read.
+                'title' => ($task && !ws_task_is_late_now($task, time()))
+                    ? lang(array('string' => '{var:1} was overdue', 'vars' => ws_task_number($task['id'])))
+                    : lang(array('string' => '{var:1} is overdue', 'vars' => $task ? ws_task_number($task['id']) : '')),
                 'body'  => $task ? (string) $task['title'] . ' — ' . lang(array('string' => 'Due: {var:1}', 'vars' => ws_task_due_label($task))) : '',
                 'url'   => $base . 'workspace_tasks.php?task=' . (int) $row['task_id'],
                 'icon'  => 'bi-calendar-x',
@@ -2090,9 +2093,11 @@ function ws_push_still_relevant($user_id, $inbox_id)
 }
 
 /**
- * Has the moment a banner speaks of gone by while it waited? A meeting's
- * "Starting soon" held through quiet hours or a leave is not worth waking a
- * device for once the meeting is over; its line stays in the inbox.
+ * Is what a banner says over by the time its wait is? Held through quiet
+ * hours or a leave, a meeting's "Starting soon" is not worth waking a device
+ * for once the meeting is over, nor a task's reminder once it is finished,
+ * nor "is overdue" once it is finished or has a later date. The line stays in
+ * the inbox.
  *
  * @param array $row ws_inbox row
  * @param int   $now
@@ -2100,8 +2105,38 @@ function ws_push_still_relevant($user_id, $inbox_id)
  */
 function ws_push_outdated($row, $now)
 {
-    return ((string) ($row['kind'] ?? '') === 'meeting_soon')
-        && ((int) db_value("SELECT ends_at FROM ws_events WHERE id = '" . (int) ($row['event_id'] ?? 0) . "'") <= (int) $now);
+    $kind = (string) ($row['kind'] ?? '');
+
+    if ($kind === 'meeting_soon') {
+        return (int) db_value("SELECT ends_at FROM ws_events WHERE id = '" . (int) ($row['event_id'] ?? 0) . "'") <= (int) $now;
+    }
+
+    if (!in_array($kind, array('task_overdue', 'task_reminder'), true)) {
+        return false;
+    }
+
+    $task = ws_task((int) ($row['task_id'] ?? 0));
+
+    if (!is_array($task)) {
+        return true;
+    }
+
+    return ($kind === 'task_overdue') ? !ws_task_is_late_now($task, $now) : !ws_task_is_open((string) $task['status']);
+}
+
+/**
+ * Is an open task past the moment it counts as overdue
+ * (ws_task_overdue_at())? Pure.
+ *
+ * @param array $task status, due_date, due_time
+ * @param int   $now
+ * @return bool
+ */
+function ws_task_is_late_now($task, $now)
+{
+    $at = ws_task_overdue_at($task);
+
+    return ws_task_is_open((string) $task['status']) && ($at > 0) && ($at <= (int) $now);
 }
 
 /**
