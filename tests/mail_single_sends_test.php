@@ -62,3 +62,24 @@ function test_mail_single_sends_form_notifications_have_a_subject()
 	pg_assert_contains('custom_form_pages.form_name', $source, 'the form\'s name is read');
 	pg_assert_same(2, substr_count($source, "'source' => 'form:' . (int) \$form_id"), 'their source');
 }
+
+function test_mail_single_sends_store_notices_go_through_the_queue()
+{
+	$card = mail_single_sends_call('includes/fn/order_completion.php', "'subject' => pg_log_lang(array('string' => 'Gift card error'))");
+	pg_assert_contains("'source' => 'order:' . (int) \$order_id", $card, 'gift card: its source');
+	pg_assert_contains("'queue' => true", $card, 'gift card: queued');
+
+	$profile = mail_single_sends_call('submit_order.php', "'subject' => pg_log_lang(array('string' => 'Recurring profile error'))");
+	pg_assert_contains("'source' => 'order:'", $profile, 'recurring profile: its source');
+	pg_assert_contains("'queue' => true", $profile, 'recurring profile: queued');
+}
+
+// A form sent with an order, and a product's e-mailed page without a title.
+function test_mail_single_sends_order_mails_have_a_subject()
+{
+	$form = pg_test_function_source('pg_order_complete_line_form_create');
+
+	pg_assert_same(2, substr_count($form, "'subject' => pg_cf_form_mail_subject("), 'both e-mails of the form');
+	pg_assert_contains('custom_form_pages.form_name', $form, 'the form\'s name is read');
+	pg_assert_contains("lang('Product Information')", pg_test_function_source('pg_order_complete_line_email_page'), 'the product\'s page');
+}
