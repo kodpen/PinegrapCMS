@@ -377,10 +377,12 @@ function pg_booking_wall_time($day, $time, $zone)
  * bookings the gap is the larger of the earlier one's buffer after and the
  * later one's buffer before, whichever was booked first. A range without
  * them (a Workspace event, a holiday) keeps only the new service's buffers.
+ * A fifth and sixth element say that its start and its end keep none at all:
+ * a closed day beside one opened with special hours (pg_booking_ws_ranges()).
  *
  * @param int   $start   unix start of the slot
  * @param array $service array with length_minutes, buffer_before, buffer_after
- * @param array $busy    list of array(start, end[, before, after])
+ * @param array $busy    list of array(start, end[, before, after[, free start, free end]])
  * @return bool
  */
 function pg_booking_overlaps($start, $service, $busy)
@@ -400,7 +402,10 @@ function pg_booking_overlaps($start, $service, $busy)
 
             // The slot's start keeps the larger of its buffer before and the
             // range's buffer after from the range's end, and the other way round.
-            if ((($start - max($before, $range_after)) < (int) $range[1]) && (($end + max($after, $range_before)) > (int) $range[0])) {
+            $gap_before = empty($range[5]) ? max($before, $range_after) : 0;
+            $gap_after = empty($range[4]) ? max($after, $range_before) : 0;
+
+            if ((($start - $gap_before) < (int) $range[1]) && (($end + $gap_after) > (int) $range[0])) {
                 return true;
             }
 
@@ -409,6 +414,69 @@ function pg_booking_overlaps($start, $service, $busy)
     }
 
     return false;
+}
+
+/**
+ * The busy ranges of one staff member's Workspace events: the one rule of
+ * the site's booking pages and New booking. Pure.
+ *
+ * An all-day event is stored up to 23:59:59 of its last day and takes that
+ * whole second too. A holiday read from a calendar and left out (skipped) is
+ * a working day and takes none. A holiday is open on a day the staff member
+ * has special hours for: it is cut at that day's midnights, and the days
+ * beside it keep no buffer from it. Everything else takes its whole time.
+ *
+ * @param array        $events     ws_events rows with kind, starts_at,
+ *                                 ends_at, all_day, skipped
+ * @param mixed        $exceptions booking_staff.exceptions, JSON text or array
+ * @param DateTimeZone $zone       the zone of the hours
+ * @return array list of array(start, end[, 0, 0, free start, free end])
+ */
+function pg_booking_ws_ranges($events, $exceptions, $zone)
+{
+    $opened = array();
+
+    foreach (array_keys(array_filter(pg_booking_exceptions_clean($exceptions))) as $day) {
+        $opened[] = array(pg_booking_wall_time($day, '00:00', $zone), pg_booking_wall_time($day, '24:00', $zone));
+    }
+
+    $busy = array();
+
+    foreach ((array) $events as $event) {
+        if (!empty($event['skipped'])) {
+            continue;
+        }
+
+        $pieces = array(array((int) $event['starts_at'], (int) $event['ends_at'] + (!empty($event['all_day']) ? 1 : 0), 0, 0, false, false));
+
+        foreach ((isset($event['kind']) && ($event['kind'] === 'holiday')) ? $opened : array() as $day) {
+            $left = array();
+
+            foreach ($pieces as $piece) {
+                if (($day[0] > $piece[1]) || ($day[1] < $piece[0])) {
+                    $left[] = $piece;
+                    continue;
+                }
+
+                // What stands before the opened day, and what comes after it.
+                if ($piece[0] < $day[0]) {
+                    $left[] = array($piece[0], $day[0], 0, 0, $piece[4], true);
+                }
+
+                if ($piece[1] > $day[1]) {
+                    $left[] = array($day[1], $piece[1], 0, 0, true, $piece[5]);
+                }
+            }
+
+            $pieces = $left;
+        }
+
+        foreach ($pieces as $piece) {
+            $busy[] = ($piece[4] || $piece[5]) ? $piece : array($piece[0], $piece[1]);
+        }
+    }
+
+    return $busy;
 }
 
 /**
