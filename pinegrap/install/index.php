@@ -3699,7 +3699,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 			if (step === 2) {
 				required({
-					db_host: "' . escape_javascript(lang('Database Hostname is required.')) . '",
+					db_host: "' . escape_javascript(lang('Database server is required.')) . '",
 					db_database: "' . escape_javascript(lang('Database Name is required.')) . '",
 					db_username: "' . escape_javascript(lang('Database Username is required.')) . '"
 				});
@@ -4822,7 +4822,7 @@ else {
 		
 		$liveform->validate_required_field('default_software_language', lang('Default Language is required.'));
 	
-		$liveform->validate_required_field('db_host', lang('Database Hostname is required.'));
+		$liveform->validate_required_field('db_host', lang('Database server is required.'));
 
 		$liveform->validate_required_field('db_username', lang('Database Username is required.'));
 

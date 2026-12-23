@@ -164,7 +164,7 @@ git clone https://github.com/kodpen/PinegrapCMS.git
 ### 2. Installationsassistent ausführen
 
 1. Eine leere MySQL-/MariaDB-Datenbank und einen Benutzer mit allen Rechten darauf anlegen.
-2. `https://your-domain.com/pinegrap/install/` öffnen und den sechs Schritten folgen: Quelle (die Startwebsite oder eine Wiederherstellung aus einem Backup auf dem Server oder einer ZIP-Datei), Sprache des Control Panels, Design der Website (die Startwebsite oder eine Designvorlage), Datenbank, der erste Administrator und die Installation.
+2. `https://your-domain.com/pinegrap/install/` öffnen und den fünf Schritten folgen: **Sprache** (die Sprache des Control Panels sowie eine neue Website oder ein Backup vom Server oder aus einer ZIP-Datei), **Datenbank**, **Administrator** (das erste Konto), **Design** (die Startwebsite oder eine Designvorlage; bei einem Backup entfällt der Schritt) und **Zusammenfassung**, die die Installation startet.
 3. Der Installer legt die Tabellen an, schreibt `pinegrap/data/config.php` mit einem erzeugten Verschlüsselungsschlüssel und schreibt die Webserver-Regeln: `.htaccess` für Apache, `web.config` für IIS oder `nginx.conf.sample` zum Kopieren in den nginx-Serverblock.
 
 ### 3. Den allgemeinen Job planen (empfohlen)
@@ -187,7 +187,7 @@ cd PinegrapCMS
 docker compose -f docker/docker-compose.yml up -d
 ```
 
-`http://localhost:8080/pinegrap/install/` öffnen und den Installationsassistenten ausführen. Im Datenbankschritt `db` als **Database Hostname** eingeben; Datenbankname, Benutzername und Passwort sind jeweils `pinegrap` (oder die Werte aus `PG_DB_NAME`, `PG_DB_USER` und `PG_DB_PASSWORD`).
+`http://localhost:8080/pinegrap/install/` öffnen und den Installationsassistenten ausführen. Im Datenbankschritt `db` als **Datenbankserver** eingeben; Datenbankname, Benutzername und Passwort sind jeweils `pinegrap` (oder die Werte aus `PG_DB_NAME`, `PG_DB_USER` und `PG_DB_PASSWORD`).
 
 **Ohne Assistent:** den ersten Administrator vor dem ersten Start angeben, dann wird die Startwebsite automatisch installiert:
 

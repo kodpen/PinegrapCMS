@@ -231,7 +231,7 @@ git clone https://github.com/kodpen/PinegrapCMS.git
 ### 2. Run the installation wizard
 
 1. Create an empty MySQL / MariaDB database and a user with full privileges on it.
-2. Open `https://your-domain.com/pinegrap/install/` and follow the six steps: source (the starter site, or a restore from a backup on the server or a zip file), control panel language, site design (the starter site or a design template), database, the first administrator, and installation.
+2. Open `https://your-domain.com/pinegrap/install/` and follow the five steps: **Language** (the control panel's language, and a new site or a backup from the server or a zip file), **Database**, **Administrator** (the first account), **Design** (the starter site or a design template; a backup skips it) and **Summary**, which starts the installation.
 3. The installer creates the tables, writes `pinegrap/data/config.php` with a generated encryption key, and writes the web server rules: `.htaccess` on Apache, `web.config` on IIS, or `nginx.conf.sample` for you to copy into your nginx server block.
 
 ### 3. Schedule the general job (recommended)
@@ -254,7 +254,7 @@ cd PinegrapCMS
 docker compose -f docker/docker-compose.yml up -d
 ```
 
-Open `http://localhost:8080/pinegrap/install/` and run the installation wizard. On its database step enter `db` as the **Database Hostname**; the database name, username and password are all `pinegrap` (or what you set in `PG_DB_NAME`, `PG_DB_USER` and `PG_DB_PASSWORD`).
+Open `http://localhost:8080/pinegrap/install/` and run the installation wizard. On its database step enter `db` as the **Database server**; the database name, username and password are all `pinegrap` (or what you set in `PG_DB_NAME`, `PG_DB_USER` and `PG_DB_PASSWORD`).
 
 **Without the wizard:** name the first administrator before the first start and the starter site is installed for you:
 
