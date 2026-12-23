@@ -417,7 +417,7 @@ function pg_booking_settings_deposit_merge($listed, $named)
     $ids = array_keys($products);
 
     usort($ids, function ($a, $b) use ($products) {
-        return strcasecmp($products[$a], $products[$b]) ?: ($a - $b);
+        return pg_geo_label_compare($products[$a], $products[$b]) ?: ($a - $b);
     });
 
     $sorted = array();
@@ -1076,7 +1076,7 @@ function pg_booking_settings_staff()
     }
 
     uasort($staff, function ($a, $b) {
-        return strcasecmp($a['person'], $b['person']);
+        return pg_geo_label_compare($a['person'], $b['person']);
     });
 
     return $staff;
@@ -1171,7 +1171,9 @@ function pg_booking_settings_candidates($staff)
         }
     }
 
-    asort($people, SORT_FLAG_CASE | SORT_STRING);
+    uasort($people, function ($a, $b) {
+        return pg_geo_label_compare($a, $b);
+    });
 
     return $people;
 }

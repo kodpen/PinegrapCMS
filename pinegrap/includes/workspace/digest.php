@@ -643,7 +643,9 @@ function ws_digest_settings_card_html($v, $admin)
         $names[(int) $digest['channel_id']] = (string) $v['channel_name'];
     }
 
-    asort($names, SORT_NATURAL | SORT_FLAG_CASE);
+    uasort($names, function ($a, $b) {
+        return pg_geo_label_compare($a, $b, true);
+    });
     $channels = '<option value="0">' . h(lang('Choose a channel')) . '</option>';
 
     foreach ($names as $id => $name) {

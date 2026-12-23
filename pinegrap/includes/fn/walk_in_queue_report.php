@@ -485,7 +485,7 @@ function pg_waiting_report_lines($groups, $names)
     }
 
     usort($lines, function ($a, $b) {
-        return ($b['figures']['taken'] - $a['figures']['taken']) ?: strcmp($a['name'], $b['name']);
+        return ($b['figures']['taken'] - $a['figures']['taken']) ?: pg_geo_label_compare($a['name'], $b['name']);
     });
 
     return $lines;

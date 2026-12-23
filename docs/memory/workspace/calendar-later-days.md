@@ -13,8 +13,8 @@ module: calendar
 - `time` stays the day's midnight ("00:00") on a later day: the week's hour grid places the item by it, and the day's list is ordered by it. A screen that writes the time reads `continues` first.
 - `last` is the day before when the item ends exactly at midnight.
 
-## What was looked at and left?
-- The Planning Board's cells (`includes/workspace/schedule.php`) carry a `time` of their own, without `continues`: a plan item of several days still reads "00:00" there on its later days.
+## Does the Planning Board do the same?
+- Yes, by the same function: its cells send an empty `time` on the later days (`planning-board-later-days.md`).
 
 Tests: `tests/workspace_calendar_later_days_test.php`, `tests/workspace_calendar_plan_place_test.php`.
 

@@ -232,7 +232,7 @@ function pg_volunteer_board_days(array $shifts, $monday, $place = '')
     }
 
     usort($shifts, function ($a, $b) {
-        return strcmp($a['start'] . '|' . $a['place'], $b['start'] . '|' . $b['place']);
+        return strcmp($a['start'], $b['start']) ?: pg_geo_label_compare($a['place'], $b['place']);
     });
 
     foreach ($shifts as $shift) {
@@ -255,7 +255,7 @@ function pg_volunteer_board_days(array $shifts, $monday, $place = '')
 function pg_volunteer_board_places(array $shifts)
 {
     $places = array_values(array_unique(array_filter(array_map('strval', array_column($shifts, 'place')), 'strlen')));
-    sort($places);
+    usort($places, 'pg_geo_label_compare');
 
     return $places;
 }

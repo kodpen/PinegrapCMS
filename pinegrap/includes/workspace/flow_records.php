@@ -839,7 +839,7 @@ function ws_flow_records_pages()
     }
 
     usort($out, function ($a, $b) {
-        return strcasecmp(($a['title'] !== '') ? $a['title'] : $a['name'], ($b['title'] !== '') ? $b['title'] : $b['name']);
+        return pg_geo_label_compare(($a['title'] !== '') ? $a['title'] : $a['name'], ($b['title'] !== '') ? $b['title'] : $b['name']);
     });
 
     return array_values($out);

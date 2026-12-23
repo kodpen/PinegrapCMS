@@ -828,7 +828,7 @@ function ws_personal_ical_events($text, $from, $to)
     }
 
     usort($out, function ($a, $b) {
-        return ($a['starts_at'] - $b['starts_at']) ?: strcmp($a['title'], $b['title']);
+        return ($a['starts_at'] - $b['starts_at']) ?: pg_geo_label_compare($a['title'], $b['title']);
     });
 
     return $out;

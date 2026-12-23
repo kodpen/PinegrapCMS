@@ -164,7 +164,7 @@ function pg_volunteer_report_build(array $shifts, array $signups, $cutoff_hours,
     }
 
     uasort($people, function ($a, $b) {
-        return ($b['minutes'] <=> $a['minutes']) ?: strcmp($a['name'], $b['name']);
+        return ($b['minutes'] <=> $a['minutes']) ?: pg_geo_label_compare($a['name'], $b['name']);
     });
     arsort($roles);
 
