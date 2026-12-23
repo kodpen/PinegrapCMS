@@ -120,10 +120,11 @@ function test_campaign_ease_edit_posted_names_unchanged()
 		'send_to',
 		'start_time',
 		'status',
+		'status_was',
 		'subject',
 		'submit_save',
 		'test_addresses',
-	), campaign_ease_edit_posted_names(), 'Edit Campaign posts the same fields');
+	), campaign_ease_edit_posted_names(), 'Edit Campaign posts the same fields, and the status it was drawn with');
 }
 
 function test_campaign_ease_groups_table_stacks_on_a_phone()
