@@ -205,7 +205,7 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
     // sent is checked and placed, the kept one stays when none comes.
     $_pg_form_saved = 0;
     $_pg_form_re = '/^order_item_(\d+)_quantity_number_(\d+)_form_field_(\d+)$/';
-    $_pg_form_seen = array();   // track item_id, qty, field_id we touched
+    $_pg_form_seen = array();   // item id => piece => field id => true, what was posted
     // Combine POST + FILES so file-upload fields are detected too. POST
     // keys take precedence on overlap (file fields would be in $_FILES).
     $_pg_form_keys = array();
@@ -233,13 +233,16 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
         );
         if (!$owns) continue;
 
+        // A piece the line does not hold takes no answer: the page drawn
+        // before a lowered quantity still posts its boxes.
+        if (!pg_pfu_unit_in_line($qn, (int)$owns['quantity'], (string)$owns['form_quantity_type'])) continue;
+        $_pg_form_seen[$iid][$qn][$fid] = true;
+
         // Resolve field type for proper storage of date / datetime / time.
         $f_meta = db_item("SELECT id, name, type, label, multiple, upload_folder_id, " . (pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules') . " FROM form_fields WHERE id = '" . (int)$fid . "' LIMIT 1");
         $f_type = is_array($f_meta) ? (string)$f_meta['type'] : 'text box';
 
         if ($f_type === 'file upload') {
-            // A unit the line does not hold takes no file.
-            if (!pg_pfu_unit_in_line($qn, (int)$owns['quantity'], (string)$owns['form_quantity_type'])) continue;
             $f_refusal = pg_pfu_cart_save($oid, $iid, $qn, $f_meta, isset($_FILES[$key]) ? $_FILES[$key] : null,
                 !empty($_POST[pg_pfu_remove_name($key)]));
             if ($f_refusal !== '') {
@@ -269,27 +272,13 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
             continue;
         }
 
-        if (is_array($raw)) {
-            $raw = implode(', ', $raw);
-        }
-        $raw = trim((string)$raw);
-
-        // Store-time conversion for date/time types — INPUT[type=date]
-        // returns "YYYY-MM-DD"; we keep as unix-ts in form_data for
-        // round-trip with the legacy display logic.
-        $store_val = $raw;
-        $store_type = 'standard';
-        if ($raw !== '') {
-            if ($f_type === 'date') {
-                $ts = strtotime($raw . ' 00:00:00');
-                if ($ts !== false) { $store_val = (string)$ts; $store_type = 'date'; }
-            } elseif ($f_type === 'date and time') {
-                $ts = strtotime(str_replace('T', ' ', $raw));
-                if ($ts !== false) { $store_val = (string)$ts; $store_type = 'date and time'; }
-            } elseif ($f_type === 'time') {
-                $ts = strtotime(date('Y-m-d') . ' ' . $raw);
-                if ($ts !== false) { $store_val = (string)$ts; $store_type = 'time'; }
-            }
+        // Stored as the classic cart and the express order store it: a date
+        // or a time in the shape the order screen, the prints and the e-mails
+        // read, and a field with several choices as one row a choice.
+        $store_type = in_array($f_type, array('date', 'date and time', 'time'), true) ? $f_type : 'standard';
+        $store_vals = array();
+        foreach ((is_array($raw) && $raw) ? $raw : array(is_array($raw) ? '' : $raw) as $_pv) {
+            $store_vals[] = (string)prepare_form_data_for_input(trim((string)$_pv), $f_type);
         }
 
         // Upsert: DELETE then INSERT so we never end up with multiple rows
@@ -304,16 +293,22 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
         db("DELETE FROM form_data WHERE " . $_pg_answer_where);
         // The row carries the field's name, as the classic cart writes it:
         // View Order, the CSV export and order completion read the label there.
-        $_pg_row = pg_product_form_answer_row(
-            is_array($f_meta) ? $f_meta : array('id' => $fid),
-            $oid, $iid, $qn, $store_val, $store_type
-        );
-        db_q("INSERT INTO form_data
-                (form_id, form_field_id, data, file_id, order_id, order_item_id,
-                 quantity_number, name, type, ship_to_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", array_values($_pg_row));
+        foreach ($store_vals as $store_val) {
+            $_pg_row = pg_product_form_answer_row(
+                is_array($f_meta) ? $f_meta : array('id' => $fid),
+                $oid, $iid, $qn, $store_val, $store_type
+            );
+            db_q("INSERT INTO form_data
+                    (form_id, form_field_id, data, file_id, order_id, order_item_id,
+                     quantity_number, name, type, ship_to_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", array_values($_pg_row));
+        }
         $_pg_form_saved++;
     }
+
+    // Check boxes and a list with every choice taken off post nothing.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+    pg_product_form_clear_unposted($_pg_form_seen);
 
     // ── Per-item gift-card data save ───────────────────────────────────
     // Gift cards do NOT go through form_fields/form_data — they have their

@@ -80,3 +80,88 @@ function test_product_form_pieces_order_page_shows_answers_of_a_form_switched_of
 		$rows['order.item_form_fields']['9001'][0]['__field_value_html'] ?? '',
 		$rows['order.item_form_fields']['9002'][0]['__field_value_html'] ?? ''));
 }
+
+function test_product_form_pieces_chosen_options()
+{
+	$extras = array('Ribbon', 'Gold', 'Gold, 24 carat', 'Gift box');
+
+	pg_assert_same(array('Gold, 24 carat' => true, 'Ribbon' => true), pg_product_form_chosen(array('Gold, 24 carat, Ribbon'), $extras, true), 'an option with a comma is lost');
+	pg_assert_same(array('Gift box' => true, 'Ribbon' => true), pg_product_form_chosen(array('Gift box', 'Ribbon'), $extras, true), 'one row a value: only the last was read');
+	pg_assert_same(array('x' => true, 'z' => true), pg_product_form_chosen(array('x|z'), array('x', 'y', 'z'), true));
+	pg_assert_same(array('Ribbon' => true), pg_product_form_chosen(array('Ribbon, Ribbons'), $extras, true), 'a part of a word was read as an option');
+	pg_assert_same(array('m' => true), pg_product_form_chosen(array('m'), array('m', 'l'), false));
+	pg_assert_same(array(), pg_product_form_chosen(array('m, l'), array('m', 'l'), false), 'one choice took two');
+	pg_assert_same(array(), pg_product_form_chosen(array(), $extras, true));
+}
+
+function test_product_form_pieces_missing_required()
+{
+	$fields = array(
+		array('id' => 1, 'type' => 'text box', 'required' => 1),
+		array('id' => 2, 'type' => 'file upload', 'required' => 1),
+		array('id' => 3, 'type' => 'text area', 'required' => 0),
+		array('id' => 4, 'type' => 'information', 'required' => 1),
+	);
+	$answers = array(
+		array('quantity_number' => 1, 'form_field_id' => 1, 'data' => 'Ada', 'file_id' => 0),
+		array('quantity_number' => 1, 'form_field_id' => 2, 'data' => 'cup.jpg', 'file_id' => 9),
+		array('quantity_number' => 2, 'form_field_id' => 1, 'data' => '  ', 'file_id' => 0),
+		array('quantity_number' => 2, 'form_field_id' => 2, 'data' => 'old.jpg', 'file_id' => 0),
+	);
+
+	pg_assert_same(array(), pg_product_form_missing($fields, 1, $answers));
+	pg_assert_same(array(array('piece' => 2, 'field_id' => 1), array('piece' => 2, 'field_id' => 2)), pg_product_form_missing($fields, 2, $answers));
+	pg_assert_same(array(), pg_product_form_missing($fields, 1, array(array('quantity_number' => 1, 'form_field_id' => 1, 'data' => '0', 'file_id' => 0), $answers[1])), '0 is an answer');
+}
+
+function test_product_form_pieces_cart_redraws_every_choice()
+{
+	$field = array('id' => 7, 'label' => 'Extras', 'type' => 'check box', 'required' => 0, 'default_value' => '', 'rows_' => 0,
+		'cols_' => 0, 'maxlength' => 0, 'multiple' => 0, 'information' => '');
+	$fields = array($field, array_merge($field, array('id' => 8, 'type' => 'pick list', 'multiple' => 1)));
+	$options = array(7 => array(array('name' => 'Gold', 'value' => 'Gold, 24 carat'), array('name' => 'Ribbon', 'value' => 'Ribbon')),
+		8 => array(array('name' => 'Front', 'value' => 'Front'), array('name' => 'Back', 'value' => 'Back')));
+	$stored = array(
+		'one row' => array(array(7, 'Gold, 24 carat, Ribbon'), array(8, 'Front, Back')),
+		'one row a value' => array(array(7, 'Gold, 24 carat'), array(7, 'Ribbon'), array(8, 'Front'), array(8, 'Back')),
+	);
+
+	foreach ($stored as $case => $rows) {
+		$data = array();
+
+		foreach ($rows as $row) {
+			$data[] = array('form_field_id' => $row[0], 'data' => $row[1], 'quantity_number' => 1);
+		}
+
+		$blocks = _pg_cart_item_form_blocks(5, $fields, $data, $options, 1, 'One Form per Product', '');
+
+		foreach ($blocks[0]['fields'] as $drawn) {
+			pg_assert_same(array(true, true), array_column($drawn['options'], 'selected'), $case . ', ' . $drawn['type'] . ': a choice is lost at the next save');
+		}
+	}
+}
+
+// The product form save of cart_action.php.
+function pfp_test_cart_save()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/cart_action.php');
+	$start = strpos($src, 'Per-item product-form data save');
+
+	return substr($src, $start, strpos($src, 'Per-item gift-card data save') - $start);
+}
+
+function test_product_form_pieces_cart_stores_dates_as_the_order_reads_them()
+{
+	$save = pfp_test_cart_save();
+
+	pg_assert_contains('prepare_form_data_for_input(', $save);
+	pg_assert_false(strpos($save, 'strtotime('), 'the order screen prints a date as a number');
+}
+
+function test_product_form_pieces_cart_takes_no_answer_for_a_piece_not_in_the_line()
+{
+	$save = pfp_test_cart_save();
+	$unit = strpos($save, 'pg_pfu_unit_in_line(');
+
+	pg_assert_true(($unit !== false) && ($unit < strpos($save, "=== 'file upload'")), 'only an upload is refused for a piece the line no longer holds');
+}
