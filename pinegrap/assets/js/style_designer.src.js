@@ -81698,22 +81698,23 @@ const StyleDesigner = (function () {
                                                 text: '—', cssClass: 'fw-semibold mb-3',
                                                 _bindings: { text: '__arrival_date' } })
                                         ]),
-                                        // Carrier deep-link — only when BOTH a tracking
-                                        // code and a recognised provider resolve, so the
-                                        // block never renders a dead "Track Shipment" link.
+                                        // Every parcel's number as soon as one is recorded.
+                                        // The carrier's button only when the first parcel's
+                                        // carrier is known, so it is never a dead link.
                                         createNode('semantic', { tag: 'div', customName: _sdT('Shipment Tracking'),
-                                            _bindings: { eo_visible_if: 'has_tracking_link' } }, [
+                                            _bindings: { eo_visible_if: 'has_tracking_code' } }, [
                                             createNode('content', { contentType: 'paragraph',
                                                 text: _sdT('Tracking number'), cssClass: 'text-muted small mb-1' }),
                                             createNode('content', { contentType: 'paragraph',
                                                 text: 'TRK-000123', cssClass: 'font-monospace small mb-2',
-                                                _bindings: { text: '__tracking_code' } }),
+                                                _bindings: { text: '__tracking_codes' } }),
                                             createNode('content', { contentType: 'link',
                                                 text: _sdT('Track the Shipment'), href: '#', target: '_blank',
                                                 cssClass: 'btn btn-sm btn-outline-primary',
                                                 customName: _sdT('Shipment Tracking Link'),
                                                 _attrs: [{ name: 'rel', value: 'noopener' }],
-                                                _bindings: { href: '__tracking_link', text: '__tracking_company_name' } })
+                                                _bindings: { eo_visible_if: 'has_tracking_link',
+                                                    href: '__tracking_link', text: '__tracking_company_name' } })
                                         ])
                                     ])
                                 ]),
