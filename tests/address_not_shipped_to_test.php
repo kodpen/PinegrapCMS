@@ -157,7 +157,7 @@ function test_address_not_shipped_date_is_not_blamed()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/shipping_address_and_arrival.php');
 
 	pg_assert_contains('if ($address_served && ($valid_shipping_methods_exist == false)) {', $source);
-	pg_assert_same(3, substr_count($source, '$address_served = false;'), 'a product that cannot go there, a product no method carries, no method at all');
+	pg_assert_same(2, substr_count($source, '$address_served = false;'), 'a product that cannot go there, no method to offer');
 }
 
 // A line added to a finished recipient, or its method switched off since, was

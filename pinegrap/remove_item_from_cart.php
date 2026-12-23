@@ -105,7 +105,7 @@ if (mysqli_num_rows($result) == 0) {
         // else there is not another recipient, so find out where we should send the user
         } else {
             // if user came from an express order page, then forward user to express order page
-            if ($_SESSION['ecommerce']['express_order_page_id']) {
+            if (!empty($_SESSION['ecommerce']['express_order_page_id'])) {
                 header('Location: ' . URL_SCHEME . HOSTNAME . PATH . get_page_name($_SESSION['ecommerce']['express_order_page_id']));
                 exit();
                 
