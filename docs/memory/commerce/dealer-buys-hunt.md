@@ -18,7 +18,7 @@ module: market_cart
 - A group's minimum order against the dealer's own subtotal, in the cart and at submit; an order on the account, its receipt, View Order, ordering it again and its ERP invoice (same unit price, the balance equals the order's total).
 - In the code: wishlist, quick add, cross-sell, order form, feeds, price history, the reminder's link, the share card (it carries no price).
 
-## What differs on purpose?
+## What differs and is known?
 - The order preview page charges the price it showed: a price list switched off while the page is open does not send the dealer back.
 - A collection's product reference prints the product's own price before offers (`designer/collection-references.md`).
 - A renewing subscription moves to the product's price after a notice (`subscriptions-price-notice.md`), the dealer's too.
