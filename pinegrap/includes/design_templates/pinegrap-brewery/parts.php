@@ -752,9 +752,9 @@ $beer_card = function ($sample_key = 'lighthouse') use ($el, $para, $span, $link
 // the title linking the event's page, what entry costs and, when the
 // event has one, the ticket link (another site's page, in a new window).
 // Every value is bound to the Taproom Events form's field of the same name.
-$event_row = function ($sample_key = 'quiz') use ($el, $span, $link, $icon, $bind, $events, $event_kinds, $event_on, $attr) {
+$event_row = function ($sample_key = 'quiz', $tickets = true) use ($el, $span, $link, $icon, $bind, $events, $event_kinds, $event_on, $attr) {
     $e = $events[$sample_key];
-    return $el('article', 'd-flex flex-column flex-md-row align-items-md-center gap-3 py-3 border-bottom', lang('Event Row'), array(
+    return $el('article', 'd-flex flex-column flex-md-row align-items-md-center gap-3 py-3 border-bottom', lang('Event Row'), array_merge(array(
         $el('div', 'pbw-date pbw-date-col flex-shrink-0 fw-bold text-primary', lang('Event Date'), array(), array_merge(
             array('text' => $event_on($e['weekday'], $e['weeks'])), $bind('event_date'))),
         $el('div', 'flex-grow-1', lang('Event Details'), array(
@@ -775,11 +775,12 @@ $event_row = function ($sample_key = 'quiz') use ($el, $span, $link, $icon, $bin
                 )),
             )),
         )),
+    ), $tickets ? array(
         $el('div', 'd-flex flex-wrap align-items-center gap-2 flex-shrink-0', lang('Tickets'), array(
             $link(lang('Tickets'), '#', 'btn btn-sm btn-outline-primary px-3', array($attr('rel', 'noopener')),
                 array('target' => '_blank', '_bindings' => array('href' => 'ticket_url', 'show_if' => 'ticket_url'))),
         )),
-    ));
+    ) : array()));
 };
 
 // A tour's card (the tours page and the home): what it is, how long it

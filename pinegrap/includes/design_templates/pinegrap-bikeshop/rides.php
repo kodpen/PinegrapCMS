@@ -324,6 +324,8 @@ $ride_widgets['ride_detail'] = array(
         'regionType'          => 'form_item_view',
         'custom_form_page_id' => '{{tab:ride_new}}',
         'access_control'      => 'public',
+        // A ride that is over is not found, as its list drops it.
+        'filters'             => array($ride_from_today),
         'not_found_message'   => $ride_not_found,
     ),
     'tree'   => $widget_root(array(
