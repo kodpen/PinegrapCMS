@@ -995,7 +995,13 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
         return $fail(lang('Write the hourly rate.'), 'rate');
     }
 
-    $tax_rate = (float) str_replace(',', '.', (string) ($data['tax_rate'] ?? '0'));
+    $typed_tax_rate = $data['tax_rate'] ?? '0';
+
+    if (pg_tax_rate_problem($typed_tax_rate) !== '') {
+        return $fail(lang('Enter a tax rate between 0 and 100.'), 'tax_rate');
+    }
+
+    $tax_rate = (float) parse_tax_rate($typed_tax_rate);
 
     if (!erp_tx_begin()) {
         return $fail(lang('Could not start a database transaction.'));

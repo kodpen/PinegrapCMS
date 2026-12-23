@@ -4583,6 +4583,19 @@ function parse_tax_rate($raw)
 
 
 /**
+ * The attributes that make an input the box of a percentage from 0 to 100
+ * with up to three decimals, comma or point. A text box: a number box drops
+ * the comma of "7,5" in a browser of another language and posts 75. The
+ * pattern keeps the bounds the number box had, the title is the message.
+ *
+ * @return string HTML attributes
+ */
+function pg_tax_rate_box_attributes()
+{
+    return 'type="text" inputmode="decimal" autocomplete="off" pattern="\s*(100([.,]0{1,3})?|[0-9]{1,2}([.,][0-9]{1,3})?)\s*" title="' . h(lang('Enter a tax rate between 0 and 100.')) . '"';
+}
+
+/**
  * Why a typed tax rate cannot be stored as it is, or '' when it can (empty
  * included: it follows the tax zone). 'not_number' for text that is no
  * number, 'out_of_range' for one below 0 or above 100. parse_tax_rate()

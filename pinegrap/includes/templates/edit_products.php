@@ -64,7 +64,7 @@ $select_options = function ($options) {
             <div class="col-12 md:col-6">
                 <label for="tax_rate_value" class="form-label"><?=h(lang('New Tax Rate'))?></label>
                 <div class="input-group">
-                    <input type="number" id="tax_rate_value" name="edit_tax_rate_value" min="0" max="100" step="0.001" placeholder="20" aria-describedby="tax_rate_value_hint" class="form-control"<?=$owner?>>
+                    <input <?=pg_tax_rate_box_attributes()?> id="tax_rate_value" name="edit_tax_rate_value" placeholder="20" aria-describedby="tax_rate_value_hint" class="form-control"<?=$owner?>>
                     <span class="input-group-text">%</span>
                 </div>
                 <div class="form-text" id="tax_rate_value_hint"><?=lang(array('string'=>'Used only when the rate is being set.' ))?></div>
