@@ -40,6 +40,38 @@ function pg_booking_widget_policy()
 }
 
 /**
+ * A text the site wrote in Settings › Bookings, in the language of the
+ * request. The widget gets these in JSON answers and in its settings
+ * attribute, which the pass over the finished page does not read.
+ *
+ * @param string $text
+ * @return string
+ */
+function pg_booking_widget_site_text($text)
+{
+    return function_exists('pg_tr_data_text') ? (string) pg_tr_data_text((string) $text) : (string) $text;
+}
+
+/**
+ * Whether a save changed one of the site's own texts the widget shows, the
+ * words after a booking or for a time just taken. Pure.
+ *
+ * @param array $before as pg_booking_texts()
+ * @param array $after  as pg_booking_texts()
+ * @return bool
+ */
+function pg_booking_widget_texts_changed($before, $after)
+{
+    foreach (array('done', 'taken') as $key) {
+        if ((string) ($before[$key] ?? '') !== (string) ($after[$key] ?? '')) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * The words for a time another visitor took first: the site's own from
  * Settings › Bookings, else the widget's.
  *
@@ -49,7 +81,7 @@ function pg_booking_widget_taken_text()
 {
     $texts = function_exists('pg_booking_texts') ? pg_booking_texts() : array();
 
-    return isset($texts['taken']) ? (string) $texts['taken'] : lang('This time was just taken. Please pick another one.');
+    return isset($texts['taken']) ? pg_booking_widget_site_text($texts['taken']) : lang('This time was just taken. Please pick another one.');
 }
 
 /**
@@ -534,7 +566,7 @@ function pg_booking_widget_mailed($id = 0)
 function pg_booking_widget_done_text($status, $texts, $id = 0)
 {
     if (isset($texts['done']) && ((string) $texts['done'] !== '')) {
-        return (string) $texts['done'];
+        return pg_booking_widget_site_text($texts['done']);
     }
 
     if ($status !== 'confirmed') {
