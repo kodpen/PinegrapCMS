@@ -5,8 +5,12 @@ module: cart_product_changes
 ---
 
 ## What does the shopper read when a product in the cart was taken off sale?
-- "We are sorry, … has been removed from your order because it is not currently available.", once per product, on the next cart or checkout page (classic, designed, express order, a saved cart's link). Before, `update_order_item_prices()` dropped the line without a word.
+- "We are sorry, … has been removed from your order because it is not currently available.", once per product, on the next cart or checkout page (a saved cart's link too). Before, `update_order_item_prices()` dropped the line without a word.
 - The pricing often runs in a request that shows no page (add to cart, remove link, `cart_action.php`), so it keeps the name in the session per order (`pg_cart_gone_line_keep()`). `check_quantity()`, the first check of every cart and checkout page, takes gone lines off itself and prints the kept names (`pg_cart_gone_line_notices()`).
+
+## What does the shopper read when a price changed?
+- "The price of … has changed from … to ….", up or down, once, on the next cart or checkout page that runs `check_quantity()`. `update_order_item_prices()` compares the line with the new price (`pg_cart_line_price_moved()`) and keeps the move in the session; a price that came back is not told.
+- Silent on purpose: a line saved for later, another market, currency or account since the last pricing (`pg_cart_priced_as()`), a member's agreed price on a line just added. Not covered: a line an offer lowered, the order preview, a market cart opened by its link.
 
 ## What else does pricing the cart bring up to date?
 - A line without a recipient whose product ships now gets one ("myself"), its shipping to be chosen again (`pg_cart_line_give_recipient()`). Before, the order was placed with no address and no shipping.
@@ -26,7 +30,7 @@ module: cart_product_changes
 - Quantity limits, stock and event places (`cart_action.php`), as the classic cart does; a cut or removed line keeps the visitor on the cart. Before, a product sold out while the cart was open went through every step up to the payment.
 
 ## What read clean?
-- A price changed after the cart was last drawn: the order is charged what the page showed; a higher total is refused with "the total has changed". Tax is worked out at each submit. An ended offer: `offer-use-at-submit.md`.
+- A price changed after the cart was drawn: the order is charged what the page showed; a higher total is refused with "the total has changed". Tax is worked out at each submit. An ended offer: `offer-use-at-submit.md`.
 - Reorder, cart quotes and the reorder link leave out what cannot be sold and say so. Bundles are checked against one stock pool, holds are placed per product.
 
 Tests: `tests/cart_product_changes_test.php`, `tests/cart_action_checkout_checks_test.php`.
