@@ -558,6 +558,34 @@ function pg_local_order_check($user, $order_id, $lines, $input)
 }
 
 /**
+ * What a completed counter sale sold that nobody was given: membership days
+ * need a contact, folder access the contact's account. The money is taken,
+ * so the operator reads it on the sale and gives it by hand. Pure but for
+ * lang().
+ *
+ * @param int   $contact_id the sale's contact, 0 for none
+ * @param int   $buyer_id   the contact's account (pg_order_rights_user_id())
+ * @param array $lines      the order's lines (pg_order_lines_sql())
+ * @return string[]
+ */
+function pg_local_order_rights_warnings($contact_id, $buyer_id, array $lines)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+
+    $warnings = array();
+
+    if (((int) $contact_id <= 0) && (pg_order_access_membership_units($lines) > 0)) {
+        $warnings[] = lang('The membership in this sale was given to nobody: the sale has no contact. Enter it by hand on the member\'s contact.');
+    }
+
+    if (((int) $buyer_id <= 0) && (pg_order_access_folders($lines) !== array())) {
+        $warnings[] = lang('The folder access in this sale was given to nobody: the customer has no user account. Give it by hand on the customer\'s account.');
+    }
+
+    return $warnings;
+}
+
+/**
  * Complete an incomplete order as a local sale.
  *
  * In order: pg_local_order_check(), the order is claimed with a conditional
@@ -745,12 +773,12 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
         'receipt' => null,
         'receipts' => array(),
         'rest' => 0,
-        'warnings' => array(),
+        'warnings' => pg_local_order_rights_warnings($contact_id, $buyer_id, $site_lines),
         'retry_invoice' => false,
     );
 
     if (!$erp) {
-        return local_sale_ok('', array('result' => $result));
+        return local_sale_ok('', array('result' => $result, 'level' => empty($result['warnings']) ? 'success' : 'warning'));
     }
 
     // 7. The invoice, for every counter sale.
