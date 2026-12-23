@@ -72,6 +72,7 @@
 - erp-edoc-account-autolink.md: Which provider cards ERP › Account sync links to accounts on its own after a read (erp_edoc_accounts_autolink()): active cards only, the shared number rule, what is left to the operator
 - erp-edoc-account-sync-hunt.md: Bug hunt of ERP › Account sync: no empty side aligned over the other, an unread write said, one send per account; what read clean and what is left
 - erp-edoc-account-sync.md: Account sync (4.69): the provider's customer and supplier cards beside the ERP accounts in erp_edoc_accounts, the one automatic link, field-by-field alignment, no balance in either direction.
+- erp-edoc-bulk-actions.md: ERP Invoices, the e-document menu on selected rows (send, hand to GİB, ask the status): 25 provider calls a press, what uses no place, how a second press goes on, how skipped documents are named
 - erp-edoc-cancel-paths.md: Which cancel or return path an invoice takes (draft, unsent, taxpayer buyer, consumer within or after 8 days), the order cancellation hook, the e-document acceptance list, unverified tax advice
 - erp-edoc-driver-layer.md: ERP e-document driver layer (4.61): registry gate, adding a provider, contract and capabilities, credentials, one active provider, no provider, endpoints never guessed. [decision: decisions-made-product-208.md]
 - erp-edoc-incoming-hunt.md: Bug hunt of ERP incoming e-invoices (2026-12-18): the zip reader, the DOCTYPE refusal, the XML size limit, set aside under the row lock; what read clean and what is left
@@ -250,6 +251,7 @@
 - erp-return-documents.md: ERP return (credit) documents: series naming, full vs partial return arithmetic, currency and date of a return, line VAT rate, returned_qty and parent_line_id.
 - erp-return-quantities-and-currency.md: An ERP return's currency, rate and date, and how returned quantities are tracked on the parent (returned_qty, parent_line_id 4.50, the product-match fallback, withholding and second tax caps).
 - erp-return-screen.md: Which invoice the return screen opens for (erp_return_refusal(): issued invoices only) and how it writes quantities and fits a phone (PR #5708).
+- erp-return-store-credit.md: A return given back as store credit on the ERP account, its opposite entries, when they are written, what a cancel reverses, an old record corrected by hand (#18436)
 - erp-screen-status-column-pattern.md: Owner decision on ERP screen width: form column plus sticky status column and sticky save bar, modeled on product_builder.php.
 - erp-series-clash.md: Why Settings refuses an invoice series that returns or invoices already hold numbers in (PGF to PGFI and back), and what a wait for the series row says (#17626)
 - erp-settings-cards.md: ERP settings cards from includes/erp/settings_cards.php: Accounting pane for role < 3, erp_settings.php for role 3 only; how each saves; why the template editor stays. [decision: decisions-made-product-12.md]

@@ -2127,7 +2127,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/image-editor-menu.md: The Artifact Canvas's context menu: where it opens (right click, long press, Shift+F10, menu key), which items M.menuList() gives, the keys and focus, the long-press traps it fixes
 - ui/image-editor-modern-looks.md: The Artifact Canvas's modern looks as a whole (gradient, blend, texture, shadow, duotone, text effects, layouts, devices, glass, looks): each look's file, the rules every look keeps, what was left out
 - ui/image-editor-new-presentation.md: The "Presentation (16:9)" size and the "New presentation" doors (CP2): the open option presentation, the dialog's title, size and name, the strip open
-- ui/image-editor-openverse.md: Free photos (Openverse) in the Artifact Canvas's Photos mode: keyless CC0 and public domain search, pixels via its proxy, a picture layer saved as a file with its credit
+- ui/image-editor-openverse.md: Free photos in the Artifact Canvas's Photos mode: the browser asks the site, copied and linked photos, a picture layer with its credit, a photo dragged onto a frame
 - ui/image-editor-overview.md: The Artifact Canvas (code name image editor) as a whole: what it is, the decisions that bind it, browser or server, the document in rotated space, which file holds each part
 - ui/image-editor-panel-drawing.md: The drawing of the Artifact Canvas's side panel and drop sign, in git at e07f4c79: its eight boards, which step built which line, what was not drawn
 - ui/image-editor-panel-use.md: Building an Artifact Canvas panel of the parts: which part a control becomes, iconTile/wordRow/slide, the wrapping slider label, the button reset trap, who still uses .pgie-seg
