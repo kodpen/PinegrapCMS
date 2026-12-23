@@ -14,13 +14,16 @@ module: output, picture_file_actions
 - A picture turned from the picture menu stayed unturned in the other languages until the daily sweep.
 - Tests: `tests/replaced_background_stamp_test.php`, `replaced_product_picture_test.php`, `replaced_picture_languages_test.php`, `get_file_script_cache_test.php`.
 
+## Which places followed later (#18550, #18525, #18526)?
+- The variant payload, `get_product` and the parts drawn again for a picked variant; the packing screen; the File Manager's product and group cards.
+- A `url()` inside an uploaded `.css` file (`designer/stored-picture-stamp-output.md`).
+
 ## What read clean?
 - Deleting the old file for good after the new one is up: the bin parks the old file under its own name, so the new file is not touched.
 - The page cache after a change; the site icon and the app's icons (their stamp is from name, time and size); srcset of a narrower new picture; smaller copies (their signature holds the time); a contact's picture; the stored width and height after an upload, a turn or Optimize.
 - The plain addresses in feeds and share cards: kept as they are.
 
 ## What is left?
-- The pictures a picked variant brings (the page's payload in `widgets_catalog.php`, the `get_product` answer) have bare addresses: the old picture comes back and the photo loses its `srcset` (issue #18550).
-- Thumbnails in the packing screen, the order and product lists and the File Manager's product cards; a `url()` inside an uploaded `.css` file; the File Manager's own Rotate and the other languages: issues #18525, #18526, #18527.
+- The thumbnails of the order and product lists (`includes/fn/ecommerce.php`): issue #18525. The File Manager's own Rotate and the other languages: issue #18527.
 - The Artifact Canvas pickers give bare addresses: a stamp there would be stored in the canvas document.
 - A short link to a file follows the file's record, so after a delete and a new upload it still names the old one.
