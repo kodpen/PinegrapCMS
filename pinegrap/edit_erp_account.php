@@ -169,11 +169,11 @@ if (!$_POST) {
 
     // What the account has run up in late payment fees this year, with the
     // button that writes it on an invoice draft (includes/erp/late_fee.php).
-    // It goes in the status column, outside the account form: the panel
-    // carries a form of its own, and a form inside a form is dropped.
-    // The save bar sits under the cards in the form column for the same
-    // reason, rather than in its own row below both columns.
-    $output_late_fee = function_exists('erp_late_fee_panel') ? erp_late_fee_panel($account) : '';
+    // The status column stands inside the account form, so the panel's own
+    // form is printed after it and the button names that form.
+    $output_late_fee = function_exists('erp_late_fee_panel') ? erp_late_fee_panel($account, '', '', 'account', 'erp_late_fee_form') : '';
+    $output_late_fee_form = (strpos($output_late_fee, 'form="erp_late_fee_form"') !== false)
+        ? erp_late_fee_form($account_id, '', '', 'account', 'erp_late_fee_form') : '';
 
     // ------------------------------------------------------------ statement
     //
@@ -330,7 +330,7 @@ if (!$_POST) {
         </div>') . '
     </div>
         ' . ($readonly ? '</fieldset>' : '') . '
-    </form>' . $output_fx_square_form . '
+    </form>' . $output_fx_square_form . $output_late_fee_form . '
 
     <div class="row erp-paper">
         <div class="col-12">' . $output_paper_head . '

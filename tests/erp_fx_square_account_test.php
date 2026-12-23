@@ -153,3 +153,17 @@ function test_erp_fx_square_settles_inside_the_commit()
 	pg_assert_contains("\$GLOBALS['_erp_tx_withdrawn'][] = (int) \$ledger_id;", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/cash.php'),
 		'a cancelled receipt and a bounced cheque name the movement they withdraw');
 }
+
+// A form inside a form is dropped: both buttons of the Balance card stand in
+// the account form and name a form printed after it.
+function test_erp_account_balance_card_buttons_send_their_own_forms()
+{
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_account.php');
+	$form = substr($screen, strpos($screen, '<form name="form" id="erp_account_form"'));
+	$inside = substr($form, 10, strpos($form, '</form>') - 10);
+
+	pg_assert_true(strpos($inside, '<form') === false, 'no form inside the account form');
+	pg_assert_contains('$output_fx_square_form . $output_late_fee_form', substr($form, strpos($form, '</form>'), 80));
+	pg_assert_contains('form="erp_fx_square_form"', $screen);
+	pg_assert_contains("erp_late_fee_panel(\$account, '', '', 'account', 'erp_late_fee_form')", $screen);
+}
