@@ -72,6 +72,9 @@ echo
         table { border-collapse: collapse; width: 100%; }
         th { text-align: left; font-weight: bold; }
         td, th { border: #aaaaaa 1px solid; padding: .4em; vertical-align: top; }
+        /* A code or name without a space breaks: the units stay on the paper. */
+        td { overflow-wrap: anywhere; }
+        td.bin, td.units { overflow-wrap: normal; }
         .tick { width: 1.6em; }
         .box { display: inline-block; width: 1em; height: 1em; border: black 1px solid; }
         .bin { font-size: 1.4em; font-weight: bold; white-space: nowrap; }
@@ -86,15 +89,18 @@ echo
         <div>' . h(lang(array('string' => 'Made {var:1}', 'vars' => array(get_absolute_time(array('timestamp' => (int) $wave['created_at'], 'size' => 'short', 'format' => 'plain_text')))))) . '</div>
         <h2>' . h(lang('Shelves')) . '</h2>
         <table>
-            <tr>
-                <th><span class="visually-hidden">' . h(lang('Tick')) . '</span></th>
-                <th>' . h(lang('Shelf')) . '</th>
-                <th>' . h(lang('Code')) . '</th>
-                <th>' . h(lang('Product')) . '</th>
-                <th class="units">' . h(lang('Units')) . '</th>
-                <th class="units">' . h(lang('Addresses')) . '</th>
-            </tr>
-            ' . $rows . '
+            <thead>
+                <tr>
+                    <th><span class="visually-hidden">' . h(lang('Tick')) . '</span></th>
+                    <th>' . h(lang('Shelf')) . '</th>
+                    <th>' . h(lang('Code')) . '</th>
+                    <th>' . h(lang('Product')) . '</th>
+                    <th class="units">' . h(lang('Units')) . '</th>
+                    <th class="units">' . h(lang('Addresses')) . '</th>
+                </tr>
+            </thead>
+            <tbody>' . $rows . '
+            </tbody>
         </table>
         ' . (($orders !== '') ? '<h2>' . h(lang('Orders')) . '</h2><div class="orders">' . $orders . '</div>' : '') . '
     </div>

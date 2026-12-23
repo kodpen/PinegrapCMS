@@ -47,3 +47,14 @@ function test_print_long_order_packing_slip_keeps_the_quantity_on_paper()
 	pg_assert_contains('tr.item-answers { break-inside: auto; }', $source);
 	pg_assert_contains('<tr class="item-answers">', $source);
 }
+
+// The picking list of a wave: the units to pick stay on the paper, and every
+// sheet starts with the column headings.
+function test_print_long_order_pick_list()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/print_pick_list.php');
+
+	pg_assert_contains("td { overflow-wrap: anywhere; }", $source, 'a long code breaks');
+	pg_assert_contains("td.bin, td.units { overflow-wrap: normal; }", $source, 'the shelf and the figures do not');
+	pg_assert_true(preg_match('/<thead>\s*<tr>.*?<\/thead>\s*<tbody>\' \. \$rows/s', $source) === 1, 'the headings repeat');
+}
