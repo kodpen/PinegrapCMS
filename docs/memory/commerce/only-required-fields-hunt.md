@@ -13,7 +13,7 @@ module: widgets_catalog
 - An offer without a message: its code, `pg_offer_public_label()`, now also in the cart's claim box, the order preview and the "is valid, but" notice.
 - An order in the Delivery Notes order list: billing company, billing name, contact company, contact name, e-mail address, else the number alone (`erp_order_picker_label()` in `includes/erp/order_flow.php`, which the ERP bootstrap does not load: the screen requires it).
 - An order or form in a flow's e-mail (`{{customer}}`): the e-mail address (`ws_events_person_name()`).
-- A volunteer without a first name: "Hello," (`pg_volunteer_greeting()`).
+- A volunteer without a first name: "Hello," (`pg_volunteer_greeting()`) in every volunteer e-mail; in a programme's own text `pg_volunteer_message()` drops the space before `{name}` too.
 - A contact without an e-mail address has no Send Email link.
 
 ## What read clean?
@@ -21,5 +21,5 @@ module: widgets_catalog
 - By code: ERP e-mails (an account's title is required), booking calendar files, product feeds, privacy and support e-mails, returns, reorder, marketplace settings.
 
 ## What was left?
-- Files held by other PRs, as `bug` issues: #18530 Order View widget, #18533 volunteer e-mails, #18534 product pickers, sold out notices and plain text receipt, #18535 New Invoice order list, #18536 template rows with a label and no value.
+- Files held by other PRs, as `bug` issues: #18530 Order View widget, #18534 product pickers, sold out notices and plain text receipt, #18535 New Invoice order list, #18536 template rows with a label and no value.
 - Not looked at: the receipt e-mail in a mail reader, a booking of a service without a person.
