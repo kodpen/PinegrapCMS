@@ -121,6 +121,74 @@ function pg_submitted_form_unanswered_ids($fields, $answered)
 }
 
 /**
+ * Whether a stored answer cannot be read as the field's type: words typed
+ * while the field was a text box, before it became a date, a time or an
+ * e-mail address. The edit screens show such an answer as it was given, and
+ * a save that leaves it as it is keeps it (pg_submitted_form_answer_untouched());
+ * read as a date it came out as "//next week" and no save was accepted. Pure.
+ *
+ * @param string $type  the field's type now
+ * @param mixed $stored the stored value
+ * @return bool
+ */
+function pg_submitted_form_unreadable_answer($type, $stored)
+{
+    $stored = is_scalar($stored) ? trim((string) $stored) : '';
+    $shapes = array(
+        'date' => '/^\d{4}-\d{1,2}-\d{1,2}$/',
+        'date and time' => '/^\d{4}-\d{1,2}-\d{1,2}[ T]\d{1,2}:\d{2}/',
+        'time' => '/^\d{1,2}:\d{2}/',
+    );
+
+    if ($stored === '') {
+        return false;
+    }
+
+    if ($type === 'email address') {
+        return !validate_email_address($stored);
+    }
+
+    return isset($shapes[$type]) && (preg_match($shapes[$type], $stored) !== 1);
+}
+
+/**
+ * Whether a posted value is the field's stored, unreadable answer left as it
+ * was shown: it is neither checked nor written again. Pure.
+ *
+ * @param array $field  form_fields row: type
+ * @param mixed $posted
+ * @param array $stored pg_submitted_form_stored_values()
+ * @return bool
+ */
+function pg_submitted_form_answer_untouched($field, $posted, $stored)
+{
+    return (count($stored) === 1)
+        && is_scalar($posted)
+        && pg_submitted_form_unreadable_answer($field['type'], $stored[0])
+        && (trim((string) $posted) === trim((string) $stored[0]));
+}
+
+/**
+ * Whether a field was added after the submission was sent and is still
+ * empty: no stored row and nothing posted. No row is written for it, so it
+ * stays a question that was not asked. Pure.
+ *
+ * @param mixed $posted a value or a list of them
+ * @param array $stored the field's stored values
+ * @return bool
+ */
+function pg_submitted_form_not_asked($posted, $stored)
+{
+    foreach (is_array($posted) ? $posted : array($posted) as $value) {
+        if (is_array($value) || (trim((string) $value) !== '')) {
+            return false;
+        }
+    }
+
+    return $stored === array();
+}
+
+/**
  * The options of a single pick list whose stored answer is empty, with an
  * empty choice first when the list has none: the browser would otherwise
  * show, and post, the first option. Other lists come back as they are. Pure.

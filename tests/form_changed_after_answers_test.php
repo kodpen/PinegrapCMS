@@ -53,3 +53,36 @@ function test_unanswered_pick_list_offers_an_empty_choice()
 	pg_assert_same($options, pg_submitted_form_empty_choice($options, '', array('multiple' => '1') + $field), 'a multiple list can be left empty');
 	pg_assert_same($options, pg_submitted_form_empty_choice($options, '', array('type' => 'radio button') + $field), 'a radio group too');
 }
+
+// Words typed before the field became a date came out as "//next week", and
+// the record could not be saved again until they were deleted.
+function test_an_answer_older_than_the_field_type_is_kept()
+{
+	pg_assert_true(pg_submitted_form_unreadable_answer('date', 'next week'), 'words in a date');
+	pg_assert_true(pg_submitted_form_unreadable_answer('date', '15.03.2026'), 'a date as a text box kept it');
+	pg_assert_true(pg_submitted_form_unreadable_answer('date and time', '2026-03-15'), 'a date without a time');
+	pg_assert_true(pg_submitted_form_unreadable_answer('email address', 'none'), 'words in an e-mail address');
+	pg_assert_true(!pg_submitted_form_unreadable_answer('date', '2026-03-15'), 'a stored date is read');
+	pg_assert_true(!pg_submitted_form_unreadable_answer('time', '17:05:00'), 'a stored time');
+	pg_assert_true(!pg_submitted_form_unreadable_answer('date', ''), 'nothing is no answer');
+	pg_assert_true(!pg_submitted_form_unreadable_answer('text box', 'next week'), 'a text box takes any text');
+
+	$field = array('type' => 'date');
+	pg_assert_true(pg_submitted_form_answer_untouched($field, 'next week', array('next week')), 'left as it was shown');
+	pg_assert_true(!pg_submitted_form_answer_untouched($field, 'next year', array('next week')), 'other words are checked as a date');
+	pg_assert_true(!pg_submitted_form_answer_untouched($field, '3/15/2026', array('2026-03-15')), 'a real date is saved as always');
+}
+
+// A required field added later kept staff from correcting anything on an
+// older submission until they made up an answer for its sender.
+function test_a_question_never_asked_is_not_required_of_staff()
+{
+	pg_assert_true(pg_submitted_form_not_asked('', array()), 'no row and nothing posted');
+	pg_assert_true(pg_submitted_form_not_asked(array('', ' '), array()), 'an empty group');
+	pg_assert_true(pg_submitted_form_not_asked(null, array()), 'a radio group without a choice');
+	pg_assert_true(!pg_submitted_form_not_asked('', array('')), 'asked and left empty');
+	pg_assert_true(!pg_submitted_form_not_asked('Web', array()), 'answered now');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
+	pg_assert_contains('!($not_asked and $complete and $submitted_forms_manager)', $screen, 'staff on a complete submission only');
+}
