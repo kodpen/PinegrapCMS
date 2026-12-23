@@ -522,6 +522,48 @@ function pg_oauth_consent_ticked(array $asked, array $preset_scopes) {
 
 }
 
+// Which of the Workspace's and the Tasks' writes, ticked by every preset, the
+// screen cannot offer, and why: group key => 'account' (the person's own
+// account lacks the right), 'site' (the operator's sign-in application does
+// not hold it) or 'asked' (the application asked for less). $groups is
+// api_scope_groups(), $asked what the screen offers, $ceiling the sign-in
+// application's scopes (pg_oauth_ceiling()), $owner the person's
+// (api_owner_scopes()). A group the site lacks is not missing. Without this
+// the screen drops the box in silence and the connection finds no task tool.
+function pg_oauth_consent_base_missing(array $groups, array $asked, array $ceiling, array $owner) {
+
+	$missing = array();
+
+	foreach (array('workspace', 'tasks') as $key) {
+
+		$scope = isset($groups[$key]['write']) ? (string)$groups[$key]['write'] : '';
+
+		if (($scope === '') || in_array($scope, $asked, true)) {
+
+			continue;
+
+		}
+
+		if (!in_array($scope, $owner, true)) {
+
+			$missing[$key] = 'account';
+
+		} elseif (!in_array($scope, $ceiling, true)) {
+
+			$missing[$key] = 'site';
+
+		} else {
+
+			$missing[$key] = 'asked';
+
+		}
+
+	}
+
+	return $missing;
+
+}
+
 // The redirect address with the answer added to its query string, keeping any
 // query it was registered with.
 function pg_oauth_redirect_with($redirect_uri, $params) {

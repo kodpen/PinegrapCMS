@@ -337,14 +337,69 @@ function pg_oauth_authorize() {
 		'code_challenge_method' => 'S256',
 		'scope'                 => $param('scope'),
 		'resource'              => $param('resource')
-	), $param('pg_oauth_preset'));
+	), $param('pg_oauth_preset'), pg_oauth_consent_base_missing(api_scope_groups(), $asked, pg_oauth_ceiling($app), api_owner_scopes($owner)));
+
+}
+
+// What a preset's connection writes at once and what it only proposes as a
+// card, one sentence shown under the preset. A card needs the read of its
+// record (ws_proposal_scopes()), so each names the records the preset reads.
+function pg_oauth_authorize_preset_sentence($preset) {
+
+	switch ($preset) {
+
+		case 'workspace':
+
+			return lang('Messages, notes, tasks and plans are written at once; products, pages and the site\'s other records are neither read nor changed, so no card comes for them.');
+
+		case 'design':
+
+			return lang('Messages, notes, tasks and plans are written at once; a change to a page, a file or a shared region arrives as a card for you to apply.');
+
+		case 'content':
+
+			return lang('Messages, notes, tasks and plans are written at once; a change to a page, a form record or an event arrives as a card for you to apply.');
+
+		case 'store':
+
+			return lang('Messages, notes, tasks and plans are written at once; a change to a product, an order or a contact arrives as a card for you to apply.');
+
+		case 'accounting':
+
+			return lang('Messages, notes, tasks and plans are written at once; a change to an account or a quote arrives as a card for you to apply.');
+
+	}
+
+	return lang('Messages, notes, tasks and plans are written at once; a change to a product, a page or another record arrives as a card for you to apply.');
+
+}
+
+// What the screen says for a permission every preset ticks but it cannot
+// offer ($why of pg_oauth_consent_base_missing()): which, and who can change
+// it. $label is the permission's name on the screen.
+function pg_oauth_authorize_missing_sentence($label, $why) {
+
+	if ($why === 'account') {
+
+		return lang(array('string' => 'The "{var:1}" permission cannot be given: your own account has no right to it.', 'vars' => $label));
+
+	}
+
+	if ($why === 'site') {
+
+		return lang(array('string' => 'The "{var:1}" permission cannot be given: the sign-in application of this site does not hold it. An administrator ticks it in Application Access; then connect again.', 'vars' => $label));
+
+	}
+
+	return lang(array('string' => 'The "{var:1}" permission is not offered: the application did not ask for it. Remove the connection in the application and add it again.', 'vars' => $label));
 
 }
 
 // The consent screen itself. $redirect_uri is where the answer goes; $hidden
 // is the request as it came, posted back with the person's choice; $preset
-// the preset the person picked (pg_oauth_consent_presets()), "all" if none.
-function pg_oauth_authorize_consent($client, $owner, $asked, $redirect_uri, $hidden, $preset = '') {
+// the preset the person picked (pg_oauth_consent_presets()), "all" if none;
+// $missing is pg_oauth_consent_base_missing().
+function pg_oauth_authorize_consent($client, $owner, $asked, $redirect_uri, $hidden, $preset = '', $missing = array()) {
 
 	pg_oauth_authorize_headers();
 
@@ -368,6 +423,12 @@ function pg_oauth_authorize_consent($client, $owner, $asked, $redirect_uri, $hid
 			: '')
 		. '<code>' . h($destination['text']) . '</code>';
 
+	$warning = function ($text) {
+
+		return '<div class="alert theme-warning small" role="alert"><i class="bi bi-exclamation-triangle-fill me-3" aria-hidden="true"></i>' . h($text) . '</div>';
+
+	};
+
 	// The presets tick a set of what the application asked for: writing in
 	// the Workspace and the Tasks, so it can propose a record change as a
 	// card, and reads; a record write is ticked only by hand. Each preset is
@@ -390,6 +451,22 @@ function pg_oauth_authorize_consent($client, $owner, $asked, $redirect_uri, $hid
 			<li class="nav-item"><a class="nav-link py-1 px-3' . ($active ? ' active' : '') . '"' . ($active ? ' aria-current="true"' : '')
 				. ' href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/oauth.php/authorize?' . http_build_query($hidden + array('pg_oauth_preset' => $key), '', '&', PHP_QUERY_RFC3986)) . '">'
 				. h(lang($entry['label'])) . '</a></li>';
+
+	}
+
+	// The sentence speaks of messages and tasks written at once, so it stands
+	// only while both can be given; otherwise the screen says which cannot.
+	$preset_note = '';
+
+	foreach ($missing as $key => $why) {
+
+		$preset_note .= $warning(pg_oauth_authorize_missing_sentence(lang($groups[$key]['label']), $why));
+
+	}
+
+	if ($preset_note === '') {
+
+		$preset_note = '<p class="small fg-secondary mb-3">' . h(pg_oauth_authorize_preset_sentence($preset)) . '</p>';
 
 	}
 
@@ -434,12 +511,6 @@ function pg_oauth_authorize_consent($client, $owner, $asked, $redirect_uri, $hid
 		$fields .= '<input type="hidden" name="' . h($field) . '" value="' . h($value) . '"/>';
 
 	}
-
-	$warning = function ($text) {
-
-		return '<div class="alert theme-warning small" role="alert"><i class="bi bi-exclamation-triangle-fill me-3" aria-hidden="true"></i>' . h($text) . '</div>';
-
-	};
 
 	$unverified = ((string)$client['registered_by'] === 'dynamic')
 		? $warning(lang('This application registered itself with the site. Connect it only if you started this from the application yourself.'))
@@ -492,8 +563,9 @@ function pg_oauth_authorize_consent($client, $owner, $asked, $redirect_uri, $hid
 						' . $fields . '
 						<p class="fw-semibold mb-3">' . h(lang('It will be able to:')) . '</p>
 						<ul class="nav nav-pills small mb-3" aria-label="' . h(lang('Permission presets')) . '">' . $preset_links . '</ul>
+						' . $preset_note . '
 						<div class="border rounded-4 p-5 mb-3">' . $rows . '</div>
-						<p class="small fg-secondary mb-5">' . h(lang('Changes to records are proposed as cards in the Workspace, for you to apply. Tick a write permission only if the application should change those records itself.')) . '</p>
+						<p class="small fg-secondary mb-5">' . h(lang('Tick a write permission only if the application should change those records itself, without a card.')) . '</p>
 						<p class="small fg-secondary">' . h(lang('It never gets more than your own account may do. You can end the connection at any time on the Connected applications screen, in your account menu on the panel.')) . '</p>
 						<button type="submit" name="pg_oauth_action" value="allow" class="btn btn-solid theme-primary w-100">' . h(lang('Allow')) . '</button>
 						<button type="submit" name="pg_oauth_action" value="deny" class="btn btn-outline theme-secondary w-100 mt-3">' . h(lang('Cancel')) . '</button>
