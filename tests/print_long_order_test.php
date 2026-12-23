@@ -58,3 +58,13 @@ function test_print_long_order_pick_list()
 	pg_assert_contains("td.bin, td.units { overflow-wrap: normal; }", $source, 'the shelf and the figures do not');
 	pg_assert_true(preg_match('/<thead>\s*<tr>.*?<\/thead>\s*<tbody>\' \. \$rows/s', $source) === 1, 'the headings repeat');
 }
+
+// Pack: a long stock code breaks beside the units, it does not run over them.
+function test_print_long_order_pack_screen_code_breaks()
+{
+	pg_assert_contains(
+		'<span class="pg-text-meta text-break">\' . h($line[\'code\'])',
+		pg_test_read_source(PG_FUNCTIONS_DIR . '/pack.php'),
+		'the code under the product'
+	);
+}
