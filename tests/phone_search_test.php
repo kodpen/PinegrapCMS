@@ -66,3 +66,70 @@ function test_phone_search_filter_boxes_compare_digits()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contact_list.php');
 	pg_assert_contains("pg_phone_search_where('contacts.' . \$box, \$value)", $source);
 }
+
+// The Filters panel of Orders: the billing and the shipping Phone box find
+// the number as typed and the same number written another way.
+function test_phone_search_order_list_boxes_compare_digits()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
+
+	if (!class_exists('db', false)) {
+		eval('class db { public static $con; }');
+	}
+
+	foreach (array('AFFILIATE_PROGRAM' => true, 'ECOMMERCE_MULTICURRENCY' => false) as $setting => $value) {
+		if (!defined($setting)) {
+			define($setting, $value);
+		}
+	}
+
+	foreach (array('billing_phone_number' => 'orders.billing_phone_number', 'shipping_phone_number' => 'ship_tos.phone_number') as $box => $column) {
+		$read = pg_order_page_list_advanced(array($box => '+90 532 000 00 01'), '');
+		pg_assert_contains(
+			" AND ((" . $column . " LIKE '%+90 532 000 00 01%') OR (" . pg_sms_number_sql($column) . " LIKE '%5320000001%'))",
+			$read['where'],
+			$box
+		);
+
+		$read = pg_order_page_list_advanced(array($box => '532'), '');
+		pg_assert_same(" AND (" . $column . " LIKE '%532%')", $read['where'], 'a part is looked for as typed');
+	}
+}
+
+// The Order Report's Phone filters: "contains" and "is equal to" also take the
+// number written another way, their opposites leave it out.
+function test_phone_search_order_report_filters_compare_digits()
+{
+	$column = 'orders.billing_phone_number';
+	$stripped = pg_sms_number_sql($column);
+	$typed = '+90 532 000 00 01';
+
+	pg_assert_same(
+		"(" . prepare_sql_operation('contains', $column, $typed) . " OR IFNULL(" . $stripped . ", '') LIKE '%5320000001%')",
+		pg_order_report_filter_sql($column, 'contains', $typed)
+	);
+	pg_assert_same(
+		"(" . prepare_sql_operation('does not contain', $column, $typed) . " AND IFNULL(" . $stripped . ", '') NOT LIKE '%5320000001%')",
+		pg_order_report_filter_sql($column, 'does not contain', $typed)
+	);
+
+	$spellings = "('5320000001', '05320000001', '905320000001', '+905320000001', '00905320000001', '+5320000001', '005320000001')";
+	pg_assert_same(
+		"(" . prepare_sql_operation('is equal to', $column, $typed) . " OR IFNULL(" . $stripped . ", '') IN " . $spellings . ")",
+		pg_order_report_filter_sql($column, 'is equal to', $typed)
+	);
+	pg_assert_same(
+		"(" . prepare_sql_operation('is not equal to', $column, $typed) . " AND IFNULL(" . $stripped . ", '') NOT IN " . $spellings . ")",
+		pg_order_report_filter_sql($column, 'is not equal to', $typed)
+	);
+
+	$shipping = pg_order_report_filter_sql('ship_tos.phone_number', 'does not contain', $typed);
+	pg_assert_contains('NOT EXISTS (SELECT 1 FROM orders AS filter_order', $shipping, 'no recipient may match');
+	pg_assert_contains(pg_sms_number_sql('ship_tos.phone_number') . ", '') LIKE '%5320000001%'", $shipping, 'in any spelling');
+
+	foreach (array('contains', 'does not contain', 'is equal to', 'is not equal to') as $operator) {
+		pg_assert_same(prepare_sql_operation($operator, $column, '532'), pg_order_report_filter_sql($column, $operator, '532'), 'a part as typed: ' . $operator);
+	}
+
+	pg_assert_same(prepare_sql_operation('is less than', $column, $typed), pg_order_report_filter_sql($column, 'is less than', $typed), 'a size comparison stays');
+}

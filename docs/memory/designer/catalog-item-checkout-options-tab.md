@@ -14,6 +14,7 @@ module: widgets_catalog
 - No rows (e-commerce off or nothing on): `_pg_civ_drop_frames()` (the generalised `_pg_civ_drop_comments_frame()`, which now calls it with `_pg_civ_is_comments_block`) drops the pane, its trigger and its li; the first tab left opens.
 - Canvas: `sdDesign.siteFlags.payment_methods` (`designer_screen.php`, on account counted by its setting) feeds `_sdCatalogBindingDisabled()` for catalog_item_view; the body fades with "Off — no payment method is switched on in the store settings". The section hint is not drawn inside table parts (it would break the table).
 - Starter sample rows (canvas only): card and bank transfer, empty fee cells; header "Fee". Store, Boutique and Bookshop build their product page from the starter (`'tree' => 'starter'`), so only their version moved (1.2.1).
+- The Details tab beside it goes for a product without details: [[widget-hide-if-empty]].
 - Running sites: saved trees keep their static table, no migration; a page re-made from the starter or a template gets the bound one.
 - Test: `tests/catalog_item_view_payment_methods_test.php`.
 

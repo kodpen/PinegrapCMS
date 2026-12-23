@@ -213,12 +213,13 @@ function erp_document_date($value)
  * travel inside the document; the data URI is what the default template uses.
  * The setting holds either a file name from the Files screen or a full URL.
  *
+ * @param string|null $setting  A logo kept from earlier; null reads the setting
  * @return array ['url' => string, 'data_uri' => string]
  */
-function erp_document_logo()
+function erp_document_logo($setting = null)
 {
     $logo = array('url' => '', 'data_uri' => '');
-    $setting = defined('ORGANIZATION_LOGO') ? trim((string) ORGANIZATION_LOGO) : '';
+    $setting = trim((string) (($setting !== null) ? $setting : (defined('ORGANIZATION_LOGO') ? ORGANIZATION_LOGO : '')));
 
     if ($setting === '') {
         return $logo;
@@ -255,6 +256,59 @@ function erp_document_logo()
     }
 
     return $logo;
+}
+
+/**
+ * The seller an issued sales invoice was drawn with, when the company's
+ * details changed since. The moment is the movement the issue posted on the
+ * account, or the end of the invoice's own day where that is later: an
+ * invoice moved to today is today's document.
+ *
+ * @param array $invoice  An erp_invoices row
+ * @return array|null  Part of the template's seller; null when it is today's
+ */
+function erp_invoice_seller_kept($invoice)
+{
+    if (((string) $invoice['direction'] !== 'sales') || ((string) $invoice['status'] === 'draft')) {
+        return null;
+    }
+
+    $history = pg_config_text('company_history');
+
+    if ($history === '') {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+
+    $issued = (int) db_value("SELECT created_at FROM erp_account_transactions
+        WHERE doc_type IN ('invoice', 'return') AND kind IN ('invoice', 'return') AND doc_id = '" . (int) $invoice['id'] . "' ORDER BY id LIMIT 1");
+
+    if (($issued > 0) && ((string) $invoice['issue_date'] > date('Y-m-d', $issued))) {
+        $issued = (int) strtotime($invoice['issue_date'] . ' 23:59:59');
+    }
+
+    $company = pg_company_history_at($history, $issued);
+
+    if ($company === null) {
+        return null;
+    }
+
+    $logo = erp_document_logo($company['organization_logo']);
+
+    return array_map('trim', array(
+        'title' => $company['organization_name'],
+        'address_1' => $company['organization_address_1'],
+        'address_2' => $company['organization_address_2'],
+        'city' => $company['organization_city'],
+        'state' => $company['organization_state'],
+        'zip_code' => $company['organization_zip_code'],
+        'country' => $company['organization_country'],
+        'vkn' => $company['erp_seller_vkn'],
+        'tax_office' => $company['erp_seller_tax_office'],
+        'logo_url' => $logo['url'],
+        'logo_data_uri' => $logo['data_uri'],
+    ));
 }
 
 /**
@@ -388,6 +442,16 @@ function erp_invoice_document_data($invoice_id, $source = null)
         'logo_url' => $logo['url'],
         'logo_data_uri' => $logo['data_uri'],
     );
+
+    // An invoice drawn again after the company changed its details (a
+    // cancelled one, one whose kept copy is gone) names the seller it was
+    // issued by.
+    $seller_kept = is_array($source) ? null : erp_invoice_seller_kept($invoice);
+
+    if ($seller_kept !== null) {
+        $seller = $seller_kept + $seller;
+    }
+
     $seller['locality'] = erp_seller_locality($seller);
 
     // The counterparty is the copy taken when the document was issued. An

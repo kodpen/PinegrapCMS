@@ -848,7 +848,7 @@ function pg_submitted_form_list_value($state, $key)
  * @param array $user the viewer (validate_user())
  * @return array array('from', 'where', 'tables', 'condition', 'params',
  *               'order_by', 'sort_columns', 'sort_default', 'sort_levels',
- *               'date_type_column')
+ *               'date_type_column', 'start_timestamp')
  */
 function pg_submitted_form_list_filter($user)
 {
@@ -1061,6 +1061,7 @@ function pg_submitted_form_list_filter($user)
         'sort_default' => $sort_default,
         'sort_levels' => $sort_levels,
         'date_type_column' => $date_type_column,
+        'start_timestamp' => $start_timestamp,
     );
 }
 
@@ -1267,8 +1268,12 @@ function pg_submitted_form_list_field_condition($field_id, $value)
 }
 
 /**
- * The search box's columns: the row's text columns, the status through its
- * label. "Complete" is part of "Incomplete", so a word of it finds both.
+ * The search box's columns: the row's text columns, everything answered in
+ * the form (the visitor's address, phone number and message), the status
+ * through its label. "Complete" is part of "Incomplete", so a word of it
+ * finds both. The answers are one joined text because the search takes
+ * expressions; pg_submitted_form_list_kept_source() raises
+ * group_concat_max_len, which would cut it.
  *
  * @return array array('columns', 'labels') for pg_list_search_where()
  */
@@ -1281,6 +1286,7 @@ function pg_submitted_form_list_search()
             "CONCAT(contacts.first_name, ' ', contacts.last_name)",
             'submitted_user.user_username',
             'last_modified_user.user_username',
+            "(SELECT GROUP_CONCAT(form_data.data SEPARATOR '\n') FROM form_data WHERE form_data.form_id = forms.id)",
         ),
         'labels' => array(array('expr' => 'forms.complete', 'labels' => array(1 => lang('Complete'), 0 => lang('Incomplete')))),
     );
@@ -1451,6 +1457,10 @@ function pg_submitted_form_list_kept_source($user)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
+    // The search box reads a submission's answers as one text; MySQL cuts
+    // GROUP_CONCAT() at 1024 bytes, which would hide a long message's end.
+    db_q('SET SESSION group_concat_max_len = GREATEST(@@SESSION.group_concat_max_len, 1048576)');
 
     // The same forms the screen's filter offers, so a picked form whose page
     // is gone is kept here too.
@@ -2211,6 +2221,58 @@ function pg_submitted_form_list_no_form_empty($may_design)
 {
     return h(lang('No form yet.'))
         . ($may_design ? ' <button type="button" class="pg-button pg-button-quiet pg-button-sm ms-2" data-pg-design-target="add" data-place="form"><i class="bi bi-ui-checks" aria-hidden="true"></i>' . h(lang('New form')) . '</button>' : '');
+}
+
+/**
+ * The list's empty place when its dates leave older submissions out: a
+ * search for an enquiry of months ago finds nothing in the default month,
+ * so the list says so and offers every date. The range sent is a pick of
+ * the viewer's like the period arrows'. Pure but for lang().
+ *
+ * @param int    $oldest   the oldest submission the viewer may see, 0 for none
+ * @param int    $start    the first second of the list's dates
+ * @param int    $now
+ * @param string $list_tab pg_list_tab_keep()
+ * @return string markup, '' when nothing is older
+ */
+function pg_submitted_form_list_older_empty($oldest, $start, $now, $list_tab)
+{
+    if (((int) $oldest < 1) || ((int) $oldest >= (int) $start)) {
+        return '';
+    }
+
+    $url = 'view_submitted_forms.php?' . http_build_query(array(
+        'start_month' => date('n', $oldest), 'start_day' => date('j', $oldest), 'start_year' => date('Y', $oldest),
+        'stop_month' => date('n', $now), 'stop_day' => date('j', $now), 'stop_year' => date('Y', $now),
+        'list_tab' => $list_tab,
+    ), '', '&');
+
+    return h(lang('No records found.')) . ' ' . h(lang('There are older submissions outside these dates.'))
+        . ' <a class="pg-button pg-button-quiet pg-button-sm ms-2" href="' . h($url) . '">' . h(lang('Show all dates')) . '</a>';
+}
+
+/**
+ * The oldest date of the submissions the viewer may see, by the date the
+ * list's range filters.
+ *
+ * @param array  $user
+ * @param string $date_type_column pg_submitted_form_list_filter()'s
+ * @return int 0 for no submission
+ */
+function pg_submitted_form_list_oldest($user, $date_type_column)
+{
+    $column = ($date_type_column === 'submitted_timestamp') ? 'submitted_timestamp' : 'last_modified_timestamp';
+    $access = pg_submitted_form_list_access($user);
+
+    $result = db_q(
+        'SELECT MIN(forms.' . $column . ') AS oldest
+        FROM forms
+        LEFT JOIN page ON forms.page_id = page.page_id
+        WHERE (forms.' . $column . ' > 0)' . (($access['sql'] !== '') ? ' AND ' . $access['sql'] : ''),
+        $access['params']);
+    $row = $result ? mysqli_fetch_assoc($result) : null;
+
+    return (int) ($row['oldest'] ?? 0);
 }
 
 /**

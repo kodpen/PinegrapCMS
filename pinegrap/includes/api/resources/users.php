@@ -1188,7 +1188,19 @@ function api_users_update($params) {
 	api_dry_run_stop('updated', 'user', array('id' => $id));
 
 	// Folder and item access is not part of the API and stays as it is.
+	$was_in_panel = pg_panel_entry_open($id);
+
 	pg_user_update($id, $fields, array('id' => (int)$owner['id'], 'role' => (int)$owner['role']), false);
+
+	// Raised to the panel: the notifications kept so far count as read, as on
+	// the edit screen (edit_user.php).
+	if (!$was_in_panel && pg_panel_entry_open($id)) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+		pg_notification_seed_user($id);
+
+	}
 
 	log_activity(lang(array(
 		'string' => 'User ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',

@@ -296,7 +296,7 @@ $gift_card = function () use ($el, $link, $span, $col, $bind, $campaigns, $sampl
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
                 $el('div', 'small text-body-secondary mb-4', lang('Description'), array(), array_merge(array('text' => $campaigns['wells']['summary']), $bind('__description'))),
-                $el('div', 'd-flex align-items-end justify-content-between gap-3 mt-auto', lang('Give Line'), array(
+                $el('div', 'd-flex align-items-end justify-content-between gap-3 mt-auto tpl-large-wrap', lang('Give Line'), array(
                     $el('div', '', lang('Suggested Amount'), array(
                         $span(lang('Suggested amount'), 'd-block small text-body-secondary', lang('Label')),
                         $el('div', '', lang('Price'), array(

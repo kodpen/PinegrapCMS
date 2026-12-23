@@ -17,6 +17,10 @@ module: widgets_finish
 - `pg_civ_variants.js` (`settleEmptyBoxes()`, after a variant and after the API refresh) shows or hides every marked element around a `data-pg-bind` value by the same rule, hidden children not counting; a `data-pg-variant-flag` element stays the flag's.
 - `[data-pg-empty-wait][hidden]{display:none!important}` is printed once before the widget, so Bootstrap's `d-flex` cannot show it.
 
+## What about a tab whose pane is empty?
+- A Bootstrap tab pane (`tab-pane`, with an id) carrying the mark takes its tab along when it goes (`pg_sw_finish_drop_tabs()`, finish pass): the first tab left opens, the last one takes the menu and the empty frame with it. A pane waiting for a variant keeps its tab.
+- The product page's default layout marks its Details pane: a product without details opened on an empty Details tab before (#18536). A saved layout gets it with "Hide when empty" on the pane.
+
 ## What does the editor give?
 - Bind Data, "Hide when empty" on any element of a widget but root and loops (`_sdHideEmptyRows()`); inside a marked box also "Value of the box around it" (`pg-field-value`). Turning the first on for a box holding one list and no value element marks the list's holder as the value (`_sdHideEmptyPickValue()`), so the heading goes with an empty list.
 - Canvas: a tree with a mark offers the condition states ([[widget-condition-canvas]]); `_sdHideEmptyCanvasOff()` hides a marked node the state empties: every bound value and list empty in "Empty values", a value without a sample in "Sample values", nothing in "All elements". Tested in `tests/widget_condition_eval_test.php`.

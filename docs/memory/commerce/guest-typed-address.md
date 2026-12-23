@@ -10,7 +10,7 @@ module: cart_sign_in
 - Values already in the form's session still go first, as before.
 
 ## Who reads it?
-- The classic shipping step (`get_shipping_address_and_arrival.php`), the Shipping Address widget (`_pg_sa_start_values()`), the Express Order widget (`_eo_prefill_shipping_fields()`).
+- The classic shipping step (`get_shipping_address_and_arrival.php`), the classic express order page (`get_express_order.php`), the Shipping Address widget (`_pg_sa_start_values()`), the Express Order widget (`_eo_prefill_shipping_fields()`).
 
 ## What is noted, and when?
 - `connect_user_to_order()`, when the order joins the account: `pg_guest_addresses_note()` writes `$_SESSION['ecommerce']['guest_addresses']` (order, account, recipient => short form of the saved address). A recipient without a street line is not noted.

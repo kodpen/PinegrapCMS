@@ -336,6 +336,9 @@ function pg_explorer_handle_rotate($type, $request, $user)
         WHERE id = '" . e($file_id) . "'");
     pg_audit_record('update', 'files', $file_id, $audit_before);
 
+    // The languages' pictures were drawn from the picture before the turn.
+    pg_picture_tr_forget($file_id);
+
     log_activity(lang(array('string' => 'image ({var:1}) was rotated', 'vars' => $file['name'])), $_SESSION['sessionusername']);
 
     respond(array(

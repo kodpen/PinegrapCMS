@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/wide_address_lines.php');
+
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 foreach (array('google_places', 'mapbox', 'photon') as $addr_test_driver) {
@@ -659,4 +661,19 @@ function test_address_autocomplete_form_hook_skips_the_browser_fill()
 	$out = array();
 	exec('node -e ' . escapeshellarg($match[0] . 'console.log(JSON.stringify(' . $events . '.map(typed)))') . ' 2>&1', $out, $code);
 	pg_assert_same('[true,true,true,false,false,false]', implode("\n", $out));
+}
+
+// Where Address 1 holds 255 characters a long street keeps its
+// neighbourhood in front of it.
+function test_address_autocomplete_line_takes_the_columns_width()
+{
+	$address = array('street' => 'Bağdat Caddesi Şaşkınbakkal Apartmanı 100', 'neighbourhood' => 'Feneryolu Mahallesi', 'district' => 'Kadıköy', 'state' => 'İstanbul', 'country' => 'TR');
+
+	$boxes = pg_test_with_address_lines(255, function () use ($address) { return pg_addr_boxes($address); });
+	pg_assert_same('Feneryolu Mah. Bağdat Caddesi Şaşkınbakkal Apartmanı 100', $boxes['address_1']);
+	pg_assert_same('', $boxes['address_2']);
+
+	$address['street'] = str_repeat('a', 241);
+	$boxes = pg_test_with_address_lines(255, function () use ($address) { return pg_addr_boxes($address); });
+	pg_assert_same('Feneryolu Mah.', $boxes['address_2'], '256 characters');
 }

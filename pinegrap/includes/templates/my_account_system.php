@@ -165,6 +165,21 @@ if (!defined('PG_INIT_LOADED')) {
 	</div>
 </div>
 <?php endif ?>
+<?php if (!empty($bought_access)): ?>
+<div class="bought_access mobile_width" style="margin-bottom: 1em">
+	<div class="heading"><?=h(lang('Purchased Access'))?></div>
+	<div class="data" style="margin-bottom: 2em">
+		<table>
+			<?php foreach ($bought_access as $access): ?>
+			<tr>
+				<td><?=h($access['name'])?>:&nbsp;</td>
+				<td><?=h(pg_order_access_bought_until($access))?></td>
+			</tr>
+			<?php endforeach ?>
+		</table>
+	</div>
+</div>
+<?php endif ?>
 <?php if ($affiliate): ?>
 <div class="affiliate">
 	<div class="heading"><?=h(lang('Affiliate'))?></div>

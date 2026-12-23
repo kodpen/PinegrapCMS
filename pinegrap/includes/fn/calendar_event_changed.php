@@ -455,6 +455,38 @@ function pg_calendar_event_places_reserved($event_id, $number = null)
 }
 
 /**
+ * Whether an order holds a place of an event, on any date, past ones too:
+ * the lines pg_reservation_spots_recount() counts, less those whose refunded
+ * returns took every unit. A failed read answers yes, so nothing that waits
+ * for "no" goes ahead on it.
+ *
+ * @param int $event_id
+ * @return bool
+ */
+function pg_calendar_event_places_sold($event_id)
+{
+    $returned = pg_returns_ready()
+        ? "(SELECT COALESCE(SUM(order_return_items.quantity), 0)
+            FROM order_return_items
+            INNER JOIN order_returns ON order_returns.id = order_return_items.return_id
+            WHERE (order_return_items.order_item_id = order_items.id) AND (order_returns.refunded_at > 0))"
+        : "0";
+
+    $result = db_q(
+        "SELECT order_items.id
+        FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
+        WHERE
+            (order_items.calendar_event_id = ?)
+            AND (orders.status NOT IN ('incomplete', 'cancelled'))" . pg_order_item_active_sql() . "
+            AND (order_items.quantity > " . $returned . ")
+        LIMIT 1",
+        array((string) (int) $event_id));
+
+    return !$result || (mysqli_num_rows($result) > 0);
+}
+
+/**
  * What staff read when an event others have reserved is moved, removed or
  * deleted. Plain text.
  *
