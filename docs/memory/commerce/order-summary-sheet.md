@@ -1,6 +1,7 @@
 ---
 name: order-summary-sheet
 description: The buyer's printed sheet and its button on the order page read Order summary, not Invoice; the sheet's payment state is the order page's; when the button reads Invoice and opens the ERP document
+module: order_summary_sheet
 ---
 
 ## Why is the buyer's sheet an order summary?

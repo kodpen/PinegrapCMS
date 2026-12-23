@@ -54093,7 +54093,7 @@ const StyleDesigner = (function () {
             ['__tracking_company_name', _sdT('Carrier name')]
         ]},
         { label: _sdT('Order history / document'), tokens: [
-            ['__order_invoice_pdf_url', _sdT('Printable invoice URL')],
+            ['__order_invoice_pdf_url', _sdT('Order summary URL')],
             ['__reorder_url',           _sdT('Reorder link')],
             ['__my_account_url',        _sdT('My Account')],
             ['__legal_preinfo_url',     _sdT('Pre-Information Form copy URL (kept with the order)')],
@@ -58049,7 +58049,7 @@ const StyleDesigner = (function () {
             ['has_shipping_cost',       _sdT('There is a shipping cost')],
             ['has_surcharge',           _sdT('There is a card surcharge')],
             ['has_timeline',            _sdT('The order has a history')],
-            ['can_print_invoice',       _sdT('The invoice can be printed')],
+            ['can_print_invoice',       _sdT('The order summary can be printed')],
             ['has_legal_documents',     _sdT('Legal documents are kept with the order')],
             ['has_legal_preinfo',       _sdT('The pre-information form is kept with the order')],
             ['has_legal_contract',      _sdT('The distance sales contract is kept with the order')],
@@ -81796,17 +81796,17 @@ const StyleDesigner = (function () {
                                     ])
                                 ]),
 
-                                // ── Print Invoice — logged-in owner only ────
+                                // ── Order summary — logged-in owner only ────
                                 // The endpoint re-checks ownership server-side;
                                 // can_print_invoice keeps the button off guest
                                 // views instead of offering a link that 403s.
                                 createNode('semantic', { tag: 'div',
-                                    cssClass: 'd-grid mb-3', customName: _sdT('Print Invoice'),
+                                    cssClass: 'd-grid mb-3', customName: _sdT('Order summary'),
                                     _bindings: { eo_visible_if: 'can_print_invoice' } }, [
                                     createNode('content', { contentType: 'link',
-                                        text: _sdT('Print Invoice'), href: '#', target: '_blank',
+                                        text: _sdT('Order summary'), href: '#', target: '_blank',
                                         cssClass: 'btn btn-outline-secondary',
-                                        customName: _sdT('Print Invoice Link'),
+                                        customName: _sdT('Order summary link'),
                                         _attrs: [{ name: 'rel', value: 'noopener' }],
                                         _bindings: { href: '__order_invoice_pdf_url' } })
                                 ]),

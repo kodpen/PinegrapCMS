@@ -1,15 +1,18 @@
 <?php
 /**
- * Pinegrap - Customer-facing printable order invoice.
+ * Pinegrap - The buyer's printable order summary.
  *
- * GET endpoint. Renders a print-friendly invoice/receipt HTML page that
+ * GET endpoint. Renders a print-friendly HTML page of the order that
  * the visitor can save as a PDF via the browser's "Print → Save as PDF"
  * dialog (Ctrl+P / Cmd+P). Auto-triggers the print dialog on load so
  * users land directly on the save sheet.
  *
+ * It is no invoice: it has no invoice number. An order's ERP invoice is
+ * opened by get_account_document.php (includes/fn/order_summary_sheet.php).
+ *
  * Why HTML-print and not server-side PDF: pinegrap doesn't bundle a PDF
  * library (no tcpdf/mpdf/dompdf in assets/lib/). Shipping one would be
- * disproportionate for a customer-facing invoice — browser print-to-PDF
+ * disproportionate for an order summary — browser print-to-PDF
  * is universal, looks identical, and needs zero extra dependencies.
  *
  * Request: GET order_id=N
@@ -167,14 +170,18 @@ $billing_lines = array_filter(array(
     (string)$order['billing_email_address'],
 ));
 
-// The status as the panel names it, not its stored code.
-$order_status_labels = array(
-    'incomplete' => lang('Incomplete'),
-    'complete'   => lang('Complete'),
-    'exported'   => lang('Exported'),
-    'cancelled'  => lang('Cancelled'),
-);
-$order_status_label = isset($order_status_labels[(string)$order['status']]) ? $order_status_labels[(string)$order['status']] : (string)$order['status'];
+// The state the order page shows: an unpaid order awaits its payment.
+$order_state = pg_order_customer_state_of($order);
+
+// The seller's address, under its name.
+$seller_lines = pg_order_summary_seller_lines(array(
+    'address_1' => defined('ORGANIZATION_ADDRESS_1') ? ORGANIZATION_ADDRESS_1 : '',
+    'address_2' => defined('ORGANIZATION_ADDRESS_2') ? ORGANIZATION_ADDRESS_2 : '',
+    'zip_code'  => defined('ORGANIZATION_ZIP_CODE') ? ORGANIZATION_ZIP_CODE : '',
+    'city'      => defined('ORGANIZATION_CITY') ? ORGANIZATION_CITY : '',
+    'state'     => defined('ORGANIZATION_STATE') ? ORGANIZATION_STATE : '',
+    'country'   => defined('ORGANIZATION_COUNTRY') ? ORGANIZATION_COUNTRY : '',
+));
 
 // The captions of the totals rows (pg_order_print_totals()).
 $total_labels = array(
@@ -193,7 +200,7 @@ header('Content-Type: text/html; charset=utf-8');
 <html lang="<?= h(lang(array('info' => true))) ?>">
 <head>
 <meta charset="utf-8">
-<title><?= h(lang('Invoice') . ' #' . (string)$order['order_number']) ?></title>
+<title><?= h(lang('Order summary') . ' #' . (string)$order['order_number']) ?></title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
     *,*::before,*::after{box-sizing:border-box}
@@ -245,15 +252,18 @@ header('Content-Type: text/html; charset=utf-8');
 </head>
 <body>
 <div class="actions">
-    <button type="button" onclick="window.print()"><?= h(lang('Print Invoice')) ?></button>
+    <button type="button" onclick="window.print()"><?= h(lang('Print')) ?></button>
 </div>
 <div class="invoice">
     <div class="hdr">
         <div>
-            <h1><?= h(lang('Invoice')) ?></h1>
+            <h1><?= h(lang('Order summary')) ?></h1>
             <?php if ($site_name !== ''): ?>
                 <div style="font-size:.95rem;color:#6c757d"><?= h($site_name) ?></div>
             <?php endif; ?>
+            <?php foreach ($seller_lines as $seller_line): ?>
+                <div class="to"><?= h($seller_line) ?></div>
+            <?php endforeach; ?>
         </div>
         <div class="meta">
             <strong><?= h('#' . (string)$order['order_number']) ?></strong>
@@ -263,7 +273,7 @@ header('Content-Type: text/html; charset=utf-8');
             <?php if (!empty($order['reference_code'])): ?>
                 <div><?= h(lang('Reference Code')) ?>: <?= h((string)$order['reference_code']) ?></div>
             <?php endif; ?>
-            <div><?= h(lang('Status')) ?>: <?= h($order_status_label) ?></div>
+            <div><?= h(lang('Status')) ?>: <?= h($order_state['text']) ?></div>
         </div>
     </div>
 
