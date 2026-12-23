@@ -21,5 +21,7 @@ description: The parity register both ways: each Pinegrap AI tool, change kind, 
 
 ## Which kinds may an application not propose?
 - `user` and `setting` (the security list of `plans/assistant-reach-settings.md`), `own_status` and `own_quiet_hours` (their own routes): `ws_proposal_closed_change()`.
+- The text of the propose routes names every other kind this site has: `{kinds}` in the `changes` parameter's description is filled from `ws_change_types()` when the text is read (`api_param_said()`, `ws_api_change_kinds_text()`); every request declares the routes before the owner is known, so not then.
+- `tests/change_kinds_text_test.php` holds that no reader sees the placeholder and that the tool fits its size with every kind. `propose_change` builds its list in `ws_ai_changes_guide()`.
 
 Related: pinegrap-ai-parity-register.md, pinegrap-ai-parity-writes.md, docs/memory/api/api-mcp-no-tool-routes.md
