@@ -4,7 +4,7 @@
  *
  * A product's picture replaced under its name shows at once in the panel's
  * thumbnails: their addresses carry the file's change time
- * (pg_file_page_address(), includes/fn/output.php).
+ * (pg_file_page_address(), includes/fn/asset_version.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -52,7 +52,17 @@ function test_replaced_picture_panel_thumbnails_use_the_address()
 	pg_assert_contains(ltrim($stamp, '?'), json_encode($items), 'the product picker');
 	pg_assert_contains(ltrim($stamp, '?'), (string) pg_panel_search_picture($name), 'the panel search');
 
-	foreach (array('pick_wave.php', 'marketplace_products.php', 'includes/fn/design_file_list_edit.php', 'includes/fn/ws_task_files.php') as $file) {
+	foreach (array('pick_wave.php', 'marketplace_products.php', 'includes/fn/design_file_list_edit.php', 'includes/fn/ws_task_files.php', 'pack.php', 'includes/explorer/catalog.php') as $file) {
 		pg_assert_contains('pg_file_page_address(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
+}
+
+// The File Manager's product and group cards draw image_url, never the site's
+// root and the bare name.
+function test_replaced_picture_file_manager_cards_use_the_address()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+
+	pg_assert_false(strpos($source, 'path + item.image_name'), 'no bare address');
+	pg_assert_same(4, substr_count($source, 'item.image_url'), 'two thumbnails, the details and the preview');
 }
