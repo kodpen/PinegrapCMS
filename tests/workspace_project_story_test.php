@@ -93,6 +93,19 @@ function test_workspace_project_template_keeps_the_order_of_the_tasks()
 	pg_assert_contains('ws_task_links_map(', $draft);
 }
 
+function test_workspace_project_template_takes_a_sub_task_as_its_item()
+{
+	$rows = array(
+		array('id' => 12, 'parent_task_id' => 6, 'description' => 'Budget'),
+		array('id' => 6, 'parent_task_id' => 0, 'description' => "List\n\n- [ ] Goals\n- [ ] Budget"),
+		array('id' => 13, 'parent_task_id' => 6, 'description' => 'Reworded since'),
+		array('id' => 14, 'parent_task_id' => 99, 'description' => 'Goals'),
+	);
+
+	pg_assert_same(array(6, 13, 14), array_column(ws_template_rows_without_items($rows), 'id'));
+	pg_assert_contains('ws_template_rows_without_items(', workspace_project_story_test_source('ws_template_from_channel'));
+}
+
 function test_workspace_project_repeat_stays_in_its_archived_channel()
 {
 	pg_assert_same(array('id' => 2, 'archived_at' => 0), ws_channel_unarchived(array('id' => 2, 'archived_at' => 99)));
