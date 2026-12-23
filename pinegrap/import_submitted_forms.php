@@ -107,7 +107,7 @@ if (!$_POST) {
                             </h2>
                             <div class="card-body pt-0">
                                 <p class="my-3">' . lang('The first line names the columns: each heading is the name of a field of the chosen custom form, and every other line is one submitted form. A column whose heading names no field is left out. Separate cells with a comma, semicolon or tab.') . '</p>
-                                <p class="mb-3">' . lang('A file written by Export can be imported as it is: its first columns (status, reference code and the other record columns) fill no field, and the status column says whether the form is complete.') . '</p>
+                                <p class="mb-3">' . lang('A file written by Export can be imported as it is: its first columns (status, reference code and the other record columns) fill no field, and the status column says whether the form is complete.') . ' ' . lang('A quiz is scored from the answers in the file, not from its quiz_score column.') . '</p>
                             </div>
                         </div>
                     </div>

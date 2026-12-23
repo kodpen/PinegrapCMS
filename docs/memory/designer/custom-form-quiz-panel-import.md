@@ -15,7 +15,7 @@ module: submitted_form_writes, submitted_form_import
 - A second import of the same file updates nothing: it makes new records, each scored by itself.
 
 ## What happens to the file's quiz_score column?
-- It is not read: the score comes from the row's answers and the form's Correct Answers of today. In an exported file it is one of the record's own columns, which fill no field, as the import screen says; in a hand-made file its heading is named among the columns left out.
+- It is not read: the score comes from the row's answers and the form's Correct Answers of today, so one changed since the export gives a new score, as every other way of making a record does. In an exported file it is one of the record's own columns, which fill no field, and the File Format text says the score is not taken from it; in a hand-made file its heading is named among the columns left out.
 
 ## What does it cost?
 - Five queries a complete row of a quiz, about 1 ms: 3,000 rows of an eight-question form took about 12 s instead of 9 s in a sandbox (17 queries a row instead of 12). Whether the form is a quiz is asked once a file, so any other form costs nothing more a row.
