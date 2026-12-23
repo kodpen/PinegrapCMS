@@ -9,6 +9,7 @@ description: Starter design's blog: a post's Vimeo, YouTube or SoundCloud player
 ## Where does the player come from now?
 - Blog Form has three text boxes, `vimeo-id`, `youtube-id` and `soundcloud-id` (the track's number). The blog's list and post layouts hold the frame, each in its own `[[ … ]]`, so it is drawn only for a post with that ID. The video gallery (`video-gallery`) works the same way.
 - Media is no longer required, as a post with a player has none.
+- The frame's `title` is the post's title. In a block the ID stands before `^^title^^`: the first field of a `[[ … ]]` decides it.
 - In a list the frame stands outside the link to the post: a player inside a link cannot be used.
 - The layouts are stored twice in `english_default/sql.sql`, once per collection (`a`, `b`): change both.
 
