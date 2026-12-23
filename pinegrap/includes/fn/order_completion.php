@@ -830,6 +830,70 @@ function pg_order_legal_acceptance_json(array $types, $ip, $user_agent, $at, $la
 }
 
 /**
+ * What orders.legal_acceptance holds once the visitor's own request has
+ * completed the order in $language, so the mails and messages about it that
+ * follow (pg_order_mail_lang()) speak the language it was ordered in. A row
+ * the visitor's way to a payment service wrote keeps everything but the
+ * language, which may be from an earlier try in another one. A row without
+ * one gets the accepted types, the time and the language; the address and
+ * the browser stay with the documents' own copies. Pure.
+ *
+ * @param string|null $json     orders.legal_acceptance now
+ * @param string[]    $types    the document types the customer accepted
+ * @param int         $at
+ * @param string      $language the checkout's pg_lang, '' for the site's own
+ * @return string|null JSON to write, null when the row already says it
+ */
+function pg_order_legal_acceptance_in_language($json, array $types, $at, $language)
+{
+    $language = substr((string) $language, 0, 16);
+    $data = is_string($json) ? json_decode($json, true) : null;
+
+    if (is_array($data) && isset($data['types']) && is_array($data['types'])) {
+        if (($data['pg_lang'] ?? '') === $language) {
+            return null;
+        }
+
+        $data['pg_lang'] = $language;
+
+        return (string) json_encode($data);
+    }
+
+    if ($language === '') {
+        return null;
+    }
+
+    return pg_order_legal_acceptance_json($types, '', '', $at, $language, (bool) $types);
+}
+
+/**
+ * Keeps the language of the checkout on an order the visitor's own request
+ * has just completed. A payment service's message hands over the acceptance
+ * it read from the row, and a renewal had no checkout: both leave the row.
+ *
+ * @param int   $order_id
+ * @param array $documents the document types the customer accepted
+ * @param array $context   pg_order_complete()'s context
+ * @return void
+ */
+function pg_order_complete_keep_language($order_id, array $documents, array $context)
+{
+    if (!empty($context['renewal']) || isset($context['legal_acceptance']) || !pg_schema_has('orders', 'legal_acceptance')) {
+        return;
+    }
+
+    $json = pg_order_legal_acceptance_in_language(
+        db_value("SELECT legal_acceptance FROM orders WHERE id = '" . (int) $order_id . "'"),
+        $documents,
+        time(),
+        pg_tr_active() ? pg_tr_language() : '');
+
+    if ($json !== null) {
+        db_q("UPDATE orders SET legal_acceptance = ? WHERE id = ?", array($json, (string) (int) $order_id));
+    }
+}
+
+/**
  * The legal acceptance a completion from a payment service's message stores
  * the documents with: orders.legal_acceptance as the visitor's redirect wrote
  * it, else (NULL or unreadable: an order started before step 11.0.121) the
@@ -1168,6 +1232,9 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
                 $legal['at'] ?? null);
         });
     }
+
+    // The language the visitor ordered in, before anything is written to them.
+    pg_order_complete_keep_language($order_id, $documents, $context);
 
     // Tell whoever is subscribed that an order was placed, once the order
     // number exists, because that is the number every other system knows the
