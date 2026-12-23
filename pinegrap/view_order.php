@@ -3383,7 +3383,14 @@ if (!$_POST) {
                 refunded_at      = '" . time() . "',
                 refund_reference = '" . escape($refund_reference) . "',
                 " . pg_order_touch_sql() . "
-             WHERE id = '" . e($order_id) . "'");
+             WHERE id = '" . e($order_id) . "' AND refund_status IN ('manual_required', 'failed', 'pending')");
+
+        // Somebody else recorded the refund since the read above: their
+        // reference and the time stay.
+        if (mysqli_affected_rows(db::$con) < 1) {
+            $liveform->mark_error('_error', lang('This order is not waiting for a refund.'));
+            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+        }
 
         // Says "marked", not "refunded": the log is an audit trail and must
         // not claim the software saw money move. log_activity() attaches the
