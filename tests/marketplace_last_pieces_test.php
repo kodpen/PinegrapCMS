@@ -38,3 +38,31 @@ function test_marketplace_last_pieces_silent_marketplace_holds_up_nobody()
 	pg_assert_true(in_array('trendyol', $out['asked'], true), 'its orders are read');
 	pg_assert_true(in_array('etsy', $out['asked'], true), 'its orders are read');
 }
+
+// Six tries five minutes apart were used up in half an hour, and nothing sent
+// the stock again until the product changed once more.
+function test_marketplace_last_pieces_long_silence_does_not_lose_the_stock()
+{
+	$out = marketplace_last_pieces_run('silent_for_hours');
+
+	pg_assert_same(array('n11 1=1'), $out['told'], 'told once, when it answers again');
+	pg_assert_same('done', $out['queue'][0]['status']);
+	pg_assert_true(count($out['tries']) <= 9, 'six tries, then one an hour: ' . implode(', ', $out['tries']));
+	pg_assert_true($out['passes_until_told'] <= 2, 'as soon as it answers: ' . $out['passes_until_told']);
+}
+
+function test_marketplace_last_pieces_failed_sends_do_not_count_against_the_reading()
+{
+	$out = marketplace_last_pieces_run('sent_at_the_last_try');
+
+	pg_assert_same('done', $out['queue'][0]['status']);
+	pg_assert_same(array('n11 1=1'), $out['told']);
+}
+
+function test_marketplace_last_pieces_a_change_given_up_on_is_not_sent_over_a_newer_one()
+{
+	$out = marketplace_last_pieces_run('given_up_then_changed');
+
+	pg_assert_same(array('n11 1=0'), $out['told']);
+	pg_assert_same(array('failed', 'done'), array_column($out['queue'], 'status'));
+}

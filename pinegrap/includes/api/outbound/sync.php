@@ -52,6 +52,8 @@ function mp_sync_run($seconds = 25) {
 
 	$deadline = microtime(true) + $seconds;
 
+	mp_sync_revive();
+
 	// Two rounds: the accounts whose marketplace answered the last time, then
 	// the ones it did not. One call that is not answered can use up the whole
 	// run, and asked first on every run it would keep the others on old stock
@@ -100,6 +102,48 @@ function mp_sync_run($seconds = 25) {
 	$summary['waiting'] = (int) db_value("SELECT COUNT(*) FROM marketplace_sync_queue WHERE status = 'waiting'");
 
 	return $summary;
+
+}
+
+// Stock and price rows that used up their tries get one more as soon as the
+// marketplace has answered anything since, and else every hour.
+//
+// The marketplace still offers the figure it had before the outage, and
+// nothing else would send the product again until it changes. Only a row no
+// later one of its product has replaced, on an account and a listing that
+// still send; a refusal closes a row before its tries are used up, so it
+// stays closed.
+function mp_sync_revive() {
+
+	$ids = array_map('intval', (array) db_values("SELECT MAX(marketplace_sync_queue.id) AS last_id
+		FROM marketplace_sync_queue
+		INNER JOIN marketplace_accounts ON marketplace_accounts.id = marketplace_sync_queue.account_id
+		INNER JOIN marketplace_product_map
+			ON  (marketplace_product_map.account_id = marketplace_sync_queue.account_id)
+			AND (marketplace_product_map.product_id = marketplace_sync_queue.product_id)
+		WHERE (marketplace_sync_queue.operation = 'stock_price')
+		  AND (marketplace_accounts.status = 'active')
+		  AND (marketplace_product_map.status = 'active')
+		GROUP BY marketplace_sync_queue.account_id, marketplace_sync_queue.product_id
+		HAVING last_id = MAX(CASE WHEN (marketplace_sync_queue.status = 'failed')
+			AND (marketplace_sync_queue.attempts >= '" . (int)mp_max_attempts() . "')
+			AND (marketplace_sync_queue.run_after <= UNIX_TIMESTAMP())
+			AND ((marketplace_accounts.last_success > marketplace_sync_queue.updated_timestamp)
+				OR (marketplace_sync_queue.updated_timestamp <= UNIX_TIMESTAMP() - 3600)) THEN marketplace_sync_queue.id ELSE 0 END)
+		LIMIT 500"));
+
+	if (!$ids) {
+
+		return;
+
+	}
+
+	db("UPDATE marketplace_sync_queue
+		SET status = 'waiting', attempts = '" . (mp_max_attempts() - 1) . "', run_after = 0,
+			remote_task_id = '', updated_timestamp = UNIX_TIMESTAMP()
+		WHERE id IN (" . implode(',', $ids) . ")
+		  AND (status = 'failed')
+		  AND (attempts >= '" . (int)mp_max_attempts() . "')");
 
 }
 
@@ -411,6 +455,7 @@ function mp_sync_send_batch($account, &$summary) {
 
 	db("UPDATE marketplace_sync_queue
 		SET status = 'sent',
+			attempts = 0,
 			remote_task_id = '" . e($task_id) . "',
 			last_error = '',
 			run_after = UNIX_TIMESTAMP() + 30,
@@ -542,7 +587,8 @@ function mp_sync_batch_failed($ids, $result, &$summary) {
 				updated_timestamp = UNIX_TIMESTAMP()
 			WHERE id IN (" . $list . ")");
 
-		// Rows that have used up their attempts stop here, whatever the reason.
+		// Rows that have used up their attempts stop here, whatever the reason;
+		// a stock and price row is tried again by mp_sync_revive().
 		db("UPDATE marketplace_sync_queue
 			SET status = 'failed', updated_timestamp = UNIX_TIMESTAMP()
 			WHERE id IN (" . $list . ") AND attempts >= '" . (int)mp_max_attempts() . "'");
@@ -706,6 +752,7 @@ function mp_sync_send_listings($account, &$summary) {
 
 		db("UPDATE marketplace_sync_queue
 			SET status = 'sent',
+				attempts = 0,
 				remote_task_id = '" . e($task_id) . "',
 				last_error = '',
 				run_after = UNIX_TIMESTAMP() + 30,
@@ -916,6 +963,7 @@ function mp_sync_send_listing_updates($account, &$summary) {
 
 	db("UPDATE marketplace_sync_queue
 		SET status = 'sent',
+			attempts = 0,
 			remote_task_id = '" . e($task_id) . "',
 			last_error = '',
 			run_after = UNIX_TIMESTAMP() + 30,
