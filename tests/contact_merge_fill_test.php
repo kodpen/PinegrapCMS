@@ -75,8 +75,7 @@ function test_merge_contacts_uses_the_shared_rules_in_both_branches()
 	$source = pg_test_function_source('merge_contacts');
 
 	pg_assert_same(2, substr_count($source, 'pg_contact_merge_columns('), 'both branches fill the blank columns');
-	pg_assert_same(2, substr_count($source, 'pg_contact_merge_groups_read('), 'both branches read the groups and opt-outs the same way');
-	pg_assert_same(2, substr_count($source, 'pg_contact_merge_groups_write('), 'and write them the same way');
+	pg_assert_same(2, substr_count($source, 'pg_contact_merge_write('), 'both branches write a merge the same way');
 }
 
 function test_contact_merge_group_plan_keeps_an_opt_out_without_a_membership()
@@ -114,7 +113,6 @@ function test_contact_merge_sms_refusal_reaches_the_contact_that_stays()
 	pg_assert_true(pg_contact_merge_sms_refused(8, array(3 => 'refused')), 'a no is kept when the kept contact gave no answer');
 	pg_assert_false(pg_contact_merge_sms_refused(8, array(3 => 'refused', 8 => 'refused')), 'a no already there is not written twice');
 	pg_assert_false(pg_contact_merge_sms_refused(8, array(3 => 'granted')), 'a merged yes is not given for somebody else');
-	pg_assert_same(2, substr_count(pg_test_function_source('merge_contacts'), 'pg_contact_merge_keep_sms_refusal('), 'both branches keep it');
 }
 
 function test_contact_merge_never_shortens_a_membership()
@@ -184,4 +182,18 @@ function test_contact_merge_keeps_an_iys_refusal()
 	pg_assert_same(array(), $merge($row('0532 111 22 33', 'refused', 'refused'), $row('0532 111 22 33', 'approved', 'approved')), 'an approval does not lift one');
 	pg_assert_same(array(), $merge($row('0532 111 22 33', 'approved', ''), $row('0533 999 88 77', 'approved', 'approved')), 'the answer about another number is not taken');
 	pg_assert_same(array('mobile_phone' => '0533 999 88 77', 'iys_sms_status' => 'approved'), $merge($row('', 'approved', ''), $row('0533 999 88 77', 'approved', 'approved')), 'a number comes with its own answer');
+}
+
+function test_contact_merge_deletes_last()
+{
+	$source = pg_test_function_source('pg_contact_merge_write');
+	$last = 0;
+
+	foreach (array('pg_contact_merge_audit_before(', 'pg_contact_merge_keep_sms_refusal(', 'pg_contact_merge_groups_write(', 'UPDATE contacts SET', 'pg_contact_holders_move(', "'contacts_contact_groups_xref' =>", "'opt_in' =>", "'contacts' =>", 'DELETE FROM', 'pg_contact_merge_audit($keep_id') as $step) {
+		$at = strpos($source, $step);
+		pg_assert_true(($at !== false) && ($at > $last), $step . ' comes after the step before it');
+		$last = (int) $at;
+	}
+
+	pg_assert_contains('pg_contact_merge_addressed(pg_contact_merge_reread($contacts))', pg_test_function_source('merge_contacts'), 'the rows are read again under the lock');
 }
