@@ -18,7 +18,7 @@
 // and its 404), so an entry can never read what the same GET would refuse, and
 // one entry's error never fails the others.
 
-if (!defined('PG_API_ENTRY')) {
+if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
