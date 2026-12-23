@@ -5293,9 +5293,12 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That channel could not be found.'));
             }
 
-            $result = ws_channel_archive($viewer, $channel, !empty($request['archive']));
+            // Without an answer about the links that would work again, a
+            // channel that has one stays archived and ask names them.
+            $links = in_array(($request['links'] ?? ''), array('end', 'keep'), true) ? (string) $request['links'] : 'ask';
+            $result = ws_channel_archive($viewer, $channel, !empty($request['archive']), $links);
 
-            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+            return $result['ok'] ? ws_action_ok(array('ask' => $result['ask'] ?? null)) : ws_action_error($result['error']);
 
         case 'ws_channel_audit':
             $channel = ws_channel((int) ($request['channel_id'] ?? 0));

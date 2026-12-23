@@ -177,13 +177,16 @@ function test_ws_guest_trace_line_is_bare()
 // and who ended it and when stay as they were.
 function test_ws_guest_end_and_share_end_claim_an_open_share_only()
 {
-	$claim = "SET ended_at = '\" . \$now . \"', ended_by = '\" . (int) \$viewer['id'] . \"' WHERE id = '\" . (int) \$guest['id'] . \"' AND ended_at = 0\"";
+	$body = pg_test_function_source('ws_guest_way_in_close');
+
+	pg_assert_contains("SET ended_at = '\" . \$now . \"', ended_by = '\" . (int) \$viewer['id'] . \"' WHERE id = '\" . (int) \$guest['id'] . \"' AND ended_at = 0\"", $body, 'the end is claimed on an open share');
+	pg_assert_contains("if (mysqli_affected_rows(db::\$con) !== 1) {\n        return false;", $body, 'an ended one closes nothing more');
 
 	foreach (array('ws_guest_end', 'ws_channel_share_change') as $function) {
 		$body = pg_test_function_source($function);
+		$claim = strpos($body, 'if (' . (($function === 'ws_guest_end') ? '!' : '') . 'ws_guest_way_in_close($viewer, $guest,');
 
-		pg_assert_contains($claim, $body, $function . ': the end is claimed on an open share');
-		pg_assert_contains("if (mysqli_affected_rows(db::\$con) !== 1) {\n        return array('ok' => true, 'error' => ''", $body, $function . ': an ended one writes nothing more');
-		pg_assert_true(strpos($body, 'AND ended_at = 0"') < strpos($body, 'ws_message_system('), $function . ': claimed before the line is posted');
+		pg_assert_true($claim !== false, $function . ': the end is claimed');
+		pg_assert_true($claim < strpos($body, 'ws_guest_way_in_closed_line('), $function . ': claimed before the line is posted');
 	}
 }

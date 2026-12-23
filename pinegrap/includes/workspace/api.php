@@ -609,7 +609,8 @@ function ws_api_routes()
             'dry_run' => true,
             'returns'      => 'WorkspaceChannel',
             'summary'      => 'Change a channel',
-            'description'  => 'Changes only the fields sent, for an owner who may manage the channel: its own owner, or staff - of a private channel only while they are in it. archived true archives the channel and false brings it back; either leaves a line in the channel. A name another open channel has is refused with 409 name_taken, also when an archived channel is brought back under it. PATCH is accepted beside POST.',
+            'description'  => 'Changes only the fields sent, for an owner who may manage the channel: its own owner, or staff - of a private channel only while they are in it. archived true archives the channel and false brings it back; either leaves a line in the channel. Bringing it back ends its guest and share links unless keep_links is true. A name another open channel has is refused with 409 name_taken, also when an archived channel is brought back under it. PATCH is accepted beside POST.',
+            'details'      => 'A dry run of archived false names what would work again: ended_guests (the guests\' names) and ended_links (id, kind and name of each share link) when they would be ended, kept_guests and kept_links when they would be kept. Only somebody who may share the channel with a guest keeps them: for any other owner they are ended whatever keep_links says. Each one ended leaves the channel\'s usual line.',
             'params'       => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 80),
@@ -618,6 +619,7 @@ function ws_api_routes()
                 array('name' => 'color', 'in' => 'body', 'type' => 'enum', 'values' => ws_palette_hexes(), 'nullable' => true, 'description' => 'One of the palette\'s colours; null or empty for none.'),
                 array('name' => 'icon', 'in' => 'body', 'type' => 'enum', 'values' => array_keys(ws_channel_icon_choices()), 'nullable' => true, 'description' => 'A Bootstrap Icons class from the channel form\'s list; null or empty brings back the icon the kind gives.'),
                 array('name' => 'archived', 'in' => 'body', 'type' => 'bool'),
+                array('name' => 'keep_links', 'in' => 'body', 'type' => 'bool', 'default' => false, 'description' => 'With archived false: its guest and share links work again instead.'),
                 array('name' => 'customer_type', 'in' => 'body', 'type' => 'enum', 'values' => array('contact', 'user_account', 'erp_account'), 'nullable' => true, 'description' => 'The kind of record the channel is about, with customer_id: contact, user_account or erp_account. Sent together with customer_id (one alone is refused unless it clears); null or empty, or customer_id 0, takes the customer off.'),
                 array('name' => 'customer_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'The id of that record. With the user role, a contact must be filed in one of the owner\'s contact groups. Left out with customer_type, the customer is left alone.'),
                 array('name' => 'watch', 'in' => 'body', 'type' => 'bool', 'description' => 'Whether the events of the channel\'s records (its customer, its tasks) are written in it, the settings drawer\'s switch. A public or private channel only: a discussion or a guest\'s room is refused with 422.'),

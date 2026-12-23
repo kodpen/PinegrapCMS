@@ -17751,7 +17751,16 @@
             // A discussion is concluded, never archived or brought back.
             if (channel.can_manage && (channel.kind !== 'thread')) {
                 item(channel.archived ? t('unarchive') : t('archive'), 'bi-archive', function () {
-                    api('ws_channel_archive', { channel_id: channel.id, archive: channel.archived ? 0 : 1 }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                    if (channel.archived) {
+                        window.PGWsChannelBack.bring(channel).then(function (done) {
+                            if (done) {
+                                self.reloadChannels(channel.id);
+                            }
+                        }).catch(fail);
+                        return;
+                    }
+
+                    api('ws_channel_archive', { channel_id: channel.id, archive: 1 }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
                 });
             }
 
