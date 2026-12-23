@@ -92,3 +92,25 @@ function test_erp_document_without_a_rate_prints_none()
 
 	pg_assert_contains('$is_foreign = erp_document_rate_shown(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/document.php'));
 }
+
+// A product deleted since the quote was written is let go, on a copy and on
+// the invoice draft; the line keeps its words and its price.
+function test_erp_quote_lines_let_a_deleted_product_go()
+{
+	$lines = array(
+		array('product_id' => 70, 'description' => 'Chair', 'unit_price' => 13990),
+		array('product_id' => 0, 'description' => 'Assembly', 'unit_price' => 8000),
+		array('product_id' => 71, 'description' => 'Desk', 'unit_price' => 5000),
+	);
+	$known = erp_quote_template_lines_known($lines, array(71));
+
+	pg_assert_same(1, $known['dropped']);
+	pg_assert_same(array(0, 0, 71), array_column($known['lines'], 'product_id'));
+	pg_assert_same($lines[0]['unit_price'], $known['lines'][0]['unit_price']);
+
+	$copy = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_quote.php');
+	pg_assert_contains('$known = erp_quote_lines_known(erp_quote_lines($source));', $copy);
+
+	$quotes = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/quotes.php');
+	pg_assert_contains("\$data['lines'] = erp_quote_lines_known(erp_quote_lines(\$quote))['lines'];", $quotes);
+}
