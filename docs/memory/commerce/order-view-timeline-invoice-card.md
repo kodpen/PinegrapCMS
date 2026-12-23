@@ -10,11 +10,14 @@ description: Order view timeline events/sources, readonly form/gift-card blocks,
 | Sipariş Oluşturuldu | bi-receipt | primary | `orders.order_date` |
 | Ödeme Alındı | bi-credit-card | success | `orders.paid_at`; `order_date` only when `paid_at` is 0 and `transaction_id` is set |
 | Kargoya Verildi / Tahmini kargo | bi-truck | info | `pg_shipment_timeline_steps()`: an address with a numbered parcel or `shipped_quantity > 0` is shipped on its earliest parcel `shipped_at`, else its `ship_date`; without one, the earliest `ship_date` as an estimate |
-| Teslim Edildi / Tahmini teslim | bi-box-seam | success | the earliest parcel `delivered_at`; without one, the earliest `delivery_date` as an estimate |
+| Teslim Edildi / Tahmini teslim | bi-box-seam | success | the last parcel's `delivered_at`, once every parcel of the order is delivered and no line has quantity left to ship; until then the earliest `delivery_date` as an estimate |
 
 ## Why do Shipped and Delivered need a record?
 - #3454: the steps compared the checkout estimates with today, so an unpaid offline-payment order with a same-day estimate read "Sevk edildi <today>" right after checkout. Since #3574 an estimate stays "Estimated …" even after its day. There is no payment gate: a cash-on-delivery order ships before it is paid, and the record rule already keeps an unshipped order from saying Shipped.
 | İptal Edildi | bi-x-circle | danger | `orders.cancelled_at` (probe, 2026.1.26+) |
+
+## When is an order with several parcels delivered?
+- When all its parcels are delivered and no line has quantity left to ship, for one address with two parcels as for two addresses. Until then the step keeps its estimate and one line under it: "1 of 2 parcels delivered". Before, the first delivered parcel filled the step while the rest was still on its way.
 
 ## What does a cancelled order show?
 - Its checkout estimates (Estimated shipping, Estimated delivery) are left out by `pg_sw_order_steps_settled()`; a Shipped or Delivered step a record backs stays (#12872). Before, a cancelled order still told the customer when it would arrive.
