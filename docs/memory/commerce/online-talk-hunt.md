@@ -16,15 +16,19 @@ module: calendar_event_changed
 - A moved wait may be longer than the box's 90 days; it is not cut, or the reminder would be lost.
 - The e-mail, SMS and WhatsApp boxes that write to the record's person ask as they send (`ws_flow_reservation_over_line()`): the date is gone, or this order line's place was given back. The box ends done with `sent` 0 and the reason; the run goes on.
 
+## And the calendar file?
+- It had no zone, no revision, and a second UID on the tickets page (issue #19121). Now a visitor in another zone gets the right hour and a later file moves the entry: `docs/memory/commerce/calendar-event-ics.md`.
+- An entry saved from the tickets page before the change keeps its old UID, so a new file adds one beside it.
+
 ## What read clean?
 - Places come back at a cancel only with event tickets on, as decided. An undone check-in cancels the waiting survey. A begun event closes its "before" messages.
 
 ## What was left?
-- The calendar file: no zone, no revision, a second UID on the tickets page. Issue #19121.
+- A calendar file already saved is not updated by itself: the visitor opens the new one.
 - A waiting campaign keeps the text it had at the sign-up, so a join link typed into it stays the old one.
 - A reminder already sent is not sent again for the new date.
 - Not read: the waiting list, the recording's page, the consent of the next invitation, the figures.
 
-Tests: `tests/calendar_event_changed_test.php`.
+Tests: `tests/calendar_event_changed_test.php`, `tests/calendar_event_ics_test.php`.
 
 Related: docs/memory/commerce/event-changed-after-sale-hunt.md, docs/memory/commerce/calendar-event-ics.md, docs/memory/core/campaign-profile-flow-map.md
