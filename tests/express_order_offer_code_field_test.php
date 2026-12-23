@@ -69,7 +69,7 @@ function test_order_layouts_read_field_rules_only_where_the_column_is()
 {
 	foreach (array('get_shopping_cart.php', 'get_express_order.php') as $file) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
-		pg_assert_contains("(pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules')", $source, $file);
+		pg_assert_true(strpos($source, "(pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules')") !== false, $file . ' asks for the column');
 		pg_assert_same(0, preg_match('/information,\s+rules\s+FROM form_fields/', $source), $file . ' does not name the column unasked');
 	}
 }

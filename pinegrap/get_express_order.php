@@ -4789,7 +4789,7 @@ function get_express_order_content($properties) {
                                 `rows`, # Backticks for reserved word.
                                 cols,
                                 information,
-                                rules
+                                " . (pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules') . "
                             FROM form_fields
                             WHERE (product_id = '" . e($item['product_id']) . "') AND (form_type = 'product')
                             ORDER BY sort_order");
