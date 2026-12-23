@@ -11,7 +11,7 @@
  * formatted prices) are written as HTML. A picked variant shows what its
  * page shows: the strike-through price block while an offer lowers the
  * price (_civ_price_shown()), the short description as the photo's alt
- * text (_civ_image_alt()), and a rich text's value inside the markup the
+ * text (pg_product_store_name()), and a rich text's value inside the markup the
  * design wrapped around it. A pick is said in a role="status" region (name,
  * price to pay, "Out of stock"), and a combination no product has shows its
  * notice beside the control. The browser fetches the changed script again.
@@ -654,8 +654,8 @@ function test_civ_variants_price_shown_is_the_page_price()
 // description, else the Product ID / SKU.
 function test_civ_variants_image_alt_is_the_store_name()
 {
-	pg_assert_same('Red chair', _civ_image_alt('Red chair', 'CHAIR-RED'));
-	pg_assert_same('CHAIR-RED', _civ_image_alt('', 'CHAIR-RED'), 'no short description: the SKU');
+	pg_assert_same('Red chair', pg_product_store_name('Red chair', 'CHAIR-RED'));
+	pg_assert_same('CHAIR-RED', pg_product_store_name('', 'CHAIR-RED'), 'no short description: the SKU');
 }
 
 // The browser fetches the changed script again.

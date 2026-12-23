@@ -758,7 +758,7 @@ function pg_ga_purchase_event($order, $items, $base, $affiliation)
         $event .=
             '            {' . "\n" .
             '                item_id: \'' . escape_javascript((string) $item['product_name']) . '\',' . "\n" .
-            '                item_name: \'' . escape_javascript((string) $item['short_description']) . '\',' . "\n" .
+            '                item_name: \'' . escape_javascript(pg_product_store_name($item['short_description'], $item['product_name'])) . '\',' . "\n" .
             '                price: \'' . $amount($item['price']) . '\',' . "\n" .
             '                quantity: \'' . escape_javascript((string) (int) $item['quantity']) . '\'' . "\n" .
             '            },' . "\n";
