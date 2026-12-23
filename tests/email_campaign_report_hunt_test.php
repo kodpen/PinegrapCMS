@@ -100,3 +100,14 @@ function test_email_campaign_report_recipients_note_is_true()
 	pg_assert_same(false, strpos($source, 'a contact in an excluded group does not get it'), 'the old sentence');
 	pg_assert_contains('The recipients were picked when the campaign was created.', $source);
 }
+
+// The bounce rate counts a campaign sent without a send time as well: its
+// start_time is no date, so its last change says when it went.
+function test_email_campaign_report_reputation_counts_campaign_without_time()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_domain_health.php');
+
+	pg_assert_same(
+		"((email_campaigns.start_time >= FROM_UNIXTIME(1000)) OR ((email_campaigns.start_time < '1970-01-02') AND (email_campaigns.last_modified_timestamp >= '1000')))",
+		pg_mail_reputation_campaign_since_sql(1000));
+}
