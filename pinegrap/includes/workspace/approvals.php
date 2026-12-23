@@ -202,7 +202,8 @@ function ws_approval_due($approval, $now)
 /**
  * The people of a channel who may be asked: members of the team who are in
  * the channel and may write in it. A guest of a room is not a member of the
- * channel, so never among them.
+ * channel, so never among them; a disabled account keeps its membership and
+ * its rights, so its state is asked apart.
  *
  * @param array $channel
  * @param int[] $user_ids
@@ -211,11 +212,12 @@ function ws_approval_due($approval, $now)
 function ws_approval_eligible($channel, $user_ids)
 {
     $out = array();
+    $disabled = ws_disabled_ids($user_ids);
 
     foreach ((array) $user_ids as $user_id) {
         $user_id = (int) $user_id;
 
-        if (($user_id <= 0) || in_array($user_id, $out, true) || !ws_channel_membership($channel['id'], $user_id)) {
+        if (($user_id <= 0) || in_array($user_id, $out, true) || in_array($user_id, $disabled, true) || !ws_channel_membership($channel['id'], $user_id)) {
             continue;
         }
 
