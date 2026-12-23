@@ -108,6 +108,24 @@ function test_workspace_find_old_words_over_a_line_end()
 	pg_assert_contains("ws_palette_text_columns('body', ", pg_test_function_source('ws_timeline_where'), 'and the decisions screen');
 }
 
+// An archived channel is found by its name, after the open ones, and says
+// what it is.
+function test_workspace_find_old_archived_channel()
+{
+	$got = pg_test_php_run('
+define("PG_FUNCTIONS_DIR", $pg_dir); define("OUTPUT_PATH", "/"); define("OUTPUT_SOFTWARE_DIRECTORY", "p");
+function lang($text) { return $text; }
+function ws_time_label($time) { return ""; }
+function ws_text_contains($text, $words) { return stripos($text, $words) !== false; }
+function ws_text_position($text, $words) { return stripos($text, $words); }
+function row($id, $name, $topic) { return array("id" => $id, "name" => $name, "topic" => $topic, "last_message_at" => 0, "icon" => "", "icon_badge" => "", "joined" => true); }
+function ws_channels_for($viewer, $archived = false) { return $archived ? array(row(2, "north 2024", "The fair")) : array(row(5, "north", "")); }
+require $pg_dir . "/includes/workspace/palette.php";
+echo json_encode(array_map(function ($item) { return array($item["id"], $item["title"], $item["sub"]); }, ws_palette_channels(array("id" => 1), "north", 8)));');
+
+	pg_assert_same(array(array(5, 'north', ''), array(2, 'north 2024', 'Archived channel · The fair')), $got);
+}
+
 // The Tasks group reads on past the tasks the person may not see.
 function test_workspace_find_old_tasks_read_past_hidden_ones()
 {

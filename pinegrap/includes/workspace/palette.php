@@ -309,7 +309,8 @@ function ws_palette_message_items($viewer, $rows, $type, $query)
 }
 
 /**
- * The channels whose name or subject holds the words.
+ * The channels whose name or subject holds the words: the open ones, then
+ * the archived ones, each of those saying so.
  *
  * @param array  $viewer
  * @param string $query
@@ -321,7 +322,11 @@ function ws_palette_channels($viewer, $query, $limit)
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
     $out = array();
 
-    foreach (ws_channels_for($viewer) as $channel) {
+    $channels = array_merge(ws_channels_for($viewer), array_map(function ($channel) {
+        return array('_archived' => true) + $channel;
+    }, ws_channels_for($viewer, true)));
+
+    foreach ($channels as $channel) {
         if (!ws_text_contains($channel['name'], $query) && !ws_text_contains($channel['topic'], $query)) {
             continue;
         }
@@ -330,7 +335,10 @@ function ws_palette_channels($viewer, $query, $limit)
             'type'       => 'channel',
             'id'         => (int) $channel['id'],
             'title'      => (string) $channel['name'],
-            'sub'        => ws_palette_snippet((string) $channel['topic'], $query, 90),
+            'sub'        => implode(' · ', array_filter(array(
+                !empty($channel['_archived']) ? lang('Archived channel') : '',
+                ws_palette_snippet((string) $channel['topic'], $query, 90),
+            ), 'strlen')),
             'date'       => ($channel['last_message_at'] > 0) ? ws_time_label($channel['last_message_at']) : '',
             'icon'       => (string) $channel['icon'],
             'badge'      => (string) $channel['icon_badge'],
