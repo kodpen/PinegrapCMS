@@ -2824,6 +2824,9 @@ function ws_ai_clean($text)
     // The asker's "@ai" repeated at the start of the answer.
     $text = preg_replace('/^\s*@ai\b[\s,:!]*/iu', '', trim((string) $text));
 
+    // A message named by the mark of a data block reads as its tag.
+    $text = ws_message_ref_marks_as_tags($text);
+
     return trim(str_replace("\r\n", "\n", $text));
 }
 

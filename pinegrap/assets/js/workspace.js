@@ -7169,7 +7169,9 @@
     // The head of the card: the sender's face, name, and the message's
     // number, place and time; the chip's own words until the answer. The
     // place is the server's words (ws_message_ref_place()): a direct
-    // message's channel has no name and a mailbox carries no sign.
+    // message's channel has no name and a mailbox carries no sign. An
+    // e-mail's card under the head begins with its whole subject, so the
+    // head does not say the label again.
     function messageRefHead(chip, ref, message) {
         var head = el('div', 'ws-msgref-head');
         var who = el('div', 'ws-msgref-who');
@@ -7186,7 +7188,7 @@
         who.appendChild(el('div', 'ws-msgref-name', (message && message.sender && message.sender.name) || (ref ? ref.label : chip.textContent.trim())));
 
         if (message && ref && ref.message) {
-            who.appendChild(el('div', 'pg-text-meta ws-msgref-meta', [ref.label, ref.message.place, message.time].filter(Boolean).join(' · ')));
+            who.appendChild(el('div', 'pg-text-meta ws-msgref-meta', [ref.message.mail ? '' : ref.label, ref.message.place, message.time].filter(Boolean).join(' · ')));
         }
 
         head.appendChild(who);

@@ -74,9 +74,17 @@ function test_workspace_ai_mail_tools_named_offered_handled()
 	pg_assert_contains('mail_state', $made[1]['description']);
 	pg_assert_contains('mail_reply', $made[1]['description']);
 
-	// Each conversation given is one propose_change takes.
+	// An e-mail is named by its card, a group by its count and senders.
+	foreach ($made as $one) {
+		pg_assert_contains('name an e-mail by its card tag', $one['description'], $one['name']);
+		pg_assert_contains('10 DMARC reports from Microsoft and Google', $one['description']);
+		pg_assert_contains('never write one in a sentence', $one['description']);
+	}
+
+	// Each conversation given is one propose_change takes, and its card's tag may be written.
 	foreach (array('ws_mail_ai_list', 'ws_mail_ai_read') as $name) {
 		pg_assert_contains("ws_ai_seen_record(\$state, 'mail_state', ", workspace_ai_mail_tools_source('includes/workspace/mail_ai.php', $name), $name . ' notes what it gave');
+		pg_assert_contains('ws_mail_ai_card_tag(', workspace_ai_mail_tools_source('includes/workspace/mail_ai.php', $name), $name . ' notes the card');
 	}
 }
 
@@ -152,12 +160,14 @@ function test_workspace_ai_mail_tools_filters()
 // outside, text only.
 function test_workspace_ai_mail_tools_present()
 {
-	$row = array('id' => 5, 'box_id' => 2, 'channel_id' => 9, 'subject' => 'Where is my order?', 'customer_name' => 'Ali',
+	$row = array('id' => 5, 'message_id' => 5863, 'box_id' => 2, 'channel_id' => 9, 'subject' => 'Where is my order?', 'customer_name' => 'Ali',
 		'customer_email' => 'ali@example.com', 'status' => 'open', 'assignee_id' => 7, 'first_reply_at' => 0, 'last_in_at' => 100, 'last_out_at' => 0);
 	$present = ws_mail_ai_conversation_present($row, 'Support', true);
 
 	pg_assert_same('Ali <ali@example.com> (e-mail from outside the team)', $present['from']);
 	pg_assert_same('<#channel:9>', $present['channel']);
+	pg_assert_same('<#message:5863>', $present['card'], 'the tag that names it, in the list too');
+	pg_assert_same('', ws_mail_ai_conversation_present(array('message_id' => 0) + $row, 'Support')['card'], 'no card, no tag');
 	pg_assert_same('<@user:7>', $present['holder']);
 	pg_assert_same(array('id' => 2, 'name' => 'Support'), $present['box']);
 	pg_assert_true($present['unread']);
