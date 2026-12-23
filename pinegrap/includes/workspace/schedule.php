@@ -1404,6 +1404,12 @@ function ws_event_delete($viewer, $event_id)
         return array('ok' => false, 'error' => lang('You cannot change this item.'));
     }
 
+    // Its "Starting soon" lines say nothing once it is gone; the badge would
+    // go on counting them.
+    if (ws_meetings_ready() && function_exists('ws_inbox_delete')) {
+        ws_inbox_delete("kind = 'meeting_soon' AND event_id = '" . (int) $event_id . "'");
+    }
+
     db("DELETE FROM ws_event_people WHERE event_id = '" . (int) $event_id . "'");
     db("DELETE FROM ws_events WHERE id = '" . (int) $event_id . "'");
 
