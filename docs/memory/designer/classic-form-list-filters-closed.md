@@ -11,6 +11,7 @@ module: form_list_filters
 ## Where is it decided?
 - `pg_form_list_view_filters_closed()` (`includes/fn/form_list_filters.php`) counts the `form_list_view_filters` rows and asks `pg_sw_filter_sql_closed()`, the designed list's own helper. Only stored filters count: a visitor's browse filter never closes a list.
 - Every path that reads those rows for records asks it: `get_form_list_view.php` (the records and the browse values), `get_form_view_directory_screen_content.php`, the feed in `get_page.php`, `get_sitemap_info.php`, `update_search_index.php`. A new reader asks it too; the test fails on one that does not.
+- `includes/record_files.php` runs without `functions.php` and holds a copy: `pg_record_file_classic_list_shows()`. A record's file opens through the list when the list shows the record. A changed filter is changed there too (`tests/record_files_test.php` compares them).
 
 ## What does Edit Form List View show?
 - The row stays on its stored field, marked "(incompatible — choose again)", with an amber line: the field is not in the form, no record is shown, choose the field again. An unknown operator gets the same.
