@@ -131,12 +131,12 @@ function test_file_replace_keeps_old_designer_file_endpoint()
 	pg_assert_contains("'{var:1} could not be written to disk.', 'vars' => \$df_name_safe", $save, 'save names the file it could not write');
 
 	$create = file_replace_keeps_old_test_section($source, "case 'create':", "case 'read':");
-	pg_assert_true(file_replace_keeps_old_test_before($create, 'if (!pg_file_write_whole($df_path, $df_content)) {', 'INSERT INTO files'), 'New File inserts the row only after a whole write');
+	pg_assert_true(file_replace_keeps_old_test_before($create, 'if (!pg_file_write_whole($df_path, $df_content)) {', 'pg_file_record_new('), 'New File inserts the row only after a whole write');
 	pg_assert_true(file_replace_keeps_old_test_before($create, 'pg_file_write_whole(', 'log_activity('), 'New File logs only after a whole write');
 	pg_assert_contains("'{var:1} could not be written to disk.', 'vars' => \$df_name)", $create, 'New File names the file it could not write');
 
 	$theme = file_replace_keeps_old_test_section($source, "case 'theme_save':", "case 'theme_look_css':");
-	pg_assert_true(file_replace_keeps_old_test_before($theme, "if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . \$file_name, \$css)) {", 'INSERT INTO files'), 'theme_save inserts the row only after a whole write');
+	pg_assert_true(file_replace_keeps_old_test_before($theme, "if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . \$file_name, \$css)) {", 'pg_file_record_new('), 'theme_save inserts the row only after a whole write');
 }
 
 // The look and palette builders' save writes the stylesheet as a whole
@@ -147,7 +147,7 @@ function test_file_replace_keeps_old_design_theme_save_file()
 	$body = file_replace_keeps_old_test_section($source, 'function pg_design_theme_save_file(', "\n}\n");
 
 	pg_assert_same(false, strpos($body, 'file_put_contents('), 'no unchecked theme write');
-	pg_assert_true(file_replace_keeps_old_test_before($body, "if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . \$file_name, \$css)) {", 'INSERT INTO files'), 'the row is inserted only after a whole write');
+	pg_assert_true(file_replace_keeps_old_test_before($body, "if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . \$file_name, \$css)) {", 'pg_file_record_new('), 'the row is inserted only after a whole write');
 }
 
 // The panel's upload_file action writes the upload as a whole and answers

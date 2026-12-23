@@ -33,6 +33,7 @@ function file_doors_record_test_doors()
 		'edit_theme_css.php'                       => 1,
 		'import_zip.php'                           => 1,
 		'includes/panel/content.php'               => 1,
+		'includes/panel/designer.php'              => 2,
 		'includes/designer_import.php'             => 1,
 		'includes/fn/designer_library.php'         => 1,
 		'includes/fn/document_start.php'           => 1,

@@ -1674,13 +1674,22 @@ function pg_panel_designer($request, $action)
             if (check_name_availability(array('name' => $file_name)) == false) {
                 respond(array('status' => 'error', 'message' => lang(array('string' => 'The Theme ({var:1}) already exists.', 'vars' => $file_name))));
             }
+            // Asked before the file is written: a query that fails ends the
+            // request and would leave the file behind.
+            $folder_id = (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
             if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . $file_name, $css)) {
                 respond(array('status' => 'error', 'message' => lang(array('string' => '{var:1} could not be written to disk.', 'vars' => $file_name))));
             }
-            $folder_id = (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
-            db("INSERT INTO files (name, folder, description, type, size, user, design, theme, timestamp)
-                    VALUES ('" . e($file_name) . "', '$folder_id', '', 'css', '" . (int)strlen($css) . "', '" . (int)$user['id'] . "', '1', '0', UNIX_TIMESTAMP())");
-            $theme_id = (int)mysqli_insert_id(db::$con);
+            $theme_id = pg_file_record_new(FILE_DIRECTORY_PATH . '/' . $file_name, $file_name, 'css', array(
+                'folder'      => $folder_id,
+                'description' => '',
+                'size'        => strlen($css),
+                'user'        => (int)$user['id'],
+                'design'      => '1',
+                'theme'       => '0'));
+            if (!$theme_id) {
+                respond(array('status' => 'error', 'message' => pg_file_not_recorded_message($file_name)));
+            }
             log_activity(lang(array('string' => 'theme ({var:1}) was created', 'vars' => $file_name)), $_SESSION['sessionusername']);
             respond(array('status' => 'success', 'id' => $theme_id, 'name' => $file_name));
             break;
@@ -2088,17 +2097,15 @@ function pg_panel_designer_file($request, $action)
             }
             $df_size = strlen($df_content);
 
-            db("INSERT INTO files (name, folder, description, type, size, design, user, timestamp)
-                    VALUES (
-                        '" . e($df_name) . "',
-                        '" . (int)$df_folder . "',
-                        '" . e($df_desc) . "',
-                        '" . e($df_type) . "',
-                        '" . (int)$df_size . "',
-                        '" . (int)$df_design . "',
-                        '" . (int)$user['id'] . "',
-                        UNIX_TIMESTAMP()
-                    )");
+            $df_id = pg_file_record_new($df_path, $df_name, $df_type, array(
+                'folder'      => (int)$df_folder,
+                'description' => (string)$df_desc,
+                'size'        => (int)$df_size,
+                'design'      => (int)$df_design,
+                'user'        => (int)$user['id']));
+            if (!$df_id) {
+                respond(array('status' => 'error', 'message' => pg_file_not_recorded_message($df_name)));
+            }
 
             log_activity(lang(array('string' => 'file ({var:1}) was created', 'vars' => $df_name)), $_SESSION['sessionusername']);
 
