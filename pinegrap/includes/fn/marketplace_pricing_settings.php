@@ -333,6 +333,19 @@ function mp_pricing_tax_key($state)
 }
 
 /**
+ * Whether the columns of a product import file hold a product's tax: a
+ * marketplace is sent the price with the tax and the rate, so a file that
+ * changes either changes what it is sent. Pure.
+ *
+ * @param array $column_names the file's column names
+ * @return bool
+ */
+function mp_pricing_tax_columns($column_names)
+{
+    return (bool) array_intersect(array('tax_rate', 'taxable'), (array) $column_names);
+}
+
+/**
  * The accounts whose listings hold another tax than the shop charges now,
  * and the taxes to remember. An account met for the first time is only
  * remembered; one that is not in the list (paused, or sending no prices)
