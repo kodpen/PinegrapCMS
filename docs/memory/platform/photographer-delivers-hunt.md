@@ -12,6 +12,7 @@ description: Bug hunt of one story (2026-12-23, #19056): a photographer delivers
 - The upload notice that lists renamed files grew past the window; its Close was above the top edge and the notice stayed until a reload. The text of a toast scrolls now (`ui/panel-toasts.md`).
 - A classic photo gallery page sent every photo whole as its thumbnail (`designer/photo-gallery-classic-page.md`).
 - A HEIC photo and a JPEG cut short were stored without a word; the engine then wrote the cut one again as a whole file with a grey rest. The upload answers a warning (`platform/heic-photo-refused.md`).
+- A view right opens nothing while the folder is in the Recycle Bin (`platform/folder-private-access-walk.md`).
 - Tests: `tests/photographer_delivers_test.php`.
 
 ## What held?
