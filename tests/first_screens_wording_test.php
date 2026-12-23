@@ -180,3 +180,31 @@ function test_first_screens_wording_sample_shipping_speaks_of_the_order()
 		}
 	}
 }
+
+// The products list, Create Product and Edit Product, with the product list's
+// saved filter, the address warning, the placeholder picture and the notices.
+function test_first_screens_wording_product_screens_are_translated()
+{
+	$keys = array(
+		'A new name breaks the old address of this product: links to it in search engines, advertisements and sent e-mails give a 404. To keep an old address working, create a short link with that address as its name and a 301 redirect to this product.',
+		'A new name breaks the old address of this product group: links to it in search engines, advertisements and sent e-mails give a 404. To keep an old address working, create a short link with that address as its name and a 301 redirect to this product group.',
+		'The barcode (GTIN) was left empty, because a barcode names one product only.',
+		'The shop is moving to another base currency; the feeds are built when its prices are converted.',
+		'On Sale Without a Picture',
+		'Products on sale that have no picture of their own, or only a placeholder.',
+		'This product is on sale without a picture of its own.',
+		'Add a picture',
+		'Show them in the products list',
+		'Drawing is paused on this server for a while, so no placeholder picture can be made now.',
+		'This server cannot draw pictures, so no placeholder picture can be made.',
+		'The placeholder picture could not be made.',
+		'Press and hold a row to select more than one',
+	);
+
+	foreach (array('de', 'es', 'fr') as $language) {
+		$pack = first_screens_wording_test_pack($language);
+		foreach ($keys as $key) {
+			pg_assert_true(isset($pack[$key]) && $pack[$key] !== $key, $language . ': ' . $key);
+		}
+	}
+}

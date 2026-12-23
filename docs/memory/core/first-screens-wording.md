@@ -19,3 +19,6 @@ module: widgets_express_order
 
 ## What do the sample shipping methods say?
 - "Your order will arrive …" and "We will ship your order …" (`includes/install/regions/`). They said "gifts" to every buyer before; stored rows of running sites are not changed.
+
+## Which product screen texts were English in German, Spanish and French?
+- The products list's saved filter "On Sale Without a Picture", the note that a new catalog name breaks the product's (or group's) old address, the texts of the placeholder picture and of the "on sale without a picture" notice: added in the three languages. A placeholder picture is "Platzhalterbild", "imagen provisional", "image provisoire".

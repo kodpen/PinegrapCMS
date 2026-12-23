@@ -1729,6 +1729,7 @@
     "Drawing frames": "Rahmen werden gezeichnet",
     "Drawing in the galleries and talking about how artists tell a story.": "Zeichnen in den Galerien und Gespräche darüber, wie Künstler eine Geschichte erzählen.",
     "Drawing is paused on this server for a while after a drawing that did not finish. It is tried again by itself; until then pages keep the Default Share Image.": "Das Zeichnen ist auf diesem Server nach einer nicht abgeschlossenen Zeichnung eine Weile pausiert. Es wird von selbst erneut versucht; bis dahin behalten Seiten das Standard-Teilen-Bild.",
+    "Drawing is paused on this server for a while, so no placeholder picture can be made now.": "Das Zeichnen ist auf diesem Server vorübergehend angehalten, daher kann jetzt kein Platzhalterbild erstellt werden.",
     "Drawing of the chart": "Zeichnung des Diagramms",
     "Drawing of the chart (filled from the chosen Data table)": "Zeichnung des Diagramms (aus der gewählten Datentabelle gefüllt)",
     "Drawing revision #{var}…": "Revision #{var} wird gezeichnet…",
