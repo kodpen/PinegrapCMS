@@ -198,6 +198,8 @@ function initialize_recipients()
     // If recipients have not already been initialized, and user is logged in and not ghosting,
     // store recipients from address book in session.
     if (empty($_SESSION['ecommerce']['initialized_recipients']) and USER_LOGGED_IN and empty($_SESSION['software']['ghost'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+
         // get user id
         $query = "SELECT user_id FROM user WHERE user_username = ?";
         $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
@@ -221,9 +223,9 @@ function initialize_recipients()
                 }
             }
             // if recipient was not found in the session and recipient is not the
-            // buyer's own name - stored translated, so both spellings count -
+            // buyer's own name - stored translated, in the language of its day -
             // add recipient to session
-            if (($recipient_in_session == false) && (mb_strtolower($row['ship_to_name']) != 'myself') && ($row['ship_to_name'] != lang('myself'))) {
+            if (($recipient_in_session == false) && !pg_own_recipient_is($row['ship_to_name'])) {
                 $_SESSION['ecommerce']['recipients'][] = $row['ship_to_name'];
             }
         }
@@ -235,8 +237,10 @@ function initialize_recipients()
 function add_recipient($ship_to_name)
 {
     // if shipping is on and recipient mode is multi-recipient and ship to name is
-    // not the buyer's own name - stored translated, so both spellings count - continue
-    if ((ECOMMERCE_SHIPPING == true) && (ECOMMERCE_RECIPIENT_MODE == 'multi-recipient') && ($ship_to_name != 'myself') && ($ship_to_name != lang('myself'))) {
+    // not the buyer's own name - stored translated, in any language - continue
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+
+    if ((ECOMMERCE_SHIPPING == true) && (ECOMMERCE_RECIPIENT_MODE == 'multi-recipient') && !pg_own_recipient_is($ship_to_name)) {
         // initialize variable that will be used to determine if recipient is already in session
         $recipient_in_session = false;
         // if recipients have been stored in session

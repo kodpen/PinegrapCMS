@@ -2068,6 +2068,8 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
             LIMIT 1")
         : null;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+
     foreach ($ship_tos as $ship_to) {
         // The address book comes before the dates, because the dates below
         // skip to the next recipient when no ship date can be worked out.
@@ -2077,11 +2079,7 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
                 $auto_registration == 'new'
                 or (
                     $auto_registration == 'existing'
-                    and !db(
-                        "SELECT id FROM address_book
-                        WHERE
-                            user = '" . e($user_id) . "'
-                            AND ship_to_name = '" . e($ship_to['ship_to_name']) . "'")
+                    and !pg_account_saved_address((int) $user_id, (string) $ship_to['ship_to_name'])
                 )
             )
             and !pg_address_book_own_left($ship_to['ship_to_name'], $ship_to, null, $account_name)
