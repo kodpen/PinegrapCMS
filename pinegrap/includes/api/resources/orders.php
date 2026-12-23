@@ -701,6 +701,8 @@ function api_order_full($id) {
 
 	$answers = api_order_item_answers($id);
 
+	$components = pg_pick_pack_bundle_components(array_column($item_rows, 'id'));
+
 	foreach ($item_rows as $item) {
 
 		$items[] = array(
@@ -716,7 +718,9 @@ function api_order_full($id) {
 			// the quantity would count it again.
 			'tax'            => api_money($item['tax_total']),
 			'shipping'       => api_money($item['shipping']),
-			'answers'        => isset($answers[(int)$item['id']]) ? $answers[(int)$item['id']] : array()
+			'answers'        => isset($answers[(int)$item['id']]) ? $answers[(int)$item['id']] : array(),
+			'components'     => api_order_item_components_present(
+				isset($components[(int)$item['id']]) ? $components[(int)$item['id']] : array(), $item['quantity'])
 		);
 
 	}
@@ -780,6 +784,31 @@ function api_order_marketplace_notes($notes) {
 			'note'    => (string)(isset($note['note']) ? $note['note'] : ''),
 			'warned'  => $warned,
 			'dropped' => $dropped
+		);
+
+	}
+
+	return $out;
+
+}
+
+// What is inside a bundle's line, from pg_pick_pack_bundle_components(): the
+// bundle has no shelf, so whoever packs from this answer needs its products.
+// quantity counts the whole line, as the pick list does: three in each of two
+// sold bundles is 6. name is the product's name today, as a line's
+// catalogue_name, null once the product is deleted. Empty for a line that is
+// not a bundle and for one sold before its contents were kept. Pure.
+function api_order_item_components_present($rows, $units) {
+
+	$out = array();
+
+	foreach ((array)$rows as $row) {
+
+		$out[] = array(
+			'product_id'  => (int)$row['product_id'],
+			'name'        => ($row['code'] === null) ? null : (string)$row['code'],
+			'description' => ($row['short_description'] === null) ? null : pg_product_title_text($row['short_description']),
+			'quantity'    => max(0, (int)$row['quantity']) * max(0, (int)$units)
 		);
 
 	}
@@ -1381,6 +1410,16 @@ function api_orders_ship($params) {
 
 	api_dry_run_stop('updated', 'shipment', $detail);
 
+	// One shipment of an order at a time: an import reads the address's numbers
+	// and writes the list back whole, and would drop the one recorded here
+	// between the two. A request that ends lets the lock go.
+	if (!pg_order_ship_mark_lock($id)) {
+
+		api_fail(409, 'shipment_in_progress',
+			lang('Another shipment of this order is being recorded. Send the request again in a moment.'));
+
+	}
+
 	// The carrier is written only into an empty slot. The code beside it is the
 	// shipping method the customer chose and paid for; a fulfilment system
 	// naming the carrier it happened to use must not overwrite that. A carrier
@@ -1406,19 +1445,11 @@ function api_orders_ship($params) {
 		'recipients' => array($request)
 	)));
 
+	pg_order_ship_mark_unlock($id);
+
 	if (!is_array($outcome) || !isset($outcome['status']) || ($outcome['status'] !== 'success')) {
 
 		api_fail_server();
-
-	// One shipment of an order at a time: an import reads the address's numbers
-	// and writes the list back whole, and would drop the one recorded here
-	// between the two. A request that ends lets the lock go.
-	if (!pg_order_ship_mark_lock($id)) {
-
-		api_fail(409, 'shipment_in_progress',
-			lang('Another shipment of this order is being recorded. Send the request again in a moment.'));
-
-	}
 
 	}
 
@@ -1444,8 +1475,6 @@ function api_orders_ship($params) {
 // there would mail its owner that an order they never placed has shipped.
 // Pure.
 function api_orders_ship_refusal($status) {
-
-	pg_order_ship_mark_unlock($id);
 
 	if ($status === 'cancelled') {
 
@@ -2266,7 +2295,13 @@ function api_order_schema() {
 			'price'          => 'integer',
 			'tax'            => 'integer',
 			'shipping'       => 'integer',
-			'answers'        => array(api_order_answer_schema())
+			'answers'        => array(api_order_answer_schema()),
+			'components'     => array(array(
+				'product_id'  => 'integer',
+				'name'        => 'string?',
+				'description' => 'string?',
+				'quantity'    => 'integer'
+			))
 		)),
 		'shipments' => array(array(
 			'id'   => 'integer',
