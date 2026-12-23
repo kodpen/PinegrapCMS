@@ -37,7 +37,20 @@ function test_mail_link_way_on_leads_to_the_site()
 
 function test_mail_link_pages_end_with_a_way_on()
 {
-	foreach (array('tickets.php') as $file) {
+	foreach (array('tickets.php', 'booking_manage.php') as $file) {
 		pg_assert_contains('pg_mail_link_', mail_link_landing_test_source($file), $file);
 	}
+}
+
+function test_mail_link_booking_whose_time_has_passed()
+{
+	$end = 1790000000;
+	$token = pg_booking_manage_token(7, $end, 'key');
+	$stored = hash('sha256', $token);
+
+	pg_assert_true(pg_booking_manage_token_ended($token, $stored, $end, $end + 1), 'the right link, a past booking');
+	pg_assert_false(pg_booking_manage_token_ended($token, $stored, $end, $end), 'not over yet');
+	pg_assert_false(pg_booking_manage_token_ended(str_repeat('a', 64), $stored, $end, $end + 1), 'a wrong link learns nothing');
+	pg_assert_false(pg_booking_manage_token_ended($token, '', $end, $end + 1), 'no link kept');
+	pg_assert_false(pg_booking_manage_token_valid($token, $stored, $end, $end + 1), 'and the link still opens nothing');
 }

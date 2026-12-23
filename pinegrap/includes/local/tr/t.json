@@ -9622,6 +9622,7 @@
     "The time is changed.": "Süre değiştirildi.",
     "The time is not valid.": "Saat geçerli değil.",
     "The time it starts, for example %s.": "Başlama saati, örneğin %s.",
+    "The time of this booking has passed, so it can no longer be viewed or changed here.": "Bu randevunun zamanı geçti; artık buradan görüntülenemez veya değiştirilemez.",
     "The time stamp authority could not be reached: {var:1}": "Zaman damgası kuruluşuna ulaşılamadı: {var:1}",
     "The time the curtain goes up, for example 19:30.": "Perdenin açıldığı saat, örneğin 19:30.",
     "The time the doors open, for example 20:00.": "Kapıların açıldığı saat, örneğin 20:00.",
