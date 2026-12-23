@@ -955,6 +955,9 @@ function ws_personal_plan_reminders_run($limit = 50)
             continue;
         }
 
+        // The line of an earlier time, still unread, would take this one in
+        // (ws_notify()): no new line, no banner.
+        ws_inbox_delete("user_id = '" . (int) $plan['user_id'] . "' AND kind = 'plan_reminder' AND plan_id = '" . (int) $plan['id'] . "' AND read_at = 0");
         ws_notify((int) $plan['user_id'], 'plan_reminder', array('plan_id' => (int) $plan['id'], 'actor_id' => 0, 'batch' => true));
         $told++;
     }
