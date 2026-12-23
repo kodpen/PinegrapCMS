@@ -596,9 +596,17 @@ if (!empty($_POST['orders'])) {
 
                 $order_id = (int) $order_id;
 
+                // Read, written and mailed as one step: the order may be being
+                // marked by somebody else at this moment.
+                if (!pg_order_ship_mark_lock($order_id)) {
+                    $bulk_failed++;
+                    continue;
+                }
+
                 $status = db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'");
 
                 if ($status === null || $status === false) {
+                    pg_order_ship_mark_unlock($order_id);
                     $bulk_failed++;
                     continue;
                 }
@@ -623,6 +631,7 @@ if (!empty($_POST['orders'])) {
                 $skip = pg_shipping_bulk_mark_skip((string) $status, count($recipients), pg_order_ship_mark_has_told($order_id), $left);
 
                 if ($skip !== '') {
+                    pg_order_ship_mark_unlock($order_id);
                     $bulk_skipped[$skip]++;
                     continue;
                 }
@@ -632,6 +641,7 @@ if (!empty($_POST['orders'])) {
                 $request = pg_shipping_bulk_mark_request($recipients, $items, $today);
 
                 $outcome = update_order(array('order' => array('id' => $order_id, 'recipients' => $request)));
+                pg_order_ship_mark_unlock($order_id);
 
                 if (is_array($outcome) && (($outcome['status'] ?? '') === 'success')) {
                     $bulk_marked++;

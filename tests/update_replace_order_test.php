@@ -266,7 +266,8 @@ function test_update_write_order_version_list_last()
 
 // What a killed run left behind goes at the start of the next one: its
 // unpacked package, a rollback's folder and the new files still waiting next
-// to their targets. A folder young enough to be another run's stays.
+// to their targets. A young folder goes too: a run that is on holds the lock
+// or the claim, so with both free it is a dead one's.
 function test_extract_archive_removes_what_a_killed_run_left()
 {
 	if (!class_exists('ZipArchive')) {
@@ -296,7 +297,7 @@ function test_extract_archive_removes_what_a_killed_run_left()
 	$result = pg_extract_archive($base . '/package.zip', $base . '/root', array('staging' => $base . '/stage'));
 
 	pg_assert_true($result['ok'], $result['message']);
-	pg_assert_same(array('update_stage_ba9876543210', 'update_stage_notours'), array_values(array_diff(scandir($base . '/stage'), array('.', '..', 'update_files.lock'))));
+	pg_assert_same(array('update_stage_notours'), array_values(array_diff(scandir($base . '/stage'), array('.', '..', 'update_files.lock'))));
 	pg_assert_same(array('same.php'), array_values(array_diff(scandir($base . '/root/pinegrap'), array('.', '..'))));
 
 	pg_test_replace_cleanup($base);

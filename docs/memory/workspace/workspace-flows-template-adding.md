@@ -10,7 +10,7 @@ description: How a built-in flow template is added and tested (flow_templates.ph
 - An entry in `ws_flow_templates()` (`includes/workspace/flow_templates.php`) in the form `workspace-flows-template-format.md` gives, with the settings asked when it is used (`workspace-flows-template-setup.md`); every text through `php tools/tr_add.php`.
 - An event template is built always; it is left out when the person may not wait for its event and listed dimmed when the site lacks it (`workspace-flows-template-unusable.md`). A template waits until every box and event it uses is on development.
 - A general mechanism only: a template is built from boxes and events that serve every scenario, never a box made for the one template.
-- A built-in template asks no stock table or column: a row box needs a table only the person knows (`goods_received` tells instead).
+- A built-in template names no table or column of its own: it asks them in its setup (`form_rows`), or does without (`goods_received` tells).
 - Up to three new templates in one PR.
 
 ## How is it tested?
@@ -24,6 +24,7 @@ description: How a built-in flow template is added and tested (flow_templates.ph
 - review_request, restock_approval, return_task, booking_cancelled, order_cancelled, booking_reminder, failed_runs, invoice_overdue_follow_up, cart_quote_follow_up, low_review, subscription_failed: `workspace-flows-template-events.md`.
 - goods_received, cash_count (an approval with a number answer): `workspace-flows-approval-answer.md`.
 - form_sort (Pinegrap AI picks sales, support or spam): `workspace-flows-template-form-sort.md`.
+- form_rows (Form answers into a Data table): `workspace-flows-template-form-rows.md`.
 - content_review_due (a task for the person the event names): `workspace-flows-task-event-person.md`.
 - post_digest (Digest of new posts, a list's new records to a contact group): `workspace-flows-template-post-digest.md`.
 - The eight with the box "Complete with an assistant" (`assist_*`, group "Ready flows with an assistant"): `workspace-flows-assist-ready.md`.

@@ -140,6 +140,8 @@ function test_designer_ai_photo_tools()
 
 	pg_assert_contains('has to match every word', pg_design_ai_photo_find_tool()['function']['parameters']['properties']->q['description'], 'the search is asked with few words');
 
+	pg_assert_contains('free photos (' . pg_photo_route_source_names() . ')', pg_design_ai_photo_find_tool()['function']['description'], 'the sources are named, not Openverse alone');
+
 	$line = pg_design_ai_work_line_of('find_photos', array('q' => 'olive  grove'), array('photos' => array(1, 2)));
 	pg_assert_same(array('photos', 'olive grove', 2), array($line['kind'], $line['q'], $line['n']));
 }

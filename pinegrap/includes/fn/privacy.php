@@ -2995,12 +2995,27 @@ function _pg_privacy_erase_apply_consent_log($where, array $fields, array $scope
 }
 
 /**
+ * The person's back-in-stock requests go with the devices waiting for them
+ * (site_push_watch), as pg_stock_notify_forget() removes them: the waits
+ * first, while the requests can still be found.
+ */
+function _pg_privacy_erase_apply_stock_notify($where, array $fields, array $scope, $name)
+{
+    if (function_exists('pg_site_push_watch_ready') && pg_site_push_watch_ready()) {
+        db("DELETE FROM site_push_watch WHERE (kind = '" . PG_SITE_PUSH_KIND_STOCK . "') AND record_id IN (SELECT id FROM stock_notify WHERE " . $where . ")");
+    }
+
+    _pg_privacy_erase_write('stock_notify', $where, $fields, $name);
+}
+
+/**
  * An account goes as pg_user_delete() deletes one, without the audit line
- * per row: its API devices are revoked, its connected accounts ended and
- * revoked, its rights and memberships go with it, and so do the Workspace
- * rows that are only its own (saved replies, command answers, highlights,
- * its plans). It leaves its channels, and one it owned passes on; the line
- * a channel gets carries the replaced name.
+ * per row: its API devices are revoked, what pg_user_doors_close_queries()
+ * lists is closed, its connected accounts ended and revoked, its rights and
+ * memberships go with it, and so do the Workspace rows that are only its own
+ * (saved replies, command answers, highlights, its plans). It leaves its
+ * channels, and one it owned passes on; the line a channel gets carries the
+ * replaced name.
  */
 function _pg_privacy_erase_apply_user($where, array $fields, array $scope, $name)
 {
@@ -3008,6 +3023,12 @@ function _pg_privacy_erase_apply_user($where, array $fields, array $scope, $name
 
     foreach ($scope['user_ids'] as $user_id) {
         pg_auth_token_revoke_user($user_id);
+
+        foreach (pg_user_doors_close_queries($user_id) as $table => $query) {
+            if (pg_schema_has($table)) {
+                db($query);
+            }
+        }
 
         if (function_exists('pg_connect_forget_user')) {
             pg_connect_forget_user($user_id);

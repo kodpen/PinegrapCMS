@@ -859,6 +859,9 @@ if ($kept) {
     $offered = $table ? array() : ws_wtable_import_suggest($kept['names'], $kept['rows']);
     $type_labels = ws_wtable_column_types();
     $lines = '';
+    // Whether a column reads dates as the form is drawn; the choices that
+    // would make one do so carry data-ws-wt-date, for the screen's script.
+    $reads_dates = false;
 
     foreach ($kept['names'] as $index => $name) {
         $values = array();
@@ -877,7 +880,10 @@ if ($kept) {
 
             foreach ($columns_now as $column_id => $column) {
                 if (ws_wtable_type_stores($column['type'])) {
-                    $choices .= '<option value="' . (int) $column_id . '"' . ((($match['map'][$index] ?? 0) === (int) $column_id) ? ' selected' : '') . '>' . h($column['name']) . '</option>';
+                    $picked = (($match['map'][$index] ?? 0) === (int) $column_id);
+                    $dates = ws_wtable_import_reads_dates($column['type'], $values);
+                    $reads_dates = $reads_dates || ($picked && $dates);
+                    $choices .= '<option value="' . (int) $column_id . '"' . ($picked ? ' selected' : '') . ($dates ? ' data-ws-wt-date' : '') . '>' . h($column['name']) . '</option>';
                 }
             }
 
@@ -890,7 +896,10 @@ if ($kept) {
             $types_list = '';
 
             foreach (ws_wtable_import_types() as $type) {
-                $types_list .= '<option value="' . h($type) . '"' . (($type === $guess['type']) ? ' selected' : '') . '>' . h($type_labels[$type] ?? $type) . '</option>';
+                $picked = ($type === $guess['type']);
+                $dates = ws_wtable_import_reads_dates($type, $values);
+                $reads_dates = $reads_dates || ($picked && $dates);
+                $types_list .= '<option value="' . h($type) . '"' . ($picked ? ' selected' : '') . ($dates ? ' data-ws-wt-date' : '') . '>' . h($type_labels[$type] ?? $type) . '</option>';
             }
 
             $lines .= '<tr><td><input class="check" type="checkbox" name="col_keep[' . (int) $index . ']" value="1" checked aria-label="' . h(lang(array('string' => 'Import {var:1}', 'vars' => $name))) . '"></td>'
@@ -927,6 +936,7 @@ if ($kept) {
                 ' . ($table ? '' : '<div class="mb-3" style="max-width: 32rem;"><label class="pg-field-label" for="ws_wt_import_name">' . h(lang('Table name')) . '</label>
                     <input type="text" class="pg-input pg-input-sm" name="name" id="ws_wt_import_name" value="' . h(mb_substr($kept['note'] ? $kept['file'] : pg_file_name_stem($kept['file']), 0, ws_wtable_limits()['name'])) . '" maxlength="' . (int) ws_wtable_limits()['name'] . '" required></div>') . '
                 <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr>' . $head . '</tr></thead><tbody>' . $lines . '</tbody></table></div>
+                <div role="status"><div class="alert theme-primary py-3 px-5 small mt-5 mb-0" id="ws-wt-import-dates"' . ($reads_dates ? '' : ' hidden') . '><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . h(pg_import_cell_date_order_text()) . '</div></div>
                 <div class="d-flex gap-3 mt-5">
                     <button type="submit" class="pg-button pg-button-fill pg-button-sm">' . h(lang('Import')) . '</button>
                     <button type="button" class="pg-button pg-button-ghost pg-button-sm ws-wt-action" data-action="import_cancel" data-kept="' . h($kept_key) . '">' . h(lang('Cancel')) . '</button>
@@ -2613,6 +2623,21 @@ $shell . '
         var go = e.target.closest("select[data-ws-bar-go]");
         if (go && go.value) { window.location.href = go.value; }
     });
+
+    // The line about the date order of an import stands while a kept column is
+    // read as dates; a browser going back keeps the choices, so it is asked
+    // again when the page shows.
+    var importDates = document.getElementById("ws-wt-import-dates");
+    function importDatesShow() {
+        importDates.hidden = !Array.prototype.some.call(importDates.closest("form").querySelectorAll("tbody tr"), function (row) {
+            var keep = row.querySelector("input[type=checkbox]");
+            return (!keep || keep.checked) && !!row.querySelector("option[data-ws-wt-date]:checked");
+        });
+    }
+    if (importDates) {
+        importDates.closest("form").addEventListener("change", importDatesShow);
+        window.addEventListener("pageshow", importDatesShow);
+    }
 
     // "Filter" opens its box under the bar: the first field takes the focus;
     // Escape, Close or a click elsewhere closes it and gives the focus back.

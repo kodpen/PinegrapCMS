@@ -393,3 +393,21 @@ function test_install_owed_reopened_screen_shows_the_template_rows()
 	pg_assert_false(strpos($source, 'class=\"btn btn-solid theme-primary\" onclick=\"pg_install_apply_design();\"') !== false, 'the old look of "Try again" is gone');
 	pg_assert_contains('class=\"pg-button pg-button-fill\" onclick=\"pg_install_apply_design();\"', $source, '"Try again" is the filled button, as "Go to the control panel"');
 }
+
+// The table the old address is kept in arrives with the versions when the
+// backup is older, and they may finish in another request or at another door.
+function test_install_owed_the_old_address_of_a_moved_backup()
+{
+	$owed = pg_install_owed_new('', array(), 1, false, null, 1000);
+	pg_assert_same(array(), pg_install_owed_pending($owed), 'a backup restored at its own address owes nothing');
+
+	$owed['moved'] = array('hostname' => 'shop.example', 'path' => '/');
+	pg_assert_same(array('old_address'), pg_install_owed_pending($owed), 'at another address the old one is written down');
+
+	$owed['done'] = array('old_address');
+	pg_assert_same(array(), pg_install_owed_pending($owed), 'once');
+
+	$starter = pg_install_owed_new('en', array(), 1, false, null, 1000);
+	$starter['moved'] = null;
+	pg_assert_false(in_array('old_address', pg_install_owed_pending($starter), true), 'a new site was nowhere before');
+}

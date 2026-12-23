@@ -2708,6 +2708,99 @@ var software = {
         return true;
     },
 
+    // Safari on an iPhone or iPad zooms the page in when a field drawn under
+    // 16px takes the focus, and leaves it zoomed. Such a field is drawn at
+    // 16px there, and larger on a page whose viewport starts below 1, where
+    // everything is drawn smaller. A size the site marks !important stays. A
+    // page not laid out for the phone's width keeps its sizes: the zoom is
+    // what makes its fields readable. A field a script adds later is seen
+    // when the finger lands on it, before it takes the focus.
+    keep_fields_from_zooming: function() {
+        var agent = navigator.userAgent;
+
+        if (!/iPhone|iPad|iPod/.test(agent) && !((navigator.platform === 'MacIntel') && (navigator.maxTouchPoints > 1))) {
+            return;
+        }
+
+        var viewport = document.querySelector('meta[name="viewport"]');
+        var content = viewport ? String(viewport.getAttribute('content')) : '';
+
+        if (content.indexOf('device-width') === -1) {
+            return;
+        }
+
+        var scale = /initial-scale\s*=\s*([\d.]+)/.exec(content);
+        var least = 16 / Math.min(1, (scale && parseFloat(scale[1])) || 1);
+        var page_width = window.innerWidth;
+        var enlarged = [];
+
+        // With the fields' transitions off, so that a size read is not one on
+        // its way and a size set is there when the field takes the focus.
+        function at_once(fields, work) {
+            var transitions = fields.map(function(field) {
+                var transition = field.style.transition;
+                field.style.transition = 'none';
+                return transition;
+            });
+
+            work();
+
+            fields.forEach(function(field, index) {
+                size(field);
+                field.style.transition = transitions[index];
+            });
+        }
+
+        function size(field) {
+            return parseFloat(window.getComputedStyle(field).fontSize);
+        }
+
+        function enlarge(field) {
+            if (/^(hidden|checkbox|radio|submit|button|reset|image|file|range|color)$/.test(field.type) || field.style.getPropertyPriority('font-size') || (size(field) >= least)) {
+                return;
+            }
+
+            // One that a rule marked !important keeps small comes here again.
+            if (!enlarged.some(function(one) { return one.field === field; })) {
+                enlarged.push({field: field, own: field.style.fontSize});
+            }
+
+            field.style.fontSize = least + 'px';
+        }
+
+        // The fields go back to the site's own sizes and are measured again:
+        // a turned phone can bring other ones.
+        function enlarge_all() {
+            var fields = Array.prototype.slice.call(document.querySelectorAll('input, select, textarea'));
+
+            at_once(fields, function() {
+                enlarged.forEach(function(one) {
+                    one.field.style.fontSize = one.own;
+                });
+
+                enlarged = [];
+                fields.forEach(enlarge);
+            });
+        }
+
+        enlarge_all();
+
+        document.addEventListener('touchstart', function(event) {
+            if (event.target.matches && event.target.matches('input, select, textarea')) {
+                at_once([event.target], function() {
+                    enlarge(event.target);
+                });
+            }
+        }, {capture: true, passive: true});
+
+        window.addEventListener('resize', function() {
+            if (window.innerWidth !== page_width) {
+                page_width = window.innerWidth;
+                enlarge_all();
+            }
+        });
+    },
+
     // Whether the screen is touched rather than pointed at: no pointer
     // there can leave the window.
     is_touch_screen: function() {
@@ -3157,6 +3250,72 @@ var software = {
 
     },
 
+    // A pop-up menu opens its sub-items on hover. A finger has none: the tap
+    // that was to show them followed the item's own link. The first tap on an
+    // item whose sub-items are closed only opens them, the next one follows
+    // the link, and a touch outside the item closes them. open(link) and
+    // close(link) do the opening and closing. Heard on the way down: a
+    // design's own script may stop a menu item's click on its way up.
+    open_sub_items_by_touch: function(root, open, close) {
+        if (root.pg_sub_items_by_touch) {
+            return;
+        }
+
+        root.pg_sub_items_by_touch = true;
+
+        var opening = null;
+        var opened = [];
+
+        document.addEventListener('touchstart', function(event) {
+            opened = opened.filter(function(link) {
+                if (link.parentNode.contains(event.target)) {
+                    return true;
+                }
+
+                close(link);
+
+                return false;
+            });
+        }, {capture: true, passive: true});
+
+        root.addEventListener('touchstart', function(event) {
+            var link = event.target.closest('a');
+
+            opening = null;
+
+            if (!link || link.classList.contains('software_pinegrap_inline_edit_button')) {
+                return;
+            }
+
+            Array.prototype.forEach.call(link.parentNode.children, function(child) {
+                if ((child.nodeName === 'UL') && !child.getClientRects().length) {
+                    opening = link;
+                }
+            });
+        }, {capture: true, passive: true});
+
+        // The finger scrolls the page instead.
+        root.addEventListener('touchmove', function() {
+            opening = null;
+        }, {capture: true, passive: true});
+
+        root.addEventListener('click', function(event) {
+            var link = opening;
+
+            opening = null;
+
+            // No detail: a key pressed the link, after a finger that was held
+            // down on it and gave no click.
+            if (!link || !event.detail || !link.contains(event.target)) {
+                return;
+            }
+
+            event.preventDefault();
+            opened.push(link);
+            open(link);
+        }, true);
+    },
+
     init_menu: function(properties) {
         var name = properties.name;
         var effect = properties.effect;
@@ -3272,6 +3431,12 @@ var software = {
                 
                 // Add event listener for when a visitor hovers off this li.
                 function () {
+                    // A browser reports the pointer gone a moment after a
+                    // tap; sub-items a tap opened stay until a touch outside.
+                    if (this.pg_opened_by_touch) {
+                        return;
+                    }
+
                     // Remove on class from this li.
                     software_$(this).removeClass('on');
 
@@ -3441,6 +3606,16 @@ var software = {
             // or not the popup effect has already been added, which helps performance.
             root_ul.removeClass('software_menu_accordion');
             root_ul.addClass('software_menu_popup');
+
+            if (root_ul.length) {
+                software.open_sub_items_by_touch(root_ul[0], function(link) {
+                    link.parentNode.pg_opened_by_touch = true;
+                    software_$(link).triggerHandler('focus');
+                }, function(link) {
+                    link.parentNode.pg_opened_by_touch = false;
+                    software_$(link).parent().triggerHandler('mouseleave');
+                });
+            }
 
         } else if (effect == 'accordion') {
             // Hide all sub-menus by default and reset their positions.
@@ -7040,6 +7215,8 @@ var software = {
             'dialog.pg-dialog .pg-dialog-bar{position:relative;flex:none;box-sizing:border-box;min-height:37px;margin:0;padding:.4em 1em;font-weight:bold}' +
             'dialog.pg-dialog .pg-dialog-title{display:block;margin:.1em 24px .1em 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:normal}' +
             'dialog.pg-dialog .pg-dialog-close{position:absolute;top:50%;right:4px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:20px;height:20px;min-width:0;min-height:0;margin:-10px 0 0;padding:0;border:1px solid #ccc;border-radius:3px;background:#ededed;color:#555;box-shadow:none;line-height:0;text-transform:none;cursor:pointer;-webkit-appearance:none;appearance:none}' +
+            // Drawn 20px large, it takes a finger on 44px.
+            '@media (any-pointer:coarse){dialog.pg-dialog .pg-dialog-close::after{content:"";position:absolute;inset:-13px}}' +
             'dialog.pg-dialog .pg-dialog-close:hover{border-color:#ccc;background:#ededed;color:#2b2b2b}' +
             'dialog.pg-dialog .pg-dialog-close svg{display:block;width:16px;height:16px}' +
             'dialog.pg-dialog .pg-dialog-frame{display:block;flex:1 1 auto;box-sizing:border-box;width:100%;max-width:none;min-height:0;height:auto;margin:0;padding:0;border:0}' +
@@ -7185,4 +7362,5 @@ software.load = function(request) {
 software_$(document).ready(function() {
     software.init_comment_forms();
     software.init_comment_actions();
+    software.keep_fields_from_zooming();
 });

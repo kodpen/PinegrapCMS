@@ -244,7 +244,33 @@ function pg_photo_route_call($path, array $body, array $context = array())
         pg_problem_report_state_write($state, $file);
     }
 
+    if (($read['result'] === 'ok') && is_array($read['body']['sources'] ?? null)) {
+        $state = pg_problem_report_state_read($file);
+        $kept = pg_problem_report_state_normalize(array('photos_sources' => $read['body']['sources']) + $state);
+
+        if ($kept['photos_sources'] !== $state['photos_sources']) {
+            pg_problem_report_state_write($kept, $file);
+        }
+    }
+
     return $read;
+}
+
+/**
+ * The names of the sources free photos come from, for the assistants' tools:
+ * those the last answer listed. One the site keeps no photo of
+ * (pg_photo_route_host_allowed()) is left out; before the first answer every
+ * other one is named.
+ *
+ * @param string|null $path the state file
+ * @return string "Openverse and Pixabay"
+ */
+function pg_photo_route_source_names($path = null)
+{
+    $names = array('openverse' => 'Openverse', 'pixabay' => 'Pixabay');
+    $listed = array_intersect_key($names, array_flip(pg_problem_report_state_read($path)['photos_sources']));
+
+    return implode(' and ', $listed ?: $names);
 }
 
 /**

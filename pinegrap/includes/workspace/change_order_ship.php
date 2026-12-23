@@ -333,9 +333,18 @@ function ws_order_ship_check($record, $values)
  */
 function ws_order_ship_write($viewer, $record, $values)
 {
+    ws_order_ship_load();
+
+    // One mark of an order at a time: the panel's button may be marking it.
+    if (!pg_order_ship_mark_lock((int) $record['id'])) {
+        return array('ok' => false, 'error' => lang('The order could not be marked shipped.'), 'id' => 0);
+    }
+
     $refusal = ws_order_ship_check($record, $values);
 
     if ($refusal !== '') {
+        pg_order_ship_mark_unlock((int) $record['id']);
+
         return array('ok' => false, 'error' => $refusal, 'id' => 0);
     }
 
@@ -345,6 +354,7 @@ function ws_order_ship_write($viewer, $record, $values)
         'id'         => (int) $record['id'],
         'recipients' => array(ws_order_ship_request($mark, $values, date('Y-m-d'))),
     )));
+    pg_order_ship_mark_unlock((int) $record['id']);
 
     if (!is_array($outcome) || (($outcome['status'] ?? '') !== 'success')) {
         return array('ok' => false, 'error' => is_array($outcome) && ((string) ($outcome['message'] ?? '') !== '') ? (string) $outcome['message'] : lang('The order could not be marked shipped.'), 'id' => 0);

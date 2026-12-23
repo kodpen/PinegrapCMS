@@ -67,10 +67,11 @@ function pg_general_fold_organization($name, $city)
 
 /**
  * Site address's line: the Hostname, and a question while outside work
- * waits for an answer after a move (pg_outside_other_site()).
+ * waits for an answer after a move (pg_outside_other_site()) or the warning
+ * on a copy stands (pg_site_copy_from()).
  *
  * @param string $hostname
- * @param bool   $outside_waits
+ * @param bool   $outside_waits one of the two
  * @return array line, pill, attention
  */
 function pg_general_fold_site($hostname, $outside_waits = false)

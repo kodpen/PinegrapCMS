@@ -3622,6 +3622,7 @@ function pg_designer_publish_sheet()
                             </ul>
                         </div>
                         <button type="button" class="sd-publish-btn-line d-none" data-sdp-act="back" data-sdp-sug><span class="bi bi-arrow-left" aria-hidden="true"></span>' . h(lang('Back')) . '</button>
+                        <span class="visually-hidden" role="status" data-sdp-said></span>
                         <span class="sd-publish-hint ms-auto d-none" data-sdp-checking aria-live="polite"><span data-sdp-checking-text></span></span>
                         <button type="button" class="sd-publish-main ms-auto" data-sdp-act="publish"><span class="bi bi-rocket-takeoff" aria-hidden="true"></span><span data-sdp-publish-label>' . h(lang('Publish')) . '</span></button>
                         <button type="button" class="sd-publish-main ms-auto d-none" data-sdp-act="done">' . h(lang('Done')) . '</button>
