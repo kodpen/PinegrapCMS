@@ -65,3 +65,22 @@ function test_push_pending_reads_the_chat_beside_a_full_bell()
 	pg_assert_contains('pg_panel_push_newest_first($array, $chat)', $source);
 	pg_assert_false(strpos($source, 'pg_chat_unread_for_push($user[\'id\'], 3 - '), 'the chat does not wait for room the bell leaves');
 }
+
+// A kind whose device notice is switched off in Site Settings is not drawn
+// by the wake-up of something else either; the bell keeps it.
+function test_push_pending_leaves_out_what_is_switched_off()
+{
+	$ops = array('action' => 'ops');
+	$overdue = array('action' => 'erp_overdue');
+
+	pg_assert_true(pg_panel_push_switched_off($ops, false, true), 'operations alert, its device notice off');
+	pg_assert_false(pg_panel_push_switched_off($ops, true, false));
+	pg_assert_true(pg_panel_push_switched_off($overdue, true, false), 'overdue receivables, Device notification off');
+	pg_assert_false(pg_panel_push_switched_off($overdue, false, true));
+
+	foreach (array('new_order', 'form_submited', 'workspace', '') as $action) {
+		pg_assert_false(pg_panel_push_switched_off(array('action' => $action), false, false), $action);
+	}
+
+	pg_assert_contains('pg_panel_push_switched_off($notification, $ops_push, $overdue_push)', pg_test_function_source('pg_panel_push_pending'));
+}

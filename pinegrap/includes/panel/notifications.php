@@ -481,6 +481,21 @@ function pg_panel_push_held($notification, $quiet)
     return ((int) $quiet > 0) && is_array($notification) && ((string) ($notification['action'] ?? '') === 'workspace');
 }
 
+// Whether a bell row's kind has its device notice switched off in Site
+// Settings: an operations alert, the overdue receivables digest. Its own push
+// is not sent (pg_ops_alert(), erp_overdue_send()), so the wake-up of an order
+// must not draw it either; the bell shows it as before. Pure.
+//
+// @param array $notification
+// @param bool  $ops_push     OPS_ALERT_PUSH
+// @param bool  $overdue_push ERP_OVERDUE_NOTIFY_PUSH
+function pg_panel_push_switched_off($notification, $ops_push, $overdue_push)
+{
+    $action = is_array($notification) ? (string) ($notification['action'] ?? '') : '';
+
+    return (($action === 'ops') && !$ops_push) || (($action === 'erp_overdue') && !$overdue_push);
+}
+
 // What waits for the person in one list, the newest first: the bell's rows and
 // the chat's conversations. The push says only "look", so what woke the device
 // is found by its time: behind older unread rows it would never be drawn. Rows
@@ -530,10 +545,14 @@ function pg_panel_push_pending($request, $action)
         $quiet = (int) ws_quiet_hours_delay($user['id']);
     }
 
+    $ops_push = defined('OPS_ALERT_PUSH') && OPS_ALERT_PUSH;
+    $overdue_push = defined('ERP_OVERDUE_NOTIFY_PUSH') && ERP_OVERDUE_NOTIFY_PUSH;
+
     // The rows that only carry a banner first: no bell shows them.
     foreach (array_merge(pg_notification_banner_only_rows($user['id']), (array) pg_notification_unread_rows($user['id'], true)) as $notification) {
 
-        if (!pg_notification_visible_to($notification, $user) || pg_panel_push_held($notification, $quiet)) {
+        if (!pg_notification_visible_to($notification, $user) || pg_panel_push_held($notification, $quiet)
+            || pg_panel_push_switched_off($notification, $ops_push, $overdue_push)) {
             continue;
         }
 
