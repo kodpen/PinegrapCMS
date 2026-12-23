@@ -1264,6 +1264,37 @@ function ws_ical_rule_same_day($rule, $start)
 }
 
 /**
+ * The day a month gives of a rule's BYMONTHDAY list: the days it has, those
+ * below 0 counted from its end (-1 the last), and of them the one at a
+ * position, from the end when it is below 0 (BYSETPOS). Pure.
+ *
+ * @param int   $year
+ * @param int   $month    past 12 it runs into the years after
+ * @param int[] $days     1 to 31, -1 to -31
+ * @param int   $position 1 the first of them, -1 the last
+ * @return string|null Y-m-d, null when the month has none there
+ */
+function ws_ical_month_day($year, $month, $days, $position)
+{
+    $first = gmmktime(0, 0, 0, (int) $month, 1, (int) $year);
+    $length = (int) gmdate('t', $first);
+    $found = array();
+
+    foreach ($days as $day) {
+        $day = ($day < 0) ? ($length + 1 + $day) : (int) $day;
+
+        if (($day >= 1) && ($day <= $length)) {
+            $found[$day] = $day;
+        }
+    }
+
+    sort($found);
+    $day = $found[($position > 0) ? ($position - 1) : (count($found) + $position)] ?? null;
+
+    return ($day === null) ? null : gmdate('Y-m-', $first) . sprintf('%02d', $day);
+}
+
+/**
  * The days a yearly rule gives from its first day up to a last one, or null
  * for a rule this reader does not follow. Read: INTERVAL, COUNT, UNTIL,
  * BYMONTH, BYMONTHDAY and BYDAY with a week number (4TH, -1MO: the fourth
