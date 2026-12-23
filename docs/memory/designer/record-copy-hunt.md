@@ -4,7 +4,7 @@ description: Bug hunt of a record made from a copy (2026-12-23): design copy par
 module: page_copy_parts
 ---
 
-## What was fixed?
+## What was fixed? (#18490)
 - Duplicate on All Page Styles copied a design's pages without their designed forms' settings, page region texts and page type settings. Duplicate Page and the design's copy now call the same four functions of `includes/fn/page_copy_parts.php`: `pg_page_copy_list_tables()`, `pg_page_copy_designed_form()`, `pg_page_copy_region_texts()`, `pg_page_copy_type_settings()`. A page part added later goes there, not into one of the two screens.
 - A copied form's name goes through `pg_page_copy_form_name()`: the copy of `X[1]` is `X[2]`, not `X[1][1]`, and a 100-character name is cut before its number.
 - Each new copy of a repeating Workspace task came without labels, field values and cover (`ws_recurrence_copy_parts()`, `includes/workspace/recurrence.php`). It opens in the board's first column: the task it is made from is closed, so that one's column is a done one.

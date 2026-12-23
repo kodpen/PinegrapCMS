@@ -15,7 +15,7 @@ module: product_copy_parts
 ## How is a field matched to its copy?
 - By name, type, label and sort order; two alike in id order (`pg_product_copy_field_changes()`, pure). Only what differs is written.
 
-## What was wrong before?
+## What was wrong before #18490?
 - A copy of a pre-order product kept the back order switch and lost the date: it sold goods that had not arrived and did not say when they ship.
 - A File Upload field of the copy lost its folder and its allowed file types and size.
 
