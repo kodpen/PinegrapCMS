@@ -13,7 +13,7 @@
 :is(#film, #architecture, #ai-film) .nx-fm :is(video, iframe) { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: 0; background: #0b0d10; }
 /* The small cards under the homepage film: side by side from a tablet up, one under the other below that. */
 #film .nx-fm-more { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1.5rem; }
-#film .nx-fm-card { display: flex; align-items: center; gap: 1rem; flex: 1 1 26rem; max-width: 40rem; min-width: 0; padding: .6rem 1.25rem .6rem .6rem; border: 1px solid var(--pg-line); border-radius: 1rem; background: color-mix(in oklch, var(--bs-fg-body) 4%, transparent); color: inherit; text-decoration: none; transition: border-color .2s ease, background-color .2s ease; }
+#film .nx-fm-card { display: flex; align-items: center; gap: 1rem; flex: 1 1 26rem; min-width: 0; padding: .6rem 1.25rem .6rem .6rem; border: 1px solid var(--pg-line); border-radius: 1rem; background: color-mix(in oklch, var(--bs-fg-body) 4%, transparent); color: inherit; text-decoration: none; transition: border-color .2s ease, background-color .2s ease; }
 #film .nx-fm-card:hover { border-color: color-mix(in oklch, var(--pg-neon-1) 60%, transparent); background: color-mix(in oklch, var(--bs-fg-body) 7%, transparent); }
 #film .nx-fm-card:focus-visible { outline: 3px solid #a99fff; outline-offset: 2px; }
 #film .nx-fm-card img { flex: none; width: 10rem; height: auto; aspect-ratio: 16 / 9; border-radius: .6rem; object-fit: cover; }
@@ -40,7 +40,7 @@
 @media (max-width: 575.98px) {
   :is(#film, #architecture, #ai-film) .nx-fm { border-radius: .9rem; }
   :is(#film, #architecture, #ai-film) .nx-fm-go { bottom: 5%; padding: .4rem .95rem .4rem .75rem; font-size: .9rem; }
-  #film .nx-fm-card { flex-basis: 100%; max-width: none; gap: .7rem; padding-right: .8rem; }
+  #film .nx-fm-card { flex-basis: 100%; gap: .7rem; padding-right: .8rem; }
   #film .nx-fm-card img { width: 6.5rem; }
   #film .nx-fm-card-text strong { font-size: 1rem; }
   #film .nx-fm-card-text span { font-size: .875rem; }
