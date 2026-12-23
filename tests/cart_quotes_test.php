@@ -357,6 +357,30 @@ function test_cart_quote_plan_brings_a_gift_card_within_its_unit_limit()
 	pg_assert_true(pg_gift_card_line_quantity_allowed($plan['add'][0]['quantity']), 'the cart takes the line');
 }
 
+// The list names the company beside the person, as View Order's address does,
+// so two people of one name are told apart; one of them alone stands alone.
+function test_cart_quote_contact_text_names_the_company_beside_the_person()
+{
+	if (!pg_assert_true(function_exists('pg_cart_quote_contact_text'), 'pg_cart_quote_contact_text() exists')) {
+		return;
+	}
+
+	$text = function ($first, $last, $company) {
+		return pg_cart_quote_contact_text(array('first_name' => $first, 'last_name' => $last, 'company' => $company));
+	};
+
+	pg_assert_same('Mehmet Kaya · Örnek Ofis', $text('Mehmet', 'Kaya', ' Örnek Ofis '), 'both');
+	pg_assert_same('Mehmet · Örnek Ofis', $text('Mehmet', null, 'Örnek Ofis'), 'a first name alone');
+	pg_assert_same('Mehmet Kaya', $text('Mehmet', 'Kaya', ''), 'no company');
+	pg_assert_same('Örnek Ofis', $text('', null, 'Örnek Ofis'), 'a company is not named twice');
+	pg_assert_same('', $text(null, null, null), 'neither');
+	pg_assert_same('Örnek Ofis', pg_cart_quote_contact_text(array('first_name' => '', 'last_name' => '', 'company' => 'Örnek Ofis', 'email_address' => 'a@example.com')), 'never the address');
+	pg_assert_same('', pg_cart_quote_contact_text(array('email_address' => 'a@example.com')), 'an address alone is not shown');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cart_quotes.php');
+	pg_assert_contains("['contact_name'] = pg_cart_quote_contact_text(", $source, 'the list reads it');
+}
+
 // The list's Items column counts the quote's products, as the new cart quote
 // screen's Summary, the Workspace tag and the customer card do: one product
 // of 100 units read "100 product(s)".
