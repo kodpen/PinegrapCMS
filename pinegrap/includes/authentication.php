@@ -1244,6 +1244,53 @@ function pg_email_address_matches($given, $stored)
 }
 
 /**
+ * Whether an account's stored e-mail address counts as proven, from its
+ * user.user_email_verified_at: 0 the address was not proven, 1 the account
+ * existed before the column did, a later value the time it was proven. Pure.
+ *
+ * @param mixed $verified_at null when the column is not there yet: every
+ *                           address counts until the upgrade adds it
+ * @return bool
+ */
+function pg_email_verified_at_counts($verified_at)
+{
+    return ($verified_at === null) || ((int) $verified_at > 0);
+}
+
+/**
+ * The account's e-mail address when it is proven, else ''. A record that
+ * names an address (a submitted form's contact e-mail, a watcher added by
+ * address) gives its rights to an account only through this value: ''
+ * matches nothing in pg_email_address_matches(), pg_viewer_email_match_sql()
+ * and a query that asks for email_address != ''. Asked once per account and
+ * request. It lives here because get_file.php never loads includes/fn/.
+ *
+ * @param mixed $user_id       the signed-in account
+ * @param mixed $email_address its stored address
+ * @return string
+ */
+function pg_proven_email_address($user_id, $email_address)
+{
+    static $proven = array();
+
+    $user_id = is_scalar($user_id) ? (int) $user_id : 0;
+    $email_address = is_scalar($email_address) ? trim((string) $email_address) : '';
+
+    if (($user_id <= 0) || ($email_address === '')) {
+        return '';
+    }
+
+    if (!isset($proven[$user_id])) {
+        $verified_at = pg_auth_column_exists('user', 'user_email_verified_at')
+            ? (int) db_value("SELECT user_email_verified_at FROM user WHERE user_id = '" . $user_id . "'")
+            : null;
+        $proven[$user_id] = pg_email_verified_at_counts($verified_at);
+    }
+
+    return $proven[$user_id] ? $email_address : '';
+}
+
+/**
  * The AES-256-GCM key a value is sealed with, derived from the site's key so
  * it is never the same bytes as any other use of ENCRYPTION_KEY. The label
  * is the one the payment gateway secrets were first sealed under, so every
