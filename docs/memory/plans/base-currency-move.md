@@ -26,7 +26,8 @@ One after another: each changes `includes/fn/store_currencies.php` or reads what
 - BC4 (M) after BC3: the ERP, by `erp/erp-base-currency-move.md`. Over about 1,000 lines it is cut in two PRs, the rows first.
 - BC5a (M) after BC4: the catalogue, by `commerce/base-currency-move-catalogue.md`.
 - BC5b (M) after BC5a: settings, the rate history and stored sums, by `commerce/base-currency-move-settings.md`.
-- BC6 (M) after all, BC2b and the iyzico task included: the door. The save asks which case it is and refuses without an answer; "wrong all along" saves as today. Edit Currency, the list's quick edit and the API (the answer as a field) call one function.
+- BC5c (S) after BC5a: no new sale until the catalogue part has ended, by `commerce/base-currency-move-sale-held.md`. One pure measure, red test first.
+- BC6 (M) after all, BC2b, BC5c and the iyzico task included: the door. The save runs the job's first turn itself; before the answer the screen says that the shop takes no order until its prices are converted. The save asks which case it is and refuses without an answer; "wrong all along" saves as today. Edit Currency, the list's quick edit and the API (the answer as a field) call one function.
 - BC6 is asked while the shop has orders, gift cards, store credit, ERP documents or till movements. Before the answer the screen lists what the move converts, what it leaves and what to look at by hand. Screen check: Edit Currency with the question, both answers, 1440 and 390 px, dark. The body says that a refund and a renewal at a payment service were not tried.
 - BC7 (S) close-out, by the architect: the currency files of `commerce/` and `erp/` corrected, this file deleted.
 
