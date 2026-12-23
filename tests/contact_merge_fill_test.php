@@ -5,8 +5,8 @@
  * Tests for what a contact merge carries into the contact that stays: its
  * blank columns filled from the merged contacts in both branches (with and
  * without a user account), an integer column at 0 (the picture's file_id)
- * counted as blank, and a missing opt_in row of a subscription group read as
- * subscribed in both branches.
+ * counted as blank, a missing opt_in row of a subscription group read as
+ * subscribed, and an opt-out of any of the contacts kept.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -75,6 +75,35 @@ function test_merge_contacts_uses_the_shared_rules_in_both_branches()
 	$source = pg_test_function_source('merge_contacts');
 
 	pg_assert_same(2, substr_count($source, 'pg_contact_merge_filled_columns('), 'both branches fill the blank columns');
-	pg_assert_same(2, substr_count($source, 'pg_contact_merge_group_opted_out('), 'both branches read a missing opt_in row the same way');
-	pg_assert_false(strpos($source, "\$contact_group['opt_in'] == 0") !== false, 'no loose null == 0 test is left');
+	pg_assert_same(2, substr_count($source, 'pg_contact_merge_groups_read('), 'both branches read the groups and opt-outs the same way');
+	pg_assert_same(2, substr_count($source, 'pg_contact_merge_groups_write('), 'and write them the same way');
+}
+
+function test_contact_merge_group_plan_keeps_an_opt_out_without_a_membership()
+{
+	// 8 stays, 3 goes. 3 left list 5 and is no longer in it; 8 left list 6, which 3 is in.
+	$plan = pg_contact_merge_group_plan(8, array(
+		array('contact_id' => '8', 'contact_group_id' => '5', 'source' => 'hand'),
+		array('contact_id' => '3', 'contact_group_id' => '6', 'source' => 'form'),
+	), array(
+		array('contact_id' => '3', 'contact_group_id' => '5', 'opt_in' => '0'),
+		array('contact_id' => '8', 'contact_group_id' => '6', 'opt_in' => '0'),
+	));
+
+	pg_assert_same(array(6 => 'form'), $plan['join'], 'the merged contact\'s group is joined');
+	pg_assert_same(array(5 => false, 6 => true), $plan['opt_out'], 'both opt-outs hold, one as a new row');
+	pg_assert_same(array(), $plan['source'], 'a right source is not written again');
+}
+
+function test_contact_merge_group_plan_writes_no_opt_out_nobody_gave()
+{
+	$plan = pg_contact_merge_group_plan(8, array(
+		array('contact_id' => '8', 'contact_group_id' => '5', 'source' => 'rule'),
+		array('contact_id' => '3', 'contact_group_id' => '5', 'source' => 'form'),
+		array('contact_id' => '2', 'contact_group_id' => '7'),
+	), array(array('contact_id' => '3', 'contact_group_id' => '5', 'opt_in' => '1')));
+
+	pg_assert_same(array(), $plan['opt_out'], 'no row and a row of 1 are subscribed');
+	pg_assert_same(array(7 => 'hand'), $plan['join'], 'a third contact\'s group is joined, a row without a source as hand');
+	pg_assert_same(array(5 => 'form'), $plan['source'], 'a rule row of the kept contact takes the lasting source');
 }

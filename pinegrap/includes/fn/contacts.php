@@ -693,6 +693,130 @@ function pg_contact_merge_group_opted_out($opt_in)
 }
 
 /**
+ * What the contact that stays needs in the contact groups after a merge.
+ * Every group one of the contacts is in is joined, with the row's source
+ * (pg_contact_merge_group_source()). An opt-out of any of them stays an
+ * opt-out, a member or not: taking a contact out of a group leaves its
+ * opt_in row, and the preferences page writes one for a list the person is
+ * not in. Only the writes needed are named, so a contact's own rows are
+ * never taken away first. Pure.
+ *
+ * @param int   $keep_id the contact that stays
+ * @param array $members rows of all the contacts: contact_id, contact_group_id, source
+ * @param array $opt_ins rows of all the contacts: contact_id, contact_group_id, opt_in
+ * @return array join: group id => source, rows to add; source: group id =>
+ *               source, rows to correct; opt_out: group id => whether the
+ *               contact that stays has an opt_in row to turn to 0
+ */
+function pg_contact_merge_group_plan($keep_id, array $members, array $opt_ins)
+{
+    $plan = array('join' => array(), 'source' => array(), 'opt_out' => array());
+    $kept = array();
+    $group_ids = array();
+
+    foreach ($members as $row) {
+        $group_ids[(int) $row['contact_group_id']] = true;
+
+        if ((int) $row['contact_id'] === (int) $keep_id) {
+            $kept[(int) $row['contact_group_id']] = isset($row['source']) ? (string) $row['source'] : 'hand';
+        }
+    }
+
+    foreach (array_keys($group_ids) as $group_id) {
+        $source = pg_contact_merge_group_source($members, $group_id);
+
+        if (!isset($kept[$group_id])) {
+            $plan['join'][$group_id] = $source;
+        } elseif ($kept[$group_id] !== $source) {
+            $plan['source'][$group_id] = $source;
+        }
+    }
+
+    $kept_rows = array();
+    $out = array();
+
+    foreach ($opt_ins as $row) {
+        $group_id = (int) $row['contact_group_id'];
+
+        if ((int) $row['contact_id'] === (int) $keep_id) {
+            $kept_rows[$group_id] = true;
+        }
+
+        if (pg_contact_merge_group_opted_out($row['opt_in'])) {
+            $out[$group_id] = true;
+        }
+    }
+
+    foreach (array_keys($out) as $group_id) {
+        $plan['opt_out'][$group_id] = isset($kept_rows[$group_id]);
+    }
+
+    return $plan;
+}
+
+/**
+ * pg_contact_merge_group_plan() over the group and opt_in rows as they are
+ * now. A row of a group that is gone is not read.
+ *
+ * @param int   $keep_id
+ * @param array $merged_ids
+ * @return array
+ */
+function pg_contact_merge_groups_read($keep_id, array $merged_ids)
+{
+    $in = implode(',', array_map('intval', array_merge(array($keep_id), $merged_ids)));
+
+    $members = db_items(
+        "SELECT contacts_contact_groups_xref.contact_id, contacts_contact_groups_xref.contact_group_id" . (pg_audience_ready() ? ', contacts_contact_groups_xref.source' : '') . "
+        FROM contacts_contact_groups_xref
+        INNER JOIN contact_groups ON contact_groups.id = contacts_contact_groups_xref.contact_group_id
+        WHERE contacts_contact_groups_xref.contact_id IN (" . $in . ")");
+    $opt_ins = db_items(
+        "SELECT opt_in.contact_id, opt_in.contact_group_id, opt_in.opt_in
+        FROM opt_in
+        INNER JOIN contact_groups ON contact_groups.id = opt_in.contact_group_id
+        WHERE opt_in.contact_id IN (" . $in . ")");
+
+    return pg_contact_merge_group_plan($keep_id, (array) $members, (array) $opt_ins);
+}
+
+/**
+ * Writes pg_contact_merge_group_plan() for the contact that stays.
+ *
+ * @param int   $keep_id
+ * @param array $plan
+ * @return void
+ */
+function pg_contact_merge_groups_write($keep_id, array $plan)
+{
+    $sourced = pg_audience_ready();
+
+    foreach ($plan['opt_out'] as $group_id => $has_row) {
+        $ids = array((string) $keep_id, (string) $group_id);
+
+        if ($has_row) {
+            db_q("UPDATE opt_in SET opt_in = 0 WHERE (contact_id = ?) AND (contact_group_id = ?)", $ids) or output_error(lang('Query failed.'));
+        } else {
+            db_q("INSERT INTO opt_in (contact_id, contact_group_id, opt_in) VALUES (?, ?, 0)", $ids) or output_error(lang('Query failed.'));
+        }
+    }
+
+    foreach ($plan['join'] as $group_id => $source) {
+        $values = array((string) $keep_id, (string) $group_id);
+
+        if ($sourced) {
+            $values[] = $source;
+        }
+
+        db_q("INSERT INTO contacts_contact_groups_xref (contact_id, contact_group_id" . ($sourced ? ', source' : '') . ") VALUES (?, ?" . ($sourced ? ', ?' : '') . ")", $values) or output_error(lang('Query failed.'));
+    }
+
+    foreach ($sourced ? $plan['source'] : array() as $group_id => $source) {
+        db_q("UPDATE contacts_contact_groups_xref SET source = ? WHERE (contact_id = ?) AND (contact_group_id = ?)", array($source, (string) $keep_id, (string) $group_id)) or output_error(lang('Query failed.'));
+    }
+}
+
+/**
  * The mailing lists an imported contact is opted out of: those it is
  * imported into that another contact with its address left (an opt_in row
  * of 0). The import makes a new contact without opt_in rows, which the
@@ -989,55 +1113,6 @@ function merge_contacts($contacts, &$refused = 0)
         $contacts = $organized_contacts;
     }
     /*** End array organization ***/
-    $contacts_contact_groups_xref_include_where_statement = '';
-    $contacts_contact_groups_xref_include_values = array();
-    // loop through the contacts and build sql where statement to include the contacts, this will be used to get all of the contact groups to merge
-    foreach ($contacts as $contact) {
-        if ($contacts_contact_groups_xref_include_where_statement != '') {
-            $contacts_contact_groups_xref_include_where_statement .= ' OR ';
-        }
-        $contacts_contact_groups_xref_include_where_statement .= "(contacts_contact_groups_xref.contact_id = ?)";
-        $contacts_contact_groups_xref_include_values[] = (string) $contact['id'];
-    }
-    $where = '';
-    // if there are contact groups to get then set the where statement to get them
-    if ($contacts_contact_groups_xref_include_where_statement != '') {
-        // If where is blank
-        if ($where == '') {
-            $where .= ' WHERE ';
-            // else where is not blank, so add and
-        } else {
-            $where .= ' AND ';
-        }
-        $where .= "(" . $contacts_contact_groups_xref_include_where_statement . ")";
-    }
-    $contact_groups = array();
-    // get the contact groups that will be merged
-    $query = "SELECT
-
-            contacts_contact_groups_xref.contact_id,
-
-            contacts_contact_groups_xref.contact_group_id,
-
-            " . (pg_audience_ready() ? 'contacts_contact_groups_xref.source,' : '') . "
-
-            contact_groups.name,
-
-            opt_in.opt_in,
-
-            contact_groups.email_subscription
-
-        FROM contacts_contact_groups_xref
-
-        LEFT JOIN contact_groups ON contact_groups.id = contacts_contact_groups_xref.contact_group_id
-
-        LEFT JOIN opt_in ON (contacts_contact_groups_xref.contact_id = opt_in.contact_id) AND (contacts_contact_groups_xref.contact_group_id = opt_in.contact_group_id)
-
-        $where";
-    $result = db_q($query, $contacts_contact_groups_xref_include_values) or output_error(lang('Query failed.'));
-    while ($row = mysqli_fetch_assoc($result)) {
-        $contact_groups[] = $row;
-    }
     $processed_contact_ids = array();
     $merged_contacts_counter = 0;
     // loop through each contact and process a merge if able
@@ -1072,13 +1147,11 @@ function merge_contacts($contacts, &$refused = 0)
                 }
                 // sort the orphans to merge array by last modified
                 array_multisort($orphans_to_merge_sort_order, SORT_DESC, $orphans_to_merge);
-                $contact_groups_to_be_merged = array();
                 $delete_from_contacts_where_statement = '';
                 $delete_from_contacts_values = array();
                 $delete_from_contacts_contact_groups_xref_where_statement = '';
                 $delete_from_contacts_contact_groups_xref_values = array();
                 // loop through orphans to merge to get the child's new opt in status,
-                // an array of all contact groups to be merged into the child,
                 // build sql where statements to be used to clean up the contacts and contacts contact groups xref table,
                 // and increment the merged contacts counter
                 foreach ($orphans_to_merge as $orphan_to_merge) {
@@ -1086,13 +1159,6 @@ function merge_contacts($contacts, &$refused = 0)
                     // and if this orphan's opt in status is set to opt out then set the child's new opt in status to be opt out
                     if (($child['opt_in'] != 0) && ($orphan_to_merge['opt_in'] == 0)) {
                         $child['opt_in'] = 0;
-                    }
-                    // loop through contact groups to build a list of contact groups to merge into the child contact,
-                    foreach ($contact_groups as $contact_group) {
-                        // if the conact groups contact id is the same as this orphan's id, or if it is the same as the child's ids, then add the contact groups to the contact groups to be merged array
-                        if (($contact_group['contact_id'] == $orphan_to_merge['id']) || ($contact_group['contact_id'] == $child['id'])) {
-                            $contact_groups_to_be_merged[] = $contact_group;
-                        }
                     }
                     // build sql where statements to be used to clean up the contacts table
                     if ($delete_from_contacts_where_statement != '') {
@@ -1126,6 +1192,7 @@ function merge_contacts($contacts, &$refused = 0)
                 $audit_before = pg_contact_merge_audit_before($child['id'], array_column($orphans_to_merge, 'id'));
                 // re-point the merged contacts' records before the contacts are deleted
                 pg_contact_holders_move(array_column($orphans_to_merge, 'id'), $child['id']);
+                $merged_groups = pg_contact_merge_groups_read($child['id'], array_column($orphans_to_merge, 'id'));
                 // update child's contact record with the filled columns, new opt in status, last modified date, and last modified user
                 $query = "UPDATE contacts
 
@@ -1171,71 +1238,7 @@ function merge_contacts($contacts, &$refused = 0)
                     $query = "DELETE FROM opt_in $where";
                     $result = db_q($query, $delete_from_contacts_contact_groups_xref_values) or output_error(lang('Query failed.'));
                 }
-                $merged_contact_group_ids = array();
-                // loop through the contact groups to be merged in order to update contact groups xref and opt in table to add references for the child
-                foreach ($contact_groups_to_be_merged as $contact_group_to_be_merged) {
-                    // if this contact group has not been merged yet, then process the merge
-                    if (in_array($contact_group_to_be_merged['contact_group_id'], $merged_contact_group_ids) == false) {
-                        // add this contact group to the merged contact groups array so that it is not processed again
-                        $merged_contact_group_ids[] = $contact_group_to_be_merged['contact_group_id'];
-                        // delete any records from the contacts contact groups xref table for this contact group and child
-                        $query = "DELETE FROM contacts_contact_groups_xref WHERE (contact_id = ?) AND (contact_group_id = ?)";
-                        $result = db_q($query, array((string) $child['id'], (string) $contact_group_to_be_merged['contact_group_id'])) or output_error(lang('Query failed.'));
-                        // insert a new xref record
-                        // keep the row's source, so a merged rule row stays one the recompute reaches
-                        $values = array((string) $child['id'], (string) $contact_group_to_be_merged['contact_group_id']);
-                        $query = "INSERT INTO contacts_contact_groups_xref (contact_id, contact_group_id) VALUES (?, ?)";
-                        if (pg_audience_ready()) {
-                            $values[] = pg_contact_merge_group_source($contact_groups_to_be_merged, $contact_group_to_be_merged['contact_group_id']);
-                            $query = "INSERT INTO contacts_contact_groups_xref (contact_id, contact_group_id, source) VALUES (?, ?, ?)";
-                        }
-                        $result = db_q($query, $values) or output_error(lang('Query failed.'));
-                        $contact_groups_to_be_merged_opt_in = '1';
-                        // loop through the contact groups to be merged to get the new opt in value for this contact group,
-                        // and add the contact group's id to the merged contact groups ids array so that they are not processed after this one is complete
-                        foreach ($contact_groups_to_be_merged as $contact_group) {
-                            // if this contact group id is the same as the contact group id that we are merging in, then continue
-                            if ($contact_group['contact_group_id'] == $contact_group_to_be_merged['contact_group_id']) {
-                                // if the contact group's opt in is set to opt out, then use that value when merging the contact group
-                                if (pg_contact_merge_group_opted_out($contact_group['opt_in'])) {
-                                    $contact_groups_to_be_merged_opt_in = '0';
-                                }
-                                // add this contact group to the meged contact groups array so that it is not processed
-                                $merged_contact_group_ids[] = $contact_group['contact_group_id'];
-                            }
-                        }
-                        // if contact group has email subscription turned on, then get the opt in value and update database
-                        if ($contact_group_to_be_merged['email_subscription'] == 1) {
-                            // if the contact groups to be merged opt in is set to opt out, then opt out the contact group we are merging
-                            if ($contact_groups_to_be_merged_opt_in == '0') {
-                                $contact_group_to_be_merged['opt_in'] = '0';
-                                // else default to opt in
-                            } else {
-                                $contact_group_to_be_merged['opt_in'] = '1';
-                            }
-                            // delete any records from the opt in table for this contact group and child
-                            $query = "DELETE FROM opt_in WHERE (contact_id = ?) AND (contact_group_id = ?)";
-                            $result = db_q($query, array((string) $child['id'], (string) $contact_group_to_be_merged['contact_group_id'])) or output_error(lang('Query failed.'));
-                            // insert a new opt in record
-                            $query = "INSERT INTO opt_in (
-
-                                    contact_id,
-
-                                    contact_group_id,
-
-                                    opt_in)
-
-                                VALUES (
-
-                                    ?,
-
-                                    ?,
-
-                                    ?)";
-                            $result = db_q($query, array((string) $child['id'], (string) $contact_group_to_be_merged['contact_group_id'], (string) $contact_group_to_be_merged['opt_in'])) or output_error(lang('Query failed.'));
-                        }
-                    }
-                }
+                pg_contact_merge_groups_write($child['id'], $merged_groups);
                 // the trail's lines once the merge is written
                 pg_contact_merge_audit($child['id'], $audit_before);
             }
@@ -1276,26 +1279,17 @@ function merge_contacts($contacts, &$refused = 0)
                 // integer column at 0 counts as blank, so the picture's
                 // file_id is carried as well.
                 $remaining_orphans_fields_to_update = pg_contact_merge_filled_columns($remaining_orphan, array_values($orphans_to_merge), array('id', 'user_id', 'opt_in', 'timestamp'));
-                $contact_groups_to_be_merged = array();
                 $delete_from_contacts_where_statement = '';
                 $delete_from_contacts_values = array();
                 $delete_from_contacts_contact_groups_xref_where_statement = '';
                 $delete_from_contacts_contact_groups_xref_values = array();
                 // loop through orphans to merge to get the remaining orphan's new opt in status,
-                // get an array of all contact groups to be merged into the remaining orphan,
                 // build sql where statements to be used to clean up the contacts and contacts contact groups xref tables,
                 // and increment the merged contacts counter
                 foreach ($orphans_to_merge as $orphan_to_merge) {
                     // get the remaining orphans new opt in status
                     if (($remaining_orphan['opt_in'] != 0) && ($orphan_to_merge['opt_in'] == 0)) {
                         $remaining_orphan['opt_in'] = 0;
-                    }
-                    // loop through contact groups to build a list of contact groups to merge into the remaining orphan contact
-                    foreach ($contact_groups as $contact_group) {
-                        // if the conact groups contact id is the same as this orphan's id, or if it is the same as the remaining orphan's id, then add the contact groups to the contact groups to be merged array
-                        if (($contact_group['contact_id'] == $orphan_to_merge['id']) || ($contact_group['contact_id'] == $remaining_orphan['id'])) {
-                            $contact_groups_to_be_merged[] = $contact_group;
-                        }
                     }
                     // build sql where statements to be used to clean up the contact table
                     if ($delete_from_contacts_where_statement != '') {
@@ -1322,6 +1316,7 @@ function merge_contacts($contacts, &$refused = 0)
                 $audit_before = pg_contact_merge_audit_before($remaining_orphan['id'], array_column($orphans_to_merge, 'id'));
                 // re-point the merged contacts' records before the contacts are deleted
                 pg_contact_holders_move(array_column($orphans_to_merge, 'id'), $remaining_orphan['id']);
+                $merged_groups = pg_contact_merge_groups_read($remaining_orphan['id'], array_column($orphans_to_merge, 'id'));
                 // update remaining orphan's contact record with data from orphans, new last mod date and opt status
                 $query = "UPDATE contacts
 
@@ -1365,72 +1360,7 @@ function merge_contacts($contacts, &$refused = 0)
                     $query = "DELETE FROM opt_in $where";
                     $result = db_q($query, $delete_from_contacts_contact_groups_xref_values) or output_error(lang('Query failed.'));
                 }
-                $merged_contact_group_ids = array();
-                // update contact groups xref and opt in table to add references for the remaining orphan
-                foreach ($contact_groups_to_be_merged as $contact_group_to_be_merged) {
-                    // if this contact group has not been merged yet, then process the merge
-                    if (in_array($contact_group_to_be_merged['contact_group_id'], $merged_contact_group_ids) == false) {
-                        // add this contact group to the meged contact groups array so that it is not processed again
-                        $merged_contact_group_ids[] = $contact_group_to_be_merged['contact_group_id'];
-                        // delete the any records from the contacts contact groups xref table for this contact group and orphan
-                        $query = "DELETE FROM contacts_contact_groups_xref WHERE (contact_id = ?) AND (contact_group_id = ?)";
-                        $result = db_q($query, array((string) $remaining_orphan['id'], (string) $contact_group_to_be_merged['contact_group_id'])) or output_error(lang('Query failed.'));
-                        // insert a new xref record
-                        // keep the row's source, so a merged rule row stays one the recompute reaches
-                        $values = array((string) $remaining_orphan['id'], (string) $contact_group_to_be_merged['contact_group_id']);
-                        $query = "INSERT INTO contacts_contact_groups_xref (contact_id, contact_group_id) VALUES (?, ?)";
-                        if (pg_audience_ready()) {
-                            $values[] = pg_contact_merge_group_source($contact_groups_to_be_merged, $contact_group_to_be_merged['contact_group_id']);
-                            $query = "INSERT INTO contacts_contact_groups_xref (contact_id, contact_group_id, source) VALUES (?, ?, ?)";
-                        }
-                        $result = db_q($query, $values) or output_error(lang('Query failed.'));
-                        $contact_groups_to_be_merged_opt_in = 1;
-                        // loop through the contact groups to be merged to get the new opt in value,
-                        // and add the contact groups to the merged contact groups ids array so that they are not processed again
-                        foreach ($contact_groups_to_be_merged as $contact_group) {
-                            // if this contact group id is the same as the contact group id that we are merging in, then continue
-                            if ($contact_group['contact_group_id'] == $contact_group_to_be_merged['contact_group_id']) {
-                                // if the contact group's opt in is set to opt out, then use that value when merging the contact group;
-                                // a contact without an opt_in row for the group (NULL) is subscribed
-                                if (pg_contact_merge_group_opted_out($contact_group['opt_in'])) {
-                                    $contact_groups_to_be_merged_opt_in = 0;
-                                }
-                                // add this contact group to the meged contact groups array so that it is not processed again
-                                $merged_contact_group_ids[] = $contact_group['contact_group_id'];
-                            }
-                        }
-                        // if contact group has email subscription turned on, then get the opt in value and update database
-                        if ($contact_group_to_be_merged['email_subscription'] == 1) {
-                            // if the contact groups to be merged opt in is set to opt out, then opt out the contact group we are merging
-                            if ($contact_groups_to_be_merged_opt_in == 0) {
-                                $contact_group_to_be_merged['opt_in'] = 0;
-                                // else default to opt in
-                            } else {
-                                $contact_group_to_be_merged['opt_in'] = 1;
-                            }
-                            // delete the any records from the opt in table for this contact group and child
-                            $query = "DELETE FROM opt_in WHERE (contact_id = ?) AND (contact_group_id = ?)";
-                            $result = db_q($query, array((string) $remaining_orphan['id'], (string) $contact_group_to_be_merged['contact_group_id'])) or output_error(lang('Query failed.'));
-                            // insert a new opt in record
-                            $query = "INSERT INTO opt_in (
-
-                                    contact_id,
-
-                                    contact_group_id,
-
-                                    opt_in)
-
-                                VALUES (
-
-                                    ?,
-
-                                    ?,
-
-                                    ?)";
-                            $result = db_q($query, array((string) $remaining_orphan['id'], (string) $contact_group_to_be_merged['contact_group_id'], (string) $contact_group_to_be_merged['opt_in'])) or output_error(lang('Query failed.'));
-                        }
-                    }
-                }
+                pg_contact_merge_groups_write($remaining_orphan['id'], $merged_groups);
                 // the trail's lines once the merge is written
                 pg_contact_merge_audit($remaining_orphan['id'], $audit_before);
             }
