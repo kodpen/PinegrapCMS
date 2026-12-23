@@ -3159,6 +3159,7 @@
     "{var:1}: left on MyISAM: {var:2}": "{var:1}: MyISAM'da bırakılanlar: {var:2}",
     "{var:1}: measured {var:2} days, set {var:3}": "{var:1}: ölçülen {var:2} gün, ayarlanan {var:3}",
     "{var:1}: no one is named": "{var:1}: kişi seçilmedi",
+    "{var:1}: no tax rate could be read from the product, so the stored rate was used.": "{var:1}: üründen vergi oranı okunamadı, kayıtlı oran kullanıldı.",
     "{var:1}: not restored, the current value stays.": "{var:1}: geri yüklenmedi, güncel değer kalır.",
     "{var:1}: not restored, the file of this revision has been deleted since.": "{var:1}: geri yüklenmedi, bu sürümün dosyası o zamandan beri silinmiş.",
     "{var:1}: nothing": "{var:1}: boş",
