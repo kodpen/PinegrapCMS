@@ -164,8 +164,8 @@ function ws_ai_tk_record_of($type, $row)
 /**
  * What a change to a task was proposed against, kept with each of its
  * fields: the whole repeat, whom the task is with, when it was deleted. A
- * card approved after it moved is out of date (ws_change_item_moved()).
- * Pure.
+ * card approved after it moved is out of date (ws_change_item_moved()). A
+ * board's column or field keeps its own (ws_ai_bk_state()). Pure.
  *
  * @param string $type
  * @param array  $record ws_change_record()
@@ -184,12 +184,13 @@ function ws_ai_tk_state($type, $record)
             return (string) (int) ($record['deleted_at'] ?? 0);
     }
 
-    return null;
+    return ws_ai_bk_state($type, $record);
 }
 
 /**
  * A value of these kinds as the card, the decision and the API print it, in
- * the words of the task drawer; null for a value printed as any other.
+ * the words of the task drawer, a board's in those of its tab
+ * (ws_ai_bk_show()); null for a value printed as any other.
  *
  * @param string $type
  * @param string $name
@@ -226,7 +227,7 @@ function ws_ai_tk_show($type, $name, $value)
             return ((string) $value === 'stop') ? lang('Stop the timer') : lang('Start the timer');
     }
 
-    return null;
+    return ws_ai_bk_show($type, $name, $value);
 }
 
 /**

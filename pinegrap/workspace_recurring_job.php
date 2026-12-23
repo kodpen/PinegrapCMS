@@ -103,6 +103,12 @@ if (ws_enabled() && function_exists('ws_bulk_continue')) {
     ws_bulk_continue(20);
 }
 
+// Board imports a press began, a few batches of seconds each
+// (includes/workspace/ai_board_kinds.php).
+if (ws_enabled() && function_exists('ws_ai_bk_import_continue')) {
+    ws_ai_bk_import_continue(6);
+}
+
 // Proposals whose write died after Apply took them: failed, so the card
 // stops waiting (includes/workspace/changes.php).
 if (ws_enabled() && function_exists('ws_change_sweep_stuck')) {

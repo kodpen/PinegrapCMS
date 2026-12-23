@@ -40,6 +40,8 @@ function ws_change_moves()
         'task_repeat'   => array('end'),
         'task_handover' => array('agent', 'stop'),
         'task_timer'    => array('timer'),
+        'board_column'  => array('move'),
+        'board_field'   => array('move'),
     );
 }
 

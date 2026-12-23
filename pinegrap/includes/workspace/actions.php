@@ -659,6 +659,11 @@ function ws_handle_action($action, $request)
                 ws_bulk_continue(1);
             }
 
+            // A board import a press began (ai_board_kinds.php).
+            if (function_exists('ws_ai_bk_import_continue')) {
+                ws_ai_bk_import_continue(1);
+            }
+
             // Proposals whose write died after Apply took them (changes.php).
             if (function_exists('ws_change_sweep_stuck')) {
                 ws_change_sweep_stuck(5);
