@@ -1685,10 +1685,33 @@ function ws_lead_email_pick($rows)
 }
 
 /**
+ * The name a submission gives: its answers to the fields filed as the
+ * contact's first and last name, '' without them. Pure.
+ *
+ * @param array[] $rows form_data answers with their field: contact_field, data
+ * @return string
+ */
+function ws_lead_name_pick($rows)
+{
+    $name = array('first_name' => '', 'last_name' => '');
+
+    foreach ((array) $rows as $row) {
+        $field = (string) ($row['contact_field'] ?? '');
+
+        if (isset($name[$field]) && ($name[$field] === '')) {
+            $name[$field] = trim((string) ($row['data'] ?? ''));
+        }
+    }
+
+    return trim(implode(' ', $name));
+}
+
+/**
  * The contact a submission comes from: the one the form tied it to, else
- * the contact with the address the submission gives, the oldest of several
- * (pg_contact_of_address()). 0 when there is none. A second contact with
- * the same address is left to the contacts screen's duplicates and merge.
+ * the contact with the address the submission gives; of several the one with
+ * the name it gives, else the oldest (pg_contact_of_person()). 0 when there
+ * is none. A second contact with the same address is left to the contacts
+ * screen's duplicates and merge.
  *
  * @param array $submission ws_lead_submission_of()
  * @return int
@@ -1701,13 +1724,16 @@ function ws_lead_contact_find($submission)
         return $contact_id;
     }
 
-    $address = ws_lead_email_pick(db_items("SELECT d.data, ff.type, ff.contact_field
+    $rows = db_items("SELECT d.data, ff.type, ff.contact_field
         FROM form_data d
         INNER JOIN form_fields ff ON ff.id = d.form_field_id
-        WHERE d.form_id = '" . (int) ($submission['form_id'] ?? 0) . "' AND (ff.type = 'email address' OR ff.contact_field = 'email_address')
-        ORDER BY d.id"));
+        WHERE d.form_id = '" . (int) ($submission['form_id'] ?? 0) . "' AND (ff.type = 'email address' OR ff.contact_field IN ('email_address', 'first_name', 'last_name'))
+        ORDER BY d.id");
+    $address = ws_lead_email_pick($rows);
 
-    return pg_contact_of_address($address);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
+    return pg_contact_of_person($address, ws_lead_name_pick($rows));
 }
 
 /**
