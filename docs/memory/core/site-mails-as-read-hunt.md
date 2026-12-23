@@ -13,7 +13,7 @@ description: The bug hunt of the site's e-mails as readers see them (2026-12-23)
 ## What else was fixed?
 - The satisfaction survey's 0 to 10 buttons stood in one table row, 470 px wide: 9 and 10 were out of sight on a phone. They are inline blocks parted by spaces and wrap.
 - The firewall's ban notice was as wide as the longest refused request address; the address breaks now.
-- A form's e-mail with an empty subject (left empty, or only fields the sender left empty) goes out with the form's name: `pg_cf_form_mail_subject()`.
+- A form's e-mail with an empty subject (left empty, or only fields the sender left empty) goes out with the form's name: `pg_cf_form_mail_subject()`, on every path that sends one (`mail-single-sends.md`).
 - Volunteer, review, privacy request, EU VAT rate and store zone mails had no `from_name`, so a list of mails showed the bare address. `tests/site_mails_as_read_hunt_test.php` refuses a new `email()` call without one.
 
 ## What read clean?

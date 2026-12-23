@@ -205,6 +205,28 @@ function pg_base_move_orders_next(array $place, $last, $read, $limit)
 }
 
 /**
+ * The condition for a cart whose payment was started before the move. The
+ * catalogue's part asks it too: the lines of such a cart stay in the old base.
+ *
+ * @param int $at  the moment of the move
+ * @return string  over the table orders
+ */
+function pg_base_move_orders_paying_sql($at)
+{
+    $paying = "(COALESCE(orders.transaction_id, '') <> '')";
+
+    if (!pg_schema_has('iyzipay_3ds_state')) {
+        return $paying;
+    }
+
+    // iyzico's 3-D Secure page leaves its trace in a table of its own.
+    return "(" . $paying . " OR EXISTS (SELECT 1 FROM iyzipay_3ds_state
+        WHERE iyzipay_3ds_state.order_id = orders.id
+            AND COALESCE(iyzipay_3ds_state.payment_id, '') = ''
+            AND iyzipay_3ds_state.created_at >= FROM_UNIXTIME(" . ((int) $at - PG_BASE_MOVE_PAYMENT_SECONDS) . ")))";
+}
+
+/**
  * The next batch (base_move.php).
  *
  * @param array $move
@@ -232,16 +254,7 @@ function pg_base_move_orders_plan(array $move, array $place, array $again, $limi
     $params = array();
 
     if ($carts) {
-        $paying = "(COALESCE(transaction_id, '') <> '')";
-
-        if (pg_schema_has('iyzipay_3ds_state')) {
-            // iyzico's 3-D Secure page leaves its trace in a table of its own.
-            $paying = "(" . $paying . " OR EXISTS (SELECT 1 FROM iyzipay_3ds_state
-                WHERE iyzipay_3ds_state.order_id = orders.id
-                    AND COALESCE(iyzipay_3ds_state.payment_id, '') = ''
-                    AND iyzipay_3ds_state.created_at >= FROM_UNIXTIME(?)))";
-            $params[] = (int) $move['at'] - PG_BASE_MOVE_PAYMENT_SECONDS;
-        }
+        $paying = pg_base_move_orders_paying_sql((int) $move['at']);
     }
 
     $params[] = (int) $place['before'];

@@ -243,7 +243,9 @@
 - mail-refused-kept.md: No scheduled job and the mail server refuses: the e-mail is kept as a failed row with Retry and told once on the bell; the keep_refused modes, the sender's notice, a confirmation asked again
 - mail-route-other-types.md: Which way an email() message leaves: its own server or account, else its kind's way; every type but campaign leaves as system e-mail does, PHP mail() only when the site has nothing else [decision: here]
 - mail-settings-module.md: includes/fn/mail_settings.php: what E-mail sending saves and runs (config.php defines, kept password, DKIM, test e-mail), moved out of the screen (CX3a) [decision: here]
+- mail-single-sends.md: Single e-mails (order cancellation, gift card error, Sage error, chat notice, form notifications): queued with a source, and the subject each gets when none is filled in
 - mail-single-server-down-hunt.md: Bug hunt of single e-mails while the site's mail server refuses or does not answer (2026-12-22, #18230): what waits, what is lost, what the screens say; what read clean, the open issues
+- mail-text-part.md: What the plain-text part of an HTML e-mail keeps: the letters of bold text and headings as written (codes, Turkish words), a heading's empty lines, a link's address wherever href stands in its tag
 - mail-transport-failure.md: PHP mail() failing with no SMTP server set is permanent, stores the product sentence, sends no sender notice, and the mail queue screen warns with a link to E-mail sending
 - mail-transport-send-hunt.md: Bug hunt of the sending side of the API mail transports (2026-12-10, #14816): the drivers' requests and answers, SES signing, the hand-off in email(); five faults fixed, what read clean, what was left
 - mail-transport-webhook-mapping.md: How each mail transport's webhook reader (Postmark, Mailgun, Brevo, Resend, SES) maps a provider event to hard, soft, complaint, delivered or nothing, and which reports place no bounce

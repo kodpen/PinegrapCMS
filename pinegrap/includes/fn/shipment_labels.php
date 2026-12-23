@@ -452,6 +452,11 @@ function pg_shipment_label_shipment($order, $ship_to, $items, $state_code = '', 
         $company = '';
     }
 
+    // Nor is a company that is the person's own name, in any letter case.
+    if (pg_list_search_fold($company) === pg_list_search_fold($name)) {
+        $company = '';
+    }
+
     $lines = array();
     $goods = array();
 

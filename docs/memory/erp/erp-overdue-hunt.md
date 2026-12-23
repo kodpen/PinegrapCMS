@@ -21,6 +21,10 @@ description: Bug hunt of the ERP overdue reminders and notices (notify.php, aler
 - Low stock: once per drop, again after a restock; a deleted product's row falls back to the count. Quotes: open ones inside the window, once. Money in: payments and the actor left out.
 - Read-only accountant: every other notice's link opens for them.
 
+## How do the mails' document tables fit a phone? (#18476)
+- Two columns on every width: the document (account in the digest, number, dates and days under each other) and its open amount. Six columns were 550 to 620 px wide, so on a phone the amount was out of sight.
+- No media query: Outlook knows none. A new value is a line in the first cell, never a third column (`erp_overdue_notify_table_html()`).
+
 ## What was left?
 - Not-invoiced rows of orders deleted before the fix stay: steps 11.0.334 and 11.0.335 are not rerun.
 

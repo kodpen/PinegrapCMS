@@ -5063,8 +5063,10 @@ function submit_order($type) {
                             'to' => ECOMMERCE_EMAIL_ADDRESS,
                             'from_name' => ORGANIZATION_NAME,
                             'from_email_address' => EMAIL_ADDRESS,
-                            'subject' => 'Recurring profile error',
-                            'body' => $payment_gateway_error_message));
+                            'subject' => pg_log_lang(array('string' => 'Recurring profile error')),
+                            'body' => $payment_gateway_error_message,
+                            'source' => 'order:' . (int) ($_SESSION['ecommerce']['order_id'] ?? 0),
+                            'queue' => true));
 
                     }
                     

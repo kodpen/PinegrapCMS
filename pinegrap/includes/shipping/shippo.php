@@ -442,6 +442,9 @@ function pg_label_shippo_shipment_body($shipment, $account)
         'address_from' => array_filter($from, 'strlen'),
         'address_to'   => array_filter(array(
             'name'    => $text($recipient, 'name'),
+            // Shippo takes 100 characters, FedEx 35, and the carrier is not
+            // known until the rates of this address are in.
+            'company' => trim(mb_substr($text($recipient, 'company'), 0, 35, 'UTF-8')),
             'street1' => (string) $street[0],
             'street2' => (string) $street[1],
             'city'    => $text($recipient, 'city'),
