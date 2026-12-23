@@ -3407,7 +3407,7 @@ function get_express_order_content($properties) {
                         $paypal_express_checkout_checked = '';
                     }
                     
-                    $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_paypal_express_checkout', 'value'=>'PayPal Express Checkout', 'checked'=>$paypal_express_checkout_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_paypal_express_checkout"> <img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/images/paypal.png" width="40" height="26" border="0" alt="PayPal" onclick="document.getElementById(\'payment_method_paypal_express_checkout\').checked = true;"></label></div>';
+                    $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_paypal_express_checkout', 'value'=>'PayPal Express Checkout', 'checked'=>$paypal_express_checkout_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_paypal_express_checkout"> <img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/paypal.png" width="40" height="26" border="0" alt="PayPal" onclick="document.getElementById(\'payment_method_paypal_express_checkout\').checked = true;"></label></div>';
                 }
                 
                 // A redirect driver's method: its own radio, selected when it is the only method.
@@ -3565,7 +3565,7 @@ function get_express_order_content($properties) {
                 // If PayPal method is shown, then store PayPal label in purchase now button so that,
                 // init_payment_method can update button label to that when necessary.
                 if ($show_paypal_express_checkout_payment_method) {
-                    $paypal_label = ' data-paypal-label="Continue to PayPal"';
+                    $paypal_label = ' data-paypal-label="' . h(lang('Continue to PayPal')) . '"';
                 }
 
                 $output_purchase_now_button = '<input type="submit" name="submit_purchase_now" id="submit_purchase_now" value="' .  h($standard_purchase_now_button_label) . '" class="software_input_submit_primary purchase_button" style="margin: 0 0 .5em .5em"' . $paypal_label . '>';
@@ -6004,7 +6004,7 @@ function get_express_order_content($properties) {
                         $form->set('payment_method', 'PayPal Express Checkout');
                     }
 
-                    $paypal_express_checkout_image_url = PATH . SOFTWARE_DIRECTORY . '/images/paypal.png';
+                    $paypal_express_checkout_image_url = PATH . SOFTWARE_DIRECTORY . '/assets/images/paypal.png';
                 }
 
                 // A redirect driver's method that is the only payment method is selected by default.
