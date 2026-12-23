@@ -205,3 +205,13 @@ setTimeout(function () { console.log(JSON.stringify([screen.messages.map(functio
 
 	pg_assert_same(array(array(50, 51), 50, 51), $result, 'the message is in the conversation the tab goes back to');
 }
+
+// The page after is a read like the page before: known to the panel's
+// endpoint and allowed in a direct message.
+function test_workspace_channel_long_reading_on_is_a_known_action()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+
+	pg_assert_same(pg_panel_action('ws_messages_before'), pg_panel_action('ws_messages_after'), 'the same gate as the page before');
+	pg_assert_same('message', ws_direct_action_classes()['ws_messages_after'], 'offered in a direct message');
+}
