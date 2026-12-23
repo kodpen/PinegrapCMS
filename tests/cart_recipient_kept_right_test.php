@@ -92,6 +92,7 @@ function test_cart_recipient_unshipped_line_callers()
 	// recipient goes, and both ways out settle the recipient the same way.
 	$take = cart_recipient_test_function('includes/fn/cart_product_changes.php', 'pg_cart_take_unshipped_lines');
 	pg_assert_true(strpos($take, 'UPDATE form_data') !== false && strpos($take, 'UPDATE form_data') < strpos($take, 'pg_ship_to_after_line_left('), 'the form answers first');
+	pg_assert_true(strpos($take, 'pg_ship_to_has_paid_line(') > strpos($take, 'pg_ship_to_after_line_left('), 'a free gift left alone goes, or the submit refuses the order for it');
 	pg_assert_contains('pg_ship_to_after_line_left(', cart_recipient_test_function('includes/fn/ecommerce.php', 'remove_order_item'), 'a removed line too');
 }
 

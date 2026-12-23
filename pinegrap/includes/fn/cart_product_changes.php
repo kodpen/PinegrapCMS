@@ -4,9 +4,9 @@
  *
  * A product that changed while it was in a cart: the lines whose product was
  * deleted, taken off sale or moved to the Recycle Bin, a product that became
- * shippable or stopped being it, a required product that cannot be bought. Used by
- * update_order_item_prices() and check_quantity() (includes/fn/ecommerce.php)
- * and by the checkout. Loaded by its callers.
+ * shippable or no longer is, a required product that cannot be bought. Used
+ * by update_order_item_prices() and check_quantity()
+ * (includes/fn/ecommerce.php) and by the checkout. Loaded by its callers.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -285,5 +285,16 @@ function pg_cart_take_unshipped_lines($order_id)
 
     foreach (array_keys($ship_to_ids) as $ship_to_id) {
         pg_ship_to_after_line_left($ship_to_id);
+
+        // An offer's free gift left with no paid line goes, as
+        // apply_offers_to_cart() takes it: the submit would refuse the order
+        // for a line the next cart pass removes.
+        if (!pg_ship_to_has_paid_line($ship_to_id)) {
+            $gifts = (array) db_values("SELECT id FROM order_items WHERE (ship_to_id = '" . (int) $ship_to_id . "') AND (added_by_offer = '1') AND (price <= 0)" . pg_order_item_active_sql());
+
+            foreach ($gifts as $gift_id) {
+                remove_order_item($gift_id);
+            }
+        }
     }
 }
