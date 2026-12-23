@@ -5,7 +5,7 @@ module: product_customs
 ---
 
 ## Which routes are declared?
-- `pg_label_customs_needed($from, $to)`: every route that crosses a border except one inside the EU customs territory (`pg_label_customs_eu_countries()`: EU27 and Monaco, inside with France by the Union Customs Code; before #13356 FR→MC was refused by Sendcloud); domestic and a missing country need none (the driver refuses the missing country itself). US and GB routes are declared.
+- `pg_label_customs_needed($from, $to)`: every route that crosses a border except one inside the EU customs territory (`pg_label_customs_eu_countries()`: EU27 and Monaco, inside with France by the Union Customs Code; before #13356 FR→MC was refused by Sendcloud); domestic needs none, a missing country is refused by the driver.
 - Nothing changes on a running site until the shop declares customs: `pg_label_customs_in_use($goods, $account)` is true once a default HS code, default origin or signer is filled, or a line's product has `hs_code`/`origin_country`. Until then the shipment goes as before (no declaration), as #3408 asked.
 
 ## What is the shop-defaults block?
@@ -13,9 +13,10 @@ module: product_customs
 - `pg_label_settings_decide()` marks a bad default through `pg_label_customs_settings_problems()` (the C1 parsers `pg_product_hs_code_parse()`, `pg_product_origin_country_parse()`), for every driver that has the fields.
 
 ## How is a line declared?
-- `pg_shipment_label_shipment()` gives `goods`: every line's `name` (Product Name, the SKU only for a deleted product: product-customs-hunt.md), `quantity`, `price` (order_items.price less its share of the order discount, `pg_shipment_label_items_as_paid()`, minor units), `weight` (kg a unit, from pounds), `hs_code`, `origin_country` (only when `pg_product_customs_ready()`), outbound and return.
+- `pg_shipment_label_shipment()` gives `goods`: every line's `name` (Product Name, the SKU only for a deleted product: product-customs-hunt.md), `quantity`, `price` (order_items.price less its share of the order discount, minor units: first-parcels-abroad-hunt.md), `weight` (kg a unit, from pounds), `hs_code`, `origin_country` (only when `pg_product_customs_ready()`), outbound and return.
 - The shipment's `currency` is the one the line prices are in: `orders.charged_currency` when set (a marketplace order abroad), else the base currency (#13867).
-- `pg_label_customs_lines($goods, $defaults, $parcel_weight)` (pure, carrier-neutral, C3 Sendcloud reuses it): the product's valid value first, the shop default second (a stored value the screen would refuse counts as empty); no HS code or no origin anywhere refuses with a translated reason naming the product, never a guessed code; name folded and cut to 100 characters (multibyte safe); a weightless line shares what the parcel weighs beyond the known lines, at least 0.01 kg a unit. Answer: ok, error, lines (name, quantity, unit_price, unit_weight, hs_code, origin_country).
+- `pg_label_customs_lines($goods, $defaults, $parcel_weight)` (pure, carrier-neutral): the product's valid value, else the shop default; no HS code or no origin anywhere refuses with a translated reason naming the product, never a guessed code; name folded and cut to 100 characters.
+- A weightless line shares what the parcel weighs beyond the known lines, at least 0.01 kg a unit. Answer: ok, error, lines (name, quantity, unit_price, unit_weight, hs_code, origin_country).
 
 ## What does Shippo get?
 - `pg_label_shippo_customs()` (pure): `customs_declaration` created inline with `POST /shipments/` (contents_type MERCHANDISE/GIFT/SAMPLE/DOCUMENTS/RETURN_MERCHANDISE, a return label always RETURN_MERCHANDISE; non_delivery_option RETURN/ABANDON; incoterm; certify true; certify_signer), items with Shippo's totals per line: `net_weight` = unit × quantity (kg), `value_amount` = unit price × quantity / 100, `value_currency` the order's, `origin_country`, `tariff_number`. A refusal returns before any request (plain failure, nothing bought); a missing currency refuses too.
