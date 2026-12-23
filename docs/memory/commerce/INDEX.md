@@ -144,7 +144,7 @@
 - cart-names-completed-order.md: "Your order was received" over the cart, Express Order and Order Preview for 30 minutes (#17982): when it is drawn, where its receipt link leads, the shop off, what leaves no trace [decision: decisions-made-product-287.md]
 - cart-offer-code-refused.md: Special Offer Code box (classic cart, Express Order, designer cart): a mistyped or not running code is refused, the applied code and its discount stay (#9069)
 - cart-order-creation.md: When the visitor's order row is created (first real cart write, never a page view), why the designer cart and express order widgets create none on view, and which page they record as the cart page.
-- cart-own-recipient.md: The shopper's own cart recipient ("myself", kendime): stored under the page language's word, found again under the word of every language file, so a changed site language opens no second recipient
+- cart-own-recipient.md: The shopper's own cart recipient ("myself", kendime): stored under the page language's word, found again under the word of every language file, so a changed site language opens no second recipient [decision: decisions-made-product-309.md]
 - cart-posted-quantity.md: How storefront forms (cart, checkout, order form, product page, cart widget) read a typed quantity: pg_cart_posted_quantity(), site separators, "2,5" refused (#6803, #9068)
 - cart-product-changes-hunt.md: Bug hunt of a product that changes while in the cart (2026-12-22, #18226): taken off sale, minimum quantity, required product, shippable, offers after a removed line, a payment's return [decision: decisions-made-product-292.md]
 - cart-product-form-answer-name.md: Designer cart product form answers keep their field name in form_data.name; readers fall back to form_fields.name for older rows (#10541, PR #10574)
@@ -341,7 +341,7 @@
 - gift-card-store-credit-hunt.md: Bug hunt of store credit (2026-12-17): a later expiration date given on Edit Gift Card or the API now moves expires_at; what read clean
 - gift-card-use-at-submit.md: The checkout's submit locks each gift card and each customer's store credit the order spends before it reads their balances, until the request ends (pg_order_gift_card_use_lock())
 - gift-cards-hunt.md: Bug hunts of the gift card screens, the card on a cart and an order, issuing and redeeming (2026-12-11 #15052, 12-18 #16177, 12-21 #17260): fixed, read clean, left
-- gift-for-another-hunt.md: Bug hunt of a present bought for somebody else (2026-12-23, #18729): the note on the packing slip and in ShipWorks, the district, MailChimp's gift mark; what read clean, what is left
+- gift-for-another-hunt.md: Bug hunt of a present bought for somebody else (2026-12-23, #18729): the note on the packing slip and in ShipWorks, the district, MailChimp's gift mark; what read clean, what is left [decision: decisions-made-product-309.md]
 - givex-gift-card.md: How Givex gift card replies are read (pg_givex_parse_response), what an unreadable reply does at apply, at the submit check and at redemption, and how to test Givex without the real service.
 - guest-becomes-member-hunt.md: Bug hunt of a guest who later becomes a member with the same e-mail address (2026-12-23): what the new account takes over, what stays with the contact, what read clean, what was left
 - guest-shipment-lookup-hunt.md: Bug hunt of the guest parcel lookup (track_shipment.php): per-address 429 Retry-After fixed; matching, escaping, cache, CSRF, limits and template links read clean
@@ -442,7 +442,7 @@
 - offer-codes-hunt.md: Bug hunt of offer codes and key codes at the cart and checkout (2026-12-17): a link's code on the designer cart, competing codes by case, what read clean, what was left
 - offer-deleted-products.md: What an offer does once the product or product group it names is deleted: the products condition comes back empty, All Offers says Incomplete, Save is refused (#17969) [decision: decisions-made-product-287.md]
 - offer-discounted-units.md: How many units of a cart line an offer discounts (cheapest item: one, gift from a paid line: the action's quantity, product or group: all) and the spread unit price that charges it
-- offer-donation-lines.md: Donation lines and offers: never the cheapest item, never discounted by a product offer, not counted toward "cart quantity", their typed amount kept when offers are taken off the cart (#987, PR #1259)
+- offer-donation-lines.md: Donation lines and offers: never the cheapest item, never discounted by a product offer, not counted toward "cart quantity", their typed amount kept when offers are taken off the cart (#987, PR #1259) [decision: decisions-made-product-307.md]
 - offer-gift-lines.md: An offer's gift line ('add product' result): the price it is charged at (never below zero), which recipient it goes to with one or several recipients, the unshipped group 0
 - offer-gift-refusal.md: How a removed offer gift stays out of the cart, and when the refusal is forgotten in recipient-scope offers (#7664)
 - offer-group-condition.md: Offer condition "The customer is in the contact group" (WS1, #9986): one offer_conditions row, the signed-in customer's contact, a guest never; a quantity break for a group with the products rule [decision: decisions-made-product-226.md]

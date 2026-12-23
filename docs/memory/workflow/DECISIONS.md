@@ -649,9 +649,20 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-306.md: Which bank transfer orders does "cancel unpaid orders after N days" never touch? (architect, 2026-12-23)
 - decisions-made-product-306.md: With the ERP's foreign currency switch off, how is an invoice in another currency collected? (architect, 2026-12-23)
 - decisions-made-product-306.md: What is asked for a form's fee or a booking's deposit opened before a base currency move? (architect, 2026-12-23)
+- decisions-made-product-307.md: Does an order discount reduce a donation? (owner, 2026-12-23, agent channel poll 386, message 5934)
+- decisions-made-product-307.md: Which price does a counter sale charge an account with agreed prices? (owner, 2026-12-23, agent channel poll 387, message 5938)
+- decisions-made-product-308.md: Is a new design template still made? (owner, 2026-12-23, agent channel message 5944)
+- decisions-made-product-308.md: When does the storefront API start? (owner, 2026-12-23, agent channel message 5954)
+- decisions-made-product-308.md: When does the visitor assistant start? (owner, 2026-12-23, agent channel message 5954)
+- decisions-made-product-308.md: When do the automation apps start? (owner, 2026-12-23, agent channel message 5954)
+- decisions-made-product-308.md: May the cloud workers' keys be looked at before the launch? (owner, 2026-12-23, agent channel message 5954)
+- decisions-made-product-309.md: Does an order without a shipping address take a delivery note? (architect, 2026-12-23, #18689)
+- decisions-made-product-309.md: Does All Offers keep its own phone row? (architect, 2026-12-23, issue #18745)
+- decisions-made-product-309.md: Is a customer's own address book record replaced by a gift's address? (architect, 2026-12-23, #18729)
 - decisions-made-product-31.md: Can a move be recorded by dragging a layer? (owner, 2026-11-05)
 - decisions-made-product-31.md: Does an animation's video carry sound? (owner, 2026-11-05)
 - decisions-made-product-31.md: Is the see-through hole of a cut a piece of its own? (owner, 2026-11-07)
+- decisions-made-product-310.md: How does a post written by a flow reach the site? (owner, 2026-12-23, agent channel poll 389, message 5969)
 - decisions-made-product-32.md: Does the derived value box calculate with the workspace calculator? (#7016)
 - decisions-made-product-32.md: Does a refund by lines remember its lines on an order without an ERP invoice? (#7129)
 - decisions-made-product-32.md: Does the refund-to-credit bonus apply to the part paid with gift cards or store credit? (#7017)
@@ -2373,7 +2384,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/architect.md: The architect: decides technical questions, asks the owner schema and product-behaviour ones by a channel poll, records his answer with its channel message; supplies coordinators on request
 - workflow/bug-hunt.md: A bug hunt (owner 2026-11-15): in a place no plan step or bug issue fills, in an area the coordinator picks itself (owner 2026-11-30); fixes in its own PR, facts in the topic folder
 - workflow/ci-workflows.md: GitHub Actions workflows: what each runs and when, the PHP versions of the checks (8.6 and 7.1), action versions (major tags, node24) and how to bump them, the Node line
-- workflow/coordinator-no-plans.md: Design template work: the shipped templates' second round runs side by side since 2026-12-21, a new template only with a brief, low priority; bug issues are work like plan steps
+- workflow/coordinator-no-plans.md: Design template work: no new template is made (owner 2026-12-23), the shipped ones are updated, their second round is done; low priority; bug issues are work like plan steps
 - workflow/coordinator-test-and-fix.md: A coordinator on the test-and-fix line (owner, 2026-12-18): a review brief after fixes land, its tests, mixed problems with the human tester; how it asks the architect for a drawing
 - workflow/coordinator-worker-brief.md: A coordinator's worker brief (task, memory folder, the end at the ready label) and how a worker is started: a session or a background worker, as the coordinator chooses (owner 2026-11-27)
 - workflow/coordinator-worker-steps.md: A worker does one task and ends at the ready label (since 2026-11-19; three steps before); every step goes to a new session, never to an idle or ended worker; work in one file or screen is one task
