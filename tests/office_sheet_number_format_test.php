@@ -718,6 +718,56 @@ JS
 	pg_assert_same(array('5', null), array_slice($result, 11), 'a cell showing a time holds a number, not known from its text');
 }
 
+// A date or a time of the file reaches the grid with its day count
+// (row.at), so a formula over it reads the seconds and the day its text
+// leaves out, as the save does; a text reading like a date has none.
+function test_office_sheet_number_format_file_day_counts()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here');
+		return;
+	}
+
+	$ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+	$parts = office_sheet_number_format_test_parts('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="' . $ns . '"><sheetData>'
+		. '<row r="1"><c r="A1" s="3"><v>46314.60417824</v></c><c r="B1" s="4"><v>1.25</v></c><c r="C1" s="3"><v>60</v></c><c r="D1"><v>7</v></c><c r="E1" s="3" t="inlineStr"><is><t>2026-10-19</t></is></c></row>'
+		. '<row r="2"><c r="A2"><f>A1*1</f><v>0</v></c><c r="B2"><f>B1*1</f><v>0</v></c><c r="C2"><f>C1*1</f><v>0</v></c><c r="D2"><v>1</v></c></row></sheetData></worksheet>');
+	unset($parts['xl/worksheets/_rels/sheet1.xml.rels'], $parts['xl/tables/table1.xml']);
+	$parts['xl/styles.xml'] = str_replace(array('<cellXfs count="3">', '</cellXfs>'), array('<cellXfs count="5">', '<xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="20" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>'), $parts['xl/styles.xml']);
+	list($path, $saved) = office_sheet_number_format_test_save($parts, array(array('sheet' => 0, 'name' => 'Liste', 'cell' => 'D2', 'value' => '2')));
+	pg_assert_true($saved['ok'], 'saved');
+	$book = pg_office_read($path, 'a.xlsx', true);
+	@unlink($path);
+	@array_map('unlink', (array) glob(sys_get_temp_dir() . '/office_edit_*.part'));
+
+	$rows = $book['sheets'][0]['rows'];
+	pg_assert_same(array('46314.60417824', '1.25', '60'), isset($rows[0]['at']) ? $rows[0]['at'] : null, 'the day counts of the dates and the time, not of a number or a text');
+	pg_assert_false(isset($rows[1]['at']), 'a row without a date has none');
+
+	$result = office_sheet_number_format_test_node('var row = ' . json_encode($rows[0]) . ', looks = ' . json_encode($book['looks']) . ";\n" . <<<'JS'
+function reads(column, sets) {
+    var look = looks[row.s[column]];
+    var was = N.fileKind(row.cells[column], look, false, false, row.at ? row.at[column] : undefined);
+    var found = N.held(N.holds(row.cells[column], was, look, sets, false, false, ','), look);
+    return found === undefined ? 'unknown' : found;
+}
+var moved = L.book([{ name: 'S', rows: [row], edit: { ok: true } }], [{ op: 'insert', sheet: 0, axis: 'column', at: 1 }]).sheets[0].rows[0];
+console.log(JSON.stringify({ read: [0, 1, 2].map(function (column) { return reads(column, []); }),
+    formatted: reads(1, [{ number: 'number' }]), typed: reads(1, [{ typed: '0:30' }]), text: reads(4, []), at: moved.at || null }));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array_map('floatval', array_slice($rows[1]['cells'], 0, 3)), array_map('floatval', $result['read']), 'read as the save read them');
+	pg_assert_same(1.25, $result['formatted'], 'under another format too');
+	pg_assert_same(0.0208333333, $result['typed'], 'a typed time takes its place');
+	pg_assert_same('unknown', $result['text'], 'a text reading like a date is not taken for one');
+	pg_assert_same(array(0 => '46314.60417824', 2 => '1.25', 3 => '60'), $result['at'], 'they move with their columns');
+}
+
 // The changes of one cell are taken in their order, as the save takes them:
 // a date typed under Date stays its day count when the format is taken off,
 // and a text a format turned stays the number it became.

@@ -1360,6 +1360,8 @@ function pg_office_xlsx_cell_parts($reader)
  *                            (show, column => text), the value staying what
  *                            the editor changes; tx lists the columns that
  *                            hold text reading like a number
+ *                            (at, always: column => the day count the
+ *                            cell of a date or a time holds)
  * @param array|null $sizes   set to the sheet's column widths, default
  *                            sizes and frozen rows (pg_office_size_note());
  *                            a row with its own height says it (h, points)
@@ -1428,6 +1430,7 @@ function pg_office_xlsx_rows($path, $part, $strings, $date_styles, &$cells_left,
         $row_looks = array();
         $row_shown = array();
         $row_text = array();
+        $row_days = array();
         $past_columns = false;
         $next_column = 0;
 
@@ -1482,6 +1485,13 @@ function pg_office_xlsx_rows($path, $part, $strings, $date_styles, &$cells_left,
 
                     if (($value !== '') && is_numeric($value)) {
                         $kind = isset($date_styles[$style]) ? $date_styles[$style] : '';
+
+                        // The day count behind a date or a time, whose text
+                        // leaves out its seconds or its day: the grid's
+                        // formulas read it, as the save does.
+                        if ($kind !== '') {
+                            $row_days[$column] = $value;
+                        }
 
                         if ($kind === 'date') {
                             // Excel's days before 1 March 1900 are a day later
@@ -1547,6 +1557,10 @@ function pg_office_xlsx_rows($path, $part, $strings, $date_styles, &$cells_left,
 
         if (!empty($row_text)) {
             $entry['tx'] = $row_text;
+        }
+
+        if (!empty($row_days)) {
+            $entry['at'] = $row_days;
         }
 
         $rows[] = $entry;
