@@ -23,6 +23,7 @@ module: translate
 ## Where are they drawn?
 - The pass over the finished page finds what stands alone in its element. `get_calendar()` translates the name and short description itself for the site: the widget's month grid prints "19:00 Name" as one text. The panel's calendar keeps the stored words.
 - Translated before they are joined: the classic event page's "Location(s): …", the plain-text receipt, My Account's ticket titles. The tickets page never passes the page's translation, so it translates name and place itself.
+- The widget's "no places left" message is HTML (`__reservation_message`, `pg_sw_calendar_event_closed_message()`): inline, without its paragraph, so a message of one paragraph finds its stored text (#18319). One of several paragraphs, or beside the product's "out of stock" message, stays in the source language.
 - `get_calendar_event()` returns the stored words: the .ics files read it.
 
 ## Which saves open a job?
@@ -31,7 +32,6 @@ module: translate
 
 ## What stays in the source language?
 - The .ics files.
-- On the widget's event page the "no places left" message: it is printed with its tags as text, so it matches no stored text.
 
 ## Why?
 - Architect (2026-12-22, #17922): `workflow/decisions-made-product-284.md`.

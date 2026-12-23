@@ -1176,7 +1176,7 @@ function pg_comments_recent_sources($ids, $show, $viewer, $fetch = 'db_items', $
             $source += array(
                 'form_id' => $form_id,
                 'view_cfg' => $view_cfg,
-                'pretty' => pg_sw_form_pretty_urls($form_id),
+                'pretty' => pg_sw_record_named_on_page($page_id, $form_id),
                 'access' => pg_comments_recent_access_sql($access_type, array('signed_in' => $signed_in, 'user_id' => $user_id, 'live' => $live, 'form_staff' => $form_staff)),
                 'gate' => !empty($clause['closed']) ? null : array('join' => (string) $clause['join'], 'where' => (string) $clause['where']),
             );

@@ -148,7 +148,7 @@ function _pg_sw_list_tree_page($form_page_id)
     if (!array_key_exists($form_page_id, $cache)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
         $page = pg_ap_record_page($form_page_id);
-        if ($page !== null) $page['pretty'] = pg_sw_form_pretty_urls($form_page_id);
+        if ($page !== null) $page['pretty'] = pg_sw_record_named_on_page($page['page_id'], $form_page_id);
         $cache[$form_page_id] = $page;
     }
     return $cache[$form_page_id];

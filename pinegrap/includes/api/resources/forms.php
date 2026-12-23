@@ -222,8 +222,8 @@ function api_form_facts($page_id, $page_folder, $page_style) {
 
 }
 
-// The page a form's records are read on (page_id, page_name) and whether the
-// form names them in their addresses (pretty): the first public page with a
+// The page a form's records are read on (page_id, page_name) and whether it
+// answers for them by their names (pretty): the first public page with a
 // designed record view of the form (pg_ap_record_page()), else the first
 // public classic form item view page. Null when no public page shows them.
 // Asked once per form per request.
@@ -248,7 +248,7 @@ function api_form_record_page($form_page_id) {
 		$pages[$form_page_id] = ($page === null) ? null : array(
 			'page_id'   => (int)$page['page_id'],
 			'page_name' => (string)$page['page_name'],
-			'pretty'    => pg_sw_form_pretty_urls($form_page_id)
+			'pretty'    => pg_sw_record_named_on_page((int)$page['page_id'], $form_page_id)
 		);
 
 	}

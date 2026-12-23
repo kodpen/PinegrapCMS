@@ -724,7 +724,7 @@ function pg_ap_record_fields($row, $record_page)
 {
     $form_id = (int) $row['id'];
     $origin = URL_SCHEME . HOSTNAME_SETTING;
-    $pretty = pg_sw_form_pretty_urls((int) $record_page['form_page_id']);
+    $pretty = pg_sw_record_named_on_page((int) $record_page['page_id'], (int) $record_page['form_page_id']);
     $text = pg_sw_submitted_form_rss_text($form_id);
 
     $description = '';

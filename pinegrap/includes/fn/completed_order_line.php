@@ -107,16 +107,17 @@ function pg_completed_order_next_page_id($page_id)
 }
 
 /**
- * Whether the receipt page draws the order now: the designer's order view
- * draws nothing while the shop is off, the classic order receipt does. Pure.
+ * Whether the next page draws the order now: while the shop is off, only the
+ * classic order receipt and a page with the designer's order view do. Pure.
  *
- * @param string $page_type the receipt page's page_type
- * @param bool   $shop_off  pg_shop_off()
+ * @param string $page_type      the next page's page_type
+ * @param bool   $has_order_view whether the page carries the order view widget
+ * @param bool   $shop_off       pg_shop_off()
  * @return bool
  */
-function pg_completed_order_receipt_opens($page_type, $shop_off)
+function pg_completed_order_receipt_opens($page_type, $has_order_view, $shop_off)
 {
-    return !$shop_off || ((string) $page_type === 'order receipt');
+    return !$shop_off || $has_order_view || ((string) $page_type === 'order receipt');
 }
 
 /**
@@ -149,7 +150,9 @@ function pg_completed_order_line()
 
     $next_page_id = pg_completed_order_next_page_id($order['checkout_page_id'] ?? 0);
     $page = ($next_page_id > 0) ? db_item("SELECT page_name, page_type FROM page WHERE page_id = '" . $next_page_id . "'") : null;
-    $page_name = (is_array($page) && pg_completed_order_receipt_opens($page['page_type'], pg_shop_off())) ? (string) $page['page_name'] : '';
+    $shop_off = pg_shop_off();
+    $has_order_view = $shop_off && is_array($page) && !empty(_pg_find_system_widget_on_page($next_page_id, 'order_view'));
+    $page_name = (is_array($page) && pg_completed_order_receipt_opens($page['page_type'], $has_order_view, $shop_off)) ? (string) $page['page_name'] : '';
 
     return pg_completed_order_line_html(pg_completed_order_receipt_url($page_name, $order_id, PATH));
 }
