@@ -124,14 +124,16 @@ function ws_task_time_elapsed($started_at, $now)
 }
 
 /**
- * Minutes as hours for an invoice line: two decimals, rounded.
+ * Minutes as hours for an invoice line, at the four places the line stores
+ * its quantity with (erp_quantity_round()): at two, twenty minutes were 0.33
+ * and an hour split over three tasks was billed as 0.99.
  *
  * @param int $minutes
  * @return float
  */
 function ws_task_time_hours($minutes)
 {
-    return round(max(0, (int) $minutes) / 60, 2);
+    return round(max(0, (int) $minutes) / 60, 4);
 }
 
 /**
@@ -948,7 +950,7 @@ function ws_task_time_unlinkable($invoice)
 /**
  * Turns the channel's unbilled billable time between two days into an ERP
  * invoice draft: one line per task (its number and title, the hours rounded
- * to two decimals, the hourly rate typed in), the VAT rate typed in. The rows
+ * to four decimals, the hourly rate typed in), the VAT rate typed in. The rows
  * are locked while it is written and take the draft's id in the same
  * transaction; a refused draft leaves them as they were. The channel gets a
  * locked decision line.
