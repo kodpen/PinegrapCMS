@@ -725,6 +725,25 @@ function pg_order_display($set = null)
 }
 
 /**
+ * Whether a site's screen prints an order's amounts as they are kept: an
+ * order in another currency than the base, a market's order, and any order
+ * a visitor in a market reads. Such a visitor's prices are converted at
+ * today's rate and rounded one by one by the market's rule, so an order's
+ * lines no longer added up to its total, nor the total to what was charged.
+ * Else (an order in base, no market) the amounts are shown in the currency
+ * the visitor picked. Pure.
+ *
+ * @param array  $row            charged_currency and, when read, market_id
+ * @param string $base           base currency code
+ * @param bool   $market_pricing pg_market_pricing()
+ * @return bool
+ */
+function pg_order_prints_as_kept($row, $base, $market_pricing)
+{
+    return $market_pricing || !empty($row['market_id']) || (pg_order_display_for((array) $row, $base, array()) !== null);
+}
+
+/**
  * Starts drawing an order on the site: until pg_order_display_end(), the
  * site's money functions (prepare_price_for_output(), pg_visitor_amount(),
  * pg_visitor_money()) print that order's amounts in its own currency when it
@@ -747,9 +766,8 @@ function pg_order_display_begin($order_id)
     $base = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
 
     if (($code === '') || ($code === pg_order_currency_code($base))) {
-        // A market's order in the base currency is priced and rounded
-        // already: printed as it is, never rounded again by the market.
-        if (!empty($row['market_id'])) {
+        // Printed as it is, never rounded again by the market.
+        if (is_array($row) && pg_order_prints_as_kept($row, $base, pg_market_pricing())) {
             pg_order_display(array(
                 'code'   => pg_order_currency_code($base),
                 'symbol' => defined('BASE_CURRENCY_SYMBOL') ? (string) BASE_CURRENCY_SYMBOL : '',

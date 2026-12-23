@@ -164,6 +164,22 @@ function test_order_currency_display_scope()
 	pg_assert_same(null, pg_order_display(), 'ended');
 }
 
+// A visitor in a market has every price converted at today's rate and rounded
+// by the market's rule: an order's own amounts are never among them, or its
+// lines would not add up to its total.
+function test_order_currency_prints_as_kept()
+{
+	pg_assert_true(pg_order_prints_as_kept(array('charged_currency' => 'EUR'), 'TRY', false), 'in another currency');
+	pg_assert_true(pg_order_prints_as_kept(array('charged_currency' => '', 'market_id' => '2'), 'TRY', false), 'a market order in base');
+	pg_assert_true(pg_order_prints_as_kept(array('charged_currency' => ''), 'TRY', true), 'an order in base, read in a market');
+	pg_assert_false(pg_order_prints_as_kept(array('charged_currency' => ''), 'TRY', false), 'an order in base keeps the picked currency');
+	pg_assert_false(pg_order_prints_as_kept(array('charged_currency' => 'TRY', 'market_id' => '0'), 'TRY', false), 'the base code');
+
+	pg_assert_contains('pg_order_prints_as_kept($row, $base, pg_market_pricing())', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php'), 'the receipt and the account');
+	pg_assert_contains('pg_order_prints_as_kept($order_charged, ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/order_invoice_print.php'), 'the print page');
+	pg_assert_contains('pg_order_prints_as_kept($row, ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_entity_fields.php'), 'the order fields');
+}
+
 // The orders list prints an order in base as before (an order in another
 // currency reads its symbol from the currencies table, pg_order_money()).
 function test_order_currency_list_amount()
