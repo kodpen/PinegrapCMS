@@ -325,3 +325,40 @@ JS
 	pg_assert_same(array(true, 'look', '#12131a'), $got['look'], 'the night look\'s ground');
 	pg_assert_same('nofit', $got['unknownLook']);
 }
+
+// A stop's opacity and a radial gradient's centre: kept as given, refused
+// outside 0-1, left out where they change nothing.
+function test_canvas_look_fields_see_through_gradient()
+{
+	$stops = array(array('at' => 0, 'color' => '#ffffff', 'alpha' => 0.6), array('at' => 1, 'color' => '#ffffff', 'alpha' => 0));
+	$got = ws_canvas_look_value('gradient', array('kind' => 'radial', 'cx' => 0.3, 'cy' => 0.2, 'stops' => $stops));
+
+	pg_assert_true($got['ok'], $got['error']);
+	pg_assert_same($stops, $got['value']['stops']);
+	pg_assert_same(array(0.3, 0.2), array($got['value']['cx'], $got['value']['cy']));
+
+	$one = ws_canvas_look_value('gradient', array('kind' => 'radial', 'cy' => 0, 'stops' => $stops))['value'];
+	pg_assert_same(array(0.5, 0), array($one['cx'], $one['cy']), 'one side given: the other is the middle');
+
+	$opaque = array(array('at' => 0, 'color' => '#ffffff'), array('at' => 1, 'color' => '#000000'));
+	$plain = ws_canvas_look_value('gradient', array('kind' => 'radial', 'cx' => 0.5, 'cy' => 0.5, 'stops' => array(array('at' => 0, 'color' => '#ffffff', 'alpha' => 1), $opaque[1])))['value'];
+	pg_assert_same($opaque, $plain['stops'], 'an opaque stop has no field');
+	pg_assert_true(!isset($plain['cx']) && !isset($plain['cy']), 'the middle has no field');
+
+	$ground = ws_canvas_look_value('gradient', array('kind' => 'radial', 'cx' => 1, 'stops' => $stops), true);
+	pg_assert_true($ground['ok'], 'a ground takes both');
+
+	foreach (array(
+		array('stops' => array(array('at' => 0, 'color' => '#ffffff', 'alpha' => 1.2), $opaque[1])),
+		array('stops' => array(array('at' => 0, 'color' => '#ffffff', 'alpha' => '0.5'), $opaque[1])),
+		array('kind' => 'radial', 'cx' => -0.1, 'stops' => $opaque),
+		array('kind' => 'radial', 'cy' => '0.2', 'stops' => $opaque),
+		array('kind' => 'linear', 'cx' => 0.2, 'stops' => $opaque),
+	) as $bad) {
+		$got = ws_canvas_look_value('gradient', $bad);
+		pg_assert_true(!$got['ok'] && ($got['error'] !== ''), json_encode($bad));
+	}
+
+	pg_assert_contains('alpha', ws_canvas_look_text());
+	pg_assert_contains('cx', ws_canvas_look_text());
+}

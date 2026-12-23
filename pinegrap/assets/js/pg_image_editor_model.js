@@ -19131,11 +19131,24 @@
     // ---- fill: a gradient on a drawn layer (docs/memory/ui/image-editor-fill.md) ----
 
     // A gradient is { kind: 'linear' | 'radial', angle (degrees, as CSS:
-    // 0 runs up, 90 to the right), stops: [{ at 0-1, color '#rrggbb' }] }.
+    // 0 runs up, 90 to the right), stops: [{ at 0-1, color '#rrggbb',
+    // alpha 0-1 }] }, a radial one with its centre cx, cy (0-1 of the box).
+    // An opaque stop has no alpha, a centre in the middle no cx and cy.
     var GRAD_KINDS = ['linear', 'radial'], GRAD_MAX = 5;
 
     // What a new gradient fill starts with.
     var GRAD_DEFAULT = { kind: 'linear', angle: 135, stops: [{ at: 0, color: '#7c3aed' }, { at: 0.55, color: '#ec4899' }, { at: 1, color: '#f59e0b' }] };
+
+    // A share of a gradient (an opacity, a side of the centre) cut to 0-1,
+    // four decimals; anything but a number is missing.
+    function gradPart(v, missing) {
+        return ((typeof v === 'number') && isFinite(v)) ? Math.round(clamp(v, 0, 1) * 10000) / 10000 : missing;
+    }
+
+    // A stop as it is kept: alpha only under 1.
+    function gradStop(at, color, alpha) {
+        return (alpha < 1) ? { at: at, color: color, alpha: alpha } : { at: at, color: color };
+    }
 
     // The stops sorted by place, each cut to 0-1 (four decimals) with its
     // colour in lower case; a stop without a hex colour is left out, five
@@ -19154,20 +19167,20 @@
                 return;
             }
 
-            list.push({ at: Math.round(clamp(at, 0, 1) * 10000) / 10000, color: String(s.color).toLowerCase(), i: i });
+            list.push({ at: Math.round(clamp(at, 0, 1) * 10000) / 10000, color: String(s.color).toLowerCase(), alpha: gradPart(s.alpha, 1), i: i });
         });
 
         list.sort(function (a, b) { return (a.at - b.at) || (a.i - b.i); });
-        list = list.slice(0, GRAD_MAX).map(function (s) { return { at: s.at, color: s.color }; });
+        list = list.slice(0, GRAD_MAX).map(function (s) { return gradStop(s.at, s.color, s.alpha); });
 
         return (list.length >= 2) ? list : null;
     }
 
     // A gradient as it is drawn: a known kind (else linear), the angle in
-    // 0-359 (missing: 180, as CSS), the stops of gradStops(); null when it
-    // has no stops to draw.
+    // 0-359 (missing: 180, as CSS), the stops of gradStops(), a radial one's
+    // centre when it is off the middle; null when it has no stops to draw.
     function gradNorm(grad) {
-        var stops = grad ? gradStops(grad.stops) : null, angle = grad ? Number(grad.angle) : NaN;
+        var stops = grad ? gradStops(grad.stops) : null, angle = grad ? Number(grad.angle) : NaN, out, cx, cy;
 
         if (!stops) {
             return null;
@@ -19175,41 +19188,95 @@
 
         angle = isFinite(angle) ? Math.round(angle * 100) / 100 : 180;
 
-        return { kind: (GRAD_KINDS.indexOf(grad.kind) >= 0) ? grad.kind : 'linear', angle: ((angle % 360) + 360) % 360, stops: stops };
+        out = { kind: (GRAD_KINDS.indexOf(grad.kind) >= 0) ? grad.kind : 'linear', angle: ((angle % 360) + 360) % 360, stops: stops };
+        cx = gradPart(grad.cx, 0.5);
+        cy = gradPart(grad.cy, 0.5);
+
+        if ((out.kind === 'radial') && ((cx !== 0.5) || (cy !== 0.5))) {
+            out.cx = cx;
+            out.cy = cy;
+        }
+
+        return out;
+    }
+
+    // Whether something shows through a gradient: a stop under full opacity.
+    function gradSeeThrough(grad) {
+        var g = gradNorm(grad);
+
+        return !!g && g.stops.some(function (s) { return s.alpha !== undefined; });
     }
 
     // The gradient's geometry in a box's own frame ({ w, h }, origin at
     // its top left), so it turns with the layer. Linear as CSS draws it:
     // the line through the centre at the angle, long enough that the far
-    // corners fall on its ends ({ kind, x0, y0, x1, y1 }). Radial from the
-    // centre to the farthest corner ({ kind, cx, cy, r }).
+    // corners fall on its ends ({ kind, x0, y0, x1, y1 }). Radial from its
+    // centre to the corner farthest from it ({ kind, cx, cy, r }).
     function gradLine(box, grad) {
         var g = gradNorm(grad) || { kind: 'linear', angle: 180 }, w = box.w, h = box.h, a = g.angle * Math.PI / 180;
-        var dx = Math.sin(a), dy = -Math.cos(a), half = (Math.abs(w * dx) + Math.abs(h * dy)) / 2;
+        var dx = Math.sin(a), dy = -Math.cos(a), half = (Math.abs(w * dx) + Math.abs(h * dy)) / 2, cx, cy;
 
         if (g.kind === 'radial') {
-            return { kind: 'radial', cx: w / 2, cy: h / 2, r: Math.hypot(w, h) / 2 };
+            cx = w * gradPart(g.cx, 0.5);
+            cy = h * gradPart(g.cy, 0.5);
+
+            return { kind: 'radial', cx: cx, cy: cy, r: Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy)) };
         }
 
         return { kind: 'linear', x0: w / 2 - dx * half, y0: h / 2 - dy * half, x1: w / 2 + dx * half, y1: h / 2 + dy * half };
     }
 
+    // The editor's checker as a CSS background layer, its tile px wide.
+    function checkerCss(px) {
+        return 'conic-gradient(#d5dbe1 25%, #ffffff 0 50%, #d5dbe1 0 75%, #ffffff 0) 0 0 / ' + px + 'px ' + px + 'px';
+    }
+
+    // The stops as CSS. CSS mixes two stops with the opacity counted into
+    // the colour, SVG and a canvas mix the two apart: where both change,
+    // stops between them follow SVG, so the stage shows what is saved.
+    function gradCssStops(stops) {
+        var out = [], n = 16;
+        var put = function (s) {
+            out.push(((s.alpha === undefined) ? s.color : hexAlpha(s.color, s.alpha)) + ' ' + (Math.round(s.at * 10000) / 100) + '%');
+        };
+
+        stops.forEach(function (s, i) {
+            var a = stops[i - 1], k, at;
+
+            if (a && (a.color !== s.color) && (a.alpha !== s.alpha) && (s.at > a.at)) {
+                for (k = 1; k < n; k++) {
+                    at = a.at + (s.at - a.at) * k / n;
+                    put({ at: at, color: gradColorAt([a, s], at), alpha: gradAlphaAt([a, s], at) });
+                }
+            }
+
+            put(s);
+        });
+
+        return out.join(', ');
+    }
+
     // The gradient as CSS. flat paints it left to right whatever its kind
-    // and angle (the gradient bar, its tile).
-    function gradCss(grad, flat) {
-        var g = gradNorm(grad), stops;
+    // and angle (the gradient bar, its tile); checker (px) lays the
+    // editor's checker under a see-through one.
+    function gradCss(grad, flat, checker) {
+        var g = gradNorm(grad), stops, css;
 
         if (!g) {
             return 'none';
         }
 
-        stops = g.stops.map(function (s) { return s.color + ' ' + (Math.round(s.at * 10000) / 100) + '%'; }).join(', ');
+        stops = gradCssStops(g.stops);
 
         if (flat) {
-            return 'linear-gradient(90deg, ' + stops + ')';
+            css = 'linear-gradient(90deg, ' + stops + ')';
+        } else if (g.kind === 'radial') {
+            css = 'radial-gradient(circle farthest-corner' + ((g.cx === undefined) ? '' : ' at ' + (Math.round(g.cx * 10000) / 100) + '% ' + (Math.round(g.cy * 10000) / 100) + '%') + ', ' + stops + ')';
+        } else {
+            css = 'linear-gradient(' + g.angle + 'deg, ' + stops + ')';
         }
 
-        return (g.kind === 'radial') ? 'radial-gradient(circle farthest-corner, ' + stops + ')' : 'linear-gradient(' + g.angle + 'deg, ' + stops + ')';
+        return (checker && gradSeeThrough(g)) ? css + ', ' + checkerCss(checker) : css;
     }
 
     // The gradient bar's place (0-1) under a pointer x px from the bar's
@@ -19249,11 +19316,35 @@
         return list[list.length - 1].color;
     }
 
-    // A stop added at place at in the colour painted there: { stops,
-    // index } (the new stop's place in the sorted list), or null when five
+    // The opacity the stops paint at place at (0-1).
+    function gradAlphaAt(stops, at) {
+        var list = gradStops(stops) || [], of = function (s) { return (s.alpha === undefined) ? 1 : s.alpha; }, i, a, b;
+
+        if (!list.length) {
+            return 1;
+        }
+
+        if (at <= list[0].at) {
+            return of(list[0]);
+        }
+
+        for (i = 1; i < list.length; i++) {
+            if (at <= list[i].at) {
+                a = list[i - 1];
+                b = list[i];
+
+                return Math.round((of(a) + (of(b) - of(a)) * ((b.at > a.at) ? (at - a.at) / (b.at - a.at) : 1)) * 10000) / 10000;
+            }
+        }
+
+        return of(list[list.length - 1]);
+    }
+
+    // A stop added at place at in the colour and opacity painted there:
+    // { stops, index } (the new stop's place in the sorted list), or null when five
     // are there already.
     function gradAdd(stops, at) {
-        var list = gradStops(stops) || [], stop = { at: Math.round(clamp(at, 0, 1) * 10000) / 10000, color: gradColorAt(list, at) }, index = 0;
+        var list = gradStops(stops) || [], stop = gradStop(Math.round(clamp(at, 0, 1) * 10000) / 10000, gradColorAt(list, at), gradAlphaAt(list, at)), index = 0;
 
         if (list.length >= GRAD_MAX) {
             return null;
@@ -19276,7 +19367,7 @@
             return null;
         }
 
-        g.stops = g.stops.map(function (s) { return { at: Math.round((1 - s.at) * 10000) / 10000, color: s.color }; }).reverse();
+        g.stops = g.stops.map(function (s) { return gradStop(Math.round((1 - s.at) * 10000) / 10000, s.color, s.alpha); }).reverse();
 
         return g;
     }
@@ -19286,6 +19377,23 @@
     // draws as today (its stroke keeps its colour).
     function gradFill(l) {
         return (l && (l.fill === 'gradient') && isClosed(l)) ? gradNorm(l.grad) : null;
+    }
+
+    // A radial fill's centre on the layer, { x, y } from its box's corner
+    // in the layer's frame (mirrored with it); null without one.
+    function gradPoint(l) {
+        var g = gradFill(l), line = (g && (g.kind === 'radial')) ? gradLine(l, g) : null;
+
+        return line ? { x: l.mirror ? l.w - line.cx : line.cx, y: line.cy } : null;
+    }
+
+    // The layer's gradient with its centre dragged to the document's x, y:
+    // kept in the box, at the middle of a side within slack px of it.
+    function gradPointDrag(l, x, y, slack) {
+        var g = gradFill(l), p = drawnLocal(l, x, y);
+        var side = function (v, size) { return (Math.abs(v - size / 2) <= slack) ? 0.5 : Math.round(clamp(v / Math.max(1, size), 0, 1) * 1000) / 1000; };
+
+        return gradNorm(Object.assign({}, g, { cx: side(p[0], l.w), cy: side(p[1], l.h) }));
     }
 
     // ---- fill: ready gradients, blobs and a ground (docs/memory/ui/image-editor-fill-grounds.md) ----
@@ -19454,12 +19562,17 @@
     }
 
     // A ground as the stage's CSS background: '' for transparent (the
-    // checker shows), its colour, or its gradient or blobs over the board.
+    // checker shows), its colour, or its gradient or blobs over the board;
+    // under a see-through gradient the colour, or the checker.
     function groundCss(a) {
         var g = groundGrad(a), bg = (a && (typeof a.background === 'string')) ? a.background.toLowerCase() : '#ffffff';
 
         if (g) {
-            return (g.kind === 'blobs') ? blobsCss({ w: a.width || 1, h: a.height || 1 }, g) : gradCss(g);
+            if (g.kind === 'blobs') {
+                return blobsCss({ w: a.width || 1, h: a.height || 1 }, g);
+            }
+
+            return (gradSeeThrough(g) && (bg !== 'transparent')) ? gradCss(g) + ', ' + bg : gradCss(g, false, 20);
         }
 
         return (bg === 'transparent') ? '' : bg;
@@ -19468,6 +19581,7 @@
     var FILL = {
         GRAD_KINDS: GRAD_KINDS, GRAD_MAX: GRAD_MAX, GRAD_DEFAULT: GRAD_DEFAULT, gradStops: gradStops, gradNorm: gradNorm, gradLine: gradLine,
         gradCss: gradCss, gradBarAt: gradBarAt, gradColorAt: gradColorAt, gradAdd: gradAdd, gradReverse: gradReverse, gradFill: gradFill,
+        gradAlphaAt: gradAlphaAt, gradSeeThrough: gradSeeThrough, gradPoint: gradPoint, gradPointDrag: gradPointDrag, checkerCss: checkerCss,
         GRAD_READY: GRAD_READY, BLOBS_DEFAULT: BLOBS_DEFAULT, BLOBS_MIN: BLOBS_MIN, BLOBS_MAX: BLOBS_MAX, gradFromSite: gradFromSite, gradSame: gradSame,
         blobsNorm: blobsNorm, blobsShuffle: blobsShuffle, gradBlobs: gradBlobs, hexAlpha: hexAlpha, blobsCss: blobsCss, groundGrad: groundGrad, groundCss: groundCss
     };
