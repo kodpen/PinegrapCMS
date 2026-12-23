@@ -102,6 +102,12 @@ function get_search_results($properties) {
             }
             
             $catalog_items = get_catalog_search_results($catalog_search_query, $product_group_id);
+
+            // The title that opens a result: an item saved without a Product
+            // Name has only its own name.
+            foreach ($catalog_items as $key => $item) {
+                $catalog_items[$key]['short_description'] = pg_product_store_name($item['short_description'], $item['name']);
+            }
         }
 
         // If the search type is simple, then get results in that way.
