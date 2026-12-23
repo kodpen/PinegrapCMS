@@ -19,14 +19,19 @@ description: A Workspace message whose file was deleted for good keeps the file'
 ## What does the preview answer?
 - `ws_file_office`: "The file could not be found." for a message whose file is gone; "There is no preview for this kind of file." for a kind it cannot show and for a message without a file.
 
+## What do a guest and an exported channel show?
+- The guest page: `file_gone` with `name` and `text` (the line, translated by the server), only where `ws_guest_file_reached()` lets the guest open the file; drawn by `drawGoneFile()` (`workspace_guest.js`), a group's under its head.
+- An agent's gone `.html` is not named to a guest: it may have been a live page the guest was not shown, and its versions, which told a page from a file, went with it.
+- An exported channel (Markdown and print) writes "name — This file was deleted." without a link; its Files list leaves it out.
+
 ## What of a file in the Recycle Bin?
 - Its `files` row is still there: the message shows it as before, with Preview and Download, until it is deleted for good.
 
 ## Where is a gone file not told?
 - The channel's Files tab lists only files that are there, though the count on the tab counts messages with a `file_id`.
-- The guest page (`ws_guest_messages()`), an exported channel (`channel_export.php`) and the Site API's message object (`file: null`) build or read their own and do not use `file_gone`.
+- The Site API's and the MCP server's message object answers `file: null` and has no key for it.
 
 ## Tests
-- `tests/workspace_message_file_gone_test.php` (the payload, the preview's order, the group, the card without buttons).
+- `tests/workspace_message_file_gone_test.php` (the payload, the preview's order, the group, the card without buttons, the export, the guest page).
 
 Related: docs/memory/workspace/workspace-file-card-preview.md, docs/memory/workspace/workspace-file-groups.md

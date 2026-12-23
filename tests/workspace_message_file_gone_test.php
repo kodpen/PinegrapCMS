@@ -6,7 +6,8 @@
  * payload names the file in file_gone and leaves file null
  * (ws_message_payload()), the preview says the file is not there
  * (ws_file_office), and the screen draws the name with no button
- * (goneFileMessages(), goneFileCard() in assets/js/workspace.js).
+ * (goneFileMessages(), goneFileCard() in assets/js/workspace.js). The guest
+ * page and an exported channel say it too (guests.php, channel_export.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -20,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/php_run.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // file and file_gone of ws_message_payload() for each row, the files table
 // holding $stored (id => name). Every other function it calls answers false.
@@ -54,10 +56,10 @@ echo json_encode($out);');
 }
 
 // What a piece of JavaScript answers beside the named functions of
-// workspace.js; false when node is missing.
-function workspace_message_file_gone_test_js($names, $code)
+// workspace.js (or another script); false when node is missing.
+function workspace_message_file_gone_test_js($names, $code, $script_file = 'workspace.js')
 {
-	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/' . $script_file);
 	$script = '';
 
 	foreach ($names as $name) {
@@ -146,4 +148,44 @@ function test_workspace_message_file_gone_card_has_no_button()
 
 	pg_assert_contains("t('file_gone')", $card, 'the card says the file was deleted');
 	pg_assert_same(0, preg_match('/button\(|fileAction\(|href|addEventListener|shareMark/', $card), 'and holds nothing to press');
+}
+
+function test_workspace_message_file_gone_in_an_exported_channel()
+{
+	$gone = array('id' => 1, 'body' => '', 'html' => '', 'timestamp' => 1, 'sender' => array('name' => 'Ayşe'), 'file' => null, 'file_gone' => array('name' => 'a [v2] <b>.pdf'));
+
+	pg_assert_same('a (v2) <b>.pdf — ' . lang('This file was deleted.'), ws_channel_export_text($gone, array(), 'https://example.test'), 'Markdown: the name, no link');
+	pg_assert_same("Words\n\na (v2) <b>.pdf — " . lang('This file was deleted.'), ws_channel_export_text(array('body' => 'Words') + $gone, array(), 'https://example.test'), 'under its words');
+
+	$html = ws_channel_export_print_message($gone, 'H:i');
+
+	pg_assert_contains('<div class="file">a [v2] &lt;b&gt;.pdf — ', $html, 'print: the name, escaped');
+	pg_assert_same(false, strpos($html, '<a '), 'and no link');
+}
+
+function test_workspace_message_file_gone_on_the_guest_page()
+{
+	preg_match('/^function ws_guest_messages\(.*?^\}$/ms', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/guests.php'), $match);
+	$source = $match[0] ?? '';
+
+	pg_assert_contains('$reached = ws_guest_file_reached(', $source, 'the guest\'s reach is asked');
+	pg_assert_contains("if (\$reached && ((string) db_value(", $source, 'before a gone file is named');
+	pg_assert_contains("if (!\$agent || !pg_guarded_frame_is_page_name((string) \$row['file_name'])) {\n                \$message['file_gone'] =", $source, 'an agent\'s page is not named');
+	pg_assert_contains("(\$message['file_gone'] === null)", $source, 'an agent\'s line with a gone file is kept');
+
+	$answer = workspace_message_file_gone_test_js(array('goneFiles'), '(function () {
+		var all = [
+			{ id: 1, file_group: 1, file: { name: "b.pdf" } },
+			{ id: 2, file_group: 1, file_gone: { name: "a.pdf" } },
+			{ id: 3, file_group: 0, file_gone: { name: "c.pdf" } },
+			{ id: 4, file_group: 1, deleted: true }
+		];
+		return all.map(function (one) { return goneFiles(one, all).map(function (file) { return file.name; }); });
+	})()', 'workspace_guest.js');
+
+	if ($answer === false) {
+		return;
+	}
+
+	pg_assert_same(array(array('a.pdf'), array('a.pdf'), array('c.pdf'), array()), $answer, 'a group\'s gone member under its head, a message alone');
 }
