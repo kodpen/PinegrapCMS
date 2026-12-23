@@ -49,6 +49,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  *                           be moved and was written back: calendar_sync.php)
  *                         | flow_finished (a run of one's flow ended: flow_runs.php)
  *                         | flow_shared (a flow was shared with one: flow_shares.php)
+ *                         | flows_stopped (a deleted account's flows and scheduled messages
+ *                           were closed: gone_flows.php)
  *                         | wtable_shared (a workflow table was shared with one: wtable_shares.php)
  *                         | note_group_shared, note_group_added (note_group_shares.php)
  *                         | mail_assigned | mail_customer (an e-mail conversation given to one, its
@@ -700,6 +702,18 @@ function ws_inbox_describe($viewer, $row)
 
             return array(
                 'title' => lang(array('string' => '{var:1} shared a flow with you', 'vars' => $actor)),
+                'body'  => $notice ? (string) $notice['text'] : '',
+                'url'   => $base . 'workspace_flows.php',
+                'icon'  => 'bi-diagram-3',
+            );
+
+        // The flows and scheduled messages of a deleted account were closed
+        // (gone_flows.php): whose, and how many, sits beside the line.
+        case 'flows_stopped':
+            $notice = function_exists('ws_scheduled_notice') ? ws_scheduled_notice((int) ($row['id'] ?? 0)) : null;
+
+            return array(
+                'title' => lang('The flows and scheduled messages of a deleted account were stopped'),
                 'body'  => $notice ? (string) $notice['text'] : '',
                 'url'   => $base . 'workspace_flows.php',
                 'icon'  => 'bi-diagram-3',

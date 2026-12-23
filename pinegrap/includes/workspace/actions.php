@@ -894,6 +894,8 @@ function ws_handle_action($action, $request)
             // Each flow's last run, for its flag in the list and on the canvas.
             $last = ws_flow_last_runs($viewer, $rows);
             $run_numbers = ws_flow_version_numbers($last);
+            // The rows whose owner's account was deleted say so.
+            $gone = ws_flow_owners_gone($rows);
 
             // The flow list opened: what the Flows cell counts for it alone
             // is read (notice_places.php), and the cell's count comes back.
@@ -911,7 +913,7 @@ function ws_handle_action($action, $request)
 
             // The scheduled actions the conversion refused are the
             // Workspace's: with it off the list does not end with them.
-            return ws_action_ok(array('cell_notices' => $cell, 'menu_notices' => ws_notice_menu_count($viewer, $cell), 'scheduled' =>($runnable || !ws_enabled()) ? null : ws_flows_scheduled_rows($viewer), 'flows' => ws_notice_mark_rows(array_map(function ($row) use ($viewer, $numbers, $starts, $channels, $next, $last, $run_numbers) {
+            return ws_action_ok(array('cell_notices' => $cell, 'menu_notices' => ws_notice_menu_count($viewer, $cell), 'scheduled' =>($runnable || !ws_enabled()) ? null : ws_flows_scheduled_rows($viewer), 'flows' => ws_notice_mark_rows(array_map(function ($row) use ($viewer, $numbers, $starts, $channels, $next, $last, $run_numbers, $gone) {
                 $run = $last[(int) $row['id']] ?? null;
                 $start = $starts[(int) $row['id']] ?? array('kind' => '', 'text' => '');
                 $moment = isset($next[(int) $row['id']]) ? ws_scheduled_moment($next[(int) $row['id']]) : '';
@@ -919,6 +921,7 @@ function ws_handle_action($action, $request)
                 return ws_flow_brief($viewer, $row, $numbers[(int) $row['version_id']] ?? 0, $start['kind']) + array(
                     'start_text'   => ws_flow_start_with_next($start['text'], $moment),
                     'channel_name' => $channels[(int) $row['channel_id']] ?? '',
+                    'owner_gone'   => isset($gone[(int) $row['owner_id']]),
                     'last_run'     => $run ? ws_action_flow_run_present($viewer, $run, $run_numbers[(int) $run['version_id']] ?? 0) : null,
                 );
             }, $rows), $noticed)));

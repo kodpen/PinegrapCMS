@@ -105,7 +105,7 @@ function test_workspace_flow_change_events_each_move_once()
 	$moves = array(
 		'ws_flow_save'    => array("ws_flow_announce_changed(\$flow_id, 'made', (int) \$viewer['id']);", 'mysqli_insert_id(db::$con)'),
 		'ws_flow_publish' => array("ws_flow_announce_changed(\$flow_id, 'published', (int) \$viewer['id']);", "UPDATE ws_flows SET status = 'live'"),
-		'ws_flow_pause'   => array("ws_flow_announce_changed(\$flow['id'], 'paused', (int) \$viewer['id']);", 'mysqli_affected_rows(db::$con) < 1'),
+		'ws_flow_pause_write' => array("ws_flow_announce_changed(\$flow['id'], 'paused', (int) \$by);", 'mysqli_affected_rows(db::$con) < 1'),
 		'ws_flow_resume'  => array("ws_flow_announce_changed(\$flow['id'], 'resumed', (int) \$viewer['id']);", 'mysqli_affected_rows(db::$con) < 1'),
 		'ws_flow_bin'     => array("ws_flow_announce_changed(\$flow['id'], 'deleted', (int) \$viewer['id']);", '$binned = ((int) mysqli_affected_rows(db::$con) === 1);'),
 	);

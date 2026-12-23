@@ -3035,6 +3035,7 @@ function _pg_privacy_erase_apply_user($where, array $fields, array $scope, $name
         }
 
         if (pg_user_ws_load()) {
+            ws_gone_flows_user_deleted((int) $user_id, 0, $name);
             ws_channels_user_deleted((int) $user_id, 0, $name);
         }
     }

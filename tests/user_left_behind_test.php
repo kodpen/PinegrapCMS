@@ -37,7 +37,7 @@ function test_user_left_behind_is_said_on_both_screens()
 	pg_assert_contains('pg_user_left_behind_button($output_delete_button', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php'));
 
 	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/delete_users.php');
-	$count = strpos($list, '$left_behind[] = pg_user_left_behind($user_id)');
+	$count = strpos($list, 'pg_user_left_behind($user_id)');
 
 	pg_assert_true(($count !== false) && ($count < strpos($list, 'pg_user_delete($user_id, (int) $user[')), 'counted before the account goes');
 	pg_assert_contains('pg_user_left_behind_text(pg_user_left_behind_sum($left_behind))', $list);

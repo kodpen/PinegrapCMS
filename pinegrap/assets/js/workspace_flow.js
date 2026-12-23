@@ -2209,6 +2209,11 @@
             name.appendChild(el('span', 'wsf-list-level', t(LEVELS[flow.access])));
         }
 
+        // Nobody else runs a flow whose owner is gone.
+        if (flow.owner_gone) {
+            name.appendChild(el('span', 'wsf-list-level', t('fl_owner_gone')));
+        }
+
         if (START_BOXES[flow.start]) {
             starts.appendChild(K.flowIcon(START_BOXES[flow.start], 'wsf-group-start'));
         }
@@ -2338,7 +2343,7 @@
                 found = true;
                 // The flow's own answer carries no runs: its last one stays.
                 brief.last_run = item.last_run || null;
-                ['start_text', 'channel_name'].forEach(function (key) {
+                ['start_text', 'channel_name', 'owner_gone'].forEach(function (key) {
                     if (brief[key] === undefined) {
                         brief[key] = item[key];
                     }

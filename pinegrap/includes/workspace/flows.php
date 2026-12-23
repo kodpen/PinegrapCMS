@@ -3035,19 +3035,37 @@ function ws_flow_pause($viewer, $flow)
         return $check;
     }
 
-    db("UPDATE ws_flows SET status = 'paused', updated_by = '" . (int) $viewer['id'] . "', updated_at = '" . time() . "'
+    if (!ws_flow_pause_write($flow, (int) $viewer['id'])) {
+        return ws_flow_refusal(lang('Only a live flow can be paused.'), 409);
+    }
+
+    return $check;
+}
+
+/**
+ * Writes the pause of a live flow: its state, its anchor, the Site Log line
+ * and the event. The caller has checked that it may be paused
+ * (ws_flow_pause(); the flows of a deleted account: gone_flows.php).
+ *
+ * @param array $flow id, name
+ * @param int   $by   who pauses it
+ * @return bool false when it was no longer live
+ */
+function ws_flow_pause_write($flow, $by)
+{
+    db("UPDATE ws_flows SET status = 'paused', updated_by = '" . (int) $by . "', updated_at = '" . time() . "'
         WHERE id = '" . (int) $flow['id'] . "' AND status = 'live'");
 
     if ((int) mysqli_affected_rows(db::$con) < 1) {
-        return ws_flow_refusal(lang('Only a live flow can be paused.'), 409);
+        return false;
     }
 
     ws_flow_anchor_set_status($flow['id'], 'paused');
 
     log_activity(lang(array('string' => 'workspace flow ({var:1}) was paused', 'vars' => $flow['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
-    ws_flow_announce_changed($flow['id'], 'paused', (int) $viewer['id']);
+    ws_flow_announce_changed($flow['id'], 'paused', (int) $by);
 
-    return $check;
+    return true;
 }
 
 /**
@@ -3613,6 +3631,7 @@ function ws_flow_js_strings()
         'fl_list_back'        => lang('Back to the flow list'),
         'fl_list_none_match'  => lang('No flow matches.'),
         'fl_list_never'       => lang('Not run yet'),
+        'fl_owner_gone'       => lang("The owner's account was deleted"),
         // The accessible name of a flow row's unread dot.
         'fl_notices'          => ws_js_template('{var:1} notification(s)', 1),
         'fl_list_no_start'    => lang('No start box yet'),
