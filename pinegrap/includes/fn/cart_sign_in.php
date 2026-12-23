@@ -157,9 +157,10 @@ function pg_account_saved_address($user_id, $ship_to_name)
         return null;
     }
 
-    $row = db_item("SELECT * FROM address_book WHERE user = '" . (int) $user_id . "' AND ship_to_name = '" . e((string) $ship_to_name) . "' LIMIT 1");
+    $result = db_q("SELECT * FROM address_book WHERE user = ? AND ship_to_name = ? LIMIT 1", array((string) (int) $user_id, (string) $ship_to_name));
+    $row = $result ? mysqli_fetch_assoc($result) : null;
 
-    return is_array($row) && $row ? $row : null;
+    return is_array($row) ? $row : null;
 }
 
 /**

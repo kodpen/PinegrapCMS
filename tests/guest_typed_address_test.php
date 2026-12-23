@@ -63,26 +63,26 @@ define('PG_FUNCTIONS_DIR', $argv[1]);
 $GLOBALS['order'] = json_decode($argv[2], true);
 function e($s) { return $s; }
 function db($sql) {}
+function db_q($sql, $values) { $GLOBALS['asked'] = $values; return false; }
 function db_items($sql) { return array(array('id' => 3, 'ship_to_name' => 'myself', 'address_1' => 'New Street 9')); }
 function db_item($sql) {
 	if (strpos($sql, 'FROM orders') !== false) return $GLOBALS['order'];
-	if (strpos($sql, 'FROM address_book') !== false) return array('address_1' => 'Old Street 1');
 	return array('id' => 9, 'contact_id' => 4, 'email' => 'ada@example.com');
 }
 $_SESSION = array('sessionusername' => 'ada', 'ecommerce' => array('order_id' => 7));
 require PG_FUNCTIONS_DIR . '/connect_user_to_order.php';
 connect_user_to_order();
-echo json_encode(array(isset($_SESSION['ecommerce']['guest_addresses']), pg_checkout_saved_address(3, 'myself', 9)));
+echo json_encode(array($_SESSION['ecommerce']['guest_addresses'] ?? null, $GLOBALS['asked'] ?? null));
 PHP;
 	$run = function ($order) use ($code) {
 		$out = array();
 		exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' ' . escapeshellarg(PG_FUNCTIONS_DIR) . ' ' . escapeshellarg(json_encode($order)) . ' 2>&1', $out);
 		return json_decode(implode("\n", $out), true);
 	};
-	$saved = array('address_1' => 'Old Street 1');
-	pg_assert_same(array(true, null), $run(array('id' => 7, 'user_id' => 0, 'billing_email_address' => '')), 'the guest\'s own');
-	pg_assert_same(array(false, $saved), $run(array('id' => 7, 'user_id' => 0, 'billing_email_address' => 'bora@example.com')), 'somebody else\'s order');
-	pg_assert_same(array(false, $saved), $run(array('id' => 7, 'user_id' => 9, 'billing_email_address' => '')), 'an order of the account');
+	$note = array('order_id' => 7, 'user_id' => 9, 'recipients' => array('3' => ''));
+	pg_assert_same(array($note, array('9', 'myself')), $run(array('id' => 7, 'user_id' => 0, 'billing_email_address' => '')), 'the guest\'s own, beside the account\'s entry of the name');
+	pg_assert_same(array(null, null), $run(array('id' => 7, 'user_id' => 0, 'billing_email_address' => 'bora@example.com')), 'somebody else\'s order');
+	pg_assert_same(array(null, null), $run(array('id' => 7, 'user_id' => 9, 'billing_email_address' => '')), 'an order of the account');
 }
 
 // One rule for the shipping forms.
