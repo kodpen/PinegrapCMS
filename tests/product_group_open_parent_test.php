@@ -263,3 +263,15 @@ function test_product_group_lost_step_is_called_once_under_a_label_of_its_own()
 	pg_assert_same(1, preg_match_all('/^\tupgrade_2026_11_0_lost_product_groups\(\);\s+\/\/ 11\.0\.(\d+)$/m', $source, $label), 'called once, its label beside the call');
 	pg_assert_same(1, preg_match_all('/^\tupgrade_2026_11_0_\w+\(\);\s+\/\/ 11\.0\.' . $label[1][0] . '$/m', $source), 'no other step carries its label');
 }
+
+function test_product_group_open_parent_design_template_catalog()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$body = substr($source, strpos($source, 'function _pg_tpl_catalog('));
+	$body = substr($body, 0, strpos($body, "\n}\n"));
+
+	pg_assert_contains('pg_catalog_open_parent($parent)', $body, 'a parent that is gone or binned is not used');
+	pg_assert_contains("db_item(\$same . pg_catalog_bin_live_sql('product_groups')", $body, 'a group in the bin is not found by its name');
+	pg_assert_contains("'notes'      => \$catalog['notes']", $source, 'the opening answers what was made anew');
+	pg_assert_contains('(res.notes || [])', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'), 'the editor shows it');
+}
