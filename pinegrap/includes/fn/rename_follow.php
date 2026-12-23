@@ -10,6 +10,11 @@
  * site search (config_text search_promoted). A redirect from the old address
  * does not help them: they look the name up in the page table.
  *
+ * Two hold a typed address: the Cookie Policy Address
+ * (config.cookie_consent_policy_url) and a page's Canonical Address
+ * (page.canonical_url). The File Manager, Mass Edit and the Pages list
+ * rename without a redirect, and a canonical link must not name one.
+ *
  * pg_short_link_page_renamed(), which every rename of a page calls, loads
  * this file.
  *
@@ -113,6 +118,48 @@ function pg_rename_promoted_results($json, $old, $new)
 }
 
 /**
+ * An address typed in a setting after a page is renamed: a path of this
+ * site or a full http(s) address on its host, whose first part below the
+ * site's folder is the page's name. Pure.
+ *
+ * @param mixed    $address
+ * @param string   $old
+ * @param string   $new
+ * @param string[] $bases site folders the setting's paths may start with,
+ *                        the longest first (PATH; "/" at the root)
+ * @param string   $host  the site's host name
+ * @return string|null the address to store, null when it names another page
+ */
+function pg_rename_stored_address($address, $old, $new, $bases, $host)
+{
+    if (!is_string($address) || ((string) $new === '') || !preg_match('~^(https?://([^/?#]*))?(/(?!/).*)$~isD', $address, $parts)) {
+        return null;
+    }
+
+    if (($parts[1] !== '') && (strcasecmp($parts[2], (string) $host) !== 0)) {
+        return null;
+    }
+
+    foreach ((array) $bases as $base) {
+        $base = (string) $base;
+
+        if (($base === '') || (strpos($parts[3], $base) !== 0)) {
+            continue;
+        }
+
+        $rest = substr($parts[3], strlen($base));
+        $length = strcspn($rest, '/?#');
+        $name = rawurldecode(substr($rest, 0, $length));
+
+        if (($name !== (string) $new) && pg_rename_same_page_name($name, $old)) {
+            return $parts[1] . $base . encode_url_path($new) . substr($rest, $length);
+        }
+    }
+
+    return null;
+}
+
+/**
  * Give a renamed page's new name to the settings that name it. Page names
  * are unique at every moment, so renames made one after the other (Mass
  * Edit giving a page the name another just left) are followed in order.
@@ -153,6 +200,28 @@ function pg_page_rename_follow($old, $new)
 
         if (($promoted !== null) && pg_config_text_save('search_promoted', $promoted)) {
             $written++;
+        }
+    }
+
+    $path = defined('PATH') ? (string) PATH : '/';
+    $host = defined('HOSTNAME_SETTING') ? (string) HOSTNAME_SETTING : '';
+
+    if (pg_schema_has('config', 'cookie_consent_policy_url')) {
+        // The notice puts the site's folder before a path typed without it.
+        $address = pg_rename_stored_address(db_value("SELECT cookie_consent_policy_url FROM config"), $old, $new, array_unique(array($path, '/')), $host);
+
+        if (($address !== null) && (db_q("UPDATE config SET cookie_consent_policy_url = ?", array($address)) !== false)) {
+            $written++;
+        }
+    }
+
+    if (pg_schema_has('page', 'canonical_url')) {
+        foreach ((array) db_items("SELECT page_id, canonical_url FROM page WHERE canonical_url <> ''") as $row) {
+            $address = pg_rename_stored_address($row['canonical_url'], $old, $new, array($path), $host);
+
+            if (($address !== null) && (db_q("UPDATE page SET canonical_url = ? WHERE page_id = ?", array($address, (int) $row['page_id'])) !== false)) {
+                $written++;
+            }
         }
     }
 

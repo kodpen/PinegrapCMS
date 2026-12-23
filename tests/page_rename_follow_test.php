@@ -3,9 +3,10 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for what names a page by its name when the page is renamed
- * (includes/fn/rename_follow.php): the system widgets' settings and the
- * promoted results of the site search take the new name, and every rename
- * of a page asks for it.
+ * (includes/fn/rename_follow.php): the system widgets' settings, the
+ * promoted results of the site search and the addresses typed for the cookie
+ * policy and a page's canonical link take the new name, and every rename of
+ * a page asks for it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -62,4 +63,27 @@ function test_page_rename_follow_every_rename_asks_for_it()
 
 	pg_assert_true($follow !== false, 'the rename carries the settings');
 	pg_assert_true($follow < strpos($body, "return \$out"), 'before the first way out');
+}
+
+// The Cookie Policy Address and a page's Canonical Address: a path of this
+// site or its full address.
+function test_page_rename_follow_stored_addresses()
+{
+	$follow = function ($address, $bases = array('/')) {
+		return pg_rename_stored_address($address, 'gizlilik', 'çerez politikası', $bases, 'example.com');
+	};
+
+	pg_assert_same('/%C3%A7erez%20politikas%C4%B1', $follow('/gizlilik'), 'a path');
+	pg_assert_same('/%C3%A7erez%20politikas%C4%B1?a=1#b', $follow('/Gizlilik?a=1#b'), 'what follows the name stays');
+	pg_assert_same('https://Example.com/%C3%A7erez%20politikas%C4%B1/kayit', $follow('https://Example.com/gizlilik/kayit'), 'the full address of this site');
+	pg_assert_same('/site/%C3%A7erez%20politikas%C4%B1', $follow('/site/gizlilik', array('/site/')), 'a site in a folder');
+	pg_assert_same('/%C3%A7erez%20politikas%C4%B1', $follow('/gizlilik', array('/site/', '/')), 'a path without the folder, where that is taken');
+
+	pg_assert_same(null, $follow('https://other.example.com/gizlilik'), 'another site');
+	pg_assert_same(null, $follow('//example.com/gizlilik'), 'no scheme: not an address these settings take');
+	pg_assert_same(null, $follow('/gizlilik', array('/site/')), 'outside the site\'s folder');
+	pg_assert_same(null, $follow('/kurumsal/gizlilik'), 'a record of another page');
+	pg_assert_same(null, $follow('/gizlilik-2'), 'a longer name');
+	pg_assert_same(null, $follow(''), 'no address');
+	pg_assert_same('/Gizlilik', pg_rename_stored_address('/gizlilik', 'gizlilik', 'Gizlilik', array('/'), 'example.com'), 'capitals only');
 }
