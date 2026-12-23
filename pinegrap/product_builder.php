@@ -8889,7 +8889,7 @@ function pg_pb_list_cells($product)
     return array(
         'name'               => array('class' => 'align-middle chart_label ' . $state),
         'short_description'  => array('html' => h((string) $product['short_description']), 'class' => 'align-middle ' . $state),
-        'enabled'            => array('html' => ((string) $product['enabled'] === '1') ? '<span class="material-icons">task_alt</span>' : '', 'class' => 'align-middle text-center'),
+        'enabled'            => array('html' => ((string) $product['enabled'] === '1') ? '<span class="material-icons" role="img" aria-label="' . h(lang('Yes')) . '">task_alt</span>' : '', 'class' => 'align-middle text-center'),
         'price'              => array('html' => prepare_amount(((int) $product['price']) / 100), 'class' => 'align-middle text-end'),
         'compare_at_price'   => array('html' => is_int($compare_at) ? prepare_amount($compare_at / 100) : '', 'class' => 'align-middle text-end fg-secondary'),
         'inventory_quantity' => $stock,

@@ -397,6 +397,42 @@ function pg_support_form_section_html($page_id)
 }
 
 /**
+ * The fields the section posts when nobody touches it (pure): a stored
+ * mailbox or field its list no longer offers is not chosen there.
+ *
+ * @param array $stored pg_support_form_normalize()
+ * @param array $boxes  pg_support_form_boxes()
+ * @param array $fields pg_support_form_fields()
+ * @return array field name => value
+ */
+function pg_support_form_drawn_fields($stored, $boxes, $fields)
+{
+    $chosen = function ($choices, $id) {
+        return isset($choices[$id]) ? (string) $id : '';
+    };
+
+    return array(
+        'support_form_on'            => $stored['on'] ? '1' : '0',
+        'support_form_box'           => $chosen($boxes, $stored['box_id']),
+        'support_form_email_field'   => $chosen(pg_support_form_email_choices($fields), $stored['email_field']),
+        'support_form_subject_field' => $chosen(pg_support_form_subject_choices($fields), $stored['subject_field']),
+    );
+}
+
+/**
+ * pg_support_form_drawn_fields() of a form as it is stored now.
+ *
+ * @param int $page_id
+ * @return array|null null where the section is not drawn
+ */
+function pg_support_form_opened($page_id)
+{
+    $fields = ((int) $page_id > 0) ? pg_support_form_fields($page_id) : array();
+
+    return ($fields && pg_support_form_ready()) ? pg_support_form_drawn_fields(pg_support_form_normalize(pg_support_form_options(), $page_id), pg_support_form_boxes(), $fields) : null;
+}
+
+/**
  * The fields a refused save of Edit Page stored (pg_page_form_posted()),
  * kept for pg_support_form_section_html(): $posted sets them, the call
  * answers them.

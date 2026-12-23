@@ -8,7 +8,7 @@ module: translate
 - `pg_tr_google_request()` marks the error `lasting` through `pg_tr_google_error_lasting($status, $body)` (pure); `pg_tr_google_translate()` gives it back in its `&$lasting` argument.
 - Lasting before any item of the update is `done`: `pg_tr_job_run_server()` calls `pg_tr_job_fail()` with Google's message, the waiting texts are skipped and the fallback engine takes them at once.
 - Lasting after other texts went through (a text Google refuses on its own): only that batch's texts fail with Google's message; the update goes on and closes as usual.
-- Passing: the update keeps its texts, writes the error on the update and the next run (screen or 5-minute job) tries again.
+- Passing: the update keeps its texts, writes the error on the update and the next run (screen or 5-minute job) tries again. The first batch without an answer ends the call while nothing came back yet, so a closed service costs one 40-second wait, not one a batch (#18279, `tests/translate_google_down_test.php`).
 
 ## Which errors are lasting?
 - HTTP 400, 401 and 403, unless a reason in the body is a rate or quota limit. Everything else (429, 5xx, 404, no answer at all) is passing.

@@ -17,5 +17,4 @@ module: backup, backup_restore, install_first_day
 - The extraction resume and checksums, the archive copy's size cap, the dump's write behind the note, the zip run in `data/temp` with its rename, the automatic name around New Year.
 
 ## What was left?
-- `pg_backup_run_folder()` (servers without ZipArchive): a dump that fails leaves the week's folder marked as being written, though its earlier dump is untouched, so it is listed incomplete and cannot be restored until the next run succeeds.
 - A backup restored on another server keeps no key that opens its sealed values; a backup does not carry config.php.

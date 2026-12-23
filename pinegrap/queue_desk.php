@@ -201,12 +201,12 @@ if ($qd_desk) {
     $qd_rows = '';
 
     foreach ($qd_desks as $desk) {
-        $state = ($desk['state'] === 'open') ? lang(array('string' => 'Open · {var:1}', 'vars' => array($desk['person']))) : (($desk['state'] === 'paused') ? lang(array('string' => 'Paused · {var:1}', 'vars' => array($desk['person']))) : lang('Closed'));
+        $state = $desk['left'] ? lang('Closed') : (($desk['state'] === 'open') ? lang(array('string' => 'Open · {var:1}', 'vars' => array($desk['person']))) : (($desk['state'] === 'paused') ? lang(array('string' => 'Paused · {var:1}', 'vars' => array($desk['person']))) : lang('Closed')));
         $qd_rows .= '<div class="pg-card-inner-row flex-wrap">'
             . '<span class="pg-icon-tile" aria-hidden="true"><span class="bi bi-person-workspace"></span></span>'
             . '<div class="flex-grow-1 min-w-0"><strong class="pg-list-row-title">' . h($desk['name']) . '</strong><div class="pg-text-meta">' . h(implode(', ', array_values(array_intersect_key($qd_service_names, array_flip($desk['services']))))) . '</div></div>'
             . '<span class="pg-text-2 text-nowrap">' . h($state) . '</span>'
-            . (($desk['state'] === 'closed') ? '<button type="submit" form="qd_form" name="submit_open" value="' . (int) $desk['id'] . '" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>' . h(lang('Open this desk')) . '</button>' : '')
+            . (pg_waiting_desk_free($desk) ? '<button type="submit" form="qd_form" name="submit_open" value="' . (int) $desk['id'] . '" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>' . h(lang('Open this desk')) . '</button>' : '')
             . '</div>';
     }
 

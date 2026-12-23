@@ -78,14 +78,20 @@ if (pg_addr_throttled()) {
     address_suggest_answer(array('error' => 'rate', 'message' => lang('Too many requests from your address. Please wait a moment and try again.')), 429);
 }
 
+// The provider may take seconds, and every other request of this visitor, the
+// checkout's Continue among them, would wait for the session until it answers.
+$held = pg_session_release();
+
 try {
     if ($action === 'suggest') {
         $result = pg_addr_suggest((string) ($_POST['q'] ?? ''), (string) ($_POST['country'] ?? ''), (string) ($_POST['lang'] ?? ''));
+        pg_addr_session_settle($held);
 
         address_suggest_answer(array('ok' => $result['ok'], 'suggestions' => $result['items']));
     }
 
     $result = pg_addr_fill((string) ($_POST['id'] ?? ''), (string) ($_POST['lang'] ?? ''));
+    pg_addr_session_settle($held);
 
     address_suggest_answer(array('ok' => $result['ok'], 'boxes' => $result['boxes']));
 } catch (Throwable $error) {

@@ -270,7 +270,7 @@ function get_wysiwyg_editor_code($editor_ids, $activate_editors = true, $folder_
     // We load a dynamic config object and do not use the external config.js feature.
     // This avoids slow load-speed and browser generating 404 errors.
     return
-        '<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/ckeditor_4_20/ckeditor.js"></script>
+        '<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/ckeditor_4_20/ckeditor.js?v=' . pg_code_editor_asset_version('/assets/lib/ckeditor_4_20/ckeditor.js') . '"></script>
         ' . pg_code_editor_includes() . '
         <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_ckeditor_source.js?v=' . pg_code_editor_asset_version('/assets/js/pg_ckeditor_source.js') . '"></script>
         ' . $output_picker_bridge . '

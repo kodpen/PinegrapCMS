@@ -768,6 +768,7 @@
         // name, its dot in the column's tone (channel_stages.php).
         var staged = !!(task.stage_menu && task.stage_menu.length && task.stage_name);
 
+        control.appendChild(spokenName(h, h.t('tr_status')));
         control.appendChild(h.el('span', 'ws-tr-status-dot' + (staged && task.stage_tone ? ' ws-cb-tone-' + task.stage_tone : '')));
         control.appendChild(h.el('span', 'ws-tr-status-name', staged ? task.stage_name : task.status_label));
         control.appendChild(h.icon('bi-chevron-down', 'ws-tr-caret'));
@@ -1328,6 +1329,12 @@
 
     // ── The top: cover, channel, labels, title, chips ────────────────────
 
+    // What a value is, before it, for a screen reader: the screen says it
+    // by the icon and the tooltip ("Due: Thu 12/31", not "Thu 12/31").
+    function spokenName(h, name) {
+        return h.el('span', 'visually-hidden', name + ': ');
+    }
+
     // A value chip: its icon and value, 36 px (32 in the drawer); for who
     // may change the task a button opening its picker under the chips.
     // opts: { name, tone (late, soon, add), pick(box, open), wide }.
@@ -1350,6 +1357,12 @@
 
         if (opts.name) {
             chip.title = opts.name;
+
+            // Not on a chip that adds a value, whose text says so, nor where
+            // the value brings its name along (named()).
+            if ((opts.tone !== 'add') && !shown.querySelector('.ws-tr-chip-name')) {
+                chip.insertBefore(spokenName(h, opts.name), chip.firstChild);
+            }
         }
 
         if (pick) {
@@ -1458,6 +1471,8 @@
         var span = ctx.h.el('span');
 
         span.appendChild(ctx.h.el('small', 'ws-tr-chip-name', name));
+        // The gap between the two is a margin, which is not read out.
+        span.appendChild(ctx.h.el('span', 'visually-hidden', ': '));
         span.appendChild(document.createTextNode(text));
 
         return span;

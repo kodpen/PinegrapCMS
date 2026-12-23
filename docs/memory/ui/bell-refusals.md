@@ -4,7 +4,7 @@ description: What the bell panel shows when loading, marking read or unread or D
 ---
 
 ## What does the open bell show when get_notifications is refused?
-- `get_notifications()` (`backend.src.js`) removes the skeleton rows and shows the failed state `.pg-bell-failed` (`role="alert"`, BR3 #11154, `bell-states-and-foot.md`): a rose tile, "Notifications could not be loaded", the server's `message` (e.g. "Your session has expired. Reload the page and sign in again.") or `lang('An error occurred.')`, and "Try again"; it loads the list again (the focus waits on Close).
+- `get_notifications()` (`backend.src.js`) removes the skeleton rows and shows the failed state `.pg-bell-failed` (`role="alert"`, BR3 #11154, `bell-states-and-foot.md`): a rose tile, "Notifications could not be loaded", the server's `message` (e.g. "You are signed out. What you typed stays on this page: sign in again in a new tab, come back here and try again.") or `lang('An error occurred.')`, and "Try again"; it loads the list again (the focus waits on Close).
 - The unread badge is left as it is: drawing the list reads nothing (`bell-read-rule.md`).
 - A `keep_place` redraw (the unread poll, `notifications-menu.md`) keeps its old list and shows nothing on failure.
 - Before, a refusal or an AJAX error only went to `console.log` and the open bell spun until a reload; then (to BR2) a red line with no way to try again.

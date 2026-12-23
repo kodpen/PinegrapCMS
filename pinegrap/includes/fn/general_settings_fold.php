@@ -66,19 +66,21 @@ function pg_general_fold_organization($name, $city)
 }
 
 /**
- * Site address's line: the Hostname.
+ * Site address's line: the Hostname, and a question while outside work
+ * waits for an answer after a move (pg_outside_other_site()).
  *
  * @param string $hostname
+ * @param bool   $outside_waits
  * @return array line, pill, attention
  */
-function pg_general_fold_site($hostname)
+function pg_general_fold_site($hostname, $outside_waits = false)
 {
     $hostname = trim((string) $hostname);
 
     return array(
         'line'      => ($hostname !== '') ? $hostname : lang('No hostname set'),
-        'pill'      => null,
-        'attention' => false,
+        'pill'      => $outside_waits ? array(lang('New address'), 'pg-tone-warning') : null,
+        'attention' => (bool) $outside_waits,
     );
 }
 

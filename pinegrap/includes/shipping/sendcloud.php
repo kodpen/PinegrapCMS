@@ -181,10 +181,11 @@ function pg_label_sendcloud_text($data, $name)
  * @param array      $account
  * @param array|null $payload JSON body
  * @param string     $accept  the answer's type; a document is kept as bytes
+ * @param int        $timeout seconds the whole request may take
  * @return array ok (a 2xx answer), reached, sent, status, data (the JSON
  *               answer, array), body, message, raw
  */
-function pg_label_sendcloud_api($method, $path, $account, $payload = null, $accept = 'application/json')
+function pg_label_sendcloud_api($method, $path, $account, $payload = null, $accept = 'application/json', $timeout = 60)
 {
     $headers = array(
         'Accept: ' . $accept,
@@ -201,14 +202,14 @@ function pg_label_sendcloud_api($method, $path, $account, $payload = null, $acce
     $transport = pg_label_sendcloud_transport();
 
     if ($transport !== null) {
-        $call = call_user_func($transport, $method, $url, $headers, $body);
+        $call = call_user_func($transport, $method, $url, $headers, $body, (int) $timeout);
     } else {
         // An announcement waits for the carrier.
         $call = pg_curl_run($method, $url, array(
             'headers'         => $headers,
             'body'            => $body,
-            'timeout'         => 60,
-            'connect_timeout' => 10,
+            'timeout'         => (int) $timeout,
+            'connect_timeout' => min(10, (int) $timeout),
             'max_size'        => 10485760,
         ));
 
@@ -492,9 +493,9 @@ function pg_label_sendcloud_customs($shipment, $account, $from)
  * @param array $account
  * @return array address (null when none), read (pg_label_sendcloud_api())
  */
-function pg_label_sendcloud_sender($account)
+function pg_label_sendcloud_sender($account, $timeout = 60)
 {
-    $read = pg_label_sendcloud_api('GET', '/addresses/sender-addresses?page_size=100', $account);
+    $read = pg_label_sendcloud_api('GET', '/addresses/sender-addresses?page_size=100', $account, null, 'application/json', $timeout);
     $addresses = ($read['ok'] && isset($read['data']['data']) && is_array($read['data']['data'])) ? $read['data']['data'] : array();
     $wanted = trim((string) $account['sender_address']);
 
@@ -1327,7 +1328,8 @@ function pg_label_sendcloud_create($shipment, $account)
  * What the shipping options would charge for the shipment's parcel, after
  * the checks create() makes of the route (sender countries, a customs route
  * only when the shop declares customs). Asked in live and test mode alike:
- * pricing costs nothing.
+ * pricing costs nothing. Asked while a customer waits at checkout, so each
+ * of its two requests gets 8 seconds.
  */
 function pg_label_sendcloud_rate($shipment, $account)
 {
@@ -1338,7 +1340,7 @@ function pg_label_sendcloud_rate($shipment, $account)
         return array('success' => false, 'error' => lang('Sendcloud needs the country of the shipping address.'));
     }
 
-    $sender = pg_label_sendcloud_sender($account);
+    $sender = pg_label_sendcloud_sender($account, 8);
 
     if (!$sender['read']['ok']) {
         return pg_label_sendcloud_failure($sender['read'], false);
@@ -1368,7 +1370,7 @@ function pg_label_sendcloud_rate($shipment, $account)
         'to_address'       => array_filter(array('country_code' => $to, 'postal_code' => pg_label_sendcloud_text($recipient, 'zip')), 'strlen'),
         'parcels'          => array(pg_label_sendcloud_parcel(isset($shipment['parcel']) ? $shipment['parcel'] : array())),
         'calculate_quotes' => true,
-    ));
+    ), 'application/json', 8);
 
     if (!$read['ok']) {
         return pg_label_sendcloud_failure($read, false);

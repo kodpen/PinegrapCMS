@@ -6,7 +6,7 @@ description: pg_csv_open(), the CSV importers' reader: a UTF-16 file with a mark
 ## How do the importers read a CR-only CSV file?
 - `fgetcsv()` splits lines only on LF. The six importers (`import_contacts.php`, `import_email_campaign_profiles.php`, `import_key_codes.php`, `import_products.php`, `import_submitted_forms.php`, `import_users.php`) open the upload with `pg_csv_open()` (`includes/fn/core.php`) instead of `fopen()`.
 - An LF or CRLF file comes back as the plain handle. When the first line break in the first 8 KB is a lone CR, the file is copied into a `php://temp` stream with each lone CR turned into LF (a CR at a chunk edge waits for the next byte, so a CRLF is never split). The handle is seekable, so the BOM skip (`fseek()`) still works.
-- Returns `false` when the file cannot be opened, like `fopen()`.
+- Returns `false` when the file cannot be opened, or when its copy does not fit the temporary folder (`csv-import-full-temporary-folder.md`).
 
 ## How is a UTF-16 file read?
 - Excel's "Unicode Text" is UTF-16 LE with an `FF FE` mark, tab separated. `pg_csv_utf16_handle()` runs first: a file starting `FF FE` (not `FF FE 00 00`, UTF-32's mark) or `FE FF` (`pg_csv_utf16_mark_encoding()`) is copied into a `php://temp` stream as UTF-8 without the mark, in 64 KB chunks that never end inside a code unit or a surrogate pair. Line ends and the separator are then found as for any file, so the tab is found.

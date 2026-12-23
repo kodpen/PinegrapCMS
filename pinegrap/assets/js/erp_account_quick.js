@@ -33,6 +33,24 @@
     var target = null;
     var busy = false;
 
+    // One request of the window, to its JSON answer. The token is read as it
+    // leaves: the page's keeper (pg_token_retry.js) renews one that ran out
+    // while the screen was left open and sends again.
+    function post(url, body) {
+        return window.pgPanelToken.ask(function () {
+            body.set('token', window.software_token);
+
+            return fetch(url, {
+                method: 'POST',
+                body: body,
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+            }).then(function (response) {
+                return response.json();
+            });
+        });
+    }
+
     function kindFor(trigger) {
         var kind = trigger.getAttribute('data-kind') || 'auto';
         if (kind === 'customer' || kind === 'supplier') {
@@ -87,22 +105,13 @@
             var number = digits();
             asked = number;
             var body = new FormData();
-            body.append('token', modal.getAttribute('data-token') || '');
             body.append('tax_number', form.elements.tax_number.value || '');
             body.append('account_id', '0');
             lookup.disabled = true;
             clearAnswer();
             answerLine.textContent = modal.getAttribute('data-text-busy') + '…';
 
-            fetch(modal.getAttribute('data-lookup-url'), {
-                method: 'POST',
-                body: body,
-                credentials: 'same-origin',
-                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
-            })
-                .then(function (response) {
-                    return response.json();
-                })
+            post(modal.getAttribute('data-lookup-url'), body)
                 .catch(function () {
                     return null;
                 })
@@ -232,26 +241,10 @@
         clearErrors();
 
         var body = new FormData(form);
-        body.append('token', modal.getAttribute('data-token') || '');
         busy = true;
         go.disabled = true;
 
-        fetch(modal.getAttribute('data-url'), {
-            method: 'POST',
-            body: body,
-            credentials: 'same-origin',
-            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
-        })
-            .then(function (response) {
-                return response.text();
-            })
-            .then(function (text) {
-                try {
-                    return JSON.parse(text);
-                } catch (error) {
-                    return null;
-                }
-            })
+        post(modal.getAttribute('data-url'), body)
             .catch(function () {
                 return null;
             })

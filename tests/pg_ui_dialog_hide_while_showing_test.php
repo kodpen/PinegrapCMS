@@ -97,6 +97,7 @@ function page() {
     El.prototype.closest = function () { return null; };
     El.prototype.querySelector = function () { return null; };
     El.prototype.matches = function () { return false; };
+    El.prototype.getAttribute = function () { return null; };
     doc.createElement = function (tag) { return new El(tag); };
     doc.body = new El('body');
     doc.addEventListener = function (t, f) { (doc.listeners[t] = doc.listeners[t] || []).push(f); };

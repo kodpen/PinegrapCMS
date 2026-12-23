@@ -169,8 +169,22 @@ function test_list_screen_phone_block_value_takes_the_card_width()
 	pg_assert_true(strpos((string) list_screen_phone_test_rule($phone, $cell), 'padding-inline: 14px') !== false, 'a block value starts at the card edge');
 	$label = (string) list_screen_phone_test_rule($phone, $cell . '::before');
 	pg_assert_true(strpos($label, 'float: none') !== false && strpos($label, 'display: block') !== false, 'its label stands above it');
+}
 
-	$field = (string) list_screen_phone_test_rule($phone, '.pg-audit-changes-body > table td.text-nowrap');
-	pg_assert_true(strpos($field, 'white-space: normal') !== false && strpos($field, 'overflow-wrap: anywhere') !== false, 'the Changes field wraps in its cell');
-	pg_assert_true(strpos((string) list_screen_phone_test_rule($phone, '.pg-audit-changes-body > table :is(td, th)'), 'overflow-wrap: break-word') !== false, 'a value breaks at a word end where it has one');
+function test_list_screen_audit_changes_text_stays_in_its_cell_at_every_width()
+{
+	// The rules stood in the phone block: from 768 px short_description ran
+	// 55 px over the Before value.
+	$css = list_screen_phone_test_css();
+	$phone = list_screen_phone_test_blocks('(max-width: 767.98px)');
+
+	pg_assert_true(strpos($phone, '.pg-audit-changes-body') === false, 'the Changes table has no rule of its own on a phone');
+
+	// The list's cell keeps one line from 768 px and the table inherits it.
+	$table = (string) list_screen_phone_test_rule($css, '.pg-audit-changes-body > table');
+	pg_assert_true(strpos($table, 'white-space: normal') !== false, 'the Changes table wraps inside a one-line list cell');
+
+	$field = (string) list_screen_phone_test_rule($css, '.pg-audit-changes-body > table td.text-nowrap');
+	pg_assert_true(strpos($field, 'white-space: normal !important') !== false && strpos($field, 'overflow-wrap: anywhere') !== false, 'the Changes field wraps in its cell');
+	pg_assert_true(strpos((string) list_screen_phone_test_rule($css, '.pg-audit-changes-body > table :is(td, th)'), 'overflow-wrap: break-word') !== false, 'a value breaks at a word end where it has one');
 }
