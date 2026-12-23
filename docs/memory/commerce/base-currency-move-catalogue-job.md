@@ -9,7 +9,8 @@ module: base_move_catalogue
 - An amount its column cannot keep at the rate refuses the move at the opening and names the place.
 
 ## It runs before orders and ERP: what of theirs does it need?
-- Which carts have a payment started: asked by the condition the orders' part marks them by (`pg_base_move_orders_paying_sql()`); their lines stay in the old base.
+- Which carts have a payment started: asked by the condition the orders' part marks them by (`pg_base_move_orders_paying_sql()`); their lines stay in the old base. When the visitor comes back and the cart loses the old code, `pg_market_cart_point()` converts its donation lines (`pg_base_move_catalogue_cart()`).
+- Until this part is through a cart gets no note of the base it was priced in (`base-currency-move-priced-before.md`), so its next reading prices it again.
 - A marketplace's price floor and the sales watch read product costs, which `erp` converts: both wait for `erp` too.
 
 ## What of an amount inside a text?

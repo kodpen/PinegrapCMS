@@ -300,3 +300,24 @@ function test_base_move_catalogue_cart_leaves_the_old_base()
 	pg_assert_same(false, pg_base_move_catalogue_cart_due('USD', '', 900, 'USD', $move), 'the base was set back');
 	pg_assert_same(false, pg_base_move_catalogue_cart_due('USD', '', 900, 'EUR', null));
 }
+
+// The market cart asks both: the donation lines of a cart whose old code it
+// has just taken off, and no note while the prices may still be old, so the
+// cart is priced again at its next reading.
+function test_base_move_catalogue_market_cart_asks()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/market_cart.php');
+	$point = substr($source, (int) strpos($source, 'function pg_market_cart_point('));
+	$sync = substr($source, (int) strpos($source, 'function pg_market_cart_sync('));
+
+	$written = strpos($point, 'UPDATE orders SET market_id');
+	$once = strpos($point, 'mysqli_affected_rows(db::$con) === 1');
+	$forgotten = strpos($point, 'pg_market_cart_forget($order_id)');
+	$call = strpos($point, 'pg_base_move_catalogue_cart($order_id, $row[\'charged_currency\'], $target[\'currency\'])');
+	pg_assert_true(($written !== false) && ($written < $once) && ($once < $forgotten) && ($forgotten < $call), 'at the rate of the new currency, by the request that wrote it');
+
+	$read = strpos($sync, "pg_base_move_part_open(pg_base_move_now(), 'catalogue')");
+	$priced = strpos($sync, 'pg_market_cart_rework($order_id)');
+	pg_assert_true(($read !== false) && ($read < $priced), 'asked before the cart is priced');
+	pg_assert_true(strpos($sync, 'if ($behind && !$waits)') > $priced);
+}
