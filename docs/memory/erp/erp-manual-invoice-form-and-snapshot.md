@@ -4,7 +4,7 @@ description: Manual invoice form mechanics (lines[n][field] arrays, template row
 ---
 
 ## How do the invoice form fields work?
-- Line fields are the array `lines[n][field]`. `liveform::add_fields_to_session()` stores an array value as-is and `get_field_value('lines')` returns the array (inner values are not trimmed; PHP trims on its side).
+- Line fields are the array `lines[n][field]`, sent as one field (`erp-document-lines-one-field.md`). `liveform::add_fields_to_session()` stores an array value as-is and `get_field_value('lines')` returns the array (inner values are not trimmed; PHP trims on its side).
 - Line inputs are still printed with `output_field()`, with the value passed explicitly via `value` (the field name is not in the session, so the session value does not apply).
 - The `<template>` row is printed with an `__INDEX__` placeholder and cloned by JS.
 - Product choice is a shortcut, not a lock: `product_id` sits in a hidden field and drops to 0 when the product name is edited.

@@ -979,7 +979,7 @@ function get_order_receipt_in_plain_text_content($order_id)
     $custom_field_2 = $row['custom_field_2'];
     $po_number = $row['po_number'];
     $tax_exempt = $row['tax_exempt'];
-    $payment_method = $row['payment_method'];
+    $payment_method = pg_order_payment_method_shown(array('id' => $order_id) + $row);
     $payment_confirming_note = pg_order_payment_confirming_note($row);
 
     // Only a card order has a card, but the number is protected below for

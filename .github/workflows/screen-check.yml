@@ -10,8 +10,9 @@
 # without running the other checks: php-checks.yml does not start on
 # "edited", and a job of it skipped on an edit would replace its last result
 # with a green "skipped". Every event here runs the same job, so its latest
-# result is always the body as it stands. Runs are never cancelled for a
-# newer one: a cancelled run would stay on the head beside the green one.
+# result is always the body as it stands. An edit cancels no run: the head is
+# the same, and a cancelled run would stay on it beside the green one. A newer
+# push does (see concurrency below).
 #
 # The body is text anyone with a pull request can write: it reaches the tool
 # only through env: and is never put into a run: line or printed; a refusal
@@ -24,6 +25,13 @@ on:
 
 permissions:
   contents: read
+
+# A newer push cancels the run of the older push, as in php-checks.yml. An
+# edited body has a group of its own (the run's id): it neither waits for nor
+# cancels a run of the head it is on, and neither does a draft's skipped run.
+concurrency:
+  group: ${{ github.workflow }}-${{ !github.event.pull_request.draft && github.event.action != 'edited' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
 
 jobs:
   screen:

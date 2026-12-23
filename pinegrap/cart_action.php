@@ -688,9 +688,10 @@ if ((isset($_POST['submit_save_for_later']) || isset($_POST['submit_restore_save
     $_save_iid = isset($_POST['save_item_id']) ? (int)$_POST['save_item_id'] : 0;
     if ($_save_iid > 0) {
         if (pg_schema_has('order_items', 'saved_for_later')) {
-            $_save_line = db_item("SELECT order_items.id, order_items.ship_to_id, ship_tos.complete
+            $_save_line = db_item("SELECT order_items.id, order_items.ship_to_id, order_items.product_id, order_items.product_name, products.short_description, ship_tos.complete
                                    FROM order_items
                                    LEFT JOIN ship_tos ON order_items.ship_to_id = ship_tos.id
+                                   LEFT JOIN products ON products.id = order_items.product_id
                                    WHERE order_items.id = '$_save_iid' AND order_items.order_id = '$oid' LIMIT 1");
             if ($_save_line && ((int)$_save_line['id'] === $_save_iid)) {
                 if (isset($_POST['submit_save_for_later'])) {
@@ -713,8 +714,19 @@ if ((isset($_POST['submit_save_for_later']) || isset($_POST['submit_restore_save
                 // recipient that already has an address and a shipping method
                 // is charged again for the lines it now holds.
                 if ($_save_line['ship_to_id'] && ($_save_line['complete'] == 1)) {
-                    require_once(PG_FUNCTIONS_DIR . '/shipping.php');
-                    update_shipping_cost_for_ship_to($_save_line['ship_to_id']);
+                    // A line that came back may not go to that address, or not
+                    // by that method, so the choice is checked first.
+                    if (isset($_POST['submit_save_for_later'])) {
+                        require_once(PG_FUNCTIONS_DIR . '/shipping.php');
+                        update_shipping_cost_for_ship_to($_save_line['ship_to_id']);
+                    } elseif ($_save_unavailable === '') {
+                        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_restored_shipping.php');
+                        $_save_shipping = pg_cart_restored_shipping_check($_save_line['ship_to_id'], $_save_line['product_id'],
+                            (trim((string)$_save_line['short_description']) !== '') ? $_save_line['short_description'] : $_save_line['product_name']);
+                        if ($_save_shipping !== '') {
+                            $lf->mark_error('save_item_id', $_save_shipping);
+                        }
+                    }
                 }
                 $did_mutate = true;
             }
@@ -741,6 +753,12 @@ if ($checkout && $oid > 0 && !$lf->check_form_errors()) {
     check_quantity($lf);
     check_inventory($lf);
     check_reservations($lf);
+
+    // The shipping chosen before may not carry what the cart holds now.
+    if (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING == true) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_restored_shipping.php');
+        pg_cart_checkout_shipping_check($oid);
+    }
 }
 
 // ── Resolve redirect target ─────────────────────────────────────────────
@@ -759,7 +777,8 @@ if ($checkout && $oid > 0 && !$lf->check_form_errors() && !$lf->check_form_notic
     $items_left = (int)db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '$oid'"
         . (pg_schema_has('order_items', 'saved_for_later') ? " AND saved_for_later = 0" : ''));
     if ($items_left > 0 && preg_match('#^/#', $checkout_to) && stripos($checkout_to, '://') === false && strpos($checkout_to, '//') !== 0) {
-        $send_to = $checkout_to;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_next_recipient.php');
+        $send_to = pg_cart_checkout_url($oid, $checkout_to, (int)($_POST['page_id'] ?? 0));
     }
 }
 

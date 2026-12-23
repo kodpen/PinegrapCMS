@@ -464,7 +464,7 @@ function api_orders_list_where($params, $statuses) {
 
 	if (isset($params['email']) && $params['email'] !== '') {
 
-		$where[] = "orders.billing_email_address = '" . escape($params['email']) . "'";
+		$where[] = "orders.billing_email_address = '" . escape(pg_email_address_from_query($params['email'])) . "'";
 
 	}
 

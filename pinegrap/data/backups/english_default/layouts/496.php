@@ -175,7 +175,7 @@
 
                                     <span class="input-group-addon"><?=$currency_symbol?></span>
 
-                                    <input type="number" step="any" name="donation_<?=$product['id']?>" id="donation_<?=$product['id']?>" class="form-control" style="min-width: 6em">
+                                    <input type="text" inputmode="decimal" autocomplete="off" name="donation_<?=$product['id']?>" id="donation_<?=$product['id']?>" class="form-control" style="min-width: 6em">
 
                                     <?php if ($currency_code): ?>
                                         <span class="input-group-addon"><?=h($currency_code)?></span>

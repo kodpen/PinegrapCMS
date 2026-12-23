@@ -16,6 +16,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
+
 class liveform {
 
     var $form;
@@ -800,6 +802,22 @@ class liveform {
         return ($_SESSION['software']['liveforms'][$this->form][$this->index]['__posted'] ?? false) === true;
     }
 
+    // A posted value that is an e-mail address, without the invisible marks it
+    // was pasted with (pg_email_address_pasted()); an e-mail field filled by a
+    // link gets back the + the query string turned into a space. A password is
+    // never changed.
+    private function pasted_value($field, $value) {
+        if ((strpos($value, '@') === false) || (stripos((string) $field, 'password') !== false)) {
+            return $value;
+        }
+
+        if ((stripos((string) $field, 'mail') !== false) && isset($_GET[$field]) && !isset($_POST[$field])) {
+            return pg_email_address_from_query($value);
+        }
+
+        return pg_email_address_pasted($value);
+    }
+
     function add_fields_to_session($properties = array()) {
 
         if (isset($properties['trim'])) {
@@ -860,7 +878,7 @@ class liveform {
             } else {
                 // If trim is enabled, then remove white-space from beginning and end.
                 if ($trim) {
-                    $value = trim($value);
+                    $value = $this->pasted_value($field, trim($value));
                 }
                 
                 // if this field is a credit card number field and encryption is enabled, then encrypt value before it is added to session,
