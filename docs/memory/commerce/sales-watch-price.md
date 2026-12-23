@@ -8,7 +8,8 @@ module: sales_watch
 - `pg_sales_watch_price_check()` in `includes/fn/sales_watch.php`, source `sales_price` of `pg_ops_alerts_run()` (at most every 10 min). Only with `ECOMMERCE`, the `price_error` setting on and the store not paused. Tests: `tests/sales_watch_price_test.php`.
 
 ## Which sales look like a price error?
-- Products with at least 5 units sold on the site or a marketplace (`type` `online` or `marketplace`, not `incomplete`) in the last 6 hours (`PG_SALES_WATCH_PRICE_HOURS`), still enabled, at most 200.
+- Products with at least 5 units sold on the site or a marketplace (`type` `online` or `marketplace`, not `incomplete`) in the last 6 hours (`PG_SALES_WATCH_PRICE_HOURS`), still enabled, no donation, at most 200 (`pg_sales_watch_price_products_sql()`).
+- A donation is left out because its price is only the amount the shop suggests: before (#19133), a suggested 50.00 lowered to 10.00 while an appeal brought gifts was told as a price error and, with `close_products` on, taken off sale.
 - Units at least 3 times the product's norm (its units of the 30 days before, per 6 hours) and the newest price under the price drop share (50% by default, `price_drop` setting) of the usual price, or, with Accounting on, under `erp_product_costs.avg_cost` (`pg_sales_watch_price_reason()`: `half` or `cost`).
 - The usual price (`pg_sales_watch_price_usual()`): the median over 30 days of `product_price_history` prices weighted by how long each applied, so a few hours of a typo do not move it. Only the `web` channel is read; a product with no row is not judged. Judged in `pg_sales_watch_price_judge()`.
 

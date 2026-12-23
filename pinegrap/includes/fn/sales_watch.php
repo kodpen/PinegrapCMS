@@ -1472,6 +1472,28 @@ function pg_sales_watch_price_history_sql(array $ids, $start)
 }
 
 /**
+ * The products the price error shield judges, of those that sold: the ones
+ * on sale (one already off sale has nothing to stop), without the donations.
+ * A donation's price is the amount the shop suggests, not what it is sold
+ * for: a lower suggestion while an appeal brings many gifts is no price
+ * error, and must not take the donation off sale. Pure.
+ *
+ * @param array $ids product ids
+ * @return string empty with no id
+ */
+function pg_sales_watch_price_products_sql(array $ids)
+{
+    $ids = array_filter(array_map('intval', $ids));
+
+    if (!$ids) {
+        return '';
+    }
+
+    return "SELECT id, name, short_description FROM products
+        WHERE (id IN (" . implode(', ', $ids) . ")) AND (enabled = '1') AND (selection_type <> 'donation')";
+}
+
+/**
  * Judge one product's written prices: the newest one against the usual one
  * and the cost.
  *
@@ -1547,12 +1569,9 @@ function pg_sales_watch_price_flagged($now, $share)
         return array();
     }
 
-    $ids = "'" . implode("', '", array_keys($units)) . "'";
-
-    // Only products on sale: one already off sale has nothing to stop.
     $products = array();
 
-    foreach ((array) db_items("SELECT id, name, short_description FROM products WHERE (id IN (" . $ids . ")) AND (enabled = '1')") as $row) {
+    foreach ((array) db_items(pg_sales_watch_price_products_sql(array_keys($units))) as $row) {
         $products[(int) $row['id']] = pg_sales_watch_product_label($row['name'], $row['short_description']);
     }
 
