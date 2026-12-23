@@ -6,6 +6,8 @@
  * for in the channels, messages, decisions, tasks, notes, files and records
  * at once (ws_palette, includes/workspace/palette.php). The answer comes in
  * groups; the arrow keys move through it, Enter opens a line, Esc closes.
+ * The last group is the panel's screens and settings, those the panel's own
+ * box finds (window.pgPanelScreens, assets/js/pg_panel_search.js).
  *
  * # looks only among the records, @ among the people of the team, / among
  * the commands of the writing box (a command picked is written into the box
@@ -38,7 +40,8 @@
         ['tasks', 'bi-check2-square'],
         ['notes', 'bi-journal-text'],
         ['files', 'bi-paperclip'],
-        ['records', 'bi-tags']
+        ['records', 'bi-tags'],
+        ['screens', 'bi-window-sidebar']
     ];
 
     // The kinds that belong to one channel, for "only in this channel".
@@ -57,6 +60,10 @@
     };
 
     var box = null;
+
+    // The panel's screens and settings this person may open, read once an
+    // opening: {asked: a Promise of the list, list: null until it is here}.
+    var screens = null;
     var state = {
         scope: 'all',
         kind: '',
@@ -172,6 +179,65 @@
         return ((typed.length < 2) && ('#@/'.indexOf(typed) === -1)) ? t('pal_short') : '';
     }
 
+    // ── The panel's screens and settings ──
+
+    // A list that did not come is asked for again with the next words.
+    function readScreens() {
+        var read = { list: null };
+
+        read.asked = window.pgPanelScreens.list().then(function (list) {
+            read.list = list;
+
+            return list;
+        }, function (error) {
+            if (screens === read) {
+                screens = null;
+            }
+
+            throw error;
+        });
+
+        // One nobody waits for yet is no script error.
+        read.asked.catch(function () {});
+
+        return read;
+    }
+
+    // The group the words find in the list, as an array: empty when none.
+    function screensFound(typed, list) {
+        var group = window.pgPanelScreens.group(typed, list);
+
+        // Every heading of this box says how many lines stand under it.
+        group.count = true;
+
+        return group.items.length ? [group] : [];
+    }
+
+    // The Workspace's answer with the screens under it. They hold nothing
+    // back: a list still on its way joins the lines when it comes, and is
+    // waited for only where there is no line to show.
+    function withScreens(typed, answer) {
+        if (screens.list) {
+            answer.groups = answer.groups.concat(screensFound(typed, screens.list));
+
+            return answer;
+        }
+
+        var later = screens.asked.then(function (list) { return screensFound(typed, list); });
+
+        if (answer.groups.length) {
+            answer.later = later;
+
+            return answer;
+        }
+
+        return later.catch(function () { return []; }).then(function (groups) {
+            answer.groups = groups;
+
+            return answer;
+        });
+    }
+
     function ask(typed) {
         var k = kit();
 
@@ -179,21 +245,37 @@
             return null;
         }
 
+        var kind = kindOff(state.kind) ? '' : state.kind;
+
+        screens = screens || readScreens();
+
+        // The screens alone: nothing for the Workspace's server to look for.
+        // After #, @ or / the character says what is looked for.
+        if ((kind === 'screens') && ('#@/'.indexOf(typed.charAt(0)) === -1)) {
+            return screens.asked.then(function (list) {
+                return { query: typed, groups: screensFound(typed, list) };
+            });
+        }
+
+        var everything = (state.scope === 'all') && !kind;
+
         return k.api('ws_palette', {
             q: typed,
             channel_id: ((state.scope === 'here') && state.here) ? state.here.id : 0,
             here: state.here ? state.here.id : 0,
-            types: (state.kind && !kindOff(state.kind)) ? [state.kind] : [],
+            types: (kind && (kind !== 'screens')) ? [kind] : [],
             limit: 8
         }).then(function (data) {
             var commands = (data.mode === 'commands');
 
-            return {
+            var answer = {
                 query: data.query || '',
                 groups: data.groups || [],
                 plain: commands,
                 note: (commands && !(state.here && state.here.canPost)) ? t('pal_no_composer') : ''
             };
+
+            return (everything && (data.mode === 'all')) ? withScreens(typed, answer) : answer;
         });
     }
 
@@ -298,6 +380,11 @@
 
         remember(box.query());
 
+        // A screen or a setting opens as from the panel's own box.
+        if (item.screen) {
+            return window.pgPanelScreens.choose(item);
+        }
+
         // Shift+Enter on a colleague opens their account, the keyboard's
         // way to the link drawn on the line.
         if (how.shift && hasAccount(item)) {
@@ -380,6 +467,7 @@
         }
 
         state.here = readHere();
+        screens = readScreens();
 
         // Ctrl+K and the rail's magnifier search everywhere, also after the
         // channel header's search or /search kept the last one to a channel.
