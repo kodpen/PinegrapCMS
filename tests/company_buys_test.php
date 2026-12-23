@@ -1,0 +1,65 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a company as the customer: its name stands beside the person's
+ * on a carrier label and on the panel's returns, and the classic express
+ * order page asks its tax number and tax office.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function company_buys_test_recipient($company)
+{
+	$shipment = pg_shipment_label_shipment(
+		array('order_number' => '1001'),
+		array('first_name' => 'Ayşe', 'last_name' => 'Yılmaz', 'company' => $company, 'address_1' => 'Depo Sokak 5', 'city' => 'Kadıköy', 'state' => 'İstanbul', 'zip_code' => '34710', 'country' => 'TR', 'phone_number' => '05321234567'),
+		array(array('product_name' => 'Chair', 'quantity' => 100))
+	);
+
+	return $shipment;
+}
+
+function test_company_buys_label_recipient_carries_the_company()
+{
+	pg_assert_same('Örnek Ofis Ltd. Şti.', company_buys_test_recipient(' Örnek Ofis Ltd. Şti. ')['recipient']['company']);
+	pg_assert_same('Ayşe Yılmaz', company_buys_test_recipient('Örnek Ofis Ltd. Şti.')['recipient']['name'], 'the person stays the name');
+	pg_assert_same('', company_buys_test_recipient('')['recipient']['company'], 'a person');
+
+	$alone = pg_shipment_label_shipment(array(), array('company' => 'Acme'), array());
+	pg_assert_same('Acme', $alone['recipient']['name'], 'nobody named');
+	pg_assert_same('', $alone['recipient']['company'], 'not written twice');
+}
+
+function test_company_buys_label_name_for_a_carrier_with_one_name_field()
+{
+	pg_assert_same('Ayşe Yılmaz - Acme', pg_label_recipient_name(array('name' => 'Ayşe Yılmaz', 'company' => 'Acme'), 100));
+	pg_assert_same('Ayşe Yılmaz', pg_label_recipient_name(array('name' => 'Ayşe Yılmaz'), 100), 'no company key');
+	pg_assert_same('Acme', pg_label_recipient_name(array('name' => '', 'company' => 'Acme'), 100));
+	pg_assert_same('Ayşe Yılmaz - Şir', pg_label_recipient_name(array('name' => 'Ayşe Yılmaz', 'company' => 'Şirket'), 17), 'cut on a character, the person first');
+	pg_assert_same('', pg_label_recipient_name(null, 100));
+}
+
+function test_company_buys_drivers_send_the_company()
+{
+	foreach (array('sendcloud', 'geliver', 'kargonomi') as $driver) {
+		pg_label_load($driver);
+	}
+
+	$shipment = company_buys_test_recipient('Örnek Ofis');
+
+	$address = pg_label_sendcloud_recipient_address($shipment['recipient']);
+	pg_assert_same('Ayşe Yılmaz', $address['name']);
+	pg_assert_same('Örnek Ofis', $address['company_name']);
+	pg_assert_false(isset(pg_label_sendcloud_recipient_address(company_buys_test_recipient('')['recipient'])['company_name']), 'left out for a person');
+
+	pg_assert_same('Ayşe Yılmaz - Örnek Ofis', pg_label_geliver_shipment_body($shipment, array('mode' => 'test'))['recipientAddress']['name']);
+	pg_assert_same('Ayşe Yılmaz - Örnek Ofis', pg_label_kargonomi_shipment_body($shipment, array('warehouse_id' => '1'), 34, 1)['shipment']['buyer_name']);
+}
