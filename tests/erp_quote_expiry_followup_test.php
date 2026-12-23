@@ -149,3 +149,35 @@ function test_erp_quote_expiry_followups_open_once()
 	pg_assert_contains("['member']", $source, 'members only');
 	pg_assert_false(strpos($source, 'erp_account_for_contact') !== false, 'never opens an account');
 }
+
+// A follow-up holds while its quote is open and announced for its present
+// date; a decision, an invoice, a moved date or a new opening ends it.
+function test_erp_quote_followup_over()
+{
+	pg_assert_false(erp_quote_followup_over(array('status' => 'open', 'expiry_notified_at' => '1798042643')), 'announced and still open');
+	pg_assert_true(erp_quote_followup_over(array('status' => 'open', 'expiry_notified_at' => '0')), 'its date was moved, or it was opened again');
+
+	foreach (array('accepted', 'rejected', 'cancelled', 'invoiced') as $status) {
+		pg_assert_true(erp_quote_followup_over(array('status' => $status, 'expiry_notified_at' => '1798042643')), $status);
+	}
+}
+
+// Only the task the job opened, under its own title, is closed by the job.
+function test_erp_quote_followup_own()
+{
+	$quote = erp_quote_expiry_followup_test_quote();
+
+	pg_assert_true(erp_quote_followup_own(array('title' => 'Sales quote TS2026000031 runs out', 'created_by' => 7), $quote), 'about to run out');
+	pg_assert_true(erp_quote_followup_own(array('title' => 'Sales quote TS2026000031 has run out', 'created_by' => 7), $quote), 'has run out');
+	pg_assert_false(erp_quote_followup_own(array('title' => 'Call about the quote', 'created_by' => 7), $quote), 'a task somebody wrote');
+	pg_assert_false(erp_quote_followup_own(array('title' => 'Sales quote TS2026000031 runs out', 'created_by' => 8), $quote), 'opened by somebody else');
+}
+
+// Settled before the notices, so the new date gets a follow-up of its own.
+function test_erp_quote_followups_settled_before_the_notices()
+{
+	$source = pg_test_function_source('erp_alert_quote_expiry');
+
+	pg_assert_true(strpos($source, 'erp_quote_followups_settle()') !== false, 'the job settles them');
+	pg_assert_true(strpos($source, 'erp_quote_followups_settle()') < strpos($source, 'erp_alert_quote_announce('), 'before it announces');
+}

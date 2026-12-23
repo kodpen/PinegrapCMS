@@ -1298,6 +1298,7 @@
     "Change {var:1}: {var:2}": "{var:1} değiştir: {var:2}",
     "Change {var}": "Değişiklik {var}",
     "Changed": "Değişti",
+    "Changed after it was signed": "İmzalandıktan sonra değiştirildi",
     "Changed an element": "Bir öğeyi değiştirdi",
     "Changed at {var:1}": "{var:1} tarafında son değişiklik",
     "Changed by Pinegrap AI": "Pinegrap AI değiştirdi",

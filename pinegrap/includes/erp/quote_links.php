@@ -121,7 +121,8 @@ function erp_quote_link_expired_text($date)
  *             stands accepted or invoiced
  *   expired   past the end of the quote's valid until day
  *   accepted  the quote was accepted another way
- *   closed    the quote is expired, invoiced, cancelled or rejected, or
+ *   closed    the quote was changed after the customer signed it, or is
+ *             expired, invoiced, cancelled or rejected, or
  *             it was signed once and opened again (one signature per
  *             document, so a second one would be refused)
  *   open      the customer may accept
@@ -137,6 +138,12 @@ function erp_quote_link_state(array $link, array $quote, $now)
 {
     if ((int) ($link['revoked_at'] ?? 0) > 0) {
         return 'revoked';
+    }
+
+    // Signed, then changed on the panel: the customer never accepted what the
+    // quote says now, whatever staff marked it, and is not thanked for it.
+    if (!empty($quote['signed_changed'])) {
+        return 'closed';
     }
 
     // A used link says "accepted" only while the quote stands accepted, or
@@ -168,7 +175,8 @@ function erp_quote_link_state(array $link, array $quote, $now)
 
 /**
  * The quote a link works on, with 'signed' set when it already carries the
- * customer's signature, as erp_quote_link_state() asks.
+ * customer's signature and 'signed_changed' when it was changed after that,
+ * as erp_quote_link_state() asks.
  *
  * @param int $quote_id
  * @return array|null
@@ -178,7 +186,9 @@ function erp_quote_link_quote($quote_id)
     $quote = erp_quote($quote_id);
 
     if ($quote !== null) {
-        $quote['signed'] = (function_exists('erp_signature') && (erp_signature('quote', (int) $quote['id']) !== null)) ? 1 : 0;
+        $signature = function_exists('erp_signature') ? erp_signature('quote', (int) $quote['id']) : null;
+        $quote['signed'] = ($signature !== null) ? 1 : 0;
+        $quote['signed_changed'] = (($signature !== null) && (erp_signature_document_matches($signature, $quote) === false)) ? 1 : 0;
     }
 
     return $quote;

@@ -245,9 +245,12 @@ function erp_quote_editor_rows($quote)
  *                         the date the quote runs to
  * @param int   $quote_id  0 for a new quote
  * @param int   $user_id
- * @return array ['success' => bool, 'quote_id' => int, 'full_number' => string, 'error' => string, 'field' => string]
+ * @param string $shown_hash  erp_quote_shown_hash() of the quote the form was
+ *                            opened on; '' for a caller that has none
+ * @return array ['success' => bool, 'quote_id' => int, 'full_number' => string, 'error' => string, 'field' => string],
+ *               and 'changed_meanwhile' => true when somebody saved it since
  */
-function erp_quote_save($data, $quote_id, $user_id)
+function erp_quote_save($data, $quote_id, $user_id, $shown_hash = '')
 {
     $fail = function ($message, $field = '_error') {
         return array('success' => false, 'quote_id' => 0, 'full_number' => '', 'error' => $message, 'field' => $field);
@@ -327,7 +330,7 @@ function erp_quote_save($data, $quote_id, $user_id)
     }
 
     if ((int) $quote_id > 0) {
-        $existing = db_item("SELECT id, status, full_number, valid_until FROM erp_quotes WHERE id = '" . (int) $quote_id . "' LIMIT 1 FOR UPDATE");
+        $existing = db_item("SELECT * FROM erp_quotes WHERE id = '" . (int) $quote_id . "' LIMIT 1 FOR UPDATE");
 
         if (!is_array($existing)) {
             erp_tx_rollback();
@@ -337,6 +340,13 @@ function erp_quote_save($data, $quote_id, $user_id)
         if ((string) $existing['status'] !== 'open') {
             erp_tx_rollback();
             return $fail(lang('Only an open quote can be changed. Open it again first, or write a new one.'));
+        }
+
+        // Saved by somebody else since the form was opened: writing the
+        // whole form over it would undo their change unseen.
+        if (($shown_hash !== '') && !erp_quote_link_shown_matches($shown_hash, $existing)) {
+            erp_tx_rollback();
+            return $fail(lang('Somebody changed this quote while you were editing it. What you typed is still here: look at the saved quote in another tab, then save again to replace it.')) + array('changed_meanwhile' => true);
         }
 
         // A new date is a new run: the quote may be announced again as it
@@ -947,7 +957,7 @@ function erp_quote_rows($filters = array())
     // quote (uniq_doc), so the join adds no rows.
     $signed = (function_exists('erp_signatures_ready') && erp_signatures_ready());
 
-    return (array) db_items("SELECT q.id, q.full_number, q.account_id, q.issue_date, q.valid_until, q.currency, q.grand_total,
+    $rows = (array) db_items("SELECT q.id, q.full_number, q.account_id, q.issue_date, q.valid_until, q.currency, q.grand_total,
             q.status, q.invoice_id, a.title AS account_title,
             i.status AS invoice_status, i.full_number AS invoice_number,
             " . ($signed ? "(s.id IS NOT NULL)" : "0") . " AS signed
@@ -959,6 +969,42 @@ function erp_quote_rows($filters = array())
         WHERE " . implode(' AND ', $where) . "
         ORDER BY q.id DESC
         LIMIT " . max(1, min(1000, (int) ($filters['limit'] ?? 300))));
+
+    // signed_changed: 1 when the quote was changed after it was signed, so
+    // the total beside the mark is not the one the customer signed.
+    $signed_ids = array();
+
+    foreach ($rows as $index => $row) {
+        $rows[$index]['signed_changed'] = 0;
+
+        if (!empty($row['signed'])) {
+            $signed_ids[(int) $row['id']] = $index;
+        }
+    }
+
+    if (!empty($signed_ids)) {
+        foreach ((array) db_items("SELECT q.*, s.document_hash FROM erp_quotes q
+            INNER JOIN erp_signatures s ON s.doc_type = 'quote' AND s.doc_id = q.id
+            WHERE q.id IN (" . implode(', ', array_keys($signed_ids)) . ")") as $quote) {
+            $rows[$signed_ids[(int) $quote['id']]]['signed_changed'] = (erp_signature_document_matches($quote, $quote) === false) ? 1 : 0;
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * The pen beside a signed quote's status; a quote changed after it was
+ * signed says so.
+ *
+ * @param bool $changed
+ * @return string HTML
+ */
+function erp_quote_signed_mark($changed)
+{
+    $label = h($changed ? lang('Changed after it was signed') : lang('Signed'));
+
+    return ' <i class="bi bi-pen ' . ($changed ? 'fg-warning' : 'fg-success') . ' fs-md align-middle" title="' . $label . '" aria-hidden="true"></i><span class="visually-hidden">' . $label . '</span>';
 }
 
 /**

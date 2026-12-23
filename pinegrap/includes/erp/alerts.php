@@ -477,6 +477,10 @@ function erp_alert_quote_expiry()
     $result = array('ran' => false, 'count' => 0, 'notification_id' => 0, 'ended' => 0, 'ended_notification_id' => 0, 'followups' => 0);
     $settings = erp_alert_settings();
 
+    // Before the notices: a quote announced again gets a follow-up of its
+    // new date, not the old one handed back.
+    erp_quote_followups_settle();
+
     if (!$settings['quote_expiry'] || !function_exists('erp_quotes_ready') || !erp_quotes_ready()
         || !waf_table_has_column('erp_quotes', 'expiry_notified_at')) {
         return $result;
@@ -578,6 +582,96 @@ function erp_alert_quote_ended_followup_input($quote, $channel_id, $day_time, $t
     $input['due_date'] = (string) $today;
 
     return $input;
+}
+
+/**
+ * Whether what a quote's expiry follow-up says no longer holds: the quote
+ * was decided or invoiced, or its date was moved or it was opened again
+ * since the bell announced it (both clear expiry_notified_at). Pure.
+ *
+ * @param array $quote status, expiry_notified_at
+ * @return bool
+ */
+function erp_quote_followup_over($quote)
+{
+    return ((string) $quote['status'] !== 'open') || ((int) $quote['expiry_notified_at'] === 0);
+}
+
+/**
+ * Whether a task is the follow-up the job opened for a quote, under the
+ * title it was given. One a person wrote about the quote, or renamed, is
+ * theirs to close. Pure but for lang().
+ *
+ * @param array $task  title, created_by
+ * @param array $quote id, full_number, valid_until, created_by
+ * @return bool
+ */
+function erp_quote_followup_own($task, $quote)
+{
+    if ((int) $task['created_by'] !== (int) $quote['created_by']) {
+        return false;
+    }
+
+    foreach (array(
+        erp_quote_followup_input($quote, 0, '09:00'),
+        erp_alert_quote_ended_followup_input($quote, 0, '09:00', date('Y-m-d')),
+    ) as $input) {
+        if (is_array($input) && ((string) $task['title'] === (string) $input['title'])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Mark done the open expiry follow-ups of quotes they no longer fit
+ * (erp_quote_followup_over()), as the person they were opened as. Left open,
+ * one reminded of the old last day of a quote that had been extended,
+ * accepted or invoiced, and stood in for the follow-up of the new date.
+ *
+ * @return int the follow-ups closed
+ */
+function erp_quote_followups_settle()
+{
+    if (!defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED || !function_exists('pg_load_user_row')
+        || !function_exists('erp_quotes_ready') || !erp_quotes_ready() || !waf_table_has_column('erp_quotes', 'expiry_notified_at')) {
+        return 0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+    $closed = 0;
+
+    foreach ((array) db_items("SELECT t.id AS task_id, t.title, t.creator_id AS task_created_by,
+            q.id, q.full_number, q.valid_until, q.created_by, q.status, q.expiry_notified_at
+        FROM ws_refs r
+        INNER JOIN ws_tasks t ON t.id = r.source_id AND t.status IN ('todo', 'doing', 'waiting')
+        INNER JOIN erp_quotes q ON q.id = r.ref_id
+        WHERE r.source_type = 'task' AND r.ref_type = 'erp_quote' AND " . ws_task_live_sql('t') . "
+            AND (q.status <> 'open' OR q.expiry_notified_at = 0)
+        ORDER BY t.id LIMIT 200") as $row) {
+
+        if (!erp_quote_followup_over($row) || !erp_quote_followup_own(array('title' => $row['title'], 'created_by' => $row['task_created_by']), $row)) {
+            continue;
+        }
+
+        $user = pg_load_user_row((int) $row['created_by']);
+        $viewer = (is_array($user) && ((int) ($user['id'] ?? 0) > 0)) ? ws_viewer($user) : null;
+        $task = ws_task((int) $row['task_id']);
+
+        if (!is_array($viewer) || empty($viewer['member']) || !is_array($task)) {
+            continue;
+        }
+
+        $done = ws_task_set_status($viewer, $task, 'done');
+
+        if (!empty($done['ok'])) {
+            $closed++;
+        }
+    }
+
+    return $closed;
 }
 
 /**
