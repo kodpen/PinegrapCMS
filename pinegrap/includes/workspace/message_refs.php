@@ -9,7 +9,8 @@
  * reader of the message's channel gets its sender, time, channel, kind and a
  * short text; anybody else only its number and "You cannot see this
  * message."; a message deleted, or deleted by the reader for themselves,
- * says it was deleted. The popup the screen opens on the tag reads the
+ * says it was deleted. The card of an e-mail conversation reads as the
+ * e-mail's subject, with its sender, mailbox and time. The popup the screen opens on the tag reads the
  * message's own payload (ws_message_payloads()) behind the same right.
  *
  * @author      Erdal Güral (Kodpen)
@@ -39,6 +40,11 @@ function ws_message_ref_agent_rule()
  * The most characters of a referenced message's words its tag carries.
  */
 const WS_MESSAGE_REF_TEXT = 140;
+
+/**
+ * The most letters of an e-mail's subject the tag of its card is named with.
+ */
+const WS_MESSAGE_REF_SUBJECT = 60;
 
 /**
  * The tag's words: the message's number. Pure.
@@ -74,6 +80,78 @@ function ws_message_ref_cut($text, $length = WS_MESSAGE_REF_TEXT)
     }
 
     return $text;
+}
+
+/**
+ * The words the tag of an e-mail's card is named with: its subject on one
+ * line, cut to WS_MESSAGE_REF_SUBJECT letters. The subject is written
+ * outside the team, so a tag typed in it loses its angle brackets: the label
+ * goes into texts whose tags are read. Pure but for the words.
+ *
+ * @param string $subject
+ * @return string
+ */
+function ws_message_ref_subject($subject)
+{
+    $subject = preg_replace('/<([@#][a-z_]+:[0-9]+)>/', '‹$1›', (string) $subject);
+    $subject = ws_message_ref_cut($subject, WS_MESSAGE_REF_SUBJECT);
+
+    return ($subject !== '') ? $subject : lang('(no subject)');
+}
+
+/**
+ * What names a message that is the card of an e-mail conversation; null for
+ * any other: the conversation's later mails and files, a WhatsApp or SMS
+ * conversation, which has no subject, and what is no mail at all. Pure.
+ *
+ * @param array      $row   ws_messages row (id, sender_kind)
+ * @param array|null $item  its mail, of ws_mail_items_map()
+ * @param array      $boxes mailbox id => name
+ * @return array|null subject (whole), box (its name, '' when gone)
+ */
+function ws_message_ref_mail($row, $item, $boxes)
+{
+    $conversation = (((string) ($row['sender_kind'] ?? '') === 'mail') && is_array($item)) ? ($item['conversation'] ?? null) : null;
+
+    if (!is_array($conversation) || ((int) $conversation['message_id'] !== (int) $row['id'])
+        || (function_exists('ws_mail_item_is_phone') && ws_mail_item_is_phone($item))) {
+        return null;
+    }
+
+    return array(
+        'subject' => (string) $conversation['subject'],
+        'box'     => (string) ($boxes[(int) $conversation['box_id']] ?? ''),
+    );
+}
+
+/**
+ * The names of the mailboxes some mails came to, in one query.
+ *
+ * @param array $mail ws_mail_items_map()
+ * @return array mailbox id => name
+ */
+function ws_message_ref_mail_boxes($mail)
+{
+    $ids = array();
+    $out = array();
+
+    foreach ((array) $mail as $item) {
+        $id = (int) ($item['conversation']['box_id'] ?? 0);
+
+        if ($id > 0) {
+            $ids[$id] = $id;
+        }
+    }
+
+    if (empty($ids)) {
+        return $out;
+    }
+
+    foreach ((array) db_items("SELECT id, name FROM ws_mail_boxes WHERE id IN (" . implode(',', $ids) . ")") as $box) {
+        $out[(int) $box['id']] = trim((string) $box['name']);
+    }
+
+    return $out;
 }
 
 /**
@@ -129,7 +207,8 @@ function ws_message_refs_as_numbers($text)
  * @param array  $info  for shown: channel_id, channel (its name), place
  *                      (ws_message_ref_place(), '#' and the name when
  *                      left out), sender, timestamp, kind, file_kind, poll,
- *                      text
+ *                      text, mail (ws_message_ref_mail(), null for a message
+ *                      that is no e-mail's card)
  * @param string $base  the software directory's address, with its slash
  * @return array a ws_refs_resolve() entry; shown also carries message (what
  *               the popup heads with) and every state plain (the words of
@@ -167,6 +246,16 @@ function ws_message_ref($id, $state, $info = array(), $base = '')
     }
 
     $channel = isset($info['place']) ? (string) $info['place'] : '#' . (string) ($info['channel'] ?? '');
+    $mail = (isset($info['mail']) && is_array($info['mail'])) ? $info['mail'] : null;
+
+    // An e-mail is named by its subject, and its place is its mailbox.
+    if ($mail) {
+        $label = ws_message_ref_subject((string) ($mail['subject'] ?? ''));
+        $channel = ((string) ($mail['box'] ?? '') !== '') ? (string) $mail['box'] : $channel;
+        $ref['label'] = $label;
+        $ref['icon'] = 'bi-envelope';
+    }
+
     $sender = (string) ($info['sender'] ?? '');
     $timestamp = (int) ($info['timestamp'] ?? 0);
     $time = ($timestamp > 0) ? ws_time_label($timestamp) : '';
@@ -188,6 +277,8 @@ function ws_message_ref($id, $state, $info = array(), $base = '')
         // image, video, audio, pdf or file for a message carrying one, '' for none.
         'file_kind'  => (string) ($info['file_kind'] ?? ''),
         'poll'       => !empty($info['poll']),
+        // An e-mail's card: the label is its subject.
+        'mail'       => ($mail !== null),
         'text'       => $text,
     );
 
@@ -200,7 +291,8 @@ function ws_message_ref($id, $state, $info = array(), $base = '')
 /**
  * The message tags of a set, for this reader: one query for the messages,
  * one for the people who wrote them, one for the ones the reader deleted for
- * themselves and one for polls, however many tags there are.
+ * themselves, one for polls and, with e-mails among them, those of their
+ * conversations and mailboxes, however many tags there are.
  *
  * The words of a referenced message have their own tags resolved for the
  * same reader; a message tag inside them is read as its number alone, so two
@@ -249,6 +341,7 @@ function ws_message_refs_resolve($viewer, $ids)
     // Its writer as the pinned bar names it: a person, an application, a
     // guest or the sender of an e-mail.
     list($people, $mail) = ws_message_rows_senders(array_values($shown));
+    $boxes = ws_message_ref_mail_boxes($mail);
 
     $polls = array();
 
@@ -310,6 +403,7 @@ function ws_message_refs_resolve($viewer, $ids)
             'file_kind'  => $file_kind,
             'poll'       => isset($polls[$id]),
             'text'       => ($text !== '') ? $text : (string) $row['file_name'],
+            'mail'       => ws_message_ref_mail($row, $mail[(int) $row['sender_id']] ?? null, $boxes),
         ), $base);
     }
 
