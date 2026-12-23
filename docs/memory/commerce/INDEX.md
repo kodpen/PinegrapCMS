@@ -172,6 +172,7 @@
 - cart-stock-below-minimum.md: Checkout stock check against a product's minimum quantity: a line the stock can only cover below the minimum is removed, not cut, in a cart with or without a bundle
 - cart-tax-estimate.md: Cart widget tax (pg_cart_estimate_tax): stored line taxes while they fit, else a preview at the rates of now; a 0-rate line the checkout decided; the order discount's share off (#3455, #9045)
 - cart-tax-rate-of-today.md: Cart widget tax after a tax zone's or a product's rate changed: the rate a line was charged at is compared with what the order's own address gives now, a buyer abroad keeps their zone's rate
+- cart-widget-code-with-checkout.md: Designer Cart widget: an offer code typed and sent with Checkout or Update is taken as Apply takes it; the box is part of the cart form, two boxes, a design's own button, what Enter presses
 - cart-widget-low-stock.md: Cart widget low-stock warning (define, tokens, exact condition), cart query stock columns and out_of_stock_message.
 - cart-widget-payment-plan-and-gates.md: Who writes cart recurring payment plan columns, the Messages-node-before-loop liveform snapshot rule, and the double gate for staff-only offline payment checkbox.
 - cart-widget-rows-and-groups.md: Cart widget row types (donation, offer gift, normal), pending offers own-form rule, tax/shipping notice, and recipient/recurring group heading bands with their sorting.
@@ -226,14 +227,15 @@
 - country-names-in-addresses.md: The order view's address blocks and the address book name the stored country code in the site language; the country tokens keep the code
 - course-blocks.md: The course blocks on the site: pg_course.js, course_action.php (view and the "Mark as done" press), the checks in order, quiz score, rates
 - course-certificate.md: The course certificate (certificate.php): the member's printable page, the public code check and its rate, refusals in order, and the course.completed event for webhooks and flows (#10487)
-- course-enrolment-day.md: A course's enrolment day: the earlier of the first counting order granting the course folder (or a parent) and the first open; one reader for gate, blocks and learners [decision: decisions-made-product-261.md, decisions-made-product-34.md]
+- course-changed-half-way-hunt.md: Bug hunt (2026-12-23) of a course changed while its students are half-way: lessons added, removed, re-ordered, unpublished, another quiz or product; what was fixed, read clean, left
+- course-enrolment-day.md: A course's enrolment day: the earlier of the first counting order granting the course folder (or a parent) and the member's first progress row; kept when the product changes [decision: decisions-made-product-261.md, decisions-made-product-34.md]
 - course-gate.md: The course gate in get_page.php: a lesson not open yet sends the member to the classroom page with a one-time notice; the "Courses" switch reader; the first-open row [decision: here]
 - course-learners.md: The course's learners list (edit_course.php view=learners): who is listed (grants on the folder or a parent), the "n of m" count over the counted lessons, CSV, Reset progress
 - course-screen.md: The Courses screen (view_courses.php, edit_course.php): switch and menu link, who opens it, lessons and their save, problems named (Z17), learners, CSV, Reset progress [decision: here]
 - course-student-hunt-2.md: Second bug hunt of the courses' student side (2026-12-19): a stale token after "Remember me" fixed, refusal words, right-to-left names on the certificate; what read clean; the enrolment day question [decision: here]
-- course-student-hunt.md: Bug hunt of the courses' student side (architect, 2026-11-20, agent channel message 10214): files read, the lesson outside its folder fixed (#10601), the parent-folder enrolment day left as #10603 [decision: decisions-made-product-261.md]
-- course-tables.md: Courses' data (2026.11.0, step 11.0.234): the course, course_lesson and course_progress tables, the open-lesson rule, rows written once, the certificate code [decision: here]
-- courses-admin-hunt.md: Bug hunt of the courses' admin side (#16086): files read, a folder no longer private kept in the editor, a deleted course left as a volunteer training (#16090)
+- course-student-hunt.md: Bug hunt of the courses' student side (architect, 2026-11-20): files read, the lesson outside its folder (#10601), the parent-folder enrolment day (#10603), what read clean [decision: decisions-made-product-261.md]
+- course-tables.md: Courses' data (2026.11.0, step 11.0.234): the course, course_lesson and course_progress tables, the open-lesson rule, rows written once, the certificate code
+- courses-admin-hunt.md: Bug hunt of the courses' admin side (#16086): files read, a folder no longer private kept in the editor
 - cross-sell-hunt.md: The cross-sell items bug hunt (2026-12-06, PR #13980): six faults fixed in the cards of products bought together and the public action, what read clean
 - currencies-countries-hunt.md: Third bug hunt of the store's Currencies and Countries screens and their site use (2026-12-18): nothing fixed; what read clean and what was seen and left
 - currencies-hunt.md: Bug hunts of store currencies and exchange rates (2026-12-12 #15136, 2026-12-18): what each fixed, what read clean, what was left [decision: decisions-made-schema-76.md]

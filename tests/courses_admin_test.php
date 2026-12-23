@@ -282,3 +282,60 @@ function test_courses_admin_folder_choices_keep_the_stored_folder()
 	pg_assert_contains('Photography', $choices[9], 'the stored folder is named');
 	pg_assert_contains('not private', $choices[9], 'and said to be not private');
 }
+
+// A lesson is its page: exchanging the pages of two lines, or removing a
+// lesson and adding its page again before the save, keeps each page's row and
+// with it what every member has done of it.
+function test_courses_admin_a_page_keeps_its_lesson_row()
+{
+	$stored = array(11 => 41, 12 => 42, 13 => 43);
+
+	pg_assert_same(array(41 => 11, 42 => 12, 43 => 13), pg_course_lesson_rows($stored, array(41, 42, 43)), 'nothing changed');
+	pg_assert_same(array(41 => 11, 42 => 12, 43 => 13), pg_course_lesson_rows($stored, array(42, 41, 43)), 'two lines whose pages were exchanged');
+	pg_assert_same(array(41 => 11, 43 => 13), pg_course_lesson_rows($stored, array(41, 44, 43)), 'a page that left the course keeps no row, a new one has none');
+	pg_assert_same(array(), pg_course_lesson_rows(array(), array(41)), 'a new course');
+}
+
+// What takes pages off the site without deleting them is named as such.
+function test_courses_admin_problems_name_what_is_off_the_site()
+{
+	$course = array('folder_id' => 7, 'classroom_page_id' => 40);
+	$lessons = array(array('id' => 1, 'page_id' => 41, 'quiz_page_id' => 0), array('id' => 2, 'page_id' => 42, 'quiz_page_id' => 90));
+	$folders = array(40 => 5, 41 => 5, 42 => 7, 90 => 5);
+	$quizzes = array(90 => 'Quiz');
+
+	$problems = pg_course_problems($course, 'private', $lessons, $folders, $quizzes, array('archived' => true, 'drafts' => array(40, 41, 90)));
+	pg_assert_same(array('folder_archived', 'classroom_draft', 'lesson_draft', 'quiz_draft'), array_column($problems, 'code'), 'the folder, the classroom, a lesson, a quiz');
+
+	foreach ($problems as $problem) {
+		pg_assert_false(pg_course_problem_blocks($problem), $problem['code'] . ' does not say that nothing is closed');
+		pg_assert_true(pg_course_problem_text($problem, 'Week 2') !== '', $problem['code'] . ' has its sentence');
+	}
+
+	pg_assert_same(array('folder_gone'), array_column(pg_course_problems($course, '', $lessons, array(40 => 7, 41 => 7, 42 => 7), $quizzes, array('archived' => true)), 'code'), 'a deleted folder is only that');
+}
+
+// A quiz in the Recycle Bin cannot be taken: it is no quiz to offer, and a
+// lesson that asks it is named.
+function test_courses_admin_quiz_in_the_bin_is_no_quiz()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/courses_admin.php');
+	$at = strpos($source, 'function pg_course_quiz_pages(');
+
+	pg_assert_contains('pg_designer_not_binned_sql(', substr($source, $at, strpos($source, "\n}\n", $at) - $at), 'the bin is left out');
+}
+
+// A buyer's first-open row carries the time of the order: it gives their day
+// but no activity, and it still gives the day when the order is not found.
+function test_courses_admin_learner_row_with_the_order_kept()
+{
+	$ordered = mktime(10, 0, 0, 11, 1, 2026);
+	$member = array('user_id' => 7, 'username' => 'ada', 'email' => 'ada@example.test');
+	$progress = array('done' => 0, 'first_open_at' => $ordered, 'completed_at' => 0, 'last_at' => $ordered, 'since' => $ordered);
+
+	pg_assert_same(0, pg_course_learner_row($member, $progress, $ordered, 6)['last_at'], 'nothing done yet');
+	pg_assert_same('2026-11-01', pg_course_learner_row($member, $progress, 0, 6)['enrolled'], 'the day without the order');
+
+	$done = array('done' => 1, 'first_open_at' => 0, 'completed_at' => 0, 'last_at' => $ordered + 86400, 'since' => $ordered + 86400);
+	pg_assert_same('2026-11-02', pg_course_learner_row($member, $done, 0, 6)['enrolled'], 'only a done lesson: its day');
+}

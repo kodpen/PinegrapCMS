@@ -261,6 +261,47 @@ function _pg_cart_extra_loops_walk(&$node, &$seen, &$out)
 }
 
 /**
+ * The offer code a cart form was sent with; null when the page has no box.
+ *
+ * The code box is part of the cart form, so Checkout and Update send it too.
+ * A design may show the box twice (one for phones, one for wide screens), so
+ * the boxes arrive as a list and the one that differs from the order's code
+ * is the one the visitor changed. Case and outer spaces make no difference.
+ * A box in a form of its own posts special_offer_code. Pure.
+ *
+ * @param array       $post   $_POST
+ * @param string|null $stored orders.special_offer_code
+ * @return string|null
+ */
+function pg_cart_posted_offer_code($post, $stored)
+{
+    $boxes = (isset($post['special_offer_codes']) && is_array($post['special_offer_codes']))
+        ? $post['special_offer_codes'] : array($post['special_offer_code'] ?? null);
+    $boxes = array_map('trim', array_values(array_filter($boxes, 'is_string')));
+
+    foreach ($boxes as $code) {
+        if (!pg_offer_codes_same($code, trim((string)$stored))) return $code;
+    }
+
+    return $boxes ? $boxes[0] : null;
+}
+
+/**
+ * Whether a part of the cart tree holds the wired Apply button of the offer
+ * code box. Pure.
+ */
+function _pg_cart_has_apply_button($node)
+{
+    if (!is_array($node)) return false;
+    if (($node['type'] ?? '') === 'component' && ($node['props']['componentType'] ?? '') === 'btn'
+        && ($node['props']['_bindings']['action'] ?? '') === 'apply_coupon') return true;
+    foreach ((array)($node['children'] ?? array()) as $child) {
+        if (_pg_cart_has_apply_button($child)) return true;
+    }
+    return false;
+}
+
+/**
  * Walk the cart tree and apply per-node bindings the designer set on btn /
  * input nodes. Recognized bindings:
  *   • component btn _bindings.action='cart_checkout'
@@ -545,17 +586,22 @@ function _apply_shopping_cart_bindings(&$node, $context)
             if (!isset($node['children']) || !is_array($node['children'])) $node['children'] = array();
             array_unshift($node['children'], $hidden_node);
         }
+        // Its box and Apply button belong to the cart form (below). With a
+        // button of the design's own the box stays in this form, the only
+        // one that button sends.
+        if (!_pg_cart_has_apply_button($node)) $context['coupon_own_form'] = true;
     }
 
     // ── Semantic input: coupon_code ──────────────────────────────────────
-    // Inside the coupon form. Sets name=special_offer_code + the current
-    // value so the field round-trips after a failed apply attempt.
+    // Sets the name + the current value so the field round-trips after a
+    // failed apply attempt. The form attribute makes the box part of the cart
+    // form, so a code typed and not applied goes with Checkout and Update.
     if (isset($node['type']) && $node['type'] === 'semantic'
         && isset($node['props']['tag']) && $node['props']['tag'] === 'input'
         && isset($bindings['value']) && $bindings['value'] === 'coupon_code') {
         $existing = (isset($node['props']['_attrs']) && is_array($node['props']['_attrs']))
                         ? $node['props']['_attrs'] : array();
-        $managed  = array('type' => 1, 'name' => 1, 'value' => 1);
+        $managed  = array('type' => 1, 'name' => 1, 'value' => 1, 'form' => 1);
         $kept     = array();
         foreach ($existing as $a) {
             if (is_array($a) && isset($a['name']) && !isset($managed[$a['name']])) {
@@ -563,7 +609,12 @@ function _apply_shopping_cart_bindings(&$node, $context)
             }
         }
         $kept[] = array('name' => 'type',  'value' => 'text');
-        $kept[] = array('name' => 'name',  'value' => 'special_offer_code');
+        if (empty($context['coupon_own_form'])) {
+            $kept[] = array('name' => 'name', 'value' => 'special_offer_codes[]');
+            $kept[] = array('name' => 'form', 'value' => isset($context['cart_form_id']) ? $context['cart_form_id'] : '');
+        } else {
+            $kept[] = array('name' => 'name', 'value' => 'special_offer_code');
+        }
         $kept[] = array('name' => 'value', 'value' => isset($context['special_offer_code']) ? $context['special_offer_code'] : '');
         $node['props']['_attrs'] = $kept;
         if (empty($node['props']['cssClass'])) {
@@ -628,7 +679,9 @@ function _apply_shopping_cart_bindings(&$node, $context)
     }
 
     // ── Component btn: apply_coupon ──────────────────────────────────────
-    // Coupon form's submit button — drives `submit_special_offer_code=1`.
+    // Drives `submit_special_offer_code=1`, from the cart form like the box.
+    // `formnovalidate` for the same reason as on Update: a product's required
+    // field must not hold back the code.
     if (isset($node['type']) && $node['type'] === 'component'
         && isset($node['props']['componentType']) && $node['props']['componentType'] === 'btn'
         && isset($bindings['action']) && $bindings['action'] === 'apply_coupon') {
@@ -636,7 +689,7 @@ function _apply_shopping_cart_bindings(&$node, $context)
         $node['props']['btnType']    = 'submit';
         $existing = (isset($node['props']['_attrs']) && is_array($node['props']['_attrs']))
                         ? $node['props']['_attrs'] : array();
-        $managed  = array('type' => 1, 'name' => 1, 'value' => 1);
+        $managed  = array('type' => 1, 'name' => 1, 'value' => 1, 'form' => 1, 'formnovalidate' => 1);
         $kept     = array();
         foreach ($existing as $a) {
             if (is_array($a) && isset($a['name']) && !isset($managed[$a['name']])) {
@@ -645,6 +698,8 @@ function _apply_shopping_cart_bindings(&$node, $context)
         }
         $kept[] = array('name' => 'name',  'value' => 'submit_special_offer_code');
         $kept[] = array('name' => 'value', 'value' => '1');
+        $kept[] = array('name' => 'form',  'value' => isset($context['cart_form_id']) ? $context['cart_form_id'] : '');
+        $kept[] = array('name' => 'formnovalidate', 'value' => '');
         $node['props']['_attrs'] = $kept;
         if (empty($node['props']['text']) || $node['props']['text'] === 'Click Me' || $node['props']['text'] === 'Button') {
             $node['props']['text'] = (($context['special_offer_code_label'] ?? '') !== '') ? $context['special_offer_code_label'] : lang('Apply');
@@ -1794,14 +1849,16 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     // applying a coupon doesn't get tripped up by the page-render output
     // pipeline. The handler validates the code, updates orders.special_
     // offer_code, refreshes offers, then 302s back to send_to.
+    // The box and its button name the cart form, so Checkout and Update send
+    // a typed code as well; the <form> around them stays for the page's CSS.
     $special_offer_form = '<form method="post" action="' . h($cart_action_url)
                         . '" class="pg-cart-coupon-form">'
                         . get_token_field()
                         . '<input type="hidden" name="send_to" value="' . h($request_uri) . '">'
                         . '<input type="hidden" name="page_id" value="' . (isset($_pg_cart_pid) ? (int)$_pg_cart_pid : 0) . '">'
                         . '<div class="input-group input-group-sm">'
-                        .   '<input type="text" name="special_offer_code" class="form-control" value="' . h($special_offer_code_value) . '" placeholder="' . h($special_offer_lbl) . '">'
-                        .   '<button type="submit" name="submit_special_offer_code" value="1" class="btn btn-outline-primary">' . h($special_offer_lbl) . '</button>'
+                        .   '<input type="text" name="special_offer_codes[]" form="' . h($cart_form_id) . '" class="form-control" value="' . h($special_offer_code_value) . '" placeholder="' . h($special_offer_lbl) . '">'
+                        .   '<button type="submit" name="submit_special_offer_code" value="1" form="' . h($cart_form_id) . '" formnovalidate class="btn btn-outline-primary">' . h($special_offer_lbl) . '</button>'
                         . '</div>'
                         . '</form>';
 
@@ -1813,8 +1870,8 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     // Instead: render an empty placeholder <form id="pg-cart-form-XXX">
     // before the cart body, and have each qty input + the Update button
     // declare `form="pg-cart-form-XXX"` (HTML5 attribute that lets inputs
-    // outside a form still submit through it). The coupon form sits
-    // independently — no nesting, no breakage.
+    // outside a form still submit through it). The offer code box and its
+    // Apply button do the same — no nesting, no breakage.
     // Cart-update form points at cart_action.php (dedicated POST handler
     // that processes + redirects). Posting to the current URL caused a
     // "form yeniden gönderme" prompt because the in-widget header()
@@ -1828,9 +1885,14 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     // sit nested under a different parent element.
     // multipart: a product form's File Upload field sends its file with the
     // update (cart_action.php).
+    // Enter in a box presses the form's first submit button, wherever the
+    // design puts its own: the form starts with an Update of its own, so
+    // Enter saves the quantities and the offer code and stays on the cart.
+    // Out of sight rather than display:none, which some browsers skip.
     $update_form_html = '<form id="' . $cart_form_id . '" method="post" action="'
                       . h($cart_action_url)
-                      . '" enctype="multipart/form-data" class="pg-cart-update-form" style="display:none">'
+                      . '" enctype="multipart/form-data" class="pg-cart-update-form" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">'
+                      . '<button type="submit" name="submit_update_cart" value="1" formnovalidate tabindex="-1" aria-hidden="true">' . h($update_button_label) . '</button>'
                       . get_token_field()
                       . '<input type="hidden" name="send_to" value="' . h($request_uri) . '">'
                       . '<input type="hidden" name="page_id" value="' . (isset($_pg_cart_pid) ? (int)$_pg_cart_pid : 0) . '">'
