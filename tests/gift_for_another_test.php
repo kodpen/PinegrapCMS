@@ -94,3 +94,19 @@ function test_gift_for_another_shipworks_names_the_district()
 	pg_assert_contains('(pg_ship_to_district_ready() ? "ship_tos.district," : "")', $source);
 	pg_assert_contains("<City>' . pg_product_feed_xml_text(pg_recipient_city_line(\$ship_to['district'] ?? '', \$ship_to['city'])) . '</City>", $source);
 }
+
+function test_gift_for_another_shipworks_notes_of_the_product_form()
+{
+	$row = function ($item, $number, $data, $type = 'standard') {
+		return array('order_item_id' => $item, 'product_name' => 'MUG-' . $item, 'quantity_number' => $number) + gift_for_another_row(9, $data, 'Text on the card:', $type);
+	};
+
+	pg_assert_same(
+		array("MUG-1 (1): Text on the card: Ayşe'ye\nsevgiler", 'MUG-1 (2): Text on the card: Can', 'MUG-2: Text on the card: Iğdır & co'),
+		pg_recipient_line_notes(array($row(1, 1, "Ayşe'ye\nsevgiler"), $row(1, 2, 'Can'), $row(2, 1, '<p>Iğdır &amp; co</p>', 'html'), $row(3, 1, ''))),
+		'one note an answer, with its line and piece'
+	);
+	pg_assert_same(array(), pg_recipient_line_notes(array()));
+
+	pg_assert_contains("pg_recipient_line_notes(pg_recipient_line_rows(\$ship_to['id']))", gift_for_another_source('shipworks.php'));
+}

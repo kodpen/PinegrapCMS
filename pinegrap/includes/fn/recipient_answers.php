@@ -127,3 +127,74 @@ function pg_recipient_city_line($district, $city)
 
     return ($city !== '') ? $district . ', ' . $city : $district;
 }
+
+/**
+ * The stored product form answers of a recipient's lines, one row a value.
+ *
+ * @param int|string $ship_to_id
+ * @return array order_item_id, product_name, quantity_number, form_field_id,
+ *               data, name, type, label ('' for a deleted field)
+ */
+function pg_recipient_line_rows($ship_to_id)
+{
+    if ((int) $ship_to_id <= 0) {
+        return array();
+    }
+
+    $rows = db_items(
+        "SELECT
+            form_data.order_item_id,
+            order_items.product_name,
+            form_data.quantity_number,
+            form_data.form_field_id,
+            form_data.data,
+            " . pg_form_data_name_sql() . " AS name,
+            form_data.type,
+            COALESCE(form_fields.label, '') AS label
+        FROM order_items
+        INNER JOIN form_data ON form_data.order_item_id = order_items.id
+        LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
+        WHERE order_items.ship_to_id = '" . (int) $ship_to_id . "'
+        ORDER BY order_items.id ASC, form_data.quantity_number ASC, form_data.id ASC");
+
+    return is_array($rows) ? $rows : array();
+}
+
+/**
+ * The product form answers as plain notes, "SKU (2): Label: answer". The
+ * number of the piece is written only for a line answered more than once.
+ *
+ * @param array $rows as pg_recipient_line_rows() returns them
+ * @return string[]
+ */
+function pg_recipient_line_notes($rows)
+{
+    $pieces = array();
+
+    foreach ((array) $rows as $row) {
+        $pieces[(int) $row['order_item_id']][(int) $row['quantity_number']][] = $row;
+    }
+
+    $notes = array();
+
+    foreach ($pieces as $forms) {
+        foreach ($forms as $number => $form_rows) {
+            $line = (string) $form_rows[0]['product_name'] . ((count($forms) > 1) ? ' (' . $number . ')' : '');
+
+            foreach (pg_recipient_answers_join($form_rows) as $answer) {
+                // An html answer is markup; a note is plain text.
+                $text = ($answer['type'] === 'html')
+                    ? trim(html_entity_decode(strip_tags($answer['data']), ENT_QUOTES, 'UTF-8'))
+                    : (string) prepare_form_data_for_output($answer['data'], $answer['type'], false);
+
+                if ($text === '') {
+                    continue;
+                }
+
+                $notes[] = $line . ': ' . rtrim($answer['label'], ': ') . ': ' . $text;
+            }
+        }
+    }
+
+    return $notes;
+}
