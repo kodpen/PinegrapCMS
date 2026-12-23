@@ -1910,6 +1910,19 @@ function pg_file_record_new($path, $name, $type, array $values)
 }
 
 /**
+ * What the person reads when pg_file_record_new() took the file back.
+ *
+ * @param string $name the file's name
+ * @return string
+ */
+function pg_file_not_recorded_message($name)
+{
+    return lang(array(
+        'string' => '{var:1} was not saved: the database could not store its record. Please try again.',
+        'vars'   => array($name)));
+}
+
+/**
  * Stores one file that arrived for the file library: the rules every
  * library upload goes through (the panel's upload_files action), whether the
  * browser sent it or the server downloaded it from the person's cloud
