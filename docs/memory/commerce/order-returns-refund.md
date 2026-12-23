@@ -24,7 +24,7 @@ description: Refund of a received return (PR #936): driver or recorded, suggeste
 - Tickets of the returned units: voided, places back (#10773, event-tickets-returns.md).
 
 ## What about the ERP return invoice?
-- An order with an issued invoice and a person with ERP rights (`pg_return_erp_hand_off($user)`: ERP on and role < 3 or `manage_erp`) go on to `add_erp_return.php?invoice_id=…&back_order=…&qty[line]=…`, filled in with the same lines, as the order screen's refund does; nothing is issued until they save.
+- An order with an issued invoice and a person with ERP rights (`pg_return_erp_hand_off($user)`: ERP on and role < 3 or `manage_erp`) go on to `add_erp_return.php?invoice_id=…&back_order=…&refund=<key>`, filled in with the same lines (`erp-return-refund-hand-off.md`); nothing is issued until they save.
 - The note under the Payment Refund card asks the same helper (PR #1135, issue #973): only they are promised the invoice screen; anyone else reads that an ERP user must issue the return invoice after the refund.
 
 ## How are staff reminded?
