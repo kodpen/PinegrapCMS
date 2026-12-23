@@ -143,3 +143,23 @@ function test_visitor_without_scripts_way_back_of_an_error()
 	pg_assert_same('Your session expired. Go back. <noscript>Use &lt;Back&gt;</noscript>', pg_sw_error_message_html($message), 'a designed error page keeps the line for a browser without scripts only');
 	pg_assert_same('Gone.', pg_sw_error_message_html('Gone.'), 'a message without it');
 }
+
+function test_visitor_blocker_map_says_why_it_stays_away()
+{
+	$text = 'The map cannot be shown: something in your browser, an ad blocker for example, stops the cookie settings from opening.';
+	pg_assert_true(array_key_exists($text, pg_place_list_labels()), 'the page hands the script the words');
+
+	@exec('node --version 2>&1', $out, $code);
+	if ($code !== 0) {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pg_map') . '.js';
+	file_put_contents($file, 'var m = require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_map.js') . ");\n"
+		. "var doc = function (box) { return { getElementById: function (id) { return id === 'pg-cc' ? box : null; } }; };\n"
+		. "var box = function (ready) { return { getAttribute: function (name) { return name === 'data-ready' ? ready : null; } }; };\n"
+		. "console.log([m.noticeRuns(doc(box('1'))), m.noticeRuns(doc(box(null))), m.noticeRuns(doc(null))].join(','));\n");
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $lines);
+	unlink($file);
+	pg_assert_same('true,false,false', implode("\n", $lines), 'the button is offered only where it opens something');
+}

@@ -123,6 +123,14 @@
         });
     }
 
+    // Whether the cookie notice's own script (pg_consent.js) started: it marks
+    // the notice as ready.
+    function noticeRuns(doc) {
+        var box = doc.getElementById('pg-cc');
+
+        return !!(box && box.getAttribute('data-ready'));
+    }
+
     // Whether the visitor's stored answer allows marketing: the pg_consent
     // cookie as pg_consent.js writes it ("1" then ".m1" among the answers).
     function marketingAllowed(cookie) {
@@ -249,7 +257,7 @@
         };
     }
 
-    var api = { distance: distance, order: order, formatKm: formatKm, nearOffered: nearOffered, arrange: arrange, fold: fold, matches: matches, marketingAllowed: marketingAllowed, gate: gate, whenAllowed: whenAllowed, pictureFolder: pictureFolder, libraryLoader: libraryLoader };
+    var api = { distance: distance, order: order, formatKm: formatKm, nearOffered: nearOffered, arrange: arrange, fold: fold, matches: matches, marketingAllowed: marketingAllowed, noticeRuns: noticeRuns, gate: gate, whenAllowed: whenAllowed, pictureFolder: pictureFolder, libraryLoader: libraryLoader };
 
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = api;
@@ -569,7 +577,10 @@
         // opens the cookie notice and a line saying why. The button presses
         // the notice's own corner button: as a data-pg-cc-open opener it
         // would hide that corner button for good once the map replaced it.
+        // A content blocker may keep the notice's script away (its name says
+        // what it is): the button would do nothing then, so the line says so.
         var notice = root.document.querySelector('#pg-cc .pg-cc-fab');
+        var asks = noticeRuns(root.document);
 
         if (state === 'wait' && notice) {
             picture.style.position = 'relative';
@@ -582,8 +593,14 @@
             open.addEventListener('click', function () {
                 notice.click();
             });
-            ask.appendChild(open);
-            ask.appendChild(el('p', 'small text-body-secondary mb-0', t('The map shows once you allow marketing in the cookie settings.')));
+
+            if (asks) {
+                ask.appendChild(open);
+            }
+
+            ask.appendChild(el('p', 'small text-body-secondary mb-0', asks
+                ? t('The map shows once you allow marketing in the cookie settings.')
+                : t('The map cannot be shown: something in your browser, an ad blocker for example, stops the cookie settings from opening.')));
             picture.appendChild(ask);
         }
 
