@@ -222,3 +222,64 @@ function test_list_tab_products_export_names_its_view()
 
 	pg_assert_contains('name="filter" value="\' . h($filter) . \'"', $form);
 }
+
+// Orders: an export and the summary take the filters of the page they were
+// asked from, whatever another tab opened since, and nothing without them.
+function test_list_tab_orders_exports_read_their_own_tab()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
+	unset($_SESSION['software']['list_tabs']);
+
+	$first = array('status' => 'complete', 'type' => 'any', 'start_month' => '01', 'start_day' => '01', 'start_year' => '2026');
+	$second = array('status' => 'any') + $first;
+	$key = pg_list_tab_keep('view_orders', $first);
+	pg_list_tab_keep('view_orders', $second);
+
+	$reads = array(
+		'single file' => array('submit_data' => 'Export Orders (single file)'),
+		'multiple files' => array('submit_data' => 'Export Orders (multiple files)'),
+		'Excel' => array('excel' => '1'),
+		'summary' => array('summary' => '1'),
+	);
+
+	foreach ($reads as $name => $request) {
+		pg_assert_true(pg_order_page_list_reads_tab($request), $name);
+		pg_assert_same($first, pg_order_page_list_opening_state($second, $request + array('list_tab' => $key, 'token' => 'x', 'status' => 'any')), $name . ': the first tab\'s filters, as they were');
+		pg_assert_same(null, pg_order_page_list_opening_state($second, $request + array('list_tab' => 'unknown')), $name . ': unknown filters');
+		pg_assert_same(null, pg_order_page_list_opening_state($second, $request), $name . ': a page without a key');
+	}
+}
+
+function test_list_tab_orders_screen_goes_on_from_its_own_tab()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
+	unset($_SESSION['software']['list_tabs']);
+
+	$first = array('status' => 'complete', 'type' => 'online');
+	$second = array('status' => 'any', 'type' => 'local');
+	$key = pg_list_tab_keep('view_orders', $first);
+
+	pg_assert_same(false, pg_order_page_list_reads_tab(array('submit_data' => 'Update', 'status' => 'any')), 'the advanced filters open the screen');
+	pg_assert_same(array('status' => 'complete', 'type' => 'local'), pg_order_page_list_opening_state($second, array('type' => ' local ', 'list_tab' => $key)), 'one filter changed on the first tab');
+	pg_assert_same($second, pg_order_page_list_opening_state($second, array()), 'opened from the menu: the filters picked last');
+	pg_assert_same($second, pg_order_page_list_opening_state($second, array('list_tab' => 'unknown', 'token' => 'x', 'submit_data' => 'Update', 'other' => array('1'))), 'only filters are kept');
+	pg_assert_same(array('type' => 'any'), pg_order_page_list_opening_state($second, array('reset' => 'true', 'type' => 'any', 'list_tab' => $key)), 'a fresh view');
+}
+
+// Every form and link of the Orders screen names the page's filters.
+function test_list_tab_orders_list_sends_its_key()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list.php');
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
+
+	pg_assert_same(3, substr_count($screen, 'pg_list_tab_field($list_tab)'), 'Export, the advanced filters, the bulk actions');
+	pg_assert_same(3, substr_count($screen, "'hidden' => \$list_tab_query"), 'Status, Order Type and Profit');
+	pg_assert_contains('view_orders.php?summary=1&amp;list_tab=', $screen);
+	pg_assert_true(strpos($screen, 'pg_order_page_list_opening_state(') < strpos($screen, 'pg_order_page_list_filter('), 'before the filters are read');
+
+	pg_assert_same(5, substr_count(pg_order_list_quick_html('', array(), 'k1'), '&amp;list_tab=k1"'), 'the quick filters');
+	pg_assert_contains('product_id=&amp;list_tab=k1"', pg_order_list_product_note_html(4, 'A', '', 'k1'));
+	$note = array('state' => 'note', 'hidden' => 3, 'all_types' => true, 'every_status' => true, 'all' => true);
+	pg_assert_same(3, substr_count(pg_order_list_hidden_html($note, true, false, 'k1'), '&amp;list_tab=k1"'), 'the hidden orders\' links');
+	pg_assert_contains('<input type="hidden" name="list_tab" value="k1">', pg_filter_select('status', array('' => 'All'), '', array('hidden' => array('list_tab' => 'k1'))));
+}

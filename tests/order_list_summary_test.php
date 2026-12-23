@@ -71,7 +71,7 @@ function test_order_list_strip_is_one_card_with_summary_closed()
 	pg_assert_same(4, substr_count($source, '. $strip_cell('), 'four cells');
 	pg_assert_false(strpos($source, '$stat_card') !== false, 'no figure card is left');
 	pg_assert_contains('aria-expanded="false" aria-controls="pg_orders_summary"', $source, 'Summary starts closed');
-	pg_assert_contains('id="pg_orders_summary" data-src="view_orders.php?summary=1"', $source, 'Summary is read when it opens');
+	pg_assert_contains('id="pg_orders_summary" data-src="view_orders.php?summary=1&amp;list_tab=', $source, 'Summary is read when it opens');
 	pg_assert_contains('" hidden></div>', $source, 'the Summary row is hidden until opened');
 	pg_assert_contains("if ((\$_GET['summary'] ?? '') === '1') {", $source, 'the screen answers Summary');
 	pg_assert_contains('print pg_order_list_summary_html($top_products, $payment_split);', $source, 'with the shared markup');
