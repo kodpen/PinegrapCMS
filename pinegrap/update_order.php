@@ -113,6 +113,7 @@ function update_order($request) {
 
     $invoice_ship_date = pg_shipment_correction_invoice_date($order['id']);
     $audit_before = pg_audit_ready() ? pg_shipment_correction_audit_read($order['id']) : null;
+    $state_before = pg_shipment_correction_state_read($order['id']);
 
     foreach ($request['order']['recipients'] as $recipient_request) {
 
@@ -352,6 +353,10 @@ function update_order($request) {
             pg_shipment_correction_audit_read($order['id']), pg_audit_label_of('orders', $order));
     }
 
+    // A shipment or delivery entered by mistake and taken back: what waits to
+    // tell the customer of it goes, before this save makes messages of its own.
+    pg_shipment_correction_withdraw($order, $state_before);
+
     // The event, once per address that gained a number. Announced here rather
     // than in the screen and the endpoint separately: order.shipped has to mean
     // the same thing whether the shipment was entered by hand or posted by a
@@ -414,6 +419,7 @@ function update_order($request) {
 
         create_auto_email_campaigns(array(
             'action' => 'order_shipped',
+            'order_id' => (int) $order['id'],
             'contact_id' => $order['contact_id'],
             'email_address' => $order['billing_email_address'],
             'fields' => $fields,
