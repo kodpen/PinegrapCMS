@@ -177,3 +177,22 @@ PHP
 
 	pg_assert_same(array('held' => array('s1', 's2'), 'keys' => array('s1', 's3')), $run);
 }
+
+// A phone number or a postal code into a number would lose its first sign.
+function test_workspace_wtable_year_codes_stay_text()
+{
+	$error = function ($to, $value) {
+		return ws_wtable_retype_cell(ws_wtable_year_test_column(4, 'text'), $to, $value)['error'];
+	};
+	$number = ws_wtable_year_test_column(4, 'number', array('decimals' => 2));
+	$numbers = ws_wtable_year_test_column(4, 'list', array('of' => 'number'));
+
+	foreach (array('05321234567', '+905321234567', '06100', '532 123 45 67') as $code) {
+		pg_assert_same('digits_lost', $error($number, $code), $code);
+		pg_assert_same('digits_lost', $error($numbers, "12\n" . $code), $code . ' in a list');
+	}
+
+	foreach (array('0', '0.5', '-3', '120', '1 250') as $figure) {
+		pg_assert_same('', $error($number, $figure), $figure . ' is a figure');
+	}
+}

@@ -217,6 +217,12 @@ function ws_wtable_retype_candidate($from, $to, $value)
             }
 
             if ($a === 'text') {
+                // A phone number, a postal code: as a number it would lose
+                // its first 0 or +.
+                if (ws_wtable_import_code_like((string) $value)) {
+                    return array('value' => null, 'error' => 'digits_lost');
+                }
+
                 $number = ws_wtable_import_number((string) $value);
 
                 return ($number === null) ? array('value' => (string) $value, 'error' => 'not_number') : $give($number);
@@ -321,6 +327,10 @@ function ws_wtable_retype_candidate($from, $to, $value)
                 foreach (preg_split('/\r\n|\r|\n/', (string) $value) as $line) {
                     if (trim($line) === '') {
                         continue;
+                    }
+
+                    if (ws_wtable_import_code_like($line)) {
+                        return array('value' => null, 'error' => 'digits_lost');
                     }
 
                     $number = ws_wtable_import_number($line);
