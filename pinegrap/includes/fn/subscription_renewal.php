@@ -527,7 +527,10 @@ function pg_subscription_renewal_status_after($row, $plan)
  *                  notice) when price changes are applied; commission (the
  *                  affiliate's commission of a written renewal order);
  *                  unreadable (whether the site's key does not open a
- *                  card_ref); today (the product's price and tax rate now)
+ *                  card_ref); card_page_opened (whether the customer opened
+ *                  the service's card page since the last renewal) and
+ *                  cards_elsewhere (the card_refs of their other running
+ *                  subscriptions); today (the product's price and tax rate now)
  *                  for the price notices; settled (whether the affiliates'
  *                  profiles are in the shop's base currency)
  * @return string the outcome, 'skipped' when another run holds the row, it
@@ -612,6 +615,13 @@ function pg_subscription_renewal_run_row($id, $now, array $io)
     $driver_row = pg_subscription_driver_row($row);
     $driver_row['order'] = $first['order'];
 
+    // The customer went to the service's card page since the last payment: a
+    // card found beside the stored one is the one they changed to.
+    if (isset($io['card_page_opened']) && call_user_func($io['card_page_opened'], $id)) {
+        $driver_row['card_page_opened'] = true;
+        $driver_row['cards_elsewhere'] = isset($io['cards_elsewhere']) ? (array) call_user_func($io['cards_elsewhere'], $row) : array();
+    }
+
     $answer = call_user_func($io['charge'], $row['driver'], $driver_row);
     $outcome = pg_subscription_renewal_outcome($answer);
     $plan = pg_subscription_renewal_plan($row, $outcome, $answer, $now, $first['item'], $left === 1);
@@ -685,6 +695,21 @@ function pg_subscription_renewal_io()
             return $rows;
         },
         'unreadable' => 'pg_subscription_renewal_card_unreadable',
+        'card_page_opened' => function ($id) {
+            return (string) db_value("SELECT kind FROM subscription_events
+                WHERE (subscription_id = '" . e((int) $id) . "') AND (kind IN ('renewed', 'card_update_opened'))
+                ORDER BY id DESC LIMIT 1") === 'card_update_opened';
+        },
+        // The cards the customer's other running subscriptions are charged to.
+        'cards_elsewhere' => function ($row) {
+            if ((int) ($row['user_id'] ?? 0) <= 0) {
+                return array();
+            }
+
+            return array_map('pg_subscription_card_ref_open', (array) db_values("SELECT card_ref FROM subscriptions
+                WHERE (user_id = '" . e((int) $row['user_id']) . "') AND (driver = '" . e((string) $row['driver']) . "')
+                    AND (id <> '" . e((int) $row['id']) . "') AND status IN ('active', 'past_due', 'paused')"));
+        },
         'first_order' => 'pg_subscription_renewal_first_order',
         'charge' => function ($driver, $driver_row) {
             return pg_payment_call((string) $driver, 'charge_renewal', array($driver_row));

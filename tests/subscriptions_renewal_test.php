@@ -1223,3 +1223,29 @@ function test_subscription_renewal_is_charged_on_the_day_it_names()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php');
 	pg_assert_contains('pg_subscription_renewal_due_sql(), array(pg_subscription_renewal_day_end($now), ', $source, 'the query asks for the whole day');
 }
+
+// The driver is told when the customer opened the service's card page since
+// the last renewal, with the cards of their other subscriptions.
+function test_subscription_renewal_tells_the_driver_of_a_changed_card()
+{
+	foreach (array(true, false) as $opened) {
+		$store = subscriptions_renewal_test_row(array('status' => 'past_due', 'retry_count' => '1'));
+		$calls = array();
+		$io = subscriptions_renewal_test_io($store, $calls, array('success' => true, 'status' => 'paid', 'transaction_id' => 'pi_1'));
+		$io['card_page_opened'] = function ($id) use ($opened) {
+			return $opened;
+		};
+		$io['cards_elsewhere'] = function ($row) {
+			return array('u|other');
+		};
+		pg_subscription_renewal_run_row(7, mktime(10, 0, 0, 4, 1, 2027), $io);
+		$charge = array_values(array_filter($calls, function ($call) {
+			return is_array($call) && ($call[0] === 'charge');
+		}))[0][2];
+
+		pg_assert_same($opened, !empty($charge['card_page_opened']));
+		pg_assert_same($opened ? array('u|other') : array(), $charge['cards_elsewhere'] ?? array());
+	}
+
+	pg_assert_contains("'card_update_opened'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/subscription_card.php'), 'the page of the mail link writes the event as My Account does');
+}
