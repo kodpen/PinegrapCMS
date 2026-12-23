@@ -110,3 +110,20 @@ function test_gift_for_another_shipworks_notes_of_the_product_form()
 
 	pg_assert_contains("pg_recipient_line_notes(pg_recipient_line_rows(\$ship_to['id']))", gift_for_another_source('shipworks.php'));
 }
+
+// On a Turkish shop the buyer's own recipient is "kendime": it is no present.
+function test_gift_for_another_mailchimp_knows_the_buyer_in_every_language()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+
+	pg_assert_same('S', pg_own_recipient_mix(array('myself')));
+	pg_assert_same('S', pg_own_recipient_mix(array('kendime')));
+	pg_assert_same('S', pg_own_recipient_mix(array()), 'nothing to ship');
+	pg_assert_same('G', pg_own_recipient_mix(array('Ayşe', 'Can')));
+	pg_assert_same('B', pg_own_recipient_mix(array('kendime', 'Ayşe')));
+
+	$source = gift_for_another_source('mailchimp.php');
+
+	pg_assert_contains('$order_self_gift = pg_own_recipient_mix(', $source);
+	pg_assert_false(strpos($source, "ship_to_name = 'myself'") !== false, 'no word of one language');
+}
