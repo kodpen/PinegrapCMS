@@ -10,7 +10,11 @@ module: site_kit
 
 ## What does the plan page standing for the contact page get?
 - The kit's contact form: `pg_site_kit_for_plan()` keeps the contact page's `custom_form` widget (made on no page, `stood` => 'contact') and its form settings (`stood_forms`). The run sends each plan page's draft tab (`tab`, the tab named by its address); `tab_links` makes every `{{tab:contact}}` (inbox and conversation lists, form pickers) name that tab.
-- The answer's `stood` (key, tab, widget, formSettings filled) is placed by `pure.formPlace()`: in place of the page's Form band (a `custom_form` reference), else in a section before the footer. The page takes the contact page's form settings: conversation page, notification and reply e-mail pages. The Form band's row stays unplaced.
+- The answer's `stood` (key, tab, widget, formSettings filled) is placed by `pure.formPlace()`: in place of the page's Form band (a `custom_form` reference), else before the footer. The page takes the contact page's form settings: conversation page, notification and reply e-mail pages. The Form band's row stays unplaced.
+
+## Does a placed widget stand in a section?
+- Always: the sketch puts a widget's reference straight under the page, so the section has to come from the widget's own layout or from around it. `formPlace()` looks at the placed layout: one that brings no section or container gets a section with a container around it; one that brings its own is placed as it is, never twice framed.
+- The contact form brings none (hello's contact page holds the section), so it gets one, with the page's section spacing and a heading. Before (#18916) it replaced the Form band bare: a child of `<body>` at x = 0, and the page scrolled sideways by its row's gutters.
 
 ## What does Publish set up for the kit?
 - `_sdSiteKitParts` (the answer's `kit_parts`) is the bridge's `kit()`: the Publish sheet sends `designer/template_setup` with `kit` instead of a template (`pg_site_kit_setup_template()`).
