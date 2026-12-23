@@ -57,7 +57,7 @@ function test_watcher_lookups_by_address_skip_blank_addresses()
 	$source = pg_test_watcher_handler_source();
 
 	pg_assert_same(0, preg_match('/OR \(email_address = \'" \. escape\(USER_EMAIL_ADDRESS\)/', $source), 'the view access lookup no longer matches a blank address');
-	pg_assert_contains("OR ((email_address = '\" . escape(USER_EMAIL_ADDRESS) . \"') AND (email_address != ''))", $source, 'the view access lookup skips blank addresses');
+	pg_assert_contains("OR ((email_address = '\" . escape(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . \"') AND (email_address != ''))", $source, 'the view access lookup skips blank addresses');
 	pg_assert_same(3, substr_count($source, "|| ((email_address = ?) && (email_address != ''))\n                )\n                AND (page_id = ?)"), 'both self lookups and the self delete skip blank addresses');
 }
 

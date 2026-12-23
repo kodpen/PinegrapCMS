@@ -426,7 +426,7 @@ if ($item_type == 'submitted_form') {
                 // field value for this submitted form, then the user has view access. A blank
                 // address on either side never matches (a submission without an e-mail field
                 // gives null).
-                if (pg_email_address_matches(USER_EMAIL_ADDRESS, $submitter_email_address)) {
+                if (pg_email_address_matches(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), $submitter_email_address)) {
                     $view_access = true;
 
                 // Otherwise this user is not the submitter, but if they are a watcher,
@@ -438,7 +438,7 @@ if ($item_type == 'submitted_form') {
                         WHERE
                             (
                                 (user_id = '" . USER_ID . "')
-                                OR ((email_address = '" . escape(USER_EMAIL_ADDRESS) . "') AND (email_address != ''))
+                                OR ((email_address = '" . escape(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "') AND (email_address != ''))
                             )
                             AND (page_id = '" . escape($page_id) . "')
                             AND (item_id = '" . $submitted_form['id'] . "')

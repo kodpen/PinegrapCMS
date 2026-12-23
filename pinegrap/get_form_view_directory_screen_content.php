@@ -200,14 +200,14 @@ function get_form_view_directory_screen_content($properties) {
                                 AND (contact_field = 'email_address')");
 
                         // If a submitter field was found for the custom form, then include SQL filter for it.
-                        // A blank address would match every record whose field was left empty.
-                        if ($submitter_field_id && (USER_EMAIL_ADDRESS != '')) {
+                        // Only the viewer's proven address counts, and a blank one never matches.
+                        if ($submitter_field_id) {
                             // If this is not the first filter, then add an "OR" for separation.
                             if ($sql_viewer_filters != '') {
                                 $sql_viewer_filters .= " OR ";
                             }
 
-                            $sql_viewer_filters .= "((SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $submitter_field_id . "') LIMIT 1) = '" . escape(USER_EMAIL_ADDRESS) . "')";
+                            $sql_viewer_filters .= pg_viewer_email_match_sql("(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $submitter_field_id . "') LIMIT 1)", pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS));
                         }
                     }
 
@@ -243,7 +243,7 @@ function get_form_view_directory_screen_content($properties) {
                                         AND
                                         (
                                             (watchers.user_id = '" . USER_ID . "')
-                                            OR ((watchers.email_address = '" . escape(USER_EMAIL_ADDRESS) . "') AND (watchers.email_address != ''))
+                                            OR " . pg_viewer_email_match_sql('watchers.email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "
                                         )
                                     LIMIT 1)
                                 )";

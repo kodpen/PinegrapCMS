@@ -27,6 +27,7 @@ module: signin, auth
 
 ## What else reads it?
 - An order's auto-registration links a guest order to the account with the billing e-mail only when the value is above 0; otherwise the order stays a guest order (`commerce/order-completion-account.md`).
+- A submitted form's rights by e-mail address, through `pg_proven_email_address()` ([[submitter-email-access]]).
 
 ## What does the person see?
 - When the tie removed a password, passkeys, two-step sign-in or other provider links, `pg_signin_address_tie_notice()` (called in `signin.php` before the second step, so it survives it) leaves one notice on the `my_account` messages and lands on the My Account page instead of `send_to` (unchanged when the site has no such page).
