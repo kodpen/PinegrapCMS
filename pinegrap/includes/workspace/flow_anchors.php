@@ -1282,6 +1282,29 @@ function ws_flow_anchor_start($viewer, $row, $fill)
     return array('ok' => true, 'text' => $text, 'message_id' => 0, 'run_id' => $run_id);
 }
 
+/**
+ * Sweeps the starts that ended more than WS_FLOW_RUNS_KEEP ago (carried out,
+ * or let go), a batch at a time (the Workspace's scheduled job). A start
+ * carries what started it, a guest's message or an e-mail's sender included,
+ * so it is kept no longer than the run it began (ws_flow_runs_sweep()). One
+ * that still waits stays; the hour's limit counts the last hour alone.
+ *
+ * @param int $limit
+ * @return int how many went
+ */
+function ws_flow_starts_sweep($limit = 1000)
+{
+    if (!ws_scheduled_chains_ready()) {
+        return 0;
+    }
+
+    db("DELETE FROM ws_scheduled_queue
+        WHERE status IN ('done', 'dropped') AND due_at < '" . (time() - WS_FLOW_RUNS_KEEP) . "'
+        LIMIT " . max(1, (int) $limit));
+
+    return (int) mysqli_affected_rows(db::$con);
+}
+
 /** How long the same sentence about a missed start is not told again, in seconds. */
 define('WS_FLOW_MISSED_QUIET', 86400);
 

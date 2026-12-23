@@ -77,3 +77,13 @@ function test_workspace_flow_open_task_says_nobody_is_on_it()
 	pg_assert_false(ws_step_open_unassigned('notify', array('assignees' => array(7)), array()), 'another box');
 	pg_assert_contains('ws_step_open_unassigned($kind, $config, $check[\'action\'])', pg_test_function_source('ws_step_run'), 'the run says it');
 }
+
+function test_workspace_flow_starts_are_swept_as_the_runs_are()
+{
+	$sweep = pg_test_function_source('ws_flow_starts_sweep');
+
+	pg_assert_contains('DELETE FROM ws_scheduled_queue', $sweep, 'the queue of starts');
+	pg_assert_contains("status IN ('done', 'dropped')", $sweep, 'never one that waits or is being carried out');
+	pg_assert_contains('WS_FLOW_RUNS_KEEP', $sweep, 'kept as long as a run');
+	pg_assert_contains('ws_flow_starts_sweep()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_recurring_job.php'), 'the job sweeps them');
+}
