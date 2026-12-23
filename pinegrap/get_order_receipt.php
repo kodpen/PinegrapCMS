@@ -105,9 +105,11 @@ function get_order_receipt_content($properties) {
     // check just below already handles.
     $order_id = $row['id'] ?? '';
 
-    // If a completed order could not be found, then output error.
+    // If a completed order could not be found, then say when a receipt is shown.
     if (!$order_id) {
-        return error(lang('Sorry, it appears that you have not completed an order yet.'), 404);
+        set_response_code(404);
+
+        return pg_order_receipt_none_html();
     }
 
     $order_number = $row['order_number'];

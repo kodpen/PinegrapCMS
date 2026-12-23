@@ -115,3 +115,18 @@ function test_order_page_receipt_messages_wait_for_the_purchase()
 	$source = order_page_facts_test_source('get_view_order_screen_content.php');
 	pg_assert_same(2, substr_count($source, 'pg_order_page_messages_shown($status)'), 'both layouts ask it');
 }
+
+function test_receipt_page_without_an_order_says_when_a_receipt_is_shown()
+{
+	$html = pg_order_receipt_none_html('/shop');
+
+	pg_assert_contains(h(lang('A receipt is shown on this page only right after an order. Its copy is sent by e-mail.')), $html, 'when a receipt is shown and where its copy is');
+	pg_assert_contains('href="/shop"', $html, 'into the shop');
+	pg_assert_contains(h(lang('Continue Shopping')), $html, 'by its name');
+	pg_assert_contains(h(lang('Visit the site')), pg_order_receipt_none_html(''), 'a site with no shop page');
+
+	$source = order_page_facts_test_source('get_order_receipt.php');
+	pg_assert_same(false, strpos($source, 'you have not completed an order yet'), 'never that no order was placed');
+	pg_assert_contains('return pg_order_receipt_none_html(', $source, 'the page prints it');
+	pg_assert_contains('set_response_code(404);', $source, 'the answer stays 404');
+}

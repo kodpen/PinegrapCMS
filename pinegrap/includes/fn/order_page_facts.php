@@ -182,3 +182,26 @@ function pg_order_page_messages_shown($status)
 {
     return !in_array((string) $status, array('incomplete', 'cancelled'), true);
 }
+
+/**
+ * What the receipt page shows a browser that has not just completed an order.
+ * The page only knows that this session has none, so it says when a receipt
+ * is shown and nothing about whether an order exists.
+ *
+ * @param string|null $shop_url the shop's page, '' for none; null finds it
+ * @return string HTML
+ */
+function pg_order_receipt_none_html($shop_url = null)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_landing.php');
+
+    if ($shop_url === null) {
+        // The shop's pages draw nothing while it is switched off.
+        $shop_url = pg_shop_off() ? '' : pg_wishlist_widget_shop_url(0);
+    }
+
+    return '<div class="order_receipt_none">
+            <p>' . h(lang('A receipt is shown on this page only right after an order. Its copy is sent by e-mail.')) . '</p>
+            ' . pg_mail_link_way_on_html($shop_url, ((string) $shop_url !== '') ? lang('Continue Shopping') : '') . '
+        </div>';
+}
