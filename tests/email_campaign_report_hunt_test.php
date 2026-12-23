@@ -111,3 +111,16 @@ function test_email_campaign_report_reputation_counts_campaign_without_time()
 		"((email_campaigns.start_time >= FROM_UNIXTIME(1000)) OR ((email_campaigns.start_time < '1970-01-02') AND (email_campaigns.last_modified_timestamp >= '1000')))",
 		pg_mail_reputation_campaign_since_sql(1000));
 }
+
+// A bulk campaign nobody waits in any more is closed even when its last
+// recipient was not finished by this run: it stood "Scheduled" for good.
+function test_email_campaign_report_finished_campaign_is_closed()
+{
+	$query = pg_email_campaigns_finished_query();
+
+	pg_assert_contains("(email_campaigns.type = 'manual')", $query);
+	pg_assert_contains("(email_campaigns.status = 'ready')", $query);
+	pg_assert_contains('NOT EXISTS', $query);
+	pg_assert_contains('created_timestamp < (UNIX_TIMESTAMP() - 900)', $query, 'not one still being written');
+	pg_assert_contains('pg_email_campaigns_finished_query()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/email_campaign_job.php'));
+}

@@ -74,6 +74,30 @@ function pg_email_campaign_stale_claim_query($campaign_id = 0)
 }
 
 /**
+ * The bulk campaigns that are due with nobody waiting any more. The run that
+ * marks the last recipient closes its campaign; when that run was killed
+ * before the close, or the last one waiting was erased, no later run had a
+ * recipient of it and it stood "Scheduled" for good. One without recipients
+ * is taken after fifteen minutes: they are written after the campaign. Pure.
+ *
+ * @return string
+ */
+function pg_email_campaigns_finished_query()
+{
+    return "SELECT email_campaigns.id
+        FROM email_campaigns
+        WHERE
+            (email_campaigns.status = 'ready')
+            AND (email_campaigns.type = 'manual')
+            AND (email_campaigns.start_time <= NOW())
+            AND (email_campaigns.created_timestamp < (UNIX_TIMESTAMP() - 900))
+            AND NOT EXISTS (
+                SELECT 1 FROM email_recipients
+                WHERE (email_recipients.email_campaign_id = email_campaigns.id) AND (email_recipients.complete = '0'))
+        ORDER BY email_campaigns.id";
+}
+
+/**
  * A new claim token: 32 hex characters.
  *
  * @return string

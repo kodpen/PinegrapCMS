@@ -539,6 +539,11 @@ if (!pg_email_retry_ready()) {
     }
 }
 
+// Those an earlier run left open with nobody waiting are closed with them.
+$email_campaigns = array_values(array_unique(array_merge(
+    array_map('intval', $email_campaigns),
+    array_map('intval', (array) db_values(pg_email_campaigns_finished_query())))));
+
 // loop through all e-mail campaigns that were sent in order to check if e-mail campaign is complete
 foreach ($email_campaigns as $email_campaign_id) {
     // check to see if there are any incomplete e-mail recipients for this e-mail campaign,
