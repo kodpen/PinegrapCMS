@@ -55857,8 +55857,11 @@ const StyleDesigner = (function () {
                     _sdPartEl('tbody', '', _sdT('Body'), {}, [
                         list('cart.periods', [
                             _sdPartEl('tr', '', _sdT('Payment Period'), {}, [
-                                _sdPartSentence('th', 'text-end w-100', _sdT('Payment Period'), _sdT('{var:1} Subtotal:'), '__period_name',
-                                    { _attrs: [{ name: 'scope', value: 'row' }] }),
+                                // The words in an element of their own: the canvas draws
+                                // a table cell's children alone, not a sentence it holds.
+                                _sdPartEl('th', 'text-end w-100', _sdT('Payment Period'), { _attrs: [{ name: 'scope', value: 'row' }] }, [
+                                    _sdPartSentence('span', '', _sdT('Text'), _sdT('{var:1} Subtotal:'), '__period_name')
+                                ]),
                                 bound('td', 'text-end text-nowrap', _sdT('Subtotal'), '__period_subtotal')
                             ])
                         ])

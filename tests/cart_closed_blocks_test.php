@@ -270,7 +270,10 @@ function test_cart_blocks_opened_parts_print_the_same()
 // out.
 function cart_blocks_test_words($html)
 {
-	$html = preg_replace('#<span>\s*([^<]*?)\s*</span>#', '$1', preg_replace('/ class=""| data-pg-bind="[^"]*"/', '', $html));
+	$html = preg_replace('/ class=""| data-pg-bind="[^"]*"/', '', $html);
+	do {
+		$html = preg_replace('#<span>\s*([^<]*?)\s*</span>#', '$1', $html, -1, $found);
+	} while ($found);
 	$html = str_replace('<th class="text-end w-100" scope="row">', '<th scope="row" class="text-end w-100">', $html);
 	return trim(html_entity_decode(preg_replace(array('/\s+/u', '/\s*(<[^>]*>)\s*/'), array(' ', '$1'), $html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 }

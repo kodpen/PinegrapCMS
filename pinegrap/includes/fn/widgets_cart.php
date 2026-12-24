@@ -251,8 +251,11 @@ function pg_cart_part($section)
                 pg_sw_part_el('tbody', '', lang('Body'), array(), array(
                     $list('cart.periods', array(
                         pg_sw_part_el('tr', '', lang('Payment Period'), array(), array(
-                            pg_sw_part_sentence('th', 'text-end w-100', lang('Payment Period'), lang('{var:1} Subtotal:'), '__period_name',
-                                array('_attrs' => array(array('name' => 'scope', 'value' => 'row')))),
+                            // The words in an element of their own: the canvas draws a
+                            // table cell's children alone, not a sentence it holds.
+                            pg_sw_part_el('th', 'text-end w-100', lang('Payment Period'), array('_attrs' => array(array('name' => 'scope', 'value' => 'row'))), array(
+                                pg_sw_part_sentence('span', '', lang('Text'), lang('{var:1} Subtotal:'), '__period_name'),
+                            )),
                             $bound('td', 'text-end text-nowrap', lang('Subtotal'), '__period_subtotal'),
                         )),
                     )),
