@@ -14,7 +14,7 @@ description: ERP late payment fee: days before the period that no fee ever charg
 - Before: from 1 January the days of November and December dropped out of the figure without a word, and the next issued fee closed them for good (`late_fee_through`).
 
 ## How does the link reach the invoice draft?
-- The link adds `late_fee_from=<Y-m-d>` to the screen's address; the letter's own `from` stays, so the letter does not change. `erp_late_fee_form()` posts it on to `add_erp_late_fee_invoice.php`, and a refusal comes back with it.
+- The link adds `late_fee_from=<Y-m-d>` to the screen's address; the letter's own `from` stays, so the letter does not change. `#late_fee` brings a phone back to the panel, which stands far below the account's fields there. `erp_late_fee_form()` posts it on to `add_erp_late_fee_invoice.php`, and a refusal comes back with it.
 - The draft's line names the period it covers, its notes each invoice's days and fee.
 - A start that is no calendar day (2026-02-31) counts as not given.
 

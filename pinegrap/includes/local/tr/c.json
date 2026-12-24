@@ -4802,6 +4802,7 @@
     "Count again": "Yeniden say",
     "Count clicks and scrolling on public pages": "Herkese açık sayfalarda tıklamaları ve kaydırmayı say",
     "Count everything": "Tümünü say",
+    "Count from {var:1}": "{var:1} gününden itibaren hesapla",
     "Count matches": "Say",
     "Count of {var:1}": "{var:1} sayımı",
     "Count orders without an invoice": "Faturasız siparişleri de say",
