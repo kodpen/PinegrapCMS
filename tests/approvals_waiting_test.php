@@ -158,7 +158,7 @@ function test_approvals_waiting_every_reader_uses_the_list()
 	$readers = array(
 		'includes/workspace/home.php' => 'ws_approvals_waiting($viewer, 50)',
 		'includes/dashboard/v2/cards/waiting.php' => 'ws_approvals_waiting($rights, 5)',
-		'includes/dashboard/widgets/widget_28.php' => 'ws_approvals_waiting($rights, 8)',
+		'includes/dashboard/widgets/widget_28.php' => 'ws_approvals_waiting($rights, 50)',
 		'includes/workspace/api_day.php' => 'ws_approvals_waiting($viewer, 20)',
 		'includes/workspace/briefing.php' => 'ws_approvals_waiting($viewer, 20)',
 		'includes/workspace/runs_ai.php' => 'ws_approvals_waiting($asker,',
