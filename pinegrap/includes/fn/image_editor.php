@@ -6233,6 +6233,7 @@ function pg_image_editor_strings_keyframes()
         'keysRemove'  => lang('Remove keyframe'),
         'keysClear'   => lang('Remove all keyframes'),
         'keysDiamond' => lang('Keyframe at {time}. Drag to move it, Delete removes it.'),
+        'keysDiamondEased' => lang('Keyframe at {time}, easing into it: {ease}. Drag to move it, Delete removes it.'),
     );
 }
 

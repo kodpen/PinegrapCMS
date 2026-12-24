@@ -7,10 +7,10 @@ module: image_editor
 ## What does a layer hold?
 - `anim.keys`: `[{ t, x, y, scale, rot, opacity, ease }]` beside `in`, `loop`, `out` (section `KEYS` of the model). `x`, `y` move the layer in document units, `scale` and `opacity` multiply, `rot` adds degrees: the same state `M.motionAt()` composes, so keys add to the presets and reach the stage, the frames and every export unchanged.
 - `M.keyList()` cleans them: objects only, numbers, scale 0.05-10, opacity 0-1, ease from `M.MOTION_EASES` (without one `M.KEY_EASE`, linear), in time order. A layer with only keys keeps its `anim` (`setMotion()`, `editKeys()`); `M.hasMotion()` counts keys.
-- Nothing on the server reads them: they ride in the document a version row keeps. A still save sees the rest state.
+- The server plays them through its twin (`core/picture-motion-twin.md`). A still save sees the rest state.
 
 ## How does a key play?
-- `M.keyAt(l, t)`: before the first key and after the last the state holds; between two, the later key's ease runs from the earlier to the later: linear unless one was chosen, so a path through several keys passes through them without resting (#20226). No keys or a null playhead: null.
+- `M.keyAt(l, t)`: before the first key and after the last the state holds; between two, the later key's ease runs from the earlier to the later (linear unless chosen: `image-editor-key-ease.md`). No keys or a null playhead: null.
 - `M.keySet(l, t, patch, end)`: times round to 10 ms and stay in 0..end; a key within 5 ms is changed (`M.keyIndex()`), else a new one from the state there. The first key away from 0 brings a key at rest at 0, so the layer moves from where it was put.
 - `M.keyMove()` (a key already at the target gives way), `M.keyDrop()`, `M.keyPath(l, n)` (a dot per key, the centre sampled n steps between the first and last).
 - Tested under Node in `tests/image_editor_keyframes_test.php`.

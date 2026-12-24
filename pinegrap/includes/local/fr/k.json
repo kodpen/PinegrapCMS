@@ -259,6 +259,7 @@
     "Keyboard shortcuts": "Raccourcis clavier",
     "Keyboard shortcuts (?)": "Raccourcis clavier (?)",
     "Keyframe at {time}": "Image clé à {time}",
+    "Keyframe at {time}, easing into it: {ease}. Drag to move it, Delete removes it.": "Image clé à {time}, lissage vers elle : {ease}. Faites-la glisser pour la déplacer, Suppr la supprime.",
     "Keyframe at {time}. Drag to move it, Delete removes it.": "Image clé à {time}. Faites-la glisser pour la déplacer, Suppr la supprime.",
     "Keyframes": "Images clés",
     "Keynote": "Conférence d’ouverture",

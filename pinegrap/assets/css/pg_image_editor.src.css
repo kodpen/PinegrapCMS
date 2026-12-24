@@ -5813,6 +5813,33 @@ button.pgie-sndfile:hover {
   outline-offset: 2px;
 }
 
+/* An eased span between two keys: its curve, behind the diamonds. */
+.pgie-trease {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  height: 12px;
+  margin-top: -6px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pgie-trease polyline {
+  fill: none;
+  stroke: var(--pgie-muted);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.pgie-trease.on .pgie-trease-line {
+  stroke: var(--pgie-sel);
+}
+
+.pgie-trease polyline.pgie-trease-bg {
+  stroke: var(--pgie-surface);
+  stroke-width: 4px;
+}
+
 /* A 24 px target around the small diamond. */
 .pgie-trkey::before {
   content: "";
