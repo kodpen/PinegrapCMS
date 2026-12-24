@@ -57,7 +57,10 @@ function software_money_figure(amount, suffix) {
 // pg_money_placed(): "-¤1", "-1 ¤", "¤ -1".
 function software_place_money(figure, symbol, suffix, negative) {
 	var format = (typeof software_money_format !== 'undefined') ? software_money_format : null;
-	return ((symbol && format && format.sign) || '-¤1').replace(/[-¤1]/g, function (part) {
+	var pattern = (symbol && format && format.sign) || '-¤1';
+	// A symbol's own blank ("CHF ") only where it stands right before the figure.
+	symbol = (pattern === '-¤1') ? symbol : symbol.trim();
+	return pattern.replace(/[-¤1]/g, function (part) {
 		return (part === '1') ? figure : ((part === '-') ? (negative ? '-' : '') : (symbol || ''));
 	}) + (suffix || '');
 }

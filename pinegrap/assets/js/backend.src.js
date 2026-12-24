@@ -10,7 +10,10 @@ window.pgLang = function (key) {
 // A figure with its currency sign where the panel's language writes it, the
 // twin of pg_money_placed(). pattern: pg_money_sign_pattern(), "-¤1", "-1 ¤".
 window.pgMoneyPlaced = function (pattern, figure, symbol, suffix, negative) {
-    return ((symbol && pattern) || '-¤1').replace(/[-¤1]/g, function (part) {
+    pattern = (symbol && pattern) || '-¤1';
+    // A symbol's own blank ("CHF ") only where it stands right before the figure.
+    symbol = (pattern === '-¤1') ? symbol : symbol.trim();
+    return pattern.replace(/[-¤1]/g, function (part) {
         return (part === '1') ? figure : ((part === '-') ? (negative ? '-' : '') : (symbol || ''));
     }) + (suffix || '');
 };

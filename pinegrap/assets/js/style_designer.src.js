@@ -87,7 +87,9 @@ const StyleDesigner = (function () {
         var parts = Math.abs(n).toFixed(2).split('.');
         parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, f.thousands);
         var sym = symbol || f.symbol || '';
-        return ((sym && f.sign) || '-¤1').replace(/[-¤1]/g, function (c) {
+        var place = (sym && f.sign) || '-¤1';
+        if (place !== '-¤1') sym = sym.trim();
+        return place.replace(/[-¤1]/g, function (c) {
             return c === '1' ? parts[0] + f.decimal + parts[1] : (c === '-' ? (n < 0 ? '-' : '') : sym);
         });
     }

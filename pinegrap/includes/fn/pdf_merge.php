@@ -72,8 +72,8 @@ function pg_pdf_font_draws($character)
 /**
  * A document's amounts with the currency's code in place of a sign the PDF's
  * font does not have (the Saudi riyal's of 2025, the manat, the lari), which
- * is drawn as an empty box: "\u{20C1} 129.00" becomes "SAR 129.00". Every other
- * sign stays.
+ * is drawn as an empty box: "\u{20C1} 129.00" becomes "SAR 129.00", and
+ * "129,00 \u{20BC}" becomes "129,00 AZN". Every other sign stays.
  *
  * @param string   $html
  * @param array    $currencies rows with code and symbol (as text or entity)
@@ -95,7 +95,12 @@ function pg_pdf_currency_signs($html, array $currencies, $draws = 'pg_pdf_font_d
 
         foreach ($characters[0] as $character) {
             if (!call_user_func($draws, $character)) {
-                $text = preg_replace('/' . preg_quote($symbol, '/') . '(?:[\s\x{00A0}]|&nbsp;)?/u', $code . "\u{00A0}", $html);
+                $sign = preg_quote($symbol, '/');
+                $space = '(?:[\s\x{00A0}]|&nbsp;)?';
+                // Behind its figure first ("129,00 \u{20BC}", pg_money_placed()), then in front.
+                $text = preg_replace(
+                    array('/(?<=\d)(?:\x{00A0}|&nbsp;)?' . $sign . '(?!' . $space . '-?\d)/u', '/' . $sign . $space . '/u'),
+                    array("\u{00A0}" . $code, $code . "\u{00A0}"), $html);
                 $html = ($text === null) ? $html : $text;
                 break;
             }

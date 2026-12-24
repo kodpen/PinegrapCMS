@@ -201,7 +201,15 @@ function pg_money_placed($figure, $symbol, $suffix = '', $sign = '', $pattern = 
         return $sign . $figure . $suffix;
     }
 
-    return strtr(($pattern === null) ? pg_money_sign_pattern() : $pattern, array('-' => $sign, '¤' => (string) $symbol, '1' => (string) $figure)) . $suffix;
+    $pattern = ($pattern === null) ? pg_money_sign_pattern() : $pattern;
+
+    // A symbol stored with a blank of its own ("CHF ") brings it only where
+    // the language writes the sign right before the figure.
+    if ($pattern !== '-¤1') {
+        $symbol = trim((string) $symbol);
+    }
+
+    return strtr($pattern, array('-' => $sign, '¤' => (string) $symbol, '1' => (string) $figure)) . $suffix;
 }
 
 /**

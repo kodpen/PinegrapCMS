@@ -217,6 +217,8 @@ function test_currency_sign_table_and_choice()
 
 	pg_assert_same('5 USD', pg_money_placed('5', '', ' USD', '', '-1 ¤'), 'no sign, no space for it');
 	pg_assert_same('-5', pg_money_placed('5', '', '', '-', '¤ -1'));
+	pg_assert_same('-CHF 5', pg_money_placed('5', 'CHF ', '', '-', '-¤1'), 'a symbol kept with its blank');
+	pg_assert_same("CHF{$n}5", pg_money_placed('5', 'CHF ', '', '', "¤{$n}-1"), 'one space, not two');
 	pg_assert_same("11{$n}R1-", pg_money_placed('11', 'R1-', '', '', "-1{$n}¤"), 'a symbol is written as it is');
 }
 
@@ -234,7 +236,7 @@ function test_currency_sign_scripts_write_the_same()
 		foreach (array('', 'before', 'after') as $choice) {
 			$own = pg_money_sign_pattern_of($pattern, $choice);
 
-			foreach (array(array('€', ''), array('$', ' USD'), array('', ' CHF')) as $marks) {
+			foreach (array(array('€', ''), array('$', ' USD'), array('', ' CHF'), array('CHF ', '')) as $marks) {
 				foreach (array(false, true) as $negative) {
 					$cases[] = array($own, '1,234.50', $marks[0], $marks[1], $negative, pg_money_placed('1,234.50', $marks[0], $marks[1], $negative ? '-' : '', $own));
 				}

@@ -22,6 +22,8 @@ module: order_currency, ecommerce, data_view
 - `pg_format_money()`, `pg_money_text()`, `prepare_amount()`, `erp_money_out()` and the others; all end in `pg_money_placed($figure, $symbol, $suffix, $sign)` (`includes/fn/order_currency.php`). A place that has only a figure and a symbol calls that one.
 - Scripts: `software_place_money()` on the site (`frontend.src.js` and its hand-kept `.min` twin; the pattern is `software_money_format.sign`), `pgMoneyPlaced()` in the panel (`backend.src.js`; the screen hands over `pg_money_sign_pattern()`), `_sdMoney()` in the designer.
 - SQL that writes an amount to search it (`pg_erp_account_list_search()`) takes what stands before and after from `pg_money_placed('|', …)`.
+- A symbol stored with a blank of its own ("CHF ") brings it only under `-¤1`; elsewhere it is trimmed, so the space is not doubled.
+- A paper whose PDF font lacks the sign gets the code on the same side (`pg_pdf_currency_signs()`).
 - A currency named by its code keeps it after the figure in every language ("1.234,56 CHF", "2.469,00 $ USD").
 
 ## What does not follow it, and why?
