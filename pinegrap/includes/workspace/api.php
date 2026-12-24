@@ -89,6 +89,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_meeting_link.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_ai_allowance.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_calls.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_share_links.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_screen.php');
 
 /**
  * The permission rows on the Application Access screen.
@@ -138,6 +139,16 @@ function ws_scope_groups()
             'read'        => '',
             'write'       => 'workspace:personal_plans',
         ),
+        // The panel screen a person has open: their own connection alone
+        // reaches it (api_screen.php). With no read half no preset ticks it
+        // and no assistant key holds it.
+        'screen' => array(
+            'label'       => lang('Your open screen'),
+            'description' => lang('Reads the panel screen you have open and offers values for its fields, only while "Watch my screen" is on; for your own connections only'),
+            'icon'        => 'bi-window',
+            'read'        => '',
+            'write'       => 'workspace:screen',
+        ),
     );
 }
 
@@ -160,7 +171,7 @@ function ws_owner_scopes($owner)
 
     // Which mailbox a person may send from is checked when the mail is sent
     // (ws_mail_send_check()).
-    return array('workspace:read', 'workspace:write', 'workspace:commands', 'workspace:mail_send', 'tasks:read', 'tasks:write', 'workspace:personal_plans');
+    return array('workspace:read', 'workspace:write', 'workspace:commands', 'workspace:mail_send', 'tasks:read', 'tasks:write', 'workspace:personal_plans', 'workspace:screen');
 }
 
 /**
@@ -382,6 +393,8 @@ function ws_openapi_objects()
         'WorkspaceAppCommand'      => 'ws_api_app_command_schema',
         'WorkspaceSavedReply'      => 'ws_api_saved_reply_schema',
         'WorkspacePersonalPlan'    => 'ws_api_personal_plan_schema',
+        'WorkspaceScreen'          => 'ws_api_screen_schema',
+        'WorkspaceScreenFill'      => 'ws_api_screen_fill_schema',
         'WorkspaceChannelAgent'        => 'ws_api_channel_agent_schema',
         'WorkspaceChannelAgentRemoval' => 'ws_api_channel_agent_removal_schema',
         'WorkspaceAddableAgent'        => 'ws_api_addable_agent_schema',
@@ -3869,6 +3882,9 @@ function ws_api_routes()
 
     // A Trello board brought in as a new channel (api_board_imports.php).
     $routes = array_merge($routes, ws_board_import_api_routes());
+
+    // The panel screen the person has open (api_screen.php).
+    $routes = array_merge($routes, ws_screen_api_routes());
 
     // Asking Claude in a channel (api_claude.php), the changes an
     // application proposes (api_proposals.php), workflow tables
