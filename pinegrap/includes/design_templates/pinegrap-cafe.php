@@ -4295,8 +4295,8 @@ $widgets = array(
         'tree'   => $widget_root(array(
             $row(array(
                 $col(array($field('cf-dish-category', lang('Category'), $select('cf-dish-category', 'category', lang('Choose a category…'), $category_titles))), '6'),
-                $col(array($field('cf-dish-price', lang('Price'), $input('cf-dish-price', 'text', 'price', 'off', true, array(), array('placeholder' => lang('$3.80'))),
-                    'mb-3', lang('Write it with the currency, as the menu shows it, for example $3.80.'))), '6'),
+                $col(array($field('cf-dish-price', lang('Price'), $input('cf-dish-price', 'text', 'price', 'off', true),
+                    'mb-3', lang('Write it with the currency, as the menu shows it.'))), '6'),
             ), '3'),
             $field('cf-dish-name', lang('Name'), pg_cf_with_role($input('cf-dish-name', 'text', 'name', 'off'), 'title')),
             $field('cf-dish-description', lang('Description'), pg_cf_with_role($textarea('cf-dish-description', 'description', 2, false), 'description')),
@@ -4996,7 +4996,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Café'),
-    'version'     => '1.5.5',
+    'version'     => '1.5.6',
     // Switched on at the first Publish where they are off: the forms the
     // booking, catering and contact pages are, the contact page's map and
     // the calendars the calendar page shows.
