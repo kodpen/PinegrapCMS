@@ -82,5 +82,6 @@ function test_workspace_dashboard_signals_count_only_open_handed_over_tasks()
 	$source = workspace_briefing_test_source('ws_dashboard_signals');
 
 	pg_assert_false(strpos($source, "SELECT COUNT(*) FROM ws_inbox\n        WHERE user_id = '\" . \$me . \"' AND kind = 'assigned'") !== false, 'the count is not of every unread line');
-	pg_assert_same(2, substr_count($source, "INNER JOIN ws_tasks t ON t.id = i.task_id AND t.status IN ('todo', 'doing', 'waiting')"), 'the count and the newest task both read open tasks only');
+	pg_assert_same(2, substr_count($source, "ws_task_news_from_sql(\$me)"), 'the count and the newest task are read by one condition');
+	pg_assert_true(strpos(workspace_briefing_test_source('ws_task_news_from_sql'), "INNER JOIN ws_tasks t ON t.id = i.task_id AND t.status IN ('todo', 'doing', 'waiting')") !== false, 'which reads open tasks only');
 }
