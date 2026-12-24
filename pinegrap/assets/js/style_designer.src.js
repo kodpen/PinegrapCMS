@@ -112027,12 +112027,22 @@ const StyleDesigner = (function () {
         };
     }
 
+    // Whether a collection's own page places no component that may count: the
+    // twin of _pg_design_frame_bare() (includes/fn/design_frame.php), which
+    // says why such a page does not count. Pure.
+    function _sdFrameBare(t, names) {
+        return !((t && t.children) || []).some(function (n) {
+            return n && n.type === 'shared_ref' && Object.prototype.hasOwnProperty.call(names, _sdRefId(n));
+        });
+    }
+
     // The frame a page added with the "+" starts with, handed to `done`: of
     // this design's pages as they stand in the editor. A new page nothing was
-    // put on yet does not count. A component not read yet is asked for first,
+    // put on yet and a collection's own bare page do not count. A component not read yet is asked for first,
     // since only its row says whether it is a system widget.
     function _sdDesignFrame(done) {
-        var trees = _pages.filter(function (p) { return p.page_id || !_sdEmptyTarget(_pgTreeOf(p)); }).map(_pgTreeOf);
+        var pages = _pages.filter(function (p) { return p.page_id || !_sdEmptyTarget(_pgTreeOf(p)); });
+        var trees = pages.map(_pgTreeOf);
         var ids = {};
         trees.forEach(function (t) {
             ((t && t.children) || []).forEach(function (n) { if (n && n.type === 'shared_ref' && _sdRefId(n)) ids[_sdRefId(n)] = true; });
@@ -112043,7 +112053,9 @@ const StyleDesigner = (function () {
                 var c = _sharedCache[id];
                 if (c && !c.system_region_config) names[id] = c.name || '';
             });
-            done(_sdFrameOf(trees, names));
+            done(_sdFrameOf(trees.filter(function (t, i) {
+                return !(parseInt((pages[i].formSettings || {}).collection, 10) === 1 && _sdFrameBare(t, names));
+            }), names));
         };
         var missing = Object.keys(ids).filter(function (id) { return !_sharedCache[id]; }).map(Number);
         if (missing.length) prefetchShared(missing, give); else give();
