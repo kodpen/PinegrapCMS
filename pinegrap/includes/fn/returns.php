@@ -4952,14 +4952,19 @@ function pg_return_commission_line($order_number, $voided, $stopped)
  *                       person, as on the panel), refunded_was (the
  *                       order's refunded amount the screen showed: the
  *                       refund is refused when it moved; left out, nothing
- *                       is compared)
+ *                       is compared), money_elsewhere (the confirmation that
+ *                       money of this refund already pays another invoice:
+ *                       true, or the amount the screen asked about,
+ *                       pg_refund_elsewhere_asks())
  * @param int   $user_id
  * @return array ok, error, code (why it was refused: not_installed,
  *               not_found, busy, not_received, order_cancelled (the
  *               order is no longer complete or exported), no_driver, amount,
  *               amount_exceeds, changed, refused, unclear, no_customer
- *               (no account for store credit), credit (no card written);
- *               '' when ok),
+ *               (no account for store credit), credit (no card written),
+ *               money_elsewhere (part of it pays another invoice and nobody
+ *               confirmed: 'elsewhere' holds pg_refund_elsewhere()); '' when
+ *               ok),
  *               amount, amount_text (the amount in the order's currency,
  *               when ok), method, mailed, erp (pg_return_refund_plan()'s),
  *               unclear (the driver's answer did not say; ok is false),
@@ -5088,6 +5093,17 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         }
 
         return $fail($plan['payment_waiting'] ? pg_return_refund_waiting_text($plan) : lang('The refund amount exceeds the remaining refundable amount.'), 'amount_exceeds');
+    }
+
+    // Money a return freed can pay a later invoice by now: given back as
+    // well, it would be used twice.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+    $elsewhere = pg_refund_elsewhere((int) $return['order_id'], (int) $split['payment']);
+
+    if (pg_refund_elsewhere_asks($elsewhere, $options['money_elsewhere'] ?? null)) {
+        $release();
+
+        return array('elsewhere' => $elsewhere) + $fail(pg_refund_elsewhere_text($elsewhere), 'money_elsewhere');
     }
 
     // With the ERP on, store credit goes on the customer's account as well.
@@ -5336,6 +5352,8 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     }
 
     $release();
+
+    pg_refund_elsewhere_log($plan['order']['order_number'], $elsewhere, $log_user);
 
     $after = pg_return_audit_fields($moved['return']);
     $after['refund_amount'] = (string) $amount;

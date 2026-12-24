@@ -963,6 +963,8 @@ function pg_comment_delete_record_thread($form_id)
                     @unlink(FILE_DIRECTORY_PATH . '/' . basename((string) $file['name']));
                 }
 
+                pg_image_derivative_forget(array($file['id']));
+
                 $deleted[] = (string) $file['name'];
             } else {
                 _pg_comment_db_failed();
@@ -1221,6 +1223,57 @@ function pg_comment_rating_value($value)
     $rating = (int) $value;
 
     return (($rating >= 1) && ($rating <= 5)) ? $rating : 0;
+}
+
+/**
+ * The query that works out star ratings: one row an item, with the average
+ * of its stars and how many ratings it is of. Every average the product shows
+ * or sorts by is read from it. The comments counted are the caller's
+ * condition; a comment without one to five stars is never one of them.
+ *
+ * With $one_each a person's newest rating of an item stands alone for them.
+ * A comment written without an account names nobody, so each is one of its
+ * own. The newest is found in the grouping (its time, its id, then the stars
+ * as the last character), so a thread of thousands is read once.
+ *
+ * @param string $where    condition on `comments`
+ * @param bool   $one_each count only a member's newest rating of an item
+ * @return string columns item_id, average, number
+ */
+function pg_comment_ratings_sql($where, $one_each)
+{
+    $where = '(' . $where . ') AND (comments.rating BETWEEN 1 AND 5)';
+
+    if (!$one_each) {
+        return "SELECT comments.item_id, AVG(comments.rating) AS average, COUNT(*) AS number
+            FROM comments
+            WHERE " . $where . "
+            GROUP BY comments.item_id";
+    }
+
+    return "SELECT newest.item_id, AVG(RIGHT(newest.rated, 1)) AS average, COUNT(*) AS number
+        FROM (
+            SELECT comments.item_id,
+                MAX(CONCAT(LPAD(comments.created_timestamp, 10, '0'), LPAD(comments.id, 10, '0'), comments.rating)) AS rated
+            FROM comments
+            WHERE " . $where . "
+            GROUP BY comments.item_id, comments.created_user_id, IF(comments.created_user_id > 0, 0, comments.id)
+        ) AS newest
+        GROUP BY newest.item_id";
+}
+
+/**
+ * The star rating of a form's records on the page that shows one of them:
+ * published comments, a member's newest rating of a record counting alone.
+ *
+ * @param int $page_id the record page
+ * @return string pg_comment_ratings_sql()
+ */
+function pg_comment_record_ratings_sql($page_id)
+{
+    return pg_comment_ratings_sql("(comments.page_id = '" . (int) $page_id . "')
+                AND (comments.item_type = 'submitted_form')
+                AND (comments.published = '1')", true);
 }
 
 /**

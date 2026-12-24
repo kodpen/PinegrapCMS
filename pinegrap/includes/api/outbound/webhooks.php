@@ -869,7 +869,7 @@ function api_webhook_sample_refusal($event, $listened, $payloads) {
 // Whether an event for a subscription in this status is queued on hold rather
 // than for sending: attempts 0 and next_attempt_at 0, which the dispatcher
 // does not pick up. A failing subscription's address stopped answering; trying
-// every new event against it would only add six failures each, and dropping
+// every new event against it would only add failures, and dropping
 // them is how an integration is found broken a week later. Held rows go out
 // only when somebody retries (Send again on the Events tab, POST
 // /webhooks/{id}/retry): not on a successful delivery, a resume or PATCH
@@ -980,9 +980,10 @@ function api_webhook_signature($secret, $timestamp, $body) {
 
 }
 
-// How long to wait before trying again. Six attempts over about a day and a
-// half: long enough to ride out a receiver's maintenance window, short enough
-// that a dead address stops being retried.
+// How long to wait before trying again. Seven attempts over about a day and
+// nine hours (the waits add up to 32 hours 36 minutes): a receiver that is
+// down over a night still gets its events, and a dead address stops being
+// retried on the second day.
 function api_webhook_backoff($attempts) {
 
 	$schedule = array(60, 300, 1800, 7200, 21600, 86400);
@@ -1001,7 +1002,17 @@ function api_webhook_backoff($attempts) {
 
 }
 
+// The first attempt and one after each wait of api_webhook_backoff().
 function api_webhook_max_attempts() {
+
+	return 7;
+
+}
+
+// The failed attempts of one delivery after which its subscription is marked
+// failing: new events are then held and the operator is told. It comes before
+// the last attempt, so nobody learns a day later that an address is silent.
+function api_webhook_failing_after() {
 
 	return 6;
 
@@ -1037,7 +1048,7 @@ function api_webhook_given_up_note($url, $attempts, $error) {
 }
 
 // The write a delivery's outcome makes to its subscription: 'active' with the
-// time of the success, or 'failing' after the last attempt. A subscription
+// time of the success, or 'failing' after api_webhook_failing_after() attempts. A subscription
 // switched off while the delivery was on its way (Stop on the Events tab, a
 // channel group taken away) keeps 'disabled': the answer of a delivery
 // already sent does not switch it back on. Pure.
@@ -1054,7 +1065,10 @@ function api_webhook_status_after_delivery_sql($id, $status) {
 
 // The next due row for the dispatcher, leaving out the subscriptions in
 // $skipped (their delivery failed earlier in this run), and the chat
-// notifications (webhook_id 0) once one of them failed in this run. Pure.
+// notifications (webhook_id 0) once one of them failed in this run. A
+// subscription whose last delivery failed comes after all the others: two
+// receivers that time out would otherwise spend every run on their overdue
+// rows, for as long as those are tried. Pure.
 function api_webhook_due_row_sql($skipped, $skip_chat = false) {
 
 	$ids = array();
@@ -1077,7 +1091,7 @@ function api_webhook_due_row_sql($skipped, $skip_chat = false) {
 		  AND webhook_id NOT IN (" . implode(', ', $ids) . ")")
 		. ($skip_chat ? "
 		  AND webhook_id <> '0'" : "") . "
-		ORDER BY next_attempt_at ASC, id ASC
+		ORDER BY webhook_id IN (SELECT id FROM api_webhooks WHERE last_failure > last_success) ASC, next_attempt_at ASC, id ASC
 		LIMIT 1";
 
 }
@@ -1183,12 +1197,16 @@ function api_webhook_deliver($row, &$reached = null) {
 	db("UPDATE api_webhooks SET last_failure = UNIX_TIMESTAMP()
 		WHERE id = '" . (int)$hook['id'] . "'");
 
-	if ($exhausted) {
+	// The subscription is marked, not deleted: the operator has to see that
+	// their address stopped answering, and silently dropping events is how
+	// an integration is discovered to be broken a week later.
+	if ($exhausted || ($attempts >= api_webhook_failing_after())) {
 
-		// The subscription is marked, not deleted: the operator has to see that
-		// their address stopped answering, and silently dropping events is how
-		// an integration is discovered to be broken a week later.
 		db(api_webhook_status_after_delivery_sql($hook['id'], 'failing'));
+
+	}
+
+	if ($exhausted) {
 
 		log_activity(api_webhook_given_up_note($hook['url'], $attempts, $error), 'SYSTEM');
 
