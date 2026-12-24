@@ -73,6 +73,8 @@ function test_install_region_euro_each_country_has_its_own_file()
 	}
 }
 
+// The list's newest row, whatever day the test runs on: a change of rate
+// fails in the pull request that adds its row, not on the day it starts.
 function test_install_region_euro_the_rate_is_the_eu_lists_standard_rate()
 {
 	foreach (array_keys(install_region_euro_test_zones()) as $country) {
@@ -80,7 +82,7 @@ function test_install_region_euro_the_rate_is_the_eu_lists_standard_rate()
 
 		pg_assert_same(1, count($zones), $country . ' tax zones');
 		pg_assert_same(array($country), $zones[0]['countries'], $country);
-		pg_assert_same((float) pg_eu_vat_rate($country, 'standard', date('Y-m-d')), (float) $zones[0]['tax_rate'], $country . ' rate');
+		pg_assert_same((float) pg_eu_vat_rate($country, 'standard', '9999-12-31'), (float) $zones[0]['tax_rate'], $country . ' rate');
 	}
 }
 

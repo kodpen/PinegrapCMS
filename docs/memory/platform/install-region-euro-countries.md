@@ -12,7 +12,7 @@ module: install_region
 
 ## Which rate, and from where?
 - Read on 2026-12-24. Germany 19 %: zoll.de (customs, under the finance ministry), page "Zolltarifauskunft für Umsatzsteuerzwecke". Spain 21 %: Agencia Tributaria, page "Tipos impositivos IVA" (updated 2026-12-04). France 20 %: BOFiP BOI-TVA-LIQ-20, in force.
-- `tests/install_region_euro_test.php` holds each equal to today's rate of the EU list (`commerce/tax-eu-standard-rate.md`): when the list gets a new row the file changes with it. A running site keeps its own row.
+- `tests/install_region_euro_test.php` holds each equal to the newest row of the EU list (`commerce/tax-eu-standard-rate.md`), never to the day's: the PR that adds a row fails until it changes the file too, and no check turns red by the date alone. A running site keeps its own row.
 
 ## Which states are listed?
 - Spain: the 50 provinces, Ceuta and Melilla from INE's list; the file keeps INE's number (the first two digits of the postal code) beside each. Germany and France: none, so their address asks for no state (`commerce/checkout-state-list.md`).
@@ -22,7 +22,7 @@ module: install_region
 ## Which places of the country are outside its VAT area?
 - Spain: the Canary Islands (Las Palmas, Santa Cruz de Tenerife), Ceuta and Melilla. The tax zone names the other 48 provinces, so an address there pays 0. With "Rates by the buyer's country" on they would take 21 %: the shop then needs a zone of 0 for them.
 - France's overseas departments (GP, MQ, RE, GF, YT) are countries of their own in the list and are in neither zone: no order is shipped there until the shop adds a shipping zone, and a tax zone for GP, MQ and RE (8.5 %; GF and YT have no VAT).
-- Germany: Büsingen and Heligoland are outside the VAT area but have no code of their own, and pay the German rate. The shop sets them apart itself (a state of its own in a tax zone of 0, or a tax-exempt order).
+- Germany: Büsingen and Heligoland are outside the VAT area but have no code of their own, and pay the German rate. No zone can tell them apart (a zone knows no postal code), and adding them as states would make every German buyer pick a state: the shop settles such an order by hand.
 - The shipping zone holds the whole country, the islands at the same sample price: the shop checks it.
 
 Related: docs/memory/platform/install-region-files.md, docs/memory/platform/install-region-built.md, docs/memory/commerce/tax-eu-standard-rate.md, docs/memory/commerce/zone-whole-country.md
