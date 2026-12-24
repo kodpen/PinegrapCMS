@@ -102,11 +102,12 @@ function pg_erp_order_invoice_list_rows(array $records, $back)
     foreach ($records as $order) {
         $id = (int) $order['id'];
         $day = date('Y-m-d', (int) $order['order_date']);
-        $total = pg_list_cell(h(erp_order_amount_out((int) $order['total'], $order)), 'align-middle text-nowrap');
+        $home = (erp_order_invoice_currency($order, erp_base_currency())['source'] === 'base');
+        $total = pg_list_cell(h($home ? erp_money_out((int) $order['total']) : erp_order_amount_out((int) $order['total'], $order)), 'align-middle text-nowrap');
 
         // The file writes a number only in the site's own currency; another
         // currency stays as the text the row shows.
-        if (erp_list_one_currency(array(erp_order_invoice_currency($order, erp_base_currency())['currency']), erp_base_currency())) {
+        if ($home) {
             $total = pg_list_cell_export($total, 'money', (int) $order['total']);
         }
 
@@ -147,7 +148,6 @@ function pg_erp_order_invoice_list_source($user, $params)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/erp/list_export.php');
 
     $group = pg_erp_order_invoice_list_group(is_array($params) ? ($params['show'] ?? '') : '');
     $columns = pg_erp_order_invoice_list_columns();
