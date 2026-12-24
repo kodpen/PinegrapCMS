@@ -75,3 +75,17 @@ function test_membership_activation_link_state()
     pg_assert_same('confirm', $state(array('on_file' => '', 'sent_to' => 'a@example.com') + $pending, 'yes', 999), 'no address on file');
     pg_assert_same('invalid', $state(array('token_hash' => '', 'refuse_hash' => '') + $pending, 'yes', 999), 'no hash kept');
 }
+
+function test_membership_activation_mail_hides_the_other_address()
+{
+    $other = pg_membership_activation_mail('on_file', false, 'grace@example.net', 'My Club', 'https://a/yes', 'https://a/no');
+
+    pg_assert_contains('g…@example.net', $other['body'], 'first letter and domain');
+    pg_assert_true(strpos($other['body'], 'grace@') === false, 'never in full');
+    pg_assert_true(strpos($other['body'], 'https://a/yes') < strpos($other['body'], 'https://a/no'), 'both links, the confirmation first');
+    pg_assert_contains('My Club', $other['subject']);
+
+    $same = pg_membership_activation_mail('on_file', true, 'grace@example.net', 'My Club', 'https://a/yes', 'https://a/no');
+
+    pg_assert_contains('with this e-mail address', $same['body']);
+}

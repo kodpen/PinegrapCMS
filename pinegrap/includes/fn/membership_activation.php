@@ -143,3 +143,89 @@ function pg_membership_activation_sent_message()
 {
     return lang('If the details match, we have sent an e-mail.');
 }
+
+/**
+ * Counts one request against the sign-in throttle's own limits, in buckets of
+ * this form, and says whether it may go on: per member number, folded as an
+ * account name is, and per address of the visitor. Every request counts,
+ * whatever it matches. Follows the throttle's switch.
+ *
+ * @param string $number the typed member number
+ * @return bool
+ */
+function pg_membership_activation_allowed($number)
+{
+    if (!pg_login_throttle_enabled()) {
+        return true;
+    }
+
+    $limits = pg_login_throttle_limits();
+    $subjects = pg_login_throttle_subjects($number);
+
+    foreach ($subjects as $scope => $subject) {
+        if (waf_rate_hold_state($subject, 'mactlock' . $scope, $limits['lockout'])['hits'] > 0) {
+            return false;
+        }
+    }
+
+    if (mt_rand(1, 50) === 1) {
+        waf_rate_sweep();
+    }
+
+    $allowed = true;
+
+    foreach ($subjects as $scope => $subject) {
+        $limit = ($scope === 'a') ? $limits['attempts_address'] : $limits['attempts'];
+
+        if (waf_rate_record($subject, 'mact' . $scope, $limits['window']) > $limit) {
+            waf_rate_hold($subject, 'mactlock' . $scope);
+            $allowed = false;
+        }
+    }
+
+    if (!$allowed) {
+        waf_log_event('rate', 'rate-membership-activation', 'rate', 5, 'membership_entrance.php', $limits['attempts'] . '/' . (int) ($limits['window'] / 60) . ' min');
+        waf_text_log('DENY', (string) waf_client_ip(), array('status' => 302, 'rule' => 'rate-membership-activation'));
+    }
+
+    return $allowed;
+}
+
+/**
+ * The subject and the plain text of the e-mail that carries the links, in the
+ * language of the request.
+ *
+ * @param string $route       'on_file' or 'typed' (pg_membership_activation_route())
+ * @param bool   $same        the typed address is the one the e-mail goes to
+ * @param string $typed       the typed address, never written in full to
+ *                            another one
+ * @param string $site        the site's name
+ * @param string $confirm_url
+ * @param string $refuse_url
+ * @return array subject, body
+ */
+function pg_membership_activation_mail($route, $same, $typed, $site, $confirm_url, $refuse_url)
+{
+    $lines = array();
+
+    if ($same || ($route === 'typed')) {
+        $lines[] = lang(array(
+            'string' => 'Someone, probably you, opens an account for your membership at {var:1} with this e-mail address.',
+            'vars'   => array($site)));
+        $lines[] = lang('To open the account, follow the link below and choose a password:');
+    } else {
+        $lines[] = lang(array(
+            'string' => 'Somebody opens an account for your membership at {var:1} with the e-mail address {var:2}.',
+            'vars'   => array($site, pg_membership_activation_address_hint($typed))));
+        $lines[] = lang('If that is you, follow the link below and choose a password. The membership then belongs to that account and its e-mails go to the new address:');
+    }
+
+    $lines[] = $confirm_url;
+    $lines[] = lang('If this was not you, follow this link and the request ends:');
+    $lines[] = $refuse_url;
+    $lines[] = lang('Nothing changes until the first link is confirmed. Both links stop working after 24 hours.');
+
+    return array(
+        'subject' => lang(array('string' => 'Your membership at {var:1}', 'vars' => array($site))),
+        'body'    => implode("\n\n", $lines) . "\n");
+}
