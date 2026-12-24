@@ -3138,6 +3138,7 @@
     "With an IndexNow key, search engines that support IndexNow are told when the sitemap.xml file changes. The key is set on IndexNow's page of Connections.": "Bir IndexNow anahtarıyla, IndexNow'u destekleyen arama motorlarına sitemap.xml dosyası değiştiğinde haber verilir. Anahtar Bağlantılar'daki IndexNow sayfasında girilir.",
     "With an account for you if you have none.": "Hesabınız yoksa sizin için bir hesapla birlikte.",
     "With an evening ticket": "Akşam biletiyle",
+    "With both at 0 and no End of Day Time, orders show no estimated dates.": "İkisi de 0 iken ve Gün Sonu Saati girilmemişken siparişlerde tahmini tarih gösterilmez.",
     "With children": "Çocuklarla",
     "With code": "Kod ile",
     "With detail on, the report also lists each visit with its session information.": "Ayrıntı açıkken rapor her ziyareti oturum bilgileriyle birlikte de listeler.",
