@@ -1,6 +1,7 @@
 ---
 name: counter-sale-buyer-phone
 description: Create Order keeps the picked customer's phone on the counter sale's order (Orders list finds it by number); which senders (SMS surveys, flow SMS boxes, ad platforms) leave a counter sale out
+module: counter_sale
 ---
 
 ## Does a counter sale keep the buyer's phone?
@@ -15,7 +16,7 @@ description: Create Order keeps the picked customer's phone on the counter sale'
 ## Which senders ask it?
 - SMS and WhatsApp surveys after an order or an event ticket: `pg_feedback_record_facts()` gives no phone. The e-mail survey is unchanged.
 - The flow boxes "Send an SMS" and "Send a WhatsApp message": `ws_step_sms_person()` finds no number and the run says why.
-- Marketing SMS consent: `pg_sms_checkout_order_sql()` passes counter sales over, so the number written at the till is never taken for the one the customer's checkout answer was about, and İYS is not told of it.
+- Marketing SMS consent: `pg_sms_checkout_order_sql()` passes counter sales over (`pg_counter_sale_left_out_sql()`), so the number written at the till is never taken for the one the customer's checkout answer was about, and İYS is not told of it.
 - Ad conversions: `pg_ad_conversion_order_sendable()`; a counter sale is sent without the person only (`api/ad-conversions-counter-sales.md`).
 
 ## Where may the number show?
