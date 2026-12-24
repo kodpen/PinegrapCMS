@@ -643,7 +643,7 @@ function pg_order_export_provider(array $order)
 {
     $waits = array_key_exists('paid_at', $order) && pg_order_payment_not_arrived($order);
 
-    return (($order['status'] === 'incomplete') || ((int) $order['total'] <= 0) || $waits) ? '' : pg_payment_provider_name($order);
+    return ((($order['status'] ?? '') === 'incomplete') || ((int) $order['total'] <= 0) || $waits) ? '' : pg_payment_provider_name($order);
 }
 
 /**
