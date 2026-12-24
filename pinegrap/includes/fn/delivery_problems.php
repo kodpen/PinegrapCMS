@@ -522,6 +522,9 @@ function _pg_delivery_problems_select()
             orders.type AS order_type,
             orders.billing_first_name,
             orders.billing_last_name,
+            ship_tos.ship_to_name,
+            ship_tos.first_name AS ship_to_first_name,
+            ship_tos.last_name AS ship_to_last_name,
             ship_tos.state,
             ship_tos.city,
             ship_tos.shipping_method_code,
@@ -747,6 +750,21 @@ function pg_delivery_problem_days_text($days)
 }
 
 /**
+ * Whose parcel it is: the name on the address, else the recipient's name in
+ * the cart, '' when the delivery is gone. An order can have many recipients,
+ * so its number alone does not say it.
+ *
+ * @param array $row a row of _pg_delivery_problems_select()
+ * @return string
+ */
+function pg_delivery_problem_recipient(array $row)
+{
+    $name = trim(trim((string) ($row['ship_to_first_name'] ?? '')) . ' ' . trim((string) ($row['ship_to_last_name'] ?? '')));
+
+    return ($name !== '') ? $name : trim((string) ($row['ship_to_name'] ?? ''));
+}
+
+/**
  * One row of the list.
  *
  * @param array $row     a row of pg_delivery_problems_list()
@@ -763,6 +781,12 @@ function pg_delivery_problem_list_cells(array $row, array $filters, $now)
 
     if ((string) ($row['order_type'] ?? '') === 'marketplace') {
         $order .= ' <span class="pg-pill pg-tone-gray">' . h(lang('Marketplace')) . '</span>';
+    }
+
+    $recipient = pg_delivery_problem_recipient($row);
+
+    if ($recipient !== '') {
+        $order .= '<div class="small fg-secondary text-wrap">' . h($recipient) . '</div>';
     }
 
     return array(
@@ -910,6 +934,7 @@ function pg_delivery_problem_drawer(array $problem, array $filters, $summary, $n
 
     // The order's facts.
     $customer = trim((string) ($problem['billing_first_name'] ?? '') . ' ' . (string) ($problem['billing_last_name'] ?? ''));
+    $recipient = pg_delivery_problem_recipient($problem);
     $transit = ($parcel !== null) ? pg_delivery_problem_transit_days($problem, $now) : null;
     $usual = ($parcel !== null) ? pg_delivery_problem_usual_days($summary, (string) $problem['carrier'], (string) ($problem['state'] ?? ''), (string) ($problem['city'] ?? '')) : null;
     $estimate = (string) ($problem['delivery_date'] ?? '');
@@ -918,6 +943,7 @@ function pg_delivery_problem_drawer(array $problem, array $filters, $summary, $n
     $facts = '<dl class="pg-kv mb-5">'
         . '<dt>' . h(lang('Order')) . '</dt><dd>' . (((string) ($problem['order_number'] ?? '') !== '') ? '<a href="view_order.php?id=' . (int) $problem['order_id'] . '">' . h((string) $problem['order_number']) . '</a>' : '–') . '</dd>'
         . '<dt>' . h(lang('Customer')) . '</dt><dd>' . (($customer !== '') ? h($customer) : '–') . '</dd>'
+        . '<dt>' . h(lang('Recipient')) . '</dt><dd>' . (($recipient !== '') ? h($recipient) : '–') . '</dd>'
         . '<dt>' . h(lang('Carrier')) . '</dt><dd>' . ((($view['carrier_name'] ?? '') !== '') ? h($view['carrier_name']) : '–') . '</dd>'
         . '<dt>' . h(lang('Shipped on')) . '</dt><dd>' . $date($problem['shipped_at'] ?? 0) . '</dd>'
         . '<dt>' . h(lang('Days in transit')) . '</dt><dd>' . (($transit !== null) ? h(pg_delivery_problem_days_text($transit)) : '–')
