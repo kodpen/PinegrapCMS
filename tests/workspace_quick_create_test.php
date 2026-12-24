@@ -135,9 +135,12 @@ function test_workspace_quick_create_defaults_match_the_writer()
 
 	$writer = workspace_quick_create_test_body((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php'), 'ws_change_write_product');
 
-	foreach (array("'enabled' => '0'", "'taxable' => '1'", "'shippable' => '1'", "'free_shipping' => '0'", "'inventory' => '0'") as $starting) {
+	foreach (array("'enabled' => '0'", "'taxable' => ws_ps_new_taxable(\$values) ? '1' : '0'", "'shippable' => '1'", "'free_shipping' => '0'", "'inventory' => '0'") as $starting) {
 		pg_assert_contains($starting, $writer, 'the product writer starts with ' . $starting);
 	}
+
+	pg_assert_same(true, ws_ps_new_taxable(array('name' => 'X', 'price' => 100)), 'a product is taxed');
+	pg_assert_true(in_array('gift_card', ws_quick_create_left_out('product'), true), 'the drawer, whose Taxable box starts ticked, makes no gift card, which starts without tax');
 
 	pg_assert_contains("'enabled'           => !empty(\$values['enabled'])", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php'), 'a group is switched off unless the values say so');
 }
