@@ -273,3 +273,23 @@ function test_comment_address_disabled()
 	pg_assert_true(!pg_comment_address_disabled(null, $accounts), 'no value');
 	pg_assert_true(!pg_comment_address_disabled('bob@example.com', array()), 'no account');
 }
+
+// The submitter's e-mail reads its address through the rule above, inside the
+// sender every path that publishes a comment calls.
+function test_comment_submitter_mail_sender_disabled_account()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+	$start = strpos($source, 'function send_comment_email_to_custom_form_submitter(');
+	$end = ($start === false) ? false : strpos($source, "\nfunction ", $start + 1);
+	$body = (($start === false) || ($end === false)) ? '' : substr($source, $start, $end - $start);
+
+	pg_assert_contains('$email_address = pg_comment_submitter_address($item_id);', $body, 'the address of an enabled account, or of none');
+	pg_assert_true(strpos($body, 'get_submitter_email_address(') === false, 'not the bare address');
+
+	$comments = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/comments.php');
+	$start = strpos($comments, 'function pg_comment_submitter_address(');
+	$end = ($start === false) ? false : strpos($comments, "\n}\n", $start);
+	$reader = (($start === false) || ($end === false)) ? '' : substr($comments, $start, $end - $start);
+	pg_assert_contains('get_submitter_email_address($form_id)', $reader, 'the submitter\'s address, as every other reader gets it');
+	pg_assert_contains('pg_comment_address_disabled($address, pg_comment_mail_accounts(', $reader, 'held to the accounts that carry it');
+}

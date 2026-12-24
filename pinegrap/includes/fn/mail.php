@@ -707,7 +707,7 @@ function send_comment_email_to_custom_form_submitter($comment_id)
     $result = db_q($query, array((string) $item_id)) or output_error(lang('Query failed.'));
     $row = mysqli_fetch_assoc($result);
     $reference_code = $row['reference_code'];
-    $email_address = get_submitter_email_address($item_id);
+    $email_address = pg_comment_submitter_address($item_id);
     // if there is a page to send and an e-mail address to e-mail, e-mail page
     if ($comments_submitter_email_page_id && $email_address) {
         if ($submitter_email_from_email_address) {
