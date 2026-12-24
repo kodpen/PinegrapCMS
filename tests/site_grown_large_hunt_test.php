@@ -105,3 +105,34 @@ function test_grown_large_refused_selection_says_how_many_rows_one_action_takes(
 		pg_assert_contains('pg_bulk_result_limit_text()', substr($source, $at, 200), $file);
 	}
 }
+
+function test_grown_large_profit_reads_the_orders_of_a_year_in_batches()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit.php');
+
+	$asked = array();
+	$read = function ($batch) use (&$asked) {
+		$asked[] = count($batch);
+		$found = array();
+
+		// The database gives them in its own order, and 7 was deleted.
+		foreach (array_reverse($batch) as $id) {
+			if ($id !== 7) {
+				$found[$id] = array('order' => array('id' => (string) $id), 'items' => array(array('price' => $id * 3)));
+			}
+		}
+
+		return $found;
+	};
+	$ids = range(1203, 1);
+
+	$once = iterator_to_array(erp_profit_order_batches($ids, $read, 5000), false);
+	$parts = iterator_to_array(erp_profit_order_batches($ids, $read), false);
+
+	pg_assert_same(array(1203, 500, 500, 203), $asked, 'one read, then batches with a short last one');
+	pg_assert_same($once, $parts, 'the same orders in the same order');
+	pg_assert_same(1202, count($parts), 'the deleted order is left out');
+	pg_assert_same('1203', $parts[0]['order']['id']);
+	pg_assert_same(array(), iterator_to_array(erp_profit_order_batches(array(), $read), false), 'no orders');
+	pg_assert_contains('erp_profit_order_batches($ids, $read)', site_grown_large_hunt_source('includes/erp/profit.php'));
+}
