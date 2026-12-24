@@ -779,7 +779,8 @@ function erp_quote_document_source($quote)
 }
 
 /**
- * The quote as a complete HTML document, in the store's invoice template.
+ * The quote as a complete HTML document, in the store's invoice template
+ * and the account's language.
  *
  * @param int $quote_id
  * @return string|false
@@ -792,9 +793,11 @@ function erp_quote_html($quote_id)
         return false;
     }
 
-    $data = erp_invoice_document_data(0, erp_quote_document_source($quote));
+    return erp_outsider_lang(erp_account_language($quote['account_id']), function () use ($quote) {
+        $data = erp_invoice_document_data(0, erp_quote_document_source($quote));
 
-    return ($data === false) ? false : erp_template_render(erp_invoice_template(), $data);
+        return ($data === false) ? false : erp_template_render(erp_invoice_template(), $data);
+    });
 }
 
 /**
@@ -822,7 +825,7 @@ function erp_quote_file_name($quote)
 function erp_quote_mail_text($quote, $today)
 {
     $until = (string) $quote['valid_until'];
-    $date = prepare_form_data_for_output($until, 'date', false);
+    $date = erp_document_date($until);
 
     if (($until > '0000-00-00') && ($until < $today)) {
         return lang(array('string' => 'Please find our quote attached. It was valid until {var:1}.', 'vars' => $date));
@@ -832,7 +835,7 @@ function erp_quote_mail_text($quote, $today)
 }
 
 /**
- * What a new e-mail of the quote starts with.
+ * What a new e-mail of the quote starts with, in the account's language.
  *
  * @param array $quote
  * @return array ['to', 'subject', 'message']
@@ -841,11 +844,13 @@ function erp_quote_mail_defaults($quote)
 {
     $to = trim((string) ($quote['invoice_email'] ?? ''));
 
-    return array(
-        'to' => ($to !== '') ? $to : trim((string) ($quote['account_email'] ?? '')),
-        'subject' => ORGANIZATION_NAME . ' - ' . lang('Sales quote') . ' ' . (string) $quote['full_number'],
-        'message' => erp_quote_mail_text($quote, date('Y-m-d')),
-    );
+    return erp_outsider_lang(erp_account_language($quote['account_id'] ?? 0), function () use ($quote, $to) {
+        return array(
+            'to' => ($to !== '') ? $to : trim((string) ($quote['account_email'] ?? '')),
+            'subject' => ORGANIZATION_NAME . ' - ' . lang('Sales quote') . ' ' . (string) $quote['full_number'],
+            'message' => erp_quote_mail_text($quote, date('Y-m-d')),
+        );
+    });
 }
 
 /**
@@ -908,6 +913,16 @@ function erp_quote_mail_send($quote_id, $to, $subject, $message, $user_id, $link
     }
 
     $file = erp_quote_file_name($quote) . '.pdf';
+    $language = erp_account_language($quote['account_id']);
+
+    // The page the link opens speaks the mail's language too.
+    if ($link_url !== '') {
+        $link_url = pg_tr_script_url($link_url, pg_tr_request_language($language));
+    }
+
+    $body = erp_outsider_lang($language, function () use ($quote, $message, $sender, $link_url) {
+        return erp_quote_mail_html($quote, $message, $sender, $link_url);
+    });
     $sent = email(array(
         'to' => $addresses['addresses'],
         'from_name' => ORGANIZATION_NAME,
@@ -915,7 +930,7 @@ function erp_quote_mail_send($quote_id, $to, $subject, $message, $user_id, $link
         'reply_to' => $sender,
         'subject' => $subject,
         'format' => 'html',
-        'body' => erp_quote_mail_html($quote, $message, $sender, $link_url),
+        'body' => $body,
         'type' => 'system',
         'attachments' => array(
             array('name' => $file, 'content' => $pdf, 'type' => 'application/pdf'),
@@ -955,8 +970,8 @@ function erp_quote_mail_html($quote, $message, $sender, $link_url = '')
 
     $rows = array(
         array(lang('Sales quote'), (string) $quote['full_number']),
-        array(lang('Date'), prepare_form_data_for_output((string) $quote['issue_date'], 'date', false)),
-        array(lang('Valid until'), prepare_form_data_for_output((string) $quote['valid_until'], 'date', false)),
+        array(lang('Date'), erp_document_date($quote['issue_date'])),
+        array(lang('Valid until'), erp_document_date($quote['valid_until'])),
         array(lang('Total'), erp_money_out_currency((int) $quote['grand_total'], (string) $quote['currency'])),
     );
 

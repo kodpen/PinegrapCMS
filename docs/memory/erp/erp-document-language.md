@@ -7,3 +7,25 @@ description: The language an ERP document and its e-mail are written in: the acc
 - The account's Document language (`erp_accounts.language`, ERP › Accounts › the card), chosen among the site's languages. Blank, or a language the site no longer serves, is the site's source language. Never the panel's language and never that of the job which sends.
 - It holds for the quote, the invoice without an order, the purchase order, the payment reminder and the reconciliation letter: the e-mail and the PDF beside it speak one language.
 - An invoice made from an order speaks the order's language, its PDF too, whatever the account's card says.
+- The delivery note follows its order's language, and the overdue text message (SMS) the account's.
+- There is no language choice on the document itself. Owner (2026-12-24, poll 456): the field is on the account card; no country sets it.
+
+## What does a new mail or document to an outsider call?
+- `erp_outsider_lang($language, $build)` (`includes/erp/accounts.php`) runs `$build` in that language; `erp_account_language($account_id)` answers which: nothing else reads the column. An invoice asks `erp_mail_invoice_lang()`, which picks between the order and the account.
+- Only what is written is inside: subject, covering text, body, document HTML. `email()`, a failure's sentence and the log line stay outside, or staff would read them in the customer's language.
+- A date goes through `erp_document_date()`: while a language is held it is in that language's form, else in the site's.
+- A site whose files are newer than its database has no column: `erp_account_language_ready()` is false, the field is not drawn and every account reads as blank.
+
+## Which doors write the field?
+- The card's select, `POST` and `PATCH /erp/accounts` (a code the site does not have is refused with 422, "" clears it) and the accounts CSV: the last column, "Document language", read back by the import; an empty cell changes nothing, an unknown language is an error of the row.
+- An account opened from an order takes the language ordered in.
+
+## What if the mail is in one language and the kept PDF in another?
+- The PDF kept at issue is served as it was made (`erp-document-archive.md`). When the account's language is changed after the issue, the e-mail speaks the new one and the attached invoice the old one: an issued document is not redrawn.
+
+## What stays in the staff's language?
+- The digest of overdue invoices, the accountant's mail, and the store's own covering text from Site Settings › Accounting, which is sent as typed.
+
+Test: `tests/erp_document_language_test.php`.
+
+Related: docs/memory/erp/erp-address-country-language.md, docs/memory/erp/erp-invoice-mail.md, docs/memory/erp/erp-account-save-partial-writes.md
