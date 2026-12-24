@@ -371,7 +371,7 @@ function ws_ai_store_check($viewer, $type, $action, $record, $values)
         if ((($values['status'] ?? '') === 'refunded') && (($record['status'] ?? '') === 'received') && isset($values['amount'])) {
             $return = pg_return_load((int) $record['id']);
             $plan = $return ? pg_return_refund_plan($return) : null;
-            $refusal = is_array($plan) ? pg_order_refund_amount_refusal($plan['order'], (int) round((float) $values['amount']), array($plan['remaining'], $plan['gift_card_owed'])) : '';
+            $refusal = is_array($plan) ? pg_return_refund_fraction_refusal($plan, (int) round((float) $values['amount'])) : '';
 
             if ($refusal !== '') {
                 return $refusal;

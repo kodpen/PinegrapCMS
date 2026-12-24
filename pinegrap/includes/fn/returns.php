@@ -5057,7 +5057,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         return $fail(lang('The refund amount must be greater than 0.'), 'amount');
     }
 
-    $refusal = pg_order_refund_amount_refusal($plan['order'], $amount, array($plan['remaining'], $plan['gift_card_owed']));
+    $refusal = pg_return_refund_fraction_refusal($plan, $amount);
 
     if ($refusal !== '') {
         $release();

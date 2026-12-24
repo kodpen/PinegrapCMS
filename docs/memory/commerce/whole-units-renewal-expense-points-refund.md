@@ -14,7 +14,7 @@ module: subscription_renewal, store_credit_points, order_currency, returns
 
 ## An expense's VAT?
 - `erp_expense_figures(…, $step)`: 1,999 yen with 10% in it is 1,817 and 182. A tax typed from the receipt stands; it may differ from the rate's by two yen at least, as by two cents elsewhere.
-- The form's preview (`figures()` in `add_erp_expense.php`) works alike and follows the Currency box.
+- The form's preview (`figures()` in `add_erp_expense.php`) works alike and follows the Currency box; it and the invoice editor read `data-currency-steps` (`erp_invoice_form_currency_steps()`).
 - The cash forecast counts a repeating expense as its repeat will book it (`erp_cash_forecast_expense_gross()`).
 
 ## Reward points turned into store credit, and taken back?
@@ -22,8 +22,8 @@ module: subscription_renewal, store_credit_points, order_currency, returns
 - A take-back is rounded up to the whole yen, as it is to the hundredth elsewhere. While one of the customer's points cards has a fraction, given before, it counts in hundredths.
 
 ## A part refund typed with a fraction?
-- 1,200.50 yen is refused. View Order's refund box and View Return name the currency (`pg_money_fraction_refusal()`, `typed-whole-amounts.md`); `POST /returns/{id}` (422, `amount`, the dry run too) and the assistant's change, at the proposal already, answer "Please enter a valid amount." (`pg_order_refund_amount_refusal()`).
-- An order with a fraction left to refund takes one, so that it can be given back whole; on the two screens only when all that is left is given back.
+- 1,200.50 yen is refused with the sentence that names the currency (`typed-whole-amounts.md`). View Order and View Return ask it as panel boxes; `pg_return_refund_fraction_refusal()` asks it in `pg_return_refund()`, in `POST /returns/{id}` (422, `amount`, the dry run too) and for the assistant's change, at the proposal already.
+- An order with a fraction left to refund takes one, so that it can be given back whole. So does a return whose suggested amount has one: one of two pieces at 1,000.50 yen on an order of 2,001 was offered by View Return and then refused.
 
 ## A part return of an invoice with a typed price of 333.33 yen?
 - `erp_return_build()` works in whole units as soon as the line's amounts are whole; the unit price stays as typed and price x quantity is rounded once. The last piece takes the rest.
@@ -34,6 +34,7 @@ module: subscription_renewal, store_credit_points, order_currency, returns
 - So an expense's and a cheque's home value, and the forecast's of a foreign document, keep hundredths too.
 
 ## Tests?
+- `tests/erp_expense_form_draw_test.php` draws the whole expense form.
 - `tests/currency_step_test.php`: USD, EUR, KWD and JPY for each place; the preview runs there under Node beside the server's figures.
 
 Related: docs/memory/commerce/order-part-whole-units.md, docs/memory/commerce/whole-units-gift-card-credit-invoice.md
