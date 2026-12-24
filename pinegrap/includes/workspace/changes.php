@@ -869,7 +869,8 @@ function ws_change_types()
         $types += ws_ai_wk_kinds();
     }
 
-    return $types;
+    // Weights and sizes, which take and show their unit (change_measures.php).
+    return $types = ws_change_measures_marked($types);
 }
 
 /**
@@ -982,6 +983,11 @@ function ws_change_value($field, $value)
             // was read and what is proposed compare as they are.
             if ((($value === '') || ($value === null)) && !empty($field[1][3])) {
                 return '';
+            }
+
+            // A weight or size with its unit, "300 g", as the column keeps it.
+            if (is_string($value) && (ws_change_measure($field) !== '')) {
+                $value = ws_change_measure_value(ws_change_measure($field), $value);
             }
 
             if (is_string($value)) {
@@ -1246,7 +1252,8 @@ function ws_change_value_refusal($field, $value, $label)
         return lang(array('string' => '{var:1}: at most {var:2} tracking numbers of up to {var:3} characters, each with a carrier of up to 20 characters or none.', 'vars' => array((string) $label, (int) $field[1][0], (int) $field[1][1])));
     }
 
-    $number = $value;
+    $measure = ws_change_measure($field);
+    $number = ($measure === '') ? $value : ws_change_measure_value($measure, $value);
 
     if (($field[0] === 'decimal') && is_string($number)) {
         $number = str_replace(',', '.', trim($number));
@@ -1260,6 +1267,12 @@ function ws_change_value_refusal($field, $value, $label)
 
     if ($out_of_range) {
         return lang(array('string' => '{var:1}: the value is out of range.', 'vars' => (string) $label));
+    }
+
+    if ($measure !== '') {
+        return ($measure === 'weight')
+            ? lang(array('string' => '{var:1} is a figure with its unit, such as 300 g, 0.3 kg or 0.5 lb.', 'vars' => (string) $label))
+            : lang(array('string' => '{var:1} is a figure with its unit, such as 30 cm or 12 in.', 'vars' => (string) $label));
     }
 
     return lang(array('string' => '{var:1} does not have a value of the right kind.', 'vars' => (string) $label));
@@ -4033,7 +4046,10 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
             return mb_substr((string) $value, 0, 16);
 
         case 'decimal':
-            return ((string) $value === '') ? lang('(empty)') : (string) $value;
+            // A weight or size in the site's Units, as Edit Product shows it.
+            $measured = (ws_change_measure($field) !== '') ? ws_change_measure_show($field, $value) : null;
+
+            return $measured ?? (((string) $value === '') ? lang('(empty)') : (string) $value);
 
         case 'lines':
             $lines = array_filter(array_map('strval', (array) $value), 'strlen');

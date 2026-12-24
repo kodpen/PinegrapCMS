@@ -974,6 +974,11 @@ function ws_api_claude_change_fields_present($list)
             $limit = array('min' => (int) $field[1][0], 'max' => (int) $field[1][1]);
         } elseif ($field[0] === 'decimal') {
             $limit = array('min' => $field[1][0], 'max' => $field[1][1], 'decimals' => (int) $field[1][2], 'may_be_empty' => !empty($field[1][3]));
+
+            // The unit of a bare figure; another is written beside it, "300 g".
+            if (ws_change_measure($field) !== '') {
+                $limit['unit'] = ws_change_measure_stored_unit(ws_change_measure($field));
+            }
         } elseif (in_array($field[0], array('lines', 'erp_lines', 'variants'), true)) {
             // A document's lines: max_length is a line's description; a
             // variant set's rows: a SKU or a short description.

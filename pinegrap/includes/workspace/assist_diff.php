@@ -396,11 +396,11 @@ function ws_assist_diff_tabs($type, $action, $fields, $record, $record_id = 0, $
 
         $tabs[] = array(
             'name'     => $name,
-            'label'    => (string) $field[2],
+            'label'    => ws_change_measure_label($field),
             'diff'     => $diff,
             'count'    => max(1, (int) $diff['count']),
             'editable' => ($action !== 'delete') && !$is_item && ws_assist_diff_editable($field),
-            'raw'      => is_array($item['to'] ?? null) ? '' : (string) ($item['to'] ?? ''),
+            'raw'      => is_array($item['to'] ?? null) ? '' : (string) ws_change_measure_box($field, $item['to'] ?? ''),
             'long'     => ($field[0] === 'long'),
         );
     }
@@ -1011,6 +1011,8 @@ function ws_assist_change_edit($viewer, $change_id, $name, $value)
 
     $types = ws_change_types();
     $field = ws_change_field($types[(string) $change['record_type']], (string) $name);
+    // Typed in the box of the site's Units.
+    $value = ws_change_measure_typed($field, $value);
     $to = ws_change_value($field, $value);
 
     if ($to === null) {

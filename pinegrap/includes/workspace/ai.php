@@ -3567,6 +3567,12 @@ function ws_ai_propose_change($row, &$state, $args)
             $value = $number[0];
         }
 
+        $unsaid = ws_change_measures_unsaid($types[$type], array($field => $value));
+
+        if ($unsaid !== '') {
+            return array('error' => $unsaid);
+        }
+
         $change['fields'][$field] = $value;
 
         // A conversation's holder by the person's id, as its card names them
@@ -3648,6 +3654,13 @@ function ws_ai_propose_bulk($row, &$state, $args)
 
     if ($refused !== '') {
         return array('error' => $refused);
+    }
+
+    // A weight or size without its unit (change_measures.php).
+    $unsaid = ws_change_measures_unsaid_bulk($bulk);
+
+    if ($unsaid !== '') {
+        return array('error' => $unsaid);
     }
 
     $checked = $asker ? ws_bulk_input($asker, $bulk) : array('ok' => false, 'error' => 'The person who asked is no longer a member of the workspace.');
@@ -4183,6 +4196,10 @@ function ws_ai_changes_guide($asker, $channel_id)
             case 'keywords':
                 return ' (list of words)';
             case 'decimal':
+                if (ws_change_measure($field) !== '') {
+                    return ws_change_measure_guide(ws_change_measure($field));
+                }
+
                 return !empty($field[1][3]) ? ' (number such as 1.5, or "" for none)' : ' (number such as 1.5)';
             case 'code':
                 return ' (' . (int) $field[1] . '-letter code)';
@@ -6332,6 +6349,8 @@ function ws_ai_record_present($asker, $type, $id)
 
                 if ($field[0] === 'money') {
                     $fields[$field_name . '_shown'] = ws_money_out((int) $value);
+                } elseif (ws_change_measure($field) !== '') {
+                    $fields[$field_name . '_shown'] = ws_change_show($change_type, $field_name, $value);
                 }
             }
 
