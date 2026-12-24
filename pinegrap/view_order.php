@@ -2039,7 +2039,13 @@ if (!$_POST) {
     // An order whose money went back in full is not restored: the button
     // says why instead (pg_order_restore_refused()).
     $order_restore_refused = ($status === 'cancelled') && pg_order_restore_refused($id);
-    $output_restore_button = pg_order_view_restore_button($status, $order_stock_returned, $order_restore_refused);
+    // A restore does not start the order's cancelled subscriptions again; its
+    // question says so.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
+    $order_subscriptions_stopped = ($status === 'cancelled')
+        ? pg_order_subscriptions_stopped_count($id)
+        : 0;
+    $output_restore_button = pg_order_view_restore_button($status, $order_stock_returned, $order_restore_refused, $order_subscriptions_stopped);
 
     // if multi currency is enabled, output miscellaneous fieldset with currency information
     if ((ECOMMERCE_MULTICURRENCY === true) || ($charged_code !== '')) {
@@ -2568,6 +2574,29 @@ if (!$_POST) {
                 </div></div>';
         }
 
+        // The switch for the subscriptions this order started, drawn only
+        // while one runs; on, as a cancel with no window does.
+        $cancel_subscriptions_switch = pg_order_subscriptions_switch(pg_order_subscriptions_running($cancel_order_id), function ($timestamp) {
+            return prepare_form_data_for_output(date('Y-m-d', $timestamp), 'date');
+        });
+        $output_cancel_subscriptions = '';
+        if ($cancel_subscriptions_switch !== null) {
+            $cancel_subscriptions_lines = '';
+            foreach ($cancel_subscriptions_switch['lines'] as $cancel_subscriptions_line) {
+                $cancel_subscriptions_lines .= '<div class="text-break">' . h(lang($cancel_subscriptions_line)) . '</div>';
+            }
+            $output_cancel_subscriptions =
+                '<input type="hidden" name="cancel_subscriptions_shown" value="1">
+                <div class="pg-card-inner mt-3"><div class="pg-card-inner-row">
+                    <span class="pg-icon-tile pg-tone-violet" aria-hidden="true"><i class="bi bi-arrow-repeat"></i></span>
+                    <div class="flex-grow-1 min-w-0">
+                        <label class="pg-list-row-title d-block" for="cancel_subscriptions">' . h(lang($cancel_subscriptions_switch['title'])) . '</label>
+                        <div class="pg-text-meta" id="cancel_subscriptions_line">' . $cancel_subscriptions_lines . h(lang($cancel_subscriptions_switch['off'])) . '</div>
+                    </div>
+                    <input type="checkbox" class="pg-switch" id="cancel_subscriptions" name="cancel_subscriptions" value="1" aria-describedby="cancel_subscriptions_line" checked>
+                </div></div>';
+        }
+
         $output_cancel_button =
             '<button type="button" class="btn btn-sm btn-outline theme-warning" data-bs-toggle="dialog" data-bs-target="#order-cancel-modal"><i class="bi bi-x-circle me-1"></i>' . lang('Cancel Order') . '</button>';
 
@@ -2585,6 +2614,7 @@ if (!$_POST) {
                                 <p>' . lang('Are you sure you want to cancel this order?') . '</p>
                                 ' . $cancel_payment_note . '
                                 ' . $output_cancel_stock . '
+                                ' . $output_cancel_subscriptions . '
                                 <label class="form-label fw-semibold mt-3" for="cancellation_reason">' . lang('Cancellation reason') . ' <span class="fg-secondary fw-normal">(' . lang('optional') . ')</span></label>
                                 <textarea class="form-control" id="cancellation_reason" name="cancellation_reason" rows="2" maxlength="500"></textarea>
                             </div>
@@ -2854,6 +2884,7 @@ if (!$_POST) {
 
     // The head: the order's number with its copy button and the order,
     // payment and shipping pills; the grey line; the toolbar at the right.
+    $head_addresses = pg_order_addresses_refunded(array($id => $head_addresses))[$id];
     $head_states = pg_order_view_states($head_order, $head_addresses, date('Y-m-d'));
 
     // A counter sale whose invoice the till did not settle in full is not
@@ -3165,7 +3196,9 @@ if (!$_POST) {
             true,                                   // admin context (page is admin-gated)
             (int) (isset($user['id']) ? $user['id'] : 0),   // validate_user() key is "id", not "user_id"
             true,                                   // attempt the gateway void
-            $cancel_put_stock_back                  // the box's switch, null when it drew none
+            $cancel_put_stock_back,                 // the box's switch, null when it drew none
+            // "Also cancel the subscription", read the same way.
+            pg_order_cancel_stock_asked($liveform->get_field_value('cancel_subscriptions_shown'), $liveform->get_field_value('cancel_subscriptions'))
         );
 
         if ($response['status'] == 'already') {
@@ -3211,6 +3244,10 @@ if (!$_POST) {
             foreach (pg_order_cancel_parts_lines(pg_order_cancel_parts_of($cancelled_order_row), $cancelled_money, false) as $cancelled_line) {
                 $liveform->add_notice(lang($cancelled_line));
             }
+        }
+
+        foreach (pg_order_subscriptions_cancel_notices($response['subscriptions'] ?? array()) as $subscription_notice) {
+            $liveform->{$subscription_notice['warning'] ? 'add_warning' : 'add_notice'}($subscription_notice['html']);
         }
 
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
@@ -3418,6 +3455,13 @@ if (!$_POST) {
             }
 
             $refund_cancel_status = $response['status'];
+        }
+
+        // The subscriptions the order started went with that cancellation. A
+        // partial refund cancels nothing, so the module may not be loaded yet.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
+        foreach (pg_order_subscriptions_cancel_notices($response['subscriptions'] ?? array()) as $subscription_notice) {
+            $liveform->{$subscription_notice['warning'] ? 'add_warning' : 'add_notice'}($subscription_notice['html']);
         }
 
         // One line for the refund, the cancellation it caused included.
@@ -3649,6 +3693,11 @@ if (!$_POST) {
         ));
 
         $liveform->add_notice(lang('The order has been restored to complete.'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
+        $restored_subscriptions = pg_order_subscriptions_not_restarted_text(pg_order_subscriptions_stopped_count($order_id));
+        if ($restored_subscriptions !== '') {
+            $liveform->add_notice(h($restored_subscriptions));
+        }
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
 
     // "Mark as shipped" on a shipment card: that one address gets what "Mark

@@ -10,10 +10,10 @@ module: order_view
 - Drawn by `pg_record_head()` in `includes/fn/output.php` (Design examples "Record head"); its CSS is the "Look A: record head" block of `backend.src.css`. Edit Product uses it too, with the optional `media` picture before the title (`product-insights-card.md`).
 
 ## How are the pills worked out?
-- `pg_order_view_states($order, $addresses, $today)` is pure: the screen hands it the orders row (taken as `$head_order` before `$row` is reused), and per ship-to its dates, lines and parcel statuses, gathered in the loops that already read them (`$head_addresses`).
+- `pg_order_view_states($order, $addresses, $today)` is pure: the screen hands it the orders row (taken as `$head_order` before `$row` is reused), and per ship-to its lines and parcel statuses, gathered in the loops that already read them (`$head_addresses`).
 - Order: Incomplete grey, Complete and Exported teal, Cancelled rose.
 - Payment (none on an incomplete order or a zero total): awaiting payment with the Order Information badge's words (On account, Payment pending on PayPal or on Stripe, Awaiting bank transfer) amber; Refunded teal when the refund reaches the total; Partially refunded amber; Put on account blue; else Paid teal.
-- Shipping, only with an address (`pg_order_view_address_shipping()`): Returned to sender (amber) when every parcel of the address has the status `returned`, whatever its dates say (#19390); Delivered when the delivery date is today or before or all parcels are delivered; Shipped when the ship date is today or before, a parcel exists, or every line with a shipped quantity is full; Partially shipped when one is above zero; else Not shipped.
+- Shipping, only with an address (`pg_order_view_address_shipping()`): by the parcels and shipped quantities, never by the ship or delivery date (`order-shipped-from-facts.md`): Returned to sender (amber) when every parcel of the address has the status `returned` (#19390); Delivered when all parcels are delivered and no quantity is left to ship; Shipped with a parcel or every line full; Partially shipped when a shipped quantity is above zero; else Not shipped.
 - The order: all delivered, all returned, all shipped (one of several returned is still Shipped, also in the list's quick filter), any begun (Partially shipped), else Not shipped. A cancelled order shows it only when something left. `addresses` keeps each ship-to's pill for its shipment card (a later step).
 
 Test: `tests/order_view_head_test.php`.

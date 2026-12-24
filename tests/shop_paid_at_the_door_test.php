@@ -83,10 +83,9 @@ function test_paid_at_the_door_a_returned_parcel_is_not_delivered()
 {
 	$address = array('ship_date' => '2026-12-18', 'delivery_date' => '2026-12-20', 'lines' => array(), 'parcels' => array('returned'));
 
-	pg_assert_same('returned', pg_order_view_address_shipping($address, '2026-12-24'));
-	pg_assert_same('returned', pg_order_view_address_shipping($address, '2026-12-19'));
-	pg_assert_same('delivered', pg_order_view_address_shipping(array('parcels' => array('returned', 'in_transit')) + $address, '2026-12-24'), 'another parcel is on its way: the dates speak');
-	pg_assert_same('delivered', pg_order_view_address_shipping(array('parcels' => array()) + $address, '2026-12-24'), 'no parcel: the dates speak');
+	pg_assert_same('returned', pg_order_view_address_shipping($address));
+	pg_assert_same('shipped', pg_order_view_address_shipping(array('parcels' => array('returned', 'in_transit')) + $address), 'another parcel is on its way: not delivered');
+	pg_assert_same('none', pg_order_view_address_shipping(array('parcels' => array()) + $address), 'no parcel: the dates alone say nothing');
 
 	$delivered = array('parcels' => array('delivered')) + $address;
 	$to_send = array('ship_date' => '', 'delivery_date' => '', 'lines' => array(), 'parcels' => array());
