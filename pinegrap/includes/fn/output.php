@@ -188,6 +188,7 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
         '{var:1} characters, too short. Aim for {var:2} to {var:3}.' => lang('{var:1} characters, too short. Aim for {var:2} to {var:3}.'),
         '{var:1} characters, good length. Aim for {var:2} to {var:3}.' => lang('{var:1} characters, good length. Aim for {var:2} to {var:3}.'),
         '{var:1} characters, too long. Aim for {var:2} to {var:3}.' => lang('{var:1} characters, too long. Aim for {var:2} to {var:3}.'),
+        'A wide letter (Chinese, Japanese, Korean) counts as two, and so do most emoji.' => lang('A wide letter (Chinese, Japanese, Korean) counts as two, and so do most emoji.'),
         '{var:1} characters' => lang('{var:1} characters'),
         '{var:1} to {var:2} reads best' => lang('{var:1} to {var:2} reads best'),
         'WARNING: The selected {var}(s) will be opted-in.' => lang('WARNING: The selected {var}(s) will be opted-in.'),
@@ -3746,7 +3747,7 @@ function pg_account_menu($user, $options = array())
     $first_name = trim((string) ($person['contact_first_name'] ?? ''));
     $last_name = trim((string) ($person['contact_last_name'] ?? ''));
     $named = (($first_name !== '') || ($last_name !== ''));
-    $display_name = $named ? trim($first_name . ' ' . $last_name) : $username;
+    $display_name = $named ? pg_person_name($first_name, $last_name) : $username;
 
     $picture = '';
 

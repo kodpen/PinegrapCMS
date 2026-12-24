@@ -50,7 +50,8 @@ function ws_mail_blocks_ready()
  */
 function ws_mail_block_value($email, $kind)
 {
-    $email = mb_strtolower(trim((string) $email));
+    // İ is an i here (MÜŞTERİ.com), as a mail rule reads it.
+    $email = str_replace("i\u{0307}", 'i', mb_strtolower(trim((string) $email)));
     $at = strrpos($email, '@');
 
     if (($at === false) || ($at === 0) || (strlen($email) > 255)) {
@@ -60,7 +61,7 @@ function ws_mail_block_value($email, $kind)
     // A dot at either end of the domain names the same host (a@x.com. is
     // a@x.com), so the address is rebuilt from the trimmed domain: a sender
     // does not slip past an address block by that spelling.
-    $domain = trim(substr($email, $at + 1), '.');
+    $domain = mb_strtolower(pg_email_domain_ascii(trim(substr($email, $at + 1), '.')));
 
     if (($domain === '') || (strpos($domain, '.') === false) || (strpos($domain, '..') !== false) || (substr_count($email, '@') !== 1)
         || preg_match('/[\s<>,;"]/', $email)) {
@@ -120,7 +121,9 @@ function ws_mail_block_match($email, $box_id, $blocks)
             continue;
         }
 
+        // A block kept before addresses had one spelling may hold letters.
         $value = mb_strtolower((string) $block['value']);
+        $value = ((string) $block['kind'] === 'address') ? pg_email_one_spelling($value) : pg_email_domain_ascii($value);
 
         if ((((string) $block['kind'] === 'address') && ($value === $address))
             || (((string) $block['kind'] === 'domain') && in_array($value, $domains, true))) {
@@ -150,11 +153,16 @@ function ws_mail_block_find($box_id, $email)
         return null;
     }
 
-    $domains = ws_mail_block_domains($address);
+    $domains = array();
+
+    foreach (ws_mail_block_domains($address) as $domain) {
+        $domains = array_merge($domains, pg_email_domain_spellings($domain));
+    }
+
     $marks = implode(', ', array_fill(0, count($domains), '?'));
     $rows = db_q("SELECT id, box_id, kind, value FROM ws_mail_blocks
-        WHERE box_id IN (0, ?) AND ((kind = 'address' AND value = ?) OR (kind = 'domain' AND value IN (" . $marks . ")))
-        ORDER BY id LIMIT 20", array_merge(array((int) $box_id, $address), $domains));
+        WHERE box_id IN (0, ?) AND ((kind = 'address' AND " . pg_email_address_sql('value', $address) . ") OR (kind = 'domain' AND value IN (" . $marks . ")))
+        ORDER BY id LIMIT 20", array_merge(array((int) $box_id), $domains));
     $blocks = array();
 
     if ($rows) {

@@ -39,6 +39,38 @@ function test_pack_notes_answers_whole_and_escaped()
 	pg_assert_same('', pg_pack_answers_html(array()), 'nothing answered, nothing drawn');
 }
 
+// The note written with the order: whole for everybody who packs, but for
+// one that is an e-mail address and nothing else.
+function test_pack_notes_order_note()
+{
+	pg_assert_same("Ring twice\nThank you", pg_pack_order_note(" Ring twice\nThank you ", false));
+	pg_assert_same('', pg_pack_order_note('me@example.com', false), 'the packing right alone reads no address');
+	pg_assert_same('me@example.com', pg_pack_order_note('me@example.com', true));
+	pg_assert_same('Write to me@example.com', pg_pack_order_note('Write to me@example.com', false), 'a sentence stays whole');
+	pg_assert_same('', pg_pack_order_note(null, true));
+
+	pg_assert_contains("pg_order_note_html(pg_pack_order_note(pg_order_note(\$address['order_id']), \$sees_orders))", pg_test_pack_notes_source('pack.php'));
+}
+
+function test_pack_notes_of_a_wave_stand_once_for_each_order()
+{
+	$row = function ($order, $number, $gone = 0) {
+		return array('order_id' => $order, 'order_number' => $number, 'removed_at' => $gone);
+	};
+	$notes = array(1 => 'First', 3 => 'me@example.com', 4 => 'Sent already', 5 => 'No number');
+	$rows = array($row(1, '1001'), $row(2, '1002'), $row(1, '1001'), $row(3, '1003'), $row(4, '1004', 9), $row(5, ''));
+
+	pg_assert_same(array(1 => array('order_number' => '1001', 'note' => 'First')), pg_pack_wave_notes($rows, $notes, false));
+	pg_assert_same(array(1, 3), array_keys(pg_pack_wave_notes($rows, $notes, true)), 'who sees orders reads the address');
+	pg_assert_same(array(), pg_pack_wave_notes($rows, array(), true), 'no note, nothing drawn');
+
+	foreach (array('pick_wave.php', 'print_pick_list.php') as $screen) {
+		pg_assert_contains('pg_pack_wave_notes(', pg_test_pack_notes_source($screen));
+	}
+
+	pg_assert_false(strpos(pg_test_pack_notes_source('includes/api/resources/pick_waves.php'), 'note') !== false, 'the API carries none');
+}
+
 function test_pack_notes_file_named_as_on_the_slip()
 {
 	$forms = pg_recipient_line_forms(array(pack_notes_test_row(1, 1, 'photo.jpg', array('file_name' => 'photo[1].jpg'))));

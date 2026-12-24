@@ -76,7 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         pg_return_staff_quantities($lines, $_POST),
         isset($_POST['reason']) ? (string) $_POST['reason'] : '',
         isset($_POST['note']) ? (string) $_POST['note'] : '',
-        array('notify' => !empty($_POST['notify']), 'user_id' => (int) $user['id']));
+        array('notify' => !empty($_POST['notify']), 'user_id' => (int) $user['id'], 'stock' => ($ship_to_id === 0) ? $_POST : array()));
 
     if (!$recorded['ok']) {
         $refusal = pg_return_staff_refusal($recorded['code'], $recorded['error']);
@@ -271,6 +271,29 @@ if ($order_id <= 0) {
                                 </tr>';
     }
 
+    // Where a counter sale's goods go: they are here already.
+    $output_stock = '';
+
+    if ($counter) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock_form.php');
+
+        $stock_items = array();
+
+        foreach ($delivery['lines'] as $line) {
+            if ((int) $line['returnable'] > 0) {
+                $stock_items[] = array('order_item_id' => (int) $line['id'], 'quantity' => (int) $line['returnable'], 'name' => (string) $line['name']);
+            }
+        }
+
+        $output_stock = pg_return_stock_short_html(
+            pg_return_stock_lines(array('id' => 0, 'items' => $stock_items)),
+            pg_stock_has_locations() ? pg_stock_locations() : array(),
+            function ($field, $default) use ($liveform) {
+                return $liveform->field_in_session($field) ? (string) $liveform->get_field_value($field) : (string) $default;
+            });
+    }
+
     // The customer's timing rule this delivery breaks: a customer could not
     // ask for it from their account, staff may still record it.
     $breaches = array(
@@ -402,6 +425,7 @@ if ($order_id <= 0) {
                         </div>
                     </div>
                 </div>
+                ' . $output_stock . '
                 <div class="card mb-7">
                     <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center">
                         <span>' . h(lang('Reason for the return')) . '</span>

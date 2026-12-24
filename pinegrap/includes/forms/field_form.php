@@ -584,7 +584,7 @@ function pg_field_form_parse_option_line($line)
     // Conditional admin e-mail addresses, comma separated: ^^a@x.com,b@x.com^^
     if (preg_match('/\^\^(.*?)\^\^/', $line, $matches)) {
         foreach (explode(',', $matches[1]) as $email_address) {
-            $email_address = trim($email_address);
+            $email_address = pg_email_one_spelling(trim($email_address));
 
             if (validate_email_address($email_address)) {
                 if ($email_address_list != '') {

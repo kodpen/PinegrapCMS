@@ -18,7 +18,7 @@ module: order_completion
 
 ## Who calls it?
 - Both callers ask `pg_order_access_opens_account($switch, $lines)`: the page's switch is on, or a line grants private access to a folder (`order-access-account.md`).
-- `submit_order()` when that holds and the visitor is a guest or a staff member ordering for the customer. Around it the checkout keeps the session's part: for a new account it keeps the account (with `ghost`) in `$_SESSION['software']['auto_registration']` for the receipt page and, when not ghosting, signs the visitor in (`pg_session_sign_in()`) and binds the device cookie.
+- `submit_order()` when that holds and the visitor is a guest or a staff member ordering for the customer. Around it the checkout keeps the session's part: for a new account it keeps the account (with `ghost`) in `$_SESSION['software']['auto_registration']` for the receipt page and, when not ghosting, signs the visitor in (`pg_session_sign_in()`) and binds the device cookie; not in kiosk mode (`core/form-account-shared-device.md`).
 - `pg_order_complete_from_payment()` when that holds for the recorded page and the order is a guest's (#2984): links the existing account or opens one; nobody is signed in. Before #3035 it only linked an existing account.
 - Both pass the result as `$context['new_account']` (the account array, `array()` for none) and `$context['auto_registration']` (the type) to `pg_order_complete()`.
 

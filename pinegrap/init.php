@@ -76,6 +76,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_limit.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
 pg_memory_limit_raise();
 
 require(dirname(__FILE__) . '/functions.php');
@@ -98,11 +99,11 @@ if (!defined('PHP_SETTINGS_UPDATED')) {
     // Pinegrap error reporting: suppress notices and deprecated warnings.
     // Set SET_ERROR_REPORTING to false in config.php to let php.ini take over.
     if (!defined('SET_ERROR_REPORTING') or SET_ERROR_REPORTING) {
-        ini_set('error_reporting', E_ALL & ~E_NOTICE & ~E_DEPRECATED);
+        pg_ini_set('error_reporting', E_ALL & ~E_NOTICE & ~E_DEPRECATED);
     }
 
 
-    ini_set('default_charset', 'utf-8');
+    pg_ini_set('default_charset', 'utf-8');
     mb_internal_encoding('UTF-8');
     mb_http_output('UTF-8');
 
@@ -1012,12 +1013,12 @@ if (!empty($_SERVER['HTTP_HOST'])) {
     // plain-http request (localhost, LAN) is discarded by the browser and no
     // new session could ever start there.
     if (pg_request_is_https() == true) {
-        ini_set('session.cookie_secure', '1');
+        pg_ini_set('session.cookie_secure', '1');
     }
 
     // If PHP version is greater or equal to 5.2.0 then set HttpOnly flag
     if (version_compare(PHP_VERSION, '5.2.0', '>=')) {
-        ini_set('session.cookie_httponly', '1');
+        pg_ini_set('session.cookie_httponly', '1');
     }
 
     // Lax, said explicitly rather than left to the browser's default: the
@@ -1025,13 +1026,13 @@ if (!empty($_SERVER['HTTP_HOST'])) {
     // screen re-issues it as None for a payment gateway's return
     // (pg_session_cookie_allow_cross_site()). The setting exists from 7.3.
     if (version_compare(PHP_VERSION, '7.3.0', '>=')) {
-        ini_set('session.cookie_samesite', 'Lax'); // phpcs:ignore PHPCompatibility.IniDirectives.NewIniDirectives.session_cookie_samesiteFound -- guarded by version_compare() above
+        pg_ini_set('session.cookie_samesite', 'Lax'); // phpcs:ignore PHPCompatibility.IniDirectives.NewIniDirectives.session_cookie_samesiteFound -- guarded by version_compare() above
     }
 
     // The id in the cookie must be one this server issued: with strict mode
     // an id the browser was given elsewhere (a planted link) is not adopted
     // but replaced, so a fixation attempt never gets a session of its own.
-    ini_set('session.use_strict_mode', '1');
+    pg_ini_set('session.use_strict_mode', '1');
 
     // Start session after secure mode checks.
     //
@@ -1068,6 +1069,13 @@ if (!empty($_SERVER['HTTP_HOST'])) {
 
 
 define('PRIVATE_LABEL', $private_label);
+
+// custom_form.php: a form sent by another person than the one a form signed in
+// here is handled as a new visitor's (includes/fn/form_account.php). Before the
+// user is read, as the request keeps the user it starts with.
+if (defined('PG_CUSTOM_FORM_ENTRY')) {
+    pg_form_account_leave();
+}
 
 // Initialize user in order to handle remember me and set user information if user is logged in.
 initialize_user();

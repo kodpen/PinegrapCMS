@@ -63,7 +63,7 @@ function pg_campaign_test_addresses($typed, $own)
 
     $typed_count = 0;
 
-    foreach (preg_split('/[\s,;]+/', (string) $typed, -1, PREG_SPLIT_NO_EMPTY) as $address) {
+    foreach (preg_split('/[\s,;]+/', pg_email_list_spelling($typed), -1, PREG_SPLIT_NO_EMPTY) as $address) {
         if (!validate_email_address($address)) {
             return array('addresses' => array(), 'error' => lang(array('string' => 'This is not an e-mail address: {var:1}', 'vars' => array($address))));
         }

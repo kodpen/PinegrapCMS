@@ -5,7 +5,7 @@ module: record_edit
 ---
 
 ## Which kinds does pg_rec_edit_control() give?
-- `text`: text box, e-mail, plain text area. `rich`: formatted text area. `number`: number kind. `date`: date. `picture`: image kind of a file upload.
+- `text`: text box (a duration too, read by the edit screen's check), e-mail, plain text area. `rich`: formatted text area. `number`: number kind. `date`: date. `picture`: image kind of a file upload.
 - From RW3 (`record-write-on-page`): `address` (slug kind, the text the record's address is made from), `choice` (a pick list of one value, radio buttons), `check` (check boxes, a pick list of several), `reference` (reference kind of a text box, pick list, radio buttons or check boxes).
 - Not written from the designer: products, pages, rows, date and time, time, other files, signatures, information. A choice or check box field with no option rows (a lone box) is left out of the read.
 

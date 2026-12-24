@@ -252,7 +252,7 @@ function pg_email_campaign_recipient_opted_out($campaign_id, $campaign_type, $co
     $counts = db_item(
         "SELECT COUNT(*) AS contacts, COALESCE(SUM(opt_in = '1'), 0) AS opted_in
         FROM contacts
-        WHERE email_address = '" . e((string) $email_address) . "'");
+        WHERE " . pg_email_address_sql('email_address', (string) $email_address));
     $contacts = $counts ? (int) $counts['contacts'] : 0;
     $opted_in = $counts ? (int) $counts['opted_in'] : 0;
 

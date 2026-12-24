@@ -156,6 +156,7 @@ function pg_erp_account_list_search(array $context)
     $columns = array(
         'erp_accounts.title',
         'erp_accounts.tax_number',
+        erp_tax_number_search_column('erp_accounts.tax_number'),
         'erp_accounts.city',
         'erp_accounts.email',
         'erp_accounts.phone',

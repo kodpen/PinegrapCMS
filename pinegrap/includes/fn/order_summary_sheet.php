@@ -70,22 +70,16 @@ function pg_order_customer_state_of(array $order)
  */
 function pg_order_summary_seller_lines(array $organization)
 {
-    $field = function ($name) use ($organization) {
-        return trim((string) ($organization[$name] ?? ''));
-    };
-
-    $lines = array(
-        $field('address_1'),
-        $field('address_2'),
-        implode(' ', pg_legal_document_city_line($field('zip_code'), '', $field('city'), $field('state'))),
-    );
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
 
     // A country alone is no address.
-    if (implode('', $lines) !== '') {
-        $lines[] = pg_order_view_country($field('country'));
+    if (!pg_organization_address_given($organization)) {
+        return array();
     }
 
-    return array_values(array_filter($lines, 'strlen'));
+    return pg_address_lines(array(
+        'name' => '', 'company' => '', 'country_label' => pg_order_view_country($organization['country'] ?? ''),
+    ) + $organization);
 }
 
 /**

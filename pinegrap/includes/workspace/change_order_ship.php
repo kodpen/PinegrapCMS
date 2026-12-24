@@ -118,7 +118,7 @@ function ws_order_ship_parcels_text($parcels)
  */
 function ws_order_ship_address_label($address, $with_id = true)
 {
-    $name = trim(trim((string) ($address['first_name'] ?? '')) . ' ' . trim((string) ($address['last_name'] ?? '')));
+    $name = pg_person_name($address['first_name'] ?? '', $address['last_name'] ?? '', $address['country'] ?? '');
     $name = ($name !== '') ? $name : trim((string) ($address['company'] ?? ''));
     $where = trim(implode(', ', array_filter(array($name, trim((string) ($address['city'] ?? ''))), 'strlen')));
 
