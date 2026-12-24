@@ -297,3 +297,21 @@ function test_delivery_problems_bulk_says_how_many_were_already_closed()
 	pg_assert_contains("(\$problems_saved['saved'] > 0) && (\$problems_saved['skipped'] > 0)", $source);
 	pg_assert_contains('{var:1} of the chosen problems were already closed and were left as they are.', $source);
 }
+
+// One order can go to thirty recipients: a row and the drawer say whose
+// parcel it is, not only who paid.
+function test_delivery_problems_name_the_recipient()
+{
+	pg_assert_same('Bob Ray', pg_delivery_problem_recipient(array('ship_to_first_name' => ' Bob', 'ship_to_last_name' => 'Ray ', 'ship_to_name' => 'Uncle Bob')), 'the name on the parcel');
+	pg_assert_same('Uncle Bob', pg_delivery_problem_recipient(array('ship_to_first_name' => '', 'ship_to_last_name' => null, 'ship_to_name' => 'Uncle Bob')), 'else the name in the cart');
+	pg_assert_same('', pg_delivery_problem_recipient(array()), 'the delivery is gone');
+
+	$row = _delivery_problems_test_problem(array('shipment_id' => 3, 'order_id' => 1, 'order_number' => '1001', 'number' => 'T1', 'ship_to_first_name' => 'Bob', 'ship_to_last_name' => 'Ray <b>'));
+	$cells = pg_delivery_problem_list_cells($row, pg_delivery_problem_filters(array()), 2000);
+	pg_assert_contains('Bob Ray &lt;b&gt;', json_encode($cells['order'], JSON_UNESCAPED_SLASHES), 'the row says it under the order');
+
+	$select = _pg_delivery_problems_select();
+	pg_assert_contains('ship_tos.first_name AS ship_to_first_name', $select);
+	pg_assert_contains('ship_tos.ship_to_name', $select);
+	pg_assert_contains("lang('Recipient')", pg_test_function_source('pg_delivery_problem_drawer'));
+}
