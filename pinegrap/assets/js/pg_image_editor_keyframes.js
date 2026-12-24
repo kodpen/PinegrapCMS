@@ -45,6 +45,14 @@
         return (100 * Math.max(0, Math.min(end, ms)) / end) + '%';
     }
 
+    // A choice drawn as a select shows its first option when none is
+    // chosen, and choosing that one then says nothing: off, it stays empty.
+    function unpicked(choice, off) {
+        if (off && (choice.selectedIndex >= 0)) {
+            choice.selectedIndex = -1;
+        }
+    }
+
     Editor.prototype.keyNow = function () {
         return (this.time === null) ? 0 : Math.max(0, Math.min(this.motionEnd(), this.motionNow()));
     };
@@ -151,6 +159,7 @@
                 self.seek(self.motionStart() + keys[n].t);
                 self.renderPanel();
             });
+            unpicked(list, i < 0);
             body.appendChild(X.part(t('keysList'), [list]));
         }
 
@@ -188,12 +197,14 @@
     // key has nothing before it to ease from: it does not count there.
     Editor.prototype.keysEaseAll = function (body, l, keys) {
         var self = this, now = keys.slice(1).reduce(function (e, k) { return (e === k.ease) ? e : ''; }, keys[1].ease);
-
-        body.appendChild(X.part(t('keysEaseAll'), [X.choice(t('keysEaseAll'), M.MOTION_EASES.map(function (ease) { return [ease, t('motionEase_' + ease)]; }), now, function (ease) {
+        var pick = X.choice(t('keysEaseAll'), M.MOTION_EASES.map(function (ease) { return [ease, t('motionEase_' + ease)]; }), now, function (ease) {
             self.editKeys(l.id, function (list) {
                 return list.map(function (k) { return Object.assign({}, k, { ease: ease }); });
             });
-        })]));
+        });
+
+        unpicked(pick, !now);
+        body.appendChild(X.part(t('keysEaseAll'), [pick]));
     };
 
     // A picked group whose members move on keys of their own: one line
