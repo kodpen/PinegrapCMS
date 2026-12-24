@@ -252,6 +252,7 @@
 - classic-product-page-set.md: Classic product page of a group, products told apart by SKU; a variant set with every variant off sale answers 410 and is in no shop list, Catalog widget, search or sitemap
 - classic-screens-fixes-2026-11.md: Classic (system-layout) storefront screen fixes: shipping method warnings, cart edit buttons and payments asterisk, catalog RSS top group, comments switch links, receipt labels and currency
 - classic-store-pages-language.md: Classic store pages and checkout steps (cart, express order, receipt, order preview, shipping, billing) print every visitor text through lang(); {var:n} keys (PR #4472, #4795)
+- clothing-shop-exchanges-hunt.md: Bug hunt of a clothing shop's exchanges (2026-12-24): returns in several parcels that add up to the cent, names on a translated page, how long an exchange takes today, what was left
 - commission-list-affiliate-join.md: Commission and recurring profile lists join one contact per affiliate code (the oldest); the status totals read commissions alone
 - commission-list-hunt.md: Bug hunt of the Commissions and Recurring Commission Profiles lists, Edit Commission and the status save (2026-12-19): what was fixed, what read clean, what was left
 - company-buys-hunt.md: Bug hunt of a business buying (2026-12-23, PR #18670): the company's name on carrier labels and panel returns, the tax boxes of the classic express order layout, what read clean, open issues
@@ -400,6 +401,7 @@
 - featured-and-new-items-screen.md: How Edit Featured & New Items checks the featured order, what it shows after a save, and its layout
 - featured-new-items-catalog-and-save.md: Which featured and new items a catalog page shows (enabled groups only, each product once before the cut) and which items an Edit Featured & New Items save changes
 - featured-new-items-hunt.md: Bug hunts of Edit Featured & New Items and the site's marks: an empty New on Date, a catalog card's group, a product that is only a select group's choice; what read clean
+- firm-with-franchisees-hunt.md: Bug hunt of a firm and its franchisees (2026-12-24, #20212): application in two sittings, private pages, a page a shop, an order by invoice, a campaign, a shop sold on; fixed, clean, left [decision: decisions-made-product-340.md]
 - first-parcels-abroad-hunt.md: Bug hunt of a shop that sends its first parcels abroad (2026-12-23): customs value after an order discount, a long street on the classic shipping page; what read clean, what was left
 - form-fields-zero-id-query-trap.md: Product-form reads must pin form_type = 'product' (template rows have page_id and product_id 0); the deleted-product receipt bug and the empty-id rule.
 - form-list-view-screen-hunt.md: Second bug hunt of the Edit Form List View screen (2026-12-06): the page id its save writes to, the Day(s) Ago count, the filter count; what read clean and what was left
@@ -455,6 +457,7 @@
 - mail-link-weeks-later-hunt.md: Bug hunt (2026-12-23): what an e-mail's link shows when it is opened weeks later: seven faults fixed (cart, ticket, booking, invoice, quotes, subscriptions), the shared way on, what was read clean
 - market-cart-donations.md: A donation line in a market cart: a typed amount kept as typed, a fixed price at the market price (#13901, #13904), a reordered one carried from its order's currency
 - market-cart.md: The cart in its market's currency (MK6): the order row's market, currency and rate; lines, offers, shipping, donations converted; cart pages printed as they are; the rate sealed at submit
+- market-country-link.md: A link that names the country the page is priced for (?pg_country=DE): what a product feed in a market writes, how the page reads it, what wins over it, how a shop uses it in its own ads and e-mails
 - market-currency-change.md: A market's currency change refused while products carry a fixed price in it (PR #12396, bug #12365): the check, the drawer's error, the two ways out, nothing converted or dropped [decision: decisions-made-product-125.md]
 - market-currency-whole-units.md: A cart in a currency without decimals (JPY, KRW, ...) rounds every amount of the order total to whole units; storage stays in hundredths [decision: here]
 - market-gift-card-credit.md: Gift cards and store credit in an order charged in another currency: the base balance spent at the order's rate, a refund as credit at the order's own rate, an unknown rate refused [decision: here]
@@ -597,6 +600,7 @@
 - order-completion-hunt.md: Bug hunt of order completion (pg_order_complete()): the payment message's receipt language, a market order's total, the reward goal reached twice; what read clean, what was left
 - order-completion-line-comments.md: Order completion stage functions for a line's comments, its e-mailed page and the product_ordered and order_completed campaigns (A2c4): inputs, unit rules, what changed
 - order-completion-lines.md: Per-line stage functions of the order completion (#2713, #2740, #2766, A2c3b): stock, reservations, membership, folder access, gift cards, product forms, submitted forms, watcher
+- order-completion-mails-language.md: The language of the e-mails an order's completion, a counter sale and a form send to the customer (receipt, gift card, product page, tickets, reward, form copy); where it is held
 - order-completion-own-address.md: Which recipients an order completed with auto-registration saves into the account's address book, and why a guest's present under the own recipient ("myself") is left out
 - order-completion-shipping-less.md: The recipient that gives up the shipping's minor units is lowered by a compare-and-set in the checkout and on a payment callback, so a return and a message lower it once
 - order-completion-stock-and-spots.md: What a completed order or local sale does to stock and event spots: fresh stock read, the hold released with the take, the out_of_stock flag, what is announced [decision: here]
@@ -796,10 +800,13 @@
 - preorder-classic-pages.md: The pre-order note on the classic shop pages, catalog to receipt and order page (#20020): where it stands, preorder_label in a layout file, the chosen variant, the converter, the mails
 - preorder-file-opens-on-its-day.md: When a file bought as a pre-order (e-book, audio, software: private folder access) opens, from which day its days of access count, what the buyer reads before it, and the one mail on the day [decision: decisions-made-schema-93.md]
 - preorder-limit.md: "How many may be pre-ordered" (products.preorder_limit): what counts as sold on pre-order, how the last piece goes to one buyer, who asks how many are left, what a full one says [decision: here]
+- preorder-said-everywhere.md: Where sold out and a running pre-order are said besides the shop widgets: the shipped cards' stock note, the page's Product block and feed, Edit Product's head, the dashboard's To ship
 - price-history-hunt.md: Price history bug hunts (2026-12-11, 2026-12-18): legacy pages print the reference, rows of another currency, the recorder after a failed chunk, the supplier source; what read clean, what was left
+- prices-with-tax-rule.md: "Prices include tax" (plan shop-prices-with-tax), the rule in code: which function works the tax out of a price, says what an order's tax adds to its total, gives a line without its tax
 - print-order-header-facts.md: The printed order (print_order.php) carries the order screen's tax number, on-account, unpaid and cancelled state, order codes, installments and gift cards
 - print-order-id.md: print_order.php reads every order query with the one id it checked ($id from $_REQUEST, whole number), never $_GET['id'] again
 - print-order-shipping-card.md: The printed order (print_order.php) prints one shipping card per real recipient above its items, empty rows hidden, every parcel with its carrier [decision: decisions-made-product-12.md, decisions-made-product-6.md]
+- print-shop-files-hunt.md: Bug hunt of a print shop (2026-12-24): the customer's print file from product page to order, the proof to approve, order again a year later, erasure and sweep; what was fixed, clean, left
 - print-views-hunt.md: Bug hunt of what the panel prints (2026-12-11, PR #15103): printed order, packing slip, customer's invoice, barcode label, printed lists; the faults fixed, what read clean, what went to an issue
 - privacy-erase-store-credit.md: What the personal data erasure does with a person's store credit: void with one retry, user_id cleared only on cards at 0, a card that lost the race keeps its owner (#10261)
 - product-access-grants-hunt.md: Bug hunt of what a sold product opens for its buyer (2026-12-22): membership days, private folder access, contact group; the eight faults fixed, what read clean, what was left [decision: decisions-made-product-281.md, decisions-made-product-283.md, decisions-made-product-34.md]
