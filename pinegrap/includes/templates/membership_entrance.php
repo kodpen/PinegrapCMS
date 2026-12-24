@@ -72,23 +72,6 @@ if (!defined('PG_INIT_LOADED')) {
 				<label for="register_email_address"><?=h(lang('Email'))?>*</label>
 				<input type="email" name="email_address" id="register_email_address" class="form-control">
 			</div>
-			<?php if ($strong_password_help): ?>
-			<?=$strong_password_help?>
-			<?php endif ?>
-			<div class="form-group">
-				<label for="register_password"><?=h(lang('Password'))?>*</label>
-				<input type="password" name="password" id="register_password" class="form-control">
-			</div>
-			<div class="form-group">
-				<label for="password_verify"><?=h(lang('Confirm Password'))?>*</label>
-				<input type="password" name="password_verify" id="password_verify" class="form-control">
-			</div>
-			<?php if (PASSWORD_HINT): ?>
-			<div class="form-group">
-				<label for="password_hint"><?=h(lang('Password Hint'))?></label>
-				<input type="text" name="password_hint" id="password_hint" class="form-control">
-			</div>
-			<?php endif ?>
 			<?php if (REMEMBER_ME): ?>
 			<div class="checkbox">
 				<label>

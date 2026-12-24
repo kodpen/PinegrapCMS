@@ -8,6 +8,10 @@ module: ecommerce
 - Every active line the shopper put in the cart. `check_quantity()` asks `pg_cart_line_quantity_limit($quantity, $minimum, $maximum, $added_by_offer)` for each: a fixed quantity (minimum = maximum) first, then the minimum, then the maximum; it writes the new quantity and adds the matching notice.
 - A line an offer placed (`order_items.added_by_offer` 1, an 'add product' gift) keeps the offer's quantity. The gift-line pass of `apply_offers_to_cart()` writes `add_product_quantity` back on every cart pass (`offer-gift-lines.md`).
 
+## Does Max. Quantity count for the order or for each recipient? (#19238)
+- For each recipient. Architect (2026-12-24): each recipient of an order gets the limit of its own, because a shop that sends gifts means "at most 1 a parcel"; nothing adds up the lines of a product. A limit per customer is an offer's (`offer-same-customer.md`).
+- The product screen says so under Max. Quantity, only where the shop ships to several recipients (`ECOMMERCE_SHIPPING` on, `ECOMMERCE_RECIPIENT_MODE` `multi-recipient`); elsewhere a product has one line and the sentence would puzzle.
+
 ## What was the symptom? (#15468)
 - An offer giving 1 unit of a product whose minimum quantity is 2: the legacy cart's Checkout ran `apply_offers_to_cart()` and then `check_quantity()`, which raised the free line to 2 at the gift price, so the shopper got a second unit free. `submit_order.php` runs `check_quantity()` with no offer pass, so the next cart pass put 1 back and every checkout bounced on "we require a minimum quantity". A gift above a product's maximum bounced the same way.
 

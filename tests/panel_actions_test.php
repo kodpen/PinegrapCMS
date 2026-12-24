@@ -47,7 +47,7 @@ function pg_test_panel_exempt_names()
 		'eo_get_installments', 'eo_required_sections', 'eo_tax_totals',
 		'erp_refund_preview',
 		'explorer_side', 'file_explorer',
-		'generate_product_barcode', 'get_cross_sell_for_product',
+		'generate_product_barcode', 'get_attributes_for_product', 'get_cross_sell_for_product',
 		'get_cross_sell_items', 'get_dashboard_brief', 'get_delivery_date',
 		'get_installment_options', 'get_notifications', 'get_product',
 		'get_product_barcodes', 'get_quantity_prices_for_product', 'get_shipping_methods',

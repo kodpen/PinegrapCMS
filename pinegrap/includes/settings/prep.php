@@ -544,6 +544,9 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // Marketplace orders too (11.0.62), off by default.
     $erp_auto_invoice_marketplace_ready = $erp_auto_invoice_ready && array_key_exists('erp_auto_invoice_marketplace', $row);
     $erp_auto_invoice_marketplace_checked = ((int) ($row['erp_auto_invoice_marketplace'] ?? 0) === 1) ? ' checked' : '';
+    // The day the books start: orders placed before it wait for no invoice.
+    $erp_books_start_ready = pg_schema_has('config_text');
+    $erp_books_start_date = pg_config_text('erp_books_start_date');
     // Checkout legal documents (11.0.1): the switch and the two templates. An
     // empty template is shown as the built-in one, so it is edited rather than
     // written from nothing.

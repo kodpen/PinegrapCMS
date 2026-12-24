@@ -487,3 +487,266 @@ function pg_order_report_days_ago_valid($text)
 
     return ctype_digit($text) && (strlen($text) <= 10) && ((float) $text <= 4294967295);
 }
+
+/**
+ * The offers that changed the orders of a report, a row an order and offer:
+ * the three marks pg_offer_usage_counts() (includes/fn/ecommerce.php) counts
+ * an offer's uses by, so the report and the offer's limit read the same
+ * orders. An order discount is on the order, a product discount or a gift on
+ * its line, a shipping discount on its recipient. Pure.
+ *
+ * @param string $picked the SELECT of the report's order ids
+ * @param string $active pg_order_item_active_sql()
+ * @return string the query: order_id, offer_id
+ */
+function pg_order_report_offer_marks_sql($picked, $active)
+{
+    return "SELECT orders.id AS order_id, orders.discount_offer_id AS offer_id
+        FROM orders
+        WHERE (orders.discount_offer_id != 0) AND (orders.id IN (" . $picked . "))
+        UNION
+        SELECT order_items.order_id, order_items.offer_id
+        FROM order_items
+        WHERE (order_items.offer_id != 0)" . $active . " AND (order_items.order_id IN (" . $picked . "))
+        UNION
+        SELECT ship_tos.order_id, ship_tos.offer_id
+        FROM ship_tos
+        WHERE (ship_tos.offer_id != 0) AND (ship_tos.order_id IN (" . $picked . "))
+        ORDER BY order_id, offer_id";
+}
+
+/**
+ * The group values an order is filed under: one set, or with an "offer"
+ * level one for each offer that changed it. An order no offer changed keeps
+ * an empty value on that level. Pure.
+ *
+ * @param array $levels the summarize-by values, level 1 first
+ * @param array $names  the row's group values, in the same order
+ * @param array $offers the ids of the offers that changed the order
+ * @return array a list of group values for each place the order stands in
+ */
+function pg_order_report_offer_paths(array $levels, array $names, array $offers)
+{
+    if (!in_array('offer', $levels, true)) {
+        return array($names);
+    }
+
+    $paths = array();
+
+    foreach ($offers ? $offers : array('') as $offer) {
+        $path = $names;
+
+        foreach (array_keys($levels, 'offer', true) as $level) {
+            $path[$level] = (string) $offer;
+        }
+
+        $paths[] = $path;
+    }
+
+    return $paths;
+}
+
+/**
+ * Files an order under its groups. Every group on the way counts it once,
+ * also when it stands in several groups below, so an order of two offers is
+ * one order of its year. The order itself is kept on the last level. Pure.
+ *
+ * @param array $results the groups so far, updated: key => pg_order_report_bucket()
+ *                       with the next level in 'results'
+ * @param array $index   pg_order_report_group_keys()'s index, updated
+ * @param array $paths   the group values of each place the order stands in
+ * @param array $order   pg_order_report_order()
+ */
+function pg_order_report_file(array &$results, array &$index, array $paths, array $order)
+{
+    $counted = array();
+
+    foreach ($paths as $names) {
+        $names = array_values($names);
+        $last = count($names) - 1;
+        $groups = &$results;
+        $place = '';
+
+        foreach (pg_order_report_group_keys($index, $names) as $level => $key) {
+            $place .= '/' . $key;
+
+            if (!isset($groups[$key])) {
+                $groups[$key] = pg_order_report_bucket($names[$level]);
+            }
+
+            if (!isset($counted[$place])) {
+                $counted[$place] = true;
+                $groups[$key] = pg_order_report_add($groups[$key], $order);
+
+                if ($level === $last) {
+                    $groups[$key]['orders'][] = $order;
+                }
+            }
+
+            if ($level < $last) {
+                if (!isset($groups[$key]['results'])) {
+                    $groups[$key]['results'] = array();
+                }
+
+                $groups = &$groups[$key]['results'];
+            }
+        }
+
+        unset($groups);
+    }
+}
+
+/**
+ * The names of the offers of a report, by id; '' is the orders no offer
+ * changed. An offer is named as All Offers names it, by its code; two offers
+ * of one code add their message or number, and an offer deleted since is
+ * named by its number.
+ *
+ * @param array $ids  the ids the report holds
+ * @param array $rows the offers' rows: id, code, description
+ * @return array id => name
+ */
+function pg_order_report_offer_names(array $ids, array $rows)
+{
+    $names = array('' => lang('No offer applied'));
+    $offers = array();
+    $uses = array();
+
+    foreach ($rows as $row) {
+        $name = trim((string) $row['code']);
+        $message = trim((string) $row['description']);
+
+        if ($name === '') {
+            $name = $message;
+            $message = '';
+        }
+
+        $offers[(string) $row['id']] = array($name, $message);
+        $uses[mb_strtolower($name)] = ($uses[mb_strtolower($name)] ?? 0) + 1;
+    }
+
+    foreach ($ids as $id) {
+        $id = (string) $id;
+
+        if ($id === '') {
+            continue;
+        }
+
+        if (!isset($offers[$id])) {
+            $names[$id] = lang(array('string' => 'Deleted offer ({var:1})', 'vars' => $id));
+            continue;
+        }
+
+        list($name, $message) = $offers[$id];
+
+        if ($name === '') {
+            $name = lang('Offer') . ' (' . $id . ')';
+        } elseif ($uses[mb_strtolower($name)] > 1) {
+            $name .= ' (' . (($message !== '') ? $message : $id) . ')';
+        }
+
+        $names[$id] = $name;
+    }
+
+    return $names;
+}
+
+/**
+ * The groups with their offer levels named and in the order of those names,
+ * the orders without an offer last; the query cannot sort them, as it reads
+ * an order once. Pure.
+ *
+ * @param array $groups pg_order_report_file()'s groups
+ * @param array $levels the summarize-by values from this level on
+ * @param array $names  pg_order_report_offer_names()
+ * @return array
+ */
+function pg_order_report_name_offers(array $groups, array $levels, array $names)
+{
+    if (!in_array('offer', $levels, true)) {
+        return $groups;
+    }
+
+    $level = array_shift($levels);
+
+    foreach ($groups as $key => $group) {
+        if (isset($group['results'])) {
+            $groups[$key]['results'] = pg_order_report_name_offers($group['results'], $levels, $names);
+        }
+    }
+
+    if ($level !== 'offer') {
+        return $groups;
+    }
+
+    uasort($groups, function ($a, $b) use ($names) {
+        if (($a['name'] === '') || ($b['name'] === '')) {
+            return (int) ($a['name'] === '') - (int) ($b['name'] === '');
+        }
+
+        return strnatcmp(mb_strtolower($names[$a['name']] ?? ''), mb_strtolower($names[$b['name']] ?? ''));
+    });
+
+    foreach ($groups as $key => $group) {
+        $groups[$key]['name'] = $names[$group['name']] ?? $group['name'];
+    }
+
+    return $groups;
+}
+
+/**
+ * The levels of a report its table cannot store. The columns are ENUMs, and
+ * an ENUM takes a value it does not list as '' without an error: the report
+ * would be saved without the level. Pure.
+ *
+ * @param array $levels level number => summarize-by value ('' for none)
+ * @param array $types  level number => the column's type, '' when unread
+ * @return array the level numbers refused
+ */
+function pg_report_levels_refused(array $levels, array $types)
+{
+    $refused = array();
+
+    foreach ($levels as $number => $level) {
+        if ((string) $level === '') {
+            continue;
+        }
+
+        $type = (string) ($types[$number] ?? '');
+
+        if (($type === '') || ((stripos($type, 'enum(') === 0) && (stripos($type, "'" . str_replace("'", "''", (string) $level) . "'") === false))) {
+            $refused[] = $number;
+        }
+    }
+
+    return $refused;
+}
+
+/**
+ * Marks an error on each level of a posted report its table cannot store, so
+ * the save is refused. A level the screen knows stays in the form and is
+ * shown; any other value is dropped, as no report can be drawn by it.
+ *
+ * @param liveform $liveform the report's form
+ * @param string   $table    order_reports or visitor_reports
+ * @param callable $column   the screen's get_summarize_by_column()
+ */
+function pg_report_levels_mark_refused($liveform, $table, $column)
+{
+    $levels = array();
+    $types = array();
+
+    for ($number = 1; $number <= 3; $number++) {
+        $levels[$number] = (string) $liveform->get_field_value('summarize_by_' . $number);
+        $types[$number] = ($levels[$number] === '') ? '' : pg_schema_column_type($table, 'summarize_by_' . $number);
+    }
+
+    foreach (pg_report_levels_refused($levels, $types) as $number) {
+        if ((string) $column($levels[$number]) === '') {
+            $liveform->assign_field_value('summarize_by_' . $number, '');
+            $liveform->mark_error('summarize_by_' . $number, lang('Please select what to summarize by from the list.'));
+        } else {
+            $liveform->mark_error('summarize_by_' . $number, lang(array('string' => 'The report was not saved: the database of this site cannot store the choice of level {var:1} under "Summarize by" yet. Its results are shown below; to save it, choose another one.', 'vars' => $number)));
+        }
+    }
+}

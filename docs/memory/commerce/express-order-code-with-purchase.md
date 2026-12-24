@@ -30,4 +30,4 @@ module: widgets_express_order
 
 Tests: `tests/express_order_code_submit_test.php`, `tests/checkout_gift_card_submit_test.php`.
 
-Related: docs/memory/commerce/cart-offer-code-refused.md, docs/memory/commerce/express-order-method-and-quantities.md
+Related: docs/memory/designer/express-order-gift-card-box.md, docs/memory/commerce/cart-offer-code-refused.md, docs/memory/commerce/express-order-method-and-quantities.md

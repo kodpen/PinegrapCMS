@@ -205,6 +205,16 @@ function ws_message_payloads($viewer, $rows, $options = array())
         }));
     }
 
+    // The line of an answered agent question reads in the reader's language
+    // (agent_question_stack.php).
+    $answer_lines = function_exists('ws_agent_question_lines_map') ? ws_agent_question_lines_map($viewer, $rows) : array();
+
+    foreach ($rows as $i => $row) {
+        if (isset($answer_lines[(int) $row['id']])) {
+            $rows[$i]['body'] = $answer_lines[(int) $row['id']]['body'];
+        }
+    }
+
     $tokens = array();
     $senders = array();
     $task_ids = array();
@@ -262,6 +272,7 @@ function ws_message_payloads($viewer, $rows, $options = array())
 
     $extra = array(
         'traces'     => $traces,
+        'answer_lines' => $answer_lines,
         'reactions'  => ws_reactions_map($ids, $viewer),
         // Readers' highlights: everyone's, and the reader's own (highlights.php).
         'highlights' => function_exists('ws_highlights_map') ? ws_highlights_map($ids, $viewer) : array(),
@@ -569,6 +580,8 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         'scheduled'   => $deleted ? null : ($extra['scheduled'][$id] ?? null),
         'flow_run'    => $deleted ? null : ($extra['flow_runs'][$id] ?? null),
         'canvas_binding' => $deleted ? null : ($extra['canvas_bindings'][$id] ?? null),
+        // The line of an answered agent question: what it shows opened.
+        'answer_line' => $deleted ? null : ($extra['answer_lines'][$id]['card'] ?? null),
         'call_back'   => ($deleted || !$can_post) ? null : ($extra['call_backs'][$id] ?? null),
         'conclude_offer' => ($deleted || $past) ? null : ($extra['offers'][$id] ?? null),
         'quotes'      => $deleted ? array() : ($extra['quotes'][$id] ?? array()),
@@ -2853,6 +2866,11 @@ function ws_message_delete($viewer, $message, $as_app = 0)
 
     // A checklist a task carries moves into the task before the text goes.
     ws_checklist_tasks_detach($message);
+
+    // The line that told the answer of the agent question it carries.
+    if (function_exists('ws_agent_question_message_deleted')) {
+        ws_agent_question_message_deleted((int) $message['id']);
+    }
 
     // An approval request it carries closes without a decision (approvals.php).
     if (function_exists('ws_approval_message_deleted')) {

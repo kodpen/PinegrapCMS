@@ -163,19 +163,36 @@ function pg_user_rights_warnings($user_id)
     $page_name = pg_live_page_name($row['user_home']);
 
     if (($page_name !== '') && !pg_user_opens_page($user_id, (int) $row['user_home'])) {
-        $warnings[] = lang(array(
-            'string' => 'The start page {var:1} is in a private folder this user cannot view, so signing in passes it over. Give access to its folder or choose another start page.',
-            'vars' => array($page_name),
-        ));
+        $warnings[] = pg_user_page_for_members((int) $row['user_home'])
+            ? lang(array(
+                'string' => 'The start page {var:1} is for members and this user has no membership that runs, so signing in passes it over until the membership runs.',
+                'vars' => array($page_name),
+            ))
+            : lang(array(
+                'string' => 'The start page {var:1} is in a private folder this user cannot view, so signing in passes it over. Give access to its folder or choose another start page.',
+                'vars' => array($page_name),
+            ));
     }
 
     return $warnings;
 }
 
 /**
- * Whether a User-role account may view a page in a private folder. Only a
- * private folder is asked: membership is read from the contact and may start
- * later.
+ * Whether a page lies in a membership folder.
+ *
+ * @param int $page_id
+ * @return bool
+ */
+function pg_user_page_for_members($page_id)
+{
+    return get_access_control_type((int) db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $page_id . "'")) === 'membership';
+}
+
+/**
+ * Whether a User-role account may view a page now: one in a private folder
+ * with access that runs, one in a membership folder with a membership that
+ * runs (pg_membership_user_refusal(), the rule get_page.php asks) or the
+ * right to edit the folder. The other folders open to every account.
  *
  * @param int $user_id
  * @param int $page_id
@@ -185,7 +202,13 @@ function pg_user_opens_page($user_id, $page_id)
 {
     $folder_id = (int) db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $page_id . "'");
 
-    if (get_access_control_type($folder_id) !== 'private') {
+    $type = get_access_control_type($folder_id);
+
+    if ($type === 'membership') {
+        return pg_folder_edit_access($folder_id, (int) $user_id, 3) || (pg_membership_user_refusal($user_id) === '');
+    }
+
+    if ($type !== 'private') {
         return true;
     }
 
@@ -216,4 +239,61 @@ function pg_user_start_page_name($user_id, $user_role, $page_id)
     }
 
     return pg_user_opens_page($user_id, $page_id) ? $page_name : '';
+}
+
+/**
+ * Where an e-mail's Login line leads an account that has a start page: that
+ * page, or My Account while the sign-in passes it over.
+ *
+ * @param int $user_id
+ * @param int $user_role
+ * @param int $page_id the start page
+ * @return string a path from the site's root
+ */
+function pg_user_login_path($user_id, $user_role, $page_id)
+{
+    $page_name = pg_user_start_page_name($user_id, $user_role, $page_id);
+
+    return ($page_name !== '')
+        ? PATH . encode_url_path($page_name)
+        : pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY);
+}
+
+/**
+ * Notes, while a sign-in form is drawn, that the page it leads to is the
+ * site's own choice and not one the visitor asked for. The visitor's session
+ * keeps it through the second step or a provider's screen.
+ *
+ * @param int    $page_id the form's page after the sign-in, 0 for none
+ * @param string $url     its address, as the form sends it
+ * @param string $asked   the address the visitor asked for, '' for none
+ * @return void
+ */
+function pg_sign_in_site_page_note($page_id, $url, $asked)
+{
+    if (((int) $page_id > 0) && ((string) $url !== '') && ((string) $asked !== (string) $url)) {
+        $_SESSION['software']['sign_in_site_page'] = array('id' => (int) $page_id, 'url' => (string) $url);
+    } else {
+        unset($_SESSION['software']['sign_in_site_page']);
+    }
+}
+
+/**
+ * Whether the page a sign-in goes on to is the site's own choice and closed
+ * to this account now, so that the sign-in passes it over like a start page.
+ * A page the visitor asked for answers for itself.
+ *
+ * @param int    $user_id
+ * @param int    $user_role
+ * @param string $send_to
+ * @return bool
+ */
+function pg_sign_in_site_page_closed($user_id, $user_role, $send_to)
+{
+    $page = $_SESSION['software']['sign_in_site_page'] ?? null;
+
+    return is_array($page)
+        && is_string($send_to)
+        && ($page['url'] === $send_to)
+        && (pg_user_start_page_name($user_id, $user_role, $page['id']) === '');
 }

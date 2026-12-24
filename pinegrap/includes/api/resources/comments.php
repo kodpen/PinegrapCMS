@@ -441,19 +441,11 @@ function api_comments_update($params) {
 
 	}
 
-	// The record's submitter is mailed about someone else's comment only
-	// (includes/fn/comments.php). A read, so it runs before the dry run stops.
-	$record_id = pg_comment_record_id($row['item_type'], $row['item_id']);
-
-	$submitter_user_id = ($record_id > 0) ? (int)api_value("SELECT user_id FROM forms WHERE id = '" . $record_id . "'") : 0;
-
-	$mail_submitter = pg_comment_submitter_mail_due($row['item_type'], $row['item_id'], $row['comments_submitter_email_page_id'], $row['created_user_id'], $submitter_user_id);
-
 	api_dry_run_stop('updated', 'comment', array(
 		'id'      => $id,
 		'page_id' => (int)$row['page_id'],
 		'changes' => array_keys($set),
-		'emails'  => $publishing && (((int)$row['comments_watcher_email_page_id'] > 0) || $mail_submitter)
+		'emails'  => $publishing && pg_comment_announce_would_mail($id)
 	));
 
 	$sql = array();
@@ -488,17 +480,7 @@ function api_comments_update($params) {
 	// What the comments screen sends when it publishes a comment.
 	if ($publishing) {
 
-		if ($mail_submitter) {
-
-			send_comment_email_to_custom_form_submitter($id);
-
-		}
-
-		if ((int)$row['comments_watcher_email_page_id'] > 0) {
-
-			send_comment_email_to_watchers($id);
-
-		}
+		pg_comment_announce($id);
 
 		// A product question or its answer: the asker hears of the answer.
 		pg_product_question_published($id);

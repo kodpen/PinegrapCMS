@@ -4304,7 +4304,7 @@ function ws_api_message_read_receipts_schema()
 // One read receipt given.
 function ws_api_message_read_receipt_schema()
 {
-    return array('user_id' => 'integer', 'name' => 'string', 'read_at' => 'datetime?');
+    return array('user_id' => 'integer', 'name' => 'string', 'read_at' => 'datetime?', 'before_change' => 'boolean');
 }
 
 // What ws_api_messages_mention_invite() answers.
@@ -4357,7 +4357,7 @@ function ws_api_message_read_receipts($people)
     return array(
         'listed' => true,
         'read'   => array_map(function ($entry) use ($brief) {
-            return $brief($entry) + array('read_at' => api_time($entry['at'] ?? 0));
+            return $brief($entry) + array('read_at' => api_time($entry['at'] ?? 0), 'before_change' => !empty($entry['before_change']));
         }, (array) ($people['read'] ?? array())),
         'unread' => array_map($brief, (array) ($people['unread'] ?? array())),
     );
@@ -5233,9 +5233,25 @@ function ws_api_messages_ack_request($params)
 
     $on = !array_key_exists('on', $params) || !empty($params['on']);
 
-    api_dry_run_stop($on ? 'requested' : 'withdrawn', 'workspace_read_receipt', array('message_id' => (int) $message['id'], 'on' => $on));
+    if (!empty($params['again'])) {
+        if (!$on) {
+            api_fail_validation(lang('again cannot be combined with on false.'), 'again');
+        }
 
-    $result = ws_ack_request($viewer, $message, $on);
+        $checked = ws_ack_again_check($viewer, $message);
+
+        if (!$checked['ok']) {
+            api_fail(409, 'conflict', $checked['error']);
+        }
+
+        api_dry_run_stop('requested', 'workspace_read_receipt', array('message_id' => (int) $message['id'], 'on' => true, 'again' => true, 'user_ids' => $checked['user_ids']));
+
+        $result = ws_ack_again($viewer, $message);
+    } else {
+        api_dry_run_stop($on ? 'requested' : 'withdrawn', 'workspace_read_receipt', array('message_id' => (int) $message['id'], 'on' => $on));
+
+        $result = ws_ack_request($viewer, $message, $on);
+    }
 
     if (!$result['ok']) {
         api_fail(403, 'forbidden', $result['error']);

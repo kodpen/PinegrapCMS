@@ -11,7 +11,7 @@ description: An ERP account kept in a foreign currency and at zero in it has no 
 
 ## Which figures count?
 - `erp_fx_square_position()`: the movements in the account's currency and the differences written for them. A home currency invoice still open on a euro account is real money and stays owed.
-- An account in the home currency that holds foreign invoices is not covered; its invoices still post their own differences.
+- An account kept in the home currency follows the same rule for each foreign currency on it: `erp-fx-square-home-account.md`.
 
 ## Is a closed invoice's difference counted twice?
 - No. `erp_fx_post_difference()` posts nothing for an invoice whose money, returns and own row were all on the account when a standing `fx_square` was written (`erp_fx_square_covers()`): an unallocated receipt allocated later moves nothing.

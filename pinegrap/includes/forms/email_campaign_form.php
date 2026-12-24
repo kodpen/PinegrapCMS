@@ -236,8 +236,8 @@ function pg_email_campaign_value_row($tone, $icon, $name, $line)
  * @param string|null $typed     text the field shows as it was typed (a
  *                               refused send time), instead of $start_time
  * @param bool      $waits       New Campaign: says the time waits for Status
- *                               "Ready to Send" (a new campaign is stored
- *                               paused)
+ *                               "Scheduled", the name it has while the job is
+ *                               on (a new campaign is stored paused)
  * @return string
  */
 function pg_email_campaign_schedule_card($start_time, $readonly = false, $enabled = null, $typed = null, $waits = false)
@@ -268,7 +268,7 @@ function pg_email_campaign_schedule_card($start_time, $readonly = false, $enable
         $help = lang('Leave blank to send as soon as possible.');
 
         if ($waits) {
-            $help .= ' ' . lang('Nothing goes out before Status is set to Ready to Send on the next screen.');
+            $help .= ' ' . lang('Nothing goes out before Status is set to Scheduled on the next screen.');
         }
 
         $field =
