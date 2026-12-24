@@ -103,6 +103,29 @@ function test_bulk_price_change_percentage_is_the_exact_product()
 	pg_assert_true(strpos($source, 'pg_percent_off(') !== false, 'the percentage goes through pg_percent_off()');
 }
 
+// A currency without a smaller unit (step 100) keeps whole amounts: the exact
+// figure is rounded once to the unit, up or down.
+function test_bulk_price_change_rounds_to_the_currency_unit()
+{
+	$price = function ($price, $method, $value, $step = 100) {
+		$change = pg_bulk_price_change($price, $method, $value, $step);
+
+		return $change['refused'] ? 'refused' : $change['price'];
+	};
+
+	pg_assert_same(219900, $price(199900, '4', 10), '1,999 raised by 10% is 2,198.90');
+	pg_assert_same(219890, $price(199900, '4', 10, 1), 'a currency with cents is as before');
+	pg_assert_same(179900, $price(199900, '3', 10), '1,799.10');
+	pg_assert_same(10000, $price(10100, '3', 0.5), '100.495 is rounded once');
+	pg_assert_same(200, $price(300, '3', 50), 'a half goes up');
+	pg_assert_same(2500, $price(1999, '2', 500), 'an old fraction is made whole');
+	pg_assert_same(1500, $price(1999, '1', 500));
+	pg_assert_same('refused', $price(100, '3', 60), 'a price that would round to nothing stays');
+	pg_assert_same('refused', $price(500, '1', 500), 'down to zero');
+	pg_assert_same('refused', $price(PG_PRODUCT_PRICE_MAX, '4', 10), 'too large');
+	pg_assert_same(0, $price(0, '4', 10), 'a free product raised stays free');
+}
+
 // The result and the Site Log said "price changed" whatever was typed: with
 // no amount and no direction, a wrong percentage could not be worked back.
 function test_bulk_price_change_note_names_the_way_and_the_amount()

@@ -4755,12 +4755,16 @@ function pg_inventory_quantity_too_large($quantity)
  * A result above PG_PRODUCT_PRICE_MAX is refused too ('too_large'), rather
  * than cut by the column to its top.
  *
+ * The result is rounded to the shop currency's smallest unit ($step), so a
+ * yen shop's 10% on 1,999 is 2,199 and never 2,198.90.
+ *
  * @param int|string       $price   products.price, minor units
  * @param int|string       $method  '1' to '4'; any other changes nothing
  * @param int|float|string $value   minor units for '1' and '2' (rounded to whole ones), a percentage for '3' and '4'
+ * @param int              $step    the shop currency's smallest unit in hundredths (pg_shop_money_step())
  * @return array  ['price' => int, the new price or the old one when refused, 'refused' => bool, 'too_large' => bool]
  */
-function pg_bulk_price_change($price, $method, $value)
+function pg_bulk_price_change($price, $method, $value, $step = 1)
 {
     $price = (int) $price;
     $method = (string) $method;
@@ -4775,16 +4779,16 @@ function pg_bulk_price_change($price, $method, $value)
     // is bounded before the int cast, which wraps on a 32-bit build.
     switch ($method) {
         case '1':
-            $new = $price - round((float) $value);
+            $new = pg_round_to_step($price - round((float) $value), $step);
             break;
         case '2':
-            $new = $price + round((float) $value);
+            $new = pg_round_to_step($price + round((float) $value), $step);
             break;
         case '3':
-            $new = pg_percent_off($price, (float) $value);
+            $new = pg_percent_off($price, (float) $value, $step);
             break;
         default:
-            $new = pg_percent_off($price, -(float) $value);
+            $new = pg_percent_off($price, -(float) $value, $step);
             break;
     }
 
@@ -5418,15 +5422,20 @@ function pg_percent_of($amount, $percent)
  * zero on the exact figure. The price or shipping cost an offer's percentage
  * leaves. What is left is rounded, as round($amount - $amount * $percent /
  * 100) always did, not the amount less pg_percent_of(): 55% off 6.50 leaves
- * 2.925, so 2.93, not 6.50 - 3.58 = 2.92.
+ * 2.925, so 2.93, not 6.50 - 3.58 = 2.92. With a $step the exact figure is
+ * rounded once, to that unit: 0.5% off 101 yen is 100.495, so 100, where
+ * rounding to hundredths first would make it 101.
  *
  * @param int|float        $amount   minor units, a whole number
  * @param float|int|string $percent
+ * @param int              $step     smallest unit of the result (pg_currency_minor_step())
  * @return int|float  minor units; a float only on a 32-bit build, past PHP_INT_MAX
  */
-function pg_percent_off($amount, $percent)
+function pg_percent_off($amount, $percent, $step = 1)
 {
-    return pg_multiply_units($amount, 100000 - pg_decimal_units($percent, 3), 100000);
+    $step = max(1, (int) $step);
+
+    return pg_multiply_units($amount, 100000 - pg_decimal_units($percent, 3), 100000 * $step) * $step;
 }
 
 /**
