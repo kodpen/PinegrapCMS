@@ -1746,6 +1746,7 @@
     "It is not a JSON file.": "JSON dosyası değil.",
     "It is not a page: only pages become notes.": "Bu bir sayfa değil: yalnızca sayfalar not olur.",
     "It is not as described": "Ürün açıklamasıyla uyuşmuyor",
+    "It is not on the site yet: someone who may publish calendar events has to publish it.": "Etkinlik henüz sitede değil: takvim etkinliklerini yayınlama yetkisi olan biri onu yayınlamalı.",
     "It is not the provider picked on the card.": "Kartta seçilen sağlayıcı değildir.",
     "It is not the provider switched on on the card.": "Kartta açık olan sağlayıcı bu değil.",
     "It is off and cannot be turned on (no encryption key)": "Kapalı ve açılamıyor (şifreleme anahtarı yok)",

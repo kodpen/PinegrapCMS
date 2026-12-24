@@ -290,3 +290,53 @@ function pg_calendar_event_separate_change_ok($stored, $sent, $sold)
 {
     return !$sold || (((int) $stored === 1) === ((int) $sent === 1));
 }
+
+/**
+ * What staff read when a removed date is put back while places are reserved
+ * on it: "Notify the people who reserved" tells of a move, a removal and a
+ * deletion, never of a date that takes place after all. Plain text.
+ *
+ * @param int $places pg_calendar_event_places_reserved() with the date back
+ * @return string '' when nobody reserved
+ */
+function pg_calendar_event_returned_text($places)
+{
+    if ((int) $places <= 0) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'Places reserved on this date: {var:1}. Those who reserved are not told that it takes place again: write to them.',
+        'vars'   => array((int) $places)));
+}
+
+/**
+ * Where a saved event leads when Edit Event was opened from the site: back to
+ * that page, but to the Calendars screen ('') when there is something to say
+ * about those who reserved it, as only that screen shows it. Pure.
+ *
+ * @param string $send_to the page Edit Event was opened from, '' for none
+ * @param array  $words   pg_calendar_event_notice_words()
+ * @return string
+ */
+function pg_calendar_event_saved_return($send_to, array $words)
+{
+    return (empty($words['notices']) && empty($words['warnings'])) ? (string) $send_to : '';
+}
+
+/**
+ * What a user who may not publish events reads after creating or duplicating
+ * one: it is stored unpublished, and their form has no publish switch. Plain
+ * text.
+ *
+ * @param array $user role, publish_calendar_events
+ * @return string '' for a user who may publish it
+ */
+function pg_calendar_event_draft_text(array $user)
+{
+    if (pg_calendar_event_panel_rights(array('published' => 1), $user)['opens']) {
+        return '';
+    }
+
+    return lang('It is not on the site yet: someone who may publish calendar events has to publish it.');
+}
