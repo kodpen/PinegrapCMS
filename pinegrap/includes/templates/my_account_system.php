@@ -259,7 +259,7 @@ if (!defined('PG_INIT_LOADED')) {
 		<form action="<?=h($store_credit['convert']['url'])?>" method="post">
 			<?=$store_credit['convert']['token_field']?>
 			<input type="hidden" name="send_to" value="<?=h($store_credit['convert']['send_to'])?>">
-			<input type="number" name="points" aria-label="<?=h(lang('Points to convert'))?>" min="<?=(int) $store_credit['convert']['minimum']?>" max="<?=(int) $store_credit['convert']['points']?>" step="1" value="<?=(int) $store_credit['convert']['points']?>" size="8" required>
+			<input type="text" inputmode="numeric" autocomplete="off" name="points" aria-label="<?=h(lang('Points to convert'))?>" value="<?=h($store_credit['convert']['box_value'])?>"<?=$store_credit['convert']['box_invalid'] ? ' class="is-invalid" aria-invalid="true" style="border: red 1px solid"' : ''?> size="8" required>
 			<input type="submit" value="<?=h(lang('Convert to store credit'))?>" class="software_input_submit_small_secondary">
 		</form>
 		<p><?=h(lang(array('string' => 'All your points are worth {var:1}.', 'vars' => array(html_entity_decode($store_credit['convert']['value_info'], ENT_QUOTES, 'UTF-8')))))?></p>

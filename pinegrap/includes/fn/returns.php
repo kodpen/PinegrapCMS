@@ -2270,7 +2270,10 @@ function pg_return_form_sent($stored, $order_id)
  * @param array $form       action (the endpoint), send_to (back to this
  *                          page), token (the CSRF field), order_id, sent
  *                          (optional, pg_return_form_sent(): the delivery a
- *                          refused request named gets its values back)
+ *                          refused request named gets its values back),
+ *                          classic (optional: a site's own theme need not
+ *                          know is-invalid, so a marked box takes the red
+ *                          border liveform draws on the classic pages)
  * @return string HTML, or '' when there is nothing to ask for
  */
 function pg_return_form_html($deliveries, $form)
@@ -2305,7 +2308,7 @@ function pg_return_form_html($deliveries, $form)
                 $any = true;
                 $box = pg_return_quantity_box(($mine && isset($sent['qty'][$id])) ? (string) $sent['qty'][$id] : null, $left);
                 $cell = '<input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-sm text-end' . ($box['invalid'] ? ' is-invalid' : '') . '" id="pg-ov-return-qty-' . $id . '"'
-                    . ' name="qty[' . $id . ']" value="' . h($box['value']) . '"' . ($box['invalid'] ? ' aria-invalid="true"' : '')
+                    . ' name="qty[' . $id . ']" value="' . h($box['value']) . '"' . ($box['invalid'] ? ' aria-invalid="true"' . (!empty($form['classic']) ? ' style="border: red 1px solid"' : '') : '')
                     . ' aria-label="' . h(lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string) $line['name'])))) . '">';
             } elseif (!empty($line['gift_card'])) {
                 // Never returnable (pg_return_returnable()), not in a return.
@@ -2725,7 +2728,7 @@ function pg_return_classic_view_html($view, $form)
 
     $deliveries = ($enabled && !empty($view['can_request']) && isset($view['deliveries'])) ? $view['deliveries'] : array();
 
-    return pg_return_classic_block_html(pg_returns_list_html($returns, $form), pg_return_form_html($deliveries, $form));
+    return pg_return_classic_block_html(pg_returns_list_html($returns, $form), pg_return_form_html($deliveries, array('classic' => true) + $form));
 }
 
 /**

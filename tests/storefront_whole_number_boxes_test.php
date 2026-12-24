@@ -131,8 +131,9 @@ function test_refused_points_are_kept_in_their_box()
 
 	pg_assert_same(pg_credit_account_points_box(5000, null), pg_credit_account_points_box(5000, new pg_liveform_snapshot(array())), 'no refusal');
 
-	$template = whole_number_boxes_source('includes/templates/my_account.php');
-	pg_assert_same(1, preg_match('/<input type="text" inputmode="numeric" autocomplete="off" id="reward_points_convert"[^\n]*\[\'box_value\'\]/', $template), 'the classic page');
+	foreach (array('my_account.php', 'my_account_system.php') as $file) {
+		pg_assert_same(1, preg_match('/<input type="text" inputmode="numeric" autocomplete="off" [^\n]*name="points"[^\n]*\[\'box_value\'\][^\n]*aria-invalid/', whole_number_boxes_source('includes/templates/' . $file)), $file);
+	}
 	pg_assert_contains('pg_credit_points_posted(', whole_number_boxes_source('convert_reward_points.php'));
 	pg_assert_contains("mark_error('points'", whole_number_boxes_source('convert_reward_points.php'), 'the box is named');
 }
@@ -176,7 +177,10 @@ function test_refused_return_quantity_is_kept_in_its_box()
 	$form = array('action' => '/x.php', 'send_to' => '/o', 'token' => '', 'order_id' => 5);
 	$html = pg_return_form_html(whole_number_boxes_deliveries(), $form + array('sent' => $sent));
 	pg_assert_same(2, preg_match_all('/<input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-sm text-end is-invalid"/', $html), 'both are marked: one unreadable, one over what is left');
-	pg_assert_contains('value="1,5&quot;" aria-invalid="true"', $html);
+	pg_assert_contains('value="1,5&quot;" aria-invalid="true" aria-label=', $html);
+	$html = pg_return_classic_view_html(array('enabled' => true, 'can_request' => true, 'deliveries' => whole_number_boxes_deliveries()), $form + array('sent' => $sent));
+	pg_assert_contains('value="1,5&quot;" aria-invalid="true" style="border: red 1px solid"', $html, 'the classic page draws the mark itself');
+	$html = pg_return_form_html(whole_number_boxes_deliveries(), $form + array('sent' => $sent));
 
 	$html = pg_return_form_html(whole_number_boxes_deliveries(), $form);
 	pg_assert_false(strpos($html, 'is-invalid') !== false, 'nothing refused');
