@@ -13,7 +13,7 @@ description: External API POST /calendars/events/{id}: what moving an event (sta
 - Symptoms fixed: a daily event moved one day forward kept `recurrence_number = 2`, so another day dropped off the calendar (#921, PR #1053); then a weekly class whose clock time alone changed lost every cancelled date, so the cancelled classes came back and could be reserved.
 
 ## Does a change proposed in the Workspace clear them?
-- No, never: `ws_change_write_calendar_event()` (`includes/workspace/changes.php`) writes the times and leaves `calendar_event_exceptions` alone. A new clock time is right that way; a new first day keeps the numbers on other days (#19516).
+- Yes, by the same rule: `ws_change_write_calendar_event()` (`includes/workspace/changes.php`) clears them when the first day changes and keeps them for a new clock time (`workspace/workspace-change-event-moved.md`).
 
 ## What about rooms?
 - A one-off event that books a room is checked against the room's other bookings (409 `room_taken`); a repeating event that books a room is refused (409 `repeating_event_books_room`) and is moved on its own screen, which checks every repeat. `remaining_reservation_spots` is not touched: the API does not write the reservation fields.

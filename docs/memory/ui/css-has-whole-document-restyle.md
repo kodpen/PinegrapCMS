@@ -20,7 +20,7 @@ description: Chromium restyles the whole document on every DOM insertion while a
 - Checked: computed grid placement, margins, paddings and box rectangles of every element of the 14 settings panes at 900 px and 420 px wide, old against new: no difference.
 
 ## What guards it?
-- `tests/css_has_restyle_test.php` parses `backend.src.css`, `style_designer.css` and the Bootstrap 6 dist (`bootstrap.css`, `bootstrap.min.css`) and fails on any such selector. Known and accepted: `.ws-strip:has(.ws-catchup) .ws-pin-bar > :not(.ws-pin-text)`, inside the Workspace phone media query.
+- `tests/css_has_restyle_test.php` parses `backend.src.css`, `style_designer.css` and the Bootstrap 6 dist (`bootstrap.css`, `bootstrap.min.css`) and fails on any such selector. No exception is left.
 
 ## How was the Bootstrap 6 rule removed?
 - The dist (`assets/lib/bootstrap-6`, 6.0.0-alpha.1) had one such rule: `.form-field:has(> .check, > .radio, > .switch) > :not(.check, .radio, .switch) { grid-column: 2 }`. While loaded, every insertion on a panel page restyled the whole document; the editor's gain needed both rules gone (each alone: no gain).

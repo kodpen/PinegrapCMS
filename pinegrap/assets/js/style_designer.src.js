@@ -58629,6 +58629,7 @@ const StyleDesigner = (function () {
             ['invoice_is_invoice', _sdT('Row: an invoice')],
             ['invoice_is_return',  _sdT('Row: a return')],
             ['invoice_is_paid',    _sdT('Row: paid')],
+            ['invoice_is_returned', _sdT('Row: closed by its returns, nothing paid')],
             ['invoice_is_unpaid',  _sdT('Row: nothing paid yet, not yet due')],
             ['invoice_is_partial', _sdT('Row: partly paid, not yet due')],
             ['invoice_is_overdue', _sdT('Row: past its due date')],
@@ -83116,6 +83117,7 @@ const StyleDesigner = (function () {
                             ]),
                             createNode('semantic', { tag: 'div', cssClass: 'd-flex flex-wrap justify-content-end align-items-center gap-2 mt-1', customName: _sdT('Status and PDF') }, [
                                 aiBadge(_sdT('Paid'), 'text-bg-success', 'invoice_is_paid', _sdT('Paid Badge')),
+                                aiBadge(_sdT('Returned'), 'text-bg-secondary', 'invoice_is_returned', _sdT('Returned Badge')),
                                 aiBadge(_sdT('Open'), 'text-bg-secondary', 'invoice_is_unpaid', _sdT('Open Badge')),
                                 aiBadge(_sdT('Partially paid'), 'text-bg-warning', 'invoice_is_partial', _sdT('Partially Paid Badge')),
                                 aiBadge(_sdT('12 days overdue'), 'text-bg-danger', 'invoice_is_overdue', _sdT('Overdue Badge'), '__invoice_status'),
