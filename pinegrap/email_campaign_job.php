@@ -29,6 +29,7 @@ require('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/automatic_mail_wait.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_present_text.php');
 
@@ -603,3 +604,6 @@ if (!empty($suppressed)) {
 
 // Scheduled-task health: record that this job finished. See pg_cron_ran().
 pg_cron_ran('email_campaign_job');
+
+// The bell that says nothing sends the automatic e-mails has had its time.
+pg_automatic_mail_bell_clear();
