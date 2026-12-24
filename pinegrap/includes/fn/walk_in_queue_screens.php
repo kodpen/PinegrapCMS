@@ -186,7 +186,7 @@ function pg_waiting_lobby_calls_sql($place_id, $day)
  */
 function pg_waiting_lobby_read($place, $now = null)
 {
-    $calls = (array) db_items(pg_waiting_lobby_calls_sql($place['id'], pg_waiting_today($now)));
+    $calls = (array) db_items(pg_waiting_lobby_calls_sql($place['id'], pg_waiting_place_day($place, $now)));
 
     return array(
         'place' => (string) $place['name'],

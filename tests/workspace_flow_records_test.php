@@ -25,6 +25,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 // A function's source without its comment lines.
 function workspace_flow_records_test_source($function)
@@ -177,6 +178,153 @@ function test_workspace_flow_records_start_twice()
 	pg_assert_same(13, ws_flow_records_run_sched('tok:abc', '{"trigger":"schedule","sched_run":13}'));
 	pg_assert_same(0, ws_flow_records_run_sched('manual', '{"trigger":"manual"}'));
 	pg_assert_same(0, ws_flow_records_run_sched('tok:abc', 'not json'));
+}
+
+// The windows of a run and of Try, asked of the product's own queries on an
+// in-memory database: a flow published 200 days ago, its anchor 5. $anchors:
+// id => days ago it started, status, detail; $runs: sched => days ago,
+// status, key (its start key). Days are counted from now, 0.5 is noon
+// yesterday. Null without pdo_sqlite.
+function workspace_flow_records_test_windows($anchors, $runs, $published = 200)
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return null;
+	}
+
+	return pg_test_php_run('$given = ' . var_export(array($anchors, $runs, $published), true) . ";\n"
+		. pg_test_function_source('ws_flow_run_open') . "\n" . <<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('WS_FLOW_RUNS_KEEP', 2592000);
+require $pg_dir . '/includes/workspace/flow_records.php';
+
+$pdo = new PDO('sqlite::memory:');
+$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
+function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : null; }
+
+$pdo->exec('CREATE TABLE ws_scheduled_actions (id INTEGER PRIMARY KEY, flow_id INT)');
+$pdo->exec('CREATE TABLE ws_flows (id INTEGER PRIMARY KEY, version_id INT)');
+$pdo->exec('CREATE TABLE ws_flow_versions (id INTEGER PRIMARY KEY, published_at INT)');
+$pdo->exec('CREATE TABLE ws_scheduled_runs (id INTEGER PRIMARY KEY, action_id INT, started_at INT, finished_at INT, status TEXT, detail TEXT)');
+$pdo->exec('CREATE TABLE ws_flow_runs (id INTEGER PRIMARY KEY, flow_id INT, status TEXT, start_key TEXT, context TEXT, started_at INT)');
+
+list($anchors, $runs, $published) = $given;
+$now = time();
+$at = function ($days) use ($now) { return $now - (int) round($days * 86400); };
+
+$pdo->exec('INSERT INTO ws_scheduled_actions VALUES (5, 3)');
+$pdo->exec('INSERT INTO ws_flows VALUES (3, 8)');
+$pdo->exec('INSERT INTO ws_flow_versions VALUES (8, ' . $at($published) . ')');
+
+$add = $pdo->prepare('INSERT INTO ws_scheduled_runs VALUES (?, 5, ?, ?, ?, ?)');
+$pdo->beginTransaction();
+
+foreach ($anchors as $id => $row) {
+	$add->execute(array($id, $at($row[0]), ($row[1] === 'open') ? 0 : $at($row[0]) + 1, ($row[1] === 'open') ? 'done' : $row[1], $row[2] ?? '[{"step":"action","ok":true,"text":"started"}]'));
+}
+
+$add = $pdo->prepare('INSERT INTO ws_flow_runs (flow_id, status, start_key, context, started_at) VALUES (3, ?, ?, ?, ?)');
+
+foreach ($runs as $row) {
+	$add->execute(array($row[2], 'k' . $row[0] . '-' . $row[1], ($row[0] > 0) ? '{"trigger":"schedule","sched_run":' . $row[0] . '}' : '{"trigger":"flow"}', $at($row[1])));
+}
+
+// The run that reads now.
+$pdo->exec('INSERT INTO ws_scheduled_runs VALUES (90000, 5, ' . $now . ", 0, 'done', '[]')");
+$real = ws_flow_records_window(array('sched_run' => 90000), array('flow_id' => 3, 'version_id' => 8));
+$pdo->exec('DELETE FROM ws_scheduled_runs WHERE id = 90000');
+$try = ws_flow_records_window_try(array('id' => 3));
+
+echo json_encode(array('run' => round(($now - $real['from']) / 86400, 2), 'try' => round(($now - $try['from']) / 86400, 2)));
+PHP
+	);
+}
+
+function workspace_flow_records_test_opens($days, $anchors, $runs, $message, $published = 200)
+{
+	$windows = workspace_flow_records_test_windows($anchors, $runs, $published);
+
+	if ($windows !== null) {
+		pg_assert_same(array('run' => $days, 'try' => $days), $windows, $message);
+	}
+}
+
+// A flow's run is cleared 30 days after it ended, its anchor's run never: a
+// digest that runs less often than that has no run to read, and its window
+// opened when the flow was published, so every mail repeated the last 50
+// posts. An old start whose own row ended done is an edge without its run;
+// the window of a run and of Try is the same.
+function test_workspace_flow_records_swept_run_is_an_edge()
+{
+	$done = array(1 => array(62, 'done'), 2 => array(31, 'done'));
+
+	workspace_flow_records_test_opens(31, $done, array(array(2, 31, 'done')), 'before the sweep');
+	workspace_flow_records_test_opens(31, $done, array(), 'a month, after the sweep');
+	workspace_flow_records_test_opens(61, array(1 => array(61, 'done')), array(), 'every two months');
+	workspace_flow_records_test_opens(365, array(1 => array(365, 'done')), array(), 'once a year', 800);
+	workspace_flow_records_test_opens(31, $done, array(), 'a new version published in between', 5);
+	workspace_flow_records_test_opens(200, array(), array(), 'never ran: from its publication');
+
+	// A run still there tells how it went, however old its start is.
+	workspace_flow_records_test_opens(62, $done, array(array(2, 31, 'failed')), 'failed and not cleared yet: its records go to this run');
+	workspace_flow_records_test_opens(40, array(1 => array(62, 'done'), 2 => array(40, 'done')), array(array(2, 40, 'waiting')), 'open for 40 days');
+
+	// A start of the last 30 days without a run started none.
+	workspace_flow_records_test_opens(31, $done + array(3 => array(10, 'done')), array(), 'started nothing ten days ago');
+	workspace_flow_records_test_opens(12, $done + array(3 => array(12, 'done')), array(array(3, 12, 'done')), 'a Run now between two planned starts');
+
+	// One that did not end, was refused or skipped is no edge.
+	foreach (array('open', 'failed', 'skipped') as $status) {
+		workspace_flow_records_test_opens(62, array(1 => array(62, 'done'), 2 => array(31, $status)), array(), $status);
+	}
+}
+
+// A converted action's run reads skipped when a Condition of its flow left
+// on no, and when its run was cancelled: only the first one worked.
+function test_workspace_flow_records_swept_converted()
+{
+	$rows = function ($status, $steps) {
+		return array(1 => array(62, 'done'), 2 => array(31, $status, json_encode($steps)));
+	};
+	$started = array('step' => 'action', 'ok' => true, 'text' => 'started');
+	$ended = array('step' => 'flow', 'ok' => false, 'text' => 'ended');
+	$rule = array('step' => 'rules', 'ok' => false, 'text' => 'no');
+
+	workspace_flow_records_test_opens(31, $rows('skipped', array($started, $ended, $rule)), array(), 'a Condition left on no');
+	workspace_flow_records_test_opens(62, $rows('skipped', array($started, $ended)), array(), 'cancelled');
+	workspace_flow_records_test_opens(62, $rows('skipped', array($rule)), array(), 'its rules did not hold');
+	workspace_flow_records_test_opens(62, $rows('failed', array($started, $ended)), array(), 'failed');
+}
+
+// Any number of starts that sent nothing may lie between: an hourly flow
+// whose owner was disabled for days skips every hour, one whose box fails
+// does so each time. Only the last 100 were read, and the window opened at
+// the publication. Runs another flow started do not hide the last start.
+function test_workspace_flow_records_from_past_many()
+{
+	$skipped = array(1 => array(12, 'done'));
+	$failed = $skipped;
+	$runs = array(array(1, 12, 'done'));
+	$failed_runs = $runs;
+	$other = $runs;
+
+	for ($i = 2; $i <= 252; $i++) {
+		$days = 11 - ($i / 24);
+		$skipped[$i] = array($days, 'skipped', '[{"step":"rules","ok":false,"text":"no longer on the staff"}]');
+		$failed[$i] = array($days, 'done');
+		$failed_runs[] = array($i, $days, 'failed');
+	}
+
+	for ($i = 0; $i < 600; $i++) {
+		$other[] = array(0, 10 - $i / 100, 'done');
+	}
+
+	workspace_flow_records_test_opens(12, $skipped, $runs, 'skipped 251 times');
+	workspace_flow_records_test_opens(12, $failed, $failed_runs, 'failed 251 times');
+	workspace_flow_records_test_opens(12, array(1 => array(12, 'done')), $other, '600 runs another flow started');
 }
 
 // The moment a record went live: the list's one "date field is at most now"

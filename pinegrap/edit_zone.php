@@ -112,6 +112,9 @@ if (!$_POST || $errors) {
         pg_store_zone_delete($zone_id, (string) ($_POST['name'] ?? '')) or output_error('Query failed.');
 
         log_activity(lang(array('string'=>'shipping zone ({var:1}) was deleted','vars'=>$_POST['name'])), $_SESSION['sessionusername']);
+
+        (new liveform('view_zones'))->add_notice(lang('The shipping zone has been deleted.'));
+
     // else zone was not selected for delete
     } else {
         // Rates are stored in minor units.
@@ -123,6 +126,8 @@ if (!$_POST || $errors) {
         pg_store_zone_save($zone_id, array('name' => $values['name']) + $rates, $values['allowed_countries'], $values['allowed_states'], (int) $user['id']) or output_error('Query failed.');
 
         log_activity(lang(array('string'=>'shipping zone ({var:1}) was modified','vars'=>$_POST['name'])), $_SESSION['sessionusername']);
+
+        (new liveform('view_zones'))->add_notice(lang('The shipping zone has been saved.'));
 
         // A zone saved with no country matches no address, whatever states it lists: the list says so.
         $no_member_notice = pg_zone_form_no_member_notice($values['allowed_countries'], $values['allowed_states']);

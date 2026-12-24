@@ -30,9 +30,8 @@ function _new_contact_part($file, $from, $to)
 // new contact's own 0 would read as an opt-out of theirs.
 function _new_contact_starts_off($part)
 {
-	pg_assert_same(1, preg_match('/INSERT INTO contacts \(([^)]*)\)/', $part, $columns), 'one INSERT');
-	pg_assert_contains('opt_in', $columns[1] ?? '', 'the row names opt_in, so the column\'s default is not taken');
-	pg_assert_contains('pg_consent_contact_opt_in(false, true, 0)', $part, 'the value of a question nobody asked');
+	pg_assert_same(1, substr_count($part, 'INSERT INTO contacts SET '), 'one INSERT');
+	pg_assert_same(1, preg_match('/INSERT INTO contacts SET [^;]*" \. pg_contact_opt_in_sql\(false, true, 0\) \. "/', $part), 'the row takes the value of a question nobody asked, with its mark');
 	pg_assert_false(strpos($part, 'pg_email_keep_opt_out('), 'no other contact of the address is written');
 }
 
@@ -54,7 +53,7 @@ function test_email_preferences_new_contact_starts_off()
 
 	$part = _new_contact_part('email_preferences.php', 'if a contact was not found, create contact', '$address_opted_out = false;');
 	$made = strpos($part, 'INSERT INTO contacts');
-	$answer = strpos($part, '($opt_in_posted ? "opt_in = ?," : \'\')');
+	$answer = strpos($part, '($opt_in_posted ? "opt_in = ?" . pg_contact_answered_sql()');
 
 	pg_assert_true(($made !== false) && ($answer !== false) && ($made < $answer), 'the answer comes after the row');
 }

@@ -1692,3 +1692,28 @@ function pg_connections_screen_facts()
 
     return $facts;
 }
+
+/**
+ * What else a payment service's Disconnect takes away, beside the checkout:
+ * the renewals of the subscriptions it charges and the refunds of the orders
+ * it took. Both ask the service with the keys stored here, also while
+ * another gateway takes the cards. Pure.
+ *
+ * @param int  $running number of running subscriptions charged through it
+ * @param bool $refunds the store refunds through it
+ * @return string sentences to follow the confirmation's own, '' for none
+ */
+function pg_connections_disconnect_leftovers($running, $refunds)
+{
+    $words = '';
+
+    if ((int) $running > 0) {
+        $words .= ' ' . lang(array('string' => 'Running subscriptions charged through it: {var:1}. Their next payments will fail, and the customers will be told so.', 'vars' => pg_format_number((int) $running, 0)));
+    }
+
+    if ($refunds) {
+        $words .= ' ' . lang('Payments it already took can no longer be refunded from here, only on its own screen.');
+    }
+
+    return $words;
+}

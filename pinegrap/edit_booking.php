@@ -10,7 +10,9 @@
  * visitor's (pg_booking_confirm()), so a slot taken meanwhile is refused.
  * With an id it shows the booking and changes its status, its customer
  * details and notes; a cancel keeps the reason in the notes and frees the
- * slot. Every change writes an audit trail line (type booking).
+ * slot. "Move or hand over" (&move=1) is a step of its own: another staff
+ * member, day or time for the booking (includes/fn/booking_move.php). Every
+ * change writes an audit trail line (type booking).
  *
  * Roles 0-2 work on every staff member's bookings; a role-3 staff member on
  * their own (includes/fn/booking_agenda.php).
@@ -24,6 +26,7 @@
 include('init.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
 
 $user = validate_user();
 
@@ -70,6 +73,12 @@ foreach ($booking_services as $booking_service_id => $booking_service) {
 }
 
 $booking_zone = date_default_timezone_get();
+
+// The staff members the booking may go to, and whether it may move at all.
+$move_service = $booking ? ($booking_services[(int) $booking['service_id']] ?? null) : null;
+$move_open = $booking && pg_booking_move_open($booking, $move_service, $booking_now);
+$move_step = $booking && !empty($_REQUEST['move']);
+$move_targets = $move_step ? pg_booking_move_targets($booking_staff, $booking, $booking_scope) : array();
 
 // ---------------------------------------------------------------------------
 // The submitted forms.
@@ -141,6 +150,36 @@ if ($_POST) {
 
     // A change to a booking.
     $back = 'edit_booking.php?id=' . $booking_id;
+
+    // The move: a refusal stays on the step with its choices, a finished one
+    // and a booking that cannot move any more go back to the booking.
+    if ($move_step) {
+        $move_choice = array(
+            'staff_id' => is_scalar($_POST['staff_id'] ?? null) ? (int) $_POST['staff_id'] : 0,
+            'day'      => is_string($_POST['date'] ?? null) ? $_POST['date'] : '',
+            'start_at' => is_scalar($_POST['start_at'] ?? null) ? (int) $_POST['start_at'] : 0,
+        );
+        $move_tell = !empty($_POST['tell']);
+        $move_answer = pg_booking_agenda_form_stale($_POST['updated_at'] ?? null, $booking)
+            ? 'changed'
+            : pg_booking_move($booking, $move_service, $move_targets, $move_choice, $booking_now, $move_tell);
+
+        $liveform->remove_form();
+        $notice = new liveform('edit_booking');
+
+        if ($move_answer === 'ok') {
+            $notice->add_notice(pg_booking_move_answer_text($move_answer));
+            go($back);
+        }
+
+        $notice->add_error(pg_booking_move_answer_text($move_answer));
+        go(($move_answer === 'closed') ? $back : pg_booking_move_url($booking_id, array(
+            'staff_id' => $move_choice['staff_id'],
+            'date'     => $move_choice['day'],
+            'start_at' => $move_choice['start_at'],
+            'quiet'    => $move_tell ? 0 : 1,
+        )));
+    }
 
     // A form drawn before the booking last changed (a second press of Save,
     // another screen or the API) shows the booking as it is now instead of
@@ -238,13 +277,13 @@ if ($_POST) {
 
 $booking_breadcrumb = array(array('label' => lang('Bookings'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_bookings.php'));
 
-$booking_save_bar = function ($label) {
+$booking_save_bar = function ($label, $second = '') {
     return '
             <div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">
                 <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
                     <div class="container">
-                        <div class="btn-group flex-wrap justify-content-center">
-                            <button type="submit" name="submit_save" value="Save" class="btn my-1 btn-solid theme-success"><i class="bi bi-check-lg me-2" aria-hidden="true"></i><span class="pg-btn-label">' . h($label) . '</span></button>
+                        <div class="d-flex flex-wrap justify-content-center gap-3 py-1">
+                            <button type="submit" name="submit_save" value="Save" class="pg-button pg-button-fill"><span class="bi bi-check-lg" aria-hidden="true"></span>' . h($label) . '</button>' . $second . '
                         </div>
                     </div>
                 </nav>
@@ -483,6 +522,61 @@ if ($booking_id === 0) {
     exit();
 }
 
+// "Move or hand over": the booking's own step.
+if ($move_step) {
+    if (!$move_open) {
+        $notice = new liveform('edit_booking');
+        $notice->add_error(pg_booking_move_answer_text('closed'));
+        go('edit_booking.php?id=' . $booking_id);
+    }
+
+    // The picker sends the site's order, a link or a plain date field ISO.
+    $move_day = is_string($_GET['date'] ?? null) ? trim($_GET['date']) : '';
+    $move_day = pg_booking_date_valid($move_day) ? $move_day : pg_date_input_iso($move_day);
+    $move_day = pg_booking_date_valid($move_day) ? $move_day : date('Y-m-d', (int) $booking['start_at']);
+    $move_target = pg_booking_move_target(is_scalar($_GET['staff_id'] ?? null) ? (int) $_GET['staff_id'] : 0, $move_targets, (int) $booking['staff_id']);
+
+    echo
+    pg_page_shell(array(
+        'title'               => lang('Move or hand over'),
+        'extra classes'       => 'calendar pg-measure-edit',
+        'icon'                => 'calendar',
+        'heading'             => lang('Move or hand over'),
+        'heading_description' => lang(array('string' => 'The booking keeps its number, status and deposit. Times are in the site\'s time zone ({var:1}).', 'vars' => array($booking_zone))),
+        'breadcrumb'          => array_merge($booking_breadcrumb, array(
+            array('label' => lang('Booking') . ' #' . $booking_id, 'url' => 'edit_booking.php?id=' . $booking_id),
+            array('label' => lang('Move or hand over')),
+        )),
+    )) . '
+<main id="content" class="container-fluid">
+    ' . $liveform->output_errors() . '
+    ' . $liveform->output_notices() . '
+    ' . pg_booking_move_step_html(array(
+        'id'         => $booking_id,
+        'updated_at' => (int) $booking['updated_at'],
+        'service'    => (string) $move_service['name'],
+        'customer'   => (string) $booking['name'],
+        'time'       => pg_booking_agenda_time($booking['start_at'], true) . ' – ' . pg_booking_agenda_time($booking['end_at']),
+        'staff'      => pg_booking_agenda_staff_label($booking_staff, (int) $booking['staff_id']),
+        'present'    => (int) $booking['staff_id'],
+        'scoped'     => ($booking_scope !== null),
+        'targets'    => $move_targets,
+        'target'     => $move_target,
+        'day'        => $move_day,
+        'starts'     => ($move_target > 0) ? pg_booking_move_slots($booking, $move_service, $move_targets[$move_target], $move_day, $booking_now) : null,
+        'length'     => (int) $move_service['length_minutes'] * 60,
+        'start'      => is_scalar($_GET['start_at'] ?? null) ? (int) $_GET['start_at'] : 0,
+        'tell'       => empty($_GET['quiet']),
+        'token'      => get_token_field(),
+    )) . '
+    ' . get_date_picker_format() . pg_fields_script() . '
+</main>' .
+    output_footer();
+
+    $liveform->remove_form();
+    exit();
+}
+
 // An existing booking. The stored values come in unless a refused save left
 // the typed ones; a final status posts no status field, the name always.
 if (!$liveform->field_in_session('name')) {
@@ -521,7 +615,7 @@ if (((int) $user['role'] <= 2) || !empty($user['manage_contacts'])) {
     $contact_id = pg_booking_agenda_contact_id($booking);
 
     if ($contact_id > 0) {
-        $contact_link = '<a class="btn btn-sm btn-outline theme-secondary" href="edit_contact.php?id=' . (int) $contact_id . '"><i class="bi bi-person-vcard me-1" aria-hidden="true"></i>' . h(lang('Customer card')) . '</a>';
+        $contact_link = '<a class="pg-button pg-button-quiet pg-button-sm" href="edit_contact.php?id=' . (int) $contact_id . '"><span class="bi bi-person-vcard" aria-hidden="true"></span>' . h(lang('Customer card')) . '</a>';
     }
 }
 
@@ -583,8 +677,17 @@ $workspace_button = '';
 
 if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
-    $workspace_button = ws_record_button($user, 'booking', (int) $booking['id'], lang('Booking') . ' #' . (int) $booking['id'], 'btn btn-sm btn-text theme-secondary');
+    $workspace_button = ws_record_button($user, 'booking', (int) $booking['id'], lang('Booking') . ' #' . (int) $booking['id'], 'pg-button pg-button-quiet pg-button-sm');
 }
+
+// "Move or hand over" beside Save, and above the form of a booking whose
+// member takes no bookings any more.
+$move_button = $move_open
+    ? '<a class="pg-button pg-button-quiet" href="' . h(pg_booking_move_url($booking_id)) . '"><span class="bi bi-arrow-left-right" aria-hidden="true"></span>' . h(lang('Move or hand over')) . '</a>'
+    : '';
+$move_notice = ($move_open && ($booking_scope === null) && pg_booking_move_member_gone($booking_staff, (int) $booking['staff_id']))
+    ? '<div class="alert theme-warning d-flex flex-wrap align-items-center gap-3 mb-7" role="status"><span class="flex-grow-1">' . h(lang(array('string' => '{var:1} no longer takes bookings. Hand this booking over.', 'vars' => array($staff_name)))) . '</span>' . $move_button . '</div>'
+    : '';
 
 // The record this screen shows, named to the top bar's "Ask the assistant".
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
@@ -603,6 +706,7 @@ pg_page_shell(array(
     ' . (($workspace_button !== '') ? pg_screen_toolbar(array('secondary' => array($workspace_button))) : '') . '
     ' . $liveform->output_errors() . '
     ' . $liveform->output_notices() . '
+    ' . $move_notice . '
     <form action="edit_booking.php" method="post">
         ' . get_token_field() . '
         <input type="hidden" name="id" value="' . (int) $booking['id'] . '">
@@ -633,7 +737,7 @@ pg_page_shell(array(
                     </div>
                 </div>
             </div>
-            ' . $booking_save_bar(lang('Save')) . '
+            ' . $booking_save_bar(lang('Save'), $move_button) . '
         </div>
     </form>
 </main>' .

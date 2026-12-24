@@ -522,13 +522,16 @@ function pg_my_account_profile_columns($controls, $posted)
     return $out;
 }
 
-// The opt-in of the contact a profile save creates for a member without one.
-// The profile asks no consent, so the new contact takes the status the
-// address already has on its other contacts (every writer keeps one status
-// an address), and none when the address has no other contact.
-function pg_my_account_profile_new_contact_opt_in($address_status)
+// The opt-in columns of the contact a profile save creates for a member
+// without one. The profile asks no consent, so the new contact takes the
+// answer the address already has on its other contacts, given how many of them
+// refused and how many are opted in: a refusal wins. Where the address has no
+// answer nobody was asked.
+function pg_my_account_profile_new_contact_opt_in($refused, $opted_in)
 {
-    return ((string) $address_status === '1') ? '1' : '0';
+    $answered = ((int) $refused > 0) || ((int) $opted_in > 0);
+
+    return pg_contact_opt_in_columns($answered, true, ((int) $refused > 0) ? 0 : 1);
 }
 
 // The page a widget post names in return_to, as a same-site path, or ''.

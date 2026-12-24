@@ -553,11 +553,11 @@ function pg_credit_points_order_lines($order_id)
 
 /**
  * The quantities of an order's lines its refunded returns gave back (a
- * return closed after its refund included), and the points the order
- * screen's refunds by lines already took back.
+ * return closed after its refund included), and the notes of the order
+ * screen's refunds by lines that took points back.
  *
  * @param int $order_id
- * @return array  returned (order item id => quantity), marked (points)
+ * @return array  returned (order item id => quantity), notes
  */
 function pg_credit_points_order_refunded($order_id)
 {
@@ -581,7 +581,7 @@ function pg_credit_points_order_refunded($order_id)
         ? db_values("SELECT notes FROM order_refunds WHERE order_id = '" . $order_id . "' AND notes LIKE 'Reward points taken back:%'")
         : array();
 
-    return array('returned' => $returned, 'marked' => pg_credit_points_marked(is_array($notes) ? $notes : array()));
+    return array('returned' => $returned, 'notes' => is_array($notes) ? $notes : array());
 }
 
 /**
@@ -762,9 +762,39 @@ function pg_credit_points_order_locked($order_id, $work)
 }
 
 /**
- * A cancellation takes back the reward points the order gave, less the
- * lines its refunded returns and the order screen's refunds by lines took
- * back already, and records on the order what it took
+ * The reward points a cancellation takes: those of the units no refund
+ * counted yet (pg_credit_points_units_taken()), at the products' points now,
+ * so a unit that is both in a refund by lines and in a recorded return is
+ * left out once, and points a product gained or lost since a refund do not
+ * move the other lines' figure. An older refund note that names no lines
+ * tells only its points; they are taken off the sum. Pure.
+ *
+ * @param array $lines       pg_credit_points_order_lines()
+ * @param array $counts      pg_credit_points_lines_counted()
+ * @param array $notes       notes of the order screen's refunds by lines
+ * @param bool  $program_on  ECOMMERCE_REWARD_PROGRAM
+ * @return int
+ */
+function pg_credit_points_of_cancel(array $lines, array $counts, array $notes, $program_on)
+{
+    $left = array();
+
+    foreach ($lines as $line) {
+        $id = (int) $line['order_item_id'];
+        $left[$id] = (int) $line['quantity'] - pg_credit_points_units_taken($line['quantity'], isset($counts[$id]) ? (array) $counts[$id] : array());
+    }
+
+    $unlisted = array_filter($notes, function ($note) {
+        return !pg_credit_points_screen_noted(array($note));
+    });
+
+    return max(0, pg_credit_points_of_lines($lines, $left, $program_on) - pg_credit_points_marked($unlisted));
+}
+
+/**
+ * A cancellation takes back the reward points of the order's units no
+ * refunded return and no refund by lines on the order screen counted yet
+ * (pg_credit_points_of_cancel()), and records on the order what it took
  * (pg_credit_points_record_note()). While that record is open nothing is
  * taken again. A cart (never completed) and a guest order gave none.
  *
@@ -789,13 +819,13 @@ function pg_credit_points_order_cancelled(array $order)
             return $none;
         }
 
-        $lines = pg_credit_points_order_lines($order['id']);
-        $refunded = pg_credit_points_order_refunded($order['id']);
-        $points = pg_credit_points_of_lines($lines, null, true)
-            - pg_credit_points_of_lines($lines, $refunded['returned'], true)
-            - $refunded['marked'];
+        $points = pg_credit_points_of_cancel(
+            pg_credit_points_order_lines($order['id']),
+            pg_credit_points_lines_counted($order['id']),
+            pg_credit_points_order_refunded($order['id'])['notes'],
+            true);
 
-        $taken = pg_credit_points_take_back($user_id, max(0, $points), pg_order_log_number($order));
+        $taken = pg_credit_points_take_back($user_id, $points, pg_order_log_number($order));
         $note = pg_credit_points_record_note($taken['held'], $user_id);
 
         if (($note !== '') && pg_schema_has('order_refunds', 'notes')) {

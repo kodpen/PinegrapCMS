@@ -358,16 +358,18 @@ function _pg_application_review_context(array $review)
 }
 
 /**
- * What a reviewer sees of an entry, field by field in the form's order: the
- * label and the answer as HTML, or null where blind review hides it. Fields
- * for office use only are not the applicant's and are left out; an upload
- * is a link to its file, whatever blind review says.
+ * An entry's fields as its reviewer may see them, in the form's order.
+ * Fields for office use only are not the applicant's and are left out; an
+ * upload is a link to its file.
  *
- * @param array $program
- * @param int   $form_id
- * @return array list of array('label', 'html' => string|null)
+ * @param array    $program
+ * @param int      $form_id
+ * @param callable $file_url file id => the address the reviewer opens it at
+ * @return array field id => array('label', 'hidden' => blind review hides
+ *               it, 'parts' => the answers as HTML, 'files' => list of
+ *               array('id', 'name'))
  */
-function pg_application_entry_view(array $program, $form_id)
+function pg_application_entry_fields(array $program, $form_id, callable $file_url)
 {
     $fields = array();
     $rows = _pg_application_rows("SELECT form_fields.id, form_fields.name, form_fields.label, form_fields.type, form_fields.contact_field, form_fields.wysiwyg,
@@ -386,11 +388,13 @@ function pg_application_entry_view(array $program, $form_id)
                 'label' => ((string) $row['label'] !== '') ? (string) $row['label'] : (string) $row['name'],
                 'hidden' => pg_application_blind_hides($row, (bool) $program['blind'], $program['blind_fields']),
                 'parts' => array(),
+                'files' => array(),
             );
         }
 
         if ((string) ($row['file_name'] ?? '') !== '') {
-            $fields[$id]['parts'][] = '<a href="' . h(OUTPUT_PATH . encode_url_path($row['file_name'])) . '" target="_blank" rel="noopener"><i class="bi bi-paperclip me-1" aria-hidden="true"></i>' . h($row['file_name']) . '</a>';
+            $fields[$id]['files'][] = array('id' => (int) $row['file_id'], 'name' => (string) $row['file_name']);
+            $fields[$id]['parts'][] = '<a href="' . h($file_url((int) $row['file_id'])) . '" target="_blank" rel="noopener"><i class="bi bi-paperclip me-1" aria-hidden="true"></i>' . h($row['file_name']) . '</a>';
         } elseif (trim((string) $row['data']) !== '') {
             $type = in_array($row['type'], array('date', 'date and time', 'time'), true) ? $row['type'] : 'text';
             $data = $row['wysiwyg'] ? trim(html_entity_decode(strip_tags((string) $row['data']), ENT_QUOTES, 'UTF-8')) : (string) $row['data'];
@@ -398,13 +402,110 @@ function pg_application_entry_view(array $program, $form_id)
         }
     }
 
+    return $fields;
+}
+
+/**
+ * What a reviewer sees of an entry, field by field: the label and the
+ * answer as HTML, or null where blind review hides it.
+ *
+ * @param array    $program
+ * @param int      $form_id
+ * @param callable $file_url pg_application_entry_fields()
+ * @return array list of array('label', 'html' => string|null)
+ */
+function pg_application_entry_view(array $program, $form_id, callable $file_url)
+{
     $view = array();
 
-    foreach ($fields as $field) {
+    foreach (pg_application_entry_fields($program, $form_id, $file_url) as $field) {
         $view[] = array('label' => $field['label'], 'html' => $field['hidden'] ? null : implode('<br>', $field['parts']));
     }
 
     return $view;
+}
+
+/**
+ * The name of a file the scoring screen links to; '' for a file of another
+ * entry or of a field blind review hides. Pure.
+ *
+ * @param array $fields  pg_application_entry_fields()
+ * @param int   $file_id
+ * @return string
+ */
+function pg_application_entry_file_name(array $fields, $file_id)
+{
+    foreach ($fields as $field) {
+        foreach ($field['hidden'] ? array() : $field['files'] as $file) {
+            if (((int) $file_id > 0) && ($file['id'] === (int) $file_id)) {
+                return $file['name'];
+            }
+        }
+    }
+
+    return '';
+}
+
+/**
+ * How an entry's file is sent to its reviewer: a picture or a PDF is shown,
+ * anything else, and anything a browser could run (HTML, SVG), is
+ * downloaded. Pure.
+ *
+ * @param string $name
+ * @return array array(MIME type, shown in the browser)
+ */
+function pg_application_review_file_type($name)
+{
+    $types = pg_coll_image_types() + array('pdf' => 'application/pdf');
+    $extension = strtolower((string) pathinfo((string) $name, PATHINFO_EXTENSION));
+
+    return isset($types[$extension]) ? array($types[$extension], true) : array('application/octet-stream', false);
+}
+
+/**
+ * The name of the file a review opens; '' when the review is not the
+ * asker's (null) or its screen does not show the file.
+ *
+ * @param array|null $mr      pg_application_my_review() or pg_application_juror_review()
+ * @param int        $file_id
+ * @return string
+ */
+function pg_application_review_file($mr, $file_id)
+{
+    return ($mr === null) ? '' : pg_application_entry_file_name(pg_application_entry_fields($mr['program'], $mr['entry']['form_id'], 'strval'), $file_id);
+}
+
+/**
+ * Sends a file of an entry and ends the request. A review's file is opened
+ * through the review, for the reviewer it is given to.
+ *
+ * @param array|null $mr      pg_application_my_review() or pg_application_juror_review()
+ * @param int        $file_id
+ */
+function pg_application_review_file_send($mr, $file_id)
+{
+    $name = pg_application_review_file($mr, $file_id);
+    $path = ($name !== '') ? pg_file_reader_path($name) : '';
+
+    if ($path === '') {
+        output_error(lang('The file could not be found.'), 404);
+    }
+
+    list($type, $inline) = pg_application_review_file_type($name);
+
+    // A large photo must not hold the session of the reviewer's next click.
+    session_write_close();
+
+    while ((ob_get_level() > 0) && @ob_end_clean()) {
+    }
+
+    header('Content-Type: ' . $type);
+    header('Content-Disposition: ' . pg_http_content_disposition($name, $inline));
+    header('Cache-Control: private, no-store');
+    header('Content-Length: ' . (int) filesize($path));
+    pg_send_nosniff();
+    readfile($path);
+    exit;
 }
 
 /**
@@ -721,7 +822,11 @@ function pg_application_review_screen_html(array $mr, $action, $hidden, callable
     list($prev, $next) = pg_application_queue_neighbours(array_column($queue, 'id'), $id);
     $answers = '';
 
-    foreach (pg_application_entry_view($program, $mr['entry']['form_id']) as $field) {
+    $file_url = function ($file_id) use ($url, $id) {
+        return $url($id) . '&file=' . (int) $file_id;
+    };
+
+    foreach (pg_application_entry_view($program, $mr['entry']['form_id'], $file_url) as $field) {
         $answers .= '<div class="pg-card-inner-row d-block"><div class="pg-text-meta">' . h($field['label']) . '</div>'
             . (($field['html'] === null) ? '<div class="pg-text-2 fst-italic">' . h(lang('Hidden')) . '</div>' : '<div>' . (($field['html'] !== '') ? $field['html'] : '<span class="pg-text-2">—</span>') . '</div>')
             . '</div>';
@@ -786,7 +891,7 @@ function pg_application_review_screen_html(array $mr, $action, $hidden, callable
                 <h2 class="pg-title-section mb-0" id="mr_scores_title">' . h(lang('Scores')) . '</h2>
                 <p class="pg-card-sub mb-4">' . h($open ? lang('Score each criterion from 1 to 10. Your scores are saved as you go; send the review once.') : (((int) $review['status'] === 2) ? lang('This review was sent.') : lang('The round is over: this review can no longer be changed.'))) . '</p>
                 <div class="pg-card-inner mb-4">' . $criteria . '</div>
-                <div class="d-flex align-items-baseline gap-2"><span class="pg-text-2 flex-grow-1">' . h(lang('Weighted total')) . '</span><strong class="pg-tabular" data-pg-mr-total>' . (($total !== null) ? h(number_format($total, 2)) : '—') . '</strong></div>
+                <div class="d-flex align-items-baseline gap-2"><span class="pg-text-2 flex-grow-1">' . h(lang('Weighted total')) . '</span><strong class="pg-tabular" data-pg-mr-total data-decimal="' . h(pg_number_separators()['decimal']) . '">' . (($total !== null) ? h(pg_format_number($total, 2)) : '—') . '</strong></div>
             </section></div>
         </div>
         ' . $foot . $conflict . '

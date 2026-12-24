@@ -28,6 +28,6 @@ description: When an ERP invoice can be cancelled, what the screen asks before t
 ## How do open amount and paid status treat returns?
 - `erp_invoice_open_amount()` deducts both settlements and returns; a cancelled invoice or a return document has nothing open.
 - `erp_invoice_refresh_paid()` measures settlements against the same figure (total − returns), so the two cannot diverge.
-- Only money makes an invoice "paid": a fully returned invoice that never saw a collection stays `issued`; a receipt never goes to a return (erp-receipt-not-for-return).
+- Only money makes an invoice with a total "paid" (one of 0 is paid from its issue, `erp-zero-invoice-paid.md`): a fully returned invoice that never saw a collection stays `issued`; a receipt never goes to a return (erp-receipt-not-for-return).
 - Opening a return and cancelling a return both recompute the parent invoice status (`returns.php`, inside the transaction); on a foreign-currency parent the exchange difference is posted when it reaches `paid` and reversed when it leaves it (#1071, erp-money-and-currency).
 Related: docs/memory/erp/erp-return-documents.md, docs/memory/erp/erp-order-cancel-and-refund.md, docs/memory/erp/erp-receipt-not-for-return.md

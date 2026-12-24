@@ -2393,13 +2393,13 @@ function pg_signin_create_member($identity)
     // The provider sign-up asks no e-mail question: the new contact starts
     // unsubscribed, and other contacts with this address keep their opt_in.
     db(
-        "INSERT INTO contacts (first_name, last_name, email_address, opt_in, timestamp)
-        VALUES (
-            '" . e($identity['first_name']) . "',
-            '" . e($identity['last_name']) . "',
-            '" . e($email) . "',
-            '" . pg_consent_contact_opt_in(false, true, 0) . "',
-            UNIX_TIMESTAMP())");
+        "INSERT INTO contacts
+        SET
+            first_name = '" . e($identity['first_name']) . "',
+            last_name = '" . e($identity['last_name']) . "',
+            email_address = '" . e($email) . "',
+            " . pg_contact_opt_in_sql(false, true, 0) . ",
+            timestamp = UNIX_TIMESTAMP()");
 
     $contact_id = (int) mysqli_insert_id(db::$con);
 
