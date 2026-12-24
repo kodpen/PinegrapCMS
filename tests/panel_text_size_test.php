@@ -197,12 +197,13 @@ function test_panel_text_size_api_settings_in_rem()
 	pg_assert_contains('--bs-btn-font-size: var(--pg-text-count);', $style);
 	pg_assert_contains('.api-head { padding: 0 16px 8px; font-size: var(--pg-text-meta);', $style);
 	// The method badge column and the empty segment hold text and grow with it;
-	// the row's scroll threshold grows too, the chevron column stays px.
+	// so do the area tiles' column and the width under which a row is a card,
+	// the chevron column stays px.
 	pg_assert_contains('grid-template-columns: 2.875rem 1fr auto auto auto;', $style);
 	pg_assert_contains('.api-log .m { font-size: var(--pg-text-count);', $style);
 	pg_assert_contains('min-width: 2.125rem;', $style);
-	pg_assert_contains('min-width: 45rem;', $style);
-	pg_assert_contains('.9fr 34px;', $style);
+	pg_assert_contains('@container (max-width: 42rem) {', $style);
+	pg_assert_contains('minmax(14.5rem, 1.7fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, .8fr) 14px;', $style);
 }
 
 function test_panel_text_size_api_console_page_in_rem()

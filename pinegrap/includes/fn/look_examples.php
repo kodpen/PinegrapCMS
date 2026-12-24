@@ -31,14 +31,17 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_fold.php');
 
 // The starting-point sheet takes its cards from Application Access' own
 // registry (with the automation card's choices, app_access.php) and the
-// numbered steps drawer its steps from Claude's set-up guide; these files
-// hold only functions, the registry's behind this gate.
+// numbered steps drawer its steps from Claude's set-up guide; the area tiles
+// are drawn by that screen's own functions. These files hold only functions,
+// the registry's and the areas' behind this gate.
 if (!defined('PG_API_PANEL')) {
     define('PG_API_PANEL', true);
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/app_access.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/app_templates.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/app_permissions_view.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_app_reach.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_setup.php');
 
 /**
@@ -704,6 +707,7 @@ function pg_look_examples_patterns($prefix = 'light')
     $patterns[] = pg_look_examples_ws_list_row_pattern($p);
     $patterns[] = pg_look_examples_people_picker_pattern($p);
     $patterns[] = pg_look_examples_reach_pattern($p);
+    $patterns[] = pg_look_examples_area_tiles_pattern();
     $patterns = array_merge($patterns, pg_look_examples_record_patterns($p));
     $patterns[] = pg_look_examples_doc_head_pattern();
     $patterns[] = pg_look_examples_figure_grid_pattern();
@@ -1627,6 +1631,40 @@ function pg_look_examples_reach_pattern($p)
         'classes' => array('.pg-access-head', '.pg-access-stops', '.pg-access-row', '.pg-access-what', '.pg-access-name', '.pg-access-line', '.is-missing', '.pg-reach', 'role="radiogroup"', '--pg-reach-at', '--pg-reach-stops', '.is-closed', '.pg-reach-stop', '.is-passed', '.pg-reach-dot', '.pg-reach-knob', 'pg_reach_scale()'),
         'html'    => $grid
             . '<p class="pg-text-meta"><code>pg_reach_scale()</code> ' . h(lang('From a Data table\'s Site access tab: a radio group drawn as a rail, the chosen stop a knob with its icon and the rail filled up to it; closed, the knob is grey with a lock. A stop\'s full name is its tooltip. Left and Right move the stop, Home and End go to the ends. Three stops take three quarters of the width.')) . '</p>',
+    );
+}
+
+/**
+ * The area tiles of the Application Access list (api_app_reach_html()): an
+ * application that reads, writes and moves money, one with nothing yet, the
+ * details that open over the tiles, drawn open, and the legend.
+ *
+ * @return array array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_area_tiles_pattern()
+{
+    $levels = array(
+        'store' => array('write', true, 5, 11), 'storefront' => array('read', false, 1, 4), 'content' => array('read', false, 3, 11),
+        'design' => array('', false, 0, 2), 'workspace' => array('write', false, 2, 6), 'accounting' => array('read', false, 1, 2),
+        'site' => array('', false, 0, 9)
+    );
+    $reach = array('areas' => array(), 'permissions' => 0, 'writes' => 4);
+    $nothing = array('areas' => array(), 'permissions' => 0, 'writes' => 0);
+
+    foreach ($levels as $key => $level) {
+        $reach['areas'][$key] = array('level' => $level[0], 'money' => $level[1], 'on' => $level[2], 'total' => $level[3]);
+        $reach['permissions'] += $level[2];
+        $nothing['areas'][$key] = array('level' => '', 'money' => false, 'on' => 0, 'total' => $level[3]);
+    }
+
+    return array(
+        'id'      => 'pattern-area-tiles',
+        'title'   => lang('Area tiles'),
+        'classes' => array('.pg-areas', '.pg-area-tiles', '.pg-area-tile', '.is-read', '.is-write', '.has-money', '.pg-area-sum', '.pg-area-popover', '.pg-area-details-title', '.pg-area-details', '.is-none', '.pg-area-level', '.pg-area-count', '.pg-area-legend', 'api_app_reach_html()'),
+        'html'    => '<div class="d-flex flex-column gap-3">' . api_app_reach_html($reach) . api_app_reach_html($nothing)
+            . '<div class="popover show position-static pg-area-popover"><div class="popover-body">' . api_app_reach_details_html($reach) . '</div></div>'
+            . api_app_reach_legend_html() . '</div>'
+            . '<p class="pg-text-meta"><code>api_app_reach_html()</code> ' . h(lang('From the Application Access list: a tile an area, grey for nothing, tinted where it reads, filled where it writes, a dot where a granted permission moves money. The tiles are one button; the details open over them on hover, focus and touch and close with Escape.')) . '</p>',
     );
 }
 
