@@ -18,6 +18,9 @@
  * market, never the visitor's, so a payment's return or callback works the
  * order out as the cart did. A site without a market never writes the row.
  *
+ * A shop whose own currency has no decimals (JPY, KRW, ...) counts a cart in
+ * no market in whole units too (pg_market_cart_own_state()).
+ *
  * Loaded by markets.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -41,8 +44,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param string       $rounding      the market's rule
  * @param string       $base          BASE_CURRENCY_CODE
  * @return array|null  market_id, code ('' for base), rate, rounding, step (the
- *                     currency's smallest unit in hundredths, pg_currency_minor_step();
- *                     1 for the base currency, whose amounts are kept as typed)
+ *                     currency's smallest unit in hundredths, pg_currency_minor_step())
  */
 function pg_market_cart_state_for($market_id, $code, $exchange_rate, $rounding, $base)
 {
@@ -67,13 +69,44 @@ function pg_market_cart_state_for($market_id, $code, $exchange_rate, $rounding, 
         'code'      => $code,
         'rate'      => $rate,
         'rounding'  => pg_market_rounding_code($rounding),
-        'step'      => ($code === '') ? 1 : pg_currency_minor_step($code),
+        'step'      => pg_currency_minor_step(($code === '') ? $base : $code),
     );
 }
 
 /**
+ * How a cart in no market is worked: null when its amounts are kept as they
+ * are, a state at rate 1 in whole units when the shop's own currency has no
+ * decimals. Pure.
+ *
+ * @param string $base  BASE_CURRENCY_CODE
+ * @return array|null   as pg_market_cart_state_for(), market_id 0
+ */
+function pg_market_cart_own_state_for($base)
+{
+    $step = pg_currency_minor_step($base);
+
+    if ($step <= 1) {
+        return null;
+    }
+
+    return array('market_id' => 0, 'code' => '', 'rate' => 1.0, 'rounding' => 'none', 'step' => $step);
+}
+
+/**
+ * pg_market_cart_own_state_for() of this shop: what the functions below work
+ * with when they are given no market's state.
+ *
+ * @return array|null
+ */
+function pg_market_cart_own_state()
+{
+    return pg_market_cart_own_state_for(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
+}
+
+/**
  * A product's base price as a line of the cart charges it: converted and
- * rounded by the market's rule. As it is without a market. Pure.
+ * rounded by the market's rule. Without a market as it is, in whole units
+ * where the shop's own currency has no decimals.
  *
  * @param array|null $state  pg_market_cart_state_for()
  * @param int|string $base_minor
@@ -81,6 +114,8 @@ function pg_market_cart_state_for($market_id, $code, $exchange_rate, $rounding, 
  */
 function pg_market_cart_price_for($state, $base_minor)
 {
+    $state = $state ?? pg_market_cart_own_state();
+
     if ($state === null) {
         return (int) round(is_numeric($base_minor) ? (float) $base_minor : 0.0);
     }
@@ -169,7 +204,8 @@ function pg_market_product_price_for($state, $base_minor, $fixed = null, $offers
  * threshold, a shipping rate, a member's agreed price. Converted at the
  * rate and rounded half away from zero to the currency's smallest unit
  * (whole units of a currency without decimals), never by the market's
- * rule. As it is without a market. Pure.
+ * rule. Without a market as it is, in whole units where the shop's own
+ * currency has no decimals.
  *
  * @param array|null $state
  * @param int|string $base_minor
@@ -177,6 +213,7 @@ function pg_market_product_price_for($state, $base_minor, $fixed = null, $offers
  */
 function pg_market_cart_amount_for($state, $base_minor)
 {
+    $state = $state ?? pg_market_cart_own_state();
     $base_minor = is_numeric($base_minor) ? (float) $base_minor : 0.0;
 
     if ($state === null) {
@@ -188,31 +225,40 @@ function pg_market_cart_amount_for($state, $base_minor)
 
 /**
  * The smallest unit of a cart's currency in stored hundredths: 100 for a
- * market cart in a currency without decimals, 1 for any other cart. Pure.
+ * currency without decimals, 1 for any other. A cart in no market is in the
+ * shop's own currency.
  *
  * @param array|null $state
  * @return int
  */
 function pg_market_cart_step_for($state)
 {
+    $state = $state ?? pg_market_cart_own_state();
+
     return ($state === null) ? 1 : (int) ($state['step'] ?? 1);
 }
 
 /**
- * The smallest unit of the session's (or an order's) cart currency.
+ * The smallest unit of the session's (or an order's) cart currency. An
+ * order in no market that names a currency (a marketplace's, or the shop's
+ * former one after a move) counts in that currency, not in the shop's own.
  *
  * @param int|null $order_id  the session's cart when omitted
  * @return int
  */
 function pg_market_cart_step($order_id = null)
 {
-    return pg_market_cart_step_for(pg_market_cart($order_id));
+    $order_id = ($order_id === null) ? (int) ($_SESSION['ecommerce']['order_id'] ?? 0) : (int) $order_id;
+    $state = pg_market_cart($order_id);
+    $code = ($state === null) ? pg_market_cart_codes($order_id) : '';
+
+    return ($code === '') ? pg_market_cart_step_for($state) : pg_currency_minor_step($code);
 }
 
 /**
  * An amount the cart works out in its own currency (a percentage taken off,
  * the card surcharge) rounded half away from zero to the currency's
- * smallest unit. As it is outside a market cart in such a currency.
+ * smallest unit. As it is in a currency with decimals.
  *
  * @param int|float $minor
  * @param int|null  $order_id
@@ -327,6 +373,8 @@ function pg_market_cart_offer_product_keys()
  */
 function pg_market_cart_offer_row_for($state, $row, $fixed = null)
 {
+    $state = $state ?? pg_market_cart_own_state();
+
     if (($state === null) || !is_array($row)) {
         return $row;
     }
@@ -369,6 +417,8 @@ function pg_market_cart_offer_row_for($state, $row, $fixed = null)
  */
 function pg_market_cart_tiers_for($state, $tiers)
 {
+    $state = $state ?? pg_market_cart_own_state();
+
     if ($state === null) {
         return $tiers;
     }
@@ -443,8 +493,11 @@ function pg_market_cart($order_id = null)
                 LEFT JOIN markets ON markets.id = orders.market_id
                 WHERE orders.id = '" . $order_id . "'");
 
-            if (!empty($row) && ((int) $row['market_id'] > 0)) {
-                $code = pg_order_currency_code($row['charged_currency']);
+            $code = empty($row) ? '' : pg_order_currency_code($row['charged_currency']);
+
+            if (!empty($row) && ((int) $row['market_id'] < 1)) {
+                pg_market_cart_codes($order_id, $code);
+            } elseif (!empty($row)) {
                 $rate = ($code === '') ? 1 : db_value("SELECT exchange_rate FROM currencies WHERE UPPER(code) = '" . e($code) . "' ORDER BY id LIMIT 1");
                 $state = pg_market_cart_state_for($row['market_id'], $code, $rate, (string) $row['rounding'], defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
             }
@@ -481,6 +534,25 @@ function pg_market_cart_states($order_id = null, $state = null, $forget = false)
 }
 
 /**
+ * The currency an order in no market names (orders.charged_currency, '' for
+ * the shop's own), as pg_market_cart() read it; a second argument keeps it.
+ *
+ * @param int         $order_id
+ * @param string|null $code
+ * @return string
+ */
+function pg_market_cart_codes($order_id, $code = null)
+{
+    static $codes = array();
+
+    if ($code !== null) {
+        $codes[(int) $order_id] = (string) $code;
+    }
+
+    return $codes[(int) $order_id] ?? '';
+}
+
+/**
  * Drops an order's kept state, after its row changed.
  *
  * @param int $order_id
@@ -489,6 +561,7 @@ function pg_market_cart_states($order_id = null, $state = null, $forget = false)
 function pg_market_cart_forget($order_id)
 {
     pg_market_cart_states((int) $order_id, null, true);
+    pg_market_cart_codes((int) $order_id, '');
 }
 
 /**
@@ -753,7 +826,8 @@ function pg_market_cart_offer_row($row)
 /**
  * Minor units a visitor typed into the cart (a donation) mean: in a market
  * cart, the cart's own currency, kept as typed; otherwise the visitor's
- * display currency, divided back into base as before.
+ * display currency, divided back into base, in whole units where the shop's
+ * own currency has no decimals.
  *
  * @param float|int|string $typed_major
  * @param int|string|null  $current_minor the line's stored amount, null for a new line
@@ -769,7 +843,10 @@ function pg_market_cart_typed_minor($typed_major, $current_minor = null)
         return pg_round_to_step((int) round($typed_major * 100), pg_market_cart_step());
     }
 
-    return pg_cart_typed_base_minor($typed_major, defined('VISITOR_CURRENCY_EXCHANGE_RATE') ? VISITOR_CURRENCY_EXCHANGE_RATE : 1, $current_minor);
+    return pg_round_to_step(
+        pg_cart_typed_base_minor($typed_major, defined('VISITOR_CURRENCY_EXCHANGE_RATE') ? VISITOR_CURRENCY_EXCHANGE_RATE : 1, $current_minor),
+        pg_market_cart_step_for(null)
+    );
 }
 
 /**
@@ -812,6 +889,8 @@ function pg_cart_typed_base_minor($typed_major, $rate, $current_minor = null)
  */
 function pg_market_cart_member_prices_for($state, $member_prices)
 {
+    $state = $state ?? pg_market_cart_own_state();
+
     if ($state === null) {
         return $member_prices;
     }
