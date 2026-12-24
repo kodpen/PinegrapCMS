@@ -169,8 +169,8 @@ function ws_ai_wk_kinds()
                 'all_day'    => array('bool', 0, lang('All day'), 'all_day'),
                 'start_time' => array('text', 5, lang('Start time'), '__start_time'),
                 'end_time'   => array('text', 5, lang('End time'), '__end_time'),
-            ),
-            'guide'    => 'A meeting, a customer visit, leave, a holiday or another item on the planning board and the calendar, a new one for the person who applies it. start_time and end_time are HH:MM when not all_day; leave and holidays are whole days. update and delete take the id read_module plan_items gave, never a search: its people, customer and video call stay as they are, and a start moved without an end keeps its length. Only its maker, whoever manages the workspace settings or its department\'s lead changes one. delete is asked every time',
+            ) + ws_ai_pk_who_fields(),
+            'guide'    => 'A meeting, a customer visit, leave, a holiday or another item on the planning board and the calendar, a new one for the person who applies it unless it names somebody else. scope is people (people: user ids from the list of people), department (department_id, read_module departments gives them) or company; people count only with scope people and department_id only with scope department. contact_id is the customer of a visit, no other kind has one; meeting_url is the video call\'s web address. start_time and end_time are HH:MM when not all_day, an hour when no end is given; leave and holidays are whole days. update and delete take the id read_module plan_items gave, never a search: what is not named stays as it is, people is the whole list of people on it, contact_id 0 or an empty meeting_url takes the customer or the call away, and a start moved without an end keeps its length. Only its maker, whoever manages the workspace settings or its department\'s lead changes one. delete is asked every time',
         );
     }
 
@@ -370,10 +370,11 @@ function ws_ai_wk_flow_refusal($status, $values)
 
 /**
  * A plan item change's values as ws_event_save() takes them: about the
- * person who applies it, the end day the start day when left out, the times
- * only when not all day. Pure.
+ * person who applies it when nobody is named, the end day the start day when
+ * left out, the times only when not all day. Pure.
  *
- * @param array $values kind, title, note, start_date, end_date, all_day, start_time, end_time
+ * @param array $values kind, title, note, start_date, end_date, all_day, start_time, end_time,
+ *                      and those of ws_ai_pk_who_fields()
  * @return array the data, or error (a field whose value cannot be one)
  */
 function ws_ai_wk_plan_data($values)
@@ -388,12 +389,12 @@ function ws_ai_wk_plan_data($values)
 
     $start = (string) ($values['start_date'] ?? '');
 
-    return array(
+    return ws_ai_pk_plan_kept_apart($values) + array(
         'id'            => 0,
         'kind'          => (string) (($values['kind'] ?? '') !== '' ? $values['kind'] : 'meeting'),
-        'scope'         => 'people',
-        'department_id' => 0,
-        'people'        => array(),
+        'scope'         => (string) (($values['scope'] ?? '') !== '' ? $values['scope'] : 'people'),
+        'department_id' => (int) ($values['department_id'] ?? 0),
+        'people'        => (array) ($values['people'] ?? array()),
         'title'         => (string) ($values['title'] ?? ''),
         'note'          => (string) ($values['note'] ?? ''),
         'start'         => $start,
@@ -621,8 +622,8 @@ function ws_change_write_flow_state($viewer, $action, $record, $values)
 }
 
 /**
- * A plan item made, about the person who applies it; one changed or
- * deleted is written in ai_plan_kinds.php.
+ * A plan item made, about the person who applies it when nobody is named;
+ * one changed or deleted is written in ai_plan_kinds.php.
  *
  * @return array ok, error, id (the item)
  */
@@ -643,6 +644,8 @@ function ws_change_write_plan_item($viewer, $action, $record, $values)
     if (empty($done['ok'])) {
         return array('ok' => false, 'error' => (string) $done['error'], 'id' => 0);
     }
+
+    ws_ai_pk_plan_keep(null, (int) $done['event_id']);
 
     return array('ok' => true, 'error' => '', 'id' => (int) $done['event_id']);
 }

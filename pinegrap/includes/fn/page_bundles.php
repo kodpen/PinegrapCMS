@@ -2863,7 +2863,8 @@ function pg_page_bundle_time_reopens($outcome)
 }
 
 /**
- * A bell line about a bundle to each of its people. The row keeps the
+ * A bell line about a bundle to each of its people, or to the designers and
+ * administrators when none of them can sign in any more. The row keeps the
  * bundle's name and id; the words are made when it is read.
  *
  * @param array $bundle
@@ -2876,12 +2877,11 @@ function pg_page_bundle_bell($bundle)
         return;
     }
 
-    $people = pg_page_bundle_time_people($bundle);
+    // With both accounts deleted or switched off, whoever may publish a
+    // bundle is told: it waits for a person again.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bell_readers.php');
 
-    // A person deleted since gets no row.
-    $known = $people ? array_map('intval', (array) db_values("SELECT user_id FROM user WHERE user_id IN (" . implode(',', $people) . ")")) : array();
-
-    foreach (array_values(array_intersect($people, $known)) as $user_id) {
+    foreach (pg_bell_readers(pg_page_bundle_time_people($bundle), 1) as $user_id) {
         db_q("INSERT INTO notifications (action, type, title, target_user_id, reference_id, user, readed, timestamp)
             VALUES ('bundle_held', 'info', ?, ?, ?, '', '0', UNIX_TIMESTAMP())",
             array(mb_substr((string) $bundle['name'], 0, 250), $user_id, (int) $bundle['id']));

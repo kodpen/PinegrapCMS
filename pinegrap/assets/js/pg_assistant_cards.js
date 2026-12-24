@@ -190,6 +190,38 @@
     // The before and after of a change, in a dialog built once.
     var compareDialog = null;
 
+    // A list of rows as a table: head, rows (text cells, the first one the
+    // row's name) and an empty cell's words.
+    function table(head, rows, words) {
+        var node = el("table", "table pg-assistant-compare");
+        var line = el("tr", "");
+        head.forEach(function (text) {
+            var cell = el("th", "", text);
+            cell.scope = "col";
+            line.appendChild(cell);
+        });
+        var thead = el("thead", "");
+        thead.appendChild(line);
+        node.appendChild(thead);
+        var body = el("tbody", "");
+        rows.forEach(function (row) {
+            var tr = el("tr", "");
+            row.forEach(function (text, index) {
+                var cell = el(index ? "td" : "th", (index && !text) ? "pg-text-meta" : "", text || (index ? words.nothing : ""));
+                if (!index) {
+                    cell.scope = "row";
+                }
+                tr.appendChild(cell);
+            });
+            body.appendChild(tr);
+        });
+        node.appendChild(body);
+
+        return node;
+    }
+
+    // A change's fields before and after, or every row of a card that holds
+    // a list (data.table: a variant set, a bulk change, a new record's lines).
     function compare(data, words) {
         if (!window.pgUI) {
             return;
@@ -205,34 +237,28 @@
             document.body.appendChild(compareDialog.root);
         }
 
-        var table = el("table", "table pg-assistant-compare");
-        var head = el("tr", "");
-        [words.field_name, words.before, words.after].forEach(function (text) {
-            var cell = el("th", "", text);
-            cell.scope = "col";
-            head.appendChild(cell);
+        var list = data.table;
+        var head = list ? list.head : [words.field_name, words.before, words.after];
+        var rows = list ? list.rows : data.compare.map(function (row) {
+            return [row.label, row.from, row.to];
         });
-        var thead = el("thead", "");
-        thead.appendChild(head);
-        table.appendChild(thead);
-        var body = el("tbody", "");
-        data.compare.forEach(function (row) {
-            var line = el("tr", "");
-            var name = el("th", "", row.label);
-            name.scope = "row";
-            line.appendChild(name);
-            line.appendChild(el("td", row.from ? "" : "pg-text-meta", row.from || words.nothing));
-            line.appendChild(el("td", row.to ? "" : "pg-text-meta", row.to || words.nothing));
-            body.appendChild(line);
-        });
-        table.appendChild(body);
 
+        compareDialog.title.textContent = list ? words.rows_title : words.compare_title;
         compareDialog.body.textContent = "";
-        var title = el("p", "pg-text-2", data.name || "");
         if (data.name) {
-            compareDialog.body.appendChild(title);
+            compareDialog.body.appendChild(el("p", "pg-text-2", data.name));
         }
-        compareDialog.body.appendChild(table);
+        // A variant set's columns are its attributes: a wide one scrolls in
+        // its own box, never the window.
+        var box = el("div", "table-responsive");
+        box.appendChild(table(head, rows, words));
+        compareDialog.body.appendChild(box);
+        if (list && list.more) {
+            compareDialog.body.appendChild(el("p", "pg-text-meta", count(words, "more_one", "more", list.more)));
+        }
+        if (list && list.note) {
+            compareDialog.body.appendChild(el("p", "pg-text-meta", list.note));
+        }
         pgUI.dialog.show(compareDialog.root);
     }
 
@@ -399,7 +425,7 @@
             // A flow draft is opened as a new flow and a proposed task as a
             // task: neither is applied.
             var open = data.can_open ? button("pg-button-fill", data.open_flow) : null;
-            var look = (data.compare && data.compare.length) ? button("pg-button-quiet", words.compare) : null;
+            var look = ((data.compare && data.compare.length) || data.table) ? button("pg-button-quiet", words.compare) : null;
             var studio = null;
             if (data.open_url) {
                 // The Studio on the proposal: the server's address only.
@@ -591,48 +617,64 @@
         node.appendChild(foot);
         node.appendChild(trouble);
 
-        // A bulk change the reader applied: its next slice, one at a time,
-        // while the card stands on the screen; the card is drawn anew each
-        // time with how far it has got.
-        if (data.step && !stepping[data.id]) {
-            stepping[data.id] = true;
-            window.setTimeout(function () {
-                if (!node.isConnected) {
-                    stepping[data.id] = false;
-                    return;
-                }
-                decide(data.id, "step").then(function (after) {
-                    stepping[data.id] = false;
-                    if (node.parentNode) {
-                        node.parentNode.replaceChild(card(after || data, words, decide), node);
-                    }
-                }, function () {
-                    stepping[data.id] = false;
-                });
-            }, 800);
-        }
-
         return node;
     }
 
     // The bulk changes whose next slice is asked for now, by id.
     var stepping = {};
 
-    // "Go on" under an answer that says more steps follow.
+    // "Go on" under an answer that says more steps follow, under the
+    // sentence that says why the job did not go on by itself (item.stopped).
     function goOn(item, words, go) {
         if (!item.go_on || !go) {
             return null;
         }
 
+        var out = el("div", "");
         var row = el("div", "pg-assistant-links");
+
+        if (item.stopped) {
+            var why = el("p", "pg-text-meta pg-assistant-leave-line pg-assistant-card-done is-trouble");
+            why.appendChild(icon("bi-pause-circle"));
+            why.appendChild(el("span", "", item.stopped));
+            out.appendChild(why);
+        }
         var next = button("pg-button-quiet", words.go_on, "bi-arrow-return-right");
         next.addEventListener("click", function () {
             next.disabled = true;
             go(item.go_on);
         });
         row.appendChild(next);
+        out.appendChild(row);
 
-        return row;
+        return out;
+    }
+
+    // The two parts of an answer that its job decides, each in a place of
+    // its own: a decision on any card of the job draws them again there
+    // without the cards beside them (marks()).
+    function mark(name, node) {
+        var place = el("div", "");
+        place.setAttribute("data-job", name);
+        if (node) {
+            place.appendChild(node);
+        }
+
+        return place;
+    }
+
+    // The leave card and "Go on" of a drawn answer (holder), drawn again
+    // from its line as it stands now.
+    function marks(holder, item, words, job) {
+        [["leave", leave(item.leave, words, job.leave)], ["go", goOn(item, words, job.goOn)]].forEach(function (one) {
+            var place = holder.querySelector('[data-job="' + one[0] + '"]');
+            if (place) {
+                place.textContent = "";
+                if (one[1]) {
+                    place.appendChild(one[1]);
+                }
+            }
+        });
     }
 
     // The link buttons under an answer: the server's addresses only.
@@ -1221,6 +1263,11 @@
                 drawRow(data.bulk || null);
                 said.textContent = data.sentence || "";
                 said.hidden = !data.sentence;
+                // The job goes on: its line is being sent, and draws the
+                // talk again.
+                if (data.goes) {
+                    return;
+                }
                 var focus = list.querySelector("button") || said;
                 if (focus === said) {
                     said.tabIndex = -1;
@@ -1286,11 +1333,7 @@
             out.appendChild(work);
         }
 
-        var asking = job.leave ? leave(item.leave, words, job.leave) : null;
-
-        if (asking) {
-            out.appendChild(asking);
-        }
+        out.appendChild(mark("leave", job.leave ? leave(item.leave, words, job.leave) : null));
         // The pictures first: a proposal below may carry one of them.
         var drawn = pictures(item.pictures, words, job.again);
 
@@ -1313,11 +1356,7 @@
             out.appendChild(feedback);
         }
 
-        var next = goOn(item, words, job.goOn);
-
-        if (next) {
-            out.appendChild(next);
-        }
+        out.appendChild(mark("go", goOn(item, words, job.goOn)));
 
         var row = links(item.links);
 
@@ -1468,5 +1507,5 @@
         return wrap;
     }
 
-    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, links: links, pictures: pictures, results: results, under: under, picker: picker};
+    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, marks: marks, links: links, pictures: pictures, results: results, under: under, picker: picker};
 })();

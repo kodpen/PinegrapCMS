@@ -84,7 +84,7 @@ function test_designer_block_rule_fixes_every_row()
 
 	pg_assert_same(array('.pg-museum-no', '.pg-restaurant-plate'), array_slice($selectors, 0, 2), 'the museum number and the restaurant plate are listed');
 
-	foreach (array('campsite-marker', 'cn-stages', 'clinic-rota', 'filmstudio-scope', 'bakery-cake', 'campsite-area', 'campsite-plot', 'appstudio-switch', 'theatre-stage', 'courses-play') as $name) {
+	foreach (array('campsite-marker', 'cn-stages', 'clinic-rota', 'filmstudio-scope', 'bakery-cake', 'campsite-area', 'campsite-plot', 'appstudio-switch', 'theatre-stage', 'courses-play', 'map-list') as $name) {
 		pg_assert_true(in_array('.pg-' . $name, $selectors, true), $name . ' is listed');
 	}
 

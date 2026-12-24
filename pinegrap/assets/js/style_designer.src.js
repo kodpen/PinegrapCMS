@@ -22808,6 +22808,42 @@ const StyleDesigner = (function () {
         _sdTrackSharedEditing();
     }
 
+    // What an Image element holds before another picture is put in: the
+    // address, its size props and the pixel size of its file (0 while the
+    // canvas has not loaded it, or could not).
+    function _sdPictureHeld(node) {
+        var p = node.props;
+        var el = _sdCanvasInnerOf(node);
+        var img = el && el.tagName !== 'IMG' ? el.querySelector('img') : el;
+        var ok = !!img && !img.hasAttribute('data-sd-img-failed');
+        return { src: p.src || '', width: p.width, height: p.height, cssClass: p.cssClass, fileW: ok ? img.naturalWidth : 0, fileH: ok ? img.naturalHeight : 0 };
+    }
+
+    // The element after its address became another picture's (`was`:
+    // _sdPictureHeld() before it). A width and height that are exactly the
+    // last file's belong to that file and go; a size the author typed stays.
+    // No size is written: the attributes would hold the height while the
+    // column narrows the width, and the page keeps the picture's place
+    // without them (pg_img_place_html()). An image left without a size gets
+    // the class img-fluid, except in a ratio box, its own or the one around
+    // it, and in a design without Bootstrap. A srcset is the last picture's and would be drawn instead of the new one.
+    function _sdPictureFit(node, was) {
+        var p = node.props;
+        if ((p.src || '') === was.src) return;
+        if (Array.isArray(p._attrs)) {
+            p._attrs = p._attrs.filter(function (a) { return !a || (a.name !== 'srcset' && a.name !== 'sizes'); });
+            if (!p._attrs.length) delete p._attrs;
+        }
+        if (was.fileW > 0 && String(p.width || '') === String(was.fileW) && String(p.height || '') === String(was.fileH)) {
+            p.width = '';
+            p.height = '';
+        }
+        if (!p.src || String(p.width || '') !== '' || String(p.height || '') !== '' || p.fluid || _sdImgInRatio(p) || !_sdUsesBootstrap()) return;
+        var classes = function (n) { return String((n && n.props && n.props.cssClass) || '').split(/\s+/).filter(Boolean); };
+        if (classes((_sdAnyParent(node) || {}).parent).indexOf('ratio') !== -1 || classes(node).indexOf('img-fluid') !== -1) return;
+        p.cssClass = classes(node).concat('img-fluid').join(' ');
+    }
+
     function setupInlineEditing(wrapper, innerEl, node) {
         // Icon double-click → open the icon picker
         if (node.type === 'content' && node.props.contentType === 'icon') {
@@ -22844,8 +22880,10 @@ const StyleDesigner = (function () {
                 if (!_sdPickerReady()) return;
                 window.pgEditorPicker.image(node.props.src || '').then(function (newSrc) {
                     if (!newSrc) return;
+                    var was = _sdPictureHeld(node);
                     saveState();
                     node.props.src = newSrc;
+                    _sdPictureFit(node, was);
                     renderProperties();
                     renderTree();
                     renderCanvas();
@@ -58136,6 +58174,7 @@ const StyleDesigner = (function () {
             ['has_recurring_products',      _sdT('The cart has a recurring product, charged today or later')],
             ['has_recurring_non_donations', _sdT('A recurring product is not a donation')],
             ['has_discount',                _sdT('There is a discount')],
+            ['has_shipping_charge',         _sdT('The Total holds a shipping cost')],
             ['has_special_offer_code',      _sdT('The offer code box is shown')],
             ['has_currency_code',           _sdT('A currency code is shown beside amounts')],
             ['cart_item_today',                       _sdT('Row: charged today')],
@@ -69350,30 +69389,37 @@ const StyleDesigner = (function () {
             });
         });
 
-        // ── Auto-size image: when src changes on a content 'image' node, read the
-        //    image's natural dimensions and update width / height props automatically.
-        //    Excluded: images inside components (those have type 'component', not 'content').
+        // ── Another picture in the Image element's address field (typed, picked
+        //    or edited): its size and img-fluid follow the picture
+        //    (_sdPictureFit()) in the undo step of the address. Each key starts
+        //    from what the element had before the first one, so an address
+        //    typed back leaves it as it was.
         if (selectedNode.type === 'content' && selectedNode.props.contentType === 'image') {
             var imgSrcInput = document.querySelector('#sd-properties [data-prop="src"]');
             if (imgSrcInput) {
-                imgSrcInput.addEventListener('change', function() {
-                    var src = imgSrcInput.value.trim();
-                    if (!src || !selectedNode) return;
-                    var tmp = new window.Image();
-                    tmp.onload = function() {
-                        if (!selectedNode || selectedNode.props.contentType !== 'image') return;
-                        var w = tmp.naturalWidth;
-                        var h = tmp.naturalHeight;
-                        if (w > 0 && h > 0) {
-                            saveState();
-                            selectedNode.props.width  = String(w);
-                            selectedNode.props.height = String(h);
-                            renderCanvas();
-                            renderProperties();
-                        }
-                    };
-                    tmp.src = src;
+                var imgNode = selectedNode;
+                var imgWas = null;
+                // Capturing: before the field's own handler writes the address.
+                imgSrcInput.addEventListener('input', function() {
+                    if (!imgWas && selectedNode === imgNode) imgWas = _sdPictureHeld(imgNode);
+                }, true);
+                imgSrcInput.addEventListener('input', function() {
+                    if (!imgWas || selectedNode !== imgNode) return;
+                    var p = imgNode.props;
+                    var had = [p.width, p.height, p.cssClass].join('|');
+                    p.width = imgWas.width;
+                    p.height = imgWas.height;
+                    p.cssClass = imgWas.cssClass;
+                    _sdPictureFit(imgNode, imgWas);
+                    if ([p.width, p.height, p.cssClass].join('|') === had) return;
+                    _sdRenderNode(imgNode, renderCanvas);
+                    // The fields are written, not drawn again: the address
+                    // keeps the focus and the caret.
+                    ['width', 'height', 'cssClass'].forEach(function(k) {
+                        document.querySelectorAll('#sd-properties [data-prop="' + k + '"]').forEach(function(el) { el.value = p[k] || ''; });
+                    });
                 });
+                imgSrcInput.addEventListener('change', function() { imgWas = null; });
             }
         }
     }
@@ -81119,8 +81165,10 @@ const StyleDesigner = (function () {
                 // Helper to build a "label + value" summary row in the
                 // sidebar — keeps the verbose row tree from drowning out the
                 // rest of the starter.
-                var _scSummaryRow = function (label, valueText, valueBindToken, extraValueCss) {
-                    return createNode('semantic', { tag: 'div', cssClass: 'd-flex justify-content-between mb-1', customName: _sdT('{var} Row', label) }, [
+                var _scSummaryRow = function (label, valueText, valueBindToken, extraValueCss, flag) {
+                    var rowProps = { tag: 'div', cssClass: 'd-flex justify-content-between mb-1', customName: _sdT('{var} Row', label) };
+                    if (flag) rowProps._bindings = { eo_visible_if: flag };
+                    return createNode('semantic', rowProps, [
                         createNode('content', { contentType: 'paragraph', text: label, cssClass: 'mb-0 text-muted small' }),
                         createNode('content', { contentType: 'paragraph', text: valueText,
                             cssClass: 'mb-0 ' + (extraValueCss || ''),
@@ -81301,16 +81349,14 @@ const StyleDesigner = (function () {
                                 createNode('semantic', { tag: 'div', cssClass: 'card card-body', customName: _sdT('Summary Card') }, [
                                     createNode('content', { contentType: 'heading', tag: 'h5',
                                         text: _sdT('Order summary'), cssClass: 'mb-3' }),
-                                    // Cart summary — kept minimal: Subtotal,
-                                    // Discount, Tax, Total. Surcharge + Shipping
-                                    // are checkout-phase concerns and aren't
-                                    // shown here. Designer can still drop
-                                    // ^^__cart_surcharge^^ / ^^__cart_shipping^^
-                                    // tokens explicitly if a hybrid layout is
-                                    // wanted.
+                                    // Cart summary: Subtotal, Discount, Tax,
+                                    // Total, and Shipping only while the Total
+                                    // holds a cost (a method was chosen before).
+                                    // The surcharge is the checkout's.
                                     _scSummaryRow(_sdT('Subtotal'), _sdMoney(0),  '__cart_subtotal', ''),
                                     _scSummaryRow(_sdT('Discount'),    _sdMoney(0),  '__cart_discount', 'text-success'),
                                     _scSummaryRow(_sdT('Tax'),      _sdMoney(0),  '__cart_tax', ''),
+                                    _scSummaryRow(_sdT('Shipping'), _sdMoney(0),  '__cart_shipping', '', 'has_shipping_charge'),
                                     createNode('semantic', { tag: 'hr', cssClass: 'my-2' }),
                                     createNode('semantic', { tag: 'div', cssClass: 'd-flex justify-content-between mb-3', customName: _sdT('Total Row') }, [
                                         createNode('content', { contentType: 'paragraph',
@@ -101769,6 +101815,30 @@ const StyleDesigner = (function () {
         }, Promise.resolve(0));
     }
 
+    // A kept photo or drawing ({url, alt}) in an image of the page. Its size
+    // is not written: a width and height hold the picture in another shape
+    // wherever a column, a maximum or a ratio gives it one of the two, and
+    // the published page keeps a picture's place without them
+    // (pg_img_place_html()). An image with no size of its own gets
+    // img-fluid, so a wide photo stays in its column there too.
+    function _sdAiPicturePut(node, res) {
+        var p = node.props;
+        // A bare <img> has its address, words and size in its attributes.
+        var bare = node.type === 'semantic';
+        if (bare) {
+            delete p.src;
+            setNodeAttr(node, 'src', res.url);
+            if (res.alt) { delete p.alt; setNodeAttr(node, 'alt', res.alt); }
+        } else {
+            p.src = res.url;
+            if (res.alt) p.alt = res.alt;
+        }
+        var sized = bare ? (getNodeAttr(node, 'width') || getNodeAttr(node, 'height')) : (String(p.width || '') + String(p.height || ''));
+        var cls = String(p.cssClass || '').split(/\s+/).filter(Boolean);
+        if (sized || !_sdUsesBootstrap() || (!bare && (p.fluid || _sdImgInRatio(p))) || cls.indexOf('img-fluid') !== -1) return;
+        p.cssClass = cls.concat('img-fluid').join(' ');
+    }
+
     // The photos and drawings of an applied Assistant proposal (places of
     // kind 'picture', pg_design_ai_photo_op()): each kept by the server as a
     // file (designer/ai_photo_keep), one after another, then put in its
@@ -101786,14 +101856,7 @@ const StyleDesigner = (function () {
                     }
                     var node = _sdAiBlockOf(it.node, page ? _pgTreeOf(page) : tree);
                     if (!node || !node.props) return missed + 1;
-                    node.props.src = res.url;
-                    if (res.alt) node.props.alt = res.alt;
-                    // Its size, so the page does not jump while it loads; a
-                    // size given already stays.
-                    if (node.type === 'content' && res.width > 0 && res.height > 0 && String(node.props.width || '') === '' && String(node.props.height || '') === '') {
-                        node.props.width = String(res.width);
-                        node.props.height = String(res.height);
-                    }
+                    _sdAiPicturePut(node, res);
                     return missed;
                 }, function () { return missed + 1; });
             });

@@ -9,7 +9,7 @@ description: The flow box Read the records of a list (list_records, #9978): the 
 - A summary is the RSS description cut at a word to 200 characters with "…" (`WS_FLOW_RECORDS_SUMMARY`, `ws_flow_records_summary()`). The whole post overran the list's 32 KB (`WS_FLOW_LOOP_ITEMS_BYTES`); records past it were never mailed, as the window had passed them (hunt of 2026-11-20).
 
 ## How are the records picked?
-- By the feed's own query: `pg_sw_form_feed_pick()` in `includes/fn/widgets.php`, split out of `pg_sw_form_feed_parts()`, which calls it with no extras; `pg_sw_form_feed_pick_sql()` builds it (pure). The box widens it through `$extra` (a function given the list's filters).
+- By the feed's own query: `pg_sw_form_feed_pick()` in `includes/fn/widgets.php`, split out of `pg_sw_form_feed_parts()`, which calls it with no extras. The box widens it through `$extra` (a function given the list's filters).
 - Only a page in a folder open to everyone, not in the Recycle Bin, with a public list feed (`ws_flow_records_page_refusal()`); checked at publish and at each run.
 
 ## Where is a run's window read?
@@ -18,7 +18,7 @@ description: The flow box Read the records of a list (list_records, #9978): the 
 - Architect (2026-11-16): no earlier counted run: the window opens at the run's version's `published_at`; after a long pause it opens at the last counted run (50 records at most). `only_new` needs a flow that starts at a time (`ws_flow_records_time_problems()`).
 
 ## Which date has a record?
-- `forms.submitted_timestamp`, the feed's. Where the list's filters hold "date field is (at most) the current date (and time)" conditions on exactly one date field of the form (`ws_flow_records_live_field()`), the later of that and the field's value.
+- `forms.submitted_timestamp`. As in the feed (`designer/form-feed-item-dates.md`), where the list's filters hold "date field is (at most) the current date (and time)" conditions on exactly one date field of the form (`ws_flow_records_live_field()`), the later of that and the field's value.
 - Counted by distinct field (#10095): the list's filters merged with its detail page's hold the news and magazine templates' `publish_date` filter twice, which once dated records by creation only, so a scheduled post was never sent (#10051). Two different fields still give no live field. `forms` keeps no set-live moment and gets no column (architect, 2026-11-16).
 - The live field's moment is when the list first shows the record (`ws_flow_records_live_shown()`): "current date" shows a date and time, or any "less than", from the next midnight (bug hunt #14344).
 - Left out (D11): records the list shows, dated before the window, changed (`last_modified_timestamp`) inside it. The box's text says so (`ws_flow_records_left_out_note()`).

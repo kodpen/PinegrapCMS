@@ -334,6 +334,30 @@
             }
         });
 
+        // A field left by pressing a button is checked once the press is over:
+        // its line going away moves the button up from under the pointer, and
+        // the browser then sends no click.
+        var pressing = false;
+        var waiting = '';
+
+        document.addEventListener('mousedown', function () {
+            pressing = true;
+        }, true);
+
+        document.addEventListener('mouseup', function () {
+            pressing = false;
+
+            setTimeout(function () {
+                var field = waiting;
+
+                waiting = '';
+
+                if (field) {
+                    PGInstall.onLeave(field);
+                }
+            }, 0);
+        }, true);
+
         document.addEventListener('focusout', function (event) {
             var field = event.target;
 
@@ -341,7 +365,13 @@
                 return;
             }
 
-            if (changed[field.id] || field.hasAttribute('aria-invalid')) {
+            if (!changed[field.id] && !field.hasAttribute('aria-invalid')) {
+                return;
+            }
+
+            if (pressing) {
+                waiting = field.id;
+            } else {
                 PGInstall.onLeave(field.id);
             }
         });

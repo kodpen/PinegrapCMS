@@ -321,9 +321,11 @@ function wishlist_heart_test_bound($node, $action)
 
 // Every product card the store, boutique and bookshop templates draw (the
 // loop of each catalog listing with a tree of its own) carries exactly one
-// heart; the listings on the starter tree get it from the starter.
+// heart; the listings on the starter tree get it from the starter. The lines
+// of an index and the pins of a picture are no cards: they carry none.
 function test_wishlist_heart_design_templates()
 {
+	$no_cards = array('pinegrap-store home_look', 'pinegrap-store home_look_pins', 'pinegrap-boutique home_edit');
 	foreach (array('pinegrap-store', 'pinegrap-boutique', 'pinegrap-bookshop') as $name) {
 		$tpl = _pg_tpl_include(PG_FUNCTIONS_DIR . '/includes/design_templates/' . $name . '.php');
 		$listings = 0;
@@ -337,7 +339,7 @@ function test_wishlist_heart_design_templates()
 			pg_assert_true(count($loops) > 0, $name . ' ' . $key . ': a card loop');
 
 			foreach ($loops as $loop) {
-				pg_assert_same(1, wishlist_heart_test_bound($loop, 'catalog_wishlist'), $name . ' ' . $key . ': the card carries one heart');
+				pg_assert_same(in_array($name . ' ' . $key, $no_cards, true) ? 0 : 1, wishlist_heart_test_bound($loop, 'catalog_wishlist'), $name . ' ' . $key . ': the card carries one heart, a line or a pin none');
 			}
 
 			$listings++;

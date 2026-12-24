@@ -529,7 +529,7 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
     switch ((string) $type) {
         case 'booking':
             $row = db_item(
-                "SELECT bookings.email, bookings.phone, bookings.service_id AS subject_id, bookings.status AS state, booking_staff.user_id AS staff_user_id
+                "SELECT bookings.email, bookings.phone, bookings.name, bookings.user_id, bookings.service_id AS subject_id, bookings.status AS state, booking_staff.user_id AS staff_user_id
                 FROM bookings
                 LEFT JOIN booking_staff ON booking_staff.id = bookings.staff_id
                 WHERE bookings.id = '" . $id . "'");
@@ -593,7 +593,7 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
 
         case 'queue':
             $row = (function_exists('pg_waiting_ready') && pg_waiting_ready()) ? db_item(
-                "SELECT email, phone, contact_id, place_id AS subject_id, staff_user_id, state, cleared_at
+                "SELECT email, phone, name, contact_id, place_id AS subject_id, staff_user_id, state, cleared_at
                 FROM waiting_tickets
                 WHERE id = '" . $id . "'") : null;
             break;
@@ -610,7 +610,8 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
     $row['phone'] = pg_sms_number((string) ($row['phone'] ?? ''));
 
     if (empty($row['contact_id']) && ((string) ($row['email'] ?? '') !== '')) {
-        $row['contact_id'] = pg_contact_of_address($row['email']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+        $row['contact_id'] = pg_contact_of_person($row['email'], $row['name'] ?? '', (int) ($row['user_id'] ?? 0));
     }
 
     return $row;
