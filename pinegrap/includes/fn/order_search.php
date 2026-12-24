@@ -22,24 +22,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The condition that a phone column holds these digits, whatever stands
- * between them. Taking the separators out of a number is dear (one REPLACE()
- * for each kind of space and dash), so the digits in their order, with
- * anything between them, are asked first: on 200,000 orders 0.1 s for 0.8 s,
- * and no number is lost, as one that holds the digits side by side holds
- * them in their order. Pure.
- *
- * @param string $column a trusted column name
- * @param string $digits digits only (pg_phone_search_national())
- * @return string parenthesised SQL condition
- */
-function pg_order_search_phone_sql($column, $digits)
-{
-    return '(' . $column . " LIKE '%" . implode('%', str_split($digits)) . "%' AND "
-        . pg_sms_number_sql($column) . " LIKE '%" . $digits . "%')";
-}
-
-/**
  * A typed tracking number without its spaces and hyphens, or '' when the
  * text cannot be one: letters and digits only, seven digits or more and no
  * word of letters alone beside them ("RR 123456785 TR" is a number, "Ali
@@ -80,12 +62,14 @@ function pg_order_search_own_sql($query)
         $parts[] = "orders.billing_email_address LIKE '" . escape(pg_list_like_pattern($text)) . "'";
     }
 
-    $digits = pg_phone_search_national($text);
     $parcel = pg_order_search_parcel_number($text);
+    $billing = pg_phone_search_or_sql(array('orders.billing_phone_number'), $text);
 
-    if ($digits !== '') {
-        $parts[] = pg_order_search_phone_sql('orders.billing_phone_number', $digits);
-        $parts[] = 'orders.id IN (SELECT ship_tos.order_id FROM ship_tos WHERE ' . pg_order_search_phone_sql('ship_tos.phone_number', $digits) . ')';
+    // Each condition comes with its " OR " before it.
+    if ($billing !== '') {
+        $parts[] = substr($billing, 4);
+        $parts[] = 'orders.id IN (SELECT ship_tos.order_id FROM ship_tos WHERE '
+            . substr(pg_phone_search_or_sql(array('ship_tos.phone_number'), $text), 4) . ')';
     }
 
     if ($parcel !== '') {

@@ -14,13 +14,12 @@ module: order_search
 
 ## When is each asked?
 - The address: when what is typed holds no space.
-- A phone: seven digits or more and nothing else (`pg_phone_search_national()`, any country).
+- A phone: seven digits or more and nothing else (`pg_phone_search_or_sql()`, any country, `ui/phone-search-places.md`).
 - A parcel: letters and digits, seven digits or more, no word of three letters alone beside them.
 
 ## What does it cost?
 - 200,000 orders, 300,000 parcels, one query, before and after. MariaDB 10.11: a word 0.39 / 0.62 s, a full name the same, a phone number 0.40 / 0.7 to 1.3 s, a parcel number 0.40 / 1.1 to 1.5 s. MySQL 8.0: 0.57 / 0.64, the same, 0.6 / 0.75 to 0.95, 0.6 / 0.9 to 1.0 s.
 - Every condition is `LIKE '%…%'`: no index helps, none is missing.
-- A phone column asks the digits in their order first (`LIKE '%5%5%5%…'`), then the number without its separators: 0.1 s for 0.77 s, as `pg_sms_number_sql()` is some fifty `REPLACE()` a row.
 
 Tests: `tests/order_search_own_test.php`.
 
