@@ -1709,6 +1709,7 @@
     "It goes from your view only; the others still see it.": "Yalnız sizin görünümünüzden kalkar; diğerleri görmeye devam eder.",
     "It goes on sale without a picture of its own.": "Kendi görseli olmadan satışa çıkıyor.",
     "It goes on sale without a picture of its own. Add one on its page once it is made.": "Kendi görseli olmadan satışa çıkıyor. Oluşturulduktan sonra sayfasından görsel ekleyin.",
+    "It goes on sale without a picture: the file of its picture was deleted.": "Görselsiz satışa çıkıyor: görselinin dosyası silinmiş.",
     "It goes on while the tab stays open.": "Sekme açık kaldıkça sürer.",
     "It goes to {var:1} subscriber(s) at once and cannot be called back.": "Hemen {var:1} aboneye gider ve geri alınamaz.",
     "It has a button that needs more than a text value.": "Metin değerinden fazlasını isteyen bir düğmesi var.",

@@ -103,6 +103,9 @@ foreach ($types as $type) {
     // mark these stale until the periodic full refresh came round.
     pg_seo_refresh_speed($type);
 
+    // And products whose picture's file was deleted or put back since.
+    pg_seo_refresh_pictures($type);
+
     // Each type's minute is capped by what is left of the process's time
     // limit (pg_cron_time_left()): under the general job the passes before
     // this one have spent part of it, and three uncapped minutes outlasted a
