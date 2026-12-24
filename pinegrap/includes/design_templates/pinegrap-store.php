@@ -2232,6 +2232,7 @@ $widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The newsletter's own form, on its page: the address and the consent.
@@ -3055,6 +3056,7 @@ $widgets = array(
                                 $span(lang('Sample Product Name'), 'fw-semibold', lang('Product'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary'),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #e5e7eb')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span(lang('$89.00'), '', lang('Total'), $bind('__item_total')),
@@ -3303,7 +3305,7 @@ $store_css = implode("\n", array(
 
 return array(
     'name'        => lang('Online Store'),
-    'version'     => '1.6.4',
+    'version'     => '1.6.5',
     // Switched on at the first Publish where they are off: the shop, and
     // the forms the newsletter, the contact page and the blog's staff form
     // are.

@@ -341,6 +341,7 @@ $merch_widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
     // The visitor's saved merch, on the Favourites page.
     'wishlist' => array(
@@ -380,6 +381,7 @@ $merch_widgets = array(
                                 $span($merch['shirt']['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #bfdbfe')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span('$28.00', '', lang('Amount'), $bind('__item_total')),

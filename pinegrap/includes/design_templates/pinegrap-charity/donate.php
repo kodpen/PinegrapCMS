@@ -402,6 +402,7 @@ $donate_widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the number and date, the gifts, the total, the billing
@@ -425,6 +426,7 @@ $donate_widgets = array(
                         $el('tr', '', lang('Row'), array(
                             $el('td', 'ps-0', lang('Product'), array(
                                 $span(lang('Where It Is Needed Most'), 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #e5e7eb')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span($sample_gift, '', lang('Amount'), $bind('__item_total')),

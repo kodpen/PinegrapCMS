@@ -9,7 +9,8 @@ module: widgets_starters
 - Every design template that lists an order's lines has both, not only those that sell places today: a shop adds an event's product to any template later.
 
 ## How does a template place them?
-- `pg_sw_order_event_lines($attrs)` (`fn/widgets_starters.php`) gives the two nodes. The receipt's row calls it after the quantity; the order page is the editor's starter and takes them through `starter_add`, after `__item_short_description` ([[design-template-starter-add]]).
+- `pg_sw_order_event_lines()` (`fn/widgets_starters.php`) gives one box with both lines; the box goes when the line reserved no event, so it leaves no gap. The receipt's row calls it with `true` (sizes written for a mail program) after the quantity, or after the name where the row prints no quantity.
+- The order page is the editor's starter and takes the box through `starter_add`, after `__item_short_description` ([[design-template-starter-add]]). `tests/order_event_lines_test.php` reads every template for both.
 
 ## In which words is the date written?
 - As the event's page writes it (`pg_calendar_event_date_range()`): the page's or mail's language, the site's date order and its 12 or 24 hour clock. Event times are the site's own local times and are not moved to another zone.

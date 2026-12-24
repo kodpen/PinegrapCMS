@@ -504,6 +504,7 @@ $shop_widgets = array_merge($shop_listings, array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, what was bought, the
@@ -530,6 +531,7 @@ $shop_widgets = array_merge($shop_listings, array(
                                 $span($sample_product['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #fecdd3')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span($money($sample_product['price']), '', lang('Amount'), $bind('__item_total')),
