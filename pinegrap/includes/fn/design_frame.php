@@ -156,9 +156,26 @@ function pg_design_frame_of($trees, $pages, $names)
 }
 
 /**
+ * Whether a collection's own page holds nothing of the design: it places no
+ * component that may count. Visitors never open such a page, so it is no
+ * page of the design that lacks the header; counted, the first collection
+ * of a small design would take the frame from every page made after it.
+ * _sdFrameBare() (style_designer.src.js) is the twin. Pure.
+ *
+ * @param array|null $tree  the page's tree
+ * @param array      $names shared id => name of the components that may count
+ * @return bool
+ */
+function _pg_design_frame_bare($tree, $names)
+{
+    return !array_intersect_key(pg_design_frame_parts($tree), $names);
+}
+
+/**
  * A design's frame, read from its pages: drafts and e-mail pages count too,
- * a page in the Recycle Bin does not. A system widget is not part of a frame,
- * and a component that no longer exists is left out.
+ * a page in the Recycle Bin and a collection's own bare page do not. A system
+ * widget is not part of a frame, and a component that no longer exists is
+ * left out.
  *
  * @param int $style_id the design
  * @return array pg_design_frame_of()
@@ -182,16 +199,26 @@ function pg_design_frame($style_id)
     // A few pages at a time, and of each tree only its top level is kept: a
     // design may hold hundreds of long pages.
     $trees = array();
+    $pages = count($ids);
+    $collections = pg_coll_ready()
+        ? array_flip(array_map('intval', db_values("SELECT custom_form_pages.page_id FROM custom_form_pages INNER JOIN page ON page.page_id = custom_form_pages.page_id WHERE custom_form_pages.collection = 1 AND " . $where)))
+        : array();
     foreach (array_chunk($ids, 20) as $some) {
-        $rows = db_values(
-            "SELECT " . pg_page_tree_sql_expr() . "
+        $rows = db_items(
+            "SELECT page.page_id, " . pg_page_tree_sql_expr() . " AS tree_json
              FROM page
              INNER JOIN style ON style.style_id = page.page_style
              WHERE page.page_id IN (" . implode(',', $some) . ")
              ORDER BY page.page_id");
-        foreach ($rows as $json) {
-            if (strpos((string)$json, 'shared_ref') === false) continue;
-            $tree = json_decode((string)$json, true);
+        foreach ($rows as $row) {
+            $json = (string)$row['tree_json'];
+            $collection = isset($collections[(int)$row['page_id']]);
+            if (!$collection && strpos($json, 'shared_ref') === false) continue;
+            $tree = json_decode($json, true);
+            if ($collection && _pg_design_frame_bare($tree, $names)) {
+                $pages--;
+                continue;
+            }
             if (!is_array($tree)) continue;
             foreach ((isset($tree['children']) && is_array($tree['children'])) ? $tree['children'] : array() as $i => $child) {
                 if (is_array($child)) $tree['children'][$i]['children'] = array();
@@ -199,7 +226,7 @@ function pg_design_frame($style_id)
             $trees[] = $tree;
         }
     }
-    return pg_design_frame_of($trees, count($ids), $names);
+    return pg_design_frame_of($trees, $pages, $names);
 }
 
 /**
