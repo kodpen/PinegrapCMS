@@ -5444,6 +5444,12 @@ const StyleDesigner = (function () {
         return String(fs.notify_email || '').trim() === '' && !parseInt(fs.confirm_email || 0, 10);
     }
 
+    // Notification addresses the column cannot hold: the save leaves the
+    // stored ones as they are (pg_cf_notify_email_columns()).
+    function _cfNotifyTooLong(fs) {
+        return Array.from(String((fs || {}).notify_email || '').trim()).length > 100;
+    }
+
     // "Send the answer by choice": who gets the answer of each choice of the
     // page's own form (assets/js/pg_choice_mail.js).
     var _cfMailApi = null;
@@ -48942,6 +48948,10 @@ const StyleDesigner = (function () {
                             '<div id="sd-cf-silent-warn" style="font-size:.7rem;color:#b45309;background:rgba(245,158,11,.10);padding:5px 8px;border-radius:3px;line-height:1.45;margin-top:4px' + (_cfSettingsSilent(_cfFS) ? '' : ';display:none') + '">' +
                                 '<span class="bi bi-exclamation-triangle-fill me-1"></span>' +
                                 esc(_sdT('This form notifies nobody: no notification address and no auto-reply.')) +
+                            '</div>' +
+                            '<div id="sd-cf-notify-long" role="status" style="font-size:.7rem;color:#b45309;background:rgba(245,158,11,.10);padding:5px 8px;border-radius:3px;line-height:1.45;margin-top:4px' + (_cfNotifyTooLong(_cfFS) ? '' : ';display:none') + '">' +
+                                '<span class="bi bi-exclamation-triangle-fill me-1"></span>' +
+                                esc(_sdT('These addresses take more than 100 characters together and are not saved. One address that reaches the whole team needs less.')) +
                             '</div>'
                         ) +
                         _cfMail().partHtml(_cfActive, row) +
@@ -51318,6 +51328,8 @@ const StyleDesigner = (function () {
                 if (el.dataset.s === 'return_type') renderProperties();
                 var warn = (el.dataset.s === 'notify_email') ? document.getElementById('sd-cf-silent-warn') : null;
                 if (warn) warn.style.display = _cfSettingsSilent(_cfPageSettings()) ? '' : 'none';
+                var longWarn = (el.dataset.s === 'notify_email') ? document.getElementById('sd-cf-notify-long') : null;
+                if (longWarn) longWarn.style.display = _cfNotifyTooLong(_cfPageSettings()) ? '' : 'none';
                 var shareWarn = (el.dataset.s === 'share_image_field') ? document.getElementById('sd-cf-share-warn') : null;
                 if (shareWarn) shareWarn.style.display = (shareWarn.dataset.media !== '1' && el.value === '') ? '' : 'none';
             });

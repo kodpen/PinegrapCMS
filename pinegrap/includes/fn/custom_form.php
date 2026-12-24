@@ -1738,6 +1738,45 @@ function pg_cf_awaits_reply_value($value)
 }
 
 /**
+ * The columns of a form's notification addresses. A list the column cannot
+ * hold (100 characters) would be cut inside an address, so it writes nothing
+ * and is noted for the save's answer (pg_cf_notify_email_refused()): what is
+ * stored stays.
+ *
+ * @param mixed $value one address or several with commas
+ * @return array column => value, empty for a list that is too long
+ */
+function pg_cf_notify_email_columns($value)
+{
+    $to = trim((string)$value);
+    if (mb_strlen($to, 'UTF-8') > 100) {
+        pg_cf_notify_email_refused($to);
+        return array();
+    }
+    return array('administrator_email_to_email_address' => $to, 'administrator_email' => ($to !== '') ? '1' : '0');
+}
+
+/**
+ * The notification addresses this request's saves refused. A text adds one;
+ * without one the list is returned and emptied.
+ *
+ * @param string|null $text
+ * @return string[]
+ */
+function pg_cf_notify_email_refused($text = null)
+{
+    static $list = array();
+
+    if ($text !== null) {
+        $list[$text] = $text;
+        return array();
+    }
+    $refused = array_values($list);
+    $list = array();
+    return $refused;
+}
+
+/**
  * Settings the editor owns for a page's own form.
  *
  * Only keys the widget actually carries are written, and the e-mail bodies are
@@ -1759,10 +1798,8 @@ function pg_cf_write_form_settings($page_id, $settings, $old_fields, $new_fields
     $set = array();
 
     if (array_key_exists('notify_email', $settings)) {
-        $to = trim((string)$settings['notify_email']);
         // One address or a comma-separated list, same as the form screen.
-        $set['administrator_email_to_email_address'] = $to;
-        $set['administrator_email'] = ($to !== '') ? '1' : '0';
+        $set = pg_cf_notify_email_columns($settings['notify_email']) + $set;
     }
     if (array_key_exists('notify_subject', $settings)) {
         $set['administrator_email_subject'] = mb_substr(trim((string)$settings['notify_subject']), 0, 255);
