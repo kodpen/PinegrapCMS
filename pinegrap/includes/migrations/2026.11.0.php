@@ -341,6 +341,9 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_session_kind();           // 11.0.352
 	upgrade_2026_11_0_campaign_start_index();   // 11.0.353
 	upgrade_2026_11_0_contact_unasked();        // 11.0.354
+	upgrade_2026_11_0_comment_announced();      // 11.0.357
+	upgrade_2026_11_0_order_invoiced_outside(); // 11.0.358
+	upgrade_2026_11_0_order_payment_driver();   // 11.0.359
 
 }
 
@@ -12135,5 +12138,148 @@ function upgrade_2026_11_0_contact_unasked() {
 	install_add_column('contacts', 'opt_in_unasked', "TINYINT(1) NOT NULL DEFAULT 0 AFTER opt_in");
 
 	install_note(lang('A new contact who has not been asked about campaign e-mail no longer counts as a refusal of its address. The contacts already there are not changed.'));
+
+}
+
+// 11.0.357 - When a comment was announced to its topic's author and followers:
+// comments.announced_timestamp, 0 for one not announced yet. Every comment
+// published at the update takes the time it was written, so an old reply
+// hidden and shown again counts as announced; one waiting for approval stays
+// 0. The column goes in place where the server can, else it copies the table,
+// as 11.0.330 does.
+function upgrade_2026_11_0_comment_announced() {
+
+	$columns = array(
+		'announced_timestamp' => "INT UNSIGNED NOT NULL DEFAULT 0",
+	);
+
+	if (!install_add_columns_instant('comments', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('comments', $column)) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'comments.' . $column)));
+
+			}
+
+			install_add_column('comments', $column, $definition);
+
+		}
+
+	}
+
+	upgrade_2026_11_0_comment_announced_fill();
+
+	install_note(lang('The comments already published are recorded as announced to their followers.'));
+
+}
+
+// Fills the stamp in slices of the primary key, each a short write of its
+// own, so the site's comments are never locked as a whole. Only a published
+// comment without a stamp is written: a stamp is never changed, and a run
+// after a cut one goes on with what is left. It pauses once the time is spent
+// and this pass has written something, so every pass moves on; the place is
+// kept for the passes of one request, and a new request reads past the
+// finished slices without writing. A comment without a writing time takes 1,
+// as 0 would read as not announced.
+function upgrade_2026_11_0_comment_announced_fill() {
+
+	static $after = 0;
+
+	$last = (int) db_value("SELECT MAX(id) FROM comments");
+
+	$written = 0;
+
+	while ($after < $last) {
+
+		if (($written > 0) && (install_pass_seconds() >= install_pause_budget())) {
+
+			install_pause(lang(array('string' => 'The published comments are being marked as announced, up to number {var:1}', 'vars' => $after)));
+
+		}
+
+		$to = (int) db_value("SELECT id FROM comments WHERE id > '" . $after . "' ORDER BY id LIMIT 4999, 1");
+
+		if ($to === 0) {
+
+			$to = $last;
+
+		}
+
+		db(
+			"UPDATE comments
+			SET announced_timestamp = GREATEST(created_timestamp, 1)
+			WHERE
+				(id > '" . $after . "')
+				AND (id <= '" . $to . "')
+				AND (published = '1')
+				AND (announced_timestamp = 0)");
+
+		$written += max(0, (int) mysqli_affected_rows(db::$con));
+
+		$after = $to;
+
+	}
+
+}
+
+// 11.0.358 - An order whose invoice was written outside Pinegrap
+// (orders.erp_invoiced_outside): 1 while it is marked so. Every order that is
+// there keeps 0. The column goes in place where the server can, else it
+// copies the table, as 11.0.286 does.
+function upgrade_2026_11_0_order_invoiced_outside() {
+
+	$columns = array(
+		'erp_invoiced_outside' => "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0",
+	);
+
+	if (!install_add_columns_instant('orders', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('orders', $column)) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'orders.' . $column)));
+
+			}
+
+			install_add_column('orders', $column, $definition);
+
+		}
+
+	}
+
+	install_note(lang('An order can record that its invoice was written outside Pinegrap. The orders already there are not changed.'));
+
+}
+
+// 11.0.359 - The payment provider that took an order's card
+// (orders.payment_driver): the driver's key, '' while it is not known, as for
+// every order from before this step. The column goes in place where the server
+// can, else it copies the table, as 11.0.286 does.
+function upgrade_2026_11_0_order_payment_driver() {
+
+	$columns = array(
+		'payment_driver' => "VARCHAR(32) NOT NULL DEFAULT ''",
+	);
+
+	if (!install_add_columns_instant('orders', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('orders', $column)) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'orders.' . $column)));
+
+			}
+
+			install_add_column('orders', $column, $definition);
+
+		}
+
+	}
+
+	install_note(lang('An order can record which payment provider took its card. The orders already there are not changed.'));
 
 }

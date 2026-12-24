@@ -20,4 +20,8 @@ description: Three columns of 2026.11.0 on orders and comments that are there be
 ## Why do the two columns of `orders` not share one ALTER?
 - Where the server adds a column in place both take no time; elsewhere the helpers copy the table for each column, and a step pauses between two copies (`migration-long-steps.md`). Each step stands alone, so a dropped job takes out its own.
 
+## What do the steps cost on a big site?
+- Sandbox, 120,000 orders and 120,000 comments (MariaDB 10.11, MySQL 8.0 and 5.7). InnoDB on MariaDB and MySQL 8.0: a column of `orders` under 0.1 s, the comments with their fill 1 to 2.5 s. MyISAM, and InnoDB on MySQL 5.7: 2 to 6 s for each copy of `orders`, about 2 s for the comments.
+- `orders` as InnoDB stays under the row limit with both columns: 5,981 of 8,126 bytes on MySQL 8.0, 5,641 on MariaDB (`data/table-engines-and-row-size.md`).
+
 Related: docs/memory/release/how-to-add-migration.md, docs/memory/data/comments-table.md, docs/memory/workflow/schema-step-prs-one-at-a-time.md

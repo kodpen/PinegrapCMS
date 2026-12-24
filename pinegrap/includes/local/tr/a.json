@@ -7734,6 +7734,8 @@
     "An option somebody voted for cannot be changed or removed.": "Oy verilmiş bir seçenek değiştirilemez ve kaldırılamaz.",
     "An orchestra of forty": "Kırk kişilik bir orkestra",
     "An order by field is not one this view can sort by. Please choose another field.": "Sıralama alanlarından biri bu görünümün sıralayabileceği bir alan değil. Lütfen başka bir alan seçin.",
+    "An order can record that its invoice was written outside Pinegrap. The orders already there are not changed.": "Bir sipariş, faturasının Pinegrap dışında kesildiğini kaydedebilir. Mevcut siparişler değiştirilmedi.",
+    "An order can record which payment provider took its card. The orders already there are not changed.": "Bir sipariş, kart ödemesini hangi ödeme sağlayıcısının aldığını kaydedebilir. Mevcut siparişler değiştirilmedi.",
     "An order cannot be moved from {var:1} to {var:2}.": "Sipariş {var:1} durumundan {var:2} durumuna taşınamaz.",
     "An order cannot be moved from {var:1} to {var:2}: a basket becomes an order only through the checkout, and an order does not go back to being a basket.": "Sipariş {var:1} durumundan {var:2} durumuna taşınamaz: sepet yalnızca ödeme adımıyla siparişe dönüşür, sipariş de sepete geri dönmez.",
     "An order changes status": "Siparişin durumu değişti",
