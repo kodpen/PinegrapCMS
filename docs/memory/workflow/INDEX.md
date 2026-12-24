@@ -345,7 +345,7 @@
 - decisions-made-product-33.md: Decisions list, product part 33 (2026-11-05 night on): the new flow boxes and starts (AI box, wait until a date, web address start, e-mail to the record's person, channel mention) and #7015
 - decisions-made-product-330.md: Decisions made, product part 330 (2026-12-24), owner: a tick on a mailing list counts as consent to marketing e-mail, on E-mail Preferences and at the newsletter form
 - decisions-made-product-331.md: Decisions made, product part 331 (2026-12-24): how the sales figures show a gift card's sale apart (poll 437): Gift cards sold and Net sales, goals, best sellers, what customers paid
-- decisions-made-product-332.md: Decisions made, product part 332 (2026-12-23 and 24), owner: a shop may state its prices with the tax inside; who pays what, a running shop, where a new installation starts with it
+- decisions-made-product-332.md: Decisions made, product part 332 (2026-12-23 and 24), owner: a shop may state its prices with the tax inside; who pays what, a running shop, where a new installation starts with it (polls 408 to 474)
 - decisions-made-product-34.md: Decisions list, product part 34 (2026-11-05 night on): a review hides while its order is cancelled or its item refunded; folder access taken back on cancel; no private access in a bundle
 - decisions-made-product-35.md: Decisions list, product part 35 (2026-11-05 on): live pictures of templates and designs, the installer's design step and 1440 px width, the ACP Bearer credential, a shopper's MCP consent
 - decisions-made-product-36.md: Decisions list, product part 36 (2026-11-06 on): one card per submitter in a form list (the Social template's People list)

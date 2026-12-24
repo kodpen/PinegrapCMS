@@ -747,7 +747,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-332.md: May a shop state its prices with the tax inside? (owner, 2026-12-23, agent channel poll 408)
 - decisions-made-product-332.md: What does a running shop's price become when it turns the setting on? (owner, 2026-12-24, agent channel poll 415)
 - decisions-made-product-332.md: What does a buyer who pays no tax pay? (owner, 2026-12-24, agent channel polls 416 and 425)
-- decisions-made-product-332.md: Where does a new installation start with it? (owner, 2026-12-23, agent channel poll 417)
+- decisions-made-product-332.md: Where does a new installation start with it? (owner, 2026-12-24, agent channel poll 474)
 - decisions-made-product-332.md: What did the architect settle inside these? (2026-12-24)
 - decisions-made-product-34.md: Does a review stay verified and counted after its order is cancelled? (#7202)
 - decisions-made-product-34.md: What do cancel and refund do to purchased private folder access, and may such a product sit in a bundle? (#7204)
@@ -1573,6 +1573,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/course-student-hunt-2.md: Second bug hunt of the courses' student side (2026-12-19): a stale token after "Remember me" fixed, refusal words, right-to-left names on the certificate; what read clean; the enrolment day question
 - commerce/course-student-hunt.md: Bug hunt of the courses' student side (architect, 2026-11-20): files read, the lesson outside its folder (#10601), the parent-folder enrolment day (#10603), what read clean
 - commerce/currency-form-rules.md: What the currency create/edit screens refuse (the base, a market's currency, codes), how a new base rebases the rates, how the currency list sorts
+- commerce/currency-keep-my-rate.md: The switch "Keep my rate" on a currency (currencies.keep_rate): what the exchange rate update leaves alone, what the ERP, marketplaces and feeds read then, a new base, code before the column
 - commerce/currency-rate-eight-decimals.md: currencies.exchange_rate is DECIMAL(18,8) from 2026.11.0 (#16195): eight-decimal rounders, the largest rate 9,999,999,999, how the list shows a rate; stored rates are not rewritten
 - commerce/customer-rhythm-curve-change.md: A stage the store's curve alone changed (architect, 2026-12-18, #16219): the stored stage follows the same night with no event, stage_at kept; why no event, what that leaves out
 - commerce/customer-rhythm.md: Customer rhythm overview (reorder time per product, own rhythm per customer, stages, reorder reminder): what binds it, the map of its files, each feature's PR, what is left out
@@ -2052,6 +2053,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/prototype-zoom.md: The Prototype view's zoom to a frame (PX1, #10476): a double-click or Enter on a frame shows it whole; Esc or "All" goes back to the view from before; what forgets the zoom
 - designer/record-edit-in-place-overview.md: Start file of record edit in place: "Edit content here" in the Preview, "Edit this record's content" / "Open the record" on the canvas; why, what binds it, which file holds what
 - designer/record-file-ownership.md: Which files a collection item or submitted form owns (its uploads, never a chosen library picture), what a door that lets a file go must do, and the uploads only its History names
+- designer/record-old-file-address.md: A replaced upload's old address leads to the file the record's field has now: form_old_file, who is sent on, the plain 404, kept names, when the rows go (#19358)
 - designer/record-update-time-and-video.md: The field kinds `video` (a YouTube or Vimeo address, a play button by <field>__player) and `updated` (an update time later than the publication); News and Magazine articles
 - designer/record-view-staff-preview.md: Staff see a record that is not live (draft, future date) on its record page: who, the "not live" strip, noindex, no cache, "View on the page" (#12788)
 - designer/record-write-site-link.md: The site's link into the designer on a record (RW6 of writing a record on its page): the designer address, ?record= opening the record with "Edit content here" on, who gets the link
@@ -2420,6 +2422,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/list-table-modern-look.md: The modern look of the table driver lists (2026-12-08): 14 px, the name leading, quiet row buttons and ghost bulk buttons drawn by the driver, the shown row's accent edge
 - ui/list-table-overview.md: The panel list table driver as a whole: the decision behind it, its parts by label, which file holds what, the recipe for a new list, its filter, where a new screen is registered
 - ui/list-table-phone-block-value.md: A list card below 768 px: a block value (table, list, pre box, open fold) takes the card's full width; the Audit trail's Changes table wraps; a multi-line quick-edit field fills its column
+- ui/list-table-phone-card-values.md: The phone card below 768 px: a .text-nowrap cell wraps instead of being cut; the card's "Details" moves focus into the sheet, Escape closes it, focus comes back to the button
+- ui/list-table-phone.md: A list on the table driver below 768 px: the phone card (name, the four columns the list names or else its first four shown ones, buttons, "Details"), empty cells left out
 - ui/list-table-quick-edit-values.md: Which values of each driver list change in quick edit, which stay text and why, how such an edit is checked, written and drawn (includes/fn/list_table_edit.php)
 - ui/list-table-rollout.md: How the panel lists moved from DataTables to the list table driver (TD1-TD14, done with #8253): the driver, the rules that still hold, where each batch is noted, what the removal took out
 - ui/list-view-excel-export.md: "Export this view to Excel" on every panel list as a whole: what the file holds, limits and refusals, typed cells, what checks a new list, where each part is written up
@@ -2721,6 +2725,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job
 - workspace/assistant-own-plan-writes.md: Pinegrap AI drafts a person's own plan (kind own_plan: days, times, repeat, roadmap steps) only in their own talk with "Read my plans" on; its gate, card and Undo
 - workspace/assistant-own-plans.md: "Read my plans": Pinegrap AI reads a person's own plans only in their own talk while their switch is on; the switch, the request's mark, read_my_plans, what keeps a plan's words out of channels
+- workspace/assistant-permission-card.md: The card "Permission needed" under an assistant's answer: when a tool's stop raises it, who sees "Give the permission", what the yes writes, the request asked again once, each stale press
 - workspace/assistant-picture-card.md: A picture an assistant draws in a talk (AC3): the talk's private folder, its card, Claude's picture route, a record carrying it copied to a public folder on apply
 - workspace/assistant-prompt-cache-overview.md: Start file of the assistant prompt cache (Context caching): why, what was found, which PR built what, the rules a change keeps, the share read from the cache on the test site
 - workspace/assistant-reach-census.md: Start file of census AR2: what the product, page, order, contact and file edit screens change beyond their ws_change_types() kinds, and how each screen saves
