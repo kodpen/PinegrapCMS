@@ -36895,6 +36895,23 @@
             }
         }
 
+        // An item the reader may not change: read, not typed into, with the
+        // sentence a save would answer. Join and the meeting note stay.
+        var closed = !!event && !event.can_edit;
+        body.classList.toggle('ws-plan-readonly', closed);
+
+        if (closed) {
+            var closedWhy = part.help(event.closed_reason);
+            closedWhy.id = nextId('ws-plan-');
+            whereLine.insertAdjacentElement('afterend', closedWhy);
+            Array.prototype.forEach.call(body.querySelectorAll('input, select, textarea, button'), function (control) {
+                if (control !== noteButton) {
+                    control.disabled = true;
+                    control.setAttribute('aria-describedby', closedWhy.id);
+                }
+            });
+        }
+
         // The footer: Delete at the left, Save at the right; the header's
         // cross or Esc closes the drawer, as New plan.
         if (event && event.can_edit) {

@@ -206,3 +206,25 @@ function test_workspace_event_form_line_says_where_the_item_goes()
 
 	pg_assert_same(0, preg_match("/'event_where_[a-z]+'\\s+=> lang\\('[^']*\\b(see|sees|only)\\b/i", $screen), 'no sentence promises who sees it');
 }
+
+// Somebody who may not change an item reads its form closed, with the
+// sentence a save would answer.
+function test_workspace_event_form_is_closed_without_the_right()
+{
+	$form = workspace_plan_drawers_look_test_event_form();
+	$actions = workspace_plan_drawers_look_test_source('includes/workspace/actions.php');
+	$schedule = workspace_plan_drawers_look_test_source('includes/workspace/schedule.php');
+
+	pg_assert_contains("\$event['closed_reason'] = \$event['can_edit'] ? '' : ws_event_closed_reason();", $actions, 'the reason comes with the item');
+	pg_assert_contains("return \$fail(ws_event_closed_reason(), '');", $schedule, 'the save refuses with the same sentence');
+	pg_assert_same(1, substr_count($schedule, "lang('You cannot change this item.')"), 'one sentence');
+
+	$start = (int) strpos($form, 'var closed = !!event && !event.can_edit;');
+	pg_assert_true($start > (int) strpos($form, 'eventCustomerPicker('), 'after every field is on the form');
+
+	$closed = substr($form, $start, 900);
+	pg_assert_contains("body.classList.toggle('ws-plan-readonly', closed);", $closed, 'the next item opens as it should');
+	pg_assert_contains('part.help(event.closed_reason)', $closed);
+	pg_assert_contains("querySelectorAll('input, select, textarea, button')", $closed);
+	pg_assert_contains('control !== noteButton', $closed, 'the meeting note stays');
+}
