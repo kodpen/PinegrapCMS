@@ -395,6 +395,17 @@ function ws_flow_graph_needs_workspace($graph)
 }
 
 /**
+ * Why a box that needs the Workspace is of no use while it is off. Pure but
+ * for lang().
+ *
+ * @return string
+ */
+function ws_flow_workspace_off_text()
+{
+    return lang('It needs the Workspace, which is switched off on this site. An administrator switches it on in Site Settings.');
+}
+
+/**
  * The boxes of a graph that need the Workspace, as problems on those boxes,
  * on a site whose Workspace is off: such a box is offered only while it is
  * on and does not run without it (ws_flow_workspace_box_refusal()), so a
@@ -419,7 +430,7 @@ function ws_flow_workspace_problems($workspace_on, $graph)
         if (ws_flow_node_needs_workspace($node)) {
             $problems[] = ws_flow_problem('workspace_off', ($node['id'] !== '') ? $node['id'] : null, null,
                 lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array($names[(string) $node['id']] ?? ws_flow_box_name($node),
-                    lang('It needs the Workspace, which is switched off on this site.')))));
+                    ws_flow_workspace_off_text()))));
         }
     }
 
@@ -2785,7 +2796,7 @@ function ws_flow_save_check($viewer, $data, $flow = null)
         'field'     => '',
         'sets'      => $sets,
         'graph'     => $graph,
-        'problems'  => array_merge(ws_flow_problems($graph), ws_flow_workspace_problems(ws_enabled(), $graph),
+        'problems'  => array_merge(ws_flow_list_problems(ws_flow_problems($graph), $graph, (int) ($flow['owner_id'] ?? $viewer['id'])), ws_flow_workspace_problems(ws_enabled(), $graph),
             ws_step_post_box_draft_problems((int) ($flow['owner_id'] ?? $viewer['id']), $graph)),
         'warnings'  => ws_flow_warnings($graph),
         'draft_rev' => $draft_rev,
@@ -2895,7 +2906,7 @@ function ws_flow_publish_check($viewer, $flow, $data = array())
 
     $graph = ws_flow_graph_of($flow);
     // With the Workspace off a box that needs it is a problem too.
-    $problems = array_merge(ws_flow_problems($graph), ws_flow_workspace_problems(ws_enabled(), $graph));
+    $problems = array_merge(ws_flow_list_problems(ws_flow_problems($graph), $graph, $viewer), ws_flow_workspace_problems(ws_enabled(), $graph));
     $names = ws_flow_box_names($graph['nodes']);
 
     if (!empty($problems)) {
@@ -3894,8 +3905,6 @@ function ws_flow_js_strings()
         'fl_mcp_none'         => lang('No server chosen'),
         'fl_mcp_server'       => lang('MCP server'),
         'fl_mcp_server_pick'  => lang('Choose a server'),
-        'fl_mcp_no_server'    => lang('No server is turned on with a tool that reads and an account you may call it with.'),
-        'fl_mcp_server_out'   => lang('This server is turned off, has no tool that reads, or needs your own account first.'),
         'fl_mcp_tool'         => lang('Tool'),
         'fl_mcp_tool_pick'    => lang('Choose a tool'),
         'fl_mcp_tool_help'    => lang('A tool that reads runs at once; one marked Ask for approval waits until you approve each call.'),
@@ -5205,16 +5214,19 @@ function ws_flow_js_config($viewer, $mode)
         // The MCP servers an MCP box may call with the person's account and
         // the tools that read there; none, and the palette has no MCP box
         // (nor has a role-3 member's).
-        if (!$member['member'] && function_exists('ws_mcp_active_servers') && function_exists('ws_step_mcp_form_servers')) {
-            $steps['mcp'] = ws_step_mcp_form_servers(ws_mcp_active_servers(), function ($server) use ($viewer) {
-                return ($server['auth_kind'] !== 'oauth') || (bool) ws_mcp_oauth_account($server, (int) $viewer['id']);
-            });
-        }
+        $steps['mcp'] = ws_flow_mcp_offered($viewer);
     }
 
     // With the Workspace off the record and event choices that need it are
     // not offered (ws_flow_node_needs_workspace()).
     $steps = ws_flow_steps_workspace_choices(ws_enabled(), $steps);
+
+    // Why a list is empty and what is said of a chosen value it does not
+    // hold (flow_box_lists.php), for whoever builds flows: nobody else is
+    // given the lists, so nothing is said of theirs.
+    if ($build) {
+        $steps['lists'] = ws_flow_lists_form($viewer, $steps);
+    }
 
     // The values each kind of box gives the boxes after it (a report's
     // counts follow from the counts it is set to send: ws_step_outputs()).
