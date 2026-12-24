@@ -749,6 +749,7 @@
     "Your access to this course has ended.": "Bu kursa erişiminiz sona erdi.",
     "Your access to this page ended on {var:1}.": "Bu sayfaya erişiminiz {var:1} tarihinde sona erdi.",
     "Your access to this page has ended.": "Bu sayfaya erişiminiz sona erdi.",
+    "Your access to what you bought ended on {var:1}.": "Satın aldığınız içeriğe erişiminiz {var:1} tarihinde sona erdi.",
     "Your account": "Hesabınız",
     "Your account already has an active membership.": "Hesabınızın zaten geçerli bir üyeliği var.",
     "Your account can read the ERP but not change anything in it.": "Hesabınız ERP'yi okuyabilir ama içinde hiçbir şeyi değiştiremez.",
