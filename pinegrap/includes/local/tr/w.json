@@ -907,6 +907,7 @@
     "We write within a day to confirm the first delivery and the payment.": "İlk teslimatı ve ödemeyi onaylamak için bir gün içinde yazarız.",
     "We write your message by hand on a card that goes with the flowers.": "Mesajınızı çiçeklerle giden bir karta elle yazarız.",
     "We write your message on the card and deliver across the city.": "Mesajınızı karta yazar, şehrin her yerine teslim ederiz.",
+    "We wrote to you that your order #{var:1} was cancelled. The cancellation has been taken back: your order stands.": "Size #{var:1} numaralı siparişinizin iptal edildiğini yazmıştık. İptal geri alındı: siparişiniz geçerli.",
     "We'll be back soon": "Yakında geri döneceğiz",
     "We're sorry, shipping information can only be gathered during the checkout process.": "Üzgünüz, teslimat bilgileri yalnızca ödeme sırasında alınabilir.",
     "We're sorry, shipping information can only be gathered during the checkout process. <a href=\"javascript:history.go(-1)\">Go back</a>": "Üzgünüz, kargo bilgileri yalnızca ödeme işlemi sırasında toplanabilir. <a href=\"javascript:history.go(-1)\">Geri git</a>",

@@ -899,6 +899,7 @@
     "We write within a day to confirm the first delivery and the payment.": "Le escribimos en un día para confirmar la primera entrega y el pago.",
     "We write your message by hand on a card that goes with the flowers.": "Escribimos su mensaje a mano en una tarjeta que acompaña a las flores.",
     "We write your message on the card and deliver across the city.": "Escribimos su mensaje en la tarjeta y entregamos en toda la ciudad.",
+    "We wrote to you that your order #{var:1} was cancelled. The cancellation has been taken back: your order stands.": "Le escribimos que su pedido n.º {var:1} había sido cancelado. La cancelación se ha anulado: su pedido sigue en pie.",
     "We'll be back soon": "Volveremos pronto",
     "We're sorry, shipping information can only be gathered during the checkout process.": "Lo sentimos, los datos de envío solo se pueden recopilar durante el proceso de compra.",
     "We're sorry, shipping information can only be gathered during the checkout process. <a href=\"javascript:history.go(-1)\">Go back</a>": "Lo sentimos, los datos de envío solo se pueden recopilar durante el proceso de compra. <a href=\"javascript:history.go(-1)\">Volver</a>",

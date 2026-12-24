@@ -1349,7 +1349,7 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     pg_order_complete_ship_dates($order_id, $values['order_date'], $context['auto_registration'], $user_id);
 
     // The order_completed auto e-mail campaigns.
-    pg_order_complete_campaigns($contact_id);
+    pg_order_complete_campaigns($contact_id, $order_id);
 
     // What each line does, and the reward points and contact groups the
     // lines collect. The lines' e-mails (gift cards, form answers, the
@@ -1681,7 +1681,7 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
         // campaigns.
         pg_order_complete_line_comments($product, $variable_fields, $product_form_variable_fields, $forms);
         pg_order_complete_line_email_page($product, $order['billing_email_address'], $variable_fields, $product_form_variable_fields, $forms);
-        pg_order_complete_line_campaigns($product, $contact_id);
+        pg_order_complete_line_campaigns($product, $contact_id, $order_id);
     }
 
     // Every line has taken its stock (a bundle's components inside its line,
@@ -4265,14 +4265,18 @@ function pg_order_complete_line_watcher(array $line, array $watcher, $submitted_
 
 /**
  * Starts the order_completed auto e-mail campaigns of the order's contact.
+ * They name the order, so its cancellation finds those still waiting
+ * (pg_order_state_mails_withdraw()).
  *
  * @param int $contact_id the order's contact
+ * @param int $order_id
  * @return void
  */
-function pg_order_complete_campaigns($contact_id)
+function pg_order_complete_campaigns($contact_id, $order_id)
 {
     create_auto_email_campaigns(array(
         'action' => 'order_completed',
+        'order_id' => (int) $order_id,
         'contact_id' => $contact_id));
 }
 
@@ -4602,16 +4606,19 @@ function pg_order_complete_line_email_page(array $line, $billing_email_address, 
 }
 
 /**
- * Starts the product_ordered auto e-mail campaigns of the line's product.
+ * Starts the product_ordered auto e-mail campaigns of the line's product,
+ * naming the order as pg_order_complete_campaigns() does.
  *
  * @param array $line       product_id
  * @param int   $contact_id the order's contact
+ * @param int   $order_id
  * @return void
  */
-function pg_order_complete_line_campaigns(array $line, $contact_id)
+function pg_order_complete_line_campaigns(array $line, $contact_id, $order_id)
 {
     create_auto_email_campaigns(array(
         'action' => 'product_ordered',
+        'order_id' => (int) $order_id,
         'action_item_id' => $line['product_id'],
         'contact_id' => $contact_id));
 }

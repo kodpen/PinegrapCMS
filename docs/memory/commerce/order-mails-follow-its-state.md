@@ -1,6 +1,7 @@
 ---
 name: order-mails-follow-its-state
 description: A cancelled order's waiting automatic e-mails stop and start again on Restore Order with their own times; a restore tells the customer the order stands; an order paid at the door is asked for a review
+module: order_state_mails
 ---
 
 ## What happens to an order's waiting automatic e-mails when it is cancelled? (#19129)
@@ -14,7 +15,7 @@ description: A cancelled order's waiting automatic e-mails stop and start again 
 - An e-mail that follows another one ("auto campaign sent") and a profile that became a flow carry no order and are not withdrawn.
 
 ## What does Restore Order do with them?
-- `pg_order_state_mails_resume()` makes them `ready` again with their `start_time` unchanged: what fell due meanwhile goes out with the next run of the campaign job (an automatic campaign is never held as late, `platform/campaign-hold-late.md`).
+- `pg_order_state_mails_resume()` makes them `ready` again with their `start_time` unchanged: what fell due meanwhile goes out with the next run of the campaign job (an automatic campaign is never held as late, `platform/campaign-hold-late.md`). Several overdue ones go in one run, oldest due time first; a run sends 25 e-mails of the whole site.
 - Which ones the cancel withdrew: `last_modified_timestamp` equals the order's `cancelled_at`; both are written from one clock read. One that staff cancelled or changed on another moment is not started again.
 - A shipment or a delivery taken back while the order was cancelled: its e-mail stays cancelled.
 
@@ -25,7 +26,7 @@ description: A cancelled order's waiting automatic e-mails stop and start again 
 
 ## When is a buyer who pays at the door asked for a review? (#19400)
 - When the payment is recorded: `pg_order_paid_steps()` calls `pg_order_state_review_on_payment()`, which starts the request (`pg_review_request_start()`, once per order) if the order still counts as shipped and has an `order_shipped` e-mail that went out or waits. At the shipment the order was unpaid, which is no purchase, and nothing asked again.
-- A shipment saved without telling the customer has no such e-mail and stays without a request. So does a shop with no "Order Shipped" profile: nothing records there that the customer was told.
+- A shipment saved without telling the customer has no such e-mail and stays without a request. So does a shop with no "Order Shipped" profile: the order, its address and its parcels keep no mark that the customer was told, and an order's SMS and WhatsApp rows are swept after 7 days.
 
 ## Does the shop's switch change any of it?
 - No: what an order placed before the shop was switched off still sends goes on (`shop-off-automatic-messages.md`).

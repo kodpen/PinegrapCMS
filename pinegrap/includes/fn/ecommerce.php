@@ -1975,8 +1975,9 @@ function pg_order_mark_paid(int $order_id, int $user_id = 0): bool
 /**
  * What waits for an order to be paid, run once it is: the invoice a store
  * issues on its own (pg_erp_auto_invoice()), the designed form's record whose
- * fee the order charged, the booking whose deposit it charged, and the sale
- * and its payment for the connected accounting service.
+ * fee the order charged, the booking whose deposit it charged, the sale
+ * and its payment for the connected accounting service, and the review
+ * request of an order shipped before it was paid.
  *
  * @param int $order_id
  * @return void
@@ -1993,6 +1994,11 @@ function pg_order_paid_steps(int $order_id)
     // The sale and its payment wait for the connected accounting service.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync.php');
     pg_accounting_sync_order_paid($order_id);
+
+    // An order shipped before it was paid (cash on delivery) is asked for
+    // its review now.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_state_mails.php');
+    pg_order_state_review_on_payment($order_id);
 }
 
 /**
@@ -14007,6 +14013,10 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // A delivery survey still waiting for the order is not sent either.
     pg_feedback_cancel_record('order', $order_id);
 
+    // Nor are its waiting automatic e-mails; a restore starts them again.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_state_mails.php');
+    pg_order_state_mails_withdraw($order_id, $now);
+
     // Its reviews no longer count: a cancelled order is no purchase
     // (pg_review_purchase_stands_sql()).
     pg_review_refresh_order($order_id);
@@ -14763,6 +14773,11 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     if ($stock_line !== '') {
         log_activity($stock_line);
     }
+
+    // The automatic e-mails the cancellation withdrew start again, and the
+    // customer it wrote to hears that the order stands.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_state_mails.php');
+    pg_order_state_mails_restored($order_id, $cancelled_order['cancelled_at'] ?? 0);
 
     log_activity(pg_log_lang(array('string' => 'Restored cancelled order #{var:1} to {var:2}.', 'vars' => array(pg_order_log_number($cancelled_order), pg_order_log_status($status)))));
 
