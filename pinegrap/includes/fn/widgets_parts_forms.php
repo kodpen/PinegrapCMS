@@ -511,6 +511,8 @@ function pg_sw_cart_form_control(&$node, $form_id)
     } else {
         if ($kind === 'form_field_file') {
             $add['type'] = 'file';
+            // The types the field takes, unless the design names its own.
+            if (pg_sw_form_attr($node, 'accept') === null) $add['accept'] = '{{__field_accept}}';
         } elseif ($tag === 'input') {
             $add = array('type' => '^^__field_type^^', 'value' => '^^__field_value^^', 'maxlength' => '{{__field_maxlength}}');
         } elseif ($tag === 'textarea') {

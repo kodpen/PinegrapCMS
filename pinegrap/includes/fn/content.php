@@ -2167,7 +2167,7 @@ function get_submitted_product_form_content_without_form_fields($order_item_id, 
 
         GROUP BY form_field_id
 
-        ORDER BY id";
+        ORDER BY " . pg_pfu_answer_order_sql();
     $result = db_q($query, array((string) $order_item_id, (string) $quantity_number)) or output_error(lang('Query failed.'));
     $form_data_items = array();
     // loop through form data items in order to add them to array

@@ -266,8 +266,9 @@ function pg_pfu_rule_from_post($post, $file_max)
 
 /**
  * Why a shopper's file is refused, read before it is placed: an upload error,
- * a name the blocklist refuses, a type the field does not take, a file over
- * the field's (or the server's) largest size.
+ * a name the blocklist refuses, a HEIC photo in a field for pictures, a type
+ * the field does not take, a file over the field's (or the server's) largest
+ * size.
  *
  * @param mixed $upload   one $_FILES entry
  * @param array $rule     pg_pfu_rule_clean()
@@ -299,6 +300,14 @@ function pg_pfu_file_refusal($upload, $rule, $file_max)
     $allowed = pg_pfu_rule_extensions($rule);
     $dot = mb_strrpos($name, '.');
     $extension = ($dot === false) ? '' : mb_strtolower(mb_substr($name, $dot + 1));
+
+    // A phone's HEIC photo, under its own name or as "image.jpg", where the
+    // field takes pictures but no HEIC: most browsers cannot show it.
+    if (!empty($rule['images']) && !array_intersect(array('heic', 'heif'), $allowed)
+        && (in_array($extension, array('heic', 'heif'), true)
+            || (in_array($extension, pg_pfu_image_extensions(), true) && pg_image_file_heic($upload['tmp_name'] ?? '')))) {
+        return pg_image_heic_refusal($name);
+    }
 
     if ($allowed && !in_array($extension, $allowed, true)) {
         return lang(array(
@@ -1282,6 +1291,18 @@ function pg_pfu_order_answer_html($file_name, $interface = 'frontend')
     $audience = function_exists('pg_order_receipt_audience') ? pg_order_receipt_audience() : 'screen';
 
     return pg_pfu_order_file_html($file_name, PATH, pg_pfu_order_file_mode($audience, $interface));
+}
+
+/**
+ * An order reader's SQL sort of a piece's answers: as the product's form asks
+ * them, a field deleted since last, then as stored. By id alone an answer the
+ * shopper gave again moves to the end.
+ *
+ * @return string
+ */
+function pg_pfu_answer_order_sql()
+{
+    return "IFNULL((SELECT form_fields.sort_order FROM form_fields WHERE form_fields.id = form_data.form_field_id LIMIT 1), 65536), form_data.id";
 }
 
 /**
