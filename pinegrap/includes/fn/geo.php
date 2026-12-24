@@ -807,8 +807,8 @@ function pg_geo_source_label($source)
 }
 
 /**
- * A country's name in the panel language: from the intl extension when the
- * server has it, otherwise the English name the sales map keeps.
+ * A country's name in the language being written (pg_page_language()): the
+ * page's, else the panel's. From the intl extension when the server has it, otherwise the English name the sales map keeps.
  *
  * @param string $code two letters, or T1
  * @return string
@@ -822,7 +822,7 @@ function pg_geo_country_name($code)
     }
 
     if (class_exists('Locale')) {
-        $locale = function_exists('lang') ? (string) lang(array('info' => '')) : 'en';
+        $locale = function_exists('pg_page_language') ? pg_page_language() : 'en';
         $name = Locale::getDisplayRegion('und_' . $code, ($locale !== '') ? $locale : 'en');
 
         if (is_string($name) && ($name !== '') && ($name !== $code)) {
@@ -862,7 +862,8 @@ function pg_geo_country_label($name, $code = '')
     }
 
     if ($name !== '') {
-        $translated = (string) lang($name);
+        // A page can be in another language than lang() speaks.
+        $translated = (string) (function_exists('pg_page_language') ? lang(array('string' => $name, 'language' => pg_page_language())) : lang($name));
 
         if ($translated !== $name) {
             return $translated;
@@ -1048,7 +1049,7 @@ function pg_geo_country_label_site($stored)
 
 /**
  * Two labels compared the way the current language orders them: the intl
- * Collator of the panel language when PHP has it ("Çin" after "Brezilya",
+ * Collator of that language (pg_page_language()) when PHP has it ("Çin" after "Brezilya",
  * not after "Zimbabve"), else a case-insensitive byte order. Answers below,
  * at or above 0, like strcmp().
  *
@@ -1062,7 +1063,7 @@ function pg_geo_label_compare($x, $y, $numeric = false)
 {
     static $collators = array();
 
-    $locale = function_exists('lang') ? (string) lang(array('info' => '')) : 'en';
+    $locale = function_exists('pg_page_language') ? pg_page_language() : 'en';
 
     $key = $locale . ($numeric ? ' numeric' : '');
 
