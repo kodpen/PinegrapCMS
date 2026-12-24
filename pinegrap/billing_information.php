@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 // Nothing is sold while the shop is switched off.
 pg_shop_off_refuse();
@@ -25,11 +26,10 @@ validate_token_field();
 
 // The billing information is checked with the settings of the page it was
 // posted from (custom fields, custom billing form). An id that names no such
-// page (unknown, empty or posted as an array) stops here, as on the shipping
-// address and arrival step, instead of marking the billing information
-// complete without them.
-if (!pg_order_page_known($_POST['page_id'] ?? '', 'billing information')) {
-    output_error(lang('A billing information page could not be found for the id that was passed.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+// page the visitor may open (unknown, empty or posted as an array) stops here,
+// instead of marking the billing information complete without them.
+if (pg_page_for_visitor($_POST['page_id'] ?? '', 'billing information', true) === null) {
+    pg_page_not_found();
 }
 
 initialize_order();
@@ -410,10 +410,11 @@ if ($liveform->check_form_errors() == false) {
         $result = db_q($query, array((string) ($liveform->get_field_value('billing_city')), (string) ($liveform->get_field_value('billing_state')), (string) ($liveform->get_field_value('billing_zip_code')), (string) ($liveform->get_field_value('billing_country')), (string) $_SESSION['software']['visitor_id'])) or output_error('Query failed.');
     }
 
-    // A next page that is not set, deleted or in the Recycle Bin: the order
-    // preview page is found instead. None: the billing details stay saved
-    // and the visitor comes back here with the reason.
-    $pg_next_page_id = pg_checkout_next_page_id('billing_information', (int) ($_POST['page_id'] ?? 0), (int) ($_POST['next_page_id'] ?? 0));
+    // The next page this page has set. One that is not set, deleted or in
+    // the Recycle Bin: the order preview page is found instead. None: the
+    // billing details stay saved and the visitor comes back here with the
+    // reason.
+    $pg_next_page_id = pg_checkout_posted_next_page_id('billing_information', (int) $_POST['page_id'], $_POST['next_page_id'] ?? '');
     $pg_next_page_name = ($pg_next_page_id > 0) ? (string) get_page_name($pg_next_page_id) : '';
     if ($pg_next_page_name === '') {
         $liveform->mark_error('', pg_checkout_next_page_missing_message());
