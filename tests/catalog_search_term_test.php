@@ -100,8 +100,9 @@ function test_catalog_search_term_catalog_and_rss_share_it()
 
 	$page_content = file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-	$case = strpos($page_content, "case 'catalog':");
-	$rss = strpos($page_content, "if (pg_catalog_search_term(\$system_region_properties['page_id'], get_layout_type(\$system_region_properties['page_id'])) == '') {", (int) $case);
+	// The case the condition stands in is the last one before it.
+	$rss = strpos($page_content, "if (pg_catalog_search_term(\$system_region_properties['page_id'], get_layout_type(\$system_region_properties['page_id'])) == '') {");
+	$case = strrpos(substr($page_content, 0, (int) $rss), "case 'catalog':");
 
 	pg_assert_true(($case !== false) && ($rss !== false), 'catalog RSS link does not ask the helper');
 	pg_assert_true(($rss - $case) < 1000, 'catalog RSS condition is not the first in its case');

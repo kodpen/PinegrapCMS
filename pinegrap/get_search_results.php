@@ -102,13 +102,13 @@ function get_search_results($properties) {
                 $catalog_search_query = str_replace('+', '', $catalog_search_query);
             }
             
-            $catalog_items = get_catalog_search_results($catalog_search_query, $product_group_id);
+            $catalog_items = get_catalog_search_results($catalog_search_query, $product_group_id, false);
 
             // The best matches come first; the page shows the first 100 of
             // them, the limit of the page search below, and says so.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
             $best = pg_catalog_search_best($catalog_items);
-            $catalog_items = $best['items'];
+            $catalog_items = pg_catalog_search_item_details($best['items']);
             $catalog_limited = $best['limited'];
             unset($best);
 

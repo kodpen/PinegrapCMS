@@ -18,6 +18,7 @@
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_gone.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog_pages.php');
 
 function get_catalog($properties) {
 
@@ -219,12 +220,13 @@ function get_catalog($properties) {
             // so that we don't lose any when the form is submitted
             foreach ($query_string_parameters as $name => $value) {
                 // If this is not the specific query parameter (already going to be a field for that)
-                // and not the previous url id, and not the clear field,
+                // and not the previous url id, not the page number (a search has no pages), and not the clear field,
                 // then add hidden field for it.
                 // A parameter sent as an array (?foo[]=x) is left out: h() refused it with an error page.
                 if (
                     ($name != $page_id . '_query')
                     && ($name != 'previous_url_id')
+                    && ($name != 'page_number')
                     && ($name != $page_id . '_simple_clear')
                     && is_string($value)
                 ) {
@@ -899,72 +901,26 @@ function get_catalog($properties) {
         
         // prepare to get items that will be displayed in catalog
         $items = array();
+        $output_page_links = '';
         
         // if mode is browse, then get items that are in this product group
         if ($mode == 'browse') {
-            // get all products groups in this product group
-            $query =
-                "SELECT
-                    id,
-                    name,
-                    sort_order,
-                    short_description,
-                    keywords,
-                    image_name,
-                    display_type
-                FROM product_groups
-                WHERE
-                    (parent_id = ?)
-                    AND (enabled = '1')
-                    AND " . pg_catalog_set_on_sale_sql();
-            $result = db_q($query, array((string) $current_product_group_id)) or output_error('Query failed.');
-            
-            // loop through all product groups in order to add them to array
-            while ($row = mysqli_fetch_assoc($result)) {
-                $items[] = array(
-                    'id' => $row['id'],
-                    'name' => $row['name'],
-                    'sort_order' => $row['sort_order'],
-                    'short_description' => $row['short_description'],
-                    'keywords' => $row['keywords'],
-                    'image_name' => $row['image_name'],
-                    'display_type' => $row['display_type'],
-                    'type' => 'product group'
-                );
+            // Get the product groups and products of the page shown: a group
+            // with more items than one page holds is read page by page.
+            $browse = pg_catalog_browse_read($current_product_group_id, $_GET['page_number'] ?? null);
+
+            // (a product with its selection type, so a donation prints no price)
+            foreach ($browse['rows'] as $row) {
+                $items[] = ($row['type'] == 'product')
+                    ? pg_catalog_browse_product_item($row, false)
+                    : pg_catalog_browse_group_item($row, false);
             }
-            
-            // get all products that are in product group
-            $query =
-                "SELECT
-                    products.id,
-                    products.name,
-                    products_groups_xref.sort_order,
-                    products.short_description,
-                    products.keywords,
-                    products.image_name,
-                    products.price,
-                    products.selection_type,
-                    inventory,
-                    inventory_quantity
-                FROM products_groups_xref
-                LEFT JOIN products ON products.id = products_groups_xref.product
-                WHERE
-                    (products_groups_xref.product_group = ?)
-                    AND (products.enabled = '1')";
-            $result = db_q($query, array((string) $current_product_group_id)) or output_error('Query failed.');
-            
-            // loop through all products in order to add them to array
-            // (with the selection type, so a donation prints no price)
-            while ($row = mysqli_fetch_assoc($result)) {
-                $items[] = pg_catalog_browse_product_item($row, false);
-            }
-            
-            // sort the items by sort order and then by name
-            $items = pg_catalog_browse_sort($items);
+
+            $output_page_links = pg_catalog_browse_links_html($browse['page'], $browse['pages'], get_request_uri());
             
         // else mode is search so if the search query is not blank then get items that match search
         } else if ($search_query != '') {
-            $items = pg_shop_search_items(get_catalog_search_results($search_query, $product_group_id), $search_query);
+            $items = pg_shop_search_items(get_catalog_search_results($search_query, $product_group_id, false), $search_query);
         }
         
         $output_search_result_message = '';
@@ -973,7 +929,7 @@ function get_catalog($properties) {
         // for an item. The message names the total found.
         if ($mode == 'search') {
             $best = pg_catalog_search_best($items);
-            $items = $best['items'];
+            $items = pg_catalog_search_item_details($best['items']);
 
             if ($best['total'] > 0) {
                 $plural_suffix = ($best['total'] > 1) ? 's' : '';
@@ -1267,6 +1223,7 @@ function get_catalog($properties) {
                     ' . $output_search_heading . '
                     ' . $output_search_result_message . '
                     ' . $output_items . '
+                    ' . $output_page_links . '
                     ' . $output_code . '
                     ' . $output_edit_container_end . '
                     ' . $output_back_button . '
@@ -1341,6 +1298,7 @@ function get_catalog($properties) {
         $search_system = '';
         $items = array();
         $number_of_items = 0;
+        $output_page_links = '';
         $code = '';
 
         $search_attributes = 'action="" method="get"';
@@ -1368,12 +1326,13 @@ function get_catalog($properties) {
         // so that we don't lose any when the form is submitted
         foreach ($query_string_parameters as $name => $value) {
             // If this is not the specific query parameter (already going to be a field for that)
-            // and not the previous url id, and not the clear field,
+            // and not the previous url id, not the page number (a search has no pages), and not the clear field,
             // then add hidden field for it.
             // A parameter sent as an array (?foo[]=x) is left out: h() refused it with an error page.
             if (
                 ($name != $page_id . '_query')
                 && ($name != 'previous_url_id')
+                && ($name != 'page_number')
                 && ($name != $page_id . '_clear')
                 && ($name != $page_id . '_submit')
                 && is_string($value)
@@ -1481,87 +1440,38 @@ function get_catalog($properties) {
                 $full_description = add_edit_button_for_images('product_group', $current_product_group_id, $full_description, 'full_description');
             }
 
-            // get all products groups in this product group
-            $db_query =
-                "SELECT
-                    id,
-                    name,
-                    sort_order,
-                    short_description,  
-                    full_description,
-                    keywords,
-                    image_name,
-                    display_type
-                FROM product_groups
-                WHERE
-                    (parent_id = ?)
-                    AND (enabled = '1')
-                    AND " . pg_catalog_set_on_sale_sql();
+            // Get the product groups and products of the page shown: a group
+            // with more items than one page holds is read page by page.
+            $browse = pg_catalog_browse_read($current_product_group_id, $_GET['page_number'] ?? null);
 
-            $result = db_q($db_query, array((string) $current_product_group_id)) or output_error('Query failed.');
-            
-            // loop through all product groups in order to add them to array
-            while ($row = mysqli_fetch_assoc($result)) {
-                $items[] = array(
-                    'id' => $row['id'],
-                    'name' => $row['name'],
-                    'sort_order' => $row['sort_order'],
-                    'short_description' => $row['short_description'],
-                    'full_description' => $row['full_description'],
-                    'keywords' => $row['keywords'],
-                    'image_name' => $row['image_name'],
-                    'display_type' => $row['display_type'],
-                    'type' => 'product group'
-                );
+            // (a product with its selection type, so a donation prints no price)
+            foreach ($browse['rows'] as $row) {
+                $items[] = ($row['type'] == 'product')
+                    ? pg_catalog_browse_product_item($row, true)
+                    : pg_catalog_browse_group_item($row, true);
             }
-            
-            
-            // get all products that are in product group
-            $db_query =
-                "SELECT
-                    products.id,
-                    products.name,
-                    products_groups_xref.sort_order,
-                    products.short_description,
-                    products.full_description,
-                    products.keywords,
-                    products.image_name,
-                    products.price,
-                    products.selection_type,
-                    inventory,
-                    inventory_quantity
-                FROM products_groups_xref
-                LEFT JOIN products ON products.id = products_groups_xref.product
-                WHERE
-                    (products_groups_xref.product_group = ?)
-                    AND (products.enabled = '1')";
-            $result = db_q($db_query, array((string) $current_product_group_id)) or output_error('Query failed.');
-           
-            // loop through all products in order to add them to array
-            while ($row = mysqli_fetch_assoc($result)) {
-                $items[] = pg_catalog_browse_product_item($row, true);
-            }
-            
-            // sort the items by sort order and then by name
-            $items = pg_catalog_browse_sort($items);
+
+            // A layout reads the whole group's total here, not the page's.
+            $number_of_items = $browse['total'];
+            $output_page_links = pg_catalog_browse_links_html($browse['page'], $browse['pages'], get_request_uri());
             
         // else search is enabled and there is a search query, so set mode
         } else {
             $mode = 'search';
 
-            $items = pg_shop_search_items(get_catalog_search_results($query, $product_group_id), $query);
+            $items = pg_shop_search_items(get_catalog_search_results($query, $product_group_id, false), $query);
+            $number_of_items = count($items);
         }
 
-        $number_of_items = count($items);
         $output_limited = '';
 
         // A search lists its best matches only: cut before anything is read
         // for an item. $number_of_items stays the total found, and the
         // sentence stands above the layout, as a layout file that was written
-        // without it cannot print it.
+        // without it cannot print it. The page links stand below it likewise.
         if ($mode == 'search') {
             $best = pg_catalog_search_best($items);
-            $items = $best['items'];
+            $items = pg_catalog_search_item_details($best['items']);
 
             if ($best['limited']) {
                 $output_limited = '<div style="margin-bottom: 1em; font-weight: bold">' . pg_catalog_search_best_text(count($items), $query) . '</div>';
@@ -1770,7 +1680,7 @@ function get_catalog($properties) {
 
         return
             '<div class="software_catalog">
-                ' . $output_limited . $content . '
+                ' . $output_limited . $content . $output_page_links . '
             </div>';
 
     }
