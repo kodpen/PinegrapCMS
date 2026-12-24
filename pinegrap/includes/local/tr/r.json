@@ -2978,6 +2978,8 @@
     "Running low": "Azalıyor",
     "Running low: {{record}}": "Azalıyor: {{record}}",
     "Running out": "Süresi doluyor",
+    "Running subscriptions charged through it: {var:1}. Their next payments will fail, and the customers will be told so.": "Ödemesi buradan alınan, süren abonelik: {var:1}. Sonraki ödemeleri başarısız olur ve müşterilere bu bildirilir.",
+    "Running subscriptions whose cards it keeps and charges: {var:1}.": "Kartını saklayıp ödemesini aldığı, süren abonelik: {var:1}.",
     "Running the charity": "Derneğin işleyişi",
     "Running the site": "Site işletimi",
     "Running, climbing and balancing build the strength and the patience that sitting at a table later needs.": "Koşmak, tırmanmak ve denge kurmak, ileride masa başında oturmanın gerektirdiği gücü ve sabrı kazandırır.",
