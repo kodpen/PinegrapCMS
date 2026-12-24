@@ -101,3 +101,56 @@ function test_booking_deposit_order_wiring()
 	pg_assert_same(3, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_order_receipt.php'), 'pg_order_receipt_line_html($receipt_notes'));
 	pg_assert_same(2, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_order_receipt_in_plain_text.php'), 'pg_order_receipt_line_text($receipt_notes'));
 }
+
+// The customer's order page in My Account: under the deposit's line in the
+// system layout and the generated one, above the order for a page's own.
+function test_booking_deposit_order_customer_page()
+{
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_view_order_screen_content.php');
+
+	pg_assert_contains('" . pg_booking_deposit_order_column() . "', $page, 'read with the order');
+	pg_assert_contains('pg_booking_deposit_of_order($order_id, null, $deposit_booking_id)', $page);
+	pg_assert_true(strpos($page, 'pg_order_view_owner_matches(') < strpos($page, 'pg_booking_deposit_of_order('), 'read once the order is the reader\'s');
+	pg_assert_same(3, substr_count($page, 'pg_order_receipt_line_html($deposit_notes'), 'charged today, recurring, layout');
+	pg_assert_contains('pg_order_receipt_page_messages($deposit_notes, $page_id)', $page);
+	pg_assert_same(false, strpos($page, 'pg_booking_deposit_order_lines('), 'never staff\'s line with its link');
+	pg_assert_same(2, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/templates/view_order.php'), "\$item['member_line']"));
+}
+
+// An order's own query brings the booking's id, so 0 asks nothing more.
+function test_booking_deposit_order_without_one_asks_nothing()
+{
+	pg_assert_same('0 AS deposit_booking_id', pg_booking_deposit_order_column(), 'a site without the columns');
+	pg_assert_same(null, pg_booking_deposit_of_order(40, null, 0));
+
+	$reader = pg_test_function_source('pg_booking_deposit_of_order');
+	pg_assert_true(strpos($reader, '((int) $booking_id <= 0)') < strpos($reader, 'pg_booking_deposit_ready()'));
+}
+
+function test_booking_deposit_order_widget()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_order_told.php');
+
+	$told = array('account_email' => '', 'account_url' => '', 'account_mine' => false, 'waiting' => '', 'no_renewal' => '', 'members' => array(), 'bookings' => array(90 => 'Booking: Cut & <wash>'), 'return_url' => '');
+
+	pg_assert_contains('Booking: Cut &amp; &lt;wash&gt;', pg_order_view_told_html($told, '{}'), 'a layout that places no token');
+	pg_assert_contains('Booking: ', pg_order_view_told_html($told, '{"text":"^^__item_member_line^^"}'), 'the membership\'s token does not carry it');
+	pg_assert_same('', pg_order_view_told_html($told, '{"text":"^^__item_booking^^"}'), 'not said twice');
+
+	pg_assert_same('Booking: x', pg_sw_list_order_item_row(array('id' => 90, 'booking' => 'Booking: x'))['__item_booking'], 'the order\'s items list');
+	pg_assert_true(in_array('__item_booking', array_column(pg_sw_list_order_sources()['order.items']['tokens'], 0), true));
+	pg_assert_contains("'__item_booking'           => h(\$item['booking'])", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php'));
+}
+
+function test_booking_deposit_order_api()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php');
+
+	pg_assert_same(null, api_order_booking_present(null));
+
+	$booking = api_order_booking_present(_booking_deposit_order_facts(array('staff_name' => '')));
+	pg_assert_same(array('id' => 7, 'order_item_id' => 90, 'service_name' => 'Cut & <wash>', 'staff_name' => null, 'start_at' => api_time(BOOKING_DEPOSIT_ORDER_START), 'end_at' => api_time(BOOKING_DEPOSIT_ORDER_START + 1800), 'state' => 'confirmed'), $booking);
+	pg_assert_same(array_keys(api_order_booking_schema()), array_keys($booking));
+	pg_assert_same('OrderBooking?', api_order_schema()['booking']);
+	pg_assert_same('lost', api_order_booking_present(_booking_deposit_order_facts(array('status' => 'requested', 'paid_at' => 5)))['state']);
+}

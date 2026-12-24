@@ -3046,6 +3046,7 @@
     "The book club's book of the month cut into four weekly readings on a line, beside the next meeting and the way to join.": "Kitap kulübünün ayın kitabı, bir çizgi üzerinde dört haftalık okumaya bölünmüş; yanında sonraki buluşma ve katılma yolu.",
     "The book club's picks for autumn": "Kitap kulübünün sonbahar seçimleri",
     "The book of the week on a panel in the palette's colour with the bookseller's note, beside three more picks, each with its shelf talker.": "Haftanın kitabı, paletin renginde bir panelde kitapçının notuyla; yanında her biri kendi raf notuyla üç seçim daha.",
+    "The booking a deposit holds": "Kaporanın tuttuğu randevu",
     "The booking cannot be with this staff member. Send the staff_id of one who takes bookings and gives its service; GET /bookings/slots with the booking lists them.": "Randevu bu personele verilemez. Randevu alan ve bu hizmeti veren birinin staff_id değerini gönderin; GET /bookings/slots, booking ile bu kişileri listeler.",
     "The booking could not be found.": "Rezervasyon bulunamadı.",
     "The booking could not be moved. Send the move again in a moment.": "Randevu taşınamadı. Taşımayı birazdan yeniden gönderin.",

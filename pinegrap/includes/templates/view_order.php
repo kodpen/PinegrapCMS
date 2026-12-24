@@ -254,6 +254,7 @@ if (!defined('PG_INIT_LOADED')) {
 						</div>
 					</div>
 					<?php endif ?>
+					<?=$item['member_line'] ?? ''?>
 					<?php
 						// If the recurring schedule is editable
 						
@@ -696,6 +697,7 @@ if (!defined('PG_INIT_LOADED')) {
 						</div>
 					</div>
 					<?php endif ?>
+					<?=$item['in_nonrecurring'] ? '' : ($item['member_line'] ?? '')?>
 					<?php
 						// If the recurring schedule is editable
 						

@@ -9460,7 +9460,8 @@ function pg_ov_layout_flags_named($tree_json)
 //     visibility flags: has_new_account, has_set_password_link,
 //                       has_access_waiting, has_no_renewal, has_access_return
 //     A layout that places none of them gets one block above the order; so
-//     does the membership's line without ^^__item_member_line^^ in the row.
+//     does the membership's line without ^^__item_member_line^^ in the row,
+//     and a deposit's booking without ^^__item_booking^^.
 //
 //   Legacy (kept for backward compat):
 //     __shipping_address — same as __shipping_full_address (or billing fallback)
@@ -9480,6 +9481,7 @@ function pg_ov_layout_flags_named($tree_json)
 //   ^^__item_url^^              detail page link (products.address_name)
 //   ^^__item_ship_to^^          per-item shipping address summary (one-liner)
 //   ^^__item_member_line^^      member number and where the membership is open (HTML)
+//   ^^__item_booking^^          the booking a deposit holds: service, day, hour, person, status
 //
 // Note: while the shop is off (ECOMMERCE) only the order this session has just
 // completed is drawn, without the parts whose endpoints refuse then (cancel,
@@ -10348,6 +10350,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_order_told.php');
     $_ov_told = pg_order_view_told($order, $just_completed, !empty($sw_ctx['email']));
     $_ov_vis_ctx = array_merge($_ov_vis_ctx, pg_order_view_told_flags($_ov_told));
+    foreach ($items as $_ov_i => $_ov_item) {
+        $items[$_ov_i]['booking'] = isset($_ov_told['bookings'][(int)$_ov_item['id']]) ? $_ov_told['bookings'][(int)$_ov_item['id']] : '';
+    }
     // What the layout places no token for stands above the order.
     pg_transfer_html_into_tree($tree_decoded, pg_order_view_told_html($_ov_told, json_encode($tree_decoded)));
     // A converted classic layout's flags: the order's further columns and
@@ -10459,6 +10464,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 '__item_preorder_label'    => h($item['preorder_label']),
                 // HTML: the number and a link (pg_order_receipt_member_words()).
                 '__item_member_line'       => isset($_ov_told['members'][(int)$item['id']]) ? $_ov_told['members'][(int)$item['id']] : '',
+                '__item_booking'           => h($item['booking']),
                 // Whether the item's product form answers and gift cards
                 // have rows (the item form and gift card parts' boxes).
                 '__item_has_form_data'     => !empty($item['has_form_data']) ? '1' : '',

@@ -18,6 +18,7 @@
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
 
 function get_view_order_screen_content($properties)
 {
@@ -132,7 +133,8 @@ function get_view_order_screen_body($properties)
             orders.cardholder,
             orders.shipping,
             orders.user_id,
-            orders.reference_code
+            orders.reference_code,
+            " . pg_booking_deposit_order_column() . "
         FROM orders
         WHERE
             (orders.id = ?)";
@@ -196,6 +198,7 @@ function get_view_order_screen_body($properties)
     // A counter sale belongs to its buyer: its user_id is the cashier.
     $order_user_id = pg_order_rights_user_id(array('id' => $order_id, 'user_id' => $row['user_id']));
     $reference_code = $row['reference_code'];
+    $deposit_booking_id = (int) $row['deposit_booking_id'];
 
     // The discount, tax and total the order was charged, or the visitor's
     // cart's discount while it is not placed (pg_order_page_figures()).
@@ -222,6 +225,9 @@ function get_view_order_screen_body($properties)
     if (!pg_order_view_owner_matches($order_user_id, $user_id)) {
         output_error(lang('You do not have access to this order.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
     }
+
+    // The booking a deposit's line holds, in the words of the receipt.
+    $deposit_notes = array('members' => array(), 'no_renewal' => false, 'booking' => pg_booking_deposit_of_order($order_id, null, $deposit_booking_id));
 
     // The order's returns (includes/fn/returns.php), for the signed-in account
     // that owns the order and never in a page drawn as an e-mail. A request, a
@@ -752,7 +758,7 @@ function get_view_order_screen_body($properties)
                         $output_products .=
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
-                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . '</td>';
+                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . pg_order_receipt_line_html($deposit_notes, $order_item_id) . '</td>';
 
                         // if donation product, output empty cells for quantity and price and hide any styling from mobile
                         if ($selection_type == 'donation') {
@@ -828,7 +834,7 @@ function get_view_order_screen_body($properties)
                         $output_recurring_products .=
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
-                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . '</td>
+                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . ($in_nonrecurring ? '' : pg_order_receipt_line_html($deposit_notes, $order_item_id)) . '</td>
                                 <td class="mobile_left" style="vertical-align: top">' . $recurring_payment_period . '</td>
                                 <td class="mobile_left" style="vertical-align: top; text-align: center">' . $output_quantity . '</td>
                                 <td class="mobile_right" style="vertical-align: top; text-align: right; white-space: nowrap; margin-left: .5em">' . $output_product_price . '</td>
@@ -2054,6 +2060,9 @@ function get_view_order_screen_body($properties)
                     $order_receipt_messages[$item['product_id']] = $item['order_receipt_message'];
                 }
 
+                // What stands under a booking's deposit, HTML, as on the receipt.
+                $item['member_line'] = pg_order_receipt_line_html($deposit_notes, $item['id']);
+
                 $item['amount'] = $item['price'] * $item['quantity'];
 
                 $item['recurring_schedule'] = false;
@@ -2587,6 +2596,9 @@ function get_view_order_screen_body($properties)
         if (!pg_order_page_messages_shown($status)) {
             $order_receipt_messages = array();
         }
+
+        // A layout of the page's own may not print the line under the item.
+        $order_receipt_messages += pg_order_receipt_page_messages($deposit_notes, $page_id);
 
         $content = render_layout(array(
             'page_id' => $page_id,
