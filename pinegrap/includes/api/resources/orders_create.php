@@ -263,6 +263,15 @@ function api_orders_create($params) {
 
 	}
 
+	// Without tax, only where the shop offers it (the counter's switch).
+	$tax_exempt = isset($params['tax_exempt']) ? (bool)$params['tax_exempt'] : null;
+
+	if ($tax_exempt && !pg_tax_exempt_offered()) {
+
+		api_fail_validation(lang('This shop does not sell without tax: Allow tax-exempt is off in the Commerce settings.'), 'tax_exempt');
+
+	}
+
 	// 3. The price of each line, for that customer.
 	$price_account_id = api_local_sale_price_account($customer);
 	$terms = array();
@@ -312,10 +321,11 @@ function api_orders_create($params) {
 		'pay_till'         => isset($params['till_id']) ? (int)$params['till_id'] : 0,
 		'received'         => isset($params['received']) ? (int)$params['received'] : 0,
 		'pay_parts'        => $parts['parts'],
-		'price_account_id' => $price_account_id
+		'price_account_id' => $price_account_id,
+		'tax_exempt'       => $tax_exempt
 	);
 
-	$lines = pg_local_order_lines($rows);
+	$lines = pg_local_order_lines($rows, pg_contact_tax_exempt_today(($customer === null) ? 0 : (int)$customer['contact_id'], $tax_exempt));
 	$checked = pg_local_order_check($user, 0, $lines, $input);
 
 	if (!$checked['ok']) {
