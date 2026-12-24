@@ -95,6 +95,9 @@
                         <span style="font-weight:bold"><?=h($product['short_description'])?></span>
 
                     	<?=$product['full_description']?>
+                    	<?php if ($product['preorder_label']): ?>
+                    	<div class="preorder_label" style="font-weight: bold"><?=h($product['preorder_label'])?></div>
+                    	<?php endif ?>
                     </div>
 
                     <?php
