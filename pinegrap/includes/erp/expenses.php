@@ -545,10 +545,13 @@ function erp_expense_number_typed($value, $signed)
  * @param bool     $includes_tax
  * @param float    $rate          Percentage
  * @param int|null $typed_tax     Kurus, or null to work it out
+ * @param int      $step          pg_currency_minor_step() of the expense's currency: the tax is worked
+ *                                out in whole units of one without decimals, unless a figure typed is
+ *                                not whole
  * @return array ['net', 'tax', 'total', 'error', 'field']: field is the
  *               form field the error belongs to (amount, tax_rate, tax_amount)
  */
-function erp_expense_figures($amount, $includes_tax, $rate, $typed_tax = null)
+function erp_expense_figures($amount, $includes_tax, $rate, $typed_tax = null, $step = 1)
 {
     $amount = (int) $amount;
     $rate = (float) $rate;
@@ -563,13 +566,15 @@ function erp_expense_figures($amount, $includes_tax, $rate, $typed_tax = null)
         return $fail(lang('Enter a tax rate between 0 and 100.'), 'tax_rate');
     }
 
+    $step = pg_money_step_kept($step, array($amount, (int) $typed_tax));
+
     if ($includes_tax) {
-        $split = erp_split_gross($amount, $rate);
-        $net = $split['net'];
-        $tax = $split['tax'];
+        $split = erp_split_gross(intdiv($amount, $step), $rate);
+        $net = $split['net'] * $step;
+        $tax = $split['tax'] * $step;
     } else {
         $net = $amount;
-        $tax = erp_apply_rate($net, $rate);
+        $tax = erp_apply_rate(intdiv($net, $step), $rate) * $step;
     }
 
     if ($typed_tax !== null) {
@@ -583,8 +588,9 @@ function erp_expense_figures($amount, $includes_tax, $rate, $typed_tax = null)
         }
 
         // A receipt rounds each of its lines; allow a kurus per ten units
-        // of the net, and never more than a tenth of the worked-out tax.
-        $slack = max(2, min((int) round($tax / 10), (int) ceil($net / 1000)));
+        // of the net, and never more than a tenth of the worked-out tax; two
+        // of the currency's smallest units always.
+        $slack = max(2, min((int) round($tax / $step / 10), (int) ceil($net / $step / 1000))) * $step;
 
         if (abs($typed_tax - $tax) > $slack) {
             return $fail(lang(array(
@@ -1140,7 +1146,8 @@ function erp_expense_save_check($data, $id = 0)
             (int) ($data['amount'] ?? 0),
             !empty($data['includes_tax']),
             (float) ($data['tax_rate'] ?? 0),
-            (array_key_exists('tax_amount', $data) && ($data['tax_amount'] !== null)) ? (int) $data['tax_amount'] : null
+            (array_key_exists('tax_amount', $data) && ($data['tax_amount'] !== null)) ? (int) $data['tax_amount'] : null,
+            pg_currency_minor_step($currency)
         );
 
         if ($figures['error'] !== '') {

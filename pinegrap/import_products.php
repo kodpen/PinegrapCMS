@@ -560,6 +560,10 @@ if (!$_POST) {
 
     $row_number = 1;
 
+    // A workbook stores its numbers; only a CSV file holds them as its
+    // country writes them.
+    $prices_with_comma = ($import_temp_path == '') && pg_products_import_file_comma($handle, $separator, $money_positions);
+
     // loops through all rows of data in CSV file
     while ($row = pg_products_import_read_row($handle, $separator)) {
         $row_number++;
@@ -572,7 +576,7 @@ if (!$_POST) {
             // The row's amounts in minor units. A compare-at price that
             // starts with a minus sign stays out, which leaves the stored one
             // as it is (see below).
-            $row_read = pg_products_import_row_prices($row, $money_positions);
+            $row_read = pg_products_import_row_prices($row, $money_positions, $prices_with_comma);
             $row_prices = $row_read['prices'];
 
             // The row is named by its number among the rows read (the header

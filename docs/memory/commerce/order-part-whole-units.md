@@ -29,9 +29,9 @@ module: returns, store_credit_refunds, subscription_renewal, ecommerce
 
 ## Which places still count in hundredths?
 - The places of issue #19916 are done: `whole-units-gift-card-credit-invoice.md`.
-- Left, read in the code: a renewal's line split from its amount when no earlier line fits (`pg_subscription_renewal_known_figures()`), an expense's VAT (`includes/erp/expenses.php`) and its cash forecast, the home value of a foreign document in a yen shop (`erp_to_base()`), store credit taken back for points.
-- Also a part return of a typed invoice whose unit price has a fraction (`erp_return_build()` then works in hundredths).
-- A fraction typed on the panel is refused, a part refund in View Order too: `typed-whole-amounts.md`. The unit price of a hand-made ERP invoice stays as typed.
+- So are a renewal's split, an expense's VAT, the cash forecast, points taken back, a typed part refund and a part return of a typed price: `whole-units-renewal-expense-points-refund.md`.
+- Left: the home value of a foreign document in a yen shop (`erp_to_base()`); why is in the same file.
+- A fraction typed on the panel is refused: `typed-whole-amounts.md`. The unit price of a hand-made ERP invoice stays as typed.
 
 ## What guards it?
 - `tests/currency_step_test.php`: USD, EUR, KWD and JPY for each place, the callers, and no bare `round(…, 2)` on money in the nine files.

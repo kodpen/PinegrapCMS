@@ -82,7 +82,7 @@ function test_pasted_address_query_value()
 
 	foreach (array('customers', 'orders', 'users', 'contact_groups') as $resource) {
 		$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/' . $resource . '.php');
-		pg_assert_true(preg_match("/email(_address)? = '\" \\. escape\\(pg_email_address_from_query\\(/", $source) === 1, $resource);
+		pg_assert_true(preg_match("/pg_email_address_sql\\('[a-z_.]+email(_address)?', pg_email_address_from_query\\(/", $source) === 1, $resource);
 	}
 }
 
