@@ -2012,6 +2012,8 @@
     "No form is chosen. The detail view does not know whose record to show.": "Form seçilmedi. Detay görünümü hangi formun bir kaydını göstereceğini bilemiyor.",
     "No form is in a folder you may edit. A manager gives you the folder on your user account.": "Düzenleyebileceğiniz klasörlerde form yok. Klasörü size bir menajer, kullanıcı hesabınızda açar.",
     "No form picked": "Form seçilmedi",
+    "No form was changed because none were selected.": "Form seçmediğiniz için hiçbir form değiştirilmedi.",
+    "No form was changed: {var:1} were left as they are.": "Hiçbir form değiştirilmedi: {var:1} form olduğu gibi bırakıldı.",
     "No form was submitted in this period.": "Bu dönemde form gönderilmedi.",
     "No form yet.": "Henüz form yok.",
     "No form yet: nobody can apply.": "Henüz form yok: kimse başvuramaz.",
