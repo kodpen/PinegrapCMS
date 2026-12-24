@@ -104,6 +104,8 @@ function erp_stock_ready() { return true; }
 function erp_stock_cost($product_id) { return db_item("SELECT avg_cost, last_cost FROM erp_product_costs WHERE product_id = '" . (int) $product_id . "'") ?: array('avg_cost' => 0, 'last_cost' => 0); }
 function pg_base_move_erp_refusal() { return ''; }
 function pg_list_search_fold($text) { return strtolower((string) $text); }
+// The report's small remainders, closed on invoices: this shop closed none.
+function erp_remainder_profit(&$totals, &$months, $from, $to) {}
 
 foreach (array('fn/ecommerce', 'fn/order_discount_donation', 'erp/money', 'erp/fx', 'erp/order_bridge', 'erp/accountant', 'erp/vat_report', 'erp/profit', 'erp/order_profit', 'erp/profitability', 'erp/order_profit_view') as $file) {
     require_once(PG_FUNCTIONS_DIR . '/includes/' . $file . '.php');
