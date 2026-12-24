@@ -1549,7 +1549,7 @@ echo pg_page_shell(array(
                         <div class="pg-card-inner mb-5"><div class="pg-card-inner-row">
                             <div class="flex-grow-1 min-w-0">
                                 <label class="pg-list-row-title d-block" for="pg_tr_auto_save">' . lang('Translate on save') . '</label>
-                                <div class="pg-text-meta">' . lang('A saved page, form, form record, product, product group, offer, bookable service, shipping method, mailing list, calendar event or picture is sent to the engine by itself.') . '</div>
+                                <div class="pg-text-meta">' . lang('A saved page, form, form record, product, product group, offer, bookable service, shipping method, mailing list, automatic e-mail, calendar event or picture is sent to the engine by itself.') . '</div>
                                 <div class="pg-text-meta pg-tr-automation-reason pg-tr-auto-save-off"' . (($engine_key === 'manual') ? '' : ' hidden') . '>' . lang('Off with "By hand": there is no engine to send the texts to.') . '</div>
                             </div>
                             <input type="checkbox" class="pg-switch" id="pg_tr_auto_save"' . ($auto_update_on ? ' checked="checked"' : '') . (($engine_key === 'manual') ? ' disabled="disabled"' : '') . '/>

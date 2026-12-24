@@ -403,3 +403,51 @@ function pg_checkout_account_name_read($row, $ship_to_id, $ship_to_name, $contac
 
     return ($name === null) ? $row : array_merge($row, $name);
 }
+
+/**
+ * pg_checkout_account_name_read() for the classic Express Order page, which
+ * writes its fields again at every draw until the form is sent, and once more
+ * after a product is added by the quick add form: a name the buyer emptied
+ * (pg_checkout_account_name_sent()) is not offered a second time.
+ *
+ * @param array  $row          address_book or ship_tos row
+ * @param int    $ship_to_id
+ * @param string $ship_to_name
+ * @param int    $contact_id   the signed-in customer's contact
+ * @return array $row
+ */
+function pg_checkout_account_name_offer($row, $ship_to_id, $ship_to_name, $contact_id)
+{
+    if (($_SESSION['ecommerce']['account_names'][(int) $ship_to_id] ?? '') === 'emptied') {
+        return $row;
+    }
+
+    $filled = pg_checkout_account_name_read($row, $ship_to_id, $ship_to_name, $contact_id);
+
+    if ($filled !== $row) {
+        $_SESSION['ecommerce']['account_names'][(int) $ship_to_id] = 'offered';
+    }
+
+    return $filled;
+}
+
+/**
+ * Notes that the buyer sent the Express Order form with the offered name
+ * emptied. A form sent before the name was offered, as by a guest who signs
+ * in afterwards, says nothing about it.
+ *
+ * @param int   $ship_to_id
+ * @param mixed $first_name as sent
+ * @param mixed $last_name  as sent
+ * @return void
+ */
+function pg_checkout_account_name_sent($ship_to_id, $first_name, $last_name)
+{
+    if (
+        (($_SESSION['ecommerce']['account_names'][(int) $ship_to_id] ?? '') === 'offered')
+        && (trim((string) $first_name) === '')
+        && (trim((string) $last_name) === '')
+    ) {
+        $_SESSION['ecommerce']['account_names'][(int) $ship_to_id] = 'emptied';
+    }
+}

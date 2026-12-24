@@ -101,7 +101,7 @@ if (!$_POST) {
 
     // else shipping method was not selected for delete
     } else {
-        $columns = pg_shipping_method_form_columns($_POST);
+        $columns = pg_shipping_method_form_columns($_POST, (array) db_item("SELECT * FROM shipping_methods WHERE id = '" . (int) $id . "'"));
 
         $saved_id = pg_shipping_method_save($id, $columns, (array) ($_POST['allowed_zones'] ?? array()), pg_shipping_method_excluded_dates($_POST['excluded_transit_dates'] ?? ''), (int) $user['id']) or output_error('Query failed.');
 

@@ -19,6 +19,7 @@ Unfinished and shelved plans: remaining work, decisions made, open questions, wh
 - `agent-question-*`: 7 files.
 - `assistant-actions-*`: 7 files; start at `assistant-actions.md`.
 - `automation-platforms-*`: 6 files; start at `automation-platforms.md`.
+- `canvas-3d-*`: 12 files.
 - `canvas-drawing-*`: 7 files.
 - `integrations-census-*`: 12 files; start at `integrations-census.md`.
 - `pinegrap-ai-*`: 15 files.

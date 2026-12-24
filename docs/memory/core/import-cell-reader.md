@@ -18,7 +18,7 @@ module: import_cell
 
 ## What else does the reader take?
 - Dates with `/`, `-`, `,` or `.` between, a 24-hour or a 12-hour time after a space or a T, the zone an export writes after a 12-hour time. "5:00 PM - 6:00 PM" is no time (its second half was dropped).
-- A workbook's cell formatted as a time arrives as `1899-12-30 17:05:00`; a form's time field reads 17:05 (it was refused and the field left empty).
+- A workbook's time without a day arrives as `17:05:00`, an elapsed time of a day or more (`[h]:mm:ss`, an .ods duration) with all its hours, `26:10:03` (`pg_sheet_import_cell_text()`, `sheet_read.php`). Before, a text field kept `1899-12-30 01:59:07`. The product import still reads `pg_sheet_cell_text()`; `pg_import_cell_time()` takes both.
 - A form's date field takes a midnight after the date (00:00), a date and time field needs a time.
 
 ## Why does a form's number keep 1.234 on a comma site?

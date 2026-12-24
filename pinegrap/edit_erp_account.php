@@ -163,6 +163,12 @@ if (!$_POST) {
     // the invoices some of it still stands on after a return.
     $output_held = erp_over_allocated_account_html(erp_over_allocated_account($account_id));
 
+    // The refunds whose money still pays one of its invoices.
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_elsewhere.php');
+    $may_free = !$readonly && erp_can_record_receipt();
+    $output_refunded = erp_refund_elsewhere_html(erp_refund_elsewhere_notes($account_id), true, $may_free);
+    $output_refunded_form = (($output_refunded !== '') && $may_free) ? erp_refund_elsewhere_form($account_id) : '';
+
     // The credit limit beside the balance: what is left of it, or by how
     // much the account is over.
     $output_credit = '';
@@ -326,6 +332,7 @@ if (!$_POST) {
                         ' . $output_credit . '
                     </div>
                     ' . (($output_held !== '') ? '<div class="card-footer bg-reset" id="erp_account_held">' . $output_held . '</div>' : '') . '
+                    ' . (($output_refunded !== '') ? '<div class="card-footer bg-reset" id="erp_refund_elsewhere"><div class="d-flex flex-column gap-5 small">' . $output_refunded . '</div></div>' : '') . '
                     ' . (($output_fx_square !== '') ? '<div class="card-footer bg-reset">' . $output_fx_square . '</div>' : '') . '
                     ' . (($output_late_fee !== '') ? '<div class="card-footer bg-reset">' . $output_late_fee . '</div>' : '') . '
                 </div>
@@ -343,7 +350,7 @@ if (!$_POST) {
         </div>') . '
     </div>
         ' . ($readonly ? '</fieldset>' : '') . '
-    </form>' . $output_fx_square_form . $output_late_fee_form . '
+    </form>' . $output_fx_square_form . $output_late_fee_form . $output_refunded_form . '
 
     <div class="row erp-paper">
         <div class="col-12">' . $output_paper_head . '
@@ -387,7 +394,7 @@ if (!$_POST) {
     // Every field of the form is one value. One posted as an array counts as
     // not given: (int) read an array id as 1 and saved over that account,
     // (string) wrote "Array" onto the card with a notice.
-    pg_request_single_values(array_merge(erp_account_form_single_fields(), array('id', 'step', 'fx_currency')));
+    pg_request_single_values(array_merge(erp_account_form_single_fields(), array('id', 'step', 'fx_currency', 'refund_elsewhere', 'back')));
 
     // The Balance card's button, a form of its own beside the account's.
     if (($_POST['step'] ?? '') === 'fx_square') {
@@ -415,6 +422,41 @@ if (!$_POST) {
         go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_account.php?id=' . $account_id . $send_to_query);
     }
 
+    // The button of a refund whose money still pays another invoice, on this
+    // screen's Balance card and on the invoice itself.
+    if (($_POST['step'] ?? '') === 'refund_elsewhere') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_elsewhere.php');
+
+        $account_id = (int) ($_POST['id'] ?? 0);
+        $pressed = erp_refund_elsewhere_pressed($_POST);
+        $on_invoice = (($_POST['back'] ?? '') === 'invoice') && ($pressed !== null);
+        $answer_form = $on_invoice ? new liveform('edit_erp_invoice') : $liveform;
+
+        if (!erp_can_record_receipt()) {
+            $written = array('success' => false, 'error' => lang('Access denied'));
+        } elseif ($pressed === null) {
+            $written = array('success' => false, 'error' => lang('No money of this refund is left on that invoice.'));
+        } else {
+            $written = erp_refund_elsewhere_press($account_id, $pressed, (int) $user['id']);
+        }
+
+        if ($written['success']) {
+            $row = $written['rows'][0];
+            $answer_form->add_notice(h(lang(array(
+                'string' => '{var:1} was taken off invoice {var:2}; it asks for that much again.',
+                'vars' => array(erp_money_out_currency((int) array_sum(array_column($written['rows'], 'over')), (string) $row['money']), (string) $row['full_number']),
+            ))));
+        } else {
+            $answer_form->mark_error('_error', h($written['error']));
+        }
+
+        if ($on_invoice) {
+            go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $pressed[1] . $send_to_query);
+        }
+
+        go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_account.php?id=' . $account_id . $send_to_query);
+    }
+
     $liveform->add_fields_to_session();
 
     $account_id = (int) $liveform->get_field_value('id');
@@ -432,7 +474,7 @@ if (!$_POST) {
 
     $liveform->validate_required_field('title', lang(array('string' => '{var:1} is required', 'vars' => lang('Name'))));
     $country_code = erp_account_form_country($liveform);
-    erp_account_form_check_formats($liveform, $country_code);
+    erp_account_form_check_formats($liveform, $country_code, $account['credit_limit'] ?? null);
     // Before the contact relink below, which writes.
     erp_account_form_check_tax_number_taken($liveform, $country_code, $account_id, (string) $account['tax_number']);
     $vat_said = erp_account_form_check_vat($liveform, $country_code, (string) $account['tax_number']);

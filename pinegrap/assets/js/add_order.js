@@ -174,6 +174,19 @@
         return Math.round(cents / moneyStep) * moneyStep;
     }
 
+    // An amount as cash pays it, rounded to the smallest coin
+    // (pg_cash_rounding_apply()); as it is in a currency without such a rule.
+    function cashOf(cents) {
+        var rule = cfg.rounding;
+        if (!rule || (cents <= 0)) {
+            return cents;
+        }
+        var over = cents % rule.step;
+        var down = (rule.way === 'down') || (2 * over < rule.step) || ((2 * over === rule.step) && (rule.way === 'near_down'));
+        var rounded = cents - over + ((down || (over === 0)) ? 0 : rule.step);
+        return (rounded > 0) ? rounded : cents;
+    }
+
     // In a currency without decimals a box left with a fraction in it shows
     // the whole amount it counts as.
     function showWholeAmount(input) {
@@ -720,6 +733,46 @@
         });
     }
 
+    // The parts as the server counts them (local_sale_split_parts()): cash
+    // typed as the coins handed over stands for what the other part leaves.
+    function countedParts() {
+        var parts = splitParts();
+        var sum = parts.reduce(function (all, part) {
+            return all + part.amount;
+        }, 0);
+        parts.forEach(function (part) {
+            var exact = state.total - (sum - part.amount);
+            if ((part.method === 'cash') && (exact > 0) && (exact !== part.amount) && (cashOf(exact) === part.amount)) {
+                part.amount = exact;
+                sum = state.total;
+            }
+        });
+        return parts;
+    }
+
+    // "Cash to take", only while no coin pays the amount itself.
+    function refreshCash() {
+        var line = byId('pg_sale_cash');
+        if (!line) {
+            return;
+        }
+        var exact = 0;
+        var cash = 0;
+        if (state.method === 'cash') {
+            exact = state.total;
+            cash = cashOf(state.total);
+        } else if (state.method === 'split') {
+            countedParts().forEach(function (part) {
+                if (part.method === 'cash') {
+                    exact += part.amount;
+                    cash += cashOf(part.amount);
+                }
+            });
+        }
+        line.hidden = (exact === cash);
+        line.querySelector('span').textContent = line.hidden ? '' : fill(t.cashToTake, [money(cash)]);
+    }
+
     // The second part follows what the first leaves until someone types in
     // it; the line under the parts says what stays on the account.
     function refreshSplit() {
@@ -732,9 +785,10 @@
             splitRows[1].querySelector('[data-part-amount]').value = (first > 0 && rest > 0) ? amountText(rest).split(thousandsMark).join('') : '';
         }
         var sum = 0;
-        splitParts().forEach(function (part) {
+        countedParts().forEach(function (part) {
             sum += part.amount;
         });
+        refreshCash();
         var line = byId('pg_sale_split_rest');
         if (line) {
             var over = sum > state.total;
@@ -762,6 +816,7 @@
             if (!row.hasAttribute('data-till-touched')) {
                 pickTillIn(till, method.value);
             }
+            refreshSplit();
             refreshSavebar();
         });
         till.addEventListener('change', function () {
@@ -831,15 +886,18 @@
     }
 
     function refreshChange() {
+        refreshCash();
         if (!el.received) {
             return;
         }
 
+        var due = cashOf(state.total);
+
         if (el.quick) {
             var chips = '';
             if (state.total > 0) {
-                chips += '<button type="button" class="no-submit" data-sale-recv="' + state.total + '">' + esc(t.exact) + '</button>';
-                quickAmounts(state.total).forEach(function (value) {
+                chips += '<button type="button" class="no-submit" data-sale-recv="' + due + '">' + esc(t.exact) + '</button>';
+                quickAmounts(due).forEach(function (value) {
                     chips += '<button type="button" class="no-submit" data-sale-recv="' + (value * 100) + '">' + esc(money(value * 100).slice(0, -(decimalMark.length + 2))) + '</button>';
                 });
             }
@@ -857,9 +915,10 @@
         }
 
         box.hidden = false;
-        box.classList.toggle('is-short', received < state.total);
-        box.querySelector('span').textContent = (received >= state.total) ? t.change : t.short;
-        box.querySelector('b').textContent = money(Math.abs(received - state.total));
+        var missing = cashShort();
+        box.classList.toggle('is-short', missing > 0);
+        box.querySelector('span').textContent = (missing > 0) ? t.short : t.change;
+        box.querySelector('b').textContent = money((missing > 0) ? missing : Math.max(0, received - due));
     }
 
     /* ── Adding products ──────────────────────────────────────────────── */
@@ -1522,13 +1581,14 @@
 
     // How much the cash received falls short of the total, in cents; 0 when
     // the box is empty (the whole total taken) or covers it. The server
-    // refuses the same (local_sale_cash_short()).
+    // refuses the same (local_sale_cash_short()): the exact total is enough
+    // where the rounded one is more.
     function cashShort() {
         if ((state.method !== 'cash') || !el.received) {
             return 0;
         }
         var received = parseAmount(el.received.value);
-        return (received > 0) ? Math.max(0, state.total - received) : 0;
+        return (received > 0) ? Math.max(0, Math.min(state.total, cashOf(state.total)) - received) : 0;
     }
 
     function complete() {

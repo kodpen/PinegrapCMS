@@ -23,5 +23,8 @@ description: A checklist item of a Workspace message made into a task (ws_checkl
 ## API?
 - `POST /workspace/messages/{id}/item-task` (`workspace.messages.item_task`, `tasks:write`, `dry_run`, 201 `WorkspaceTask`) runs the same check; an item already made into a task is 422, so a retry does not make two.
 
+## By an assistant?
+- Proposed as the change kind `message_task`: `assistant-talk-to-work.md`.
+
 ## Tests?
 - `tests/workspace_item_task_test.php`: the fields read from an item, pairing after edits and duplicates, which messages offer it, the tag and button drawn. The action and the button were not run on a live instance.

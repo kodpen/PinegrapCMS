@@ -447,7 +447,7 @@ $public_pages[] = array(
                         $heading('h2', lang('Paying for your tour'), 'ptv-display h3 mb-3'),
                         $check_list(array(
                             sprintf(lang('A deposit of %s per traveller once we confirm your places'), $deposit_text),
-                            lang('The balance six weeks before departure, by card or bank transfer'),
+                            lang('The balance six weeks before departure'),
                             lang('Prices are per traveller sharing a double room and include taxes'),
                         )),
                     ), '', '6'),

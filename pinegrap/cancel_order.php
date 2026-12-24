@@ -105,8 +105,10 @@ $audit_before = pg_audit_fetch('orders', $order_id);
 
 // An operator is told when part of the payment pays another invoice, and
 // confirms on the order's own screen; a customer's cancel goes through and
-// leaves the payment to the operator.
-$result = process_order_cancellation($order_id, $reason, $is_admin, $current_user_id, null, null, null, $is_admin ? false : null);
+// leaves the payment to the operator. The orders list's question carries the
+// switch "Also cancel the booking"; a customer is asked nothing about it.
+$result = process_order_cancellation($order_id, $reason, $is_admin, $current_user_id, null, null, null, $is_admin ? false : null,
+    ($is_admin && isset($_POST['cancel_booking_shown'])) ? isset($_POST['cancel_booking']) : null);
 
 if ($result['status'] === 'success') {
     pg_audit_record('cancel', 'orders', $order_id, $audit_before);
@@ -155,6 +157,9 @@ if (isset($_POST['admin_context']) && $_POST['admin_context'] === 'view_orders')
             }
             foreach (pg_order_subscriptions_cancel_notices($result['subscriptions'] ?? array()) as $subscription_notice) {
                 $liveform_view_orders->{$subscription_notice['warning'] ? 'add_warning' : 'add_notice'}($subscription_notice['html']);
+            }
+            foreach (pg_booking_deposit_cancel_notices_for($result['booking'] ?? null, array('id' => $current_user_id, 'role' => (int) USER_ROLE)) as $booking_notice) {
+                $liveform_view_orders->{$booking_notice['warning'] ? 'add_warning' : 'add_notice'}($booking_notice['html']);
             }
             if ($cancelled_owed['gift_card'] > 0) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_parts.php');

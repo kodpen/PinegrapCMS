@@ -6773,8 +6773,62 @@ var software = {
             kiosk.ending = 'reset';
             kiosk.write(kiosk.round_key, {id: kiosk.new_id(), url: ''});
             kiosk.write(kiosk.activity_key, null);
-            kiosk.leave_unasked();
-            window.location.href = kiosk.logout_url();
+            kiosk.leave(function() {
+                kiosk.leave_unasked();
+                window.location.href = kiosk.logout_url();
+            });
+        },
+
+        // Goes on once the site answers. Without a connection the browser puts
+        // its own error page here, which nothing of the kiosk ever leaves: the
+        // page stays instead, without what the last visitor left on it, and
+        // asks again until the connection is back.
+        leave: function(go) {
+            var kiosk = software.kiosk;
+            var done = false;
+
+            if (typeof window.fetch !== 'function') {
+                go();
+                return;
+            }
+
+            var answer = function(reached) {
+                if (done) {
+                    return;
+                }
+
+                done = true;
+
+                if (reached) {
+                    go();
+                    return;
+                }
+
+                kiosk.show_waiting();
+                setTimeout(function() {
+                    kiosk.leave(go);
+                }, 3000);
+            };
+
+            setTimeout(function() {
+                answer(false);
+            }, 15000);
+
+            window.fetch(software_path + software_directory + '/kiosk.php?action=keep_alive', {cache: 'no-store', credentials: 'same-origin'}).then(function(response) {
+                answer(response.ok);
+            }, function() {
+                answer(false);
+            });
+        },
+
+        show_waiting: function() {
+            if (document.getElementById('software_kiosk_waiting')) {
+                return;
+            }
+
+            document.title = '';
+            document.body.innerHTML = '<p id="software_kiosk_waiting" role="status" style="max-width: 30em; margin: 30vh auto 0; padding: 0 1em; text-align: center; font-size: 1.25rem">' + prepare_content_for_html(lang('There is no connection. This page starts again as soon as it is back.')) + '</p>';
+            document.documentElement.style.setProperty('display', '');
         },
 
         logout_url: function() {
@@ -6816,8 +6870,10 @@ var software = {
             if (url) {
                 kiosk.ending = 'left';
                 clearInterval(kiosk.timer);
-                kiosk.leave_unasked();
-                window.location.replace(url);
+                kiosk.leave(function() {
+                    kiosk.leave_unasked();
+                    window.location.replace(url);
+                });
             }
         },
 

@@ -517,7 +517,13 @@ function pg_install_order_shipped_mail($language, $user_id)
             "UPDATE email_campaign_profiles SET enabled = 1, last_modified_user_id = ?, last_modified_timestamp = UNIX_TIMESTAMP() WHERE id = ?",
             array((string) (int) $user_id, (string) $choice['id']));
 
-        return $done ? 'enable' : '';
+        if (!$done) {
+            return '';
+        }
+
+        pg_email_campaign_profile_texts_read($choice['id'], $user_id);
+
+        return 'enable';
     }
 
     if ($choice['do'] === 'add') {

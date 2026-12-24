@@ -319,6 +319,8 @@ foreach ($order_items as $order_item) {
                     </table>
                 </fieldset>';
         }
+
+        $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $ordered_quantity, $number_of_forms);
     }
     
     // if there is a form to output, then prepare form row
