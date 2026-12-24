@@ -522,6 +522,7 @@
 - design-template-news-theme.md: News Portal template 1.4.1: its fonts only under modern-sharp and no look, no pill buttons, badges or chips, section colours turned from the palette, what was opened
 - design-template-news.md: News Portal template (pinegrap-news): what it ships, the Articles form contract, the look, ?r= addresses, sample dates, preview, platform limits.
 - design-template-newsroom-comments.md: News and magazine templates (1.1.0) on the Comments widget: post_comments, conversation_replies, desk_messages, the e-mail card on both comment e-mails, why explicit trees, older sites [decision: here]
+- design-template-other-records-list.md: A shipped template's list of other records under a record ("More from the magazine", "Other Cars") leaves out the record shown; which lists may hold it, the test, installed sites
 - design-template-over-events.md: A record that is over is not offered on its own page - the record view carries the list's date filter, or, where a past list links it, only the ticket button goes
 - design-template-overview.md: Start file for the design-template(s)-* files: the Choose a Template catalog, Use This Template, a template file, its own look rule, rows and standard pages, and each template's file [decision: here]
 - design-template-own-look.md: Rule (owner, 2026-11-07): sector sections first as palette blocks, reused not duplicated, general ones in general groups; own composition and motion on home and signature pages [decision: decisions-made-product-264.md, decisions-made-product-37.md]
@@ -1512,6 +1513,7 @@
 - record-file-ownership.md: Which files a collection item or submitted form owns (its uploads, never a chosen library picture), what a door that lets a file go must do, and the uploads only its History names [decision: here]
 - record-files-designed-hunt.md: Bug hunt of record uploads on designed pages (includes/record_files.php, 2026-12-05, PR #13648): the four faults fixed, what read clean, what was left and why
 - record-media-field-share-image.md: A form's RSS media upload opens with the record; og:image comes from the form's share image field, then the media field, and skips an upload an anonymous visitor cannot open (#2191, #2174, #2891)
+- record-old-file-address.md: A replaced upload's old address leads to the file the record's field has now: form_old_file, who is sent on, the plain 404, kept names, when the rows go (#19358) [decision: here]
 - record-page-lookup-cost.md: pg_ap_record_page() finds a record page without reading every page tree (record view ids, binary LIKE, decoded tree confirms); Submitted Form screen cost before and after
 - record-page-own-field-and-file-name.md: A form's own order_number or paid field wins over the payment column on record pages, lists and e-mails; the <field>__file_name token of a file upload field, and old links reading it
 - record-tree-lists.md: Help centre HC9: list sources "Records that point at the record" (a category tree in one widget) and "Path to the record" (breadcrumbs), what they read and show
@@ -1533,6 +1535,7 @@
 - record-write-warnings.md: The Preview side panel's "Warnings for this post" (RW5 of record-write-on-page): what is checked, on which values, the words, when it rechecks, what a click marks
 - reference-label-by-id.md: How the name of a stored product or page answer is read (Submitted Forms, a form's Summary, feed categories, articleSection): by its id, so also beyond the newest 500; what stays an id
 - region-node-to-widget.md: "Make designable" on a classic menu, menu sequence, ad or tag cloud region node: the widget kind and setting per type, where the widget goes, what stays the same.
+- release-bundle-carried-over.md: "I have carried the changes over" on a "Changed since" page of a release bundle: who changed what since the copy, the state the answer is for, its history line, a planned time held back
 - release-bundle-dialogs.md: The publish and take-back dialogs of a release bundle: where the Bundles screen shows them, what they post and the screen does with it, the "changed since" choice, focus on Cancel, their words [decision: here]
 - release-bundle-hunt.md: Bug hunt of release bundles (Bundles screen, page_bundles.php, #15089): what was fixed, what read clean, what was left
 - release-bundle-preview.md: A release bundle's preview (prototype.php?bundle=<id>): its waiting drafts, a link to a replaced page opening the replacement, the frame signed for the bundle, who opens it
@@ -1542,6 +1545,7 @@
 - release-bundle-share-link.md: A release bundle's preview shared by a prototype link (prototype_links.bundle_id, RB6 #10518): who makes it, what it opens, when it stops, the frame signed for the bundle [decision: decisions-made-schema-29.md]
 - release-bundle-tables.md: Release bundles' two tables, statuses and moves, the hold on a bundled draft, the copy of a live page and "changed since" (includes/fn/page_bundles.php) [decision: decisions-made-schema-26.md]
 - release-bundle-time.md: A release bundle's publish time: the general job's pass, publishing once in the name of who set the time, a bundle held back to open with its reason, the bell line
+- release-bundle-try-again.md: A release bundle taken back can be tried again: the used drafts come back from the Recycle Bin, "Try again" makes one new bundle with the same replacements, what is said and left behind
 - release-bundle.md: Start file of release bundles (Bundles screen, page_bundles.php): decisions, parts, which file holds what, B1-B18 as built, the gaps [decision: decisions-made-product-67.md]
 - responsive-images-hunt.md: Bug hunt of responsive images on published pages (2026-12-13, PR #15343): four faults fixed, the replaced-file issue, what read clean on the sandbox
 - responsive-images-replaced-file.md: A replaced file in a stored srcset: the version stamp, and a narrower file's widths fitted at output by pg_img_fit_tags() (#15347); why output time and not a page rebuild
@@ -1557,6 +1561,7 @@
 - search-index-run-failures.md: How update_search_index.php survives a bad page, event, record or file (isolated render, old row kept) and reports failures and an early stop in the Site Log
 - search-results-catalog-detail-page.md: Search Results widget: a product is a result only when a page opens it (chosen, else a Catalog Detail page the visitor can open); the editor names a site without one (#2062, #4453)
 - search-results-folder-and-article-suggest.md: The Search Results widget's "Search only in" folder (search_folder_id) and the public article_suggest.php that a form field set to "Offer articles from" calls as the visitor types (help centre HC2)
+- search-results-one-page.md: Search Results widget in a large shop: price and address are read for the drawn page only, how a found product is told apart without its address, what a promoted product address does
 - search-results-order.md: The Search Results widget's "Order of results" (result_order): products first, pages first or by relevance; how a title matches in any language, which templates list pages first [decision: here]
 - search-synonyms-promoted.md: Site search synonyms and promoted results: the two config_text rows, the box formats, pg_search_expand(), how the search widget merges and pins results. [decision: decisions-made-product-19.md]
 - semantic-own-text-order.md: A semantic element's own text goes before its children in the page, canvas and generateHTML(); a link or button with its label last after them (_sdOwnTextFirst(); #16814)

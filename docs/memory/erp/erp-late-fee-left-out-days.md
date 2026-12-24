@@ -1,10 +1,10 @@
 ---
 name: erp-late-fee-left-out-days
-description: ERP late payment fee: days before the period that no fee ever charged (1 January drops the past year) are named with their figure on the panel and in the API, and a link takes them in
+description: ERP late payment fee: days before the period that no fee ever charged (a new fiscal year drops the past one) are named with their figure on the panel and in the API, and a link takes them in
 ---
 
 ## Which days does the offered fee count? (#19119)
-- With no start named the fee counts from 1 January of the as-of year, as the reconciliation letter's movements do (`erp_late_fee_default_from()`), and never before the day after the last day an issued fee invoice charged.
+- With no start named the fee counts from the first day of the fiscal year the as-of day is in, as the reconciliation letter's movements do (`erp_late_fee_default_from()`), and never before the day after the last day an issued fee invoice charged.
 - Architect (2026-12-24): the default start stays; the days before it are said, not added. Nothing is charged that nobody pressed.
 
 ## What does the screen say about the days before?

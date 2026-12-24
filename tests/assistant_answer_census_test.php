@@ -172,7 +172,7 @@ function test_assistant_answer_census_every_piece_has_a_row()
 		'fill'   => 'values written into the open form by the answer itself, saved by the person',
 		'asked'  => 'the line the answer replies to',
 	);
-	$rows = array('pictures' => 'picture', 'videos' => 'video', 'documents' => 'document', 'designs' => 'design', 'links' => 'links', 'feedback' => 'feedback');
+	$rows = array('pictures' => 'picture', 'videos' => 'video', 'documents' => 'document', 'designs' => 'design', 'links' => 'links', 'feedback' => 'feedback', 'permission' => 'permission');
 
 	foreach (array_unique($keys[1]) as $key) {
 		if (isset($not_things[$key])) {

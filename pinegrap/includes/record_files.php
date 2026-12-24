@@ -668,6 +668,32 @@ function pg_record_file_rows($query)
 }
 
 /**
+ * The file that took the place of an upload only the History still holds
+ * (the Preview's picture change, a restore): the one the same field of the
+ * same complete record has now (form_old_file), when a visitor who is not
+ * signed in may open it (pg_record_file_anonymous_access(), the answer
+ * get_file.php gives). '' in every other case, also before the table exists.
+ *
+ * @param int    $file_id files.id of the upload asked for
+ * @param string $name    its files.name
+ * @return string the name of the file of today
+ */
+function pg_record_file_replaced_by($file_id, $name)
+{
+    $rows = pg_record_file_rows(
+        "SELECT files.id, files.name
+        FROM form_old_file
+        INNER JOIN forms ON forms.id = form_old_file.form_id AND forms.complete = 1
+        INNER JOIN form_data ON form_data.form_id = form_old_file.form_id AND form_data.form_field_id = form_old_file.form_field_id
+        INNER JOIN files ON files.id = form_data.file_id
+        WHERE form_old_file.file_name = '" . escape((string) $name) . "'
+          AND files.id != '" . (int) $file_id . "'
+        ORDER BY form_old_file.id DESC
+        LIMIT 1");
+    return ($rows && pg_record_file_anonymous_access($rows[0]['id'])) ? (string) $rows[0]['name'] : '';
+}
+
+/**
  * The SQL expression of a page's layout tree: its own, else its style's
  * (pg_page_tree_sql_expr()).
  *

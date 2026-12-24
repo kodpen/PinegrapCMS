@@ -208,6 +208,7 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
 
     $privacy_erase_body .= pg_privacy_erase_bookings_card($privacy_erase_result['bookings'], $privacy_erase_done);
     $privacy_erase_body .= pg_privacy_erase_wtables_card($privacy_erase_result['wtables'], $privacy_erase_done);
+    $privacy_erase_body .= pg_privacy_unsure_forms_card($privacy_erase_result['unsure_forms'], $privacy_erase_done ? 'erased' : 'erase', time());
 
     // Who was found, and the erasure itself once the dry run has been read.
     $privacy_erase_found = $privacy_erase_result['found'];

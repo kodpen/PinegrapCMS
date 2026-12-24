@@ -3064,6 +3064,7 @@
     "release": "release",
     "release bundle \"{var:1}\" was made": "Release-Paket „{var:1}“ wurde erstellt",
     "release bundle \"{var:1}\": {var:2}": "Release-Paket „{var:1}“: {var:2}",
+    "release bundle ({var:1}) is tried again in ({var:2})": "Release-Paket ({var:1}) wird erneut versucht in ({var:2})",
     "release bundle ({var:1}) was not published at its scheduled time": "Release-Paket ({var:1}) wurde nicht zum geplanten Zeitpunkt veröffentlicht",
     "release bundle ({var:1}) was published": "Release-Paket ({var:1}) wurde veröffentlicht",
     "release bundle ({var:1}) was published at its scheduled time": "Release-Paket ({var:1}) wurde zum geplanten Zeitpunkt veröffentlicht",

@@ -3,9 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - the Workspace's writes an assistant proposes through the kinds
- * of changes.php: a task made, changed, given to people or closed, its parts
- * (due time, estimate, labels, column, checklist, cover), a file or a note
- * put on a task, a note written or changed in place. Pinegrap AI proposes one with
+ * of changes.php: a task made, changed, given to people or closed (its parts
+ * and its check: task_whole.php), a file or a note put on a task, a note
+ * written or changed in place. Pinegrap AI proposes one with
  * propose_change only while its application holds the permission the Site
  * API's own route asks (ws_ai_ws_writes_scope_refusal()); the person who
  * asked applies it with their own rights, through the checks the task and
@@ -103,6 +103,25 @@ function ws_ai_ws_task_data($values)
         $data['assignees'] = array_values(array_map('intval', (array) $values['assignees']));
     }
 
+    if (array_key_exists('department_id', (array) $values)) {
+        $data['department_id'] = (int) $values['department_id'];
+    }
+
+    // An empty reminder is none.
+    if (array_key_exists('remind_minutes', (array) $values)) {
+        $data['remind_minutes'] = ((string) $values['remind_minutes'] === '') ? null : (int) $values['remind_minutes'];
+    }
+
+    if (array_key_exists('fields', (array) $values)) {
+        $data['fields'] = (array) $values['fields'];
+    }
+
+    if (array_key_exists('refs', (array) $values)) {
+        $data['refs'] = array_map(function ($ref) {
+            return '<#' . $ref . '>';
+        }, array_values((array) $values['refs']));
+    }
+
     if (array_key_exists('channel_id', (array) $values)) {
         $data['channel_id'] = (int) (((array) $values['channel_id'])[0] ?? 0);
     }
@@ -123,191 +142,9 @@ function ws_ai_ws_task_data($values)
  */
 function ws_ai_ws_task_check($viewer, $action, $record, $values)
 {
-    // A task's parts change a task that is there.
-    $parts = ws_ai_ws_task_parts_sent($values);
+    $check = ($action === 'create') ? ws_task_whole_new($viewer, $values) : ws_task_whole_next($viewer, (array) $record, $values);
 
-    if (($action === 'create') && !empty($parts)) {
-        return lang(array('string' => '{var:1} is changed on a task that is there: make the task first, then propose the change.', 'vars' => implode(', ', $parts)));
-    }
-
-    $data = ws_ai_ws_task_data($values);
-
-    if (($action !== 'create') && empty($data) && !empty($parts)) {
-        return ws_ai_ws_task_parts_check($viewer, (array) $record, (array) $values);
-    }
-
-    $check = ($action === 'create') ? ws_task_create_check($viewer, $data) : ws_task_update_check($viewer, (array) $record, $data);
-
-    if (!$check['ok']) {
-        return (string) $check['error'];
-    }
-
-    return ($action === 'create') ? '' : ws_ai_ws_task_parts_check($viewer, (array) $record, (array) $values);
-}
-
-/**
- * The fields of a task change that only a task already made takes, as
- * ws_task_create() writes none of them. Pure.
- *
- * @return string[]
- */
-function ws_ai_ws_task_parts()
-{
-    return array('due_time', 'estimate_minutes', 'labels', 'column', 'checklist_add', 'item_checked', 'item_cleared', 'cover');
-}
-
-/**
- * The parts a change's values send, in the order of ws_ai_ws_task_parts().
- * Pure.
- *
- * @param array $values
- * @return string[]
- */
-function ws_ai_ws_task_parts_sent($values)
-{
-    return array_values(array_intersect(ws_ai_ws_task_parts(), array_keys((array) $values)));
-}
-
-/**
- * Why a change's parts written after its fields would clash: a column
- * carries its status, and checklist items are counted in the description
- * as it is. Pure.
- *
- * @param array $values
- * @return string why not, or ''
- */
-function ws_ai_ws_task_parts_clash($values)
-{
-    $values = (array) $values;
-
-    if (array_key_exists('column', $values) && array_key_exists('status', $values)) {
-        return lang('A column carries its status: send column or status, not both.');
-    }
-
-    $list = array_intersect(array('checklist_add', 'item_checked', 'item_cleared'), array_keys($values));
-
-    if (!empty($list) && array_key_exists('description', $values)) {
-        return lang('Checklist items are counted in the description as it is: change the description and the checklist apart.');
-    }
-
-    if (array_key_exists('item_checked', $values) && array_key_exists('item_cleared', $values) && ((int) $values['item_checked'] === (int) $values['item_cleared'])) {
-        return lang('An item is either ticked or cleared.');
-    }
-
-    return '';
-}
-
-/**
- * Why this person may not change these parts of a task: each checked as its
- * own route checks it (a column as POST /workspace/tasks/{id}/column, an
- * item as .../items and .../check, the cover as .../cover). The due time,
- * the estimate and the labels are ws_task_update_check()'s.
- *
- * @param array $viewer
- * @param array $task
- * @param array $values
- * @return string why not, or ''
- */
-function ws_ai_ws_task_parts_check($viewer, $task, $values)
-{
-    $clash = ws_ai_ws_task_parts_clash($values);
-
-    if ($clash !== '') {
-        return $clash;
-    }
-
-    if (array_key_exists('column', $values)) {
-        $check = ws_task_set_stage_check($viewer, $task, (string) (int) $values['column']);
-
-        if (!$check['ok']) {
-            return (string) $check['error'];
-        }
-    }
-
-    if (array_key_exists('checklist_add', $values)) {
-        $check = ws_task_item_add_check($viewer, $task, (string) $values['checklist_add']);
-
-        if (!$check['ok']) {
-            return (string) $check['error'];
-        }
-    }
-
-    foreach (array('item_checked', 'item_cleared') as $name) {
-        if (array_key_exists($name, $values)) {
-            $check = ws_task_check_set_check($viewer, $task, (int) $values[$name]);
-
-            if (!$check['ok']) {
-                return (string) $check['error'];
-            }
-        }
-    }
-
-    if (array_key_exists('cover', $values)) {
-        $check = ws_task_cover_check($viewer, $task, (int) $values['cover']);
-
-        if (!$check['ok']) {
-            return (string) $check['error'];
-        }
-    }
-
-    return '';
-}
-
-/**
- * Writes a change's parts after its fields, as their routes write them:
- * the column, the item added, the ticks, the cover. Each reads the task as
- * it is by then.
- *
- * @param array $viewer
- * @param int   $task_id
- * @param array $values
- * @return string what failed, or ''
- */
-function ws_ai_ws_task_parts_write($viewer, $task_id, $values)
-{
-    $values = (array) $values;
-
-    if (array_key_exists('column', $values)) {
-        $done = ws_task_set_stage($viewer, ws_task($task_id), (string) (int) $values['column']);
-
-        if (!$done['ok']) {
-            return (string) $done['error'];
-        }
-    }
-
-    if (array_key_exists('checklist_add', $values)) {
-        $done = ws_task_item_add($viewer, ws_task($task_id), (string) $values['checklist_add']);
-
-        if (!$done['ok']) {
-            return (string) $done['error'];
-        }
-    }
-
-    foreach (array('item_checked' => true, 'item_cleared' => false) as $name => $checked) {
-        if (array_key_exists($name, $values)) {
-            $done = ws_task_check_set($viewer, ws_task($task_id), (int) $values[$name], $checked);
-
-            if (!$done['ok']) {
-                return (string) $done['error'];
-            }
-        }
-    }
-
-    if (array_key_exists('cover', $values)) {
-        $task = ws_task($task_id);
-        $check = ws_task_cover_check($viewer, $task, (int) $values['cover']);
-
-        if (!$check['ok']) {
-            return (string) $check['error'];
-        }
-
-        // The cover already chosen writes nothing, as the route.
-        if ((int) ($task['cover_file_id'] ?? 0) !== (int) $values['cover']) {
-            ws_task_cover_write($task, (int) $values['cover']);
-        }
-    }
-
-    return '';
+    return $check['ok'] ? '' : (string) $check['error'];
 }
 
 /**
@@ -387,7 +224,7 @@ function ws_ai_ws_writes_guide($type)
 {
     switch ((string) $type) {
         case 'task':
-            return '. assignees is the whole list of people on it, user ids from the list of people (members of the team only). Close a task with status done, or cancelled when it will not be done. A new one stands in this channel when channel_id is the id of this channel; use create when the request asks for a task to be made, propose_task when it asks for tasks to be suggested. An update also changes its parts, read first with read_task: due_time HH:MM, estimate_minutes, labels (the whole set of label ids), column (a column id of its channel\'s board, not with status), checklist_add (one item\'s words), item_checked or item_cleared (an item counted from 0, not with description), cover (a picture the task tags, 0 its first picture, -1 none)';
+            return '. Give everything in one call with fields. assignees is the whole list of people on it, user ids from the list of people (members of the team only). Close a task with status done, or cancelled when it will not be done. A new one stands in this channel when channel_id is the id of this channel; use create when the request asks for a task to be made, propose_task when it asks for tasks to be suggested. Labels, a column, a department and task fields go by name or id; labels, refs and blocked_by are the whole list. A new one takes its steps in checklist. Before changing one read it with read_task: checklist_add adds items, item_checked and item_cleared tick or clear them, several in one change and beside a description too, which then keeps the "- [ ]" lines that stay. due_time HH:MM, estimate_minutes a number or 1.5 h, column not with another status, cover a picture the task tags, 0 its first picture, -1 none (on a task that is there)';
 
         case 'task_file':
             return '. Puts a file on a task as its "Add a file" does: file_id a file the conversation holds (an attachment, a canvas saved as a picture), task_id the task; cover true makes the picture its cover';

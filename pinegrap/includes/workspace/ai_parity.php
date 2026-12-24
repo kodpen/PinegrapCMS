@@ -180,6 +180,9 @@ function ws_ai_parity()
             'routes' => array('offers.*', 'gift_cards.*'),
             'tools'  => array('search_records', 'read_record', 'read_site', 'propose_change'),
         ),
+        // Markets are read only (store.markets, no write route): a market decides
+        // in which currency a whole country is charged, so it is changed on its
+        // screen alone.
         'store_settings' => array(
             'label'  => 'Store settings',
             'area'   => 'store',
