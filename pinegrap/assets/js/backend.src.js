@@ -19173,7 +19173,9 @@ window.pgSubmitConfirmed = function (form, submitter) {
     // Clean Up in place (includes/fn/clean_up_tool.php): two doors, the Tools
     // row's line and the Problems row's line, open the same list in the box
     // under them. The list is read on the click, never with the pane; a
-    // failed read says so and the door offers "Try again".
+    // failed read says so and the door offers "Try again". Another list opens
+    // and runs the same way with its own actions (data-pg-list-action on the
+    // door, data-pg-run-action on the button) and its name on its boxes.
     function cleanUpLabel(door, name) {
         door.querySelector('.pg-btn-label').textContent = door.getAttribute(name) || '';
     }
@@ -19195,7 +19197,7 @@ window.pgSubmitConfirmed = function (form, submitter) {
         door.disabled = true;
         cleanUpLabel(door, 'data-pg-reading');
 
-        api({ action: 'clean_up_list' }).then(function (answer) {
+        api({ action: door.getAttribute('data-pg-list-action') || 'clean_up_list' }).then(function (answer) {
             if (!answer || (answer.status !== 'success') || (typeof answer.html !== 'string')) {
                 throw new Error('clean_up_list');
             }
@@ -19248,12 +19250,13 @@ window.pgSubmitConfirmed = function (form, submitter) {
     function cleanUpRun(button) {
         var from = button.closest('[data-pg-clean-up-box]');
         var fromId = from ? from.id : '';
+        var list = from ? from.getAttribute('data-pg-clean-up-box') : '';
 
         button.disabled = true;
 
         // The key of the list shown: the server deletes nothing when the list
         // changed since and answers the new one.
-        api({ action: 'clean_up_run', key: button.getAttribute('data-pg-clean-up-key') || '' }).then(function (answer) {
+        api({ action: button.getAttribute('data-pg-run-action') || 'clean_up_run', key: button.getAttribute('data-pg-clean-up-key') || '' }).then(function (answer) {
             if (!answer || (answer.status !== 'success')) {
                 throw new Error('clean_up_run');
             }
@@ -19271,7 +19274,7 @@ window.pgSubmitConfirmed = function (form, submitter) {
             Array.prototype.forEach.call(document.querySelectorAll('[data-pg-clean-up-box]'), function (box) {
                 var door = document.querySelector('[data-pg-clean-up-open="' + CSS.escape(box.id) + '"]');
 
-                if ((box.id !== fromId) && box.hidden) {
+                if ((box.getAttribute('data-pg-clean-up-box') !== list) || ((box.id !== fromId) && box.hidden)) {
                     return;
                 }
 

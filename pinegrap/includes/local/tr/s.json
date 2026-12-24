@@ -4173,6 +4173,7 @@
     "Signature check failed: the manifest's signature does not verify against the release keys. Nothing was unpacked.": "İmza denetimi başarısız: manifestin imzası sürüm anahtarlarıyla doğrulanmıyor. Hiçbir şey açılmadı.",
     "Signature check failed: the signed manifest could not be read, or it names no package of this kind. Nothing was unpacked.": "İmza denetimi başarısız: imzalı manifest okunamadı ya da bu türde bir paket içermiyor. Hiçbir şey açılmadı.",
     "Signature check failed: the signed manifest names version {var:1}, older than the installed {var:2}. Nothing was unpacked.": "İmza denetimi başarısız: imzalı manifest {var:1} sürümünü gösteriyor, bu kurulu {var:2} sürümünden eski. Hiçbir şey açılmadı.",
+    "Signature drawings": "İmza çizimleri",
     "Signature file": "İmza dosyası",
     "Signature file changed since it was signed": "İmza dosyası imzalandıktan sonra değişmiş",
     "Signature file fingerprint (SHA-256)": "İmza dosyası parmak izi (SHA-256)",
