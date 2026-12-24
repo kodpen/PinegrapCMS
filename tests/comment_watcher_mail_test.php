@@ -205,3 +205,71 @@ function test_comment_watcher_mail_sender_record_live()
 	pg_assert_contains('pg_sw_record_filter_state(', $check, 'the rule the page answers with');
 	pg_assert_true(strpos($check, 'pg_sw_record_filter_bypass(') === false, 'no e-mail bypass');
 }
+
+function comment_watcher_mail_test_account($user_id, $email, $disabled_at)
+{
+	return array('user_id' => (string) $user_id, 'user_email' => $email, 'user_disabled_at' => (string) $disabled_at);
+}
+
+// On a public page every watcher is written to but one whose account is
+// disabled: by the user of the row, and for a bare address by the accounts
+// that carry it. An address without an account keeps its e-mails.
+function test_comment_watchers_disabled_accounts()
+{
+	$enabled = comment_watcher_mail_test_row('5', 'ann@example.com', '');
+	$disabled = comment_watcher_mail_test_row('6', 'bob@example.com', '');
+	$guest = comment_watcher_mail_test_row('0', null, 'guest@example.com');
+	$typed = comment_watcher_mail_test_row('0', null, ' Bob@Example.com ');
+	$shared = comment_watcher_mail_test_row('0', null, 'office@example.com');
+	$asked = array();
+	$stamp = 1766500000;
+	$accounts = function ($user_ids, $addresses) use (&$asked, &$stamp) {
+		$asked[] = array($user_ids, $addresses);
+
+		return array(
+			comment_watcher_mail_test_account(5, 'ann@example.com', 0),
+			comment_watcher_mail_test_account(6, 'bob@example.com', $stamp),
+			comment_watcher_mail_test_account(8, 'office@example.com', 1766500000),
+			comment_watcher_mail_test_account(9, 'office@example.com', 0),
+		);
+	};
+	$nobody = function ($user_id) {
+		return false;
+	};
+	$watchers = array($enabled, $disabled, $guest, $typed, $shared);
+
+	pg_assert_same(array($enabled, $guest, $shared), pg_comment_watchers_with_access($watchers, true, $nobody, $accounts), 'a disabled account gets none, by its user or its address');
+	pg_assert_same(array(array(array(5, 6), array('guest@example.com', 'Bob@Example.com', 'office@example.com'))), $asked, 'the accounts are asked for once, for all rows');
+
+	$stamp = 0;
+	pg_assert_same($watchers, pg_comment_watchers_with_access($watchers, true, $nobody, $accounts), 'the account enabled again: every row, as it was');
+
+	$asked = array();
+	pg_assert_same(array(), pg_comment_watchers_with_access(array(), true, $nobody, $accounts), 'no watchers');
+	pg_assert_same(array(), pg_comment_watchers_with_access($watchers, false, $nobody, $accounts), 'a page that needs access keeps its own rule');
+	pg_assert_same(array(), $asked, 'and nobody\'s account is asked for');
+
+	$none = function ($user_ids, $addresses) {
+		return array();
+	};
+	pg_assert_same($watchers, pg_comment_watchers_with_access($watchers, true, $nobody, $none), 'a database without the disabled stamp: every watcher');
+}
+
+// An address is a disabled account's when accounts carry it and none of them
+// is enabled.
+function test_comment_address_disabled()
+{
+	$accounts = array(
+		comment_watcher_mail_test_account(6, 'Bob@example.com', 1766500000),
+		comment_watcher_mail_test_account(8, 'office@example.com', 1766500000),
+		comment_watcher_mail_test_account(9, 'office@example.com', 0),
+		comment_watcher_mail_test_account(10, null, 1766500000),
+	);
+
+	pg_assert_true(pg_comment_address_disabled('bob@example.com', $accounts), 'a disabled account\'s address, whatever its case');
+	pg_assert_true(!pg_comment_address_disabled('office@example.com', $accounts), 'one of two accounts is enabled');
+	pg_assert_true(!pg_comment_address_disabled('guest@example.com', $accounts), 'an address without an account');
+	pg_assert_true(!pg_comment_address_disabled('', $accounts), 'no address is no account without one');
+	pg_assert_true(!pg_comment_address_disabled(null, $accounts), 'no value');
+	pg_assert_true(!pg_comment_address_disabled('bob@example.com', array()), 'no account');
+}
