@@ -176,6 +176,12 @@ function workspace_task_read_test_has_node()
 	return $code === 0;
 }
 
+// The dates the picker writes (window.PGWsDates).
+function workspace_task_read_test_dates()
+{
+	return "var window = {};\n" . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_dates.js');
+}
+
 // A few stand-ins for the DOM, enough for a picker or a save to run in Node.
 function workspace_task_read_test_dom()
 {
@@ -219,9 +225,9 @@ var h = {
 // form, so the next value saved does not carry a time with no date.
 function test_workspace_task_read_due_time_waits_for_a_day()
 {
-	$parts = '';
+	$parts = workspace_task_read_test_dates();
 
-	foreach (array('isoDay', 'shiftDay', 'quickDays', 'monthDays', 'localToday', 'dateName', 'dayText', 'pickDate') as $name) {
+	foreach (array('isoDay', 'shiftDay', 'quickDays', 'monthDays', 'localToday', 'dateName', 'dayText', 'clockText', 'pickDate') as $name) {
 		$part = workspace_task_read_test_function($name);
 		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
 		$parts .= $part;
@@ -631,9 +637,9 @@ console.log(JSON.stringify({
 // date" empties the field.
 function test_workspace_task_read_quick_days_save()
 {
-	$parts = '';
+	$parts = workspace_task_read_test_dates();
 
-	foreach (array('isoDay', 'shiftDay', 'quickDays', 'monthDays', 'localToday', 'dateName', 'dayText', 'pickDate') as $name) {
+	foreach (array('isoDay', 'shiftDay', 'quickDays', 'monthDays', 'localToday', 'dateName', 'dayText', 'clockText', 'pickDate') as $name) {
 		$parts .= workspace_task_read_test_function($name);
 	}
 
@@ -786,9 +792,9 @@ console.log(JSON.stringify({ same: same, changed: changed }));');
 // not bring the old time back.
 function test_workspace_task_read_no_due_date_no_due_time()
 {
-	$parts = '';
+	$parts = workspace_task_read_test_dates();
 
-	foreach (array('isoDay', 'shiftDay', 'quickDays', 'monthDays', 'localToday', 'dateName', 'dayText', 'pickDate') as $name) {
+	foreach (array('isoDay', 'shiftDay', 'quickDays', 'monthDays', 'localToday', 'dateName', 'dayText', 'clockText', 'pickDate') as $name) {
 		$parts .= workspace_task_read_test_function($name);
 	}
 
@@ -858,9 +864,9 @@ setTimeout(function () {
 // as a menu row of the value shown does; a time changed with it still saves.
 function test_workspace_task_read_same_day_saves_nothing()
 {
-	$parts = '';
+	$parts = workspace_task_read_test_dates();
 
-	foreach (array('isoDay', 'shiftDay', 'quickDays', 'monthDays', 'localToday', 'dateName', 'dayText', 'pickDate') as $name) {
+	foreach (array('isoDay', 'shiftDay', 'quickDays', 'monthDays', 'localToday', 'dateName', 'dayText', 'clockText', 'pickDate') as $name) {
 		$parts .= workspace_task_read_test_function($name);
 	}
 

@@ -573,7 +573,7 @@ function erp_account_form_einvoice_state($account)
     return '<div class="form-text" data-erp-einvoice-state>'
         . '<span class="badge theme-' . ($is_user ? 'success' : 'secondary') . '">'
         . ($is_user ? lang('e-Invoice taxpayer') : lang('Not an e-Invoice taxpayer')) . '</span> '
-        . h(lang(array('string' => 'asked {var:1}', 'vars' => date('d.m.Y H:i', $checked_at))))
+        . h(lang(array('string' => 'asked {var:1}', 'vars' => pg_short_time_text($checked_at))))
         . (($is_user && ($alias !== '')) ? '<br />' . h($alias) : '')
         . '</div>';
 }

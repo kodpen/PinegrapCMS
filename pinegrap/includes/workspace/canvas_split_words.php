@@ -1241,11 +1241,12 @@ function ws_canvas_words_tree($markup)
  * @param array        $files   n => file (ws_canvas_split_mark_pictures())
  * @param string       $token
  * @param string[]     $catalog lower case family => family
+ * @param bool         $texts   texts can be layers; else they are art
  * @return array list of: node (index), kind (art, take, left), paints
  *               (quads), layer, reason, label, words, whole (the index of
  *               the group that is not cut, or -1), blend
  */
-function ws_canvas_words_order($nodes, $files, $token, $catalog)
+function ws_canvas_words_order($nodes, $files, $token, $catalog, $texts = true)
 {
     $ids = array();
     $used = array();
@@ -1277,7 +1278,7 @@ function ws_canvas_words_order($nodes, $files, $token, $catalog)
         return count($list) - 1;
     };
 
-    $walk = function ($node, $m, $whole, $shown) use (&$walk, &$list, $entry, $index, $ids, $used, $files, $token, $catalog, $skip) {
+    $walk = function ($node, $m, $whole, $shown) use (&$walk, &$list, $entry, $index, $ids, $used, $files, $token, $catalog, $skip, $texts) {
         $name = $node->localName;
 
         if (in_array($name, $skip, true)) {
@@ -1325,7 +1326,7 @@ function ws_canvas_words_order($nodes, $files, $token, $catalog)
         $visible = $shown && !in_array(ws_canvas_words_look($node, 'visibility'), array('hidden', 'collapse'), true);
         $picture = ($name === 'image') && ($token !== '') && preg_match('/pgfile-' . preg_quote($token, '/') . '-([0-9]+)$/', $node->getAttribute('href'), $mark) && isset($files[(int) $mark[1]]);
 
-        if ($visible && ((($name === 'text') && (trim($node->textContent) !== '')) || $picture)) {
+        if ($visible && (($texts && ($name === 'text') && (trim($node->textContent) !== '')) || $picture)) {
             $made = ws_canvas_words_held($node, $used);
 
             if ($made === '') {
@@ -1366,7 +1367,7 @@ function ws_canvas_words_order($nodes, $files, $token, $catalog)
     foreach ($nodes as $node) {
         $picture = ($node->localName === 'image') && ($token !== '') && preg_match('/pgfile-' . preg_quote($token, '/') . '-([0-9]+)$/', $node->getAttribute('href'), $mark) && isset($files[(int) $mark[1]]);
 
-        if (!$picture && (($node->localName !== 'text') || (trim($node->textContent) === ''))) {
+        if (!$picture && (!$texts || ($node->localName !== 'text') || (trim($node->textContent) === ''))) {
             continue;
         }
 
@@ -1797,10 +1798,13 @@ function ws_canvas_words_names($ids, $taken)
  * @param string        $svg     as the agent sent it
  * @param string[]      $taken   ids the document already holds
  * @param callable|null $resolve href => file (ws_canvas_split_file()) or null
+ * @param bool          $texts   false leaves every text in the art: only the
+ *                               pictures come out
  * @return array|null w, h, id (''), defs (''), layers (without ids), report
- *                    (ws_canvas_words_report())
+ *                    (ws_canvas_words_report()), files (n => file, for the
+ *                    marks of the pictures left in the art)
  */
-function ws_canvas_words_svg($svg, $taken = array(), $resolve = null)
+function ws_canvas_words_svg($svg, $taken = array(), $resolve = null, $texts = true)
 {
     $marked = ws_canvas_split_mark_pictures($svg, $resolve ? $resolve : function () {
         return null;
@@ -1824,7 +1828,7 @@ function ws_canvas_words_svg($svg, $taken = array(), $resolve = null)
 
     ws_canvas_words_bake($root, $nodes);
 
-    $plan = ws_canvas_words_plan(ws_canvas_words_order($nodes, $marked['files'], $marked['token'], ws_canvas_split_google_fonts() + ws_canvas_split_site_fonts()));
+    $plan = ws_canvas_words_plan(ws_canvas_words_order($nodes, $marked['files'], $marked['token'], ws_canvas_split_google_fonts() + ws_canvas_split_site_fonts(), $texts));
     $layers = array();
     $art = 0;
 
@@ -1858,7 +1862,7 @@ function ws_canvas_words_svg($svg, $taken = array(), $resolve = null)
         $layers[] = $layer;
     }
 
-    return array('w' => $made['w'], 'h' => $made['h'], 'id' => '', 'defs' => '', 'layers' => $layers, 'report' => ws_canvas_words_report($plan['list'], $marked['files'], $marked['left']));
+    return array('w' => $made['w'], 'h' => $made['h'], 'id' => '', 'defs' => '', 'layers' => $layers, 'report' => ws_canvas_words_report($plan['list'], $marked['files'], $marked['left']), 'files' => $marked['files']);
 }
 
 /**

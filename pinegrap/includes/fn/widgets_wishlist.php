@@ -84,6 +84,19 @@ function pg_wishlist_widget_price($row, $ctx)
 }
 
 /**
+ * The two prices a saved product's card prints (pg_product_price_shown()):
+ * in a market those of the market, in its currency.
+ *
+ * @param array $row products.id, price
+ * @param array $ctx 'discounted' => product id => price in minor units
+ * @return array list, price, market
+ */
+function pg_wishlist_widget_shown($row, $ctx)
+{
+    return pg_product_price_shown((int)$row['id'], (int)$row['price'], pg_wishlist_widget_price($row, $ctx));
+}
+
+/**
  * The widget's visibility flags.
  *
  * @param int  $count     saved products listed
@@ -112,10 +125,11 @@ function pg_wishlist_widget_flags($count, $signed_in)
 function pg_wishlist_widget_row_flags($row, $ctx)
 {
     $in_stock = pg_wishlist_widget_in_stock($row);
+    $shown = pg_wishlist_widget_shown($row, $ctx);
     $wl_row_flags = array(
         'item_in_stock'     => $in_stock,
         'item_out_of_stock' => !$in_stock,
-        'item_has_discount' => pg_wishlist_widget_price($row, $ctx) < (int)$row['price'],
+        'item_has_discount' => $shown['price'] < $shown['list'],
     );
 
     return $wl_row_flags;
@@ -144,8 +158,9 @@ function pg_wishlist_widget_row_values($row, $ctx)
     $symbol = isset($ctx['currency_symbol']) ? $ctx['currency_symbol'] : null;
     $added = isset($row['added_at']) ? (int)$row['added_at'] : 0;
 
-    $original = (int)$row['price'];
-    $price = pg_wishlist_widget_price($row, $ctx);
+    $shown = pg_wishlist_widget_shown($row, $ctx);
+    $original = $shown['list'];
+    $price = $shown['price'];
     $has_discount = ($price < $original);
     $saved = $original - $price;
     $percent = ($has_discount && $original > 0) ? (int)round(($saved / $original) * 100) : 0;
@@ -158,8 +173,8 @@ function pg_wishlist_widget_row_values($row, $ctx)
         '__image_url'                => ($image !== '') ? (isset($ctx['base_path']) ? (string)$ctx['base_path'] : '/') . encode_url_path($image) : '',
         '__image_alt'                => isset($row['name']) ? (string)$row['name'] : '',
         '__price'                    => number_format($price / 100, 2, '.', ''),
-        '__price_formatted'          => $has_discount ? _pg_format_price_with_discount($original, $price, $symbol) : pg_visitor_money($price / 100, $symbol),
-        '__original_price_formatted' => $has_discount ? pg_visitor_money($original / 100, $symbol) : '',
+        '__price_formatted'          => $has_discount ? pg_shown_price_block($original, $price, $symbol) : pg_shown_money($price, $symbol),
+        '__original_price_formatted' => $has_discount ? pg_shown_money($original, $symbol) : '',
         '__discount_percent'         => ($percent > 0) ? (string)$percent : '',
         '__out_of_stock_label'       => pg_wishlist_widget_in_stock($row) ? '' : (string)lang('Out of stock'),
         '__added_date'               => ($added > 0) ? _pg_sw_short_date($added, isset($ctx['date_format']) ? (string)$ctx['date_format'] : 'Y-m-d') : '',
@@ -565,7 +580,7 @@ function _render_system_widget_wishlist($tree_json, $widget_id, $cfg = array(), 
     $reference_items = array();
     foreach ($rows as $row) {
         $shown = pg_wishlist_widget_price($row, array('discounted' => $discounted));
-        $reference_items[(int)$row['id']] = array('price' => $shown, 'reduced' => $shown < (int)$row['price']);
+        $reference_items[(int)$row['id']] = array('price' => $shown, 'reduced' => $shown < (int)$row['price'], 'list' => (int)$row['price']);
     }
     $references = ($reference_items && function_exists('pg_price_reference_page')) ? pg_price_reference_page($reference_items) : array();
 

@@ -539,7 +539,8 @@ function ws_mail_list_where($filters, $viewer_id, $channel_ids, $charset = '', $
         $where[] = $out . "('queued', 'failed', 'later'))";
     }
 
-    // The subject and customer, or the names, addresses and text of a mail.
+    // The subject and customer, or the subject, names, addresses, text and
+    // file names of a mail.
     $search = (string) ($filters['q'] ?? '');
 
     if ($search !== '') {
@@ -549,7 +550,10 @@ function ws_mail_list_where($filters, $viewer_id, $channel_ids, $charset = '', $
         $where[] = '(' . ws_search_like_sql($search, array('subject', 'customer_name', 'customer_email'), $charset)
             . ' OR EXISTS (SELECT 1 FROM ws_mail_items i WHERE i.conversation_id = ws_mail_conversations.id AND '
             . $drafts_out
-            . ws_search_like_sql($search, array('i.from_name', 'i.from_email', 'i.to_list', 'i.cc_list', 'i.body_text'), $charset) . '))';
+            . ws_search_like_sql($search, array('i.subject', 'i.from_name', 'i.from_email', 'i.to_list', 'i.cc_list', 'i.body_text'), $charset) . ')'
+            // The files of its mails, by the name they came or left with.
+            . ' OR id IN (SELECT i.conversation_id FROM ws_messages m INNER JOIN ws_mail_items i ON i.id = m.sender_id WHERE m.file_id > 0'
+            . " AND m.sender_kind = 'mail' AND m.deleted_at = 0 AND " . $drafts_out . ws_search_like_sql($search, array('m.file_name'), $charset) . '))';
     }
 
     // A conversation the viewer set aside with Remind me later stays out

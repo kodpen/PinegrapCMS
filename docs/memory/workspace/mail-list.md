@@ -10,7 +10,7 @@ description: The list of Communication › Incoming e-mail (messages_mail.php, m
 ## Which views and filters?
 - Address words, `ws_mail_list_filters()`: `view` incoming (default; `last_in_at > 0`) | sent (an outgoing item with `send_state` '' or sent) | unsent (queued or failed out) | all (API only); `status` open (default in Incoming, else all) | waiting | closed | all; `holder` all | me | none; `overdue=1`; `box` (a mailbox id); `transport` (`mail-phone-list-event-api.md`); `priority` (`mail-priority-source.md`); `q`; `before`. Unknown words fall back.
 - The toolbar (`ws_mail_list_filters_html()`): the views (Incoming, Sent, Not sent, Blocked) on a line of their own, status, holder and priority selects, a Mailbox select when more than one box has conversations the reader sees (`ws_mail_list_boxes()`), the overdue toggle, the search field, Check e-mail (`mail-check.md`) and Mark all as read. `ws_mail_list_query()` builds each link's address and drops the defaults.
-- Search (`q`, at most `WS_MAIL_LIST_QUERY_MAX` 100 characters, folded through `ws_search_like_sql()`): the conversation's subject, customer name and address, or any item's sender, To, Cc or text.
+- Search (`q`, at most `WS_MAIL_LIST_QUERY_MAX` 100 characters, folded through `ws_search_like_sql()`): the conversation's subject, customer name and address, or any item's subject, sender, To, Cc, text or file names (`ws_messages.file_name`).
 - `ws_mail_list_where()` is the pure SQL part; a plain box's conversations count as open and held by nobody (`mail-support-box.md`). Overdue is each box's target by priority, asked in the query (`ws_mail_list_overdue_sql()`).
 
 ## How does Load more work?
@@ -24,4 +24,4 @@ description: The list of Communication › Incoming e-mail (messages_mail.php, m
 - The API's list (`api_mail.php`) asks view all, so it still lists every conversation; its own `view`, `box_id`, `q` and `unread` are step WM8.
 
 ## Tests?
-- `tests/workspace_mail_list_test.php`, `tests/workspace_side_test.php`. Not run against a database or in a browser (PR #8652).
+- `tests/workspace_mail_list_test.php`, `tests/workspace_side_test.php`.

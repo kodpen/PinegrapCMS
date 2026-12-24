@@ -3587,6 +3587,41 @@ function pg_product_jsonld_price_valid_until($price, $offer_price, $offer_end, $
 }
 
 /**
+ * What a Product offer says of its price: the one everybody gets, the end of
+ * the offer that gives it ('' for none) and the currency. For a visitor in a
+ * market all three are the market's, as on the page around the block.
+ *
+ * @param int             $product_id
+ * @param int|string      $price       products.price
+ * @param int|string|null $offer_price get_discounted_product_prices(false), null for none
+ * @param string|null     $offer_end   the end date of that offer
+ * @param string          $today       Y-m-d
+ * @return array  cents, currency, valid_until
+ */
+function pg_product_jsonld_price($product_id, $price, $offer_price, $offer_end, $today)
+{
+    $market = pg_market_visitor_price($product_id, $price, false);
+
+    if ($market === null) {
+        return array(
+            'cents' => pg_product_jsonld_price_cents($price, $offer_price),
+            'currency' => BASE_CURRENCY_CODE,
+            'valid_until' => pg_product_jsonld_price_valid_until($price, $offer_price, $offer_end, $today),
+        );
+    }
+
+    $offers = pg_market_visitor_offers(false);
+    $offer = ($market['offer'] === null) ? array() : ($offers[(int) $product_id][$market['offer']] ?? array());
+    $reduced = ($market['source'] === 'offer') ? $market['price'] : null;
+
+    return array(
+        'cents' => pg_product_jsonld_price_cents($market['list'], $reduced),
+        'currency' => pg_order_currency_code(VISITOR_CURRENCY_CODE),
+        'valid_until' => pg_product_jsonld_price_valid_until($market['list'], $reduced, $offer['end_date'] ?? null, $today),
+    );
+}
+
+/**
  * Puts the parts both Product builders share into a Product block: image
  * (a string or a list, left out when ''), category (left out when '') and
  * the offer's priceValidUntil (left out when ''). Pure.
@@ -4678,6 +4713,21 @@ function pg_request_is_automated()
 }
 
 /**
+ * Whether this is a HEAD request: a link checker (a mail gateway, an uptime
+ * monitor), often under a browser's name, asks whether the address answers
+ * and gets no page, so it is no visit and no page view. Pure.
+ *
+ * @param array $server $_SERVER
+ * @return bool
+ */
+function pg_request_is_head(array $server)
+{
+    return isset($server['REQUEST_METHOD'])
+        && is_string($server['REQUEST_METHOD'])
+        && (strtoupper($server['REQUEST_METHOD']) === 'HEAD');
+}
+
+/**
  * Whether this request is the panel's own preview of a page: the File
  * Manager's preview pane and Quick look load the page with pg_preview=1.
  * Such a draw opens no visitor record and counts no page view, or an operator
@@ -4875,6 +4925,47 @@ function pg_visitor_enum_lists($type, $value)
     return strpos($type, "'" . str_replace("'", "''", (string) $value) . "'") !== false;
 }
 
+/**
+ * The query that finds the visit a request without a visit in its session
+ * goes on with: the same address and codes, seen since $since. A request that
+ * carries utm tags matches only a visit with the same source, medium and
+ * campaign: the tags are written on the row it finds, so a second person
+ * behind one address (an office, a phone operator) took the first one's visit
+ * and gave it their own campaign. A request without tags is matched as
+ * before. Pure.
+ *
+ * @param string $ip_address
+ * @param int    $since
+ * @param string $tracking_code
+ * @param string $affiliate_code
+ * @param array  $utm utm_source, utm_medium, utm_campaign of the request
+ * @return array array(SQL, values)
+ */
+function pg_visitor_same_visit_query($ip_address, $since, $tracking_code, $affiliate_code, array $utm = array())
+{
+    $sql = "SELECT id
+        FROM visitors
+        WHERE
+            (ip_address = IFNULL(INET_ATON(?), 0))
+            AND (stop_timestamp > ?)
+            AND (tracking_code = ?)
+            AND (affiliate_code = ?)";
+    $values = array((string) $ip_address, (string) $since, (string) $tracking_code, (string) $affiliate_code);
+
+    if ((string) ($utm['utm_source'] ?? '') !== '') {
+        foreach (array('utm_source', 'utm_medium', 'utm_campaign') as $tag) {
+            $sql .= "
+            AND (" . $tag . " = ?)";
+            // The columns keep 100 characters.
+            $values[] = mb_substr((string) ($utm[$tag] ?? ''), 0, 100, 'UTF-8');
+        }
+    }
+
+    return array($sql . "
+        ORDER BY stop_timestamp DESC
+        LIMIT 1", $values);
+}
+
 // The visitor's row in visitors for this request: opened or found again, with
 // the tracking, affiliate and campaign codes and the referring site. Called
 // by get_page.php for a page it draws and by page_view.php for a page the
@@ -4884,6 +4975,11 @@ function init_tracking()
 	// No visitor row for crawlers, scripts, uptime monitors or other Pinegrap
 	// installations: the rule the record view counters share (seo.php).
 	if (pg_request_is_automated()) {
+		return;
+	}
+
+	// A HEAD request asks for the headers alone: nobody saw a page.
+	if (pg_request_is_head($_SERVER)) {
 		return;
 	}
 
@@ -4944,6 +5040,160 @@ function init_tracking()
 	}
 	
 
+	// Read before the visitor's row is looked for: the campaign the visit came
+	// with is part of what tells two visits of one address apart.
+	// Assume that we don't need to update visitor or order utm tags, until we find out otherwise.
+	$update_utm = false;
+	// If utm tags appear in the URL, then store them in session, cookie and visitor record.
+	// A link often carries utm_source alone; the tags it leaves out are stored
+	// empty, as before, without a warning for each.
+	if (isset($_GET['utm_source']) && $_GET['utm_source'])
+	{
+		$_SESSION['software']['utm_source'] = trim($_GET['utm_source']);
+		$_SESSION['software']['utm_medium'] = trim($_GET['utm_medium'] ?? '');
+		$_SESSION['software']['utm_campaign'] = trim($_GET['utm_campaign'] ?? '');
+		$_SESSION['software']['utm_term'] = trim($_GET['utm_term'] ?? '');
+		$_SESSION['software']['utm_content'] = trim($_GET['utm_content'] ?? '');
+		$cookie_id = 0;
+		if (!empty($_SESSION['software']['cookie_id']))
+		{
+			$cookie_id = db("SELECT id FROM cookies WHERE id = '" . e($_SESSION['software']['cookie_id']) . "'");
+		}
+		else if (!empty($_COOKIE['lsid']))
+		{
+			$cookie_id = db("SELECT id FROM cookies WHERE lsid = '" . e($_COOKIE['lsid']) . "'");
+		}
+		// If a cookie was found in the db, then update it.
+		if ($cookie_id)
+		{
+			db("UPDATE cookies SET
+
+                    utm_source = '" . e($_SESSION['software']['utm_source']) . "',
+
+                    utm_medium = '" . e($_SESSION['software']['utm_medium']) . "',
+
+                    utm_campaign = '" . e($_SESSION['software']['utm_campaign']) . "',
+
+                    utm_term = '" . e($_SESSION['software']['utm_term']) . "',
+
+                    utm_content = '" . e($_SESSION['software']['utm_content']) . "',
+
+                    modified_timestamp = UNIX_TIMESTAMP()
+
+                WHERE id = '" . e($cookie_id) . "'");
+			// Otherwise a cookie was not found, so create one.  We store the UTM data in the db instead
+			// of the actual cookie for performance reasons, so that the visitor's browser does not
+			// have to send all of that UTM data in a cookie for every request.  We just store a UUID
+			// value in the actual cookie, which connects to a db record.
+			
+		}
+		else
+		{
+			$lsid = db("SELECT UUID()");
+			db("INSERT INTO cookies (
+
+                    lsid,
+
+                    utm_source,
+
+                    utm_medium,
+
+                    utm_campaign,
+
+                    utm_term,
+
+                    utm_content,
+
+                    created_timestamp,
+
+                    modified_timestamp)
+
+                VALUES (
+
+                    '" . e($lsid) . "',
+
+                    '" . e($_SESSION['software']['utm_source']) . "',
+
+                    '" . e($_SESSION['software']['utm_medium']) . "',
+
+                    '" . e($_SESSION['software']['utm_campaign']) . "',
+
+                    '" . e($_SESSION['software']['utm_term']) . "',
+
+                    '" . e($_SESSION['software']['utm_content']) . "',
+
+                    UNIX_TIMESTAMP(),
+
+                    UNIX_TIMESTAMP())");
+			$cookie_id = mysqli_insert_id(db::$con);
+			// Set cookie in visitor's browser for 10 years.  Even though we only care about the
+			// UTM data for 30 days, we store the cookie for 10 years, because we might eventually
+			// use this same cookie to store data for other features.
+			pg_consent_setcookie('analytics', 'lsid', $lsid, time() + 315360000);
+			// For 1 in 100 chance, delete cookies that have not been modified in a year.
+			// The 1 in 100 chance is just added for performance reasons.
+			if (rand(1, 100) == 1)
+			{
+				db("DELETE FROM cookies WHERE modified_timestamp < " . (time() - 31536000));
+			}
+		}
+		$_SESSION['software']['cookie_id'] = $cookie_id;
+		$update_utm = true;
+		// Otherwise, there are no utm tags in the URL, so if we have not looked for utm tags in a
+		// cookie yet for this session and there is a cookie, then do that, so they will be available
+		// in the session.  We do this once per session.
+		
+	}
+	else if (!isset($_SESSION['software']['utm_source']) and isset($_COOKIE['lsid']) && $_COOKIE['lsid'])
+	{
+		// If we have not already retrieved the tracking code duration from the db, then get it.
+		// Tracking code duration is the number of days that tracking code should be stored.
+		if (!defined('TRACKING_CODE_DURATION'))
+		{
+			define('TRACKING_CODE_DURATION', db("SELECT tracking_code_duration FROM config"));
+		}
+		// Try to find utm tag info in cookie that is less than the tracking code duration, from
+		// the site settings.
+		$cookie = db_item("SELECT
+
+                id,
+
+                utm_source,
+
+                utm_medium,
+
+                utm_campaign,
+
+                utm_term,
+
+                utm_content
+
+            FROM cookies
+
+            WHERE
+
+                (lsid = '" . e($_COOKIE['lsid']) . "')
+
+                AND (modified_timestamp > '" . (time() - (86400 * TRACKING_CODE_DURATION)) . "')");
+		// If a cookie was found, then update session.
+		if ($cookie)
+		{
+			$_SESSION['software']['cookie_id'] = $cookie['id'];
+			$_SESSION['software']['utm_source'] = $cookie['utm_source'];
+			$_SESSION['software']['utm_medium'] = $cookie['utm_medium'];
+			$_SESSION['software']['utm_campaign'] = $cookie['utm_campaign'];
+			$_SESSION['software']['utm_term'] = $cookie['utm_term'];
+			$_SESSION['software']['utm_content'] = $cookie['utm_content'];
+			$update_utm = true;
+			// Otherwise a cookie could not be found, so remember that we have already done this check
+			// by setting utm_source to blank.
+			
+		}
+		else
+		{
+			$_SESSION['software']['utm_source'] = '';
+		}
+	}
 	$referring_host_name = '';
 	$referring_search_terms = '';
 	
@@ -4986,29 +5236,14 @@ function init_tracking()
 		// JavaScript-based and counts none of them).
 		//
 		// Campaign attribution does not depend on the referer here:
-		// tracking_code and affiliate_code are still part of the key, so a
-		// visitor arriving under a different campaign still opens a new record.
+		// tracking_code, affiliate_code and the utm tags are part of the key
+		// (pg_visitor_same_visit_query()), so a visitor arriving under a
+		// different campaign still opens a new record.
 		//
 		// ORDER BY + LIMIT make the choice deterministic now that more than
 		// one row can match; the most recently active record wins.
-		$query = "SELECT id
-
-                 FROM visitors
-
-                 WHERE
-
-                    (ip_address = IFNULL(INET_ATON(?), 0))
-
-                    AND (stop_timestamp > ?)
-
-                    AND (tracking_code = ?)
-
-                    AND (affiliate_code = ?)
-
-                 ORDER BY stop_timestamp DESC
-
-                 LIMIT 1";
-		$result = db_q($query, array((string) $visitor_ip_address, (string) $thirty_minutes_ago, (string) $tracking_code, (string) $affiliate_code)) or output_error(lang('Query failed.'));
+		list($query, $values) = pg_visitor_same_visit_query($visitor_ip_address, $thirty_minutes_ago, $tracking_code, $affiliate_code, $_SESSION['software'] ?? array());
+		$result = db_q($query, $values) or output_error(lang('Query failed.'));
 		// if a matching visitor was found, connect visitor to existing record
 		if (mysqli_num_rows($result) > 0)
 		{
@@ -5207,158 +5442,6 @@ function init_tracking()
 			pg_record_visitor_session();
 		}
 	}
-	// Assume that we don't need to update visitor or order utm tags, until we find out otherwise.
-	$update_utm = false;
-	// If utm tags appear in the URL, then store them in session, cookie and visitor record.
-	// A link often carries utm_source alone; the tags it leaves out are stored
-	// empty, as before, without a warning for each.
-	if (isset($_GET['utm_source']) && $_GET['utm_source'])
-	{
-		$_SESSION['software']['utm_source'] = trim($_GET['utm_source']);
-		$_SESSION['software']['utm_medium'] = trim($_GET['utm_medium'] ?? '');
-		$_SESSION['software']['utm_campaign'] = trim($_GET['utm_campaign'] ?? '');
-		$_SESSION['software']['utm_term'] = trim($_GET['utm_term'] ?? '');
-		$_SESSION['software']['utm_content'] = trim($_GET['utm_content'] ?? '');
-		$cookie_id = 0;
-		if (!empty($_SESSION['software']['cookie_id']))
-		{
-			$cookie_id = db("SELECT id FROM cookies WHERE id = '" . e($_SESSION['software']['cookie_id']) . "'");
-		}
-		else if (!empty($_COOKIE['lsid']))
-		{
-			$cookie_id = db("SELECT id FROM cookies WHERE lsid = '" . e($_COOKIE['lsid']) . "'");
-		}
-		// If a cookie was found in the db, then update it.
-		if ($cookie_id)
-		{
-			db("UPDATE cookies SET
-
-                    utm_source = '" . e($_SESSION['software']['utm_source']) . "',
-
-                    utm_medium = '" . e($_SESSION['software']['utm_medium']) . "',
-
-                    utm_campaign = '" . e($_SESSION['software']['utm_campaign']) . "',
-
-                    utm_term = '" . e($_SESSION['software']['utm_term']) . "',
-
-                    utm_content = '" . e($_SESSION['software']['utm_content']) . "',
-
-                    modified_timestamp = UNIX_TIMESTAMP()
-
-                WHERE id = '" . e($cookie_id) . "'");
-			// Otherwise a cookie was not found, so create one.  We store the UTM data in the db instead
-			// of the actual cookie for performance reasons, so that the visitor's browser does not
-			// have to send all of that UTM data in a cookie for every request.  We just store a UUID
-			// value in the actual cookie, which connects to a db record.
-			
-		}
-		else
-		{
-			$lsid = db("SELECT UUID()");
-			db("INSERT INTO cookies (
-
-                    lsid,
-
-                    utm_source,
-
-                    utm_medium,
-
-                    utm_campaign,
-
-                    utm_term,
-
-                    utm_content,
-
-                    created_timestamp,
-
-                    modified_timestamp)
-
-                VALUES (
-
-                    '" . e($lsid) . "',
-
-                    '" . e($_SESSION['software']['utm_source']) . "',
-
-                    '" . e($_SESSION['software']['utm_medium']) . "',
-
-                    '" . e($_SESSION['software']['utm_campaign']) . "',
-
-                    '" . e($_SESSION['software']['utm_term']) . "',
-
-                    '" . e($_SESSION['software']['utm_content']) . "',
-
-                    UNIX_TIMESTAMP(),
-
-                    UNIX_TIMESTAMP())");
-			$cookie_id = mysqli_insert_id(db::$con);
-			// Set cookie in visitor's browser for 10 years.  Even though we only care about the
-			// UTM data for 30 days, we store the cookie for 10 years, because we might eventually
-			// use this same cookie to store data for other features.
-			pg_consent_setcookie('analytics', 'lsid', $lsid, time() + 315360000);
-			// For 1 in 100 chance, delete cookies that have not been modified in a year.
-			// The 1 in 100 chance is just added for performance reasons.
-			if (rand(1, 100) == 1)
-			{
-				db("DELETE FROM cookies WHERE modified_timestamp < " . (time() - 31536000));
-			}
-		}
-		$_SESSION['software']['cookie_id'] = $cookie_id;
-		$update_utm = true;
-		// Otherwise, there are no utm tags in the URL, so if we have not looked for utm tags in a
-		// cookie yet for this session and there is a cookie, then do that, so they will be available
-		// in the session.  We do this once per session.
-		
-	}
-	else if (!isset($_SESSION['software']['utm_source']) and isset($_COOKIE['lsid']) && $_COOKIE['lsid'])
-	{
-		// If we have not already retrieved the tracking code duration from the db, then get it.
-		// Tracking code duration is the number of days that tracking code should be stored.
-		if (!defined('TRACKING_CODE_DURATION'))
-		{
-			define('TRACKING_CODE_DURATION', db("SELECT tracking_code_duration FROM config"));
-		}
-		// Try to find utm tag info in cookie that is less than the tracking code duration, from
-		// the site settings.
-		$cookie = db_item("SELECT
-
-                id,
-
-                utm_source,
-
-                utm_medium,
-
-                utm_campaign,
-
-                utm_term,
-
-                utm_content
-
-            FROM cookies
-
-            WHERE
-
-                (lsid = '" . e($_COOKIE['lsid']) . "')
-
-                AND (modified_timestamp > '" . (time() - (86400 * TRACKING_CODE_DURATION)) . "')");
-		// If a cookie was found, then update session.
-		if ($cookie)
-		{
-			$_SESSION['software']['cookie_id'] = $cookie['id'];
-			$_SESSION['software']['utm_source'] = $cookie['utm_source'];
-			$_SESSION['software']['utm_medium'] = $cookie['utm_medium'];
-			$_SESSION['software']['utm_campaign'] = $cookie['utm_campaign'];
-			$_SESSION['software']['utm_term'] = $cookie['utm_term'];
-			$_SESSION['software']['utm_content'] = $cookie['utm_content'];
-			$update_utm = true;
-			// Otherwise a cookie could not be found, so remember that we have already done this check
-			// by setting utm_source to blank.
-			
-		}
-		else
-		{
-			$_SESSION['software']['utm_source'] = '';
-		}
-	}
 	// If the utm tags for the visitor or order should be updated, then do that.
 	if ($update_utm)
 	{
@@ -5415,6 +5498,10 @@ function update_visitor_page_data($page_name, $page_id = 0)
     // the hourly rollups it raised the Traffic line's and the Content lists'
     // page views above the visits' own.
     if (pg_request_is_automated()) {
+        return;
+    }
+
+    if (pg_request_is_head($_SERVER)) {
         return;
     }
 

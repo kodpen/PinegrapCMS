@@ -1039,6 +1039,13 @@ if (!$_POST) {
         foreach ($submission_before as $submission_id => $before) {
             db_q("UPDATE forms SET last_modified_user_id = ?, last_modified_timestamp = UNIX_TIMESTAMP() WHERE id = ?",
                 array((int) $user['id'], (int) $submission_id));
+
+            // A form with pretty URLs names its records after their title: a
+            // replaced title renames the record, its earlier address kept.
+            if (check_if_pretty_urls_are_enabled((int) db_value("SELECT page_id FROM forms WHERE id = '" . (int) $submission_id . "'"))) {
+                update_submitted_form_address_name((int) $submission_id);
+            }
+
             pg_record_revision_after($submission_id, $before, 'edit', (int) $user['id']);
         }
 

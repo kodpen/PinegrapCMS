@@ -64,14 +64,14 @@ function test_workspace_mail_undo_conversation_after_an_answer_is_taken_back()
 	$item = array('created_at' => 1800000000);
 
 	pg_assert_same(array('status' => 'open', 'first_reply_at' => 0, 'last_out_at' => 0),
-		ws_mail_undo_conversation_fields($conversation, $item, 0, 'in'), 'the first answer taken back: open again, never answered');
+		ws_mail_undo_conversation_fields($conversation, $item, 0, 'in', 0), 'the first answer taken back: open again, never answered');
 
 	pg_assert_same(array('status' => 'waiting', 'first_reply_at' => 1700000000, 'last_out_at' => 1750000000),
-		ws_mail_undo_conversation_fields(array('first_reply_at' => 1700000000) + $conversation, $item, 1750000000, 'out'),
+		ws_mail_undo_conversation_fields(array('first_reply_at' => 1700000000) + $conversation, $item, 1750000000, 'out', 1700000000),
 		'an earlier answer stays the first; the last one sent stays waiting');
 
-	pg_assert_same('open', ws_mail_undo_conversation_fields($conversation, $item, 1750000000, 'in')['status'], 'the customer wrote last');
-	pg_assert_same('closed', ws_mail_undo_conversation_fields(array('status' => 'closed') + $conversation, $item, 0, 'in')['status'], 'a status set since is left');
+	pg_assert_same('open', ws_mail_undo_conversation_fields($conversation, $item, 1750000000, 'in', 1750000000)['status'], 'the customer wrote last');
+	pg_assert_same('closed', ws_mail_undo_conversation_fields(array('status' => 'closed') + $conversation, $item, 0, 'in', 0)['status'], 'a status set since is left');
 }
 
 function test_workspace_mail_undo_leaves_automatic_answers_out()

@@ -287,6 +287,12 @@ function ws_agent_undo_reverse($row, $types = null)
             return null;
         }
 
+        // A plan item that named nobody goes back by its scope, which takes
+        // the people off; the people field takes no empty list.
+        if (($type === 'plan_item') && ($action === 'update') && ($item['name'] === 'people') && empty($item['from'])) {
+            continue;
+        }
+
         $back = array(
             'name' => (string) $item['name'],
             'from' => $item['to'] ?? '',

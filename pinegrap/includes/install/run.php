@@ -148,7 +148,7 @@ function pg_install_ui_backup_line($backup)
     $parts = array();
 
     if (!empty($backup['modified'])) {
-        $parts[] = date('d.m.Y H:i', (int) $backup['modified']);
+        $parts[] = pg_install_short_time_text((int) $backup['modified']);
     }
 
     if (isset($backup['size']) && ((string) $backup['size'] !== '')) {
