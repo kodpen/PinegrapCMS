@@ -199,7 +199,7 @@ function pg_sw_stock_note()
 {
     return _pg_st_el('div', 'pg-hide-if-empty fs-6 fw-normal', lang('Stock Note'), array(
         _pg_st_value('span', 'badge text-bg-secondary', lang('Out of Stock Badge'), lang('Out of stock'), '__out_of_stock_label'),
-        _pg_st_value('span', 'small text-info-emphasis', lang('Pre-order Note'), lang('Pre-order'), '__preorder_label'),
+        _pg_st_value('span', 'small fw-semibold', lang('Pre-order Note'), lang('Pre-order'), '__preorder_label'),
     ));
 }
 

@@ -2499,7 +2499,7 @@ function _eo_default_designer_tree()
                                                                 $sem('p', 'fw-semibold mb-1', lang('Sample Product Name'), array('bindings' => array('text' => '__item_short_description'))),
                                                                 // Full description — real <p> with text binding.
                                                                 $sem('p', 'small text-muted mb-0', lang('A sample product description — short and clear.'), array('bindings' => array('text' => '__item_summary'))),
-                                                                $sem('p', 'pg-hide-if-empty small text-info-emphasis mb-0', lang('Pre-order'), array('bindings' => array('text' => '__item_preorder_label'))),
+                                                                $sem('p', 'pg-hide-if-empty small fw-semibold mb-0', lang('Pre-order'), array('bindings' => array('text' => '__item_preorder_label'))),
                                                             )),
                                                         )),
                                                     )),
