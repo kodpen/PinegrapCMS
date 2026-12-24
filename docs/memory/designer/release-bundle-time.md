@@ -18,7 +18,7 @@ module: page_bundles
 ## What happens when it cannot go out whole?
 - Held by the checks (a page open in the editor, changed since, refused) or a failure taken back: the bundle moves back to `open` with the time and `scheduled_by` cleared. A held bundle gets the pages named in `failed_reason` (`pg_page_bundle_time_held_reason()`); a failure keeps the save's answer the publish wrote.
 - Partly published (a take-back failed): it stays `partial`, as from a person's publish.
-- Either way a bell line `bundle_held` (module Content) goes to who set the time and who made the bundle, each once (`pg_page_bundle_time_people()`). The row keeps the bundle's name and id; `pg_page_bundle_bell_display()` reads the reason from the bundle when drawn and opens `page_bundles.php?id=N`.
+- Either way a bell line `bundle_held` (module Content) goes to who set the time and who made the bundle, each once (`pg_page_bundle_time_people()`); with neither able to sign in, to every designer and administrator (`pg_bell_readers()`). The row keeps the bundle's name and id; `pg_page_bundle_bell_display()` reads the reason from the bundle when drawn and opens `page_bundles.php?id=N`.
 
 ## Which test guards it?
 - `tests/page_bundles_time_test.php`; the bell's module in `tests/bell_row_test.php`.

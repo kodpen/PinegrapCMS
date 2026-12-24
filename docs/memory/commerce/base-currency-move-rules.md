@@ -38,4 +38,4 @@ module: store_currencies
 - Amounts in the texts of pages and e-mails, and what was already sent to a marketplace.
 - A refund or a renewal at a payment service after a move was not tried.
 
-Related: docs/memory/plans/base-currency-move.md, docs/memory/commerce/order-charged-currency.md, docs/memory/erp/erp-base-currency-move.md, docs/memory/commerce/payment-driver-iyzico.md
+Related: docs/memory/commerce/order-charged-currency.md, docs/memory/erp/erp-base-currency-move.md, docs/memory/commerce/payment-driver-iyzico.md

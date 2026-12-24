@@ -15,7 +15,7 @@ description: Workspace canvas (E16 #4762, E16b): New canvas in a channel or note
 ## What happens to a pasted or uploaded picture in a canvas? (E16b)
 - The editor's save hook sends it as `pictures` [{id, data, name}] (same as Files). Before the document is kept, `ws_canvas_pictures_keep()` writes each one as its own `files` row in the folder of the canvas's file (the channel's or the note's folder, so whoever reads the canvas reads its pictures), through the site's upload cap and the Workspace file size, and `ws_canvas_pictures_point()` points its layer at it (`src`, `fileId`). The answer carries `pictures` (layer id => {id, url}) for `takePictures()`.
 - Not `pg_image_editor_pictures_saved()`: that one checks File Manager edit access (`check_edit_access()`), which a Workspace member may lack.
-- A picture that cannot be kept (blocked name, too big, a canvas file without a folder) stays a `data:` URL: the document is not kept and the canvas opens as a flat picture. The picture files stay when the message is deleted, as Files' do.
+- A picture that cannot be kept (blocked name, too big, a canvas file without a folder) stays a `data:` URL: the document is not kept, the canvas opens as a flat picture and the screen says so (`workspace/canvas-sent-layers-word.md`). The picture files stay when the message is deleted, as Files' do.
 
 ## How does it open again?
 - "Edit the picture" on a message first asks `workspace_file_save.php?message=<id>` `{action: 'canvas'}`: `ws_canvas_open_doc()` (= `pg_image_editor_canvas_open_doc()`) answers the newest version's document while the file still holds its pixels and it is a canvas (`ws_canvas_is_doc()`: v 1, artboard, no source), else null.

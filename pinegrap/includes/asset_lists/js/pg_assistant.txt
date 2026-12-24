@@ -5,7 +5,8 @@
 # plans" (window.pgAssistantPlans), a drafted message to Kodpen
 # (window.pgAssistantFeedback), the pieces an open tab draws
 # in the background (window.pgAssistantPieces), the screen's text for "Watch my
-# screen" (window.pgAssistantWatch), then the column that holds it, its
+# screen" (window.pgAssistantWatch), the values an answer writes into the open
+# form (window.pgAssistantFill), then the column that holds it, its
 # toggle and its kept open state. The top bar prints it in the head
 # wherever its button is drawn (pg_js_bundle_tags_once()).
 
@@ -16,4 +17,5 @@ assets/js/pg_assistant_pieces.js
 assets/js/pg_assistant_talk.js
 assets/js/pg_assistant_cards.js
 assets/js/pg_assistant_watch.js
+assets/js/pg_assistant_fill.js
 assets/js/pg_assistant_panel.js

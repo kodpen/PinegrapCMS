@@ -23,8 +23,10 @@ if (!defined('PG_TEST_RUNNER')) {
 // scripts it started, the type each started script got and the close
 // button's label and title; null when Node cannot run. The button 'fab'
 // presses the corner button. A held script is its category, or an array of
-// extra attributes with the category under 'data-pg-consent'.
-function consent_js_revoke_test_run($cookies, $button, $held = array())
+// extra attributes with the category under 'data-pg-consent'. $players are
+// the page's iframes, each an array of attributes; 'players' in the result
+// holds, per iframe, its attributes afterwards and the order of the writes.
+function consent_js_revoke_test_run($cookies, $button, $held = array(), $players = array())
 {
 	if (!function_exists('exec')) {
 		return null;
@@ -46,6 +48,7 @@ function consent_js_revoke_test_run($cookies, $button, $held = array())
 		. '    return { attrs: attrs || {}, hidden: true, checked: false,' . "\n"
 		. '        getAttribute: function (n) { return this.attrs.hasOwnProperty(n) ? this.attrs[n] : null; },' . "\n"
 		. '        setAttribute: function (n, v) { this.attrs[n] = String(v); },' . "\n"
+		. '        removeAttribute: function (n) { delete this.attrs[n]; },' . "\n"
 		. '        hasAttribute: function (n) { return this.attrs.hasOwnProperty(n); },' . "\n"
 		. '        querySelector: function () { return null; }, querySelectorAll: function () { return []; },' . "\n"
 		. '        addEventListener: function () {}, contains: function () { return false; }, focus: function () {},' . "\n"
@@ -64,6 +67,12 @@ function consent_js_revoke_test_run($cookies, $button, $held = array())
 		. '    node.parentNode = { replaceChild: function (live) { node.live = true; started.push(category); types.push(live.attrs.hasOwnProperty("type") ? live.attrs.type : null); } };' . "\n"
 		. '    return node;' . "\n"
 		. '});' . "\n"
+		. 'var players = ' . json_encode(array_values($players)) . '.map(function (attrs) {' . "\n"
+		. '    var node = el(attrs), set = node.setAttribute;' . "\n"
+		. '    node.writes = [];' . "\n"
+		. '    node.setAttribute = function (n, v) { node.writes.push(n); set.call(node, n, v); };' . "\n"
+		. '    return node;' . "\n"
+		. '});' . "\n"
 		. 'var fab = el(), card = el(), intro = el(), prefs = el(), onclick = null;' . "\n"
 		. 'var x = el({ "aria-label": "ask", title: "ask", "data-pg-cc-label-ask": "ask", "data-pg-cc-label-answered": "answered" });' . "\n"
 		. 'var root = el({ "data-path": "/", "data-categories": "analytics,marketing" });' . "\n"
@@ -73,7 +82,7 @@ function consent_js_revoke_test_run($cookies, $button, $held = array())
 		. 'var document = { activeElement: null,' . "\n"
 		. '    getElementById: function () { return root; },' . "\n"
 		. '    querySelector: function () { return null; },' . "\n"
-		. '    querySelectorAll: function (s) { return s.indexOf("data-pg-consent") !== -1 ? held.filter(function (n) { return !n.live; }) : []; },' . "\n"
+		. '    querySelectorAll: function (s) { return s === "iframe[data-pg-consent]" ? players : s.indexOf("script") === 0 ? held.filter(function (n) { return !n.live; }) : []; },' . "\n"
 		. '    createElement: function () { return el(); },' . "\n"
 		. '    addEventListener: function () {}, dispatchEvent: function () {}, contains: function () { return false; } };' . "\n"
 		. 'Object.defineProperty(document, "cookie", {' . "\n"
@@ -87,7 +96,7 @@ function consent_js_revoke_test_run($cookies, $button, $held = array())
 		. 'function CustomEvent() {}' . "\n"
 		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_consent.js') . "\n"
 		. (($button === null) ? '' : (($button === 'fab') ? 'onclick({ target: fab });' : 'onclick({ target: el({ "data-pg-cc": ' . json_encode($button) . ' }) });') . "\n")
-		. 'console.log(JSON.stringify({ cookies: jar, reloaded: reloaded, started: started, types: types, close: [x.attrs["aria-label"], x.attrs.title] }));';
+		. 'console.log(JSON.stringify({ cookies: jar, reloaded: reloaded, started: started, types: types, players: players.map(function (n) { return { attrs: n.attrs, writes: n.writes }; }), close: [x.attrs["aria-label"], x.attrs.title] }));';
 
 	$file = @tempnam(sys_get_temp_dir(), 'pgcc');
 
@@ -230,4 +239,43 @@ function test_consent_js_started_script_keeps_its_type()
 
 	pg_assert_same(array('marketing', 'analytics'), $result['started'], 'both started');
 	pg_assert_same(array('module', null), $result['types'], 'the module stays a module, a classic script gets no type');
+}
+
+// A held player starts in place once its category is allowed: the same
+// element gets its address back, its own document first (a frame with both
+// must not ask for the address), and keeps its other attributes. Nothing is
+// touched for a category unanswered or refused, nor on a withdrawal, which
+// reloads the page.
+function test_consent_js_starts_a_held_player_in_place()
+{
+	$video = array('data-pg-consent' => 'Marketing', 'title' => 'Video', 'allow' => 'autoplay', 'data-pg-src' => 'https://v.example/1');
+	$both = array('data-pg-consent' => 'analytics', 'data-pg-src' => '/2', 'data-pg-srcdoc' => '<p>2</p>');
+	$other = array('data-pg-consent' => 'constructor', 'data-pg-src' => '/3');
+	$players = array($video, $both, $other);
+
+	$result = consent_js_revoke_test_run(array(), 'accept', array(), $players);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('data-pg-consent' => 'Marketing', 'title' => 'Video', 'allow' => 'autoplay', 'src' => 'https://v.example/1'), $result['players'][0]['attrs'], 'address back');
+	pg_assert_same(array('srcdoc', 'src'), $result['players'][1]['writes'], 'document before address');
+	pg_assert_same(array('data-pg-consent' => 'analytics', 'srcdoc' => '<p>2</p>', 'src' => '/2'), $result['players'][1]['attrs'], 'both back');
+	pg_assert_same($other, $result['players'][2]['attrs'], 'no known category');
+
+	$result = consent_js_revoke_test_run(array('pg_consent' => '1.a1'), null, array(), $players);
+
+	pg_assert_same($video, $result['players'][0]['attrs'], 'unanswered marketing waits');
+	pg_assert_same(array('srcdoc', 'src'), $result['players'][1]['writes'], 'allowed statistics starts on load');
+
+	foreach (array(array(array(), null), array(array(), 'reject'), array(array(), 'close'), array(array('pg_consent' => '1.a0.m0'), null)) as $case) {
+		$result = consent_js_revoke_test_run($case[0], $case[1], array(), $players);
+
+		pg_assert_same($players, array_column($result['players'], 'attrs'), 'held: ' . json_encode($case));
+	}
+
+	$result = consent_js_revoke_test_run(array('pg_consent' => '1.a1.m1'), 'reject', array(), $players);
+
+	pg_assert_same(true, $result['reloaded'], 'a withdrawal reloads');
 }

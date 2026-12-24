@@ -26,15 +26,18 @@ function router_redirects_test_source($relative)
 // the port and the user part of a full address were dropped
 // (https://shop.example.com:8443/x went to https://shop.example.com/x) and
 // other characters went into the Location header unencoded. It now asks
-// pg_short_link_location() as the 301 link does, still without the visitor's
-// query string.
+// pg_short_link_location() as the 301 link does, without the visitor's query
+// string but for a tracking code on an address of this site
+// (pg_short_link_carried_query()).
 function test_router_redirects_answer_zero_address_is_completed_like_301()
 {
 	$router = router_redirects_test_source('router.php');
 	$case = (string) substr($router, (int) strpos($router, "case 'url':"));
 	$case = (string) substr($case, 0, (int) strpos($case, 'exit();'));
 
-	pg_assert_contains("pg_short_link_location(\$short_link, array(), ''", $case, 'the address comes from pg_short_link_location() without the visitor\'s query');
+	pg_assert_contains('pg_short_link_location($short_link, array(), $carried,', $case, 'the address comes from pg_short_link_location()');
+	pg_assert_contains('$carried = pg_short_link_carried_query(', $case, 'only the tracking code is taken along');
+	pg_assert_true(strpos($case, 'REQUEST_URL') === false, 'never the visitor\'s query');
 	pg_assert_true(strpos($case, 'parse_url($short_link') === false, 'the address is not rebuilt from parse_url()');
 
 	$link = array('name' => 'magaza', 'destination_type' => 'url', 'url' => 'https://shop.example.com:8443/sepet?k=1#ozet');

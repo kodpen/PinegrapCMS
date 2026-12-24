@@ -82,7 +82,7 @@
 - api-device-notifications.md: Which notifications an API caller (device session, OAuth connection, key) sees: new_order and order_return only with orders:read, in lists, unread counts and read targets
 - api-device-pairing.md: Pairing a team device with a QR code (device_pairing.php, POST /auth/pair, table api_device_pairings): code storage, who may make one, the exchange, limits, revocation
 - api-device-refresh-rotation.md: Refresh-token exchange (api_device_rotate_pair, devices and OAuth): next pair derived from the presented token so concurrent refreshes agree; conditional UPDATE; 60 s grace from the first exchange [decision: decisions-made-schema-11.md]
-- api-device-sessions.md: The three external API callers (application key, team devices session, OAuth connection): who the owner is, which scopes each holds, public token routes, account scopes, owner rights, revocation [decision: decisions-made-product-53.md]
+- api-device-sessions.md: The three external API callers (application key, team devices session, OAuth connection): who the owner is, which scopes each holds, public token routes, account scopes, owner rights, revocation [decision: decisions-made-product-322.md, decisions-made-product-53.md]
 - api-devices-hunt.md: Bug hunt of the external API's device side (pairing, refresh rotation, device sessions and lists, notifications, native push): what was fixed, what read clean, what was left
 - api-discovery-document.md: The credential-free discovery document (.well-known/pinegrap.json and GET integration.php/discovery): its fields and sources, where it is wired, which gates apply, device_signin and pairing
 - api-docs-conventions.md: The Conventions section and the heading outline of the API reference (api_docs.php and integration.php/docs): one renderer, what each topic states, how to keep it true when a rule changes
@@ -128,6 +128,7 @@
 - api-marketplace-repricing.md: GET /marketplaces/{account}/repricing and POST (PATCH) /marketplaces/{account}/repricing/{product}: each listing's price, floor, buybox rank and last change; setting its strategy and own price
 - api-mcp-client-streams.md: The MCP client reads an event-stream answer only until the event that answers its request (api_http_request() option complete); why curl's error 23 then counts as success; other callers unchanged
 - api-mcp-client.md: The site as an MCP client (includes/mcp/client.php, the Workspace's MCP servers): what a refusal says (OAuth challenge, moved address, old /sse address, JSON-RPC error, timeout) and why
+- api-mcp-missing-permission.md: What a Claude (OAuth/MCP) connection may do per consent preset, why one can lack the tasks permission, and how a tool it lacks names the permission and where it is ticked
 - api-mcp-no-tool-routes.md: Which API routes carry 'mcp' => false and are no MCP tools: the polled sync, file downloads, own-words routes, Claude's queues, the person's decisions on a card, and why [decision: here]
 - api-mcp-server.md: The site as an MCP server (mcp.php, includes/mcp/, 2026.4.10): tools are the API's routes, which are left out, how a route runs, resources and prompts, addresses, callers, protocol generations
 - api-mcp-transport.md: How the MCP server reads a request body (pg_mcp_read_message(): parse error, invalid request, batch, null id, responses), which Origin passes, and its CORS headers
@@ -187,6 +188,7 @@
 - api-store-lookups.md: Store lookup lists (arrival dates, ship date adjustments, verified addresses, referral sources): the write path the screens and the API share, their routes, refusals, cut-off rule
 - api-store-shipping-method-writes.md: Shipping method writes (store:write): write path shared with the screens, typed fields to columns, base rate tiers, days and times, zones, excluded dates, events
 - api-store-zone-writes.md: Shipping zone and tax zone writes (store:write): shared write functions the zone screens call too, partial updates, country and state input, zone.* and tax_zone.* events
+- api-storefront-customer-token.md: The storefront:* scopes and the shopper's customer token (SF2): sign-in, sign-up, refresh, sign-out, password reset, who the shopper is, limits by account and address, what stays out of every log
 - api-subscriptions-list.md: GET /subscriptions and /subscriptions/{id} (customers:read): every store-run subscription with its customer, the filters, updated_since on subscriptions.updated_at, the user-role row rule
 - api-team-devices-switch.md: The Team devices switch in Settings › API (includes/api/device_switch.php): which device application a save starts, widens, makes or disables, the ceiling, expiry, why off keeps the rows [decision: decisions-made-product-53.md]
 - api-text-field-limits.md: External API text limits must fit their varchar column (the non-strict session cuts in silence): product and group limits, and the test against the setup SQL [decision: decisions-made-schema-80.md]

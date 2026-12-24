@@ -2186,9 +2186,10 @@ function pg_designer_describe_pane($from_pages = false)
         $stored = pg_launch_journey_stored();
         $purpose = $stored['purpose'] !== '' ? $stored['purpose'] : $stored['suggested'];
     }
+    // The name comes in English, as the model takes it.
     $language = pg_ai_write_site_language();
 
-    return pg_site_brief_pane(defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '', $purpose, $language['name'])
+    return pg_site_brief_pane(defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '', $purpose, lang($language['name']))
         . pg_site_plan_screen($from_pages);
 }
 

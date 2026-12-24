@@ -56,7 +56,7 @@ function api_booking_present($row, $services, $staff) {
 		'service_id'   => $service_id,
 		'service_name' => isset($services[$service_id]) ? (string)$services[$service_id]['name'] : null,
 		'staff_id'     => $staff_id,
-		'staff_name'   => isset($staff[$staff_id]) ? (string)$staff[$staff_id]['name'] : null,
+		'staff_name'   => isset($staff[$staff_id]) ? $text($staff[$staff_id]['name']) : null,
 		'user_id'      => ((int)$row['user_id'] > 0) ? (int)$row['user_id'] : null,
 		'name'         => (string)$row['name'],
 		'email'        => $text($row['email']),

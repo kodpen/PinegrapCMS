@@ -37,6 +37,6 @@ module: email_address_moved
 - An address changed on Edit User does not change the contact, nor the reverse: a question for the owner (`person-records-merge-proposal.md`).
 - Orders keep the billing e-mail they were placed with, so their later e-mails go there.
 - A satisfaction survey already queued goes to the address it was queued for.
-- Not on this module yet: checkout writing the billing e-mail to the contact (#18244). MailChimp: an unsubscribe reaches the old address too, the member keeps it (`api/mailchimp-opt-out-moved-address.md`).
+- The checkout keeps an opt-out as well: [[checkout-billing-email-opt-out]]. MailChimp: an unsubscribe reaches the old address too, the member keeps it (`api/mailchimp-opt-out-moved-address.md`).
 
 Related: docs/memory/core/edit-contact-opt-in-moved.md, docs/memory/core/reset-link-revoked-on-change.md, docs/memory/core/email-preferences-address-proof.md, docs/memory/core/person-records-merge-census-links.md

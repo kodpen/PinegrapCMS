@@ -790,9 +790,17 @@ function get_form_list_view($properties) {
                 FROM form_list_view_filters
                 WHERE page_id = '" . e($page_id) . "'
                 ORDER BY form_field_id ASC");
-            
+
+            // A filter that cannot be applied closes the list: no record,
+            // so no browse value either.
+            $filters_closed = pg_form_list_view_filters_closed($filters, $custom_fields, $standard_fields);
+
+            if ($filters_closed) {
+                $sql_where = " AND (0 = 1)";
+            }
+
             // loop through all filters in order to prepare SQL
-            foreach ($filters as $filter) {
+            foreach ($filters_closed ? array() : $filters as $filter) {
                 // get operand 1
                 $operand_1 = '';
                 
@@ -2082,6 +2090,14 @@ function get_form_list_view($properties) {
             $filters = mysqli_fetch_items($result);
         }
 
+        // A filter that cannot be applied closes the list. Asked of the stored
+        // filters, before the visitor's browse filter joins them.
+        $filters_closed = pg_form_list_view_filters_closed($filters, $custom_fields, $standard_fields);
+
+        if ($filters_closed) {
+            $sql_where = " AND (0 = 1)";
+        }
+
         // If browse is enabled and there is an active browse field and an active browse filter,
         // then add a filter for the browse filter.
         if (
@@ -2099,7 +2115,7 @@ function get_form_list_view($properties) {
         }
         
         // loop through all filters in order to prepare SQL
-        foreach ($filters as $filter) {
+        foreach ($filters_closed ? array() : $filters as $filter) {
             // get operand 1
             $operand_1 = '';
             
@@ -3028,7 +3044,7 @@ function get_form_list_view($properties) {
             foreach ($conditionals as $conditional) {
                 $whole_string = $conditional[0];
                 $positive_string = $conditional[1];
-                $negative_string = $conditional[4];
+                $negative_string = $conditional[4] ?? '';
                 $field_name = mb_strtolower($conditional[2]);
                 
                 // if field name is reference code and there is another field, use the other field,

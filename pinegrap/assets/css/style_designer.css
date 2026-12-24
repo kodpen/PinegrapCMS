@@ -752,6 +752,27 @@
     color:var(--sd-text-muted); padding:0; line-height:1; flex-shrink:0;
 }
 .sd-search-clear:hover { color:var(--sd-danger); }
+/* Under a search's results: the other lists that hold the word. It follows
+   the last row, and stays in sight at the bottom of a long result. */
+.sd-pal-elsewhere {
+    position:sticky; bottom:0; z-index:2;
+    display:flex; flex-wrap:wrap; align-items:center; gap:.35rem;
+    padding:.5rem .7rem; background:var(--sd-panel-bg);
+    border-top:1px solid var(--sd-panel-border);
+    font-size:.72rem; color:var(--sd-text-muted);
+}
+.sd-pal-elsewhere[hidden] { display:none; }
+.sd-pal-elsewhere-none, .sd-pal-elsewhere-label { flex:0 0 100%; }
+.sd-pal-elsewhere .sd-bulk-btn { color:var(--sd-text); padding:.35rem .6rem; }
+.sd-pal-elsewhere .sd-bulk-btn:focus-visible { outline:2px solid var(--sd-accent); outline-offset:1px; }
+/* While a word is typed a list shows its rows only: no empty foot, and no
+   count, note or fold link in the Shared and System lists. */
+.sd-pal-searching > div:not([class]):not([id]),
+.sd-pal-searching .sd-pal-group-showall,
+.sd-pal-searching .sd-pal-group-toggle .bi,
+.sd-pal-searching .sd-shared-tab-count,
+.sd-pal-searching .sd-system-tab-note { display:none; }
+.sd-pal-searching .sd-pal-group-toggle { cursor:default !important; }
 .sd-search-clear:focus-visible,
 .sd-recent-clear-btn:focus-visible { outline:2px solid var(--sd-accent, #58a6ff); outline-offset:1px; border-radius:2px; }
 

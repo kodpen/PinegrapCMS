@@ -34,7 +34,7 @@ define('PG_TR_JOB_STALE', 86400);
  * Design Canvas picture (pg_picture_tr_texts_jobs()); 'product:5',
  * 'product_group:3', 'offer:2', 'form:14', 'booking_service:4',
  * 'shipping_method:6', 'contact_group:8' and 'calendar_event:7' one item,
- * opened by its save
+ * 'menu:12' the names of one menu, opened by its save
  * (pg_tr_owner_auto_saved()).
  *
  * @return array of array(owner_type, owner_id); empty for all
@@ -838,6 +838,10 @@ function pg_tr_job_open($language, $engine, $spec, $scope, $string_ids, $user_id
  * the engine again. What the later save added is picked up by the next save
  * or update once that job is finished.
  *
+ * A menu's items are saved one after the other under the menu's one scope,
+ * so there a later save opens a job of its own, with only the texts no open
+ * job of the scope carries.
+ *
  * @param array  $languages code => site_languages row
  * @param string $scope
  * @param int    $user_id
@@ -872,7 +876,15 @@ function pg_tr_auto_update($languages, $scope, $user_id = 0)
         $waiting = (int) db_value("SELECT COUNT(*) FROM translation_jobs
             WHERE language = '" . e($code) . "' AND scope = '" . e($scope) . "' AND status IN ('queued', 'sent', 'running')");
 
-        $pending = ($waiting > 0) ? array() : pg_tr_pending_string_ids($code, $owners);
+        $menu = (strpos((string) $scope, 'menu:') === 0);
+        $pending = (($waiting > 0) && !$menu) ? array() : pg_tr_pending_string_ids($code, $owners);
+
+        if ($pending && ($waiting > 0)) {
+            $pending = array_diff($pending, array_map('intval', (array) db_values("SELECT i.string_id
+                FROM translation_job_items i
+                INNER JOIN translation_jobs j ON j.id = i.job_id
+                WHERE j.language = '" . e($code) . "' AND j.scope = '" . e($scope) . "' AND j.status IN ('queued', 'sent', 'running')")));
+        }
 
         if ($pending) {
             pg_tr_job_create($code, $engine, $scope, $pending, $user_id);

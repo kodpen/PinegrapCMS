@@ -105,7 +105,7 @@ function test_audit_approve_affiliate_is_recorded()
 {
 	$source = audit_contact_writers_test_source('includes/fn/contacts.php');
 	$read = strpos($source, "\$audit_before = pg_audit_fetch('contacts', \$contact_id);");
-	$update = strpos($source, "affiliate_approved = '1'");
+	$update = strpos($source, "affiliate_approved = '1',");
 	$record = strpos($source, "pg_audit_record('update', 'contacts', \$contact_id, \$audit_before);");
 
 	pg_assert_true(($read !== false) && ($update !== false) && ($record !== false), 'read, update and record');

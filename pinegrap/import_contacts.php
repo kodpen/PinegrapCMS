@@ -546,6 +546,10 @@ if (!$_POST) {
             if ($contact_id) {
                 $added_ids[$contact_id] = true;
 
+                if (in_array('affiliate_approved', $column_names, true)) {
+                    pg_affiliate_codes_open_for($contact_id, $user['id']);
+                }
+
                 // Opted in, unless the address opted out earlier.
                 if (($row_opt_in['value'] === '1') && ($kept_opted_out === $kept_before)) {
                     $added_opted_in[$contact_id] = true;

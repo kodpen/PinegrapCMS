@@ -490,6 +490,10 @@
             bubble.appendChild(drawFile(message.file));
         }
 
+        goneFiles(message, state.messages).forEach(function (file) {
+            bubble.appendChild(drawGoneFile(file));
+        });
+
         if (message.poll) {
             bubble.appendChild(drawPoll(message.poll));
         }
@@ -631,6 +635,35 @@
         });
 
         return ((files.length > 1) || (files.length && !message.file)) ? files : null;
+    }
+
+    // The files deleted for good of a message and of the group it heads,
+    // its own first. Pure.
+    function goneFiles(message, messages) {
+        var files = message.file_gone ? [message.file_gone] : [];
+
+        messages.forEach(function (other) {
+            if ((other.file_group === message.id) && (other.id !== message.id) && other.file_gone) {
+                files.push(other.file_gone);
+            }
+        });
+
+        return files;
+    }
+
+    // A file deleted for good: its name and what became of it.
+    function drawGoneFile(file) {
+        var box = el('div', 'pg-guest-file');
+        var card = el('div', 'pg-guest-canvas-wait');
+        var words = el('div', 'pg-guest-canvas-wait-text');
+
+        words.appendChild(el('b', '', file.name));
+        words.appendChild(el('span', '', file.text));
+        card.appendChild(icon('bi-file-earmark-x'));
+        card.appendChild(words);
+        box.appendChild(card);
+
+        return box;
     }
 
     // The files of a group as the staff's screen draws them, without the

@@ -11,7 +11,6 @@ module: base_move, store_currencies
 ## Which decisions bind it?
 - `workflow/decisions-made-product-290.md` (owner, 2026-12-23): the save asks whether the currency was wrong all along or the shop moves to a new one, what each answer does, one rate for every record, no column and no table.
 - What the move converts and what it leaves : prices and settings `workflow/decisions-made-product-293.md`, the ERP `decisions-made-product-294.md`. The rules every part keeps: `base-currency-move-rules.md`.
-- The steps left and their order: `plans/base-currency-move.md`.
 
 ## Which file lists the amounts?
 - `base-currency-amounts.md` is the map: how the count was made, what is not known, where a conversion with `round()` loses something.

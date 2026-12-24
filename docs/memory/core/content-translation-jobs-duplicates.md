@@ -5,6 +5,7 @@ description: Translation jobs (includes/translate/jobs.php): no second translate
 
 ## When does translate-on-save open a job?
 `pg_tr_auto_update()` (a page saved in the visual editor, languages with "translate on save" and a ready engine) extracts the scope once and opens one job per language with the pending texts. Not when a job of the same language and scope is still open: status `queued`, `sent` or `running`. Texts the later save added are picked up by the next save or "Update translations" after that job ends.
+A menu's scope (`menu:<id>`) is the exception: its later save opens a job with only the texts no open one carries (`content-translation-menu-items.md`).
 The check and the insert run under `GET_LOCK('pg_tr_auto_' . md5(language|scope), 5)`, so two saves at the same moment do not open two jobs; a save that cannot get the lock in 5 s leaves that language to the other one.
 A Artifact Canvas picture's texts get scope `file:<id>` the same way, from a page save or a save of the picture (`core/picture-text-auto-rows.md`); `pg_tr_scope_extract()` reads nothing again for it.
 

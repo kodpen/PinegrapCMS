@@ -129,6 +129,24 @@ function test_comment_quick_values_and_cells()
 	pg_assert_same('', pg_comment_list_cells(pg_test_comment_quick_row(array('rating' => '0')), array())['rating']['html']);
 }
 
+// A comment on a page that draws many articles names its article; one on a
+// page of its own, the page.
+function test_comment_list_names_what_the_comment_is_under()
+{
+	$cells = pg_comment_list_cells(pg_test_comment_quick_row(array('item_type' => 'submitted_form', 'item_id' => '7', 'subject' => "Bread &  <b>water</b>")), array());
+	pg_assert_contains('</a><div class="small fg-secondary">Bread &amp; &lt;b&gt;water&lt;/b&gt;</div>', $cells['name']['html'], 'the title, escaped once');
+	pg_assert_same('Ada', $cells['name']['export']['value'], 'the file keeps the name alone');
+	pg_assert_same(lang('Anonymous'), pg_comment_list_cells(pg_test_comment_quick_row(array('name' => '')), array())['name']['export']['value'], 'a writer without a name');
+
+	pg_assert_contains('>blog</div>', pg_comment_list_cells(pg_test_comment_quick_row(), array())['name']['html'], 'a comment on the page itself');
+	pg_assert_same('news', pg_comment_subject_label(array('page_id' => '5', 'page_name' => 'pgbin_5_news', 'subject' => ' ')), 'a page in the Recycle Bin under its own name');
+
+	$sql = pg_comment_list_sql('', 0, false, false);
+	foreach (array("'submitted_form'", "'product'", "'product_group'", "'calendar_event'", "rss_field = 'title'", 'AS subject') as $part) {
+		pg_assert_contains($part, $sql, $part);
+	}
+}
+
 function test_comment_quick_form_values()
 {
 	$published = pg_test_comment_quick_row();

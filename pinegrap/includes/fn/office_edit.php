@@ -2528,6 +2528,23 @@ function pg_office_edit_unlock($lock)
 }
 
 /**
+ * Whether the file is still the one a save was built from, asked just before
+ * the new package takes its place. The edit lock is only between Office
+ * saves: a rename, a move to the Recycle Bin or a file written over it while
+ * a large workbook was rebuilt would otherwise be undone by the save.
+ *
+ * @param string $path
+ * @param string $version pg_office_version() of the file the save read
+ * @return bool
+ */
+function pg_office_still($path, $version)
+{
+    clearstatcache(true, $path);
+
+    return ($version !== '') && hash_equals(pg_office_version($path), $version);
+}
+
+/**
  * Puts the new package in the old one's place. A rename is one step; on
  * Windows a file another process holds open cannot be renamed over, and
  * writing into it in place is the way left. The old bytes are put aside
@@ -2903,6 +2920,12 @@ function pg_office_xlsx_save_list($path, $steps, $version, $directory, $fail)
         $changed += (int) $result['changed'];
     }
 
+    if (!pg_office_still($path, $version)) {
+        @unlink($work);
+
+        return $fail('changed') + array('at' => null);
+    }
+
     if (!pg_office_replace_file($work, $path)) {
         return $fail('save') + array('at' => null);
     }
@@ -3027,6 +3050,11 @@ function pg_office_save_package($path, $version, $directory, $fail, $prepare)
             return $result;
         }
 
+        // Parts worked out of one file are not put into another.
+        if (!pg_office_still($path, $version)) {
+            return $fail('changed');
+        }
+
         // The new package is a copy of the old one with the changed parts
         // put in; every other entry is carried across as it was stored.
         $new = rtrim($directory, '/\\') . '/office_edit_' . bin2hex(random_bytes(8)) . '.tmp';
@@ -3077,6 +3105,11 @@ function pg_office_save_package($path, $version, $directory, $fail, $prepare)
         }
 
         $check->close();
+
+        if (!pg_office_still($path, $version)) {
+            @unlink($new);
+            return $fail('changed');
+        }
 
         if (!pg_office_replace_file($new, $path)) {
             return $fail('save');

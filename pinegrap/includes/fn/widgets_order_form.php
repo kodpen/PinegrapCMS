@@ -449,7 +449,7 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
     $references = $products ? pg_price_reference_page(pg_price_reference_page_items($products, $discounted)) : array();
     $price_html = function ($p) use ($discounted, $references) {
         $id = $p['id'];
-        return prepare_price_for_output($p['price'], isset($discounted[$id]), isset($discounted[$id]) ? $discounted[$id] : '', 'html')
+        return pg_product_price_output($p['id'], $p['price'], isset($discounted[$id]), isset($discounted[$id]) ? $discounted[$id] : '', 'html')
             . pg_price_reference_html(isset($references[(int)$id]) ? $references[(int)$id] : null);
     };
 
@@ -475,7 +475,7 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
         $labels = array();
         $skus = array();
         foreach ($products as $p) {
-            $label = pg_product_store_name($p['short_description'], $p['name']) . ' (' . prepare_price_for_output($p['price'], isset($discounted[$p['id']]), isset($discounted[$p['id']]) ? $discounted[$p['id']] : '', 'plain_text') . ')';
+            $label = pg_product_store_name($p['short_description'], $p['name']) . ' (' . pg_product_price_output($p['id'], $p['price'], isset($discounted[$p['id']]), isset($discounted[$p['id']]) ? $discounted[$p['id']] : '', 'plain_text') . ')';
             $message = trim(convert_html_to_text((string)$p['out_of_stock_message']));
             if (!$p['available'] && $message !== '') {
                 $label .= ' - ' . (mb_strlen($message) > 50 ? mb_substr($message, 0, 50) . '...' : $message);

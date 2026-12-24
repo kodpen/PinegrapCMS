@@ -344,3 +344,58 @@ function test_menu_widget_starter_third_level()
 	$at = strpos($js, "case 'menu_region': {");
 	pg_assert_same(2, substr_count(substr($js, $at, strpos($js, "case 'affiliate_sign_up_form': {", $at) - $at), "source: 'menu.children'"), 'the editor\'s starter too');
 }
+
+// The addresses of rows stored before the save made them whole, and how each
+// is drawn: one that leads right already stays letter for letter.
+function _mw_stored_addresses()
+{
+	$path = defined('PATH') ? PATH : '/';
+
+	return array(
+		'about-us#team'               => $path . 'about-us#team',
+		'about-us'                    => $path . 'about-us',
+		'blog/first-post?a=1&b=2'     => $path . 'blog/first-post?a=1&b=2',
+		' brochure.pdf '              => $path . 'brochure.pdf',
+		'www.example.com'             => 'https://www.example.com',
+		'WWW.example.com/a?b=1#c'     => 'https://WWW.example.com/a?b=1#c',
+		'/about-us?x=1#team'          => '/about-us?x=1#team',
+		' /about-us'                  => ' /about-us',
+		'/'                           => '/',
+		'//cdn.example.com/a.pdf'     => '//cdn.example.com/a.pdf',
+		'\\about-us'                 => '\\about-us',
+		'#team'                       => '#team',
+		'#'                           => '#',
+		'?page=2'                     => '?page=2',
+		'./a'                         => './a',
+		'../a'                        => '../a',
+		'{path}about-us'              => '{path}about-us',
+		'mailto:info@example.com'     => 'mailto:info@example.com',
+		'tel:+905551112233'           => 'tel:+905551112233',
+		'https://example.com/a?b=1#c' => 'https://example.com/a?b=1#c',
+		'HTTP://example.com'          => 'HTTP://example.com',
+		'javascript:void(0)'          => 'javascript:void(0)',
+	);
+}
+
+function test_menu_item_old_address_drawn_whole()
+{
+	foreach (_mw_stored_addresses() as $stored => $drawn) {
+		pg_assert_same($drawn, pg_menu_item_url_whole($stored, defined('PATH') ? PATH : '/'), var_export($stored, true));
+
+		$rows = pg_sw_list_menu_rows(array(array('id' => 1, 'parent_id' => 0, 'name' => 'A', 'link_page_id' => 0, 'link_page_name' => '', 'link_url' => $stored, 'link_target' => '', 'security' => 0)), 0);
+		pg_assert_same($drawn, $rows[0][0]['__menu_item_url'], 'the Menu widget: ' . var_export($stored, true));
+	}
+
+	pg_assert_same('', pg_menu_item_url_whole('', '/'), 'no address stays none');
+	pg_assert_same('  ', pg_menu_item_url_whole('  ', '/'), 'and so do spaces');
+	pg_assert_same('/shop/about-us', pg_menu_item_url_whole('about-us', '/shop/'), 'a site in a folder');
+
+	$long = str_repeat('a', 255);
+	pg_assert_same('/' . $long, pg_menu_item_url_whole($long, '/'), 'drawn whole at the column limit too');
+
+	$classic = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
+	pg_assert_contains("\$link_url = pg_menu_item_url_whole(\$menu_item['link_url'], PATH);", $classic, 'the classic menu');
+	pg_assert_contains('$output_link_href = h($link_url);', $classic, 'prints it');
+	pg_assert_contains('pg_speculation_note(array($link_url));', $classic, 'and prefetches it');
+	pg_assert_contains("pg_menu_item_url_whole(\$row['link_url'], PATH)", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/menus.php'), 'the API says where the item leads');
+}

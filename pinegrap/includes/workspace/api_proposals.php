@@ -105,7 +105,7 @@ function ws_api_changes_details($applier, $scheduled = false)
  */
 function ws_proposal_api_routes()
 {
-    $what = 'Nothing is written to a record here: this only proposes, the person applies, and the application never applies or sets aside a change itself (that is done on the card, or from the person\'s own team devices session: POST /workspace/changes/{id}/apply and /dismiss answer 403 to an application key and to every OAuth connection for a change an application proposed). Each change is checked as its card will be: the person must be allowed to change that kind of record and that record, the fields are laid against what the record holds now (the card shows from and to), and a change that alters nothing or cannot be made refuses the call with 422 naming changes[i] and why, so the call can be sent again with that change fixed or left out; nothing is kept from a refused call. The application must also hold the scope the kind of record is read with elsewhere in the API (orders:read for an order, products:read for a product or its stock, customers:read for a contact...), or the answer is 403 insufficient_scope. A user account (type user) is read by no API scope, so no application proposes a change to one: 403 forbidden naming changes[i]. Every kind of record the Workspace changes is taken here; kinds added later (sales quotes, product variants, many new records at once) join this same endpoint. At most ' . WS_CHANGES_PER_ANSWER . ' changes in a call and ' . WS_PROPOSALS_PER_HOUR . ' proposals an hour for one person from one application (429 rate_limited; Retry-After and the message say in how many seconds a place frees). Proposed with an application key or through an OAuth connection (agent app:<application id> or oauth:<client id>, as GET /workspace/changes lists them); a team devices session changes the record itself and is refused with 403, as are the applications Claude and Pinegrap AI work through, which propose in their answers. Each change answers with status pending until the person applies it (applied), sets it aside (dismissed), or the record changes first (stale).';
+    $what = 'Nothing is written to a record here: this only proposes, the person applies, and the application never applies or sets aside a change itself (that is done on the card, or from the person\'s own team devices session: POST /workspace/changes/{id}/apply and /dismiss answer 403 to an application key and to every OAuth connection for a change an application proposed). Each change is checked as its card will be: the person must be allowed to change that kind of record and that record, the fields are laid against what the record holds now (the card shows from and to), and a change that alters nothing or cannot be made refuses the call with 422 naming changes[i] and why, so the call can be sent again with that change fixed or left out; nothing is kept from a refused call. The application must also hold the scope the kind of record is read with elsewhere in the API (orders:read for an order, products:read for a product or its stock, customers:read for a contact...), or the answer is 403 insufficient_scope. A user account (type user) is read by no API scope, so no application proposes a change to one: 403 forbidden naming changes[i]. Every kind of record the Workspace changes is taken here; kinds added later (sales quotes, product variants, many new records at once) join this same endpoint. At most ' . WS_CHANGES_PER_ANSWER . ' changes in a call and ' . WS_PROPOSALS_PER_HOUR . ' proposals an hour for one person from one application (429 rate_limited; Retry-After and the message say in how many seconds a place frees). The answer\'s url is the panel address where the card stands. Proposed with an application key or through an OAuth connection (agent app:<application id> or oauth:<client id>, as GET /workspace/changes lists them); a team devices session changes the record itself and is refused with 403, as are the applications Claude and Pinegrap AI work through, which propose in their answers. Each change answers with status pending until the person applies it (applied), sets it aside (dismissed), or the record changes first (stale).';
 
     $checks = 'Each change is checked as its card will be: 422 naming changes[i], nothing kept. Needs the kind\'s read scope (403 insufficient_scope). At most ' . WS_CHANGES_PER_ANSWER . ' changes a call, ' . WS_PROPOSALS_PER_HOUR . ' an hour (429).';
 
@@ -442,6 +442,28 @@ function ws_api_proposal_or_404($id)
 }
 
 /**
+ * The panel address where a proposal's card stands: the message in its
+ * channel or discussion, or the task's drawer. The application gives it to
+ * the person, who applies the card there with their own rights.
+ *
+ * @param int $channel_id 0 for a proposal on a task
+ * @param int $message_id
+ * @param int $task_id
+ * @return string
+ */
+function ws_api_proposal_url($channel_id, $message_id, $task_id)
+{
+    $base = ((defined('URL_SCHEME') && defined('HOSTNAME_SETTING')) ? URL_SCHEME . HOSTNAME_SETTING : '')
+        . ((defined('PATH') && defined('SOFTWARE_DIRECTORY')) ? PATH . SOFTWARE_DIRECTORY : '') . '/';
+
+    if ($channel_id > 0) {
+        return $base . 'workspace.php?channel=' . $channel_id . (($message_id > 0) ? '&message=' . $message_id : '');
+    }
+
+    return $base . 'workspace_tasks.php' . (($task_id > 0) ? '?task=' . $task_id : '');
+}
+
+/**
  * A proposal as the API shows it: where it was made, who proposed it, who
  * applies it, and its changes as GET /workspace/changes lists them, in the
  * order they were sent.
@@ -464,6 +486,7 @@ function ws_api_proposal_present($viewer, $row)
         'message_id'   => ((int) $row['reply_message_id'] > 0) ? (int) $row['reply_message_id'] : null,
         'requested_by' => ws_api_person_ref($row['requested_by']),
         'changes'      => ws_api_changes_present($viewer, $changes),
+        'url'          => ws_api_proposal_url((int) $row['channel_id'], (int) $row['reply_message_id'], $task_id),
         'created_at'   => api_time($row['created_at']),
     );
 }
@@ -480,6 +503,7 @@ function ws_api_proposal_schema()
         'message_id'   => 'integer?',
         'requested_by' => 'WorkspacePerson?',
         'changes'      => 'WorkspaceChange[]',
+        'url'          => 'string',
         'created_at'   => 'datetime?',
     );
 }

@@ -7355,7 +7355,9 @@ function pg_cf_mark_article_suggest(array &$tree, $endpoint)
             $attrs = _pg_cf_node_attrs($n);
             $type = ($tag === 'input') ? strtolower(isset($attrs['type']) ? (string) $attrs['type'] : 'text') : '';
             if ($folder > 0 && empty($cf['office_use_only']) && ($tag === 'textarea' || $type === 'text' || $type === 'search' || $type === '')) {
-                $set = array('data-pg-suggest' => $endpoint . '?folder=' . $folder, 'autocomplete' => 'off');
+                // Asked in the page's language: its articles' translated
+                // texts are searched and offered.
+                $set = array('data-pg-suggest' => pg_tr_script_url($endpoint . '?folder=' . $folder), 'autocomplete' => 'off');
                 $list = (isset($n['props']['_attrs']) && is_array($n['props']['_attrs'])) ? $n['props']['_attrs'] : array();
                 foreach ($list as $i => $a) {
                     if (is_array($a) && isset($a['name']) && isset($set[strtolower((string) $a['name'])])) unset($list[$i]);

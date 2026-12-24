@@ -62,13 +62,18 @@ if (!$_POST) {
         } else {
             // The stored lines (line_data), not the form as it was posted:
             // they are what was priced and what an invoice would be made of.
-            $card_options['lines'] = erp_invoice_form_lines($liveform, erp_quote_editor_rows($source));
+            $known = erp_quote_lines_known(erp_quote_lines($source));
+            $card_options['lines'] = erp_invoice_form_lines($liveform, erp_quote_editor_rows(array('line_data' => json_encode($known['lines']))));
 
             if ($fresh) {
                 $liveform->assign_field_value('account_id', (string) (int) $source['account_id']);
                 $liveform->assign_field_value('currency', strtoupper(trim((string) $source['currency'])));
                 $liveform->assign_field_value('notes', (string) $source['notes']);
                 $liveform->add_notice(h(lang(array('string' => 'Copied from quote {var:1}', 'vars' => (string) $source['full_number']))));
+
+                if ($known['dropped'] > 0) {
+                    $liveform->add_warning(h(lang(array('string' => 'Products deleted since the quote was written: {var:1}. Their lines keep the description; pick a product again if one is needed.', 'vars' => pg_format_number($known['dropped'], 0)))));
+                }
             }
         }
     }

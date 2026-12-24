@@ -55,6 +55,20 @@ function test_explorer_page_link_found()
 	pg_assert_false(pg_explorer_page_link_found(null, 'about'), 'no text');
 }
 
+// A menu item's address stored without its start leads to the page as well.
+function test_explorer_page_usage_old_menu_address()
+{
+	foreach (array('about', 'about#team', 'about?x=1', '/about') as $url) {
+		pg_assert_true(pg_explorer_page_link_found(pg_menu_item_url_whole($url, '/'), 'about'), $url);
+	}
+
+	pg_assert_false(pg_explorer_page_link_found(pg_menu_item_url_whole('about-us', '/'), 'about'), 'a longer name');
+
+	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_page_usage.php');
+	pg_assert_contains("OR menu_items.link_url LIKE '" . '" . e(escape_like($usage_name)) . "' . "%'", $handler, 'such rows are read');
+	pg_assert_contains("pg_explorer_page_link_found(pg_menu_item_url_whole(\$row['link_url'], PATH), \$usage_name)", $handler, 'and compared whole');
+}
+
 // "<something>_page_id" and the products' two older columns choose a page;
 // the owner's page_id and look-alikes do not.
 function test_explorer_page_usage_pointer_columns()

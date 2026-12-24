@@ -141,7 +141,7 @@ function ws_step_post_box_fills($field)
  * @param array    $all         ws_ai_posts_all_homes($viewer, true)
  * @param array    $config      ws_step_post_box_normalize()
  * @param callable $may_publish home => bool, whether the person may publish there
- * @return array home (null for none), error
+ * @return array home (null for none), error, choose (true: there are homes and none was chosen)
  */
 function ws_step_post_box_home($all, $config, $may_publish)
 {
@@ -157,7 +157,7 @@ function ws_step_post_box_home($all, $config, $may_publish)
     }
 
     if (($config['home'] === 0) && (count($homes) > 1)) {
-        return $none(lang('The site keeps posts in more than one place: choose the one the box writes in.'));
+        return array('choose' => true) + $none(lang('The site keeps posts in more than one place: choose the one the box writes in.'));
     }
 
     $home = ($config['home'] === 0) ? reset($homes) : ($homes[$config['home']] ?? null);
@@ -205,7 +205,7 @@ function ws_step_post_box_may_publish($viewer, $home)
  *
  * @param array $viewer
  * @param array $config
- * @return array ok, error, paused, action (with the home found), home, caller
+ * @return array ok, error, paused, action (with the home found), home, caller; choose when no home was chosen among several
  */
 function ws_step_post_box_check($viewer, $config)
 {
@@ -229,7 +229,7 @@ function ws_step_post_box_check($viewer, $config)
     });
 
     if ($found['home'] === null) {
-        return $refuse($found['error']);
+        return $refuse($found['error']) + array('choose' => !empty($found['choose']));
     }
 
     return array(
@@ -294,6 +294,160 @@ function ws_step_post_box_starter_refusal($run, $config, $viewer_for = 'ws_step_
     }
 
     return '';
+}
+
+/**
+ * What each "Write a post" box of a draft still lacks on this site, as
+ * problems on those boxes: Pinegrap AI, a place for posts, the right to
+ * write or to publish there. Looked at with the rights of the flow's owner,
+ * who publishes it. What the graph's own check says already
+ * (ws_step_post_box_problems()) is not said twice.
+ *
+ * @param int      $owner_id
+ * @param array    $graph      ws_flow_graph_normalize()
+ * @param callable $viewer_for person id => ws_step_post_box_viewer()
+ * @param callable $check      ws_step_post_box_check()
+ * @return array[] ws_flow_problem()
+ */
+function ws_step_post_box_draft_problems($owner_id, $graph, $viewer_for = 'ws_step_post_box_viewer', $check = 'ws_step_post_box_check')
+{
+    $boxes = ws_step_post_box_nodes($graph);
+
+    if (empty($boxes)) {
+        return array();
+    }
+
+    $owner = $viewer_for((int) $owner_id);
+    $names = ws_flow_box_names($graph['nodes']);
+    $problems = array();
+
+    foreach (is_array($owner) ? $boxes : array() as $id => $node) {
+        $config = ws_step_post_box_normalize($node['config']);
+        $unplaced = $config['publish'] && ($config['home'] === 0);
+        $found = $check($owner, array(
+            'prompt'  => (trim($config['prompt']) !== '') ? $config['prompt'] : '-',
+            'publish' => $config['publish'] && !$unplaced,
+        ) + $config);
+
+        if (empty($found['ok']) && !($unplaced && !empty($found['choose']))) {
+            $problems[] = ws_flow_problem('bad_config', ($id !== '') ? (string) $id : null, null,
+                lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array($names[$id] ?? ws_flow_box_name($node), (string) $found['error']))));
+        }
+    }
+
+    return $problems;
+}
+
+/**
+ * The "Write a post" boxes of a graph, by id. Pure.
+ *
+ * @param array|null $graph ws_flow_graph_normalize()
+ * @return array[]
+ */
+function ws_step_post_box_nodes($graph)
+{
+    $boxes = array();
+
+    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+        if ((string) ($node['kind'] ?? '') === 'write_post') {
+            $boxes[(string) $node['id']] = $node;
+        }
+    }
+
+    return $boxes;
+}
+
+/**
+ * A draft an assistant or a connection writes, its "Publish without asking"
+ * switches as a person left them: on only where the draft before it has the
+ * same box with the switch on, off on every other. A post nobody reads
+ * first is ordered by a person, on the box itself. Pure.
+ *
+ * @param array      $graph  the draft as it was sent
+ * @param array|null $before the flow's draft now, null for a new flow
+ * @return array graph (ws_flow_graph_normalize() when it holds the box), kept (ids of the boxes whose switch was sent otherwise)
+ */
+function ws_step_post_box_switch_kept($graph, $before)
+{
+    $read = ws_flow_graph_normalize($graph);
+    $boxes = ws_step_post_box_nodes($read);
+    $kept = array();
+
+    if (empty($boxes)) {
+        return array('graph' => $graph, 'kept' => $kept);
+    }
+
+    $was = ($before !== null) ? ws_step_post_box_nodes(ws_flow_graph_normalize($before)) : array();
+
+    foreach ($read['nodes'] as $at => $node) {
+        $id = (string) $node['id'];
+
+        if (!isset($boxes[$id]) || ($node['kind'] !== 'write_post')) {
+            continue;
+        }
+
+        $on = isset($was[$id]) && !empty($was[$id]['config']['publish']);
+
+        if (!empty($node['config']['publish']) !== $on) {
+            $read['nodes'][$at]['config']['publish'] = $on;
+            $kept[] = $id;
+        }
+    }
+
+    return array('graph' => $read, 'kept' => $kept);
+}
+
+/**
+ * What a person reads of the "Write a post" boxes in a flow an assistant
+ * drafted: that the post is a draft and where the switch is, or that a box
+ * they switched on still publishes. Pure but for lang().
+ *
+ * @param array         $graph ws_flow_graph_normalize()
+ * @param string[]|null $ids   only these boxes (those a patch touched)
+ * @return string[]
+ */
+function ws_step_post_box_draft_notes($graph, $ids = null)
+{
+    $names = ws_flow_box_names($graph['nodes']);
+    $notes = array();
+
+    foreach (ws_step_post_box_nodes($graph) as $id => $node) {
+        if (($ids !== null) && !in_array((string) $id, array_map('strval', $ids), true)) {
+            continue;
+        }
+
+        $notes[] = !empty($node['config']['publish'])
+            ? lang(array('string' => 'The box {var:1} puts its post on the site at once: a person turned “Publish without asking” on, and it stays on.', 'vars' => $names[$id] ?? ws_flow_box_name($node)))
+            : lang(array('string' => 'The box {var:1} saves its post as a draft. To put it on the site at once, turn on “Publish without asking” in the box\'s settings.', 'vars' => $names[$id] ?? ws_flow_box_name($node)));
+    }
+
+    return $notes;
+}
+
+/**
+ * What a connection is told of the switches it sent and that were kept as a
+ * person left them (ws_step_post_box_switch_kept()), as warnings on those
+ * boxes. Pure but for lang().
+ *
+ * @param array    $graph the draft as it was kept
+ * @param string[] $kept  ids of the boxes
+ * @return array[] ws_flow_problem()
+ */
+function ws_step_post_box_switch_warnings($graph, $kept)
+{
+    $names = ws_flow_box_names($graph['nodes']);
+    $warnings = array();
+
+    foreach (ws_step_post_box_nodes($graph) as $id => $node) {
+        if (in_array((string) $id, array_map('strval', (array) $kept), true)) {
+            $name = $names[$id] ?? ws_flow_box_name($node);
+            $warnings[] = ws_flow_problem('publish_kept', (string) $id, null, !empty($node['config']['publish'])
+                ? lang(array('string' => 'The box {var:1}: only a person turns “Publish without asking” off, in the box\'s settings, so it stayed on.', 'vars' => $name))
+                : lang(array('string' => 'The box {var:1}: only a person turns “Publish without asking” on, in the box\'s settings, so it stayed off and the post is saved as a draft.', 'vars' => $name)), true);
+        }
+    }
+
+    return $warnings;
 }
 
 /**

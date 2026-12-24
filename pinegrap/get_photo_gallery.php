@@ -320,14 +320,14 @@ function get_photo_gallery($properties) {
                         
                         // if the thumbnail width setting is greater than 0, then prepare to constrain thumbnail width
                         if ($thumbnail_dimensions['width'] > 0) {
-                            $output_thumbnail_width = ' width="' . $thumbnail_dimensions['width'] . '"';
+                            $output_thumbnail_width = ' width="' . (int) $thumbnail_dimensions['width'] . '"';
                         }
                         
                         $output_thumbnail_height = '';
                         
                         // if the thumbnail height setting is greater than 0, then prepare to constrain thumbnail height
                         if ($thumbnail_dimensions['height'] > 0) {
-                            $output_thumbnail_height = ' height="' . $thumbnail_dimensions['height'] . '"';
+                            $output_thumbnail_height = ' height="' . (int) $thumbnail_dimensions['height'] . '"';
                         }
                         
                         // output the image tag (none when the album has no photos yet)
@@ -429,18 +429,18 @@ function get_photo_gallery($properties) {
                         
                         // if the thumbnail width setting is greater than 0, then prepare to constrain thumbnail width
                         if ($thumbnail_dimensions['width'] > 0) {
-                            $output_thumbnail_width = ' width="' . $thumbnail_dimensions['width'] . '"';
+                            $output_thumbnail_width = ' width="' . (int) $thumbnail_dimensions['width'] . '"';
                         }
                         
                         $output_thumbnail_height = '';
                         
                         // if the thumbnail height setting is greater than 0, then prepare to constrain thumbnail height
                         if ($thumbnail_dimensions['height'] > 0) {
-                            $output_thumbnail_height = ' height="' . $thumbnail_dimensions['height'] . '"';
+                            $output_thumbnail_height = ' height="' . (int) $thumbnail_dimensions['height'] . '"';
                         }
                         
                         // output the image tag
-                        $output_photo_thumbnail_image_tag = '<img id="photo_' . $photo['id'] . '" class="image" src="' . OUTPUT_PATH . h(encode_url_path($photo['name'])) . '"' . $output_thumbnail_width . $output_thumbnail_height . ' alt="' . h(pg_gal_photo_alt($photo['description'], $photo['name'])) . '" border="0" />';
+                        $output_photo_thumbnail_image_tag = '<img id="photo_' . $photo['id'] . '" class="image" loading="lazy" src="' . OUTPUT_PATH . h(encode_url_path($photo['name'])) . '"' . $output_thumbnail_width . $output_thumbnail_height . ' alt="' . h(pg_gal_photo_alt($photo['description'], $photo['name'])) . '" border="0" />';
                         
                         $output_starting_container_tag = '';
                         $output_ending_container_tag = '';
@@ -562,9 +562,11 @@ function get_photo_gallery($properties) {
             }
         }
         
+        // The browser picks a small copy for a thumbnail: a shoot of some
+        // hundred photos was sent whole to a phone.
         return
             '<div class="software_photo_gallery">
-                ' . $output . '
+                ' . pg_img_responsive_html($output) . '
             </div>';
 
     // Otherwise the layout is custom.
@@ -817,7 +819,7 @@ function get_photo_gallery($properties) {
 
         return
             '<div class="software_photo_gallery">
-                ' . $content . '
+                ' . pg_img_responsive_html($content) . '
             </div>';
     }
 

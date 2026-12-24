@@ -392,8 +392,8 @@ $product_card = function ($item, $price) use ($el, $link, $span, $col, $bind, $i
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
                 $el('div', 'small text-body-secondary', lang('Description'), array(), array_merge(array('text' => $item['text']), $bind('__description'))),
-                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $el('div', '', lang('Price'), array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
+                    $el('div', 'col', lang('Price'), array(
                         $el('div', '', lang('Amount'), array(
                             $span($price, 'pcw-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
                         )),

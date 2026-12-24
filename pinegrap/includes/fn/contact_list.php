@@ -1460,6 +1460,20 @@ function pg_contact_list_hot_remind_dialog()
 }
 
 /**
+ * A phone number's cell: the number calls itself, as an e-mail address in
+ * this list opens a message. Text without a number stays text.
+ *
+ * @param string $number
+ * @return array pg_list_cell()
+ */
+function pg_contact_list_phone_cell($number)
+{
+    $call = pg_phone_call_address($number);
+
+    return pg_list_cell(($call !== '') ? '<a class="pg-link-secondary" href="' . h($call) . '">' . h($number) . '</a>' : h($number));
+}
+
+/**
  * The three phone columns, one value each, so each changes in place.
  *
  * @return array key => spec
@@ -1873,7 +1887,7 @@ function pg_contact_list_row($contact, $user, $filter, $group_names, $file_name,
         }
 
         foreach (array('business_phone', 'home_phone', 'mobile_phone') as $column) {
-            $cells[$column] = pg_list_cell(h($contact[$column]));
+            $cells[$column] = pg_contact_list_phone_cell($contact[$column]);
         }
 
         $cells['email'] = pg_list_cell(($contact['email_address'] != '') ? '<a class="pg-link-secondary" href="mailto:' . h($contact['email_address']) . '">' . h($contact['email_address']) . '</a>' : '');
