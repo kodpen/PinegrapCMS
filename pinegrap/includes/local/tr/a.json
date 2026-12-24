@@ -7127,6 +7127,7 @@
     "Amount taken from the card": "Karttan düşülen tutar",
     "Amount that arrived": "Gelen tutar",
     "Amount that left": "Çıkan tutar",
+    "Amount to pay": "Ödenecek tutar",
     "Amount to refund": "İade edilecek tutar",
     "Amount: {var:1}": "Tutar: {var:1}",
     "Amounts": "Tutarlar",

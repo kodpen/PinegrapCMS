@@ -32,7 +32,7 @@ Code rules, file layout, translation, JavaScript twins and bundles, roles and ac
 - `personal-data-*`: 8 files.
 - `picture-text-*`: 29 files; start at `picture-text-overview.md`.
 - `privacy-request-*`: 6 files; start at `privacy-requests.md`.
-- `social-sign-*`: 8 files.
+- `social-sign-*`: 9 files.
 
 ## Files
 
