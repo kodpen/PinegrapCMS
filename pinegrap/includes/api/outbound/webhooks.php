@@ -26,6 +26,7 @@ if (!defined('PG_INIT_LOADED')) {
 
 require_once(dirname(__FILE__) . '/http.php');
 require_once(dirname(__FILE__) . '/../app_access.php');
+require_once(dirname(__FILE__) . '/webhook_permissions.php');
 
 // The events an application may subscribe to. A name that is not in here cannot
 // be stored, so a subscription always means something.
@@ -625,7 +626,7 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 	// A failing subscription is still told: its events are kept until the
 	// operator fixes the address and retries (api_webhook_queue_hold()).
 	$hooks = db_items("SELECT api_webhooks.id, api_webhooks.app_id, api_webhooks.events, api_webhooks.status, api_apps.scopes AS app_scopes,
-			" . api_app_state_columns('app_')
+			api_apps.owner_user_id AS app_owner_user_id, " . api_app_state_columns('app_')
 		. ($narrowed ? ", api_webhooks.channel_group_id" : "") . "
 		FROM api_webhooks
 		INNER JOIN api_apps ON api_apps.id = api_webhooks.app_id" . api_app_state_join() . "
@@ -651,11 +652,9 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 	// subscriptions and only when there is one.
 	$groups = null;
 
-	// The scope that may read the event's data: an application lacking it is
-	// sent nothing of it, as GET would refuse it the same data.
+	// The scope that may read each event's data: an application whose calls
+	// would be refused it now is sent nothing of it.
 	$scopes = api_webhook_event_scopes();
-
-	$needed = isset($scopes[$event]) ? (string)$scopes[$event] : '';
 
 	foreach ($hooks as $hook) {
 
@@ -681,9 +680,13 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 
 		}
 
-		if (!api_webhook_scope_held(json_decode((string)$hook['app_scopes'], true), $needed)) {
+		$app = api_webhook_hook_app($hook);
 
-			api_webhook_scope_skip_note((int)$hook['id'], (int)$hook['app_id'], $needed);
+		$lost = api_webhook_scope_lost(api_webhook_app_scopes($app), $event, $scopes);
+
+		if ($lost !== '') {
+
+			api_webhook_scope_skip_note((int)$hook['id'], $app, $lost);
 
 			continue;
 
@@ -738,24 +741,14 @@ function api_webhook_app_usable($app, $now) {
 
 }
 
-// The scope that reads $event's data when the application's stored scopes
-// ($app_scopes, JSON as in api_apps.scopes) no longer hold it, '' when the
-// event may be sent. $map is api_webhook_event_scopes(); an event outside it
-// (webhook.test) carries no site data and needs none. Pure.
-function api_webhook_delivery_scope_lost($app_scopes, $event, $map) {
-
-	$needed = isset($map[$event]) ? (string)$map[$event] : '';
-
-	return api_webhook_scope_held(json_decode((string)$app_scopes, true), $needed) ? '' : $needed;
-
-}
-
 // One bell line to the administrators the first time a subscription is
-// skipped for a scope its application lacks: once per subscription, kept
-// while its bell row is (action webhook_scope, form_id the subscription,
-// order_id the application, title the scope). The Events tab says the same
-// on the subscription for as long as it lasts.
-function api_webhook_scope_skip_note($webhook_id, $app_id, $scope) {
+// skipped for a scope: once per subscription, kept while its bell row is
+// (form_id the subscription, order_id the application, title the scope). The
+// action is webhook_scope for a scope the application was not given and
+// webhook_owner for one its owner may not hand on, as the way out differs; a
+// module switched off for the whole site is nobody's to repair here. The
+// Events tab says the same on the subscription for as long as it lasts.
+function api_webhook_scope_skip_note($webhook_id, $app, $scope) {
 
 	static $told = array();
 
@@ -767,18 +760,28 @@ function api_webhook_scope_skip_note($webhook_id, $app_id, $scope) {
 
 	$told[$webhook_id] = true;
 
-	if (db_value("SELECT id FROM notifications WHERE action = 'webhook_scope' AND form_id = '" . (int)$webhook_id . "' LIMIT 1")) {
+	$actions = array('application' => 'webhook_scope', 'owner' => 'webhook_owner');
+
+	$cause = api_webhook_app_lost_cause($app, $scope);
+
+	if (!isset($actions[$cause])) {
+
+		return;
+
+	}
+
+	if (db_value("SELECT id FROM notifications WHERE action = '" . $actions[$cause] . "' AND form_id = '" . (int)$webhook_id . "' LIMIT 1")) {
 
 		return;
 
 	}
 
 	create_notification(array(
-		'action'   => 'webhook_scope',
+		'action'   => $actions[$cause],
 		'type'     => 'warning',
 		'title'    => $scope,
 		'form_id'  => (int)$webhook_id,
-		'order_id' => (int)$app_id,
+		'order_id' => (int)$app['id'],
 		'user'     => 'system'
 	));
 
@@ -1118,7 +1121,7 @@ function api_webhook_deliver($row, &$reached = null) {
 
 	$hook = db_item("SELECT api_webhooks.id, api_webhooks.app_id, api_webhooks.url,
 			api_webhooks.secret, api_webhooks.status, api_apps.scopes AS app_scopes,
-			" . api_app_state_columns('app_') . "
+			api_apps.owner_user_id AS app_owner_user_id, " . api_app_state_columns('app_') . "
 		FROM api_webhooks
 		LEFT JOIN api_apps ON api_apps.id = api_webhooks.app_id" . api_app_state_join() . "
 		WHERE api_webhooks.id = '" . (int)$row['webhook_id'] . "' LIMIT 1");
@@ -1139,17 +1142,19 @@ function api_webhook_deliver($row, &$reached = null) {
 
 	}
 
-	// The application lost the scope that reads the event's data after the
-	// row was queued (a retry ladder runs for hours, a held row waits a week
-	// for Send again): it is sent nothing GET would refuse it now, as at
-	// queue time, and the administrators get the same bell line.
-	$lost = api_webhook_delivery_scope_lost($hook['app_scopes'], $row['event'], api_webhook_event_scopes());
+	// The application's calls lost the event's data after the row was queued
+	// (a retry ladder runs for hours, a held row waits a week for Send
+	// again): it is sent nothing they would be refused now, as at queue time,
+	// and the administrators get the same bell line.
+	$app = api_webhook_hook_app($hook);
+
+	$lost = api_webhook_scope_lost(api_webhook_app_scopes($app), $row['event'], api_webhook_event_scopes());
 
 	if ($lost !== '') {
 
 		db("DELETE FROM api_webhook_queue WHERE id = '" . (int)$row['id'] . "'");
 
-		api_webhook_scope_skip_note((int)$hook['id'], (int)$hook['app_id'], $lost);
+		api_webhook_scope_skip_note((int)$hook['id'], $app, $lost);
 
 		return true;
 
