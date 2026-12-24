@@ -227,11 +227,7 @@ $user_name_cell = function ($target_user_id, $username, $target_role) use ($user
 };
 
 // This very browser's selector, to badge "this device".
-$current_selector = '';
-if (isset($_COOKIE['software']['auth'])) {
-    $auth_parts = explode(':', (string) $_COOKIE['software']['auth'], 2);
-    $current_selector = (string) $auth_parts[0];
-}
+$current_selector = pg_sign_in_cookie_selector();
 
 $self_url = PATH . SOFTWARE_DIRECTORY . '/view_sessions.php' . (($filter_user_id > 0) ? '?user=' . $filter_user_id : '');
 

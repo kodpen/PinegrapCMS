@@ -82,14 +82,16 @@ foreach ($cash_accounts as $till) {
     );
 }
 
+// The balance stands before the bank and the IBAN, which a cash till does not
+// have: a phone's card shows the first four columns after the name.
 $columns = array(
     'name' => array('heading' => lang('Name'), 'kind' => 'link'),
     'kind' => array('heading' => lang('Type')),
+    'balance' => array('heading' => lang('Balance'), 'kind' => 'money'),
+    'currency' => array('heading' => lang('Currency')),
     'bank' => array('heading' => lang('Bank')),
     'iban' => array('heading' => lang('IBAN')),
-    'currency' => array('heading' => lang('Currency')),
     'movements' => array('heading' => lang('Movements'), 'kind' => 'number'),
-    'balance' => array('heading' => lang('Balance'), 'kind' => 'money'),
 );
 $sort_columns = pg_list_table_printed_sort_columns($columns);
 $sort_default = array('sort' => 'name', 'order' => 'asc');

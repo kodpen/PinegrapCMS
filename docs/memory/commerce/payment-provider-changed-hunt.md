@@ -5,7 +5,7 @@ module: payments, connections_screen, subscriptions
 ---
 
 ## Which provider does a refund ask after the change?
-- The one the shop has now: the order keeps "Credit/Debit Card", not its gateway (`payment-refunds.md`). The asked driver does not know the payment.
+- The one that took the payment (`payment-provider-of-order.md`). Only an older order that does not say is asked at the gateway of now, which may not know the payment.
 - A payment id that is not the driver's is refused before anything is sent: `pg_payment_not_own_failure()` (`includes/payments/driver.php`). Stripe's ids start with `pi_` or `ch_`, iyzico's are digits only (`pg_payment_iyzico_foreign_payment()`).
 - The sentence: "Payment … was not taken by Stripe: another payment provider took the cards then. … Refund it on that provider's own screen …". The cancellation's log line names it too, and the order goes to refund pending.
 - Before, Stripe's driver sent the operator to Stripe's own screen, where the payment does not exist, and iyzico's was asked about a `pi_` id and said to try again later.
@@ -23,9 +23,9 @@ module: payments, connections_screen, subscriptions
 - A gateway is newly chosen only once its keys are stored.
 
 ## What was left?
-- Issues: the order does not record its provider (#19407); a buyer who comes back from the old provider's page (#19408); renewals without keys (#19409); subscriptions cannot move to the new provider (#19410).
+- Issues: renewals without keys (#19409); subscriptions cannot move to the new provider (#19410).
 - iyzico's test or live host follows the shared Mode of the Payment Methods card, so iyzico renewals and refunds go to its sandbox while another gateway is tried in Test. Read in the code only.
 
 Tests: `tests/payment_provider_changed_test.php`.
 
-Related: docs/memory/commerce/payment-refunds.md, docs/memory/commerce/payment-drivers.md, docs/memory/commerce/subscriptions-renewal.md, docs/memory/ui/connections-payment-services-page.md
+Related: docs/memory/commerce/payment-provider-of-order.md, docs/memory/commerce/payment-refunds.md, docs/memory/commerce/payment-drivers.md, docs/memory/commerce/subscriptions-renewal.md, docs/memory/ui/connections-payment-services-page.md

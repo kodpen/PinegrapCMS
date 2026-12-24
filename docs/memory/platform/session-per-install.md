@@ -21,7 +21,7 @@ module: session_install, session_payment_bridge
 - Code that needs the cookie's name asks `session_name()` after `pg_session_install_cookie()`, never a fixed `PHPSESSID`.
 
 ## What does the update to it cost?
-- In a subfolder, the sessions open at the update end once: people sign in again. At the root nobody notices.
+- In a subfolder, the sessions open at the update end once. The sign-in cookie brings a person back in on the next request (`sign-in-cookie-per-install.md`); only with "Allow Remember Me" off do people sign in again. At the root nobody notices.
 
 ## What about a payment that was under way at the update?
 - A payment started before the update is completed after it: for 24 hours after an install's update, `includes/fn/session_payment_bridge.php` takes the keys of that one payment over when the payment service sends the visitor back. The file's header lists them; the order discount and the ticks of the legal documents are among them, the sign-in is not, so the order completes as a guest's.
@@ -32,4 +32,4 @@ module: session_install, session_payment_bridge
 - To the plain upgrade screen: docs/memory/release/upgrade-automation-and-testing.md
 
 ## Which cookies are still the host's?
-- The other cookies keep their path and name; only the session's changed.
+- The sign-in cookie follows the session's rule: `sign-in-cookie-per-install.md`. The other cookies keep their path and name.

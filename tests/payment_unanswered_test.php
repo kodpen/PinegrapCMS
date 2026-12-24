@@ -615,3 +615,153 @@ function test_payment_silent_iyzico_failed_cancel_is_not_told_as_cancelled()
 		}
 	}
 }
+
+/* ---------------------------------------------------------------------------
+   The service cannot be asked at the return
+   --------------------------------------------------------------------------- */
+
+// What a return whose service cannot be asked answers.
+function payment_silent_test_return($answer, $state, $label)
+{
+	pg_assert_false($answer['success'], $label);
+	pg_assert_true($answer['unclear'], $label . ': the staff are told');
+	pg_assert_same(lang('No answer came from the payment service, so your payment may have been taken. Please do not pay again before the store has checked it.'), $answer['error'], $label);
+	pg_assert_same($state, $answer['state'], $label . ': the wait goes on');
+	pg_assert_same(1, count($answer['log']), $label);
+	pg_assert_contains('#438', $answer['log'][0], $label);
+}
+
+function test_payment_silent_stripe_return_unanswered_keeps_the_wait()
+{
+	$state = array('payment_intent' => 'pi_3Abc', 'order_id' => '438', 'amount' => 4714);
+	$path = 'GET /v1/payment_intents/pi_3Abc';
+	$complete = function ($answers, $settings = array()) use ($state) {
+		return pg_payment_answer('complete', pg_payment_stripe_complete_with(payment_stripe_test_order(), 4714, array(), $state, payment_stripe_test_settings($settings), payment_stripe_test_http($answers)));
+	};
+
+	foreach (array('no answer' => array(), 'server error' => array($path => array(503, null)), 'refused key' => array($path => array(401, array('error' => array('message' => 'Invalid API Key provided')))), 'too many' => array($path => array(429, null))) as $label => $answers) {
+		payment_silent_test_return($complete($answers), $state, $label);
+	}
+
+	payment_silent_test_return($complete(array(), array('secret_key' => '')), $state, 'the keys were taken away');
+	pg_assert_same(0, count(payment_stripe_test_calls()), 'nobody is asked without a key');
+
+	$paid = $complete(array($path => array(200, payment_stripe_test_intent())));
+	pg_assert_same('paid', $paid['status'], 'the same return later');
+
+	$gone = $complete(array($path => array(404, array('error' => array('code' => 'resource_missing', 'message' => 'No such payment_intent')))));
+	pg_assert_false($gone['unclear'], 'Stripe knows no such payment');
+}
+
+function test_payment_silent_paypal_return_unanswered_keeps_the_wait()
+{
+	$state = payment_paypal_test_state();
+	$order = 'GET /v2/checkout/orders/5O190127TN364715T';
+	$capture = 'POST /v2/checkout/orders/5O190127TN364715T/capture';
+	$approved = array($order => array(200, payment_paypal_test_fixture('order_approved')));
+	$complete = function ($answers, $settings = array()) use ($state) {
+		return pg_payment_answer('complete', pg_payment_paypal_complete_with(payment_paypal_test_order(), 12345, array(), $state, payment_paypal_test_settings($settings), payment_paypal_test_http($answers)));
+	};
+
+	$cases = array(
+		'no token'              => array('POST /v1/oauth2/token' => array(503, null)),
+		'the order is not read' => array(),
+		'the order, 500'        => array($order => array(500, null)),
+		'the capture is lost'   => $approved,
+		'the capture, 502'      => $approved + array($capture => array(502, null)),
+	);
+
+	foreach ($cases as $label => $answers) {
+		payment_silent_test_return($complete($answers), $state, $label);
+	}
+
+	payment_silent_test_return($complete(array(), array('client_secret' => '')), $state, 'the keys were taken away');
+	pg_assert_same(0, count(payment_paypal_test_calls()));
+
+	pg_assert_same('paid', $complete(array($order => array(200, payment_paypal_test_fixture('order_captured'))))['status'], 'the same return later');
+	pg_assert_false($complete(array($order => array(404, array('name' => 'RESOURCE_NOT_FOUND'))))['unclear']);
+}
+
+// iyzico's bank return: the row is given back, the payment is read before it
+// is asked for again.
+function test_payment_silent_iyzico_return_unanswered_is_finished_later()
+{
+	$taken = array('installment' => 3, 'paidPrice' => 110.35);
+	$row = payment_iyzico_threeds_return_test_row();
+	$claims = array();
+	$complete = function ($answers, $state, $settings = array(), &$http = null) use (&$row, &$claims) {
+		$http = payment_iyzico_test_http($answers);
+
+		return pg_payment_answer('complete', pg_payment_iyzico_complete_with(
+			payment_iyzico_test_order(), payment_iyzico_test_total(), payment_iyzico_threeds_return_test_post(), $state, $settings + payment_iyzico_test_settings(),
+			function () use (&$row) {
+				return $row;
+			},
+			function ($found, $payment_id) use (&$row, &$claims) {
+				if ((string) ($row['payment_id'] ?? '') !== '') {
+					return false;
+				}
+				$claims[] = $payment_id;
+				$row['payment_id'] = $payment_id;
+
+				return true;
+			},
+			function ($found, $payment_id) use (&$row) {
+				$row['payment_id'] = '';
+			}));
+	};
+	$lost = payment_silent_test_iyzico_curl();
+	$waits = array('unanswered' => '24680', 'installment' => 3);
+
+	$first = $complete(array('/payment/3dsecure/auth' => $lost, '/payment/detail' => $lost), array('installment' => 3));
+	payment_silent_test_iyzico_unclear($first, 'nobody answers', '24680');
+	pg_assert_same($waits, $first['state']);
+	pg_assert_same('', $row['payment_id'], 'the row is free again');
+
+	// Not one request left the server.
+	$unsent = $complete(array('/payment/3dsecure/auth' => payment_silent_test_iyzico_curl(7, 'Connection refused'), '/payment/detail' => $lost), array('installment' => 3));
+	payment_silent_test_iyzico_unclear($unsent, 'iyzico is down', '24680');
+	pg_assert_same($waits, $unsent['state']);
+
+	$again = $complete(array('/payment/detail' => $lost), $waits, array(), $http);
+	payment_silent_test_iyzico_unclear($again, 'still nobody', '24680');
+	pg_assert_same(array('/payment/detail'), array_column($http->posts, 'path'), 'read, never asked for blindly');
+
+	$paid = $complete(array('/payment/detail' => payment_silent_test_iyzico_detail($taken)), $waits, array(), $http);
+	pg_assert_true($paid['success'], $paid['error']);
+	pg_assert_same(array('/payment/detail'), array_column($http->posts, 'path'), 'taken at the first return: not a second time');
+	pg_assert_same('24680', $paid['transaction_id']);
+	pg_assert_same(array(), $paid['state']);
+
+	$once = $complete(array(), $waits, array(), $http);
+	pg_assert_false($once['success'], 'the row is used up');
+	pg_assert_same(0, count($http->posts));
+
+	// iyzico says that the bank confirmed it and nobody took it.
+	$row['payment_id'] = '';
+	$open = $complete(array(
+		'/payment/detail'        => payment_silent_test_iyzico_detail(array('paymentStatus' => 'CALLBACK_THREEDS', 'paidPrice' => null)),
+		'/payment/3dsecure/auth' => payment_silent_test_iyzico_detail($taken),
+	), $waits, array(), $http);
+	pg_assert_true($open['success'], $open['error']);
+	pg_assert_same(array('/payment/detail', '/payment/3dsecure/auth'), array_column($http->posts, 'path'));
+
+	// Without keys the row is not touched.
+	$row['payment_id'] = '';
+	$claimed = count($claims);
+	$keyless = $complete(array(), array('installment' => 3), array('secret_key' => ''), $http);
+	payment_silent_test_iyzico_unclear($keyless, 'no keys', '24680');
+	pg_assert_same(array('installment' => 3), $keyless['state']);
+	pg_assert_same($claimed, count($claims));
+	pg_assert_same(0, count($http->posts));
+}
+
+function test_payment_silent_pay_with_iyzico_refused_keys_keep_the_wait()
+{
+	payment_iyzico_test_http(array(payment_silent_test_pwi_path() => array('status' => 'failure', 'errorCode' => '1001', 'errorMessage' => 'api bilgileri bulunamadi')));
+	$answer = payment_silent_test_pwi_return();
+
+	payment_silent_test_iyzico_unclear($answer, 'the keys are not iyzico\'s');
+	pg_assert_same(payment_iyzico_test_pwi_state(), $answer['state']);
+	pg_assert_false(pg_payment_iyzico_not_asked('5002'));
+}

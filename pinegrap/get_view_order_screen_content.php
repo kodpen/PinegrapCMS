@@ -17,6 +17,7 @@
  */
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 
 function get_view_order_screen_content($properties)
 {
@@ -460,7 +461,6 @@ function get_view_order_screen_body($properties)
                     $payment_period = $order_item['payment_period'] ?? '';
                     $selection_type = $order_item['selection_type'];
                     $gift_card = $order_item['gift_card'];
-                    $form = $order_item['form'];
                     $form_name = $order_item['form_name'];
                     $form_label_column_width = $order_item['form_label_column_width'];
                     $form_quantity_type = $order_item['form_quantity_type'];
@@ -653,24 +653,10 @@ function get_view_order_screen_body($properties)
                     // assume that there is not a form to output until we find out otherwse
                     $output_forms = '';
                     
-                    // if there is a form for this product, then prepare to output form
-                    if ($form == 1) {
-                        // if there should be one form per quantity, then set the number of forms to the quantity of this order item
-                        if ($form_quantity_type == 'One Form per Quantity') {
-                            // if the quantity is 100 or less, then set the number of forms to the quantity
-                            if ($quantity <= 100) {
-                                $number_of_forms = $quantity;
-                                
-                            // else the quantity is greater than 100, so set the number of forms to 100
-                            } else {
-                                $number_of_forms = 100;
-                            }
-                            
-                        // else there should be one form per product, so set the number of forms to 1
-                        } elseif ($form_quantity_type == 'One Form per Product') {
-                            $number_of_forms = 1;
-                        }
-                        
+                    // What the buyer answered, whatever became of the product's form since.
+                    $number_of_forms = pg_product_form_order_pieces($order_item_id, $form_quantity_type, $quantity);
+
+                    if ($number_of_forms > 0) {
                         // create loop in order to output all forms
                         for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
                             $output_legend_content = '';
@@ -2168,28 +2154,11 @@ function get_view_order_screen_body($properties)
 
                 }
 
-                // If this item has a product form, then prepare info.
-                if ($item['form']) {
+                // What the buyer answered, whatever became of the product's form since.
+                $item['number_of_forms'] = pg_product_form_order_pieces($item['id'], $item['form_quantity_type'], $item['quantity']);
+                $item['form'] = ($item['number_of_forms'] > 0);
 
-                    // If there should be one form per quantity,
-                    // then set the number of forms to the quantity of this order item.
-                    if ($item['form_quantity_type'] == 'One Form per Quantity') {
-                        // If the quantity is 100 or less,
-                        // then set the number of forms to the quantity
-                        if ($item['quantity'] <= 100) {
-                            $item['number_of_forms'] = $item['quantity'];
-                            
-                        // Otherwise the quantity is greater than 100,
-                        // so set the number of forms to 100.
-                        } else {
-                            $item['number_of_forms'] = 100;
-                        }
-                        
-                    // Otherwise there should be one form per product,
-                    // so set the number of forms to 1.
-                    } elseif ($item['form_quantity_type'] == 'One Form per Product') {
-                        $item['number_of_forms'] = 1;
-                    }
+                if ($item['form']) {
 
                     $item['forms'] = array();
 

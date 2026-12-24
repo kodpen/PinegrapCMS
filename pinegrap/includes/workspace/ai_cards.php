@@ -59,8 +59,9 @@ function ws_ai_card_work_kinds()
 /**
  * A card's handle. Pure.
  *
- * @param string $letter c for a change, else a letter of ws_ai_card_work_kinds()
- * @param int    $id     the change's id, or the request's
+ * @param string $letter c for a change, t for a proposed task, else a letter
+ *                       of ws_ai_card_work_kinds()
+ * @param int    $id     the change's or the task proposal's id, or the request's
  * @param int    $n      the place in the request's list, from 1; 0 for a change
  * @return string '' when it cannot be one
  */
@@ -72,8 +73,8 @@ function ws_ai_card_handle($letter, $id, $n = 0)
         return '';
     }
 
-    if ($letter === 'c') {
-        return 'c' . $id;
+    if (($letter === 'c') || ($letter === 't')) {
+        return $letter . $id;
     }
 
     return (isset(ws_ai_card_work_kinds()[$letter]) && ((int) $n > 0)) ? $letter . $id . '.' . (int) $n : '';
@@ -88,6 +89,10 @@ function ws_ai_card_handle($letter, $id, $n = 0)
 function ws_ai_card_handle_parse($handle)
 {
     $handle = is_scalar($handle) ? strtolower(trim((string) $handle)) : '';
+
+    if (preg_match('/^t([1-9][0-9]{0,9})$/', $handle, $m)) {
+        return array('letter' => 't', 'id' => (int) $m[1], 'n' => 0);
+    }
 
     if (preg_match('/^c([1-9][0-9]{0,9})$/', $handle, $m)) {
         return array('letter' => 'c', 'id' => (int) $m[1], 'n' => 0);
@@ -118,6 +123,36 @@ function ws_ai_card_in_talk($owner, $channel, $floor)
         && ((int) ($owner['channel_id'] ?? 0) === $talk)
         && ((int) ($owner['message_id'] ?? 0) > (int) $floor)
         && ((int) ($owner['requested_by'] ?? 0) === $person);
+}
+
+/**
+ * A proposed task (a ws_ai_drafts row) as a turn tells it, in the shape of
+ * ws_talk_card(). Pure.
+ *
+ * @param array $draft
+ * @return array title, state, rows, handle
+ */
+function ws_ai_card_task_told($draft)
+{
+    $rows = array();
+    $due = (string) ($draft['due_date'] ?? '');
+    $values = array('assignees' => (string) ($draft['assignees'] ?? ''), 'due_date' => ($due === '0000-00-00') ? '' : $due,
+        'priority' => (string) ($draft['priority'] ?? ''), 'description' => (string) ($draft['description'] ?? ''));
+
+    foreach ($values as $name => $value) {
+        if ($value !== '') {
+            $rows[] = $name . ': ' . $value;
+        }
+    }
+
+    $status = (string) ($draft['status'] ?? '');
+
+    return array(
+        'title'  => 'proposed task "' . (string) ($draft['title'] ?? '') . '"' . (((int) ($draft['task_id'] ?? 0) > 0) ? ' <#task:' . (int) $draft['task_id'] . '>' : ''),
+        'state'  => ($status === 'accepted') ? 'opened' : $status,
+        'rows'   => $rows,
+        'handle' => ws_ai_card_handle('t', (int) ($draft['id'] ?? 0)),
+    );
 }
 
 /**
@@ -343,6 +378,19 @@ function ws_ai_card_read($asker, $channel, $handle)
         $change = db_item("SELECT id, channel_id, message_id, requested_by, record_type, action, record_id, fields, reason, snapshot, status FROM ws_ai_changes WHERE id = '" . (int) $parsed['id'] . "'");
 
         return (is_array($change) && ws_ai_card_in_talk($change, $channel, $floor)) ? ws_ai_card_change_whole($change, $asker) : null;
+    }
+
+    // A task proposed under an answer (ws_ai_drafts).
+    if ($parsed['letter'] === 't') {
+        $draft = db_item("SELECT d.*, r.requested_by FROM ws_ai_drafts d JOIN ws_ai_requests r ON r.id = d.request_id WHERE d.id = '" . (int) $parsed['id'] . "'");
+
+        if (!is_array($draft) || !ws_ai_card_in_talk($draft, $channel, $floor)) {
+            return null;
+        }
+
+        $card = ws_ai_card_task_told($draft);
+
+        return ws_ai_card_view($card['handle'], 'task', (string) $draft['title'], $card['state'], (string) $draft['description'], $card['rows']);
     }
 
     $request = db_item("SELECT id, channel_id, message_id, requested_by FROM ws_ai_requests WHERE id = '" . (int) $parsed['id'] . "'");

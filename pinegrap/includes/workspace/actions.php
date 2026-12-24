@@ -6802,6 +6802,8 @@ function ws_handle_action($action, $request)
                 'agent_names'    => (object) $agent_names,
                 'view_counts'    => (object) $counts['views'],
                 'agent_tasks'    => $counts['agents'],
+                // The finished tasks a search of the open ones leaves out.
+                'finished'       => ws_my_tasks_finished_found($viewer, $filters),
                 // The "Made by agents" filter shows once tasks carry the mark.
                 'made_by_ready'  => ws_task_app_ready(),
                 // The Workspace list's count of tasks due today or before

@@ -14,7 +14,7 @@ module: custom_form
 - Tests: `tests/custom_form_opt_out_test.php`, `tests/contact_import_test.php`.
 
 ## What read clean?
-- Double opt-in: signed link, GET shows a button, POST confirms, one pending row and one mail a day, second press, expired and invalid links, the global opt-out note (`core/form-double-opt-in.md`). Run on the sandbox end to end.
+- Double opt-in: signed link, GET shows a button, POST confirms, one pending row and one mail a day, second press, expired and invalid links, the state after all e-mail off (`core/form-double-opt-in.md`). Run on the sandbox end to end.
 - Preferences: signed link per address, closed lists only for members, writes only the controls a widget drew, consent rows once. One-click unsubscribe: signature, all contacts of the address, one refusal row.
 - Campaign pick: commercial reads `contacts.opt_in` and the list's row; Opt-In off on Create Contact is the owner's (`decisions-made-product-136.md`).
 

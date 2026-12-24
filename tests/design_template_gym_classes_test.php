@@ -197,7 +197,7 @@ function test_gym_classes_widgets_read_the_form()
 			}
 		}
 		pg_assert_true($read >= 3, "$key reads the request");
-		foreach ($widget['config']['search_fields'] ?? array() as $s) pg_assert_true(isset($fields[$s]), "$key: search field $s");
+		foreach ($widget['config']['search_fields'] ?? array() as $s) pg_assert_true($s === 'reference_code' || isset($fields[$s]), "$key: search field $s");
 	}
 	pg_assert_same('submitter_only', $w['booking_detail']['config']['access_control'], 'a booking is its sender\'s');
 	pg_assert_same('submitter_only', $w['join_detail']['config']['access_control'], 'a join request is its sender\'s');

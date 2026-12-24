@@ -3522,6 +3522,7 @@ function erp_api_aging_account_present($account)
         'count' => (int) $account['count'],
         'oldest_days' => (int) $account['oldest_days'],
         'total' => api_money($account['total']),
+        'unallocated' => api_money($account['unallocated']),
         'buckets' => erp_api_aging_buckets_present($account['buckets']),
     );
 }
@@ -3540,6 +3541,7 @@ function erp_api_aging_report_present($direction, $as_of, $folded)
         'currency' => erp_base_currency(),
         'count' => (int) $folded['totals']['count'],
         'total' => api_money($folded['totals']['total']),
+        'unallocated' => api_money($folded['totals']['unallocated']),
         'buckets' => erp_api_aging_buckets_present($folded['totals']['buckets']),
         'accounts' => array_values(array_map('erp_api_aging_account_present', $folded['accounts'])),
     );
@@ -3554,6 +3556,7 @@ function erp_api_aging_report_schema()
         'currency' => 'string',
         'count' => 'integer',
         'total' => 'integer',
+        'unallocated' => 'integer',
         'buckets' => erp_api_aging_buckets_schema(),
         'accounts' => array(array(
             'account_id' => 'integer',
@@ -3561,6 +3564,7 @@ function erp_api_aging_report_schema()
             'count' => 'integer',
             'oldest_days' => 'integer',
             'total' => 'integer',
+            'unallocated' => 'integer',
             'buckets' => erp_api_aging_buckets_schema(),
         )),
     );
@@ -3571,15 +3575,9 @@ function erp_api_reports_aging($params)
     $direction = (string) ($params['direction'] ?? 'sales');
     $as_of = erp_aging_as_of(isset($params['as_of']) ? erp_api_day($params['as_of']) : '');
 
-    $filters = array();
-
-    if (isset($params['account_id'])) {
-        $filters['account_id'] = (int) $params['account_id'];
-    }
-
     // The aging screen's own reading: the invoices open on the day, folded
     // into one line per account.
-    $folded = erp_aging_by_account(erp_aging_invoices($direction, $as_of, $filters));
+    $folded = erp_aging_report($direction, $as_of, (int) ($params['account_id'] ?? 0));
 
     api_ok(erp_api_aging_report_present($direction, $as_of, $folded));
 }
