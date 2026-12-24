@@ -579,6 +579,11 @@ function test_look_examples_assistant_talk()
 	pg_assert_same('applied', $later['cards'][0]['status'], 'a decided card');
 	pg_assert_same(null, $later['bulk'], 'no row under one card');
 
+	$stopped = $rest['lines'][5]['permission'];
+	pg_assert_same('ask', $stopped['state'], 'the card "Permission needed" with its button');
+	pg_assert_same('Pinegrap AI', $stopped['app'], 'the application it is for');
+	pg_assert_same(lang('Orders') . ' · ' . lang('Read only'), $stopped['permission'], 'the permission by its Application Access label');
+
 	$running = $samples['running'];
 	pg_assert_same(true, $running['running'], 'while a request runs: Stop');
 	pg_assert_same(1, count(array_filter(array_column($running['work'], 'run'))), 'a piece drawn with its progress line');
@@ -590,6 +595,7 @@ function test_look_examples_assistant_talk()
 	pg_assert_contains("pg_js_bundle_tags_once('assets/js/pg_assistant.min.js')", $screen, 'the talk\'s own script');
 	pg_assert_contains('send: sample', $screen, 'every request answered by the sample');
 	pg_assert_contains('talk.pause()', $screen, 'the sample reads nothing');
+	pg_assert_contains('line.permission.id += ', $screen, 'a pane\'s permission card is its own: the script keeps a card by its id');
 }
 
 // mount() sends every request through one sender, the holder's own when it
