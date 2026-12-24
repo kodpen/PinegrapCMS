@@ -117,7 +117,16 @@ function pg_import_write_page($item, $import)
         return $fail(lang('The page body could not be read as HTML.'));
     }
 
-    $tree = $page['tree'];
+    // The export holds the page's body only: the design's own header and
+    // footer go round it. Read once a request, as an import writes many
+    // pages into one design.
+    static $frames = array();
+
+    if (!isset($frames[$style_id])) {
+        $frames[$style_id] = pg_design_frame($style_id);
+    }
+
+    $tree = pg_design_frame_around($frames[$style_id], $page['tree']);
     $seq = 0;
     pg_di_assign_ids($tree, $seq);
 
