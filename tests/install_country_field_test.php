@@ -165,6 +165,8 @@ function test_install_country_field_line_names_the_written_time_zone()
 	}
 
 	pg_assert_same('', pg_install_country_line($starts, $places, 'ZZ'));
+	pg_assert_same('Some Land', pg_install_timezone_name('Nowhere/Some_Land', 'en'), 'a name intl does not know, which newer PHP versions throw for');
+	pg_assert_same('localtime', pg_install_timezone_name('localtime', 'en'));
 	pg_assert_same('Buenos Aires', pg_install_timezone_place('America/Argentina/Buenos_Aires'));
 	pg_assert_same('UTC', pg_install_timezone_place('UTC'));
 	pg_assert_same('Etc/GMT+3', pg_install_timezone_place('Etc/GMT+3'));

@@ -15,7 +15,7 @@ module: install_country
 - `pg_install_country_starts()` (`includes/fn/install_country.php`): each region file's own tax (`pg_install_country_tax()`: the zone that covers the whole country, else the one state it names), its sample methods that serve the country, its currency and time zone. A new region file is said right with no change here; nothing names a rate.
 - The page holds it all as JSON (`#pg_country_data`, some 50 KB): sentences with `{currency}` and `{place}`, names in every language, the places of the time zones. `pg_install_country_line()` and `PGInstall.countryLine()` fill the same sentence.
 - The wordings are read a language shard at a time: `lang()` in five languages would keep some 20 MB each and the installer has 128 MB (`install-memory-limit.md`).
-- A place is intl's name for the zone ("Zürih"), else the last part of the zone's name.
+- A place is intl's name for the zone ("Zürih"), else the last part of the zone's name. PHP knows names intl does not ("localtime"): `setTimeZone()` answers false on 8.3 and throws on 8.6, so it is caught.
 
 ## What is posted, and what is refused?
 - `install_country`, `install_timezone` (the browser's, empty without a script), the names the command line posts (`install-command-line.md`). `pg_install_country_refusal()`: a country not in the list is refused before the database is touched, said in the run's fault and under the field. No field at all: the language's home country. A time zone PHP does not take: the country's, and the line says that one.

@@ -263,12 +263,16 @@ function pg_install_timezone_name($timezone, $language)
 
     list($formatter, $unknown) = $formatters[$language];
 
-    if (($formatter !== null) && ($formatter->setTimeZone((string) $timezone) !== false)) {
-        $place = (string) $formatter->format(0);
+    // PHP takes names intl does not know ("localtime" on some systems): intl
+    // answers false for them, and newer PHP versions throw.
+    try {
+        $place = (($formatter !== null) && ($formatter->setTimeZone((string) $timezone) !== false)) ? (string) $formatter->format(0) : '';
+    } catch (Throwable $exception) {
+        $place = '';
+    }
 
-        if (($place !== '') && ($place !== $unknown)) {
-            return $place;
-        }
+    if (($place !== '') && ($place !== $unknown)) {
+        return $place;
     }
 
     return pg_install_timezone_place($timezone);
