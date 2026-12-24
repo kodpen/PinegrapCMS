@@ -695,7 +695,8 @@ function erp_api_routes()
             'returns' => 'ErpInvoice',
             'status' => 201,
             'summary' => 'Issue the invoice of a store order',
-            'description' => 'Issues the sales invoice of a complete order, dated today, the way the order screen does: the lines, shipping and fees as the customer was charged, posted to the customer\'s account (opened from the order when the customer has none). It takes a number and cannot be edited afterwards. An order has one invoice: one already invoiced answers 409 order_already_invoiced, and one the store marked as invoiced outside Pinegrap answers 409 order_invoiced_outside: its order screen issues the invoice after asking. An order placed before the day the books start is invoiced as any other. Refused with 422 period_locked when today is in a locked period. An order\'s invoice is never stopped by a credit limit.',
+            'description' => 'Issues the sales invoice of a complete order, dated today, the way the order screen does: the lines, shipping and fees as the customer was charged, posted to the customer\'s account (opened from the order when the customer has none). It takes a number and cannot be edited afterwards. An order has one invoice: one already invoiced answers 409 order_already_invoiced. Refused with 422 period_locked when today is in a locked period. An order\'s invoice is never stopped by a credit limit.',
+            'details' => 'An order the store marked as invoiced outside Pinegrap answers 409 order_invoiced_outside: its order screen issues the invoice, after asking. An order placed before the day the books start is invoiced as any other.',
             'params' => array(
                 array('name' => 'order_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),

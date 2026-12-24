@@ -102,6 +102,13 @@ function pg_erp_order_invoice_list_rows(array $records, $back)
     foreach ($records as $order) {
         $id = (int) $order['id'];
         $day = date('Y-m-d', (int) $order['order_date']);
+        $total = pg_list_cell(h(erp_order_amount_out((int) $order['total'], $order)), 'align-middle text-nowrap');
+
+        // The file writes a number only in the site's own currency; another
+        // currency stays as the text the row shows.
+        if (erp_list_one_currency(array(erp_order_invoice_currency($order, erp_base_currency())['currency']), erp_base_currency())) {
+            $total = pg_list_cell_export($total, 'money', (int) $order['total']);
+        }
 
         $rows[] = array(
             'id' => $id,
@@ -110,7 +117,7 @@ function pg_erp_order_invoice_list_rows(array $records, $back)
                 'order' => pg_list_cell('<a href="' . h('view_order.php?id=' . $id . '&send_to=' . urlencode($back)) . '" class="pg-link-body-emphasis" data-pg-open>#' . h($order['order_number']) . '</a>', 'align-middle text-nowrap'),
                 'date' => pg_list_cell_export(pg_list_cell(h(prepare_form_data_for_output($day, 'date', false)), 'align-middle text-nowrap'), 'date', $day),
                 'customer' => pg_list_cell(h($order['customer'])),
-                'total' => pg_list_cell(h(erp_order_amount_out((int) $order['total'], $order)), 'align-middle text-nowrap'),
+                'total' => $total,
                 'payment' => pg_list_cell(pg_order_awaiting_payment($order) ? pg_pill(lang('Awaiting payment'), 'warning') : ''),
             ),
         );
@@ -140,6 +147,7 @@ function pg_erp_order_invoice_list_source($user, $params)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/list_export.php');
 
     $group = pg_erp_order_invoice_list_group(is_array($params) ? ($params['show'] ?? '') : '');
     $columns = pg_erp_order_invoice_list_columns();
