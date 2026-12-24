@@ -6,7 +6,7 @@ module: calendar
 
 ## On which days does the classic calendar page draw an event?
 - On each of its days, in the month's table, in the list a phone gets of the month and in the week; one that began before the month or week shown stands there from the first day drawn, one that ends after it to the last. The days of the neighbour months stay empty cells.
-- Before, it stood on its first day only, and one that began the month or week before was not there at all: a festival of ten days looked over after its first.
+- Architect (2026-12-24, #19561). Before, it stood on its first day only, and one that began the month or week before was not there at all: a festival of ten days looked over after its first.
 - The days are counted where the Calendars screen counts them: `pg_calendar_occurrence_last_day()` and `pg_calendar_occurrences_by_day()` (`includes/fn/calendar_month.php`). An event with hours that ends at 00:00 does not take that day. Each date of a repeating event has its own days; a removed date has none.
 
 ## Can one event stand twice on a day?
