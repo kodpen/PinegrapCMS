@@ -23,7 +23,7 @@ module: application_my_reviews, collections
 - A photo turned by its Exif data; Turkish file names; an entry sent a minute before the close, and one opened before and sent after it (refused, Back keeps the answers); page links with 500 entries; a juror asking for another's review or another entry's file.
 
 ## What was left?
-- Lists have no order by likes or stars: #19378, needs a decision. The gallery's small copies and the photo on the scoring screen: `platform/form-photo-small-copies.md`.
+- A record cannot be liked: #19378, needs a decision. Lists order by stars since #19876 (`record-list-order-by-stars.md`). The gallery's small copies and the photo on the scoring screen: `platform/form-photo-small-copies.md`.
 - A file named `.jpg` that is no picture at all is taken.
 - Turkish words of the desk taken from other screens: "Entries" reads "İçerikler", "Started" "Başlangıç", the "Application" card "Uygulama". The keys are shared (the designer's folder view, dates, connected apps), so the desk needs keys of its own.
 

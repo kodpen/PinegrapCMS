@@ -3489,6 +3489,7 @@
     "Not blocked": "Engelli değil",
     "Not built yet": "Henüz oluşturulmadı",
     "Not built yet.": "Henüz oluşturulmadı.",
+    "Not carried over for these choices, from the first save on:": "Şu seçeneklerin bu ayarları ilk kayıttan sonra geçerli olmaz:",
     "Not changed since the box last looked at it: it would skip it.": "Kutu son baktığından beri değişmemiş: atlardı.",
     "Not changed, skipped": "Değişmemiş, atlandı",
     "Not changed: at most {1} cells change at once.": "Değiştirilmedi: bir kerede en çok {1} hücre değişir.",

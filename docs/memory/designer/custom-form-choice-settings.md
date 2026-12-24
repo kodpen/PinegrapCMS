@@ -21,6 +21,7 @@ module: custom_form
 ## Which paths save a design?
 - The Page Design Studio, templates, the assistant's new form and new collection pages write a form through `pg_cf_reconcile_page_form()`, so one rule holds.
 - The API and MCP design tools and an older version put back write the page alone (`pg_designer_save_page()`), never `form_field_options`; the next Studio save writes the form, by the same rule. A copied page: `custom-form-page-copy.md`.
+- A classic form turned into design elements keeps its rows, so the same rule holds: `layout-form-choices.md`.
 - A widget placed on a second page gets rows of its own there, without addresses; a page duplicated in the Studio takes them along.
 
 ## Tests?
