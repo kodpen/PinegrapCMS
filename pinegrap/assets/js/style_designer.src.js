@@ -58016,7 +58016,7 @@ const StyleDesigner = (function () {
     // server gives each its name, value and the gateway's rules.
     var SW_CART_SCHEDULE_CONTROLS = {
         schedule_period:   ['recurring_payment_period_', '__schedule_period', 'select'],
-        schedule_payments: ['recurring_number_of_payments_', '__schedule_payments', 'number'],
+        schedule_payments: ['recurring_number_of_payments_', '__schedule_payments', 'whole'],
         schedule_start:    ['recurring_start_date_', '__schedule_start', 'date']
     };
 

@@ -365,6 +365,7 @@ $query =
         order_items.quantity,
         order_items.price,
         order_items.added_by_offer,
+        order_items.recurring_number_of_payments,
         products.name,
         products.required_product,
         products.recurring,
@@ -1254,24 +1255,11 @@ foreach ($order_items as $order_item) {
                 }
             }
             
-            // if credit/debit card is selected as a payment method and a payment gateway is selected and there is not already an error for the number of payments field,
-            // then perform validation that is specific to payment gateways for number of payments
-            if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY != '') && ($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) != '')) {
-                switch (ECOMMERCE_PAYMENT_GATEWAY) {
-                    case 'ClearCommerce':
-                        // if the value is not 2-999, then mark error
-                        if (($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) < 2) || ($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) > 999)) {
-                            $liveform->mark_error('recurring_number_of_payments_' . $order_item['id'], lang('Number of Payments requires a value from 2-999.'));
-                        }
-                        break;
-                        
-                    case 'First Data Global Gateway':
-                        // if the value is not 1-99, then mark error
-                        if (($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) < 1) || ($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) > 99)) {
-                            $liveform->mark_error('recurring_number_of_payments_' . $order_item['id'], lang('Number of Payments requires a value from 1-99.'));
-                        }
-                        break;
-                }
+            // A whole number (blank is no limit) in the gateway's range. What cannot
+            // be read is refused and the line keeps the number it had.
+            $payments_check = pg_of_payments_check($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']), ECOMMERCE_CREDIT_DEBIT_CARD == true, (string) ECOMMERCE_PAYMENT_GATEWAY);
+            if (($payments_check[1] !== '') && ($liveform->check_field_error('recurring_number_of_payments_' . $order_item['id']) == false)) {
+                $liveform->mark_error('recurring_number_of_payments_' . $order_item['id'], $payments_check[1]);
             }
             
             // if credit/debit card payment method is not enabled or the payment gateway is not ClearCommerce and there is a value for the start date, then validate start date
@@ -1308,7 +1296,7 @@ foreach ($order_items as $order_item) {
                 $liveform->mark_error('recurring_payment_period_' . $order_item['id'], lang('Frequency is required.'));
                 $recurring_payment_period = '';
             }
-            $recurring_number_of_payments = $liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']);
+            $recurring_number_of_payments = ($payments_check[1] === '') ? $payments_check[0] : $order_item['recurring_number_of_payments'];
             
             // if credit/debit card payment method is not enabled or the payment gateway is not ClearCommerce, then set start date to the value that the customer entered
             if ((ECOMMERCE_CREDIT_DEBIT_CARD == false) || (ECOMMERCE_PAYMENT_GATEWAY != 'ClearCommerce')) {
