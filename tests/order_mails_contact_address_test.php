@@ -127,7 +127,7 @@ function test_order_mails_contact_address_the_receipt_asks_once()
 
 function test_order_mails_contact_address_asked_by_every_mail()
 {
-	foreach (array('order_paid_mail', 'order_state_mails', 'order_refund_mail', 'feedback_sends', 'order_completion') as $file) {
+	foreach (array('order_paid_mail', 'order_state_mails', 'order_refund_mail', 'feedback_sends') as $file) {
 		pg_assert_contains('pg_order_mail_address(', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/' . $file . '.php'), $file);
 	}
 
@@ -137,6 +137,5 @@ function test_order_mails_contact_address_asked_by_every_mail()
 		pg_assert_false(strpos($source, "\$row['billing_email_address']"), $file);
 	}
 
-	pg_assert_contains("if (!empty(\$context['renewal'])) {", pg_test_function_source('pg_order_complete'), 'a checkout writes to the address just typed');
 	pg_assert_same(0, substr_count(pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_mail.php'), 'billing_email_address'));
 }

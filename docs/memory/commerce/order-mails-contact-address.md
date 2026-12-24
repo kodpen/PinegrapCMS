@@ -10,11 +10,10 @@ module: order_mail_address, order_paid_mail
 
 ## Which mails ask it?
 - Payment received, partial refund, "Your order stands", cancellation, store credit of a cancellation, every return mail, "Notify the people who reserved" and the date that is back, the e-mail surveys after a delivery and a ticket.
-- A subscription's renewal: its receipt, tickets, rewards and line e-mails. The renewal copies the first order's address, which may be years old.
 - View Order's cancel box and refund dialog and the API's `customer_notice` name the same address.
 
 ## Which do not, and why?
-- A checkout's receipt, tickets, reward and line e-mails: the address was typed a moment ago. A gift card goes to the recipient on its form.
+- A checkout's receipt, tickets, reward and line e-mails: the address was typed a moment ago. A subscription's renewal writes its order with an address of its own (`includes/fn/subscription_renewal.php`). A gift card goes to the recipient on its form.
 - Campaigns about an order (completed, shipped, delivered, review request, subscription): `create_auto_email_campaigns()` takes the contact's address itself and asks its consent.
 - The tickets of a counter sale are made without a mail (`event-tickets-model.md`); a flow's e-mail to the person of an order reads the order's own address, so running flows do not start to write to till customers.
 
