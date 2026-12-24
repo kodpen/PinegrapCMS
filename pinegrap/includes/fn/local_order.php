@@ -586,6 +586,32 @@ function pg_local_order_rights_warnings($contact_id, $buyer_id, array $lines)
 }
 
 /**
+ * The lock a counter sale is checked and takes its stock under, as SQL. Two
+ * sales completed at once each found the last units free, took what was left
+ * and both stood, so more was sold than there was. GET_LOCK names belong to
+ * the whole database server, hence the database. Pure.
+ *
+ * @return string
+ */
+function pg_local_order_stock_lock_sql()
+{
+    return "CONCAT('pg_local_sale_', MD5(DATABASE()))";
+}
+
+/**
+ * Whether a sale may go on after GET_LOCK() answered: 1 is the lock, '0' the
+ * wait that ran out. Null is a server that hands no lock out: the till sells
+ * there as it did before. Pure.
+ *
+ * @param mixed $answer
+ * @return bool
+ */
+function pg_local_order_stock_lock_held($answer)
+{
+    return ($answer === null) || ($answer === false) || ($answer === '') || ((int) $answer === 1);
+}
+
+/**
  * Complete an incomplete order as a local sale.
  *
  * In order: pg_local_order_check(), the order is claimed with a conditional
@@ -610,10 +636,18 @@ function pg_local_order_rights_warnings($contact_id, $buyer_id, array $lines)
 function pg_local_order_complete($user, $order_id, $customer, $input)
 {
     $order_id = (int) $order_id;
+    $lock = pg_local_order_stock_lock_sql();
+
+    // Held from the reading of the stock until the lines have taken theirs.
+    if (!pg_local_order_stock_lock_held(db_value("SELECT GET_LOCK(" . $lock . ", 10)"))) {
+        return local_sale_fail(lang('Another sale is being completed. Try again.'), array('code' => 'busy', 'level' => 'warning'));
+    }
+
     $lines = local_sale_lines($order_id, (int) ($input['price_account_id'] ?? 0));
     $checked = pg_local_order_check($user, $order_id, $lines, $input);
 
     if (!$checked['ok']) {
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
         return $checked;
     }
 
@@ -625,6 +659,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
         WHERE id = '" . $order_id . "' AND status = 'incomplete'");
 
     if (mysqli_affected_rows(db::$con) !== 1) {
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
         return local_sale_fail(lang('This sale has already been completed.'), array('code' => 'completed', 'level' => 'warning'));
     }
 
@@ -633,6 +668,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
 
     if ($order_number === false) {
         db("UPDATE orders SET status = 'incomplete' WHERE id = '" . $order_id . "'");
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
         return local_sale_fail(lang('The order number could not be taken. Try again.'), array('code' => 'order_number'));
     }
 
@@ -724,6 +760,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
         'actor' => (string) ($user['username'] ?? ''),
         'stock_source' => 'local_sale',
     )));
+    db_value("SELECT RELEASE_LOCK(" . $lock . ")");
     $contact_groups = $collected['contact_groups'];
 
     pg_order_complete_private_access($buyer_id);

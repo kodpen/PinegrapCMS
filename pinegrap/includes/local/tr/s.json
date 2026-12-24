@@ -7582,6 +7582,7 @@
     "skin, dermatologist, rash, mole, acne, eczema, allergy": "cilt, cildiye, dermatolog, döküntü, ben, akne, egzama, alerji",
     "skipped": "atlandı",
     "skips H{var:1}": "H{var:1} atlanıyor",
+    "sku is the product's id here, a whole number, and not its name or code.": "sku burada ürünün kimliğidir: bir tam sayı; adı ya da kodu değildir.",
     "sky-calendar": "gokyuzu-takvimi",
     "slack, teams, telegram, chat, notification, channel, webhook": "slack, teams, telegram, chat, notification, channel, webhook, sohbet, bildirim, kanal",
     "sleep, nap, rest": "uyku, öğle uykusu, dinlenme",

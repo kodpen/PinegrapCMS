@@ -301,3 +301,28 @@ function test_local_order_check_refuses_a_total_that_moved()
 	// Read as the request leaves: a scan still on its way moves the total first.
 	pg_assert_contains("body.append('shown_total', state.total);", (string) file_get_contents($root . 'assets/js/add_order.js'), 'the script sends it');
 }
+
+// Two sales completed at once each found the last units free and both stood:
+// twelve calls for the last three units made six sales. The stock is read,
+// checked and taken under one lock.
+function test_local_order_complete_holds_the_stock_lock()
+{
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/local_order.php');
+	$code = substr($source, strpos($source, 'function pg_local_order_complete('));
+
+	$taken = strpos($code, 'SELECT GET_LOCK(');
+	$read = strpos($code, '$lines = local_sale_lines(');
+	$stock = strpos($code, "'stock_source' => 'local_sale'");
+	$released = strrpos($code, 'SELECT RELEASE_LOCK(');
+
+	pg_assert_true(($taken !== false) && ($taken < $read), 'taken before the stock is read');
+	pg_assert_true(($stock !== false) && ($stock < $released), 'given back after the lines took theirs');
+	pg_assert_same(4, substr_count($code, 'SELECT RELEASE_LOCK('), 'given back on every way out before that');
+}
+
+function test_local_order_stock_lock_held()
+{
+	pg_assert_true(pg_local_order_stock_lock_held('1'), 'the lock');
+	pg_assert_false(pg_local_order_stock_lock_held('0'), 'the wait ran out');
+	pg_assert_true(pg_local_order_stock_lock_held(null), 'a server that hands no lock out does not stop the till');
+}
