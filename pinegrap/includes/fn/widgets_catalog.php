@@ -4144,10 +4144,13 @@ function _pg_cart_item_form($order_item_id, $product_id, $quantity, $product_nam
 function _pg_cart_item_form_blocks($order_item_id, $fields, $existing, $options_by_field, $quantity, $form_qty_type, $legend)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
     $order_item_id = (int)$order_item_id;
     $by_q = array();
+    $given = array();   // every stored value: a field with several choices has a row for each
     foreach ((array)$existing as $r) {
         $by_q[max(1, (int)$r['quantity_number'])][(int)$r['form_field_id']] = $r;
+        $given[max(1, (int)$r['quantity_number'])][(int)$r['form_field_id']][] = (string)$r['data'];
     }
     $is_per_qty = ($form_qty_type === 'One Form per Quantity');
     $count      = $is_per_qty ? max(1, (int)$quantity) : 1;
@@ -4208,20 +4211,14 @@ function _pg_cart_item_form_blocks($order_item_id, $fields, $existing, $options_
                 'error'     => '',
             );
             if ($kind === 'select' || $kind === 'choice') {
-                // A check box group stores its ticks comma- or pipe-separated.
-                $selected_set = array();
-                if ($type === 'check box') {
-                    foreach (preg_split('/[,|]/', $val) as $sv) {
-                        $sv = trim($sv);
-                        if ($sv !== '') $selected_set[$sv] = true;
-                    }
-                }
-                foreach (isset($options_by_field[$fid]) ? $options_by_field[$fid] : array() as $i => $opt) {
+                $options = isset($options_by_field[$fid]) ? $options_by_field[$fid] : array();
+                $chosen  = pg_product_form_chosen($row ? $given[$q][$fid] : array($val), array_column($options, 'value'), $multiple || $type === 'check box');
+                foreach ($options as $i => $opt) {
                     $ov = (string)$opt['value'];
                     $field['options'][] = array(
                         'label'    => (string)$opt['name'],
                         'value'    => $ov,
-                        'selected' => ($type === 'check box') ? isset($selected_set[$ov]) : ($ov === (string)$val),
+                        'selected' => isset($chosen[$ov]),
                         'id'       => $id . '_' . $i,
                     );
                 }
