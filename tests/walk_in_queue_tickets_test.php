@@ -196,7 +196,7 @@ function walk_in_queue_tickets_test_page_after($statuses)
 		. "nodes['[data-pg-queue-read]'] = {getAttribute: function () { return 'read'; }};\n"
 		. "var tick = null, answers = " . json_encode(array_values($statuses)) . ", at = 0;\n"
 		. "global.document = {hidden: false, querySelector: function (s) { return nodes[s] || null; }, addEventListener: function () {}, removeEventListener: function () {}};\n"
-		. "global.window = {setInterval: function (f) { tick = f; return 1; }, clearInterval: function () {}, confirm: function () { return true;},\n"
+		. "global.window = {setInterval: function (f) { tick = f; return 1; }, clearInterval: function () {}, setTimeout: setTimeout, clearTimeout: clearTimeout, addEventListener: function () {}, removeEventListener: function () {}, confirm: function () { return true;},\n"
 		. "  fetch: function () { var a = answers[at++]; return Promise.resolve({ok: true, json: function () { return a; }}); }};\n"
 		. "require(" . json_encode(PG_FUNCTIONS_DIR . '/assets/js/queue_page.js') . ");\n"
 		. "function step() { if (at >= answers.length) { return done(); } tick(); setTimeout(step, 10); }\n"
