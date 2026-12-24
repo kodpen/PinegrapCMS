@@ -13,7 +13,7 @@ module: address_order
 - Untouched, by field: carriers, marketplaces, e-documents, exports, the API's fields, the boxes of the forms.
 
 ## Where does the list come from?
-- `includes/geo/address_order.php`, written by `tools/build_address_order.php` from libaddressinput (CC-BY 4.0) and CLDR (Unicode-3.0); attribution, versions and day in its head. Never by hand.
+- `includes/geo/address_order.php`, written by `tools/build_address_order.php` from libaddressinput (CC-BY 4.0) and CLDR (Unicode-3.0); attribution, versions and day in its head.
 - A country is in it when the source's order of N O A Z D C S differs from ours. The company above the person is no difference: the 22 countries that differ in that alone (FR, NL, AT, BE, CH, SE, FI ...) print as before, on purpose (architect, 2026-12-24). A country listed for another reason takes its whole format, the company's line too (Australia, Brazil).
 - The tool drops letters between the fields ("CH-", "JERSEY") and sets a field the source does not name beside its neighbour (Japan's town between street and state).
 - China, Hong Kong, Japan, both Koreas, Macao, Taiwan and Thailand have a second format for their own letters; one such letter in the address picks it.
@@ -23,13 +23,13 @@ module: address_order
 - As CLDR: Han, Kana, Hangul, Khmer, Sinhala, Tamil, Telugu letters put the family name first in every country; in shared letters only HU, VN (Latin) and MN (Cyrillic). "Taro Yamada" in Latin letters keeps the given name first. A space stands between the two names.
 
 ## What did the architect decide?
-Architect (2026-12-24): no short list typed by hand; a tool builds it once from Google's address data (local format for local letters, else the Latin one) and CLDR's names, for every country whose order there differs from today's. A country whose order is today's keeps today's writing, separators too. A name without an address takes its own country's order, else the site's. One function for each; the shop's address follows the shop's country. No schema change, no setting.
+Architect (2026-12-24): no short list typed by hand; a tool builds it once from Google's address data (local format for local letters, else the Latin one) and CLDR's names, for every country whose order there differs from today's. A country whose order is today's keeps today's writing, separators too. A name without an address takes its own country's order, else the site's. One function for each; the shop's address follows the shop's country. No schema change.
 
 ## What is left?
 - Layout templates a site copies (`includes/templates/` order_receipt, view_order, order_preview, shipping_method, my_account): `layout_convert.php` reads them token by token.
 - Names SQL still joins: a list's Author Name (`pg_sw_submitter_name_sql()`) and the API's subscription customers. Lists still sort and search given name first.
 - An ERP account's title made from a person's name: an e-document takes its last word for the surname (`erp_edoc_person_name()`), so a paper prints "János Nagy".
-- Names joined in PHP elsewhere (`referral.php`, `sms_campaigns.php` ...), the privacy export, the verified address script.
+- Names joined in PHP elsewhere (`referral.php`, `sms_campaigns.php` ...), the privacy export, the verified address.
 
 ## Where is it tested?
 - `tests/address_order_test.php`: every kept country against today's text, each listed one with fields missing, names, the tool.
