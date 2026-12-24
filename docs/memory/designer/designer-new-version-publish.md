@@ -12,7 +12,7 @@ module: page_versions
 - `plan()` puts a checked version in `versions` (never in `publish`) and makes `save` true. The sheet's one save runs first and saves the draft as a draft, so the bundle publishes what the tab shows.
 - Then, after the editor took the reply in (`setTimeout`, baselines first), each version the save wrote goes in turn to `bridge.version.publish(key, replace, done)`, the part's `publish()`: `designer/version_publish` (`page_id` = the draft, `replace`).
 - A version whose draft the save did not write (no `draft` state in the reply's `pages`) is not published: `PgDesignerPublish.saved()` lists it under "kept". Before #12490 its bundle published the stored draft and closed the tab with the unsaved changes.
-- `pg_page_version_publish()` reads the version, takes the bundle's lock, reads the shape again under it (a page added or a time set makes it a plain bundle: refused, published from the Bundles screen only) and runs `pg_page_bundle_publish_locked()` with `choice[item] = replace` when asked. The answer (`pg_page_version_publish_answer()`, pure): `ok`, `error`, `changed`, the ids.
+- `pg_page_version_publish()` reads the version, takes the bundle's lock, reads the shape again under it (a page added or a time set makes it a plain bundle: refused, published from the Bundles screen only) and runs `pg_page_bundle_publish_locked()` with `choice[item] = replace` when asked. Then the live page gets the draft's form and files (`pg_page_copy_onto_live()`). The answer (`pg_page_version_publish_answer()`, pure): `ok`, `error`, `changed`, the ids.
 - The editor sends its collaboration key (`session_key`), since it has the draft open: `pg_page_bundle_acting_session()` holds it for the run (cleared in `finally`) and the bundle's check and write ask `pg_collab_may_edit_page()` with it. Other callers (Bundles screen, the timed job) pass none: every lock counts.
 
 ## What if the live page changed since the version was started?
@@ -27,6 +27,5 @@ module: page_versions
 
 ## How was it checked?
 - `tests/page_versions_test.php` (answer, acting session, lock and shape order), `tests/designer_publish_sheet_test.php` (row, plan, saved, outcome), `tests/designer_versions_test.php` (the part's call, tab moves, base hash).
-- Sandbox (#12092): start, the draft tab's Publish, the ask, Replace anyway and Cancel, at 1440 and 390, light and dark.
 
 Related: docs/memory/designer/designer-new-version-tab.md, docs/memory/designer/designer-new-version-server.md, docs/memory/designer/designer-publish-sheet.md
