@@ -48,3 +48,24 @@ function test_company_tax_number_settings_kept_as_texts_are_looked_through()
 	$labels = array_merge(array_values(pg_company_renamed_settings()), array_values($texts));
 	pg_assert_same(count($labels), count(array_unique($labels)), 'each label names one setting');
 }
+
+function test_company_tax_number_places_that_reach_a_customer_are_looked_through()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+	$places = substr($source, (int) strpos($source, 'function pg_company_renamed_places()'));
+	$places = substr($places, 0, (int) strpos($places, "\n}\n"));
+
+	foreach (array('express_order_pages INNER JOIN page', 'order_preview_pages INNER JOIN page', 'offline_payment_label', 'order_receipt_message', 'gift_card_email_body',
+		'erp_quote_templates', 'erp_invoice_recurrences', 'form_fields INNER JOIN page', 'calendar_events', 'shipping_methods', 'login_regions', 'ws_saved_replies',
+		'ws_mail_boxes', 'ws_flows', 'sms_campaigns', 'sms_templates', 'feedback_surveys', 'volunteer_programmes', 'application_programs') as $place) {
+		pg_assert_contains($place, $places, $place . ' is looked through');
+	}
+}
+
+function test_company_tax_number_text_a_json_wrote_with_codes()
+{
+	list($where, $values) = pg_company_renamed_where(array('draft'), 'Güneş Ltd', 'Ay Ltd');
+
+	pg_assert_same(substr_count($where, '?'), count($values), 'a value for each mark');
+	pg_assert_true(in_array('%G\\\\u00fcne\\\\u015f Ltd%', $values, true), 'the letters of a JSON text that keeps them as codes');
+}

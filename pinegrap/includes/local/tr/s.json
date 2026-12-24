@@ -51,6 +51,7 @@
     "SMS campaign queued: {var:1} messages, {var:2} numbers refused by the SMS checks": "SMS kampanyası kuyruğa alındı: {var:1} mesaj, SMS denetimlerinin reddettiği {var:2} numara",
     "SMS campaign released to be sent now: {var:1}": "SMS kampanyası şimdi gönderilmek üzere serbest bırakıldı: {var:1}",
     "SMS campaign saved: {var:1}": "SMS kampanyası kaydedildi: {var:1}",
+    "SMS campaigns": "SMS kampanyaları",
     "SMS consent label (site setting)": "SMS izin etiketi (site ayarı)",
     "SMS is not set up on this site.": "Bu sitede SMS kurulu değil.",
     "SMS is not set up.": "SMS ayarlanmamış.",

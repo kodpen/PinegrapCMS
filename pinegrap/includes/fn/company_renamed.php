@@ -251,7 +251,8 @@ function pg_company_renamed_values($old, $new)
 
 /**
  * The condition that finds an old text in a column, as typed, as HTML writes
- * it and as a design's JSON writes it. When the new text holds the old one
+ * it, as a design's JSON writes it and as a JSON that keeps other letters as
+ * codes does. When the new text holds the old one
  * ("Acme" to "Acme Group"), a place already changed does not count. Pure.
  *
  * @param string[] $columns
@@ -263,7 +264,8 @@ function pg_company_renamed_where($columns, $old, $new)
 {
     $forms = function ($text) {
         return array_values(array_unique(array($text, h($text), str_replace("'", '&#39;', htmlspecialchars($text, ENT_COMPAT, 'UTF-8')),
-            htmlspecialchars($text, ENT_COMPAT, 'UTF-8'), substr((string) json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 1, -1))));
+            htmlspecialchars($text, ENT_COMPAT, 'UTF-8'), substr((string) json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 1, -1),
+            substr((string) json_encode($text), 1, -1))));
     };
     $longer = ($new !== '') && (strpos($new, $old) !== false);
     $parts = array();
@@ -298,6 +300,7 @@ function pg_company_renamed_where($columns, $old, $new)
 function pg_company_renamed_places()
 {
     $page_live = '1' . pg_pages_bin_sql(pg_recycle_bin_folder_ids(), false);
+    $receipt = array('offline_payment_label', 'order_receipt_email_subject', 'order_receipt_email_header', 'order_receipt_email_footer');
     $places = array();
 
     foreach (pg_address_move_places() as $place) {
@@ -320,8 +323,29 @@ function pg_company_renamed_places()
         array('shared_components', '1', array('tree_json'), lang('Shared Components'), 'open'),
         array('auto_dialogs', '1', array('content'), lang('Auto Dialogs'), 'open'),
         array('custom_form_pages INNER JOIN page ON custom_form_pages.page_id = page.page_id', $page_live, array('submitter_email_from_email_address', 'submitter_email_subject', 'submitter_email_body',
-            'administrator_email_to_email_address', 'administrator_email_bcc_email_address', 'administrator_email_subject', 'administrator_email_body', 'confirmation_message'), lang('Custom Forms'), 'open'),
-        array('order_preview_pages INNER JOIN page ON order_preview_pages.page_id = page.page_id', $page_live, array('order_receipt_email_subject', 'order_receipt_email_header', 'order_receipt_email_footer'), lang('Order Receipt'), 'open'),
+            'administrator_email_to_email_address', 'administrator_email_bcc_email_address', 'administrator_email_subject', 'administrator_email_body', 'confirmation_message', 'return_message'), lang('Custom Forms'), 'open'),
+        array('form_fields INNER JOIN page ON form_fields.page_id = page.page_id', $page_live, array('form_fields.label', 'form_fields.information'), lang('Form Fields'), 'open'),
+        array('order_preview_pages INNER JOIN page ON order_preview_pages.page_id = page.page_id', $page_live, $receipt, lang('Order Preview'), 'open'),
+        array('express_order_pages INNER JOIN page ON express_order_pages.page_id = page.page_id', $page_live, $receipt, lang('Express Order'), 'open'),
+        array('form_list_view_pages INNER JOIN page ON form_list_view_pages.page_id = page.page_id', $page_live, array('form_list_view_pages.header', 'form_list_view_pages.footer'), lang('Form List View'), 'open'),
+        array('products', '1' . pg_catalog_bin_live_sql('products'), array('title', 'meta_description', 'order_receipt_message', 'out_of_stock_message', 'gift_card_email_subject', 'gift_card_email_body'),
+            lang('Products') . ' (' . lang('Web Browser Title') . ', ' . lang('Web Browser Description') . ', ' . lang('Order Receipt Page Message') . ', ' . lang('Out of Stock Message') . ', ' . lang('Gift Card') . ')', 'open'),
+        array('product_groups', '1' . pg_catalog_bin_live_sql('product_groups'), array('title', 'meta_description'),
+            lang('Product Groups') . ' (' . lang('Web Browser Title') . ', ' . lang('Web Browser Description') . ')', 'open'),
+        array('shipping_methods', '1', array('name', 'description'), lang('Shipping Methods'), 'open'),
+        array('login_regions', '1', array('not_logged_in_header', 'not_logged_in_footer', 'logged_in_header', 'logged_in_footer'), lang('Login Regions'), 'open'),
+        array('calendar_events', '1', array('name', 'short_description', 'full_description', 'location', 'no_remaining_spots_message'), lang('Calendar Events'), 'open'),
+        array('erp_quote_templates', '1', array('form_data'), lang('Quote templates'), 'open'),
+        array('erp_invoice_recurrences', "status = 'active'", array('form_data'), lang('Repeating invoices'), 'open'),
+        array('ws_saved_replies', '1', array('body'), lang('Saved replies'), 'open'),
+        array('ws_mail_boxes', '1', array('auto_reply_text', 'settings'), lang('Mailboxes'), 'open'),
+        array('ws_flows LEFT JOIN ws_flow_versions ON ws_flow_versions.id = ws_flows.version_id', "ws_flows.status <> 'binned'", array('ws_flows.draft', 'ws_flow_versions.graph'), lang('Flows'), 'open'),
+        array('sms_campaigns', "status IN ('draft', 'ready')", array('body'), lang('SMS campaigns'), 'open'),
+        array('connect_apps', "provider = 'sms_templates'", array('options'), lang('Text messages'), 'open'),
+        array('whatsapp_templates', '1', array('components'), lang('WhatsApp messages'), 'open'),
+        array('feedback_surveys', 'archived_at = 0', array('texts'), lang('Feedback'), 'open'),
+        array('volunteer_programmes', '1', array('texts'), lang('Volunteering'), 'open'),
+        array('application_programs', '1', array('texts'), lang('Applications'), 'open'),
         array('email_campaign_profiles', '1', array('from_name', 'from_email_address', 'reply_email_address', 'bcc_email_address', 'subject', 'body'), lang('Campaign Profiles'), 'open'),
         array('email_campaigns', "status <> 'complete'", array('from_name', 'from_email_address', 'reply_email_address', 'bcc_email_address', 'subject', 'body'), lang('Campaigns'), 'open'),
     ));
