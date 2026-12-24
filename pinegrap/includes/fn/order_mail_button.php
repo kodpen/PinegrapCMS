@@ -315,7 +315,8 @@ function pg_order_sign_in_first($order_id)
 /**
  * The return address of a sign-in that an order's address asked for, '' for
  * every other one. The sign-in widget's own next page (My Account in the
- * shipped templates) gives way to it: the visitor came to see that order.
+ * shipped templates) gives way to it: the visitor came to see that order. An
+ * address that is no path on this site is dropped.
  *
  * @param string $send_to the sign-in page's send_to
  * @return string
@@ -324,5 +325,5 @@ function pg_order_sign_in_return($send_to)
 {
     $asked = $_SESSION['software']['order_sign_in']['url'] ?? '';
 
-    return (is_string($asked) && ($asked !== '') && ($asked === (string) $send_to)) ? $asked : '';
+    return (is_string($asked) && ($asked !== '') && ($asked === (string) $send_to)) ? pg_local_return_address($asked) : '';
 }

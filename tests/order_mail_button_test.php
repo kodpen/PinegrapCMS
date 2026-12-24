@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(dirname(__DIR__) . '/pinegrap/includes/fn/order_mail_button.php');
 
 function order_mail_button_test_cut($html, $order_id = 12)
@@ -144,5 +145,20 @@ function test_order_sign_in_return_only_for_an_order()
 	pg_assert_same('', pg_order_sign_in_return('/shop'), 'another address');
 	pg_assert_same('', pg_order_sign_in_return(''), 'none');
 
+	foreach (array('https://other.example/order?order_id=12', '//other.example/order?order_id=12') as $foreign) {
+		$_SESSION = array('software' => array('order_sign_in' => array('url' => $foreign)));
+		pg_assert_same('', pg_order_sign_in_return($foreign), $foreign);
+	}
+
 	$_SESSION = $kept;
+}
+
+function test_order_mail_button_is_wired()
+{
+	$completion = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+
+	pg_assert_contains('pg_order_mail_button_fitted($body, $order_id)', $completion, 'the receipt');
+	pg_assert_contains('pg_order_sign_in_first($order_id)', $widgets, 'the order view');
+	pg_assert_contains("pg_order_sign_in_return(_pg_member_query_path('send_to'))", $widgets, 'the sign-in widget');
 }
