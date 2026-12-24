@@ -20,7 +20,7 @@ module: connect_stopped
 - An account already in `reauth` before the update is not told; Connections shows it as before.
 
 ## Which other warnings could ring for the same cause?
-- Remote backups: the failed copy keeps its Site Log line and the error on the Backups card, but `backup_remote_failed` stays silent while the destination's account is stopped and that was told (`pg_connect_stopped_told()`). Any other failure rings as before.
+- Remote backups: `backup_remote_failed` is silent only on the day the stop was told (`pg_connect_stopped_told($id, 86400)`); from the next day it rings daily until the account is connected again. The daily one is meant. Architect (2026-12-24): a site without backups must not go quiet. The Site Log line and the error on the Backups card are written every time; any other failure rings as before.
 - The site's mail: `mail_failures` does not count the e-mails a stopped account refused (`pg_connect_stopped_mail_sql()`, by the start of the kept error). The bell rows naming e-mails the queue gave up on stay: they say what to send again. The alert's own e-mail leaves through the same account, so then the bell, the banner and the chat targets carry it.
 - Accounting sends: held, no send fails, so `accounting_sync_failed` never rang for a stop; the connection's alert is the one.
 - Workspace mailboxes: only a red System Status tile, no message; the connection's alert is the one.

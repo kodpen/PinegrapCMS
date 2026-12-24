@@ -1906,14 +1906,15 @@ function pg_backup_remote_record($result)
 
     // A backup that exists only on the server it protects is lost with that
     // server, so the failed copy is worth telling someone about - unless
-    // the destination's connected account stopped and that was told: one
-    // cause, one alert.
+    // the destination's connected account stopped and that was told within
+    // the last day. After that it is told daily again: the copies are
+    // still missing.
     list($type, $config) = pg_backup_remote_config();
 
     if (pg_backup_cloud_is_type($type)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/connect_stopped.php');
 
-        if (pg_connect_stopped_told((int) ($config['connection_id'] ?? 0))) {
+        if (pg_connect_stopped_told((int) ($config['connection_id'] ?? 0), 86400)) {
             return;
         }
     }

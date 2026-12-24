@@ -207,9 +207,11 @@ function pg_connect_stopped_clear($id)
  * was never told, and the other alert goes.
  *
  * @param int $id
+ * @param int $within only when it was told in the last so many seconds; 0 for
+ *                    whenever
  * @return bool
  */
-function pg_connect_stopped_told($id)
+function pg_connect_stopped_told($id, $within = 0)
 {
     $account = ((int) $id > 0) ? pg_connect_account((int) $id) : null;
 
@@ -218,12 +220,12 @@ function pg_connect_stopped_told($id)
     }
 
     $state = pg_ops_alert_state();
+    $key = pg_ops_alert_key('connection_stopped', pg_connect_stopped_subject($id));
+    $sent = max(
+        is_array($state) ? (int) ($state['sent'][$key] ?? 0) : 0,
+        (int) db_value("SELECT MAX(timestamp) FROM notifications WHERE " . pg_connect_stopped_alert_where($id)));
 
-    if (is_array($state) && !empty($state['sent'][pg_ops_alert_key('connection_stopped', pg_connect_stopped_subject($id))])) {
-        return true;
-    }
-
-    return (int) db_value("SELECT COUNT(*) FROM notifications WHERE " . pg_connect_stopped_alert_where($id)) > 0;
+    return ($sent > 0) && (((int) $within === 0) || ((time() - $sent) < (int) $within));
 }
 
 /**
