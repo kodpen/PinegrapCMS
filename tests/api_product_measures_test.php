@@ -80,6 +80,27 @@ function test_api_product_measures_round_trip()
 	pg_assert_same(array('weight_unit' => 'kg', 'dimension_unit' => 'cm'), api_product_measure_unit_names(true));
 }
 
+// The same for a size, in centimetres and in the inches the column keeps.
+function test_api_product_measures_sizes_round_trip()
+{
+	foreach (array(12.5, 33.3, 0.1, 0.01, 10.123, 250, 9999.999) as $cm) {
+		$stored = api_product_measures_test_written(array('width' => $cm, 'dimension_unit' => 'cm'))['width'];
+		pg_assert_same((float)$cm, api_product_measure_size($stored, true), $cm . ' cm');
+
+		$stored = api_product_measures_test_written(array('height' => $cm * 10, 'dimension_unit' => 'mm'))['height'];
+		pg_assert_same((float)$cm, api_product_measure_size($stored, true), ($cm * 10) . ' mm');
+	}
+
+	// On a site in pounds and inches, and in an answer nobody asked a unit of.
+	foreach (array(null, false) as $metric) {
+		pg_assert_same(4.9213, api_product_measure_size('4.9213', $metric));
+		pg_assert_same(12.5, api_product_measure_size('12.5000', $metric));
+		pg_assert_same(null, api_product_measure_size('0.0000', $metric));
+	}
+
+	pg_assert_same(null, api_product_measure_size(null, true));
+}
+
 function test_api_product_measures_units_are_known_to_the_converter()
 {
 	foreach (api_product_measure_units() as $param => $units) {
