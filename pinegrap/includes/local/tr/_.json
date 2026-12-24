@@ -1154,6 +1154,7 @@
     "{var:1} carts": "{var:1} sepet",
     "{var:1} case to look at so far": "Şimdiye kadar bakılacak {var:1} durum",
     "{var:1} cases to look at so far": "Şimdiye kadar bakılacak {var:1} durum",
+    "{var:1} cash on delivery invoice{suffix:1} on the road": "Yolda {var:1} kapıda ödeme faturası var",
     "{var:1} categories": "{var:1} kategori",
     "{var:1} categories are up to date.": "{var:1} kategori güncellendi.",
     "{var:1} categories loaded ({var:2}). Pick one, or type a category yourself.": "{var:1} kategori yüklendi ({var:2}). Listeden seçin veya kendiniz yazın.",

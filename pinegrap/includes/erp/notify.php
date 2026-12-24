@@ -1253,7 +1253,8 @@ function erp_overdue_phase_with_money($phase, $invoice_id, $candidates)
  * @return array  phase: 'off' (reminders off, or not a claim that can be late),
  *                'not_due', 'below' (late, under the threshold), 'snoozed',
  *                'pending' (in the next digest), 'pending_second', 'covered'
- *                (would be, but the money on the account covers it),
+ *                (would be, but the money on the account covers it), 'on_road'
+ *                (its order is paid at the door and still on its way),
  *                'announced' (nothing more will be said); plus threshold, days, the four
  *                stamps and the account's customer-mail choice
  */
@@ -1302,6 +1303,8 @@ function erp_overdue_invoice_state($invoice, $now = 0)
 
     if ($state['days'] <= 0) {
         $state['phase'] = 'not_due';
+    } elseif (erp_invoices_on_road(array((int) $invoice['id']), date('Y-m-d', $now))) {
+        $state['phase'] = 'on_road';
     } elseif ($state['snoozed_until'] > $now) {
         $state['phase'] = 'snoozed';
     } elseif ($state['days'] < $state['threshold']) {

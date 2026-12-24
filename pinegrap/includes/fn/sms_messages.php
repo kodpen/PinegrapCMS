@@ -84,8 +84,8 @@ function pg_sms_message_events()
             'label'  => lang('Cash-on-delivery confirmation code'),
             'text'   => lang('^^store^^: Your code to confirm your cash-on-delivery order is ^^code^^. Do not share it with anyone.'),
             'fields' => array('store', 'code'),
-            'note'   => lang('While this is on, an order paid by offline payment (not one put on account) is placed only with the code texted to its billing phone number, which must be a mobile number.')
-                . ' ' . lang('While it is on, unpaid offline payment orders count as cash on delivery: they stay in "To ship" and Geliver collects them on delivery.'),
+            'note'   => lang('While this is on, an order with goods paid by offline payment (not one put on account) is placed only with the code texted to its billing phone number, which must be a mobile number.')
+                . ' ' . lang('While it is on, unpaid offline payment orders with goods count as cash on delivery: they stay in "To ship" and Geliver collects them on delivery. An order without goods (a download, a membership, an event ticket) waits for a bank transfer.'),
         ),
         // A member's sign-in code, asked for at the second step in place of
         // the authenticator app's code.

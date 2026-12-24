@@ -677,12 +677,14 @@ function erp_payment_method_code($order_payment_method)
  * their account (orders.erp_on_account, 10.60) is stored as an offline
  * payment, but no transfer is made for it: it is a sale on account, which
  * the vocabulary knows only as DIGER. A marketplace order is paid through
- * the marketplace, an intermediary (ODEMEARACISI).
+ * the marketplace, an intermediary (ODEMEARACISI). An offline payment
+ * collected at the door is KAPIDAODEME, not a transfer.
  *
- * @param array $order  The orders row
+ * @param array     $order   The orders row
+ * @param bool|null $cod_on  pg_cod_event_on(), read when null
  * @return string  Code, or '' when the method is unknown
  */
-function erp_order_payment_method_code($order)
+function erp_order_payment_method_code($order, $cod_on = null)
 {
     if (!empty($order['erp_on_account'])) {
         return 'DIGER';
@@ -693,6 +695,10 @@ function erp_order_payment_method_code($order)
     // of the store's gateways charged it).
     if ((string) ($order['type'] ?? '') === 'marketplace') {
         return 'ODEMEARACISI';
+    }
+
+    if (pg_order_row_is_cod($order, $cod_on)) {
+        return 'KAPIDAODEME';
     }
 
     return erp_payment_method_code($order['payment_method'] ?? '');

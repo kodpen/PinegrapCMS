@@ -1720,7 +1720,7 @@ function submit_order($type) {
         && (($nonrecurring_transaction == TRUE) || ($recurring_transaction == TRUE))
         && ($liveform->check_form_errors() == FALSE)
         && ($liveform->check_form_notices() == FALSE)
-        && pg_sms_cod_applies($liveform->get_field_value('payment_method'), $erp_on_account_requested, pg_sms_code_on('cod'))
+        && pg_sms_cod_applies($liveform->get_field_value('payment_method'), $erp_on_account_requested, pg_sms_code_on('cod'), pg_order_hands_over((int) ($_SESSION['ecommerce']['order_id'] ?? 0)))
     ) {
         $sms_code_refusal = pg_sms_code_verify('cod', 'order:' . (int) ($_SESSION['ecommerce']['order_id'] ?? 0), (string) $billing_phone_number, $sms_code_posted);
 
