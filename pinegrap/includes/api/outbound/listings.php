@@ -389,7 +389,7 @@ function mp_listing_items($account, $group_id) {
 			products.short_description, products.full_description, products.price,
 			products.inventory, products.inventory_quantity, products.out_of_stock,
 			products.enabled, products.taxable, products.tax_rate, products.image_name, products.brand,
-			products.weight
+			products.weight" . pg_shop_tax_class_sql('products.') . "
 		FROM products
 		INNER JOIN products_groups_xref ON products_groups_xref.product = products.id
 		WHERE products_groups_xref.product_group = '" . e($group_id) . "'"
@@ -513,6 +513,7 @@ function mp_listing_items($account, $group_id) {
 			'quantity'    => $quantity,
 			'taxable'     => !empty($product['taxable']),
 			'tax_rate'    => ($product['tax_rate'] === null) ? null : (float)$product['tax_rate'],
+			'tax_class'   => (string)($product['tax_class'] ?? 'standard'),
 			// The rate inside price_major, which the drivers declare.
 			'vat_rate'    => mp_product_vat_rate($product),
 			'images'      => $images,

@@ -1254,8 +1254,8 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
 
         // Tax — the stored line taxes (order_items.tax_total, written by the
         // checkout's tax pass on the buyer's address) while every taxable
-        // line has one; else a PREVIEW over the whole cart on the site's
-        // default country rate, per product rate. A product added after the
+        // line has one; else a PREVIEW over the whole cart on the shop's own
+        // rate (pg_shop_own_rate()), per product rate. A product added after the
         // visitor once reached the checkout has tax_total 0, and the stored
         // sum alone left it out of the tax. The order discount then comes
         // off the tax as the checkout takes it (pg_cart_estimate_tax()): the
@@ -1278,14 +1278,15 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         );
         if (is_array($_pg_tax_lines)) {
             $_pg_def_rate = ((!defined('ECOMMERCE_TAX') || ECOMMERCE_TAX == true) && function_exists('get_tax_rate_for_address'))
-                ? get_default_tax_rate() : false;
+                ? pg_shop_own_rate() : false;
             // The rates the order's own address gives now: a zone's or a
             // product's rate may have changed since the checkout.
             if (function_exists('pg_tax_switched_on') && pg_tax_switched_on()) {
                 $_pg_tax_lines = pg_cart_tax_lines_today($_pg_tax_lines, $order_id);
             }
+            // Without an address the preview is the shop's own rate, by class.
             $tax_cents = pg_cart_estimate_tax(
-                $_pg_tax_lines,
+                pg_shop_own_rate_lines($_pg_tax_lines),
                 $_pg_def_rate,
                 $discount_cents,
                 date('Y-m-d'),
@@ -2879,7 +2880,7 @@ function pg_cart_tax_lines_today($lines, $order_id)
  *                                   charged_rate (order_items.tax_rate, when the column exists),
  *                                   recurring, recurring_start_date, start_days,
  *                                   today_rate and today_rates (pg_cart_line_today_rates()) where read
- * @param float|false $default_rate  get_default_tax_rate(): false when the default country is in no zone
+ * @param float|false $default_rate  pg_shop_own_rate(): false when the shop has none
  * @param string|null $today         Y-m-d; null for today
  * @param bool        $clearcommerce the gateway charges recurring lines itself
  * @param int         $step          the cart currency's smallest unit in hundredths (pg_order_line_taxes())
@@ -2962,7 +2963,7 @@ function pg_cart_estimate_line_taxes($lines, $default_rate, $today = null, $clea
  *
  * @param array       $lines           pg_cart_estimate_line_taxes()'s lines, in the order of their ids,
  *                                     plus recurring, recurring_start_date, start_days (products.start) and selection_type
- * @param float|false $default_rate    get_default_tax_rate(): false when the default country is in no zone
+ * @param float|false $default_rate    pg_shop_own_rate(): false when the shop has none
  * @param int         $order_discount  the cart's order discount ($_SESSION['ecommerce']['order_discount'])
  * @param string|null $today           Y-m-d; null for today
  * @param bool        $clearcommerce   the gateway charges recurring lines itself

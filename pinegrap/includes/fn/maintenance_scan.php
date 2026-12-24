@@ -93,6 +93,7 @@ function pg_maintenance_scan_fix_map()
         'Last Backup', 'Software Update', 'Scheduled Tasks', 'Webhooks', 'Operations Alerts',
         'Object Storage', 'Maintenance Mode', 'Product Feeds', 'Google Merchant Center', 'Payment Mode',
         'Incoming E-mail', 'e-Fatura Threshold', 'Default Shipping Carrier', 'Unpaid Transfers', 'Automatic E-mails', 'Session Storage', 'Shop Prices',
+        'Tax Zone', 'Marketplace Prices',
     ) as $key) {
         $check[$key] = $none;
     }

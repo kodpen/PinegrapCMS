@@ -2446,6 +2446,8 @@ function get_system_status_checks()
         'Canvas Drawing'           => 'Canvas',
         'Unlisted Proxy'           => 'Proxy',
         'Payment Mode'             => 'Payments',
+        'Tax Zone'                 => 'Tax zone',
+        'Marketplace Prices'       => 'Marketplace prices',
         'Unpaid Transfers'         => 'Transfers',
         'Automatic E-mails'        => 'Auto E-mails',
     );
@@ -2490,6 +2492,8 @@ function get_system_status_checks()
         'Object Storage',
         'Unlisted Proxy',
         'Payment Mode',
+        'Tax Zone',
+        'Marketplace Prices',
         'Unpaid Transfers',
         'Automatic E-mails',
     );
@@ -4978,6 +4982,60 @@ function get_system_status_checks()
                 );
 
             }
+        }
+    }
+
+    // 🧾 The shop's own tax zone (includes/fn/tax_shop_rate.php)
+    //
+    // A tile only while the shop charges tax and its own country is in no tax
+    // zone and not on the EU list in use: buyers there pay no tax and nothing
+    // else says so. Reported, not scored, like Product Feeds.
+    $tax_shop_on = defined('ECOMMERCE') && (ECOMMERCE === true) && pg_tax_switched_on();
+    $tax_shop = $tax_shop_on ? pg_shop_own_tax_state() : null;
+
+    if ($tax_shop_on && pg_shop_tax_zone_missing(true, true, $tax_shop, pg_shop_country_in_tax_zone($tax_shop['country']))) {
+
+        $output .= $makeIcon(
+            'bi-receipt',
+            'fg-warning',
+            'Tax Zone',
+            'Tax is on, but no tax zone has the shop\'s own country, so buyers there pay no tax. Add a tax zone for it.',
+            lang('Missing'),
+            OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_tax_zones.php',
+            array(array(
+                'label' => (string) db_value("SELECT name FROM countries WHERE code = '" . e($tax_shop['country']) . "' LIMIT 1"),
+                'state' => 'warn',
+                'when'  => lang('No tax zone'),
+            ))
+        );
+    }
+
+    // 🏷️ Marketplace prices that take the EU list's VAT for the first time
+    // (mp_pricing_tax_notes()): the note of the account's card, for a seller
+    // who does not open the Marketplaces screen. Gone after 14 days.
+    if ($tax_shop_on && ((string) $tax_shop['list_country'] !== '')) {
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_pricing_settings.php');
+
+        $price_notes = mp_pricing_tax_notes();
+
+        if ($price_notes) {
+
+            $price_detail = array();
+
+            foreach ($price_notes as $price_note) {
+                $price_detail[] = array('label' => $price_note['name'] . ': ' . $price_note['text'], 'state' => 'warn', 'when' => '');
+            }
+
+            $output .= $makeIcon(
+                'bi-shop',
+                'fg-warning',
+                'Marketplace Prices',
+                'From now on the prices sent to the marketplaces hold the VAT the checkout adds.',
+                lang('Changed'),
+                OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/marketplace_settings.php' . ((count($price_notes) === 1) ? '?account=' . key($price_notes) : ''),
+                $price_detail
+            );
         }
     }
 
