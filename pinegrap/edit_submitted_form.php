@@ -1235,6 +1235,12 @@ if (!$_POST) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
 
                 pg_submitted_form_completed_actions($custom_form_page_id, $id, $contact_id);
+
+                // Finished by its sender: staff find it in the bell, as a
+                // form sent in one go.
+                if (!$submitted_forms_manager) {
+                    create_notification(array('action' => 'form_submited', 'type' => 'success', 'form_id' => $id, 'title' => $reference_code, 'user' => ''));
+                }
             }
             
             log_activity(lang(array('string'=>'submitted form (form name: {var:1}, reference code: {var:2}) was modified','vars'=>array($form_name,$reference_code))), $_SESSION['sessionusername']);
