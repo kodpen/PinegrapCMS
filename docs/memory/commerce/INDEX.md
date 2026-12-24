@@ -604,6 +604,7 @@
 - order-preview-receipt-warnings.md: Why the built-in Order Preview and Order Receipt layouts write no PHP warnings on an empty cart, an order without shipping, items that are not shipped or a receipt page without its settings row
 - order-preview-step-links-and-installments.md: Order Preview without earlier checkout step pages in the session (pg_op_step_page_id/url, no Change link) and the Iyzipay installment table shared with Express Order (#4019)
 - order-receipt-email-drawing.md: The receipt e-mail draws the order it is sent for (PR #12964); phone labels and empty form answers left out; symbol, method, country, shipping and city lines
+- order-receipt-empty-subject.md: An order receipt's e-mail subject left empty: what the row keeps, which words the customer gets and in which language, how a built-in text stored earlier is read (#19778)
 - order-receipt-membership-and-renewal.md: What a completed order's receipt says of a membership it sells and of a subscription that will not renew because no card was saved; the shop's bell, log line and order note for the latter
 - order-receipt-unshipped-recipient.md: Items that are not shipped (ship to 0) have no recipient row; the HTML order receipt reads an empty one instead of writing 21 PHP warnings a copy (#17994)
 - order-reference-code-link.md: How the cart, quote and express order pages read the ?r= / ?reference_code= saved-cart link (one string, list = not given), and the order history screens' translated messages.

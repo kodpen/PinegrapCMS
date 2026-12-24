@@ -48,7 +48,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `problem-report-*`: 10 files; start at `problem-report.md`.
 - `share-card-*`: 6 files; start at `share-card.md`.
 - `sheet-reader-*`: 6 files; start at `sheet-reader.md`.
-- `short-link-*`: 8 files.
+- `short-link-*`: 9 files.
 - `vendor-api-*`: 9 files.
 - `visitor-push-*`: 12 files; start at `visitor-push.md`.
 - `whatsapp-template-*`: 8 files; start at `whatsapp-templates.md`.
