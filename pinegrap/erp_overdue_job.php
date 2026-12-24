@@ -58,6 +58,16 @@ $result = array('ran' => false, 'reason' => 'off');
 // scheduled-task health indicator stays green, and nothing else happens.
 if (defined('ERP_ENABLED') && ERP_ENABLED) {
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+    // An invoice of 0 owes nothing: one still stored as issued is marked paid,
+    // whether or not the reminders are on. Both writers store it paid, so a
+    // count in the log after the first run names a writer that does not.
+    $zero_invoices = erp_zero_invoices_settle();
+
+    if ($zero_invoices > 0) {
+        log_activity(lang(array('string' => 'daily ERP job marked {var:1} issued invoice(s) of 0 as paid', 'vars' => array($zero_invoices))), 'UNKNOWN');
+    }
+
     $result = erp_overdue_check(false, true);
 }
 

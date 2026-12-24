@@ -73,6 +73,20 @@ function test_record_site_open_record()
 	);
 }
 
+// The designer opens records of a collection only: a request, an application or any other submission of
+// a plain form keeps the panel's screen, where its status and office fields are.
+function test_record_site_record_opens()
+{
+	pg_assert_true(pg_rec_site_record_opens(array('collection' => '1'), false));
+	pg_assert_false(pg_rec_site_record_opens(array('collection' => '0'), false), 'a submission of a plain form');
+	pg_assert_false(pg_rec_site_record_opens(array('collection' => '1'), true), 'a collection in the Recycle Bin');
+	pg_assert_false(pg_rec_site_record_opens(null, false), 'no such record');
+
+	$fn = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/record_site_link.php');
+	$start = strpos($fn, 'function pg_rec_site_record_link(');
+	pg_assert_contains('pg_rec_site_record_opens_read($record_id)', substr($fn, $start), 'the site link asks before it names the designer');
+}
+
 // The ?record= value: a positive whole number, else none.
 function test_record_site_record_param()
 {

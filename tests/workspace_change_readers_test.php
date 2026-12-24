@@ -1,0 +1,166 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for who reads the values on a proposed change's card
+ * (ws_change_sees() in includes/workspace/change_names.php): the holders of
+ * the kind's right, else whoever may open the record, and a kind with neither
+ * is closed.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+// Whether a member reads the card of a change somebody asked for, with no
+// record to look up.
+function workspace_change_readers_test_sees($type, $requested_by, $fields = array())
+{
+	return ws_change_sees(array('id' => 5, 'role' => 3, 'member' => true, 'settings' => false), $type, '',
+		array('record_id' => 0, 'requested_by' => $requested_by, 'record_type' => $type, 'fields' => json_encode($fields)));
+}
+
+// The kinds of change whose entry in the code gives no right, read from
+// every file that writes one: which are there on a site depends on its tables.
+function workspace_change_readers_test_kinds()
+{
+	$kinds = array();
+
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php') as $file) {
+		$source = (string) pg_test_read_source($file);
+
+		if (preg_match_all("/(?:\\\$kinds\\['([a-z_]+)'\\]\\s*=|'([a-z_]+)'\\s*=>)\\s*array\\(\\s*'label'\\s*=>[^\\n]*\\n\\s*(?:\\/\\/[^\\n]*\\n\\s*)*'right'\\s*=>\\s*''/", $source, $found, PREG_SET_ORDER)) {
+			foreach ($found as $match) {
+				$kinds[] = ($match[1] !== '') ? $match[1] : $match[2];
+			}
+		}
+
+		if ((basename($file) === 'ai_task_kinds.php') && preg_match_all("/\\\$kinds\\['([a-z_]+)'\\]\\s*=\\s*\\\$on_task\\(/", $source, $found)) {
+			$kinds = array_merge($kinds, $found[1]);
+		}
+	}
+
+	foreach (pg_test_ws_change_types() as $kind => $entry) {
+		if ((string) $entry['right'] === '') {
+			$kinds[] = (string) $kind;
+		}
+	}
+
+	$kinds = array_values(array_unique($kinds));
+	sort($kinds);
+
+	return $kinds;
+}
+
+function test_workspace_change_readers_note()
+{
+	pg_assert_false(workspace_change_readers_test_sees('note', 6));
+	pg_assert_true(workspace_change_readers_test_sees('note', 5), 'the person who asked');
+}
+
+function test_workspace_change_readers_note_keep()
+{
+	pg_assert_false(workspace_change_readers_test_sees('note_keep', 6));
+	pg_assert_true(workspace_change_readers_test_sees('note_keep', 5), 'the person who asked');
+}
+
+function test_workspace_change_readers_note_group()
+{
+	pg_assert_false(workspace_change_readers_test_sees('note_group', 6));
+	pg_assert_true(workspace_change_readers_test_sees('note_group', 5), 'the person who asked');
+}
+
+function test_workspace_change_readers_table_row()
+{
+	pg_assert_false(workspace_change_readers_test_sees('table_row', 6));
+	pg_assert_true(workspace_change_readers_test_sees('table_row', 5), 'the person who asked');
+}
+
+function test_workspace_change_readers_flow_state()
+{
+	pg_assert_false(workspace_change_readers_test_sees('flow_state', 6));
+	pg_assert_true(workspace_change_readers_test_sees('flow_state', 5), 'the person who asked');
+}
+
+function test_workspace_change_readers_message_file()
+{
+	pg_assert_false(workspace_change_readers_test_sees('message_file', 6));
+	pg_assert_true(workspace_change_readers_test_sees('message_file', 5), 'the person who asked');
+}
+
+// A kind the lists do not know is closed, a right is a gate of its own.
+function test_workspace_change_readers_unknown_kind_is_closed()
+{
+	pg_assert_false(workspace_change_readers_test_sees('kind_added_later', 6));
+	pg_assert_true(workspace_change_readers_test_sees('kind_added_later', 5), 'the person who asked');
+
+	$row = array('record_id' => 4, 'requested_by' => 6);
+	pg_assert_true(ws_change_sees(array('id' => 5, 'role' => 3, 'ecommerce' => true), 'kind_added_later', 'ecommerce', $row));
+	pg_assert_false(ws_change_sees(array('id' => 5, 'role' => 3), 'kind_added_later', 'ecommerce', $row));
+}
+
+// Every kind without a right stands in exactly one list, and no list names a
+// kind that is gone.
+function test_workspace_change_readers_every_kind_has_a_gate()
+{
+	$kinds = workspace_change_readers_test_kinds();
+	$own = array('booking', 'mail_state', 'task_note_edit', 'task_time', 'board_column', 'board_statuses', 'board_field', 'board_import');
+	$listed = array_merge($own, ws_change_record_gated(), ws_change_place_gated(), ws_change_channel_read());
+
+	pg_assert_true(count($kinds) > 35, 'the kinds were found');
+	pg_assert_same(array(), array_values(array_diff($kinds, $listed)), 'a kind without a right and without a gate: only the person who asked reads its card');
+	pg_assert_same(array(), array_values(array_diff($listed, $kinds)), 'a list names a kind that is gone, or one with a right');
+	pg_assert_same(count($listed), count(array_unique($listed)), 'a kind stands in one list');
+}
+
+// The card asks the gate that lets it name the record, and a card whose
+// values are left out is not headed by the name either.
+function test_workspace_change_readers_one_gate()
+{
+	pg_assert_contains('ws_change_reader_record($viewer, $type, ', pg_test_function_source('ws_change_sees'));
+	pg_assert_contains('ws_change_reader_record($viewer, $type, $id)', pg_test_function_source('ws_change_reader_name'));
+	pg_assert_contains('if (!$sees && (ws_change_decision_private($type) || ($right === \'\'))) {', pg_test_function_source('ws_changes_map'));
+}
+
+// A change on a task, in another channel, on an e-mail conversation or on a
+// record of a folder is read by whoever reaches that place.
+function test_workspace_change_readers_place_of_the_record()
+{
+	foreach (array('mail_reply', 'channel', 'channel_file', 'channel_note', 'memory', 'note_word', 'task', 'task_note', 'task_file', 'task_copy',
+		'task_item', 'task_repeat', 'task_handover', 'task_timer') as $type) {
+		pg_assert_false(workspace_change_readers_test_sees($type, 6), $type . ' that names no place');
+		pg_assert_true(workspace_change_readers_test_sees($type, 5), $type . ' for the person who asked');
+	}
+
+	foreach (array('page', 'page_text', 'page_publish', 'file', 'translation', 'comment') as $type) {
+		pg_assert_false(workspace_change_readers_test_sees($type, 6), $type . ' that names no record');
+		pg_assert_true(workspace_change_readers_test_sees($type, 5), $type . ' for the person who asked');
+	}
+
+	$source = pg_test_function_source('ws_change_place_reached');
+
+	foreach (array('ws_ai_mk_sees($viewer, ', 'ws_can_read_channel($viewer, ', 'ws_can_see_task($viewer, ', "ws_change_allowed(\$viewer, 'page', \$id)", 'pg_folder_edit_access(') as $gate) {
+		pg_assert_contains($gate, $source, $gate);
+	}
+}
+
+// A plan item is seen by the whole team, as on the calendar.
+function test_workspace_change_readers_plan_item_is_the_teams()
+{
+	$row = array('record_id' => 0, 'requested_by' => 6, 'fields' => '[]');
+
+	pg_assert_true(ws_change_sees(array('id' => 5, 'role' => 3, 'member' => true), 'plan_item', '', $row));
+	pg_assert_false(ws_change_sees(array('id' => 5, 'role' => 3, 'member' => false), 'plan_item', '', $row));
+}

@@ -883,12 +883,6 @@ function get_express_order_content($properties) {
                         }
                     }
                     
-                    if ($name) {
-                        $output_name = h($name) . ' - ';
-                    } else {
-                        $output_name = '';
-                    }
-                    
                     // if product's selection type is not donation, then prepare to output price
                     if ($selection_type != 'donation') {
                         // assume that the product is not discounted, until we find out otherwise
@@ -907,7 +901,7 @@ function get_express_order_content($properties) {
                         $output_price = '';
                     }
                     
-                    $output_label = $output_name . h($short_description) . $output_price;
+                    $output_label = h(pg_product_pair_name($name, $short_description)) . $output_price;
                     
                     // if the product is out of stock then add message to label
                     if (
@@ -1740,7 +1734,7 @@ function get_express_order_content($properties) {
                                     '<td colspan="6">';
                         } else {
                             $output_recurring_schedule_row .=
-                                    '<td>&nbsp;</td>
+                                    '<td class="mobile_hide">&nbsp;</td>
                                     <td colspan="5">';
                         }
                         $output_recurring_schedule_row .=
@@ -1850,7 +1844,7 @@ function get_express_order_content($properties) {
                             if ($output_recurring_schedule_fieldset != '') {
                                 $output_recurring_schedule_row =
                                     '<tr class="products data row_' . ($row_count % 2) . '">
-                                        <td>&nbsp;</td>
+                                        <td class="mobile_hide">&nbsp;</td>
                                         <td colspan="6">
                                             ' . $output_recurring_schedule_fieldset . '
                                         </td>
@@ -1861,7 +1855,7 @@ function get_express_order_content($properties) {
                             if ($output_gift_cards != '') {
                                 $output_gift_card_row =
                                     '<tr class="products data row_' . ($row_count % 2) . '">
-                                        <td>&nbsp;</td>
+                                        <td class="mobile_hide">&nbsp;</td>
                                         <td colspan="6">
                                             ' . $output_gift_cards . '
                                         </td>
@@ -1872,7 +1866,7 @@ function get_express_order_content($properties) {
                             if ($output_forms != '') {
                                 $output_form_row =
                                     '<tr class="products data row_' . ($row_count % 2) . '">
-                                        <td>&nbsp;</td>
+                                        <td class="mobile_hide">&nbsp;</td>
                                         <td colspan="6">
                                             ' . $output_forms . '
                                         </td>
@@ -4115,12 +4109,6 @@ function get_express_order_content($properties) {
                     
                     $output_quick_add_products_array .= 'quick_add_products[' . $product['id'] . '] = new Array("' . $product['selection_type'] . '", ' . $product['default_quantity'] . ', ' . $recipient_required . ');' . "\n";
 
-                    $output_name = '';
-
-                    if ($product['name']) {
-                        $output_name = h($product['name']) . ' - ';
-                    }
-
                     $output_price = '';
                     
                     // if product's selection type is not donation, then prepare to output price
@@ -4137,7 +4125,7 @@ function get_express_order_content($properties) {
                         $output_price = ' (' . pg_product_price_output($product['id'], $product['price'] * 100, $product['discounted'], $product['discounted_price'] * 100, 'plain_text') . ')';
                     }
                     
-                    $output_label = $output_name . h($product['short_description']) . $output_price;
+                    $output_label = h(pg_product_pair_name($product['name'], $product['short_description'])) . $output_price;
                     
                     // if the product is out of stock then add message to label
                     if (

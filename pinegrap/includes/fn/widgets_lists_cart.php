@@ -175,6 +175,31 @@ function pg_sw_list_cart_sources()
                 array('__option_required', lang('Required (1 or empty)')),
             ),
         ),
+        // The offers the cart's applied offers box names, and the recurring
+        // amount of each payment period: the cart widget's opened parts
+        // (pg_cart_part()).
+        'cart.offers' => array(
+            'family'       => 'cart',
+            'key'          => '__ship_to_key',
+            'label'        => lang('Offers applied to the cart'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__offer_code', lang('Offer code')),
+                array('__offer_text', lang('Offer text')),
+            ),
+        ),
+        'cart.periods' => array(
+            'family'       => 'cart',
+            'key'          => '__ship_to_key',
+            'label'        => lang('Recurring totals by period'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__period_name', lang('Payment Period')),
+                array('__period_subtotal', lang('Subtotal')),
+            ),
+        ),
     );
 }
 
@@ -185,8 +210,11 @@ function pg_sw_list_cart_sources()
 // recipient's id its lines. Raw values: the pass escapes them once. The
 // prices come as the widgets write them (pg_visitor_money()), with the
 // currency sign as stored, an entity for some (&#8378;): they are decoded
-// to text here, as the entity escaped would show as "&#8378;5,00".
-function pg_sw_list_cart_rows($items)
+// to text here, as the entity escaped would show as "&#8378;5,00". The
+// cart widget adds its offers ($offers: rows with code and description) and
+// its recurring totals ($periods: period => formatted amount), both of the
+// whole cart.
+function pg_sw_list_cart_rows($items, $offers = array(), $periods = array())
 {
     $out = array('cart.items' => array());
     $text = function ($money) { return html_entity_decode($money, ENT_QUOTES | ENT_HTML5, 'UTF-8'); };
@@ -210,7 +238,39 @@ function pg_sw_list_cart_rows($items)
         if ($st > 0) $out['cart.items'][$st][] = $row;
     }
     return $out + pg_sw_list_cart_gift_card_rows($items) + pg_sw_list_cart_schedule_rows($items, pg_cart_schedule_rules())
-        + pg_sw_list_cart_form_rows($items);
+        + pg_sw_list_cart_form_rows($items)
+        + array('cart.offers' => array(0 => pg_sw_list_offer_rows($offers)), 'cart.periods' => array(0 => pg_sw_list_period_rows($periods)));
+}
+
+// The rows of a list of applied offers, the cart's, the express order's and
+// the order preview's: the code and the words the visitor reads, an offer
+// without either left out. $offers: rows with code and description.
+function pg_sw_list_offer_rows($offers)
+{
+    $rows = array();
+    foreach ((array)$offers as $offer) {
+        $text = pg_offer_public_label($offer);
+        if ($text === '') continue;
+        $rows[] = array('__offer_code' => (string)($offer['code'] ?? ''), '__offer_text' => $text);
+    }
+    return $rows;
+}
+
+// The rows of a list of payment periods, the cart's and the order
+// preview's: the period in the site's language and its amounts as text.
+// $periods: period => its subtotal as HTML, or period => array(row value
+// name => amount as HTML) for more amounts than the subtotal.
+function pg_sw_list_period_rows($periods)
+{
+    $rows = array();
+    foreach ((array)$periods as $period => $amounts) {
+        $row = array('__period_name' => (string)lang((string)$period));
+        foreach (is_array($amounts) ? $amounts : array('__period_subtotal' => $amounts) as $token => $html) {
+            $row[$token] = _pg_op_price_text($html);
+        }
+        $rows[] = $row;
+    }
+    return $rows;
 }
 
 // The rows of the cart's product form lists: array('cart.item_forms' =>

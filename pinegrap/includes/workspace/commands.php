@@ -1159,6 +1159,11 @@ function ws_parse_date_word_lower($word, $today)
         return date('Y-m-d', strtotime('+' . $days . ' days', $base));
     }
 
+    // Year first, as a date field and an exported table write it.
+    if (preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/', $word, $match)) {
+        return checkdate((int) $match[2], (int) $match[3], (int) $match[1]) ? $word : '';
+    }
+
     if (preg_match('/^([0-9]{1,2})[.\/]([0-9]{1,2})(?:[.\/]([0-9]{2,4}))?$/', $word, $match)) {
         $day = (int) $match[1];
         $month = (int) $match[2];

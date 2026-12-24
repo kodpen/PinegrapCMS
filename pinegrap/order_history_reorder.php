@@ -44,7 +44,8 @@ if (mysqli_num_rows($result) == 0) {
 }
 
 $row = mysqli_fetch_assoc($result);
-$order_user_id = $row['user_id'];
+// the account the order's rights belong to
+$order_user_id = pg_order_rights_user_id(array('id' => $old_order_id, 'user_id' => $row['user_id']));
 $status = $row['status'];
 $old_order = $row;
 

@@ -20,7 +20,7 @@ description: MC6 census of the task screens (2026-12-22): My Tasks, a channel's 
 | Only here in "Filter" | Department, Made by agents, "Pressing, coming up" | Who, "Show the cancelled ones" |
 | On both | open/finished/all, priority, Label, "Show covers", search | the same, the first in List only; Label adds the channel's own |
 | Beside it | "Agent channels" | "Only mine", Automations, "⋯" (Task fields, Share the board…) |
-| New task | button, "Add a task…" line (Mine) | button, "New task in this column" |
+| New task | button, "Add a task…" line (Mine) | button, a column's "+" and its "Add a task…" line |
 | Hand order | the reader's own, under Mine only | the channel's, by status only |
 | Only here | "With a notification", unread dots | column menu, work limit, files dropped on a card, live redraw (`stamp()`) |
 

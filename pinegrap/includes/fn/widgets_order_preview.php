@@ -735,10 +735,7 @@ function pg_op_list_rows($d)
             }
         }
     }
-    foreach ((array)($d['applied_offers'] ?? array()) as $offer) {
-        if (!is_array($offer)) continue;
-        $out['checkout.offers'][0][] = array('__offer_code' => (string)($offer['code'] ?? ''), '__offer_text' => pg_offer_public_label($offer));
-    }
+    $out['checkout.offers'][0] = pg_sw_list_offer_rows($d['applied_offers'] ?? array());
     foreach ((array)($d['applied_gift_cards'] ?? array()) as $card) {
         if (!is_array($card) || !isset($card['amount_info'])) continue;
         $out['checkout.gift_cards'][0][] = array(
@@ -748,15 +745,12 @@ function pg_op_list_rows($d)
             '__gift_card_remove_url' => (string)$card['remove_url'],
         );
     }
+    $periods = array();
     foreach ((array)($d['payment_periods'] ?? array()) as $p) {
         if (!is_array($p) || empty($p['exists'])) continue;
-        $out['checkout.periods'][0][] = array(
-            '__period_name'     => (string)lang((string)$p['name']),
-            '__period_subtotal' => _pg_op_price_text($p['subtotal_info']),
-            '__period_tax'      => _pg_op_price_text($p['tax_info'] ?? ''),
-            '__period_total'    => _pg_op_price_text($p['total_info']),
-        );
+        $periods[(string)$p['name']] = array('__period_subtotal' => $p['subtotal_info'], '__period_tax' => $p['tax_info'] ?? '', '__period_total' => $p['total_info']);
     }
+    $out['checkout.periods'][0] = pg_sw_list_period_rows($periods);
     return $out;
 }
 

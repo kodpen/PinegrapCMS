@@ -243,7 +243,8 @@ function erp_typed_price_ok($value)
  * point: it is what the ERP writes back into its own fields. A single comma
  * with three digits behind it is the one case that reads two ways - 1,500 is
  * one and a half in Istanbul and fifteen hundred in Chicago - and the store's
- * country decides (erp_decimal_comma()).
+ * country decides (erp_decimal_comma()). It groups only behind one to three
+ * digits that do not start with a zero: 0,385 is a weight everywhere.
  *
  * @param string|int|float $value
  * @return float  Never negative
@@ -265,8 +266,7 @@ function erp_quantity_in($value)
     } elseif ($dots === 1) {
         $decimal = '.';
     } elseif ($commas === 1) {
-        $behind = strlen($raw) - strrpos($raw, ',') - 1;
-        $decimal = (($behind === 3) && !erp_decimal_comma()) ? '' : ',';
+        $decimal = (preg_match('/^[1-9]\d{0,2},\d{3}$/D', $raw) && !erp_decimal_comma()) ? '' : ',';
     }
 
     if ($decimal === '') {
@@ -293,6 +293,22 @@ function erp_quantity_text($quantity)
     $text = rtrim(rtrim(number_format((float) $quantity, 4, $separators['decimal'], $separators['thousands']), '0'), $separators['decimal']);
 
     return ($text === '' || $text === '-0') ? '0' : $text;
+}
+
+/**
+ * A line's quantity with its unit's name beside it ("1.62 kilogram"), escaped
+ * for a panel screen; the quantity alone for a line without a unit.
+ *
+ * @param float|string $quantity
+ * @param string       $unit_code  UN/ECE Recommendation 20 code
+ * @return string  HTML
+ */
+function erp_quantity_unit_html($quantity, $unit_code)
+{
+    $unit_code = trim((string) $unit_code);
+
+    return h(erp_quantity_text($quantity))
+        . (($unit_code !== '') ? ' <span class="fg-secondary">' . h(erp_waybill_unit_label($unit_code)) . '</span>' : '');
 }
 
 /**

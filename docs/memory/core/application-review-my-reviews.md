@@ -22,7 +22,7 @@ module: application_my_reviews
 
 ## What does blind review hide?
 - Off: nothing. On: the title is "Entry <entry id>" instead of the reference code; fields with a contact field, `email address` fields and the programme's `blind_fields` read "Hidden" (`pg_application_blind_hides()`).
-- Uploads show as a link to the file (by its folder's access), blind or not. Office-use-only fields are never shown: not the applicant's.
+- Uploads show as a link, blind or not, sent by the review's page (`designer/photo-contest-hunt.md`). Office-use-only fields are never shown: not the applicant's.
 
 ## How are scores saved?
 - `my_reviews.js` posts the form with `autosave=1` on each change (notes after 1.2 s); answers and refusals are JSON. A save sets status 1 and `scores` (criterion id => {score, note}). Nothing typed: a To do stays To do. Sent elsewhere meanwhile: the save fails.

@@ -226,18 +226,21 @@ function ws_mail_fetch_message_id($headers)
 /**
  * The Message-ID, the sender and the date a header block names, as
  * ws_mail_ingest() reads them: the ID without brackets, the address in lower
- * case; '' for none, 0 for no date.
+ * case (the customer's for a mail the box's former mailbox forwarded,
+ * ws_mail_former_customer()); '' for none, 0 for no date.
  *
- * @param string $headers
+ * @param string     $headers
+ * @param array|null $box ws_mail_boxes row
  * @return array message_id, from, date
  */
-function ws_mail_fetch_head($headers)
+function ws_mail_fetch_head($headers, $box = null)
 {
     $parsed = pg_mail_parse(rtrim((string) $headers, "\r\n") . "\r\n\r\n");
+    $sender = ($box ? ws_mail_former_customer($parsed, $box) : null) ?: $parsed['from'];
 
     return array(
         'message_id' => (string) $parsed['message_id'],
-        'from'       => mb_substr(strtolower(trim((string) ($parsed['from']['email'] ?? ''))), 0, 255),
+        'from'       => mb_substr(strtolower(trim((string) ($sender['email'] ?? ''))), 0, 255),
         'date'       => max(0, (int) ($parsed['date'] ?? 0)),
     );
 }
@@ -446,7 +449,7 @@ function ws_mail_fetch_box($box, $out)
     $stop = null;
 
     if ($candidates) {
-        $heads = pg_imap_uid_fetch($session, $candidates, '(UID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID FROM DATE)])');
+        $heads = pg_imap_uid_fetch($session, $candidates, '(UID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID FROM REPLY-TO DATE)])');
 
         if ($heads === null) {
             return $failed();
@@ -458,7 +461,7 @@ function ws_mail_fetch_box($box, $out)
         $dates = array();
 
         foreach ($heads as $uid => $head) {
-            $parsed = ws_mail_fetch_head((string) pg_imap_fetch_section($head, 'BODY[HEADER'));
+            $parsed = ws_mail_fetch_head((string) pg_imap_fetch_section($head, 'BODY[HEADER'), $box);
             $senders[$uid] = $parsed['from'];
             $dates[$uid] = $parsed['date'];
 

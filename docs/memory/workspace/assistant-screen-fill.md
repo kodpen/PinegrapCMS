@@ -1,6 +1,6 @@
 ---
 name: assistant-screen-fill
-description: The assistant fills the open panel form: fill_screen, which fields the server lets through, the closed screens, the way of a fill from the look to the card, what AA15-AA17 build on
+description: The assistant fills the open panel form: fill_screen, which fields the server lets through, the closed screens, the way of a fill from the look to the card, what AA16 and AA17 build on
 module: assistant_panel
 ---
 
@@ -24,7 +24,7 @@ module: assistant_panel
 - The list goes with the fill, and the browser checks it, the secret marks and the keys again before it writes.
 
 ## What do later steps build on?
-- The product screen (AA15): the form's plain fields work already, chips, groups, zones and pickers too; variants need a type of their own in `ws_ai_fill_types()` and a writer, a reader and a restorer for it in `write()`, `raw()` and `restore()`.
+- The product screen: `assistant-screen-fill-product.md`. Another part that is no plain field gets a type in `ws_ai_fill_types()` and a branch in `write()`, `raw()` and `restore()`, as its variants have.
 - Claude in the talk (AA16): its look keeps `screen_form` already; the route answers `ws_ai_fill_look_of()` and hands its `fill` to `ws_ai_fill_run()`.
 - Over MCP (AA17): a fill with no answer line needs its own card with "Fill" and "Dismiss" that calls the same `run()`.
 
@@ -34,4 +34,4 @@ module: assistant_panel
 ## Tests?
 - `tests/assistant_screen_fill_test.php`.
 
-Related: assistant-screen-fill-writer.md, assistant-screen-view.md, assistant-screen-look.md, ui/assistant-panel-cards.md
+Related: assistant-screen-fill-writer.md, assistant-screen-fill-product.md, assistant-screen-view.md, assistant-screen-look.md, ui/assistant-panel-cards.md

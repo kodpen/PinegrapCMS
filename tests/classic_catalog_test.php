@@ -117,3 +117,19 @@ function test_classic_catalog_sitemap_leaves_the_set_out()
 
 	pg_assert_same(array('g2', 'g4'), array_column(get_catalog_items_for_sitemap(1, true, $groups, $sold), 'address_name'), 'the set without a variant on sale is left out, the empty browse group stays');
 }
+
+// A product that cannot be bought says so without a message of its own too:
+// after the full description of the product's own page, and in the lines of a
+// group's list. A product on back order can be bought, so only a message the
+// owner wrote stands there.
+function test_classic_catalog_sold_out_product_says_so_without_a_message()
+{
+	$detail = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_catalog_detail.php');
+	$own = strpos($detail, "\$item['full_description'] .= ' ' . \$item['out_of_stock_message'];");
+	$word = strpos($detail, "\$item['full_description'] .= ' <p>' . h(lang('Out of stock')) . '</p>';");
+	$edit = strpos($detail, "\$item['full_description'] = add_edit_button_for_images(");
+
+	pg_assert_true($own !== false && $word !== false && $own < $word && $word < $edit, 'the word stands where the message would, before the edit button');
+	pg_assert_contains("} elseif (\$item['backorder'] != 1) {", $detail, 'not on back order');
+	pg_assert_contains("\$product['out_of_stock_message'] = h(lang('Out of stock'));", $detail, 'the products of a list');
+}

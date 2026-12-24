@@ -279,11 +279,7 @@ function pg_sw_list_checkout_rows($data)
     $out = array('checkout.offers' => array(0 => array()), 'checkout.suggestions' => array(0 => array()),
                  'checkout.gift_cards' => array(0 => array()), 'checkout.recipients' => array(0 => array()));
 
-    foreach ($get('offers') as $o) {
-        $text = pg_offer_public_label($o);
-        if ($text === '') continue;
-        $out['checkout.offers'][0][] = array('__offer_code' => (string)$o['code'], '__offer_text' => $text);
-    }
+    $out['checkout.offers'][0] = pg_sw_list_offer_rows($get('offers'));
 
     foreach ($get('suggestions') as $o) {
         if (!is_array($o)) continue;

@@ -563,9 +563,18 @@ function pg_notification_visible_to_user($notification, $user_row)
 	));
 }
 
+// Whether a comment is the reader's own: written from their account. A comment
+// written signed out or brought in from the Fediverse has no account (0) and
+// one that is gone has no row, so neither is anybody's own. Pure.
+function pg_notification_comment_own($writer_id, $reader_id)
+{
+	return ((int) $writer_id > 0) && ((int) $writer_id === (int) $reader_id);
+}
+
 // A comment notification is visible to whoever may edit the page it was left
-// on. Cached per request and per person: the list is walked twice on a dropdown
-// open, and once per account when a device notification is being prepared.
+// on, but not to the person who wrote it. Cached per request and per person:
+// the list is walked twice on a dropdown open, and once per account when a
+// device notification is being prepared.
 function pg_notification_comment_visible($notification, $rights)
 {
 	static $access = array();
@@ -575,12 +584,13 @@ function pg_notification_comment_visible($notification, $rights)
 
 	if (!isset($access[$key])) {
 
-		$folder_id = db_value("SELECT page.page_folder
+		$comment = db_item("SELECT page.page_folder, comments.created_user_id
 			FROM comments
 			LEFT JOIN page ON page.page_id = comments.page_id
 			WHERE comments.id = '" . escape($comment_id) . "'");
 
-		$access[$key] = (pg_folder_edit_access($folder_id, $rights['id'], $rights['role']) == true);
+		$access[$key] = !pg_notification_comment_own($comment['created_user_id'] ?? 0, $rights['id'])
+			&& (pg_folder_edit_access($comment['page_folder'] ?? '', $rights['id'], $rights['role']) == true);
 	}
 
 	return $access[$key];
