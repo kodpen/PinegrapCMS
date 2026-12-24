@@ -518,6 +518,7 @@ function erp_api_routes()
             'returns' => 'ErpInvoice',
             'summary' => 'One ERP invoice',
             'description' => 'An issued invoice, a return, or a draft (status draft, no number yet).',
+            'details' => 'totals.over_allocated is money of its receipts that a return left on the invoice, more than it asks for; 0 once it was paid back or freed. It is freed on the invoice or the receipt in the panel, and can then go to another invoice.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),

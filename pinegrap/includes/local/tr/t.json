@@ -5812,6 +5812,8 @@
     "The invoice is not in Xero yet.": "Fatura henüz Xero'da yok.",
     "The invoice is not issued or has been cancelled here, so its draft at the provider is not handed to GİB; delete that draft on the provider's screen.": "Fatura burada kesilmemiş ya da iptal edilmiş, bu yüzden sağlayıcıdaki taslağı GİB'e iletilmez; o taslağı sağlayıcının kendi ekranında silin.",
     "The invoice is now dated {var:1} (due {var:2}). It can be sent.": "Faturanın tarihi artık {var:1} (vade {var:2}). Gönderilebilir.",
+    "The invoice keeps what it asks for, and the balance in {var:1} does not change; the exchange difference is worked out again.": "Faturanın istediği tutar faturada kalır, {var:1} bakiyesi değişmez; kur farkı yeniden hesaplanır.",
+    "The invoice keeps what it asks for, and the balance of the account does not change.": "Faturanın istediği tutar faturada kalır, hesabın bakiyesi değişmez.",
     "The invoice link has to be a web address that starts with http:// or https:// and opens the invoice itself, without spaces.": "Fatura bağlantısı http:// ya da https:// ile başlayan, boşluk içermeyen ve doğrudan faturayı açan bir web adresi olmalı.",
     "The invoice link of order {var:1} was not sent to {var:2} on its own; send it again on the Imported orders card: {var:3}": "{var:1} siparişinin fatura bağlantısı {var:2} pazaryerine kendiliğinden gönderilemedi; İçe aktarılan siparişler kartından yeniden gönderin: {var:3}",
     "The invoice link of order {var:1} was not sent: {var:2}": "{var:1} siparişinin fatura bağlantısı gönderilemedi: {var:2}",

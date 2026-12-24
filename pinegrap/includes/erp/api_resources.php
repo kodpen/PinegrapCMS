@@ -992,6 +992,8 @@ function erp_api_invoice_present($row, $lines)
             'grand_total_base' => api_money($row['grand_total_base'] ?? $row['grand_total']),
             'paid' => api_money($row['paid_total']),
             'open' => api_money($open),
+            // Money a return left on the invoice, more than it asks for.
+            'over_allocated' => api_money(erp_over_allocated($row)['over']),
         ),
         'is_internet_sale' => ((int) $row['is_internet_sale'] === 1),
         'payment_method' => (string) $row['payment_method'],
@@ -1055,6 +1057,7 @@ function erp_api_invoice_schema()
             'grand_total_base' => 'integer',
             'paid' => 'integer',
             'open' => 'integer',
+            'over_allocated' => 'integer',
         ),
         'is_internet_sale' => 'boolean',
         'payment_method' => 'string',
@@ -1269,7 +1272,7 @@ function erp_api_receipt_select()
  * The invoices a page of receipts was allocated to, keyed by ledger row.
  *
  * @param array $ledger_ids
- * @return array  account_txn_id => [{invoice_id, invoice_number, amount}]
+ * @return array  account_txn_id => [{invoice_id, invoice_number, amount, over_allocated}]
  */
 function erp_api_receipt_settlements($ledger_ids)
 {
@@ -1286,12 +1289,15 @@ function erp_api_receipt_settlements($ledger_ids)
         ORDER BY s.id ASC");
 
     $out = array();
+    $over = erp_over_allocated_receipts($ledger_ids);
 
     foreach ($rows as $row) {
         $out[(int) $row['account_txn_id']][] = array(
             'invoice_id' => (int) $row['invoice_id'],
             'invoice_number' => (string) $row['full_number'],
             'amount' => api_money($row['amount']),
+            // What a return left on the invoice from this receipt, more than it asks for.
+            'over_allocated' => api_money($over[(int) $row['account_txn_id']][(int) $row['invoice_id']]['own']['over'] ?? 0),
         );
     }
 
@@ -1342,6 +1348,7 @@ function erp_api_receipt_schema()
             'invoice_id' => 'integer',
             'invoice_number' => 'string',
             'amount' => 'integer',
+            'over_allocated' => 'integer',
         )),
         'created_at' => 'datetime?',
     );
