@@ -772,6 +772,8 @@ function pg_cart_quote_apply($token)
         return $fail;
     }
 
+    // The cart the visitor left counts too, or its products came in twice.
+    pg_cart_saved_before_write();
     $cart = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
 
     $again = (($cart > 0) && ((int) $quote['order_id'] === $cart));
