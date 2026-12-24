@@ -2032,6 +2032,10 @@ function pg_order_complete_receipt($order_id, $order_number, array $receipt, $cu
             if (function_exists('pg_tr_email')) {
                 $body = pg_tr_email($body);
             }
+
+            // No button to an order that no account can open.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+            $body = pg_order_mail_button_fitted($body, $order_id);
         }
 
         pg_order_display_end($receipt_display);

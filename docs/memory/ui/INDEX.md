@@ -1300,6 +1300,7 @@
 - site-editor-dialog-fields.md: CKEditor's Link and Image dialogs on a site page in Edit mode: livesite.src.css sets the skin's field width, padding and select arrow again over a theme's input and select rules
 - site-editor-picker-frame.md: On a site page in Edit mode the editor's Link and Image dialogs open the picker in a same-origin frame (picker_frame.php) inside a native dialog (#9117); the messages, the rights, what was refused [decision: here]
 - site-features-off-hunt.md: Bug hunt of a site with its modules switched off (2026-12-22): a save that lost page type settings, sitemap, mails, API refusals, the designed product page; what read clean, what was left
+- site-grown-large-hunt.md: Bug hunt of a site grown large (2026-12-24, PR #19330): time, queries, memory of shop, lists, reports, exports, job with 20,000 products and 120,000 orders; what was fixed, what is left
 - site-log-action-lines.md: Which panel actions write a Site Log line on success: order exports, Cloudflare Tools, the Site Log's own Delete buttons
 - site-log-list-hunt.md: Bug hunt of the Site Log list (2026-12-09): error_log times read with their zone, the Warning type read from the level only; what was read clean
 - site-log-merged-batches.md: Site Log (view_log.php) with Show Error Logs on: read in batches instead of a 52 MB page (#17464), the driver's page source, order, type filter, search, Excel export, figures before and after

@@ -638,3 +638,25 @@ function pg_email_campaign_prepare_html_body($body, $tracking_name, $with_footer
 
     return (string) $body;
 }
+
+/**
+ * The status an Edit Campaign save writes. The form posts the status it was
+ * drawn with beside the chosen one: a status nobody touched on the screen
+ * leaves the stored one, so a save of the text from a screen opened earlier
+ * does not start again a campaign somebody stopped meanwhile. Pure.
+ *
+ * @param string|null $posted the checked status, null when it is none the
+ *                            form offers
+ * @param mixed       $was    the posted status_was, null for a form drawn
+ *                            before the field existed
+ * @param string      $stored the status in the database now
+ * @return string|null
+ */
+function pg_email_campaign_kept_status($posted, $was, $stored)
+{
+    if (($posted === null) || !is_string($was) || ($was !== $posted)) {
+        return $posted;
+    }
+
+    return (string) $stored;
+}
