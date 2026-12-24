@@ -5,7 +5,7 @@ module: contact_import
 ---
 
 ## Which opt-in status does an imported contact get?
-- File with an Opt In column: the cell decides; an empty or unreadable cell is a no. The switch is not drawn and a posted one is ignored.
+- File with an Opt In column: the cell decides; an empty or unreadable cell is a no (in a row that updates a contact both say nothing, `contact-import-member-update.md`). The switch is not drawn and a posted one is ignored.
 - File without one: the switch "These contacts agreed to receive commercial messages", off at first. Off, nobody was asked: the contact is marked (`opt_in_unasked`, `new-contact-keeps-opt-out.md`). The value is always written into the INSERT; before, the column was left out and the database default of 1 made every contact opted in (#17746).
 - Either way a new contact whose address has an opted-out contact comes in opted out, and a yes never turns that back.
 - Decision: `workflow/decisions-made-product-281.md`; the rule behind it: `opt-in-not-asked.md`.

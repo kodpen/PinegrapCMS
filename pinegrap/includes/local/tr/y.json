@@ -613,6 +613,7 @@
     "You may not delete this page style because it is used by: {var:1}.": "Bu sayfa stili şunlar tarafından kullanıldığı için silinemez: {var:1}.",
     "You may not edit a completed campaign.": "Tamamlanmış bir kampanyayı düzenleyemezsiniz.",
     "You may not edit that folder.": "O klasörü düzenleme yetkiniz yok.",
+    "You may not edit the contact with the member ID \"{var:1}\", so the row was not imported.": "\"{var:1}\" üye kimlikli kişiyi düzenleme yetkiniz yok, bu yüzden satır içe aktarılmadı.",
     "You may not erase this person: they hold a role equal to or above yours.": "Bu kişiyi silemezsiniz: sizinkiyle aynı veya daha yüksek bir rolü var.",
     "You may not hand this task to an assistant.": "Bu görevi bir asistana veremezsiniz.",
     "You may not publish calendar events.": "Takvim etkinliği yayınlama yetkiniz yok.",
