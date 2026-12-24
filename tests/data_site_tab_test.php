@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the Site access tab's access grid and reach scale
- * (includes/fn/data_site_tab.php, assets/js/pg_data_site_tab.js): the
+ * (includes/fn/data_site_tab.php, assets/js/pg_data_site_tab.js,
+ * assets/js/pg_reach.js): the
  * fields it posts keep their names and values, a scale's stops and states,
  * the line under a row, the picker and the captcha shown at their levels.
  *
@@ -109,7 +110,15 @@ function test_data_site_tab_script_turns_the_row()
 {
 	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_data_site_tab.js');
 
-	foreach (array("ArrowLeft", "ArrowRight", "Home:", "End:", "'--pg-reach-at'", "'is-closed'", "'is-passed'", 'dataset.wsSitePrice', 'dataset.wsSiteMissing', "'is-missing'") as $needle) {
+	$scale = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_reach.js');
+
+	foreach (array("ArrowLeft", "ArrowRight", "Home:", "End:", "'--pg-reach-at'", "'is-closed'", "'is-passed'", "'is-mixed'") as $needle) {
+		pg_assert_contains($needle, $scale, 'the scale\'s script handles ' . $needle);
+	}
+
+	pg_assert_contains('return pg_reach_script_tag() . ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/data_site_tab.php'), 'the tab brings the scale\'s script');
+
+	foreach (array('window.pgReach.draw(', 'dataset.wsSitePrice', 'dataset.wsSiteMissing', "'is-missing'") as $needle) {
 		pg_assert_contains($needle, $script, 'the script handles ' . $needle);
 	}
 

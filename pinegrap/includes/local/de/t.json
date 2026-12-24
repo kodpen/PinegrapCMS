@@ -4238,6 +4238,7 @@
     "The design is not a Legacy design with pages any more.": "Das Design ist kein Legacy-Design mit Seiten mehr.",
     "The design is open in the Page Design Studio ({var:1}). Change its pages there, or try again once it is closed.": "Das Design ist im Page Design Studio geöffnet ({var:1}). Ändern Sie seine Seiten dort oder versuchen Sie es erneut, sobald es geschlossen ist.",
     "The design keeps no stylesheet of its own.": "Das Design hat kein eigenes Stylesheet.",
+    "The design of the pages, ads and experiments": "Das Design der Seiten, Anzeigen und Experimente",
     "The design opens with a copy of this page as a new draft tab. The page itself stays where it is.": "Das Design öffnet sich mit einer Kopie dieser Seite als neuem Entwurfs-Tab. Die Seite selbst bleibt, wo sie ist.",
     "The design opens with this page as a tab. The page moves there when you publish, and from then on uses that design's stylesheets, scripts and fonts.": "Das Design öffnet sich mit dieser Seite als Tab. Die Seite zieht beim Veröffentlichen dorthin um und verwendet ab dann die Stylesheets, Skripte und Schriften dieses Designs.",
     "The design starts from the markup you paste.": "Das Design beginnt mit dem eingefügten Markup.",

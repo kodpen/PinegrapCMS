@@ -29,6 +29,7 @@
     "SEO structure": "SEO yapı incelemesi",
     "SEO structure analysis could not render page {var:1}: {var:2}": "SEO yapı incelemesi {var:1} sayfasını oluşturamadı: {var:2}",
     "SEO structure analysis was skipped because the PHP DOM extension is not available": "PHP DOM eklentisi bulunmadığı için SEO yapı incelemesi atlandı",
+    "SEO, visitors, users, webhooks, logs and privacy": "SEO, ziyaretçiler, kullanıcılar, webhook'lar, günlükler ve gizlilik",
     "SHA-256 of the document fingerprint, the signature file fingerprint and the signing time, each on its own line.": "Belge parmak izi, imza dosyası parmak izi ve imza zamanının her biri ayrı satırda olacak şekilde SHA-256 özeti.",
     "SIM tool": "SIM iğnesi",
     "SKU": "Stok Kodu",

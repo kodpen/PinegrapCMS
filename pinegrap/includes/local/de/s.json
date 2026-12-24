@@ -28,6 +28,7 @@
     "SEO structure": "SEO-Struktur",
     "SEO structure analysis could not render page {var:1}: {var:2}": "Die SEO-Strukturanalyse konnte Seite {var:1} nicht rendern: {var:2}",
     "SEO structure analysis was skipped because the PHP DOM extension is not available": "Die SEO-Strukturanalyse wurde übersprungen, da die PHP-Erweiterung DOM nicht verfügbar ist",
+    "SEO, visitors, users, webhooks, logs and privacy": "SEO, Besucher, Benutzer, Webhooks, Protokolle und Datenschutz",
     "SHA-256 of the document fingerprint, the signature file fingerprint and the signing time, each on its own line.": "SHA-256 des Dokument-Fingerabdrucks, des Fingerabdrucks der Signaturdatei und des Signaturzeitpunkts, jeweils in einer eigenen Zeile.",
     "SIM tool": "SIM-Werkzeug",
     "SKU": "Artikelnummer",

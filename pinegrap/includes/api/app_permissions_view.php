@@ -3,11 +3,13 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The permission picker of Application Access, drawn in New application's
- * sheet and in an application's drawer: a bar with the search, the count
- * and the four bulk buttons, then one section per area (store, content,
- * design, Workspace, accounting, site), each permission a row with its icon,
- * its line and a None / Read / Write control. assets/js/api_app_access.js
- * runs it.
+ * sheet and in an application's drawer: a bar with the search, the count,
+ * three bulk buttons and the heads None / Read / Write, then a row an area
+ * (store, content, design, Workspace, accounting, site) with a rail
+ * (pg_reach_scale()) that sets every permission of it. An area's chevron
+ * opens its permissions, each with its line and its own rail. Beside them,
+ * or under them where there is no room, "What this application can do".
+ * assets/js/api_app_access.js runs it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -20,34 +22,55 @@ if (!defined('PG_API_PANEL')) {
 }
 
 // The areas the rows are grouped under, in the order the picker shows them:
-// key => array(title, Bootstrap icon, .pg-tone-* of the icon tile).
+// key => array(title, Bootstrap icon, .pg-tone-* of the icon tile, the line
+// saying what it covers).
 function api_app_permission_areas() {
 
 	return array(
-		'store'      => array(lang('Store'),      'bi-bag',             'shop'),
-		'storefront' => array(lang('Storefront'), 'bi-shop',            'teal'),
-		'content'    => array(lang('Content'),    'bi-file-earmark-text', 'content'),
-		'design'     => array(lang('Design'),     'bi-palette',         'violet'),
-		'workspace'  => array(lang('Workspace'),  'bi-chat-square-text', 'team'),
-		'accounting' => array(lang('Accounting'), 'bi-calculator',      'accounting'),
-		'site'       => array(lang('Site'),       'bi-globe2',          'system')
+		'store'      => array(lang('Store'),      'bi-bag',             'shop',       lang('Products, stock, orders, customers, offers, gift cards and bookings')),
+		'storefront' => array(lang('Storefront'), 'bi-shop',            'teal',       lang('A shop front of your own: catalogue, cart, checkout and customer accounts')),
+		'content'    => array(lang('Content'),    'bi-file-earmark-text', 'content',  lang('Pages, comments, files, forms, calendars, campaigns and translations')),
+		'design'     => array(lang('Design'),     'bi-palette',         'violet',     lang('The design of the pages, ads and experiments')),
+		'workspace'  => array(lang('Workspace'),  'bi-chat-square-text', 'team',      lang('Channels, messages, tasks, plans and mailboxes')),
+		'accounting' => array(lang('Accounting'), 'bi-calculator',      'accounting', lang('Accounts, invoices, expenses, payments and the tills')),
+		'site'       => array(lang('Site'),       'bi-globe2',          'system',     lang('SEO, visitors, users, webhooks, logs and privacy'))
 	);
 
 }
 
 // The area of a scope group: the group's own 'area' when a module names one,
-// else the table below; a group the table does not know sits under Site.
+// else the table below, else the area of the group its scope is named after
+// ("campaigns:sms" goes beside campaigns); a group none of them knows sits
+// under Site.
 function api_app_permission_area($key, $group = array()) {
 
-	if (isset($group['area']) && array_key_exists((string)$group['area'], api_app_permission_area_keys())) {
+	$keys = api_app_permission_area_keys();
+
+	if (isset($group['area']) && array_key_exists((string)$group['area'], api_app_permission_areas())) {
 
 		return (string)$group['area'];
 
 	}
 
-	$keys = api_app_permission_area_keys();
+	if (isset($keys[$key])) {
 
-	return isset($keys[$key]) ? $keys[$key] : 'site';
+		return $keys[$key];
+
+	}
+
+	foreach (array('read', 'write') as $level) {
+
+		$named = !empty($group[$level]) ? strtok((string)$group[$level], ':') : '';
+
+		if (isset($keys[$named])) {
+
+			return $keys[$named];
+
+		}
+
+	}
+
+	return 'site';
 
 }
 
@@ -244,6 +267,45 @@ function api_app_permission_money_scopes() {
 
 }
 
+// A rail under the heads None, Read and Write. $levels says which of 'read'
+// and 'write' it offers; a rail that only writes keeps the Read column empty,
+// so Write stands under its head. Each radio gets the id
+// <$id>_none, _read or _write; $attributes go on every radio.
+function api_app_permission_rail_html($name, $id, $levels, $labels, $labelledby, $describedby = '', $attributes = array()) {
+
+	$icons = array('' => 'bi-lock-fill', 'read' => 'bi-eye-fill', 'write' => 'bi-pencil-fill');
+
+	$stop = function ($value) use ($id, $labels, $icons, $attributes) {
+		return array(
+			'value' => $value,
+			'label' => $labels[$value],
+			'icon'  => $icons[$value],
+			'data'  => array('id' => $id . '_' . (($value === '') ? 'none' : $value)) + $attributes
+		);
+	};
+
+	$stops = array($stop(''));
+
+	if (!empty($levels['read'])) {
+
+		$stops[] = $stop('read');
+
+	} elseif (!empty($levels['write'])) {
+
+		$stops[] = null;
+
+	}
+
+	if (!empty($levels['write'])) {
+
+		$stops[] = $stop('write');
+
+	}
+
+	return pg_reach_scale($name, $stops, '', $labelledby, $describedby);
+
+}
+
 // One permission row. The posted name is $prefix[group]; the element ids
 // start with $id_prefix, so the two copies on the page never share an id.
 // $money is api_app_permission_money() of the row.
@@ -251,70 +313,84 @@ function api_app_permission_row_html($key, $group, $prefix, $id_prefix, $money) 
 
 	$text = api_settings_group_text($key, $group);
 
-	$name = $prefix . '[' . $key . ']';
-
 	$id = $id_prefix . '_' . $key;
 
-	$segment = function ($value, $label) use ($name, $id) {
-		$suffix = ($value === '') ? 'none' : $value;
-		return '<label class="pg-seg-item" for="' . $id . '_' . $suffix . '">'
-			. '<input type="radio" class="visually-hidden" name="' . h($name) . '" id="' . $id . '_' . $suffix . '" value="' . $value . '"' . (($value === '') ? ' checked' : '') . '>'
-			. h($label) . '</label>';
-	};
-
-	// A row with one level offers that level alone beside None.
-	$control = $segment('', lang('None'));
-
-	if ($group['read'] !== '') {
-
-		$control .= $segment('read', lang('Read'));
-
-	}
-
-	if ($group['write'] !== '') {
-
-		$control .= $segment('write', ($key === 'webhooks') ? lang('Manage') : lang('Write'));
-
-	}
+	$labels = array('' => lang('None'), 'read' => lang('Read'), 'write' => ($key === 'webhooks') ? lang('Manage') : lang('Write'));
 
 	$pill = ($money !== '')
 		? ' <small class="pg-pill pg-tone-amber api-pick-money">' . lang('Moves money') . '</small>'
 		: '';
 
 	return '
-		<div class="api-perm" data-group="' . h($key) . '" data-read="' . (($group['read'] !== '') ? 1 : 0) . '" data-write="' . (($group['write'] !== '') ? 1 : 0) . '" data-money="' . $money . '">
-			<i class="bi ' . h($text[2]) . '" aria-hidden="true"></i>
-			<div class="api-perm-text"><b id="' . $id . '_label">' . h($text[0]) . $pill . '</b><span>' . h($text[1]) . '</span></div>
-			<div class="pg-seg api-pick-seg" role="radiogroup" aria-labelledby="' . $id . '_label">' . $control . '</div>
-		</div>';
+			<div class="api-perm" data-group="' . h($key) . '" data-read="' . (($group['read'] !== '') ? 1 : 0) . '" data-write="' . (($group['write'] !== '') ? 1 : 0) . '" data-money="' . $money . '">
+				<i class="bi ' . h($text[2]) . '" aria-hidden="true"></i>
+				<div class="api-perm-text"><b id="' . $id . '_label"><span data-perm-name>' . h($text[0]) . '</span>' . $pill . '</b><span>' . h($text[1]) . '</span></div>
+				' . api_app_permission_rail_html($prefix . '[' . $key . ']', $id, $group, $labels, $id . '_label') . '
+			</div>';
 
 }
 
-// The four bulk buttons as plain buttons (the bar) or as menu entries (an
-// area's menu). An area's entries carry the area they act on.
-function api_app_permission_bulk_html($menu, $area = '') {
-
-	$labels = array('all' => lang('All'), 'none' => lang('None'), 'read' => lang('All read'), 'write' => lang('All write'));
+// The three bulk buttons of the bar.
+function api_app_permission_bulk_html() {
 
 	$html = '';
 
-	foreach ($labels as $which => $label) {
+	foreach (array('none' => lang('None'), 'read' => lang('All read'), 'write' => lang('All write')) as $which => $label) {
 
-		// All and All write tick the rows that move money; the count of them
-		// is written beside the button by the script.
-		$count = (($which === 'all') || ($which === 'write'))
-			? ' <span class="pg-pill pg-tone-amber api-pick-money" data-money-count hidden title="' . h(lang('Permissions that move money')) . '"><span></span></span>'
-			: '';
-
-		$data = ' data-bulk="' . $which . '"' . (($area !== '') ? ' data-area="' . h($area) . '"' : '');
-
-		$html .= $menu
-			? '<li><button type="button" class="menu-item"' . $data . '>' . h($label) . $count . '</button></li>'
-			: '<button type="button" class="pg-button pg-button-ghost pg-button-sm"' . $data . '>' . h($label) . $count . '</button>';
+		$html .= '<button type="button" class="pg-button pg-button-ghost pg-button-sm" data-bulk="' . $which . '">' . h($label) . '</button>';
 
 	}
 
 	return $html;
+
+}
+
+// One area: its row, whose rail sets every permission of it, and its
+// permissions, shut at first. The rail's own radios have no form
+// (form=""), so they are never posted; the permissions' radios are.
+function api_app_permission_area_html($area, $head, $groups, $prefix, $id_prefix, $money_scopes) {
+
+	$id = $id_prefix . '_area_' . $area;
+
+	$levels = array('read' => false, 'write' => false);
+
+	$rows = '';
+
+	foreach ($groups as $key => $group) {
+
+		$levels['read'] = $levels['read'] || ($group['read'] !== '');
+
+		$levels['write'] = $levels['write'] || ($group['write'] !== '');
+
+		$rows .= api_app_permission_row_html($key, $group, $prefix, $id_prefix, api_app_permission_money($group, $money_scopes));
+
+	}
+
+	// The area's line of the summary in each state, as the list's tiles say it.
+	$words = array();
+
+	foreach (array('read', 'write') as $level) {
+
+		$words[$level] = api_app_reach_words($head[0], array('level' => $level, 'money' => false));
+
+		$words[$level . '_money'] = api_app_reach_words($head[0], array('level' => $level, 'money' => true));
+
+	}
+
+	return '
+		<section class="api-pick-area" data-area="' . $area . '" data-words="' . h(json_encode($words)) . '" aria-labelledby="' . $id . '">
+			<div class="api-pick-head">
+				<button type="button" class="api-pick-toggle" data-pick-toggle aria-expanded="false" aria-controls="' . $id . '_rows" aria-labelledby="' . $id . '" aria-describedby="' . $id . '_line">
+					<i class="bi bi-chevron-right api-pick-chevron" aria-hidden="true"></i>
+					<span class="pg-icon-tile pg-tone-' . $head[2] . '" aria-hidden="true"><i class="bi ' . $head[1] . '"></i></span>
+					<span class="api-pick-what"><b id="' . $id . '">' . h($head[0]) . '</b><span id="' . $id . '_line">' . h($head[3]) . '</span></span>
+				</button>
+				<span class="api-pick-state" id="' . $id . '_state" data-area-state></span>
+				' . api_app_permission_rail_html($id, $id . '_all', $levels, array('' => lang('None'), 'read' => lang('Read'), 'write' => lang('Write')), $id, $id . '_state', array('form' => '', 'data-area-level' => '')) . '
+			</div>
+			<div class="api-pick-rows" id="' . $id . '_rows" hidden>' . $rows . '
+			</div>
+		</section>';
 
 }
 
@@ -325,11 +401,11 @@ function api_app_permission_picker_html($groups, $prefix, $id_prefix, $money_sco
 
 	$areas = api_app_permission_areas();
 
-	$rows = array_fill_keys(array_keys($areas), '');
+	$rows = array();
 
 	foreach ($groups as $key => $group) {
 
-		$rows[api_app_permission_area($key, $group)] .= api_app_permission_row_html($key, $group, $prefix, $id_prefix, api_app_permission_money($group, $money_scopes));
+		$rows[api_app_permission_area($key, $group)][$key] = $group;
 
 	}
 
@@ -337,76 +413,131 @@ function api_app_permission_picker_html($groups, $prefix, $id_prefix, $money_sco
 
 	foreach ($areas as $area => $head) {
 
-		if ($rows[$area] === '') {
+		if (isset($rows[$area])) {
 
-			continue;
+			$sections .= api_app_permission_area_html($area, $head, $rows[$area], $prefix, $id_prefix, $money_scopes);
 
 		}
-
-		$title_id = $id_prefix . '_area_' . $area;
-
-		$sections .= '
-	<section class="api-pick-area" data-area="' . $area . '" aria-labelledby="' . $title_id . '">
-		<div class="api-pick-head">
-			<span class="pg-icon-tile pg-tone-' . $head[2] . '" aria-hidden="true"><i class="bi ' . $head[1] . '"></i></span>
-			<b id="' . $title_id . '">' . h($head[0]) . '</b>
-			<span class="small fg-2" data-area-count></span>
-			<span class="flex-grow-1"></span>
-			<div class="pg-menu-wrap">
-				<button type="button" class="pg-icon-button" data-bs-toggle="menu" data-bs-display="static" data-bs-placement="bottom-end" aria-expanded="false"
-					title="' . h(lang('Choose for this area')) . '" aria-label="' . h(lang('Choose for this area')) . ': ' . h($head[0]) . '"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
-				<ul class="menu pg-menu-end">' . api_app_permission_bulk_html(true, $area) . '</ul>
-			</div>
-		</div>
-		' . $rows[$area] . '
-	</section>';
 
 	}
 
 	return '
 <div class="api-pick" data-pg-app-access
 	data-count-text="' . h(lang('{var:1} of {var:2} chosen')) . '"
-	data-area-text="' . h(lang('{var:1} / {var:2} chosen')) . '"
-	data-money-text="' . h(lang('{var:1} permissions that move money are ticked.')) . '">
+	data-custom-text="' . h(lang('Custom · {var:1} of {var:2}')) . '"
+	data-money-title="' . h(lang('Give permissions that move money?')) . '"
+	data-money-text="' . h(lang('Every permission shown is set to Write. Those among them that move money: {var:1} ({var:2}).')) . '"
+	data-money-yes="' . h(lang('All write')) . '">
 	<div class="api-pick-bar">
-		<div class="api-pick-search">
-			<i class="bi bi-search" aria-hidden="true"></i>
-			<input type="search" class="form-control form-control-sm" id="' . $id_prefix . '_search" data-pick-search
-				placeholder="' . h(lang('Search permissions')) . '" aria-label="' . h(lang('Search permissions')) . '" autocomplete="off">
+		<div class="api-pick-tools">
+			<div class="api-pick-search">
+				<i class="bi bi-search" aria-hidden="true"></i>
+				<input type="search" class="form-control form-control-sm" id="' . $id_prefix . '_search" data-pick-search
+					placeholder="' . h(lang('Search permissions')) . '" aria-label="' . h(lang('Search permissions')) . '" autocomplete="off">
+			</div>
+			<span class="small fg-2 text-nowrap" data-pick-count></span>
+			<div class="api-pick-bulk" role="group" aria-label="' . h(lang('Choose for every permission')) . '">' . api_app_permission_bulk_html() . '</div>
 		</div>
-		<span class="small fg-2 text-nowrap" data-pick-count></span>
-		<div class="api-pick-bulk" role="group" aria-label="' . h(lang('Choose for every permission')) . '">' . api_app_permission_bulk_html(false) . '</div>
+		<div class="api-pick-cols" aria-hidden="true">
+			<div class="api-pick-stops"><span>' . h(lang('None')) . '</span><span>' . h(lang('Read')) . '</span><span>' . h(lang('Write')) . '</span></div>
+		</div>
 	</div>
-	<p class="small fg-2 mb-0 mt-2" data-pick-note role="status" aria-live="polite"></p>
-	' . $sections . '
-	<p class="small fg-2 py-5 text-center mb-0" data-pick-empty hidden>' . lang('No permission matches the search.') . '</p>
+	<p class="visually-hidden" data-pick-said role="status"></p>
+	<div class="api-pick-cols">
+		<div class="api-pick-areas">' . $sections . '
+			<p class="small fg-2 py-5 text-center mb-0" data-pick-empty hidden>' . lang('No permission matches the search.') . '</p>
+		</div>
+		<section class="pg-card-inner api-pick-sum" aria-labelledby="' . $id_prefix . '_sum">
+			<b id="' . $id_prefix . '_sum">' . h(lang('What this application can do')) . '</b>
+			<ul data-pick-sum></ul>
+			<p data-pick-sum-none>' . h(lang('No permission yet')) . '</p>
+			<template><li><span data-sum-words></span><small hidden><span class="pg-pill pg-tone-amber api-pick-money">' . h(lang('Moves money')) . '</span> <span data-sum-money></span></small></li></template>
+		</section>
+	</div>
 </div>';
 
 }
 
-// The picker's layout; placing only, the parts are look A's recipes.
+// The picker's layout. The rails and their heads share one column, so the
+// heads in the bar stand over every rail; under 560 px of room a rail takes
+// a line of its own, 44 px high, and the heads the same width.
 function api_app_permission_style() {
 
-	return '
+	return pg_reach_style() . '
 <style>
 @layer custom {
-	.api-pick-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-		padding: 8px 0; background: var(--pg-bg-body); }
+	.api-pick { container-type: inline-size; --api-pick-rail: 13.5rem; }
+	.api-pick-bar { position: sticky; top: 0; z-index: 2; padding: 8px 0 6px; background: var(--pg-surface-1); }
 	/* The body of a drawer has 16px of padding above the bar; stuck at 0 the rows
 	   showed through that band, so the bar sticks over it. In the
 	   Permissions tab of the drawer it is the first part and keeps its place. */
 	.drawer-body .api-pick-bar { top: -16px; padding-top: 24px; }
 	#d_perms .api-pick > .api-pick-bar { margin-top: -16px; }
+	.api-pick-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 	.api-pick-search { position: relative; flex: 1 1 12rem; min-width: 0; }
 	.api-pick-search > i { position: absolute; inset-inline-start: 10px; top: 50%; transform: translateY(-50%); color: var(--pg-fg-2); }
 	.api-pick-search > input { padding-inline-start: 30px; }
 	.api-pick-bulk { display: flex; flex-wrap: wrap; gap: 4px; }
-	.api-pick-area { margin-top: 12px; border: 1px solid var(--pg-border-color); border-radius: 12px; padding: 4px 12px; }
-	.api-pick-head { display: flex; align-items: center; gap: 8px; padding: 8px 0; }
-	.api-pick-seg { flex: none; }
-	.api-perm-text .api-pick-money { display: inline-flex; margin: 0 0 0 6px; vertical-align: middle; }
-	.api-pick-bulk .api-pick-money { margin-inline-start: 4px; }
-	@media (max-width: 520px) { .api-pick-seg { margin-left: 30px; } }
+	.api-pick-cols { display: grid; gap: 16px; align-items: start; }
+	.api-pick-stops { display: grid; grid-template-columns: repeat(3, 1fr); width: var(--api-pick-rail); margin-top: 8px;
+		margin-inline-start: auto; text-align: center; font-size: var(--pg-text-meta); font-weight: var(--pg-weight-strong); color: var(--pg-fg-3); }
+	.api-pick-areas { min-width: 0; border-bottom: 1px solid var(--pg-border-color); }
+	.api-pick-area { border-top: 1px solid var(--pg-border-color); }
+	.api-pick-head, .api-perm { display: grid; grid-template-columns: minmax(0, 1fr) var(--api-pick-rail); align-items: center; column-gap: 12px; }
+	.api-pick-head { padding: 6px 0; }
+	.api-pick-head > .pg-reach, .api-perm > .pg-reach { grid-column: 2; width: calc(100% * var(--pg-reach-stops) / 3); }
+	.api-pick-head > .pg-reach { grid-row: 1 / span 2; }
+	.api-pick-toggle { grid-column: 1; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 44px; padding: 4px 0;
+		border: 0; border-radius: 8px; background: none; color: inherit; text-align: start; }
+	.api-pick-toggle:focus-visible { outline: 2px solid var(--pg-accent); outline-offset: 2px; }
+	.api-pick-chevron { flex: none; color: var(--pg-fg-3); transition: transform .15s; }
+	.api-pick-toggle[aria-expanded="true"] .api-pick-chevron { transform: rotate(90deg); }
+	.api-pick-what { min-width: 0; }
+	.api-pick-what b, .api-pick-what span { display: block; }
+	.api-pick-what span, .api-pick-state { font-size: var(--pg-text-meta); color: var(--pg-fg-2); }
+	.api-pick-state { grid-column: 1; padding-inline-start: 64px; padding-bottom: 4px; font-weight: var(--pg-weight-strong); }
+	.api-pick-state:empty { display: none; }
+	.api-pick-rows { padding-bottom: 8px; }
+	.api-perm { grid-template-columns: 18px minmax(0, 1fr) var(--api-pick-rail); padding: 10px 0; padding-inline-start: 34px; border-top: 1px solid var(--pg-border-color-translucent); }
+	.api-perm > i { color: var(--pg-fg-2); text-align: center; }
+	.api-perm > .pg-reach { grid-column: 3; }
+	.api-perm-text { min-width: 0; }
+	.api-perm-text > b { display: block; font-size: var(--pg-text-2); }
+	.api-perm-text > span { display: block; font-size: var(--pg-text-meta); color: var(--pg-fg-2); }
+	.api-pick .api-pick-money { display: inline-flex; vertical-align: middle; }
+	.api-perm-text .api-pick-money { margin-inline-start: 6px; }
+	.api-pick-area[hidden], .api-pick-rows[hidden], .api-perm[hidden] { display: none; }
+	.api-pick-sum { padding: 12px 14px; }
+	.api-pick-sum ul { margin: 8px 0 0; padding: 0; list-style: none; }
+	.api-pick-sum li + li { margin-top: 8px; }
+	.api-pick-sum li small { display: block; margin-top: 2px; color: var(--pg-fg-2); }
+	.api-pick-sum li small[hidden] { display: none; }
+	.api-pick-sum p { margin: 8px 0 0; color: var(--pg-fg-2); }
+	.api-pick-sum ul, .api-pick-sum p, .api-pick-sum li small { font-size: var(--pg-text-2); }
+	@media (pointer: coarse) {
+		.api-pick .pg-reach { height: 44px; border-radius: 22px; }
+		.api-pick-search > input, .api-pick-bulk > .pg-button { min-height: 44px; }
+	}
+	@container (min-width: 800px) {
+		.api-pick-cols { grid-template-columns: minmax(0, 1fr) 17rem; gap: 24px; }
+		.api-pick-sum { position: sticky; top: 6rem; }
+	}
+	@container (max-width: 559.98px) {
+		/* On a phone the names of the stops alone stay in sight: the search
+		   and the buttons above them would take a third of the drawer. */
+		.api-pick-bar, .api-pick-bar > .api-pick-cols { display: contents; }
+		.api-pick-stops { position: sticky; top: 0; z-index: 2; width: 100%; padding: 8px 0 6px; background: var(--pg-surface-1); }
+		.drawer-body .api-pick-stops { top: -16px; padding-top: 16px; margin-top: 0; }
+		.api-pick-head, .api-perm { grid-template-columns: minmax(0, 1fr); row-gap: 6px; }
+		.api-pick-head { padding: 6px 0 12px; }
+		.api-perm { grid-template-columns: 18px minmax(0, 1fr); padding-inline-start: 0; padding-bottom: 12px; }
+		.api-pick-head > .pg-reach { grid-column: 1; grid-row: auto; }
+		.api-perm > .pg-reach { grid-column: 1 / -1; }
+		.api-pick .pg-reach { height: 44px; border-radius: 22px; }
+		.api-pick .pg-reach-knob { width: 34px; height: 34px; font-size: 15px; }
+		.api-pick-search > input, .api-pick-bulk > .pg-button { min-height: 44px; }
+	}
+	@media (prefers-reduced-motion: reduce) { .api-pick-chevron { transition: none; } }
 }
 </style>';
 
@@ -440,7 +571,7 @@ function api_settings_permission_rows($prefix, $id_prefix = '') {
 
 		$first = false;
 
-		$html = api_app_permission_style() . api_app_permission_script_tag() . $html;
+		$html = api_app_permission_style() . pg_reach_script_tag() . api_app_permission_script_tag() . $html;
 
 	}
 

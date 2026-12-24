@@ -414,6 +414,7 @@
     "Give online": "Online spenden",
     "Give options an effect on the price and every variant below is priced from the Unit Price. Order: the base, times the multipliers, plus the amounts, then the percentages one after another. Only one attribute can set the price. A price typed into a row is kept.": "Geben Sie Optionen eine Auswirkung auf den Preis, und jede Variante unten wird vom Stückpreis aus berechnet. Reihenfolge: die Basis, mal die Multiplikatoren, plus die Beträge, dann die Prozentsätze nacheinander. Nur ein Attribut kann den Preis festlegen. Ein in eine Zeile getippter Preis bleibt erhalten.",
     "Give out entries": "Einreichungen verteilen",
+    "Give permissions that move money?": "Berechtigungen erteilen, die Geld bewegen?",
     "Give svg or template, one of them.": "Geben Sie svg oder template an, eines davon.",
     "Give svg, template or layout, one of them.": "Geben Sie svg, template oder layout an, eines davon.",
     "Give svg, template, layout or chart, one of them.": "Geben Sie svg, template, layout oder chart an, eines davon.",
