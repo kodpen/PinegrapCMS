@@ -6,7 +6,8 @@
  * requests waiting for a person's answer on the overview, the dashboard's
  * waiting card, the briefing and My day. A request whose deadline went by
  * refuses the answer (ws_approval_decide_check()) until the job lets it
- * expire, so it is not listed as waiting.
+ * expire, so it is not listed as waiting; nor is one asked before the
+ * channel's conversation was cleared, which is kept there as it was.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -20,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 // Function definitions only: nothing in the file runs a query when loaded.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/approvals.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 // Runs ws_approvals_waiting() in a PHP process of its own, with approvals.php
 // loaded on a fake db layer that keeps the query it is asked. Null when PHP
@@ -88,4 +90,120 @@ function test_approvals_waiting_sql()
 	pg_assert_contains("(a.closes_at = 0 OR a.closes_at > '1700000000')", $sql, 'the deadline laid against the moment given');
 	pg_assert_contains("p.user_id = '12'", $sql, 'the person given');
 	pg_assert_contains('ORDER BY a.id DESC LIMIT 50', $sql, 'newest first, as before');
+}
+
+// Runs a piece of PHP on approvals.php with a fake db layer: channel 3 was
+// cleared at $floor, $ready says whether the database has the versions of a
+// conversation. $asked keeps every read.
+function approvals_waiting_test_cleared($ready, $floor, $script)
+{
+	return pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir);
+$ready = ' . var_export($ready, true) . ';
+$floor = ' . (int) $floor . ';
+' . <<<'PHP'
+define('OUTPUT_PATH', '/');
+define('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');
+$asked = array();
+$notified = array();
+
+class db { public static $con = null; }
+
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function pg_schema_has($table) { return true; }
+function ws_eras_ready() { return $GLOBALS['ready']; }
+function ws_message_in_past($message) { return (int) $message['id'] <= $GLOBALS['floor']; }
+function db_items($sql) { $GLOBALS['asked'][] = preg_replace('/\s+/', ' ', $sql); return $GLOBALS['answers'][count($GLOBALS['asked']) - 1] ?? array(); }
+function ws_channel($id) { return array('id' => (int) $id, 'kind' => 'public', 'archived_at' => 0); }
+
+require PG_FUNCTIONS_DIR . '/includes/workspace/approvals.php';
+PHP
+	. "\n" . $script);
+}
+
+// The floor is read with the requests, by the shared FROM and WHERE, so the
+// list, the digest sheet's count and the line about a leaver's requests all
+// leave out what was asked before the conversation was cleared.
+function test_approvals_waiting_leaves_out_a_cleared_conversation()
+{
+	$result = approvals_waiting_test_cleared(true, 60, 'ws_approvals_waiting(array("id" => 7), 5); echo json_encode(array("sql" => $asked[0], "from" => preg_replace("/\s+/", " ", ws_approvals_waiting_from_sql(7, 1700000000))));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_false(isset($result['error']), (string) ($result['error'] ?? ''));
+	pg_assert_contains('INNER JOIN ws_channels ch ON ch.id = a.channel_id AND a.message_id > ch.era_floor', (string) $result['sql'], 'the list');
+	pg_assert_contains('INNER JOIN ws_channels ch ON ch.id = a.channel_id AND a.message_id > ch.era_floor', (string) $result['from'], 'the shared part');
+}
+
+// A database without the versions of a conversation has no such column.
+function test_approvals_waiting_without_the_versions()
+{
+	$result = approvals_waiting_test_cleared(false, 0, 'ws_approvals_waiting(array("id" => 7), 5); echo json_encode(array("sql" => $asked[0]));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_false(isset($result['error']), (string) ($result['error'] ?? ''));
+	pg_assert_false(strpos((string) $result['sql'], 'era_floor') !== false, 'the column is not asked for');
+	pg_assert_contains("p.user_id = '7' AND p.decision = 'pending'", (string) $result['sql'], 'the requests still are');
+}
+
+// Today, the dashboard's two cards, GET /workspace/day, the briefing and its
+// recap, and the assistant's list all take their requests from that reader,
+// none from the table itself.
+function test_approvals_waiting_every_reader_uses_the_list()
+{
+	$readers = array(
+		'includes/workspace/home.php' => 'ws_approvals_waiting($viewer, 50)',
+		'includes/dashboard/v2/cards/waiting.php' => 'ws_approvals_waiting($rights, 5)',
+		'includes/dashboard/widgets/widget_28.php' => 'ws_approvals_waiting($rights, 8)',
+		'includes/workspace/api_day.php' => 'ws_approvals_waiting($viewer, 20)',
+		'includes/workspace/briefing.php' => 'ws_approvals_waiting($viewer, 20)',
+		'includes/workspace/runs_ai.php' => 'ws_approvals_waiting($asker,',
+		'includes/workspace/digest_sheet.php' => 'ws_approvals_waiting_from_sql((int) $asker[\'id\'], $now)',
+		'includes/workspace/gone_work.php' => 'ws_approvals_waiting_from_sql($user_id, time())');
+
+	foreach ($readers as $file => $call) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains($call, $source, $file);
+	}
+}
+
+// The reads that ask more of a request keep their own query and take the
+// same join: the calendar feed, and the Flows card's two.
+function test_approvals_waiting_own_queries_take_the_join()
+{
+	foreach (array('includes/workspace/calendar_feed.php' => 1, 'includes/dashboard/v2/cards/flows.php' => 2) as $file => $count) {
+		pg_assert_same($count, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), '" . ws_approvals_live_join_sql() . "'), $file);
+	}
+}
+
+// The reminder a day before the deadline goes out for a request that can be
+// answered, not for one asked before the conversation was cleared.
+function test_approvals_waiting_no_reminder_for_a_cleared_conversation()
+{
+	$script = 'function db($sql) { $GLOBALS["asked"][] = $sql; }
+function mysqli_affected_rows_stub() { return 1; }
+function ws_message($id) { return array("id" => (int) $id, "channel_id" => 3, "deleted_at" => 0); }
+function db_values($sql) { return array(7); }
+function ws_rights_for_id($id) { return array("id" => $id); }
+function ws_can_post_channel($viewer, $channel) { return true; }
+function ws_notify($user_id, $kind, $about) { $GLOBALS["notified"][] = $about["message_id"]; }
+$soon = array("channel_id" => 3, "created_by" => 2, "closes_at" => time() + 3600);
+$answers = array(array(), array($soon + array("id" => 1, "message_id" => 60), $soon + array("id" => 2, "message_id" => 61)));
+$source = file_get_contents(PG_FUNCTIONS_DIR . "/includes/workspace/approvals.php");
+$start = strpos($source, "function ws_approvals_run(");
+$body = substr($source, $start, strpos($source, "\n}", $start) - $start + 2);
+eval(str_replace(array("function ws_approvals_run(", "mysqli_affected_rows(db::\$con)"), array("function ws_approvals_run_copy(", "mysqli_affected_rows_stub()"), $body));
+$result = ws_approvals_run_copy();
+echo json_encode(array("reminded" => $result["reminded"], "messages" => $notified));';
+	$result = approvals_waiting_test_cleared(true, 60, $script);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('reminded' => 1, 'messages' => array(61)), $result, 'message 60 is under the floor, 61 is not');
 }

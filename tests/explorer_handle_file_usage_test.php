@@ -88,7 +88,7 @@ function test_explorer_file_usage_links_are_gated()
 	pg_assert_contains('pregion.pregion_id, pregion.pregion_name, page.page_id, page.page_name, page.page_folder', $handler, 'page region select');
 	pg_assert_contains("'page_id, page_name, page_folder'", $handler, 'page select');
 	pg_assert_contains("'id, name, ad_region_id'", $handler, 'ad select');
-	pg_assert_contains("\$usage_columns('ads', array('content', 'caption'))", $handler, 'an ad\'s caption is scanned with its content');
+	pg_assert_same(array('content', 'caption'), pg_explorer_file_usage_text_columns()['ads'], 'an ad\'s caption is scanned with its content');
 	pg_assert_contains("\$usage_open('designer', false) ? (((\$row['cregion_designer_type'] == 'yes')", $handler, 'common regions');
 	pg_assert_contains("\$usage_open('administrator', false) ? ('edit_dynamic_region.php?id='", $handler, 'dynamic regions');
 	pg_assert_contains("\$usage_open('designer', false) ? ('edit_custom_style.php?id='", $handler, 'classic styles');
@@ -96,5 +96,5 @@ function test_explorer_file_usage_links_are_gated()
 	pg_assert_contains("\$usage_open('commerce', \$usage_commerce) ? ('edit_product.php?id='", $handler, 'products');
 	pg_assert_contains("\$usage_open('commerce', \$usage_commerce) ? ('edit_product_group.php?id='", $handler, 'product groups');
 	pg_assert_contains("\$usage_open('ad', in_array((int) \$row['ad_region_id'], \$usage_ad_regions, true)) ? ('edit_ad.php?id='", $handler, 'ads');
-	pg_assert_same(2, substr_count($handler, "\$usage_open('page', \$usage_page_folder_editable(\$row['page_folder']))"), 'pages and page regions');
+	pg_assert_same(3, substr_count($handler, "\$usage_open('page', \$usage_page_folder_editable(\$row['page_folder']))"), 'pages, page regions and form fields');
 }
