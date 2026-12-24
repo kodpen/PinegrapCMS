@@ -1768,6 +1768,9 @@ function pg_tr_receipt_segments($row, &$position)
         $fields[] = 'order_receipt_email_footer';
     }
 
+    // The built-in subject is offered in the site's own language, as the mail asks for it.
+    $row['order_receipt_email_subject'] = pg_order_receipt_subject_in($row['order_receipt_email_subject'], pg_tr_source_language());
+
     $segments = array();
 
     foreach ($fields as $field) {
