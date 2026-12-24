@@ -990,3 +990,63 @@ function erp_alert_profit_loss($today = null)
 
     return $result;
 }
+
+/**
+ * The notice of a repeating invoice that needs somebody: its last invoice was
+ * written, one could not be written, one was left out in a locked period, or
+ * it stopped with the invoice it repeats. No switch of its own: it comes with
+ * the repeat. A date that waits is tried again by every run and told once.
+ *
+ * @param int    $recurrence_id
+ * @param string $kind  ended | failed | skipped | stopped
+ * @param string $date  Y-m-d, the date the run was at
+ * @return int  The notification's id, 0 when none was written
+ */
+function erp_alert_invoice_repeat($recurrence_id, $kind, $date)
+{
+    if (((string) $kind === 'failed') && ((int) db_value("SELECT COUNT(*) FROM notifications
+        WHERE action = 'erp_invoice_repeat' AND title = 'failed' AND form_id = '" . (int) $recurrence_id . "' AND order_total = '" . escape((string) $date) . "'") > 0)) {
+        return 0;
+    }
+
+    // title is the kind, form_id the repeat and order_total the date; the
+    // account and the invoice are read when the bell is drawn
+    // (includes/notifications.php).
+    return erp_alert_create(array(
+        'action' => 'erp_invoice_repeat',
+        'type' => ((string) $kind === 'ended') ? 'info' : 'warning',
+        'title' => (string) $kind,
+        'form_id' => (int) $recurrence_id,
+        'order_total' => (string) $date,
+        'user' => 'system',
+    ), false);
+}
+
+/**
+ * The notice of a sales quote its customer signed through the guest link,
+ * with nobody of the store there to see it. A quote signed or accepted on the
+ * panel tells nobody: whoever pressed it knows.
+ *
+ * @param int $quote_id
+ * @return int  The notification's id, 0 when none was written
+ */
+function erp_alert_quote_signed($quote_id)
+{
+    $quote = db_item("SELECT q.full_number, q.grand_total, q.currency, a.title
+        FROM erp_quotes q
+        LEFT JOIN erp_accounts a ON a.id = q.account_id
+        WHERE q.id = '" . (int) $quote_id . "' LIMIT 1");
+
+    if (!is_array($quote)) {
+        return 0;
+    }
+
+    return erp_alert_create(array(
+        'action' => 'erp_quote_signed',
+        'type' => 'success',
+        'title' => mb_substr(((string) $quote['title'] !== '') ? (string) $quote['title'] : (string) $quote['full_number'], 0, 200),
+        'form_id' => (int) $quote_id,
+        'order_total' => erp_money_out_currency((int) $quote['grand_total'], (string) $quote['currency']),
+        'user' => 'system',
+    ), false);
+}

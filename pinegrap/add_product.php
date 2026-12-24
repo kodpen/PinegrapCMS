@@ -38,6 +38,7 @@ validate_ecommerce_access($user);
 
 include_once('liveform.class.php');
 include_once('product_builder.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
 
 $liveform = new liveform('add_product');
@@ -147,7 +148,7 @@ if ($_POST) {
             lang(array('string' => 'product ({var:1}) was created', 'vars' => array($result['name']))),
             $_SESSION['sessionusername']);
 
-        $liveform_target->add_notice(lang(array('string' => 'product ({var:1}) was created', 'vars' => array(h($result['name'])))));
+        $liveform_target->add_notice(pg_product_saved_notice((int) $result['product_ids'][0]));
 
         if ($picture_warning !== '') {
             $liveform_target->add_warning($picture_warning);
@@ -190,7 +191,7 @@ if ($_POST) {
     }
 
     $liveform_target = new liveform('view_products');
-    $liveform_target->add_notice(lang(array('string' => 'product ({var:1}) was created', 'vars' => array(h($result['name'])))));
+    $liveform_target->add_notice(pg_product_saved_notice((int) $result['product_ids'][0]));
 
     if ($picture_warning !== '') {
         $liveform_target->add_warning($picture_warning);

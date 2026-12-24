@@ -188,3 +188,13 @@ function test_currency_form_summary_symbol_is_decoded()
 	pg_assert_contains('h(pg_currency_form_symbol_text((string) $liveform->get_field_value(\'symbol\')))', $source, 'the server draws the decoded symbol');
 	pg_assert_contains('DOMParser', $source, 'the script decodes the typed symbol');
 }
+
+// A rate typed by hand lasts until the next Update Exchange Rates; the form
+// says so beside the box, or the owner finds it gone the next morning.
+function test_currency_form_says_the_next_update_replaces_the_rate()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/currency_form.php');
+
+	pg_assert_contains("lang('The next exchange rate update replaces a rate entered here.')", $source, 'the note');
+	pg_assert_contains("' . \$rate_help . ' ' . \$rate_kept_help . '", $source, 'under the rate box');
+}

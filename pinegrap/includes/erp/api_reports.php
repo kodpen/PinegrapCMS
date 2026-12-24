@@ -610,6 +610,9 @@ function erp_api_late_fee_present($account_id, $fee, $charged, $draft_id)
         'to' => (string) $fee['to'],
         'charged_through' => erp_api_date($charged),
         'total' => api_money($fee['total']),
+        'uncharged_from' => ($fee['left_out'] === null) ? null : (string) $fee['left_out']['from'],
+        'uncharged_to' => ($fee['left_out'] === null) ? null : (string) $fee['left_out']['to'],
+        'uncharged_total' => api_money(($fee['left_out'] === null) ? 0 : $fee['left_out']['total']),
         'lines' => array_values(array_map('erp_api_late_fee_line_present', $fee['lines'])),
         'draft_invoice_id' => ((int) $draft_id > 0) ? (int) $draft_id : null,
     );
@@ -627,6 +630,9 @@ function erp_api_late_fee_schema()
         'to' => 'date',
         'charged_through' => 'date?',
         'total' => 'integer',
+        'uncharged_from' => 'date?',
+        'uncharged_to' => 'date?',
+        'uncharged_total' => 'integer',
         'lines' => array(array(
             'invoice_id' => 'integer',
             'number' => 'string',
@@ -729,6 +735,9 @@ function erp_api_accounts_late_fee_invoice($params)
         'from' => (string) $fee['from'],
         'to' => (string) $fee['to'],
         'total' => api_money($fee['total']),
+        'uncharged_from' => ($fee['left_out'] === null) ? null : (string) $fee['left_out']['from'],
+        'uncharged_to' => ($fee['left_out'] === null) ? null : (string) $fee['left_out']['to'],
+        'uncharged_total' => api_money(($fee['left_out'] === null) ? 0 : $fee['left_out']['total']),
         'invoice_count' => count($fee['lines']),
     ));
 

@@ -1941,7 +1941,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     }
 
     if ($paid_at_column_exists) {
-        $statuses[] = array('label' => lang('Awaiting Bank Transfer'), 'value' => 'awaiting_transfer');
+        $statuses[] = array('label' => pg_order_page_list_awaiting_label(), 'value' => 'awaiting_transfer');
     }
 
     // The status filter in the toolbar (pg_filter_select()).

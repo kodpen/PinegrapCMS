@@ -1227,6 +1227,13 @@ function get_order_receipt_in_plain_text_content($order_id)
             (($payment_confirming_note !== '') ? "\n" . $payment_confirming_note : '');
     }
 
+    // Where the money of a bank transfer still awaited goes.
+    $output_transfer = pg_transfer_order_text($order_id);
+
+    if ($output_transfer !== '') {
+        $output_payment_information .= "\n\n" . $output_transfer;
+    }
+
     // If a user account was created via the auto-registration feature,
     // then name it; the customer also gets the link to set its password.
     $output_auto_registration = pg_order_new_account_block(

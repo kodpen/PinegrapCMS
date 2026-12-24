@@ -15,7 +15,7 @@ module: product_list
 - Modify Selected (its window fills the form's `edit_*` fields), Assign Barcodes and Delete Selected post `selection` + `list_params` to `edit_products.php`, which reads them with `pg_product_list_selected_ids()` (null above 10,000: refused, "Too many products are selected").
 
 ## What does the search box find?
-- Name (SKU), short description, the user in "Last Modified", product form, custom fields shown, default quantity, tracked stock, selection type (by label), allowed zones, payment period, start page, private folder, order receipt BCC, e-mail page and BCC, contact group, as each view shows them.
+- Name (SKU, `data/product-code-spelling-search.md`), short description, the user in "Last Modified", product form, custom fields shown, default quantity, tracked stock, selection type (by label), allowed zones, payment period, start page, private folder, order receipt BCC, e-mail page and BCC, contact group, as each view shows them.
 - An amount: a word of digits, `.` and `,` is matched as the stored minor-unit digits against the price and the compare-at price (`pg_product_list_amount_term()`, a column with a `term` callable in `pg_list_search_where()`). Disallowed zones, check marks and dates are not searched.
 
 ## What does Last Modified show without a user?

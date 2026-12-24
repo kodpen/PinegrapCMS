@@ -111,7 +111,8 @@ function pg_review_gate_applies($item_type, $item_id)
  * The SQL condition an orders row meets when its goods were bought: a finished
  * order (complete, or complete and exported) that is not still waiting for its
  * money - a bank transfer, or a payment its service left pending (PayPal
- * Checkout, a Stripe payment still processing), with paid_at still 0, or a
+ * Checkout, a Stripe payment still processing), with paid_at still 0, a card
+ * the store has yet to charge (pg_order_card_uncharged_sql()), or a
  * part its gift cards left unpaid (orders.gift_card_short), as
  * pg_order_awaiting_payment() reads it. An order with nothing to pay (total 0)
  * waits for no payment, nor does a bank transfer order from before the store
@@ -126,7 +127,8 @@ function pg_review_bought_sql()
     $unknown = pg_transfer_payment_unknown_sql();
 
     return "(orders.status IN ('complete', 'exported'))
-        AND (((orders.payment_method <> 'Offline Payment') AND NOT " . pg_order_payment_may_pend_sql('orders') . ") OR (orders.paid_at > 0) OR (orders.total <= 0) OR (orders.erp_on_account = 1)" . (($unknown !== '') ? ' OR ' . $unknown : '') . ')'
+        AND (((orders.payment_method <> 'Offline Payment') AND NOT " . pg_order_payment_may_pend_sql('orders') . ") OR (orders.paid_at > 0) OR (orders.total <= 0) OR (orders.erp_on_account = 1)" . (($unknown !== '') ? ' OR ' . $unknown : '') . ')
+        AND NOT ' . pg_order_card_uncharged_sql()
         . pg_order_gift_card_short_none_sql('orders', pg_order_gift_card_short_ready());
 }
 
@@ -827,9 +829,11 @@ function pg_review_request_fields($order_number, $targets)
  * the product (where the page takes its reviews), or else the product. Each
  * item is asked about once. An item whose page cannot be opened is left out:
  * one without an address, and a product taken off sale that no group sells.
+ * A donation is never asked about: nobody reviews the money they gave.
  *
  * @param array|null $rows product_id, product_name, product_short_description,
- *                         product_address_name, product_enabled, group_id,
+ *                         product_address_name, product_enabled,
+ *                         product_selection_type, group_id,
  *                         group_name, group_short_description, group_address_name
  * @return array list of array('item_type', 'item_id', 'name', 'address_name')
  */
@@ -838,6 +842,10 @@ function pg_review_request_targets_from_rows($rows)
     $targets = array();
 
     foreach ((array) $rows as $row) {
+        if ((string) ($row['product_selection_type'] ?? '') === 'donation') {
+            continue;
+        }
+
         if ((int) $row['group_id'] > 0) {
             $item_type = 'product_group';
             $item_id = (int) $row['group_id'];
@@ -900,6 +908,7 @@ function pg_review_request_targets($order_id)
             products.short_description AS product_short_description,
             products.address_name AS product_address_name,
             products.enabled AS product_enabled,
+            products.selection_type AS product_selection_type,
             product_groups.id AS group_id,
             product_groups.name AS group_name,
             product_groups.short_description AS group_short_description,

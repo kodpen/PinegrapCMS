@@ -167,11 +167,13 @@ function pg_mcp_param_schema($param) {
 
 	$schema = api_openapi_type($param);
 
-	if (isset($param['description']) && ($param['description'] !== '')) {
+	$said = api_param_said($param);
+
+	if ($said !== '') {
 
 		$schema['description'] = isset($schema['description'])
-			? $param['description'] . ' ' . $schema['description']
-			: $param['description'];
+			? $said . ' ' . $schema['description']
+			: $said;
 
 	}
 

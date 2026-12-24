@@ -599,7 +599,8 @@
 - pinegrap-ai-mail-state.md: Change kind mail_state: Pinegrap AI proposes an e-mail conversation's status and holder, one or many on one card; who may, a plain box, what stales it, the undo, no ids in sentences
 - pinegrap-ai-overview.md: Start file of Pinegrap AI's writes: what a change kind is, the rules that bind every one, which file holds which kinds, how a new kind is added, the register beside Claude
 - pinegrap-ai-parity-register.md: ws_ai_parity() holds every Site API route in a family against Pinegrap AI's tools, a step or a reason; the test fails on an unplaced route; drawn under the Pinegrap AI card
-- pinegrap-ai-parity-writes.md: The parity register's writes lists (PP5c): each write route of files, tasks, notes and plans against Pinegrap AI's tool or the step that owes it; the test; commands as plumbing
+- pinegrap-ai-parity-two-way.md: The parity register both ways: each Pinegrap AI tool, change kind, write route and Workspace screen action names what gives the other side the same, over MCP too, or why not
+- pinegrap-ai-parity-writes.md: The parity register's writes lists: each write route of every given family against Pinegrap AI's tool, what is owed, or the reason it is left out; the test; commands as plumbing
 - pinegrap-ai-store-writes-more.md: Change kinds commission (status) and cart_quote (made, cancelled) of ai_store_kinds.php, and the store kinds search_records reads (gift_card, commission, cart_quote): scopes, rights, always asked
 - pinegrap-ai-store-writes.md: Change kinds return (moved, refunded) and gift_card (issued, deleted) of ai_store_kinds.php (PP4a): the app's write permission, Claude's route, always asked [decision: here]
 - pinegrap-ai-translation-writes.md: PP4f writes: change kinds glossary_term, translation_update and group_members (ai_content_more_kinds.php); rights, ids, what is always asked, the functions shared with the Site API

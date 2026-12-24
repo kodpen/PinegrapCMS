@@ -378,6 +378,16 @@ function test_customer_rhythm_pass_product_available()
 	pg_assert_false(pg_customer_rhythm_product_available(array('enabled' => '1', 'inventory' => '1', 'inventory_quantity' => 0, 'backorder' => 0)));
 	pg_assert_false(pg_customer_rhythm_product_available(array('enabled' => '0', 'inventory' => '0', 'inventory_quantity' => 0, 'backorder' => 0)));
 	pg_assert_false(pg_customer_rhythm_product_available(null));
+
+	// A donation is not ordered again: the reorder link leaves it out
+	// (pg_cart_quote_plan()), so a reminder that names it leads nowhere.
+	$gift = array('enabled' => '1', 'inventory' => '0', 'inventory_quantity' => 0, 'backorder' => 0, 'selection_type' => 'donation');
+	pg_assert_false(pg_customer_rhythm_product_available($gift));
+	pg_assert_true(pg_customer_rhythm_product_available(array('selection_type' => 'quantity') + $gift));
+
+	// The pass reads the column the rule asks for.
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/customer_rhythm_pass.php');
+	pg_assert_contains('SELECT id, enabled, selection_type, inventory, inventory_quantity,', $source);
 }
 
 // The person's export and erase find their rows by the Customers Report's

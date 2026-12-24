@@ -111,6 +111,44 @@ function erp_invoice_recurring_day($issue_date, $first_date)
 }
 
 /**
+ * The days to pay a repeat keeps from its invoice: null when the invoice
+ * fell due by the account's term, so its repeats follow that term as it
+ * stands on their day. Pure.
+ *
+ * @param string $issue_date  Y-m-d
+ * @param string $due_date    Y-m-d
+ * @param string $term_due    Y-m-d, erp_account_due_date() of the invoice
+ * @return int|null
+ */
+function erp_invoice_recurring_due_days($issue_date, $due_date, $term_due)
+{
+    if (!erp_recurring_date_ok((string) $issue_date) || !erp_recurring_date_ok((string) $due_date)
+        || ((string) $due_date < (string) $issue_date) || ((string) $due_date === (string) $term_due)) {
+        return null;
+    }
+
+    return (int) date_create((string) $issue_date)->diff(date_create((string) $due_date))->days;
+}
+
+/**
+ * The day a repeat's invoice of a date falls due: its own days to pay
+ * (erp_invoice_recurring_due_days()), or the account's term.
+ *
+ * @param array|null $data        The repeat's form_data
+ * @param int        $account_id
+ * @param string     $date        Y-m-d
+ * @return string  Y-m-d
+ */
+function erp_invoice_recurring_due_date($data, $account_id, $date)
+{
+    if (!isset($data['due_days'])) {
+        return erp_account_due_date((int) $account_id, (string) $date);
+    }
+
+    return date('Y-m-d', strtotime((string) $date . ' +' . max(0, (int) $data['due_days']) . ' days'));
+}
+
+/**
  * Whether the state of the invoice a recurrence repeats stops it: a
  * cancelled invoice cannot be started repeating, and one cancelled while it
  * repeated must not go on being copied. A source no longer there (null)
@@ -318,6 +356,36 @@ function erp_invoice_recurrences_today($rows)
     }
 
     return $rows;
+}
+
+/**
+ * Why an invoice a running repeat wrote last does not start a repeat of its
+ * own: both would bill every period. The last invoice of a stopped repeat may
+ * (an agreement renewed from it). An older invoice of a repeat carries no
+ * link back to it.
+ *
+ * @param int $invoice_id
+ * @return string  '' when no running repeat wrote it last
+ */
+function erp_invoice_recurring_written_refusal($invoice_id)
+{
+    if (!erp_invoice_recurring_ready() || ((int) $invoice_id <= 0)) {
+        return '';
+    }
+
+    $source = db_item("SELECT i.id, i.full_number FROM erp_invoice_recurrences r
+        INNER JOIN erp_invoices i ON i.id = r.source_invoice_id
+        WHERE r.last_invoice_id = '" . (int) $invoice_id . "' AND r.source_invoice_id <> '" . (int) $invoice_id . "' AND r.status = 'active'
+        ORDER BY r.id DESC LIMIT 1");
+
+    if (!is_array($source)) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'This invoice was written by the repeat of invoice {var:1}, which is still running. Stop that repeat first, or each period is billed twice.',
+        'vars' => ((string) $source['full_number'] !== '') ? (string) $source['full_number'] : ('#' . (int) $source['id']),
+    ));
 }
 
 /**
@@ -548,6 +616,10 @@ function erp_invoice_recurrence_create_locked($invoice_id, $options, $user_id, $
         return $fail(lang('This invoice already repeats. Stop it first to start it again differently.'));
     }
 
+    if (($refusal = erp_invoice_recurring_written_refusal((int) $invoice['id'])) !== '') {
+        return $fail($refusal);
+    }
+
     $months = (int) ($options['every_months'] ?? 1);
     if (!array_key_exists($months, erp_expense_recurring_periods())) {
         return $fail(lang('Choose how often it repeats.'), 'recur_every');
@@ -605,6 +677,13 @@ function erp_invoice_recurrence_create_locked($invoice_id, $options, $user_id, $
         'notes' => (string) $invoice['notes'],
         'lines' => $lines,
     );
+
+    $due_days = erp_invoice_recurring_due_days((string) $invoice['issue_date'], (string) $invoice['due_date'],
+        erp_account_due_date((int) $invoice['account_id'], (string) $invoice['issue_date']));
+
+    if ($due_days !== null) {
+        $data['due_days'] = $due_days;
+    }
 
     $ok = db("INSERT INTO erp_invoice_recurrences SET
             source_invoice_id = '" . (int) $invoice['id'] . "',
@@ -752,6 +831,10 @@ function erp_invoice_recurring_run($today = null, $limit = 50)
                 $result['errors'][] = '#' . (int) $recurrence['id'] . ' ' . $date . ': ' . $made['error'];
             }
 
+            foreach ($made['tell'] as $kind) {
+                erp_alert_invoice_repeat((int) $recurrence['id'], $kind, $date);
+            }
+
             if ($made['next_date'] === '') {
                 break;
             }
@@ -777,12 +860,13 @@ function erp_invoice_recurring_run($today = null, $limit = 50)
  * @param array  $skipped  Dates this run has skipped before it, Y-m-d: kept
  *                         on the repeat beside the invoice written after
  * @return array ['state' => 'written' | 'skipped' | 'stopped' | 'failed' | 'gone',
- *               'next_date' => string ('' when nothing more is to be written), 'error' => string]
+ *               'next_date' => string ('' when nothing more is to be written), 'error' => string,
+ *               'tell' => string[] (what the bell says of the date, kinds of erp_alert_invoice_repeat())]
  */
 function erp_invoice_recurring_write($id, $date, $skipped = array())
 {
-    $answer = function ($state, $next_date = '', $error = '') {
-        return array('state' => $state, 'next_date' => $next_date, 'error' => $error);
+    $answer = function ($state, $next_date = '', $error = '', $tell = array()) {
+        return array('state' => $state, 'next_date' => $next_date, 'error' => $error, 'tell' => $tell);
     };
 
     if (!erp_tx_begin()) {
@@ -813,7 +897,7 @@ function erp_invoice_recurring_write($id, $date, $skipped = array())
         db("UPDATE erp_invoice_recurrences SET last_error = '" . escape(mb_substr(trim($error . ' ' . erp_invoice_recurring_skipped_text($skipped)), 0, 255)) . "', updated_at = UNIX_TIMESTAMP()
             WHERE id = '" . (int) $id . "' AND next_date = '" . escape($date) . "' AND status = 'active'");
 
-        return $answer('failed', '', $error);
+        return $answer('failed', '', $error, array('failed'));
     };
 
     // The invoice it repeats was cancelled since: stopped, and said so on
@@ -823,7 +907,7 @@ function erp_invoice_recurring_write($id, $date, $skipped = array())
                 last_error = '" . escape(mb_substr(lang('Stopped: the invoice it repeats was cancelled.'), 0, 255)) . "'
             WHERE id = '" . (int) $id . "'");
 
-        return erp_tx_commit() ? $answer('stopped') : $fail(lang('The repeat could not be saved.'));
+        return erp_tx_commit() ? $answer('stopped', '', '', array('stopped')) : $fail(lang('The repeat could not be saved.'));
     }
 
     $following = erp_expense_recurring_step($date, (int) $recurrence['every_months'], (int) $recurrence['day_of_month']);
@@ -837,7 +921,7 @@ function erp_invoice_recurring_write($id, $date, $skipped = array())
         db("UPDATE erp_invoice_recurrences SET " . $moved . ", last_error = '" . escape(mb_substr($told, 0, 255)) . "'
             WHERE id = '" . (int) $id . "'");
 
-        return erp_tx_commit() ? $answer('skipped', $next_date) : $fail(lang('The repeat could not be saved.'));
+        return erp_tx_commit() ? $answer('skipped', $next_date, '', $ended ? array('skipped', 'ended') : array('skipped')) : $fail(lang('The repeat could not be saved.'));
     }
 
     $saved = erp_invoice_recurring_make($recurrence, $date);
@@ -862,7 +946,7 @@ function erp_invoice_recurring_write($id, $date, $skipped = array())
         log_activity($saved['log'], 'SYSTEM');
     }
 
-    return $answer('written', $next_date);
+    return $answer('written', $next_date, '', $ended ? array('ended') : array());
 }
 
 /**
@@ -901,7 +985,7 @@ function erp_invoice_recurring_make($recurrence, $date)
     $currency = strtoupper((string) ($data['currency'] ?? $base));
 
     $data['issue_date'] = $date;
-    $data['due_date'] = '';
+    $data['due_date'] = erp_invoice_recurring_due_date($data, (int) $recurrence['account_id'], $date);
     $data['created_by'] = (int) $recurrence['created_by'];
     $data['exchange_rate'] = 1.0;
     $data['exchange_rate_date'] = $date;

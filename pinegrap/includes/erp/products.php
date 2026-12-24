@@ -684,7 +684,7 @@ function erp_product_for_line($row, $account_id = 0)
         'image' => (string) ($row['image_name'] ?? ''),
         // Ready to put in a src: the editor draws it without knowing
         // where the store keeps its files.
-        'image_url' => (trim((string) ($row['image_name'] ?? '')) !== '') ? (PATH . (string) $row['image_name']) : '',
+        'image_url' => (trim((string) ($row['image_name'] ?? '')) !== '') ? pg_image_panel_thumb_url(pg_file_page_address(trim((string) $row['image_name']))) : '',
         'cost' => is_array($cost) ? array(
             'avg' => (int) $cost['avg_cost'],
             'avg_text' => erp_money_out((int) $cost['avg_cost']),
@@ -725,7 +725,7 @@ function erp_product_thumb($image_name, $px = 40)
 
     return '<img style="width:' . $px . 'px;height:' . $px . 'px;" class="img-fluid img-thumbnail lazy" alt=""'
         . ' src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/loading.gif"'
-        . ' data-src="' . PATH . h($image_name) . '" />';
+        . ' data-src="' . h(pg_image_panel_thumb_url(pg_file_page_address($image_name))) . '" />';
 }
 
 /**

@@ -59,6 +59,47 @@ body.pg-cart-quote {
   font-size: .8125rem;
 }
 
+/* On a phone the six columns of an ERP quote (erp_quote.php) do not fit side
+   by side: each line stands as its name and its figures under it, so the
+   line totals are read before the signature without scrolling sideways. */
+@media screen and (max-width: 575.98px) {
+  .pg-cart-quote-stack thead {
+    display: none;
+  }
+
+  .pg-cart-quote-stack,
+  .pg-cart-quote-stack tbody,
+  .pg-cart-quote-stack tr {
+    display: block;
+  }
+
+  .pg-cart-quote-stack tr {
+    padding: .5rem 0;
+    border-bottom: 1px solid var(--pg-border-color);
+  }
+
+  .pg-cart-quote-stack td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: .125rem 0;
+    border: 0;
+  }
+
+  .pg-cart-quote-stack td:first-child {
+    font-weight: 600;
+  }
+
+  .pg-cart-quote-stack td:empty {
+    display: none;
+  }
+
+  .pg-cart-quote-stack td[data-label]::before {
+    content: attr(data-label);
+    color: var(--pg-fg-2);
+  }
+}
+
 }
 
 /* On paper the quote is read, and may be signed by pen: its lines and the

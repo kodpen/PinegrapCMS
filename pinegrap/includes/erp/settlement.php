@@ -294,11 +294,12 @@ function erp_invoice_refresh_paid($invoice_id)
         WHERE id = '" . $invoice_id . "'") !== false);
 
     // A receipt that settles the invoice is the confirmed payment moment for a
-    // bank transfer, so the order is marked paid here, through the same helper
+    // bank transfer or a card charged by hand, so the order is marked paid here, through the same helper
     // the order screen's Payment Received button uses (a no-op once paid_at is
     // set, and it logs the activity). Runs inside the caller's transaction, so
-    // it rolls back with the receipt. Only an offline order is touched: a card
-    // order already carries the gateway's date.
+    // it rolls back with the receipt. Only an offline order and a card the
+    // store charges by hand are touched: any other card order already carries
+    // the gateway's date.
     // Paid is a moment worth announcing once: when the status arrives there,
     // not on every refresh that finds it still there.
     if ($updated && ($status === 'paid') && ((string) $invoice['status'] !== 'paid')) {
@@ -313,9 +314,9 @@ function erp_invoice_refresh_paid($invoice_id)
 
     if ($updated && ($status === 'paid') && ((int) $invoice['order_id'] > 0) && function_exists('pg_order_mark_paid')) {
         $order_id = (int) $invoice['order_id'];
-        $payment_method = (string) db_value("SELECT payment_method FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
+        $order_row = db_item("SELECT payment_method, transaction_id, order_date, type FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
 
-        if ($payment_method === 'Offline Payment') {
+        if (is_array($order_row) && (((string) $order_row['payment_method'] === 'Offline Payment') || pg_order_card_by_hand($order_row))) {
             pg_order_mark_paid($order_id, 0);
         }
     }
@@ -350,7 +351,7 @@ function erp_txn_orders_to_wait($account_txn_id)
         INNER JOIN orders o ON i.order_id = o.id
         WHERE s.account_txn_id = '" . (int) $account_txn_id . "'
           AND i.status = 'paid'
-          AND o.payment_method = 'Offline Payment'
+          AND ((o.payment_method = 'Offline Payment') OR (" . pg_order_card_by_hand_sql('o') . " AND (o.paid_at > o.order_date)))
           AND o.paid_at > 0
           AND o.status IN ('complete', 'exported')
         ORDER BY s.id ASC") as $row) {
