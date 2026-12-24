@@ -95,3 +95,18 @@ function test_company_tax_number_december_invoice_arrives_in_january()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/edoc/inbox.php');
 	pg_assert_contains("\$customer_vkn !== erp_edoc_inbox_number_then(", $source, 'the warning asks for the number of that day');
 }
+
+function test_company_tax_number_old_iban_is_looked_for()
+{
+	pg_assert_same(array('TR330006100519786457841326', 'TR33 0006 1005 1978 6457 8413 26'), pg_company_iban_written('tr33 0006 1005 1978 6457 8413 26'), 'in one piece and in fours');
+	pg_assert_same(array(), pg_company_iban_written(''), 'a drawer has none');
+	pg_assert_same(array(), pg_company_iban_changed_lines('TR33 0006 1005 1978 6457 8413 26', 'TR330006100519786457841326'), 'the same account, written otherwise');
+	pg_assert_same(array(), pg_company_iban_changed_lines('', 'TR330006100519786457841326'), 'an account that gets its first IBAN');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_till.php');
+	$read = strpos($screen, '$till_before = db_item(');
+	$written = strpos($screen, 'erp_query("UPDATE erp_cash_accounts SET');
+	$said = strpos($screen, 'pg_company_iban_changed_lines($till_before');
+
+	pg_assert_true(($read !== false) && ($said !== false) && ($read < $written) && ($written < $said), 'the till screen reads the old IBAN and says where it still stands');
+}

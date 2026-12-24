@@ -351,6 +351,8 @@ if (!$_POST) {
         }
     }
 
+    $till_before = db_item("SELECT iban, is_active FROM erp_cash_accounts WHERE id = '" . $till_id . "' LIMIT 1");
+
     erp_query("UPDATE erp_cash_accounts SET
         name = '" . escape(trim((string) $liveform->get_field_value('name'))) . "',
         kind = '" . escape($kind) . "',
@@ -369,6 +371,17 @@ if (!$_POST) {
     $liveform->remove_form();
     $liveform_list = new liveform('erp_cash');
     $liveform_list->add_notice(lang('The till has been saved.'));
+
+    // The invoice template, a receipt or a page may tell customers to pay
+    // into the old IBAN: the save says where it is still written.
+    $till_after = db_item("SELECT iban, is_active FROM erp_cash_accounts WHERE id = '" . $till_id . "' LIMIT 1");
+    if (is_array($till_before) && is_array($till_after) && ((int) $till_before['is_active'] === 1)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+
+        foreach (pg_company_iban_changed_lines($till_before['iban'], ((int) $till_after['is_active'] === 1) ? $till_after['iban'] : '') as $till_line) {
+            $liveform_list->add_warning(h($till_line));
+        }
+    }
 
     go(PATH . SOFTWARE_DIRECTORY . '/erp_cash.php');
 }

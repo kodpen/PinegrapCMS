@@ -478,6 +478,38 @@ function pg_company_renamed_lines($value, $left)
 }
 
 /**
+ * The ways people write an IBAN: in one piece, and in groups of four. Pure.
+ *
+ * @param string $iban
+ * @return string[]  none for one too short to be looked for
+ */
+function pg_company_iban_written($iban)
+{
+    $iban = strtoupper((string) preg_replace('/\s+/', '', (string) $iban));
+
+    return (strlen($iban) < 15) ? array() : array($iban, implode(' ', str_split($iban, 4)));
+}
+
+/**
+ * What the screen says after a bank account got another IBAN or was taken
+ * off: where customers still read the old one.
+ *
+ * @param string $old
+ * @param string $new  the IBAN it has now; '' when it is not to be paid to
+ * @return string[]
+ */
+function pg_company_iban_changed_lines($old, $new)
+{
+    $written = pg_company_iban_written($old);
+
+    if (!$written || ($written === pg_company_iban_written($new))) {
+        return array();
+    }
+
+    return pg_company_renamed_lines($written[1], pg_company_renamed_left($written, ''));
+}
+
+/**
  * Follows a change of the company's details, once they are saved: keeps the
  * old ones for the documents issued with them and carries the new ones into
  * what waits to be used.
