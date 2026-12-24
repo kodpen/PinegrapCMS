@@ -2934,7 +2934,7 @@ function email($properties)
 
             if ($delivery['error'] !== '') {
                 // A message too large for the account is given up by the
-                // queue at once instead of over a day and a half.
+                // queue at once instead of after hours of attempts.
                 $permanent = $delivery['permanent'];
                 $mail->ErrorInfo = $delivery['error'];
                 throw new Exception($delivery['error']);

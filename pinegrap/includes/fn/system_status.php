@@ -4377,9 +4377,9 @@ function get_system_status_checks()
     //
     // The signal worth having is not "is the dispatcher running" - the
     // scheduled-task check above already covers that - but "has a subscription
-    // stopped being delivered to". A webhook that fails six times in a row is
-    // marked failing and stops being tried, and from the outside that looks
-    // exactly like a quiet week: the marketplace stops hearing about orders and
+    // stopped being delivered to". A delivery that fails six times marks its
+    // subscription failing and new events are held, and from the outside that
+    // looks exactly like a quiet week: the marketplace stops hearing about orders and
     // nothing on the site says so.
     //
     // A site with no subscriptions gets no tile at all. It is not a check that
