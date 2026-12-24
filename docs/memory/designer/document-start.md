@@ -6,8 +6,8 @@ module: document_start
 
 ## Where does it open?
 - The New design window's row "From a document" ("A text or a Word file"), after Canva, before ZIP file (`pg_designer_start_kinds()`); its pane's `data-part="document"` loads `designer_document.js` on first choice.
-- In the designer: the command palette's "Page from a document", only on an empty page with full access (`_sdDocumentReady()`), opens the same form in the designer's own window (part `document`).
-- The empty canvas's third card "From a document" (`_sdDocumentOpen()`) shows on the same terms.
+- In the designer: the command palette's "Page from a document", only on an empty page (or empty `main`) with full access (`_sdDocumentReady()`), opens the same form in the designer's own window (part `document`).
+- The empty canvas's third card "From a document" (`_sdDocumentOpen()`) shows then too.
 
 ## How are the form and the rows put together?
 - `PGDocumentRows.mount({box, foot, texts, reader, …})` draws both in the pane and the editor; texts: `pg_document_start_texts()` (the pane's `data-texts`, the editor's `designer_document.php?texts=1`).

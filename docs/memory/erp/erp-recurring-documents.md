@@ -6,7 +6,7 @@ description: Repeating ERP expenses (4.96) and invoices (4.93): what may repeat,
 ## What can repeat?
 - Expenses (`includes/erp/expense_recurring.php`, `erp_expense_recurrences`, 4.96): any expense not cancelled. The next ones are left to pay (due `due_days` later) or paid from a named till on their own date (a direct debit).
 - Invoices (`includes/erp/invoice_recurring.php`, `erp_invoice_recurrences`, 4.93): only an issued sales invoice typed in the ERP (`order_id = 0`, `erp_invoice_recurring_refusal()`). An order's invoice carries shipping and fees in its header, so a copy of its lines would bill less.
-- Every 1, 3, 6 or 12 months (`erp_expense_recurring_periods()`), on the same day of the month or the month's last day (`erp_expense_recurring_step()`); an optional end date.
+- Every 1, 3, 6 or 12 months (`erp_expense_recurring_periods()`), on the same day of the month or the month's last day (`erp_expense_recurring_step()`); an optional end date. Not from the last invoice of a repeat that still runs (#19308: both billed every period).
 
 ## How does a run write them?
 - An expense always through `erp_expense_save()` (lock, VAT and till rules apply as for any expense). An invoice through `erp_invoice_draft_save()` (mode `draft`, the default) or `erp_invoice_create_manual()` (mode `issue`, takes the next number).

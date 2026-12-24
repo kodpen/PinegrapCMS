@@ -346,6 +346,7 @@ function test_sketch_build_wiring()
 	pg_assert_contains("_sdPartApis.sketchbuild.escape()", $core, 'Escape closes the list or the question');
 	pg_assert_contains("id: 'act_sketch_build'", $core, 'the command palette lists Build the page');
 	pg_assert_contains("if (p.built && /^[a-z0-9]{4,40}$/", $core, 'the stored sketch keeps what was built');
-	pg_assert_contains('props: { _sketch: meta }', $core, 'the draft keeps the sketch in its root');
+	pg_assert_contains("function _sdSketchRoot(meta, children) {\n        var props = { _sketch: meta };", $core, 'the root keeps the sketch');
+	pg_assert_contains('tree: _sdSketchRoot(meta, children),', $core, 'the draft is made with that root');
 	pg_assert_false(strpos($core, "pg_sketch_reader.js") !== false && strpos($core, '<script') !== false && preg_match('#<script[^>]+pg_sketch_reader#', $core) === 1, 'no script tag for the reader');
 }
