@@ -159,6 +159,9 @@
     // The browser's sentence for a number outside a control's min and max,
     // '' when it fits them.
     function boundsMessage(control) {
+        // 250.000 beside a decimal comma can be read two ways: the server
+        // asks which, a sentence about min or max would only mislead.
+        if (control.getAttribute('data-pg-number') === ',' && /^\s*[-+]?[1-9][0-9]{0,2}\.[0-9]{3}\s*$/.test(control.value)) return '';
         var probe = document.createElement('input');
         probe.type = 'number';
         probe.step = 'any';
