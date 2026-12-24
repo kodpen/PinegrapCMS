@@ -73,7 +73,7 @@ function test_collections_named_delete_queries()
 function test_collections_named_delete_confirmations_count_them()
 {
 	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
-	pg_assert_contains('pg_coll_reference_named_count(array($id), $rows_held)', $screen, 'the record screen');
+	pg_assert_contains('pg_coll_reference_named_count(array_merge(array($id), $rows_held))', $screen, 'the record screen');
 
 	$list = file_get_contents(PG_FUNCTIONS_DIR . '/view_submitted_forms.php');
 	pg_assert_contains('$mass_rows_count, true, $mass_named_count)', $list, 'Delete All Forms');

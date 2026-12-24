@@ -922,17 +922,25 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         $mass_rows_count = 0;
         $mass_named_count = 0;
 
-        if (pg_coll_rows_in_use() || pg_coll_reference_fields_by_target()) {
+        $reference_targets = pg_coll_reference_fields_by_target();
+
+        if (pg_coll_rows_in_use() || $reference_targets) {
             $mass_ids = array();
-            $mass_result = db_q("SELECT forms.id " . $list_filter['from'] . " " . $list_filter['where'], $list_filter['params']);
+            $mass_target_ids = array();
+            $mass_result = db_q("SELECT forms.id, forms.page_id " . $list_filter['from'] . " " . $list_filter['where'], $list_filter['params']);
 
             while ($mass_result && ($mass_row = mysqli_fetch_assoc($mass_result))) {
                 $mass_ids[] = (int) $mass_row['id'];
+
+                // Only a record of a form that a field points into is named.
+                if (isset($reference_targets[(int) $mass_row['page_id']])) {
+                    $mass_target_ids[] = (int) $mass_row['id'];
+                }
             }
 
             $mass_rows = pg_coll_rows_in_use() ? (array) pg_coll_rows_held_ids($mass_ids) : array();
             $mass_rows_count = count($mass_rows);
-            $mass_named_count = pg_coll_reference_named_count($mass_ids, $mass_rows);
+            $mass_named_count = pg_coll_reference_named_count(array_merge($mass_target_ids, $mass_rows), $mass_ids);
         }
 
         $output_delete_forms_button = ' 

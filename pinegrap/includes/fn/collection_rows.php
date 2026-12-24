@@ -1884,11 +1884,12 @@ function pg_coll_reference_value_names($data, $names)
  * How many other records name the records $form_ids in a Reference field, by
  * reference code or address name, for the question before they are deleted.
  * A record that goes too ($form_ids, $going) is not counted. Counting stops
- * one past pg_coll_reference_named_limit(). Costs nothing for records of a
- * form no field points into.
+ * one past pg_coll_reference_named_limit(). Asks nothing on a site without
+ * a Reference field.
  *
- * @param array $form_ids
- * @param array $going    ids of the rows deleted with them (pg_coll_rows_held_ids())
+ * @param array $form_ids the records, with their rows (pg_coll_rows_held_ids())
+ * @param array $going    more records deleted with them, which no field points
+ *                        at (pg_coll_reference_fields_by_target())
  * @return int 0 when a read failed: the question then says nothing of them
  */
 function pg_coll_reference_named_count($form_ids, $going = array())
@@ -1897,12 +1898,15 @@ function pg_coll_reference_named_count($form_ids, $going = array())
     if (!$targets) return 0;
 
     $gone = array();
-    foreach (array_merge((array)$form_ids, (array)$going) as $id) $gone[(int)$id] = true;
+    foreach ((array)$form_ids as $id) $gone[(int)$id] = true;
     unset($gone[0]);
     if (!$gone) return 0;
 
+    $named = array_keys($gone);
+    foreach ((array)$going as $id) $gone[(int)$id] = true;
+
     $names = array();
-    foreach (array_chunk(array_keys($gone), 1000) as $chunk) {
+    foreach (array_chunk($named, 1000) as $chunk) {
         foreach ((array)db_items(
             "SELECT page_id, reference_code, address_name FROM forms
              WHERE id IN (" . implode(',', $chunk) . ") AND page_id IN (" . implode(',', array_keys($targets)) . ")") as $row) {
