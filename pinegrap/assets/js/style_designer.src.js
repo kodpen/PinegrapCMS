@@ -80589,6 +80589,18 @@ const StyleDesigner = (function () {
                                         createNode('semantic', { tag: 'span', cssClass: '', customName: _sdT('Price'),
                                             text: _sdMoney(0),
                                             _bindings: { text: '__reference_price' } })
+                                    ]),
+                                    // A sold-out product, whose Add to Cart the
+                                    // server leaves out, says so; a pre-order says
+                                    // its day. Twin: pg_sw_stock_note().
+                                    createNode('semantic', { tag: 'div', cssClass: 'pg-hide-if-empty fs-6 fw-normal',
+                                        customName: _sdT('Stock Note') }, [
+                                        createNode('semantic', { tag: 'span', cssClass: 'badge text-bg-secondary', customName: _sdT('Out of Stock Badge'),
+                                            text: _sdT('Out of stock'),
+                                            _bindings: { text: '__out_of_stock_label' } }),
+                                        createNode('semantic', { tag: 'span', cssClass: 'small text-info-emphasis', customName: _sdT('Pre-order Note'),
+                                            text: _sdT('Pre-order'),
+                                            _bindings: { text: '__preorder_label' } })
                                     ])
                                 ]),
                                 // `flex-wrap`: a flex item cannot shrink below its

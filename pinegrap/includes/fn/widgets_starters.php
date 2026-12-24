@@ -172,7 +172,7 @@ function _pg_st_product_picture($frame)
     ));
 }
 
-// A card's price and, under it, the reference price line, in one box: beside
+// A card's price and, under it, the reference price line and the stock note, in one box: beside
 // the price a product without the line keeps the same gaps. On a picture the
 // line takes $line_class without the muted colour.
 function _pg_st_card_price($box_class, $class, $line_class = 'small text-body-secondary')
@@ -180,6 +180,26 @@ function _pg_st_card_price($box_class, $class, $line_class = 'small text-body-se
     return _pg_st_el('div', $box_class, lang('Price'), array(
         _pg_st_text('p', $class . ' mb-0', lang('Price'), lang('Price'), array('text' => '__price_formatted')),
         _pg_st_reference_line($line_class),
+        pg_sw_stock_note(),
+    ));
+}
+
+/**
+ * What a product card says of the stock, under its price: "Out of stock" for
+ * a sold-out product, whose Add to Cart the listing leaves out, and "Pre-order,
+ * ships from <date>" while a pre-order runs. Both are empty for any other
+ * product, a back order included, and the note is then left out. The shipped
+ * design templates' cards place it too; the editor's default catalog list
+ * draws the same (style_designer.src.js). Its text is small whatever size the
+ * price around it has.
+ *
+ * @return array a node of a card's tree
+ */
+function pg_sw_stock_note()
+{
+    return _pg_st_el('div', 'pg-hide-if-empty fs-6 fw-normal', lang('Stock Note'), array(
+        _pg_st_value('span', 'badge text-bg-secondary', lang('Out of Stock Badge'), lang('Out of stock'), '__out_of_stock_label'),
+        _pg_st_value('span', 'small text-info-emphasis', lang('Pre-order Note'), lang('Pre-order'), '__preorder_label'),
     ));
 }
 

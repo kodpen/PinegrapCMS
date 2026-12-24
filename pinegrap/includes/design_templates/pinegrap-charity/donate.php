@@ -304,6 +304,7 @@ $gift_card = function () use ($el, $link, $span, $col, $bind, $campaigns, $sampl
                                 $span('', 'me-1', lang('Label'), $bind('__reference_label')),
                                 $span('', 'text-nowrap', lang('Reference Price'), $bind('__reference_price')),
                             )),
+                            pg_sw_stock_note(),
                         )),
                     )),
                     array('type' => 'component', 'props' => array('componentType' => 'btn', 'btnElement' => 'button', 'btnType' => 'submit',

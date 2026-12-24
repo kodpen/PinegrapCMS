@@ -383,6 +383,7 @@ $membership_card = function ($sample_key, $icon_name = '', $text = false, $lg = 
                             $span('', 'me-1', lang('Label'), $bind('__reference_label')),
                             $span('', 'text-nowrap', lang('Reference Price'), $bind('__reference_price')),
                         )),
+                        pg_sw_stock_note(),
                     )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
