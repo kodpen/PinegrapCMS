@@ -333,7 +333,7 @@ function pg_email_preferences_id($email_address)
 // safe answer for a site that cannot sign.
 function pg_email_preferences_signature($email_address, $contact_id = 0)
 {
-    $key = defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+    $key = pg_encryption_key_own();
 
     if ($key === '') {
         return '';

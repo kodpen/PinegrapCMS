@@ -132,7 +132,7 @@ header('Referrer-Policy: no-referrer');
 header('Cache-Control: no-store, private');
 
 $pg_proto_viewer = PATH . SOFTWARE_DIRECTORY . '/prototype.php';
-$pg_proto_key = defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+$pg_proto_key = pg_encryption_key_own();
 
 if ($pg_proto_watch) {
     // One read by the link's id; nothing written, no use counted.

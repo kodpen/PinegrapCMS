@@ -170,7 +170,7 @@ function pg_booking_customer_status_label($status)
  */
 function pg_booking_manage_find($id, $token, $now)
 {
-    if (!is_scalar($id) || !is_scalar($token) || (preg_match('/^\d{1,10}$/', (string) $id) !== 1)) {
+    if (!is_scalar($id) || !is_scalar($token) || (pg_encryption_key_own() === '') || (preg_match('/^\d{1,10}$/', (string) $id) !== 1)) {
         return null;
     }
 
@@ -195,7 +195,7 @@ function pg_booking_manage_find($id, $token, $now)
  */
 function pg_booking_manage_ended($id, $token, $now)
 {
-    if (!is_scalar($id) || !is_scalar($token) || (preg_match('/^\d{1,10}$/', (string) $id) !== 1)) {
+    if (!is_scalar($id) || !is_scalar($token) || (pg_encryption_key_own() === '') || (preg_match('/^\d{1,10}$/', (string) $id) !== 1)) {
         return false;
     }
 

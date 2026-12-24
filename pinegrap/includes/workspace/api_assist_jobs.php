@@ -122,7 +122,7 @@ function ws_assist_job_token($job, $app_id)
         return '';
     }
 
-    return ws_assist_job_token_make((int) ($job['id'] ?? 0), (int) $app_id, defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '');
+    return ws_assist_job_token_make((int) ($job['id'] ?? 0), (int) $app_id, pg_encryption_key_own());
 }
 
 /**
@@ -259,7 +259,7 @@ function ws_assist_api_scope($route, $params)
     $job_id = ws_assist_job_token_job_id($token);
     $job = ws_assist_ready() ? ws_assist_job($job_id) : null;
 
-    if (!$job || !ws_assist_job_token_matches($token, $job_id, (int) ($app['id'] ?? 0), defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '')) {
+    if (!$job || !ws_assist_job_token_matches($token, $job_id, (int) ($app['id'] ?? 0), pg_encryption_key_own())) {
         api_fail(403, 'job_token_invalid', lang('This job token is not valid for this application.'));
     }
 

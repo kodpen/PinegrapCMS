@@ -7011,12 +7011,12 @@ function pg_set_password_link_url($origin, $path, $token)
  * the issue time on the user row (the columns forgot_password.php uses).
  *
  * @param int $user_id
- * @return bool false when the site has no encryption key to sign with
+ * @return bool false when the site has no encryption key of its own to sign with
  */
 function pg_set_password_link_issue($user_id)
 {
     $issued_at = time();
-    $token = pg_set_password_link_token($user_id, $issued_at, defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '');
+    $token = pg_set_password_link_token($user_id, $issued_at, pg_encryption_key_own());
 
     if ($token === '') {
         return false;
@@ -7251,7 +7251,7 @@ function pg_order_new_account_block($email_address, $set_password_url, $for_cust
 function pg_set_password_link($user_id)
 {
     $user_id = (int) $user_id;
-    $key = defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+    $key = pg_encryption_key_own();
 
     if (($user_id <= 0) || ($key === '')) {
         return '';
@@ -7297,7 +7297,7 @@ function pg_set_password_link($user_id)
 function pg_set_password_link_issued_at($user_id)
 {
     $user_id = (int) $user_id;
-    $key = defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+    $key = pg_encryption_key_own();
 
     if (($user_id <= 0) || ($key === '')) {
         return 0;
@@ -7322,6 +7322,57 @@ function pg_set_password_link_issued_at($user_id)
 }
 
 /**
+ * Whether a set password token has the shape of a signed one
+ * (pg_set_password_link_token()); the "Forgot password" mail carries a random
+ * token of 16 characters. Pure.
+ *
+ * @param string $token
+ * @return bool
+ */
+function pg_set_password_token_is_signed($token)
+{
+    return preg_match('/\A[0-9a-f]{64}\z/i', (string) $token) === 1;
+}
+
+/**
+ * Whether a set password link is refused before its account is looked up: a
+ * signed one counts only on a site with an encryption key of its own.
+ *
+ * @param string $token
+ * @return bool
+ */
+function pg_set_password_token_refused($token)
+{
+    return pg_set_password_token_is_signed($token) && (pg_encryption_key_own() === '');
+}
+
+/**
+ * What the screen that made an account, or reset its password, adds when the
+ * person is left without a way to set one: no link could be made, as the site
+ * has no encryption key of its own, and "Forgot password" does not work
+ * either, without a set password page or a way to send e-mail.
+ *
+ * @param string    $set_password_url the link issued, '' for none
+ * @param bool|null $sent             what email() returned, null where none was sent
+ * @return string HTML, '' while there is a way
+ */
+function pg_set_password_no_way_in_html($set_password_url, $sent)
+{
+    if (((string) $set_password_url !== '') || (pg_encryption_key_own() !== '')) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_settings.php');
+
+    if (($sent !== false) && pg_mail_settings_ready() && (get_page_type_url('set password') !== false)) {
+        return '';
+    }
+
+    return h(lang('The person cannot set a password yet: this site has no encryption key of its own, so no link could be made, and "Forgot password" needs a set password page and working e-mail. Switch on Reset the encryption key and save, then reset the password of this user to send a link.'))
+        . ' <a href="' . h(pg_settings_link('security', 'pgset-encryption')) . '">' . h(lang('Encryption key')) . '</a>';
+}
+
+/**
  * Whether setting a password with $token proves the account's e-mail
  * address: true for the link of the "Forgot password" mail, which goes only
  * to the stored address (a random 16 character token, see
@@ -7341,7 +7392,7 @@ function pg_set_password_link_proves_email($token, $user_id, $issued_at, $key)
 {
     $token = (string) $token;
 
-    if (($token === '') || preg_match('/^[0-9a-f]{64}$/i', $token)) {
+    if (($token === '') || pg_set_password_token_is_signed($token)) {
         return false;
     }
 

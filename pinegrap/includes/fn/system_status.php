@@ -2378,6 +2378,7 @@ function get_system_status_checks()
     //   terminal  → PHP version           database → database health
     //   puzzle    → PHP extensions        sliders  → php.ini directives
     //   patch     → CA certificate bundle  bell     → operations alerts
+    //   crossed shield → encryption key
     //   cone      → maintenance mode       rss      → product feeds
     //   bug       → PHP security fixes    link     → certificate chain
     //   globe     → CORS preflight         hdd-network → unlisted proxy
@@ -2408,6 +2409,7 @@ function get_system_status_checks()
         'Strong Password'          => 'Strong password',
         'CAPTCHA Protection'       => 'CAPTCHA',
         'Web Application Firewall' => 'WAF',
+        'Encryption Key'           => 'Key',
         'Unknown Bot Filtering'    => 'Bots',
         'IndexNow'                 => 'IndexNow',
         'PHP Version'              => 'PHP',
@@ -2462,6 +2464,7 @@ function get_system_status_checks()
         'Directory File Integrity',
         'SSL Status',
         'Web Application Firewall',
+        'Encryption Key',
     );
 
     // The checks that are a job rather than a reading. Each of these has a
@@ -2474,6 +2477,7 @@ function get_system_status_checks()
         'Web Server Rules',
         'CORS Preflight',
         'Write Permissions',
+        'Encryption Key',
         'Session Storage',
         'Shop Prices',
         'Last Backup',
@@ -3799,6 +3803,22 @@ function get_system_status_checks()
             )),
             '',
             array()
+        );
+    }
+
+    // Encryption key
+    //
+    // Only while the site has none of its own (pg_encryption_key_first_status()).
+    if (pg_encryption_key_own() === '') {
+        $encryption_key_status = pg_encryption_key_first_status(pg_encryption_key_now(), pg_encryption_key_first_held(), pg_encryption_key_config_writable());
+
+        $output .= $makeIcon(
+            'bi-shield-x',
+            'fg-danger',
+            'Encryption Key',
+            $encryption_key_status['text'],
+            $encryption_key_status['value'],
+            pg_settings_link('security', 'pgset-encryption')
         );
     }
 

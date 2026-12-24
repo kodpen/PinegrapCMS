@@ -303,7 +303,7 @@ function pg_volunteer_duration_text($minutes)
 function pg_volunteer_poster_url($programme_id, $place)
 {
     return URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/volunteer_check_in.php?pr=' . (int) $programme_id
-        . '&pl=' . rawurlencode((string) $place) . '&c=' . pg_volunteer_poster_code($programme_id, $place, (string) ENCRYPTION_KEY);
+        . '&pl=' . rawurlencode((string) $place) . '&c=' . pg_volunteer_poster_code($programme_id, $place, pg_encryption_key_now());
 }
 
 /**
