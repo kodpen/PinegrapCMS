@@ -291,6 +291,16 @@ function list_view_export_rows_erp_accounts()
 	return array('columns' => pg_erp_account_list_columns(false, 'Tax number'), 'cells' => pg_erp_account_list_rows(array($account), array('role' => 0), true, '/erp_accounts.php')[0]['cells']);
 }
 
+function list_view_export_rows_erp_orders_to_invoice()
+{
+	$order = array(
+		'id' => '12', 'order_number' => '1042', 'order_date' => (string) list_view_export_rows_time(), 'total' => '125050', 'status' => 'complete',
+		'payment_method' => 'Credit/Debit Card', 'transaction_id' => '', 'paid_at' => (string) list_view_export_rows_time(), 'gift_card_short' => '0', 'customer' => 'Yıldız Ltd',
+	);
+
+	return array('columns' => pg_erp_order_invoice_list_columns(), 'cells' => pg_erp_order_invoice_list_rows(array($order), '/erp_orders_to_invoice.php')[0]['cells']);
+}
+
 // The builder of each server list, by its name in pg_list_table_definitions().
 function list_view_export_rows_builders()
 {
@@ -312,6 +322,7 @@ function list_view_export_rows_builders()
 		'marketplace_repricing' => 'list_view_export_rows_repricing',
 		'marketplace_repricing_log' => 'list_view_export_rows_repricing_log',
 		'erp_accounts' => 'list_view_export_rows_erp_accounts',
+		'erp_orders_to_invoice' => 'list_view_export_rows_erp_orders_to_invoice',
 		'customer_rhythm' => 'list_view_export_rows_customer_rhythm',
 	);
 }

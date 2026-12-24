@@ -16,10 +16,13 @@
   waybill  .full_number .title .issue_date .ship_date .ship_time .order_number
            .invoice_number .carrier_title .carrier_vkn .plate .driver_name
            .driver_tckn .has_transport .notes .is_cancelled
-  lines    (list) .no .description .quantity .unit
+  lines    (list) .no .description .product_code .quantity .unit
+           product_code is the product's code (Product ID / SKU) as it is
+           today; empty on a line without a product and where the description
+           already says it
   label    .waybill_no .waybill_date .ship_date .ship_time .order_no .order
            .invoice_no .tax_id .account_tax_id .tax_office .bill_to .ship_to .description
-           .quantity .unit .no_lines .carrier .carrier_tax_id .plate .driver
+           .product_code .quantity .unit .no_lines .carrier .carrier_tax_id .plate .driver
            .driver_id .note .received_by .delivered_by .generated_at .cancelled
   language, paper (A4 or letter, by the store's country), generated_at
 -->
@@ -53,6 +56,7 @@
     .lines .n { text-align: right; white-space: nowrap; }
     .lines .c { text-align: center; }
     .lines td.no { overflow-wrap: normal; white-space: nowrap; }
+    .lines .muted { color: #666; font-size: 8pt; margin-top: 1px; }
     .box { border: 1px solid #bbb; padding: 8px 10px; margin-top: 16px; font-size: 8.5pt; }
     .box .label { font-weight: bold; letter-spacing: 1px; margin-bottom: 4px; }
     .box td { padding: 1px 12px 1px 0; }
@@ -135,7 +139,7 @@
         {{#lines}}
         <tr>
             <td class="c no">{{no}}</td>
-            <td>{{description}}</td>
+            <td>{{description}}{{#product_code}}<div class="muted"><span dir="ltr">{{product_code}}</span></div>{{/product_code}}</td>
             <td class="n">{{quantity}}</td>
             <td class="c">{{unit}}</td>
         </tr>

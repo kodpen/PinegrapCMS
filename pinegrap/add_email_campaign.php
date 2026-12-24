@@ -188,7 +188,7 @@ if ($_POST) {
             'start_time'          => $start_time['value'],
             'purpose'             => $_POST['purpose'],
             // Stored paused: it is looked at, tested and given its send time on
-            // Edit Campaign, and goes out once its status is Ready to Send.
+            // Edit Campaign, and is sent from there.
             'status'              => 'paused',
         ), $picked, $user['id']);
 
@@ -206,8 +206,9 @@ if ($_POST) {
         log_activity(lang(array('string'=>'campaign (subject: {var:1}) was created','vars'=>$_POST['subject'] . $log_page)), $_SESSION['sessionusername']);
 
         include_once('liveform.class.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_words.php');
         $edit_liveform = new liveform('edit_email_campaign');
-        $edit_liveform->add_notice(lang('The campaign was created and nothing has been sent yet. It goes out once Status is set to Ready to Send and saved.'));
+        $edit_liveform->add_notice(h(pg_email_campaign_created_text(email_campaign_job_enabled())));
 
         pg_form_saved_once_remember('add_email_campaign', PATH . SOFTWARE_DIRECTORY . '/edit_email_campaign.php?id=' . (int) $email_campaign_id, 'edit_email_campaign');
 

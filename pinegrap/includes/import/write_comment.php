@@ -116,6 +116,13 @@ function pg_import_write_comment($item, $import)
         $values[] = (string) (($parent_key !== '') ? pg_import_item_id($related, 'comment', $parent_key) : 0);
     }
 
+    // An imported comment was read where it came from: showing it again after
+    // hiding it announces nothing.
+    if (pg_comment_announce_ready()) {
+        $columns .= ', announced_timestamp';
+        $values[] = (string) pg_comment_announce_stamp($published, $time);
+    }
+
     $placeholders = implode(', ', array_fill(0, count($values), '?'));
     $saved = db_q("INSERT INTO comments (" . $columns . ", last_modified_timestamp) VALUES (" . $placeholders . ", UNIX_TIMESTAMP())", $values);
     $comment_id = $saved ? (int) mysqli_insert_id(db::$con) : 0;

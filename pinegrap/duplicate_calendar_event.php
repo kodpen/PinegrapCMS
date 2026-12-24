@@ -32,6 +32,7 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM calendar_events WHERE id 
 
 // The second press of a double click opens the copy already made.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/duplicate_once.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_waits.php');
 pg_duplicate_open_repeat('calendar_event', $id);
 
 // if user does not have access to calendar event, then output error
@@ -240,6 +241,9 @@ foreach ($calendar_event_location_ids as $calendar_event_location_id) {
             ?)";
     $result = db_q($query, array((string) $new_calendar_event_id, (string) $calendar_event_location_id)) or pg_calendar_event_copy_failed($new_calendar_event_id);
 }
+
+// Those who may publish read in the bell that it waits.
+pg_calendar_event_waits_saved($new_calendar_event_id, $user);
 
 log_activity(lang(array('string'=>'{var:1} ({var:2}) was duplicated','vars'=>array(lang('event'), $calendar_event['name']) )), $_SESSION['sessionusername']);
 

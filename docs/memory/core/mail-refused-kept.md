@@ -19,6 +19,7 @@ module: mail_queue
 
 ## How is the bell told?
 - `pg_mail_refused_tell()`: the same `mail_failed` notice as the queue's (`mail-queue-permanent-errors.md`), under a `GET_LOCK`. One more message joins the newest notice (`pg_mail_refused_fold()`), which becomes the count: for a day while nobody opened it, for its first hour once somebody did. So a burst is one notice and a long outage tells once an hour at most.
+- An invoice's automatic e-mail has a `mail_failed` notice of its own (`order_total` `erp_invoice`) that this one never joins: `docs/memory/erp/erp-mail-failed-bell.md`.
 - It shows recipient, subject and reason to managers and above, never the body.
 
 ## When is the "Email delivery failed" notice not sent?

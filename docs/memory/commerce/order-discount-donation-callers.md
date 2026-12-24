@@ -7,7 +7,7 @@ module: order_discount_donation
 ## Which places share an order discount over the lines?
 Each marks the donation lines and passes a placed order's lines through `pg_order_discount_order_lines()`, so an order from before the rule keeps the earlier sharing.
 - `includes/erp/order_bridge.php`, `erp_order_lines()`: reads `product_selection_type` on the item rows. Built on it: the order's invoice, `erp/order_refund.php` (refund by lines), `erp/profit.php` (profit report), `erp/api_documents.php` (API documents), `fn/accounting_sync_xero.php` (Xero), `fn/parasut.php` (Paraşüt).
-- `fn/order_list.php`, `pg_order_export_line_tax()` (order export); `fn/tax_oss_report.php`, `pg_oss_report_add()` (One-Stop Shop Report).
+- `fn/order_export.php`, `pg_order_export_line_taxes()` (order export); `fn/tax_oss_report.php`, `pg_oss_report_add()` (One-Stop Shop Report).
 - `edit_orders.php`, the Paraşüt file: a donation is left out of the amounts given to `pg_order_parasut_line_discounts()`.
 - `fn/legal_documents.php`, `pg_legal_document_cart_order()`: a cart, so the marks always stay, whatever its `order_date`.
 - `fn/returns.php`, `pg_return_refund_estimate()`: a returned donation is given back whole.

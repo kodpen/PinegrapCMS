@@ -117,6 +117,51 @@ function test_workspace_flow_form_answers_text()
 	pg_assert_false(ws_flow_form_answers_fit(array('form_answer_12' => str_repeat('a', WS_FLOW_RESULT_BYTES))), 'one the run would leave out');
 }
 
+// An answer that points at a record keeps its code, with the title in a value
+// beside it: a flow may compare the code or read a product by its id.
+function test_workspace_flow_form_answers_titles()
+{
+	$row = function ($id, $name, $type, $kind, $page = 0) {
+		return array('id' => $id, 'name' => $name, 'label' => ucfirst($name), 'type' => $type, 'multiple' => 0, 'wysiwyg' => 0, 'collection_kind' => $kind, 'reference_page_id' => $page, 'rules' => null);
+	};
+	$fields = ws_flow_form_answer_fields_pick(array(
+		$row(31, 'home', 'pick list', 'reference', 9), $row(32, 'extra', 'pick list', 'product'), $row(33, 'where', 'pick list', 'page'),
+		$row(34, 'note', 'text box', 'product'), $row(35, 'name', 'text box', ''),
+	));
+
+	pg_assert_same(array('kind' => 'reference', 'reference_page_id' => 9), $fields[31]['reference']);
+	pg_assert_same(null, $fields[34]['reference'], 'a text box holds no product');
+
+	$outputs = array_column(ws_flow_form_answer_outputs($fields), 'label', 'key');
+
+	pg_assert_same(array('form_answer_31', 'form_answer_31_title', 'form_answer_32', 'form_answer_32_title', 'form_answer_33', 'form_answer_33_title', 'form_answer_34', 'form_answer_35'), array_keys($outputs));
+	pg_assert_same('Home', $outputs['form_answer_31']);
+	pg_assert_same(1, preg_match(WS_STEP_VALUE_PATTERN, '{{node.read.form_answer_4294967295_title}}'));
+
+	$stored = array(31 => array('AAA'), 32 => array('12'), 35 => array('Ada'));
+	$titles = array(31 => 'Flat by the sea', 32 => '12');
+	$data = ws_step_record_get_data('form', array('id' => 4, '__form_answers' => $stored, '__form_titles' => $titles), $fields);
+
+	pg_assert_same('AAA', $data['form_answer_31'], 'the code stays what a flow compares');
+	pg_assert_same('Flat by the sea', $data['form_answer_31_title']);
+	pg_assert_same('12', $data['form_answer_32_title'], 'no title to tell');
+	pg_assert_same('', $data['form_answer_33_title'], 'not answered');
+	pg_assert_false(isset($data['form_answer_35_title']));
+	pg_assert_same('AAA', ws_step_record_get_data('form', array('id' => 4, '__form_answers' => $stored), $fields)['form_answer_31_title'], 'titles left out for their length: the code');
+	pg_assert_same('', ws_step_record_get_data('form', null, $fields)['form_answer_31_title']);
+
+	$named = ws_flow_form_answers_named($fields, $stored, $titles);
+
+	pg_assert_same('AAA (Flat by the sea)', $named['home']);
+	pg_assert_same('12', $named['extra']);
+	pg_assert_same('', $named['where']);
+
+	// Which answer goes into which column offers the answers alone.
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	pg_assert_contains('answersByName(columns, outputs)', $js);
+	pg_assert_contains("/^form_answer_\\d+$/.test(output.key)", $js);
+}
+
 // An answer as its column takes it.
 function test_workspace_flow_form_answers_cell()
 {

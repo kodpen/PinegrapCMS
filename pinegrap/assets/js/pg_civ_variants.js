@@ -439,6 +439,10 @@
             // 6. The "Quantity prices" box: each variant has breaks of its
             //    own, worked out on its own price.
             refreshQuantityPrices(p.id);
+
+            // 7. The product's attribute list: the size and the colour of
+            //    the variant picked, not of the one the page opened with.
+            refreshAttributes(p.id);
         }
 
         /**
@@ -461,20 +465,28 @@
         }
 
         /**
-         * Redraw the "Quantity prices" box for a new product: the server
-         * draws the widget's box (its design's own elements) with the
-         * variant's breaks, and it takes the place of the FIRST
-         * `[data-pg-civ-qty-prices]` element in the form scope. No break
-         * for the variant: the box is hidden until a variant has one.
+         * Redraw the "Quantity prices" box and the product's attribute list
+         * for a new product: the server draws the widget's box (its
+         * design's own elements) with the variant's rows, and it takes the
+         * place of the FIRST element marked for it in the form scope. No
+         * row for the variant: the box is hidden until a variant has one.
          */
         function refreshQuantityPrices(productId) {
+            refreshListBox(productId, 'data-pg-civ-qty-prices', 'get_quantity_prices_for_product');
+        }
+
+        function refreshAttributes(productId) {
+            refreshListBox(productId, 'data-pg-civ-attributes', 'get_attributes_for_product');
+        }
+
+        function refreshListBox(productId, mark, action) {
             if (!data.api_url || !data.widget_id || !productId || !form) return;
-            if (!form.querySelector('[data-pg-civ-qty-prices]')) return;
+            if (!form.querySelector('[' + mark + ']')) return;
             fetch(apiUrl(), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    action: 'get_quantity_prices_for_product',
+                    action: action,
                     product: { id: parseInt(productId, 10) },
                     widget_id: parseInt(data.widget_id, 10)
                 }),
@@ -485,11 +497,11 @@
                     // A newer variant was picked while this was in flight.
                     if (String(productId) !== currentPid) return;
                     if (!json || json.status !== 'success' || typeof json.html !== 'string') return;
-                    var box = form.querySelector('[data-pg-civ-qty-prices]');
+                    var box = form.querySelector('[' + mark + ']');
                     if (!box) return;
                     var holder = document.createElement('div');
                     holder.innerHTML = json.html;
-                    var part = holder.querySelector('[data-pg-civ-qty-prices]');
+                    var part = holder.querySelector('[' + mark + ']');
                     if (part && box.parentNode) {
                         box.parentNode.replaceChild(part, box);
                     } else if (json.html === '') {
@@ -735,16 +747,18 @@
      * (pg_sw_hide_empty_fields()): the value is the first .pg-field-value
      * inside, else the whole inside. The innermost first, so a box whose
      * rows all emptied goes with them. One a variant flag shows or hides
-     * stays the flag's, the "Quantity prices" box refreshQuantityPrices()'s.
+     * stays the flag's, the "Quantity prices" box and the attribute list
+     * refreshListBox()'s.
      */
     function settleEmptyBoxes(scope) {
         var boxes = scope.querySelectorAll('.pg-hide-if-empty');
         for (var i = boxes.length - 1; i >= 0; i--) {
             var el = boxes[i];
             if (el.hasAttribute('data-pg-variant-flag')) continue;
-            // The "Quantity prices" box is refreshQuantityPrices()'s: it
-            // still holds the breaks of the variant before.
-            if (el.hasAttribute('data-pg-civ-qty-prices')) continue;
+            // The "Quantity prices" box and the attribute list are
+            // refreshListBox()'s: they still hold the rows of the variant
+            // before.
+            if (el.hasAttribute('data-pg-civ-qty-prices') || el.hasAttribute('data-pg-civ-attributes')) continue;
             if (!el.hasAttribute('data-pg-empty-wait') && !el.hasAttribute('data-pg-bind') && !el.querySelector('[data-pg-bind]')) continue;
             var value = (el.tagName === 'IMG') ? el : (el.querySelector('.pg-field-value') || el);
             el.hidden = !showsSomething(value);

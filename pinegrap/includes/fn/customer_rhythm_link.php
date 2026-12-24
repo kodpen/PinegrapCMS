@@ -231,6 +231,8 @@ function pg_customer_rhythm_link_apply($parsed)
         return array('ok' => false, 'error' => pg_base_move_sale_text(), 'added' => 0, 'again' => false);
     }
 
+    // The cart the visitor left counts too, or its products came in twice.
+    pg_cart_saved_before_write();
     $cart = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
 
     $again = (($cart > 0) && (pg_customer_rhythm_link_cart($parsed['s']) === $cart));

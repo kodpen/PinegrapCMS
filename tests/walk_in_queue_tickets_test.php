@@ -272,11 +272,10 @@ function test_walk_in_queue_tickets_are_counted_and_written_one_at_a_time()
 	// People pressing in the same second all counted the day's numbers before
 	// any of them was written: more were given than the day's limit, and one
 	// booking got several.
-	$name = pg_waiting_take_lock_name('site', 4, 20251124);
+	$name = pg_waiting_take_lock_name('site', 4);
 
-	pg_assert_true($name !== pg_waiting_take_lock_name('site', 5, 20251124), 'a lock for each place');
-	pg_assert_true($name !== pg_waiting_take_lock_name('site', 4, 20251125), 'and day');
-	pg_assert_true($name !== pg_waiting_take_lock_name('other', 4, 20251124), 'names belong to the whole server');
+	pg_assert_true($name !== pg_waiting_take_lock_name('site', 5), 'a lock for each place, over midnight too');
+	pg_assert_true($name !== pg_waiting_take_lock_name('other', 4), 'names belong to the whole server');
 	pg_assert_true(strlen($name) <= 64);
 
 	$take = pg_test_function_source('pg_waiting_take');

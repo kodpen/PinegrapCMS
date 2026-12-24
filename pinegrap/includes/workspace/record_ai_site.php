@@ -391,8 +391,8 @@ function ws_record_site_comment_read(&$state, $id)
 function ws_record_site_campaign_line($present, $short)
 {
     $keep = $short
-        ? array('id', 'subject', 'status', 'purpose', 'send_at', 'recipients', 'created_by')
-        : array('id', 'subject', 'status', 'purpose', 'format', 'from_name', 'from_email', 'reply_to', 'page_name', 'send_at',
+        ? array('id', 'subject', 'status', 'sends_by_itself', 'purpose', 'send_at', 'recipients', 'created_by')
+        : array('id', 'subject', 'status', 'sends_by_itself', 'purpose', 'format', 'from_name', 'from_email', 'reply_to', 'page_name', 'send_at',
             'profile_name', 'action', 'order_id', 'recipients', 'created_by', 'created_at', 'updated_at');
 
     // A page in the Recycle Bin is told under its own name.

@@ -166,6 +166,9 @@ function erp_notice_sentence($key, $vars = array())
         case 'order_invoiced':
             return lang('This order has already been invoiced.');
 
+        case 'order_invoiced_outside':
+            return lang('This order is marked as invoiced outside Pinegrap. Issue its invoice from the Invoice and delivery documents card of the order, which asks first.');
+
         case 'order_busy':
             return lang('This order is being invoiced right now. Look at it again in a moment.');
 
@@ -280,4 +283,53 @@ function erp_edoc_fix_summary($fields)
     }
 
     return implode(', ', array_unique($out));
+}
+
+/**
+ * What the bell says of invoice e-mails that did not leave, in the reader's
+ * language: the customer and the invoice when it is one, else how many.
+ *
+ * @param array      $notification  title, form_id
+ * @param array|null $invoice       full_number and customer, null when it is
+ *                                  gone or there are several
+ * @return array  title, description (HTML), url
+ */
+function erp_notice_invoice_mail_words($notification, $invoice)
+{
+    $invoice_id = (int) ($notification['form_id'] ?? 0);
+
+    if ($invoice_id > 0) {
+        return array(
+            'title' => lang('An invoice e-mail could not be sent'),
+            'description' => is_array($invoice)
+                ? lang(array('string' => '{var:1}: invoice {var:2} did not reach the customer.', 'vars' => array(h((string) $invoice['customer']), h((string) $invoice['full_number']))))
+                : '',
+            'url' => 'edit_erp_invoice.php?id=' . $invoice_id,
+        );
+    }
+
+    return array(
+        'title' => lang('Invoice e-mails could not be sent'),
+        'description' => lang(array('string' => '{var:1} invoices did not reach their customers. Each one is sent again from its own page.', 'vars' => array((int) ($notification['title'] ?? 0)))),
+        'url' => 'erp_invoices.php',
+    );
+}
+
+/**
+ * The bell's words of a mail_failed row written for invoices.
+ *
+ * @param array $notification
+ * @return array  as erp_notice_invoice_mail_words()
+ */
+function erp_notice_invoice_mail($notification)
+{
+    $invoice_id = (int) ($notification['form_id'] ?? 0);
+    $invoice = ($invoice_id > 0)
+        ? db_item("SELECT i.full_number, COALESCE(NULLIF(a.title, ''), i.account_title) AS customer
+            FROM erp_invoices i
+            LEFT JOIN erp_accounts a ON a.id = i.account_id
+            WHERE i.id = '" . $invoice_id . "' LIMIT 1")
+        : null;
+
+    return erp_notice_invoice_mail_words($notification, (is_array($invoice) && !empty($invoice)) ? $invoice : null);
 }

@@ -38,6 +38,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `install-baseline-*`: 9 files.
 - `maintenance-mode-*`: 6 files.
 - `messages-area-*`: 8 files.
+- `new-site-*`: 6 files.
 - `object-storage-*`: 8 files.
 - `office-docx-*`: 29 files; start at `office-docx-overview.md`.
 - `office-formula-*`: 7 files.

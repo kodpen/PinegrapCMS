@@ -114,7 +114,7 @@ if ($pass === 'a11y') {
 }
 
 // The caller's session again, as it was saved, for the notice.
-session_start();
+pg_session_install_open();
 
 $liveform = new liveform($liveform_name);
 
