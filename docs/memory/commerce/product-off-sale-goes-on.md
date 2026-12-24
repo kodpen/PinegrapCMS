@@ -10,8 +10,11 @@ module: product_off_sale
 - Before, no screen said so, and a faulty batch taken off sale went on being sent (#19101, PR #19605).
 
 ## Where is it said?
-- Edit Product's save, the products list's quick switch (a notice that stays until closed), Change Selected (`edit_products.php`) and the Catalog Manager's bulk edit.
-- Only for products that were on sale before and are not after: a later save of a product already off says nothing. A bulk edit reads the products on sale before its loop (`pg_products_on_sale_among()`) and tells about those that left.
+- Panel: Edit Product's save, the products list's quick switch, Change Selected (`edit_products.php`), the Catalog Manager's own switch and its bulk edit. The notice stays until it is closed.
+- Workspace: a change card, one product's or a bulk one, says it before it is approved; the decision, the quick edit's answer and the assistant's card say it after.
+- The product import: one sentence for the whole file, bundles counted and never named, with the link to the view of them.
+- Site API and MCP: `POST`/`PATCH /products/{id}` answer with `warnings`, a list of plain sentences, empty when there is nothing to say; a dry run too.
+- Only for products that were on sale before and are not after: a later save of a product already off says nothing. A door reads the products on sale before its write (`pg_products_on_sale_among()`) and tells about those that left.
 - A save of Edit Product that would land where no panel notice is drawn stays on the screen, as it does for a kept stock count.
 
 ## Who reads the facts and who writes the sentence?
@@ -22,8 +25,7 @@ module: product_off_sale
 - Subscriptions: active and past due, the ones the renewal charges; a paused one is not counted. The count and the list it links to (`view_subscriptions.php?renews=<product ids>`) read one condition, `pg_subscription_operator_where()`.
 
 ## What was left?
-- The Site API's product update answers with the product alone and has no place for notices, so it says nothing.
-- The other places that switch a product off (the Catalog Manager's own switch, the Workspace's quick edit and change cards, a product import) do not say it.
+- A product switched off with its group (`update_product_group_status()`) is not told: the group's switch counts the items alone.
 - A recurring payment kept by the payment service itself, without a row in `subscriptions`, is not counted.
 
 Tests: `tests/product_off_sale_goes_on_test.php`.
