@@ -3921,11 +3921,56 @@ function pg_form_relative_dates_ok()
     return isset($context['email']) && !$context['email'];
 }
 
+/**
+ * Whether a language is held for the part of the request being written (a
+ * customer's e-mail from the panel, a job or the API, pg_tr_hold_language()),
+ * and that part is not one for the site's own people (pg_tr_suspend()).
+ *
+ * @return bool
+ */
+function pg_form_language_held()
+{
+    return function_exists('pg_tr_held_language') && (pg_tr_held_language() !== '') && pg_tr_active();
+}
+
+/**
+ * A moment in a date() format. While a language is held its month and day
+ * names are written in it; otherwise date()'s own, as a form's fields and the
+ * panel read them back.
+ *
+ * @param string $format    a date() format; an escaped letter is no name
+ * @param int    $timestamp in the site's time zone
+ * @return string
+ */
+function pg_form_date_written($format, $timestamp)
+{
+    if (pg_form_language_held()) {
+        $format = preg_replace_callback('/\\\\.|[FMlD]/s', function ($found) use ($timestamp) {
+            if ($found[0][0] === '\\') {
+                return $found[0];
+            }
+
+            $name = date($found[0], $timestamp);
+            $name = ($found[0] === 'M') ? pg_short_month_names()[$name] : lang($name);
+
+            return preg_replace('/[A-Za-z\\\\]/', '\\\\$0', $name);
+        }, (string) $format);
+    }
+
+    return date($format, $timestamp);
+}
+
 function prepare_form_data_for_output($data, $type, $prepare_for_html = true, $date_format = '')
 {
     // The absolute date takes the shape a widget's date has without a
     // format, in the site's time zone: the sender's own is not the reader's.
     if (($date_format == 'relative') && in_array($type, array('date', 'date and time'), true) && !pg_form_relative_dates_ok()) {
+        $date_format = pg_sw_default_date_format($type);
+    }
+
+    // In a held language a date without a format takes that language's own
+    // form ("31.3.2027"), where it has one beside the site's.
+    if (($date_format == '') && in_array($type, array('date', 'date and time'), true) && pg_form_language_held() && (pg_tr_locale('date') !== '')) {
         $date_format = pg_sw_default_date_format($type);
     }
 
@@ -3967,7 +4012,7 @@ function prepare_form_data_for_output($data, $type, $prepare_for_html = true, $d
                         }
                         // else the format is not relative, so use format
                     } else {
-                        $output = date($date_format, strtotime($data));
+                        $output = pg_form_date_written($date_format, strtotime($data));
                     }
                     // else a date format was not passed, so output date with standard format
                 } else {
@@ -4024,7 +4069,7 @@ function prepare_form_data_for_output($data, $type, $prepare_for_html = true, $d
                             $output = $date->format($date_format);
                             // Otherwise get date & time in site's timezone.
                         } else {
-                            $output = date($date_format, strtotime($data));
+                            $output = pg_form_date_written($date_format, strtotime($data));
                         }
                     }
                     // else a date format was not passed, so output date with standard format

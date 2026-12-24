@@ -424,6 +424,9 @@ function get_order_receipt_in_plain_text_content($order_id)
                             rtrim($plain_text('<table>' . get_submitted_product_form_content_with_form_fields($order_item_id, $quantity_number) . '</table>')) . "\n" .
                             "\n";
                     }
+
+                    $pieces_without = pg_product_form_pieces_without_text($form_quantity_type, $quantity, $number_of_forms);
+                    $output_forms .= ($pieces_without !== '') ? $pieces_without . "\n\n" : '';
                 }
                 
                 // if product is not a recurring product or if start date is less than or equal to the order date and payment gateway is not ClearCommerce, then it is in the non-recurring order

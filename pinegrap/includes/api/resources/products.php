@@ -35,6 +35,7 @@ require_once(dirname(dirname(__FILE__)) . '/list_order.php');
 require_once(dirname(dirname(__FILE__)) . '/product_fields.php');
 require_once(dirname(dirname(__FILE__)) . '/product_measures.php');
 require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_parts.php');
+require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_picture_fetch.php');
 
 // The shape of a product on the wire. One place, so the list and the single
 // reads cannot drift apart.
@@ -68,6 +69,8 @@ function api_product_present($row, $extras = array(), $with_issues = false, $met
 		'gtin'              => $row['gtin'],
 		'mpn'               => $row['mpn'],
 		'images'            => isset($extras['images'][$id]) ? $extras['images'][$id] : array(),
+		// Addresses given for images that are not in Files yet, or failed.
+		'images_pending'    => isset($extras['images_pending'][$id]) ? $extras['images_pending'][$id] : array(),
 		// What makes this row a variant rather than a product on its own.
 		// Empty on a product that has no attributes, which is most catalogues.
 		'attributes'        => isset($extras['attributes'][$id]) ? $extras['attributes'][$id] : array(),
@@ -259,6 +262,8 @@ function api_product_extras($ids) {
 		}
 
 	}
+
+	$extras['images_pending'] = pg_product_pictures_pending($ids);
 
 	// Attributes. Each product row in this catalogue is one variant, and these
 	// are the choices that variant stands for - Size: Large, Colour: Red. The
@@ -757,7 +762,9 @@ function api_products_create($params) {
 
 	}
 
-	$images = api_products_images($params);
+	$image_slots = array();
+
+	$images = api_products_images($params, 0, $image_slots);
 
 	$barcode = api_products_barcode($params);
 
@@ -793,6 +800,8 @@ function api_products_create($params) {
 		api_fail_server(lang('The product could not be created.'));
 
 	}
+
+	api_products_images_wait($id, $image_slots);
 
 	pg_market_prices_save($id, $fields['market_prices']);
 
@@ -1300,7 +1309,12 @@ function api_products_create_attributes($params) {
 // one the product ($product_id) already has: it is kept as it is stored.
 // Answers null when the request did not mention images, so an update leaves
 // them alone.
-function api_products_images($params, $product_id = 0) {
+//
+// With $slots an array, an address on another site is taken too: it goes
+// into $slots in its place among the names, as array('url' => address), and is
+// fetched into Files after the product was written
+// (includes/fn/product_picture_fetch.php). One fetched before is its file.
+function api_products_images($params, $product_id = 0, &$slots = null) {
 
 	if (!array_key_exists('images', $params)) {
 
@@ -1328,15 +1342,40 @@ function api_products_images($params, $product_id = 0) {
 
 				if (!in_array($stored, $names, true)) { $names[] = $stored; }
 
+				if (is_array($slots)) { $slots[] = $stored; }
+
 				continue;
 
 			}
 
 		}
 
-		if (strpos($name, $base) === 0) {
+		$name = pg_product_picture_own_name($name, $base);
 
-			$name = rawurldecode(substr($name, strlen($base)));
+		if (is_array($slots) && (pg_product_picture_outside($name) !== '') && pg_product_picture_fetch_ready()) {
+
+			$url = pg_product_picture_fetch_address($name);
+
+			if ($url === '') {
+
+				api_fail_validation(lang(array(
+					'string' => 'The address {var:1} is not one a picture can be fetched from: it starts with https:// and is at most {var:2} characters long.',
+					'vars'   => array(mb_substr($name, 0, 100), PG_PRODUCT_PICTURE_ADDRESS_MAX)
+				)), 'images');
+
+			}
+
+			$fetched = pg_product_pictures_fetched(array($url));
+
+			if (!isset($fetched[$url])) {
+
+				$slots[] = array('url' => $url);
+
+				continue;
+
+			}
+
+			$name = $fetched[$url];
 
 		}
 
@@ -1368,9 +1407,25 @@ function api_products_images($params, $product_id = 0) {
 
 		$names[] = $name;
 
+		if (is_array($slots)) { $slots[] = $name; }
+
 	}
 
 	return $names;
+
+}
+
+// Leaves the addresses among a written product's pictures to the general job;
+// a list without one takes the product off the waiting list.
+function api_products_images_wait($product_id, $slots) {
+
+	$app = api_current_app();
+
+	if (!pg_product_picture_fetch_queue($product_id, $slots, (int)$app['owner']['id'])) {
+
+		api_fail_server(lang('The addresses of the pictures could not be stored. Send the images again.'));
+
+	}
 
 }
 
@@ -1664,7 +1719,13 @@ function api_products_update($params) {
 
 	$attributes = array_key_exists('attributes', $params) ? api_products_create_attributes($params) : null;
 
-	$images = api_products_images($params, $id);
+	$image_slots = array();
+
+	$images = api_products_images($params, $id, $image_slots);
+
+	// Nothing but addresses to fetch: the pictures the product has stay until
+	// the first of them is here.
+	if (!$images && $image_slots) { $images = null; }
 
 	$barcode = api_products_barcode($params, $id);
 
@@ -1695,7 +1756,7 @@ function api_products_update($params) {
 
 	// A barcode the product already carries is a field that was sent and
 	// needs no write, not an empty request.
-	if (empty($set) && ($group_ids === null) && ($zone_ids === null) && ($attributes === null) && !array_key_exists('barcode', $params) && !$fields['sent']
+	if (empty($set) && ($group_ids === null) && ($zone_ids === null) && ($attributes === null) && !array_key_exists('barcode', $params) && !$fields['sent'] && !$image_slots
 		&& (($bundle === null) || ($bundle['items'] === null))) {
 
 		api_fail_validation(lang('No writable field was sent.'));
@@ -1780,6 +1841,12 @@ function api_products_update($params) {
 	if ($images !== null) {
 
 		pg_product_images_write($id, $images, 'api_exec');
+
+	}
+
+	if (array_key_exists('images', $params)) {
+
+		api_products_images_wait($id, $image_slots);
 
 	}
 
@@ -2915,6 +2982,12 @@ function api_product_schema() {
 		'gtin'              => 'string',
 		'mpn'               => 'string',
 		'images'            => 'string[]',
+		'images_pending'    => array(array(
+			'url'    => 'string',
+			// waiting or failed.
+			'state'  => 'string',
+			'reason' => 'string'
+		)),
 		'attributes'        => array(array(
 			'attribute_id' => 'integer',
 			'name'         => 'string',

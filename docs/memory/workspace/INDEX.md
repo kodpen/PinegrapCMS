@@ -218,6 +218,7 @@
 - assistant-talk-server.md: A person's talk with an assistant on the server: the channel kind assistant (step 11.0.323), the row found or made, the read/post gates, the action classes, every reader that leaves it out [decision: decisions-made-schema-67.md]
 - assistant-talk-spacing.md: The room between the parts of an assistant talk: one value (--pg-assistant-gap) above every line and above whatever comes first in the assistant's turn, the running work list, a card, "Working…"
 - assistant-talk-think-deeply.md: "Think deeply", the icon toggle in a talk's writing box: where the mark is kept, the X-Pinegrap-Think header for Pinegrap AI, the brief line for Claude and an app agent, the foot "Thought deeply" [decision: decisions-made-product-274.md]
+- assistant-talk-to-work.md: From a talk to work (AA6): decisions read, a message marked, its checklist item made a task, an approval asked on a task, a task's source message in refs; checks, Undo
 - assistant-talk-told-hunt.md: Bug hunt of what Pinegrap AI and Claude are told of a talk (assistant_talk_told.php): what was checked, what was fixed, what was left
 - assistant-talk-told.md: What Pinegrap AI and Claude are told of a person's talk with them: whole turns, one-line older turns, the limit and its ceiling, read_talk, Compress, New conversation, the Context figure [decision: decisions-made-schema-72.md]
 - assistant-talk-view-hunt.md: Bug hunt of the talk as the Assistant column draws it (assistant_talk_view.php): what was found and fixed, what was checked and holds, what is left

@@ -140,6 +140,9 @@ function pg_product_copy_parts($product_id, $new_product_id)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_picture_fetch.php');
+    pg_product_pictures_fetch_copy($product_id, $new_product_id);
+
     $fields = array();
 
     foreach (array($product_id, $new_product_id) as $id) {

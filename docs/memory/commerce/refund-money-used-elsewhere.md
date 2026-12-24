@@ -19,8 +19,8 @@ module: refund_money_elsewhere
 | Cancel over the API, when auto refund is on | 409, a dry run too |
 | Mark refund as processed, recorded or as store credit; `POST /orders/{id}/refund` | the screen asks; 409 |
 | Record a Payment opened from the order's "Refund of the money" step | the form asks |
-| A customer's own cancel | nobody to ask: cancelled, the payment is not voided but left to the operator (`manual_required`), a log line names the invoice |
-| A refund the payment service reports by itself | it happened: the line and the `payment_notice` alert name the invoice |
+| A customer's own cancel | nobody to ask: cancelled, the payment is not voided but left to the operator (`manual_required`), a log line and a note on the invoice name it |
+| A refund the payment service reports by itself | it happened: the line and the `payment_notice` alert name it |
 - A cancel that voids nothing (unpaid, auto refund off, partly refunded) asks nothing: no money moves then.
 - Not a door: a payment recorded in the ERP without the order (nothing ties it to one), a marketplace's cancel and the unpaid transfer job (no void).
 
@@ -40,7 +40,7 @@ module: refund_money_elsewhere
 - Known limit: a receipt larger than the order that names no order loses its tie when it is freed whole, so it is not found.
 
 ## What does the other invoice show after a confirmed refund?
-- It stays Paid, while the account owes the amount again: nothing is undone silently. The words of the question say so; "Remove allocation" is the way by hand. Open: #19909.
+- The confirmed amount is taken off it and it asks for that much again; otherwise it stays Paid with a note (`refund-money-off-other-invoice.md`).
 
 Tests: `tests/refund_money_elsewhere_test.php`.
 

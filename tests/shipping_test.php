@@ -598,3 +598,33 @@ function test_shipment_event_values()
 	);
 	pg_assert_same(array('tracking_numbers_text' => '', 'carrier_name' => '', 'tracking_url' => ''), pg_shipment_event_values(array()), 'every key, empty');
 }
+
+function test_shipment_number_key_is_one_parcel()
+{
+	foreach (array('1Z 999 AA1 01 2345 6784', "1z999aa1\u{00A0}0123456784", '1Z-999-AA1-01-2345-6784', "1Z999\u{2011}AA10123456784\u{200B}") as $spelled) {
+		pg_assert_same('1z999aa10123456784', pg_shipment_number_key($spelled), $spelled);
+	}
+
+	pg_assert_same('ab123456785gb', pg_shipment_number_key('AB 123 456 785 GB'));
+	pg_assert_same('', pg_shipment_number_key(' - '));
+	pg_assert_same('', pg_shipment_number_key(null));
+}
+
+// Which rows a new list removes: "kept" and "shown" are the database's own
+// comparison, the spelling is compared here.
+function test_shipment_prune_choice()
+{
+	$row = function ($id, $number, $kept = 0, $shown = 0) {
+		return array('id' => $id, 'number' => $number, 'kept' => $kept, 'shown' => $shown);
+	};
+
+	pg_assert_same(array(6), pg_shipment_prune_ids(array($row(5, 'A1', 1), $row(6, 'B2')), array('A1'), null));
+	pg_assert_same(array(), pg_shipment_prune_ids(array($row(5, '1Z999')), array('1Z 999'), null), 'one parcel, spelled with a space');
+	pg_assert_same(array(6), pg_shipment_prune_ids(array($row(5, '1Z999', 1), $row(6, '1Z 999')), array('1Z999'), null), 'a second row of the parcel, taken out');
+	pg_assert_same(array(5), pg_shipment_prune_ids(array($row(5, 'A1')), array(), null), 'an empty list');
+
+	pg_assert_same(array(), pg_shipment_prune_ids(array($row(5, 'A1')), array(), array()), 'nothing was shown');
+	pg_assert_same(array(5), pg_shipment_prune_ids(array($row(5, 'A1', 0, 1), $row(6, 'B2')), array(), array('A1')), 'only what was shown');
+	pg_assert_same(array(5), pg_shipment_prune_ids(array($row(5, 'AB-1')), array(), array('AB 1')), 'shown in another spelling');
+	pg_assert_same(array(5), pg_shipment_prune_ids(array($row(5, 'AB1', 0, 1), $row(6, 'AB 1')), array(), array('AB1')), 'its twin was recorded since');
+}

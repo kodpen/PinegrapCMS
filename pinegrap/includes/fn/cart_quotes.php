@@ -32,6 +32,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+
 /** The most lines one cart quote holds. */
 define('PG_CART_QUOTE_MAX_LINES', 100);
 
@@ -242,6 +244,11 @@ function pg_cart_quote_plan(array $lines, array $products)
             $quantity = min($quantity, pg_order_gift_card_count($quantity));
         }
 
+        // The same for the pieces one line has product forms for.
+        if (!pg_product_form_line_quantity_allowed($product['form'] ?? 0, $product['form_quantity_type'] ?? '', $quantity)) {
+            $quantity = pg_product_form_pieces($product['form_quantity_type'], $quantity, 0);
+        }
+
         if (((int) ($product['inventory'] ?? 0) === 1) && ((int) ($product['backorder'] ?? 0) !== 1)) {
             $stock = (int) ($product['inventory_quantity'] ?? 0);
 
@@ -337,7 +344,7 @@ function pg_cart_quote_contact_scope_sql($role, $user_id, $column)
  * @param int   $valid_until   unix seconds, 0 for no end
  * @param int   $now
  * @return array|null code (contact_missing | valid_until_past | lines_too_many
- *                    | lines_invalid | product_unavailable), field (contact_id
+ *                    | lines_invalid | product_unavailable | quantity_too_many), field (contact_id
  *                    | valid_until | lines), error
  */
 function pg_cart_quote_create_refusal($contact_id, $contact_found, array $clean, array $products, $valid_until, $now)
@@ -371,6 +378,14 @@ function pg_cart_quote_create_refusal($contact_id, $contact_found, array $clean,
             return array('code' => 'product_unavailable', 'field' => 'lines', 'error' => lang(array(
                 'string' => 'Product {var:1} cannot go into a cart quote: it is not in the catalogue, is switched off or is a donation.',
                 'vars'   => (int) $line['product_id'])));
+        }
+
+        // A smaller limit of the product cuts the line in the cart, which
+        // says so (pg_cart_quote_plan()).
+        $quantity_refusal = pg_line_quantity_refusal_text($product, (int) $line['quantity'], 'quote');
+
+        if ($quantity_refusal !== '') {
+            return array('code' => 'quantity_too_many', 'field' => 'lines', 'error' => $quantity_refusal);
         }
     }
 
@@ -479,7 +494,7 @@ function pg_cart_quote_create_check($contact_id, $lines, $valid_until, $now = nu
             $ids[] = (int) $line['product_id'];
         }
 
-        foreach ((array) db_items("SELECT id, enabled, selection_type FROM products WHERE id IN (" . implode(',', $ids) . ")" . pg_catalog_bin_live_sql('products')) as $row) {
+        foreach ((array) db_items("SELECT id, name, short_description, enabled, selection_type, gift_card, form, form_quantity_type, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder, maximum_quantity FROM products WHERE id IN (" . implode(',', $ids) . ")" . pg_catalog_bin_live_sql('products')) as $row) {
             $products[(int) $row['id']] = $row;
         }
     }
@@ -648,7 +663,7 @@ function pg_cart_quote_products(array $lines)
 
     $products = array();
 
-    foreach ((array) db_items("SELECT id, name, short_description, enabled, selection_type, gift_card, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder, minimum_quantity, maximum_quantity
+    foreach ((array) db_items("SELECT id, name, short_description, enabled, selection_type, gift_card, form, form_quantity_type, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder, minimum_quantity, maximum_quantity
         FROM products WHERE id IN (" . implode(',', $ids) . ")") as $row) {
         $products[(int) $row['id']] = $row;
     }
@@ -807,8 +822,9 @@ function pg_cart_quote_apply($token)
     // A cart that took no line is not remembered: the next press would read
     // it as the same cart again and add nothing.
     if ($added === 0) {
-        $fail['error'] = pg_gift_card_quantity_refusal_take()
-            ? pg_gift_card_line_quantity_error()
+        $quantity_refusal = pg_line_quantity_refusal_take();
+        $fail['error'] = ($quantity_refusal !== '')
+            ? $quantity_refusal
             : lang('None of the products of this cart quote can be ordered now.');
 
         return $fail;
