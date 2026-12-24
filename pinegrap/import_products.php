@@ -1018,6 +1018,10 @@ if (!$_POST) {
                     // value than it had.
                     $row_changed = (mysqli_affected_rows(db::$con) > 0);
 
+                    if (($picture_position !== false) && pg_products_import_picture_leaves_gallery($product_id, $row[$picture_position])) {
+                        $row_changed = true;
+                    }
+
                     // The row may have switched tracking: rows follow it.
                     if ($stock_locations) {
                         pg_stock_tracking_sync(array($product_id));

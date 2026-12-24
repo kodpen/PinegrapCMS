@@ -747,6 +747,7 @@
 - product-name-less-than-sign.md: A product's name with a "<" ("Cable <5 m, red") is read with pg_product_title_text(), never strip_tags(); where it is used
 - product-off-sale-hunt.md: Bug hunt of a product, variant or product group taken off sale for good (switched off or in the Recycle Bin): the offer's gift, links to it, Stock Planning; what read clean, what is left
 - product-own-picture.md: A product on sale without a picture of its own is said, never refused (AP4): what counts as a picture, the one condition, where the line stands, the products list's view "On Sale Without a Picture"
+- product-photos-renewed-hunt.md: Bug hunt (PR #19327), a shop renews all its product photos: broken uploads, gone pictures in feeds and marketplaces, original names in the import, stale small pictures
 - product-preorder-hunt.md: Bug hunt of product pre-order (2026-12-04): what was fixed, what read clean, what was left
 - product-preorder.md: Product pre-order (11.0.151, PR #5550): columns, the date an order line keeps (11.0.313, #13255), back order path, when it runs, tokens and notes, arrival date bound, hourly end, API field [decision: decisions-made-schema-63.md]
 - product-price-bound-and-export.md: Catalog Manager and Edit Selected refuse a price past PG_PRODUCT_PRICE_MAX instead of MySQL's silent cut; the Catalog Manager export leaves the Recycle Bin out (#4441, #4443, PR #4515)
@@ -856,12 +857,14 @@
 - shop-off-form-choices.md: Shop off: a form offers a new record no choice that needs the shop, a record that has one keeps it marked "(shop off)"; short links, auto dialogs, campaign profiles, experiments
 - shop-off-order-form-feed.md: Shop switched off: a classic Order Form, Catalog or Catalog Detail page shows no RSS icon, writes no feed link or product data in its head and answers ?rss=true with 404 (pg_shop_off_page_feed())
 - shop-opened-on-old-site-hunt.md: Bug hunt of a two-year-old company site that starts to sell (#19040): first shipping zone, no tax zone, set-up card, Create Page; what read clean, what was left
+- shop-paid-at-the-door-hunt.md: Bug hunt (2026-12-24, #19390) of a shop paid at the door: returned parcel, half taken order, tracking number search, Payment Received's question; what read clean, what was left
 - shop-screens-keyboard-hunt.md: Bug hunt of the shop's panel screens by keyboard alone (2026-12-22, #17890): orders, returns, products, offers, gift cards, contacts; what was fixed, what is clean, what was left
 - short-link-binned-destination.md: A short link whose page or file is in the Recycle Bin (list, CSV, redirect), and a name held by a short link in the bin (the form's message)
 - short-link-recycle-bin.md: How short links treat a product, product group, page or file in the Recycle Bin (lists, save checks on every entry point), where a deleted short link goes, and posted lists on the short link screens.
 - sign-in-half-way-hunt.md: A guest who signs in or registers half way: what the session keeps, when the cart joins the account and is priced for it, whose draft a form in steps shows
 - site-units-hunt.md: Bug hunt of 2026-12-02 on the site's Units choice (UN1, UN2): what it fixed (the product lists' Weight and Dim cells and quick edit) and what read clean
 - sold-out-and-back-hunt.md: A product sells out and comes back, end to end: links pressed again after a restock, the "out of stock since" day of API and ERP writes, stored lists after a sale or cancel by the job
+- sold-out-product-page.md: A sold-out product's own page: when the item view draws Add to Cart disabled (no choice left that can be bought), and the stock note's fall-back to "Out of stock" [decision: here]
 - staff-store-credit-card.md: Store Credit card on Edit User: the answer on the card, typed values kept, Void asked after the reason check, the Voided state in every language, Source and Last day
 - stock-holds-hunt.md: The first bug hunt of stock holds (2026-12-17): the completion that counted taken units twice, what read clean, what was left
 - stock-holds-placing.md: Where submit_order.php places the stock hold before the payment (SH3), the way back when units are not free, a payment's return, and the releases on a failed payment and at the cart [decision: decisions-made-product-292.md]
@@ -953,6 +956,7 @@
 - tr-district-carriers.md: What sends and writes ship_tos.district (#3654): the four Turkish carrier drivers (district first, city fallback), the needs-district hook, the n11 and Trendyol imports [decision: decisions-made-product-12.md]
 - tr-district-plate-code.md: ship_tos.district and states.plate_code (step 11.0.134, decision #3569): the district as free text, the plate fill by province name, the readiness probe, what reads them so far [decision: here]
 - tr-place-list.md: The Turkish place list (includes/geo/places/TR.json, 81 provinces, 973 districts): lookup, the city box suggester, the spelling written at save, the order screen's note for an unlisted district [decision: decisions-made-product-17.md]
+- transfer-buyer-bank-account.md: The shop's bank and IBAN a transfer buyer reads (payment step, order page, order e-mail): which ERP account is taken, when the method reads "Bank transfer", when nothing changes [decision: here]
 - trendyol-api-facts.md: Trendyol seller API (V2) facts for the connector: hosts, Basic auth + mandatory User-Agent, stage IP whitelist (503), category tree, V2 attributes with separately paged values, limits, test call.
 - trendyol-common-label.md: Trendyol common label (#3123, PRs #3257, #3281, #3594): by cargo number, ZPL per box, card, order screen and bulk, kept as a label row, read again after the sweep; marketplace_carried [decision: decisions-made-product-3.md, decisions-made-product-8.md]
 - trendyol-finance-facts.md: Trendyol finance (current account statement) service: settlements path, 15-day window, page sizes, record fields, the types read for an order's commission and their signs, what is not verified

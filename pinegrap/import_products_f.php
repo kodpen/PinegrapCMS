@@ -212,10 +212,32 @@ function pg_products_import_picture_cell($cell, $stored, $base, $exists)
         return array('cell' => $cell, 'problem' => '');
     }
 
+    // The name the camera or the photographer gave it: Files keeps the picture
+    // under the name the upload made of it (no spaces, no Turkish letters).
+    $uploaded = prepare_file_name($cell);
+
+    if (($uploaded !== $cell) && call_user_func($exists, $uploaded)) {
+        return array('cell' => $uploaded, 'problem' => '');
+    }
+
     $stored = trim((string) $stored);
     $keeps = ($stored !== '') && call_user_func($exists, $stored);
 
     return array('cell' => $keeps ? '' : $cell, 'problem' => 'missing');
+}
+
+// Takes a product's new main picture out of its other pictures: named in the
+// picture column it moves to the front, as on the product screen, instead of
+// showing twice in the gallery and in the feeds. Whether a row went.
+function pg_products_import_picture_leaves_gallery($product_id, $file_name)
+{
+    if (trim((string) $file_name) === '') {
+        return false;
+    }
+
+    db_q("DELETE FROM products_images_xref WHERE (product = ?) AND (file_name = ?)", array((int) $product_id, trim((string) $file_name)));
+
+    return mysqli_affected_rows(db::$con) > 0;
 }
 
 // A row with its cells of blanks alone (spaces, tabs, a no-break space) made

@@ -9780,6 +9780,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     if (isset($pm_pretty_map[$payment_method_raw])) {
         $payment_method_pretty = $pm_pretty_map[$payment_method_raw];
     }
+    // "Bank transfer" when the buyer is told the shop's account.
+    $payment_method_pretty = pg_transfer_order_name($payment_method_pretty, (int)$order['id']);
     // An order put on the customer's account (ERP, 10.60) is stored as an
     // offline payment and says what it was.
     if (($payment_method_raw === 'Offline Payment')
@@ -10188,6 +10190,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     if (function_exists('_eo_apply_visibility_bindings')) {
         _eo_apply_visibility_bindings($tree_decoded, $_ov_vis_ctx);
     }
+    // Where the money of a bank transfer still awaited goes.
+    pg_transfer_order_into_tree($tree_decoded, (int)$order['id']);
 
     // The cancel and return request forms' parts (widgets_parts_forms.php):
     // their address, hidden fields and controls' names are the system's.
