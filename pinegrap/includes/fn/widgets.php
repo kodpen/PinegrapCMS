@@ -1326,12 +1326,12 @@ function _pg_sw_current_page_id()
 
 // The record statistics a form_list_view can order by, beside the built-ins
 // and the form's own fields: the detail page's counters and the record's
-// newest activity. They win over a form field of the same name, as a
-// standard field does in pg_sw_apply_tokens(). style_designer.js keeps the
-// same list in _SW_FORM_ORDER_COUNTERS.
+// newest activity and star rating. They win over a form field of the same
+// name, as a standard field does in pg_sw_apply_tokens(). style_designer.js
+// keeps the same list in _SW_FORM_ORDER_COUNTERS.
 function pg_sw_form_order_counters()
 {
-    return array('number_of_views', 'number_of_comments', 'recent_views', 'newest_activity_date_and_time');
+    return array('number_of_views', 'number_of_comments', 'recent_views', 'newest_activity_date_and_time', 'comment_rating_average');
 }
 
 // The window of the recent_views order, in days: today and the days before
@@ -1368,6 +1368,9 @@ function pg_sw_counter_order_sql($field, $direction, $detail_page_id, $recent_da
     $page = is_scalar($detail_page_id) ? (int)$detail_page_id : 0;
     if ($page <= 0) return '';
 
+    // An average is read by a join: pg_sw_counter_order().
+    if ($field === 'comment_rating_average') return '';
+
     $dir = (strtoupper((string)$direction) === 'ASC') ? 'ASC' : 'DESC';
 
     // The same source as the ^^newest_activity_date_and_time^^ token and the
@@ -1392,6 +1395,33 @@ function pg_sw_counter_order_sql($field, $direction, $detail_page_id, $recent_da
     $column = ($field === 'number_of_comments') ? 'number_of_comments' : 'number_of_views';
     return "IFNULL((SELECT MAX(pg_ord_i.$column) FROM submitted_form_info pg_ord_i"
          . " WHERE pg_ord_i.submitted_form_id = forms.id AND pg_ord_i.page_id = '$page'), 0) $dir";
+}
+
+// A record statistic as a list's order: the terms (`sql`), the join they read
+// and `last`, the terms that settle a tie after the list's second order.
+// null when $field is none of them, array() when it is but gives no order.
+//
+// The star rating (pg_comment_record_ratings_sql()) is worked out once for
+// all records and joined, one row a record: a member's newest rating alone
+// counts, which one subquery a record could only find by reading its thread
+// again for every comment. A record nobody rated stands last in both
+// directions; equal averages go by the number of ratings, then the newest
+// record.
+function pg_sw_counter_order($field, $direction, $detail_page_id, $recent_days, $stats_ready, $alias)
+{
+    $sql = pg_sw_counter_order_sql($field, $direction, $detail_page_id, $recent_days, $stats_ready);
+    if ($sql === null) return null;
+    if ($field !== 'comment_rating_average') return ($sql === '') ? array() : array('sql' => $sql, 'join' => '', 'last' => '');
+
+    $page = is_scalar($detail_page_id) ? (int)$detail_page_id : 0;
+    if ($page <= 0) return array();
+
+    $dir = (strtoupper((string)$direction) === 'ASC') ? 'ASC' : 'DESC';
+    return array(
+        'sql'  => "($alias.average IS NULL) ASC, $alias.average $dir, $alias.number DESC",
+        'join' => "LEFT JOIN (" . pg_comment_record_ratings_sql($page) . ") AS $alias ON $alias.item_id = forms.id",
+        'last' => 'forms.submitted_timestamp DESC, forms.id DESC',
+    );
 }
 
 // The record a form_item_view widget showed on this request, for
@@ -2074,9 +2104,9 @@ function pg_sw_filter_sql_closed($filter_sql, $record_view = false)
 //   order_by_field      string  submitted_date_and_time | submitted_form_id |
 //                               number_of_views | number_of_comments |
 //                               recent_views | newest_activity_date_and_time |
-//                               form_fields.name (the record statistics need
+//                               comment_rating_average | form_fields.name (the record statistics need
 //                               detail_page_id, whose counters and newest
-//                               comment they read: pg_sw_counter_order_sql())
+//                               comment they read: pg_sw_counter_order())
 //   order_by_direction  ASC | DESC (default DESC)
 //   order_by_2_field, order_by_2_direction — the second order, same values
 //   order_recent_days   int 1-180 (default 7): the recent_views window,
@@ -2332,14 +2362,15 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         // list's detail page. It wins over a form field of the same name;
         // without a detail page it gives no order (the date order then
         // applies) and no form field is tried.
-        $counter = pg_sw_counter_order_sql(
+        $counter = pg_sw_counter_order(
             $field,
             $direction,
             isset($cfg['detail_page_id']) ? $cfg['detail_page_id'] : 0,
             isset($cfg['order_recent_days']) ? $cfg['order_recent_days'] : null,
-            pg_sfv_stats_ready()
+            pg_sfv_stats_ready(),
+            $alias
         );
-        if ($counter !== null) return ($counter === '') ? null : array('sql' => $counter, 'join' => '');
+        if ($counter !== null) return $counter ? $counter : null;
         $row = db_item(
             "SELECT id, type, multiple" . (pg_coll_ready() ? ", collection_kind" : ", '' AS collection_kind") . "
              FROM form_fields
@@ -2373,6 +2404,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
             if ($secondary['join']) $order_join .= ' ' . $secondary['join'];
         }
     }
+    if ($primary && !empty($primary['last'])) $order_parts[] = $primary['last'];
     // Final tie-breaker so identical primary/secondary values don't reorder
     // mid-page on subsequent loads.
     $order_parts[] = "forms.id $order_by_direction";

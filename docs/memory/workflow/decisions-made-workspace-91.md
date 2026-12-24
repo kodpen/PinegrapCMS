@@ -21,7 +21,7 @@ description: Decisions made, workspace part 91 (2026-12-23): task fields marked 
 - "Like Trello": a badge a field on the card's front, name and value, none hidden; a field with no value draws nothing. A new field starts "On the card", at every door; a field a site holds keeps its switch.
 - What stays: the board's share link shows no field's value (owner 2026-12-06); the seven types and the type chosen once; the Timeline, the Planning Board and the calendar draw none.
 - From the critic's reading of the same screens (message 6421), added by the architect: the Board's filters take a field, a Trello import keeps custom fields, and a column takes a new task from a line at its foot (title, Enter, the next title) in place of the button that opened "New task" each time.
-- The steps: plan `plans/task-fields-on-cards.md`.
+- Built: `workspace/workspace-task-fields-card-parts.md`, `workspace-task-fields-badges.md`, `workspace-task-fields-screens.md` and `workspace-board-import-fields.md` (PRs #19473, #19721, #19831, #19938, #19835, #19683, #19462).
 
 ## What does it change for running sites?
 - No data moves: a field's "On the card" and every value stay. After the update a card shows all its marked fields, and the places that showed none show them.

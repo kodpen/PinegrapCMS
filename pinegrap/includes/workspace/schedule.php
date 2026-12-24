@@ -1241,7 +1241,7 @@ function ws_event_save_check($viewer, $data)
         $current = db_item("SELECT * FROM ws_events WHERE id = '" . $event_id . "'");
 
         if (!is_array($current) || !ws_can_edit_event($viewer, $current)) {
-            return $fail(lang('You cannot change this item.'), '');
+            return $fail(ws_event_closed_reason(), '');
         }
 
         // The person a leave is about and their lead correct that leave; they
@@ -1606,6 +1606,17 @@ function ws_can_edit_event($viewer, $event)
 }
 
 /**
+ * Why somebody ws_can_edit_event() refuses cannot save or delete an item: the
+ * refusal of a write, and the line on the form that shows it closed.
+ *
+ * @return string
+ */
+function ws_event_closed_reason()
+{
+    return lang('You cannot change this item.');
+}
+
+/**
  * Removes a plan item.
  *
  * @param array $viewer
@@ -1617,7 +1628,7 @@ function ws_event_delete($viewer, $event_id)
     $event = db_item("SELECT * FROM ws_events WHERE id = '" . (int) $event_id . "'");
 
     if (!is_array($event) || !ws_can_edit_event($viewer, $event)) {
-        return array('ok' => false, 'error' => lang('You cannot change this item.'));
+        return array('ok' => false, 'error' => ws_event_closed_reason());
     }
 
     // Its "Starting soon" lines say nothing once it is gone; the badge would

@@ -351,7 +351,7 @@ $ticket_statuses = array(lang('Request received'), lang('Looking into it'), lang
 $project_type_choices = array_values($project_types);
 $package_choices = array(lang('Not sure yet'));
 foreach ($packages as $p) $package_choices[] = $p['title'];
-$budget_choices = array(lang('Under $5,000'), lang('$5,000–$15,000'), lang('$15,000–$30,000'), lang('Over $30,000'), lang('Not sure yet'));
+$budget_choices = array(lang('A small budget'), lang('A medium budget'), lang('A large budget'), lang('I am not sure yet'));
 $start_choices = array(lang('As soon as possible'), lang('Within a month'), lang('In one to three months'), lang('Just exploring'));
 $design_choices = array(
     array(lang('Yes, the screens are designed'), lang('Yes, the screens are designed')),

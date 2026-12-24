@@ -637,12 +637,12 @@ function pg_messages_sends_columns()
 
     return array(
         'what' => array('heading' => lang('Message'), 'width' => '22rem', 'sort' => 'what'),
-        'recipient' => array('heading' => lang('To'), 'width' => '12rem', 'sort' => 'recipient'),
-        'channel' => array('heading' => lang('Channel'), 'width' => '7rem', 'sort' => pg_list_label_order('channel', pg_messages_sends_channels())),
+        'recipient' => array('heading' => lang('To'), 'width' => '12rem', 'sort' => 'recipient', 'card' => true),
+        'channel' => array('heading' => lang('Channel'), 'width' => '7rem', 'sort' => pg_list_label_order('channel', pg_messages_sends_channels()), 'card' => true),
         'source' => array('heading' => lang('Source'), 'width' => '10rem', 'sort' => pg_list_label_order('source', pg_messages_sends_sources())),
-        'state' => array('heading' => lang('Status'), 'width' => '9rem', 'kind' => 'badge', 'sort' => pg_list_label_order('state', $states)),
+        'state' => array('heading' => lang('Status'), 'width' => '9rem', 'kind' => 'badge', 'sort' => pg_list_label_order('state', $states), 'card' => true),
         'result' => array('heading' => lang('Result'), 'width' => '12rem'),
-        'at' => array('heading' => lang('Date'), 'width' => '10rem', 'kind' => 'date', 'sort' => 'at'),
+        'at' => array('heading' => lang('Date'), 'width' => '10rem', 'kind' => 'date', 'sort' => 'at', 'card' => true),
         'actions' => array('heading' => lang('Action'), 'width' => '6rem', 'kind' => 'actions'),
     );
 }
