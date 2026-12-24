@@ -896,6 +896,7 @@
             no_order: !!steps.no_order,
             ai: !!steps.ai,
             posts: steps.posts || [],
+            posts_why: steps.posts_why || null,
             sms: !!steps.sms,
             whatsapp: steps.whatsapp || null,
             agents: steps.agents || [],
@@ -13531,32 +13532,86 @@
         return node.config.publish ? place + ' · ' + t('fl_post_box_live') : place;
     }
 
+    // What "Where" draws: the places to choose from, or none (options null)
+    // while there is no place, and the line under it: why there is none, that
+    // the chosen place is gone (it stays chosen until another one is), or
+    // what is to be known of it. Pure.
+    function postBoxWhere(homes, home, why) {
+        if (!homes.length && why) {
+            return { options: null, note: why.text };
+        }
+
+        var options = homes.map(function (item) { return [item.id, item.name]; });
+        var chosen = homes.filter(function (item) { return item.id === home; })[0] || null;
+
+        if (!home || (homes.length > 1)) {
+            options.unshift([0, t((homes.length === 1) ? 'fl_post_box_home_only' : 'fl_post_box_home_pick')]);
+        }
+
+        if (home && !chosen) {
+            options.push([home, '#' + home]);
+        }
+
+        chosen = chosen || ((homes.length === 1) && !home ? homes[0] : null);
+
+        return { options: options, note: chosen ? (chosen.note || '') : (home ? t('fl_post_box_home_gone') : '') };
+    }
+
+    // The sentence in the place of the select, with the screen that ends it
+    // in a tab of its own: the canvas may hold changes not saved yet.
+    function postBoxNoPlace(why) {
+        var wrap = el('div', 'mb-5');
+
+        wrap.setAttribute('role', 'group');
+        wrap.setAttribute('aria-label', t('fl_post_box_home'));
+        wrap.appendChild(el('div', 'pg-field-label', t('fl_post_box_home')));
+        wrap.appendChild(el('div', 'small', why.text));
+
+        if (why.url) {
+            var way = el('a', 'pg-button pg-button-quiet pg-button-sm mt-3', why.label);
+
+            way.href = why.url;
+            way.target = '_blank';
+            way.rel = 'noopener';
+            wrap.appendChild(way);
+        }
+
+        return wrap;
+    }
+
     // A "Write a post" box (flow_post_box.php): the place on the site it
     // writes in, what the post is about (takes values), the switch that puts
     // the post on the site unread, and the hours it waits for the answer.
     // With one place to write in, a box that names none writes there.
     function postBoxFields(box, node) {
         var config = node.config;
-        var homes = stepLists().posts;
-        var options = homes.map(function (item) { return [item.id, item.name]; });
-
-        if (!config.home || (homes.length > 1)) {
-            options.unshift([0, t((homes.length === 1) ? 'fl_post_box_home_only' : 'fl_post_box_home_pick')]);
-        }
-
-        if (config.home && !homes.some(function (item) { return item.id === config.home; })) {
-            options.push([config.home, '#' + config.home]);
-        }
-
-        var pick = K.select(options, config.home || 0);
+        var where = postBoxWhere(stepLists().posts, config.home || 0, stepLists().posts_why);
         var publish = el('input', 'pg-checkbox');
 
-        pick.setAttribute('data-refocus', 'post-box-home-' + node.id);
-        pick.addEventListener('change', function () {
-            config.home = parseInt(pick.value, 10) || 0;
-            refreshNode(node);
-        });
-        box.appendChild(field(t('fl_post_box_home'), pick, t('fl_post_box_home_help')));
+        if (where.options) {
+            var pick = K.select(where.options, config.home || 0);
+            var place = field(t('fl_post_box_home'), pick, t('fl_post_box_home_help'));
+
+            pick.setAttribute('data-refocus', 'post-box-home-' + node.id);
+            pick.addEventListener('change', function () {
+                config.home = parseInt(pick.value, 10) || 0;
+                refreshNode(node);
+                drawSettings();
+            });
+
+            if (where.note) {
+                var note = el('div', 'small mt-1', where.note);
+
+                note.id = pick.id + '-note';
+                pick.setAttribute('aria-describedby', ((pick.getAttribute('aria-describedby') || '') + ' ' + note.id).trim());
+                place.appendChild(note);
+            }
+
+            box.appendChild(place);
+        } else {
+            box.appendChild(postBoxNoPlace(stepLists().posts_why));
+        }
+
         box.appendChild(valueField(node, t('fl_post_box_prompt'), config.prompt || '', 4000, function (value) {
             config.prompt = value;
             refreshNode(node);

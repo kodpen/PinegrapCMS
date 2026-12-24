@@ -138,6 +138,7 @@ function ws_js_strings()
         'delete_item_confirm'    => lang('Remove this item from the plan?'),
         'delete_note_confirm'    => lang('Delete this note?'),
         'department'             => lang('Department'),
+        'dept_archived'          => lang('(archived)'),
         'description'            => lang('Description'),
         'description_help'       => lang('Lines that start with - [ ] become the task\'s checklist.'),
         'description_help_rich'  => lang('A checklist in the description (the list button, or lines that start with - [ ]) becomes the task\'s checklist.'),
