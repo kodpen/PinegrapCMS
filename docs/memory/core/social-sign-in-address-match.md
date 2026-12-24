@@ -12,7 +12,7 @@ description: A person or an account taken by an e-mail address is compared exact
 
 ## What about every other lookup by e-mail?
 - The rule: a person or an account taken by an e-mail address is compared exactly with the stored address, through one function. Architect (2026-12-24). In a query `pg_email_address_sql()`, for several addresses `pg_email_addresses_sql()`; on a row `pg_email_address_matches()` ([[email-address-one-spelling]]).
-- Letter case and the spelling of the domain do not count, an accent does. Of several rows that differ by an accent the exact one is taken, not the first. The column's collation folds accents and is not changed.
+- Letter case and the spelling of the domain do not count, an accent does. Of several rows that differ by an accent the exact one is taken, not the first. No column's collation is changed.
 - It holds for a user name that is an address too: the lookups of the signed-in account by `$_SESSION['sessionusername']` go through the function.
 
 ## What if only an address written almost the same has an account?

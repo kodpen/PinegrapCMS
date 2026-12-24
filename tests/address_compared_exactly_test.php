@@ -55,7 +55,7 @@ function test_address_exact_every_lookup_asks_the_function()
 	$left = array(
 		// The name a new account gets: one that only looks taken is numbered.
 		'includes/fn/core.php'                  => 1,
-		// Its unique key folds accents, so the row the insert met is read alike.
+		// The row the insert above it wrote or met by its unique key.
 		'includes/fn/application_reviewers.php' => 1,
 		// A list staff read: where the company's old address is still in use.
 		'includes/fn/company_address_left.php'  => 1,

@@ -29,7 +29,6 @@ module: pasted_address, mail_bounces, signin, auth
 
 ## What was left?
 - An account or contact stored in letters is found but not rewritten. The personal data export and erasure look for both spellings (`_pg_privacy_export_in()`), each compared exactly.
-- Joins of two address columns (audiences, the survey's bookings, MailChimp's opted-out list, authors who follow their record) compare by the collation; so does the bounce record, whose unique key folds.
 - The campaign profile import (CSV) and a new submission proposed by Pinegrap AI still refuse letters.
 - A slip of the keyboard into letters (şirket.com typed for sirket.com) is a valid address now, no longer refused.
 
