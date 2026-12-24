@@ -6,7 +6,8 @@
  * and waiting messages that stop with it, the open tasks given to it, its
  * application keys, and the notes and tables only it could open. Edit User
  * names them in the question its Delete asks, and the user list's Delete in
- * its notice, as nothing else says why they stopped.
+ * its notice, as nothing else says why they stopped. A save that disables an
+ * account says what stops meanwhile.
  *
  * And what a customer still has with the shop: a running subscription, store
  * credit, reward points. The questions before an account is deleted or
@@ -339,7 +340,8 @@ function pg_user_cancel_label($count)
  * first (field cancel_subscriptions), off at the start. Pure.
  *
  * @param string $button    HTML, its question in data-confirm-content
- * @param string $left_text pg_user_left_behind_text()
+ * @param string $left_text pg_user_left_behind_text() and where the address
+ *                          is still a recipient
  * @param array  $has       pg_user_still_has()
  * @return string HTML
  */
@@ -461,16 +463,16 @@ function pg_user_delete_selected_question($editor, array $user_ids)
 }
 
 /**
- * The question before an account is disabled, '' when there is nothing to
- * tell. Its flows, its scheduled messages and its applications wait until it
- * is enabled again; tasks, notes and tables stay as they are. Plain text.
- * Pure.
+ * What a disabled account leaves, a sentence each: its flows, its scheduled
+ * messages and its applications wait until it is enabled again, its bookings
+ * ahead stay; tasks, notes and tables stay as they are and are not named.
+ * The question before the save and the notice after it say the same. Plain
+ * text. Pure.
  *
  * @param int[] $counts pg_user_left_behind()
- * @param array $has    pg_user_still_has()
- * @return string
+ * @return string[]
  */
-function pg_user_disable_question(array $counts, array $has)
+function pg_user_disabled_sentences(array $counts)
 {
     $labels = array(
         'flows'   => 'running flows: {var:1}',
@@ -494,6 +496,36 @@ function pg_user_disable_question(array $counts, array $has)
         $told[] = lang(array('string' => 'Bookings ahead with this person, which stay as they are: {var:1}.', 'vars' => pg_format_number((int) $counts['bookings'], 0)));
     }
 
+    return $told;
+}
+
+/**
+ * What the save says once it has disabled an account: what the account
+ * leaves, and where its address is still a recipient of the site's e-mails,
+ * which go on to it. '' for nothing. Plain text. Pure.
+ *
+ * @param int[] $counts     pg_user_left_behind()
+ * @param array $recipients pg_mail_recipients_left() of its address
+ * @return string
+ */
+function pg_user_disabled_text(array $counts, array $recipients)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
+
+    return implode(' ', array_merge(pg_user_disabled_sentences($counts), pg_mail_recipients_left_lines($recipients)));
+}
+
+/**
+ * The question before an account is disabled, '' when there is nothing to
+ * tell. Plain text. Pure.
+ *
+ * @param int[] $counts pg_user_left_behind()
+ * @param array $has    pg_user_still_has()
+ * @return string
+ */
+function pg_user_disable_question(array $counts, array $has)
+{
+    $told = pg_user_disabled_sentences($counts);
     $still_has = pg_user_still_has_text($has, 'disable');
 
     if ($still_has !== '') {
