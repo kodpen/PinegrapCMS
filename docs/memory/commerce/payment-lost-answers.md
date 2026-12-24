@@ -6,6 +6,7 @@ module: payments
 
 ## What happens when the shopper pays again after a lost answer?
 - An order still `incomplete` keeps the payment it was sent away with (`transaction_id`). `authorize()` asks the service about it first.
+- What happens when the money cannot be given back, and the other doors: `payment-asked-before-close.md`.
 - Stripe (`pg_payment_stripe_earlier_with()`): succeeded, held or processing for the total now → that payment completes the order. For another total → voided, then the new charge. Still at the bank (`requires_action`) → cancelled, so it cannot be paid later in another tab. Refunded (`latest_charge.amount_refunded`), declined, or not this order's → a new charge.
 - PayPal (`pg_payment_paypal_earlier_with()`): a COMPLETED order whose capture is COMPLETED or PENDING pays the order; for another total it is refunded in full. An order never captured took nothing: a new one.
 - iyzico: `payment-iyzico-earlier-payment.md`. Another provider or method chosen for the second try: the first one's service is asked (`pg_payment_earlier()`).

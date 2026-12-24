@@ -450,7 +450,11 @@ if (!empty($_POST['orders'])) {
             }
 
             if ($bulk_deleted['busy'] > 0) {
-                $liveform_view_orders->add_warning(h(lang(array('string' => '{var:1} order(s) were not deleted: they are being cancelled or restored at this moment.', 'vars' => array(pg_format_number($bulk_deleted['busy'], 0))))));
+                $liveform_view_orders->add_warning(h(lang(array('string' => '{var:1} order(s) were not deleted: they are being cancelled, restored or paid at this moment.', 'vars' => array(pg_format_number($bulk_deleted['busy'], 0))))));
+            }
+
+            foreach ($bulk_deleted['payments'] as $bulk_payment) {
+                $liveform_view_orders->add_warning(h($bulk_payment));
             }
 
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_delete_stock.php');
