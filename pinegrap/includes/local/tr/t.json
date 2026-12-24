@@ -12463,6 +12463,7 @@
     "This product group is already in the Recycle Bin.": "Bu ürün grubu zaten Geri Dönüşüm Kutusunda.",
     "This product group is in the Recycle Bin. Restore it from the Recycle Bin in the Catalog Manager before changing it.": "Bu ürün grubu Geri Dönüşüm Kutusunda. Değiştirmeden önce Katalog Yöneticisi'ndeki Geri Dönüşüm Kutusundan geri yükleyin.",
     "This product group is in the Recycle Bin. Restore it in the Catalog Manager first.": "Bu ürün grubu Geri Dönüşüm Kutusu'nda. Önce Katalog Yöneticisi'nden geri yükleyin.",
+    "This product group was moved under {var:1} while the screen was open. Nothing was saved: save again to move it under the parent selected here, or select {var:1} to leave it there.": "Bu ürün grubu ekran açıkken {var:1} altına taşındı. Hiçbir şey kaydedilmedi: burada seçili üst grubun altına taşımak için yeniden kaydedin veya orada bırakmak için {var:1} seçin.",
     "This product has been switched off; remove it from the cart.": "Bu ürün kapatıldı; sepetten çıkarın.",
     "This product has no barcode. Type the barcode it is listed under on {var:1}.": "Bu ürünün barkodu yok. {var:1} üzerindeki ilanının barkodunu yazın.",
     "This product has no pictures yet.": "Bu ürünün henüz resmi yok.",

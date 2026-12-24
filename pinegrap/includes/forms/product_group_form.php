@@ -1394,3 +1394,347 @@ function pg_product_group_form_redraw_item($item, $members)
 
     return $item;
 }
+
+/**
+ * What is stored for the fields Edit Product Group posts, each as the form
+ * holds it: the texts as the editor is given them, the pictures cover first,
+ * the attributes in their order and the place of every member and child
+ * group. The screen opens with it (pg_product_group_form_opened_values()) and
+ * a save reads it again (pg_product_group_form_keep_unmoved()).
+ *
+ * @param int $product_group_id
+ * @return array
+ */
+function pg_product_group_form_stored($product_group_id)
+{
+    $id = (int) $product_group_id;
+
+    $stored = (array) db_item(
+        "SELECT name, short_description, full_description, details, code, keywords, display_type, address_name,
+            title, meta_description, meta_keywords, enabled, parent_id, image_name, attributes AS enable_attributes
+        FROM product_groups
+        WHERE id = '" . $id . "'");
+
+    foreach (array('full_description', 'details') as $field) {
+        $stored[$field] = prepare_rich_text_editor_content_for_output((string) ($stored[$field] ?? ''));
+    }
+
+    $stored['selected_images'] = array_values(array_filter(array_merge(
+        array((string) ($stored['image_name'] ?? '')),
+        (array) db_values("SELECT file_name FROM product_groups_images_xref WHERE product_group = '" . $id . "'")), 'strlen'));
+    unset($stored['image_name']);
+
+    $stored['attributes'] = (array) db_items(
+        "SELECT attribute_id AS id, default_option_id
+        FROM product_groups_attributes_xref
+        WHERE product_group_id = '" . $id . "'
+        ORDER BY sort_order");
+
+    $stored['members'] = array();
+    $stored['orders'] = array();
+
+    foreach ((array) db_items("SELECT product, sort_order FROM products_groups_xref WHERE product_group = '" . $id . "'") as $row) {
+        $stored['members'][] = (int) $row['product'];
+        $stored['orders']['product_' . (int) $row['product']] = (int) $row['sort_order'];
+    }
+
+    foreach ((array) db_items("SELECT id, sort_order FROM product_groups WHERE parent_id = '" . $id . "'") as $row) {
+        $stored['orders']['product_group_' . (int) $row['id']] = (int) $row['sort_order'];
+    }
+
+    return $stored;
+}
+
+/**
+ * The fields of Edit Product Group a save compares with what the screen
+ * opened with. The members, their places and the attributes have rules of
+ * their own in pg_product_group_form_keep_unmoved().
+ *
+ * @return array
+ */
+function pg_product_group_form_opened_fields()
+{
+    return array('name', 'short_description', 'full_description', 'details', 'code', 'keywords', 'display_type',
+        'address_name', 'title', 'meta_description', 'meta_keywords', 'enabled', 'parent_id', 'selected_images', 'enable_attributes');
+}
+
+/**
+ * A rich text without what the editor writes anew in a text nobody touched:
+ * the space between tags, the order of the attributes, the slash of an empty
+ * tag, the table body, entities of plain characters and the paragraph round a
+ * text without tags. Only for comparing two texts, never to be stored. Pure.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_product_group_form_rich_text_plain($html)
+{
+    $html = trim((string) $html);
+
+    if (($html !== '') && (strpos($html, '<') === false)) {
+        $html = '<p>' . $html . '</p>';
+    }
+
+    // The entities that stand for markup stay, so "&lt;b&gt;" is not a tag.
+    $html = (string) preg_replace_callback('/&(?!(?:lt|gt|amp|quot|#0*(?:34|38|60|62)|#x0*(?:22|26|3c|3e));)#?[a-z0-9]+;/i', function ($match) {
+        return html_entity_decode($match[0], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }, $html);
+
+    $html = (string) preg_replace('~</?tbody\b[^>]*>~i', '', $html);
+
+    $html = (string) preg_replace_callback('~<([a-z][a-z0-9:-]*)((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>~i', function ($match) {
+        preg_match_all('~([^\s=/"\']+)(?:\s*=\s*("[^"]*"|\'[^\']*\'|[^\s"\']+))?~', $match[2], $found, PREG_SET_ORDER);
+        $attributes = array();
+
+        foreach ($found as $attribute) {
+            $name = strtolower($attribute[1]);
+            $value = trim($attribute[2] ?? '', '"\'');
+
+            if ($name === 'style') {
+                $value = rtrim((string) preg_replace('/\s*([:;])\s*/', '$1', trim($value)), ';');
+            }
+
+            $attributes[] = $name . '="' . $value . '"';
+        }
+
+        sort($attributes);
+
+        return '<' . strtolower($match[1]) . ($attributes ? ' ' . implode(' ', $attributes) : '') . '>';
+    }, $html);
+
+    // A line break beside a tag is layout; a space there was typed.
+    return trim((string) preg_replace(
+        array('/>\s+</', '/>[^\S\n]*\n\s*/', '/\s*\n[^\S\n]*</', '/\s+/'),
+        array('><', '>', '<', ' '),
+        $html));
+}
+
+/**
+ * A short fingerprint of a field's value, the same for a value nobody
+ * touched and the one the browser posts for it: line breaks come back as
+ * CRLF, the rich text editor lays out its text anew, the chip
+ * boxes write their commas without a space and a switch that is off posts
+ * nothing. '' for a value of the wrong kind, which matches none. Pure.
+ *
+ * @param string $field
+ * @param mixed  $value
+ * @return string
+ */
+function pg_product_group_form_value_digest($field, $value)
+{
+    if ($field === 'selected_images') {
+        $images = array();
+
+        foreach (is_array($value) ? $value : array() as $image) {
+            if (is_scalar($image) && (trim((string) $image) !== '')) {
+                $images[] = trim((string) $image);
+            }
+        }
+
+        $value = implode("\n", $images);
+    } elseif ($field === 'attributes') {
+        // The form posts the list as JSON, in the order it is shown.
+        $rows = is_string($value) ? json_decode($value, true) : $value;
+        $pairs = array();
+
+        foreach (is_array($rows) ? $rows : array() as $row) {
+            if (is_array($row) && isset($row['id']) && is_scalar($row['id'])) {
+                $default = $row['default_option_id'] ?? 0;
+                $pairs[] = (int) $row['id'] . ':' . (is_scalar($default) ? (int) $default : 0);
+            }
+        }
+
+        $value = implode(',', $pairs);
+    } elseif (($value !== null) && !is_scalar($value)) {
+        return '';
+    } elseif (in_array($field, array('enabled', 'enable_attributes', 'parent_id'), true)) {
+        $value = (string) (int) $value;
+    } else {
+        $value = trim(str_replace(array("\r\n", "\r"), "\n", (string) $value));
+
+        if (in_array($field, array('full_description', 'details'), true)) {
+            $value = pg_product_group_form_rich_text_plain($value);
+        } elseif (in_array($field, array('keywords', 'meta_keywords'), true)) {
+            $value = implode(',', array_filter(array_map('trim', explode(',', $value)), 'strlen'));
+        }
+    }
+
+    return substr(md5((string) $value), 0, 12);
+}
+
+/**
+ * The value of the form's opened_values field: a fingerprint of every field
+ * and the place of every row, as the screen opened with them. One field
+ * holds them all, because max_input_vars counts fields and a large group is
+ * near its limit already. Pure.
+ *
+ * @param array $stored            pg_product_group_form_stored()
+ * @param array $drawn_attributes  The attributes the form draws, in order:
+ *                                 those of the members, stored ones or not
+ * @return string JSON
+ */
+function pg_product_group_form_opened_values($stored, $drawn_attributes = array())
+{
+    $fields = array();
+
+    foreach (pg_product_group_form_opened_fields() as $field) {
+        $fields[$field] = pg_product_group_form_value_digest($field, $stored[$field] ?? null);
+    }
+
+    $fields['attributes'] = pg_product_group_form_value_digest('attributes', $drawn_attributes);
+    $fields['attributes_stored'] = pg_product_group_form_value_digest('attributes', $stored['attributes'] ?? array());
+
+    return (string) json_encode(array('fields' => $fields, 'orders' => (object) ($stored['orders'] ?? array())));
+}
+
+/**
+ * The posted Edit Product Group form with everything nobody changed on the
+ * screen set to what is stored now. The form posts all it was opened with,
+ * so a save of a new description put a group moved meanwhile back under its
+ * old parent.
+ *
+ * A field changed on the screen stays as posted. A product linked meanwhile
+ * is ticked, one taken out meanwhile is not linked again, and a row nobody
+ * moved keeps its stored place. The post carries what is stored now as its
+ * opened values, so the form drawn after a refused save, and the save after
+ * it, start from there. A form without opened_values is left alone. Pure.
+ *
+ * @param array $post
+ * @param array $stored pg_product_group_form_stored()
+ * @return array 'post' => the post to save, 'parent_moved' => whether the
+ *               parent was changed on the screen and, to another one, meanwhile
+ */
+function pg_product_group_form_keep_unmoved($post, $stored)
+{
+    $opened = is_string($post['opened_values'] ?? null) ? json_decode($post['opened_values'], true) : null;
+
+    if (!is_array($opened) || !is_array($opened['fields'] ?? null)) {
+        return array('post' => $post, 'parent_moved' => false);
+    }
+
+    $was = $opened['fields'];
+    $was_orders = is_array($opened['orders'] ?? null) ? $opened['orders'] : array();
+    $parent_moved = false;
+
+    foreach (pg_product_group_form_opened_fields() as $field) {
+        // Not on the form when the site has no attributes.
+        if (($field === 'enable_attributes') && (($post['enable_attributes_exists'] ?? '') !== 'true')) {
+            continue;
+        }
+
+        $value = $stored[$field] ?? '';
+        $posted_digest = pg_product_group_form_value_digest($field, $post[$field] ?? null);
+        $stored_digest = pg_product_group_form_value_digest($field, $value);
+        $opened_digest = $was[$field] ?? null;
+
+        // The top group's disabled fieldset posts no display type.
+        $unmoved = ($posted_digest === $opened_digest) || (($field === 'display_type') && !isset($post[$field]));
+
+        if ($unmoved && ($posted_digest !== $stored_digest)) {
+            $post[$field] = $value;
+        } elseif (($field === 'parent_id') && !$unmoved && ($posted_digest !== $stored_digest) && ($opened_digest !== $stored_digest)) {
+            $parent_moved = true;
+        }
+
+        $was[$field] = $stored_digest;
+    }
+
+    $attributes_now = pg_product_group_form_value_digest('attributes', $stored['attributes'] ?? array());
+
+    // The form draws the attributes of the members, stored or not, so the
+    // stored list is only a change when it is not the one stored at opening.
+    if (($attributes_now !== ($was['attributes_stored'] ?? null))
+        && (pg_product_group_form_value_digest('attributes', $post['attributes'] ?? '') === ($was['attributes'] ?? null))) {
+        $post['attributes'] = (string) json_encode(array_values($stored['attributes'] ?? array()));
+        $was['attributes'] = $attributes_now;
+    }
+
+    $was['attributes_stored'] = $attributes_now;
+
+    $members = array_map('intval', $stored['members'] ?? array());
+    $listed = is_string($post['listed_product_ids'] ?? null)
+        ? pg_product_group_form_link_ids(explode(',', $post['listed_product_ids']))
+        : $members;
+    $ticked = is_array($post['products'] ?? null) ? pg_product_group_form_link_ids($post['products']) : array();
+    $taken_out = array_diff($listed, $members);
+    $linked = array_diff($members, $listed);
+
+    $post['products'] = array_values(array_unique(array_map('strval', array_merge(array_diff($ticked, $taken_out), $linked))));
+
+    // The screen drew a product linked meanwhile among those not in the
+    // group, with no place.
+    foreach ($linked as $product_id) {
+        if (isset($stored['orders']['product_' . $product_id])) {
+            $post['sort_order_product_' . $product_id] = (string) $stored['orders']['product_' . $product_id];
+        }
+    }
+
+    foreach ($stored['orders'] ?? array() as $key => $order) {
+        $box = 'sort_order_' . $key;
+
+        if (isset($post[$box], $was_orders[$key]) && (pg_product_group_form_sort_order($post[$box]) === (int) $was_orders[$key])) {
+            $post[$box] = (string) (int) $order;
+        }
+    }
+
+    $post['opened_values'] = (string) json_encode(array('fields' => $was, 'orders' => (object) ($stored['orders'] ?? array())));
+
+    return array('post' => $post, 'parent_moved' => $parent_moved);
+}
+
+/**
+ * The attributes a form drawn again after a refused save shows: those posted,
+ * in the posted order and with the posted defaults. Pure.
+ *
+ * @param array $attributes The attributes of the members, as the form draws them
+ * @param array $posted     pg_product_group_form_posted()
+ * @return array
+ */
+function pg_product_group_form_redraw_attributes($attributes, $posted)
+{
+    $rows = is_string($posted['attributes'] ?? null) ? json_decode($posted['attributes'], true) : null;
+
+    if (!is_array($rows)) {
+        return $attributes;
+    }
+
+    $by_id = array();
+
+    foreach ($attributes as $attribute) {
+        $by_id[(int) $attribute['id']] = $attribute;
+    }
+
+    $drawn = array();
+
+    foreach ($rows as $row) {
+        $id = (is_array($row) && isset($row['id']) && is_scalar($row['id'])) ? (int) $row['id'] : 0;
+
+        if (isset($by_id[$id])) {
+            $default = $row['default_option_id'] ?? 0;
+            $by_id[$id]['default_option_id'] = is_scalar($default) ? (int) $default : 0;
+            $drawn[$id] = $by_id[$id];
+        }
+    }
+
+    return array_values($drawn);
+}
+
+/**
+ * The attributes as the form posts them back untouched: a default option no
+ * member has is not in its list, so the box falls to None. Pure.
+ *
+ * @param array $attributes The attributes the form draws
+ * @return array of array('id' => int, 'default_option_id' => int)
+ */
+function pg_product_group_form_drawn_attributes($attributes)
+{
+    $drawn = array();
+
+    foreach ($attributes as $attribute) {
+        $options = array_map('intval', array_column((array) ($attribute['options'] ?? array()), 'id'));
+        $default = (int) ($attribute['default_option_id'] ?? 0);
+        $drawn[] = array('id' => (int) $attribute['id'], 'default_option_id' => in_array($default, $options, true) ? $default : 0);
+    }
+
+    return $drawn;
+}
