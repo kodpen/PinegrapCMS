@@ -173,8 +173,10 @@ function pg_design_template_country_words($node, $vat, $tax_word, $code)
  */
 function pg_design_template_for_store($tpl)
 {
-    // The installer reads a template before it has a database to ask.
-    if (!is_array($tpl) || !class_exists('db', false) || empty(db::$con)) {
+    // The installer reads a template before it has a database, or while the
+    // one data/config.php names is still empty. A running site answers this
+    // from its schema cache.
+    if (!is_array($tpl) || !pg_schema_has('countries', 'default_selected')) {
         return $tpl;
     }
 
