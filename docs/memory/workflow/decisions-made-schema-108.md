@@ -1,10 +1,10 @@
 ---
-name: decisions-made-schema-107
-description: Decisions made, schema part 107 (2026-12-23 and 2026-12-24, polls 412 and 450), owner: a customer's return and cancel are switched on Site Settings, off at first; a return line keeps which pieces
+name: decisions-made-schema-108
+description: Decisions made, schema part 108 (2026-12-23 and 2026-12-24, polls 412 and 450), owner: a customer's return and cancel are switched on Site Settings, off at first; a return line keeps which pieces
 ---
 
 ## Where are the rules and the other parts?
-- `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-schema-106.md`.
+- `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-schema-107.md`.
 
 ## Where does a shop let its customers ask for a return or cancel an order? (owner, 2026-12-23, agent channel poll 412)
 - Owner: "Ayar ekranına gelsin, kapalı başlasın". Two switches on Site Settings › E-Commerce instead of two constants in `data/config.php`; off on a new site.
