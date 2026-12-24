@@ -667,17 +667,11 @@ function submit_order($type) {
                 WHERE id = ?";
             $result = db_q($query, array((string) ($liveform->get_field_value('billing_salutation')), (string) ($liveform->get_field_value('billing_first_name')), (string) ($liveform->get_field_value('billing_last_name')), (string) ($liveform->get_field_value('billing_company')), (string) ($liveform->get_field_value('billing_address_1')), (string) ($liveform->get_field_value('billing_address_2')), (string) ($liveform->get_field_value('billing_city')), (string) ($liveform->get_field_value('billing_state')), (string) ($liveform->get_field_value('billing_zip_code')), (string) ($liveform->get_field_value('billing_country')), (string) $address_verified, (string) ($liveform->get_field_value('billing_phone_number')), (string) ($liveform->get_field_value('billing_fax_number')), (string) ($liveform->get_field_value('billing_email_address')), (string) ($liveform->get_field_value('custom_field_1')), (string) ($liveform->get_field_value('custom_field_2')), (string) $opt_in, (string) $tax_exempt, (string) ($liveform->get_field_value('po_number')), (string) ($liveform->get_field_value('referral_source')), (string) $billing_complete, (string) pg_auth_request_address(), (string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
 
-            // Visitor-supplied order note (EO widget: `_bindings.eo_field='notes'`).
-            // The `notes` column is only present on upgraded installs — probe once
-            // per request before attempting the UPDATE. Defensive: never fatal,
-            // never bypassed if the column is missing. Empty submitted value
-            // clears any prior note for this draft order.
+            // The buyer's note (EO widget: `_bindings.eo_field='notes'`). An
+            // empty one clears what this draft order held.
             if ($liveform->field_in_session('notes')) {
-                if (pg_schema_has('orders', 'notes')) {
-                    db("UPDATE orders SET notes = '"
-                        . escape($liveform->get_field_value('notes'))
-                        . "' WHERE id = '" . ($_SESSION['ecommerce']['order_id'] ?? '') . "'");
-                }
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+                pg_order_note_save($_SESSION['ecommerce']['order_id'] ?? 0, $liveform->get_field_value('notes'));
             }
 
             // If the user is logged in and not ghosting and the user selected that he/she

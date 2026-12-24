@@ -261,7 +261,8 @@ function ws_change_types()
             'names'   => array('order_number'),
             'fields'  => array(
                 'status' => array('enum', array('incomplete', 'complete', 'exported', 'cancelled'), lang('Status'), 'status'),
-                'notes'  => array('long', 2000, lang('Notes'), 'notes'),
+                // The buyer's note, kept as the checkout keeps it.
+                'notes'  => array('long', 1000, lang('Buyer\'s note'), 'notes', 'order_note'),
                 // Goes with a cancellation; the order keeps it, nothing is
                 // compared against it.
                 'cancellation_reason' => array('long', 500, lang('Reason for cancelling'), ''),
@@ -897,12 +898,6 @@ function ws_change_types()
         unset($types['contact']['fields']['tax_number'], $types['contact']['fields']['tax_office']);
     }
 
-    // Orders keep notes only on installations that took the upgrade that
-    // added them (the order screen asks the same way).
-    if (isset($types['order']) && function_exists('waf_table_has_column') && !waf_table_has_column('orders', 'notes')) {
-        unset($types['order']['fields']['notes']);
-    }
-
     // A new form, made as a draft page holding it (assist_form_new.php).
     if (function_exists('ws_assist_fn_kinds')) {
         $types += ws_assist_fn_kinds();
@@ -1006,6 +1001,12 @@ function ws_change_value($field, $value)
         case 'long':
             if (is_array($value) || is_object($value)) {
                 return null;
+            }
+
+            if (($field[4] ?? '') === 'order_note') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+
+                return pg_order_note_text($value);
             }
 
             return trim(mb_substr(str_replace("\r\n", "\n", (string) $value), 0, (int) $field[1]));

@@ -1250,9 +1250,12 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     // holds up the customer.
     require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+
     pg_announce('order.created', array(
         'id'           => $order_id,
-        'order_number' => (string) $order_number
+        'order_number' => (string) $order_number,
+        'notes'        => pg_order_note($order_id)
     ), array('listeners' => false));
 
     // The customer's text and WhatsApp messages, when the store sends them:

@@ -454,12 +454,24 @@ function pg_order_receipt_page_messages(array $notes, $page_id)
         return pg_order_receipt_layout_messages($notes, null);
     }
 
+    return pg_order_receipt_layout_messages($notes, pg_order_receipt_page_layout($page_id));
+}
+
+/**
+ * The layout file of its own that render_layout() is about to include for a
+ * page.
+ *
+ * @param int $page_id
+ * @return string|null null when the generated layout draws the page
+ */
+function pg_order_receipt_page_layout($page_id)
+{
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
 
     $modified = (int) db_value("SELECT layout_modified FROM page WHERE page_id = '" . (int) $page_id . "'");
     $file = pg_layout_own_file(LAYOUT_DIRECTORY_PATH, $page_id, $modified, pg_hosted());
 
-    return pg_order_receipt_layout_messages($notes, ($file === '') ? null : (string) file_get_contents($file));
+    return ($file === '') ? null : (string) file_get_contents($file);
 }
 
 /**

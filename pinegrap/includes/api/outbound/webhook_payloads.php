@@ -241,7 +241,12 @@ function api_webhook_event_payloads() {
 
 	return array(
 
-		'order.created' => array('fields' => $order, 'sample' => $order_sample),
+		'order.created' => array(
+			'fields' => $order + array(
+				'notes' => array('string', 'What the buyer wrote with the order, plain text with its line breaks, at most 1,000 characters; empty for nothing.')
+			),
+			'sample' => $order_sample + array('notes' => 'Please leave it with the neighbour.')
+		),
 
 		'order.status_changed' => array(
 			'fields' => $order + array(
