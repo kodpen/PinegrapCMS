@@ -313,7 +313,7 @@ function test_explorer_requests_go_through_the_renewal()
 // The upload queue: answers by name, null for a lost answer.
 function explorer_answers_told_upload($code)
 {
-	return explorer_answers_told_node(array('uploadAnswerLost', 'uploadAnswerUnder503', 'sendUpload', 'lostUploadsToast', 'uploadEntries'), 'var window = { PGWsSendKey: require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/workspace_send_key.js') . ") }, uploadKeys = null, keys = {};
+	return explorer_answers_told_node(array('uploadAnswerLost', 'uploadAnswerUnder503', 'sendUpload', 'lostUploadsToast', 'uploadShrunkText', 'uploadEntries'), 'var window = { PGWsSendKey: require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/workspace_send_key.js') . ") }, uploadKeys = null, keys = {};
 		var real = window.PGWsSendKey.keeper; window.PGWsSendKey = { keeper: function () { return real({ again: 1 }); } };
 		
 		var toasts = [], reloads = 0, opened = 0, undo = [], answers = {};
@@ -521,4 +521,26 @@ function test_explorer_catalog_details_say_where_a_restore_goes()
 	pg_assert_contains('<span>Restores to</span><span>Shop &lt;gone></span>', $res[0]);
 	pg_assert_false(strpos($res[1], 'Restores to'), 'a product keeps its groups');
 	pg_assert_false(strpos($res[2], 'Restores to'), 'not outside the bin');
+}
+
+// The closing notice of an upload says once how many pictures the upload cap
+// made smaller, to which edge and where the limit is; nothing when none was.
+function test_explorer_upload_says_smaller_pictures()
+{
+	$told = explorer_answers_told_node(array('uploadShrunkText'), "
+var L = { uploaded_shrunk: '{var:1} smaller, {var:2} px' };
+told([
+	uploadShrunkText([{ shrunk: true, shrunk_to: 2560 }, { shrunk: false, shrunk_to: 0 }, null, { shrunk: true, shrunk_to: 2560 }]),
+	uploadShrunkText([{ shrunk: false, shrunk_to: 0 }, {}]),
+	uploadShrunkText([])
+]);");
+
+	if ($told !== null) {
+		pg_assert_same(array(' 2 smaller, 2560 px', '', ''), $told);
+	}
+
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
+
+	pg_assert_same(2, substr_count($screen, 'var shrunkText = uploadShrunkText('), 'the queue and a file picked in the cloud');
+	pg_assert_contains('Site Settings, Features, Image Optimization', $screen, 'where the limit is');
 }

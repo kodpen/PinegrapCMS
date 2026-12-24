@@ -2435,6 +2435,7 @@
     "{var:1} picture": "{var:1} görsel",
     "{var:1} picture could not be taken (larger than 2 MB, or of a kind a browser does not show)": "{var:1} resim alınamadı (2 MB'tan büyük ya da tarayıcının göstermediği bir türde)",
     "{var:1} picture goes to the file manager": "{var:1} resim dosya yöneticisine gider",
+    "{var:1} picture(s) were made smaller, to {var:2} px on the longest edge. The limit is in Site Settings, Features, Image Optimization.": "{var:1} resim küçültüldü: uzun kenarı {var:2} piksel oldu. Sınırı Site Ayarları, Özellikler, Görsel Optimizasyonu bölümünde bulabilirsiniz.",
     "{var:1} pictures": "{var:1} görsel",
     "{var:1} pictures go to the file manager": "{var:1} resim dosya yöneticisine gider",
     "{var:1} pictures, {var:2} vectors": "{var:1} resim, {var:2} vektör",
