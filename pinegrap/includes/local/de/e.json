@@ -1543,6 +1543,7 @@
     "Event form and page": "Veranstaltungsformular und -seite",
     "Event hall": "Veranstaltungssaal",
     "Event is full": "Die Veranstaltung ist ausgebucht",
+    "Event is over": "Veranstaltung beendet",
     "Event kind": "Veranstaltungsart",
     "Event location": "Veranstaltungsort",
     "Event location ({var:1}) was changed through the API by the application {var:2} (key {var:3}).": "Der Veranstaltungsort ({var:1}) wurde über die API von der Anwendung {var:2} (Schlüssel {var:3}) geändert.",
