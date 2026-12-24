@@ -1470,6 +1470,7 @@
     "Minute slider": "Curseur des minutes",
     "Minutes": "Minutes",
     "Minutes a person takes": "Minutes par personne",
+    "Minutes and seconds with a colon between them, hours before them if there are any: {var:1} or {var:2}.": "Minutes et secondes séparées par un deux-points, précédées des heures s’il y en a : {var:1} ou {var:2}.",
     "Minutes before each try": "Minutes avant chaque essai",
     "Minutes for most health checks": "Quelques minutes pour la plupart des contrôles de santé",
     "Minutes it waits for an answer": "Minutes d’attente d’une réponse",
