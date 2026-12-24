@@ -127,6 +127,9 @@ function pg_order_bulk_left_texts($action, array $left)
             case 'busy':
                 $text = lang(array('string' => '{var:1} order(s) were being saved by somebody else at that moment and were skipped', 'vars' => $vars));
                 break;
+            case 'money_elsewhere':
+                $text = lang(array('string' => '{var:1} order(s) were not cancelled: money to be given back already pays another invoice. Cancel them one by one on their own screen, which asks you to confirm', 'vars' => $vars));
+                break;
             default:
                 $text = ($action === 'cancel')
                     ? lang(array('string' => '{var:1} order(s) could not be cancelled', 'vars' => $vars))
