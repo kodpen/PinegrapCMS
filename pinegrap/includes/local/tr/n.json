@@ -1392,6 +1392,7 @@
     "No Image": "Gör. Yok",
     "No Installment": "Taksit Yok",
     "No Label": "Etiket Yok",
+    "No Longer Available": "Artık Müsait Değil",
     "No Longer Available Message": "Artık Mevcut Değil Mesajı",
     "No MCP server answered at that address: {var:1}": "Bu adreste hiçbir MCP sunucusu yanıt vermedi: {var:1}",
     "No MCP server has a tool turned on that reads. An administrator turns one on in Site Settings > Assistants and agents.": "Hiçbir MCP sunucusunda okuyan bir araç açık değil. Bir yönetici Site Ayarları > Asistanlar ve ajanlar bölümünden açar.",
