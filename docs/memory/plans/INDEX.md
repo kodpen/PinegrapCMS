@@ -168,7 +168,6 @@
 - storefront-api-routes-checkout.md: Storefront API design note: checkout routes (create from cart, totals, payment intent through the payment driver layer, confirm), the totals functions they call, guest checkout
 - storefront-api-routes-customer.md: Storefront API design note: customer routes (sign-in, sign-up, refresh, sign-out, password reset, profile, orders, addresses, returns) with scopes, limits and the website code each one calls
 - subscription-address.md: Plan (owner 2026-12-23): a subscription keeps a delivery address the customer and the shop choose from the address book, renewals go to it, receipts to the current e-mail; steps SA1-SA3
-- subscription-card-without-payment.md: Plan (owner 2026-12-23): a subscription whose order charges nothing today still saves the card on iyzico and Stripe, opens and renews; steps CS1-CS5
 - tax-exemption-certificates.md: Plan (owner 2026-12-24, poll 475): a tax exemption is a certificate on the contact card by country and state with a last day; checkout, counter, orders and subscriptions follow it; steps TE1-TE6
 - template-second-round-steps-2.md: Steps TF2 to TF16 of plans/template-second-round.md: the 2026.11.0 features each group of shipped templates still lacks, each after its theme step
 - template-second-round-steps.md: Steps of plans/template-second-round.md: TS1 the look's key and the test, TS2 to TS15 the theme pass by groups of templates, TF1 sample events; what every step keeps
