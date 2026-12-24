@@ -347,6 +347,25 @@ function pg_sms_campaign_queue($campaign, $audience, $now, $enqueue = 'pg_sms_en
 }
 
 /**
+ * Why no SMS campaign of this site can go out at all, in the words the queue
+ * refuses each message with: the sender identity is empty, or SMS has no
+ * provider (pg_sms_site_refusal()).
+ *
+ * @param array|null  $marketing pg_sms_marketing_normalize() shape; read from
+ *                               the settings when null
+ * @param string|null $site      pg_sms_site_refusal() when null
+ * @return string '' when it can
+ */
+function pg_sms_campaign_unsendable($marketing = null, $site = null)
+{
+    if (!pg_sms_marketing_identity_filled(($marketing === null) ? pg_sms_marketing_settings() : pg_sms_marketing_normalize($marketing))) {
+        return pg_sms_marketing_identity_missing();
+    }
+
+    return ($site === null) ? pg_sms_site_refusal() : $site;
+}
+
+/**
  * What sending a text to an audience would do, by the checks the queue makes
  * of each message (pg_sms_enqueue()) and the provider's reach, with nothing
  * written: how many numbers would be written to, how many are refused and

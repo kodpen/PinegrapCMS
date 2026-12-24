@@ -28,9 +28,10 @@
 // 'moves_money' => true marks a route that moves money or makes a cost: a
 // refund, a carrier label, a sale with its payment, a gift card or store
 // credit, a till or bank movement, a commission marked paid, a subscription
-// charged again, an SMS campaign released. The MCP server offers no marked route to an app connected
-// by sign-in (pg_mcp_money_open()), and a test names the only marked route
-// that shares a scope an assistant plugin is offered (api_plugin_scopes()).
+// charged again, an SMS campaign released. The MCP server offers no marked
+// route to an app connected by sign-in (pg_mcp_money_open()), and a test keeps
+// marked routes out of the scopes an assistant plugin is offered
+// (api_plugin_scopes()).
 // Mark a new route of that kind the same way.
 //
 // 'moves_money_path' => true marks a route that moves money on one path only
@@ -2895,14 +2896,14 @@ function api_schema() {
 			'id'      => 'campaigns.sms.schedule',
 			'method'  => 'POST',
 			'path'    => '/campaigns/sms/{id}/schedule',
-			'scope'   => 'campaigns:write',
+			'scope'   => 'campaigns:sms',
 			'moves_money' => true,
 			'handler' => 'api_campaigns_sms_schedule',
 			'dry_run' => true,
 			'returns' => 'SmsCampaign',
 			'summary' => 'Release an SMS campaign for sending',
 			'description' => 'Schedules a draft, gives a scheduled one another time or releases a paused one. The SMS provider bills every part of every message: make a dry run first, whose detail.sending says how many numbers are written to, how many are refused and why, and the parts. The scheduled job queues the messages at send_at, or with its next run when it is left out or empty. 422 without a text or a group, or for a time that has passed; 409 campaign_not_open when queued or cancelled.',
-			'details' => 'Messages still waiting 6 hours after they were queued expire unsent (reach in the dry run). 422 for a group the account may not use, 409 campaign_changed when the campaign moved on while the call ran. An account with the user role reaches only the campaigns it created.',
+			'details' => 'Messages still waiting 6 hours after they were queued expire unsent (reach in the dry run). 422 for a group the account may not use, 409 campaign_changed when the campaign moved on while the call ran, 409 sms_not_set_up (its message says which) without a sender identity or an SMS provider. An account with the user role reaches only the campaigns it created.',
 			'params'  => array(
 				array('name' => 'id',      'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'send_at', 'in' => 'body', 'type' => 'datetime', 'nullable' => true)

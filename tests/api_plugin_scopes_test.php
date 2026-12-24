@@ -5,8 +5,7 @@
  * Tests for what an assistant plugin is offered: every MCP tool name keeps
  * within the 64 characters Claude's directory allows and names one route,
  * and no route marked 'moves_money' sits under a scope of
- * api_plugin_scopes() but the release of an SMS campaign, which a sign-in
- * connection is never offered.
+ * api_plugin_scopes().
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -122,13 +121,9 @@ function test_api_plugin_scopes_hold_no_money_route()
 		}
 	}
 
-	// The release shares its scope with the drafts an assistant writes. A
-	// plugin connects by sign-in, and such a connection is offered no marked
-	// route, whatever it holds.
-	pg_assert_same(array('campaigns.sms.schedule (campaigns:write)'), $inside, 'money routes under a plugin scope');
-	pg_assert_same(array(), array_filter(pg_mcp_routes_for(api_plugin_scopes_test_routes(), $scopes, false, false), function ($route) {
-		return !empty($route['moves_money']);
-	}), 'none of them is offered to a sign-in connection');
+	pg_assert_same(array(), $inside, 'money routes under a plugin scope');
+	pg_assert_false(in_array('campaigns:sms', $scopes, true), 'the release of an SMS campaign is not the plugin\'s');
+	pg_assert_true(in_array('campaigns:write', $scopes, true), 'its drafts are');
 	pg_assert_true($marked > 0, 'some route is marked');
 }
 

@@ -157,6 +157,12 @@ function api_scope_groups() {
 		// and all, stays on its own screen.
 		'campaigns' => array('label' => 'Campaigns',  'read' => 'campaigns:read', 'write' => 'campaigns:write'),
 
+		// Releasing an SMS campaign: the provider bills every message, so it
+		// is a row of its own, never part of campaigns:write, and no key
+		// sends until its owner ticks it. Drafts, changes and cancelling stay
+		// under campaigns:write.
+		'campaigns_sms' => array('label' => 'Send SMS campaigns', 'read' => '', 'write' => 'campaigns:sms'),
+
 		// The lists campaigns go to and who is on them. Writing makes, changes
 		// and removes a group (an empty one only), puts contacts in or takes
 		// them out and records their choice for the group's e-mail.
@@ -436,6 +442,9 @@ function api_owner_scopes($owner) {
 		$scopes[] = 'campaigns:read';
 		$scopes[] = 'campaigns:write';
 
+		// The SMS campaign screen, where one is released, asks the same right.
+		$scopes[] = 'campaigns:sms';
+
 	}
 
 	// Pages are the site itself: a contributor may hold edit rights on
@@ -660,11 +669,10 @@ function api_assistant_scopes_left_out() {
 // plugin bundle) is meant to hold: the read of every group but those an
 // assistant's key is made without, and the writes below. No write whose
 // routes move money or make a cost is among them (orders, gift cards and
-// store credit, cash, commissions, customers with their subscriptions):
-// tests/api_plugin_scopes_test.php fails when a route marked 'moves_money'
-// sits under one of these scopes, the release of an SMS campaign excepted: it
-// shares campaigns:write with the drafts, and a plugin's sign-in connection is
-// offered no marked route. The consent screen still ticks no write;
+// store credit, cash, commissions, customers with their subscriptions, the
+// release of an SMS campaign): tests/api_plugin_scopes_test.php fails when a
+// route marked 'moves_money' sits under one of these scopes. The consent
+// screen still ticks no write;
 // the person ticks the ones they want. $groups is api_scope_groups(); a
 // group the site lacks adds nothing.
 function api_plugin_scopes(array $groups) {
@@ -703,7 +711,7 @@ function api_plugin_scopes(array $groups) {
 }
 
 // The writes of api_plugin_scopes(): records a person edits through an
-// assistant, none of which moves money over a sign-in connection.
+// assistant, none of which moves money.
 function api_plugin_writes() {
 
 	return array(

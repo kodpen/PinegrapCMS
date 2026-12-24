@@ -1482,6 +1482,15 @@ function api_campaigns_sms_schedule($params) {
 
 	}
 
+	// Released, it would only have every message refused by the queue.
+	$unsendable = pg_sms_campaign_unsendable();
+
+	if ($unsendable !== '') {
+
+		api_fail(409, 'sms_not_set_up', $unsendable);
+
+	}
+
 	if (api_dry_run_requested()) {
 
 		api_dry_run_stop('updated', 'sms_campaign', array('id' => $id, 'status' => 'ready', 'send_at' => api_time($values['start_at']), 'sending' => api_sms_campaign_rehearsal($values)));

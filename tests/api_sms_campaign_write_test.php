@@ -26,6 +26,10 @@ if (!defined('PG_MCP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/app_permissions_view.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/app_templates.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/missing_permission.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/campaigns.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_campaigns.php');
@@ -80,7 +84,7 @@ function test_api_sms_campaign_write_routes()
 
 		pg_assert_same($path, isset($route['path']) ? $route['path'] : null, $name);
 		pg_assert_same('POST', isset($route['method']) ? $route['method'] : null, $name);
-		pg_assert_same('campaigns:write', isset($route['scope']) ? $route['scope'] : null, $name);
+		pg_assert_same(($name === 'schedule') ? 'campaigns:sms' : 'campaigns:write', isset($route['scope']) ? $route['scope'] : null, $name);
 		pg_assert_true(!empty($route['dry_run']), $name . ' can be rehearsed');
 		pg_assert_same($name === 'schedule', !empty($route['moves_money']), $name . ': the money mark');
 	}
@@ -91,7 +95,7 @@ function test_api_sms_campaign_write_routes()
 function test_api_sms_campaign_release_is_closed_to_a_sign_in()
 {
 	$names = function ($money) {
-		return array_column(pg_mcp_routes_for(api_schema(), array('campaigns:read', 'campaigns:write'), false, $money), 'id');
+		return array_column(pg_mcp_routes_for(api_schema(), array('campaigns:read', 'campaigns:write', 'campaigns:sms'), false, $money), 'id');
 	};
 
 	$signed_in = $names(false);
@@ -100,6 +104,90 @@ function test_api_sms_campaign_release_is_closed_to_a_sign_in()
 	pg_assert_true(in_array('campaigns.sms.update', $signed_in, true), 'changing and cancelling are offered');
 	pg_assert_false(in_array('campaigns.sms.schedule', $signed_in, true), 'the release is not');
 	pg_assert_true(in_array('campaigns.sms.schedule', $names(true), true), 'an own key is offered it');
+}
+
+function api_sms_campaign_write_test_owner($role, $emails)
+{
+	return array('id' => 7, 'role' => $role, 'manage_ecommerce' => '', 'manage_contacts' => '', 'manage_forms' => '', 'manage_emails' => $emails, 'manage_calendars' => '', 'manage_visitors' => '');
+}
+
+// A key ticked for Campaigns before the release had a permission of its own
+// drafts, changes and cancels, and releases nothing until its owner ticks the
+// new row.
+function test_api_sms_campaign_release_has_a_permission_of_its_own()
+{
+	$owner = api_sms_campaign_write_test_owner(0, '');
+	$old = api_effective_scopes(array('campaigns:write'), $owner);
+	$ids = array_column(pg_mcp_routes_for(api_schema(), $old), 'id');
+
+	pg_assert_true(api_has_scope($old, api_sms_campaign_write_test_routes()['campaigns.sms.create']['scope']), 'still drafts');
+	pg_assert_true(api_has_scope($old, api_sms_campaign_write_test_routes()['campaigns.sms.update']['scope']), 'still changes and cancels');
+	pg_assert_false(api_has_scope($old, api_sms_campaign_write_test_routes()['campaigns.sms.schedule']['scope']), 'releases nothing');
+	pg_assert_true(in_array('campaigns.sms.update', $ids, true));
+	pg_assert_false(in_array('campaigns.sms.schedule', $ids, true), 'no tool either');
+
+	pg_assert_same(array('campaigns:sms'), api_effective_scopes(array('campaigns:sms'), $owner), 'ticked, it brings nothing else');
+
+	$under = array();
+
+	foreach (api_schema() as $route) {
+		if (isset($route['scope']) && ($route['scope'] === 'campaigns:sms')) {
+			$under[] = $route['id'];
+		}
+	}
+
+	pg_assert_same(array('campaigns.sms.schedule'), $under, 'the release alone');
+}
+
+// Handed on by whoever the SMS campaign screen opens to
+// (validate_email_access()).
+function test_api_sms_campaign_release_follows_the_screen()
+{
+	pg_assert_true(in_array('campaigns:sms', api_owner_scopes(api_sms_campaign_write_test_owner(2, '')), true), 'a manager');
+	pg_assert_true(in_array('campaigns:sms', api_owner_scopes(api_sms_campaign_write_test_owner(3, 'yes')), true), 'a user with the e-mail right');
+	pg_assert_false(in_array('campaigns:sms', api_owner_scopes(api_sms_campaign_write_test_owner(3, '')), true), 'a user without it');
+}
+
+// The row of the permission picker: beside Campaigns, marked as moving money,
+// ticked by no starting card; Campaigns has no mark and is ticked again.
+function test_api_sms_campaign_release_row_of_the_picker()
+{
+	$groups = api_scope_groups();
+	$keys = array_keys($groups);
+	$money = api_app_money_scopes(api_schema());
+
+	pg_assert_same(array('', 'campaigns:sms'), array($groups['campaigns_sms']['read'], $groups['campaigns_sms']['write']));
+	pg_assert_same(array_search('campaigns', $keys, true) + 1, array_search('campaigns_sms', $keys, true), 'beside Campaigns');
+	pg_assert_same('Send SMS campaigns', api_settings_group_text('campaigns_sms', $groups['campaigns_sms'])[0]);
+	pg_assert_contains('bills every message', api_settings_group_text('campaigns_sms', $groups['campaigns_sms'])[1]);
+
+	pg_assert_true(in_array('campaigns:sms', $money, true), 'moves money');
+	pg_assert_false(in_array('campaigns:write', $money, true), 'drafting does not');
+
+	pg_assert_same(array('campaigns' => 'write'), api_app_template_safe_choices(array('campaigns' => 'write', 'campaigns_sms' => 'write'), $groups, $money));
+}
+
+// The refusal names the permission and the screen its owner ticks it on.
+function test_api_sms_campaign_release_missing_permission()
+{
+	$facts = array('kind' => 'server', 'groups' => api_scope_groups(), 'off' => array(), 'ceiling' => array(), 'owner' => array('campaigns:write', 'campaigns:sms'), 'screen' => 'Application Access');
+	$map = api_missing_map(api_schema(), array('campaigns:read', 'campaigns:write'), $facts);
+
+	pg_assert_same('campaigns:sms', $map['campaigns.sms.schedule']['permission']);
+	pg_assert_contains('Send SMS campaigns', $map['campaigns.sms.schedule']['label']);
+	pg_assert_contains('Application Access', $map['campaigns.sms.schedule']['where']);
+}
+
+// The release is refused in the queue's own words while the site cannot send
+// at all; the screen and the queue share them.
+function test_api_sms_campaign_release_needs_a_sender_and_a_provider()
+{
+	pg_assert_same('', pg_sms_campaign_unsendable(api_sms_campaign_write_test_shop(), ''), 'a shop in the UK, no MERSİS number');
+	pg_assert_same(pg_sms_marketing_identity_missing(), pg_sms_campaign_unsendable(array(), ''), 'no sender identity');
+	pg_assert_same(lang('SMS is not set up.'), pg_sms_campaign_unsendable(api_sms_campaign_write_test_shop(), lang('SMS is not set up.')), 'no provider');
+
+	$source = pg_test_function_source('api_campaigns_sms_schedule');
+	pg_assert_true(strpos($source, 'pg_sms_campaign_unsendable()') < strpos($source, 'api_dry_run_requested()'), 'a dry run is refused as the call is');
 }
 
 function api_sms_campaign_write_test_change($status, $params)

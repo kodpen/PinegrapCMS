@@ -4,7 +4,7 @@ description: The 'moves_money' route mark and its per-path form: no money move f
 ---
 
 ## What does `'moves_money' => true` mean?
-- A route row that moves money or makes a cost: a refund, a carrier label, a counter sale with its payment, a gift card or store credit, a till/bank/cheque movement, a commission marked paid, a subscription charged again.
+- A route that moves money or makes a cost: a refund, a carrier label, a counter sale with its payment, a gift card or store credit, a till/bank/cheque movement, a commission marked paid, a subscription charged again.
 - Read by the MCP server (`pg_mcp_route_moves_money()`, `includes/mcp/tools.php`) and `tests/api_plugin_scopes_test.php`; a new route of that kind gets the mark (top of `includes/api/schema.php`).
 
 ## Who is offered a marked route over MCP?
@@ -15,20 +15,23 @@ description: The 'moves_money' route mark and its per-path form: no money move f
 - Unchanged: the REST API answers a marked route to every caller its scope allows.
 - Why: Claude's directory accepts no connector that transfers money (`claude-connector-form.md`). Tested in `tests/mcp_compact_test.php`.
 - Marked: `returns.update`, `orders.labels.create`, `orders.create`, `gift_cards.create/update/delete/delete_post`, `customers.credit.issue/void`, `customers.subscriptions.resume`, `commissions.update`, `erp.cash_transfers.create`, `erp.cheques.create/step`, `erp.expenses.pay`, `erp.receipts.create/cancel`, `campaigns.sms.schedule`.
-- The test pins this list and fails for a route running a marked route's handler unmarked (`mcp-skills-hunt.md`).
+- The test pins this list and fails for an unmarked route running a marked one's handler.
 
 ## What is `'moves_money_path' => true`?
 - The second form: a route that moves money on one path only (`erp.expenses.create` with a till, `erp.expenses.cancel` of a paid expense). It stays a tool; only that path is refused with the same 403 (`api-moves-money-path.md`).
 
 ## What is `api_plugin_scopes()`?
 - In `includes/api/scopes.php`: every group's read except `api_assistant_scopes_left_out()`, plus the writes of `api_plugin_writes()` (bookings, calendars, campaigns, comments, contact groups, erp, files, forms, inventory, offers, pages, products, store, tasks, translations, workspace, and `workspace:mail_send`).
-- Never in it: `orders:write`, `gift_cards:write`, `erp_cash:write`, `commissions:write`, `customers:write`, `webhooks:manage`, `account:write`, `users:write`.
-- The test fails when a marked route sits under a scope of the set, but for one pinned exception, `campaigns.sms.schedule` under `campaigns:write`; it builds the scope groups from the routes.
+- Never in it: `campaigns:sms`, `orders:write`, `gift_cards:write`, `erp_cash:write`, `commissions:write`, `customers:write`, `webhooks:manage`, `account:write`, `users:write`.
+- The test fails when a marked route sits under a scope of the set; it builds the scope groups from the routes.
+
+## Which permission does a new money route go under?
+- An existing one only if it already holds a money route; otherwise a write-only permission of its own, which no existing key or connection holds after the update (architect, 2026-12-24). Example: `campaigns:sms`.
 
 ## What does it not do?
-- The consent screen and token are unchanged; a starting card drops a scope that holds a marked route, so none ticks `campaigns:write`; the person ticks every write. No consent opt-in for money routes (architect, 2026-11-14, msg 2493).
+- The consent screen and token are unchanged; the person ticks every write. No consent opt-in for money routes (architect, 2026-11-14).
 
 ## What else does the test guard?
-- Every offered tool name fits 64 characters and no two routes become one tool name, since `pg_mcp_routes_for()` keeps only the first.
+- Every offered tool name fits 64 characters and names one route (`pg_mcp_routes_for()` keeps only the first).
 
-Related: docs/memory/api/api-sms-campaign-write.md, docs/memory/api/api-moves-money-path.md, docs/memory/api/api-makes-media.md, docs/memory/api/claude-plugin-tool-check.md, docs/memory/api/api-mcp-server.md, docs/memory/api/mcp-compact-list.md
+Related: docs/memory/api/api-sms-campaign-write.md, docs/memory/api/api-moves-money-path.md, docs/memory/api/api-makes-media.md, docs/memory/api/claude-plugin-tool-check.md, docs/memory/api/api-mcp-server.md
