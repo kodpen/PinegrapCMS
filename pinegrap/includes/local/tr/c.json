@@ -4425,6 +4425,7 @@
     "Contacts who match the rules are added and taken out by themselves, about once an hour. Contacts added by hand, by a form or by a product stay.": "Kurallara uyan kişiler yaklaşık saatte bir kendiliğinden eklenir ve çıkarılır. Elle, bir formla ya da bir ürünle eklenen kişiler kalır.",
     "Contacts whose interest score reached the threshold, the highest first.": "İlgi puanı eşiğe ulaşan kişiler, en yüksek puan önce.",
     "Contacts whose membership runs again, so they are back in the contact group {var:1}: {var:2}": "Üyeliği yeniden başladığı için {var:1} rehber grubuna geri dönen kişi: {var:2}",
+    "Contacts with different first names will become one contact. They may be different people, and a merge cannot be undone:": "Adları farklı olan kişiler tek kişi olacak. Farklı kişiler olabilirler ve birleştirme geri alınamaz:",
     "Contain": "Sığdır",
     "Contain (whole image)": "Tamamını sığdır",
     "Container": "Konteyner",
