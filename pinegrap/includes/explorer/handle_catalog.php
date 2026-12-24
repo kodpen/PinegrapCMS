@@ -1065,6 +1065,7 @@ function pg_explorer_handle_catalog_recycle($type, $request, $user)
     // groups. What was refused is said afterwards, once per reason.
     $errors = array();
     $components = 0;
+    $binned_products = array();
 
     $map = pg_catalog_group_map();
 
@@ -1147,6 +1148,7 @@ function pg_explorer_handle_catalog_recycle($type, $request, $user)
             log_activity(lang(array('string' => 'The product, {var:1}, was moved to the Recycle Bin.', 'vars' => $product_name)), $_SESSION['sessionusername']);
 
             $binned++;
+            $binned_products[] = $item_id;
         }
     }
 
@@ -1162,11 +1164,26 @@ function pg_explorer_handle_catalog_recycle($type, $request, $user)
 
     $message = pg_explorer_catalog_recycle_message($message, $binned, $errors);
 
+    // The subscriptions that go on renewing the products in the bin, as the
+    // publish switch says it: plain in message, with the links in
+    // message_html, '' when there are none.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+    $off_sale_facts = pg_product_off_sale_facts_named($binned_products);
+    $off_sale_text = pg_product_off_sale_sentence($off_sale_facts, false);
+    $message_html = '';
+
+    if ($off_sale_text !== '') {
+        $message_html = h($message) . ' ' . pg_product_off_sale_sentence($off_sale_facts);
+        $message .= ' ' . $off_sale_text;
+    }
+
     respond(array(
         'status' => ($binned > 0) ? 'success' : 'error',
         'request' => $type,
         'count' => $binned,
         'skipped' => $skipped,
+        'message_html' => $message_html,
         'message' => $message));
 }
 

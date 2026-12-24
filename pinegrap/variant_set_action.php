@@ -121,6 +121,7 @@ switch ($action) {
         $deleted_products = 0;
         $kept_products    = 0;
         $refused          = 0;
+        $deleted_ids      = array();
 
         // To the Recycle Bin when the catalogue has one, set and variants
         // together, so a set deleted by mistake comes back whole from the
@@ -137,6 +138,7 @@ switch ($action) {
                 $deleted_sets++;
                 $deleted_products += $result['products'];
                 $kept_products += $result['kept'];
+                $deleted_ids = array_merge($deleted_ids, $result['product_ids']);
                 log_activity(
                     $binning
                         ? lang(array('string' => 'The product group, {var:1}, was moved to the Recycle Bin.', 'vars' => $result['name']))
@@ -157,6 +159,14 @@ switch ($action) {
 
         foreach ($messages['errors'] as $field => $message) {
             $liveform->mark_error($field, $message);
+        }
+
+        // The subscriptions that go on renewing the deleted products.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+        $off_sale_warning = pg_product_off_sale_sentence(pg_product_off_sale_facts_named($deleted_ids));
+
+        if ($off_sale_warning !== '') {
+            $liveform->add_warning($off_sale_warning);
         }
 
         break;

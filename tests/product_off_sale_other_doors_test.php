@@ -232,3 +232,27 @@ function test_off_sale_supplier_feed_keeps_what_it_switched_off()
 	pg_assert_contains('pg_supplier_feed_still_sold_keep($state)', off_sale_doors_test_body($file, 'pg_supplier_feed_close_chunk'));
 	pg_assert_contains('($status > 0) ? pg_supplier_feed_still_sold($state)', off_sale_doors_test_body($file, 'pg_supplier_feed_run_write'), 'a run a brake stopped tells it too');
 }
+
+/* -------------------------------------------------------- the Recycle Bin */
+
+function test_off_sale_every_delete_names_the_subscriptions()
+{
+	pg_assert_contains('pg_product_off_sale_facts(array($product_id))', pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_product.php'));
+
+	foreach (array('/edit_products.php', '/variant_set_action.php') as $file) {
+		pg_assert_contains('pg_product_off_sale_facts_named($deleted_ids)', pg_test_read_source(PG_FUNCTIONS_DIR . $file), $file);
+	}
+
+	pg_assert_contains('pg_product_off_sale_facts_named($binned_products)', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog.php'));
+	pg_assert_contains('catalog && response.message_html', pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php'));
+	off_sale_doors_test_in_order(off_sale_doors_test_body('/includes/api/resources/products.php', 'api_products_delete'),
+		array('pg_bundle_is_component($id)', 'api_answer_warnings(', 'api_dry_run_stop(', 'api_dry_run_stop('), 'the API');
+}
+
+// A part of a bundle is refused by every door that deletes a product.
+function test_off_sale_every_delete_refuses_a_part_of_a_bundle()
+{
+	foreach (array('/edit_product.php', '/edit_products.php', '/product_builder.php', '/includes/explorer/handle_catalog.php', '/includes/api/resources/products.php', '/includes/workspace/changes.php', '/includes/fn/ecommerce.php') as $file) {
+		pg_assert_contains('pg_bundle_is_component(', pg_test_read_source(PG_FUNCTIONS_DIR . $file), $file);
+	}
+}
