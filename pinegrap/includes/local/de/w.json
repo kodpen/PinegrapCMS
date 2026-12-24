@@ -2208,7 +2208,7 @@
     "When the cart holds only digital products, the Checkout button goes to this page (usually the billing/payment page).": "Wenn der Warenkorb nur digitale Produkte enthält, führt die Schaltfläche „Kasse“ zu dieser Seite (meist die Rechnungs-/Zahlungsseite).",
     "When the customer enters {var:1}": "Wenn der Kunde {var:1} eingibt",
     "When the customer says the parcel left without doing so on their order page. The refund is due 14 days after the parcel reached the carrier.": "Wenn der Kunde auf seiner Bestellseite angibt, dass das Paket verschickt wurde, ohne dies dort zu tun. Die Erstattung ist 14 Tage nach Übergabe des Pakets an den Zusteller fällig.",
-    "When the event names nobody on the team": "Wenn die Veranstaltung niemanden aus dem Team nennt",
+    "When the event names nobody on the team": "Wenn das Ereignis niemanden aus dem Team nennt",
     "When the event starts": "Veranstaltungsbeginn",
     "When the flow is mentioned in #{var:1}": "Wenn der Ablauf in #{var:1} erwähnt wird",
     "When the flow is mentioned in a channel": "Wenn der Ablauf in einem Kanal erwähnt wird",
