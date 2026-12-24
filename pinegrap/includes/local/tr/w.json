@@ -2247,6 +2247,7 @@
     "When the customer enters {var:1}": "Müşteri {var:1} kodunu girince",
     "When the customer says the parcel left without doing so on their order page. The refund is due 14 days after the parcel reached the carrier.": "Müşteri paketi gönderdiğini sipariş sayfası dışında bildirdiğinde. Ücret iadesinin son günü, paketin kargoya verilmesinden 14 gün sonradır.",
     "When the event names nobody on the team": "Olay ekipten kimsenin adını vermezse",
+    "When the event starts": "Etkinlik saatinde",
     "When the flow is mentioned in #{var:1}": "Akış #{var:1} kanalında anıldığında",
     "When the flow is mentioned in a channel": "Akış bir kanalda anıldığında",
     "When the flow starts": "Akış ne zaman başlasın",

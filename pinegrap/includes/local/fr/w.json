@@ -2214,6 +2214,7 @@
     "When the customer enters {var:1}": "Quand le client saisit {var:1}",
     "When the customer says the parcel left without doing so on their order page. The refund is due 14 days after the parcel reached the carrier.": "Quand le client indique que le colis est parti sans le faire sur sa page de commande. Le remboursement est dû 14 jours après la remise du colis au transporteur.",
     "When the event names nobody on the team": "Quand l’événement ne nomme personne de l’équipe",
+    "When the event starts": "Heure de l’événement",
     "When the flow is mentioned in #{var:1}": "Quand le scénario est mentionné dans #{var:1}",
     "When the flow is mentioned in a channel": "Quand le scénario est mentionné dans un canal",
     "When the flow starts": "Quand le scénario démarre",
