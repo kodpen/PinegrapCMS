@@ -33,15 +33,15 @@ function test_delivery_problems_filters()
 	pg_assert_same(array('view' => 'closed', 'kind' => 3, 'carrier' => 'yurtici'), pg_delivery_problem_filters(array('view' => 'closed', 'kind' => '3', 'carrier' => ' yurtici ')), 'the address is read');
 	pg_assert_same(array('view' => 'open', 'kind' => 0, 'carrier' => ''), pg_delivery_problem_filters(array('view' => 'x', 'kind' => '9', 'carrier' => array('a'))), 'unknown values fall back');
 
-	list($sql, $params) = pg_delivery_problem_where(array('view' => 'open', 'kind' => 0, 'carrier' => ''));
+	list($sql, $params) = pg_delivery_problem_where(array('view' => 'open', 'kind' => 0, 'carrier' => ''), 'shown');
 	pg_assert_same('(shipment_problems.closed_at = 0)', $sql, 'open problems only');
 	pg_assert_same(array(), $params, 'nothing bound');
 
-	list($sql, $params) = pg_delivery_problem_where(array('view' => 'all', 'kind' => 2, 'carrier' => "x' OR 1"));
-	pg_assert_same('(shipment_problems.kind = ?) AND (shipping_tracking_numbers.carrier = ?)', $sql, 'kind and carrier are bound, never written into the SQL');
+	list($sql, $params) = pg_delivery_problem_where(array('view' => 'all', 'kind' => 2, 'carrier' => "x' OR 1"), 'shown');
+	pg_assert_same('(shipment_problems.kind = ?) AND (shown = ?)', $sql, 'kind and carrier are bound, never written into the SQL');
 	pg_assert_same(array(2, "x' OR 1"), $params, 'their values');
 
-	list($sql) = pg_delivery_problem_where(array('view' => 'all', 'kind' => 0, 'carrier' => ''));
+	list($sql) = pg_delivery_problem_where(array('view' => 'all', 'kind' => 0, 'carrier' => ''), 'shown');
 	pg_assert_same('1', $sql, 'All with no filter reads every row');
 
 	pg_assert_same('view_delivery_problems.php', pg_delivery_problem_url(array('view' => 'open', 'kind' => 0, 'carrier' => '')), 'the default leaves the address bare');
@@ -314,4 +314,24 @@ function test_delivery_problems_name_the_recipient()
 	pg_assert_contains('ship_tos.first_name AS ship_to_first_name', $select);
 	pg_assert_contains('ship_tos.ship_to_name', $select);
 	pg_assert_contains("lang('Recipient')", pg_test_function_source('pg_delivery_problem_drawer'));
+}
+
+// The carrier a row prints is the one the filter compares and the filter's
+// list offers: one expression in all three, here and in the API.
+function test_delivery_problems_the_filter_reads_what_the_row_prints()
+{
+	pg_assert_contains('shown AS carrier', _pg_delivery_problems_select('shown'));
+
+	$list = pg_test_function_source('pg_delivery_problems_list');
+	pg_assert_contains('$carrier = pg_delivery_problems_carrier_sql();', $list);
+	pg_assert_contains('pg_delivery_problem_where($filters, $carrier)', $list);
+	pg_assert_contains('_pg_delivery_problems_select($carrier)', $list);
+	pg_assert_contains('SELECT DISTINCT " . pg_delivery_problems_carrier_sql() . " AS carrier', pg_test_function_source('pg_delivery_problems_carriers'));
+
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/shipments.php');
+	pg_assert_contains('pg_delivery_problems_carrier_sql()', $api);
+	pg_assert_contains('pg_delivery_problem_where($filters, $carrier)', $api);
+	pg_assert_contains('_pg_delivery_problems_select($carrier)', $api);
+
+	pg_assert_contains('pg_delivery_problem_usual_days($summary, ($view[\'carrier\'] !== \'\') ? $view[\'carrier\'] : $view[\'carrier_name\'],', pg_test_function_source('pg_delivery_problem_drawer'), 'the usual days are the shown carrier\'s');
 }

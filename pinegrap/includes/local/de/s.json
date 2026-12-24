@@ -2632,6 +2632,7 @@
     "Sent one before?": "Schon einmal gesendet?",
     "Sent the answers and a reminder": "Die Antworten und eine Erinnerung gesendet",
     "Sent the form {var:1}": "Hat das Formular {var:1} gesendet",
+    "Sent the same working day · Returns within 14 days": "Versand am selben Werktag · Rücksendung innerhalb von 14 Tagen",
     "Sent through the API": "Über die API gesendet",
     "Sent to": "Gesendet an",
     "Sent to #{var:1}. Claude answers there in a few minutes.": "An #{var:1} gesendet. Claude antwortet dort in wenigen Minuten.",

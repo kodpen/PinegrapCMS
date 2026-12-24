@@ -171,7 +171,7 @@ function test_payment_earlier_driver_is_told_by_the_payment_itself()
 	$order = array('status' => 'incomplete', 'payment_method' => 'Credit/Debit Card');
 
 	foreach (array('iyzico-card-123456789-1' => 'iyzico', 'iyzico-bank-123456789-1' => 'iyzico', 'iyzico-page-abc' => 'pay_with_iyzico', 'pi_1Old' => 'stripe',
-		'' => '', '24680' => '', 'PG438T1790000000' => '', '5O190127TN364715T' => '') as $payment => $driver) {
+		'' => '', '24680' => '', 'PG438T1790000000' => 'paytr', '5O190127TN364715T' => '') as $payment => $driver) {
 		pg_assert_same($driver, pg_payment_earlier_driver(array('transaction_id' => (string) $payment) + $order), (string) $payment);
 	}
 
