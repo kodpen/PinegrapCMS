@@ -10616,6 +10616,20 @@ const StyleDesigner = (function () {
         return (document.documentElement && document.documentElement.lang) || 'en';
     }
 
+    // A site written in Arabic, Hebrew, Persian or Urdu: its pages say
+    // dir="rtl" and load Bootstrap's right-to-left file on the way out
+    // (pg_tr_rtl_page()), so the canvas and the preview do too. The tree, the
+    // assets and the exported HTML keep the usual file.
+    function _sdDocRtl() {
+        var langs = (typeof sdDesign !== 'undefined' && sdDesign && Array.isArray(sdDesign.siteLanguages)) ? sdDesign.siteLanguages : [];
+        return !!(langs[0] && langs[0].rtl);
+    }
+    function _sdDirSheet(href) {
+        return _sdDocRtl()
+            ? String(href || '').replace(/^(https:\/\/cdn\.jsdelivr\.net\/npm\/bootstrap@5[^\/]*\/dist\/css\/bootstrap)((?:\.min)?\.css)/, '$1.rtl$2')
+            : href;
+    }
+
     // Controls that run on the canvas as on the page: Bootstrap's data-api
     // hooks and the platform scripts' own controls (the theme toggle's
     // button, a scroller's previous / next buttons; the theme switch is an
@@ -10662,11 +10676,11 @@ const StyleDesigner = (function () {
         }
         // The editor's view of the design sits on <html>, where the theme
         // switchers' engine writes it too (applyCanvasTheme()).
-        doc.write('<!DOCTYPE html><html lang="' + esc(_sdDocLang()) + '"' + (canvasDarkTheme ? ' data-bs-theme="dark"' : '') + '><head><meta charset="utf-8"><base href="' + _canvasBase + '">' +
+        doc.write('<!DOCTYPE html><html lang="' + esc(_sdDocLang()) + '"' + (_sdDocRtl() ? ' dir="rtl"' : '') + (canvasDarkTheme ? ' data-bs-theme="dark"' : '') + '><head><meta charset="utf-8"><base href="' + _canvasBase + '">' +
             '<meta name="viewport" content="width=device-width,initial-scale=1">' +
             '<script>' + _sdMotionShim(_sdMotionPaused()) + '<\/script>' +
             _sdConsoleHookScript() +
-            (_fwInfo.css ? '<link rel="stylesheet" crossorigin="anonymous" href="' + esc(_fwInfo.css) + '">' : '') +
+            (_fwInfo.css ? '<link rel="stylesheet" crossorigin="anonymous" href="' + esc(_sdDirSheet(_fwInfo.css)) + '">' : '') +
             '<link rel="stylesheet" id="sd-icons-css" crossorigin="anonymous" href="' + esc(_sdIconsUrl()) + '">' +
             '<style id="sd-canvas-css">' + _sdIframeCss() + '</style></head><body' +
             (_bodyCls.length ? ' class="' + _bodyCls.join(' ') + '"' : '') + '></body></html>');
@@ -39058,7 +39072,7 @@ const StyleDesigner = (function () {
         // ── CSS: external links ──
         var cssHrefs = [];
         cssRows.forEach(function(f) {
-            if (f.type === 'external-css' && f.content && f.content.trim()) cssHrefs.push(_sdAssetHref(f));
+            if (f.type === 'external-css' && f.content && f.content.trim()) cssHrefs.push(_sdDirSheet(_sdAssetHref(f)));
         });
         _sdSyncCanvasLinks('pg-ext-css-', cssHrefs, true);
         // The editor's own Bootstrap Icons sheet (its toolbars draw with it)
@@ -87619,6 +87633,7 @@ const StyleDesigner = (function () {
 
         // Also keep <base href> as belt-and-suspenders for any missed URL patterns.
         var _baseTag = '<base href="' + esc(_siteUrl) + '">';
+        if (_sdDocRtl()) html = html.replace(/<html\b(?![^>]*\sdir\s*=)/i, '<html dir="rtl"');
         html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n\n        ' + _baseTag);
 
         // Replace the <meta_tags> placeholder with the design's and the page's
@@ -87653,7 +87668,7 @@ const StyleDesigner = (function () {
         }
         var _pvThemeDone = false;
         html = html.replace('<stylesheet></stylesheet>',
-            (!_pvSentinel && _pvFw.css ? '<link rel="stylesheet" href="' + esc(_pvFw.css) + '">\n        ' : '') +
+            (!_pvSentinel && _pvFw.css ? '<link rel="stylesheet" href="' + esc(_sdDirSheet(_pvFw.css)) + '">\n        ' : '') +
             '<!--pg-theme-slot-->' +
             (!_pvSentinel && !_pvOwnIcons ? '<link rel="stylesheet" href="' + esc(_sdIconsUrl()) + '">' : ''));
 
@@ -87694,7 +87709,7 @@ const StyleDesigner = (function () {
                 return;
             }
             if (f.type === 'external-css') {
-                if (f.content && f.content.trim()) _pvExtCss += '    <link rel="stylesheet" href="' + f.content.trim() + '">\n';
+                if (f.content && f.content.trim()) _pvExtCss += '    <link rel="stylesheet" href="' + _sdDirSheet(f.content.trim()) + '">\n';
                 if (_pvTheme && _sdIsBootstrapCssHref(f.content)) { _pvExtCss += _pvTheme + '\n'; _pvThemeDone = true; }
             } else {
                 if (f.content) _pvInlineCss += '/* ' + f.name.replace(/\*\//g, '') + ' */\n' + f.content + '\n';

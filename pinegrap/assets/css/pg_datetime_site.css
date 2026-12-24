@@ -99,3 +99,13 @@
 .pg-date-inline > [data-vc=calendar] {
   display: inline-flex;
 }
+
+/* The month arrows swap sides on a right-to-left page; each still points
+   outwards. */
+[dir="rtl"] [data-vc=calendar] [data-vc-arrow=prev]:before {
+  transform: rotate(-90deg);
+}
+
+[dir="rtl"] [data-vc=calendar] [data-vc-arrow=next]:before {
+  transform: rotate(90deg);
+}
