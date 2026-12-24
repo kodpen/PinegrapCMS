@@ -277,13 +277,20 @@ function erp_address_locality($parts, $country_code, $with_country = true)
 /**
  * The seller's place line on a document, from the organization's address in
  * the site settings. The settings hold the country as free text, so it is
- * printed as typed, after the place in the store country's own order.
+ * printed as typed, after the place in the store country's own order; '' for
+ * a seller with nothing but a country, which is no address.
  *
- * @param array $seller  zip_code, city, state, country
+ * @param array $seller  address_1, address_2, zip_code, city, state, country
  * @return string
  */
 function erp_seller_locality($seller)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    if (!pg_organization_address_given($seller)) {
+        return '';
+    }
+
     $store = erp_account_country('');
     $line = erp_address_locality(array(
         'postcode' => (string) ($seller['zip_code'] ?? ''),
