@@ -2515,7 +2515,7 @@
     "Order #{var:1}: {var:2}": "Pedido n.º {var:1}: {var:2}",
     "Order #{var:1}: {var:2} of the payment was refunded before the cancellation, so the payment was not voided; only the amount above is still to return.": "Pedido n.º {var:1}: se reembolsaron {var:2} del pago antes de la cancelación, así que el pago no se anuló; solo queda por devolver el importe de arriba.",
     "Order (#{var:1}) could not be invoiced automatically: {var:2}": "El pedido (n.º {var:1}) no se pudo facturar automáticamente: {var:2}",
-    "Order (#{var:1}) waits for its payment again: Payment Received was taken back.": "El pedido (n.º {var:1}) espera de nuevo su pago: se anuló «Pago recibido».",
+    "Order (#{var:1}) waits for its payment again: Payment Received was taken back.": "El pedido (n.º {var:1}) espera de nuevo su pago: se anuló Pago recibido.",
     "Order (#{var:1}) waits for its payment again: its invoice is no longer paid.": "El pedido (n.º {var:1}) espera de nuevo su pago: su factura ya no está pagada.",
     "Order (#{var:1}) was invoiced automatically once it was paid: {var:2}.": "El pedido (n.º {var:1}) se facturó automáticamente al pagarse: {var:2}.",
     "Order (#{var:1}) was invoiced automatically once it was shipped: {var:2}.": "El pedido (n.º {var:1}) se facturó automáticamente al enviarse: {var:2}.",
