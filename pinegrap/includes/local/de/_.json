@@ -872,6 +872,8 @@
     "{var:1} Total": "{var:1} Gesamt",
     "{var:1} Tries again at {var:2} (try {var:3} of {var:4}).": "{var:1} Erneuter Versuch am {var:2} (Versuch {var:3} von {var:4}).",
     "{var:1} VAT": "{var:1} MwSt.",
+    "{var:1} VAT in most of the country": "{var:1} MwSt. im größten Teil des Landes",
+    "{var:1} VAT in part of the country": "{var:1} MwSt. in einem Teil des Landes",
     "{var:1} Week{suffix:1} ago": "vor {var:1} Woche(n)",
     "{var:1} WhatsApp messages": "{var:1} WhatsApp-Nachrichten",
     "{var:1} ZPL label(s) are in the Download ZPL Labels file.": "{var:1} ZPL-Etikett(en) stehen in der Datei ZPL-Etiketten herunterladen.",

@@ -878,6 +878,8 @@
     "{var:1} Total": "Total de {var:1}",
     "{var:1} Tries again at {var:2} (try {var:3} of {var:4}).": "{var:1} Se vuelve a intentar el {var:2} (intento {var:3} de {var:4}).",
     "{var:1} VAT": "{var:1} de IVA",
+    "{var:1} VAT in most of the country": "{var:1} de IVA en la mayor parte del país",
+    "{var:1} VAT in part of the country": "{var:1} de IVA en una parte del país",
     "{var:1} Week{suffix:1} ago": "Hace {var:1} semana(s)",
     "{var:1} WhatsApp messages": "{var:1} mensajes de WhatsApp",
     "{var:1} ZPL label(s) are in the Download ZPL Labels file.": "{var:1} etiqueta(s) ZPL están en el archivo de Descargar etiquetas ZPL.",

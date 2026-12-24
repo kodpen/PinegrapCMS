@@ -6028,7 +6028,7 @@
     "Starts with the value of ?{var}=… in the page address unless the visitor has already typed one. Leave empty to turn it off.": "Commence avec la valeur de ?{var}=… dans l’adresse de la page, sauf si le visiteur en a déjà saisi une. Laissez vide pour désactiver.",
     "Starts with whsec_. Add the webhook address above in the Stripe Dashboard and copy its signing secret here; without it Stripe's messages are refused.": "Commence par whsec_. Ajoutez l’adresse de webhook ci-dessus dans le Stripe Dashboard et copiez ici son secret de signature ; sans lui, les messages de Stripe sont refusés.",
     "Starts with whsec_. Without it Stripe's messages are refused.": "Commence par whsec_. Sans lui, les messages de Stripe sont refusés.",
-    "Starts with {var:1}.": "Au départ\\u00A0: {var:1}.",
+    "Starts with {var:1}.": "Au départ : {var:1}.",
     "Starts your timer on a task, stopping the one that runs; /timer stop stops it and keeps the time.": "Démarre votre chronomètre sur une tâche et arrête celui qui tourne ; /timer stop l’arrête et garde le temps.",
     "Starts {var:1}": "Début {var:1}",
     "Startup": "Start-up",

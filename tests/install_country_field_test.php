@@ -92,9 +92,16 @@ function test_install_country_field_tax_is_the_countrys_own()
 	pg_assert_same(null, $tax(array()), 'no zone');
 	pg_assert_same(null, $tax(array($zone('5.000', array('YY'), array()))), 'a zone of another country');
 	pg_assert_same(null, $tax(array($zone('0.000', array('XX'), array()))), 'a zone without a rate');
-	pg_assert_same(array('rate' => '19.000', 'state' => ''), $tax(array($zone('19.000', array('XX'), array()))), 'the whole country');
-	pg_assert_same(array('rate' => '19.000', 'state' => ''), $tax(array($zone('19.000', array('XX'), array('XX' => array('B', 'A'))))), 'every state is the whole country');
-	pg_assert_same(array('rate' => '8.250', 'state' => 'Bland'), $tax(array($zone('8.250', array('XX'), array('XX' => array('B'))))), 'one state is named');
+	pg_assert_same(array('rate' => '19.000', 'where' => 'country', 'state' => ''), $tax(array($zone('19.000', array('XX'), array()))), 'the whole country');
+	pg_assert_same(array('rate' => '19.000', 'where' => 'country', 'state' => ''), $tax(array($zone('19.000', array('XX'), array('XX' => array('B', 'A'))))), 'every state is the whole country');
+	pg_assert_same(array('rate' => '8.250', 'where' => 'state', 'state' => 'Bland'), $tax(array($zone('8.250', array('XX'), array('XX' => array('B'))))), 'one state is named');
+
+	// Several states, not all of them: the tax is there and must not be said to come later.
+	$region = install_country_field_test_region(array($zone('21.000', array('XX'), array('XX' => array('A', 'B')))), array());
+	$region['states'][] = array('country' => 'XX', 'code' => 'C', 'name' => 'Cland');
+	pg_assert_same(array('rate' => '21.000', 'where' => 'most', 'state' => ''), pg_install_country_tax($region));
+	$region['states'][] = array('country' => 'XX', 'code' => 'D', 'name' => 'Dland');
+	pg_assert_same(array('rate' => '21.000', 'where' => 'part', 'state' => ''), pg_install_country_tax($region));
 }
 
 function test_install_country_field_shipping_counts_methods_that_serve_it()
@@ -112,7 +119,7 @@ function test_install_country_field_shipping_counts_methods_that_serve_it()
 // What is there is named, what is not is said to come later.
 function test_install_country_field_sentence()
 {
-	$tax = array('rate' => '19.000', 'state' => '');
+	$tax = array('rate' => '19.000', 'where' => 'country', 'state' => '');
 	$later = array(
 		lang('Taxes and shipping are set up after installation.'),
 		lang('Taxes are set up after installation.'),
@@ -128,7 +135,7 @@ function test_install_country_field_sentence()
 	pg_assert_same(array(), $said(pg_install_country_sentence($tax, 1)));
 	pg_assert_contains(pg_install_country_rate('19.000'), pg_install_country_sentence($tax, 1));
 	pg_assert_contains(lang('sample shipping methods'), pg_install_country_sentence($tax, 3));
-	pg_assert_contains('Bland', pg_install_country_sentence(array('rate' => '8.250', 'state' => 'Bland'), 1));
+	pg_assert_contains('Bland', pg_install_country_sentence(array('rate' => '8.250', 'where' => 'state', 'state' => 'Bland'), 1));
 }
 
 // Every region file, one that lands later too, is what its country's line reads.
@@ -143,6 +150,11 @@ function test_install_country_field_line_follows_the_region_files()
 		$row = $starts['countries'][$region['country']];
 
 		pg_assert_same(pg_install_country_sentence(pg_install_country_tax($region), pg_install_country_shipping($region)), $starts['sentences'][$row[2]], basename($file) . ': its tax and shipping');
+
+		if ($region['tax_zones']) {
+			pg_assert_true(pg_install_country_tax($region) !== null, basename($file) . ': a tax the file holds is named');
+		}
+
 		pg_assert_same($region['currencies'][0]['code'], $row[0], basename($file) . ': its currency');
 		pg_assert_same(pg_timezone_canonical($region['config']['timezone']), $row[1], basename($file) . ': its time zone');
 	}

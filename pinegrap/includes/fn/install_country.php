@@ -98,8 +98,9 @@ function pg_install_country_names($language)
 }
 
 // The tax a region starts its own country with: array('rate' => '20.000',
-// 'state' => ''), 'state' naming the one state it is asked in; null when no
-// zone covers the country, or several states of it only. Pure.
+// 'where' => 'country', 'state' => ''). 'where' is the whole country, 'most'
+// or 'part' of its states (Spanish VAT is not asked in the Canary Islands), or
+// one 'state', which 'state' names; null when no zone covers any of it. Pure.
 function pg_install_country_tax($region)
 {
     $country = $region['country'];
@@ -121,12 +122,18 @@ function pg_install_country_tax($region)
         $covered = isset($zone['states'][$country]) ? $zone['states'][$country] : array();
 
         if ((count($covered) === 0) || (count(array_diff(array_keys($states), $covered)) === 0)) {
-            return array('rate' => (string) $zone['tax_rate'], 'state' => '');
+            return array('rate' => (string) $zone['tax_rate'], 'where' => 'country', 'state' => '');
         }
 
-        if ((count($covered) === 1) && ($partial === null)) {
+        if ($partial !== null) {
+            continue;
+        }
+
+        if (count($covered) === 1) {
             $code = reset($covered);
-            $partial = array('rate' => (string) $zone['tax_rate'], 'state' => isset($states[$code]) ? $states[$code] : (string) $code);
+            $partial = array('rate' => (string) $zone['tax_rate'], 'where' => 'state', 'state' => isset($states[$code]) ? $states[$code] : (string) $code);
+        } else {
+            $partial = array('rate' => (string) $zone['tax_rate'], 'where' => (count($covered) * 2 > count($states)) ? 'most' : 'part', 'state' => '');
         }
     }
 
@@ -171,9 +178,15 @@ function pg_install_country_sentence($tax, $shipping)
     if ($tax !== null) {
         $rate = pg_install_country_rate($tax['rate']);
 
-        $parts[] = ($tax['state'] === '')
-            ? lang(array('string' => '{var:1} VAT', 'vars' => array($rate)))
-            : lang(array('string' => '{var:1} sales tax in {var:2}', 'vars' => array($rate, $tax['state'])));
+        if ($tax['where'] === 'state') {
+            $parts[] = lang(array('string' => '{var:1} sales tax in {var:2}', 'vars' => array($rate, $tax['state'])));
+        } elseif ($tax['where'] === 'most') {
+            $parts[] = lang(array('string' => '{var:1} VAT in most of the country', 'vars' => array($rate)));
+        } elseif ($tax['where'] === 'part') {
+            $parts[] = lang(array('string' => '{var:1} VAT in part of the country', 'vars' => array($rate)));
+        } else {
+            $parts[] = lang(array('string' => '{var:1} VAT', 'vars' => array($rate)));
+        }
     }
 
     if ($shipping > 0) {
