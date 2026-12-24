@@ -121,3 +121,18 @@ function test_product_photos_renewed_import()
 
 	pg_assert_contains('pg_products_import_picture_leaves_gallery($product_id, $row[$picture_position])', pg_test_read_source(PG_FUNCTIONS_DIR . '/import_products.php'), 'a new main picture leaves the other pictures');
 }
+
+// A picture replaced under its name, or with a space in it, is drawn from
+// the stamped and encoded address, as on the product list.
+function test_product_photos_renewed_small_pictures()
+{
+	foreach (array(
+		'includes/erp/products.php'              => 2,
+		'includes/local_sale.php'                => 1,
+		'includes/dashboard/widgets/widget_3.php' => 1,
+	) as $file => $count) {
+		pg_assert_same($count, substr_count(pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), 'pg_image_panel_thumb_url(pg_file_page_address('), $file);
+	}
+
+	pg_assert_contains("'productImageSrc' => pg_file_page_address(\$product['image_name'])", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php'), 'the printed label');
+}
