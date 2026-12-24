@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/php_run.php');
 
+// Two children booked one after the other with their parent's address.
 function test_practice_form_for_a_second_child_is_someone_else()
 {
 	pg_assert_true(pg_cf_first_name_is_someone_else('parent@example.com', 'Can', 'Elif'), 'another first name');
@@ -51,6 +52,7 @@ function test_practice_outdated_booking_messages()
 	}
 }
 
+// What the withdrawal writes, with the database replaced.
 function test_practice_waiting_messages_are_taken_back()
 {
 	$seen = pg_test_php_run(
@@ -151,4 +153,15 @@ function test_practice_booking_by_phone_is_read_everywhere()
 
 	pg_assert_true($found, 'the passive contacts rule');
 	pg_assert_contains('pg_booking_phone_contact_id($booking)', pg_test_function_source('pg_booking_agenda_contact_id'));
+}
+
+// The text of an automatic e-mail is its one recipient's.
+function test_practice_erasure_empties_the_persons_automatic_mail()
+{
+	$source = pg_test_function_source('_pg_privacy_erase_apply_email_recipients');
+
+	pg_assert_contains("body = ''", $source);
+	pg_assert_contains("(type = 'automatic')", $source, 'a bulk campaign keeps its text');
+	pg_assert_contains('NOT EXISTS (SELECT 1 FROM email_recipients', $source, 'not one that still has a recipient');
+	pg_assert_true(strpos($source, '_pg_privacy_erase_write(') < strpos($source, 'UPDATE email_campaigns'), 'after the recipients went');
 }

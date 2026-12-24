@@ -3097,6 +3097,27 @@ function _pg_privacy_erase_unproven_requests(array $scope)
 }
 
 /**
+ * An automatic campaign is one person's e-mail: its own row holds the text
+ * as it was filled in, the name, the booked service and the links with it.
+ * Without its recipient it keeps its dates for the reports and says nothing
+ * of the person; one still waiting is cancelled. A bulk campaign's text is
+ * everybody's and stays.
+ */
+function _pg_privacy_erase_apply_email_recipients($where, array $fields, array $scope, $name)
+{
+    $ids = _pg_privacy_export_ids((array) db_values("SELECT DISTINCT email_campaign_id FROM email_recipients WHERE " . $where));
+
+    _pg_privacy_erase_write('email_recipients', $where, $fields, $name);
+
+    foreach (array_chunk($ids, 500) as $chunk) {
+        db("UPDATE email_campaigns
+            SET subject = '" . e($name) . "', body = '', status = IF(status IN ('ready', 'paused'), 'cancelled', status)
+            WHERE (type = 'automatic') AND " . _pg_privacy_export_in('id', $chunk) . "
+                AND NOT EXISTS (SELECT 1 FROM email_recipients WHERE email_recipients.email_campaign_id = email_campaigns.id)");
+    }
+}
+
+/**
  * The person's live bookings still to come are cancelled first, the way the
  * agenda cancels one (status and slot in one UPDATE, so the slot opens
  * again, and hold_until 0, so a deposit paid later never books it again),
