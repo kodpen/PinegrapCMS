@@ -292,7 +292,7 @@ function test_ap_late_a_date_field_says_whether_the_date_is_its_own()
 			'soon'             => null,
 		) as $value => $own) {
 			pg_assert_same($own, pg_ap_record_own_date($sent, $value, array($live)), $name . ' ' . $value);
-			pg_assert_same(($own === null) ? $sent : $own, pg_ap_record_published($sent, $value, array($live)), $name . ' ' . $value);
+			pg_assert_same(($own === null) ? $sent : max($sent, $own), pg_ap_record_published($sent, $value, array($live)), $name . ' ' . $value);
 		}
 
 		pg_assert_same(null, pg_ap_record_own_date($sent, '2019-05-01', array()), 'no field its page holds back by');

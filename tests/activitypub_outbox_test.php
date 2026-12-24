@@ -246,7 +246,7 @@ function test_activitypub_outbox_a_planned_record_is_dated_when_it_went_live()
 	$written = strtotime('2026-12-01 10:00:00');
 
 	pg_assert_same(strtotime('2026-12-23 09:00:00'), pg_ap_record_published($written, '2026-12-23 09:00', array($live)), 'planned ahead');
-	pg_assert_same(strtotime('2026-11-20 09:00:00'), pg_ap_record_published($written, '2026-11-20 09:00', array($live)), 'an old date typed');
+	pg_assert_same($written, pg_ap_record_published($written, '2026-11-20 09:00', array($live)), 'an earlier date typed');
 	pg_assert_same($written, pg_ap_record_published($written, '', array($live)), 'no date');
 	pg_assert_same($written, pg_ap_record_published($written, '2026-12-23 09:00', array()), 'nothing holds it back');
 	pg_assert_same($written, pg_ap_record_published($written, '2026-12-23 09:00', array(array('field' => 'end_date', 'operator' => 'is greater than') + $live)), 'an end date is no start');

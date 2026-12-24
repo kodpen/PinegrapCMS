@@ -740,8 +740,11 @@ function pg_ap_record_own_date($submitted, $value, $filters)
 }
 
 /**
- * The date a record carries by itself, whatever was sent to followers: its
- * own (pg_ap_record_own_date()), else when it was sent. Pure.
+ * When a record went on the site: when it was sent, or the later planned
+ * moment its record page first shows it. The share card, the structured
+ * data and the sitemap read it too (pg_record_published()), so an earlier
+ * date typed changes nothing here; only a follower's timeline needs that
+ * one (pg_ap_record_own_date()). Pure.
  *
  * @param int    $submitted forms.submitted_timestamp
  * @param string $value     the date field's value, '' for none
@@ -752,7 +755,7 @@ function pg_ap_record_published($submitted, $value, $filters)
 {
     $own = pg_ap_record_own_date($submitted, $value, $filters);
 
-    return ($own === null) ? (int) $submitted : $own;
+    return ($own === null) ? (int) $submitted : max((int) $submitted, $own);
 }
 
 /**
@@ -763,7 +766,8 @@ function pg_ap_record_published($submitted, $value, $filters)
  * its date is its own; one taken off and put back by itself has the moment
  * it was put back. Pure.
  *
- * @param int      $natural  pg_ap_record_published()
+ * @param int      $natural  its own date (pg_ap_record_own_date()), else
+ *                           when it was sent
  * @param bool     $dated    whether that is a date of its own: the date
  *                           field's, or the old site's of an imported one
  * @param int|null $logged   the date its first Create carried, null for none

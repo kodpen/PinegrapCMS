@@ -5,7 +5,7 @@ module: activitypub_outbox
 ---
 
 ## Which date does a record's Article carry?
-- `pg_ap_record_date()` (pure) decides, in this order: the date its first Create at that address carried, read from the log (so every Update, the outbox collection and the article's own address say the same); the moment it came on, when it opened by itself after an earlier sweep; else its natural date, `pg_ap_record_published()` (`activitypub-planned-post-date.md`).
+- `pg_ap_record_date()` (pure) decides, in this order: the date its first Create at that address carried, read from the log (so every Update, the outbox collection and the article's own address say the same); the moment it came on, when it opened by itself after an earlier sweep; else its natural date: its own (`pg_ap_record_own_date()`: a planned one, `activitypub-planned-post-date.md`, or an old one typed), else the day it was sent.
 - Mastodon puts a post in home timelines only while `published` is under six hours old (`Status::REAL_TIME_WINDOW`), so before PR #19792 a record completed weeks after it was sent stood on the profile alone, dated the day it was sent (#19694).
 
 ## When has a record "opened by itself"?
@@ -23,7 +23,7 @@ module: activitypub_outbox
 - An imported draft completed later keeps the old site's date. A record changed between the same two sweeps as its form's page or filters keeps its natural date.
 
 ## Which date should another reader use?
-- `pg_ap_record_published()`: it needs no log. `pg_ap_record_date()` belongs to the Fediverse outbox.
+- `pg_ap_record_published()`, as the share card, the structured data and the sitemap do (`article-published-date.md`): it needs no log. For an old date typed it gives the day the record was sent, where the Fediverse keeps the old date.
 
 ## Where are the tests?
 - `tests/activitypub_late_record_test.php` runs the sweep over arrays. Tried on a sandbox (a US Central site with the news design, a receiver with tombstones and the six hour window).
