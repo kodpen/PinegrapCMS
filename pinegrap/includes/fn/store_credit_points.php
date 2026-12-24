@@ -184,6 +184,30 @@ function pg_credit_points_take($points, $rate, $smallest = 0)
 }
 
 /**
+ * The points typed into the conversion box, as digits: a plain figure, or one
+ * grouped the site's way ("1.250" where thousands take a point). Pure with
+ * $separators.
+ *
+ * @param mixed      $raw        the posted value
+ * @param array|null $separators pg_number_separators() (null: the site's)
+ * @return string  '' when it is no whole number ("1,5"), which
+ *                 pg_credit_points_check() refuses
+ */
+function pg_credit_points_posted($raw, $separators = null)
+{
+    $raw = is_scalar($raw) ? trim((string) $raw) : '';
+
+    // pg_cart_posted_quantity() stops at nine digits, a balance at ten.
+    if (ctype_digit($raw)) {
+        return $raw;
+    }
+
+    $points = pg_cart_posted_quantity($raw, $separators);
+
+    return ($points === null) ? '' : (string) $points;
+}
+
+/**
  * Why a conversion of $points out of $balance is refused, '' when it may go
  * ahead.
  *

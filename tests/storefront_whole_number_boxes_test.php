@@ -98,3 +98,41 @@ function test_designed_schedule_draws_a_text_box_for_the_payments()
 	$html = _pg_render_cart_item_recurring_schedule(array('item_id' => 7, 'recurring_payment_period' => 'Monthly', 'recurring_number_of_payments' => 12, 'recurring_start_date' => '2030-01-02'), null, '');
 	pg_assert_same(1, preg_match('/<input type="text" inputmode="numeric" autocomplete="off"[^>]*name="recurring_number_of_payments_7"[^>]*value="12"/', $html), 'the block of a layout without the part');
 }
+
+/* Reward points ----------------------------------------------------------- */
+
+function test_points_to_convert_are_read_with_the_sites_separators()
+{
+	$german = array('decimal' => ',', 'thousands' => '.');
+	$english = array('decimal' => '.', 'thousands' => ',');
+
+	pg_assert_same('1250', pg_credit_points_posted(' 1.250 ', $german));
+	pg_assert_same('1250', pg_credit_points_posted('1,250', $english));
+	pg_assert_same('4294967295', pg_credit_points_posted('4294967295', $english), 'the largest balance the column holds');
+	pg_assert_same('0', pg_credit_points_posted('0', $english));
+
+	foreach (array('1,5', '1.5', '1,250', '-3', 'abc', '') as $typed) {
+		pg_assert_same('', pg_credit_points_posted($typed, $german), $typed);
+		pg_assert_same('points', pg_credit_points_check(pg_credit_points_posted($typed, $german), 5000, 100, 0), $typed . ' is refused');
+	}
+}
+
+// A refused figure stands in its box again, marked; a page that is only
+// opened offers all the points.
+function test_refused_points_are_kept_in_their_box()
+{
+	$convert = array('shown' => true, 'url' => '/x.php', 'token_field' => '', 'send_to' => '/', 'points' => 5000, 'minimum' => 100, 'value_info' => '$50.00') + pg_credit_account_points_box(5000, null);
+	$html = pg_credit_account_convert_html($convert);
+	pg_assert_contains('<input type="text" inputmode="numeric" autocomplete="off" id="pg_sw_reward_points_convert" name="points" class="form-control" value="5000" required>', $html);
+
+	$refused = new pg_liveform_snapshot(array('points' => array('value' => '1,5"', 'error' => true, 'error_message' => 'x')));
+	$html = pg_credit_account_convert_html(pg_credit_account_points_box(5000, $refused) + $convert);
+	pg_assert_contains('class="form-control is-invalid" value="1,5&quot;" required aria-invalid="true">', $html);
+
+	pg_assert_same(pg_credit_account_points_box(5000, null), pg_credit_account_points_box(5000, new pg_liveform_snapshot(array())), 'no refusal');
+
+	$template = whole_number_boxes_source('includes/templates/my_account.php');
+	pg_assert_same(1, preg_match('/<input type="text" inputmode="numeric" autocomplete="off" id="reward_points_convert"[^\n]*\[\'box_value\'\]/', $template), 'the classic page');
+	pg_assert_contains('pg_credit_points_posted(', whole_number_boxes_source('convert_reward_points.php'));
+	pg_assert_contains("mark_error('points'", whole_number_boxes_source('convert_reward_points.php'), 'the box is named');
+}
