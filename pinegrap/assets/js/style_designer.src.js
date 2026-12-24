@@ -73089,7 +73089,7 @@ const StyleDesigner = (function () {
         var icon = btn.querySelector('.bi');
         if (icon) icon.className = 'bi ' + (draft ? 'bi-floppy' : 'bi-rocket-takeoff') + ' me-1';
         btn.disabled = !main || main.disabled || !_collab.mayEdit;
-        btn.title = draft ? _sdT('Saves the design. This page stays a draft, off the site.')
+        btn.title = draft ? _pgDraftSaveTip(_pgActivePage(), '')
                           : _sdT('Saves the design; its pages on the site show the changes at once.');
     }
 
@@ -97369,8 +97369,10 @@ const StyleDesigner = (function () {
         // widgets and style count as changed but go live nowhere.
         var _liveToo  = _asDraft && !!(_design && _design.styleId) && (_pages.some(function (p) {
                             return !p.page_draft && p.access !== 'locked' && _pgPageDirty(p);
-                        }) || (_styleBaseline !== null && _pgStyleJSON() !== _styleBaseline)
-                           || Object.keys(_sharedDirty).length > 0);
+                        }) || Object.keys(_sharedDirty).length > 0);
+        var _asPage   = _pgActivePage();
+        var _asStyles = _asDraft && _pgDesignOnSite() &&
+                        _pgStylesGoLive(_pgStyleJSON(), _pgLeaveStart ? _pgLeaveStart.style : _styleBaseline, _pgRefOffSite);
         // Pages left out of this save (the Publish sheet): sent as unchanged,
         // so the server keeps their stored rows, and still unsaved after it.
         _pgSaveHold = {};
@@ -97410,9 +97412,8 @@ const StyleDesigner = (function () {
             var _okDur = _okMsg ? 4500 : 2500;
             var _keptDraft = _asDraft && (Array.isArray(data.pages) ? data.pages : []).some(function (m) { return m && m.key === _asKey && m.draft; });
             if (!_okMsg && _keptDraft) {
-                _okMsg = _liveToo ? _sdT('Saved. This page is a draft, off the site; the changes made to pages on the site are live.')
-                                  : _sdT('Saved. This page is a draft, off the site.');
-                _okDur = _liveToo ? 4500 : 2500;
+                _okMsg = _pgDraftSavedText(_asPage, _liveToo, _asStyles);
+                _okDur = _asStyles ? 9000 : (_liveToo ? 4500 : 2500);
             }
             // The canvas's classic system regions are drawn from the saved pages.
             _sdLegacyRegionForget();
@@ -97699,6 +97700,60 @@ const StyleDesigner = (function () {
             o[n] = el ? el.value : '';
         });
         return JSON.stringify(o);
+    }
+
+    // ── What a draft's save puts on the site ──
+    // A draft's layout waits (a new version, a release bundle's copy); the
+    // design's styles are one set for all its pages, so a change to them is
+    // on the site with the save. A running experiment's variant is drawn to
+    // its visitors from the draft itself: its layout does not wait either.
+
+    // What a _pgStyleJSON() text puts on the site's pages: the design's name
+    // is on none; a file switched off or empty, and one kept to pages
+    // `offSite(ref)` says are off the site, load for nobody. Pure.
+    function _pgStylesOnSite(text, offSite) {
+        var o = JSON.parse(text || '{}');
+        delete o.name;
+        ['style_custom_css', 'style_custom_js'].forEach(function (k) {
+            var list = null;
+            try { list = JSON.parse(o[k] || '[]'); } catch (e) { /* legacy plain text: compared as it is */ }
+            if (!Array.isArray(list)) return;
+            o[k] = list.map(function (f) {
+                if (!f || f.enabled === false || !f.content) return null;
+                var refs = (Array.isArray(f.pages) ? f.pages : []).map(String);
+                var on = refs.filter(function (ref) { return !offSite(ref); });
+                return (refs.length && !on.length) ? null : [f.type || (k === 'style_custom_css' ? 'css' : 'js'), f.meta || '', f.content, !!f.module, on];
+            }).filter(Boolean);
+        });
+        return JSON.stringify(o);
+    }
+    // Whether a save changes that, from the text `saved` to `now`. Pure.
+    function _pgStylesGoLive(now, saved, offSite) {
+        if (saved === null || now === saved) return false;
+        return _pgStylesOnSite(now, offSite) !== _pgStylesOnSite(saved, offSite);
+    }
+    function _pgRefOffSite(ref) {
+        var p = _pages.filter(function (q) { return _sdAssetPageRef(q) === ref; })[0];
+        return !!p && !!p.page_draft && !_pgVariantRunning(p);
+    }
+    function _pgDesignOnSite() {
+        return !!(_design && _design.styleId) && _pages.some(function (p) { return p.page_id > 0 && !p.page_draft && !p.pickedPending; });
+    }
+    function _pgVariantRunning(p) { var st = _pgExperimentOf(p); return !!st && st.role === 'variant' && st.status === 'running'; }
+    // The Save button's tip on a draft; `note` is its publish time's.
+    function _pgDraftSaveTip(p, note) {
+        var text = note ? _sdT('Saves the design.') + ' ' + note
+                 : (_pgVariantRunning(p) ? _sdT('Saves the design. Visitors who get this variant see the change at once.')
+                                         : _sdT('Saves the design. This page stays a draft, off the site.'));
+        return _pgDesignOnSite() ? text + ' ' + _sdT('The design\'s styles go on the site at once.') : text;
+    }
+    // What a draft's save did: `pages` a page on the site or a shared
+    // component changed with it, `styles` _pgStylesGoLive().
+    function _pgDraftSavedText(p, pages, styles) {
+        var text = _pgVariantRunning(p) ? _sdT('Saved. Visitors who get this variant see it now.')
+                 : (pages ? _sdT('Saved. This page is a draft, off the site; the changes made to pages on the site are live.')
+                          : _sdT('Saved. This page is a draft, off the site.'));
+        return styles ? text + ' ' + _sdT('The changes to the design\'s styles and settings (such as User Styles, theme, fonts, colours, scripts) are on the site now: every page of the design uses them.') : text;
     }
 
     // Replaces the old isDirty(): any page, or the shared design, changed.
@@ -103405,7 +103460,7 @@ const StyleDesigner = (function () {
         if (icon) icon.className = 'bi ' + (draft ? 'bi-floppy' : 'bi-rocket-takeoff');
         btn.classList.toggle('sd-publish-draft', draft);
         var note = _pgScheduleNote(a);
-        var title = (draft ? (note ? _sdT('Saves the design.') + ' ' + note : _sdT('Saves the design. This page stays a draft, off the site.'))
+        var title = (draft ? _pgDraftSaveTip(a, note)
                            : (note ? _sdT('Publish') + '. ' + note : _sdT('Publish'))) + ' (' + _SD_SAVE_KEYS + ')';
         if (!btn.classList.contains('sd-saving-blocked')) _sdSetButtonTitle(btn, title);
         btn.dataset.origTitle = title;

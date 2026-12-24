@@ -80,7 +80,7 @@ function test_designer_versions_core_hooks()
 	pg_assert_true(strpos($js, "run: function (key) { _pgVersionCall('start', key); }") !== false, 'the Publish sheet\'s bridge runs the part');
 	pg_assert_true(strpos($sheet, "act === 'new-version'") !== false, 'the sheet\'s foot button is bound');
 	pg_assert_true(strpos($screen, 'data-sdp-act="new-version"') !== false, 'the sheet has the foot button');
-	pg_assert_true(strpos($screen, "lang('The page on the site stays as it is.')") !== false, 'with its line under it');
+	pg_assert_true(strpos($screen, "lang('The layout of the page on the site stays as it is. The design\\'s styles (User Styles, theme, fonts, colours, scripts) go on the site as soon as they are saved.')") !== false, 'with its line under it: the layout waits, the styles do not');
 	pg_assert_true(strpos($screen, "'versionsReady' => pg_page_bundles_ready()") !== false, 'the door waits for the upgrade');
 }
 
@@ -168,4 +168,107 @@ function test_designer_versions_share_the_page_files()
 
 	pg_assert_contains('shareFiles(p.page_id, res.draft_page_id)', $part, 'at the start');
 	pg_assert_contains('shareFiles(own.draft_page_id, own.live_page_id)', $part, 'once published');
+}
+
+// The core's functions between two of its lines, run in Node with `$before`
+// (what they read) ahead of `$code`; its `out` comes back decoded. Null when
+// Node cannot run.
+function designer_versions_core_node($before, $code)
+{
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$a = strpos($js, '    // ── What a draft\'s save puts on the site ──');
+	$b = ($a !== false) ? strpos($js, '    // Replaces the old isDirty()', $a) : false;
+	pg_assert_true($b !== false, 'the functions are in style_designer.src.js');
+
+	if (($b === false) || !function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$status = 1;
+	@exec('node --version 2>&1', $out, $status);
+	$file = ($status === 0) ? @tempnam(sys_get_temp_dir(), 'pgversions') : false;
+
+	if ($file === false) {
+		return null;
+	}
+
+	file_put_contents($file, "function _sdT(s) { return s; }\n" . $before . "\n" . substr($js, $a, $b - $a) . "\nvar out = null;\n" . $code . "\nconsole.log(JSON.stringify(out));");
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	@unlink($file);
+	pg_assert_same(0, $status, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// A design's styles are shared by its pages: a draft's save puts a changed
+// one on the site at once. What no page of the site loads is no change there.
+function test_designer_versions_styles_go_live()
+{
+	$out = designer_versions_core_node('', "
+		var row = function (content, more) { return Object.assign({ id: '1', name: 'a.css', type: 'css', content: content }, more || {}); };
+		var text = function (css, more) { return JSON.stringify(Object.assign({ name: 'One', theme_id: '3', style_custom_css: JSON.stringify(css), style_custom_js: '' }, more || {})); };
+		var off = function (ref) { return ref === '40' || ref === 'tab:new1'; };
+		var base = text([row('x', { pages: ['12'] })]);
+		var go = function (now, saved) { return _pgStylesGoLive(now, saved === undefined ? base : saved, off); };
+		out = {
+			rule: go(text([row('y', { pages: ['12'] })])),
+			theme: go(text([row('x', { pages: ['12'] })], { theme_id: '4' })),
+			same: go(base),
+			named: go(text([row('x', { pages: ['12'] })], { name: 'Two' })),
+			unread: go(base, null),
+			copyNamed: go(text([row('x', { pages: ['12', '40'], locked: false, module: false })])),
+			draftFile: go(text([row('x', { pages: ['12'] }), row('z', { pages: ['40', 'tab:new1'] })])),
+			liveFile: go(text([row('x', { pages: ['12'] }), row('z', { pages: ['40', '13'] })])),
+			offFile: go(text([row('x', { pages: ['12'] }), row('z', { enabled: false }), row('')])),
+			switchedOff: go(text([row('x', { pages: ['12'], enabled: false })])),
+			plain: go(JSON.stringify({ style_custom_css: 'b {}' }), JSON.stringify({ style_custom_css: 'a {}' }))
+		};");
+
+	if ($out === null) {
+		return;
+	}
+
+	foreach (array('rule', 'theme', 'liveFile', 'switchedOff', 'plain') as $case) {
+		pg_assert_same(true, $out[$case], $case . ' reaches the site');
+	}
+
+	foreach (array('same', 'named', 'unread', 'copyNamed', 'draftFile', 'offFile') as $case) {
+		pg_assert_same(false, $out[$case], $case . ' changes nothing there');
+	}
+}
+
+function test_designer_versions_save_says_what_goes_live()
+{
+	$out = designer_versions_core_node("var _state = null, _design = { styleId: 5 };
+		var _pages = [{ page_id: 1, page_draft: 0 }, { page_id: 2, page_draft: 1 }];
+		function _pgExperimentOf(p) { return _state; }", "
+		var tips = [], said = [];
+		var take = function () { tips.push(_pgDraftSaveTip(_pages[1], '')); };
+		take();
+		_state = { role: 'variant', status: 'draft', held: true }; take();
+		_state = { role: 'variant', status: 'running', held: true }; take();
+		said.push(_pgDraftSavedText(_pages[1], false, false), _pgDraftSavedText(_pages[1], false, true));
+		_state = null;
+		said.push(_pgDraftSavedText(_pages[1], false, false), _pgDraftSavedText(_pages[1], true, false), _pgDraftSavedText(_pages[1], false, true), _pgDraftSavedText(_pages[1], true, true));
+		tips.push(_pgDraftSaveTip(_pages[1], 'Goes on Friday.'));
+		_pages[0].page_draft = 1; take();
+		_pages[0].page_draft = 0; _design.styleId = 0; take();
+		out = { tips: tips, said: said };");
+
+	if ($out === null) {
+		return;
+	}
+
+	$styles = ' The design\'s styles go on the site at once.';
+	$draft = 'Saves the design. This page stays a draft, off the site.';
+	$running = 'Saves the design. Visitors who get this variant see the change at once.';
+	pg_assert_same(array($draft . $styles, $draft . $styles, $running . $styles, 'Saves the design. Goes on Friday.' . $styles, $draft, $draft), $out['tips'], 'the button\'s tip');
+
+	$changed = ' The changes to the design\'s styles and settings (such as User Styles, theme, fonts, colours, scripts) are on the site now: every page of the design uses them.';
+	$kept = 'Saved. This page is a draft, off the site.';
+	$pages = 'Saved. This page is a draft, off the site; the changes made to pages on the site are live.';
+	$variant = 'Saved. Visitors who get this variant see it now.';
+	pg_assert_same(array($variant, $variant . $changed, $kept, $pages, $kept . $changed, $pages . $changed), $out['said'], 'the styles are named only when one changed');
 }
