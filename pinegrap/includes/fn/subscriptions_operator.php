@@ -536,10 +536,10 @@ function pg_subscription_operator_event_label($kind)
     }
 
     $labels = array(
+        'card_moved'      => lang('Moved to another payment service'),
         'renewal_sent'    => lang('Payment asked for, no result yet'),
         'renewal_unsent'  => lang('Payment not sent: the renewal waits'),
         'renewal_unclear' => lang('No answer from the payment service'),
-        'card_moved'      => lang('Moved to another payment service'),
     );
 
     if (isset($labels[(string) $kind])) {
