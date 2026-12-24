@@ -25,9 +25,18 @@ module: country_words
 ## What read clean?
 - The checkout's live totals by province, the split of shipping over two rates, paper size (Letter in Canada, A4 elsewhere), currency signs, the by-rate table of the tax report.
 
-## What waits for a decision?
-- Two named taxes on an order, cash rounding, HSN and place of supply, 1,23,456.00, the Swiss QR bill, states and zones of a new site, the date order of an English site, a running site without a tax name: sent as proposals, none built.
-- Not walked: the French pages of the Canadian shop, a paid mail server, the accountant's ZIP, the API by calls.
+## What is proposed, not decided? (with the architect, 2026-12-24; none built)
+- Two named taxes on an order (GST + QST): a second name and rate on the tax zone, kept on the order.
+- Cash rounding at the till (0.05, 1.00): the ledger's `writeoff` kind could hold the difference.
+- HSN code and place of supply on an Indian seller's invoice.
+- Amounts grouped as 1,23,456.00 for an Indian store.
+- A QR payment part on a Swiss store's invoice.
+- States, then tax zones, of a new Canadian, Indian, Australian or Swiss site.
+- Day-first dates on an English site outside the US (today the language decides).
+- A running site without a tax name reads its country's word in place of VAT.
+
+## What was not walked?
+- The Canadian shop's French pages, a real mail server, the accountant's ZIP, the API by calls.
 
 Tests: `tests/country_words_test.php`.
 
