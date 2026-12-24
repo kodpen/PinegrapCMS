@@ -11,9 +11,10 @@
  *
  * What a sale past the limit does is the store's choice
  * (config.erp_credit_limit_mode): 'warn' issues it and says so, 'block'
- * refuses it before it takes a number. Only invoices typed in the ERP are
- * weighed (erp_invoice_issue()); an order's invoice records a sale that has
- * already happened, usually paid, and is never held back.
+ * refuses it before it takes a number. Weighed are the invoices typed in the
+ * ERP (erp_invoice_issue()) and, before a counter sale is completed, what it
+ * leaves owed (pg_local_order_credit()); an order's invoice records a sale
+ * that has already happened and is never held back.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com

@@ -1693,6 +1693,7 @@
     "It can only be dropped inside an <strong>Express Order (Checkout)</strong> system widget, at most one per widget. Design the address and shipping-method fields inside it.": "Sadece <strong>Hızlı Sipariş (Checkout)</strong> sistem widget içine bırakılabilir. Widget başına en fazla 1 adet. Adres + kargo yöntemi alanlarını içeride tasarlayın.",
     "It can only be dropped inside an <strong>Express Order</strong> system widget, at most one per widget. Design the address and delivery fields inside it; the server repeats it for every recipient.": "Yalnız bir <strong>Hızlı Sipariş</strong> sistem widget'ının içine, widget başına en fazla bir tane bırakılabilir. Adres ve teslimat alanlarını içinde tasarlayın; sunucu bunu her alıcı için tekrarlar.",
     "It can only be dropped inside an <strong>Express Order</strong> system widget, at most one per widget. Design the address and shipping-method fields inside it.": "Sadece <strong>Hızlı Sipariş (Checkout)</strong> sistem widget içine bırakılabilir. Widget başına en fazla 1 adet. Adres + kargo yöntemi alanlarını içeride tasarlayın.",
+    "It can still be completed.": "Satış yine de tamamlanabilir.",
     "It can still be issued.": "Yine de kesilebilir.",
     "It can then be edited and translated.": "Böylece düzenlenebilir ve çevrilebilir.",
     "It cannot be brought back.": "Geri getirilemez.",

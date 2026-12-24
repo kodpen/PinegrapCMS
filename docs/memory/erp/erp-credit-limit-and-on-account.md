@@ -5,14 +5,15 @@ description: ERP credit limit (4.98) and "Put it on my account" at checkout (10.
 
 ## Where is a credit limit weighed? (`includes/erp/credit.php`, 2026.4.4 step 4.98)
 - `erp_accounts.credit_limit` (base currency, kurus, 0 = none) against the ledger balance plus the invoice about to be issued. `config.erp_credit_limit_mode` (`erp_credit_mode()`): `warn` issues and says so, `block` refuses before the number is taken.
-- Only invoices typed in the ERP: `erp_invoice_issue()` (`invoice_manual.php`) and the API's issue check (`422 credit_limit`). An order's invoice records a sale that already happened and is never held back.
+- Invoices typed in the ERP: `erp_invoice_issue()` (`invoice_manual.php`) and the API's issue check (`422 credit_limit`). An order's invoice is never held back: the sale happened.
+- Counter sales, before completion (`pg_local_order_credit()`, #20267): what stays owed (Collect later, the rest of a Split payment). `warn`: shown on the payment card, or one more press; `block`: refused, under the account's credit lock. No figures without the ERP right (`erp:read` in the API).
 - In block mode `erp_invoice_issue()` weighs it after `erp_next_number()` with `erp_credit_refusal_locked()` (the account row `FOR UPDATE`), so two invoices issued at once cannot both pass; a refusal rolls the number back.
 
 ## What does a sales draft's warning weigh?
-- `erp_credit_draft_warning()` (Edit Invoice Draft) weighs `erp_credit_draft_adding()`: the base total the draft stored; for a foreign draft saved without a rate, its total at the draft's own rate or the rate recorded for its issue date (the one `erp_invoice_issue()` takes); no warning when no rate is known. Before, such a draft's total in its own currency was weighed as base currency (5,000.00 USD counted as 5,000.00 TRY). Test: `tests/erp_credit_draft_warning_test.php`.
+- `erp_credit_draft_warning()` (Edit Invoice Draft) weighs `erp_credit_draft_adding()`: the base total the draft stored; for a foreign draft saved without a rate, its total at the draft's own rate or the rate recorded for its issue date (the one `erp_invoice_issue()` takes); no warning when no rate is known. Test: `tests/erp_credit_draft_warning_test.php`.
 
 ## How is the limit typed on the account form read?
-- The box shows `erp_credit_input_value()` (site separators; a space group is a no-break space). `erp_credit_limit_text_valid()` reads that mark as a space; before, an account of 12 500,00 could not be saved without retyping the limit. Test: `tests/erp_credit_limit_input_test.php`.
+- The box shows `erp_credit_input_value()` (site separators; a space group is a no-break space). `erp_credit_limit_text_valid()` reads that mark as a space. Test: `tests/erp_credit_limit_input_test.php`.
 
 ## How does "Put it on my account" work? (2026.4.10 step 10.60)
 - Setting `config.erp_open_account_payment` (`ERP_OPEN_ACCOUNT_PAYMENT`). Checkout posts `payment_method = 'On Account'`; `submit_order.php` turns it into `'Offline Payment'` (no new enum value) and writes `orders.erp_on_account = 1` and `erp_account_id`. Never for a subscription.
