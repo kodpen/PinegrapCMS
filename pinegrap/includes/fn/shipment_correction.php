@@ -8,7 +8,8 @@
  * update_order(), so the order screen, the API, the Workspace and the imports
  * follow one rule; a marketplace poll (mp_order_mark_dates()) uses the
  * invoice's part. A time a carrier reported is never moved by a typed day. Also
- * the audit trail's line of the change.
+ * the audit trail's line of the change, and the e-mails still waiting to go
+ * out about a shipment or a delivery that was taken back.
  *
  * Loaded by update_order.php and includes/api/outbound/orders.php, not by
  * functions.php.
@@ -396,5 +397,162 @@ function pg_shipment_correction_invoice_follow($order_id, $before)
         pg_error_write(pg_error_entry('error', get_class($error),
             'Ship date of the invoice of order ' . (int) $order_id . ': ' . $error->getMessage(),
             $error->getFile(), $error->getLine(), pg_error_trace_short($error->getTrace())));
+    }
+}
+
+/**
+ * Whether an order counts as shipped and as delivered, from what staff and
+ * carriers recorded. Pure.
+ *
+ * Shipped: a numbered parcel, or a line with a shipped quantity. A carrier
+ * label's parcel is bought before the goods leave, so it counts once the
+ * carrier moved it. Delivered: a parcel that arrived; an address without a
+ * numbered parcel has only its delivery date to say so.
+ *
+ * @param  array  $ship_tos rows: id, delivery_date
+ * @param  array  $parcels  rows: ship_to_id, number, status, delivered_at,
+ *                          source
+ * @param  int    $quantity units recorded as shipped on the order's lines
+ * @param  string $today    Y-m-d
+ * @return array shipped, delivered: bool
+ */
+function pg_shipment_correction_state($ship_tos, $parcels, $quantity, $today)
+{
+    $state = array('shipped' => ((int) $quantity > 0), 'delivered' => false);
+    $numbered = array();
+
+    foreach ((array) $parcels as $parcel) {
+        if (trim((string) $parcel['number']) === '') {
+            continue;
+        }
+
+        $numbered[(int) $parcel['ship_to_id']] = true;
+
+        if (((string) $parcel['source'] !== 'carrier') || ((string) $parcel['status'] !== 'created')) {
+            $state['shipped'] = true;
+        }
+
+        if ((int) $parcel['delivered_at'] > 0) {
+            $state['delivered'] = true;
+        }
+    }
+
+    foreach ((array) $ship_tos as $ship_to) {
+        $day = pg_shipment_date((string) $ship_to['delivery_date']);
+
+        if (!isset($numbered[(int) $ship_to['id']]) && ($day !== '') && ($day <= $today)) {
+            $state['delivered'] = true;
+        }
+    }
+
+    return $state;
+}
+
+/**
+ * pg_shipment_correction_state() of an order as it is stored now.
+ *
+ * @param  int $order_id
+ * @return array shipped, delivered: bool
+ */
+function pg_shipment_correction_state_read($order_id)
+{
+    $order = "order_id = '" . (int) $order_id . "'";
+
+    return pg_shipment_correction_state(
+        (array) db_items("SELECT id, delivery_date FROM ship_tos WHERE " . $order),
+        (array) db_items("SELECT ship_to_id, number, " . (pg_shipment_rows_ready()
+            ? 'status, delivered_at, source'
+            : "'created' AS status, 0 AS delivered_at, 'panel' AS source") . "
+            FROM shipping_tracking_numbers WHERE " . $order),
+        (int) db_value("SELECT SUM(shipped_quantity) FROM order_items WHERE " . $order),
+        date('Y-m-d'));
+}
+
+/**
+ * The automatic e-mails that say something no longer true: the order was
+ * shipped, or delivered, before the save and is not after it. Pure.
+ *
+ * @param  array $before pg_shipment_correction_state() before the save
+ * @param  array $after  the same after it
+ * @return string[] email_campaigns.action values
+ */
+function pg_shipment_correction_withdrawn_actions($before, $after)
+{
+    $actions = array();
+
+    if ($before['shipped'] && !$after['shipped']) {
+        array_push($actions, 'order_shipped', 'order_review_request');
+    }
+
+    if ($before['delivered'] && !$after['delivered']) {
+        $actions[] = 'order_delivered';
+    }
+
+    return $actions;
+}
+
+/**
+ * The statement that cancels an order's e-mails of these actions that have
+ * not gone out. A review request also lets go of its order: it is asked once
+ * per order (pg_review_request_start()), and the real shipment must still be
+ * able to ask. '' for no action. Pure.
+ *
+ * @param  int      $order_id
+ * @param  string[] $actions pg_shipment_correction_withdrawn_actions()
+ * @param  int      $user_id who took the shipment back
+ * @param  int      $now
+ * @return string
+ */
+function pg_shipment_correction_withdraw_sql($order_id, $actions, $user_id, $now)
+{
+    if (!$actions) {
+        return '';
+    }
+
+    return "UPDATE email_campaigns
+        SET
+            status = 'cancelled',
+            order_id = CASE WHEN action = 'order_review_request' THEN 0 ELSE order_id END,
+            last_modified_user_id = '" . (int) $user_id . "',
+            last_modified_timestamp = '" . (int) $now . "'
+        WHERE
+            (order_id = '" . (int) $order_id . "')
+            AND (action IN ('" . implode("', '", $actions) . "'))
+            AND (status IN ('ready', 'paused'))";
+}
+
+/**
+ * Withdraws what still waits to be sent to the customer about a shipment or a
+ * delivery the save took back: the automatic e-mails with a delay and the
+ * satisfaction survey. What went out already stays sent.
+ *
+ * @param  array $order  id, order_number
+ * @param  array $before pg_shipment_correction_state_read() before the save
+ * @return void
+ */
+function pg_shipment_correction_withdraw($order, $before)
+{
+    if (!$before['shipped'] && !$before['delivered']) {
+        return;
+    }
+
+    $actions = pg_shipment_correction_withdrawn_actions($before, pg_shipment_correction_state_read($order['id']));
+
+    if (!$actions) {
+        return;
+    }
+
+    db(pg_shipment_correction_withdraw_sql($order['id'], $actions, defined('USER_ID') ? (int) USER_ID : 0, time()));
+    $withdrawn = (int) mysqli_affected_rows(db::$con);
+
+    if (in_array('order_delivered', $actions, true)) {
+        pg_feedback_cancel_record('order', (int) $order['id']);
+    }
+
+    if ($withdrawn > 0) {
+        log_activity(lang(array(
+            'string' => 'Order #{var:1}: its shipment or delivery was taken back, so {var:2} waiting e-mail(s) to the customer were withdrawn.',
+            'vars'   => array($order['order_number'], $withdrawn),
+        )));
     }
 }
