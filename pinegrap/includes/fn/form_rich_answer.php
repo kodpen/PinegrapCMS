@@ -4,8 +4,10 @@
  *
  * A form's rich text answer in a text without tags: the subject and the
  * plain text body of a form's e-mails
- * (get_variable_submitted_form_data_for_content()) and the values of a
- * flow's box that reads a submission (workspace/flow_record_get.php).
+ * (get_variable_submitted_form_data_for_content()), the values of a flow's
+ * box that reads a submission (workspace/flow_record_get.php), the orders
+ * CSV, the notes of the ShipWorks feed, a form's WhatsApp message and the
+ * request a form opens in the Workspace.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -48,4 +50,54 @@ function pg_form_answer_is_rich($data, $data_type, $editor)
 function pg_form_rich_answer_text($html)
 {
     return trim((string) convert_html_to_text(prepare_page_for_email(prepare_rich_text_editor_content_for_output((string) $html))));
+}
+
+/**
+ * The select-list items of a form_data row that pg_form_answer_text() reads,
+ * over the joined form_fields row: a field that is no text area (any more)
+ * holds no rich text, whatever its editor switch was left at.
+ *
+ * @return string
+ */
+function pg_form_answer_text_sql()
+{
+    return "form_data.type AS data_type, IF(form_fields.type = 'text area', form_fields.wysiwyg, 0) AS editor";
+}
+
+/**
+ * A stored answer as text: a rich text answer without its tags, any other as
+ * it was typed.
+ *
+ * @param array $row data, with data_type and editor of
+ *                   pg_form_answer_text_sql() (missing: a typed answer)
+ * @return string
+ */
+function pg_form_answer_text(array $row)
+{
+    $data = (string) ($row['data'] ?? '');
+
+    return pg_form_answer_is_rich($data, (string) ($row['data_type'] ?? ''), (int) ($row['editor'] ?? 0) === 1)
+        ? pg_form_rich_answer_text($data)
+        : $data;
+}
+
+/**
+ * The stored answers of a submission, a rich text answer as text.
+ *
+ * @param int $form_id forms.id
+ * @return array rows of form_field_id and data, in the order they were stored
+ */
+function pg_form_answers_as_text($form_id)
+{
+    $answers = array();
+
+    foreach ((array) db_items("SELECT form_data.form_field_id, form_data.data, " . pg_form_answer_text_sql() . "
+        FROM form_data
+        LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
+        WHERE form_data.form_id = '" . (int) $form_id . "'
+        ORDER BY form_data.id") as $row) {
+        $answers[] = array('form_field_id' => $row['form_field_id'], 'data' => pg_form_answer_text($row));
+    }
+
+    return $answers;
 }

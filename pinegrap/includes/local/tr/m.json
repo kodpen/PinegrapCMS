@@ -1859,6 +1859,7 @@
     "More than one attribute reads {var:1} (ids {var:2}): name it by its attribute_id.": "{var:1} birden çok özelliğin adı (kimlikler {var:2}): attribute_id ile belirtin.",
     "More than one canonical link": "Birden fazla canonical bağlantısı",
     "More than one group or product is listed": "Birden çok grup ya da ürün listeleniyor",
+    "More than one item of the checklist may be meant by “{var:1}”. Name the one by its number, counted from 0: {var:2}.": "“{var:1}” ile kontrol listesindeki birden fazla madde kastedilmiş olabilir. Maddeyi 0'dan başlayan numarasıyla belirtin: {var:2}.",
     "More than one payment method is offered": "Birden fazla ödeme yöntemi sunuluyor",
     "More than one product group is called {var:1} (ids {var:2}): name it by parent_id.": "{var:1} adında birden çok ürün grubu var (kimlikler {var:2}): parent_id ile belirtin.",
     "More than one product has the Product ID / SKU {var:1}; name it by id.": "Birden çok ürünün Ürün ID / SKU değeri {var:1}; ürünü id ile belirtin.",

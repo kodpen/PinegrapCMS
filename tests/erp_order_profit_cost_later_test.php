@@ -121,6 +121,77 @@ function test_erp_order_profit_cost_later_supplier_price()
 	}
 }
 
+// A feed price in dollars at a shop in euros that has no rate for them yet.
+function erp_cost_later_test_feed($shop = array())
+{
+	return $shop + array('base' => 'EUR',
+		'supplier_feed_items' => array(array('id' => 1, 'product_id' => 1, 'buy_price' => 1100, 'currency' => 'USD', 'changed_at' => 1000)));
+}
+
+// The rate is added, changed, taken away and added again: the waiting order
+// gets its cost once, at the rate the job met first.
+function test_erp_order_profit_cost_later_rate_added()
+{
+	$runs = erp_cost_later_test_runs(array('run', 'run', "INSERT INTO currencies (id, code, exchange_rate) VALUES (1, 'USD', 1.1)", 'run', 'run',
+		'UPDATE currencies SET exchange_rate = 2.2', 'run', 'DELETE FROM currencies', 'run',
+		"INSERT INTO currencies (id, code, exchange_rate) VALUES (1, 'USD', 4.4)", 'run'), erp_cost_later_test_feed());
+
+	if ($runs === null) {
+		return;
+	}
+
+	pg_assert_same(array('incomplete', 0, 5000), array($runs[0]['orders'][1]['state'], $runs[0]['orders'][1]['cost'], $runs[0]['orders'][1]['net']), 'no rate yet');
+	pg_assert_same(0, $runs[1]['done'], 'without a new rate nothing is worked out');
+
+	$costed = array('cost' => 1000, 'net' => 4000, 'state' => 'estimate', 'sources' => array('supplier'));
+	pg_assert_same($costed, $runs[2]['orders'][1], 'the rate came');
+
+	foreach (array(3 => 'once', 4 => 'a changed rate', 5 => 'a rate taken away', 6 => 'a rate that comes back') as $run => $what) {
+		pg_assert_same(array(0, $costed), array($runs[$run]['done'], $runs[$run]['orders'][1]), $what);
+	}
+}
+
+// A currency listed with a rate of 0 has none; one order waits for the rate
+// of the second currency only.
+function test_erp_order_profit_cost_later_rate_of_its_own_currency()
+{
+	$runs = erp_cost_later_test_runs(array('run', "UPDATE currencies SET exchange_rate = 1.1 WHERE code = 'USD'", 'run', "UPDATE currencies SET exchange_rate = 20 WHERE code = 'SEK'", 'run'), erp_cost_later_test_feed(array(
+		'currencies' => array(array('id' => 1, 'code' => 'USD', 'exchange_rate' => 0), array('id' => 2, 'code' => 'SEK', 'exchange_rate' => 0)),
+		'supplier_feed_items' => array(array('id' => 1, 'product_id' => 1, 'buy_price' => 1100, 'currency' => 'USD'), array('id' => 2, 'product_id' => 2, 'buy_price' => 20000, 'currency' => 'SEK')),
+		'orders' => array(erp_cost_later_test_order(1), erp_cost_later_test_order(2)),
+		'order_items' => array(array('id' => 11, 'order_id' => 1, 'product_id' => 1, 'price' => 5000), array('id' => 12, 'order_id' => 2, 'product_id' => 2, 'price' => 5000)))));
+
+	if ($runs !== null) {
+		pg_assert_same(array('incomplete', 'incomplete'), array_column($runs[0]['orders'], 'state'));
+		pg_assert_same(array(1, 'estimate', 'incomplete'), array($runs[1]['done'], $runs[1]['orders'][1]['state'], $runs[1]['orders'][2]['state']));
+		pg_assert_same(array(1, 1000, 1000), array($runs[2]['done'], $runs[2]['orders'][1]['cost'], $runs[2]['orders'][2]['cost']));
+	}
+}
+
+// A shop whose rate was there before the pass kept what it had seen: the
+// order stuck since is found by the first look.
+function test_erp_order_profit_cost_later_rate_mends_the_stuck_ones()
+{
+	$runs = erp_cost_later_test_runs(array('run', "INSERT INTO currencies (id, code, exchange_rate) VALUES (1, 'USD', 1.1)", 'forget rates', 'run', 'run'), erp_cost_later_test_feed());
+
+	if ($runs !== null) {
+		pg_assert_same(array(1, 'estimate', 0), array($runs[1]['done'], $runs[1]['orders'][1]['state'], $runs[2]['done']));
+	}
+}
+
+function test_erp_order_profit_rates_new()
+{
+	$look = function ($known, $new, $after = 0) {
+		return array('known' => $known, 'new' => $new, 'after' => $after);
+	};
+
+	pg_assert_same($look(array(), array('EUR', 'USD')), erp_order_profit_rates_new('', array('USD', 'EUR')), 'the first look');
+	pg_assert_same($look(array('EUR', 'USD'), array()), erp_order_profit_rates_new('EUR,USD', array('USD', 'EUR')));
+	pg_assert_same($look(array('EUR'), array()), erp_order_profit_rates_new('EUR,USD', array('EUR')), 'one taken away is forgotten');
+	pg_assert_same($look(array('EUR'), array('USD'), 700), erp_order_profit_rates_new('EUR|USD|700', array('EUR', 'USD')), 'goes on where it stopped');
+	pg_assert_same($look(array('EUR'), array('SEK', 'USD')), erp_order_profit_rates_new('EUR|USD|700', array('EUR', 'USD', 'SEK')), 'one more came meanwhile: from the start');
+}
+
 function test_erp_order_profit_cost_later_refunded_cancelled_and_zero()
 {
 	$orders = array(erp_cost_later_test_order(1, array('refunded_amount' => 2000)), erp_cost_later_test_order(2), erp_cost_later_test_order(3));
