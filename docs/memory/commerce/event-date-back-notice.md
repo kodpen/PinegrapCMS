@@ -1,10 +1,12 @@
 ---
 name: event-date-back-notice
 description: Unremove of a cancelled date offers "Notify the people who reserved": who held a place when it was cancelled, what the e-mail says of their reservation now, why nobody gets it twice
+module: calendar_event_back
 ---
 
 ## How are people told that a cancelled date takes place after all?
 - Unremove asks as Remove does: the link (GET) shows "Put this date back?" with the switch "Notify the people who reserved" (off) and "Unremove", which posts to the same address. A date with nobody to tell is put back by the link at once.
+- With the switch off the Calendars screen warns how many people had reserved and that they are not told; with it on it says how many were told, are waiting or could not be told.
 - The location check comes before the question: a date whose room was taken is refused without asking.
 
 ## Who gets it?

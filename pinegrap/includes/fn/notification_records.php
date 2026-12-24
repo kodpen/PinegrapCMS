@@ -50,6 +50,7 @@ function pg_notification_record_kinds()
         'prototype_verdict' => array('column' => 'reference_id', 'table' => 'prototype_verdicts', 'actions' => array('prototype_verdict')),
         'connection'        => array('column' => 'reference_id', 'table' => 'connect_accounts', 'actions' => array('connection_stopped')),
         'launch_line'       => array('column' => 'reference_id', 'table' => 'launch_summary_lines', 'actions' => array('launch_answer')),
+        'calendar_event'    => array('column' => 'reference_id', 'table' => 'calendar_events', 'actions' => array('event_waits')),
     );
 
     foreach ($kinds as $name => $kind) {
