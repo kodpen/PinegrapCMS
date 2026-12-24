@@ -3373,7 +3373,7 @@ $widgets = array(
         array($el('div', 'list-group', lang('News Article List'), array($loop(array($desk_row(true)))))),
         array(
             'search_enabled' => true,
-            'search_fields'  => array('title', 'byline', 'section', 'status', 'tags'),
+            'search_fields'  => array('title', 'byline', 'section', 'status', 'tags', 'reference_code'),
             'search_width'   => 'full',
             'search_label'   => lang('Search by headline, writer, section or status…'),
         )),
@@ -4597,7 +4597,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('News Portal'),
-    'version'     => '1.6.0',
+    'version'     => '1.6.1',
     'framework'   => 'bootstrap5',
     'order'       => 70,
     'icon'        => 'bi-newspaper',

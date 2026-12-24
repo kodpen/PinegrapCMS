@@ -152,7 +152,7 @@ function test_zoo_visits_view_lists_and_mails_read_the_form()
 		pg_assert_same('{{tab:visit_request}}', $w[$key]['config']['custom_form_page_id'], "$key reads the form");
 	}
 	$fields = array_keys(_test_zooa_controls($w['visit_form']['tree']));
-	foreach ($w['staff_visits_list']['config']['search_fields'] as $f) pg_assert_true(in_array($f, $fields, true), "search field $f is a field of the form");
+	foreach ($w['staff_visits_list']['config']['search_fields'] as $f) pg_assert_true($f === 'reference_code' || in_array($f, $fields, true), "search field $f is a field of the form");
 	foreach (array('visit_detail', 'my_visits_list', 'staff_visits_list', 'email_visit_admin', 'email_visit_client') as $key) {
 		foreach (_test_zooa_nodes($w[$key]['tree']) as $n) {
 			$token = $n['props']['_bindings']['text'] ?? '';

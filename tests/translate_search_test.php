@@ -257,8 +257,8 @@ function test_translate_search_list_source_language_and_wiring()
 {
 	pg_assert_same(array(), pg_tr_search_list_records(4, array(1), 'menu'), 'source language');
 	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
-	pg_assert_contains("!empty(\$cfg['translate_records'])\n            ? pg_tr_search_list_records(\$custom_form_page_id, \$search_field_ids, \$search_query)", $src, 'translated lists only');
-	pg_assert_contains('" OR forms.id IN ("', $src, 'joined to the source match');
+	pg_assert_contains("!empty(\$cfg['translate_records'])\n                ? pg_tr_search_list_records(\$custom_form_page_id, \$search_field_ids, \$search_query)", $src, 'translated lists only');
+	pg_assert_contains('$search_or[] = "forms.id IN ("', $src, 'joined to the source match');
 	$search = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/search.php');
 	pg_assert_contains("AND u.owner_id = '\$form_page_id'", $search, 'the list\'s form only');
 }
