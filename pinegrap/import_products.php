@@ -548,6 +548,8 @@ if (!$_POST) {
     // Cells the products workbook cut to fit Excel (PG_PRODUCTS_FILE_CUT_MARK),
     // each as its row and heading, for the products written.
     $rows_cut = array();
+    // The rows whose amounts were rounded, as the currency has no decimals.
+    $rows_rounded = array();
     // The positions a cut cell is looked for in: every products column but
     // the name, which finds the product, and the submit form columns.
     $cut_check_positions = array_values(array_diff(array_keys($column_names), array($name_key)));
@@ -693,6 +695,9 @@ if (!$_POST) {
                 $rows_not_amounts[] = $row_label;
                 continue;
             }
+
+            $row_market_read = pg_market_prices_whole($row_market_prices, $market_price_markets);
+            $row_market_prices = $row_market_read['prices'];
 
             $customs_row = pg_product_customs_import_row($row, $customs_positions);
 
@@ -1158,6 +1163,10 @@ if (!$_POST) {
 
                     $rows_cut = array_merge($rows_cut, $row_cut_labels);
 
+                    if ($row_read['rounded'] || $row_market_read['rounded']) {
+                        $rows_rounded[] = $row_label;
+                    }
+
                 // A product an earlier row of this file created is not one the
                 // shop had: the row says so.
                 } elseif (isset($product_rows[(int) $product_id])) {
@@ -1306,6 +1315,16 @@ if (!$_POST) {
                     $insert_columns .= 'enabled';
                     $insert_values .= "'1'";
                 }
+
+                // The access a new product sells opens when the order is paid,
+                // unless the file says otherwise.
+                $access_when_paid_position = array_search('access_when_paid', $column_names, true);
+
+                if (pg_schema_has('products', 'access_when_paid')
+                    && (($access_when_paid_position === false) || (pg_products_import_row_value($row, $access_when_paid_position) === ''))) {
+                    $insert_columns .= ', access_when_paid';
+                    $insert_values .= ", '1'";
+                }
                 
                 // The product's address goes into the same statement, so that an
                 // import stopped at any point leaves no product without one: its
@@ -1439,6 +1458,10 @@ if (!$_POST) {
                 $product_rows[(int) $product_id] = $row_number;
                 $product_imported_count ++;
                 $rows_cut = array_merge($rows_cut, $row_cut_labels);
+
+                if ($row_read['rounded'] || $row_market_read['rounded']) {
+                    $rows_rounded[] = $row_label;
+                }
             }
 
         // A row with cells but no product code matches nothing and creates
@@ -1496,6 +1519,12 @@ if (!$_POST) {
         $rows_listed = implode(', ', array_slice($rows_price_too_large, 0, 50)) . ((count($rows_price_too_large) > 50) ? ', ...' : '');
         $price_top = h(pg_money_text(PG_PRODUCT_PRICE_MAX / 100, defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : ''));
         $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because a price, compare-at price or extra shipping cost in them is too large (at most {var:1}): {var:2}.', 'vars' => array($price_top, $rows_listed))));
+    }
+
+    // Rows imported with an amount rounded to a whole one.
+    if ($rows_rounded) {
+        $rows_listed = implode(', ', array_slice($rows_rounded, 0, 50)) . ((count($rows_rounded) > 50) ? ', ...' : '');
+        $liveform_view_products->add_notice(lang(array('string' => 'Prices were rounded to whole amounts in {var:1} rows, because their currency has no decimals: {var:2}.', 'vars' => array(pg_format_number(count($rows_rounded), 0), $rows_listed))));
     }
 
     // Rows left out because a weight, dimension, commission limit or stock
@@ -1708,6 +1737,10 @@ function convert_column_name($column_name)
         // Customs data (2026.11.0), on the same condition.
         if (($column === 'hs_code') || ($column === 'origin_country')) {
             return pg_product_customs_ready() ? $column : false;
+        }
+
+        if ($column === 'access_when_paid') {
+            return pg_schema_has('products', 'access_when_paid') ? $column : false;
         }
 
         return $column;

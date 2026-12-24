@@ -287,6 +287,7 @@
     "Each customer's own order rhythm and stage": "Her müşterinin kendi sipariş ritmi ve aşaması",
     "Each day is added to the daily summary first.": "Her gün önce günlük özete eklenir.",
     "Each day is added up by source, landing page, campaign, place and device first, so the visitor report and the API still count it. Turned off, those days are gone from the visitor report; the dashboard charts keep them either way.": "Her gün önce kaynağa, giriş sayfasına, kampanyaya, konuma ve cihaza göre toplanır; böylece ziyaretçi raporu ve API o günleri saymaya devam eder. Kapalıysa o günler ziyaretçi raporundan çıkar; pano grafikleri her durumda onları korur.",
+    "Each delivery goes to the address as it stands in your address book on that day.": "Her teslimat, adresin o gün adres defterinizdeki hâline gönderilir.",
     "Each delivery note is sent to {var:1} by itself. Next: {var:2}.": "Her irsaliye {var:1} sağlayıcısına ayrı ayrı gönderilir. Sıradaki: {var:2}.",
     "Each design comes with its pages, shared components, widgets, forms, look and design files; its pages and styles are then left out of the classic copy. The source must run a current Pinegrap version.": "Her tasarım sayfaları, ortak bileşenleri, bileşenleri, formları, görünümü ve tasarım dosyalarıyla gelir; bu tasarımın sayfaları ve stilleri klasik kopyadan çıkarılır. Kaynak sitede güncel bir Pinegrap sürümü çalışmalıdır.",
     "Each desk is a card on the locations page, and a marker once the map is on.": "Her ofis, ofisler sayfasında bir kart, harita açıldığında da bir işarettir.",

@@ -23,15 +23,19 @@ if (!defined('DATE_FORMAT')) {
 
 // import_contacts.php is a screen, so its convert_column_name() is read out
 // of the source and loaded under another name.
-function contact_import_test_convert($heading)
+function contact_import_test_convert($heading, $screen = 'import_contacts.php')
 {
-	if (!function_exists('contact_import_test_convert_column_name')) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/import_contacts.php');
+	$name = 'contact_import_test_convert_' . basename($screen, '.php');
+
+	if (!function_exists($name)) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
+		require_once(PG_FUNCTIONS_DIR . '/includes/user_permissions.php');
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
 		preg_match('/^function convert_column_name\(.*?^\}/ms', $source, $match);
-		eval(str_replace('function convert_column_name(', 'function contact_import_test_convert_column_name(', $match[0]));
+		eval(str_replace('function convert_column_name(', 'function ' . $name . '(', $match[0]));
 	}
 
-	return contact_import_test_convert_column_name($heading);
+	return $name($heading);
 }
 
 function test_contact_import_yes_no()
@@ -178,6 +182,54 @@ function test_contact_import_turkish_headings()
 	pg_assert_same('email_address', contact_import_test_convert('email_address'));
 	pg_assert_same('business_city', contact_import_test_convert('City'));
 	pg_assert_same(false, contact_import_test_convert('Doğum Günü'), 'an unknown heading');
+}
+
+function test_contact_import_headings_in_the_shipped_languages()
+{
+	$expected = array(
+		// A lead scanner's or a mail program's English.
+		'Given Name' => 'first_name', 'Forename' => 'first_name', 'Surname' => 'last_name', 'Family name' => 'last_name',
+		'Company Name' => 'company', 'Telephone' => 'business_phone', 'Mobile number' => 'mobile_phone',
+		'Postcode' => 'business_zip_code', 'ZIP / Postal code' => 'business_zip_code', 'Town' => 'business_city',
+		'Remarks' => 'description', 'E-mail address *' => 'email_address',
+		// German.
+		'Vorname' => 'first_name', 'Nachname' => 'last_name', 'FIRMA' => 'company', 'Unternehmen' => 'company',
+		'Funktion' => 'title', 'E-Mail-Adresse' => 'email_address', 'Telefon' => 'business_phone', 'Mobil' => 'mobile_phone',
+		'Straße' => 'business_address_1', 'Strasse' => 'business_address_1', 'PLZ' => 'business_zip_code',
+		'Ort' => 'business_city', 'Bundesland' => 'business_state', 'Land' => 'business_country', 'Notiz' => 'description',
+		// French.
+		'Prénom' => 'first_name', 'PRÉNOM' => 'first_name', 'Nom' => 'last_name', 'Société' => 'company',
+		'Fonction' => 'title', 'Courriel' => 'email_address', 'Tél.' => 'business_phone', 'Téléphone mobile' => 'mobile_phone',
+		'Code postal' => 'business_zip_code', 'Ville' => 'business_city', 'Pays' => 'business_country', 'Remarques' => 'description',
+		// Spanish.
+		'Nombre' => 'first_name', 'Apellidos' => 'last_name', 'Empresa' => 'company', 'Cargo' => 'title',
+		'Correo electrónico' => 'email_address', 'Teléfono' => 'business_phone', 'Móvil' => 'mobile_phone',
+		'Código postal' => 'business_zip_code', 'Ciudad' => 'business_city', 'País' => 'business_country',
+		'Dirección' => 'business_address_1', 'Observaciones' => 'description',
+	);
+
+	foreach ($expected as $heading => $column) {
+		pg_assert_same($column, contact_import_test_convert($heading), $heading);
+		pg_assert_same($column, contact_import_test_convert($heading, 'import_users.php'), $heading . ' in Import Users');
+	}
+
+	pg_assert_same(false, contact_import_test_convert('Scanned at'), 'an unknown heading');
+	pg_assert_same(false, contact_import_test_convert('Service'), 'a word with another meaning in English');
+}
+
+function test_contact_import_german_name_beside_vorname()
+{
+	$columns = function ($headings) {
+		return pg_contact_import_columns($headings, 'contact_import_test_convert');
+	};
+
+	pg_assert_same(array('last_name', 'first_name', 'email_address'), $columns(array('Name', 'Vorname', 'E-Mail')), 'Name is the surname beside Vorname');
+	pg_assert_same(array('first_name', 'email_address'), $columns(array('Name', 'E-Mail')), 'Name alone stays the first name');
+	pg_assert_same(array('first_name', 'first_name', 'last_name'), $columns(array('Name', 'Vorname', 'Nachname')), 'with a Nachname it is a repeated heading');
+
+	foreach (array('import_contacts.php', 'import_users.php') as $screen) {
+		pg_assert_contains("\$column_names = pg_contact_import_columns(\$columns, 'convert_column_name');", file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen), $screen);
+	}
 }
 
 function test_contact_import_screen()

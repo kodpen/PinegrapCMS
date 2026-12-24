@@ -247,6 +247,9 @@ if (!$_POST) {
     // else an error does exist
     } else {
         // send user back to previous form
-        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . $update_address_book_path . '?id=' . (int) ($_POST['id'] ?? 0));
+        // A designed page keeps the page to go to after the next try.
+        $pg_send_to = ($pg_return_to !== '') ? pg_safe_redirect_path((string) ($_POST['send_to'] ?? ''), '/__none__') : '/__none__';
+        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . $update_address_book_path . '?id=' . (int) ($_POST['id'] ?? 0)
+            . (($pg_send_to !== '/__none__') ? '&send_to=' . urlencode($pg_send_to) : ''));
     }
 }

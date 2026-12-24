@@ -386,6 +386,7 @@ function erp_invoice_refresh_paid($invoice_id)
         // A counter sale has no payment method and its paid_at stays 0: the
         // receipt that closes its own invoice is the payment it waited for.
         if (((string) $invoice['status'] !== 'paid') && is_array($order_row) && pg_order_is_counter_sale($order_row)) {
+            pg_order_paid_access_open($order_id);
             pg_order_paid_mail($order_id);
         }
     }

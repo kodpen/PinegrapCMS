@@ -761,6 +761,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-336.md: Is the model behind Pinegrap AI good enough for it? (owner, 2026-12-24)
 - decisions-made-product-336.md: Who may draw, and how much?
 - decisions-made-product-336.md: Not decided here
+- decisions-made-product-337.md: May a second file correct records that exist? (owner, 2026-12-24, agent channel poll 482, message 7568)
+- decisions-made-product-337.md: Which rules bind it? (architect, 2026-12-24)
+- decisions-made-product-337.md: Is there a field kind for a length of time? (architect, 2026-12-24, request of the same hunt)
+- decisions-made-product-338.md: What did the owner answer on the plan for 3D drawings? (owner, 2026-12-24, to the architect)
+- decisions-made-product-338.md: What follows for the licence? (architect, 2026-12-24)
 - decisions-made-product-34.md: Does a review stay verified and counted after its order is cancelled? (#7202)
 - decisions-made-product-34.md: What do cancel and refund do to purchased private folder access, and may such a product sit in a bundle? (#7204)
 - decisions-made-product-35.md: How are templates and designs pictured? (#7258, #7409, #7412, #7419)
@@ -1019,6 +1024,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-105.md: How many rooms and devices may a service need? (owner, 2026-12-24, agent channel poll 479, message 7532)
 - decisions-made-schema-105.md: Which tables? (architect's shape, 2026-12-24)
 - decisions-made-schema-105.md: Which rules go with it? (architect, 2026-12-24)
+- decisions-made-schema-106.md: Does the File Manager show what was made in the Artifact Canvas in one place? (owner, 2026-12-24)
+- decisions-made-schema-106.md: Does a photo that was only cropped or adjusted count? (owner, 2026-12-24, agent channel poll 481, message 7565)
+- decisions-made-schema-106.md: Which schema? (architect's shape, 2026-12-24)
+- decisions-made-schema-106.md: What is an artifact? (architect, 2026-12-24)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)

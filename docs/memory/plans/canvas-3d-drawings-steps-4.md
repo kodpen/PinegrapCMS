@@ -16,7 +16,7 @@ description: TH9-TH11 of plans/canvas-3d-drawings.md: a drawing changed by hand,
 - Screen check: a cut-out and a scene of four things, each control, a refusal; 1440 and 390 px.
 
 ## What does TH10 try?
-- The whole way as a site has it: Pinegrap AI with TH5's tools through the live address. The model itself passed before (`-assistant.md`), so no ways are compared.
+- The whole way as a site has it: Pinegrap AI with TH5a's tools through the live address. The model itself passed before (`-assistant.md`), so no ways are compared.
 - `tools/drawing_3d_trial.php`, run on a site whose licence and network reach the address: the twelve requests below, one run each, at most 36 drafts and 12 full sizes; the day's numbers have to hold them.
 - Written out: a page with the pictures side by side and a table: drawn, refused and why, model calls, drafts, tokens, seconds. It has passed when ten of twelve are drawn within the eight calls and the others end with a sentence that says why.
 - What a tool of the site did wrong is mended in this step; a missing thing or a weak sentence of the guide goes to the architect; the table goes into `-assistant.md`, the pictures to the owner.

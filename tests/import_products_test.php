@@ -165,42 +165,42 @@ function test_products_import_row_prices()
 	$keys = array('price' => 1, 'extra_shipping_cost' => 2, 'compare_at_price' => 3);
 
 	pg_assert_same(
-		array('prices' => array('price' => 1250, 'extra_shipping_cost' => 0), 'refused' => false, 'too_large' => false),
+		array('prices' => array('price' => 1250, 'extra_shipping_cost' => 0), 'refused' => false, 'too_large' => false, 'rounded' => false),
 		pg_products_import_row_prices(array('Kalem', '12,50', '0.00', ''), $keys),
 		'an empty compare-at cell leaves the price read'
 	);
 	pg_assert_same(
-		array('prices' => array(), 'refused' => true, 'too_large' => false),
+		array('prices' => array(), 'refused' => true, 'too_large' => false, 'rounded' => false),
 		pg_products_import_row_prices(array('Kalem', 'abc', '0.00', ''), $keys),
 		'a price that is not an amount refuses the row'
 	);
 	pg_assert_same(
-		array('prices' => array(), 'refused' => true, 'too_large' => true),
+		array('prices' => array(), 'refused' => true, 'too_large' => true, 'rounded' => false),
 		pg_products_import_row_prices(array('Kalem', '30.000.000,00', '0.00', ''), $keys),
 		'a price above the column top refuses the row as too large'
 	);
 	pg_assert_same(
-		array('prices' => array(), 'refused' => true, 'too_large' => true),
+		array('prices' => array(), 'refused' => true, 'too_large' => true, 'rounded' => false),
 		pg_products_import_row_prices(array('Kalem', '10,00', '', '25.000.000,00'), $keys),
 		'so does a compare-at price above the top'
 	);
 	pg_assert_same(
-		array('prices' => array('price' => 1250, 'extra_shipping_cost' => 0), 'refused' => false, 'too_large' => false),
+		array('prices' => array('price' => 1250, 'extra_shipping_cost' => 0), 'refused' => false, 'too_large' => false, 'rounded' => false),
 		pg_products_import_row_prices(array('Kalem', '12,50', '0.00', '-5'), $keys),
 		'a compare-at price starting with a minus sign is left out without refusing the row'
 	);
 	pg_assert_same(
-		array('prices' => array('price' => 1250, 'compare_at_price' => 1500), 'refused' => false, 'too_large' => false),
+		array('prices' => array('price' => 1250, 'compare_at_price' => 1500), 'refused' => false, 'too_large' => false, 'rounded' => false),
 		pg_products_import_row_prices(array('Kalem', '12,50', ' ', '15'), $keys),
 		'a cell of spaces alone is none'
 	);
 	pg_assert_same(
-		array('prices' => array('price' => 1250), 'refused' => false, 'too_large' => false),
+		array('prices' => array('price' => 1250), 'refused' => false, 'too_large' => false, 'rounded' => false),
 		pg_products_import_row_prices(array('Kalem', '12,50'), $keys),
 		'a row shorter than the header'
 	);
 	pg_assert_same(
-		array('prices' => array(), 'refused' => false, 'too_large' => false),
+		array('prices' => array(), 'refused' => false, 'too_large' => false, 'rounded' => false),
 		pg_products_import_row_prices(array('Kalem'), array()),
 		'a file without money columns'
 	);
