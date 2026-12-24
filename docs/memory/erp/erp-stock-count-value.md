@@ -22,7 +22,7 @@ description: The Value column of a stock count and its missing, more and net tot
 
 ## Is it booked?
 - No. Architect (2026-12-24): information only. A count carries no cost and writes no entry (`erp-stock-count.md`).
-- The API gives each line's `difference` without a value.
+- The API gives no value. Its `difference` is counted less the stock before, not the change the apply made, once orders hold pieces (#20117).
 
 Tests: `tests/erp_stock_count_value_test.php`.
 

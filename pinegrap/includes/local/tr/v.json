@@ -102,6 +102,8 @@
     "Value in the text": "Metindeki değer",
     "Value it works from": "Hesaplanacak değer",
     "Value of choice {var}": "{var}. seçimin değeri",
+    "Value of extra pieces": "Fazla adetlerin değeri",
+    "Value of missing pieces": "Eksik adetlerin değeri",
     "Value of the box around it": "Çevresindeki kutunun değeri",
     "Value of {var:1}": "{var:1} değeri",
     "Value per customer": "Müşteri başına tutar",

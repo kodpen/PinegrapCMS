@@ -85,17 +85,18 @@ function erp_stock_count_target($counted, $scan_stock, $stock_now)
 /**
  * The note under an open count's line: what the apply will do when the
  * store's stock moved since the line was counted, or that a line with no
- * stock kept sets the counted figure. The units orders waiting to be sent
- * hold are on the shelf and not in the stock, so they are named as such and
+ * stock kept sets the counted figure. The units orders hold are on the shelf
+ * and not in the stock, so they are named by what their order waits for and
  * not as gone. '' when the stock is the one kept.
  *
  * @param int      $counted
  * @param int|null $scan_stock
  * @param int      $stock_now
- * @param int      $held  pg_pack_held_total() now
+ * @param array    $held  pg_stock_count_held() of the product now: sending,
+ *                        paying
  * @return string
  */
-function erp_stock_count_line_note($counted, $scan_stock, $stock_now, $held = 0)
+function erp_stock_count_line_note($counted, $scan_stock, $stock_now, array $held = array())
 {
     if ($scan_stock === null) {
         return lang('Counted before the stock at the scan was kept: applying sets the counted figure.');
@@ -108,24 +109,34 @@ function erp_stock_count_line_note($counted, $scan_stock, $stock_now, $held = 0)
     }
 
     // What the shelf itself lost or gained since the scan.
-    $held = max(0, (int) $held);
-    $moved += $held;
+    $sending = max(0, (int) ($held['sending'] ?? 0));
+    $paying = max(0, (int) ($held['paying'] ?? 0));
+    $moved += $sending + $paying;
+    $kinds = array();
+
+    if ($sending > 0) {
+        $kinds[] = lang(array('string' => '{var:1} for orders waiting to be sent', 'vars' => array(erp_quantity_text($sending))));
+    }
+
+    if ($paying > 0) {
+        $kinds[] = lang(array('string' => '{var:1} for orders waiting for their payment', 'vars' => array(erp_quantity_text($paying))));
+    }
 
     $vars = array(
         erp_quantity_text((int) $counted),
         erp_quantity_text(abs($moved)),
         erp_quantity_text(erp_stock_count_target($counted, $scan_stock, $stock_now)),
-        erp_quantity_text($held),
+        implode(', ', $kinds),
     );
 
-    if ($held > 0) {
+    if ($kinds) {
         if ($moved === 0) {
-            return lang(array('string' => '{var:1} counted, {var:4} of them for orders waiting to be sent, stock becomes {var:3}', 'vars' => $vars));
+            return lang(array('string' => '{var:1} counted ({var:4}), stock becomes {var:3}', 'vars' => $vars));
         }
 
         return ($moved < 0)
-            ? lang(array('string' => '{var:1} counted, {var:2} went out after the scan, {var:4} are for orders waiting to be sent, stock becomes {var:3}', 'vars' => $vars))
-            : lang(array('string' => '{var:1} counted, {var:2} came in after the scan, {var:4} are for orders waiting to be sent, stock becomes {var:3}', 'vars' => $vars));
+            ? lang(array('string' => '{var:1} counted ({var:4}), {var:2} went out after the scan, stock becomes {var:3}', 'vars' => $vars))
+            : lang(array('string' => '{var:1} counted ({var:4}), {var:2} came in after the scan, stock becomes {var:3}', 'vars' => $vars));
     }
 
     return ($moved < 0)
@@ -361,11 +372,12 @@ function erp_stock_count_add($count_id, $product, $quantity = 1, $set = false)
 
     // The line keeps the store's stock at this scan: what is sold or
     // received after it moves the stock the apply leaves (erp_stock_count_target()).
-    // The units orders waiting to be sent hold left the stock but not the
-    // shelf, so they are kept with it, or they would turn sellable again.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+    // The units that orders waiting to be sent or for their payment hold
+    // left the stock but not the shelf, so they are kept with it, or they
+    // would turn sellable again.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_count_held.php');
     $keep = erp_stock_count_scan_stock_ready();
-    $stock = $keep ? (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $product['id'] . "'") + pg_pack_held_total($product['id']) : 0;
+    $stock = $keep ? (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $product['id'] . "'") + pg_stock_count_held_total($product['id']) : 0;
 
     $ok = erp_query("INSERT INTO erp_stock_count_items (count_id, product_id, counted, " . ($keep ? "scan_stock, " : "") . "updated_at)
         VALUES ('" . (int) $count_id . "', '" . (int) $product['id'] . "', '" . $quantity . "', " . ($keep ? "'" . $stock . "', " : "") . "UNIX_TIMESTAMP())
@@ -491,7 +503,8 @@ function erp_stock_count_save($count_id, $values, $shown = null)
         return array('success' => false, 'error' => lang('Only an open count can be changed.'));
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_count_held.php');
+    $held = erp_stock_count_scan_stock_ready() ? pg_stock_count_held(array_keys(array_diff($writes, array('')))) : array();
 
     foreach ($writes as $product_id => $text) {
         if ($text === '') {
@@ -502,7 +515,7 @@ function erp_stock_count_save($count_id, $values, $shown = null)
             // table SET runs left to right, so scan_stock compares against the
             // count before it is changed.
             $ok = erp_query("UPDATE erp_stock_count_items SET "
-                . (erp_stock_count_scan_stock_ready() ? "scan_stock = IF(counted = '" . (int) $text . "', scan_stock, (SELECT inventory_quantity FROM products WHERE id = '" . (int) $product_id . "') + " . pg_pack_held_total($product_id) . "), " : "")
+                . (erp_stock_count_scan_stock_ready() ? "scan_stock = IF(counted = '" . (int) $text . "', scan_stock, (SELECT inventory_quantity FROM products WHERE id = '" . (int) $product_id . "') + " . array_sum($held[(int) $product_id]) . "), " : "")
                 . "counted = '" . (int) $text . "', updated_at = UNIX_TIMESTAMP()
                 WHERE count_id = '" . (int) $count_id . "' AND product_id = '" . (int) $product_id . "'");
         }

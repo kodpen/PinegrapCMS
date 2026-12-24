@@ -1,6 +1,7 @@
 ---
 name: erp-stock-count-held-units
 description: Which orders' pieces a stock count keeps beside the stock (paid and to send, waiting for their payment, without a shipping address), who reads them, and why a counter sale holds none
+module: stock_count_held
 ---
 
 ## Which pieces does a count keep?
