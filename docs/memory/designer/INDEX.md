@@ -307,6 +307,7 @@
 - design-style-guide-model.md: The style guide sheet's model (SG1, 2026.11.0): variables, the stylesheet's text styles and shared components in, the six blocks out; the contrast pairs; what it leaves to the drawing
 - design-template-account-words.md: Shipped design templates name signing in and signing up with the account widgets' own words (Log In, Sign Up) in the account bar and the page titles; the test over all templates
 - design-template-ads-and-queue.md: A design template's sample ad region with its ads (ad_regions) and closed walk-in queue place (queue_places): keys, placeholders, who gets them, a queue link left out
+- design-template-answer-mail.md: Why a design template has two comment e-mail pages: email_reply says "We have answered your message" to the customer of a request or conversation, email_comment tells the followers of an open page
 - design-template-appstudio-support-email.md: Mobile App Developer template 1.2.0 (TR20): Support by E-mail page, My Account's e-mail requests, features forms and workspace
 - design-template-appstudio-theme.md: App Studio template 1.2.2: fonts only under its own look (glass) and with no look, no pill buttons or badges, card edges from the look, neutral icons; what keeps a fixed colour, what was opened
 - design-template-appstudio.md: Mobile App Developer template (pinegrap-appstudio): apps and release notes as collections, support and project requests followed from the account, beta sign-up, pma- look, tests.
