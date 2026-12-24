@@ -6,6 +6,7 @@ description: The bell drawer's head (BR1, BR3): N new pill, Search, More actions
 ## What is in the head?
 - Head `.pg-bell-head`, 56 px (BR1 #11110): `.pg-bell-head-main` holds the heading "Notifications", the pill `.pg-bell-new` "N new" (while a row is unread), then three `pg-icon-button`s: Search `.pg-bell-search-open`, More actions (`.pg-bell-head-menu`), Close `.pg-bell-close`. No text button in the head.
 - The three buttons stay at the right edge whether the pill shows or not: the auto margin is on Search (`.pg-bell-search-open`), not on the pill. Before BR3 (#11154) the pill held it, so with nothing unread Search and Close stood against the title.
+- Under 380 px the pill is not shown (its number stands on Unread below), and a name still too long is shortened with an ellipsis (#20142; before, Close stood outside the drawer in German, Spanish and French at 320 px).
 - More actions always stands (BR3): its menu holds "Mark all as read" above "Delete All Notifications", both always printed; one with nothing to act on now is `disabled` (grey, skipped by the menu's keys, `pg_bell_menu_items()`).
 - Disabled: Mark all with nothing unread; Delete All unless All, no chip, no search, two rows or more and the list loaded. Opening the drawer disables both till the counts arrive.
 - Before, the menu was hidden (`d-none`) with neither, so the head had two buttons in one state and three in the next.
