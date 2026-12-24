@@ -420,6 +420,9 @@ function erp_order_flow_state($order_id)
         $step['state'] = 'blocked';
         $step['disabled_action'] = 'waybill';
         $step['reason'] = lang('This order is not linked to a contact, so there is no account to bill.');
+    } elseif (erp_waybill_order_address($order_id)['code'] === 'no_goods') {
+        $step['state'] = 'unavailable';
+        $step['reason'] = erp_waybill_no_goods_text();
     } else {
         $step['state'] = 'ready';
         $step['action'] = 'waybill';
