@@ -379,9 +379,9 @@ const StyleDesigner = (function () {
     // own stack; Bootstrap 6's Toast pauses the timer while it is hovered or
     // focused, and the element is removed once hidden. Its Close never
     // counts as a click on the toast (a note's route). Returns the element.
-    // A notice whose copy is still on screen renews that copy, its time
-    // started again, instead of putting a second one under it. `apart`: the
-    // caller listens on the element (a note's route), so each stays its own.
+    // A notice whose copy is still on screen renews that copy (pgToast()).
+    // `apart`: the caller listens on the element (a note's route), so each
+    // stays its own.
     function sdToast(msg, type, duration, apart) {
         type = type || 'info';
         var dur = (duration !== undefined) ? duration : (type === 'error' ? 0 : 4500);
@@ -394,29 +394,15 @@ const StyleDesigner = (function () {
             container.className = 'sd-toast-container';
             document.body.appendChild(container);
         }
-        var shown = apart ? null : _sdToastShown(container, (tones[type] || 'info') + '\n' + String(msg));
-        var running = shown && window.pgUI ? pgUI.toast.find(shown) : null;
-        if (running) {
-            running.show();
-            return shown;
-        }
         return window.pgToast.make({
             html: String(msg),
             variant: tones[type] || 'info',
             sticky: !(dur > 0),
             delay: dur > 0 ? dur : 5000,
             container: container,
-            className: 'sd-toast'
+            className: 'sd-toast',
+            apart: !!apart
         }).element;
-    }
-    // The toast of `container` that says the same (pgToast()'s key: its
-    // variant and its text) and is not on its way out, or null.
-    function _sdToastShown(container, key) {
-        for (var i = 0; i < container.children.length; i++) {
-            var el = container.children[i];
-            if (el.getAttribute('data-pg-toast-key') === key && el.classList.contains('show')) return el;
-        }
-        return null;
     }
     function _dismissToast(toast) {
         var t = window.pgUI ? pgUI.toast.find(toast) : null;

@@ -146,46 +146,25 @@ function test_designer_palette_search_is_in_every_list()
 	pg_assert_contains("tab.style.display !== 'none'", _pps_fn('_sdPalSearchOpens'), 'a tab hidden in content mode is not named');
 }
 
+// Renewing the copy that is still shown is pgToast()'s
+// (panel_toast_equal_test.php); the editor names what must stay its own.
 function test_designer_notice_renews_its_copy()
 {
-	$res = _pps_node(array('sdToast', '_sdToastShown'), <<<'JS'
-var made = 0, renewed = 0;
-var stack = { children: [] };
+	$res = _pps_node(array('sdToast'), <<<'JS'
+var asked = [], stack = {};
 var document = { getElementById: function () { return stack; } };
-var pgUI = { toast: { find: function (el) { return { show: function () { renewed++; } }; } } };
-var window = { pgUI: pgUI, pgToast: { make: function (o) {
-    made++;
-    var el = { key: o.variant + '\n' + o.html, on: true,
-        getAttribute: function () { return this.key; }, classList: { contains: function () { return el.on; } } };
-    stack.children.push(el);
-    return { element: el };
-} } };
-var first = sdToast('Bound', 'warning');
-var again = sdToast('Bound', 'warning');
-var out = { same: first === again, made: made, renewed: renewed };
-sdToast('Other', 'warning'); sdToast('Bound', 'info');
-out.others = made;
-first.on = false;
-sdToast('Bound', 'warning');
-out.leaving = made;
-sdToast('Note', 'info', 9000, true); sdToast('Note', 'info', 9000, true);
-out.apart = made;
-console.log(JSON.stringify(out));
+var window = { pgToast: { make: function (o) { asked.push(o); return { element: stack }; } } };
+sdToast('Bound', 'warning'); sdToast('Note', 'info', 9000, true);
+console.log(JSON.stringify({ apart: asked.map(function (o) { return o.apart; }), own: asked[0].container === stack }));
 JS
 	);
 	if ($res === null) {
 		return;
 	}
-	pg_assert_same(true, $res['same'], 'the copy on screen is handed back');
-	pg_assert_same(1, $res['made'], 'no second copy');
-	pg_assert_same(1, $res['renewed'], 'its time starts again');
-	pg_assert_same(3, $res['others'], 'another text or kind is a notice of its own');
-	pg_assert_same(4, $res['leaving'], 'a copy on its way out is not renewed');
-	pg_assert_same(6, $res['apart'], 'two notes with the same words stay two');
+	pg_assert_same(array(false, true), $res['apart'], 'only a note is a notice of its own');
+	pg_assert_same(true, $res['own'], 'in the editor\'s stack');
 }
 
-// The question that deletes a widget calls it one thing throughout, the word
-// of the Options panel ("Sistem Widget"); "bileşen" is a component.
 function test_designer_delete_question_names_the_widget_with_one_word()
 {
 	$dir = dirname(__DIR__) . '/pinegrap/includes/local/tr/';

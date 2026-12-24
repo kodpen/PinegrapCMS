@@ -12,13 +12,13 @@ description: pgToast() timing: danger and warning toasts stay until closed, succ
 
 ## Does a repeated toast stack up?
 - No, of any kind: a toast with the same variant and words still shown in the same stack (`data-pg-toast-key`) is kept and its time starts again, with the newer call's `delay` and `sticky` (a stay is never shortened to a timer). Under the pointer or the focus it stays paused and gets its whole time on leaving. The call returns that toast. Only errors and warnings did it before: a refused Workspace button pressed twice stacked the notice, because `toast()` there passes `sticky: false` (#19966).
-- One that is fading out (`data-pg-toast-leaving`) is not still shown: a new one appears.
-- A toast with an `action` or a `link` has no key and is never folded, sticky ones too: before, a second sticky warning with a button gave back the first one's button.
-- `apart: true` asks for the same where the caller listens on the element or puts a button into `html` (the designer's notes; `sdToast()`'s fourth argument).
+- One that is fading out (Bootstrap took its `show` class) is not still shown: a new one appears. A repeat while the toast still opens starts no second timer (`opening`): Bootstrap clears only its latest one, and a stray one closed the toast under the pointer.
+- A toast with an `action`, a `link` or an `a`/`button` in its `html` has no key and is never folded, sticky ones too: before, a second sticky warning with a button gave back the first one's button.
+- `apart: true` asks for the same where the caller listens on the element (the designer's notes; `sdToast()`'s fourth argument).
 - A screen reader hears the repeat: the text leaves the accessibility tree (`aria-hidden`) for 100 ms and comes back, which a live region reads as new. The focus stays where it is and nothing blinks.
 
 ## Do callers need to change?
-- No caller sets anything: the rule sits in `pgToast()` (`backend.src.js`). `tests/panel_timers_test.php` pins it.
+- No caller sets anything: the rule sits in `pgToast()` (`backend.src.js`). `tests/panel_timers_test.php` and `tests/panel_toast_equal_test.php` pin it.
 
 ## Where does it sit?
 - On the body under the panel's top bar, `#pg-toast-container` starts at `top: var(--pg-navbar-h)` with z-index 1025: under the bar (1030), above sticky bars (99, 1020) and the DataTables floating header (3). `placeToastContainer()` sets it on every `pgToast()`, after `pgUI.hostLayer()`.
