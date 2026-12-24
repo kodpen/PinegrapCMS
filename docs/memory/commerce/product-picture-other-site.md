@@ -21,7 +21,7 @@ module: product_pictures, asset_version, product_feeds
 - Etsy and TikTok Shop are sent the file's bytes, so they get the pictures that are here; an article with none here is stopped, the picture named.
 
 ## Who can still hold one?
-- Products of an import made before `pg_products_import_picture_cell()`: today's import refuses the address (`product-file-every-week-hunt.md`), and so does the API's `images`.
+- Products of an import made before `pg_products_import_picture_cell()`. The import and the API's `images` fetch an address into Files today (`product-picture-fetched.md`).
 
 ## Which places write the address by hand?
 - None: the cart and order pages, the structured data, the RSS feeds, the API's product answer, the counter sale and Edit Product follow since #19822 (`product-picture-other-site-places.md`).

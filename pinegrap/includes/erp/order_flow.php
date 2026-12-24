@@ -804,7 +804,8 @@ function erp_order_flow_refund_cover_reason($refunded, $returned, $currency)
  * The money of one order, for the refund step.
  *
  * receipts: allocated to the invoice, plus recorded from the order's card
- *      (order_id) and not allocated to it;
+ *      (order_id) and not allocated to it, plus what went back to the customer
+ *      while it pays another invoice (pg_refund_elsewhere_gone());
  * worth: what the sale is still worth - nothing once the invoice is
  *      cancelled, otherwise the invoice less its returns;
  * refunds: payments recorded from the order's card. Payment money a return
@@ -833,6 +834,12 @@ function erp_order_flow_money($order, $invoice)
     $rows = erp_order_money_rows($invoice, $order_id);
     $receipts = $rows['receipts'];
     $refunds = $rows['refunds'];
+
+    // Money that pays another invoice is not owed here, unless it went back
+    // to the customer all the same: then it is part of this refund.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+    $receipts = array_merge($receipts, pg_refund_elsewhere_gone($order_id, true)['takes']);
+
     $store_credit = erp_store_credit_posted($order_id);
     $cancelled = ((string) $invoice['status'] === 'cancelled');
     $worth = $cancelled ? 0 : max(0, (int) $invoice['grand_total'] - erp_invoice_returned_total($invoice_id));

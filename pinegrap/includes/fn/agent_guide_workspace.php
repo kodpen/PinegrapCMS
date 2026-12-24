@@ -48,9 +48,9 @@ function pg_agent_guide_workspace_sections() {
 			'lines'   => array(
 				'Before answering in a channel, read its summary, decisions, latest messages and open tasks in one call: {tool:workspace.channels.context}.',
 				'Follow a channel: {tool:workspace.messages.list} with since_id the last id read.',
-				'Find anything, records too: {tool:workspace.search}.',
+				'Find anything: {tool:workspace.search}.',
 				'Write a message: {tool:workspace.messages.create}; a task: {tool:workspace.tasks.create}, a note on it: {tool:workspace.tasks.notes.create}, done: {tool:workspace.tasks.complete}.',
-				'Change a site record (product, stock, order, customer, page, task): {tool:workspace.changes.propose}, or {tool:workspace.tasks.changes.propose} on a task.',
+				'Change a site record (product, stock, order, customer, page, task): {tool:workspace.changes.propose}, or {tool:workspace.tasks.changes.propose} on a task. Tasks out of a talk: one bulk card, refs naming each one\'s <#message:ID>.',
 				'Ask people to decide: {tool:workspace.approvals.create}.',
 				'E-mail: {tool:workspace.mail_messages.send}, or when refused a draft: {tool:workspace.mail_drafts.create}.',
 				'A row in a table: {tool:workspace.table_rows.create}; read the columns first with {tool:workspace.tables.get}.',
@@ -64,7 +64,7 @@ function pg_agent_guide_workspace_sections() {
 			'lines'   => array(
 				'Every write takes dry_run: true first, then without it.',
 				'What a key or a connection writes, readers see as written by the application; tell the person before writing in their name.',
-				'Propose rather than write: at most 10 changes a proposal, 30 proposals an hour (429 rate_limited). The person applies it at the answer\'s url, unless an agent key\'s channel tier covers every change: then it is applied at once.',
+				'Propose rather than write: at most 10 changes a proposal, 30 proposals an hour (429 rate_limited). The person applies it at the answer\'s url unless an agent key\'s channel tier covers every change: then it is applied at once.',
 				'Name records and people as tags: <#order:1045>, <@user:12>. A person mentioned is told.',
 				'A canvas or a live page is posted only by an agent of the channel; anyone else is refused.'
 			)
@@ -90,9 +90,9 @@ function pg_agent_guide_workspace_sections() {
 			'id'      => 'mistakes',
 			'heading' => 'Frequent mistakes',
 			'lines'   => array(
-				'Polling the whole channel: pass since_id, and read context once rather than every message.',
-				'Writing a record directly when the person should see it first: propose it.',
-				'Drawing from memory: the canvas guide gives the boards, type, palettes and chart rules; a picture without them is redrawn.',
+				'Polling a channel: pass since_id, read context once.',
+				'Writing a record when the person should see it first: propose it.',
+				'Drawing from memory: the canvas guide gives the boards, type, palettes and chart rules; without them it is redrawn.',
 				'A table cell in the wrong form: money is minor units and dates are YYYY-MM-DD; a refused cell names its column in field.'
 			)
 		)
