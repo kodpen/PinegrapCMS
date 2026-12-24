@@ -1748,6 +1748,7 @@ function _pg_lc_view_order_map($none)
         'h($billing_fax_number)' => 'token:__billing_fax',
         'h($billing_email_address)' => 'token:__billing_email',
         'h($po_number)' => 'token:__order_po_number',
+        'h($vat_note)' => 'token:__order_vat_note',
         'h($payment_method_label)' => 'token:__payment_method_pretty',
         'h($card_type)' => 'token:__card_type',
         'h($card_number)' => 'token:__card_number_masked',
@@ -1833,6 +1834,7 @@ function _pg_lc_view_order_map($none)
             '$billing_fax_number' => $flag('billing_has_fax'),
             '$po_number' => $flag('has_po_number'),
             '$tax_exempt' => $flag('is_tax_exempt'),
+            '!empty($vat_note)' => $flag('has_vat_note'),
             '$payment_method' => $flag('has_payment_method'),
             "\$payment_method == 'Credit/Debit Card'" => $flag('has_card_number'),
             // A payment the service has not settled: the widget's status

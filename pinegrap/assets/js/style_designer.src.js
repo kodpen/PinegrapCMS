@@ -21886,6 +21886,7 @@ const StyleDesigner = (function () {
             __order_cancelled_date: stamp, __order_cancellation_reason: _sdT('Ordered by mistake'),
             __order_refund_status: _sdT('Not refunded'), __order_refunded_amount: _sdMoney(0), __order_refunded_date: stamp,
             __order_is_tax_exempt: '',
+            __order_vat_note: _sdT('Reverse charge: VAT id {var:1} confirmed by VIES.').replace('{var:1}', 'DE123456789'),
             // The totals.
             __order_subtotal: _sdMoney(m.subtotal), __order_discount: _sdMoney(m.discount), __order_tax: _sdMoney(m.tax),
             __order_shipping: _sdMoney(m.shipping), __order_surcharge: _sdMoney(0), __order_total: _sdMoney(m.total),
@@ -52788,7 +52789,8 @@ const StyleDesigner = (function () {
         ['__order_refund_status',        _sdT('Refund status (Refunded, Refund in progress)')],
         ['__order_refunded_amount',      _sdT('Refunded amount (with symbol)')],
         ['__order_refunded_date',        _sdT('Refund date')],
-        ['__order_is_tax_exempt',        _sdT('Is tax exempt'), 'cond']
+        ['__order_is_tax_exempt',        _sdT('Is tax exempt'), 'cond'],
+        ['__order_vat_note',             _sdT('Reverse charge note (VAT id confirmed by VIES)')]
     ];
 
     // An order line's allow-listed values (pg_sw_entity_fields('order_line')),
@@ -58364,6 +58366,7 @@ const StyleDesigner = (function () {
             ['has_gift_card_discount',  _sdT('Gift cards pay part of the order')],
             ['has_po_number',           _sdT('A PO number was given')],
             ['is_tax_exempt',           _sdT('The order is tax-exempt')],
+            ['has_vat_note',            _sdT('A VAT id VIES confirmed puts the order under reverse charge')],
             ['shows_custom_field_1',    _sdT('Custom field 1 has a label and a value')],
             ['shows_custom_field_2',    _sdT('Custom field 2 has a label and a value')],
             ['billing_has_company',     _sdT('The billing address has a company')],
@@ -81853,10 +81856,11 @@ const StyleDesigner = (function () {
 
                 // Address block helper — heading + multi-line block from
                 // pre-formatted __X_address_html token (server emits <br>-joined).
+                // `more`: nodes under the address lines.
                 // `visibleIf`: optional eo_visible_if flag; backend drops the
                 // entire card when false (e.g. has_shipping=false for digital
                 // orders → Shipping Address card disappears instead of empty).
-                var addressCard = function (titleText, htmlToken, customName, visibleIf) {
+                var addressCard = function (titleText, htmlToken, customName, visibleIf, more) {
                     var props = { tag: 'div', cssClass: 'card mb-3', customName: customName };
                     if (visibleIf) props._bindings = { eo_visible_if: visibleIf };
                     return createNode('semantic', props, [
@@ -81868,7 +81872,7 @@ const StyleDesigner = (function () {
                             createNode('content', { contentType: 'paragraph',
                                 text: _sdT('Address lines'), cssClass: 'mb-0 small',
                                 _bindings: { text: htmlToken } })
-                        ])
+                        ].concat(more || []))
                     ]);
                 };
 
@@ -81926,7 +81930,15 @@ const StyleDesigner = (function () {
                                 ]),
 
                                 // ── Billing Address (always present) ─────
-                                addressCard(_sdT('Billing Address'), '__billing_address_html', _sdT('Billing Address Card')),
+                                addressCard(_sdT('Billing Address'), '__billing_address_html', _sdT('Billing Address Card'), '', [
+                                    // Why the order carries no VAT, as the classic receipt says it.
+                                    createNode('content', { contentType: 'paragraph',
+                                        text: _sdT('Tax-exempt'), cssClass: 'mb-0 mt-2 small',
+                                        _bindings: { eo_visible_if: 'is_tax_exempt' } }),
+                                    createNode('content', { contentType: 'paragraph',
+                                        text: _sdT('Reverse charge note'), cssClass: 'mb-0 small',
+                                        _bindings: { text: '__order_vat_note', eo_visible_if: 'has_vat_note' } })
+                                ]),
 
                                 // ── Shipping Address — hidden on digital orders ──
                                 addressCard(_sdT('Shipping Address'), '__shipping_address_html', _sdT('Shipping Address Card'), 'has_shipping'),

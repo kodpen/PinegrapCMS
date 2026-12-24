@@ -9450,7 +9450,7 @@ function pg_ov_stamp_payment_card(&$node)
 
 // The order view's flags a classic view order layout reads once it is
 // converted (layout_convert.php): the billing address's optional lines,
-// the PO number, tax exemption, gift card discount and custom fields of
+// the PO number, tax exemption and its note, gift card discount and custom fields of
 // $order (the orders row with the columns of pg_sw_entity_order_read()
 // merged in), and whether a line shows its shipped quantity ($shipped).
 // Pure.
@@ -9465,6 +9465,7 @@ function pg_ov_layout_flags(array $order, $shipped)
         'billing_has_fax'        => $text('billing_fax_number') !== '',
         'has_po_number'          => $text('po_number') !== '',
         'is_tax_exempt'          => !empty($order['tax_exempt']),
+        'has_vat_note'           => $text('vat_note') !== '',
         'has_gift_card_discount' => (int)$text('gift_card_discount') > 0,
         'shows_custom_field_1'   => $text('custom_field_1_label') !== '' && $text('custom_field_1') !== '',
         'shows_custom_field_2'   => $text('custom_field_2_label') !== '' && $text('custom_field_2') !== '',
@@ -10460,6 +10461,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         'billing_has_fax'        => false,
         'has_po_number'          => false,
         'is_tax_exempt'          => false,
+        'has_vat_note'           => false,
         'has_gift_card_discount' => false,
         'shows_custom_field_1'   => false,
         'shows_custom_field_2'   => false,

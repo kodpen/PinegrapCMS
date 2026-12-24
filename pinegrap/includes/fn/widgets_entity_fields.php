@@ -120,6 +120,7 @@ function pg_sw_entity_fields($entity)
             '__order_refunded_amount'      => array('refunded_amount', 'money'),
             '__order_refunded_date'        => array('refunded_at', 'stamp'),
             '__order_is_tax_exempt'        => array('tax_exempt', 'yesno'),
+            '__order_vat_note'             => array('vat_note', 'text', array('from' => 'pg_vat_customer_billing()')),
         );
     }
 
@@ -570,8 +571,10 @@ function pg_sw_entity_order_read($id)
     if (!is_array($row)) return null;
 
     // Tax-exempt as the classic receipt reads it: the box, or a reverse
-    // charge VIES confirmed, as the order was sold.
-    $row['tax_exempt'] = pg_sw_entity_order_tax_exempt($row['tax_exempt'], pg_vat_order_columns($id), true);
+    // charge VIES confirmed, as the order was sold; the note names that charge.
+    $vat_columns = pg_vat_order_columns($id);
+    $row['vat_note'] = pg_vat_customer_billing(array('tax_exempt' => (string)$row['tax_exempt']) + $vat_columns, true)['note'];
+    $row['tax_exempt'] = pg_sw_entity_order_tax_exempt($row['tax_exempt'], $vat_columns, true);
 
     $row['custom_field_1_label'] = '';
     $row['custom_field_2_label'] = '';

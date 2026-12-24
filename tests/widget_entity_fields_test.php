@@ -280,6 +280,7 @@ function _wef_order($extra = array())
 		'refunded_amount' => '0',
 		'refunded_at' => null,
 		'tax_exempt' => '1',
+		'vat_note' => 'Reverse charge: VAT id DE123456789 confirmed by VIES.',
 	);
 }
 
@@ -301,6 +302,8 @@ function test_widget_entity_fields_order_values()
 	pg_assert_same('', $v['__order_refunded_amount']);
 	pg_assert_same('', $v['__order_refunded_date']);
 	pg_assert_same('1', $v['__order_is_tax_exempt']);
+	pg_assert_same('Reverse charge: VAT id DE123456789 confirmed by VIES.', $v['__order_vat_note']);
+	pg_assert_same('', pg_sw_entity_values('order', array('tax_exempt' => '1'))['__order_vat_note'], 'a ticked box alone: no note');
 }
 
 function test_widget_entity_fields_order_refund_and_cancel()
