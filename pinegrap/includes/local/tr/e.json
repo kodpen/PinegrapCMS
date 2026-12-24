@@ -458,6 +458,8 @@
     "Earlier addresses of records, sent on to the record": "Kayıtların önceki adresleri, kayda yönlendirilir",
     "Earlier copies of edited records": "Düzenlenen kayıtların önceki kopyaları",
     "Earlier days": "Önceki günler",
+    "Earlier file names of records": "Kayıtların önceki dosya adları",
+    "Earlier file names of records, sent on to the file of today": "Kayıtların önceki dosya adları, bugünkü dosyaya yönlendirilir",
     "Earlier files ({var:1})": "Önceki dosyalar ({var:1})",
     "Earlier imports": "Önceki içe aktarımlar",
     "Earlier messages": "Önceki mesajlar",

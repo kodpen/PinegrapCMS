@@ -387,26 +387,38 @@ function pg_record_revisions_delete_where($where, $limit = 0)
         return 0;
     }
 
-    $file_ids = array();
+    $holders = array();
     $removed = 0;
 
     // Only the rows that hold a file are read whole.
     foreach (array_chunk($revision_ids, 200) as $chunk) {
         $in = implode(',', $chunk);
 
-        $file_ids = array_merge($file_ids, pg_record_revision_file_ids(db_values(
-            "SELECT values_json FROM record_revisions
-            WHERE (revision_id IN (" . $in . ")) AND (values_json LIKE '%{\"file_id\":%')")));
+        foreach (db_items(
+            "SELECT form_id, values_json FROM record_revisions
+            WHERE (revision_id IN (" . $in . ")) AND (values_json LIKE '%{\"file_id\":%')") as $row) {
+            foreach (pg_record_revision_decode($row['values_json']) as $field_id => $list) {
+                foreach (pg_record_revision_file_ids(array(json_encode(array($field_id => $list)))) as $file_id) {
+                    $holders[$file_id] = array((int) $row['form_id'], (int) $field_id);
+                }
+            }
+        }
 
         if (db("DELETE FROM record_revisions WHERE revision_id IN (" . $in . ")")) {
             $removed += max(0, (int) mysqli_affected_rows(db::$con));
         }
     }
 
-    $file_ids = array_values(array_unique($file_ids));
+    if ($holders) {
+        $files = pg_record_revision_files_unnamed(array_keys($holders));
 
-    if ($file_ids) {
-        pg_record_files_delete(pg_record_revision_files_unnamed($file_ids));
+        pg_record_files_delete($files);
+
+        // A picture the Preview replaced was open until now; its address
+        // leads on to the one the field has.
+        foreach ($files as $file) {
+            pg_record_old_file_keep($holders[$file['id']][0], $holders[$file['id']][1], $file['name']);
+        }
     }
 
     return $removed;

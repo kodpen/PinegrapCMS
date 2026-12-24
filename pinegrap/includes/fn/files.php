@@ -49,6 +49,11 @@ function get_unique_name($properties)
         // we need to make sure there are no name space conflicts in web root.
         case 'page':
         case 'file':
+            // An address that still leads to a record's replaced file.
+            if (($type === 'file') && function_exists('pg_record_old_file_kept') && pg_record_old_file_kept($name)) {
+                break;
+            }
+
             // A file's name is claimed before it is looked up: asked the
             // other way round, another request could write its record in
             // between.

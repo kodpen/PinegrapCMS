@@ -270,7 +270,7 @@ function pg_privacy_rules_catalogue()
         // audit of its record page, as when it is deleted, with its entry in
         // an application programme and the reviews on it, and with the Data
         // table rows a flow added for it.
-        'forms'    => array('unit' => 'years', 'default' => 2, 'min' => 1, 'max' => 20, 'table' => 'forms', 'entries' => array('ws_wtable_added', 'ws_wtable_bin_added', 'record_revisions', 'files', 'form_data', 'form_signatures', 'form_old_address', 'seo_record', 'application_reviews', 'application_entries', 'forms')),
+        'forms'    => array('unit' => 'years', 'default' => 2, 'min' => 1, 'max' => 20, 'table' => 'forms', 'entries' => array('ws_wtable_added', 'ws_wtable_bin_added', 'record_revisions', 'files', 'form_data', 'form_signatures', 'form_old_address', 'form_old_file', 'seo_record', 'application_reviews', 'application_entries', 'forms')),
         // The cart row stays: cart recovery counts open carts from orders.
         'carts'    => array('unit' => 'days', 'default' => 90, 'min' => 31, 'max' => 3650, 'table' => 'orders', 'entries' => array('ship_tos', 'orders')),
         'orders'   => array('unit' => 'years', 'default' => null, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'orders')),

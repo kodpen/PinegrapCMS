@@ -1,6 +1,7 @@
 ---
 name: record-old-file-address
 description: A replaced upload's old address leads to the file the record's field has now: form_old_file, who is sent on, the plain 404, kept names, when the rows go (#19358)
+module: record_old_file
 ---
 
 ## What does the address of a replaced picture answer?

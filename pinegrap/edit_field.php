@@ -470,6 +470,7 @@ if (!$_POST) {
 
             // Delete all submitted form data for this field.
             db("DELETE FROM form_data WHERE form_field_id = '" . $id . "'");
+            pg_record_old_file_delete('form_field_id', $id);
 
         }
         

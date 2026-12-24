@@ -129,12 +129,12 @@ function test_job_opening_corrected_upload_takes_the_replaced_file()
 	}
 
 	$forget = pg_test_function_source('pg_submitted_form_forget_replaced');
-	pg_assert_contains('pg_record_files_delete(pg_record_revision_files_unnamed($file_ids))', $forget, 'only what nothing names any more');
+	pg_assert_contains('$files = $file_ids ? pg_record_revision_files_unnamed($file_ids) : array();', $forget, 'only what nothing names any more');
 
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/application_fix.php');
 	$read = strpos($page, '$af_replaced = pg_submitted_form_upload_ids(');
 	$save = strpos($page, 'pg_application_fix_save(');
-	$clear = strpos($page, 'pg_submitted_form_forget_replaced($af_replaced)');
+	$clear = strpos($page, 'pg_submitted_form_forget_replaced($af_replaced, ');
 
 	pg_assert_true(($read !== false) && ($clear !== false), 'the page reads them and clears them');
 	pg_assert_true(($read < $save) && ($save < $clear), 'read before the save, cleared after it');

@@ -70,7 +70,7 @@ if ($af_discarded) {
     });
     $af_replaced = pg_submitted_form_upload_ids($af_fix['entry']['form_id'], array_column($af_uploads, 'id'));
     $af_saved = pg_application_fix_save($af_fix, $af_fields, pg_application_fix_input($af_fields, is_array($_POST['answer'] ?? null) ? $_POST['answer'] : array()), pg_application_fix_files($_FILES['answer'] ?? null));
-    pg_submitted_form_forget_replaced($af_replaced);
+    pg_submitted_form_forget_replaced($af_replaced, (int) $af_fix['entry']['form_id']);
 
     if ($af_saved['ok']) {
         go($af_page . '?t=' . $af_token . ($af_saved['eligible'] ? '' : '&again=1'));

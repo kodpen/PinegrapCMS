@@ -1083,6 +1083,8 @@ function pg_privacy_erase_tables()
         'form_signatures'              => array('find' => array('form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
         // The names a record had before (a title can name the person).
         'form_old_address'             => array('find' => array('form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
+        // The names its replaced files had (a file can be named after the person).
+        'form_old_file'                => array('find' => array('form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
         // The SEO audit of the person's records: their scores, findings and
         // the links on and to them (_pg_privacy_erase_apply_seo_record()).
         'seo_record'                   => array('find' => array('submitted_form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
@@ -1390,6 +1392,7 @@ function pg_privacy_erase_labels()
         'form_data'                    => lang('Form answers'),
         'form_signatures'              => lang('Signatures'),
         'form_old_address'             => lang('Earlier record addresses'),
+        'form_old_file'                => lang('Earlier file names of records'),
         'seo_record'                   => lang('SEO audit of records'),
         'application_reviews'          => lang('Reviews of applications'),
         'application_entries'          => lang('Applications'),

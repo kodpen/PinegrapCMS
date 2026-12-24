@@ -91,13 +91,17 @@ function pg_record_revisions_ready()
 function pg_record_revisions_forget($form_id)
 {
     $form_id = (int) $form_id;
-
-    if ($form_id <= 0 || !pg_schema_has('record_revisions', 'source')) {
-        return 0;
-    }
+    $removed = 0;
 
     // The uploads only these rows named go with them (record_files.php).
-    return pg_record_revisions_delete_where("form_id = '" . $form_id . "'");
+    if ($form_id > 0 && pg_schema_has('record_revisions', 'source')) {
+        $removed = pg_record_revisions_delete_where("form_id = '" . $form_id . "'");
+    }
+
+    // Nor does a new record answer for a deleted one's old file names.
+    pg_record_old_file_delete('form_id', $form_id);
+
+    return $removed;
 }
 
 /**
