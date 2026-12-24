@@ -2046,6 +2046,7 @@
     "{var:1} not seen yet": "{var:1} noch nicht gesehen",
     "{var:1} not served": "{var:1} nicht ausgeliefert",
     "{var:1} not shipped": "{var:1} nicht versandt",
+    "{var:1} not updated since {var:2}": "{var:1} nicht aktualisiert seit {var:2}",
     "{var:1} note file(s) found": "{var:1} Notizdatei(en) gefunden",
     "{var:1} note(s) added, {var:2} brought up to date, {var:3} left as they were.": "{var:1} Notiz(en) hinzugefügt, {var:2} aktualisiert, {var:3} belassen.",
     "{var:1} notes": "{var:1} Notizen",
