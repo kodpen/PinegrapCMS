@@ -206,18 +206,35 @@ function test_waf_signature_right()
 	pg_assert_same('verified', $answer['verdict'], 'two signatures');
 }
 
-// Forged: the listed agent's known key does not fit the signature.
-function test_waf_signature_wrong()
+// The listed agent's known key does not fit: told apart from 'unknown' for the
+// log's sake alone, as something on the way may have changed the request.
+function test_waf_signature_unfit()
 {
 	if (!waf_wba_test_can_sign()) {
 		return;
 	}
 
 	$wrong = base64_encode(str_repeat("\x01", 64));
-	pg_assert_same('spoofed', waf_wba_test_verdict(array('request' => array('signature' => 'sig1=:' . $wrong . ':'))), 'another signature');
-	pg_assert_same('spoofed', waf_wba_test_verdict(array('signed' => array('"@authority"' => 'other.example'))), 'signed for another site, sent here');
-	pg_assert_same('spoofed', waf_wba_test_verdict(array('request' => array('path' => '/checkout'))), 'signed for another page');
-	pg_assert_same('spoofed', waf_wba_test_verdict(array('request' => array('method' => 'POST'))), 'signed for another method');
+	pg_assert_same('unfit', waf_wba_test_verdict(array('request' => array('signature' => 'sig1=:' . $wrong . ':'))), 'another signature');
+	pg_assert_same('unfit', waf_wba_test_verdict(array('signed' => array('"@authority"' => 'other.example'))), 'signed for another site, sent here');
+	pg_assert_same('unfit', waf_wba_test_verdict(array('request' => array('path' => '/checkout'))), 'signed for another page');
+	pg_assert_same('unfit', waf_wba_test_verdict(array('request' => array('method' => 'POST'))), 'signed for another method');
+}
+
+// A proxy may hand the request on under the site's other name: the signature is
+// checked once more under the stored host name, and under no third one.
+function test_waf_signature_behind_a_rewritten_host()
+{
+	if (!waf_wba_test_can_sign()) {
+		return;
+	}
+
+	$www = array('"@authority"' => 'www.shop.example');
+	pg_assert_same('verified', waf_wba_test_verdict(array('signed' => $www, 'request' => array('authority' => 'shop.example', 'own_host' => 'www.shop.example'))), 'www taken off on the way');
+	pg_assert_same('verified', waf_wba_test_verdict(array('request' => array('authority' => 'www.shop.example', 'own_host' => 'shop.example'))), 'www put on on the way');
+	pg_assert_same('verified', waf_wba_test_verdict(array('signed' => $www, 'request' => array('authority' => 'www.shop.example', 'own_host' => 'shop.example'))), 'the name the server saw is still tried');
+	pg_assert_same('unfit', waf_wba_test_verdict(array('signed' => $www, 'request' => array('authority' => 'shop.example', 'own_host' => 'shop.example'))), 'neither name');
+	pg_assert_same('unknown', waf_wba_test_verdict(array('request' => array('authority' => 'proxy.internal', 'own_host' => 'shop.example'))), 'a host that is not the site\'s');
 }
 
 // Nothing proven either way: no privilege and no offence.
@@ -389,6 +406,17 @@ function test_waf_signature_keys_from_a_directory()
 	pg_assert_same('poqkLGiymh_W0uP6PZFw-dvez3QJT5SolqXBCW38r0U', pg_waf_signature_thumbprint('JrQLj5P_89iXES9-vFgrIy29clF9CC_oPPsw3c5D0bs'));
 }
 
+// The log's line in the panel's words; any other row keeps what was matched.
+function test_waf_signature_log_line()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/waf_log_list.php');
+
+	$line = pg_waf_log_matched_text(array('rule_id' => 'bot-signature', 'target' => 'ChatGPT', 'matched' => 'x'));
+	pg_assert_contains('ChatGPT', $line);
+	pg_assert_true($line !== 'x', 'written for the reader');
+	pg_assert_same('sqlmap/1.0', pg_waf_log_matched_text(array('rule_id' => 'ua-sqlmap', 'target' => 'USER_AGENT', 'matched' => 'sqlmap/1.0')));
+}
+
 // How the verdict is wired in: a request without the header takes the path it
 // took, nothing is fetched and no address is given the verdict.
 function test_waf_signature_wiring()
@@ -404,15 +432,29 @@ function test_waf_signature_wiring()
 
 	pg_assert_same(1, substr_count($handle, "\$signed = isset(\$_SERVER['HTTP_SIGNATURE_AGENT']);"), 'one isset');
 	pg_assert_contains("if (\$bot['class'] === 'human' && !\$signed) {", $handle, 'a person without the header leaves first');
-	pg_assert_contains("if (\$signed && !\$legacy_only && waf_handle_bot_signature(\$ip, \$blocking, \$bot, \$agent)) {", $handle, 'nothing else is asked without it');
+	pg_assert_contains("if (\$signed && !\$legacy_only && waf_handle_bot_signature(\$bot, \$agent)) {", $handle, 'nothing else is asked without it');
 
 	$at = strpos($handle, 'waf_handle_bot_signature(');
 	pg_assert_true(strpos($handle, "=== 'training'") < $at, 'after the training crawlers');
 	pg_assert_true(strpos($handle, "=== 'attack'") < $at, 'after the attack tools');
 	pg_assert_true(strpos($handle, 'waf_is_api_request() && !waf_is_site_api_request()') < $at, 'after the credential checked endpoints');
 
+	// A signature that does not fit is a line in the log and nothing else: the
+	// address check and the plain visitor go on as without the header.
 	$signature = $cut('waf_handle_bot_signature');
-	pg_assert_true(strpos($signature, 'waf_request_skips_bot_policy()') < strpos($signature, 'waf_register_offence('), 'robots.txt and .well-known/ are served without an offence');
+	$verified = strpos($signature, "if (\$answer['verdict'] !== 'verified') {");
+	pg_assert_true($verified !== false, 'only verified is acted on');
+	pg_assert_true($verified < strpos($signature, "define('IS_BOT'"), 'an unfitting signature marks no bot');
+
+	foreach (array('waf_handle_bot_signature', 'waf_signature_unfit_log') as $name) {
+		pg_assert_false(strpos($cut($name), 'waf_register_offence('), $name . ' registers no offence');
+		pg_assert_false(strpos($cut($name), 'waf_deny('), $name . ' refuses nobody');
+	}
+
+	$log = $cut('waf_signature_unfit_log');
+	pg_assert_contains("waf_log_event('log', 'bot-signature', 'system', 0,", $log, 'recorded without points');
+	pg_assert_contains('- 3600)', $log, 'once an hour');
+	pg_assert_contains("waf_last_rule(\$rule);", $log, 'the request does not read as one the firewall refused');
 
 	foreach (array('waf_handle_bot_signature', 'waf_signature_verdict', 'waf_signature_directory') as $name) {
 		pg_assert_false(strpos($cut($name), 'waf_ip_reputation'), $name . ' gives no address the verdict');

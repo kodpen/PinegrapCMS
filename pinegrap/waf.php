@@ -6612,7 +6612,7 @@ function waf_handle_bot($ip, $blocking, $legacy_only = false)
 
     // An AI agent that signs its requests is known by the signature, whatever
     // address and user agent it comes with (ChatGPT's browser sends Chrome's).
-    if ($signed && !$legacy_only && waf_handle_bot_signature($ip, $blocking, $bot, $agent)) {
+    if ($signed && !$legacy_only && waf_handle_bot_signature($bot, $agent)) {
         return;
     }
 
@@ -7132,7 +7132,9 @@ function waf_signature_authority($host)
  * 'none'     - no Signature-Agent header, the request is as any other
  * 'verified' - a listed agent's key, valid now, fits a signature made for this
  *              site and still in time
- * 'spoofed'  - the listed agent's key named by the signature does not fit it
+ * 'unfit'    - the listed agent's key named by the signature does not fit it: a
+ *              forgery or a proxy that changed the request, which cannot be
+ *              told apart
  * 'unknown'  - anything else: neither trust nor an offence
  *
  * A signature that was already used inside its time window is not noticed:
@@ -7144,7 +7146,7 @@ function waf_signature_authority($host)
  * @param callable  $directory id => waf_signature_directory() answer
  * @param int       $now       current Unix time
  * @param bool|null $supported waf_signature_supported(), asked when null
- * @return array verdict and agent (an id of $agents, '' unless verified or spoofed)
+ * @return array verdict and agent (an id of $agents, '' unless verified or unfit)
  */
 function waf_signature_verdict($request, $agents, $directory, $now, $supported = null)
 {
@@ -7247,9 +7249,15 @@ function waf_signature_verdict($request, $agents, $directory, $now, $supported =
         }
 
         $signature = $signatures[$label];
-        $base = waf_signature_base($input, $values);
+        $bases = array();
 
-        if ($base === false || $signature['type'] !== 'bytes' || strlen($signature['value']) !== 64) {
+        // A proxy may hand the request on under the site's other name (www),
+        // so the stored host name is tried beside the one the server saw.
+        foreach (array_unique(array($authority, $own)) as $host) {
+            $bases[] = waf_signature_base($input, array('"@authority"' => $host) + $values);
+        }
+
+        if ($bases[0] === false || $signature['type'] !== 'bytes' || strlen($signature['value']) !== 64) {
             return $unknown;
         }
 
@@ -7270,14 +7278,16 @@ function waf_signature_verdict($request, $agents, $directory, $now, $supported =
                 continue;
             }
 
-            $verdict = 'spoofed';
+            $verdict = 'unfit';
 
-            if (waf_signature_fits($signature['value'], $base, (string) base64_decode(strtr($key['x'], '-_', '+/')))) {
-                return array('verdict' => 'verified', 'agent' => $id);
+            foreach ($bases as $base) {
+                if (waf_signature_fits($signature['value'], $base, (string) base64_decode(strtr($key['x'], '-_', '+/')))) {
+                    return array('verdict' => 'verified', 'agent' => $id);
+                }
             }
         }
 
-        return ($verdict === 'spoofed') ? array('verdict' => 'spoofed', 'agent' => $id) : $unknown;
+        return ($verdict === 'unfit') ? array('verdict' => 'unfit', 'agent' => $id) : $unknown;
     }
 
     return $unknown;
@@ -7326,16 +7336,16 @@ function waf_signature_applies($bot, $ua, $agent, $config)
  * The bot policy for a request with a Signature-Agent header.
  *
  * A verified agent is treated as an AI fetcher whose address is in its
- * operator's list, a forged one as a forged crawler. The verdict is the
- * request's: it is not kept for the address, which others may share.
+ * operator's list. A signature that does not fit is recorded for the operator
+ * and nothing more: a proxy may have changed the request, and a wrong
+ * signature brings its sender nothing. The verdict is the request's: it is not
+ * kept for the address, which others may share.
  *
- * @param string $ip
- * @param bool   $blocking
  * @param array  $bot   waf_classify_bot() answer
  * @param string $agent the request's user agent
  * @return bool false when the signature proves nothing and the request is judged as without it
  */
-function waf_handle_bot_signature($ip, $blocking, $bot, $agent)
+function waf_handle_bot_signature($bot, $agent)
 {
     $config = waf_config();
     $agents = array();
@@ -7362,7 +7372,11 @@ function waf_handle_bot_signature($ip, $blocking, $bot, $agent)
         'own_host'        => (string) waf_setting('hostname', ''),
     ), $agents, 'waf_signature_directory', time());
 
-    if ($answer['agent'] === '') {
+    if ($answer['verdict'] !== 'verified') {
+        if ($answer['verdict'] === 'unfit') {
+            waf_signature_unfit_log($agents[$answer['agent']]['name']);
+        }
+
         return false;
     }
 
@@ -7374,27 +7388,50 @@ function waf_handle_bot_signature($ip, $blocking, $bot, $agent)
 
     // Counted under the name the AI visibility figures know; an agent
     // without one is not counted.
-    waf_ai_fetch_state('bot', waf_ai_fetch_bot('good', $signer['token'], $answer['verdict']));
-
-    if ($answer['verdict'] === 'verified') {
-        waf_bot_verified(true);
-        waf_signed_agent($signer['name']);
-
-        return true;
-    }
-
-    if (waf_request_skips_bot_policy()) {
-        return true;
-    }
-
-    waf_log_event($blocking ? 'block' : 'would-block', 'bot-spoof', 'bot', 10, 'SIGNATURE', $signer['name'] . ' (forged signature)');
-    waf_register_offence($ip, 10, $blocking);
-
-    if ($blocking) {
-        waf_deny(403, waf_reference());
-    }
+    waf_ai_fetch_state('bot', waf_ai_fetch_bot('good', $signer['token'], 'verified'));
+    waf_bot_verified(true);
+    waf_signed_agent($signer['name']);
 
     return true;
+}
+
+/**
+ * Record that an agent's signature did not fit, once an hour for each agent:
+ * a row without points, so the operator learns of a proxy that changes the
+ * requests. The log screens say it in the panel's language
+ * (pg_waf_log_matched_text()).
+ *
+ * @param string $name the agent's name in waf_signature_agents()
+ */
+function waf_signature_unfit_log($name)
+{
+    if (!waf_schema_ready()) {
+        return;
+    }
+
+    $recent = @mysqli_query(
+        db::$con,
+        "SELECT 1 FROM waf_log
+         WHERE action = 'log' AND log_timestamp > " . (time() - 3600) . "
+           AND rule_id = 'bot-signature' AND target = '" . waf_escape($name) . "'
+         LIMIT 1"
+    );
+
+    if (!$recent || @mysqli_num_rows($recent)) {
+        return;
+    }
+
+    $rule = waf_last_rule();
+    $category = waf_last_category();
+    $refusal = waf_refusal_category();
+
+    waf_log_event('log', 'bot-signature', 'system', 0, $name, 'The signature of ' . $name . ' did not fit. If a proxy stands before the site, it may be changing the host name, the method or the path.');
+
+    // Nothing was refused: what reads these would take the request for one
+    // the firewall turned away.
+    waf_last_rule($rule);
+    waf_last_category($category);
+    waf_refusal_category($refusal);
 }
 
 /**

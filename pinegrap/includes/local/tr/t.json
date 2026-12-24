@@ -9251,6 +9251,7 @@
     "The signature embedded in the document, for the img src": "Belgeye gömülü imza, img src için",
     "The signature file was replaced or removed after it was signed, so the picture shown is not the one that was signed.": "İmza dosyası imzalandıktan sonra değiştirilmiş ya da silinmiş; gösterilen resim imzalanan resim değil.",
     "The signature of the update could not be verified, so nothing was installed.": "Güncellemenin imzası doğrulanamadı, bu yüzden hiçbir şey kurulmadı.",
+    "The signature of {var:1} did not fit. If a proxy stands before the site, it may be changing the host name, the method or the path.": "{var:1} imzası uymadı. Sitenin önünde bir vekil sunucu varsa alan adını, yöntemi veya yolu değiştiriyor olabilir.",
     "The signature record is intact.": "İmza kaydı bozulmamış.",
     "The signature record or its drawing was changed after it was written.": "İmza kaydı ya da çizimi yazıldıktan sonra değiştirilmiş.",
     "The signed manifest does not match the release the update server offered, so nothing was installed.": "İmzalı bildirim dosyası güncelleme sunucusunun sunduğu sürümle eşleşmiyor, bu yüzden hiçbir şey kurulmadı.",

@@ -8717,6 +8717,7 @@
     "The signature could not be saved.": "Impossible d’enregistrer la signature.",
     "The signature embedded in the document, for the img src": "La signature intégrée au document, pour l’attribut src de img",
     "The signature of the update could not be verified, so nothing was installed.": "La signature de la mise à jour n’a pas pu être vérifiée, rien n’a donc été installé.",
+    "The signature of {var:1} did not fit. If a proxy stands before the site, it may be changing the host name, the method or the path.": "La signature de {var:1} ne correspondait pas. Si un proxy se trouve devant le site, il modifie peut-être le nom d'hôte, la méthode ou le chemin.",
     "The signature record is intact.": "L’enregistrement de la signature est intact.",
     "The signature record or its drawing was changed after it was written.": "L’enregistrement de la signature ou son dessin a changé après son écriture.",
     "The signed manifest does not match the release the update server offered, so nothing was installed.": "Le manifeste signé ne correspond pas à la version proposée par le serveur de mises à jour, rien n’a donc été installé.",

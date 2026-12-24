@@ -15,10 +15,11 @@ description: Web Bot Auth in the firewall: an AI agent proven by its request sig
 
 ## What are the verdicts (`waf_signature_verdict()`)?
 - `verified`: listed agent, key valid now, ed25519, the tag, `@authority` and the agent's own `signature-agent` covered, the site's own host (`config.hostname`, www or not), at most 24 hours long, a minute for the clocks.
-- `spoofed`: the listed agent's known key does not fit. Refused and counted as a forged crawler (`bot-spoof`, "ChatGPT (forged signature)"), but not on `waf_request_skips_bot_policy()` addresses.
+- `unfit`: the listed agent's known key does not fit. Never refused and no offence, in either mode: a proxy may have changed the request, and a wrong signature brings nothing. The request goes on as without the header, so a "ChatGPT-User" name still meets the address check.
+- An `unfit` signature leaves one row in the firewall log, once an hour for each agent, action `log`, category `system`, without points (`waf_signature_unfit_log()`); `pg_waf_log_matched_text()` says it in the panel's language.
 - `unknown`: everything else (unknown key id, out of time, keys older than 30 days, a component not built, no sodium): judged as without the header.
 - Built: `@authority`, `@method`, `@path`, `signature-agent`. IIS decodes the path, so a path with a space or a non-ASCII byte is not built.
-- A proxy that rewrites the host name to the site's other name (www), the method or the path makes a real signature read as `spoofed`.
+- The signature is checked under the host the server saw, then once under the stored host name, for a proxy that rewrites www. A proxy that changes the method or the path leaves a real signature `unfit`.
 
 ## What does verified give?
 - What a fetcher verified by its address gets (no rate limits, counted as ChatGPT-User; Google-Agent is not counted), under "Allow AI Assistant Fetchers" and "Verify bots". No country rule is lifted: `waf_signed_agent()` tells the two proofs apart.
