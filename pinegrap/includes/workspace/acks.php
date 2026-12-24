@@ -137,26 +137,63 @@ function ws_ack_request($viewer, $message, $on)
 
         // The reminders it sent ask for nothing any more: read, in the bell
         // as well, so no unread line leads to a message without its button.
-        // Only the team is ever reminded; its ids keep the read on idx_user.
-        $team = array_map('intval', ws_team_ids());
-        $reminded = empty($team) ? array() : array_map('intval', (array) db_values("SELECT DISTINCT user_id FROM ws_inbox
-            WHERE user_id IN (" . implode(',', $team) . ") AND read_at = 0
-                AND kind = 'ack_reminder' AND message_id = '" . (int) $message['id'] . "'"));
-
-        if (!empty($reminded)) {
-            db("UPDATE ws_inbox SET read_at = '" . time() . "'
-                WHERE user_id IN (" . implode(',', $reminded) . ") AND read_at = 0
-                    AND kind = 'ack_reminder' AND message_id = '" . (int) $message['id'] . "'");
-
-            foreach ($reminded as $user_id) {
-                ws_bell_sync_read($user_id);
-            }
-        }
+        ws_ack_reminders_read(array((int) $message['id']));
     }
 
     ws_message_touch($message['id']);
 
     return array('ok' => true, 'error' => '');
+}
+
+/**
+ * Marks the unread reminders of some messages as read, in the Workspace
+ * inbox and in the bell of each person reminded.
+ *
+ * @param int[] $message_ids
+ */
+function ws_ack_reminders_read($message_ids)
+{
+    // Only the team is ever reminded; its ids keep the read on idx_user.
+    $team = array_map('intval', ws_team_ids());
+    $message_ids = array_filter(array_map('intval', (array) $message_ids));
+
+    if (empty($team) || empty($message_ids)) {
+        return;
+    }
+
+    $which = "read_at = 0 AND kind = 'ack_reminder' AND message_id IN (" . implode(',', $message_ids) . ")";
+    $reminded = array_map('intval', (array) db_values("SELECT DISTINCT user_id FROM ws_inbox
+        WHERE user_id IN (" . implode(',', $team) . ") AND " . $which));
+
+    if (empty($reminded)) {
+        return;
+    }
+
+    db("UPDATE ws_inbox SET read_at = '" . time() . "'
+        WHERE user_id IN (" . implode(',', $reminded) . ") AND " . $which);
+
+    foreach ($reminded as $user_id) {
+        ws_bell_sync_read($user_id);
+    }
+}
+
+/**
+ * The conversation of a channel was cleared: the requests under the new
+ * floor are kept with their answers and can be answered no more, so the
+ * reminders they sent stop asking.
+ *
+ * @param int $channel_id
+ * @param int $last_id the channel's new floor
+ */
+function ws_acks_freeze($channel_id, $last_id)
+{
+    if (!ws_acks_ready()) {
+        return;
+    }
+
+    ws_ack_reminders_read((array) db_values("SELECT r.message_id FROM ws_ack_requests r
+        INNER JOIN ws_messages m ON m.id = r.message_id
+        WHERE m.channel_id = '" . (int) $channel_id . "' AND m.id <= '" . (int) $last_id . "' AND r.reminded_at > 0"));
 }
 
 /**
@@ -172,6 +209,10 @@ function ws_ack_set_check($viewer, $message)
 {
     if (!ws_acks_ready() || !is_array($message) || ((int) $message['deleted_at'] > 0)) {
         return array('ok' => false, 'error' => lang('That message could not be found.'));
+    }
+
+    if (ws_message_in_past($message)) {
+        return array('ok' => false, 'error' => lang('This message is in an earlier version of the conversation, which is kept as it was.'));
     }
 
     if (!db_value("SELECT message_id FROM ws_ack_requests WHERE message_id = '" . (int) $message['id'] . "'")) {
@@ -288,7 +329,7 @@ function ws_acks_map($rows, $viewer)
             'total'    => count($counted),
             'mine'     => $counted_me && isset($acks[$id][$me]),
             'done'     => ($read > 0) && ($read === count($counted)),
-            'can_ack'  => $counted_me && !isset($acks[$id][$me]) && ((int) $row['deleted_at'] === 0),
+            'can_ack'  => $counted_me && !isset($acks[$id][$me]) && ((int) $row['deleted_at'] === 0) && !ws_message_in_past($row),
             'can_list' => !$guest && (($author === $me) || ((int) $requests[$id]['requested_by'] === $me) || ((int) ($viewer['role'] ?? 3) < 3)),
         );
     }
@@ -391,7 +432,9 @@ function ws_acks_run($limit = 20)
 
         $message = ws_message($request['message_id']);
 
-        if (!$message || ((int) $message['deleted_at'] > 0)) {
+        // Under a cleared conversation the button is refused: nobody is
+        // reminded of it.
+        if (!$message || ((int) $message['deleted_at'] > 0) || ws_message_in_past($message)) {
             continue;
         }
 
@@ -423,9 +466,13 @@ function ws_acks_waiting($viewer, $limit = 5)
     }
 
     $me = (int) $viewer['id'];
+
+    // What is under a cleared conversation's floor can be answered no more.
+    $current = ws_eras_ready() ? 'INNER JOIN ws_channels c ON c.id = m.channel_id AND m.id > c.era_floor' : '';
     $rows = (array) db_items("SELECT m.*, r.requested_by FROM ws_ack_requests r
         INNER JOIN ws_messages m ON m.id = r.message_id AND m.deleted_at = 0
         INNER JOIN ws_channel_members cm ON cm.channel_id = m.channel_id AND cm.user_id = '" . $me . "'
+        " . $current . "
         LEFT JOIN ws_acks a ON a.message_id = r.message_id AND a.user_id = '" . $me . "'
         WHERE a.user_id IS NULL AND NOT (m.sender_kind = 'user' AND m.sender_id = '" . $me . "')
         ORDER BY r.requested_at DESC LIMIT 20");
