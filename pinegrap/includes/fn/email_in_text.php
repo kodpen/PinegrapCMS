@@ -46,7 +46,10 @@ function pg_email_text_pattern()
     $name = '(?:[\p{Latin}\p{N}_](?:[\p{Latin}\p{M}\p{N}._%+\-\'&\~]){0,63}|' . $other . '(?:' . $other . '|[\p{N}._%+\-]){0,63}|"[^"@\r\n]{1,62}")';
     // Atomic: a label of digits fits both scripts and is tried once.
     $label = '(?>[\p{Latin}\p{M}\p{N}\-]{1,63}(?=\.)|(?:' . $other . '|[\p{N}\-]){1,63}(?=\.))';
-    $domain = '(?:(?:' . $label . '\.)+(?:xn--[a-z0-9\-]+|[\p{Latin}\p{M}]{2,63}|(?:' . $other . '){2,63})|\[[0-9a-f.:]{3,45}\])';
+    // A run of more labels than a domain can have is left out first: walking
+    // it uses up the stack of the older PCRE of PHP 7.1 and 7.2, and the whole
+    // text would be lost.
+    $domain = '(?:(?!(?:[^.\s@]{1,63}+\.){128})(?:' . $label . '\.)+(?:xn--[a-z0-9\-]+|[\p{Latin}\p{M}]{2,63}|(?:' . $other . '){2,63})|\[[0-9a-f.:]{3,45}\])';
 
     return '~(?:[a-z][a-z0-9+.\-]*://[^\s"\'<>,;|?，。、；]*'
         . '|(?<![\p{L}\p{M}\p{N}._%+\-"])@[\p{L}\p{M}\p{N}._\-]+(?:@[\p{L}\p{M}\p{N}.\-]+)?)(*SKIP)(*FAIL)'
