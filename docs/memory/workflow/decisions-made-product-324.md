@@ -1,6 +1,6 @@
 ---
 name: decisions-made-product-324
-description: Decisions made, product part 324 (2026-12-23), architect's calls: Offer level of Order Reports, a sheet's hidden rows, a removed status choice, a checkout's no, pg_ret, No zone, change cards
+description: Decisions made, product part 324 (2026-12-23), Offer level of Order Reports, a sheet's hidden rows, a removed status choice, a checkout's no, pg_ret, No zone, new site in search engines
 ---
 
 ## Where are the rules and the earlier parts?
@@ -36,5 +36,8 @@ description: Decisions made, product part 324 (2026-12-23), architect's calls: O
 
 ## Which fields does a visitor's save on a form item view page write? (architect, 2026-12-23)
 - Those the page offers, where the page is drawn from its layout text; a page whose layout is its own PHP file saves as before.
+
+## When is a new site opened to search engines? (owner, 2026-12-23, poll 409, #19437)
+- At "Go live" ("Yayına al deyince açılsın"): every new installation starts closed in robots.txt, whoever may visit it; running sites, upgrades and restored backups keep theirs (`platform/new-site-closed-to-search.md`).
 
 Related: docs/memory/workflow/decisions-made-product-323.md, docs/memory/workflow/decisions-made-product-322.md

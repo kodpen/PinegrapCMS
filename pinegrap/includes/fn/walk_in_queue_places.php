@@ -512,14 +512,17 @@ function pg_waiting_place_pill($status)
 }
 
 /**
- * Today as a number's day: YYYYMMDD in the site's zone.
+ * The day a place is on now, as a number's day: the day its opening began
+ * (pg_waiting_day()), so a place open past midnight stays on that evening until
+ * its next opening. Pure but for the zone.
  *
+ * @param array    $place hours, exceptions
  * @param int|null $now
- * @return int
+ * @return int YYYYMMDD
  */
-function pg_waiting_today($now = null)
+function pg_waiting_place_day($place, $now = null)
 {
-    return (int) date('Ymd', ($now === null) ? time() : (int) $now);
+    return pg_waiting_day($place['hours'] ?? array(), $place['exceptions'] ?? array(), ($now === null) ? time() : (int) $now, new DateTimeZone(date_default_timezone_get()));
 }
 
 /**
@@ -558,33 +561,40 @@ function pg_waiting_place_get($id)
 
 /**
  * Every place for the list, with its desks open and all and the numbers
- * waiting and taken today.
+ * waiting and taken today, each place on its own day.
  *
- * @return array list of places with desks_open, desks, waiting, today
+ * @return array list of places with day, desks_open, desks, waiting, today
  */
 function pg_waiting_place_list()
 {
-    $day = pg_waiting_today();
+    $now = time();
+    $places = array();
     $desks = array();
     $tickets = array();
+
+    foreach (db_items("SELECT * FROM waiting_places ORDER BY name, id") as $row) {
+        $place = pg_waiting_place_decode($row);
+        $place['day'] = pg_waiting_place_day($place, $now);
+        $places[] = $place;
+    }
+
+    if (!$places) {
+        return array();
+    }
 
     foreach (db_items("SELECT place_id, COUNT(*) AS desks, SUM(state = 'open') AS open FROM waiting_desks GROUP BY place_id") as $row) {
         $desks[(int) $row['place_id']] = array((int) $row['desks'], (int) $row['open']);
     }
 
-    foreach (db_items("SELECT place_id, COUNT(*) AS today, SUM(state = 'waiting') AS waiting FROM waiting_tickets WHERE day = '" . $day . "' GROUP BY place_id") as $row) {
-        $tickets[(int) $row['place_id']] = array((int) $row['today'], (int) $row['waiting']);
+    foreach (db_items("SELECT place_id, day, COUNT(*) AS today, SUM(state = 'waiting') AS waiting FROM waiting_tickets WHERE day IN (" . implode(', ', array_unique(array_column($places, 'day'))) . ") GROUP BY place_id, day") as $row) {
+        $tickets[(int) $row['place_id']][(int) $row['day']] = array((int) $row['today'], (int) $row['waiting']);
     }
 
-    $places = array();
-
-    foreach (db_items("SELECT * FROM waiting_places ORDER BY name, id") as $row) {
-        $place = pg_waiting_place_decode($row);
-        $place['desks'] = $desks[$place['id']][0] ?? 0;
-        $place['desks_open'] = $desks[$place['id']][1] ?? 0;
-        $place['today'] = $tickets[$place['id']][0] ?? 0;
-        $place['waiting'] = $tickets[$place['id']][1] ?? 0;
-        $places[] = $place;
+    foreach ($places as $index => $place) {
+        $places[$index]['desks'] = $desks[$place['id']][0] ?? 0;
+        $places[$index]['desks_open'] = $desks[$place['id']][1] ?? 0;
+        $places[$index]['today'] = $tickets[$place['id']][$place['day']][0] ?? 0;
+        $places[$index]['waiting'] = $tickets[$place['id']][$place['day']][1] ?? 0;
     }
 
     return $places;
@@ -660,7 +670,9 @@ function pg_waiting_place_set_status($id, $status)
  */
 function pg_waiting_place_delete($id)
 {
-    if ((int) db_value("SELECT COUNT(*) FROM waiting_tickets WHERE place_id = '" . (int) $id . "' AND day = '" . pg_waiting_today() . "'") > 0) {
+    $place = pg_waiting_place_get($id);
+
+    if ($place && ((int) db_value("SELECT COUNT(*) FROM waiting_tickets WHERE place_id = '" . (int) $id . "' AND day = '" . pg_waiting_place_day($place) . "'") > 0)) {
         return false;
     }
 

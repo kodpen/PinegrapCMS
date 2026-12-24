@@ -321,8 +321,8 @@ if ($flagged) {
         }
     }
 
-    // Anonymous activity is recorded under the translated word for unknown,
-    // so both the source string and its current translation are excluded.
+    // Older anonymous activity is recorded under the word for unknown of the
+    // panel's language then, so the word of every language is excluded.
     $top_result = mysqli_query(db::$con, "SELECT MAX(log_id) AS top FROM log");
     $top_row    = $top_result ? mysqli_fetch_assoc($top_result) : null;
     $floor      = $top_row ? max(0, (int) $top_row['top'] - 20000) : 0;
@@ -332,7 +332,7 @@ if ($flagged) {
         "SELECT DISTINCT log_ip FROM log
          WHERE log_id > " . $floor . "
            AND log_timestamp >= " . (int) $start_timestamp . "
-           AND log_user NOT IN ('', 'UNKNOWN', '" . escape(lang('UNKNOWN')) . "')
+           AND log_user NOT IN ('', '" . implode("', '", array_map('escape', pg_lang_wordings('UNKNOWN'))) . "')
            AND log_ip IN (" . $in_list . ")"
     );
 

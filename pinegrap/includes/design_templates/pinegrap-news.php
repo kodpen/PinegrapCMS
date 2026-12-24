@@ -3876,9 +3876,8 @@ $widgets['author_list'] = $article_list('author', 12, 0, array($f('byline', 'is 
         $el('div', '', lang('News Stories'), array($loop(array($river('h3', 'section', $sample_articles[0]))))),
     ), $show_when('has_filter_value'))),
     array('filter_title' => lang('Articles by {value}')));
-// Under the article: the four newest live articles (the open one may be
-// among them: a list cannot leave the record of the page out).
-$widgets['article_more'] = $article_list('blog_post', 4, 4, array(),
+// Under the article: the four newest live articles but the one being read.
+$widgets['article_more'] = $article_list('blog_post', 4, 4, array($f('reference_code', 'is not equal to', '', 'shown record', '')),
     lang('No other articles yet.'),
     array($row(array($loop(array($col(array($story_card()), '', '3', '', '6')))), '3', '', 'g-lg-4')));
 

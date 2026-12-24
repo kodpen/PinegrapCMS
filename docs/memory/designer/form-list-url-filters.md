@@ -10,11 +10,11 @@ description: form_list_view filters valued from the page address (author, tag ar
 ## Which names are refused, and why?
 - `pg_sw_url_param_name()`: `[a-z][a-z0-9_]{0,31}`, not in `pg_sw_url_param_reserved()`, not starting `utm_` or `pg_`. A refused name gives no value.
 - `t`, `a`, `o` write tracking/affiliate/offer codes; `rss`, `pdf`, `email` switch the output; `pg_lang`, `highlight`, `send_to`, `r`, `page_number`, `query`, widget names are read elsewhere. Editor twin `_swUrlParamName()` warns; a test compares them.
-- The editor normalises only the edited name; other rows keep theirs and their warning.
 
 ## Which values are accepted?
 - `pg_sw_url_param_value()`: a string only (`?author[]=x` is none), trimmed, valid UTF-8 without `\p{Cc}\p{Cf}\p{Zl}\p{Zp}`, cut to 100 characters.
 - Size operators: numbers unquoted; a non-plain decimal (`1e400`, `.5`) adds `AND (TRUE = FALSE)`, checked after the `T` → space rewrite.
+- A number field under a size operator reads the site's marks first (`400.000` is 400000 where the decimal mark is a comma); no number lists nothing; canonical as asked (#19111). "Is equal to" compares the stored text.
 
 ## Who passes the address?
 - `pg_sw_form_list_filter_sql($pid, $filters, $request = null)`. Only the list's render and feed pass `pg_sw_filter_request()` (`$_GET`; `array()` in e-mail, under `pg_seo_rendering()` or `UPDATE_SEARCH_INDEX`; the indexer's own `?x=` must not empty lists).
@@ -28,7 +28,6 @@ description: form_list_view filters valued from the page address (author, tag ar
 - Robots: `noindex, follow` when nothing matched or inexact (`pg_sw_url_filter_noindex()`); status 200.
 - Autodiscovery, feed (`/tag?tag=x&rss=true`) and channel link keep the params; channel title as page title.
 - Search-sections JSON-LD title: `pg_search_sections_jsonld_json()` hex-escapes `< > &`.
-- robots.txt names no page (#13079); archives stay out by their robots tag.
 
 ## Token and flags?
 - `^^__filter_value^^` (Bind Data "Value from the page address"): the values joined by ", " under the title rule, escaped once, `^` as `&#94;` (`pg_sw_filter_value_html()`).
@@ -40,6 +39,6 @@ description: form_list_view filters valued from the page address (author, tag ar
 - A filter on a hidden field is a yes/no oracle for it.
 
 ## What is deferred?
-- Per-filter tokens; per-value description/JSON-LD/sitemap; sample preview; "current record". Links: [[record-value-page-links]].
+- Per-filter tokens; per-value description/JSON-LD/sitemap; sample preview. Links: [[record-value-page-links]].
 
 Tests: `tests/designer_form_list_url_filter_test.php`.

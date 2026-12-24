@@ -4555,8 +4555,12 @@ function _civ_variant_attr_order($vattrs, $attribute_sort, $option_sort)
  *
  * The attribute's label names its control: `for` the list, aria-labelledby
  * on the radio group of the other styles. Later copies of a template placed
- * more than once end their ids and radio names in _2, _3 and so on, so each
- * copy is a radio group of its own; the variant script keeps them alike.
+ * more than once end their ids and names in _2, _3 and so on, so each copy
+ * is a radio group of its own; the variant script keeps them alike.
+ *
+ * The list, or the radios where the list beside them is hidden, are posted
+ * as attribute_<id> (attribute_<id>_2, … from a later copy), so the choice
+ * reaches the cart without scripts (pg_catalog_designed_options_product()).
  *
  * @param string $html       The rendered HTML containing markers.
  * @param array  $vattrs     [attr_id => ['label'=>..., 'options'=>[oid=>label, …]]]
@@ -4601,7 +4605,7 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
                 $label_id   = $id_base . '_label' . $copy_end;
                 // Not pg_civ_attr_4_2: the first copy's radio of option 2.
                 $list_id    = $id_base . ($copy > 1 ? '_list' . $copy_end : '');
-                $radio_name = $id_base . $copy_end;
+                $post_name  = 'attribute_' . $aid_int . $copy_end;
 
                 $out .= '<div class="pg-civ-variant-attr-wrap ' . h($rootCls) . '" data-pg-civ-attr-wrap="' . $aid_int . '">';
                 $out .= '<label class="' . h($lblCls) . '" '
@@ -4614,6 +4618,7 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
                         // Hidden mirror <select> so the existing JS hook
                         // (.pg-civ-variant-attr) keeps working unchanged
                         // — the visible radios update its value on change.
+                        // It has no name: only the radios are posted.
                         $out .= '<select class="pg-civ-variant-attr d-none" data-pg-civ-attr="' . $aid_int . '">';
                         $out .= '<option value="">' . h(lang('Select...')) . '</option>';
                         foreach ($options as $oid => $olbl) {
@@ -4627,7 +4632,7 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
                             $chk = ((int)$oid === $sel_oid) ? ' checked' : '';
                             $out .= '<div class="form-check ' . h($itmCls) . '">'
                                   . '<input class="form-check-input pg-civ-variant-attr-radio" type="radio"'
-                                  . ' name="' . h($radio_name) . '"'
+                                  . ' name="' . $post_name . '"'
                                   . ' id="' . h($rid) . '"'
                                   . ' value="' . (int)$oid . '"'
                                   . ' data-pg-civ-attr-mirror="' . $aid_int . '"'
@@ -4655,7 +4660,7 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
                             $chk    = ((int)$oid === $sel_oid) ? ' checked' : '';
                             $active = ((int)$oid === $sel_oid) ? ' active' : '';
                             $out .= '<input type="radio" class="btn-check pg-civ-variant-attr-radio"'
-                                  . ' name="' . h($radio_name) . '"'
+                                  . ' name="' . $post_name . '"'
                                   . ' id="' . h($rid) . '"'
                                   . ' value="' . (int)$oid . '"'
                                   . ' data-pg-civ-attr-mirror="' . $aid_int . '"'
@@ -4674,7 +4679,7 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
 
                     case 'select':
                     default:
-                        $out .= '<select class="form-select pg-civ-variant-attr ' . h($ctlCls) . '" id="' . $list_id . '" data-pg-civ-attr="' . $aid_int . '">';
+                        $out .= '<select class="form-select pg-civ-variant-attr ' . h($ctlCls) . '" name="' . $post_name . '" id="' . $list_id . '" data-pg-civ-attr="' . $aid_int . '">';
                         $out .= '<option value="">' . h(lang('Select...')) . '</option>';
                         foreach ($options as $oid => $olbl) {
                             $sel = ((int)$oid === $sel_oid) ? ' selected' : '';

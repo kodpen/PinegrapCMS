@@ -1336,6 +1336,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 "Sorry, we don\'t have any verified addresses for that Country.":"' . lang('Sorry, we don\'t have any verified addresses for that Country.') . '",
                 "Sorry, we don\'t have any verified addresses for that State.":"' . lang('Sorry, we don\'t have any verified addresses for that State.') . '",
                 "The shipping address fields have been updated with":"' . lang('The shipping address fields have been updated with') . '",
+                "The shipping methods cannot be read now. They will be asked for again when there is a connection.":"' . escape_javascript(lang('The shipping methods cannot be read now. They will be asked for again when there is a connection.')) . '",
                 "Remove Advanced Search":"' . lang('Remove Advanced Search') . '",
                 "Add Advanced Search":"' . lang('Add Advanced Search') . '",
                 "Attribute Helper":"' . lang('Attribute Helper') . '",
@@ -6425,7 +6426,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 array('name' => pg_jsonld_site_name(TITLE, HOSTNAME_SETTING), 'url' => URL_SCHEME . HOSTNAME_SETTING . PATH),
             );
 
-            $pg_list_page = pg_record_list_page($page_id);
+            $pg_list_page = pg_record_list_page($page_id, $pg_blog_form_id);
 
             if ($pg_list_page && !$pg_list_page['home']) {
                 $pg_breadcrumb_items[] = array(

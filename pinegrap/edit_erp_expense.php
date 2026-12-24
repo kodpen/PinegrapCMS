@@ -450,6 +450,15 @@ if (erp_expense_recurring_ready()) {
         $can_restart = !$active && !$readonly && $open;
         $is_source = ((int) $recurrence['source_expense_id'] === $id);
 
+        // The reason is kept as a sentence in the panel's language of that
+        // run; the one about the till is worded again for its reader.
+        $last_error = (string) $recurrence['last_error'];
+        $told_till_off = in_array($last_error, pg_lang_wordings('That till or bank account is not active.'), true);
+
+        if ($told_till_off) {
+            $last_error = lang('That till or bank account is not active.');
+        }
+
         // A repeat written as paid can be moved to another till; opened at
         // once while the till it names is taken off, since nothing is
         // written until it moves.
@@ -463,7 +472,7 @@ if (erp_expense_recurring_ready()) {
             $output_repeat_till = '
                 <details class="mb-3"' . ($till_off ? ' open' : '') . '>
                     <summary class="small">' . lang('Change the till') . '</summary>
-                    ' . (($till_off && ((string) $recurrence['last_error'] !== $not_active)) ? '<div class="alert theme-warning small py-3 mt-3 mb-0">' . h($not_active) . '</div>' : '') . '
+                    ' . (($till_off && !$told_till_off) ? '<div class="alert theme-warning small py-3 mt-3 mb-0">' . h($not_active) . '</div>' : '') . '
                     <form method="post" action="' . $self_action . '" class="row g-3 align-items-end mt-0">
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . $id . '" />
@@ -494,7 +503,7 @@ if (erp_expense_recurring_ready()) {
                 ? h(lang(array('string' => 'Written as paid from {var:1}.', 'vars' => (string) $recurrence['till_name'])))
                 : ((((int) $recurrence['due_days'] > 0) ? h(lang(array('string' => 'Written to pay, due {var:1} days later.', 'vars' => (int) $recurrence['due_days']))) : lang('Written to pay.'))))
                 . ((((string) $recurrence['end_date'] !== '0000-00-00')) ? ' ' . h(lang(array('string' => 'Until {var:1}.', 'vars' => prepare_form_data_for_output((string) $recurrence['end_date'], 'date', false)))) : '') . '</p>
-            ' . (((string) $recurrence['last_error'] !== '') ? '<div class="alert theme-warning small py-3">' . h((string) $recurrence['last_error']) . '</div>' : '') . '
+            ' . (($last_error !== '') ? '<div class="alert theme-warning small py-3">' . h($last_error) . '</div>' : '') . '
             ' . (!$is_source ? '<p class="small mb-3"><a href="edit_erp_expense.php?id=' . (int) $recurrence['source_expense_id'] . '">' . lang('The expense it started from') . '</a></p>' : '') . '
             ' . $output_repeat_till . '
             ' . (($active && !$readonly) ? '<form method="post" action="' . $self_action . '">

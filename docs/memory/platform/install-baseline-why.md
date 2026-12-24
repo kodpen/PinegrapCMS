@@ -25,6 +25,6 @@ module: install_first_day
 
 ## What was not built, and what comes later?
 - Not built: a dump for any language; a change to a running site, a restored backup or their `data/backups` folders; the classic site's removal; the starter's sample products, contacts, calendars, orders and files on the new path.
-- Later: the new path on the command line, which the owner sees coming with one-click installers and Docker (`decisions-made-product-206.md`, "What comes later?"). Not asked: a country field on the installer; a language takes its region (`install-region-files.md`).
+- Later: the new path on the command line, which the owner sees coming with one-click installers and Docker (`decisions-made-product-206.md`, "What comes later?"). A country field on the installer was not asked then; the owner chose it on 2026-12-23 (poll 406, `workflow/decisions-made-product-327.md`, plan `plans/install-asks-country.md`). Until that plan lands a language takes its region (`install-region-files.md`).
 
 Related: docs/memory/platform/install-overview.md, docs/memory/workflow/decisions-made-product-203.md

@@ -127,7 +127,7 @@ function test_workspace_api_channel_reads_board_today()
 		'start_date' => '2026-11-18', 'due_date' => '2026-11-20', 'overdue' => false, 'assignees' => array(), 'stage_id' => 31,
 		'labels' => array(array('id' => 2, 'name' => 'Urgent', 'tone' => 'rose', 'scope' => 'team', 'channel_id' => null, 'archived' => false)),
 		'cover' => '/files/cover.jpg', 'files_count' => 3, 'notes_count' => 2, 'progress' => array('done' => 1, 'total' => 4, 'percent' => 25, 'complete' => false),
-		'field_line' => array(array('name' => 'Size', 'text' => 'L', 'tone' => '', 'status' => false, 'tick' => false)),
+		'field_line' => array(array('name' => 'Owner', 'text' => 'Ayşe', 'tone' => '', 'status' => false, 'tick' => false, 'type' => 'person', 'user_id' => 7, 'person' => array('id' => 7, 'avatar' => '/a.png'))),
 		'blocked_by' => array(7), 'parent' => array('id' => 5, 'number' => 'T-5'));
 	$bare = array('kind' => 'task', 'id' => 10, 'number' => 'T-10', 'title' => 'Pack', 'status' => 'todo', 'priority' => 'low', 'assignees' => array());
 
@@ -160,7 +160,7 @@ function test_workspace_api_channel_reads_board_today()
 	pg_assert_same(2, $got['notes_count']);
 	pg_assert_same(1, $got['checklist_done']);
 	pg_assert_same(4, $got['checklist_total']);
-	pg_assert_same(array(array('name' => 'Size', 'text' => 'L', 'tone' => '', 'status' => false, 'tick' => false)), $got['field_line']);
+	pg_assert_same(array(array('name' => 'Owner', 'text' => 'Ayşe', 'tone' => '', 'status' => false, 'tick' => false, 'type' => 'person', 'user_id' => 7)), $got['field_line']);
 	pg_assert_same(array(7), $got['blocked_by']);
 	pg_assert_same(5, $got['parent']);
 	pg_assert_same(array_keys(ws_api_channel_board_card_schema()), array_keys($got));

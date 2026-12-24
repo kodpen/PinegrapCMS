@@ -254,6 +254,36 @@ function pg_booking_date_valid($date)
 }
 
 /**
+ * The hours of one staff member on one day: the dated exception when there is
+ * one (an empty list is a day off), else none on a holiday, else the weekly
+ * hours of the day. Pure.
+ *
+ * @param array  $staff  array with hours and exceptions (JSON text or arrays)
+ * @param string $day    'YYYY-MM-DD'
+ * @param array  $policy holidays (list of 'YYYY-MM-DD')
+ * @return array list of array('HH:MM', 'HH:MM'), ascending
+ */
+function pg_booking_day_ranges($staff, $day, $policy)
+{
+    $exceptions = pg_booking_exceptions_clean(isset($staff['exceptions']) ? $staff['exceptions'] : array());
+
+    if (isset($exceptions[$day])) {
+        return $exceptions[$day];
+    }
+
+    $holidays = (isset($policy['holidays']) && is_array($policy['holidays'])) ? $policy['holidays'] : array();
+
+    if (in_array($day, $holidays, true)) {
+        return array();
+    }
+
+    $hours = pg_booking_hours_clean(isset($staff['hours']) ? $staff['hours'] : array());
+    $weekday = (int) (new DateTime($day . ' 12:00:00', new DateTimeZone('UTC')))->format('N');
+
+    return isset($hours[$weekday]) ? $hours[$weekday] : array();
+}
+
+/**
  * The free slot starts of one day for one service and staff member.
  *
  * Pure: everything it needs comes in. The day's hours are its dated
@@ -261,7 +291,9 @@ function pg_booking_date_valid($date)
  * holiday closes the day unless an exception sets hours for it. Each range
  * is walked in real time from its start in steps of step_minutes (the
  * service's length by default); a start is free when the service, a whole day
- * included (pg_booking_end_at()), fits before the range's end, the start is no earlier than now plus the lead time and
+ * included (pg_booking_end_at()), fits before the range's end (one at
+ * midnight goes on into a next day open from midnight), the start is no
+ * earlier than now plus the lead time and
  * no later than now plus the horizon, and the slot with its buffers meets no
  * busy range.
  *
@@ -288,30 +320,12 @@ function pg_booking_slots($service, $staff, $day, $busy, $now, $policy)
 
     try {
         $zone = new DateTimeZone(!empty($policy['zone']) ? (string) $policy['zone'] : date_default_timezone_get());
-        $midnight = new DateTime($day . ' 00:00:00', $zone);
     } catch (Exception $exception) {
         return array();
     }
 
-    $exceptions = pg_booking_exceptions_clean(isset($staff['exceptions']) ? $staff['exceptions'] : array());
-
-    if (isset($exceptions[$day])) {
-
-        $ranges = $exceptions[$day];
-
-    } else {
-
-        $holidays = (isset($policy['holidays']) && is_array($policy['holidays'])) ? $policy['holidays'] : array();
-
-        if (in_array($day, $holidays, true)) {
-            return array();
-        }
-
-        $hours = pg_booking_hours_clean(isset($staff['hours']) ? $staff['hours'] : array());
-        $weekday = (int) $midnight->format('N');
-        $ranges = isset($hours[$weekday]) ? $hours[$weekday] : array();
-
-    }
+    $ranges = pg_booking_day_ranges($staff, $day, $policy);
+    $day_end = pg_booking_wall_time($day, '24:00', $zone);
 
     $now = (int) $now;
     $earliest = $now + (isset($policy['lead_minutes']) ? max(0, (int) $policy['lead_minutes']) * 60 : 0);
@@ -323,7 +337,21 @@ function pg_booking_slots($service, $staff, $day, $busy, $now, $policy)
         $from = pg_booking_wall_time($day, $range[0], $zone);
         $until = pg_booking_wall_time($day, $range[1], $zone);
 
-        for ($start = $from; pg_booking_end_at($start, $length, $zone) <= $until; $start += $step * 60) {
+        // Hours past midnight are two ranges, one to the end of this day and
+        // one from the start of the next: a service may run from the first
+        // into the second. A start after midnight is the next day's own.
+        // A whole-day service (24 hours) stays inside its day: started later it
+        // would take two.
+        if (($range[1] === '24:00') && ($length < 1440)) {
+            $next = (new DateTime($day . ' 12:00:00', $zone))->modify('+1 day')->format('Y-m-d');
+            $next_ranges = pg_booking_day_ranges($staff, $next, $policy);
+
+            if ($next_ranges && ($next_ranges[0][0] === '00:00')) {
+                $until = pg_booking_wall_time($next, $next_ranges[0][1], $zone);
+            }
+        }
+
+        for ($start = $from; ($start < $day_end) && (pg_booking_end_at($start, $length, $zone) <= $until); $start += $step * 60) {
 
             if (($start < $earliest) || (($latest !== null) && ($start > $latest))) {
                 continue;
@@ -879,7 +907,7 @@ function pg_booking_confirm($booking, $status, $now, $source = 'site')
     // booking.created (and booking.confirmed with its mail and text when it
     // is confirmed at once), after the row is complete.
     if (function_exists('pg_booking_created')) {
-        pg_booking_created($id, $status);
+        pg_booking_created($id, $status, $source);
     }
 
     // A signed-in person's own booking on the site makes its contact a lead

@@ -196,7 +196,7 @@ $social_css = implode("\n", array(
 
 return array(
     'name'        => lang('Social Community'),
-    'version'     => '1.1.6',
+    'version'     => '1.1.7',
     'framework'   => 'bootstrap5',
     'order'       => 78,
     'icon'        => 'bi-camera',

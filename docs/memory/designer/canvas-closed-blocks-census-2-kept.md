@@ -5,12 +5,12 @@ description: Second census (2026-12-21), the other half: section parts that alre
 
 ## Which section parts are elements today?
 - Converter on the panel: `comment_pagination`, `pagination`, `month_grid`; `forgot_password_link`, `register_link`, `login_link`, an empty `password_rules`; Order Preview's `applied_offers`, `applied_gift_cards`, `recurring_payments`, `order_recipients`; My Account's `order_history`, `bookings`, `subscriptions`, `store_credit`, `tickets`, `requests`, `referral` (its link box with Copy stays the section `referral_link`). Custom Form's `form_step` has "Design the step buttons".
+- Converter on the panel, Shopping Cart: `applied_offers`, `payment_periods` ([[cart-offers-periods-open-blocks]]).
 - Children kept as designed (`_SD_SECTION_KEEPS_CHILDREN`, `_SD_BOOKING_KEEPS_CHILDREN`): `recipient_picker`, `comment_watchers`, `form_step_nav`, `password_rules`, `guest`, the five `booking_step_*` and `booking_form`.
 - A saved page keeps the one piece until converted.
 
 ## Which are one piece, kept because the output depends on the request?
 All drawn true, no converter.
-- Shopping Cart: `applied_offers`, `payment_periods`. The rule holds in words, yet Order Preview opened its own offers and periods through `checkout.*` lists, which name no cart kind (`SW_LIST_SOURCES`): the architect may count them as to open (small each).
 - Catalog: `group_tree`, `filters_offcanvas`, legacy `attribute_filters`. Catalog Detail: `payment_methods`.
 - `google_signin`, `google_signup`, `captcha`, `comment_captcha`, `comment_rating_input`, `comment_publish`, `calendar_picker`, `card_installments`, `installment_table`.
 - Booking, filled by `pg_booking.js`: `booking_staff`, `booking_calendar`, `booking_times`, `booking_summary`, `booking_done`, `booking_status`.

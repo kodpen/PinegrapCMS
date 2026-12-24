@@ -12,7 +12,7 @@ description: Hunt of the area task-delegation (bug-hunt-areas-13, 2026-11-29, PR
 
 ## What read clean?
 - One run per task (`ws_task_delegation_open_run()`); an application's proposal cannot land during a run (api_proposals.php answers 409), so the drawer's open row is never pushed out of its five.
-- The agents' hourly brake counts the same `agent` value as a channel wake; the stop's rights (`ws_task_delegation_stop_problem()`); the drawer's `can_stop` agrees with it; earlier runs leave proposals out and render through the asker's rights.
+- The agents' hourly brake counts the same `agent` value as a channel wake (an application's run alone); the stop's rights (`ws_task_delegation_stop_problem()`); the drawer's `can_stop` agrees with it; earlier runs leave proposals out and render through the asker's rights.
 
 ## What was left?
 - The bell of an app agent's task run (`task_assistant` in notify.php) is drawn with Claude's `bi-stars`; notify.php was held by an open PR: `bug` issue #12503.

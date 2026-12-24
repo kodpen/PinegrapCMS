@@ -81,7 +81,7 @@ function _test_market_page_keys()
 		'shop', 'product', 'cart', 'checkout', 'order', 'email_order', 'favourites',
 		'sellers', 'seller', 'seller_new',
 		'apply', 'application_view', 'my_applications', 'staff_applications',
-		'help', 'help_view', 'my_help', 'staff_help', 'privacy', 'email_reply',
+		'help', 'help_view', 'my_help', 'staff_help', 'privacy', 'email_reply', 'email_comment',
 		'email_application_new', 'email_application_received', 'email_help_new', 'email_help_received',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',

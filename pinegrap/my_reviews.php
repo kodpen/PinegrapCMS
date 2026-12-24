@@ -72,6 +72,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     pg_application_review_post($mr, $liveform, $mr_url, $mr_autosave);
 }
 
+// A file of the entry, for the reviewer it was given to.
+if (($mr !== null) && isset($_GET['file'])) {
+    pg_application_review_file_send($mr, (int) $_GET['file']);
+}
+
 // The list: a programme a card, then its queue as rows.
 if ($mr === null) {
     $mr_programs = pg_application_my_programs((int) $user['id']);

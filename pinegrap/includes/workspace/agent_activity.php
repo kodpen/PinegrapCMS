@@ -1048,24 +1048,21 @@ function ws_agent_activity_retry_locked($viewer, $row, $agent, $rows, $channel_r
         return lang('The agent is already being asked about this message again.');
     }
 
-    $last_hour = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests WHERE " . ws_agent_activity_where(array($agent)) . " AND created_at > '" . (time() - 3600) . "'");
     $apps = array_values(array_filter(array_map(function ($candidate) {
         return (int) $candidate['app_id'];
     }, $rows)));
-    $brake = ws_agent_brake(ws_agent_chain_depth(ws_agent_chain((int) $row['message_id'], $apps)), $last_hour);
 
-    if ($brake === 'depth') {
+    // A person presses Ask again: the hour does not hold it (agent_wait.php).
+    if (ws_agent_brake(ws_agent_chain_depth(ws_agent_chain((int) $row['message_id'], $apps)), 0) !== '') {
         return lang('Agents have answered one another too many times in a row. A person\'s message starts the count again.');
     }
 
-    if ($brake !== '') {
-        return lang('It was woken too often in the last hour.');
-    }
-
+    // A request made of several messages that waited asks all of them again.
+    $note = empty(ws_agent_waited_of($row)) ? 'NULL' : "'" . e((string) $row['note_text']) . "'";
     list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
 
-    db("INSERT INTO ws_ai_requests (channel_id, message_id, requested_by, status, agent, created_at" . $pv_column . ")
-        VALUES ('" . (int) $row['channel_id'] . "', '" . (int) $row['message_id'] . "', '" . (int) $viewer['id'] . "', 'queued', '" . e($value) . "', '" . time() . "'" . $pv_value . ")");
+    db("INSERT INTO ws_ai_requests (channel_id, message_id, requested_by, status, agent, note_text, mcp_task_note, created_at" . $pv_column . ")
+        VALUES ('" . (int) $row['channel_id'] . "', '" . (int) $row['message_id'] . "', '" . (int) $viewer['id'] . "', 'queued', '" . e($value) . "', " . $note . ", '" . ws_agent_wake_cause(true) . "', '" . time() . "'" . $pv_value . ")");
 
     $request_id = (int) mysqli_insert_id(db::$con);
 
@@ -1108,6 +1105,12 @@ function ws_agent_activity_block($viewer, $agent, $counts, $form)
         lang('Last 7 days') . ': ' . ws_agent_activity_counts_text($mine['d7']),
         lang('Last 30 days') . ': ' . ws_agent_activity_counts_text($mine['d30']),
     );
+
+    $waits = ws_ai_schema_ready() ? ws_agent_wait_count(ws_agent_request_value($agent)) : 0;
+
+    if ($waits > 0) {
+        $facts[] = lang(array('string' => 'Messages waiting for the hour to have room: {var:1}', 'vars' => $waits));
+    }
 
     // How people marked its answers (agent_feedback.php), once any was.
     $marks = function_exists('ws_agent_feedback_counts_by_agent') ? ws_agent_feedback_counts_by_agent(time()) : array();

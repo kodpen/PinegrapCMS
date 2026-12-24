@@ -297,7 +297,7 @@ function erp_event_expense($expense_id, $event)
 }
 
 /**
- * Announce a quote: written, decided, signed, opened again or invoiced. A quote moves
+ * Announce a quote: written, changed, decided, signed, opened again or invoiced. A quote moves
  * no money, so it feeds the webhook queue and the audit trail only; the
  * alerts (includes/erp/alerts.php) do not answer to it. A signature through
  * the guest link rings the bell itself (erp_alert_quote_signed()).
@@ -305,10 +305,11 @@ function erp_event_expense($expense_id, $event)
  * @param int    $quote_id
  * @param string $event  'erp.quote.created' | 'erp.quote.accepted' | 'erp.quote.rejected'
  *                       | 'erp.quote.cancelled' | 'erp.quote.reopened' | 'erp.quote.invoiced'
- *                       | 'erp.quote.signed'
+ *                       | 'erp.quote.signed' | 'erp.quote.changed'
+ * @param array  $extra  Fields added to the payload (what a change replaced)
  * @return int
  */
-function erp_event_quote($quote_id, $event)
+function erp_event_quote($quote_id, $event, $extra = array())
 {
     $quote = db_item("SELECT q.id, q.full_number, q.status, q.account_id, q.invoice_id, q.issue_date, q.valid_until,
             q.currency, q.grand_total, i.status AS invoice_status
@@ -341,6 +342,8 @@ function erp_event_quote($quote_id, $event)
         $payload['signer_name'] = is_array($signature) ? (string) $signature['signer_name'] : '';
         $payload['signed_at'] = is_array($signature) ? erp_event_time($signature['signed_at']) : null;
     }
+
+    $payload += (array) $extra;
 
     return erp_event($event, $payload);
 }

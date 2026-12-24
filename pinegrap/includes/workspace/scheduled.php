@@ -584,10 +584,10 @@ function ws_scheduled_record_types()
             continue;
         }
 
-        // A form's answers, a product's pictures, options and prices by
-        // market are sets, not one value to wait on.
+        // A form's answers, a product's pictures, options, prices by market
+        // and zones are sets, not one value to wait on.
         $fields = array_filter($info['fields'], function ($field) {
-            return !in_array($field[0], array('answers', 'images', 'options', 'market_prices'), true);
+            return !in_array($field[0], array('answers', 'images', 'options', 'market_prices', 'zones'), true);
         });
 
         $out[$type] = array('label' => $info['label'], 'tag' => $info['tag'], 'fields' => $fields);
@@ -4050,7 +4050,8 @@ function ws_scheduled_settle($id)
  * action does not run, and its history says that a chain reached it; one
  * that is running already is tried again half a minute later. A row taken
  * before by a request that died does not do its work a second time
- * (ws_scheduled_queue_again()).
+ * (ws_scheduled_queue_again()). Somebody who joined waits for their turn
+ * when the hour is full (ws_starts_turn()).
  *
  * @param array $item a ws_scheduled_queue row
  * @return string ran | skipped | failed | ''
@@ -4064,6 +4065,7 @@ function ws_scheduled_queue_take($item)
     }
 
     $target = ws_scheduled((int) $item['action_id']);
+    $joined = ws_starts_row_waits($item);
     $context = array(
         'trigger'          => true,
         'depth'            => (int) $item['depth'],
@@ -4107,8 +4109,22 @@ function ws_scheduled_queue_take($item)
         $context['run_id'] = (int) $begun['id'];
     }
 
+    // Asked with the row taken, so two runs at once do not both use the last
+    // start of the hour. A row that began its run is past its turn.
+    if ($joined && !is_array($begun)) {
+        $turn = ws_starts_turn($item, $target, $carried);
+
+        if ($turn === 'drop') {
+            db("UPDATE ws_scheduled_queue SET status = 'dropped' WHERE id = '" . (int) $item['id'] . "'");
+        }
+
+        if ($turn !== 'run') {
+            return '';
+        }
+    }
+
     if (!$target || ($target['status'] !== 'active')) {
-        // A join that finds the action paused leaves no trace: nobody chained
+        // An event's start that finds the action paused leaves no trace: nobody chained
         // it, and a busy channel would fill its history with skips.
         if ($target && ((int) $item['source_action_id'] > 0)) {
             ws_scheduled_record_run($target, 'skipped', array(array('step' => 'rules', 'ok' => false, 'text' => lang(array(
@@ -4126,6 +4142,11 @@ function ws_scheduled_queue_take($item)
 
     if ($status === '') {
         db("UPDATE ws_scheduled_queue SET status = 'waiting', due_at = '" . (time() + 30) . "' WHERE id = '" . (int) $item['id'] . "'");
+
+        // Those who joined later do not go ahead.
+        if ($joined) {
+            ws_starts_put_off($item['action_id'], time() + 30);
+        }
 
         return '';
     }
@@ -5233,7 +5254,9 @@ function ws_scheduled_greets($channel)
  * Somebody joined a channel, or was brought into it: the actions waiting for
  * that (the join rule, for this channel or for any public one) are queued,
  * one start for each newcomer, the newcomer named. The next run - the screen
- * that is open, or the job - carries them out.
+ * that is open, or the job - carries them out, those over the hourly limit
+ * in the next hours (ws_starts_turn()); a join a run made is a chain and is
+ * stopped at the limit.
  *
  * @param array $channel
  * @param int[] $user_ids
@@ -5259,21 +5282,23 @@ function ws_scheduled_joined($channel, $user_ids)
     }
 
     $now = time();
+    $chain = ws_event_depth() > 0;
 
     foreach ($waiting as $action_id => $join_channel) {
         if (($join_channel !== (int) $channel['id']) && (($join_channel !== 0) || ((string) $channel['kind'] !== 'public'))) {
             continue;
         }
 
-        $recent = (int) db_value("SELECT COUNT(*) FROM ws_scheduled_queue WHERE action_id = '" . (int) $action_id . "' AND created_at > '" . ($now - 3600) . "'");
+        $recent = $chain ? (int) db_value("SELECT COUNT(*) FROM ws_scheduled_queue WHERE action_id = '" . (int) $action_id . "' AND created_at > '" . ($now - 3600) . "'") : 0;
+        $due = ws_starts_due_at($action_id, $now);
 
         foreach (array_values(array_unique(array_map('intval', (array) $user_ids))) as $user_id) {
-            if (($user_id <= 0) || ($recent >= WS_SCHEDULED_CHAIN_HOURLY)) {
+            if (($user_id <= 0) || ($chain && ($recent >= WS_SCHEDULED_CHAIN_HOURLY))) {
                 continue;
             }
 
             db("INSERT INTO ws_scheduled_queue (action_id, due_at, source_action_id, source_run_id, depth, status, created_at, taken_at, context)
-                VALUES ('" . (int) $action_id . "', '" . $now . "', 0, 0, 0, 'waiting', '" . $now . "', 0,
+                VALUES ('" . (int) $action_id . "', '" . $due . "', 0, 0, 0, 'waiting', '" . $now . "', 0,
                     '" . e(json_encode(array('newcomer' => $user_id, 'channel_id' => (int) $channel['id']))) . "')");
             $recent++;
         }

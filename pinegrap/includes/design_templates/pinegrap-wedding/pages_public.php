@@ -562,7 +562,7 @@ $public_pages[] = array(
                         )),
                         $faq_group('wd-faq-planning', lang('Planning'), array(
                             array(lang('How far ahead should we book?'), lang('Most couples book nine to twelve months ahead; for a summer Saturday, earlier is safer.'), lang('when to book, how early, availability, dates')),
-                            array(lang('Is my enquiry a booking of the date?'), lang('Not yet: a planner answers within a day and the date is yours once the proposal is agreed and the deposit paid.'), lang('confirmation, reservation, hold, date')),
+                            array(lang('Is my enquiry a booking of the date?'), lang('Not yet: a planner answers within two days and the date is yours once the proposal is agreed and the deposit paid.'), lang('confirmation, reservation, hold, date')),
                             array(lang('How do we follow our enquiry?'), lang('Sending the form opens an account for you. Under My Account you see the state of your enquiry and can write to us there.'), lang('my account, status, follow, message')),
                             array(lang('Do you plan weddings elsewhere?'), lang('Our planning services are for weddings at the estate, so we can promise the same team from start to finish.'), lang('other venue, destination wedding, elsewhere')),
                         )),

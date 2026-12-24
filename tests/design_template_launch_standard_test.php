@@ -95,7 +95,7 @@ function _test_launch_std_page_keys()
 		'home', 'features', 'camera', 'specs', 'compare', 'about', 'faq',
 		'buy', 'accessories', 'product', 'cart', 'checkout', 'order', 'email_order',
 		'tradein', 'tradein_view', 'my_tradeins', 'staff_tradeins', 'support', 'support_view', 'my_support', 'staff_support',
-		'privacy', 'email_reply',
+		'privacy', 'email_reply', 'email_comment',
 		'my_account', 'staff', 'staff_directory', 'staff_entry', 'blog_new', 'login', 'register', 'set_password', 'logout',
 		'profile', 'change_password', 'email_preferences', 'address_book', 'forgot_password',
 	);
@@ -195,7 +195,7 @@ function test_launch_standard_contact_launch_list_and_threads()
 	// reply e-mail of the requests part.
 	foreach (array('blog_post' => 'post_comments', 'conversation' => 'conversation_replies') as $page => $widget) {
 		$p = _test_launch_std_page($page);
-		pg_assert_same('{{tab:email_reply}}', $p['comments']['email_page'], "$page: reply e-mail");
+		pg_assert_same(($page === 'blog_post') ? '{{tab:email_comment}}' : '{{tab:email_reply}}', $p['comments']['email_page'], "$page: reply e-mail");
 		pg_assert_contains('"templateWidget":"' . $widget . '"', json_encode($p['tree']), "$page places $widget");
 		pg_assert_same('comments', $w[$widget]['config']['regionType']);
 		pg_assert_same($page, $w[$widget]['page']);

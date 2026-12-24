@@ -262,6 +262,36 @@ function pg_seo_count_words($text)
     return count(explode(' ', $normalized));
 }
 
+// Whether the page keeps the place of this <img>, so the text does not jump
+// when its file arrives. A finished page carries the answer in the picture's
+// style. A fragment is read as it was written, before pg_img_place_html() has
+// passed over the page that shows it: there the same rules are asked.
+function pg_seo_image_place_kept($image, $is_document, $size_of)
+{
+    if (pg_img_place_kept($image->getAttribute('style'))) {
+        return true;
+    }
+
+    if ($is_document) {
+        return false;
+    }
+
+    // The pass leaves a <picture> written by hand as it is.
+    for ($parent = $image->parentNode; $parent; $parent = $parent->parentNode) {
+        if (($parent->nodeName === 'picture') && !$parent->hasAttribute('data-pg-picture')) {
+            return false;
+        }
+    }
+
+    $attrs = array();
+
+    foreach ($image->attributes as $attribute) {
+        $attrs[strtolower($attribute->nodeName)] = array(h($attribute->nodeValue), '"', 0);
+    }
+
+    return pg_img_place_style($attrs, $size_of) !== '';
+}
+
 // Analyze one piece of HTML.
 //
 // $mode 'document' runs the whole rule set. 'fragment' skips everything that
@@ -274,6 +304,9 @@ function pg_seo_count_words($text)
 // noindex_but_in_sitemap), and whether the installation has Open Graph and
 // structured data turned on - a feature that is switched off produces no
 // output by design and must not be reported as missing.
+//
+// 'image_size_of' replaces pg_img_place_size() for the pictures of a
+// fragment: address => array(width, height) or null.
 //
 // Returns code => array(code, severity, occurrences, detail).
 function pg_seo_analyze_html($html, $mode = 'document', $context = array(), &$links = null)
@@ -571,7 +604,21 @@ function pg_seo_analyze_html($html, $mode = 'document', $context = array(), &$li
 
     // ---- Images ------------------------------------------------------------
 
-    foreach ($xpath->query('//img') as $image) {
+    $images = $xpath->query('//img');
+    $image_size_of = isset($context['image_size_of']) ? $context['image_size_of'] : 'pg_img_place_size';
+
+    // The files of a fragment's pictures are read with one query.
+    if (!$is_document && ($images->length > 0)) {
+        $sources = array();
+
+        foreach ($images as $image) {
+            $sources[] = $image->getAttribute('src');
+        }
+
+        pg_img_prefetch($sources, array('jpg', 'jpeg', 'png', 'webp', 'gif'));
+    }
+
+    foreach ($images as $image) {
         $source = $image->getAttribute('src');
         $classes = strtolower($image->getAttribute('class'));
         $is_lazy = ($image->hasAttribute('data-src') || (strpos($classes, 'lazy') !== FALSE));
@@ -590,7 +637,7 @@ function pg_seo_analyze_html($html, $mode = 'document', $context = array(), &$li
             }
         }
 
-        if (!$image->hasAttribute('width') || !$image->hasAttribute('height')) {
+        if ((!$image->hasAttribute('width') || !$image->hasAttribute('height')) && !pg_seo_image_place_kept($image, $is_document, $image_size_of)) {
             $add('img_no_dimensions', 1, $source);
         }
 

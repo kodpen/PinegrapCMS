@@ -19,6 +19,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/application_ranking.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/application_repeats.php');
 
 /**
  * The stored decision of a word: accepted 1, rejected 2, waitlisted 3,
@@ -482,10 +483,19 @@ function pg_application_mail_queue(array $program)
 {
     $rows = array();
 
-    foreach (_pg_application_rows("SELECT id, form_id, decision, mailed_at FROM application_entries WHERE program_id = ? AND decision IN (1, 2, 3) AND mailed_at = 0 ORDER BY id", array((int) $program['id'])) as $row) {
-        $email = trim((string) get_submitter_email_address((int) $row['form_id']));
-        $row['email'] = validate_email_address($email) ? $email : '';
-        $rows[] = $row;
+    foreach (pg_application_repeat_rows($program) as $row) {
+        if (!in_array($row['decision'], array(1, 2, 3), true) || ($row['mailed_at'] > 0)) {
+            continue;
+        }
+
+        $email = trim($row['email']);
+        $rows[] = array(
+            'id' => $row['id'],
+            'form_id' => $row['form_id'],
+            'decision' => $row['decision'],
+            'mailed_at' => $row['mailed_at'],
+            'email' => validate_email_address($email) ? $email : '',
+        );
     }
 
     return $rows;

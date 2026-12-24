@@ -613,14 +613,15 @@ function erp_post_receipt_check($data)
     $base = erp_base_currency();
     $invoice_id = (int) ($data['invoice_id'] ?? 0);
     $invoice = ($invoice_id > 0) ? erp_receipt_invoice_row($invoice_id) : null;
-    $money = erp_receipt_money($data, $invoice);
+    $source = erp_receipt_money_invoice($data, $invoice);
+    $money = erp_receipt_money($data, $source);
     $currency = $money['currency'];
     $exchange_rate = $money['exchange_rate'];
 
     // With foreign currencies off the one a receipt may carry is that of the
-    // invoice it closes.
+    // invoice it closes, and a refund that of the order's invoice.
     if (!erp_fx_currency_allowed($currency)
-        && (erp_fx_enabled() || !is_array($invoice) || (erp_fx_money_currency($invoice) !== $currency))) {
+        && (erp_fx_enabled() || !is_array($source) || (erp_fx_money_currency($source) !== $currency))) {
         return lang('That currency is not enabled for the ERP.');
     }
     if ($exchange_rate <= 0) {
@@ -668,6 +669,34 @@ function erp_receipt_invoice_row($invoice_id, $lock = false)
         FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1" . ($lock ? ' FOR UPDATE' : ''));
 
     return is_array($invoice) ? $invoice : null;
+}
+
+/**
+ * The invoice whose currency and rate a movement may take while foreign
+ * currencies are off: the one it names, or for a refund of an order the
+ * order's own invoice, cancelled or not. A payment to a customer closes no
+ * sales invoice, so it can name none, and the money it gives back came in
+ * that invoice's currency.
+ *
+ * @param array      $data     as erp_post_receipt()
+ * @param array|null $invoice  the invoice named
+ * @param bool|null  $fx_on    null asks erp_fx_enabled()
+ * @return array|null
+ */
+function erp_receipt_money_invoice($data, $invoice, $fx_on = null)
+{
+    $order_id = (int) ($data['order_id'] ?? 0);
+    $given = strtoupper(trim((string) ($data['currency'] ?? '')));
+
+    if (is_array($invoice) || (($fx_on === null) ? erp_fx_enabled() : $fx_on) || ($order_id <= 0)
+        || (($data['direction'] ?? 'collection') === 'collection') || ($given === '') || ($given === erp_base_currency())) {
+        return $invoice;
+    }
+
+    return erp_receipt_invoice_row((int) db_value("SELECT id FROM erp_invoices
+        WHERE order_id = '" . $order_id . "' AND account_id = '" . (int) ($data['account_id'] ?? 0) . "'
+          AND direction = 'sales' AND doc_type = 'invoice' AND status <> 'draft' AND currency = '" . escape($given) . "'
+        ORDER BY id DESC LIMIT 1"));
 }
 
 /**
@@ -839,7 +868,7 @@ function erp_post_receipt($data)
     $payment_method = (string) ($data['payment_method'] ?? 'cash');
     $base = erp_base_currency();
     $invoice_id = (int) ($data['invoice_id'] ?? 0);
-    $money = erp_receipt_money($data, ($invoice_id > 0) ? erp_receipt_invoice_row($invoice_id) : null);
+    $money = erp_receipt_money($data, erp_receipt_money_invoice($data, ($invoice_id > 0) ? erp_receipt_invoice_row($invoice_id) : null));
     $currency = $money['currency'];
     $exchange_rate = $money['exchange_rate'];
 

@@ -14,7 +14,8 @@
  * as the Operations Desk counts them; overdue sales invoices, as the ERP
  * dashboard counts them; and draft pages ready to publish. Each is read as
  * the tile figure or the old dashboard's widget reads the same rows, behind
- * the same gate.
+ * the same gate. Under the rows a quiet line names the orders and the
+ * submissions that wait from before those windows.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -224,7 +225,9 @@ function pg_dashboard_v2_queue_counts($user)
 
     $now = time();
     $counts = array_fill_keys(array('forms', 'comments', 'seo', 'a11y', 'overdue', 'approvals',
-        'refunds', 'unshipped', 'stock', 'invoices', 'drafts'), null);
+        'refunds', 'unshipped', 'stock', 'invoices', 'drafts', 'older_forms', 'older_orders'), null);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/older_waiting.php');
 
     // Submitted Forms' gate (role < 3 or the forms right), as the Form
     // submissions card: the count keeps to the folders a user may edit.
@@ -247,6 +250,7 @@ function pg_dashboard_v2_queue_counts($user)
                 'answered'         => 'no',
                 'recent'           => '1'), $now - 86400, $now),
         );
+        $counts['older_forms'] = pg_older_forms_line($user, $now);
     }
 
     if (pg_dashboard_v2_figure_gate('staff', $user)) {
@@ -301,6 +305,7 @@ function pg_dashboard_v2_queue_counts($user)
                     'advanced_filters' => 'true',
                     'shipping_status'  => 'unshipped'), pg_dashboard_days_back(strtotime(date('Y-m-d', $now)), $shipping['window_days']), $now),
             );
+            $counts['older_orders'] = pg_older_orders_line(pg_dashboard_ops_shipping_scope()['since']);
         }
 
         $stock = pg_dashboard_ops_stock_counts();
@@ -347,17 +352,41 @@ function pg_dashboard_v2_queue_counts($user)
     return $counts;
 }
 
+/**
+ * What the card draws from the counts: the rows, the quiet lines under them
+ * for what waits from before the rows' windows, and the line said when there
+ * is neither. With older work alone the card does not say that nothing
+ * waits. Pure.
+ *
+ * @param array $counts pg_dashboard_v2_queue_counts()
+ * @return array sub, rows, older (text, url each), quiet (said over the older
+ *               lines when there is no row), empty
+ */
+function pg_dashboard_v2_queue_data($counts)
+{
+    $rows = pg_dashboard_v2_queue_rows($counts);
+    $older = array();
+
+    foreach (array('older_orders', 'older_forms') as $source) {
+        if (isset($counts[$source]) && is_array($counts[$source])) {
+            $older[] = array('text' => (string) $counts[$source]['text'], 'url' => (string) $counts[$source]['url']);
+        }
+    }
+
+    return array(
+        'sub'   => lang('From the open modules; a row goes when its work is done'),
+        'rows'  => $rows,
+        'older' => $older,
+        'quiet' => (empty($rows) && $older) ? lang('Nothing new is waiting for you.') : '',
+        'empty' => (empty($rows) && !$older) ? lang('Nothing is waiting for you.') : '',
+    );
+}
+
 function pg_dashboard_v2_card_queue($user, $period, $compare)
 {
     if (!pg_dashboard_v2_gate('all', $user)) {
         return array('status' => 'denied');
     }
 
-    $rows = pg_dashboard_v2_queue_rows(pg_dashboard_v2_queue_counts($user));
-
-    return array('status' => 'success', 'data' => array(
-        'sub'   => lang('From the open modules; a row goes when its work is done'),
-        'rows'  => $rows,
-        'empty' => empty($rows) ? lang('Nothing is waiting for you.') : '',
-    ));
+    return array('status' => 'success', 'data' => pg_dashboard_v2_queue_data(pg_dashboard_v2_queue_counts($user)));
 }

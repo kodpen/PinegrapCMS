@@ -61,7 +61,7 @@ function test_explorer_new_presentation_title()
 	$door = substr($handler, (int) strpos($handler, "if (\$kind === 'presentation') {\n        \$title"), 900);
 
 	pg_assert_contains('pg_explorer_new_presentation_title(', $door, 'the door answers the title');
-	pg_assert_true(strpos($door, 'check_name_availability(') === false, 'a taken name is not refused');
+	pg_assert_true((strpos($door, 'check_name_availability(') === false) && (strpos($door, 'pg_file_name_available(') === false), 'a taken name is not refused');
 
 	$folders = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 	$image = substr($folders, (int) strpos($folders, 'function createBlankImage('), 1500);
@@ -95,7 +95,7 @@ function test_explorer_new_name_doors()
 
 	$check = substr($handler, (int) strpos($handler, 'function pg_explorer_new_name_check('), 2500);
 
-	pg_assert_contains('check_name_availability(', $check, 'a taken name is found');
+	pg_assert_contains('pg_file_name_available(', $check, 'a taken name is found');
 	pg_assert_contains("lang('That name is already in use. Please choose a different name.')", $check, 'and said');
 
 	$create = substr($handler, (int) strpos($handler, 'function pg_explorer_handle_create_office('), 2500);
@@ -195,7 +195,7 @@ function test_explorer_file_close_question()
 	pg_assert_contains("saveFileEditor(function () { hideModal(fileEditModal, 'file_edit_modal'); });", $ask, 'Save and close closes after the save');
 	pg_assert_false(strpos($ask, 'pgConfirm') !== false, 'not the two-button confirm');
 
-	$save = substr($folders, (int) strpos($folders, 'function saveFileEditor('), 6000);
+	$save = substr($folders, (int) strpos($folders, 'function saveFileEditor('), 6700);
 	$refused = strpos($save, "failed(response.message || L.request_failed);");
 	$closes = strpos($save, 'closed();');
 
