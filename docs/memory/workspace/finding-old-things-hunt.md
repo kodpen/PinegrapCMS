@@ -11,7 +11,7 @@ description: Bug hunt of finding something two years old in the Workspace (PR #1
 - The search box (Ctrl+K) showed the newest eight of a thousand and wrote "8". A group with more says "8+" and ends with "Show more": 50 further lines of that group alone, up to 500 (`WS_PALETTE_MOST`, `ws_palette_group()`), then it asks for one more word.
 - Messages were the newest 50 hits less the decisions among them, so new decisions hid every message; they are now read without the decisions.
 - The Tasks group reads on past the tasks the person may not see.
-- Words that stand together on the screen were not found when the text holds a line end, two blanks or a bold mark between them: `ws_palette_text_columns()`, used by the search box, My Notes and the Decisions screen.
+- Words that stand together on the screen were not found when the text holds a line end, two blanks or a bold mark between them: `ws_palette_text_columns()`, used by the search box, My Notes, the Decisions screen and, since #19525, the # list's messages (`ws_message_search()`) and Pinegrap AI's word search.
 - An archived channel was not found by its name: it stands after the open ones, "Archived channel" under it.
 - A task was not found by its number: `ws_task_number_asked()` reads T-41, G-41 and A-41 (the letters the shipped languages write) in the search box.
 - A link to a message that is gone opened the conversation without a word: `messageGone()` (workspace.js) says so and stands where the message was.
@@ -29,8 +29,6 @@ description: Bug hunt of finding something two years old in the Workspace (PR #1
 ## What was left?
 - The words are looked for as one phrase in the order typed; a mentioned person's name, "12500" for "12.500", a writer and dates are not searched: #19227.
 - My Tasks searches the open tasks unless Filter says otherwise and does not name the finished ones, nor finds a number: #19228.
-- The export of a cleared channel says "All messages" and leaves the earlier versions' messages out: #19229.
-- The `ws_search` action (the # message picker, `ws_message_search()`) still misses words over a line end: #19230.
 - Panel records keep 20 lines at most (`ws_ref_search()`), without a word about more.
 
 Related: docs/memory/workspace/workspace-search-hunt.md, docs/memory/ui/search-window.md

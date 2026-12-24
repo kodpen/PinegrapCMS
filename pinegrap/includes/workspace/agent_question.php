@@ -498,9 +498,10 @@ function ws_agent_question_decisions($viewer, $channel, $limit, $channel_ids = n
  *
  * @param int|int[] $channel_id one channel, or several (every agent channel)
  * @param int       $limit
+ * @param int       $after only messages newer than this id; 0 for all
  * @return array[] ws_messages rows
  */
-function ws_agent_question_decision_messages($channel_id, $limit)
+function ws_agent_question_decision_messages($channel_id, $limit, $after = 0)
 {
     if (!ws_interact_ready() || !ws_agent_question_ready()) {
         return array();
@@ -511,7 +512,8 @@ function ws_agent_question_decision_messages($channel_id, $limit)
     foreach ((array) db_items("SELECT m.*, p.closed_at AS answered_at FROM ws_polls p
         INNER JOIN ws_messages m ON m.id = p.message_id
         WHERE " . ws_agent_question_channels_sql((array) $channel_id) . " AND p.agent_question = 1 AND p.closed_at > 0"
-        . (ws_poll_again_ready() ? ' AND p.withdrawn_at = 0' : '') . " AND m.deleted_at = 0
+        . (ws_poll_again_ready() ? ' AND p.withdrawn_at = 0' : '') . " AND m.deleted_at = 0"
+        . (((int) $after > 0) ? " AND m.id > '" . (int) $after . "'" : '') . "
         ORDER BY p.closed_at DESC, p.id DESC
         LIMIT " . max(1, (int) $limit)) as $row) {
         $row['marked_at'] = (int) $row['answered_at'];
