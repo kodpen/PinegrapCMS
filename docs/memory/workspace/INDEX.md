@@ -1103,6 +1103,7 @@
 - workspace-flows-assist-trial.md: Try on the assistant box: a trial job (ws_assist_jobs.trial) on the first three records, nothing written or sent; how it stays apart from the real box, Next 3, the cost line, the panel (AB19)
 - workspace-flows-assist-upkeep.md: Site upkeep of the assistant box: sources Comments, Pages with SEO problems, Addresses not found; kinds comment and redirect; areas comments and redirects; card words, drawer, undo
 - workspace-flows-box-form.md: PGWsFlow.boxForm() and its siblings in workspace_flow.js: a box's canvas settings drawn in another screen (the quick setup's step setting) with its own state, safe beside a mounted canvas
+- workspace-flows-box-lists.md: Flow boxes that choose from a list (table, contact group, list page, kind of record, agent, MCP server, scheduled action): why the list is empty, the way out, a chosen value that is gone
 - workspace-flows-box-look.md: How a flow box looks: a 196 x 72 card, group colour on tile, kind and port, three cut lines, tooltip, 8 px ports, ring, problem and run lines, 1.75 px arrows, List view entry
 - workspace-flows-box-try.md: Trying one box of a flow's draft without running it (F4e, PR #2024, ws_flow_box_try()): answers per kind, run values, rights, panel action, read-only API route, canvas button
 - workspace-flows-buttons-look.md: The Flows screens' buttons in look A (WL3, #11360): which rank each part takes in workspace_flow.js and workspace_flow_flag.js, the filter chips as pg-seg, the compact run flag, what was left

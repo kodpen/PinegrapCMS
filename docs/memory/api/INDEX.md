@@ -138,7 +138,7 @@
 - api-mcp-no-tool-routes.md: Which API routes carry 'mcp' => false and are no MCP tools: the polled sync, file downloads, own-words routes, Claude's queues, the person's decisions on a card, and why [decision: here]
 - api-mcp-server.md: The site as an MCP server (mcp.php, includes/mcp/, 2026.4.10): tools are the API's routes, which are left out, how a route runs, resources and prompts, addresses, callers, protocol generations
 - api-mcp-transport.md: How the MCP server reads a request body (pg_mcp_read_message(): parse error, invalid request, batch, null id, responses), which Origin passes, and its CORS headers
-- api-measure-units.md: The API takes and gives a product's weight in pounds and its length, width and height in inches, and says so: the route table's unit key, OpenAPI, the console and the MCP tools
+- api-measure-units.md: Units of a product's weight and sizes in the API: stored pounds and inches, weight_unit and dimension_unit on a write, the unit named in every read, units=site, the site's choice in /meta
 - api-menus-hunt.md: Bug hunt of the external API's menus (2026-12-05, #13645): includes/api/resources/menus.php, rights, item order and nesting, links; no fault fixed, what read clean, what was left [decision: decisions-made-product-222.md]
 - api-meta-language-timezone.md: GET /meta language and site.timezone, GET /auth/me language: which language the API's texts come in (api_text_language()) and the zone the site's days are counted in (api_meta_timezone()) [decision: here]
 - api-meta-workspace-values.md: The workspace object on GET /meta: default_task_minutes (WS_DEFAULT_TASK_MINUTES) and day_minutes (WS_DAY_MINUTES), for a team device's task form (issue #10345, PR #10388)
