@@ -61,6 +61,10 @@ function test_cash_rounding_every_currency_up_and_down()
 		}
 	}
 
+	foreach (array(array('CHF', 25784, 25785), array('CHF', 25780, 25780), array('NZD', 25785, 25790), array('NZD', 25784, 25780), array('SEK', 25749, 25700)) as $refund) {
+		pg_assert_same($refund[2], pg_cash_rounding_apply($refund[1], pg_cash_rounding_rule($refund[0]), true), 'given back, ' . $refund[0] . ' ' . $refund[1]);
+	}
+
 	pg_assert_same(-5, pg_cash_rounding_apply(-5, pg_cash_rounding_rule('CHF')), 'only money that is asked is rounded');
 }
 
@@ -265,10 +269,10 @@ function test_cash_rounding_split_payment()
 // the whole amount.
 function test_cash_rounding_refund()
 {
-	foreach (array(array('CHF', 'CH', 0), array('EUR', 'BE', 0)) as $case) {
+	foreach (array(array('CHF', 'CH', 25785, -5, 5), array('EUR', 'BE', 25785, 0, 0), array('EUR', 'DE', 25784, 0, 0)) as $case) {
 		$run = cash_rounding_test_run($case[0], 25784, 'receipt(pg_cash_rounding($total, $currency));
 			erp_account_post(array("account_id" => 3, "doc_date" => "2026-01-06", "kind" => "return", "direction" => "credit", "amount" => $total, "currency" => $currency, "exchange_rate" => 1, "doc_type" => "return", "doc_id" => 6));
-			$answers["ok"] = receipt(pg_cash_rounding($total, $currency), array("direction" => "payment", "invoice_id" => 0, "order_id" => 9, "rounded_from" => $total));
+			$answers["ok"] = receipt(pg_cash_rounding($total, $currency, true), array("direction" => "payment", "allow_below_zero" => true, "invoice_id" => 0, "order_id" => 9, "rounded_from" => $total));
 			$rows = erp_cash_rounding_exact_rows(db_items("SELECT id, amount, amount_base FROM erp_cash_transactions WHERE direction = \'out\'"));
 			$answers["back"] = array($rows[0]["amount"], $rows[0]["cash"]);', $case[1]);
 
@@ -276,8 +280,8 @@ function test_cash_rounding_refund()
 			return;
 		}
 
-		pg_assert_same(array(25784, pg_cash_rounding_apply(25784, pg_cash_rounding_rule($case[0], $case[1]))), $run['back'] ?? $run, $case[0]);
-		pg_assert_same(array(0, 0, 0, 0), array($run['books']['till'], $run['books']['account'], $run['books']['profit'], $run['books']['account_base']), $case[0] . ' the two roundings meet');
+		pg_assert_same(array(25784, $case[2]), $run['back'] ?? $run, $case[0]);
+		pg_assert_same(array($case[3], 0, -$case[4], 0), array($run['books']['till'], $run['books']['account'], $run['books']['profit'], $run['books']['account_base']), $case[0] . ' ' . $case[1] . ' both ways');
 	}
 }
 

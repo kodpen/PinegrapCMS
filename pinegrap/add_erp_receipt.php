@@ -168,7 +168,7 @@ if ($preset_refusal !== '') {
     $cash_exact = ($preset_invoice !== null)
         ? ($is_collection ? erp_invoice_open_amount($preset_invoice) : 0)
         : ((!$is_collection && ($back_order_id > 0)) ? max($preset_amount, (int) $liveform->get_field_value('cash_exact')) : 0);
-    $cash_rounded = pg_cash_rounding($cash_exact, $preset_currency);
+    $cash_rounded = pg_cash_rounding($cash_exact, $preset_currency, !$is_collection);
     $output_cash_rounding = '';
 
     if ($cash_rounded !== $cash_exact) {

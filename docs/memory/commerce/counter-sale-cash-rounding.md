@@ -12,6 +12,7 @@ module: cash_rounding, local_order
 - The currency the cash is paid in, not the shop's country; the euro alone goes by the shop's country (`pg_erp_store_country()`).
 - One list: `pg_cash_rounding_rules()` (`includes/fn/cash_rounding.php`), the official page and the day beside each line. A currency joins it only with a page that was read. TRY, USD, PLN, SGD and HKD have none.
 - CHF goes down, not to the nearest: SECO says the cash total is rounded down and that rounding up would make the shown price misleading. NZD: the middle (5 cents) is the shop's own policy; down here.
+- A refund where the rule favours the buyer goes up instead (CHF, the middle of NZD): nobody gets less than owed (coordinator, 2026-12-24).
 - An amount that would round to 0 is taken as it is.
 - `cashOf()` in `add_order.js` is the script's twin; a test holds both to the same cases.
 

@@ -53,7 +53,7 @@ function erp_cash_rounding_exact($data, $open, $currency)
     $is_collection = (($data['direction'] ?? 'collection') === 'collection');
 
     foreach (array((int) ($data['rounded_from'] ?? 0), $is_collection ? (int) $open : 0) as $exact) {
-        if (($exact > 0) && ($exact !== $amount) && (pg_cash_rounding($exact, $currency) === $amount)) {
+        if (($exact > 0) && ($exact !== $amount) && (pg_cash_rounding($exact, $currency, !$is_collection) === $amount)) {
             return $exact;
         }
     }

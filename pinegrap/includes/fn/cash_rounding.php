@@ -25,16 +25,18 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
 
 /**
  * The rules, one line a currency (a country for the euro): the step in stored
- * hundredths, and the way: 'near' (the nearest, the middle goes up),
- * 'near_down' (the nearest, the middle goes down) or 'down'. A currency is
- * added only with the official page it was read on and the day. Pure.
+ * hundredths, and the way of a payment: 'near' (the nearest, the middle goes
+ * up), 'near_down' (the nearest, the middle goes down) or 'down'. A refund
+ * goes the other way where the way favours the buyer, so nobody is given less
+ * than they are owed (pg_cash_rounding_apply()). A currency is added only
+ * with the official page it was read on and the day. Pure.
  *
  * @return array  code => [step, way], EUR => country => [step, way]
  */
 function pg_cash_rounding_rules()
 {
     return array(
-        // seco.admin.ch/de/faq-pbv, 2026-12-24: the total is rounded down; rounding up would make the shown price misleading.
+        // seco.admin.ch/de/faq-pbv, 2026-12-24: the total is rounded down; rounding up would make the shown price misleading. Of a refund it says nothing.
         'CHF' => array(5, 'down'),
         // budget.canada.ca/2012/themes/rounding-arrondissement-eng.html, 2026-12-24
         'CAD' => array(5, 'near'),
@@ -43,13 +45,13 @@ function pg_cash_rounding_rules()
         // consumerprotection.govt.nz "Cash and EFTPOS", 2026-12-24: the nearest 10c. A 5 is the shop's own policy
         // (taxtechnical.ird.govt.nz, removal of 5 cent coins): down here, in the buyer's favour.
         'NZD' => array(10, 'near_down'),
-        // retsinformation.dk BEK 928 of 19/09/2008, 2026-12-24
+        // retsinformation.dk BEK 928 of 19/09/2008, 2026-12-24: the nearest; the middle is not named
         'DKK' => array(50, 'near'),
         // riksdagen.se SFS 1970:1029, 2026-12-24: 1-49 down, 50-99 up
         'SEK' => array(100, 'near'),
         // norges-bank.no, regulation on the withdrawal of the 50-ore coin, 2026-12-24: 1-49 down, 50-99 up
         'NOK' => array(100, 'near'),
-        // mf.gov.cz "Zaokrouhlovani pri platbe kartou" (Act 634/1992, section 3), 2026-12-24: the nearest coin, 1 koruna
+        // mf.gov.cz "Zaokrouhlovani pri platbe kartou" (Act 634/1992, section 3), 2026-12-24: the nearest coin, 1 koruna; the middle is not named
         'CZK' => array(100, 'near'),
         // njt.jog.gov.hu Act III of 2008, 2026-12-24: 2.50 up to 5
         'HUF' => array(500, 'near'),
@@ -58,7 +60,7 @@ function pg_cash_rounding_rules()
         'EUR' => array(
             // news.economie.fgov.be/232412, 2026-12-24
             'BE' => array(5, 'near'),
-            // eestipank.ee, FAQ about the rounding rule, 2026-12-24
+            // eestipank.ee, FAQ about the rounding rule, 2026-12-24: refunds too
             'EE' => array(5, 'near'),
             // finlex.fi 890/2000, 2026-12-24
             'FI' => array(5, 'near'),
@@ -96,13 +98,15 @@ function pg_cash_rounding_rule($currency, $country = '')
 
 /**
  * An amount as cash pays it. One that would come to nothing stays as it is:
- * a payment of 0 is none. Pure. The till's script has the same (cashOf()).
+ * a payment of 0 is none. Pure. The till's script has the same for a payment
+ * (cashOf()).
  *
  * @param int        $minor
- * @param array|null $rule  pg_cash_rounding_rule()
+ * @param array|null $rule    pg_cash_rounding_rule()
+ * @param bool       $refund  money given back: 'down' goes up, a middle too
  * @return int
  */
-function pg_cash_rounding_apply($minor, $rule)
+function pg_cash_rounding_apply($minor, $rule, $refund = false)
 {
     $minor = (int) $minor;
 
@@ -112,7 +116,9 @@ function pg_cash_rounding_apply($minor, $rule)
 
     $step = (int) $rule['step'];
     $over = $minor % $step;
-    $goes_down = ($rule['way'] === 'down') || (2 * $over < $step) || ((2 * $over === $step) && ($rule['way'] === 'near_down'));
+    $goes_down = ($rule['way'] === 'down')
+        ? !$refund
+        : ((2 * $over < $step) || ((2 * $over === $step) && ($rule['way'] === 'near_down') && !$refund));
     $rounded = $minor - $over + (($goes_down || ($over === 0)) ? 0 : $step);
 
     return ($rounded > 0) ? $rounded : $minor;
@@ -149,15 +155,16 @@ function pg_cash_rounding_here($currency)
  * @param int         $minor
  * @param string|null $currency  null for the shop's own, which every counter
  *                               sale is in
+ * @param bool        $refund    money given back
  * @return int
  */
-function pg_cash_rounding($minor, $currency = null)
+function pg_cash_rounding($minor, $currency = null, $refund = false)
 {
     if ($currency === null) {
         $currency = defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '';
     }
 
-    return pg_cash_rounding_apply($minor, pg_cash_rounding_here($currency));
+    return pg_cash_rounding_apply($minor, pg_cash_rounding_here($currency), $refund);
 }
 
 /**
