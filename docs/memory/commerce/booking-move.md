@@ -23,6 +23,11 @@ module: booking_move
 ## How is the step drawn?
 - `pg_booking_move_step_html()`: a GET form for member and day (a change reloads; without script a button "Show free times"), the times as radio buttons in a wrapping `pg-seg`. New booking draws its times as a select.
 
+## What is not offered?
+- Handing over all of a member's bookings in one action: the second choice of poll 402, not taken (`workflow/decisions-made-product-323.md`).
+- A change of the service; a move of a cancelled, done or no-show booking or of a hold.
+- A move by dragging on the Workspace calendar: refused as before (`workspace/workspace-bookings.md`).
+
 Test: `tests/booking_move_test.php`.
 
 Related: docs/memory/api/api-booking-move.md, docs/memory/commerce/booking-manage.md, docs/memory/ui/booking-agenda.md, docs/memory/commerce/booking-disabled-staff.md

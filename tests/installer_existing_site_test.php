@@ -63,7 +63,7 @@ function test_installer_first_card_is_named_after_its_step()
 {
 	$php = installer_existing_site_source();
 
-	pg_assert_contains("return pg_install_ui_panel(1, lang('Language'),", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install/language.php'), 'the first step is headed Language');
+	pg_assert_contains("return pg_install_ui_panel(1, lang('Language and country'),", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install/language.php'), 'the first step is headed Language and country');
 	pg_assert_true(strpos($php, "<i class=\"bi bi-box-seam me-3\"></i>' . lang('Source')") === false, 'the Source step is gone');
 	pg_assert_true(strpos($php, "lang('Installation Folder')") === false, 'the old heading is gone everywhere');
 }

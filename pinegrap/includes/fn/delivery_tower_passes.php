@@ -357,6 +357,8 @@ function pg_delivery_tower_parcel_query($after, $since, $limit)
             shipping_tracking_numbers.ship_to_id,
             shipping_tracking_numbers.number,
             shipping_tracking_numbers.carrier,
+            ship_tos.shipping_method_code,
+            shipping_methods.carrier AS method_carrier,
             shipping_tracking_numbers.status,
             shipping_tracking_numbers.status_at,
             shipping_tracking_numbers.source,
@@ -369,6 +371,7 @@ function pg_delivery_tower_parcel_query($after, $since, $limit)
         FROM shipping_tracking_numbers
         INNER JOIN orders ON orders.id = shipping_tracking_numbers.order_id
         LEFT JOIN ship_tos ON ship_tos.id = shipping_tracking_numbers.ship_to_id
+        LEFT JOIN shipping_methods ON shipping_methods.id = ship_tos.shipping_method_id
         WHERE
             (shipping_tracking_numbers.id > ?)
             AND (orders.status NOT IN ('incomplete', 'cancelled'))
@@ -557,7 +560,10 @@ function pg_delivery_tower_summary_run($deadline, $now)
         $rows = db_items(
             "SELECT
                 shipping_tracking_numbers.id,
+                shipping_tracking_numbers.number,
                 shipping_tracking_numbers.carrier,
+                ship_tos.shipping_method_code,
+                shipping_methods.carrier AS method_carrier,
                 shipping_tracking_numbers.shipped_at,
                 shipping_tracking_numbers.delivered_at,
                 ship_tos.state,
@@ -565,6 +571,7 @@ function pg_delivery_tower_summary_run($deadline, $now)
                 ship_tos.delivery_date
             FROM shipping_tracking_numbers
             LEFT JOIN ship_tos ON ship_tos.id = shipping_tracking_numbers.ship_to_id
+            LEFT JOIN shipping_methods ON shipping_methods.id = ship_tos.shipping_method_id
             WHERE
                 (shipping_tracking_numbers.id > '" . (int) $state['after'] . "')
                 AND (shipping_tracking_numbers.delivered_at >= '" . $from . "')
@@ -574,7 +581,7 @@ function pg_delivery_tower_summary_run($deadline, $now)
         if (!is_array($rows)) {
             break;
         }
-        pg_delivery_tower_summary_add($state, $rows);
+        pg_delivery_tower_summary_add($state, pg_shipment_carriers_shown($rows));
         $read += count($rows);
         if (count($rows) < PG_DELIVERY_TOWER_PAGE) {
             $done = true;
@@ -667,6 +674,7 @@ function pg_delivery_tower_pass_run($deadline, $now, $figures)
             $parcels[(int) $row['id']] = $row;
         }
         mysqli_free_result($page);
+        $parcels = pg_shipment_carriers_shown($parcels);
         if ($parcels) {
             $open_ids = array();
             $changes = pg_delivery_tower_parcel_changes($parcels, pg_delivery_tower_page_labels($parcels), pg_delivery_tower_page_open(array_keys($parcels), $open_ids), $figures, $now, $settings, $tracking, '', pg_delivery_tower_page_hand_closed(array_keys($parcels)));

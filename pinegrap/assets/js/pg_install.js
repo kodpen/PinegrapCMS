@@ -4,8 +4,9 @@
  * The installer's frame (install/index.php, includes/install/): a field's
  * fault said under it (when it is left, and again on Continue), the
  * password's show/hide, the language tiles and the top bar's language menu
- * kept as one choice, the quiet way to a backup on the Language step, and
- * the Design step's purpose chips and search, which narrow the templates.
+ * kept as one choice, the country of a new site (its names in the chosen
+ * language, the line that says what the site starts with, the browser's time
+ * zone), the quiet way to a backup on the Language step, and the Design step's purpose chips and search, which narrow the templates.
  * The steps themselves are driven by the page's own script, which sets
  * PGInstall.onLeave to check a field it knows.
  *
@@ -23,9 +24,14 @@
     PGInstall.onLeave = PGInstall.onLeave || null;
 
     // The control a fault marks: the field itself, or nothing for a value the
-    // screen keeps in a hidden input (the language), whose line is enough.
+    // screen keeps in a hidden input (the language), whose line is enough. A
+    // select drawn as the searchable one is reached through its button.
     function control(field) {
         var element = document.getElementById(field);
+
+        if (element && element.pgComboboxToggle) {
+            return element.pgComboboxToggle;
+        }
 
         return (element && (element.type !== 'hidden')) ? element : null;
     }
@@ -148,6 +154,189 @@
         }
     }
 
+    // What the page holds about the countries (pg_install_country_page()).
+    var countries = null;
+
+    // Whether the person chose the country: another language then leaves it.
+    var countryChosen = false;
+
+    var COUNTRY_KEY = 'pg_install_country';
+
+    // The time zone the browser is set to, '' when it does not say.
+    function browserTimezone() {
+        try {
+            return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+        } catch (error) {
+            return '';
+        }
+    }
+
+    // What a new site starts with in a country: the names of its currency and
+    // of the time zone's place, and the sentence that says it. A time zone the
+    // server does not take gives the country's own, as the installation does.
+    // Null for a country the page does not hold.
+    PGInstall.countryLine = function (data, country, timezone) {
+        var has = Object.prototype.hasOwnProperty;
+
+        if (!data || !has.call(data.countries, country)) {
+            return null;
+        }
+
+        var row = data.countries[country];
+        var zone = has.call(data.places, timezone) ? timezone : row[1];
+        var currency = data.currencies[row[0]];
+        var place = has.call(data.places, zone) ? data.places[zone] : zone;
+
+        return {
+            currency: currency,
+            place: place,
+            sentence: data.sentences[row[2]].replace('{currency}', function () { return currency; }).replace('{place}', function () { return place; })
+        };
+    };
+
+    // The country after another language is chosen: the one suggested for it,
+    // or the present one when the person chose that. A language the page does
+    // not hold changes nothing.
+    PGInstall.countryFor = function (data, language, country, chosen) {
+        return (chosen || !data.suggested[language]) ? country : data.suggested[language];
+    };
+
+    // The chosen country for the Summary: its name and what it brings.
+    PGInstall.countryStart = function () {
+        var select = document.getElementById('install_country');
+        var start = select ? PGInstall.countryLine(countries, select.value, browserTimezone()) : null;
+
+        if (start) {
+            start.name = select.options[select.selectedIndex].text;
+        }
+
+        return start;
+    };
+
+    function showCountryLine() {
+        var select = document.getElementById('install_country');
+        var line = document.getElementById('pg_country_line');
+        var start = PGInstall.countryLine(countries, select.value, browserTimezone());
+
+        if (line && start && (line.textContent !== start.sentence)) {
+            line.textContent = start.sentence;
+        }
+    }
+
+    // The select's options in a language, in the order the server gave, with
+    // $country chosen.
+    function drawCountries(language, country) {
+        var select = document.getElementById('install_country');
+        var names = countries.names[language];
+
+        if (names && (select.getAttribute('data-pg-language') !== language)) {
+            select.textContent = '';
+            names.forEach(function (pair) {
+                select.appendChild(new Option(pair[1], pair[0]));
+            });
+            select.setAttribute('data-pg-language', language);
+        }
+
+        select.value = country;
+
+        if (window.pgCombobox) {
+            window.pgCombobox.refresh(select);
+        }
+
+        showCountryLine();
+    }
+
+    // The tab keeps the language and the country, so a reload before the form
+    // was ever sent brings them back; the address is kept with them, as
+    // another ?local= asks for another language.
+    function keepCountry() {
+        try {
+            window.sessionStorage.setItem(COUNTRY_KEY, JSON.stringify({
+                address: window.location.search,
+                language: document.getElementById('default_software_language').value,
+                country: document.getElementById('install_country').value,
+                chosen: countryChosen
+            }));
+        } catch (error) {
+            // no storage: the choice lasts as long as the page
+        }
+    }
+
+    function keptCountry() {
+        try {
+            var kept = JSON.parse(window.sessionStorage.getItem(COUNTRY_KEY) || 'null');
+
+            return (kept && (kept.address === window.location.search) && countries.names[kept.language] && countries.countries[kept.country]) ? kept : null;
+        } catch (error) {
+            return null;
+        }
+    }
+
+    // The site is installed: the next one in this tab is asked anew.
+    PGInstall.forgetCountry = function () {
+        try {
+            window.sessionStorage.removeItem(COUNTRY_KEY);
+        } catch (error) {
+            // nothing was kept
+        }
+    };
+
+    // Called by the page once it listens to the language field.
+    PGInstall.openCountry = function () {
+        var select = document.getElementById('install_country');
+        var holder = document.getElementById('pg_country_data');
+        var field = document.getElementById('default_software_language');
+
+        if (!select || !holder || !field) {
+            return;
+        }
+
+        countries = JSON.parse(holder.textContent);
+        countryChosen = countries.chosen;
+        document.getElementById('install_timezone').value = browserTimezone();
+        select.setAttribute('data-pg-language', countries.language);
+
+        var country = countries.country;
+        var kept = keptCountry();
+
+        if (kept) {
+            countryChosen = !!kept.chosen;
+            country = kept.country;
+            chooseLanguage(kept.language);
+        }
+
+        drawCountries(kept ? kept.language : countries.language, country);
+
+        // The panel's searchable select, where there is room for its list; a
+        // phone keeps the browser's own.
+        if (window.pgCombobox && window.matchMedia && window.matchMedia('(min-width: 576px)').matches) {
+            select.setAttribute('data-pg-combobox', '');
+            window.pgCombobox.init(select);
+
+            // A fault the server found is marked on the button too, which is
+            // drawn once Bootstrap's module has run.
+            window.pgUI.ready(function () {
+                var line = document.getElementById('install_country_error');
+
+                if (line && !line.hidden) {
+                    PGInstall.showField('install_country', line.textContent);
+                }
+            });
+        }
+
+        window.jQuery(field).on('change', function () {
+            drawCountries(field.value, PGInstall.countryFor(countries, field.value, select.value, countryChosen));
+            keepCountry();
+        });
+
+        select.addEventListener('change', function () {
+            countryChosen = true;
+            PGInstall.showField('install_country', '');
+            showCountryLine();
+            keepCountry();
+        });
+    };
+
     // "Restore a backup instead" opens the backups; "Install a new site
     // instead" closes them and chooses the new site again.
     function toggleRestore(button) {
@@ -192,6 +381,12 @@
 
                 if (folder) {
                     folder.value = '';
+                }
+
+                var asked = document.getElementById('pg_country_row');
+
+                if (asked) {
+                    asked.classList.add('d-none');
                 }
             }
         }
@@ -361,11 +556,16 @@
         document.addEventListener('focusout', function (event) {
             var field = event.target;
 
+            // A searchable select is left by its button.
+            if (field.id && /_combobox$/.test(field.id)) {
+                field = document.getElementById(field.id.replace(/_combobox$/, '')) || field;
+            }
+
             if (!field.id || !field.closest || !field.closest('.pg-install-field') || (typeof PGInstall.onLeave !== 'function')) {
                 return;
             }
 
-            if (!changed[field.id] && !field.hasAttribute('aria-invalid')) {
+            if (!changed[field.id] && !(control(field.id) || field).hasAttribute('aria-invalid')) {
                 return;
             }
 

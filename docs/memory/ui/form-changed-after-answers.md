@@ -12,6 +12,9 @@ module: form_field_rename
 ## What happens to a choice taken out of a list?
 - It stays as an option "(not in the list)" on Edit Submitted Form and on a form item view page's edit form (`pg_submitted_form_keep_stored_options()`). The site's form had dropped it for the first option.
 
+## What happens to the answers of a renamed choice?
+- They stay the choice's: `designer/form-option-renamed.md`.
+
 ## What happens when a text field becomes a date, a time or an e-mail address?
 - The words are shown as given in both edit forms and kept while they are left as they are (`pg_submitted_form_unreadable_answer()`, `pg_submitted_form_answer_untouched()`); other words are refused as before.
 

@@ -366,9 +366,35 @@ function pg_contact_of_person($address, $name = '', $user_id = 0)
 }
 
 /**
+ * Whether the named contacts among these are several people: two of them are
+ * told apart by their first names. Pure.
+ *
+ * @param array $rows contacts: first_name
+ * @return bool
+ */
+function pg_contacts_several_people($rows)
+{
+    $names = array_values(array_unique(array_map(function ($row) {
+        return (string) ($row['first_name'] ?? '');
+    }, $rows)));
+
+    foreach ($names as $at => $name) {
+        foreach (array_slice($names, $at + 1) as $other) {
+            if (pg_person_told_apart($name, $other)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
  * The contacts that go along when one of them moves off a shared address:
  * its own person's others (guest orders and forms make a contact each), not
- * the people it is told apart from. Pure.
+ * the people it is told apart from. One without a first name is told apart
+ * from nobody: when the others are several people, only those without a name
+ * go with it, else it would take the whole family along. Pure.
  *
  * @param mixed $rows       contacts of the address: id, first_name
  * @param int   $contact_id the one that moves
@@ -386,8 +412,14 @@ function pg_contacts_going_along($rows, $contact_id)
         }
     }
 
+    $only_nameless = !pg_person_name_words($first_name) && pg_contacts_several_people($rows);
+
     foreach ($rows as $row) {
-        if (((int) $row['id'] === (int) $contact_id) || !pg_person_told_apart($first_name, $row['first_name'])) {
+        $along = $only_nameless
+            ? !pg_person_name_words($row['first_name'])
+            : !pg_person_told_apart($first_name, $row['first_name']);
+
+        if (((int) $row['id'] === (int) $contact_id) || $along) {
             $ids[] = (int) $row['id'];
         }
     }

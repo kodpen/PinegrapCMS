@@ -518,6 +518,20 @@ function pg_payment_unclear($error, $raw = array())
 }
 
 /**
+ * The Site Log line of a return the service did not answer. Also what such a
+ * line is found by later, with % for the reason.
+ *
+ * @param string $service
+ * @param int    $order_id
+ * @param string $message
+ * @return string
+ */
+function pg_payment_unanswered_line($service, $order_id, $message)
+{
+    return pg_log_lang(array('string' => '{var:1} did not answer the payment of order #{var:2} ({var:3}): the money may have been taken. Look for the payment on {var:1}\'s own screen before the customer pays again.', 'vars' => array((string) $service, (int) $order_id, (string) $message)));
+}
+
+/**
  * The answer of complete() when the service cannot be asked what became of
  * the payment: it does not answer, or the store holds no keys for it now. The
  * visitor may have paid, so nobody is asked to pay again, the staff are told
@@ -538,7 +552,7 @@ function pg_payment_return_unanswered($service, $order_id, $message, $state, $co
         'unclear' => true,
         'error'   => lang('No answer came from the payment service, so your payment may have been taken. Please do not pay again before the store has checked it.'),
         'state'   => is_array($state) ? $state : array(),
-        'log'     => array(pg_log_lang(array('string' => '{var:1} did not answer the payment of order #{var:2} ({var:3}): the money may have been taken. Look for the payment on {var:1}\'s own screen before the customer pays again.', 'vars' => array((string) $service, (int) $order_id, (string) $message)))),
+        'log'     => array(pg_payment_unanswered_line($service, $order_id, $message)),
         'raw'     => array('message' => (string) $message, 'code' => (string) $code),
     );
 }
