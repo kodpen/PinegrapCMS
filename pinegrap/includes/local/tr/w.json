@@ -1365,6 +1365,7 @@
     "What buyers, sellers and tenants ask before they come to us. Anything else? Write to us and the answer comes to your inbox.": "Alıcıların, satıcıların ve kiracıların bize gelmeden önce sordukları. Başka bir sorunuz mu var? Bize yazın, yanıt gelen kutunuza gelsin.",
     "What came into the tills and what went out over a period, in the base currency, and where the position stood.": "Bir dönemde kasalara ne girdi, ne çıktı, ana para biriminde; ve durum nerede kaldı.",
     "What can be freed on this invoice has changed since the page was opened. Look at the amount again.": "Sayfa açıldığından beri bu faturada serbest bırakılabilecek tutar değişti. Tutara yeniden bakın.",
+    "What can be freed on this invoice is {var:1}.": "Bu faturada serbest bırakılabilecek tutar {var:1}.",
     "What candidates accept now": "Adaylar bugün neyi kabul ediyor",
     "What changed": "Neler değişti",
     "What changed in each version, and why.": "Her sürümde neler değişti ve neden.",
