@@ -149,12 +149,12 @@ function test_ws_change_types_task_parts_and_task_file()
 	pg_assert_contains('item_checked', ws_ai_ws_writes_guide('task'), 'and of the parts');
 }
 
-// The register's tasks line names no step: each write PP5d owed has its tool.
+// The register's tasks line waits for nothing: each write has its tool.
 function test_ws_ai_parity_tasks_writes_given()
 {
 	$writes = ws_ai_parity()['tasks']['writes'];
 
-	pg_assert_false(in_array('PP5d', $writes, true), 'no write is owed to PP5d');
+	pg_assert_same('', ws_ai_parity_writes_step($writes), 'no write is owed');
 	pg_assert_same('propose_change:task_file', $writes['workspace.tasks.files.create'], 'a file put on a task');
 
 	foreach (array('check', 'items.create', 'column.set', 'labels.set', 'cover') as $route) {

@@ -5,9 +5,9 @@ module: order_status
 ---
 
 ## When does a paid order wait for its payment again? (#17597)
-- `pg_order_unmark_paid()` (`includes/fn/order_status.php`) sets `paid_at` 0 on a paid `Offline Payment` order that is `complete` or `exported`, with its own Site Log line. What ran at the payment stays; a sent order goes back too.
+- `pg_order_unmark_paid()` (`includes/fn/order_status.php`) sets `paid_at` 0 on a paid `Offline Payment` order, or one whose card the store charged by hand (`commerce/card-to-be-charged.md`), that is `complete` or `exported`, with its own Site Log line. What ran at the payment stays; a sent order goes back too.
 - `erp_invoice_refresh_paid()` calls it when the invoice leaves `paid` (cancelled receipt, removed allocation, bounced cheque, cancelled return), also when staff had marked the order. A cancelled order keeps `paid_at` (its refund owed reads it), as does one whose invoice was returned in full. Before, the order stayed "Paid".
-- By hand: three-dots menu › Take Back Payment Received (`submit_undo_paid`, the right of Payment Received). `pg_order_payment_undo_refusal()` refuses an order that is cancelled, refunded or returned (`pg_order_has_return()`), or not a paid transfer.
+- By hand: three-dots menu › Take Back Payment Received (`submit_undo_paid`, the right of Payment Received). `pg_order_payment_undo_refusal()` refuses an order that is cancelled, refunded or returned (`pg_order_has_return()`), or neither a paid transfer nor a card charged by hand.
 - Its question names an ERP invoice that still reads paid, and warns when the sweep below may cancel the order.
 
 ## Where is the order named?

@@ -199,6 +199,7 @@
 - get-file-shared-code.md: get_file.php never loads functions.php: the shared files (authentication.php, image_engine.php, http_range.php, record_files.php), what they may call, and the copies check_copies.php allows.
 - guest-session-flag.md: $_SESSION['software']['guest'] exists only after a visitor picks Guest; every guest-access check reads it with ?? false
 - helper-fixes-2026-11.md: Order status stage of negated words, plain-text mail entities, responsive images with quotes inside values, short link names after leading spaces: what each helper does now
+- housing-estate-year-hunt.md: Bug hunt of a housing estate's year (2026-12-24): members' files, notices to one block, the fault form, dues of eighty flats, a board with limited rights; more than fifty repeats due on one day
 - ics-text-pair.md: One escape and one fold for every calendar file (.ics): pg_ics_text() and pg_ics_fold() in includes/fn/ics_text.php; what they clean, who calls them, why each caller loads the module itself
 - import-cell-reader.md: The one reader of a file's cells (pg_import_cell_date(), _time(), _number()) behind the Data tables' file import and Import Submitted Forms: the site's date order, thousands marks, what each side adds [decision: decisions-made-product-295.md]
 - import-contacts-hunt.md: Bug hunt of Import Contacts (2026-12-22, #17739): double sending, opt-out lost on an exported or spaced address, backslash cells, rates, empty rows, headings-only file; what read clean
@@ -310,6 +311,7 @@
 - personal-data-export-role.md: Who may export whom in the personal data export: pg_privacy_export_allowed() over pg_privacy_export_check_users(), the accounts holding the person's addresses too (bug hunt 2026-12-03)
 - personal-data-export-support-requests.md: The personal data export's "Support requests" section (help centre HC6): which conversations are a person's requests, what each row carries, the mails in and out, what is never read
 - personal-data-export.md: privacy_export.php (PR #938): one person's data as JSON and a PDF summary, how the person is found, what each section reads and masks, the role rule, the audit line
+- personal-data-request-one-person.md: The rule that a personal data request answered for one person never hands out or erases another person's records, and the "Who is meant?" ticks that keep it [decision: here]
 - personal-data-screens.md: Personal data erasure and export screens (PC4): a kept section's words by inventory category, Export this person's data, only sections with a record listed
 - php-regions-eval-and-content.md: get_page_content.php evaluates the assembled page when PHP_REGIONS is on; who may write PHP, where content-level markup is defused with pg_defuse_php_tags(), and the site importer's fetch rules. [decision: decisions-made-product-39.md]
 - php-warning-causes-report-screens.md: PHP 8.5 warnings logged by the Visitor Report, Order Report, Edit Form List View and workspace rights: which cause is fixed where; the missing collection B row
@@ -418,6 +420,7 @@
 - sms-consent-custom-form.md: The SMS marketing question on custom forms (PR #3715): the opt_in_sms binding, which is no contacts column, when it is drawn, how it starts, the sms:marketing row it writes
 - smtp-kept-password.md: E-mail sending: an empty password box keeps the saved SMTP password only for the same host and port; a new server drops it and a save that would sign in there is refused
 - social-sign-in-address-match.md: Social sign-in ties a verified address only to an account with the same address, letter case aside (look-alikes refused, #1196); a member not proven keeps only that provider [decision: decisions-made-product-236.md]
+- social-sign-in-app-browser.md: "Continue with Google" inside an app's own browser (Instagram, Facebook, TikTok, WeChat …): the page that says to open the phone's browser, how the browser is recognised, which providers refuse
 - social-sign-in-buttons.md: Where the social sign-in buttons come from (pg_signin_buttons()), when a provider shows, the Settings and designer hints, starter layouts, and what an old browser does.
 - social-sign-in-connect.md: Connecting Google, Microsoft or Apple to an account that is already signed in ("Connect with ..." buttons), whatever its e-mail address, and the rules that refuse it
 - social-sign-in-disconnect.md: When the designed Account Security part offers Disconnect Google, Microsoft or Apple: three flags a provider, and how a Google block saved with the older conditions is read

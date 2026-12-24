@@ -148,9 +148,11 @@ function erp_order_profit_revenue($order)
 
 /**
  * The figures of an order the profit is built from, as one hash: the pass
- * computes an order again when it changes.
+ * computes an order again when it changes. Whether the order holds a donation
+ * is one of them, as its line needs no cost; an order without one has the hash
+ * of its orders row alone.
  *
- * @param array $order  orders row
+ * @param array $order  orders row, with has_donation (erp_order_profit_with_donations())
  * @return string  32 hex characters
  */
 function erp_order_profit_basis($order)
@@ -159,6 +161,10 @@ function erp_order_profit_basis($order)
 
     foreach (array('status', 'total', 'gift_card_discount', 'tax', 'refunded_amount', 'shipping', 'payment_method', 'erp_invoice_id') as $key) {
         $parts[] = (string) ($order[$key] ?? '');
+    }
+
+    if (!empty($order['has_donation'])) {
+        $parts[] = 'donation';
     }
 
     $rate = pg_order_card_rate($order, erp_base_currency());
@@ -254,7 +260,11 @@ function erp_order_profit_line_gross($item)
  * rewrites it. A plain line with no average takes the buy price of the
  * supplier feed that carries the product (source supplier), kept the same
  * way; it makes the order an estimate. A line with no cost known adds no row
- * and the order is incomplete. The costs are read in the base currency and
+ * and the order is incomplete, but for a donation: a gift of money has no
+ * goods behind it, so its cost is 0 and known, not missing. One that does
+ * carry a cost is costed as any line. The product is asked for its type as it
+ * is now; one deleted since has none and stays goods of unknown cost. The
+ * costs are read in the base currency and
  * each row is written in the order's own (rate); a kept row is in it already.
  * Without the order's rate no cost can be told.
  *
@@ -363,7 +373,10 @@ function erp_order_profit_product_rows($input)
                 continue;
             }
 
-            $incomplete = true;
+            if ((string) ($item['selection_type'] ?? '') !== 'donation') {
+                $incomplete = true;
+            }
+
             continue;
         }
 
@@ -441,7 +454,8 @@ function erp_order_profit_break_even($group, $target = null)
  * @param array $input
  *   order            orders row: id, status, total, gift_card_discount, tax, refunded_amount,
  *                    shipping, payment_method, erp_invoice_id
- *   items            the charged order_items rows: id, product_id, quantity, price, tax_total
+ *   items            the charged order_items rows: id, product_id, quantity, price, tax_total,
+ *                    and the product's selection_type
  *   invoice_moves    the sale moves of the order's invoice: product_id, quantity, cost_total
  *   kept             product rows the pass wrote before from an average or a feed, ref => amount
  *   kept_sources     ref => the kept row's source (average, supplier)
@@ -669,7 +683,7 @@ function erp_order_profit_input($order, $rates)
 
     $items = (array) db_items("SELECT order_items.id, order_items.product_id, order_items.quantity, order_items.price,
             order_items.tax_total, order_items.recurring_payment_period, order_items.recurring_start_date,
-            products.start AS product_start
+            products.start AS product_start, products.selection_type
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.order_id = '" . $order_id . "' AND order_items.saved_for_later = 0
@@ -981,6 +995,36 @@ function erp_order_profit_order_columns()
 }
 
 /**
+ * A batch of orders with has_donation on each: whether one of its lines is a
+ * donation, by the product's type as it is now. One read for the whole batch;
+ * every order the pass computes or compares goes through here, so the basis
+ * saved and the basis compared are the same.
+ *
+ * @param array $orders  orders rows
+ * @return array
+ */
+function erp_order_profit_with_donations($orders)
+{
+    $orders = (array) $orders;
+    $ids = array_filter(array_map('intval', array_column($orders, 'id')));
+
+    if (empty($ids)) {
+        return $orders;
+    }
+
+    $with = array_flip(array_map('intval', (array) db_values("SELECT DISTINCT order_items.order_id FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE order_items.order_id IN (" . implode(',', $ids) . ") AND order_items.saved_for_later = 0
+            AND products.selection_type = 'donation'")));
+
+    foreach ($orders as $key => $order) {
+        $orders[$key]['has_donation'] = isset($with[(int) $order['id']]);
+    }
+
+    return $orders;
+}
+
+/**
  * The profit pass: orders marked to compute again, then finished orders with
  * no profit row yet, then a rolling recheck of the computed ones (a refund,
  * an invoice, a cancellation changes the basis). Resumable: each part stops
@@ -1030,7 +1074,7 @@ function erp_order_profit_run($time_left, $enabled = null)
 
     foreach ($parts as $sql) {
         while (true) {
-            $orders = db_items($sql);
+            $orders = erp_order_profit_with_donations(db_items($sql));
 
             if (empty($orders)) {
                 break;
@@ -1054,12 +1098,12 @@ function erp_order_profit_run($time_left, $enabled = null)
     $cursor = (int) pg_config_text(ERP_ORDER_PROFIT_CURSOR);
 
     while (true) {
-        $rows = db_items("SELECT " . $columns . ", erp_order_profit.order_id AS profit_order_id,
+        $rows = erp_order_profit_with_donations(db_items("SELECT " . $columns . ", erp_order_profit.order_id AS profit_order_id,
                 erp_order_profit.basis AS profit_basis
             FROM erp_order_profit
             LEFT JOIN orders ON orders.id = erp_order_profit.order_id
             WHERE erp_order_profit.order_id > '" . $cursor . "'
-            ORDER BY erp_order_profit.order_id LIMIT " . ERP_ORDER_PROFIT_BATCH);
+            ORDER BY erp_order_profit.order_id LIMIT " . ERP_ORDER_PROFIT_BATCH));
 
         if (empty($rows)) {
             pg_config_text_save(ERP_ORDER_PROFIT_CURSOR, '0');

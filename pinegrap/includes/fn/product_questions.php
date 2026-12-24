@@ -398,6 +398,183 @@ function pg_product_question_badge($kind, $answered)
 }
 
 /**
+ * The name every answer to a product question is read under: the site's. An
+ * answer stored earlier under a person's sign-in name keeps it in its row,
+ * and the site shows this one.
+ *
+ * @return string
+ */
+function pg_product_question_shop_name()
+{
+    return pg_comment_site_name(
+        defined('ORGANIZATION_NAME') ? ORGANIZATION_NAME : '',
+        defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '');
+}
+
+/**
+ * The comment label the moderators' e-mail uses: a product question and its
+ * answer are named as such, anything else keeps the page's label ($label).
+ * Pure.
+ *
+ * @param mixed $kind  comments.kind
+ * @param mixed $label page.comments_label
+ * @return string for get_comment_label()
+ */
+function pg_product_question_mail_label($kind, $label)
+{
+    if ($kind === 'question') {
+        return lang('Question');
+    }
+
+    return ($kind === 'answer') ? lang('Answer') : (string) $label;
+}
+
+/**
+ * The subject of the moderators' e-mail about a product question, '' for
+ * any other comment. The page's own subject speaks of its reviews. Pure.
+ *
+ * @param mixed $kind      comments.kind
+ * @param mixed $item_name the product's name, '' when unknown
+ * @return string
+ */
+function pg_product_question_mail_subject($kind, $item_name)
+{
+    if ($kind !== 'question') {
+        return '';
+    }
+
+    $item_name = trim((string) $item_name);
+
+    return ($item_name !== '')
+        ? lang(array('string' => 'New question about {var:1}', 'vars' => $item_name))
+        : lang('New product question');
+}
+
+/**
+ * Whether a node is, or holds, the comment form of a design. Pure.
+ *
+ * @param mixed $node
+ * @return bool
+ */
+function _pg_product_question_is_form($node)
+{
+    return is_array($node) && (($node['props']['_bindings']['action'] ?? '') === 'comment_form');
+}
+
+/**
+ * Turns a questions widget's layout into staff's answer form, for a page
+ * drawn to answer a question: the message box's label, the send button and
+ * the heading beside the form speak of the answer, and the box loses a
+ * placeholder written for the question. The name part is left out by the
+ * thread flags. A design without a form is left alone. Pure.
+ *
+ * @param array $node the layout, changed in place
+ * @return void
+ */
+function pg_product_question_answer_form(&$node)
+{
+    if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) {
+        return;
+    }
+
+    $holds_form = false;
+
+    foreach ($node['children'] as $i => $child) {
+        if (_pg_product_question_is_form($child)) {
+            $holds_form = true;
+            $box = _pg_product_question_message_id($child);
+            _pg_product_question_answer_words($node['children'][$i], $box);
+        } else {
+            pg_product_question_answer_form($node['children'][$i]);
+        }
+    }
+
+    if (!$holds_form) {
+        return;
+    }
+
+    // The first heading beside the form: a content heading or an h1-h6.
+    foreach ($node['children'] as $i => $child) {
+        if (!is_array($child) || _pg_product_question_is_form($child)) {
+            continue;
+        }
+
+        $is_heading = (($child['props']['contentType'] ?? '') === 'heading')
+            || (preg_match('/^h[1-6]$/i', (string) ($child['props']['tag'] ?? '')) === 1);
+
+        if ($is_heading && empty($child['props']['_bindings']['text'])) {
+            $node['children'][$i]['props']['text'] = lang('Answer the question');
+            break;
+        }
+    }
+}
+
+/**
+ * The id of the message box in a comment form's layout. Pure.
+ *
+ * @param array $node
+ * @return string '' when there is none
+ */
+function _pg_product_question_message_id($node)
+{
+    if (!is_array($node)) {
+        return '';
+    }
+
+    if (($node['props']['_bindings']['value'] ?? '') === 'comment_message') {
+        $id = trim((string) ($node['props']['id'] ?? ''));
+
+        return ($id !== '') ? $id : 'comment_message';
+    }
+
+    foreach ((isset($node['children']) && is_array($node['children'])) ? $node['children'] : array() as $child) {
+        $id = _pg_product_question_message_id($child);
+
+        if ($id !== '') {
+            return $id;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Writes the answer's words into a comment form's layout. Pure.
+ *
+ * @param array  $node
+ * @param string $box the message box's id
+ * @return void
+ */
+function _pg_product_question_answer_words(&$node, $box)
+{
+    if (!is_array($node)) {
+        return;
+    }
+
+    $bindings = $node['props']['_bindings'] ?? array();
+
+    if (($node['props']['tag'] ?? '') === 'label') {
+        foreach ((array) ($node['props']['_attrs'] ?? array()) as $attr) {
+            if (($box !== '') && (($attr['name'] ?? '') === 'for') && (($attr['value'] ?? '') === $box)) {
+                $node['props']['text'] = lang('Your answer');
+                $node['children'] = array();
+            }
+        }
+    } elseif (($bindings['value'] ?? '') === 'comment_message') {
+        $node['props']['_attrs'] = array_values(array_filter((array) ($node['props']['_attrs'] ?? array()), function ($attr) {
+            return ($attr['name'] ?? '') !== 'placeholder';
+        }));
+    } elseif (($bindings['action'] ?? '') === 'comment_submit') {
+        $node['props']['text'] = lang('Send answer');
+        $node['children'] = array();
+    }
+
+    foreach ((isset($node['children']) && is_array($node['children'])) ? array_keys($node['children']) : array() as $i) {
+        _pg_product_question_answer_words($node['children'][$i], $box);
+    }
+}
+
+/**
  * The answer text staff typed: trimmed, at most 5000 characters. Pure.
  *
  * @param mixed $value
@@ -518,10 +695,13 @@ function pg_product_question_delete_answers($question_id)
  * again. Answers 'added', 'changed', 'removed' or '' when nothing was
  * written (not a question, before the columns, a failed query).
  *
+ * A new answer is the shop's, so it carries the site's name whoever wrote it
+ * and whatever name the caller passes; a changed one keeps the name it has.
+ *
  * @param mixed  $question_id
  * @param mixed  $text    pg_product_question_answer_text()
  * @param int    $user_id the member of staff
- * @param string $name    the name the answer shows
+ * @param string $name    the writer's name, which the answer does not show
  * @return string
  */
 function pg_product_question_answer_save($question_id, $text, $user_id, $name)
@@ -570,6 +750,8 @@ function pg_product_question_answer_save($question_id, $text, $user_id, $name)
 
         return ($done !== false) ? 'changed' : '';
     }
+
+    $name = pg_product_question_shop_name();
 
     $done = db_q(
         "INSERT INTO comments (
@@ -820,13 +1002,16 @@ function pg_product_question_markup_shown($page_id, $product_id)
  *
  * Each row: question, question_name, question_at (unix), answer,
  * answer_name, answer_at. A row without a question or an answer text is
- * left out; at most $limit items, in the order given.
+ * left out; at most $limit items, in the order given. The answer is the
+ * shop's, an Organization named $site_name, whatever name its row holds;
+ * without $site_name the row's name is a Person's.
  *
- * @param mixed $rows
- * @param int   $limit
+ * @param mixed  $rows
+ * @param int    $limit
+ * @param string $site_name pg_comment_site_name(), '' for none
  * @return array
  */
-function pg_product_question_jsonld_items($rows, $limit = 10)
+function pg_product_question_jsonld_items($rows, $limit = 10, $site_name = '')
 {
     $items = array();
     $text = function ($row, $key) {
@@ -852,7 +1037,8 @@ function pg_product_question_jsonld_items($rows, $limit = 10)
         $answer = array(
             '@type' => 'Answer',
             'text' => $text($row, 'answer'),
-            'author' => $author($text($row, 'answer_name')),
+            'author' => ($site_name !== '')
+                ? array('@type' => 'Organization', 'name' => $site_name) : $author($text($row, 'answer_name')),
         );
 
         if ($when($row, 'answer_at') !== '') {
@@ -926,5 +1112,5 @@ function pg_product_question_jsonld($page_id, $product_id)
         }
     }
 
-    return pg_product_question_jsonld_items($kept);
+    return pg_product_question_jsonld_items($kept, 10, pg_product_question_shop_name());
 }

@@ -1,6 +1,6 @@
 ---
 name: calendar-event-ics
-description: The .ics file a calendar event view page answers with ?icalendar=true: escaping, folding, all-day dates, what is still floating.
+description: The .ics file a calendar event view page answers with ?icalendar=true: escaping, folding, all-day dates, the zone of the times, the UID and SEQUENCE a moved event keeps.
 module: calendar
 ---
 
@@ -12,9 +12,14 @@ module: calendar
 - SUMMARY, LOCATION and DESCRIPTION go through `pg_ics_text()` and every line through `pg_ics_fold()` (`core/ics-text-pair.md`); lines end with CRLF. Before, a line break in the short description started a new property (any `ATTACH:`/`URL:` line an editor typed was taken as one) and a comma split the value.
 
 ## How are the times written?
-- A timed event: local `Ymd\THis` without a zone (floating), as before; a visitor's calendar shows the site's clock time in its own zone. Not changed on purpose: a UTC DTSTART would move a weekly RRULE by an hour across a DST change.
-- DTSTAMP: the event's start in UTC (`gmdate('Ymd\THis\Z')`), as RFC 5545 requires. Before, it was the local time without `Z`, which validators reject and a strict client reads as a wrong stamp (#8599, `test_calendar_event_ics_stamp_is_utc`).
+- A timed event without a repeat rule: UTC (`Ymd\THis\Z`), so a visitor in another time zone gets the right hour (#19092, issue #19121). Before, it had no zone and an online talk stood at the site's clock time in the visitor's own zone.
+- A timed event with a repeat rule: local `Ymd\THis` without a zone (floating), on purpose: a UTC DTSTART would move a weekly RRULE by an hour across a DST change.
+- DTSTAMP: the time the file is made, in UTC.
 - An all-day event: `DTSTART;VALUE=DATE` on the start's day and `DTEND;VALUE=DATE` the day after the end's day (exclusive end), an end before the start taken as the start. Before, it was written with its stored clock times, so calendars showed it as a timed event (or one day short).
+
+## Does a later file move the entry?
+- Yes (#19092): the UID stays, and SEQUENCE is the last save less the creation (`last_modified_timestamp` - `created_timestamp`), so it grows with every save. Before, there was no SEQUENCE and DTSTAMP was the event's own start, so a file of an event moved earlier looked older.
+- The UID is the event page's (id and creation time). `tickets.php` gives the same one for an event that does not repeat; a date of a series has its own (`<id>-<occurrence>`).
 
 ## How is a repeat written?
 - `pg_calendar_event_rrule()` (pure) gives the same dates as `pg_calendar_occurrence_date()`, which the event page uses for an occurrence: COUNT is the stored repeat count plus one; a daily repeat on chosen days names them (`FREQ=DAILY;BYDAY=MO,WE,FR`); a monthly repeat on the 29th to 31st is `BYMONTHDAY=d,-1;BYSETPOS=1` (the month's last day when it has no such date), 29 February yearly the same with `BYMONTH=2`; the fifth weekday of a month is `BYDAY=-1..`.

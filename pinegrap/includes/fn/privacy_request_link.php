@@ -313,14 +313,16 @@ function pg_privacy_link_discard(array $prepared)
  *
  * @param array $request   id, email, contact_id, user_id
  * @param array $operator  role, id
- * @return array  status (ok | empty | not_found | refused | file), url,
+ * @param array $choice    who is meant when several people share the
+ *                         address: people, address_only
+ * @return array  status (ok | empty | not_found | refused | choose | file), url,
  *                expires_at, document, name (the file)
  */
-function pg_privacy_link_prepare(array $request, array $operator)
+function pg_privacy_link_prepare(array $request, array $operator, array $choice = array())
 {
     $out = array('status' => 'file', 'url' => '', 'expires_at' => 0, 'document' => null, 'name' => '');
     $built = pg_privacy_export_build(
-        array('email' => (string) $request['email'], 'contact_id' => (int) $request['contact_id'], 'user_id' => (int) $request['user_id']),
+        pg_privacy_request_input($request, $choice),
         $operator,
         array('site' => pg_privacy_request_site(), 'prepared_by' => '')
     );
@@ -391,18 +393,19 @@ function pg_privacy_link_applies(array $request)
  *
  * @param array $request
  * @param array $operator  role, id
- * @return string  ok | closed | refused | empty | file | mail
+ * @param array $choice    see pg_privacy_link_prepare()
+ * @return string  ok | closed | refused | choose | empty | file | mail
  */
-function pg_privacy_link_resend(array $request, array $operator)
+function pg_privacy_link_resend(array $request, array $operator, array $choice = array())
 {
     if (!pg_privacy_link_applies($request)) {
         return 'closed';
     }
 
-    $prepared = pg_privacy_link_prepare($request, $operator);
+    $prepared = pg_privacy_link_prepare($request, $operator, $choice);
 
     if ($prepared['status'] !== 'ok') {
-        return in_array($prepared['status'], array('refused', 'file'), true) ? $prepared['status'] : 'empty';
+        return in_array($prepared['status'], array('refused', 'choose', 'file'), true) ? $prepared['status'] : 'empty';
     }
 
     $site = pg_privacy_request_site();
@@ -487,7 +490,7 @@ function pg_privacy_link_sweep($now = null)
  * @param int   $now
  * @return string  '' when the request has no link
  */
-function pg_privacy_link_card(array $request, array $history, $now)
+function pg_privacy_link_card(array $request, array $history, $now, array $people = array())
 {
     if (!pg_privacy_link_applies($request)) {
         return '';
@@ -507,7 +510,7 @@ function pg_privacy_link_card(array $request, array $history, $now)
     $html = '<h6 class="pg-title-status mt-6">' . h(lang('Download link')) . '</h6>'
         . '<dl class="pg-kv mb-4"><dt>' . h(lang('Link')) . '</dt><dd>' . h($states[$link['state']]) . '</dd>'
         . (($link['state'] !== 'none') ? '<dt>' . h(lang('Downloaded')) . '</dt><dd>' . (($link['downloaded_at'] > 0) ? $time($link['downloaded_at']) : h(lang('Not downloaded yet'))) . '</dd>' : '')
-        . '</dl><div class="d-flex flex-wrap gap-3">'
+        . '</dl>' . ($people ? '<div class="mb-4">' . pg_privacy_people_fields($people, null, false, 'privacy_link') . '</div>' : '') . '<div class="d-flex flex-wrap gap-3">'
         . '<button type="submit" name="action" value="link_new" class="pg-button pg-button-quiet pg-button-sm" data-confirm-content="' . h(lang('A new link valid 7 days goes to the person; an earlier link stops working.')) . '"><i class="bi bi-send" aria-hidden="true"></i>' . h(lang('Send a new link')) . '</button>'
         . (($link['state'] === 'active') ? '<button type="submit" name="action" value="link_withdraw" class="pg-button pg-button-quiet pg-button-sm" data-confirm-content="' . h(lang('The link stops working now and the file is deleted.')) . '"><i class="bi bi-x-circle" aria-hidden="true"></i>' . h(lang('Withdraw the link')) . '</button>' : '')
         . '</div>';

@@ -20,7 +20,7 @@ module: payments
 - Cancel: refund owed 0 while processing; the plan still tries the driver's cancel when auto refund is on (`pg_order_cancel_payment_plan()` takes the transaction id; a bool still works).
 
 ## What does the buyer see?
-- `pg_order_payment_confirming_note($order)` (needs `paid_at` and `transaction_id` in the row): "Your payment is being confirmed. We will start on your order once it arrives." for any pending payment (PayPal too).
+- `pg_order_payment_confirming_note($order)` (needs `paid_at` and `transaction_id` in the row): "Your payment is being confirmed. We will start on your order once it arrives." for any pending payment (PayPal too). A card the store has yet to charge has its own sentence there (`card-to-be-charged.md`).
 - Shown under the payment method on the order receipt page, the account's order page (classic and the two templates, `$payment_confirming_note`, class `payment_confirming_note`) and the plain-text order mail.
 - The designer's Order View widget shows "Awaiting Payment" and no "Payment Received" timeline event while pending; the template converter maps the note's `if` to the widget.
 

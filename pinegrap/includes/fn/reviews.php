@@ -111,7 +111,8 @@ function pg_review_gate_applies($item_type, $item_id)
  * The SQL condition an orders row meets when its goods were bought: a finished
  * order (complete, or complete and exported) that is not still waiting for its
  * money - a bank transfer, or a payment its service left pending (PayPal
- * Checkout, a Stripe payment still processing), with paid_at still 0, or a
+ * Checkout, a Stripe payment still processing), with paid_at still 0, a card
+ * the store has yet to charge (pg_order_card_uncharged_sql()), or a
  * part its gift cards left unpaid (orders.gift_card_short), as
  * pg_order_awaiting_payment() reads it. An order with nothing to pay (total 0)
  * waits for no payment, nor does a bank transfer order from before the store
@@ -126,7 +127,8 @@ function pg_review_bought_sql()
     $unknown = pg_transfer_payment_unknown_sql();
 
     return "(orders.status IN ('complete', 'exported'))
-        AND (((orders.payment_method <> 'Offline Payment') AND NOT " . pg_order_payment_may_pend_sql('orders') . ") OR (orders.paid_at > 0) OR (orders.total <= 0) OR (orders.erp_on_account = 1)" . (($unknown !== '') ? ' OR ' . $unknown : '') . ')'
+        AND (((orders.payment_method <> 'Offline Payment') AND NOT " . pg_order_payment_may_pend_sql('orders') . ") OR (orders.paid_at > 0) OR (orders.total <= 0) OR (orders.erp_on_account = 1)" . (($unknown !== '') ? ' OR ' . $unknown : '') . ')
+        AND NOT ' . pg_order_card_uncharged_sql()
         . pg_order_gift_card_short_none_sql('orders', pg_order_gift_card_short_ready());
 }
 

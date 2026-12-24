@@ -724,13 +724,39 @@ function test_civ_variants_image_alt_is_the_store_name()
 	pg_assert_same('CHAIR-RED', pg_product_store_name('', 'CHAIR-RED'), 'no short description: the SKU');
 }
 
+// A sold-out variant without a message of its own is noted by the page's
+// "Out of stock" label, on a pick and after its refresh, as its page is
+// drawn; one with a back order (out_of_stock 0) keeps an empty note.
+function test_civ_variants_sold_out_note_falls_back()
+{
+	$first  = civ_variants_text_test_reply(1);
+	$second = civ_variants_text_test_reply(2);
+	$first['product']['out_of_stock_notice']  = '';
+	$second['product']['out_of_stock_notice'] = '';
+	$second['product']['out_of_stock']        = 1;
+
+	$r = civ_variants_text_test_run(array($first, $second), array('variants' => array(
+		2 => array('out_of_stock' => '1', 'out_of_stock_message' => ''),
+	)));
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), 'the script runs: ' . (isset($r['error']) ? $r['error'] : ''));
+	pg_assert_same(array('html:'), $r['load']['text:out_of_stock_message'], 'a variant that can be ordered has no note');
+	pg_assert_same(array('html:Sold out'), $r['pick']['text:out_of_stock_message'], 'on the pick');
+	pg_assert_same(array('html:Sold out'), $r['refresh']['text:out_of_stock_message'], 'after the refresh');
+	pg_assert_true($r['disabled'], 'add to cart stays off');
+}
+
 // The browser fetches the changed script again.
 function test_civ_variants_text_script_version_moved()
 {
 	$view = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
 
 	pg_assert_same(1, preg_match('/\$_civ_v_v\s*=\s*\'([0-9]+)\';/', $view, $stamp), 'version stamp');
-	pg_assert_true((int) $stamp[1] >= 18, 'stamp moved with the quantity limit');
+	pg_assert_true((int) $stamp[1] >= 19, 'stamp moved with the note of a sold-out variant');
 }
 
 // A variant without a picture shows the placeholder, not the pictures of the

@@ -23,6 +23,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_pack.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder.php');
 
 // How far back an address is looked for: order_date is indexed, paid_at
 // is not.
@@ -138,13 +139,32 @@ function pg_pick_payment_ready_sql($cod_on = null, $on_account_known = null, $sh
 }
 
 /**
+ * pg_pick_ship_by() of an address that may hold advance orders: neither its
+ * own ship date nor its handling days start before the day they came out. Pure.
+ *
+ * @param int $ship_date     the address's ship_date, 0 when none
+ * @param int $payable_from  when the order became ready by its payment
+ * @param int $preorder_from pg_preorder_address_from_sql(), 0 for none
+ * @param int $handling_days
+ * @return int unix time of the day's start, 0 when neither is known
+ */
+function pg_pick_waiting_ship_by($ship_date, $payable_from, $preorder_from, $handling_days)
+{
+    $ship_date = ((int) $ship_date > 0) ? max((int) $ship_date, (int) $preorder_from) : 0;
+
+    return pg_pick_ship_by($ship_date, max((int) $payable_from, (int) $preorder_from), $handling_days);
+}
+
+/**
  * Every address that could be picked now, as pg_pick_wave_rule_match()
  * reads them: of an order placed in the last PG_PICK_WAITING_DAYS days that
  * is complete or exported and paid, free or cash on delivery
  * (pg_pick_payment_ready_sql()), with a unit to send. Shipped, packed
- * and in an open wave are flags the rule reads, not left out here.
+ * and in an open wave are flags the rule reads, not left out here; an
+ * address with nothing but advance orders of products not out yet is.
  *
- * @param array|null $ship_to_ids only these addresses, null for all
+ * @param array|null $ship_to_ids only these addresses (waiting advance
+ *                                orders too), null for all
  * @return array rows: order_id, ship_to_id, status, paid, shipped, packed,
  *               in_wave, carrier, marketplace, location_id, ship_by, units
  */
@@ -173,11 +193,35 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
     $cod_columns = $cod_on ? "
             " . pg_order_is_cod_sql(true, $on_account_known) . " AS cod," : '';
 
+    // Advance orders: an address whose every line still waits for its
+    // product's day is not picked, though a scanned order (ids given) opens;
+    // once out it counts from that day, however long ago it was placed.
+    $now = time();
+    $recent = "orders.order_date >= '" . ($now - PG_PICK_WAITING_DAYS * 86400) . "'";
+    $preorder_from = '0';
+
+    if (pg_preorder_address_ready()) {
+        $active = pg_order_item_active_sql();
+        $today = pg_preorder_today();
+        $preorder_from = pg_preorder_address_from_sql($today, $now, $active);
+        $days = pg_preorder_order_days(PG_PICK_WAITING_DAYS, PG_PICK_WAITING_DAYS, $now);
+
+        if ($days > PG_PICK_WAITING_DAYS) {
+            $recent = "orders.order_date >= '" . ($now - $days * 86400) . "'
+            AND (" . $recent . " OR " . $preorder_from . " >= '" . ($now - PG_PICK_WAITING_DAYS * 86400) . "')";
+        }
+
+        if ($ship_to_ids === null) {
+            $where .= " AND NOT " . pg_preorder_address_waits_sql($today, $active);
+        }
+    }
+
     $rows = db_items(
         "SELECT
             ship_tos.id AS ship_to_id,
             ship_tos.order_id,
             ship_tos.ship_date,
+            " . $preorder_from . " AS preorder_from,
             orders.status,
             orders.paid_at,
             orders.order_date,
@@ -199,7 +243,7 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
         INNER JOIN orders ON orders.id = ship_tos.order_id
         LEFT JOIN shipping_methods ON shipping_methods.id = ship_tos.shipping_method_id
         WHERE
-            orders.order_date >= '" . (time() - PG_PICK_WAITING_DAYS * 86400) . "'
+            " . $recent . "
             AND orders.status IN ('complete', 'exported')
             AND " . pg_pick_payment_ready_sql($cod_on, $on_account_known) . $where . "
         ORDER BY ship_tos.id");
@@ -231,7 +275,7 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
             'carrier' => (string) $row['carrier'],
             'marketplace' => ((int) $row['marketplace'] > 0) ? (string) (int) $row['marketplace'] : '',
             'location_id' => pg_pick_location_of($row['stock_location_id']),
-            'ship_by' => pg_pick_ship_by($ship_date, $payable_from, (int) $row['handle_days']),
+            'ship_by' => pg_pick_waiting_ship_by($ship_date, $payable_from, (int) $row['preorder_from'], (int) $row['handle_days']),
             'units' => (int) $row['units'],
         );
     }
