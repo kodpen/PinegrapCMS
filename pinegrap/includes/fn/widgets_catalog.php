@@ -6900,7 +6900,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             'api_url'           => $base_path . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software') . '/api.php',
             // The widget, whose cross-sell part and "Quantity prices" box
             // the server draws again for a variant picked
-            // (_civ_cross_sell_part_html(), _civ_qty_prices_part_html()).
+            // (_civ_cross_sell_part_html(), _civ_list_part_html()).
             'widget_id'         => (int)$widget_id,
             // Visitor-facing text the script renders itself.
             'labels'            => array(
