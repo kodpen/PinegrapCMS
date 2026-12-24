@@ -20,11 +20,11 @@ Code rules, file layout, translation, JavaScript twins and bundles, roles and ac
 
 ## Clusters
 
-- `application-review-*`: 15 files; start at `application-review.md`.
+- `application-review-*`: 16 files; start at `application-review.md`.
 - `audit-trail-*`: 9 files.
 - `campaign-profile-*`: 12 files; start at `campaign-profile-overview.md`.
 - `code-editor-*`: 7 files.
-- `content-translation-*`: 15 files; start at `content-translation-overview.md`.
+- `content-translation-*`: 16 files; start at `content-translation-overview.md`.
 - `email-campaign-*`: 7 files.
 - `lang-pack-*`: 9 files.
 - `mail-bounce-*`: 6 files; start at `mail-bounces.md`.

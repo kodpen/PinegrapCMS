@@ -13,6 +13,9 @@ description: Starter design's blog: a post's Vimeo, YouTube or SoundCloud player
 - In a list the frame stands outside the link to the post: a player inside a link cannot be used.
 - The layouts are stored twice in `english_default/sql.sql`, once per collection (`a`, `b`): change both.
 
+## Do the News and Magazine templates work the same way?
+- No: one address field with the kind `video`, and a play button that loads the service only when it is pressed (`designer/record-update-time-and-video.md`).
+
 ## Does a running site get it?
 - No. It keeps its own form, layouts and posts, which the owner may have edited; there is no upgrade step.
 

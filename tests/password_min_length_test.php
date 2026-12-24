@@ -54,7 +54,8 @@ function test_password_min_length_strong_on()
 function test_password_min_length_every_screen()
 {
 	$auth = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
-	pg_assert_same(2, substr_count($auth, 'pg_password_refusal($password, (STRONG_PASSWORD == true)'), 'pg_member_register() and pg_member_activate()');
+	pg_assert_same(1, substr_count($auth, 'pg_password_refusal($password, (STRONG_PASSWORD == true)'), 'pg_member_register()');
+	pg_assert_contains('pg_password_refusal($password, (STRONG_PASSWORD == true)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php'), 'the password chosen after a membership\'s link');
 
 	foreach (array('set_password.php', 'change_password.php') as $file) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);

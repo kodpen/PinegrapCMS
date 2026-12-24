@@ -114,17 +114,17 @@ function test_filmstudio_enquiries_pages_and_widgets()
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
 	pg_assert_same(array('enquiry', 'enquiry_view', 'my_enquiries', 'staff_enquiries',
 		'studio_hire', 'studio_hire_view', 'my_studio_hires', 'staff_studio_hires', 'privacy',
-		'email_enquiry_new', 'email_enquiry_received', 'email_studio_hire_new', 'email_studio_hire_received', 'email_reply'), array_keys($d['pages']));
+		'email_enquiry_new', 'email_enquiry_received', 'email_studio_hire_new', 'email_studio_hire_received', 'email_reply', 'email_comment'), array_keys($d['pages']));
 	pg_assert_same(array('enquiry_form', 'enquiry_detail', 'enquiry_messages', 'my_enquiries_list', 'staff_enquiries_list',
 		'email_enquiry_admin', 'email_enquiry_client',
 		'studio_hire_form', 'studio_hire_detail', 'studio_hire_messages', 'my_studio_hires_list', 'staff_studio_hires_list',
-		'email_studio_hire_admin', 'email_studio_hire_client', 'email_comment'), array_keys($d['widgets']));
+		'email_studio_hire_admin', 'email_studio_hire_client', 'email_comment', 'email_post_comment'), array_keys($d['widgets']));
 	foreach (array('enquiry', 'studio_hire', 'privacy') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
 	foreach (array('enquiry_view', 'my_enquiries', 'studio_hire_view', 'my_studio_hires') as $key) {
 		pg_assert_same('registration', $d['pages'][$key]['folder'], "$key is read signed in");
 	}
 	foreach (array('staff_enquiries', 'staff_studio_hires', 'email_enquiry_new', 'email_enquiry_received',
-		'email_studio_hire_new', 'email_studio_hire_received', 'email_reply') as $key) {
+		'email_studio_hire_new', 'email_studio_hire_received', 'email_reply', 'email_comment') as $key) {
 		pg_assert_same('private', $d['pages'][$key]['folder'], "$key is private");
 		pg_assert_true($d['pages'][$key]['search'] === false, "$key is out of the search");
 	}

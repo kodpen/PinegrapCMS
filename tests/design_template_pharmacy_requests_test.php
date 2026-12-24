@@ -94,7 +94,7 @@ function test_pharmacy_requests_pages_and_folders()
 		'staff_prescriptions' => 'private', 'ask' => 'public', 'ask_view' => 'registration', 'my_questions' => 'registration',
 		'staff_questions' => 'private', 'privacy' => 'public', 'email_prescription_new' => 'private',
 		'email_prescription_received' => 'private', 'email_question_new' => 'private', 'email_question_received' => 'private',
-		'email_reply' => 'private');
+		'email_reply' => 'private', 'email_comment' => 'private');
 	$keys = array_keys($pages);
 	sort($keys);
 	$expected = array_keys($want);

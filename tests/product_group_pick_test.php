@@ -75,7 +75,7 @@ function test_product_group_pick_card_draws_search_and_chosen()
 	pg_assert_contains('data-pg-group-pick-tags hidden', $html, 'the chosen tags, drawn by the script');
 	pg_assert_contains('role="status" aria-live="polite"', $html, 'what a search found is announced');
 	pg_assert_contains('if (event.key === "Enter") {', $html, 'Enter in the search never submits the form');
-	pg_assert_contains('var moreToLoad = false;', $html, 'nothing left to load: no server search');
+	pg_assert_contains('|| !!(box && byServer[box.value])', $html, 'a row found by its MPN or barcode is not hidden again');
 	pg_assert_contains('data-name="Shirt"', pg_test_product_group_pick_rows(), 'a tick box carries the name its tag shows');
 	pg_assert_false(strpos($html, 'id="btn_load_more_products"') !== false, 'no Load More when everything is shown');
 }

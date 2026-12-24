@@ -4,7 +4,7 @@ description: privacy_erase.php (PR #1706): erasing one person after a dry run; w
 ---
 
 ## What is it?
-- `privacy_erase.php` (manager+, Contacts menu, contact screen): one person erased (KVKK/GDPR) found like the export (`pg_privacy_export_find()`). A dry run first; nothing is written until "cannot be undone" is ticked. Engine `pg_privacy_erase()` (`includes/fn/privacy.php`), tests `tests/privacy_erase_test.php`.
+- `privacy_erase.php` (manager+, Contacts menu, contact screen): one person erased (KVKK/GDPR) found like the export (`pg_privacy_export_find()`). A dry run first; "cannot be undone" is ticked. Engine `pg_privacy_erase()` (`includes/fn/privacy.php`), tests `tests/privacy_erase_test.php`.
 
 ## Where is the field list?
 - `pg_privacy_erase_tables()`, one entry per table (`table` names it when the key differs) in run order: `find` (column => scope list, OR), `action` (`delete` | `anonymise`), `fields`. Tested. `{name}` becomes `lang('Deleted customer')`, `{token}` the person token of the address the column holds; an empty comment name shows as "Anonymous".
@@ -18,8 +18,9 @@ description: privacy_erase.php (PR #1706): erasing one person after a dry run; w
 - Data table cells naming the person: `pg_privacy_wtable_rows()`; exported as `workspace` `table_row`, emptied on erasure (`ws_wtable_cells`), row kept (`workspace/workflow-tables.md`).
 
 ## What stays, what goes?
-- Kept, personal fields replaced: bookings (`commerce/booking-retention.md`), orders (notes, legal_acceptance NULL), ship_tos (district too), order_documents (IP and user agent; the text stays), order_returns, gift_cards (bought: sender name and message; received: the address), ERP accounts and their invoices (issued too) / quotes / waybills, comments, consent_log (id-only rows: token first), ws_approval_guests, cart_quotes, audit_log. Reasons: `workflow/decisions-made-product.md`.
+- Kept, personal fields replaced: bookings (`commerce/booking-retention.md`), orders (notes, legal_acceptance NULL), ship_tos (district too), order_documents (IP, user agent), order_returns, gift_cards (sender name, message, address), ERP accounts and their invoices (issued too) / quotes / waybills, comments, consent_log (id-only rows: token first), ws_approval_guests, cart_quotes, audit_log. Reasons: `workflow/decisions-made-product.md`.
 - Deleted: a typed Fediverse address's comments (`api/api-fediverse.md`), uploads (row, disk), form_data, form_signatures, form_old_address, forms, `record_revisions`, watchers, wishlist, stock_notify, campaign recipients, mail and SMS queue, `mail_bounces`, site chats, address_book, push, passkeys, identities, two-step, auth_tokens (API devices too), opt_in, group memberships, contacts, user (as `pg_user_delete()`), pictures.
+- Flow runs: cancelled, emptied (`contact-holders-flow-runs.md`).
 - Subscriptions end, card forgotten: `data/personal-data-hunt.md`.
 
 ## Who may erase whom?

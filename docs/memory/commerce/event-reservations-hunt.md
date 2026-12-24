@@ -12,6 +12,8 @@ module: order_completion, calendar_writes, reservation_spots
 - Two first reservations of one date at once left two rows (#15309, architect's decision): every write of a date now goes through `pg_reservation_spots_write()` under a named lock (`reservation-spots-write.md`).
 - A date of a repeating event with separate places that was removed from the calendar (or cut off by a shorter series) after the visitor put it in the cart went through checkout. `check_reservations()` now drops the line with "no longer available" (`pg_calendar_reserved_date_gone()`).
 
+- Two recipients who reserve one date are two lines, and each was held alone against the places left: 4 of 3 were sold (#19208). `check_reservations()` now carries the places the lines before took (`pg_cart_reservation_take()`), by event and the date the places are counted on (`pg_stock_notify_event_date()`: a series that shares its places is one date), oldest line first. Fewer left cuts the line, none left removes it with the "limited" notice.
+
 ## What was read clean?
 - The reserve handler's gates: calendars off, page and calendar check, published, reservations on, product gone or off, occurrence check, ended, view access, full date and stock.
 - Places back on cancel and restore and a refunded return (`pg_order_event_places_sql()`, never below 0, refunded units left out), the waiting list state and answers, the cart's spots and quantity lowering, the reservation and ticket API routes (status filter, cursor, counts, customer gate).

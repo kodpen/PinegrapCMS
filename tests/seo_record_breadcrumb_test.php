@@ -67,7 +67,7 @@ function test_seo_record_breadcrumb_page_content()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-	pg_assert_contains('$pg_list_page = pg_record_list_page($page_id);', $source);
+	pg_assert_contains('$pg_list_page = pg_record_list_page($page_id, $pg_blog_form_id);', $source);
 	pg_assert_contains("if (\$pg_list_page && !\$pg_list_page['home']) {", $source);
 	pg_assert_false(strpos($source, '$pg_list_page_name = mb_substr(PRETTY_URL_PATH') !== false);
 
@@ -75,6 +75,83 @@ function test_seo_record_breadcrumb_page_content()
 	$start = strpos($seo, 'function pg_record_list_page(');
 	$body = substr($seo, $start, strpos($seo, "\n}\n", $start) - $start);
 	pg_assert_contains("(form_item_view_page_id = ?) AND (collection = 'a')", $body);
-	pg_assert_contains("(int) (\$cfg['detail_page_id'] ?? 0) === \$record_page_id", $body);
+	pg_assert_contains("(int) (\$cfg['detail_page_id'] ?? 0) !== \$record_page_id", $body);
 	pg_assert_contains('pg_sw_form_list_types()', $body);
+}
+
+// Asked about one record: a page that does not show it is left out, its own
+// section comes before an older list of everything, and the home page stays
+// last. Without a page that shows it there is no step.
+function test_seo_record_breadcrumb_own_section()
+{
+	$marked = function ($id, $name, $shows, $section, $extra = array()) {
+		return _seo_record_breadcrumb_page($id, $name, $name, $extra + array('shows' => $shows, 'section' => $section));
+	};
+
+	$us = $marked(2, 'us-news', false, false);
+	$latest = $marked(3, 'latest', true, false);
+	$sports = $marked(8, 'sports', true, true);
+	$home = $marked(1, 'home', true, true, array('page_home' => 'yes'));
+
+	pg_assert_same('sports', pg_record_list_page_pick(array($home, $us, $latest, $sports), 9)['page_name']);
+	pg_assert_same('sports', pg_record_list_page_pick(array($latest, $marked(8, 'sports', true, true, array('sitemap' => 0))), 9)['page_name'], 'a section off the site map');
+	pg_assert_same('latest', pg_record_list_page_pick(array($us, $latest), 9)['page_name'], 'no page of its section');
+	pg_assert_same(null, pg_record_list_page_pick(array($us, $marked(4, 'world', false, false)), 9), 'no list shows it');
+}
+
+// What a page's lists say about one record.
+function test_seo_record_breadcrumb_page_mark()
+{
+	$own = array('shows' => true, 'section' => true);
+	$other = array('shows' => false, 'section' => false);
+	$all = array('shows' => true, 'section' => null);
+	$none = array('shows' => false, 'section' => null);
+
+	pg_assert_same(array('shows' => true, 'section' => true), pg_record_list_page_mark(array($own, $all)), 'its section, with the most read beside it');
+	pg_assert_same(array('shows' => false, 'section' => false), pg_record_list_page_mark(array($other, $all)), 'another section, with the most read beside it');
+	pg_assert_same(array('shows' => true, 'section' => false), pg_record_list_page_mark(array($own, $other)), 'a page of several sections');
+	pg_assert_same(array('shows' => true, 'section' => true), pg_record_list_page_mark(array($own, array('shows' => false, 'section' => true))), 'an older article of the section');
+	pg_assert_same(array('shows' => true, 'section' => false), pg_record_list_page_mark(array($all)), 'a list of everything');
+	pg_assert_same(array('shows' => false, 'section' => false), pg_record_list_page_mark(array($none)));
+	pg_assert_same(array('shows' => false, 'section' => false), pg_record_list_page_mark(array()));
+}
+
+// Only a fixed value on the category field names a section.
+function test_seo_record_breadcrumb_section_filters()
+{
+	$row = function ($field, $operator, $value, $dynamic = '') {
+		return array('field' => $field, 'operator' => $operator, 'value' => $value, 'dynamic_value' => $dynamic);
+	};
+	$sports = $row('Section', 'is equal to', 'Sports');
+
+	pg_assert_same(array($sports), pg_record_list_section_filters(array($row('status', 'is equal to', 'Published'), $sports), 'section'));
+	pg_assert_same(array(), pg_record_list_section_filters(array($row('section', 'is not equal to', 'Sports')), 'section'), 'leaves one out');
+	pg_assert_same(array(), pg_record_list_section_filters(array($row('section', 'is equal to', '', 'url parameter')), 'section'), 'from the address');
+	pg_assert_same(array(), pg_record_list_section_filters(array($sports), ''), 'a form without a category field');
+}
+
+// A list that differs by visitor or by the shown record places no record.
+function test_seo_record_breadcrumb_same_for_all()
+{
+	$list = function ($dynamic, $value = '', $extra = array()) {
+		return $extra + array('regionType' => 'form_list_view', 'filters' => array(
+			array('field' => 'section', 'operator' => 'is equal to', 'value' => $value, 'dynamic_value' => $dynamic)));
+	};
+
+	pg_assert_true(pg_record_list_same_for_all(array('regionType' => 'form_list_view')));
+	pg_assert_true(pg_record_list_same_for_all($list('', 'Sports')));
+	pg_assert_true(pg_record_list_same_for_all($list('url parameter')));
+	pg_assert_true(pg_record_list_same_for_all($list('viewer', 'Sports')), 'a fixed value wins');
+	pg_assert_false(pg_record_list_same_for_all($list('viewer')));
+	pg_assert_false(pg_record_list_same_for_all($list('shown record')));
+	pg_assert_false(pg_record_list_same_for_all($list('', 'Sports', array('viewer_filter' => 1))));
+	pg_assert_false(pg_record_list_same_for_all($list('', 'Sports', array('access_control' => 'logged_in'))));
+}
+
+// The feed's channel names no record and keeps the order without one.
+function test_seo_record_breadcrumb_feed_channel_asks_no_record()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+
+	pg_assert_contains('$list = pg_record_list_page((int)$record_page_id);', $source);
 }

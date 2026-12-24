@@ -10,8 +10,12 @@ module: widgets
 ## What is an item's guid?
 - `pg_sw_feed_guid_xml($permalink, $page_url, $reference_code)`.
 - With a detail page the record's address (`?r=` or pretty URL) is the link and a plain permalink `<guid>`.
+- With pretty URLs the guid is the first name the record was on the site under (`pg_record_first_address_names()`, one query a feed; `platform/record-rename-address.md`): the link follows a corrected title, the guid stays, so no reader gets the article twice (#19064). A record never renamed keeps today's address.
 - Without one the item links to the list page, and the guid is `<guid isPermaLink="false">` page address + `#` + the record's reference code.
 - Why: every item used to carry the page address as guid; readers de-duplicate by guid, so subscribers saw one item and nothing new ever arrived, and validators failed (issue #4039, PR #4205). The older feed wrote an error text as link and guid; it now links to the list page too.
+
+## What does an item without a title, description or category print?
+- The element is left out, never a sentence for the site's owner (#19497). RSS asks for a title or a description: with neither (a teaser prints no description) the title is the page's name (`pg_sw_feed_title_xml()`). A calendar's event without an event page links to the calendar.
 
 ## What enclosure does a media field give?
 - The first picture of the record's media fields; each is also Media RSS under the Structured data switch ([[feed-pictures]]).

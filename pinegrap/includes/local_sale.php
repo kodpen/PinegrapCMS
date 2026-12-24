@@ -634,6 +634,20 @@ function local_sale_find_product($code)
         return array('product' => $product, 'matches' => 1, 'refusal' => '');
     }
 
+    // The code without its signs, an MPN, a GTIN or a UPC scanned as an EAN:
+    // the whole of it, never a part of another product's, as what is found
+    // here goes on the sale.
+    $found = db_items(
+        "SELECT " . $columns . " FROM products
+         WHERE enabled = '1' AND " . pg_product_search_whole_sql($code) . "
+         LIMIT 2"
+    );
+
+    if (is_array($found) && $found) {
+        return array('product' => (count($found) === 1) ? $found[0] : null, 'matches' => count($found), 'refusal' => '');
+    }
+
+    // Then a part of the ID / SKU or the name, when it is one product's.
     $like = escape(escape_like(mb_substr($code, 0, 100)));
     $found = db_items(
         "SELECT " . $columns . " FROM products
@@ -1105,7 +1119,7 @@ function local_sale_quick_account($user, $data)
 /**
  * The account a walk-in sale is billed to. The one named on the ERP card
  * when it exists; otherwise one is opened ("Retail customer", or the
- * existing account of that name) and named on the card, so a counter sale is
+ * existing account of that name in any panel language) and named on the card, so a counter sale is
  * never left without an invoice because a setting was never filled in.
  *
  * @param int $user_id
@@ -1130,7 +1144,7 @@ function local_sale_walkin_account($user_id = 0)
     }
 
     $title = lang('Retail customer');
-    $account_id = (int) db_value("SELECT id FROM erp_accounts WHERE title = '" . escape($title) . "' AND kind IN ('customer', 'both') AND status = 'active' ORDER BY id ASC LIMIT 1");
+    $account_id = (int) db_value("SELECT id FROM erp_accounts WHERE title IN ('" . implode("', '", array_map('escape', pg_lang_wordings('Retail customer'))) . "') AND kind IN ('customer', 'both') AND status = 'active' ORDER BY (title = '" . escape($title) . "') DESC, id ASC LIMIT 1");
 
     if ($account_id <= 0) {
         $saved = erp_account_save(array('kind' => 'customer', 'title' => $title, 'is_person' => true, 'created_by' => (int) $user_id));
@@ -1905,7 +1919,7 @@ function local_sale_render_recent($user)
         "SELECT o.id, o.order_number, o.order_date, o.total, o.contact_id,
                 c.first_name, c.last_name, c.company, c.email_address,
                 (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS item_count"
-        . ($erp ? ", o.erp_invoice_id, o.erp_account_id, i.full_number AS invoice_number, a.title AS account_title" : "") . "
+        . ($erp ? ", o.erp_invoice_id, o.erp_account_id, " . (pg_schema_has('orders', 'erp_invoiced_outside') ? 'o.erp_invoiced_outside' : '0') . " AS erp_invoiced_outside, i.full_number AS invoice_number, a.title AS account_title" : "") . "
          FROM orders o
          LEFT JOIN contacts c ON c.id = o.contact_id"
         . ($erp ? "
@@ -1938,6 +1952,9 @@ function local_sale_render_recent($user)
                 $invoice = $can_erp
                     ? '<a class="badge theme-success text-decoration-none" href="edit_erp_invoice.php?id=' . (int) $row['erp_invoice_id'] . '">' . $number . '</a>'
                     : '<span class="badge theme-success">' . $number . '</span>';
+            } elseif ((int) $row['erp_invoiced_outside'] === 1) {
+                // Its order screen issues an invoice all the same, asked first.
+                $invoice = pg_pill(lang('Invoiced outside Pinegrap'));
             } else {
                 $invoice = '<button type="button" class="btn btn-sm btn-outline theme-success no-submit" data-sale-invoice="' . (int) $row['id'] . '"><i class="bi bi-receipt me-1" aria-hidden="true"></i>' . lang('Issue the Invoice') . '</button>';
             }

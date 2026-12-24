@@ -240,7 +240,7 @@ function test_design_template_cafe_comment_widgets()
 	$tpl = _tpl_threads_tpl('pinegrap-cafe');
 	pg_assert_true(version_compare($tpl['version'], '1.2.0', '>='), 'the version moved');
 	_tpl_threads_check_no_fixed_block('pinegrap-cafe', array(
-		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'post_comments' => 'comments',
+		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'email_post_comment' => 'comments', 'post_comments' => 'comments',
 		'quote_messages' => 'comments', 'reservation_messages' => 'comments',
 	));
 	pg_assert_same('google_reviews', pg_sw_widget_kind($tpl['widgets']['google_reviews']['config']), 'and a Google Reviews widget');
@@ -270,7 +270,8 @@ function test_design_template_cafe_comment_threads()
 
 function test_design_template_cafe_comment_email()
 {
-	_tpl_threads_check_email_card('pinegrap-cafe', 'email_comment', 'email_reply', array('blog_post', 'reservation_view', 'quote_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-cafe', 'email_comment', 'email_reply', array('reservation_view', 'quote_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-cafe', 'email_post_comment', 'email_comment', array('blog_post'));
 }
 
 function test_design_template_cafe_google_reviews()

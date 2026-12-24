@@ -314,6 +314,109 @@ function pg_reservation_spots_held(array $lines)
 }
 
 /**
+ * The units refunds took of each reservation line of orders that noted a
+ * refund by lines. Pure; the read of an order's units is handed in.
+ *
+ * @param array    $rows  the lines: id and order_id
+ * @param callable $units function (int $order_id): array order item id => units
+ * @return array order item id => units, 0 for a line no refund took from
+ */
+function pg_calendar_event_noted_lines(array $rows, $units)
+{
+    $orders = array();
+    $noted = array();
+
+    foreach ($rows as $row) {
+        $order_id = (int) $row['order_id'];
+
+        if (!isset($orders[$order_id])) {
+            $orders[$order_id] = (array) call_user_func($units, $order_id);
+        }
+
+        $noted[(int) $row['id']] = (int) ($orders[$order_id][(int) $row['id']] ?? 0);
+    }
+
+    return $noted;
+}
+
+/**
+ * The reservation lines of orders the order screen refunded by lines, each
+ * with the units its refunds took, refunded returns among them
+ * (pg_event_tickets_refunded_units()). Those refunds stand in the notes of
+ * order_refunds, which SQL cannot read.
+ *
+ * @param string $of a condition on order_items: the lines asked about, ''
+ *                   for every reservation line
+ * @return array order item id => units
+ */
+function pg_calendar_event_noted_units($of = '')
+{
+    if (!pg_schema_has('order_refunds', 'notes')) {
+        return array();
+    }
+
+    $result = db_q(
+        "SELECT order_items.id, order_items.order_id
+        FROM order_items
+        WHERE
+            (order_items.calendar_event_id > 0)" . (($of !== '') ? " AND (" . $of . ")" : "") . "
+            AND (order_items.order_id IN (
+                SELECT order_refunds.order_id
+                FROM order_refunds
+                WHERE (order_refunds.refund_type = 'refund') AND (order_refunds.notes LIKE '%lines:%')))");
+    $rows = array();
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        $rows[] = $row;
+    }
+
+    return pg_calendar_event_noted_lines($rows, 'pg_event_tickets_refunded_units');
+}
+
+/**
+ * The SQL of the units refunds took of an order line: its own figure for a
+ * line of an order that noted refunds by lines, the refunded returns for
+ * every other. Pure.
+ *
+ * @param array  $noted   order item id => units (pg_calendar_event_noted_units())
+ * @param string $returns the SQL of the units refunded returns took
+ * @return string
+ */
+function pg_calendar_event_returned_case(array $noted, $returns)
+{
+    if (!$noted) {
+        return $returns;
+    }
+
+    $case = '';
+
+    foreach ($noted as $order_item_id => $units) {
+        $case .= ' WHEN ' . (int) $order_item_id . ' THEN ' . max(0, (int) $units);
+    }
+
+    return '(CASE order_items.id' . $case . ' ELSE ' . $returns . ' END)';
+}
+
+/**
+ * How many units of an order line its refunds took, as SQL: refunded returns
+ * and the order screen's refunds by lines, a unit both name once. The one
+ * read of it for every question about who still holds a place.
+ *
+ * @param string $of a condition on order_items that names the lines the
+ *                   query asks about, so only their orders' notes are read
+ * @return string
+ */
+function pg_calendar_event_returned_sql($of = '')
+{
+    $returns = !pg_returns_ready() ? '0' : "(SELECT COALESCE(SUM(order_return_items.quantity), 0)
+            FROM order_return_items
+            INNER JOIN order_returns ON order_returns.id = order_return_items.return_id
+            WHERE (order_return_items.order_item_id = order_items.id) AND (order_returns.refunded_at > 0))";
+
+    return pg_calendar_event_returned_case(pg_calendar_event_noted_units($of), $returns);
+}
+
+/**
  * A date's places recounted from its orders: the initial places less the
  * places the date's lines in placed orders that are not cancelled hold.
  *
@@ -326,22 +429,10 @@ function pg_reservation_spots_held(array $lines)
  */
 function pg_reservation_spots_recount($event_id, $date, $initial, $order_item_id = 0)
 {
-    $refunded = (function_exists('pg_returns_ready') && pg_returns_ready())
-        ? "(SELECT COALESCE(SUM(order_return_items.quantity), 0)
-            FROM order_return_items
-            INNER JOIN order_returns ON order_returns.id = order_return_items.return_id
-            WHERE (order_return_items.order_item_id = order_items.id) AND (order_returns.refunded_at > 0))"
-        : "0";
-
-    // An order with a refund by lines of the order screen: its units are
-    // read from the refund notes too (pg_event_tickets_refunded_units()).
-    $noted = pg_schema_has('order_refunds', 'notes')
-        ? "EXISTS (SELECT 1 FROM order_refunds
-            WHERE (order_refunds.order_id = order_items.order_id) AND (order_refunds.refund_type = 'refund') AND (order_refunds.notes LIKE '%lines:%'))"
-        : "0";
+    $refunded = pg_calendar_event_returned_sql("(order_items.calendar_event_id = '" . (int) $event_id . "') AND (order_items.recurrence_number = '" . max(0, (int) $date) . "')");
 
     $result = db_q(
-        "SELECT order_items.id, order_items.order_id, order_items.quantity, " . pg_order_places_taken_column() . ", " . $refunded . " AS refunded, " . $noted . " AS noted
+        "SELECT order_items.quantity, " . pg_order_places_taken_column() . ", " . $refunded . " AS refunded
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         WHERE
@@ -356,15 +447,8 @@ function pg_reservation_spots_recount($event_id, $date, $initial, $order_item_id
     }
 
     $lines = array();
-    $units = array();
 
     while ($row = mysqli_fetch_assoc($result)) {
-        if ((int) $row['noted'] === 1) {
-            $order_id = (int) $row['order_id'];
-            $units[$order_id] = $units[$order_id] ?? pg_event_tickets_refunded_units($order_id);
-            $row['refunded'] = $units[$order_id][(int) $row['id']] ?? 0;
-        }
-
         $lines[] = $row;
     }
 

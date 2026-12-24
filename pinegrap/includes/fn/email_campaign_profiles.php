@@ -89,6 +89,10 @@ function pg_email_campaign_profile_save($profile_id, $values, $user_id)
         return 0;
     }
 
+    // Its reminders still waiting say from now on what it says.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_present_text.php');
+    pg_campaign_present_refresh_profile($profile_id);
+
     return $profile_id;
 }
 

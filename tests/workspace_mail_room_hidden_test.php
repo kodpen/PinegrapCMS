@@ -59,6 +59,8 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 function workspace_mail_room_hidden_test_readers()
 {
 	return array(
+		// Whether a request was asked for past its channel's floor, by the id.
+		'includes/workspace/approvals.php::ws_approvals_live_join_sql'     => array('id'),
 		// A file's channel by its folder, and only a public one opens it to
 		// the team; a channel's own note's channel; a shared note's public
 		// channel; an old file's channel.
@@ -149,6 +151,7 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/files.php::ws_channel_folder_access'           => array('id'),
 		// Every channel's folder is one, the room's as well.
 		'includes/workspace/files.php::ws_root_folder_id'                  => array('key:folder_id'),
+		'includes/workspace/flow_start_gone.php::ws_flow_start_record_state' => array('id'),
 		'includes/workspace/flow_mail_person.php::ws_flow_mail_person'     => array('id'),
 		'includes/workspace/flow_sms_box.php::ws_step_sms_person'          => array('id'),
 		'includes/workspace/flows.php::ws_flows_channel_names'             => array('id'),

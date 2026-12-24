@@ -4,12 +4,14 @@
  *
  * Workspace - the plan and the asker's own settings Pinegrap AI proposes as
  * change kinds of ws_change_types(): an item of the planning board changed
- * or deleted (kind plan_item, whose create is in ai_ws_kinds.php), and the
- * asker's own status and quiet hours (own_status, own_quiet_hours). Each is
- * applied by the person who asked, through the functions the Site API's
- * routes call. A status and quiet hours are the person's own: they carry no
- * id, are proposed only in the asker's own talk with an assistant, and are
- * written only from a card of that talk, for its person alone.
+ * or deleted (kind plan_item, whose create is in ai_ws_kinds.php), the
+ * asker's own status and quiet hours (own_status, own_quiet_hours), and a
+ * plan of their My calendar with its roadmap (own_plan). Each is applied by
+ * the person who asked, through the functions the Site API's routes call.
+ * The own kinds are proposed only in the asker's own talk with an
+ * assistant and written only from a card of that talk, for its person
+ * alone; a plan only in the talk with Pinegrap AI, while "Read my plans" is
+ * on.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -22,18 +24,19 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The kinds that set the asker's own settings, never another person's. Pure.
+ * The kinds that write what is the asker's own, never another person's. Pure.
  *
  * @return string[]
  */
 function ws_ai_pk_own_kinds()
 {
-    return array('own_status', 'own_quiet_hours');
+    return array('own_status', 'own_quiet_hours', 'own_plan');
 }
 
 /**
  * The permissions of the application the own kinds are proposed under:
- * those of POST /workspace/status and /workspace/quiet-hours. Pure.
+ * those of POST /workspace/status and /workspace/quiet-hours; a plan's
+ * route answers no application, so its kind asks for the same. Pure.
  *
  * @return array kind => scopes (string[]), fields (field => string[])
  */
@@ -44,13 +47,16 @@ function ws_ai_pk_scopes()
     return array(
         'own_status'      => $workspace,
         'own_quiet_hours' => $workspace,
+        'own_plan'        => $workspace,
     );
 }
 
 /**
  * The kinds this file adds to ws_change_types() (through ws_ai_wk_kinds()),
- * where their columns are there. Both are a create with no id, so no
- * proposal can name another person or show what somebody else has set.
+ * where their columns are there. A status and quiet hours are a create with
+ * no id, so no proposal can name another person or show what somebody else
+ * has set; a plan's id is one read_my_plans gave, and is asked for its owner
+ * again (ws_change_allowed()).
  *
  * @return array kind => as ws_change_types() holds one
  */
@@ -102,7 +108,57 @@ function ws_ai_pk_kinds()
         );
     }
 
+    if (function_exists('ws_personal_plans_ready') && ws_personal_plans_ready()) {
+        $kinds['own_plan'] = array(
+            'label'    => lang('Your plan'),
+            'right'    => '',
+            'tag'      => '',
+            'scope'    => $scopes['own_plan']['scopes'][0],
+            'table'    => ws_personal_plan_table(),
+            'key'      => 'id',
+            'actions'  => array('create', 'update'),
+            'required' => array('title'),
+            'names'    => array('title'),
+            'fields'   => ws_ai_pk_own_plan_fields(),
+            'guide'    => 'A plan on the person\'s own My calendar, never a team item (plan_item). Only in their own talk with Pinegrap AI, while "Read my plans" is on there; anywhere else propose nothing and say so. '
+                . 'A create needs title and start_date, and start_time (with no end_time it lasts an hour) or all_day; times are HH:MM. An update names only what changes, the rest stays; its id comes from read_my_plans. '
+                . 'A repeating plan changes as the whole series: repeat, repeat_every, and repeat_until or repeat_count for its end; one time alone is changed on My calendar. '
+                . 'steps is the whole roadmap as a JSON list of {id, title, day, done}, day YYYY-MM-DD or empty: keep the id read_my_plans gave of each step that stays, give a new one none; a step left out is removed. A repeating plan takes no steps. '
+                . 'A step is made a task by the person, with "Make a task" on the plan. A plan is deleted by the person on My calendar',
+        );
+    }
+
     return $kinds;
+}
+
+/**
+ * The fields of a person's own plan: its days, times and repeat as
+ * ws_ai_pk_own_plan_record() reads them, its roadmap as one list.
+ *
+ * @return array name => field of ws_change_types()
+ */
+function ws_ai_pk_own_plan_fields()
+{
+    $fields = array(
+        'title'      => array('text', 255, lang('Title'), 'title'),
+        'start_date' => array('date', 0, lang('Start date'), '__start_date'),
+        'end_date'   => array('date', 0, lang('End date'), '__end_date'),
+        'all_day'    => array('bool', 0, lang('All day'), 'all_day'),
+        'start_time' => array('text', 5, lang('Start time'), '__start_time'),
+        'end_time'   => array('text', 5, lang('End time'), '__end_time'),
+        'note'       => array('long', WS_PERSONAL_PLAN_NOTE_MAX, lang('Note'), 'note'),
+    );
+
+    if (ws_personal_plan_repeat_ready()) {
+        $fields += array(
+            'repeat'       => array('enum', array_merge(array('none'), ws_personal_plan_repeat_frequencies()), lang('Repeat'), '__repeat'),
+            'repeat_every' => array('int', array(1, WS_PERSONAL_PLAN_REPEAT_INTERVAL_MAX), lang('Repeat every'), '__repeat_every'),
+            'repeat_until' => array('date', 0, lang('Repeat until'), '__repeat_until'),
+            'repeat_count' => array('int', array(0, WS_PERSONAL_PLAN_REPEAT_COUNT_MAX), lang('Number of times'), '__repeat_count'),
+        );
+    }
+
+    return $fields + array('steps' => array('objects', array(WS_PERSONAL_PLAN_STEP_MAX, 20000), lang('Steps'), '__steps'));
 }
 
 /* ---------------------------------------------------------------------------
@@ -122,9 +178,35 @@ function ws_ai_pk_own_talk($channel, $user_id)
 }
 
 /**
- * Why the asker's own settings may not be proposed for this request: '' in
- * their own talk (not a note's, a task's or a flow job's request) and for
- * every other kind.
+ * Why an own kind may not be proposed or applied in this channel: '' in the
+ * person's own talk with an assistant, for a plan only with Pinegrap AI, as
+ * no other assistant is given what a plan says; and '' for every other kind.
+ * Pure.
+ *
+ * @param string     $type
+ * @param array|null $channel
+ * @param int        $user_id
+ * @return string
+ */
+function ws_ai_pk_talk_refusal($type, $channel, $user_id)
+{
+    if (!in_array((string) $type, ws_ai_pk_own_kinds(), true)) {
+        return '';
+    }
+
+    $own = ws_ai_pk_own_talk($channel, $user_id);
+
+    if ((string) $type === 'own_plan') {
+        return ($own && ((string) ($channel['assistant'] ?? '') === 'ai')) ? '' : lang('A person\'s own plans are changed only in their own talk with Pinegrap AI.');
+    }
+
+    return $own ? '' : lang('A person\'s own status and quiet hours are changed only in their own talk with the assistant.');
+}
+
+/**
+ * Why an own kind may not be proposed for this request: '' in
+ * their own talk (not a note's, a task's or a flow job's request), for a
+ * plan while "Read my plans" is on for the request, and for every other kind.
  *
  * @param array  $row  ws_ai_requests row
  * @param string $type
@@ -139,7 +221,18 @@ function ws_ai_pk_place_refusal($row, $type)
     $elsewhere = ((int) ($row['note_id'] ?? 0) > 0) || ((int) ($row['task_id'] ?? 0) > 0) || ((int) ($row['assist_job_id'] ?? 0) > 0);
     $channel = (!$elsewhere && ((int) ($row['channel_id'] ?? 0) > 0)) ? ws_channel((int) $row['channel_id']) : null;
 
-    if (ws_ai_pk_own_talk($channel, (int) ($row['requested_by'] ?? 0))) {
+    $refusal = ws_ai_pk_talk_refusal($type, $channel, (int) ($row['requested_by'] ?? 0));
+
+    if ((string) $type === 'own_plan') {
+        if ($refusal !== '') {
+            return 'A person\'s own plans are changed only in their own talk with Pinegrap AI. Propose nothing here: tell the person to ask there, or to change the plan on My calendar.';
+        }
+
+        return ws_ai_own_plans_offered($row, ws_ai_viewer((int) ($row['requested_by'] ?? 0))) ? ''
+            : 'A plan is proposed only while "Read my plans" is on. Propose nothing: tell the person to turn it on in this talk\'s head menu and ask again, or to change the plan on My calendar.';
+    }
+
+    if ($refusal === '') {
         return '';
     }
 
@@ -152,10 +245,11 @@ function ws_ai_pk_place_refusal($row, $type)
  * (ws_assist_up_in_hand() holds it while ws_change_apply() writes). A flow,
  * a bulk change and a record drawer have none in hand and are refused.
  *
- * @param array $viewer
+ * @param array  $viewer
+ * @param string $type   the own kind written
  * @return bool
  */
-function ws_ai_pk_applied_in_talk($viewer)
+function ws_ai_pk_applied_in_talk($viewer, $type = 'own_status')
 {
     $change = function_exists('ws_assist_up_in_hand') ? ws_assist_up_in_hand() : array();
     $me = (int) ($viewer['id'] ?? 0);
@@ -164,7 +258,7 @@ function ws_ai_pk_applied_in_talk($viewer)
         return false;
     }
 
-    return ws_ai_pk_own_talk(ws_channel((int) $change['channel_id']), $me);
+    return ws_ai_pk_talk_refusal($type, ws_channel((int) $change['channel_id']), $me) === '';
 }
 
 /* ---------------------------------------------------------------------------
@@ -188,6 +282,47 @@ function ws_ai_pk_record_of($row)
     $row['__people'] = array_map('intval', (array) db_values("SELECT user_id FROM ws_event_people WHERE event_id = '" . (int) $row['id'] . "' ORDER BY user_id"));
 
     return $row;
+}
+
+/**
+ * What ws_change_record() adds to a person's own plan: its days, times and
+ * repeat as the change's fields hold them, and its roadmap as the owner
+ * reads it. The rows are asked for only after ws_change_allowed().
+ *
+ * @param array $row a plan's row
+ * @return array
+ */
+function ws_ai_pk_own_plan_record($row)
+{
+    $plan = ws_personal_plan_present($row);
+    $viewer = ws_ai_viewer((int) $row['user_id']);
+    $state = $viewer ? (array) (ws_personal_plan_roadmap($viewer, (int) $row['id'])['steps'] ?? array()) : array();
+
+    return ws_ai_pk_own_plan_laid($row, $plan, ws_personal_plan_steps_kept($state, $state));
+}
+
+/**
+ * A plan's row with the columns its change's fields read. Pure.
+ *
+ * @param array   $row
+ * @param array   $plan  ws_personal_plan_present()
+ * @param array[] $steps ws_personal_plan_steps_kept()
+ * @return array
+ */
+function ws_ai_pk_own_plan_laid($row, $plan, $steps)
+{
+    return array_merge($row, array(
+        '__start_date'   => (string) $plan['start'],
+        '__end_date'     => (string) $plan['end'],
+        '__start_time'   => (string) $plan['start_time'],
+        '__end_time'     => (string) $plan['end_time'],
+        '__repeat'       => (($plan['repeat'] ?? '') === '') ? 'none' : (string) $plan['repeat'],
+        '__repeat_every' => (int) ($plan['repeat_every'] ?? 1),
+        // The last day is there for a count too, whose end it follows.
+        '__repeat_until' => (($plan['repeat_end'] ?? '') === 'until') ? (string) $plan['repeat_until'] : '',
+        '__repeat_count' => (int) ($plan['repeat_count'] ?? 0),
+        '__steps'        => array_values($steps),
+    ));
 }
 
 /**
@@ -265,9 +400,128 @@ function ws_ai_pk_show($type, $name, $value)
 
         case 'plan_item.contact_id':
             return ((int) $value > 0) ? lang('A customer') : lang('(empty)');
+
+        case 'own_plan.repeat':
+            $repeats = array('daily' => lang('Every day'), 'weekly' => lang('Every week'), 'monthly' => lang('Every month'), 'yearly' => lang('Every year'));
+
+            return $repeats[(string) $value] ?? lang('Does not repeat');
+
+        case 'own_plan.repeat_count':
+            return ((int) $value > 0) ? (string) (int) $value : lang('(empty)');
+
+        case 'own_plan.steps':
+            $text = implode('; ', array_map('ws_ai_pk_step_text', array_filter((array) $value, 'is_array')));
+
+            return ($text === '') ? lang('(empty)') : $text;
     }
 
     return null;
+}
+
+/**
+ * A step in one line: its title, its day and whether it is done.
+ *
+ * @param array $step
+ * @return string
+ */
+function ws_ai_pk_step_text($step)
+{
+    $day = explode('-', (string) ($step['day'] ?? ''));
+
+    return implode(' · ', array_filter(array(
+        (string) ($step['title'] ?? ''),
+        (count($day) === 3) ? $day[2] . '.' . $day[1] . '.' . $day[0] : '',
+        !empty($step['done']) ? lang('Done') : '',
+    ), 'strlen'));
+}
+
+/**
+ * Whether a change's field is a plan's roadmap, drawn a row a step. Pure.
+ *
+ * @param string $type
+ * @param string $field
+ * @return bool
+ */
+function ws_ai_pk_is_roadmap($type, $field)
+{
+    return ((string) $type === 'own_plan') && ((string) $field === 'steps');
+}
+
+/**
+ * A roadmap's rows on the card (ws_changes_map()), one a step: what stands,
+ * a changed step's old line and new one, a step added, and one removed.
+ *
+ * @param array[] $from   the steps before, none for a new plan
+ * @param array[] $to     the steps after
+ * @param string  $action create | update
+ * @return array[] label, from, to, html, and stands on a step left as it is
+ */
+function ws_ai_pk_step_rows($from, $to, $action)
+{
+    $from = array_values(array_filter((array) $from, 'is_array'));
+    $to = array_values(array_filter((array) $to, 'is_array'));
+    $old = array_column($from, null, 'id');
+    $rows = array();
+
+    foreach ($to as $number => $step) {
+        $was = $old[(int) ($step['id'] ?? 0)] ?? null;
+        $text = ws_ai_pk_step_text($step);
+        $before = $was ? ws_ai_pk_step_text($was) : '';
+
+        $row = array(
+            'label' => (((string) $action === 'update') && !$was) ? lang('New step') : lang(array('string' => 'Step {var:1}', 'vars' => $number + 1)),
+            'from'  => ($before === $text) ? '' : $before,
+            'to'    => $text,
+            'html'  => '',
+        );
+
+        // A step that stays as it is: "Compare" shows it on both sides.
+        $rows[] = ($before === $text) ? $row + array('stands' => true) : $row;
+    }
+
+    $kept = array_column($to, 'id');
+
+    foreach ($from as $step) {
+        if (!in_array($step['id'] ?? 0, $kept, true)) {
+            $rows[] = array('label' => lang('Removed step'), 'from' => ws_ai_pk_step_text($step), 'to' => '', 'html' => '');
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * The fields of a plan's change as they are kept: the roadmap laid over the
+ * one the plan has, so the card shows every step whole and the change is
+ * compared with what was read. Steps that are refused stay as they were
+ * sent, and ws_change_check() says why.
+ *
+ * @param array $fields field => value
+ * @param int   $plan_id 0 for a new plan
+ * @param int   $asker_id
+ * @return array
+ */
+function ws_ai_pk_own_plan_sent($fields, $plan_id, $asker_id)
+{
+    if (!array_key_exists('steps', (array) $fields)) {
+        return (array) $fields;
+    }
+
+    $sent = is_string($fields['steps']) ? ((trim($fields['steps']) === '') ? array() : json_decode($fields['steps'], true)) : $fields['steps'];
+
+    // No list: the change's own reading refuses it.
+    if (!is_array($sent)) {
+        return $fields;
+    }
+
+    $viewer = ((int) $plan_id > 0) ? ws_ai_viewer((int) $asker_id) : null;
+    $laid = ws_personal_plan_steps_laid($sent, $viewer ? (array) (ws_personal_plan_roadmap($viewer, (int) $plan_id)['steps'] ?? array()) : array());
+
+    if (!isset($laid['error'])) {
+        $fields['steps'] = $laid['steps'];
+    }
+
+    return $fields;
 }
 
 /**
@@ -346,6 +600,122 @@ function ws_ai_pk_plan_data($record, $values)
         'start_time'    => $start_time,
         'end_time'      => $end_time,
     );
+}
+
+/**
+ * A person's own plan with a change laid over it, as
+ * ws_personal_plan_write() takes it: the days and times by
+ * ws_ai_pk_plan_data(), the repeat by ws_ai_pk_own_plan_repeat(); the
+ * reminder and who may see the plan stay as they are, a new plan has none
+ * and is for its owner alone. Pure.
+ *
+ * @param array|null $record  ws_ai_pk_own_plan_record(), null for a new plan
+ * @param array      $values  field => value (ws_ai_pk_own_plan_fields())
+ * @param array      $current ws_personal_plan_for_reader() for the owner
+ * @return array the data, or error (the person's words)
+ */
+function ws_ai_pk_own_plan_data($record, $values, $current = array())
+{
+    $values = (array) $values;
+
+    if ($record === null) {
+        $day = (string) ($values['start_date'] ?? '');
+        $record = array('id' => 0, 'title' => '', 'note' => '', 'all_day' => 1, '__start_date' => $day, '__end_date' => $day, '__start_time' => '', '__end_time' => '');
+        // With neither a time nor all_day the save asks for the time.
+        $values += array('all_day' => false);
+    }
+
+    $data = ws_ai_pk_plan_data($record + array('kind' => 'plan', 'scope' => '', 'department_id' => 0, '__people' => array()), $values);
+
+    if (isset($data['error'])) {
+        return array('error' => ws_ai_pk_plan_refusal($data['error']));
+    }
+
+    // The save would take an empty end for an hour after the start and drop
+    // the last day.
+    if (empty($data['all_day']) && ($data['end_time'] === '') && ($data['start_time'] !== '') && ($data['end'] !== $data['start'])) {
+        return array('error' => ws_ai_pk_plan_refusal('end_time'));
+    }
+
+    $repeat = ws_ai_pk_own_plan_repeat($record, $values);
+
+    if (isset($repeat['error'])) {
+        return $repeat;
+    }
+
+    return array_intersect_key($data, array_flip(array('title', 'note', 'start', 'end', 'start_time', 'end_time'))) + $repeat + array(
+        'all_day'    => $data['all_day'] ? '1' : '',
+        'remind'     => (string) ($current['remind'] ?? ''),
+        'visibility' => (string) ($current['visibility'] ?? 'me'),
+        'people'     => array_values(array_map('intval', (array) ($current['people'] ?? array()))),
+    );
+}
+
+/**
+ * The repeat a change names, as ws_personal_plan_repeat_clean() takes it;
+ * nothing where the change names none, so the plan keeps its rule. A last
+ * day and a number of times each take the other's place. Pure.
+ *
+ * @param array $record
+ * @param array $values
+ * @return array repeat, repeat_every, repeat_end, repeat_until, repeat_count; or none; or error
+ */
+function ws_ai_pk_own_plan_repeat($record, $values)
+{
+    $named = array_intersect_key((array) $values, array_flip(array('repeat', 'repeat_every', 'repeat_until', 'repeat_count')));
+
+    if (empty($named)) {
+        return array();
+    }
+
+    $repeat = (string) ($named['repeat'] ?? ($record['__repeat'] ?? 'none'));
+    $until = (string) ($named['repeat_until'] ?? '');
+    $count = (int) ($named['repeat_count'] ?? 0);
+
+    if (($repeat === '') || ($repeat === 'none')) {
+        // An end or a step alone does not say how often.
+        if (!isset($named['repeat']) && (($until !== '') || ($count > 0) || ((int) ($named['repeat_every'] ?? 1) > 1))) {
+            return array('error' => lang('Choose how the plan repeats.'));
+        }
+
+        return array('repeat' => '');
+    }
+
+    if (($until !== '') && ($count > 0)) {
+        return array('error' => lang('Give the last day of the repeat or the number of times, not both.'));
+    }
+
+    if (!array_key_exists('repeat_until', $named) && ($count === 0)) {
+        $until = (string) ($record['__repeat_until'] ?? '');
+    }
+
+    if (!array_key_exists('repeat_count', $named) && ($until === '')) {
+        $count = (int) ($record['__repeat_count'] ?? 0);
+    }
+
+    return array(
+        'repeat'       => $repeat,
+        'repeat_every' => (string) (int) ($named['repeat_every'] ?? ($record['__repeat_every'] ?? 1)),
+        'repeat_end'   => ($until !== '') ? 'until' : (($count > 0) ? 'count' : 'never'),
+        'repeat_until' => $until,
+        'repeat_count' => ($count > 0) ? (string) $count : '',
+    );
+}
+
+/**
+ * ws_ai_pk_own_plan_data() for a plan as it stands, with the reminder and
+ * the readers it has.
+ *
+ * @param array      $viewer
+ * @param array|null $record
+ * @param array      $values
+ * @return array
+ */
+function ws_ai_pk_own_plan_now($viewer, $record, $values)
+{
+    $current = is_array($record) ? ws_personal_plan_for_reader((int) $viewer['id'], $record) : array();
+
+    return ws_ai_pk_own_plan_data(is_array($record) ? $record : null, $values, $current);
 }
 
 /**
@@ -459,6 +829,20 @@ function ws_ai_pk_check($viewer, $type, $action, $record, $values)
 
             return $checked['ok'] ? '' : (string) $checked['error'];
 
+        case 'own_plan':
+            if (!ws_change_allowed($viewer, 'own_plan', is_array($record) ? (int) $record['id'] : 0)) {
+                return lang('This plan cannot be found.');
+            }
+
+            if ($action === 'delete') {
+                return '';
+            }
+
+            $data = ws_ai_pk_own_plan_now($viewer, $record, $values);
+
+            return isset($data['error']) ? (string) $data['error']
+                : ws_personal_plan_write_check($viewer, $data, is_array($record) ? $record : null, $values['steps'] ?? null);
+
         case 'own_status':
             $checked = ws_person_status_save_check($viewer, ws_ai_pk_status_request($values));
 
@@ -552,25 +936,26 @@ function ws_ai_pk_plan_kept($fields, $items, $before, $after)
  * hand.
  *
  * @param array|null $before the record before the write, null for a new item
- * @param int        $id     ws_events
+ * @param int        $id     the item or the plan
+ * @param string     $type   plan_item | own_plan
  * @return void
  */
-function ws_ai_pk_plan_keep($before, $id)
+function ws_ai_pk_plan_keep($before, $id, $type = 'plan_item')
 {
     $change = function_exists('ws_assist_up_in_hand') ? ws_assist_up_in_hand() : array();
     $items = json_decode((string) ($change['fields'] ?? ''), true);
 
-    if (((string) ($change['record_type'] ?? '') !== 'plan_item') || !is_array($items)) {
+    if (((string) ($change['record_type'] ?? '') !== (string) $type) || !is_array($items)) {
         return;
     }
 
-    $after = ws_change_record('plan_item', (int) $id);
+    $after = ws_change_record($type, (int) $id);
 
     if (!is_array($after)) {
         return;
     }
 
-    $kept = ws_ai_pk_plan_kept(ws_change_types()['plan_item']['fields'], $items, $before, $after);
+    $kept = ws_ai_pk_plan_kept(ws_change_types()[$type]['fields'], $items, $before, $after);
 
     if ($kept !== $items) {
         db("UPDATE ws_ai_changes SET fields = '" . e(json_encode($kept, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "' WHERE id = '" . (int) $change['id'] . "'");
@@ -648,4 +1033,90 @@ function ws_change_write_own_quiet_hours($viewer, $action, $record, $values)
     return empty($done['ok'])
         ? array('ok' => false, 'error' => (string) $done['error'], 'id' => 0)
         : array('ok' => true, 'error' => '', 'id' => (int) $viewer['id']);
+}
+
+/**
+ * A plan of the person who applies it, added or changed with its roadmap,
+ * from a card of their own talk with Pinegrap AI.
+ *
+ * @return array ok, error, id (the plan)
+ */
+function ws_change_write_own_plan($viewer, $action, $record, $values)
+{
+    if (!ws_ai_pk_applied_in_talk($viewer, 'own_plan') || !in_array($action, array('create', 'update'), true)) {
+        return array('ok' => false, 'error' => lang('A person\'s own plans are changed only in their own talk with Pinegrap AI.'), 'id' => 0);
+    }
+
+    $done = ws_ai_pk_own_plan_put($viewer, ($action === 'update') ? $record : null, (array) $values);
+
+    if ($done['ok']) {
+        ws_ai_pk_plan_keep(($action === 'update') ? $record : null, $done['id'], 'own_plan');
+    }
+
+    return $done;
+}
+
+/**
+ * Lays a change's values over a plan and saves both parts of it.
+ *
+ * @param array      $viewer
+ * @param array|null $record null for a new plan
+ * @param array      $values
+ * @return array ok, error, id
+ */
+function ws_ai_pk_own_plan_put($viewer, $record, $values)
+{
+    $refusal = ws_ai_pk_check($viewer, 'own_plan', is_array($record) ? 'update' : 'create', $record, $values);
+
+    if ($refusal !== '') {
+        return array('ok' => false, 'error' => $refusal, 'id' => 0);
+    }
+
+    $done = ws_personal_plan_write($viewer, ws_ai_pk_own_plan_now($viewer, $record, $values), is_array($record) ? (int) $record['id'] : 0, $values['steps'] ?? null);
+
+    return empty($done['ok'])
+        ? array('ok' => false, 'error' => (string) $done['error'], 'id' => 0)
+        : array('ok' => true, 'error' => '', 'id' => (int) $done['plan']['id']);
+}
+
+/**
+ * Undo of a plan's change (ws_agent_change_undo()), by the plan's owner: a
+ * new plan goes, a changed one has its values and its steps back. A removed
+ * step comes back as a new one, tied to its task again where the person may
+ * still see that task.
+ *
+ * @param array      $viewer
+ * @param string     $action delete (of a new plan) | update
+ * @param array|null $record the plan now
+ * @param array      $values field => the value put back
+ * @return array ok, error, id
+ */
+function ws_ai_pk_own_plan_back($viewer, $action, $record, $values)
+{
+    if (!is_array($record)) {
+        return array('ok' => false, 'error' => lang('This plan cannot be found.'), 'id' => 0);
+    }
+
+    if ($action === 'delete') {
+        $done = ws_personal_plan_delete($viewer, (int) $record['id']);
+
+        return array('ok' => !empty($done['ok']), 'error' => (string) ($done['error'] ?? ''), 'id' => (int) $record['id']);
+    }
+
+    $done = ws_ai_pk_own_plan_put($viewer, $record, (array) $values);
+
+    if (!$done['ok'] || !isset($values['steps'])) {
+        return $done;
+    }
+
+    $now = (array) (ws_personal_plan_roadmap($viewer, $done['id'])['steps'] ?? array());
+
+    // Saved in the order they stand in the list.
+    foreach (array_values((array) $values['steps']) as $at => $step) {
+        if (((int) ($step['task_id'] ?? 0) > 0) && isset($now[$at]) && ((int) $now[$at]['task_id'] === 0) && ($now[$at]['title'] === $step['title'])) {
+            ws_personal_plan_step_task($viewer, $done['id'], (int) $now[$at]['id'], (int) $step['task_id']);
+        }
+    }
+
+    return $done;
 }

@@ -11,7 +11,7 @@ description: A task handed to an app or model agent its channel allows (agent:<i
 
 ## Which agent may take it?
 - An active app or model agent (`ws_agents_shown()`) whose `ws_channel_agents` row in the task's channel is allowed (in a discussion, the channel it is about too: `ws_agent_reach_row()`). `ws_agent_task_problem()` / pure `ws_agent_task_refusal()`: a task in no channel and a channel that does not allow the agent are refused with a sentence.
-- The agents' hourly brake (`ws_agent_brake(0, last hour)`) holds and counts the run, not Claude's per-person limit.
+- The agents' hourly brake holds and counts only an application's run (`agent-wake-waits.md`); no per-person limit.
 
 ## What does the hand-over make?
 - `ws_task_delegation_run()` writes the agent's request: `ws_ai_requests.agent` = the key, `task_id`, the instruction in `note_text`, `channel_id` and `message_id` 0. An app agent with a push door is knocked at once (`ws_agent_knock()`); a poll door reads it in `GET /workspace/agent-requests`; a model agent's run goes through the site's engine (`ws_model_kick()` → `ws_ai_step()`), which already answers task runs.

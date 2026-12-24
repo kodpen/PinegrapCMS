@@ -72,9 +72,9 @@ function test_file_usage_reads_its_sources()
 
 	pg_assert_contains("\$usage_name = pg_explorer_usage_search_name(\$usage_file['name'], \$usage_file['id']);", $handler, 'the binned file\'s own name');
 	pg_assert_contains('foreach (pg_explorer_file_usage_name_forms($usage_name) as $usage_form)', $handler, 'every form of the name');
-	pg_assert_contains("array('page_tree_code', 'page_tree_json', 'page_meta_tags', 'custom_jsonld')", $handler, 'page meta tags and structured data');
-	pg_assert_contains("\$usage_columns('calendar_events', array('full_description'))", $handler, 'event descriptions');
-	pg_assert_contains("\$usage_columns('email_campaigns', array('body'))", $handler, 'campaign bodies');
+	pg_assert_contains("array('page_tree_code', 'page_tree_json', 'page_meta_tags', 'custom_jsonld', ", $handler, 'page meta tags and structured data');
+	pg_assert_contains("\$usage_texts('calendar_events')", $handler, 'event descriptions');
+	pg_assert_contains("\$usage_texts('email_campaigns')", $handler, 'campaign bodies');
 	pg_assert_contains("\$open ? ('edit_calendar_event.php?id='", $handler, 'events linked by their rule');
 	pg_assert_contains("\$open ? ('edit_email_campaign.php?id='", $handler, 'campaigns linked by their rule');
 }

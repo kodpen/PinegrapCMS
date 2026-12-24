@@ -22,8 +22,7 @@ module: sales_watch
 - Read only: the return's amount from the order's own prices (`pg_return_refund_estimate()`).
 
 ## What was left?
-- An offer link (`?o=`) opened before the offer starts, by a shopper who has a cart, loses its code without a word (`pg_session_offer_code_step()`): #19237.
-- Max. Quantity counts each cart line: two recipients of one order get the maximum each. #19238, needs a decision.
+- Fixed since: an offer link opened before the offer starts waits for it (`offer-link-before-start.md`, #19237); Max. Quantity counts for each recipient on purpose and says so (`cart-quantity-limits-offer-gift.md`, #19238).
 - Not tried: a real payment service, a real Merchant Center account, sending e-mail or SMS, the designer's cart and checkout widgets, a limit per customer (the offers' own counting).
 
 Related: docs/memory/commerce/two-buyers-same-moment-hunt.md, docs/memory/data/start-and-end-times-hunt.md, docs/memory/commerce/stock-holds.md

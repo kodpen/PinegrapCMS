@@ -181,7 +181,7 @@ function test_recruitment_assembly_comment_threads()
 	);
 	$tpl = _tpl_threads_tpl('pinegrap-recruitment');
 	_tpl_threads_check_no_fixed_block('pinegrap-recruitment', array(
-		'application_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments',
+		'application_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments', 'email_post_comment' => 'comments',
 		'enquiry_messages' => 'comments', 'post_comments' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'application_view' => lang('Message'), 'enquiry_view' => lang('Message'),
@@ -199,7 +199,8 @@ function test_recruitment_assembly_comment_threads()
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the sender\'s own');
 	}
 	_tpl_threads_check_email_card('pinegrap-recruitment', 'email_comment', 'email_reply',
-		array('blog_post', 'application_view', 'enquiry_view', 'conversation'));
+		array('application_view', 'enquiry_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-recruitment', 'email_post_comment', 'email_comment', array('blog_post'));
 }
 
 // The sample jobs are parts.php's $jobs; the assembly keeps every part's

@@ -884,47 +884,11 @@ function get_view_order_screen_body($properties)
                         }
                         
                         $output_shipping_tracking_numbers = '';
-                        // if the order is complete, then get shipping tracking numbers for this ship to if they exist
+                        // A placed order lists the address's parcels, each at its own carrier.
                         if ($status != 'incomplete') {
-                            $query =
-                                "SELECT number
-                                FROM shipping_tracking_numbers
-                                WHERE ship_to_id = ?
-                                ORDER BY id ASC";
-                            $result = db_q($query, array((string) $ship_to_id)) or output_error('Query failed.');
-                            $shipping_tracking_numbers = mysqli_fetch_items($result);
-                            
-                            // if there is at least one shipping tracking number, then output them
-                            if (count($shipping_tracking_numbers) > 0) {
-                                $plural_suffix = '';
-                                
-                                // if there is more than one number, then output plural suffix
-                                if (count($shipping_tracking_numbers) > 1) {
-                                    $plural_suffix = 's';
-                                }
-                                
-                                $output_shipping_tracking_numbers .= '<div style="margin-bottom: .5em">Tracking Number' . $plural_suffix . ': ';
-                                
-                                // loop through the shipping tracking numbers in order to output them
-                                foreach ($shipping_tracking_numbers as $key => $shipping_tracking_number) {
-                                    // if this is not the first shipping tracking number then add a comma and space for separation
-                                    if ($key != 0) {
-                                        $output_shipping_tracking_numbers .= ', ';
-                                    }
-                                    
-                                    $shipping_tracking_url = get_shipping_tracking_url($shipping_tracking_number['number'], $shipping_method_code);
-                                    
-                                    // if a shipping tracking url was found, then output link
-                                    if ($shipping_tracking_url != '') {
-                                        $output_shipping_tracking_numbers .= '<a href="' . h($shipping_tracking_url) . '" target="_blank">' . h($shipping_tracking_number['number']) . '</a>';
-                                        
-                                    } else {
-                                        $output_shipping_tracking_numbers .= h($shipping_tracking_number['number']);
-                                    }
-                                }
-                                
-                                $output_shipping_tracking_numbers .= '</div>';
-                            }
+                            $output_shipping_tracking_numbers = pg_order_page_parcels_html(
+                                pg_order_page_parcels(pg_shipment_rows($ship_to_id), $shipping_method_code, pg_shipping_default_carrier())
+                            );
                         }
 
                         $address = '';
@@ -1900,21 +1864,8 @@ function get_view_order_screen_body($properties)
             $recipient['shipping_tracking_numbers'] = array();
 
             if ($status != 'incomplete') {
-                $query =
-                    "SELECT number
-                    FROM shipping_tracking_numbers
-                    WHERE ship_to_id = ?
-                    ORDER BY id ASC";
-                $result = db_q($query, array((string) $recipient['id'])) or output_error('Query failed.');
-                $shipping_tracking_numbers = mysqli_fetch_items($result);
-                
-                // if there is at least one shipping tracking number, then output them
-                if (count($shipping_tracking_numbers) > 0) {
-                    $recipient['shipping_tracking_numbers'] = $shipping_tracking_numbers;
-                }
+                $recipient['shipping_tracking_numbers'] = pg_order_page_parcels(pg_shipment_rows($recipient['id']), $recipient['shipping_method_code'] ?? '', pg_shipping_default_carrier());
             }
-
-
 
             $recipient['ship_to_heading'] = false;
 

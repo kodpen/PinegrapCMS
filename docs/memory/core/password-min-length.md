@@ -13,7 +13,7 @@ module: auth
 - The floor NIST SP 800-63B sets for a password a person chooses, and the first step of the advisory meter's scoring. Longer rules stay behind the strong password switch.
 
 ## Where is it asked?
-- `pg_password_refusal($password, $strong, $strong_message)` (`includes/fn/auth.php`), '' when accepted: `pg_member_register()` (sign-up widget and screen), `pg_member_activate()` (membership; an empty password of a Google sign-up is not checked), `set_password.php` and `change_password.php`. The installer asks it with the strong rule always, for the administrator ([[install-secure-settings]]).
+- `pg_password_refusal($password, $strong, $strong_message)` (`includes/fn/auth.php`), '' when accepted: `pg_member_register()` (sign-up widget and screen), `pg_membership_activation_password_ok()` (the password chosen after a membership's link), `set_password.php` and `change_password.php`. The installer asks it with the strong rule always, for the administrator ([[install-secure-settings]]).
 - Passwords nobody types (random ones of Add User, Import Users, reset) and sign-in are not checked. An existing shorter password still signs in.
 
 Tests: `tests/password_min_length_test.php`.

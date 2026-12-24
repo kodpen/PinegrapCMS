@@ -1420,7 +1420,7 @@ JS
 function test_workspace_flows_canvas_runs_list_failure_is_told()
 {
 	$result = ws_flows_canvas_test_node(
-		array('loadRuns', 'loadStartsWaiting', 'runsSide', 'loadRunList', 'sideRunList'),
+		array('loadRuns', 'loadStartsWaiting', 'noRunText', 'runsStatusLine', 'runsSide', 'loadRunList', 'sideRunList'),
 		<<<'JS'
 function drawSettings() { K.clear(ui.side); runsSide(); }
 function openRun() {}
@@ -1433,7 +1433,8 @@ state = { flow: { id: 7 }, panel: 'runs', run: null, selected: null, outline: fa
     await settle();
     drawSettings();
     out.failed = textOf(ui.side);
-    var retry = buttonsOf(ui.side);
+    // The filters All, Open and Failed stand over the list.
+    var retry = buttonsOf(ui.side).filter(function (node) { return textOf(node).indexOf('fl_retry') !== -1; });
     out.buttons = retry.length;
     answers.push(function () { return Promise.resolve({ runs: [{ id: 31, flow_id: 7, status: 'done', version: 2, started_by: 4, started_at: 'a', finished_at: 'b' }], next: null }); });
 
@@ -1476,7 +1477,7 @@ JS
 function test_workspace_flows_canvas_runs_say_how_many_wait()
 {
 	$result = ws_flows_canvas_test_node(
-		array('loadRuns', 'loadStartsWaiting', 'runsSide', 'loadRunList', 'sideRunList'),
+		array('loadRuns', 'loadStartsWaiting', 'noRunText', 'runsStatusLine', 'runsSide', 'loadRunList', 'sideRunList'),
 		<<<'JS'
 function drawSettings() { K.clear(ui.side); runsSide(); }
 function openRun() {}
@@ -1538,7 +1539,7 @@ JS
 function test_workspace_flows_canvas_both_run_lists_share_load_more_and_retry()
 {
 	$result = ws_flows_canvas_test_node(
-		array('loadRuns', 'loadStartsWaiting', 'runsSide', 'loadCountRuns', 'countsSide', 'countRunLine', 'countShown', 'loadRunList', 'sideRunList'),
+		array('loadRuns', 'loadStartsWaiting', 'noRunText', 'runsStatusLine', 'runsSide', 'loadCountRuns', 'countsSide', 'countRunLine', 'countShown', 'loadRunList', 'sideRunList'),
 		<<<'JS'
 var asked = [];
 K.api = function (action, query) {

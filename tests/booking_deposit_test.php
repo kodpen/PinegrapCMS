@@ -197,3 +197,20 @@ function test_booking_deposit_wiring()
 	pg_assert_contains('upgrade_2026_11_0_booking_deposit();         // 11.0.169', $migration);
 	pg_assert_contains("install_add_index('bookings', 'idx_order_id', \"INDEX idx_order_id (order_id)\");", $migration);
 }
+
+// The deposit order belongs to a contact, as an order of the checkout does:
+// without one it could not be invoiced and was missing from the customer card.
+function test_booking_deposit_order_has_the_contact()
+{
+	$due = array('amount' => 5000, 'product_id' => 7);
+	$booking = array('name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'phone' => '', 'user_id' => 9, 'contact_id' => '31');
+
+	pg_assert_same(31, pg_booking_deposit_order_columns($booking, $due, 'Deposit', 'TRY', true)['order']['contact_id']);
+	unset($booking['contact_id']);
+	pg_assert_same(0, pg_booking_deposit_order_columns($booking, $due, 'Deposit', 'TRY', true)['order']['contact_id']);
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposits.php');
+	pg_assert_contains("\$booking['contact_id'] = pg_booking_deposit_contact(\$booking);", $source, 'read before the order is written');
+	pg_assert_contains('INNER JOIN contacts ON contacts.id = user.user_contact', $source, 'the signed-in customer keeps their own contact');
+	pg_assert_contains('pg_contact_opt_in_sql(false, true, 0)', $source, 'a new contact is opted out, and marked as not asked');
+}

@@ -39,19 +39,14 @@ $list_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_invoices.php';
 // If the form has not been submitted yet, then show it.
 if (!$_POST) {
 
-    // Orders that are complete, belong to somebody - a contact that still
-    // exists or already has an account, or an account named on the order the
-    // way a counter sale is - and carry no invoice yet. An order whose contact
-    // has been deleted cannot be billed (erp_invoice_from_order() says so),
-    // so it is not offered.
+    // The orders still to be invoiced (erp_order_to_invoice_sql()) that belong
+    // to somebody: complete, with no invoice yet, and not kept out - placed
+    // before the day the books start, or invoiced outside Pinegrap. The Summary
+    // says how many are kept out and leads to them.
     // A bank transfer order may be complete without being paid; the picker
     // says so on the option rather than hiding the order, because an invoice
     // is sometimes what the customer needs before they pay.
-    $where = erp_order_billable_sql('orders.status') . "
-          AND (contacts.id IS NOT NULL
-               OR COALESCE(orders.erp_account_id, 0) > 0
-               OR EXISTS (SELECT 1 FROM erp_accounts linked WHERE linked.contact_id = orders.contact_id AND orders.contact_id > 0))
-          AND COALESCE(orders.erp_invoice_id, 0) = 0";
+    $where = erp_order_to_invoice_sql('waiting') . ' AND ' . erp_order_has_buyer_sql();
     $limit = 500;
 
     $open_orders = (array) db_items("SELECT orders.id, orders.order_number, orders.total, orders.order_date,
@@ -110,6 +105,13 @@ if (!$_POST) {
     }
 
     $order_counts = pg_invoice_order_form_counts($open_orders, $limit, is_array($all_counts) ? $all_counts : null);
+
+    // Why some orders without an invoice are not offered here.
+    $kept_out = erp_order_to_invoice_counts();
+    $order_counts['before'] = $kept_out['before'];
+    $order_counts['outside'] = $kept_out['outside'];
+    $order_counts['books_start'] = erp_books_start_date();
+    $order_counts['can_mark'] = erp_invoiced_outside_ready();
 
     if (empty($open_orders)) {
         $order_options = array(lang('There are no orders waiting to be invoiced.') => '');

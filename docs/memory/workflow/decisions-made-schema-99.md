@@ -1,10 +1,10 @@
 ---
-name: decisions-made-schema-96
-description: Decisions made, schema part 96 (2026-12-24): the buyer's order note (orders.notes) and where it shows, the levels and filter fields of a saved order report as plain text
+name: decisions-made-schema-99
+description: Decisions made, schema part 99 (2026-12-24): the buyer's order note (orders.notes) and where it shows, the levels and filter fields of a saved order report as plain text
 ---
 
 ## Where are the rules and the earlier parts?
-- `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-schema-95.md`, with the other steps of the same schema PR (#19643).
+- `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-schema-98.md`, with the other steps of the same schema PR (#19643).
 
 ## May the open version add a column for the buyer's order note? (owner, 2026-12-24, agent channel poll 464)
 - Why asked: the checkout's note was stored only where `orders.notes` exists, and nothing created the column, so a buyer's note was lost without a word.
@@ -20,4 +20,4 @@ description: Decisions made, schema part 96 (2026-12-24): the buyer's order note
 - Architect's settlement, not the owner's word: the step reads the column's type first. From then on the one list of levels in the code is the only gate: a save refuses a level outside it with a sentence and never stores an empty one.
 - A new level therefore needs no schema step.
 
-Related: docs/memory/workflow/decisions-made-schema-95.md, docs/memory/workflow/decisions-made-schema-92.md, docs/memory/release/columns-ahead-orders-comments.md
+Related: docs/memory/workflow/decisions-made-schema-98.md, docs/memory/workflow/decisions-made-schema-92.md, docs/memory/release/columns-ahead-orders-comments.md

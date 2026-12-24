@@ -77,7 +77,8 @@ $output_customer = function ($row) {
         $name = '#' . (int) $row['user_id'];
     }
 
-    return h($name) . (((string) $row['customer_email'] !== '') ? '<div class="small fg-secondary">' . h((string) $row['customer_email']) . '</div>' : '');
+    return h($name) . (((string) $row['customer_email'] !== '') ? '<div class="small fg-secondary">' . h((string) $row['customer_email']) . '</div>' : '')
+        . (!empty($row['account_deleted']) ? '<div class="small fg-secondary">' . h(lang('Account deleted')) . '</div>' : '');
 };
 
 $output_status = function ($status) use ($badges) {
@@ -331,8 +332,31 @@ if ($subscription_id > 0) {
 
     $filtered = ($filter !== pg_subscription_operator_filter(array()));
 
+    // The address of a product's subscriptions (a product switched off links
+    // here): said above the list, and kept by the filter form.
+    $output_renews = '';
+    $output_renews_field = '';
+
+    if ($filter['renews']) {
+        $renewed = array();
+
+        foreach ((array) db_items('SELECT name, short_description FROM products WHERE id IN (' . implode(',', $filter['renews']) . ') ORDER BY short_description, name') as $product) {
+            $renewed[] = pg_bundle_item_label($product);
+        }
+
+        $output_renews = '
+            <p class="small fg-secondary">' . h(lang(array('string' => 'Only the subscriptions that go on renewing: {var:1}', 'vars' => array(implode(', ', $renewed))))) . '</p>';
+        $output_renews_field = '<input type="hidden" name="renews" value="' . h(implode(',', $filter['renews'])) . '">';
+    }
+
     $output_limit = (count($rows) >= $limit) ? '
             <p class="small fg-secondary">' . h(lang(array('string' => 'The first {var:1} subscriptions are shown. Narrow the list with the filters.', 'vars' => array($limit)))) . '</p>' : '';
+
+    // A deleted account's subscriptions go on being charged, and only this
+    // screen can still cancel them.
+    $deleted_accounts = pg_subscription_operator_deleted_accounts();
+    $output_deleted_accounts = ($deleted_accounts > 0) ? '
+            <div class="alert theme-warning" role="status">' . h(lang(array('string' => 'Running subscriptions whose account was deleted: {var:1}. They go on being charged until they are cancelled here.', 'vars' => pg_format_number($deleted_accounts, 0)))) . '</div>' : '';
 
     $output_content = '
             ' . pg_screen_toolbar(array(
@@ -341,6 +365,7 @@ if ($subscription_id > 0) {
                 'search'    => array(
                     pg_list_table_search_box('view_subscriptions'),
                     '<form action="view_subscriptions.php" method="get" class="d-flex flex-wrap align-items-center gap-1 row-gap-3" role="search">
+                    ' . $output_renews_field . '
                     <select name="status" class="form-control form-control-sm w-auto" aria-label="' . h(lang('Status')) . '">' . $output_status_options . '</select>
                     <span class="d-inline-flex flex-nowrap align-items-center gap-1 max-w-100">
                         <input type="date" data-pg-date name="next_from" value="' . h($filter['next_from']) . '" class="form-control form-control-sm w-auto flex-fill min-w-0" aria-label="' . h(lang('Next charge from')) . '" title="' . h(lang('Next charge from')) . '">
@@ -353,7 +378,8 @@ if ($subscription_id > 0) {
                 </form>',
                 ),
             ), array('class' => 'navigation')) . '
-            ' . $output_limit . '
+            ' . $output_deleted_accounts . '
+            ' . $output_renews . $output_limit . '
             ' . pg_list_table_html($list['source'], $list['page'], $title) . '
 ';
 }

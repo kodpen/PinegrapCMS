@@ -105,7 +105,7 @@ function test_walk_in_queue_day_open_around_the_clock_is_the_calendar_day()
 
 	pg_assert_same(20261127, _walk_in_queue_day($always, array(), '2026-11-27 23:50'));
 	pg_assert_same(20261128, _walk_in_queue_day($always, array(), '2026-11-28 00:30'));
-	pg_assert_same('2026-11-28 00:00', _walk_in_queue_day_closes($always, array(), '2026-11-27 23:50'), 'as before');
+	pg_assert_true(_walk_in_queue_day_closes($always, array(), '2026-11-27 23:50') > '2026-11-29', 'it does not close');
 
 	// Friday evening, the whole of Saturday, Sunday until 02:00.
 	$weekend = array(5 => array(array('18:00', '24:00')), 6 => array(array('00:00', '24:00')), 7 => array(array('00:00', '02:00')));
@@ -158,10 +158,10 @@ function test_walk_in_queue_day_over_the_clock_change()
 	pg_assert_same($opens + 9 * 3600, pg_waiting_closes_at($night, array(), $opens + 60, $zone));
 }
 
-function test_walk_in_queue_day_never_changes_before_the_place_closes()
+function test_walk_in_queue_day_stays_in_the_queue_until_the_place_closes()
 {
 	// A number is given only up to the closing time, so the day it is written
-	// with has to last until then: otherwise its person is called by nobody.
+	// with has to be in the queue until then: otherwise nobody calls its person.
 	$zone = new DateTimeZone('Europe/Istanbul');
 	$weeks = array(
 		WALK_IN_QUEUE_DAY_NIGHT,
@@ -176,7 +176,7 @@ function test_walk_in_queue_day_never_changes_before_the_place_closes()
 		for ($now = $start; $now < $start + 8 * 86400; $now += 1500) {
 			$closes = pg_waiting_closes_at($hours, array(), $now, $zone);
 
-			if (($closes > 0) && (pg_waiting_day($hours, array(), $now, $zone) !== pg_waiting_day($hours, array(), $closes - 1, $zone))) {
+			if (($closes > 0) && !in_array(pg_waiting_day($hours, array(), $now, $zone), pg_waiting_queue_days($hours, array(), $closes - 1, $zone), true)) {
 				$bad[] = date('D H:i', $now);
 			}
 		}
@@ -203,6 +203,6 @@ function test_walk_in_queue_day_is_asked_by_every_reader()
 
 	foreach (array('queue.php', 'queue_kiosk.php', 'queue_report.php', 'includes/api/resources/queue.php', 'includes/fn/walk_in_queue_desk.php',
 		'includes/fn/walk_in_queue_places.php', 'includes/fn/walk_in_queue_screens.php', 'includes/fn/walk_in_queue_tickets.php') as $file) {
-		pg_assert_contains('pg_waiting_place_day($', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
+		pg_assert_true(preg_match('/pg_waiting_place_(queue_)?days?\(\$/', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file)) === 1, $file);
 	}
 }

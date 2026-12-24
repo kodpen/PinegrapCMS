@@ -760,11 +760,17 @@ function submit_order($type) {
                 // answer then too. A gateway return skips this block.
                 pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, $liveform->get_field_value('opt_in_displayed'), $ghost, $opt_in,
                     pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms')));
-            } elseif ($liveform->field_in_session('tax_number')) {
-                // The card is not updated from the billing block, but a card with no
-                // tax number still takes the one typed here: the order keeps none of
-                // its own, and the account its invoice goes to is opened from the card.
-                pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (int) $user_id);
+            } else {
+                if ($liveform->field_in_session('tax_number')) {
+                    // The card is not updated from the billing block, but a card with no
+                    // tax number still takes the one typed here: the order keeps none of
+                    // its own, and the account its invoice goes to is opened from the card.
+                    pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (int) $user_id);
+                }
+
+                // So does a card without a phone, when the form had no "Update my
+                // contact info" box for the buyer to answer.
+                pg_checkout_fill_contact_phone((int) $contact_id, (string) $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('update_contact_displayed'), (int) $user_id);
             }
         }
         
@@ -1040,6 +1046,12 @@ function submit_order($type) {
     // else the total is not greater than 0, so a non-recurring transaction is not required
     } else {
         $nonrecurring_transaction = FALSE;
+    }
+
+    // PayPal is asked only about an amount due today: with nothing due there
+    // is no payment a PayPal Express return could belong to.
+    if (($_GET['mode'] ?? '') === 'paypal_express_checkout_return') {
+        pg_payment_return_gate($type_value, $_GET['mode'], $nonrecurring_transaction == TRUE);
     }
 
     // get various properties for previous express order or order preview page
@@ -3539,6 +3551,9 @@ function submit_order($type) {
                         $paypal_express_checkout_url = 'https://www.paypal.com/webscr&cmd=_express-checkout&useraction=commit&token=';
                     }
                     
+                    // The visitor's return is known by this token.
+                    $_SESSION['ecommerce']['paypal_express'] = pg_payment_express_kept($_SESSION['ecommerce']['paypal_express'] ?? null, (int) ($_SESSION['ecommerce']['order_id'] ?? 0), $response['TOKEN'] ?? '');
+
                     // send user to PayPal
                     header('Location: ' . $paypal_express_checkout_url . $response['TOKEN']);
                     exit();

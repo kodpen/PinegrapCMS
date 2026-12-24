@@ -2042,7 +2042,7 @@ var out = {
 process.stdout.write(JSON.stringify(out));
 JS;
 
-	$res = comments_widget_designer_test_node(array('_swKindOf', '_swTemplateStarterTree'), $script);
+	$res = comments_widget_designer_test_node(array('_swKindOf', '_swStarterAdd', '_swTemplateStarterTree'), $script);
 	if ($res === null) {
 		return;
 	}

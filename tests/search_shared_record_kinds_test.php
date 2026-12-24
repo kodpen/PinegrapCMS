@@ -37,7 +37,7 @@ function search_shared_record_kinds_test_expected()
 {
 	return array(
 		'order'         => array(array('orders.billing_company', 'orders.billing_first_name', 'orders.billing_last_name', 'contacts.first_name', 'contacts.last_name', 'orders.order_number', 'contacts.email_address'), 'orders.id', 'view_order.php?id=7'),
-		'product'       => array(array('products.short_description', 'products.name'), 'products.id', 'edit_product.php?id=7'),
+		'product'       => array(array('products.name', 'products.short_description', 'products.mpn', 'products.gtin'), 'products.id', 'edit_product.php?id=7'),
 		'product_group' => array(array('product_groups.name', 'product_groups.short_description'), 'product_groups.id', 'edit_product_group.php?id=7'),
 		'offer'         => array(array('offers.code', 'offers.description'), '', 'edit_offer.php?id=7'),
 		'contact'       => array(array('contacts.company', 'contacts.first_name', 'contacts.last_name', 'contacts.email_address'), '', 'edit_contact.php?id=7'),
@@ -91,6 +91,8 @@ function test_search_shared_kinds_columns()
 		}
 
 		foreach (search_shared_record_kinds_test_sql($kind, '#45') as $box => $sql) {
+			// The number of a GTIN holds any two digits: the whole one alone.
+			pg_assert_same($kind === 'product', strpos($sql, "products.gtin LIKE '45'") !== false, $kind . ': GTIN, ' . $box);
 			pg_assert_contains("LIKE '%45%'", $sql, $kind . ': # is no part of the number, ' . $box);
 			pg_assert_same($entry[1] !== '', strpos($sql, ".id = '45'") !== false || strpos($sql, "user_id = '45'") !== false, $kind . ': the number as its id, ' . $box);
 

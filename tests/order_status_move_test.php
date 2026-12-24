@@ -128,7 +128,7 @@ function test_order_status_full_refund_cancels_through_the_helper()
 
 	pg_assert_true(($recorded !== false) && ($cancelled !== false) && ($audited !== false) && ($recorded < $cancelled) && ($cancelled < $audited), 'refund recorded, then cancelled, then one audit line');
 	pg_assert_contains("lang('The full amount was refunded.')", $handler, 'the reason the customer reads');
-	pg_assert_true((bool) preg_match('/process_order_cancellation\(\s*\$order_id,\s*lang\(\'The full amount was refunded\.\'\),\s*true,[^\n]*\n\s*\(int\) \(isset\(\$user\[\'id\'\]\) \? \$user\[\'id\'\] : 0\),[^\n]*\n\s*false\s/', $handler), 'as staff, with the operator\'s id and no void');
+	pg_assert_true((bool) preg_match('/process_order_cancellation\(\s*\$order_id,\s*trim\(lang\(\'The full amount was refunded\.\'\) \. \' \' \. \$refund_mail\[\'message\'\]\),\s*true,[^\n]*\n\s*\(int\) \(isset\(\$user\[\'id\'\]\) \? \$user\[\'id\'\] : 0\),[^\n]*\n\s*false\s/', $handler), 'as staff, with the operator\'s id and no void');
 
 	pg_assert_same(0, preg_match('/UPDATE\s+orders\s+SET[^"]*\bstatus\s*=/i', $source), 'view_order.php writes no order status by hand');
 }
