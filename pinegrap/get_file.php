@@ -659,7 +659,7 @@ if (
                 } else if ($access_check['access'] == false) {
                     log_activity(pg_log_lang(array('string' => 'access denied to private file ({var:1})', 'vars' => array($file['name']))), $_SESSION['sessionusername']);
 
-                    output_error(get_file_text('Sorry, you do not have access to view this file.'), 403);
+                    output_error(get_file_ended_message('refused', $file['folder_id'], 'Sorry, you do not have access to view this file.'), 403);
                 }
 
             // else the user is not logged in, so forward user to login screen
@@ -2190,9 +2190,10 @@ function get_file_is_subresource()
 /**
  * What the signed-in visitor reads whose own access to a file's folder, or
  * own membership, has ended: what a page of the folder says, with the day and
- * the order. A file fetched as a part of a page keeps the general sentence.
+ * the order; and who never had access, the products on sale that open the
+ * folder. A file fetched as a part of a page keeps the general sentence.
  *
- * @param string $kind      'access' or 'membership'
+ * @param string $kind      'access', 'membership' or 'refused'
  * @param int    $folder_id the file's folder
  * @param string $text      the general sentence
  * @return string HTML
@@ -2212,6 +2213,12 @@ function get_file_ended_message($kind, $folder_id, $text)
     require_once(PG_FUNCTIONS_DIR . '/includes/file_access_ended.php');
 
     $config = $GLOBALS['router_config_row'] ?? null;
+
+    if ($kind === 'refused') {
+        $message = pg_file_access_sale_message($folder_id, $config);
+
+        return ($message !== '') ? $message : get_file_text($text);
+    }
 
     return ($kind === 'membership') ? pg_file_membership_ended_message($config) : pg_file_access_ended_message($folder_id, $config);
 }

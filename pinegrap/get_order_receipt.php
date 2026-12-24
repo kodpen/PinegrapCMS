@@ -1082,6 +1082,15 @@ function get_order_receipt_content($properties) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
         $access_messages = pg_order_access_receipt_messages($order_id);
 
+        // The page the buyer was refused at before this order opened it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
+        $way_back = $email ? '' : pg_order_access_way_back_html(pg_order_access_way_back($order_id));
+
+        if ($way_back !== '') {
+            $output_order_receipt_messages .=
+                '<fieldset style="margin-bottom: 15px" class="software_fieldset"><p>' . $way_back . '</p></fieldset>';
+        }
+
         if ($no_renewal_text !== '') {
             $output_order_receipt_messages .=
                 '<fieldset style="margin-bottom: 15px" class="software_fieldset"><p>' . h($no_renewal_text) . '</p></fieldset>';
@@ -1648,7 +1657,10 @@ function get_order_receipt_content($properties) {
         // A product named here keeps its own message off the page (the loop
         // over the items below adds one only for a product not yet set).
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
-        $order_receipt_messages = pg_order_receipt_page_messages($receipt_notes, $page_id)
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
+        $way_back = $email ? '' : pg_order_access_way_back_html(pg_order_access_way_back($order_id));
+        $order_receipt_messages = (($way_back !== '') ? array('way_back' => '<p>' . $way_back . '</p>') : array())
+            + pg_order_receipt_page_messages($receipt_notes, $page_id)
             + pg_order_access_receipt_messages($order_id);
         $taxable_items = false;
         $shippable_items = false;
