@@ -5445,6 +5445,283 @@ const StyleDesigner = (function () {
         return String(fs.notify_email || '').trim() === '' && !parseInt(fs.confirm_email || 0, 10);
     }
 
+    // ── "Send the answer by choice" ──
+    // Who gets the answer of each choice of the page's own form. The server
+    // sends the stored addresses with the form settings (`choice_mail`,
+    // pg_cf_choice_mail_load()); none of them enters the tree. Here an
+    // address is held by the choice's element: p.choiceMail.at says of each
+    // element (`<widget>:<_id>`) what its choice was when it was read, and
+    // formSettings.choice_mail_to holds the lists typed since, so an unsaved
+    // address is an unsaved change like the notification address. The Options
+    // panel leaves a choice its element's id (_sdWriteChoices()), and so do
+    // undo and redo.
+    var _cfMailOpen = {};   // the fields unfolded in the panel, by lead id
+
+    // Which stored choice each choice of a list is: array index => index.
+    // Twin of pg_cf_same_choices().
+    function _cfSameChoices(stored, options) {
+        var out = {}, taken = {};
+        var t = function (c, k) { return String(c[k] === null || c[k] === undefined ? '' : c[k]).trim(); };
+        [
+            function (a, b) { return t(a, 'value') === t(b, 'value') && t(a, 'label') === t(b, 'label'); },
+            function (a, b) { return t(a, 'value') === t(b, 'value'); },
+            function (a, b) { return t(a, 'value').toLowerCase() === t(b, 'value').toLowerCase(); }
+        ].forEach(function (is) {
+            options.forEach(function (o, i) {
+                if (out[i] !== undefined) return;
+                for (var k = 0; k < stored.length; k++) {
+                    if (taken[k] || !is(stored[k], o)) continue;
+                    out[i] = k;
+                    taken[k] = true;
+                    return;
+                }
+            });
+        });
+        var left = function (list, used) {
+            var by = {};
+            list.forEach(function (c, i) {
+                if (used(i) || t(c, 'label') === '') return;
+                (by['=' + t(c, 'label')] = by['=' + t(c, 'label')] || []).push(i);
+            });
+            return by;
+        };
+        var olds = left(stored, function (k) { return !!taken[k]; });
+        var news = left(options, function (i) { return out[i] !== undefined; });
+        Object.keys(news).forEach(function (l) {
+            if (news[l].length === 1 && olds[l] && olds[l].length === 1) out[news[l][0]] = olds[l][0];
+        });
+        return out;
+    }
+
+    // The fields with choices of page `p`'s own form, each with its choices
+    // as the save stores them: { sid, field, choices: [{ key, value, label }] }.
+    function _cfMailFields(p) {
+        var out = [], names = {};
+        _cfWidgetsOn(_pgTreeOf(p)).forEach(function (w) {
+            if (!w.owns) return;
+            var texts = {};
+            _cfControls(w.tree).forEach(function (c) { texts[c.node._id] = c.label ? c.label.text : ''; });
+            _cfFieldsOf(w.tree).forEach(function (f) {
+                if (names[f.key] || ['pick list', 'radio button', 'check box'].indexOf(f.type) === -1) return;
+                names[f.key] = true;
+                var choices = [], seen = {};
+                if (f.check) {
+                    f.members.forEach(function (n) {
+                        var v = String(_cfNodeAttr(n, 'value') || '').trim();
+                        if (v === '' || seen['=' + v] || _cfIsOtherInput(n)) return;
+                        seen['=' + v] = true;
+                        choices.push({ key: w.sid + ':' + n._id, value: v, label: texts[n._id] || v });
+                    });
+                } else {
+                    _sdReadChoices(f.lead).forEach(function (c) {
+                        var v = String(c.value || '').trim();
+                        if (v !== '') choices.push({ key: w.sid + ':' + c.cid, value: v, label: String(c.label || '').trim() || v });
+                    });
+                }
+                if (choices.length) out.push({ sid: w.sid, field: f, choices: choices });
+            });
+        });
+        return out;
+    }
+
+    // Reads the stored addresses of page `p` onto the elements of its
+    // choices, once. saveState() calls it before every change, so a choice
+    // is known by its element before its text can differ from what is stored.
+    // After a save the fresh settings are read again: what was sent
+    // (`_sent`) tells which stored choice an element is, whatever was typed
+    // while the save ran, and an address typed meanwhile stays.
+    function _cfMailBind(p) {
+        var fs = p && p.formSettings;
+        if (!fs || (p.choiceMail && p.choiceMail.of === fs)) return !!fs;
+        var stored = Array.isArray(fs.choice_mail) ? fs.choice_mail : [];
+        var fields = _cfMailFields(p);
+        // The widget's tree is still on its way.
+        if (stored.length && !fields.length) return false;
+        var before = p.choiceMail || {}, sent = before.sent || {}, at = {};
+        fields.forEach(function (row) {
+            var rec = (row.field.lead.props && row.field.lead.props._cf) || {};
+            var id = (p.page_id > 0 && rec.ids) ? (parseInt(rec.ids[String(p.page_id)], 10) || 0) : 0;
+            var name = String((sent[row.choices[0].key] || {}).field || row.field.name).toLowerCase();
+            var hit = stored.filter(function (s) { return id > 0 && parseInt(s.id, 10) === id; })[0] ||
+                      stored.filter(function (s) { return String(s.name || '').toLowerCase() === name; })[0];
+            if (!hit || !Array.isArray(hit.options)) return;
+            var same = _cfSameChoices(hit.options, row.choices.map(function (c) { return sent[c.key] || c; }));
+            row.choices.forEach(function (c, i) {
+                if (same[i] === undefined || (before.sent && !sent[c.key])) return;
+                var o = hit.options[same[i]];
+                at[c.key] = { field: row.field.key, value: String(o.value), label: String(o.label), mail: String(o.mail || '') };
+            });
+        });
+        // An address typed while the save ran is not in the fresh settings.
+        var typed = before.to || {};
+        Object.keys(typed).forEach(function (key) {
+            if (typed[key] === (sent[key] || {}).mail) return;
+            if (!fs.choice_mail_to) fs.choice_mail_to = {};
+            fs.choice_mail_to[key] = typed[key];
+        });
+        p.choiceMail = { of: fs, at: at, bad: before.bad || {}, to: fs.choice_mail_to || {} };
+        return true;
+    }
+
+    function _cfMailBindAll() {
+        _pages.forEach(function (p) {
+            if (p.formSettings && !(p.choiceMail && p.choiceMail.of === p.formSettings) &&
+                Array.isArray(p.formSettings.choice_mail) && p.formSettings.choice_mail.length) _cfMailBind(p);
+        });
+    }
+
+    // The fields of _cfMailFields() with what each choice was (`from`, null
+    // for a new one), its stored addresses (`was`) and its addresses now
+    // (`mail`). A choice whose element is another one now (moved by cut and
+    // paste, a widget copied for this page) is found by its text among the
+    // ones whose element is gone.
+    function _cfMailRows(p) {
+        if (!_cfMailBind(p)) return [];
+        var cm = p.choiceMail, to = p.formSettings.choice_mail_to || {}, rows = _cfMailFields(p), here = {};
+        rows.forEach(function (row) { row.choices.forEach(function (c) { here[c.key] = true; }); });
+        var gone = Object.keys(cm.at).filter(function (k) { return !here[k]; });
+        rows.forEach(function (row) {
+            row.choices.forEach(function (c) {
+                if (!cm.at[c.key]) {
+                    for (var i = 0; i < gone.length; i++) {
+                        var o = cm.at[gone[i]];
+                        if (o.field !== row.field.key || o.value !== c.value || o.label !== c.label) continue;
+                        cm.at[c.key] = o;
+                        if (to[gone[i]] !== undefined && to[c.key] === undefined) to[c.key] = to[gone[i]];
+                        gone.splice(i, 1);
+                        break;
+                    }
+                }
+                var was = cm.at[c.key] || null;
+                c.from = was ? { value: was.value, label: was.label } : null;
+                c.was  = was ? was.mail : '';
+                c.mail = to[c.key] !== undefined ? to[c.key] : c.was;
+                c.bad  = cm.bad[c.key];
+            });
+        });
+        return rows;
+    }
+
+    // The settings of page `p` as a save sends them: what every choice was
+    // and is in place of the editor's own books. Without them (the widget's
+    // tree never arrived) the server keeps what is stored.
+    function _cfSettingsToSend(p) {
+        var out = {}, fs = p.formSettings || {}, sent = {}, list = [];
+        Object.keys(fs).forEach(function (k) { if (k !== 'choice_mail' && k !== 'choice_mail_to') out[k] = fs[k]; });
+        if (!_cfMailBind(p)) return out;
+        _cfMailRows(p).forEach(function (row) {
+            row.choices.forEach(function (c) {
+                list.push({ field: row.field.name, value: c.value, label: c.label, from: c.from, was: c.was, mail: c.mail });
+                sent[c.key] = { field: row.field.name, value: c.value, label: c.label, mail: c.mail };
+            });
+        });
+        // A page never saved has nothing stored to compare with.
+        if (!(p.page_id > 0)) list.forEach(function (e) { e.was = ''; });
+        p.choiceMail.sent = sent;
+        out.choice_mail = list;
+        return out;
+    }
+
+    // What the box of a choice holds: { mail, error }. The check is the
+    // field screen's (validate_email_address()), one address or several with
+    // commas, and no more than the column takes.
+    function _cfMailRead(text) {
+        var seen = {}, list = [], bad = '';
+        String(text || '').split(',').forEach(function (a) {
+            a = a.trim();
+            if (a === '' || seen[a.toLowerCase()]) return;
+            seen[a.toLowerCase()] = true;
+            if (!/^([-!#$%&'*+.\/0-9=?A-Z^_`a-z{|}~])+@([-!#$%&'*+\/0-9=?A-Z^_`a-z{|}~]+\.)+([a-zA-Z]{2,63}|xn--[a-zA-Z0-9-]{1,59})$/i.test(a)) bad = bad || a;
+            list.push(a);
+        });
+        var mail = list.join(', ');
+        if (bad) return { mail: mail, error: _sdT('{var} is not an e-mail address. The list is not saved until it is corrected.', bad) };
+        if (mail.length > 100) return { mail: mail, error: _sdT('The addresses of one choice take at most {var} characters. The list is not saved until it is shorter.', 100) };
+        return { mail: mail, error: '' };
+    }
+
+    // The part of Custom Form Settings, '' while the form has no field with
+    // choices. A field folds its choices.
+    function _cfMailPartHtml(p, row) {
+        var rows = _cfMailRows(p);
+        if (!rows.length) return '';
+        // Under its label (.sd-row-stack): a list of addresses needs the
+        // panel's full width.
+        return row(_sdT('Send the answer by choice'),
+            rows.map(function (r) {
+                var n = r.choices.filter(function (c) { return c.mail !== ''; }).length;
+                var lead = r.field.lead._id;
+                return '<details class="sd-cf-mail mb-1" data-node="' + esc(lead) + '"' + (_cfMailOpen[lead] ? ' open' : '') + '>' +
+                    '<summary style="font-size:.72rem">' + esc(r.field.label) +
+                        ' <span class="sd-cf-mail-n" style="color:#888">' + esc(_sdT('{var:1} of {var:2} with an address', [n, r.choices.length])) + '</span></summary>' +
+                    r.choices.map(function (c, i) {
+                        var id = 'sd-cf-mail-' + lead + '-' + i, shown = c.bad !== undefined ? c.bad : c.mail;
+                        var error = c.bad !== undefined ? _cfMailRead(c.bad).error : '';
+                        return '<div class="mt-1"><label for="' + esc(id) + '" style="font-size:.68rem">' + esc(c.label) + '</label>' +
+                            '<input type="text" inputmode="email" autocomplete="off" class="form-control form-control-sm sd-cf-mail-to' + (error ? ' is-invalid' : '') + '" id="' + esc(id) + '" data-key="' + esc(c.key) + '"' +
+                                ' value="' + esc(shown) + '" placeholder="' + esc(_sdT('sample@site.com')) + '" aria-describedby="' + esc(id) + '-e"' + (error ? ' aria-invalid="true"' : '') + '>' +
+                            '<div class="invalid-feedback" id="' + esc(id) + '-e" style="font-size:.68rem;line-height:1.45">' + esc(error) + '</div></div>';
+                    }).join('') +
+                '</details>';
+            }).join('') +
+            '<div style="font-size:.66rem;color:#888;margin-top:3px;line-height:1.45">' +
+                esc(_sdT('Whoever picks a choice, the answer also goes to its addresses. Separate several with commas. They are kept with this page\'s form, not in the design.')) +
+            '</div>').replace('<div class="sd-prop-row', '<div class="sd-prop-row sd-row-stack');
+    }
+
+    // The same for another page's form, to read only.
+    function _cfMailForeignHtml(foreign, pageName) {
+        var lines = [];
+        ((foreign && foreign.settings && foreign.settings.choice_mail) || []).forEach(function (f) {
+            var shown = (f.options || []).filter(function (o) { return String(o.mail || '') !== ''; });
+            if (!shown.length) return;
+            var field = (foreign.fields || []).filter(function (x) { return parseInt(x.id, 10) === parseInt(f.id, 10); })[0];
+            lines.push('<div style="font-size:.7rem">' + esc((field && field.label) || f.name) + '</div>' +
+                '<ul class="list-unstyled mb-1" style="font-size:.68rem;line-height:1.6;overflow-wrap:anywhere">' +
+                shown.map(function (o) { return '<li>' + esc(o.label) + ': ' + esc(o.mail) + '</li>'; }).join('') + '</ul>');
+        });
+        if (!lines.length) return '';
+        return lines.join('') + '<div style="font-size:.66rem;color:#888;line-height:1.45">' +
+            esc(_sdT('These addresses belong to the form of the page {var} and are changed there.', pageName)) + '</div>';
+    }
+
+    function _cfBindMailPart() {
+        document.querySelectorAll('.sd-cf-mail').forEach(function (el) {
+            el.addEventListener('toggle', function () { _cfMailOpen[el.dataset.node] = el.open; });
+        });
+        document.querySelectorAll('.sd-cf-mail-to').forEach(function (el) {
+            el.addEventListener('change', function () {
+                var p = _pgActivePage();
+                if (!p || !_cfMailBind(p)) return;
+                var key = el.dataset.key, got = _cfMailRead(el.value), fs = p.formSettings;
+                var was = (p.choiceMail.at[key] || {}).mail || '';
+                if (got.error) {
+                    p.choiceMail.bad[key] = el.value;
+                } else {
+                    delete p.choiceMail.bad[key];
+                    if (!fs.choice_mail_to || Array.isArray(fs.choice_mail_to)) fs.choice_mail_to = {};
+                    fs.choice_mail_to[key] = got.mail;
+                    // Back to what is stored is no change.
+                    if (got.mail === was) delete fs.choice_mail_to[key];
+                    if (!Object.keys(fs.choice_mail_to).length) delete fs.choice_mail_to;
+                    p.choiceMail.to = fs.choice_mail_to || {};
+                    el.value = got.mail;
+                }
+                el.classList.toggle('is-invalid', !!got.error);
+                if (got.error) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
+                var says = document.getElementById(el.id + '-e');
+                if (says) says.textContent = got.error;
+                var box = el.closest('.sd-cf-mail'), count = box ? box.querySelector('.sd-cf-mail-n') : null;
+                if (count) {
+                    _cfMailRows(p).forEach(function (r) {
+                        if (r.field.lead._id !== box.dataset.node) return;
+                        count.textContent = _sdT('{var:1} of {var:2} with an address', [r.choices.filter(function (c) { return c.mail !== ''; }).length, r.choices.length]);
+                    });
+                }
+            });
+        });
+    }
+
     // A custom form widget just placed or turned into a page form: when the
     // page has no form record yet, its notification address starts as the
     // site's own address. A page whose form already exists keeps what it
@@ -7218,6 +7495,8 @@ const StyleDesigner = (function () {
         if (_sdLgState && !_sdLgDrawing) _sdLgKeep();
         var key = _saveStateRun.one || ((typeof coalesceKey === 'string' && coalesceKey !== '') ? coalesceKey : null);
         var now = Date.now();
+
+        _cfMailBindAll();
 
         // The tree is about to change; anything indexed by its shape is stale.
         // Before the coalescing check, because a coalesced call still mutates —
@@ -48822,6 +49101,7 @@ const StyleDesigner = (function () {
                                 esc(_sdT('This form notifies nobody: no notification address and no auto-reply.')) +
                             '</div>'
                         ) +
+                        _cfMailPartHtml(_cfActive, row) +
                         row(_sdT('Notification subject'),
                             '<input type="text" class="form-control form-control-sm sd-cf-s" data-s="notify_subject" value="' + esc(_cfFS.notify_subject || '') + '" maxlength="255" placeholder="' + esc(_sdT('New form submission')) + '">'
                         ) +
@@ -48994,6 +49274,9 @@ const StyleDesigner = (function () {
                                 _cfFL += '<div style="font-size:.66rem;color:#888;line-height:1.4">' + _sdT('The fields are <strong>read-only</strong>: they are edited on that form\'s own page.') + '</div>';
                             }
                             _cfExistingRows += row(_sdT('Fields ({var})', _cfF.fields.length), _cfFL);
+                            var _cfMailOf = _swFormCollRow(_cfFormId);
+                            var _cfMailSeen = _cfMailForeignHtml(_cfF, (_cfMailOf && (_cfMailOf.page_name || _cfMailOf.form_name)) || (_cfF.settings && _cfF.settings.form_name) || '');
+                            if (_cfMailSeen) _cfExistingRows += row(_sdT('Send the answer by choice'), _cfMailSeen);
                         }
                     }
                 }
@@ -51213,6 +51496,8 @@ const StyleDesigner = (function () {
             });
         });
 
+        _cfBindMailPart();
+
         // The fee: written as one object in the server's shape; the product
         // and the amount source show or hide the rows under them.
         document.querySelectorAll('.sd-cf-pay').forEach(function (el) {
@@ -51298,6 +51583,7 @@ const StyleDesigner = (function () {
                 }
                 delete _cfForeign[from];
                 p.formSettings = (res.settings && typeof res.settings === 'object') ? res.settings : {};
+                p.choiceMail = null;
                 // The rows moved page; the controls point at them under the
                 // new page's id from now on.
                 _cfAdoptIds(p, res.fields || []);
@@ -63256,7 +63542,8 @@ const StyleDesigner = (function () {
             }).map(function (o) {
                 var v = _sdAttr(o, 'value');
                 var txt = _sdTextOf(o);
-                return { value: (v === null ? txt : v),
+                return { cid: o._id,
+                         value: (v === null ? txt : v),
                          label: txt,
                          selected: _sdAttr(o, 'selected') !== null,
                          node: o };
@@ -63274,7 +63561,8 @@ const StyleDesigner = (function () {
                 // A picture choice's tile carries the option's picture.
                 var pText = lbl ? _cfPictureTextNode(lbl) : null;
                 var pImg = pText ? _cfPictureImg(lbl) : null;
-                return { value: _sdAttr(inp, 'value') || '',
+                return { cid: inp._id,
+                         value: _sdAttr(inp, 'value') || '',
                          label: _sdTextOf(pText || lbl),
                          selected: _sdAttr(inp, 'checked') !== null,
                          picture: pText ? String((pImg && pImg.props.src) || '') : null,
@@ -63393,6 +63681,11 @@ const StyleDesigner = (function () {
      * blocks are AMENDED and only the surplus is removed / the shortfall
      * cloned — a designer who styled the first checkbox keeps that styling on
      * every choice, and does not lose it by adding a fifth answer.
+     *
+     * A choice keeps the `_id` of its element (`cid`, _sdReadChoices()): the
+     * boxes stay where they are and take the ids of the choices they now
+     * hold, so what is held by element (_cfMailBind()) follows a removed or
+     * a renamed choice, and undo finds it again.
      */
     /* @pg-site-output */
     function _sdWriteChoices(n, list) {
@@ -63401,8 +63694,10 @@ const StyleDesigner = (function () {
             n.children = list.map(function (c) {
                 var attrs = [{ name: 'value', value: c.value }];
                 if (c.selected) attrs.push({ name: 'selected', value: '' });
-                return createNode('semantic', { tag: 'option', customName: _sdT('Option'),
-                                                text: c.label || c.value, _attrs: attrs });
+                var option = createNode('semantic', { tag: 'option', customName: _sdT('Option'),
+                                                      text: c.label || c.value, _attrs: attrs });
+                if (c.cid) option._id = c.cid;
+                return option;
             });
             return;
         }
@@ -63442,6 +63737,10 @@ const StyleDesigner = (function () {
             if (idx !== -1) kids.splice(idx, 1);
         }
         g.owner.children = kids;
+        list.forEach(function (c, at) {
+            var box = _sdBlockInput(existing[at]);
+            if (box) box._id = c.cid || gid();
+        });
     }
 
     function _sdApplyChoiceToBlock(block, choice, template, stem, index) {
@@ -63515,7 +63814,7 @@ const StyleDesigner = (function () {
         };
 
         var read = function () { return _sdReadChoices(n).map(function (c) {
-            return { value: c.value, label: c.label, selected: c.selected, picture: c.picture }; }); };
+            return { cid: c.cid, value: c.value, label: c.label, selected: c.selected, picture: c.picture }; }); };
         var isPic = _sdChoiceKind(n) === 'check' && !!_cfPictureRowOf(n);
 
         document.querySelectorAll('.sd-choice-row').forEach(function (rowEl) {
@@ -63646,6 +63945,8 @@ const StyleDesigner = (function () {
                 var lb = (parts[1] !== undefined && parts[1].trim() !== '') ? parts[1].trim() : v;
                 l.push({ value: v, label: lb, selected: (parts[2] || '').trim().toLowerCase() === 'on' });
             });
+            var had = read(), same = _cfSameChoices(had, l);
+            l.forEach(function (c, i) { if (same[i] !== undefined) c.cid = had[same[i]].cid; });
             commit(l);
         });
     }
@@ -99501,6 +99802,7 @@ const StyleDesigner = (function () {
             // are the widget's controls, and the copy is a different page —
             // its rows are created under its own id on the first save.
             formSettings: JSON.parse(JSON.stringify(src.formSettings || {})),
+            choiceMail: null,
             // The copied texts keep their marks while they stay as they are.
             aiText: JSON.parse(JSON.stringify(src.aiText || {}))
         };
@@ -102350,7 +102652,7 @@ const StyleDesigner = (function () {
             // the server reads them off the widget tree flushed before this
             // request. `page_id: 0` means "this page", resolved on the server.
             if (!rec.unchanged && p.formSettings && typeof p.formSettings === 'object' && _cfPageHasOwnForm(t)) {
-                rec.forms = [{ page_id: p.page_id || 0, settings: p.formSettings }];
+                rec.forms = [{ page_id: p.page_id || 0, settings: _cfSettingsToSend(p) }];
             }
             out.push(rec);
         }
@@ -102422,6 +102724,7 @@ const StyleDesigner = (function () {
                 _cfAdoptIds(p, Array.isArray(f.fields) ? f.fields : []);
                 _cfDropFieldCache(f.page_id);
                 p.formSettings = (f.settings && typeof f.settings === 'object') ? f.settings : {};
+                _cfMailBind(p);
                 // A page form that e-mails nobody is published as asked; it
                 // is said once per page and editor session, not blocked.
                 if (p.formSettings.exists && _cfSettingsSilent(p.formSettings) && !_cfSilentWarned[f.page_id] &&
