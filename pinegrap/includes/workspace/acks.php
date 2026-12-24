@@ -467,12 +467,10 @@ function ws_acks_waiting($viewer, $limit = 5)
 
     $me = (int) $viewer['id'];
 
-    // What is under a cleared conversation's floor can be answered no more.
-    $current = ws_eras_ready() ? 'INNER JOIN ws_channels c ON c.id = m.channel_id AND m.id > c.era_floor' : '';
     $rows = (array) db_items("SELECT m.*, r.requested_by FROM ws_ack_requests r
         INNER JOIN ws_messages m ON m.id = r.message_id AND m.deleted_at = 0
         INNER JOIN ws_channel_members cm ON cm.channel_id = m.channel_id AND cm.user_id = '" . $me . "'
-        " . $current . "
+        " . ws_live_messages_join_sql() . "
         LEFT JOIN ws_acks a ON a.message_id = r.message_id AND a.user_id = '" . $me . "'
         WHERE a.user_id IS NULL AND NOT (m.sender_kind = 'user' AND m.sender_id = '" . $me . "')
         ORDER BY r.requested_at DESC LIMIT 20");

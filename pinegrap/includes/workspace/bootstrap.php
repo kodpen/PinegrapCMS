@@ -313,3 +313,5 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_gone.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/gone_work.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/gone_flows.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/plan_night.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_taken.php');

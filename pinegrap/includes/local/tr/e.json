@@ -1082,6 +1082,7 @@
     "Ends at": "Bitiş",
     "Ends at {var:1}": "{var:1} saatinde bitiyor",
     "Ends on {var:1}": "{var:1} tarihinde sona erer",
+    "Ends the next day, {var:1}.": "Ertesi gün biter: {var:1}.",
     "Ends today": "Bugün bitiyor",
     "Ends {var:1}": "{var:1} döngüsünü bitirir",
     "Energy Rating": "Enerji Sınıfı",

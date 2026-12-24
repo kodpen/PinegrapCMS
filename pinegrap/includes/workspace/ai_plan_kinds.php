@@ -318,7 +318,13 @@ function ws_ai_pk_plan_data($record, $values)
     if (array_key_exists('end_date', $values)) {
         $end = ((string) $values['end_date'] !== '') ? (string) $values['end_date'] : $start;
     } else {
-        $end = ($start !== '') ? gmdate('Y-m-d', strtotime($start . ' UTC') + max(0, $days) * 86400) : '';
+        // As many days as before; the day a night gave goes with the night.
+        $end = ($start !== '') ? ws_plan_kept_end_day(array(
+            'start'      => $record['__start_date'],
+            'end'        => $record['__end_date'],
+            'start_time' => (string) $record['__start_time'],
+            'end_time'   => (string) $record['__end_time'],
+        ), $start, $start_time, $end_time) : '';
 
         // The start's time moved alone: the length in hours is kept, an
         // hour for an item that had no times.

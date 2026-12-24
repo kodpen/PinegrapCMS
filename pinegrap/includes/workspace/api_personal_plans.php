@@ -229,6 +229,17 @@ function ws_api_personal_plan_merge($current, $params)
     }
 
     $data['all_day'] = !empty($data['all_day']) && ($data['all_day'] !== '0') ? '1' : '';
+
+    // A plan of one day, or of one night, that is changed without a new last
+    // day stays one; a longer plan keeps the last day it has.
+    if (is_array($current) && !isset($params['end']) && !empty($current['start']) && !empty($current['end']) && (strtotime((string) $data['start']) !== false)) {
+        $before = array('start' => $current['start'], 'end' => $current['end'], 'start_time' => (string) ($current['start_time'] ?? ''), 'end_time' => (string) ($current['end_time'] ?? ''));
+
+        if ($current['end'] === ws_plan_end_day($current['start'], $current['start'], $before['start_time'], $before['end_time'])) {
+            $data['end'] = ws_plan_kept_end_day($before, $data['start'], ($data['all_day'] === '') ? (string) ($data['start_time'] ?? '') : '', (string) ($data['end_time'] ?? ''));
+        }
+    }
+
     $data['people'] = array_values(array_map('intval', (array) ($data['people'] ?? array())));
 
     return $data;
