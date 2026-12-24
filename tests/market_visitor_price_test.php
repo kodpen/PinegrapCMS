@@ -199,7 +199,7 @@ function db_value($sql) { return ""; }
 function pg_schema_has($table, $column = null) { return true; }
 ';
 
-	foreach (array('fn/order_currency.php', 'fn/markets.php', 'fn/ecommerce.php', 'fn/market_cart.php', 'fn/market_prices.php', 'fn/markets_site.php', 'fn/seo.php', 'erp/storefront.php') as $name) {
+	foreach (array('fn/order_currency.php', 'fn/markets.php', 'fn/ecommerce.php', 'fn/market_cart.php', 'fn/market_prices.php', 'fn/markets_site.php', 'fn/preorder.php', 'fn/seo.php', 'erp/storefront.php') as $name) {
 		$script .= 'require_once ' . var_export($base . $name, true) . ";\n";
 	}
 

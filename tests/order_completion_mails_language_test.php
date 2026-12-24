@@ -70,9 +70,11 @@ function pg_cf_email_body_or_default($page_id, $body) { return $body; }
 function get_variable_submitted_form_data_for_content($page_id, $form_id, $content) { return $content; }
 function pg_cf_new_account_email() { return 'ada@example.com'; }
 function pg_cf_new_account_link() { return 'https://shop.example/set'; }
+function pg_form_account_link_mailed() {}
 
 PHP
 	. pg_test_function_source('pg_cf_new_account_plain_text') . "\n"
+	. pg_test_function_source('pg_cf_new_account_mailing') . "\n"
 	. pg_test_function_source('pg_order_mail_lang') . <<<'PHP'
 
 require $pg_dir . '/includes/fn/lang_files.php';
