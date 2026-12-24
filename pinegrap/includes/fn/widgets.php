@@ -2562,11 +2562,11 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         if ($search_field_ids) {
             $sf_in  = implode(',', $search_field_ids);
             // A typed backslash, % or _ is a plain character, not a LIKE escape.
-            $q_like = e(pg_list_like_pattern($search_query));
+            $q_found = pg_list_search_text_sql('fd_q.data', $search_query);
             $search_or[] = "EXISTS (SELECT 1 FROM form_data fd_q
                           WHERE fd_q.form_id = forms.id
                             AND fd_q.form_field_id IN ($sf_in)
-                            AND fd_q.data LIKE '$q_like')";
+                            AND $q_found)";
             // On a page in another language, a list that includes its records in
             // the translation also finds a record by its translated text; the
             // count and the rows read this one condition.
@@ -2584,7 +2584,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
                 "forms.id IN (SELECT found_q.id FROM (
                      SELECT fd_q.form_id AS id FROM form_data fd_q
                       WHERE fd_q.form_field_id IN ($sf_in)
-                        AND fd_q.data LIKE '$q_like'
+                        AND $q_found
                      UNION
                      SELECT forms.id FROM forms
                       WHERE forms.page_id = '$custom_form_page_id'
