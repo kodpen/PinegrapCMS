@@ -100,20 +100,60 @@ function pg_application_program_status_pill(array $program, $now)
 }
 
 /**
- * Whether the period refuses a write: a new entry only inside the period,
- * a draft saved for later finished until the close.
+ * Whether the period refuses an applicant's write: a new entry, a new draft
+ * and the completion of a draft are taken only inside the period.
  *
  * @param string $state pg_application_period_state()
- * @param bool   $finishing_draft
  * @return bool
  */
-function pg_application_period_refuses($state, $finishing_draft)
+function pg_application_period_refuses($state)
 {
-    if ($finishing_draft) {
-        return ($state === 'closed');
+    return in_array($state, array('before', 'closed'), true);
+}
+
+/**
+ * The next moment the clock alone changes what the period answers: the
+ * opening time, then the closing time; 0 when neither is ahead.
+ *
+ * @param array $program status, opens_at, closes_at
+ * @param int   $now
+ * @return int
+ */
+function pg_application_period_turns_at(array $program, $now)
+{
+    $state = pg_application_period_state($program, $now);
+
+    if ($state === 'before') {
+        return (int) $program['opens_at'];
     }
 
-    return in_array($state, array('before', 'closed'), true);
+    return ($state === 'open') ? max(0, (int) $program['closes_at']) : 0;
+}
+
+/**
+ * Whether an entry row counts as an entry: its record is complete, or a
+ * decision is recorded on it. A record turned back to "Incomplete" keeps its
+ * row and its scores but is in no count, queue, ranking or report until it
+ * is completed again.
+ *
+ * @param mixed $complete forms.complete
+ * @param mixed $decision application_entries.decision
+ * @return bool
+ */
+function pg_application_entry_counts($complete, $decision)
+{
+    return ((int) $complete === 1) || ((int) $decision !== 0);
+}
+
+/**
+ * pg_application_entry_counts() as the condition every list of
+ * application_entries reads. It names the table itself and joins nothing.
+ *
+ * @return string SQL
+ */
+function pg_application_entry_counts_sql()
+{
+    return "(application_entries.decision <> 0 OR EXISTS (SELECT 1 FROM forms AS entry_record WHERE entry_record.id = application_entries.form_id AND entry_record.complete = 1))";
 }
 
 /**
@@ -633,7 +673,7 @@ function pg_application_program_list(array $user)
     }
 
     $programs = array();
-    $rows = _pg_application_rows("SELECT application_programs.*, (SELECT COUNT(*) FROM application_entries WHERE application_entries.program_id = application_programs.id) AS entries
+    $rows = _pg_application_rows("SELECT application_programs.*, (SELECT COUNT(*) FROM application_entries WHERE application_entries.program_id = application_programs.id AND " . pg_application_entry_counts_sql() . ") AS entries
         FROM application_programs WHERE page_id IN (" . implode(', ', array_fill(0, count($forms), '?')) . ") ORDER BY id DESC", array_keys($forms));
 
     foreach ($rows as $row) {
@@ -812,23 +852,45 @@ function pg_application_program_for_form($page_id)
 
 /**
  * The submit path's period check: the programme's own text when its period
- * refuses this write, '' when the form takes it.
+ * refuses this write, '' when the form takes it. A draft saved for later is
+ * completed under the same rule as a new entry.
  *
  * @param int  $page_id
- * @param bool $finishing_draft a draft saved for later is being completed
  * @return string
  */
-function pg_application_submit_refusal($page_id, $finishing_draft = false)
+function pg_application_submit_refusal($page_id)
 {
     $program = pg_application_program_for_form($page_id);
 
-    if (($program === null) || !pg_application_period_refuses(pg_application_period_state($program, time()), $finishing_draft)) {
+    if (($program === null) || !pg_application_period_refuses(pg_application_period_state($program, time()))) {
         return '';
     }
 
     $text = trim((string) ($program['texts']['outside'] ?? ''));
 
     return ($text !== '') ? $text : lang('This form does not take entries at the moment.');
+}
+
+/**
+ * What a form's page shows in place of the form outside its programme's
+ * period: the refusal an entry would get, told before anything is filled in;
+ * '' when the form is drawn. A stored copy of the page, with or without the
+ * form, ends when the period turns.
+ *
+ * @param int $page_id
+ * @return string text, not escaped
+ */
+function pg_application_form_outside_text($page_id)
+{
+    $program = pg_application_program_for_form($page_id);
+
+    if ($program === null) {
+        return '';
+    }
+
+    pg_page_cache_ends_by(pg_application_period_turns_at($program, time()));
+
+    return pg_application_submit_refusal($page_id);
 }
 
 /**
@@ -951,7 +1013,8 @@ function pg_application_entry_recheck($form_id)
  * null when it is in no programme.
  *
  * @param int $form_id
- * @return array|null array('entry' => row with 'note' decoded, 'program' => decoded)
+ * @return array|null array('entry' => row with 'note' decoded and the record's
+ *                    'complete', 'program' => decoded)
  */
 function pg_application_entry_for_form($form_id)
 {
@@ -959,7 +1022,7 @@ function pg_application_entry_for_form($form_id)
         return null;
     }
 
-    $rows = _pg_application_rows("SELECT * FROM application_entries WHERE form_id = ?", array((int) $form_id));
+    $rows = _pg_application_rows("SELECT application_entries.*, forms.complete FROM application_entries LEFT JOIN forms ON forms.id = application_entries.form_id WHERE application_entries.form_id = ?", array((int) $form_id));
     $program = $rows ? pg_application_program_get($rows[0]['program_id']) : null;
 
     if ($program === null) {
@@ -999,7 +1062,8 @@ function pg_application_entry_delete_for_form($form_id)
  * @param array  $entry   application_entries row with 'note'
  * @param string $note
  * @param int    $user_id
- * @return bool false for an entry that is not "not eligible" or an empty note
+ * @return bool false for an entry that is not "not eligible" or does not
+ *              count as one now, or an empty note
  */
 function pg_application_entry_override(array $entry, $note, $user_id)
 {
@@ -1011,7 +1075,7 @@ function pg_application_entry_override(array $entry, $note, $user_id)
 
     $stored = $entry['note'];
     $stored['override'] = array('note' => $note, 'by' => (int) $user_id, 'at' => time());
-    $ok = db_q("UPDATE application_entries SET eligible = 3, eligibility_note = ?, updated_at = UNIX_TIMESTAMP() WHERE (id = ?) AND (eligible = 2)", array(json_encode($stored, JSON_UNESCAPED_UNICODE), (int) $entry['id']));
+    $ok = db_q("UPDATE application_entries SET eligible = 3, eligibility_note = ?, updated_at = UNIX_TIMESTAMP() WHERE (id = ?) AND (eligible = 2) AND " . pg_application_entry_counts_sql() . "", array(json_encode($stored, JSON_UNESCAPED_UNICODE), (int) $entry['id']));
 
     // A second press finds the entry let in already and changes no row.
     if (!$ok || (mysqli_affected_rows(db::$con) < 1)) {
@@ -1101,7 +1165,9 @@ function pg_application_entry_card($form_id)
 
     $form = '';
 
-    if ((int) $entry['eligible'] === 2) {
+    if (!pg_application_entry_counts($entry['complete'], $entry['decision'])) {
+        $body .= '<div class="pg-field-help mt-3">' . h(lang('This record is incomplete, so it is in no count, review or ranking of the programme until it is completed again. Its scores are kept.')) . '</div>';
+    } elseif ((int) $entry['eligible'] === 2) {
         $body .= '<div class="mt-4"><label class="pg-field-label" for="application_note">' . h(lang('Why it is let in')) . '</label>'
             . '<textarea class="pg-input" id="application_note" name="application_note" form="pg_application_override" rows="2" maxlength="1000" aria-describedby="application_note_help"></textarea>'
             . '<div class="pg-field-help" id="application_note_help">' . h(lang('The entry then gets reviewers as an eligible one; the reasons stay beside your note.')) . '</div>'

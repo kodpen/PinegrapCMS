@@ -142,6 +142,9 @@ function pg_page_cache_personal($reason = null)
  * visit_start_timestamp is the auto dialogs' old visit start: no page reads
  * it any more (the script keeps its own in sessionStorage), and a session
  * started before that change still holds it until it ends.
+ * The question of a form's CAPTCHA counts while nobody sent a form
+ * (pg_page_cache_session_captcha_drawn()): looking at a page with a form is
+ * no act of the visitor.
  * Anything else (a sign-in, an order, a currency, an offer code, a liveform
  * notice, a guest pass, a stored URL id) makes it personal, and so does a
  * key added later that is not on this list.
@@ -169,9 +172,85 @@ function pg_page_cache_session_anonymous(array $session)
             return false;
         }
 
+        // What only drawing a form's CAPTCHA wrote; with anything more in
+        // them the two keys stay and are refused below.
+        if (pg_page_cache_session_captcha_drawn($value)) {
+            unset($value['form_captcha'], $value['liveforms']);
+        }
+
         foreach ($value as $software_key => $software_value) {
             if (!in_array((string) $software_key, $allowed, true) || is_array($software_value) || is_object($software_value)) {
                 return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Whether the pending CAPTCHA questions and the forms of a session hold only
+ * what drawing the built-in question wrote (pg_form_captcha_issue(),
+ * get_captcha_fields(), get_captcha_info()): the questions, and in each form
+ * the question's key, the fake answer and an empty answer box, or nothing
+ * when the renderer emptied the form it had just drawn (a pending question
+ * names it). A field the visitor filled in, a typed answer, an error, a
+ * notice or any other attribute is somebody's own, and so is an emptied form
+ * no question was drawn for. A form that was sent also leaves
+ * software.form_sent (validate_captcha_answer()), which the caller refuses.
+ *
+ * @param array $software $_SESSION['software']
+ * @return bool false also when there is no question at all
+ */
+function pg_page_cache_session_captcha_drawn(array $software)
+{
+    $pending = $software['form_captcha'] ?? null;
+    $forms = $software['liveforms'] ?? null;
+
+    if (!is_array($pending) || ($pending === array()) || !is_array($forms) || ($forms === array())) {
+        return false;
+    }
+
+    // The forms the pending questions were drawn for.
+    $drawn = array();
+
+    foreach ($pending as $key => $entry) {
+        if (!preg_match('/^[0-9a-f]{32}$/D', (string) $key) || !is_array($entry)
+            || (array_diff(array_keys($entry), array('answer', 'issued', 'form')) !== array())) {
+            return false;
+        }
+
+        $drawn['f:' . explode('/', (string) ($entry['form'] ?? ''))[0]] = true;
+    }
+
+    foreach ($forms as $name => $indexes) {
+        if (!is_array($indexes) || (($indexes === array()) && !isset($drawn['f:' . $name]))) {
+            return false;
+        }
+
+        foreach ($indexes as $fields) {
+            if (!is_array($fields) || ($fields === array())) {
+                return false;
+            }
+
+            foreach ($fields as $field_name => $field) {
+                if (!is_array($field) || !array_key_exists('value', $field) || !is_scalar($field['value'])) {
+                    return false;
+                }
+
+                $value = (string) $field['value'];
+                // The two limits a custom layout's answer box is given.
+                $attributes = ($field_name === 'captcha_submitted_answer') ? array('value', 'maxlength', 'required') : array('value');
+
+                if (array_diff(array_keys($field), $attributes) !== array()) {
+                    return false;
+                }
+
+                if (!((($field_name === 'captcha_validation') && preg_match('/^[0-9a-f]{32}$/D', $value))
+                    || (($field_name === 'captcha_correct_answer') && preg_match('/^\d{1,2}$/D', $value))
+                    || (($field_name === 'captcha_submitted_answer') && ($value === '')))) {
+                    return false;
+                }
             }
         }
     }
@@ -243,6 +322,71 @@ function pg_page_cache_query_string($uri)
 }
 
 /**
+ * The reference code of an address that asks for a page's record and nothing
+ * else (/article?r=AB12CD34EF): the query is r= and a code's letters and
+ * digits, as pg_sw_record_url() writes it. '' for every other address: no
+ * query, a second parameter, r[]=, an encoded or empty value. Pure.
+ *
+ * @param string $uri the request address
+ * @return string
+ */
+function pg_page_cache_record_code($uri)
+{
+    return preg_match('/^\?r=([A-Za-z0-9]{1,40})$/D', pg_page_cache_query_string($uri), $match) ? $match[1] : '';
+}
+
+/**
+ * Whether a request address is a record's own, letter for letter: its
+ * canonical address, read under the base the request came in by (PATH, or a
+ * language path). Another case of the name or the code, an encoded letter, a
+ * part after the page's name and a ?r= address of a record that has a name
+ * are other spellings, so a record has one copy a language. Pure.
+ *
+ * @param string     $uri    the request address (REQUEST_URL)
+ * @param string     $base   LANGUAGE_PATH, else PATH
+ * @param array|null $record pg_visitor_record_landing(): path (under $root, encoded), query
+ * @param string     $root   PATH
+ * @return bool
+ */
+function pg_page_cache_record_own_address($uri, $base, $record, $root)
+{
+    $root = (string) $root;
+
+    if (!is_array($record) || ($root === '') || ((string) $base === '') || (strpos((string) ($record['path'] ?? ''), $root) !== 0)) {
+        return false;
+    }
+
+    return (string) $uri === $base . substr((string) $record['path'], strlen($root)) . (string) ($record['query'] ?? '');
+}
+
+/**
+ * Whether this request is for the own address of a record its page shows to
+ * everybody. The record and its address are the canonical link's
+ * (pg_visitor_record_landing()): the page's folder is public and the page is
+ * not noindex, the record view is public and compares nothing with the
+ * viewer, and the record is complete and let through by the view's filters.
+ *
+ * @param array $context page_id, page_name (as stored), page_type, access_control_type
+ * @return bool
+ */
+function pg_page_cache_record_shown(array $context)
+{
+    // A classic form item view behind a list's address has no stored name
+    // of its own to compare with.
+    if (!isset($_GET['r']) || !is_string($_GET['r']) || ($_GET['r'] === '') || defined('PRETTY_URL_PATH')
+        || !defined('PATH') || !defined('REQUEST_URL') || ((string) ($context['page_name'] ?? '') === '')) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_record_landing.php');
+
+    return pg_page_cache_record_own_address((string) REQUEST_URL, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : PATH,
+        pg_visitor_record_landing((int) ($context['page_id'] ?? 0), (string) $context['page_name'],
+            (string) ($context['page_type'] ?? ''), ((string) ($context['access_control_type'] ?? '') === 'public')),
+        PATH);
+}
+
+/**
  * Whether a page answer may be kept by a shared cache. The checks run in a
  * fixed order and the first that fails gives the reason.
  *
@@ -250,7 +394,8 @@ function pg_page_cache_query_string($uri)
  * its first '?' on), get (the query parameters), rendered_html_page, toolbar,
  * access_control_type, mobile, maintenance (the mode holds), cookies (as
  * $_COOKIE holds them), session, set_cookies (names), session_name,
- * token_left, personal.
+ * token_left, personal, record (the address is the own one of a record the
+ * page shows to everybody, pg_page_cache_record_shown()).
  *
  * @param array $r
  * @return array ['cacheable' => bool, 'reason' => string]
@@ -260,6 +405,15 @@ function pg_page_cache_decide(array $r)
     $cookies = (isset($r['cookies']) && is_array($r['cookies'])) ? $r['cookies'] : array();
     $get = (isset($r['get']) && is_array($r['get'])) ? $r['get'] : array();
     $method = strtoupper((string) ($r['method'] ?? ''));
+    $query = (string) ($r['query_string'] ?? '');
+    $parameters = array('page');
+
+    // The record's own address: ?r= alone, or the name under the page, from
+    // which the router's page lookup filled $_GET['r'].
+    if (!empty($r['record'])) {
+        $parameters[] = 'r';
+        $query = (pg_page_cache_record_code($query) !== '') ? '' : $query;
+    }
 
     if ((int) ($r['ttl'] ?? 0) <= 0) {
         $reason = 'off';
@@ -267,7 +421,7 @@ function pg_page_cache_decide(array $r)
         $reason = 'method';
     } elseif ((int) ($r['status'] ?? 0) !== 200) {
         $reason = 'status';
-    } elseif (((string) ($r['query_string'] ?? '') !== '') || (array_diff(array_map('strval', array_keys($get)), array('page')) !== array())) {
+    } elseif (($query !== '') || (array_diff(array_map('strval', array_keys($get)), $parameters) !== array())) {
         // The router writes $_GET['page'] itself, so only the request address
         // tells /about from /about?page=x, which would be one more cache entry.
         $reason = 'query';
@@ -325,16 +479,19 @@ function pg_page_cache_bypass_header($reason, $staff)
  * shared cache keeps the page for the lifetime. Pragma and Expires, which the
  * session sent, are removed by the caller. A page under a running experiment
  * is kept by no shared cache: one address answers with another variant per
- * visitor, and only the file cache keeps a copy per variant.
+ * visitor, and only the file cache keeps a copy per variant. Nor is a
+ * record's own address: a proxy that keys on the path alone, as this page
+ * cache allowed while no query was ever kept, would answer one article with
+ * another.
  *
  * @param int  $ttl
- * @param bool $experiment the page runs an experiment
+ * @param bool $private only the file cache keeps the page
  * @return array
  */
-function pg_page_cache_headers($ttl, $experiment = false)
+function pg_page_cache_headers($ttl, $private = false)
 {
     return array(
-        $experiment
+        $private
             ? 'Cache-Control: private, max-age=0'
             : 'Cache-Control: public, max-age=0, s-maxage=' . pg_page_cache_ttl_value((int) $ttl),
         'Vary: Accept-Encoding',
@@ -401,6 +558,24 @@ function pg_page_cache_cacheable($value = null)
     }
 
     return $cacheable;
+}
+
+/**
+ * Whether the page pg_page_cache_apply() found cacheable is a record at its
+ * own address, which its copy must remember (pg_page_cache_send()).
+ *
+ * @param bool|null $value
+ * @return bool
+ */
+function pg_page_cache_record_kept($value = null)
+{
+    static $kept = false;
+
+    if ($value !== null) {
+        $kept = (bool) $value;
+    }
+
+    return $kept;
 }
 
 /**
@@ -558,7 +733,8 @@ function pg_page_cache_marker_cookie($value, $expires)
  * page comes back untouched and no header changes.
  *
  * @param string $content
- * @param array  $context rendered_html_page, toolbar, access_control_type, page_id
+ * @param array  $context rendered_html_page, toolbar, access_control_type, page_id,
+ *                        page_name (as stored), page_type
  * @return string
  */
 function pg_page_cache_apply($content, array $context)
@@ -574,6 +750,7 @@ function pg_page_cache_apply($content, array $context)
     list($stripped, $token_left) = pg_page_cache_strip_token($content, $token);
 
     $session_name = (string) session_name();
+    $record = pg_page_cache_record_shown($context);
 
     $decision = pg_page_cache_decide(array(
         'ttl' => $ttl,
@@ -592,6 +769,7 @@ function pg_page_cache_apply($content, array $context)
         'session_name' => $session_name,
         'token_left' => $token_left,
         'personal' => pg_page_cache_personal(),
+        'record' => $record,
     ));
 
     if (!$decision['cacheable']) {
@@ -603,6 +781,7 @@ function pg_page_cache_apply($content, array $context)
     }
 
     pg_page_cache_cacheable(true);
+    pg_page_cache_record_kept($record);
 
     // The gate let through no cookie but the session's own, which only a
     // session started by this request sends.
@@ -620,8 +799,8 @@ function pg_page_cache_apply($content, array $context)
     $running_unserved = ($served === null) && !empty($context['page_id']) && function_exists('pg_experiment_for_page')
         && (pg_experiment_for_page((int) $context['page_id']) !== null);
 
-    foreach (pg_page_cache_headers(pg_page_cache_life_left($ttl, time(), pg_page_cache_day_end(pg_page_cache_drawn_at())),
-        pg_page_cache_shared_private($served, $running_unserved, pg_audience_cache_vary())) as $line) {
+    foreach (pg_page_cache_headers(pg_page_cache_life_left($ttl, time(), pg_page_cache_ends(pg_page_cache_drawn_at())),
+        $record || pg_page_cache_shared_private($served, $running_unserved, pg_audience_cache_vary())) as $line) {
         header($line);
     }
 
@@ -725,10 +904,11 @@ function pg_page_cache_request_scheme(array $server)
 
 /**
  * The name of a stored page: the scheme, the proxy's word on it, the host,
- * the address without its query and the software version, so an upgrade
- * starts from empty.
+ * the address without its query, the record's reference code when the query
+ * asks for one (pg_page_cache_record_code()) and the software version, so an
+ * upgrade starts from empty.
  *
- * @param array $parts scheme, forwarded, host, path, version
+ * @param array $parts scheme, forwarded, host, path, record, version
  * @return string 40 hex characters
  */
 function pg_page_cache_key(array $parts)
@@ -740,6 +920,8 @@ function pg_page_cache_key(array $parts)
         $path = (string) substr($path, 0, $at);
     }
 
+    $record = (string) ($parts['record'] ?? '');
+
     return sha1(implode("\n", array(
         'v' . PG_PAGE_CACHE_FORMAT,
         (string) ($parts['scheme'] ?? ''),
@@ -747,7 +929,7 @@ function pg_page_cache_key(array $parts)
         strtolower((string) ($parts['host'] ?? '')),
         $path,
         (string) ($parts['version'] ?? ''),
-    )));
+    )) . (($record !== '') ? "\nr=" . $record : ''));
 }
 
 /**
@@ -848,7 +1030,9 @@ function pg_page_cache_serve_check(array $r)
         return 'method';
     }
 
-    if (strpos((string) ($r['uri'] ?? ''), '?') !== false) {
+    // A record's reference code alone passes: a copy is there only when the
+    // page showed that record to everybody.
+    if ((strpos((string) ($r['uri'] ?? ''), '?') !== false) && (pg_page_cache_record_code($r['uri']) === '')) {
         return 'query';
     }
 
@@ -897,6 +1081,40 @@ function pg_page_cache_serve_check(array $r)
 function pg_page_cache_day_end($drawn)
 {
     return (int) strtotime('tomorrow', (int) $drawn);
+}
+
+/**
+ * Names a moment inside the day at which the page being drawn changes by the
+ * clock alone (a form's period opens or closes): no stored copy of it is
+ * shown from then on. The earliest one named counts.
+ *
+ * @param int|null $moment 0 names none; null only reads
+ * @return int the earliest moment named in this request, 0 for none
+ */
+function pg_page_cache_ends_by($moment = null)
+{
+    static $earliest = 0;
+
+    if (((int) $moment > 0) && (($earliest === 0) || ((int) $moment < $earliest))) {
+        $earliest = (int) $moment;
+    }
+
+    return $earliest;
+}
+
+/**
+ * When a stored copy of the page drawn at $drawn ends: with its day, or at
+ * the earlier moment the page named (pg_page_cache_ends_by()).
+ *
+ * @param int $drawn
+ * @return int
+ */
+function pg_page_cache_ends($drawn)
+{
+    $day = pg_page_cache_day_end($drawn);
+    $named = pg_page_cache_ends_by();
+
+    return ($named > 0) ? min($day, $named) : $day;
 }
 
 /**
@@ -1053,7 +1271,8 @@ function pg_page_cache_kept_headers(array $headers)
  *                     the copy was drawn under, pg_page_cache_experiment_meta()),
  *                     aud (the audience kinds the page is kept by,
  *                     pg_audience_vary_clean()), ends (when the day it was
- *                     drawn on is over, pg_page_cache_day_end())
+ *                     drawn on is over, pg_page_cache_day_end()), record (a
+ *                     record's own address, sent on to no shared cache)
  * @param string $body
  * @return string '' when the headers cannot be written as JSON
  */
@@ -1067,6 +1286,7 @@ function pg_page_cache_pack(array $meta, $body)
         'exp' => pg_page_cache_experiment_meta($meta['exp'] ?? null),
         'aud' => pg_audience_vary_clean($meta['aud'] ?? null),
         'ends' => max(0, (int) ($meta['ends'] ?? 0)),
+        'record' => empty($meta['record']) ? 0 : 1,
     ), JSON_UNESCAPED_SLASHES);
 
     return is_string($line) ? $line . "\n" . (string) $body : '';
@@ -1077,7 +1297,7 @@ function pg_page_cache_pack(array $meta, $body)
  * empty or cut file, another layout).
  *
  * @param string $raw
- * @return array|null ['meta' => [created, headers, page_id, exp, aud, ends], 'body' => string]
+ * @return array|null ['meta' => [created, headers, page_id, exp, aud, ends, record], 'body' => string]
  */
 function pg_page_cache_unpack($raw)
 {
@@ -1103,6 +1323,7 @@ function pg_page_cache_unpack($raw)
             'exp' => pg_page_cache_experiment_meta($meta['exp'] ?? null),
             'aud' => pg_audience_vary_clean($meta['aud'] ?? null),
             'ends' => max(0, (int) ($meta['ends'] ?? 0)),
+            'record' => !empty($meta['record']),
         ),
         'body' => (string) substr($raw, $eol + 1),
     );
@@ -1272,6 +1493,7 @@ function pg_page_cache_lookup(array $config, array $server, array $cookies, $uri
         'forwarded' => $forwarded,
         'host' => (string) $server['HTTP_HOST'],
         'path' => (string) $uri,
+        'record' => pg_page_cache_record_code($uri),
         'version' => isset($config['version']) ? (string) $config['version'] : '',
     ));
     $out['file'] = pg_page_cache_file_path(pg_page_cache_directory(), $out['generation'], $out['key']);
@@ -1551,7 +1773,7 @@ function pg_page_cache_send(array $lookup, $method)
     }
 
     foreach (pg_page_cache_headers(pg_page_cache_life_left(pg_page_cache_ttl() - (int) $lookup['age'], time(), (int) ($lookup['entry']['meta']['ends'] ?? 0)),
-        !empty($lookup['entry']['meta']['exp']) || !empty($lookup['entry']['meta']['aud'])) as $line) {
+        !empty($lookup['entry']['meta']['exp']) || !empty($lookup['entry']['meta']['aud']) || !empty($lookup['entry']['meta']['record'])) as $line) {
         header($line);
     }
 
@@ -1643,7 +1865,8 @@ function pg_page_cache_store_page($content, $page_id, $page_name, $stored_name =
     pg_page_cache_write(
         pg_page_cache_file_path(pg_page_cache_directory(), $generation, $store['key']),
         pg_page_cache_pack(array('created' => time(), 'headers' => headers_list(), 'page_id' => (int) $page_id,
-            'exp' => $store['exp'], 'aud' => $store['aud'], 'ends' => pg_page_cache_day_end(pg_page_cache_drawn_at())), $body));
+            'exp' => $store['exp'], 'aud' => $store['aud'], 'ends' => pg_page_cache_ends(pg_page_cache_drawn_at()),
+            'record' => pg_page_cache_record_kept()), $body));
 
     pg_page_cache_unlock();
 }
