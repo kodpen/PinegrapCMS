@@ -468,3 +468,34 @@ function test_erp_order_refund_noted_on_a_cancelled_invoice_counts_on_the_new_on
 	// The new invoice does not line up: only its own notes count.
 	pg_assert_same(array(602 => 1.0), erp_order_refund_noted_lines($notes, $order_lines, array(77 => $first), 88, array(array('id' => 601, 'product_id' => 99))));
 }
+
+// The return screen takes back a part of a unit (0.38 kg of 2). The dialog
+// cut what was left to whole numbers: 1.62 could be refunded as 1 only, and
+// a line with 0.62 left not at all, not even with Everything.
+function test_erp_order_refund_dialog_offers_the_fraction_left_on_a_line()
+{
+	if (!defined('BASE_CURRENCY_SYMBOL')) {
+		define('BASE_CURRENCY_SYMBOL', '$');
+	}
+
+	list($order, $items) = pg_test_erp_order_refund_cart(array(array(2, 5000), array(3, 1000)), 0);
+	$built = erp_order_lines($order, $items);
+	$lines = erp_order_refund_order_lines($built['lines'], $items, array(100 => 0.38));
+	$source = array('source' => 'order', 'invoice_id' => 0, 'invoice_number' => '', 'lines' => $lines);
+
+	$prices = erp_order_refund_line_prices($lines[0]);
+	$rest = erp_order_refund_amount($source, array(100 => '1.62'));
+	pg_assert_same('', $rest['error']);
+	pg_assert_same(9720, $rest['amount']);
+	pg_assert_same($rest['amount'], $prices['1.62'] ?? null, 'the whole rest has its price');
+	pg_assert_same(6000, $prices[1]);
+
+	$html = erp_order_refund_dialog($source, 7, 0, 15600);
+	pg_assert_contains('data-refund-line="100" min="0" max="1.62" step="any"', $html);
+	pg_assert_contains('<input type="text" class="form-control form-control-sm text-end" name="refund_qty[100]"', $html, 'a number box would drop a typed comma');
+	pg_assert_contains('data-refund-line="101" min="0" max="3" step="1"', $html, 'a line of whole pieces keeps whole steps');
+	pg_assert_contains(h(erp_quantity_text(1.62)) . '</td>', $html, 'what is left, in the panel\'s format');
+
+	$half = erp_order_refund_order_lines($built['lines'], $items, array(100 => 1.38));
+	pg_assert_same(array('0.62' => 3720), erp_order_refund_line_prices($half[0]), 'less than one piece left');
+}

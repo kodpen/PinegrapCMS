@@ -396,7 +396,8 @@ function erp_order_refund_order_lines($built_lines, $items, $returned = array())
  *
  * @param array $line  One line from erp_order_refund_lines()
  * @param int   $cap   Most counts to list; beyond it the screen scales
- * @return array  count => kurus, from 1
+ * @return array  count => kurus, from 1; a rest that is no whole number of
+ *                pieces is listed last
  */
 function erp_order_refund_line_prices($line, $cap = 200)
 {
@@ -410,11 +411,33 @@ function erp_order_refund_line_prices($line, $cap = 200)
         $prices[$count] = isset($built['totals']['grand_total']) ? (int) $built['totals']['grand_total'] : 0;
     }
 
+    if (erp_order_refund_fraction($line)) {
+        $rest = erp_quantity_out($line['remaining_qty']);
+        $built = erp_return_build(array($line), array((int) $line['id'] => (float) $rest));
+        $prices[$rest] = isset($built['totals']['grand_total']) ? (int) $built['totals']['grand_total'] : 0;
+    }
+
     return $prices;
 }
 
 /**
- * A quantity the way a person writes it: 2, not 2.0000.
+ * Whether what is left on a line is no whole number of pieces: a return
+ * took back a part of a unit (0.38 kg of 2).
+ *
+ * @param array $line  One line from erp_order_refund_lines()
+ * @return bool
+ */
+function erp_order_refund_fraction($line)
+{
+    $remaining = (float) $line['remaining_qty'];
+
+    return ($remaining > 0.00001) && (abs($remaining - round($remaining)) >= 0.00005);
+}
+
+/**
+ * A quantity the way a person writes it: 2, not 2.0000. The decimal mark is
+ * a point whatever the language: for a note, a number box or a script. A
+ * screen's text is erp_quantity_text().
  *
  * @param float|string $quantity
  * @return string
@@ -502,17 +525,20 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
     $refund_prices = array();
     foreach ($refund_lines as $refund_line) {
         $line_id = (int) $refund_line['id'];
-        $remaining = (int) floor((float) $refund_line['remaining_qty'] + 0.00001);
+        // A text box for a part of a unit: a number box drops the comma of
+        // "0,62" in a browser of another language.
+        $fraction = erp_order_refund_fraction($refund_line);
+        $remaining = $fraction ? erp_quantity_out($refund_line['remaining_qty']) : (int) floor((float) $refund_line['remaining_qty'] + 0.00001);
         $refund_prices[$line_id] = erp_order_refund_line_prices($refund_line);
         $refund_rows .= '
                                     <tr>
                                         <td class="text-break">' . h((string) $refund_line['description']) . '
-                                            <div class="small fg-secondary sm:d-none">' . lang('Refundable') . ': ' . erp_quantity_out($refund_line['remaining_qty']) . '</div>
-                                            ' . (((float) $refund_line['returned_qty'] > 0) ? '<div class="small fg-secondary">' . lang(array('string' => '{var:1} of {var:2} already returned', 'vars' => array(erp_quantity_out($refund_line['returned_qty']), erp_quantity_out($refund_line['quantity'])))) . '</div>' : '') . '
+                                            <div class="small fg-secondary sm:d-none">' . lang('Refundable') . ': ' . h(erp_quantity_text($refund_line['remaining_qty'])) . '</div>
+                                            ' . (((float) $refund_line['returned_qty'] > 0) ? '<div class="small fg-secondary">' . lang(array('string' => '{var:1} of {var:2} already returned', 'vars' => array(h(erp_quantity_text($refund_line['returned_qty'])), h(erp_quantity_text($refund_line['quantity']))))) . '</div>' : '') . '
                                             ' . (((int) $refund_line['line_total'] < 0) ? '<div class="small fg-secondary">' . lang('Left empty or at 0, it comes back with the goods in proportion.') . '</div>' : '') . '
                                         </td>
-                                        <td class="text-end text-nowrap d-none sm:d-table-cell">' . erp_quantity_out($refund_line['remaining_qty']) . '</td>
-                                        <td style="width:6.5rem"><input type="number" class="form-control form-control-sm text-end" name="refund_qty[' . $line_id . ']" data-refund-line="' . $line_id . '"' . (((int) $refund_line['line_total'] < 0) ? ' data-refund-credit="1"' : '') . ' min="0" max="' . $remaining . '" step="1" value="0" inputmode="numeric" aria-label="' . h(lang(array('string' => 'Quantity to refund: {var:1}', 'vars' => (string) $refund_line['description']))) . '"></td>
+                                        <td class="text-end text-nowrap d-none sm:d-table-cell">' . h(erp_quantity_text($refund_line['remaining_qty'])) . '</td>
+                                        <td style="width:6.5rem"><input type="' . ($fraction ? 'text' : 'number') . '" class="form-control form-control-sm text-end" name="refund_qty[' . $line_id . ']" data-refund-line="' . $line_id . '"' . (((int) $refund_line['line_total'] < 0) ? ' data-refund-credit="1"' : '') . ' min="0" max="' . $remaining . '" step="' . ($fraction ? 'any' : '1') . '" value="0" inputmode="' . ($fraction ? 'decimal' : 'numeric') . '" aria-label="' . h(lang(array('string' => 'Quantity to refund: {var:1}', 'vars' => (string) $refund_line['description']))) . '"></td>
                                         <td class="text-end text-nowrap" data-refund-line-total="' . $line_id . '">-</td>
                                     </tr>';
     }
@@ -624,7 +650,9 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                     var counts = {};
                                     inputs.forEach(function (input) {
                                         var id = input.getAttribute("data-refund-line");
-                                        var count = Math.max(0, Math.min(parseInt(input.value || "0", 10) || 0, parseInt(input.max, 10)));
+                                        var count = Math.max(0, Math.min(parseFloat((input.value || "0").replace(",", ".")) || 0, parseFloat(input.max)));
+                                        // Whole pieces, unless a part of one is left on the line.
+                                        if (input.step === "1") { count = Math.floor(count); }
                                         counts[id] = count;
                                         amounts[id] = line(id, count);
                                         total += amounts[id];
