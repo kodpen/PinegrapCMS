@@ -258,8 +258,8 @@ function test_order_access_bought_rows()
 	pg_assert_same(lang(array('string' => 'Ended on {var:1}', 'vars' => array($date))), pg_order_access_bought_until(array('until' => $date, 'ended' => true)));
 	pg_assert_same(lang(array('string' => 'Open until {var:1}', 'vars' => array($date))), pg_order_access_bought_until(array('until' => $date, 'ended' => false)));
 
-	foreach (array('my_account.php', 'my_account_system.php') as $template) {
-		pg_assert_contains("<?=h(\$access['name'])?>", file_get_contents(__DIR__ . '/../pinegrap/includes/templates/' . $template), $template);
+	foreach (array('includes/templates/my_account.php', 'includes/templates/my_account_system.php', 'data/backups/english_default/layouts/971.php') as $template) {
+		pg_assert_contains("<?=h(\$access['name'])?>", file_get_contents(__DIR__ . '/../pinegrap/' . $template), $template);
 	}
 }
 
