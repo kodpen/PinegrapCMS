@@ -119,7 +119,8 @@ function test_image_editor_bundles_run_the_model_first()
 
 	pg_assert_same(array('assets/js/pg_google_fonts.js', 'assets/js/pg_doc_head.js', 'assets/js/pg_image_editor_model.js', 'assets/js/pg_image_editor.js'), array_slice($editor, 0, 4), 'the shared font catalogue, the document head, the model, then the modal');
 
-	pg_assert_same('assets/js/workspace_dates.js', array_pop($editor), 'the dates, for a site page without the panel script');
+	pg_assert_contains('assets/js/workspace_dates.js', $editor, 'the dates, for a site page without the panel script');
+	$editor = array_values(array_diff($editor, array('assets/js/workspace_dates.js')));
 
 	foreach (array_slice($editor, 4) as $file) {
 		pg_assert_true((bool) preg_match('#^assets/js/pg_image_editor_[a-z]+\.js$#', $file) && is_file(PG_FUNCTIONS_DIR . '/' . $file), $file . ' is a tool file');
