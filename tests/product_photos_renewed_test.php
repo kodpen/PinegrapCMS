@@ -108,3 +108,16 @@ function test_product_photos_renewed_open_pictures()
 
 	pg_assert_contains('pg_product_pictures_keep_open($names, pg_product_pictures_open($names))', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/listings.php'), 'so do the marketplaces');
 }
+
+function test_product_photos_renewed_import()
+{
+	$exists = function ($name) {
+		return in_array($name, array('Urun_Cekimi_1.JPG', 'own.jpg', 'Ek ran.jpg'), true);
+	};
+
+	pg_assert_same(array('cell' => 'Urun_Cekimi_1.JPG', 'problem' => ''), pg_products_import_picture_cell('Ürün Çekimi 1.JPG', 'own.jpg', 'https://shop.example/', $exists), 'the photographer\'s name finds the uploaded file');
+	pg_assert_same(array('cell' => 'Ek ran.jpg', 'problem' => ''), pg_products_import_picture_cell('Ek ran.jpg', '', 'https://shop.example/', $exists), 'a file of exactly that name comes first');
+	pg_assert_same(array('cell' => '', 'problem' => 'missing'), pg_products_import_picture_cell('Ürün Çekimi 2.JPG', 'own.jpg', 'https://shop.example/', $exists), 'one that is not there is still named');
+
+	pg_assert_contains('pg_products_import_picture_leaves_gallery($product_id, $row[$picture_position])', pg_test_read_source(PG_FUNCTIONS_DIR . '/import_products.php'), 'a new main picture leaves the other pictures');
+}
