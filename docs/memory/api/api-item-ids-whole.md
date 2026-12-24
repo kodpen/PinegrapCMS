@@ -15,8 +15,10 @@ description: An id inside a batch item or a list of the site API is read whole o
 ## And in the Workspace?
 - `refs[].id` of a task (`POST /workspace/tasks`, its update) and `id` of a proposed change are read whole or refused by name, and nothing of the call is written. Before, "500-BLK" linked record 500 to the task or proposed a change of it.
 - `assignees` of a task an assistant's answer proposes: the proposal is kept, without the person whose id cannot be read, and says so. Before, "5-x" proposed person 5.
+- The rule is `pg_is_whole_number()` (`includes/fn/core.php`), which the router's list check asks too.
 
 ## What is left?
+- Pinegrap AI's own proposed tasks (`ws_ai_drafts_input()`) take the digits out of an assignee, for the tags a model copies.
 - Read clean: path parts and query parameters (the router's `int`), order lines, returns, cart quotes, offers, ERP lines, stock counts, form values, the marketplaces' orders and the CSV imports (they match a product by its code).
 
 Related: docs/memory/api/api-developer-first-week-hunt.md, docs/memory/api/api-unread-list-fields.md
