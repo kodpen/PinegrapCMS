@@ -106,6 +106,8 @@ function pg_order_refund_mark_processed($order_id, $reference = '', $shown = nul
         return $not_waiting;
     }
 
+    pg_order_auto_receipt_back($order_id);
+
     // Says "marked", not "refunded": the log is an audit trail and must not
     // claim the software saw money move. log_activity() attaches the
     // signed-in username on its own.

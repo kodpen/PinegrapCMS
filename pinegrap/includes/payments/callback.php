@@ -857,6 +857,13 @@ function pg_payment_callback_receive()
         pg_order_mark_paid((int) $order['id'], 0);
     }
 
+    // A refund made on the service's own screen is not on the order, but the
+    // money left the till all the same. The message counts everything
+    // refunded on the payment so far.
+    if (($answer['status'] === 'refunded') && is_array($order) && in_array($outcome['status'], array('alerted', 'nothing'), true)) {
+        pg_order_auto_receipt_back((int) $order['id'], (int) $answer['amount']);
+    }
+
     if ($outcome['alert'] !== '') {
         pg_ops_alert('payment_notice', $outcome['alert'], pg_payment_alert_subject((int) $order['id']));
     }

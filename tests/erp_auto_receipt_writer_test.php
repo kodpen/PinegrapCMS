@@ -120,7 +120,7 @@ $pdo->exec("CREATE TABLE applied_gift_cards (order_id INTEGER, amount INTEGER)")
 $pdo->exec("CREATE TABLE erp_accounts (id INTEGER, contact_id INTEGER)");
 $pdo->exec("CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, account_id INTEGER, direction TEXT DEFAULT 'sales', doc_type TEXT DEFAULT 'invoice', status TEXT DEFAULT 'issued', grand_total INTEGER)");
 $pdo->exec("CREATE TABLE erp_cash_accounts (id INTEGER, name TEXT, kind TEXT, currency TEXT, is_active INTEGER, sort_order INTEGER DEFAULT 0)");
-$pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER PRIMARY KEY, cash_account_id INTEGER, account_id INTEGER, order_id INTEGER DEFAULT 0, direction TEXT, doc_type TEXT, doc_id INTEGER DEFAULT 0, amount INTEGER, amount_base INTEGER, currency TEXT, payment_method TEXT, description TEXT, created_by INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER PRIMARY KEY, cash_account_id INTEGER, account_id INTEGER, order_id INTEGER DEFAULT 0, direction TEXT, doc_type TEXT, doc_id INTEGER DEFAULT 0, amount INTEGER, amount_base INTEGER, currency TEXT, exchange_rate TEXT DEFAULT '1', exchange_rate_date TEXT DEFAULT '', exchange_rate_source TEXT DEFAULT 'base', payment_method TEXT, description TEXT, created_by INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER PRIMARY KEY, doc_type TEXT, doc_id INTEGER, amount INTEGER)");
 $pdo->exec("CREATE TABLE erp_settlements (id INTEGER PRIMARY KEY, invoice_id INTEGER, account_txn_id INTEGER, amount INTEGER, amount_base INTEGER)");
 $pdo->exec("INSERT INTO orders (id, order_number, status, type, payment_method, transaction_id, paid_at, order_date, total, contact_id) VALUES (9, '1009', 'complete', 'online', 'Offline Payment', '', 1766000000, 1766000000, 5000, 4)");
@@ -176,7 +176,7 @@ foreach (array('erp_order_billable_statuses', 'erp_invoice_for_order', 'erp_orde
 	eval($m[0]);
 }
 // The module's own files are read without what they load at their head.
-foreach (array('auto_receipts.php', 'auto_receipt_writer.php') as $file) {
+foreach (array('auto_receipts.php', 'auto_receipt_writer.php', 'auto_receipt_back.php') as $file) {
 	eval('?>' . preg_replace('/^\s*require_once\(.*?\);$/m', '', file_get_contents($pg_dir . '/includes/erp/' . $file)));
 }
 $rows = function () { return array_map(function ($r) { return implode('|', $r); }, db_items("SELECT cash_account_id, account_id, order_id, amount, currency, payment_method, description, created_by FROM erp_cash_transactions ORDER BY id")); };

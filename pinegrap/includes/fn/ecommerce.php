@@ -14524,6 +14524,9 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         db_value("SELECT RELEASE_LOCK('" . e($void_lock) . "')");
     }
 
+    // A payment given back leaves the till its automatic receipt came into.
+    pg_order_auto_receipt_back($order_id);
+
     // ── Customer email notification ─────────────────────────────────────
     // Defensive: a flaky SMTP server must not block the cancel itself.
     $email_enabled = !defined('ECOMMERCE_CANCEL_EMAIL_NOTIFICATION')
