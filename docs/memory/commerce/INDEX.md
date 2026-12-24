@@ -171,7 +171,7 @@
 - cart-product-form-answer-name.md: Designer cart product form answers keep their field name in form_data.name; readers fall back to form_fields.name for older rows (#10541, PR #10574)
 - cart-product-form-file-field.md: A product form's File Upload field in the cart: the save paths (cart_action.php, shopping_cart.php, express_order.php), the kept file, refusals, the required check, how each cart draws it [decision: decisions-made-product-80.md]
 - cart-quantity-limits-offer-gift.md: A gift line's quantity follows only its offer: no product minimum or maximum (pg_cart_line_quantity_limit()) and no quantity posted from a cart screen (pg_cart_line_takes_posted_quantity()) changes it [decision: here]
-- cart-quick-add-nameless-product.md: Classic cart and Express Order: Payment Schedule box on a phone, quick add names of a product with only a SKU, payment period of a recurring product saved without one
+- cart-quick-add-nameless-product.md: Cart and Express Order: Payment Schedule box on a phone, quick add names of a product with only a SKU, payment period of a recurring product saved without one
 - cart-quotes-api.md: Cart quotes in the external API (PR #3298): the five routes, orders scopes, dry run, the shared *_check() functions with the screens, the link answered once, the cart_quote.* webhook events
 - cart-quotes-hunt.md: Bug hunts of cart quotes (PR #15070, #15313, 2026-12-18): the link page says a refused press once, the form names its columns, a user-role maker reaches only their contact groups; what read clean
 - cart-quotes-screens.md: Cart quote list and new-quote form details: the products cell, New link confirmation, a deleted contact, quantity checks and redraw
@@ -582,6 +582,7 @@
 - order-list-product-filter.md: All Orders' exact product filter (product_id=) beside the Product Name search; what Edit Product's Performance card links open (#13145)
 - order-long-words.md: A long product code, answer or address without a space breaks inside its cell on View Order, the receipt page, My Account's order and the receipt e-mail (PR #18537)
 - order-mail-button-account.md: The "View your order" button of an order's mails, drawn only when the order has an account; a visitor an order or a page refused signs in or signs up and comes back to it (pg_sign_in_refused())
+- order-mails-follow-its-state.md: A cancelled order's waiting automatic e-mails stop and start again on Restore Order with their own times; a restore tells the customer the order stands; an order paid at the door is asked for a review
 - order-mails-language.md: The language of a cancelled order's e-mail and of the four return e-mails, the customer's own request, orders that keep no language, and a figure's marks per language (#18827)
 - order-mark-shipped.md: "Mark as shipped" on View Order's shipment card (DW1, #12335): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status() [decision: here]
 - order-nothing-to-pay-hunt.md: Bug hunt of an order whose total is 0 (free product, whole discount, gift cards): paid_at stays 0, how it is told from an unpaid order, what was fixed, what read clean
@@ -887,6 +888,7 @@
 - shipment-labels-hunt.md: Bug hunt of shipment labels (2026-12-05, #13601): three faults fixed (sweep backlog, pickup of parcels handed over, Create Labels on shipped addresses), what read clean, what was left
 - shipment-labels.md: Carrier label storage and order actions (2026.11.0, PR #3117): shipment_labels table, data/shipping_labels/ files and retention sweep, Create Label and reprint on the order, erasure and order delete
 - shipment-mail-fields.md: Tracking mail-merge fields of the order_shipped and order_delivered e-mails, which addresses they cover, and step 11.0.42 widening email_campaigns.action
+- shipment-method-carrier.md: One reader (pg_shipment_methods) names the carrier of an address's shipping method for every place that shows a parcel; why the marketplace link differs
 - shipment-row-schema.md: The shipment row since 2026.11.0 (11.0.20): carrier, status, date, source and warning columns on shipping_tracking_numbers, the unique parcel key, shipping_methods.carrier, the order_delivered action
 - shipment-tracking-hunt.md: Bug hunt of the parcel status tracking (agent channel message 10333): files read, marketplace delivered notice fixed (#10661), fresh label "no status yet" stop fixed in the drivers (#10660) [decision: here]
 - shipment-tracking.md: Carrier status polling (2026.11.0, PR #3157): shipment_tracking_job hourly in the light lane, which parcels are open, track() answers written back through the shipment write path, budgets, places
@@ -919,6 +921,7 @@
 - shop-opened-on-old-site-hunt.md: Bug hunt of a two-year-old company site that starts to sell (#19040): first shipping zone, no tax zone, set-up card, Create Page; what read clean, what was left [decision: decisions-made-product-325.md]
 - shop-paid-at-the-door-hunt.md: Bug hunt (2026-12-24, #19390) of a shop paid at the door: returned parcel, half taken order, tracking number search, Payment Received's question; what read clean, what was left
 - shop-screens-keyboard-hunt.md: Bug hunt of the shop's panel screens by keyboard alone (2026-12-22, #17890): orders, returns, products, offers, gift cards, contacts; what was fixed, what is clean, what was left
+- shop-search-name-first.md: The order of the shop's own search (Catalog widget, classic catalog page): the typed text in the name comes before the text elsewhere; which name is read, what wins over it
 - short-link-binned-destination.md: A short link whose page or file is in the Recycle Bin (list, CSV, redirect), and a name held by a short link in the bin (the form's message)
 - short-link-designed-product-page.md: Which pages a short link to a product or product group may open (old catalog types, designed pages with the Catalog or Catalog Detail widget), the save check, the note when none fits
 - short-link-recycle-bin.md: How short links treat a product, product group, page or file in the Recycle Bin (lists, save checks on every entry point), where a deleted short link goes, and posted lists on the short link screens.
@@ -952,7 +955,7 @@
 - stock-quantity-column-bound.md: Panel stock writers refuse or skip a count past PG_INVENTORY_QUANTITY_MAX (the INT UNSIGNED top) instead of letting MySQL cut it (#4711)
 - stock-two-places-hunt.md: Bug hunt of goods moved between two warehouses while the shop sells (#18845): cancelled ERP sale, count of one shelf, short pick count, bundle units; what was left [decision: decisions-made-product-19.md, decisions-made-product-317.md]
 - store-credit-checkout.md: Store credit at checkout (PR #6234): open cards applied as applied_gift_cards rows before the totals, the "Use my store credit" box and per-order opt-out, the name on receipts
-- store-credit-mails.md: Store credit mails and expiry (11.0.171): credit_issued and credit_expiring actions, fields, the notice pass without a column, the job closing ended cards
+- store-credit-mails.md: Store credit mails and expiry (11.0.171): credit_issued and credit_expiring actions, fields, the notice pass without a column, the job closing ended cards [decision: decisions-made-schema-96.md]
 - store-credit-model.md: Store credit as a gift card bound to a customer (2026.11.0, 11.0.159): gift_cards user_id/kind/reason/issued_by/expires_at, pg_credit_* writer and readers, pick order, points value, void, audit line
 - store-credit-no-delete.md: Store credit (gift_cards.user_id > 0) has no Delete on edit_gift_card.php; it is voided on the customer's screen, and a posted delete is refused [decision: decisions-made-product-27.md, decisions-made-product-52.md]
 - store-credit-points-take-back.md: An order's reward points taken back on cancel, full refund and line refund (#6256, decision #6306): recomputed from the lines, balance first, the converted rest off the newest points cards [decision: decisions-made-product-25.md, decisions-made-product-296.md]

@@ -94,7 +94,7 @@
 - canvas-sample-overview.md: Start file for the canvas-sample-* files: how the designer canvas draws a bound value with a realistic sample instead of its label, which file holds which family, the CI guard, what is still open [decision: decisions-made-product-48.md]
 - canvas-sample-product.md: The sample product the designer canvas draws in the catalog listing, product page, wishlist, order form and search results (CS4a, #9253); the tag cloud's samples; catalog block previews
 - canvas-text-painter-fit.md: Why a text drawn by a painter with no stage (background PNG, download, PDF) is placed at its box fitted to the measured layout, not at the stored x [decision: here]
-- cart-offers-periods-open-blocks.md: Shopping cart's applied offers and recurring totals opened into elements: the lists cart.offers and cart.periods, the flags they stand on, why the offers are not printed a second time
+- cart-offers-periods-open-blocks.md: Shopping cart's applied offers and recurring totals opened into elements: the lists cart.offers and cart.periods, the flags they stand on
 - cart-open-blocks.md: Shopping cart blocks opened (CB6c, #9901): applied offers, campaign gifts and the quick add box drawn on the canvas from twins of pure PHP builders; the applied offers open into elements since
 - cart-starter-quantity-width.md: The cart widget's "Product cards" starter on a phone: why the quantity box pushed Remove out of the card, the grid row that holds both, long names, how a page made earlier is repaired (#19026)
 - cart-widget-row-link.md: Where the Shopping Cart widget's own rows link the product name (__item_url): the product under the detail page, '#' without one or for a switched-off product (#17043)
@@ -125,6 +125,7 @@
 - classic-style-to-design.md: A classic style's frame as shared components and page trees (L2, #2370): pg_classic_style_design_open(), now the move run's own function with no button, what Save writes and what stays [decision: decisions-made-product-174.md, decisions-made-product-43.md]
 - code-view-empty-page-typing.md: Typing into the designer's code view on an empty page: the empty body line, the end of the <body> line as page content, and the Edit switch that never drops unapplied text (issue #11944)
 - code-view-tab-search.md: Search in all tabs of the designer's code view (page and file tabs): the bar, PgCodeEditor.findAll(), why the bar does not replace and where file tabs are replaced
+- collection-dead-reference.md: A deleted or incomplete record that others still name in a Reference field: what the feed, the head and an address filter print, the count in the delete question and its cost
 - collection-fields.md: Collection forms and field kinds: columns, where the kind is written and read, kinds per field type, template collections (C6a), the slug kind (C5b)
 - collection-history.md: History section of a collection item (C7b, #3099): list, compare with the current values, Load, the save with source restore, what happens to files and signatures
 - collection-inputs.md: Inputs of a collection's fields by kind (C3, C3b, C3c): number, image, reference, product and page controls on the site form and the panel, radios and boxes, image preview, server checks
@@ -136,7 +137,7 @@
 - collection-references.md: A form list or detail element prints a field of the record, product or page a reference points at (__ref binding, spec, one read per form, escaping, what is never read)
 - collection-revisions-hunt.md: Bug hunt of collection item revisions (record_revisions, History and restore, retention, erasure): what was fixed, what read clean, what was left [decision: here]
 - collection-revisions.md: Collection item revisions (record_revisions, 11.0.123, C7a #3068; History and restore C7b #3099): which items, which writers, what a row holds, the History section, restore, retention, erasure
-- collection-rows-delete-history.md: Collection "Rows" field on delete and in History: a deleted record's rows go with it, the delete confirmations name the count, a loaded revision keeps only rows that exist [decision: here]
+- collection-rows-delete-history.md: Collection "Rows" field on delete and in History: a deleted record's rows go with it, the delete confirmations count them, a loaded revision keeps only rows that exist [decision: here]
 - collection-rows-editor.md: The rows editor of a collection's Record rows field on Add and Edit Submitted Form: the table, the one JSON field rows_<id>, check before save, write after, Open the row and the Row of link back
 - collection-rows-list.md: A record's rows listed on its record page: the dynamic value "Rows of the shown record" (shown record rows) and the record view's "Rows of this record" button
 - collection-rows-outside.md: Collection "Rows" field outside its editor: the API read (codes, rows, kind), the check of an API or Workspace write, the import leaving the column out
@@ -1750,6 +1751,7 @@
 - widget-lists-product.md: Product lists in the catalog detail and listing widgets (W9): images, attributes, products bought together and bundle contents; where rows are read, group cards, the cross-sell block, what is left
 - widget-lists.md: Lists inside a widget record (#1680): loop_area + props.source, sources and tokens, span and published rows, pass stage 2, empty lists, escaping, nesting, edit pencil, get_file
 - widget-loop-position.md: Row position tokens of widget lists (#1597; __loop_index, __loop_count, first/last/odd/even): row marks only when used, filled by the finish pass per printed page, what counts as a row.
+- widget-own-boxes-once.md: Boxes the cart and Express Order widgets add by themselves (applied and suggested offers, checkout messages): once, only where a condition, an empty list or Hide on leaves none of the design in sight
 - widget-parts-anywhere-editor.md: W17b (#3111): the designer copies or moves a read-only element of a detail widget out as a part (partOf), refuses what the server would not draw, previews it
 - widget-parts-anywhere.md: W17 parts anywhere (#3074, #3085, #3111): a read-only part of the page's record placed outside its detail widget, drawn by that widget's renderer in the same request
 - widget-parts-hunt.md: Bug hunt of where a system widget's blocks come from (2026-12-17, #16164): default parts, parts anywhere, their editor twins; three faults fixed, what read clean, what was left

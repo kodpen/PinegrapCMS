@@ -2385,6 +2385,8 @@
     "{var:1} order{suffix:1} today": "Bugün {var:1} sipariş",
     "{var:1} order{suffix:1} with no e-mail and no contact": "e-postası ve kişisi olmayan {var:1} sipariş",
     "{var:1} other offer(s) share this code — apply only the best one": "Bu kodu paylaşan {var:1} teklif daha var — yalnız en iyisini uygula",
+    "{var:1} other submitted forms name it in a Reference field: they are not deleted, but they no longer show this name.": "Başka {var:1} gönderilen form, bir Referans alanında bu kaydı gösteriyor: o formlar silinmez, ama bu adı artık göstermez.",
+    "{var:1} other submitted forms name one of them in a Reference field: they are not deleted, but they no longer show that name.": "Başka {var:1} gönderilen form, bir Referans alanında bunlardan birini gösteriyor: o formlar silinmez, ama o adı artık göstermez.",
     "{var:1} out of 5": "5 üzerinden {var:1}",
     "{var:1} out of stock": "{var:1} tükendi",
     "{var:1} out-of-stock product{suffix:1}": "{var:1} stoğu biten ürün",

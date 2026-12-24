@@ -148,3 +148,18 @@ function test_collections_shown_record_editor()
 	pg_assert_contains("if (withUrl) o.push(['shown record', _sdT('Shown record')]);", $m[1], 'offered on a list only');
 	pg_assert_contains("dyn === 'url parameter' || dyn === 'shown record'", $js, 'kept and marked on a record view');
 }
+
+// ?category=<code> of a deleted category: the posts still store the code, so
+// the filter is closed by hand. A text stored before the field pointed at
+// records is no code and goes on being compared.
+function test_collections_lists_dead_code_in_the_address_lists_nothing()
+{
+	pg_assert_true(pg_coll_reference_code_shaped('CCETNYMVX5'));
+
+	foreach (array('News', 'news', 'ccetnymvx5', 'CCETNYMVX', 'CCETNYMVX5A', 'CCET-YMVX5', "CCETNYMVX5\n", '') as $text) {
+		pg_assert_false(pg_coll_reference_code_shaped($text), var_export($text, true));
+	}
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	pg_assert_contains("elseif (\$url_param !== '' && \$operator === 'is equal to' && pg_coll_reference_code_shaped(\$value))", $source);
+}

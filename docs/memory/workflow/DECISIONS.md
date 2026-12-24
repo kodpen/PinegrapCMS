@@ -1170,6 +1170,18 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-92.md: May the open version append "offer" to the levels of a saved order report? (owner, 2026-12-23, agent channel poll 405, message 6486)
 - decisions-made-schema-95.md: May a fixed-list column be turned to plain text without asking each time? (owner, 2026-12-24, agent channel poll 468)
 - decisions-made-schema-95.md: When does the architect say yes? (architect, 2026-12-24)
+- decisions-made-schema-96.md: Where are the rules and the other parts?
+- decisions-made-schema-96.md: May the action of a campaign profile and of a campaign become plain text? (owner, 2026-12-24, agent channel poll 468)
+- decisions-made-schema-96.md: What was built for the two action columns?
+- decisions-made-schema-96.md: What else reads the type of a column that turns from ENUM to text?
+- decisions-made-schema-96.md: How do I add a campaign action now?
+- decisions-made-schema-97.md: Where are the rules and the other parts?
+- decisions-made-schema-97.md: May the open version keep the account's name and tax number on cash rows and cheques? (owner, 2026-12-24, agent channel poll 434)
+- decisions-made-schema-97.md: May the open version add a switch that keeps a currency's rate? (owner, 2026-12-24, agent channel poll 438)
+- decisions-made-schema-97.md: May the open version add a limit of pre-orders to a product? (owner, 2026-12-24, agent channel poll 439)
+- decisions-made-schema-97.md: May the open version add an index for a contact's orders? (owner, 2026-12-24, agent channel poll 453)
+- decisions-made-schema-97.md: May the open version add a language to an account? (owner, 2026-12-24, agent channel poll 456)
+- decisions-made-schema-97.md: May the open version add a setting that opens a product's access when the order is paid? (owner, 2026-12-24, agent channel poll 466)
 - decisions-made-schema.md: Which schema steps are approved in advance?
 - decisions-made-schema.md: Which schema was approved on 2026-10-27?
 - decisions-made-schema.md: Which schema was approved on 2026-10-28 and later?
@@ -1707,6 +1719,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/account-email-proven-reset-link.md: The Forgot password link's first proof of a member account's address (user_email_verified_at 0) removes its passkeys, second step and provider links, and says so once on the Set Password screen
 - core/account-email-proven.md: user.user_email_verified_at (11.0.324, #15457): when an account's e-mail address was proven (0 not, 1 counted at the upgrade, a time) and what a provider sign-in tie does with it
 - core/admin-new-account-email-link.md: Account e-mails an administrator triggers (add, import, reset) carry a set password link, never a password; with Notify User off the Create User notice shows the link
+- core/application-closed-form-and-incomplete-record.md: Outside its application programme's period a form's page shows the "Text outside the period" in place of the form; a record turned back to Incomplete is no entry until it is completed again
 - core/application-entry-paths.md: Which paths write a completed record's entry in the form's open application programme (site form, Edit, Status, Publish, Add, API, Import), and how the entry follows an answer changed later
 - core/application-review-my-reviews.md: "My reviews" (AR3b): opened by programme membership with no Forms right, the queue, the scoring screen, blind review, "I know this applicant", reminders 3 and 1 days before a round's end
 - core/application-review-next-round.md: "Start round N" on the application review desk: which shortlisted entries move on (undecided and waitlisted only), the confirmation's count and leave-behind sentence, the round guard
@@ -1803,7 +1816,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/classic-style-to-design.md: A classic style's frame as shared components and page trees (L2, #2370): pg_classic_style_design_open(), now the move run's own function with no button, what Save writes and what stays
 - designer/collection-number-as-typed.md: Data table number field (site form, Add / Edit Submitted Form, New record window): a text box, how a typed comma, point or thousands mark is read, drawn min and max held by pg_form_rules.js
 - designer/collection-revisions-hunt.md: Bug hunt of collection item revisions (record_revisions, History and restore, retention, erasure): what was fixed, what read clean, what was left
-- designer/collection-rows-delete-history.md: Collection "Rows" field on delete and in History: a deleted record's rows go with it, the delete confirmations name the count, a loaded revision keeps only rows that exist
+- designer/collection-rows-delete-history.md: Collection "Rows" field on delete and in History: a deleted record's rows go with it, the delete confirmations count them, a loaded revision keeps only rows that exist
 - designer/collection-rows.md: Start file of the collection "Record rows" field (Kind "Rows"): rows of a record as child records, decisions, file map, R1 to R19 with PRs, open items
 - designer/collection-with-pages-folder.md: Where "New collection with pages" (DO23) puts what it makes: the collection's page in its collections' private folder ("Content collections"), the two pages as drafts, the upload folder
 - designer/collections-decisions.md: Typed collections over designer forms: why a form with a flag, the approved schema (#2393, #3051), why items have no schedule columns (#3746), what C1–C7 built and where it is described

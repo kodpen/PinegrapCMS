@@ -1018,6 +1018,19 @@ function pg_coll_reference_holds_sql($data_sql, $code)
 }
 
 /**
+ * Whether a value is written as a reference code is
+ * (generate_form_reference_code()): ten digits and capital letters. Another
+ * text may be an answer stored before its field pointed at records. Pure.
+ *
+ * @param string $value
+ * @return bool
+ */
+function pg_coll_reference_code_shaped($value)
+{
+    return preg_match('/^[0-9A-Z]{10}$/D', (string)$value) === 1;
+}
+
+/**
  * The reference code of the record a detail page shows, as a list filter
  * valued "shown record" compares it: ?r= under the rules of an address
  * value (pg_sw_url_param_value()), '' when there is none. A pretty record

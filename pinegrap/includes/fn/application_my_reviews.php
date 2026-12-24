@@ -235,8 +235,8 @@ function _pg_application_reviewer_programs($where, $value)
 {
     $programs = array();
     $rows = _pg_application_rows("SELECT application_programs.*, application_reviewers.id AS reviewer_id,
-            (SELECT COUNT(*) FROM application_reviews WHERE application_reviews.reviewer_id = application_reviewers.id AND application_reviews.round = application_programs.round AND application_reviews.status IN (0, 1, 2)) AS assigned,
-            (SELECT COUNT(*) FROM application_reviews WHERE application_reviews.reviewer_id = application_reviewers.id AND application_reviews.round = application_programs.round AND application_reviews.status = 2) AS done
+            (SELECT COUNT(*) FROM application_reviews INNER JOIN application_entries ON application_entries.id = application_reviews.entry_id WHERE " . pg_application_entry_counts_sql() . " AND application_reviews.reviewer_id = application_reviewers.id AND application_reviews.round = application_programs.round AND application_reviews.status IN (0, 1, 2)) AS assigned,
+            (SELECT COUNT(*) FROM application_reviews INNER JOIN application_entries ON application_entries.id = application_reviews.entry_id WHERE " . pg_application_entry_counts_sql() . " AND application_reviews.reviewer_id = application_reviewers.id AND application_reviews.round = application_programs.round AND application_reviews.status = 2) AS done
         FROM application_reviewers
         INNER JOIN application_programs ON application_programs.id = application_reviewers.program_id
         WHERE " . $where . " AND application_reviewers.revoked_at = 0 AND application_programs.status IN (1, 2)
@@ -269,7 +269,7 @@ function pg_application_my_queue($reviewer_id, $round)
         FROM application_reviews
         INNER JOIN application_entries ON application_entries.id = application_reviews.entry_id
         LEFT JOIN forms ON forms.id = application_entries.form_id
-        WHERE application_reviews.reviewer_id = ? AND application_reviews.round = ? AND application_reviews.status IN (0, 1, 2)
+        WHERE application_reviews.reviewer_id = ? AND application_reviews.round = ? AND application_reviews.status IN (0, 1, 2) AND " . pg_application_entry_counts_sql() . "
         ORDER BY application_reviews.entry_id", array((int) $reviewer_id, max(1, (int) $round)));
 }
 
@@ -333,17 +333,18 @@ function pg_application_review_open(array $review, array $program, $now)
 
 /**
  * A review row with its entry and programme, as the scoring screen reads
- * it; null when the entry is gone or the programme is a draft.
+ * it; null when the entry is gone or does not count now
+ * (pg_application_entry_counts()), or the programme is a draft.
  *
  * @param array $review application_reviews row
  * @return array|null
  */
 function _pg_application_review_context(array $review)
 {
-    $entries = _pg_application_rows("SELECT application_entries.*, forms.reference_code FROM application_entries LEFT JOIN forms ON forms.id = application_entries.form_id WHERE application_entries.id = ?", array((int) $review['entry_id']));
+    $entries = _pg_application_rows("SELECT application_entries.*, forms.reference_code, forms.complete FROM application_entries LEFT JOIN forms ON forms.id = application_entries.form_id WHERE application_entries.id = ?", array((int) $review['entry_id']));
     $program = pg_application_program_get($review['program_id']);
 
-    if (!$entries || ($program === null) || ($program['status'] === 0)) {
+    if (!$entries || !pg_application_entry_counts($entries[0]['complete'], $entries[0]['decision']) || ($program === null) || ($program['status'] === 0)) {
         return null;
     }
 
@@ -663,9 +664,10 @@ function pg_application_reminders_run($now = null)
                 application_reviewers.user_id, application_reviewers.email, application_reviewers.created_at, application_reviewers.token_hash, user.user_email
             FROM application_reviews
             INNER JOIN application_reviewers ON application_reviewers.id = application_reviews.reviewer_id
+            INNER JOIN application_entries ON application_entries.id = application_reviews.entry_id
             LEFT JOIN user ON user.user_id = application_reviewers.user_id AND application_reviewers.user_id > 0
             WHERE application_reviews.program_id = ? AND application_reviews.round = ? AND application_reviews.status IN (0, 1)
-                AND application_reviewers.revoked_at = 0
+                AND application_reviewers.revoked_at = 0 AND " . pg_application_entry_counts_sql() . "
             GROUP BY application_reviews.reviewer_id, application_reviewers.user_id, application_reviewers.email, application_reviewers.created_at, application_reviewers.token_hash, user.user_email", array($program['id'], $round));
 
         foreach ($reviewers as $reviewer) {

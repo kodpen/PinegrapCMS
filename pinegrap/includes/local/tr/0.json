@@ -133,6 +133,8 @@
     "1 option": "1 seçenek",
     "1 option set for {var}": "{var} için 1 seçenek ayarlı",
     "1 order": "1 sipariş",
+    "1 other submitted form names it in a Reference field: it is not deleted, but it no longer shows this name.": "Başka 1 gönderilen form, bir Referans alanında bu kaydı gösteriyor: o form silinmez, ama bu adı artık göstermez.",
+    "1 other submitted form names one of them in a Reference field: it is not deleted, but it no longer shows that name.": "Başka 1 gönderilen form, bir Referans alanında bunlardan birini gösteriyor: o form silinmez, ama o adı artık göstermez.",
     "1 outgoing link": "1 giden bağlantı",
     "1 page": "1 sayfa",
     "1 page changed since the last publish": "Son yayından bu yana 1 sayfa değişti",

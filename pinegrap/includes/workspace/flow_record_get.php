@@ -661,8 +661,8 @@ function ws_flow_form_answer_rows($form_id)
 
 /**
  * An answer as the text it fills in: a date as Y-m-d, a date and time as
- * Y-m-d H:i, a time as H:i, a formatted text as plain text, several
- * choices as "A, B". Pure.
+ * Y-m-d H:i, a time as H:i, a formatted text as plain text with the whole
+ * address of each link, several choices as "A, B".
  *
  * @param array    $field  ws_flow_form_answer_fields()
  * @param string[] $values its stored values
@@ -670,6 +670,8 @@ function ws_flow_form_answer_rows($form_id)
  */
 function ws_flow_form_answer_text($field, $values)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
+
     $out = array();
 
     foreach ($values as $value) {
@@ -680,7 +682,7 @@ function ws_flow_form_answer_text($field, $values)
         } elseif ($field['type'] === 'time') {
             $value = substr($value, 0, 5);
         } elseif (!empty($field['html'])) {
-            $value = trim((string) convert_html_to_text($value));
+            $value = pg_form_rich_answer_text($value);
         }
 
         if ($value !== '') {

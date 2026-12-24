@@ -177,6 +177,29 @@ function erp_order_profit_card_lines($profit, $costs, $goods = true)
 }
 
 /**
+ * When a product's cost was taken, for an order that got it more than a day
+ * after the sale: the goods were given a cost later, or the order was worked
+ * out later. The last of several. An invoice's and a bundle's cost is that
+ * of the sale itself.
+ *
+ * @param array $costs       the order's erp_order_costs rows: kind, source, created_at
+ * @param int   $order_date  unix time
+ * @return int  unix time, 0 when taken with the sale
+ */
+function erp_order_profit_cost_taken_later($costs, $order_date)
+{
+    $taken = 0;
+
+    foreach ((array) $costs as $row) {
+        if (((string) ($row['kind'] ?? '') === 'product') && in_array((string) ($row['source'] ?? ''), erp_order_profit_kept_sources(), true)) {
+            $taken = max($taken, (int) ($row['created_at'] ?? 0));
+        }
+    }
+
+    return (((int) $order_date > 0) && ($taken > (int) $order_date + 86400)) ? $taken : 0;
+}
+
+/**
  * The SQL condition of the order list's "Sold at a loss" filter, added to
  * the list's WHERE: orders whose computed net profit is below zero.
  *
@@ -274,7 +297,7 @@ function erp_order_profit_card($order_id, $status)
     $profit = db_item("SELECT erp_order_profit.revenue, erp_order_profit.cost_product, erp_order_profit.cost_payment,
             erp_order_profit.cost_marketplace, erp_order_profit.cost_shipping, erp_order_profit.cost_other,
             erp_order_profit.net, erp_order_profit.margin, erp_order_profit.state, erp_order_profit.stale,
-            erp_order_profit.computed_at" . pg_order_card_rate_select_sql('profit_order') . "
+            erp_order_profit.computed_at, erp_order_profit.order_date" . pg_order_card_rate_select_sql('profit_order') . "
         FROM erp_order_profit " . erp_order_profit_counted_join() . "
         WHERE erp_order_profit.order_id = '" . $order_id . "' LIMIT 1");
 
@@ -285,7 +308,7 @@ function erp_order_profit_card($order_id, $status)
     }
 
     $profit = erp_order_profit_in_base($profit);
-    $costs = (array) db_items("SELECT kind, source, amount FROM erp_order_costs WHERE order_id = '" . $order_id . "' ORDER BY id");
+    $costs = (array) db_items("SELECT kind, source, amount, created_at FROM erp_order_costs WHERE order_id = '" . $order_id . "' ORDER BY id");
     $money = function ($kurus) {
         $kurus = (int) $kurus;
 
@@ -298,9 +321,15 @@ function erp_order_profit_card($order_id, $status)
     $goods = empty($cards) || in_array(false, $cards, true);
 
     $rows = pg_order_view_row(lang('Revenue'), $money($profit['revenue']));
+    $later = erp_order_profit_cost_taken_later($costs, (int) $profit['order_date']);
 
     foreach (erp_order_profit_card_lines($profit, $costs, $goods) as $line) {
         $sources = array_filter(array_map('erp_order_profit_source_label', $line['sources']), 'strlen');
+
+        if (($later > 0) && ($line['kind'] === 'product')) {
+            $sources[] = lang(array('string' => 'taken after the sale, on {var:1}', 'vars' => array(get_absolute_time(array('timestamp' => $later, 'type' => 'date', 'format' => 'plain_text')))));
+        }
+
         $label = h(erp_order_profit_kind_label($line['kind']))
             . (!empty($sources) ? '<span class="d-block small">' . h(implode(', ', $sources)) . '</span>' : '');
 
