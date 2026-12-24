@@ -95,5 +95,5 @@ function test_submitter_email_match_designed_readers()
 
 	pg_assert_contains('$proven_email = pg_proven_email_address($user_id, $email);', $comments, 'the comments widget asks the proven address');
 	pg_assert_contains('pg_email_address_matches($proven_email, $submitter_email)', $comments, 'who manages the watchers');
-	pg_assert_contains("(email_address = '\" . e(\$proven_email) . \"')", $comments, 'who is a watcher');
+	pg_assert_contains("pg_email_address_sql('email_address', \$proven_email)", $comments, 'who is a watcher');
 }
