@@ -5290,6 +5290,13 @@ function initialize_user()
                 header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php');
                 exit();
             }
+
+            // The page of this request is still drawn, for a visitor. Without a
+            // session its forms got a token that nothing kept, and the first
+            // one sent was refused as expired.
+            if (!headers_sent()) {
+                pg_session_install_open();
+            }
         }
     }
 

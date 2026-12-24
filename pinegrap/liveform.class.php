@@ -28,7 +28,21 @@ class liveform {
     // Fields whose value lives only in the request that posted it: the
     // session (a record kept on the server) holds '' for them, and a form
     // drawn later draws them empty. The card security code is never stored.
-    private static $request_only_fields = array('card_verification_number');
+    // Nor is the form token: a sign-in gives the session a new one, and only
+    // the present one may be drawn. The '' left for it still says that the
+    // form was sent (field_in_session('token')).
+    private static $request_only_fields = array('card_verification_number', 'token');
+
+    // Hidden fields that say which page, record or drawing the form belongs
+    // to. Drawn with a value they keep it: the last send may have been of
+    // another page, recipient or address. Drawn without one they are filled.
+    private static $drawn_fields = array(
+        'page_id', 'next_page_id', 'folder_id', 'send_to', 'current_url', 'action',
+        'id', 'sig', 'ship_to_id', 'product_id', 'item_id', 'item_type', 'calendar_event_id', 'recurrence_number',
+        'opt_in_displayed', 'update_contact_displayed', 'office_use_only',
+        'connect_to_contact', 'add_watcher', 'add_watcher_page_id',
+        'pg_form_issued', 'pg_form_drawing'
+    );
 
     // This request's values of the request-only fields, by form, index, field.
     private static $request_values = array();
@@ -693,7 +707,7 @@ class liveform {
                 break;
                 
             case 'hidden':
-                if (!self::is_request_only($field) && ($this->field_in_session($field) == true)) {
+                if (!self::is_request_only($field) && !self::keeps_drawn_value($field, $value) && ($this->field_in_session($field) == true)) {
                     $value = $this->get_field_value($field);
                     
                     // if value is an array, then this field was previously a multi-selection field, so we will use the first value in the array
@@ -807,6 +821,12 @@ class liveform {
     private function was_posted()
     {
         return ($_SESSION['software']['liveforms'][$this->form][$this->index]['__posted'] ?? false) === true;
+    }
+
+    // Whether a hidden field keeps the value it is drawn with.
+    private static function keeps_drawn_value($field, $value)
+    {
+        return is_scalar($value) && ((string) $value !== '') && in_array((string) $field, self::$drawn_fields, true);
     }
 
     // A posted value that is an e-mail address, without the invisible marks it
@@ -1690,6 +1710,11 @@ class liveform {
                 $name = mb_substr($name, 0, -2);
             }
 
+            // The form token stays as drawn, whatever the session keeps by its name.
+            if ($name === 'token') {
+                continue;
+            }
+
             $field = $this->get_field($name);
 
             // If we don't have any info for this field,
@@ -1701,6 +1726,12 @@ class liveform {
             // An input without a double-quoted type attribute is a text field.
             preg_match('/\stype="(.*?)"/is', $new_tag, $type_match);
             $type = isset($type_match[1]) ? trim($type_match[1]) : '';
+
+            if (($type === 'hidden') && isset($field['value'])
+                && preg_match('/\svalue="(.*?)"/is', $new_tag, $value_match) && self::keeps_drawn_value($name, $value_match[1])
+            ) {
+                unset($field['value']);
+            }
 
             // If the type is radio or checkbox and there is a value set in the session,
             // then prepare to check the field if it matches that value.
