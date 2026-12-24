@@ -8382,6 +8382,41 @@
         return (narrow && (chips.length > 3)) ? chips.filter(function (chip) { return chip.key !== 'pin'; }) : chips;
     }
 
+    // The news pill over the conversation, from what catchupShown() left of
+    // the catch-up line: { count, mentions (0 when none waits) }, or null.
+    // Late tasks alone did not come while the reader was away, so they have
+    // the chip only; gone: Go or Close was used, or the "New" line was read,
+    // in this visit. Pure.
+    function newsPill(shown, messages, gone) {
+        if (!shown || !shown.go || gone) {
+            return null;
+        }
+
+        return { count: messages || 0, mentions: shown.mention ? shown.mentions : 0 };
+    }
+
+    // Where the news pill floats: px under the pane's top, or -1 while it
+    // steps aside because it would cover what cannot be moved out from under
+    // it. At the top centre, but with the pane scrolled less than its height
+    // (top) the first lines and "Older messages" stand there: then under the
+    // last line (end), where a short conversation leaves the room for it and
+    // for the jump to the newest message. Aside too on a pane too low for
+    // both (height), under the bar's open panel, and where a call's window
+    // stands ({ top, bottom } against the pane, or null). Pure.
+    function newsPlace(top, height, end, panel, call) {
+        var place = -1;
+
+        if (!panel && (height >= 120)) {
+            if (top >= 52) {
+                place = 10;
+            } else if (end + 108 <= height) {
+                place = end + 10;
+            }
+        }
+
+        return (call && (call.top < place + 50) && (call.bottom > place)) ? -1 : place;
+    }
+
     // The runs of plain application lines in a conversation, oldest first:
     // lines in a row from one application on one day (dayOf(), optional).
     // A deleted message leaves no trace and breaks nothing; any other
@@ -14200,10 +14235,9 @@
                     node.setAttribute('aria-haspopup', 'dialog');
                     node.addEventListener('click', function () { self.pressChip(chip.key); });
 
-                    // A link opened or news met while the screen is open is
-                    // said once to a screen reader.
-                    if (window.pgAnnounce && ((chip.key === 'catchup') ? !bar.drawn && (self.barSaid !== facts.line) : (bar.drawn && (chip.key === 'shared')))) {
-                        self.barSaid = (chip.key === 'catchup') ? facts.line : self.barSaid;
+                    // A link opened while the screen is open is said to a
+                    // screen reader; the news is said by drawNews().
+                    if (window.pgAnnounce && bar.drawn && (chip.key === 'shared')) {
                         window.pgAnnounce(sentence);
                     }
                 }
@@ -14228,9 +14262,241 @@
             bar.drawn = true;
             self.fitBar();
             self.drawBarPanel(facts);
+            self.drawNews();
 
             if (held && focusIsLost()) {
                 self.focusBar();
+            }
+        },
+
+        // The holder of the news pill, between the bar and the conversation:
+        // it has no height, so the pill never moves a message.
+        newsHolder: function (pane) {
+            var self = this;
+            var news = { host: el('div', 'ws-news'), pane: pane, node: null, signature: '' };
+            var waiting = false;
+
+            self.news = news;
+
+            // Read, or scrolled to where the pill would be in the way; folded
+            // lines opened and lines that came move what it would cover.
+            // Lines and a call's window come and go as children of the pane
+            // and of the page.
+            var children = window.MutationObserver ? new MutationObserver(function () { moved(); }) : null;
+            var size = window.ResizeObserver ? new ResizeObserver(function () { moved(); }) : null;
+            var moved = function () {
+                if (self.news !== news) {
+                    [children, size].forEach(function (observer) {
+                        if (observer) {
+                            observer.disconnect();
+                        }
+                    });
+                    return;
+                }
+
+                if (waiting || !news.node) {
+                    return;
+                }
+
+                waiting = true;
+                window.requestAnimationFrame(function () {
+                    waiting = false;
+                    self.drawNews();
+                });
+            };
+
+            pane.addEventListener('scroll', moved, { passive: true });
+            pane.addEventListener('click', moved);
+
+            if (size) {
+                size.observe(pane);
+            }
+
+            if (children) {
+                children.observe(pane, { childList: true });
+                children.observe(document.body, { childList: true });
+            }
+
+            // Drawn once the opening has scrolled the conversation to its
+            // place: what is on the screen then is read, not news.
+            window.requestAnimationFrame(function () {
+                news.ready = true;
+                self.drawNews();
+            });
+
+            return news.host;
+        },
+
+        // The pill with what came while the reader was away (newsPill()): its
+        // words lead there, then Pinegrap AI's summary and Close, which takes
+        // the pill alone. Once gone it stays gone for the visit; the chip of
+        // the bar keeps the count.
+        drawNews: function () {
+            var self = this;
+            var news = self.news;
+
+            if (!news || !news.ready || (self.news.pane !== self.pane) || !news.host.isConnected || !self.channel) {
+                return;
+            }
+
+            var facts = self.barFacts();
+
+            if (facts.shown && !self.newsGone) {
+                self.lookNewLine();
+                self.newsGone = !!self.newRead.read;
+            }
+
+            var pill = newsPill(facts.shown, facts.messages, self.newsGone);
+            var says = pill ? self.newsWords(pill, facts) : null;
+
+            // Said once to a screen reader, by the chip's sentence where no
+            // pill is drawn.
+            if (facts.line && (self.barSaid !== facts.line)) {
+                self.barSaid = facts.line;
+
+                if (window.pgAnnounce) {
+                    window.pgAnnounce(says ? facts.line.lead + ': ' + says.sentence : self.barSentence('catchup', facts));
+                }
+            }
+
+            if (!pill) {
+                self.dropNews();
+                return;
+            }
+
+            var signature = JSON.stringify([says, !!facts.recap]);
+
+            if (news.signature !== signature) {
+                var held = news.host.contains(document.activeElement) ? document.activeElement.getAttribute('data-ws-news') : '';
+
+                news.signature = signature;
+                news.node = self.newsNode(says, facts);
+                clear(news.host).appendChild(news.node);
+
+                if (held) {
+                    (news.node.querySelector('[data-ws-news="' + held + '"]') || news.node.firstChild).focus({ preventScroll: true });
+                }
+            }
+
+            var pane = news.pane;
+            var box = pane.getBoundingClientRect();
+            var last = pane.lastElementChild;
+            var call = document.querySelector('.ws-call:not([hidden])');
+            var over = call ? call.getBoundingClientRect() : null;
+
+            while (last && !last.offsetHeight) {
+                last = last.previousElementSibling;
+            }
+
+            over = (over && over.height && (over.left < box.right) && (over.right > box.left)) ? { top: over.top - box.top, bottom: over.bottom - box.top } : null;
+
+            var place = newsPlace(pane.scrollTop, pane.clientHeight, last ? Math.round(last.getBoundingClientRect().bottom - box.top) : 0, self.bar && self.bar.open, over);
+            var aside = place < 0;
+
+            // Its focus goes to its chip before it is hidden.
+            if (aside && news.host.contains(document.activeElement)) {
+                self.focusBar('catchup');
+            }
+
+            news.node.classList.toggle('ws-news-aside', aside);
+
+            if (!aside) {
+                news.node.style.top = place + 'px';
+            }
+        },
+
+        // The pill's words: the count, and the writer of the first mention
+        // waiting when that message is loaded.
+        newsWords: function (pill, facts) {
+            var count = t('news_count', pill.count);
+            var brief = t('news_new', pill.count);
+
+            if (pill.count === 1) {
+                count = t('news_count_one');
+            } else if (!pill.count) {
+                count = (pill.mentions === 1) ? t('catchup_mention_one') : t('catchup_mentions', pill.mentions);
+                brief = count;
+            }
+
+            var from = pill.mentions ? this.findMessage(facts.shown.go) : null;
+            var name = (from && from.sender && from.sender.name) || '';
+            var by = pill.mentions ? (name ? t('news_by', name) : t('news_you')) : '';
+
+            return { count: count, brief: brief, mention: pill.mentions > 0, name: name, sentence: count + (by ? ' \u00B7 ' + by : '') };
+        },
+
+        newsNode: function (says, facts) {
+            var self = this;
+            var node = el('div', 'ws-news-pill pg-round');
+            var go = button('ws-news-go', '', 'bi-arrow-up');
+
+            node.setAttribute('role', 'group');
+            node.setAttribute('aria-label', facts.line.lead);
+            go.setAttribute('data-ws-news', 'go');
+            go.setAttribute('aria-label', says.sentence);
+            go.title = t(says.mention ? 'catchup_mention' : 'catchup_go');
+            go.appendChild(el('b', 'ws-news-wide', says.count));
+            go.appendChild(el('b', 'ws-news-narrow', says.brief));
+
+            // A long name is cut, not the words around it.
+            if (says.mention) {
+                var by = el('span', 'ws-news-by ws-news-wide');
+                var words = says.name ? t('news_by', '\u0001').split('\u0001') : [t('news_you')];
+
+                by.appendChild(el('span', '', '\u00B7 ' + words[0]));
+
+                if (says.name) {
+                    by.appendChild(el('bdi', 'ws-news-name', says.name));
+                    by.appendChild(el('span', '', words[1] || ''));
+                }
+
+                go.appendChild(by);
+                go.appendChild(el('span', 'ws-chbar-at ws-news-narrow', '@'));
+            }
+
+            go.addEventListener('click', function () { self.catchupGo(); });
+            node.appendChild(go);
+
+            // Without an AI connected there is no summary to offer.
+            if (facts.recap) {
+                var recap = button('pg-button pg-button-sm pg-button-fill', '', 'bi-stars');
+
+                recap.setAttribute('data-ws-news', 'recap');
+                recap.title = t('brief_recap');
+                recap.appendChild(el('span', 'ws-news-wide', t('brief_recap')));
+                recap.appendChild(el('span', 'ws-news-narrow', t('news_recap')));
+                recap.addEventListener('click', function () {
+                    self.askRecap();
+
+                    if (self.bar && !self.bar.open) {
+                        self.pressChip('catchup');
+                    }
+                });
+                node.appendChild(recap);
+            }
+
+            var close = button('pg-icon-button pg-icon-button-sm', '', 'bi-x-lg', t('close'));
+
+            close.setAttribute('data-ws-news', 'close');
+            close.addEventListener('click', function () {
+                self.newsGone = true;
+                self.drawNews();
+            });
+            node.appendChild(close);
+
+            return node;
+        },
+
+        dropNews: function () {
+            var news = this.news;
+            var held = !!news.node && news.host.contains(document.activeElement);
+
+            news.node = null;
+            news.signature = '';
+            clear(news.host);
+
+            if (held) {
+                this.focusBar('catchup');
             }
         },
 
@@ -14354,6 +14620,8 @@
                 bar.sheet = null;
                 bar.panel = null;
                 hideOffcanvas(sheet, function () {
+                    self.drawNews();
+
                     if ((focus !== false) && (self.bar === bar)) {
                         self.focusBar(key);
                     }
@@ -14372,6 +14640,7 @@
 
             document.removeEventListener('pointerdown', bar.outside, true);
             document.removeEventListener('keydown', bar.escape, true);
+            self.drawNews();
 
             if (focus !== false) {
                 self.focusBar(key);
@@ -14579,6 +14848,74 @@
             return part;
         },
 
+        // Go to where the reader was mentioned, else to the new messages,
+        // from the panel or the news pill.
+        catchupGo: function () {
+            var self = this;
+            var facts = self.barFacts();
+            var shown = facts.shown;
+
+            if (!shown || !shown.go) {
+                return;
+            }
+
+            var fresh = (!shown.mention && self.pane) ? self.pane.querySelector('.ws-new-line') : null;
+
+            // Remembered before the jump: a message not loaded opens the
+            // channel again, which draws the bar anew.
+            self.catchupSeen(self.channel.id, catchupSeenAfterGo(facts.line, shown, facts.seen));
+            self.newRead = newLineRead(self.newRead, self.messages, self.readMark, self.readMarkUpto, null, true);
+            self.newsGone = true;
+            self.drawBar();
+
+            if (window.PGWsConversationTimeline) {
+                window.PGWsConversationTimeline.scrolled();
+            }
+
+            // Once the bar stands without the chip: the height it gives back
+            // to the pane would hold a conversation at its end there (a grown
+            // pane goes down again) and stop a jump just begun.
+            var pane = self.pane;
+
+            window.setTimeout(function () {
+                if (!pane || (self.pane !== pane)) {
+                    return;
+                }
+
+                // Go to new messages: to the "New" line when drawn.
+                if (fresh && fresh.isConnected) {
+                    self.leaveEnd();
+                    fresh.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                } else {
+                    self.jumpTo(shown.go, true);
+                }
+            }, 60);
+        },
+
+        // Pinegrap AI's summary of what came, asked for once; its wait and
+        // its words stand in the panel's part.
+        askRecap: function () {
+            var self = this;
+            var recap = self.barFacts().recap;
+
+            if (!recap || recap.text || recap.waiting) {
+                return;
+            }
+
+            recap.waiting = true;
+            self.drawBar();
+
+            api('ws_brief_recap', { channel_id: self.channel.id, since_id: recap.since_id }).then(function (data) {
+                recap.waiting = false;
+                recap.text = data.text || '';
+                self.drawBar();
+            }).catch(function (error) {
+                recap.waiting = false;
+                self.drawBar();
+                fail(error);
+            });
+        },
+
         // While the reader was away (ws_channel_catchup()): what came, Pinegrap
         // AI's summary of it on request, the way to it and to the tasks past
         // their date. "Go to …" takes the reader to the first mention waiting
@@ -14593,45 +14930,12 @@
             var part = self.barPart('catchup', 'bi-clock', false, shown.go ? line.lead : t('catchup_tasks'), facts.parts.join(' · '));
 
             if (recap && !recap.text) {
-                part.act('recap', t('brief_recap'), 'bi-stars', function () {
-                    recap.waiting = true;
-                    self.drawBar();
-
-                    api('ws_brief_recap', { channel_id: channelId, since_id: recap.since_id }).then(function (data) {
-                        recap.waiting = false;
-                        recap.text = data.text || '';
-                        self.drawBar();
-                    }).catch(function (error) {
-                        recap.waiting = false;
-                        self.drawBar();
-                        fail(error);
-                    });
-                }, true).disabled = !!recap.waiting;
+                part.act('recap', t('brief_recap'), 'bi-stars', function () { self.askRecap(); }, true).disabled = !!recap.waiting;
             }
 
             if (shown.go) {
                 part.act('go', t(shown.mention ? 'catchup_mention' : 'catchup_go'), shown.mention ? 'bi-at' : 'bi-arrow-down-circle', function () {
-                    self.closeBarPanel(function () {
-                        var fresh = (!shown.mention && self.pane) ? self.pane.querySelector('.ws-new-line') : null;
-
-                        // Remembered before the jump: a message not loaded
-                        // opens the channel again, which draws the bar anew.
-                        self.catchupSeen(channelId, catchupSeenAfterGo(line, shown, facts.seen));
-                        self.newRead = newLineRead(self.newRead, self.messages, self.readMark, self.readMarkUpto, null, true);
-                        self.drawBar();
-
-                        if (window.PGWsConversationTimeline) {
-                            window.PGWsConversationTimeline.scrolled();
-                        }
-
-                        // Go to new messages: to the "New" line when drawn.
-                        if (fresh) {
-                            self.leaveEnd();
-                            fresh.scrollIntoView({ block: 'start', behavior: 'smooth' });
-                        } else {
-                            self.jumpTo(shown.go, true);
-                        }
-                    });
+                    self.closeBarPanel(function () { self.catchupGo(); });
                 });
             }
 
@@ -17131,6 +17435,7 @@
                     self.readMarkUpto = data.newest_id || data.last_id || 0;
                     self.readNew = data.new_count || 0;
                     self.newRead = {};
+                    self.newsGone = false;
                 }
 
                 self.channel = data.channel;
@@ -17740,6 +18045,7 @@
             // The bar goes with the screen it stands on.
             self.closeBarPanel(null, false);
             self.bar = null;
+            self.news = null;
 
             var center = clear(self.center);
 
@@ -18024,6 +18330,12 @@
             pane.id = paneId;
             pane.setAttribute('role', 'tabpanel');
             pane.setAttribute('aria-labelledby', paneId + '-' + self.tab);
+
+            // Over the current conversation: what came while the reader was
+            // away.
+            if ((self.tab === 'messages') && !self.era) {
+                center.appendChild(self.newsHolder(pane));
+            }
 
             // With the rail the pane and the rail share one row; the rail
             // stands in the pane's scrollbar's place.
@@ -19066,18 +19378,29 @@
             set(railShown());
         },
 
+        // Takes what is on the screen now into newRead, for the timeline's
+        // badge and the news pill, and gives the "New" line's place
+        // (newLineAt()).
+        lookNewLine: function () {
+            var self = this;
+            var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore, self.readNew);
+
+            if (fresh) {
+                self.newRead = newLineRead(self.newRead, self.messages, self.readMark, self.readMarkUpto, ((self.tab === 'messages') && self.pane) ? visibleMessages(self.pane) : null, false);
+            }
+
+            return fresh;
+        },
+
         timelineMarks: function () {
             var self = app;
             var out = [];
-            var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore, self.readNew);
 
             // The new messages' badge goes once they have been read in this
             // visit, the way an unread count goes; the "New" line in the
             // conversation stays. Asked on every frame of the timeline, so
             // what is on the screen now is taken in here.
-            if (fresh) {
-                self.newRead = newLineRead(self.newRead, self.messages, self.readMark, self.readMarkUpto, ((self.tab === 'messages') && self.pane) ? visibleMessages(self.pane) : null, false);
-            }
+            var fresh = self.lookNewLine();
 
             if (fresh && !self.newRead.read) {
                 out.push({ id: fresh.id, count: fresh.count, kind: 'unread' });
@@ -32436,6 +32759,7 @@
             view: 'thread',
             briefing: null,
             bar: null,
+            news: null,
             pane: null,
             composerWrap: null,
             input: null,
