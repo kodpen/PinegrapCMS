@@ -212,5 +212,5 @@ function test_booking_deposit_order_has_the_contact()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposits.php');
 	pg_assert_contains("\$booking['contact_id'] = pg_booking_deposit_contact(\$booking);", $source, 'read before the order is written');
 	pg_assert_contains('INNER JOIN contacts ON contacts.id = user.user_contact', $source, 'the signed-in customer keeps their own contact');
-	pg_assert_contains('pg_consent_contact_opt_in(false, true, 0)', $source, 'a new contact is opted out');
+	pg_assert_contains('pg_contact_opt_in_sql(false, true, 0)', $source, 'a new contact is opted out, and marked as not asked');
 }
