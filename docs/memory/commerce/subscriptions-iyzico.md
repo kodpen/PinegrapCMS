@@ -11,6 +11,8 @@ module: subscriptions
 ## What is card_ref?
 - `"<cardUserKey>|<cardToken>"` (`pg_payment_iyzico_card_ref()`, ≤150 chars, neither half holds `|`). The first payment sends `registerCard` 1 whenever the cart has a recurring line (as before) and both `authorize` (direct) and `complete` (3-D Secure return) answer `card_ref` and `card_last4`. Never logged; the checkout seals it (`pg_subscription_card_ref_seal()`).
 
+- Nothing charged today: `subscriptions-save-card-iyzico.md`.
+
 ## What do the operations do?
 - `charge_renewal($row)`: needs `$row['order']` (the first order's orders row: iyzico wants buyer and billing address) besides the row from `pg_subscription_driver_row()`. Reads the wallet (`/cardstorage/cards`); stored token there → charge it; gone and exactly one card left that no other subscription is charged to (`subscriptions-iyzico-replaced-card.md`) → charge that one and answer the new `card_ref` (the caller re-seals it); else a plain failure.
 - Stored token still there but the card page opened since the last renewal: `subscriber-card-expires-hunt.md`.
@@ -21,7 +23,8 @@ module: subscriptions
 - The SDK's `Subscription` mappers stay unloaded (no PHP 7.1 patch).
 
 ## How does the checkout make the row?
-- `submit_order.php`, right after `pg_order_complete()` and before the legacy profiles: when a driver took the payment and the cart has a recurring line, `pg_subscription_checkout_create($order_id, $driver, $payment_answer, $products)`. Pure `pg_subscription_checkout_lines()` picks recurring, priced lines, once per line, only for mode `store` with a card_ref; later lines too (`subscriptions-later-start.md`). `pg_subscription_create_from_order_line()` returns the existing row of the same order line (retried return). A line that got none is logged ("A subscription could not be created for an order line.", e.g. no `ENCRYPTION_KEY`). Currency: `BASE_CURRENCY_CODE`.
+- `submit_order.php`, right after `pg_order_complete()` and before the legacy profiles, for a cart with a recurring line: `pg_subscription_checkout_create($order_id, $driver, $payment_answer, $products)`. Pure `pg_subscription_checkout_lines()` picks recurring, priced lines, once per line, only for mode `store` with a card_ref; later lines too (`subscriptions-later-start.md`). An order line that has a row keeps it.
+- A line that got none is logged ("A subscription could not be created for an order line.", e.g. no `ENCRYPTION_KEY`). Currency: `BASE_CURRENCY_CODE`.
 - The legacy `case 'Iyzipay':` that sets `recurring_profile_enabled` still runs. With the switch off iyzico has no recurring mode: later lines get no row and the order is not refused, as before.
 
 ## How was it verified?

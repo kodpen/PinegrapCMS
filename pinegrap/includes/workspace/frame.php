@@ -616,7 +616,7 @@ define('WS_MAIL_ROUTES_MAX', 10);
  */
 function ws_mail_route_match($value)
 {
-    $value = strtolower(trim((string) $value));
+    $value = strtolower(pg_email_one_spelling(trim((string) $value)));
 
     if (strncmp($value, '+', 1) === 0) {
         return preg_match('/^\+[a-z0-9][a-z0-9._-]{0,63}$/', $value) ? $value : '';

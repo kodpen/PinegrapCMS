@@ -217,6 +217,7 @@
 - contact-list-phone-heading.md: Contacts on a phone: the card's heading beside the picture (name, company, e-mail address, phone number, "No name") and the letters of the picture of a contact without a name
 - contact-list-two-tabs.md: Contacts list in two browser tabs: next rows, sort, Excel file and a quick edit's row keep their own tab's filters (list_tab); Submitted Forms and Products too
 - contact-orders-list.md: All Orders for Contact (view_orders_for_contact.php): open carts left out, a Status column with the orders list's status pills, paid_at probed, each total in its order's currency
+- contact-phone-search.md: A contact found by its phone numbers in the panel's Ctrl+K box and the Workspace search: which columns, how many digits, whose contacts, where the file is loaded
 - contact-photo-tile.md: The contact photo on Add Contact and Edit Contact as one picture tile with its menu (PT7): states, what it posts, Remove with Undo, pg_contact_photo.js
 - contact-picture-places.md: Which places draw a contact's picture (file_id first, then contacts.image through pg_contact_image_address()): Edit User, the ERP's card, order view, header, chat, Workspace, account widget
 - contact-shared-form.md: The contact create and edit screens share includes/forms/contact_form.php: what it holds, what stays in the screens
@@ -619,7 +620,7 @@
 - image-editor-new-presentation.md: The "Presentation (16:9)" size and the "New presentation" doors (CP2): the open option presentation, the dialog's title, size and name, the strip open [decision: here]
 - image-editor-openverse.md: Free photos in the Artifact Canvas's Photos mode: the browser asks the site, copied and linked photos, a picture layer with its credit, a photo dragged onto a frame [decision: decisions-made-product-254.md]
 - image-editor-outline.md: The Artifact Canvas's text to outlines: the model's own OpenType reader, where the font file comes from (action font, data/fonts), the path it makes, what is refused
-- image-editor-overview.md: The Artifact Canvas (code name image editor) as a whole: what it is, the decisions that bind it, browser or server, the document in rotated space, which file holds each part [decision: decisions-made-product-14.md, decisions-made-product-27.md, decisions-made-product-29.md, decisions-made-product-80.md]
+- image-editor-overview.md: The Artifact Canvas (code name image editor) as a whole: what it is, the decisions that bind it, browser or server, the document in rotated space, which file holds each part [decision: decisions-made-product-14.md, decisions-made-product-27.md, decisions-made-product-29.md, decisions-made-product-80.md, decisions-made-schema-106.md]
 - image-editor-panel-adjust-select.md: Artifact Canvas Adjust panel and Select's selection panel built of the panel's parts (CP2): slider rows, Details fold, icon rows, Reset's place, a type's own controls
 - image-editor-panel-drawing.md: The drawing of the Artifact Canvas's side panel and drop sign, in git at e07f4c79: its eight boards, which step built which line, what was not drawn [decision: decisions-made-panel-23.md]
 - image-editor-panel-parts.md: The Artifact Canvas side panel's own parts (tab line, mode bar, part, tile, icon row, number field, slider row, ruler, foot bar, row button, fold): makers, rules, keys, the panel's frame [decision: decisions-made-panel-23.md]
@@ -638,7 +639,7 @@
 - image-editor-puppet.md: The Artifact Canvas's free deformation (puppet): pins on a path, shape or outlined text, rigid moving least squares, kept as l.puppet, drawn after the warp; Expand bakes it
 - image-editor-rail.md: The Artifact Canvas rail's group items Photo (Fotoğraf) and Vector (Vektör): which tools they hold, the mode switch, the mode reopened, letters and hints, M.railItems() [decision: decisions-made-product-254.md, decisions-made-product-29.md]
 - image-editor-record.md: The Animate tool's recorded move (AN12): Record beside Play, the clock at 0.5x-2x while a layer is dragged, M.recordThin()/recordApply() into linear keyframes, the phone's pill [decision: decisions-made-product-31.md]
-- image-editor-redact.md: The Artifact Canvas's redaction (E10): layer fields, box and brush areas, the preview filters, the masks a save sends, the server's step 4 under Imagick and GD, metadata, versions [decision: decisions-made-product-15.md, decisions-made-schema-7.md]
+- image-editor-redact.md: The Artifact Canvas's redaction (E10): layer fields, box and brush areas, the preview filters, the masks a save sends, the server's step 4 under Imagick and GD, metadata, versions [decision: decisions-made-product-15.md, decisions-made-schema-106.md, decisions-made-schema-7.md]
 - image-editor-remove-background.md: The Artifact Canvas's Remove background (E28c, #6948): the subject a layer of its own over the picture erased whole; the erased part's fills (colour, blur, a picture from Files) in the mask step
 - image-editor-render.md: The Artifact Canvas's animation frames and GIF (AN3): renderFrame(), paintLayers() with a time, action base, the encoder worker, the Save animation dialog with estimate, progress, Cancel and Download [decision: here]
 - image-editor-resize.md: The Canvas tool's "Resize to other sizes" (AC9, #11975): the rule placing and scaling layers on another size, the panel, each size saved as a new canvas in Files, the texts under the floor
@@ -688,7 +689,7 @@
 - image-editor-vector.md: The Artifact Canvas's vector pen: path layers as boxes with knots inside, drawing point by point, editing points and handles, smooth and corner, open and closed, convert to path
 - image-editor-versions-delete.md: Artifact Canvas Versions drawer's Delete version: which versions cannot be deleted (the original, the newest, a base row a kept save is drawn on), the rule shared with the retention
 - image-editor-versions-restore.md: Artifact Canvas Versions drawer's Restore and Delete version: what a restore writes (an animation's version stays an animation row), the drawer's Restored kind
-- image-editor-versions.md: The Artifact Canvas's versions (file_versions): base and save rows, what opening loads, what a save writes, retention, the drawer, Disk Usage; restore in image-editor-versions-restore [decision: decisions-made-product-15.md, decisions-made-schema-7.md]
+- image-editor-versions.md: The Artifact Canvas's versions (file_versions): base and save rows, what opening loads, what a save writes, retention, the drawer, Disk Usage; restore in image-editor-versions-restore [decision: decisions-made-product-15.md, decisions-made-schema-106.md, decisions-made-schema-7.md]
 - image-editor-video-decode.md: How the Artifact Canvas reads a video: own MP4 and WebM demuxers in the model, WebCodecs decoding, the frame cache, seeking, the messages when a browser cannot decode
 - image-editor-video-export.md: The Artifact Canvas's MP4 and WebM output (AN6): WebCodecs with own MP4 and WebM muxers, the MediaRecorder fallback, the limits, the estimate from the bit rate
 - image-editor-video-files.md: Artifact Canvas on a video in Files (FV1, #9775): offered by type on any MP4 or WebM, a saved project opens as itself, a plain video as a new canvas holding it, saved beside it [decision: decisions-made-product-56.md]
@@ -1136,6 +1137,7 @@
 - product-search-preview.md: "In search results" in the side preview of Create and Edit Product (updateSerp() in product_builder.js): what stands there while Web Browser Title or Web Browser Description is empty
 - progressbar-names.md: Names of panel progress bars (role="progressbar"): the sentence goes on the bar as aria-label, the hover title is only for the mouse; which Workspace bars are named, which are not yet
 - range-value-bubble.md: Panel sliders as the Bootstrap 6 Range with a value bubble (step B9e, #2207): markup, pgUI.range.bubble(), data-pg-range, where it is used, the site Range that stays v5
+- record-import-engine.md: Correcting existing submitted forms and collection records from a second file (includes/fn/record_import.php): preview, write in parts, restore file, what each function takes and gives [decision: here]
 - referral-report-hunt.md: Bug hunt of the Referrals Report (2026-12-06): months, rewards, money, top referrers, time zone, access; top referrers named and linked by contact rights, one issue opened
 - referral-source-shared-form.md: add_referral_source.php and edit_referral_source.php draw the referral source columns and save bar and read its posted values through includes/forms/referral_source_form.php; what each screen keeps
 - region-district-match.md: pg_sales_map_match_place(): a Turkish district (Gebze, Bodrum) placed on its province for the Visitor map and sales map; shared names; who keeps the province-only matcher
@@ -1191,7 +1193,7 @@
 - sends-calendar-hunt.md: Bug hunt of Communication › Sends › Calendar (area 84, 2026-12-04): no fault found, what was read clean and why the pointers given were not faults
 - seo-analysis-fragment-hunt.md: Bug hunt of get_seo_analysis.php, the SEO analysis fragment of a record (2026-12-09): the commerce-only user's error page fixed, what read clean, what was left
 - seo-default-share-image-warning.md: The SEO card's Default Share Image warning names each form once, told apart, without binned forms, five names then a count
-- seo-panel-run-buttons.md: SEO detail panel and SEO card: Refresh score / Analyze HTML run the link step, work on every edit screen, update every score shown; counter measures like the score; missing page is not found
+- seo-panel-run-buttons.md: SEO detail panel and SEO card: Refresh score / Analyze HTML run the link step, work on every edit screen, update every score shown; counter measures like the score; missing page is not found [decision: here]
 - server-list-search-negation.md: A !word in the search box of a list paged on the server leaves out the rows holding it, as in the browser; built in pg_list_table_search_where(), not pg_list_search_where()
 - server-paged-lists.md: Lists the server searches and pages (list table driver): which moved off DataTables' server paging, what the search box finds (words, labels, Turkish I), the row cells [decision: decisions-made-product-10.md, decisions-made-product-22.md]
 - settings-accounting-ease-round.md: Ease round ER8 of Site Settings › Accounting: one line of help a field, the rest in each row's "How does this work?" drawer, Web orders' line and pill, the page filter that showed hidden cards [decision: here]
@@ -1356,7 +1358,7 @@
 - submitted-form-edit-look.md: Edit Submitted Form in look A (FD3): its pills, status lines (pg-kv), field parts, file box and History card, which old classes stay for scripts and errors, what was left
 - submitted-form-edit-signature.md: Saving an existing submitted form never rewrites a signature field's form_data row
 - submitted-form-filter-gone-pages.md: Forms screen Custom Form filter: an entry for submitted forms whose page is deleted or no longer a form page, [All] counted from the entries, one grouped count query
-- submitted-form-import-export.md: How Import Submitted Forms reads an exported file (fixed record columns, status, one column per field), converts date cells and checks the chosen custom form
+- submitted-form-import-export.md: How Import Submitted Forms reads an exported file (fixed record columns, status, one column per field), converts date cells and checks the chosen custom form [decision: decisions-made-product-337.md]
 - submitted-form-import-status-words.md: Import Submitted Forms reads the status column in every panel language, case and accents aside; another word is imported as incomplete and its line is named
 - submitted-form-layout.md: The submitted form create and edit screens on the wide edit layout: Form Data, a sticky Summary/Form Editor/Details column, the offline payment button's own form
 - submitted-form-opened-earlier.md: Edit Submitted Form saved from a screen opened earlier keeps every field nobody touched as a colleague left it: the "_was" values, rich text, rows fields, Form Editor (#18892)
@@ -1402,6 +1404,7 @@
 - tour-keys.md: Which keys the guided tour engine (pg_tour.js onKey) takes: Escape from anywhere, Enter and the arrows only from its bubble or with nothing focused; a page field or button keeps its keys (#15119) [decision: here]
 - tour-ring-and-sheet.md: Where the guided tour draws its ring (kept 4px inside the screen), when the phone sheet goes to the top, and why a late step callback does nothing once the tour moved on or closed
 - tour-watched-list.md: How a watched tour, a closed hint or a card's fold is written into user.tours_seen (pg_tour_mark()): one key per tour, a write that only lands on the list it was read from, retried on a clash
+- trade-fair-stand-hunt.md: A firm's stand at a trade fair (#20140), walked from the landing page's form on a shared tablet to the scanner's file and the lists: what was fixed, what read clean, what was left
 - translations-glossary-csv-hunt.md: Bug hunt of the Translations screen's Glossary tab and its CSV import and export (2026-12-20): what was fixed, what read clean, what was left
 - translations-hunt.md: Bug hunt of the Translations screen, the glossary, the translation update runs and the translations API (2026-12-12, PR #15135): what was fixed, what read clean, what was left
 - translations-screen-activity.md: Translations screen "Activity" tab (TS4): the table of a language's updates, the filter, the drawer with failed texts and reasons, "Try again with the failed ones" with the fallback, "Stop"

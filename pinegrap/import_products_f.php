@@ -58,6 +58,30 @@ function pg_products_import_read_row($handle, $separator)
     return fgetcsv($handle, 0, $separator, '"', '\\');
 }
 
+// Whether an uploaded CSV file writes its prices with a decimal comma
+// (pg_products_import_comma_prices()). Reads the rows below the header once and
+// leaves the handle where it was.
+function pg_products_import_file_comma($handle, $separator, $money_positions)
+{
+    $start = ftell($handle);
+
+    if (($start === false) || !$money_positions) {
+        return false;
+    }
+
+    $cells = (function () use ($handle, $separator, $money_positions) {
+        while ($row = pg_products_import_read_row($handle, $separator)) {
+            foreach ($money_positions as $position) {
+                yield (string) ($row[$position] ?? '');
+            }
+        }
+    })();
+    $comma = pg_products_import_comma_prices($cells);
+    fseek($handle, $start);
+
+    return $comma;
+}
+
 // Write one row of a converted spreadsheet for pg_products_import_read_row():
 // a cell ending in a backslash keeps its closing quote
 // (pg_sheet_import_csv_line(), includes/fn/sheet_import.php). fputcsv() left
@@ -116,7 +140,7 @@ function pg_products_import_flag_columns()
         'recurring_profile_disabled_perform_actions',
         'recurring_profile_disabled_expire_membership',
         'recurring_profile_disabled_revoke_private_access',
-        'recurring_profile_disabled_email', 'grant_private_access',
+        'recurring_profile_disabled_email', 'grant_private_access', 'access_when_paid',
         'gift_card', 'submit_form', 'submit_form_create', 'submit_form_update',
         'add_comment', 'add_comment_only_for_submit_form_update');
 }

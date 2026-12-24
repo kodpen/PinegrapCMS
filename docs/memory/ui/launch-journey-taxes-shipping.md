@@ -5,7 +5,7 @@ module: launch_journey_site
 ---
 
 ## When is the step "Taxes and shipping" listed?
-- Only while something is missing, right after "Payment live" (key `taxes_shipping`): a shop in a country without a region file starts with no tax zone, zone or shipping method (`platform/install-region-built.md`), and nothing on the card said so before IC4 (#20037). A shop that has both (Germany, Spain, France, Türkiye, the United States) sees nothing new.
+- Only while something is missing, right after "Payment live" (key `taxes_shipping`): a shop in a country without a region file, in Canada or in India starts with no tax zone, zone or shipping method (`platform/install-region-built.md`), and nothing on the card said so before IC4 (#20037). A shop that has both (Germany, Spain, France, Switzerland, Australia, Türkiye, the United States) sees nothing new.
 - Asked where payments are: the purpose Shop, or a site of any purpose with a product on sale; the shop switched off is the payment step's to say. A site that sells nothing never sees it.
 - It is judged each time from the tables, as the other steps are: made complete it leaves the card and "N of M", and it comes back when the last tax zone or method is deleted. Nothing is stored.
 

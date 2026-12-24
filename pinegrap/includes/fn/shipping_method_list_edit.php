@@ -260,7 +260,7 @@ function pg_shipping_method_quick_value($method, $field)
         case 'primary_weight_rate':
         case 'secondary_weight_rate':
         case 'item_rate':
-            return pg_format_input_amount(((int) $stored) / 100);
+            return pg_money_box((int) $stored, pg_shop_currency_code());
 
         case 'handling':
             return ((int) $stored > 0) ? (string) (int) $stored : '';
@@ -374,6 +374,12 @@ function pg_shipping_method_quick_change($method, $field, $value, array $ready)
             // The rate columns are INT UNSIGNED.
             if ($cents > 4294967295) {
                 return $refuse(lang(array('string' => '{var:1} is too large.', 'vars' => array($label))));
+            }
+
+            $refusal = pg_money_fraction_refusal($label, $cents, pg_shop_currency_code(), $method[$field] ?? null);
+
+            if ($refusal !== '') {
+                return $refuse($refusal);
             }
 
             $columns[$field] = (string) $cents;

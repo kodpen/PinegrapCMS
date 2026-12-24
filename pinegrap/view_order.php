@@ -660,8 +660,19 @@ if (!$_POST) {
                 ORDER BY c.id");
         }
 
+        // Cash rounded to a coin: the rows name the cash, the difference has
+        // its own and counts as paid.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
+        $counter_rounded = pg_cash_rounding_of(array_column($counter_receipts, 'id'));
+        $counter_rounding = array_sum(array_column($counter_rounded, 'amount'));
+
+        foreach ($counter_receipts as $key => $counter_receipt) {
+            $counter_receipts[$key]['amount'] -= min(0, $counter_rounded[(int) $counter_receipt['id']]['amount'] ?? 0);
+        }
+
         $counter_payment = pg_order_view_counter_payment(array(
             'erp' => $counter_erp,
+            'rounding' => $counter_rounding,
             'receipts' => $counter_receipts,
             'total' => $total_cents,
             'cancelled' => ($status == 'cancelled'),
@@ -677,6 +688,10 @@ if (!$_POST) {
                 $counter_opens_receipt
                     ? '<a class="pg-link-secondary" href="erp_receipt.php?id=' . (int) $counter_receipt['id'] . '" title="' . h(lang('Receipt') . ' #' . (int) $counter_receipt['id']) . '">' . $counter_amount . '</a>'
                     : $counter_amount);
+        }
+
+        if ($counter_rounding !== 0) {
+            $counter_rows .= pg_order_view_kv(lang('Cash rounding'), '<span class="pg-tabular">' . (($counter_rounding < 0) ? '-' : '') . $order_amount(abs($counter_rounding) / 100) . '</span>');
         }
 
         $output_payment_method =
@@ -1314,7 +1329,7 @@ if (!$_POST) {
 
                     $shipping_method =
                         '<a class="pg-link-secondary" href="edit_shipping_method.php?id=' . h($recipient['shipping_method_id']) . '">' .
-                            h($recipient['shipping_method_name']) . ' (' . h($recipient['shipping_method_code']) . ')' .
+                            h($recipient['shipping_method_name'] . ((trim((string) $recipient['shipping_method_code']) !== '') ? ' (' . $recipient['shipping_method_code'] . ')' : '')) .
                         '</a>';
 
                     // The place a pickup order is collected at, also when the location
@@ -2200,7 +2215,7 @@ if (!$_POST) {
         $refund_service = $refund_offer['service'];
         // A text box: a number box drops the comma of "5,00" in a browser of
         // another language and gives 500 back.
-        $refund_remaining_value = pg_format_input_amount($refund_remaining_cents / 100);
+        $refund_remaining_value = pg_money_box($refund_remaining_cents, pg_order_amount_currency($head_order, BASE_CURRENCY_CODE));
         $refund_remaining_formatted = $order_amount($refund_remaining_cents / 100);
         $refund_refunded_formatted = $order_amount($refunded_amount_cents / 100);
 
@@ -3423,6 +3438,15 @@ if (!$_POST) {
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
         }
 
+        // A typed fraction in a currency without decimals, unless it is all
+        // that is left of an order that has one.
+        $refund_fraction = is_array($refund_by_lines) ? '' : pg_money_fraction_refusal(lang('Refund Amount'), $refund_cents, pg_order_amount_currency($order_row, BASE_CURRENCY_CODE), $remaining_cents);
+
+        if ($refund_fraction !== '') {
+            $liveform->mark_error('refund_amount', h($refund_fraction));
+            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+        }
+
         if ($refund_cents <= 0) {
             $liveform->mark_error(is_array($refund_by_lines) ? 'refund_qty' : 'refund_amount', lang('The refund amount must be greater than 0.'));
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
@@ -3520,7 +3544,7 @@ if (!$_POST) {
 
         pg_order_auto_receipt_back($order_id);
 
-        log_activity(lang(array('string' => 'Refunded {var:1} {var:2} for order #{var:3}.', 'vars' => array(pg_format_number($refund_cents / 100, 2), pg_order_amount_currency($order_row, BASE_CURRENCY_CODE), pg_order_log_number($order_row)))));
+        log_activity(lang(array('string' => 'Refunded {var:1} {var:2} for order #{var:3}.', 'vars' => array(pg_format_number($refund_cents / 100, pg_money_decimals($refund_cents / 100, pg_order_amount_currency($order_row, BASE_CURRENCY_CODE))), pg_order_amount_currency($order_row, BASE_CURRENCY_CODE), pg_order_log_number($order_row)))));
         pg_refund_elsewhere_log(pg_order_log_number($order_row), $refund_elsewhere);
 
         // The full amount back cancels the order through the store's one

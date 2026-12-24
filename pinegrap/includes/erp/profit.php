@@ -406,6 +406,7 @@ function erp_profit_blank()
         'expenses' => 0,
         'given_up' => 0,
         'exchange_difference' => 0,
+        'cash_rounding' => 0,
         'net' => 0,
     );
 }
@@ -421,7 +422,7 @@ function erp_profit_finish($figures)
     $figures['revenue'] = $figures['sales'] + $figures['order_sales'] - $figures['returns'];
     $figures['gross'] = $figures['revenue'] - $figures['cogs'];
     $figures['net'] = $figures['gross'] - $figures['purchase_costs'] - $figures['expenses'] - $figures['given_up']
-        + $figures['exchange_difference'];
+        + $figures['exchange_difference'] + $figures['cash_rounding'];
 
     return $figures;
 }
@@ -742,6 +743,7 @@ function erp_profit_margin_text($margin)
  *     'purchase_cost_lines' => int,
  *     'estimated_lines' => int, 'uncosted_lines' => int,
  *     'exchange_rows' => int, how many exchange differences the period has,
+ *     'rounding_rows' => int, how many rounded cash payments it has,
  *     'orders' => ['included' => bool, 'count' => int, 'net' => int],
  * ]
  */
@@ -1134,6 +1136,18 @@ function erp_profit_report($from, $to, $options = array())
         }
     }
 
+    // Cash payments rounded to a coin (includes/erp/cash_rounding.php).
+    $rounding_rows = 0;
+
+    foreach (erp_cash_rounding_by_month($from, $to) as $month => $rounding) {
+        $totals['cash_rounding'] += $rounding['amount'];
+        $rounding_rows += $rounding['rows'];
+
+        if (isset($months[$month])) {
+            $months[$month]['cash_rounding'] += $rounding['amount'];
+        }
+    }
+
     foreach ($months as $key => $figures) {
         $months[$key] = erp_profit_finish($figures);
     }
@@ -1196,6 +1210,7 @@ function erp_profit_report($from, $to, $options = array())
         'estimated_lines' => $estimated_lines,
         'uncosted_lines' => array_sum(array_column($products, 'uncosted')),
         'exchange_rows' => $exchange_rows,
+        'rounding_rows' => $rounding_rows,
         'orders' => $orders_info,
     );
 }
@@ -1461,6 +1476,12 @@ function erp_profit_workbook($report, $path)
         $summary_rows[] = array(lang('Exchange difference (realised)'), $totals['exchange_difference']);
     }
 
+    $has_rounding = ((int) $report['rounding_rows'] > 0);
+
+    if ($has_rounding) {
+        $summary_rows[] = array(lang('Cash rounding'), $totals['cash_rounding']);
+    }
+
     $summary_rows[] = array(lang('Net profit'), array('t' => 'money_bold', 'v' => $totals['net']));
 
     if ((int) $totals['cogs_estimated'] !== 0) {
@@ -1483,6 +1504,7 @@ function erp_profit_workbook($report, $path)
         $month_rows[] = array_merge(
             array($month, $figures['revenue'], $figures['cogs'], $figures['gross'], $figures['purchase_costs'], $figures['expenses'], $figures['given_up']),
             $has_exchange ? array($figures['exchange_difference']) : array(),
+            $has_rounding ? array($figures['cash_rounding']) : array(),
             array($figures['net'])
         );
     }
@@ -1495,7 +1517,7 @@ function erp_profit_workbook($report, $path)
         $money(lang('Costs from purchase invoices')),
         $money(lang('Expenses')),
         $money(lang('Small remainders given up')),
-    ), $has_exchange ? array($money(lang('Exchange difference (realised)'))) : array(), array(
+    ), $has_exchange ? array($money(lang('Exchange difference (realised)'))) : array(), $has_rounding ? array($money(lang('Cash rounding'))) : array(), array(
         $money(lang('Net profit')),
     )), 'rows' => $month_rows);
 

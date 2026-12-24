@@ -91,3 +91,24 @@ function test_booking_list_calls_the_customer()
 	pg_assert_contains('ada@example.test<br>' . $link, json_decode(json_encode(pg_booking_agenda_list_row($row, array()), JSON_UNESCAPED_SLASHES), true)['cells']['contact']['html'] ?? serialize(pg_booking_agenda_list_row($row, array())), 'under the e-mail address');
 	pg_assert_contains($link, serialize(pg_booking_agenda_list_row(array('email' => '') + $row, array())), 'a number alone');
 }
+
+// "+49 (0)171 …": the zero in brackets is dialled inside the country only.
+function test_contact_call_leaves_out_a_trunk_zero_in_brackets()
+{
+	foreach (array(
+		'+49 (0)171 1234567' => 'tel:+491711234567',
+		'+44(0)20 7946 0958' => 'tel:+442079460958',
+		'0049 (0) 171 1234567' => 'tel:00491711234567',
+		'(+31) (0)6 12345678' => 'tel:+31612345678',
+		'+90 (0532) 111 22 33' => 'tel:+905321112233',
+		// Not one of them: no country code, or the zero is the number's own.
+		'(0)171 1234567' => 'tel:01711234567',
+		'0532 111 22 33' => 'tel:05321112233',
+		'+39 06 1234567' => 'tel:+39061234567',
+		'+39 (06) 1234567' => 'tel:+39061234567',
+		'+225 (07) 12 34 56 78' => 'tel:+2250712345678',
+		'+90 (212) 555 00 00' => 'tel:+902125550000',
+	) as $text => $call) {
+		pg_assert_same($call, pg_phone_call_address($text), $text);
+	}
+}

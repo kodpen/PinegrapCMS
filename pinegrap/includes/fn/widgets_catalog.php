@@ -5381,20 +5381,21 @@ function _apply_catalog_item_view_bindings(&$node, $context)
         $node['props']['_attrs'][] = array('name' => 'data-pg-civ-section', 'value' => 'recipient_picker');
     }
 
-    // ── Section: product_lines / value: product_choice ───────────────────
-    // A group's products, listed or picked from (a classic layout's product
-    // row): the node takes the markup the token map fills in, and keeps its
-    // "Show only when".
-    $shown_if = isset($bindings['eo_visible_if']) ? array('_bindings' => array('eo_visible_if' => $bindings['eo_visible_if'])) : array();
-    // A classic layout's sidebar: the catalog's group tree, the product's
-    // keywords, the search form and its box (_civ_search_form_node()).
-    $sidebar = array('group_tree' => '^^__group_tree_inner_html^^', 'keywords' => '^^__keywords_html^^');
-    if (isset($bindings['section']) && isset($sidebar[$bindings['section']])) {
-        $node['type']     = 'content';
-        $node['props']    = array('contentType' => 'custom_html', 'html' => $sidebar[$bindings['section']]) + $shown_if;
-        $node['children'] = array();
+    // ── Sections filled by the token map ──────────────────────────────────
+    // A group's products as lines (a classic layout's product row) and a
+    // classic layout's sidebar: the catalog's group tree, the product's
+    // keywords. The box stays, with its classes and conditions, and an
+    // empty section takes it along.
+    $filled = array(
+        'product_lines' => '__product_lines_html',
+        'group_tree'    => '__group_tree_inner_html',
+        'keywords'      => '__keywords_html',
+    );
+    if (isset($bindings['section']) && is_string($bindings['section']) && isset($filled[$bindings['section']])) {
+        pg_cart_fill_section_box($node, $filled[$bindings['section']]);
         return;
     }
+    // The sidebar's search form and its box (_civ_search_form_node()).
     if (isset($node['props']['tag']) && $node['props']['tag'] === 'form'
         && isset($bindings['action']) && $bindings['action'] === 'search_form' && !empty($context['search_form_id'])) {
         _civ_search_form_node($node, (string)$context['search_form_id']);
@@ -5410,17 +5411,13 @@ function _apply_catalog_item_view_bindings(&$node, $context)
         $attrs[] = array('name' => 'form', 'value' => (string)$context['search_form_id']);
         $node['props']['_attrs'] = $attrs;
     }
-    if (isset($bindings['section']) && $bindings['section'] === 'product_lines') {
-        $node['type']     = 'content';
-        $node['props']    = array('contentType' => 'custom_html', 'html' => '^^__product_lines_html^^') + $shown_if;
-        $node['children'] = array();
-        return;
-    }
+    // The pick list of a group's products keeps its "Show only when".
     if (isset($node['type']) && $node['type'] === 'semantic'
         && isset($node['props']['tag']) && $node['props']['tag'] === 'select'
         && isset($bindings['value']) && $bindings['value'] === 'product_choice') {
         $cls = isset($node['props']['cssClass']) ? (string)$node['props']['cssClass'] : '';
         $id  = isset($node['props']['id']) ? (string)$node['props']['id'] : '';
+        $shown_if = isset($bindings['eo_visible_if']) ? array('_bindings' => array('eo_visible_if' => $bindings['eo_visible_if'])) : array();
         $node['type']     = 'content';
         $node['props']    = array('contentType' => 'custom_html', 'html' => '<select name="product_id" required'
             . ($id !== '' ? ' id="' . h($id) . '"' : '') . ($cls !== '' ? ' class="' . h($cls) . '"' : '')
@@ -6647,8 +6644,9 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     if (!is_array($_civ_disc_prices)) $_civ_disc_prices = array();
     if ($is_select_group && $select_group_id > 0) {
         // Pull every enabled product in the group along with their
-        // attribute → option assignments. One JOIN-rich query keeps it to
-        // a single round-trip.
+        // attribute → option assignments, without the attributes a product
+        // can have several of: they are no choice. One JOIN-rich query keeps
+        // it to a single round-trip.
         $_civ_var_rating_cols = _pg_catalog_rating_columns(pg_reviews_ready(), 'product_');
         $_civ_preorder_today = pg_preorder_today();
         $_civ_var_rows = db_items(
@@ -6669,6 +6667,9 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.gtin          AS product_gtin,
                  products.brand         AS product_brand,
                  products.weight        AS product_weight,
+                 products.length        AS product_length,
+                 products.width         AS product_width,
+                 products.height        AS product_height,
                  products.shippable     AS product_shippable,
                  products.custom_field_1 AS product_cf1,
                  products.custom_field_2 AS product_cf2,
@@ -6683,7 +6684,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  pao.sort_order AS option_sort
              FROM products
              INNER JOIN products_groups_xref pgx ON pgx.product = products.id
-             LEFT JOIN products_attributes_xref pax ON pax.product_id = products.id
+             LEFT JOIN products_attributes_xref pax ON pax.product_id = products.id" . pg_product_attribute_several_sql('pax.attribute_id') . "
              LEFT JOIN product_attributes        pa  ON pa.id  = pax.attribute_id
              LEFT JOIN product_attribute_options pao ON pao.id = pax.option_id
              WHERE products.enabled = 1
@@ -6768,8 +6769,6 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'mpn'             => (string)$_vr['product_mpn'],
                         'gtin'            => (string)$_vr['product_gtin'],
                         'brand'           => (string)$_vr['product_brand'],
-                        'weight'          => pg_sw_entity_measure($_vr['product_weight'], 'weight'),
-                        'weight_with_unit' => pg_sw_entity_measure($_vr['product_weight'], 'weight', true),
                         'shippable'       => !empty($_vr['product_shippable']) ? '1' : '0',
                         'custom_field_1'  => (string)$_vr['product_cf1'],
                         'custom_field_2'  => (string)$_vr['product_cf2'],
@@ -6796,10 +6795,16 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'rating_avg'      => $_p_rating['__rating_avg'],
                         'rating_count'    => $_p_rating['__rating_count'],
                         'attrs'           => array(),
+                    // This variant's weight and sizes, bare and with their unit.
+                    ) + pg_sw_entity_variant_measures(array(
+                        'weight' => $_vr['product_weight'],
+                        'length' => $_vr['product_length'],
+                        'width'  => $_vr['product_width'],
+                        'height' => $_vr['product_height'],
                     // This variant's pre-order note (preorder,
                     // preorder_date, preorder_label); empty while it ships
                     // now, so the note drawn for another variant clears.
-                    ) + pg_preorder_variant_fields(array(
+                    )) + pg_preorder_variant_fields(array(
                         'preorder'           => $_vr['preorder'],
                         'preorder_date'      => $_vr['preorder_date'],
                         'preorder_parts_date' => $_vr['preorder_parts_date'] ?? '',

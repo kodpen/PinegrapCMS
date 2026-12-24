@@ -29,6 +29,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_identity.php');
 
 /**
  * The plain text columns a posted contact is saved with as they are posted.
@@ -107,21 +108,6 @@ function pg_contact_form_columns($post, $user_id)
 }
 
 /**
- * The fields of which a contact needs at least one: a name, a company, an
- * e-mail address or a phone number. The rest (salutation, address, notes,
- * the opt-in switch) does not tell who the contact is.
- *
- * @return array
- */
-function pg_contact_form_identity_fields()
-{
-    return array(
-        'first_name', 'last_name', 'nickname', 'company', 'email_address',
-        'business_phone', 'home_phone', 'mobile_phone',
-    );
-}
-
-/**
  * Why a posted contact cannot be saved and the box it is marked on, array()
  * when it can: no name, company, e-mail address or phone (an empty contact
  * was created and announced to integrations as a new contact), a membership
@@ -138,7 +124,7 @@ function pg_contact_form_refusal_at($post)
 {
     $identified = false;
 
-    foreach (pg_contact_form_identity_fields() as $name) {
+    foreach (pg_contact_identity_fields() as $name) {
         if (trim(pg_contact_form_posted($post, $name)) !== '') {
             $identified = true;
             break;
@@ -146,7 +132,7 @@ function pg_contact_form_refusal_at($post)
     }
 
     if (!$identified) {
-        return array('field' => 'first_name', 'message' => lang('Enter a name, a company, an e-mail address or a phone number.'));
+        return array('field' => 'first_name', 'message' => pg_contact_identity_message());
     }
 
     $expiration = trim(pg_contact_form_posted($post, 'expiration_date'));

@@ -2536,6 +2536,14 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 		$output_channel_description = lang(array('string'=>'The page ({var:1}) must be in a Public Folder, and it must be either a Form List View, Calendar View, Catalog, Catalog Detail, or Order Form before a feed can be created.','vars'=>h($page_name)));
 		set_response_code(404);
 	}
+	// While the site hides the mail links of its pages, a feed of records or
+	// events leaves the e-mail addresses out of its texts as well. A product
+	// feed is what the shop hands to a shopping service and stays as it is.
+	if ($output_google_declaration === '')
+	{
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_in_text.php');
+		$output_rss_items = pg_feed_items_without_email($output_rss_items, pg_email_protection_on(false, 'preview'));
+	}
 	// set content type header for XML
 	header('Content-type: application/rss+xml; charset=UTF-8');
 	// Under the Structured data switch every feed names its own address

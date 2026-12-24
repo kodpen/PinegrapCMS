@@ -280,13 +280,38 @@ function pg_lead_journey_contact_is_staff($contact_id)
 }
 
 /**
+ * The bookings a person may see in a journey, as pg_lead_journey_read()
+ * takes them: the bookings agenda's own scope for this person
+ * (pg_booking_agenda_user_scope()). Every door that shows a journey to
+ * somebody builds the right here.
+ *
+ * @param array $person  id and role: the signed-in user, the Workspace viewer
+ *                       or an API application's owner
+ * @param bool  $granted false when the door itself withholds bookings (an API
+ *                       key without bookings:read)
+ * @return int|null|false null for every booking, a staff id for that staff
+ *                        member's own, false for none
+ */
+function pg_lead_journey_booking_right(array $person, $granted = true)
+{
+    if (!$granted || !isset($person['id'], $person['role'])) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
+    return pg_booking_agenda_user_scope($person);
+}
+
+/**
  * One contact's journey: its visits (nothing when it has none), where it
- * first came from and every row merged, newest first. Forms and orders only
- * for a reader with their right; a form only in a folder the reader may
- * open.
+ * first came from and every row merged, newest first. Forms, orders and
+ * bookings only for a reader with their right; a form only in a folder the
+ * reader may open.
  *
  * @param int   $contact_id
- * @param array $rights orders (bool), forms (bool), folder (callable: page folder => bool)
+ * @param array $rights orders (bool), forms (bool), folder (callable: page folder => bool),
+ *                      bookings (pg_lead_journey_booking_right(); none when left out)
  * @return array|null first, rows; null when no visit is tied to the contact
  */
 function pg_lead_journey_read($contact_id, array $rights)
@@ -355,9 +380,16 @@ function pg_lead_journey_read($contact_id, array $rights)
     // Bookings and course steps belong to the contact's account.
     $user_ids = array_map('intval', (array) db_values("SELECT user_id FROM user WHERE user_contact = '" . $contact_id . "'"));
 
-    if ($user_ids && function_exists('pg_booking_ready') && pg_booking_ready()) {
-        foreach ((array) db_items("SELECT b.id, b.created_at, s.name FROM bookings b LEFT JOIN booking_services s ON s.id = b.service_id
-            WHERE b.user_id IN (" . implode(',', $user_ids) . ") AND b.status <> 'held' ORDER BY b.created_at DESC LIMIT " . $limit) as $booking) {
+    // null opens every booking, so a right left out is told apart from it.
+    $scope = array_key_exists('bookings', $rights) ? $rights['bookings'] : false;
+
+    if ($user_ids && (($scope === null) || (is_int($scope) && ($scope > 0))) && function_exists('pg_booking_ready') && pg_booking_ready()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
+        foreach ((array) db_items("SELECT bookings.id, bookings.created_at, booking_services.name FROM bookings
+            LEFT JOIN booking_services ON booking_services.id = bookings.service_id
+            WHERE bookings.user_id IN (" . implode(',', $user_ids) . ") AND bookings.status <> 'held'" . pg_booking_agenda_scope_sql($scope) . "
+            ORDER BY bookings.created_at DESC LIMIT " . $limit) as $booking) {
             $rows[] = array('kind' => 'booking', 'id' => (int) $booking['id'], 'at' => (int) $booking['created_at'], 'name' => (string) $booking['name']);
         }
     }
@@ -495,7 +527,7 @@ function pg_lead_journey_row_html(array $row, $hidden = false)
 
     return '<div class="pg-list-row is-read" data-lead-row data-lead-filter="' . h($row['filter']) . '" data-lead-day="' . h($row['day']) . '"' . ($hidden ? ' hidden' : '') . '>'
         . '<span class="pg-icon-tile pg-tone-' . h($row['tone']) . '" aria-hidden="true"><span class="bi ' . h($row['icon']) . '"></span></span>'
-        . '<div class="pg-list-row-main"><div class="pg-list-row-head"><span class="pg-list-row-title">' . $title . '</span><span class="pg-list-row-time">' . h($row['time_text']) . '</span></div>'
+        . '<div class="pg-list-row-main"><div class="pg-list-row-head pg-list-row-head-wrap"><span class="pg-list-row-title">' . $title . '</span><span class="pg-list-row-time">' . h($row['time_text']) . '</span></div>'
         . (($row['amount_text'] !== '') ? '<div class="pg-list-row-text"><b>' . h($row['amount_text']) . '</b></div>' : '')
         . $pages . '</div></div>';
 }
@@ -521,6 +553,7 @@ function pg_lead_journey_contact_card($contact_id, array $user)
         'folder' => function ($folder) use ($user) {
             return ($user['role'] < 3) || check_edit_access($folder);
         },
+        'bookings' => pg_lead_journey_booking_right($user),
     ));
 
     if ($journey === null) {
@@ -577,6 +610,7 @@ function pg_lead_journey_card($viewer, $contact_id, $base)
         'folder' => function ($folder) use ($viewer) {
             return ws_viewer_folder_open($viewer, $folder);
         },
+        'bookings' => pg_lead_journey_booking_right($viewer),
     ));
 
     if ($journey === null) {

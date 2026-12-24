@@ -595,6 +595,8 @@ function mailchimp_sync_orders() {
             opt_in,
             special_offer_code,
             " . (pg_order_charged_ready() ? "charged_currency," : "") . "
+            " . (pg_schema_has('orders', 'type') ? "type," : "'' AS type,") . "
+            contact_id,
             tracking_code
         FROM orders
         WHERE
@@ -648,8 +650,22 @@ function mailchimp_sync_orders() {
 
         $user = array();
 
+        // A counter sale is its buyer's purchase, the order's contact: the user of the order is
+        // the cashier. A walk-in sale has no buyer, so no address, and is not posted below.
+        $counter_sale = ($order['type'] === 'local');
+
+        if ($counter_sale) {
+
+            $order = pg_mailchimp_counter_sale_buyer($order, ((int) $order['contact_id'] > 0) ? db_item("
+                SELECT
+                    first_name, last_name, email_address,
+                    business_city, business_state, business_zip_code, business_country,
+                    home_city, home_state, home_zip_code, home_country
+                FROM contacts
+                WHERE id = '" . (int) $order['contact_id'] . "'") : null);
+
         // If there is a user id for the order, then check if user still exists and get user info.
-        if ($order['user_id']) {
+        } elseif ($order['user_id']) {
             $user = db_item("
                 SELECT user_id AS id, user_email AS email_address FROM user
                 WHERE user_id = '" . e($order['user_id']) . "'");
@@ -695,7 +711,7 @@ function mailchimp_sync_orders() {
                 id,
                 opt_in
             FROM contacts
-            WHERE email_address = '" . e($mailchimp_order['customer']['email_address']) . "'
+            WHERE " . pg_email_address_sql('email_address', $mailchimp_order['customer']['email_address']) . "
             ORDER BY timestamp DESC
             LIMIT 1");
 
@@ -706,13 +722,22 @@ function mailchimp_sync_orders() {
 
         // Get all-time orders and total for this customer.
 
-        // If a user was found, then look for orders by user.
-        if ($user) {
-            $sql_filter = "user_id = '" . e($user['id']) . "'";
+        // The account whose orders these are: the user found, or the account of a counter
+        // sale's buyer. What a member of staff rang up at the counter is not their own.
+        $account_id = $counter_sale ? pg_order_rights_user_id($order) : ($user ? (int) $user['id'] : 0);
 
-        // Otherwise a user was not found, so look for orders by email address.
+        if ($account_id > 0) {
+            $sql_filter = pg_order_rights_orders_sql($account_id);
+
+        // Otherwise there is no account, so look for orders by email address. A counter sale
+        // keeps no address of its own: its contact's stands for it.
         } else {
             $sql_filter = "billing_email_address = '" . e($order['billing_email_address']) . "'";
+
+            if (pg_schema_has('orders', 'type')) {
+                $sql_filter = "(($sql_filter) OR ((orders.type = 'local') AND (orders.contact_id IN (
+                    SELECT id FROM contacts WHERE email_address = '" . e($order['billing_email_address']) . "'))))";
+            }
         }
 
         // A market's order keeps its total in the currency it was charged
@@ -784,9 +809,9 @@ function mailchimp_sync_orders() {
             $mailchimp_order['customer']['address']['country'] = $country['name'];
             $mailchimp_order['customer']['address']['country_code'] = $country['code'];
 
-        // Otherwise the country was not found, so just send the code.
+        // Otherwise the country was not found, so just send what is kept.
         } else {
-            $mailchimp_order['customer']['address']['country_code'] = $order['billing_country'];
+            $mailchimp_order['customer']['address'] += pg_mailchimp_country_unknown($order['billing_country']);
         }
 
         // The order's amounts are in the currency it was charged in.
@@ -878,9 +903,9 @@ function mailchimp_sync_orders() {
             $mailchimp_order['billing_address']['country'] = $country['name'];
             $mailchimp_order['billing_address']['country_code'] = $country['code'];
 
-        // Otherwise the country was not found, so just send the code.
+        // Otherwise the country was not found, so just send what is kept.
         } else {
-            $mailchimp_order['billing_address']['country_code'] = $order['billing_country'];
+            $mailchimp_order['billing_address'] += pg_mailchimp_country_unknown($order['billing_country']);
         }
 
         $sql_recurring_start_date = "";

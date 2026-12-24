@@ -10,7 +10,7 @@ description: The products and campaign profiles CSV exports guard their text cel
 - Before (bug hunt of 2026-11-24): every cell went through `escape_csv()` only, so a product name `=HYPERLINK(...)` from a supplier feed, marketplace or the API ran when the file was opened.
 
 ## Does Import Products take the guard off?
-- Yes: `pg_products_import_unguard_row()` (`import_products_f.php`) runs `pg_csv_formula_unguard()` on every cell of a row right after `fgetcsv()`, so an unchanged export imports back as stored (`'+90` is `+90`, `'-5` is `-5`). A cell typed as `'=x` loses its apostrophe too.
+- Yes: `pg_products_import_unguard_row()` (`import_products_f.php`) runs `pg_csv_formula_unguard()` on every cell of a row right after `fgetcsv()`, so an unchanged export imports back as stored (`'+90` is `+90`, `'-5` is `-5`). In a file written by hand, `'=x` is read as `=x`.
 
 ## And the campaign profiles CSV?
 - `view_email_campaign_profiles.php` writes every text cell (name, action item, subject, body, page, from, reply, bcc, user names) with `csv_cell()`; Import Campaign Profiles runs `pg_csv_formula_unguard()` on each trimmed cell.

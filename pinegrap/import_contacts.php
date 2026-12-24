@@ -110,7 +110,7 @@ if (!$_POST) {
                                 <div class="my-3">
                                     <label for="file" class="form-label">' . lang('Select Formatted Text File to Upload') . '</label>
                                     <input name="file" id="file" type="file" class="form-control" accept=".csv,.txt,text/csv,' . PG_SHEET_IMPORT_ACCEPT . '" aria-describedby="file_help" required />
-                                    <div id="file_help" class="form-text">' . h(lang('The first row of the file names the columns. A file exported from the contacts list can be imported as it is.')) . ' ' . h(lang('Recognised headings include First Name, Last Name, Email, Company, Job Title, Mobile Phone, Business Phone, Address, City, Zip Code, Country, Description and the column names of the export.')) . ' ' . h(lang('Spreadsheets drop the first zeros of a number and shorten long ones. Format the phone, zip code, member ID and affiliate code columns as text; the file of Export to Excel already is.')) . '</div>
+                                    <div id="file_help" class="form-text">' . h(lang('The first row of the file names the columns. A file exported from the contacts list can be imported as it is.')) . ' ' . h(lang('Recognised headings include First Name, Last Name, Email, Company, Job Title, Mobile Phone, Business Phone, Address, City, Zip Code, Country, Description and the column names of the export.')) . ' ' . h(lang('The headings may also be in Turkish, German, French or Spanish.')) . ' ' . h(lang('Spreadsheets drop the first zeros of a number and shorten long ones. Format the phone, zip code, member ID and affiliate code columns as text; the file of Export to Excel already is.')) . '</div>
                                     ' . pg_sheet_import_hint() . pg_upload_limit_hint() . '
                                 </div>
                                 ' . pg_import_dates_line() . '
@@ -283,9 +283,7 @@ if (!$_POST) {
     }
 
     // create array with column field names
-    foreach ($columns as $key => $value) {
-        $column_names[] = convert_column_name($value);
-    }
+    $column_names = pg_contact_import_columns($columns, 'convert_column_name');
 
     // Headings the import does not know, named in the result. The export's
     // own column is not among them.
@@ -689,7 +687,7 @@ if (!$_POST) {
                         FROM opt_in
                         INNER JOIN contacts ON contacts.id = opt_in.contact_id
                         WHERE
-                            (contacts.email_address = '" . e($row[$email_address_key]) . "')
+                            (" . pg_email_address_sql('contacts.email_address', $row[$email_address_key]) . ")
                             AND (contacts.id != '" . (int) $contact_id . "')
                             AND (opt_in.opt_in = 0)"), 'contact_group_id');
 
@@ -797,6 +795,7 @@ if (!$_POST) {
 
 function convert_column_name($column_name)
 {
+    $heading = $column_name;
     // lowercase, with the Turkish I letters as one (İl, IL and ıl are "il"),
     // so a heading typed in Turkish is matched as written below
     $column_name = pg_list_search_fold(trim((string) $column_name));
@@ -1052,6 +1051,6 @@ function convert_column_name($column_name)
             return('affiliate_commission_rate');
             break;
     }
-    return FALSE;
+    return pg_contact_import_heading($heading);
 }
 ?>

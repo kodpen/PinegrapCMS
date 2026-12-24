@@ -1815,7 +1815,8 @@ function pg_email_address_refused_letters($email_address)
         return '';
     }
 
-    $email_address = trim($email_address);
+    // Letters in the domain are written its other way, not refused.
+    $email_address = pg_email_one_spelling(trim($email_address));
 
     if (!preg_match('/^[^\s@]+@[^\s@]+$/uD', $email_address) || validate_email_address($email_address)) {
         return '';
@@ -5713,25 +5714,33 @@ function get_country_number($country_code)
             return '';
     }
 }
-// address type is either "po box" or "street address"
+/**
+ * Whether an address line is a post office box or a street address, which
+ * decides the shipping methods offered (Allow Street Address, Allow PO Box).
+ *
+ * A box is the words for one at the start of the line, with what names it
+ * behind them: "P.O. Box 12", "PO 12", "POB 12", the rural routes of the
+ * United States ("RR 2 Box 15", "HC 1", "Rt. 4"), and in Portuguese, Spanish
+ * and Arabic "Caixa Postal 12", "Apartado Postal 12" and "ص.ب 12". The same
+ * letters begin streets elsewhere: "P. de los Héroes 9250", "Route de Lyon 4",
+ * "Rr. Myslym Shyri", "Po Shan Road". Pure.
+ *
+ * @param string $address the first address line
+ * @return string 'po box' or 'street address'
+ */
 function get_address_type($address)
 {
-    // remove spaces from beginning and end of address
-    $address = trim($address);
-    // convert address to lowercase characters
-    $address = mb_strtolower($address);
-    // get first three characters of address
-    $first_three_characters = mb_substr($address, 0, 3);
-    // get first two characters of address
-    $first_two_characters = mb_substr($address, 0, 2);
-    // if the address is a po box, then prepare type
-    if ((mb_strpos($first_three_characters, 'po ') !== false) || (mb_strpos($first_three_characters, 'p.o') !== false) || (mb_strpos($first_three_characters, 'p,o') !== false) || (mb_strpos($first_three_characters, 'pob') !== false) || (mb_strpos($first_three_characters, 'p o') !== false) || (mb_strpos($first_three_characters, 'p. ') !== false) || (mb_strpos($first_three_characters, 'p b') !== false) || (mb_strpos($first_three_characters, 'rr ') !== false) || (mb_strpos($first_three_characters, 'hc ') !== false) || (mb_strpos($first_three_characters, 'rou') !== false) || (mb_strpos($first_two_characters, 'hc') !== false) || (mb_strpos($first_two_characters, 'rr') !== false) || (mb_strpos($first_two_characters, 'rt') !== false)) {
-        $address_type = 'po box';
-        // else the address is a street address, so prepare type
-    } else {
-        $address_type = 'street address';
-    }
-    return $address_type;
+    $address = mb_strtolower(trim((string) $address), 'UTF-8');
+    $box = preg_match('/^(?:'
+        . 'p[\s.,]*o[\s.,]*(?:b(?:ox|x)?\b|drawer\b|#|\d)'
+        . '|post(?:al)?\s+(?:office\s+)?box\b'
+        . '|p[\s.,]*b[\s.,]*(?:#|\d)'
+        . '|(?:rr|hc|rte?|route|rural\s+route)\b[\s.,]*(?:#|no\b\.?|box\b|\d)'
+        . '|(?:caixa|cx\.?)\s*postal\b|(?:apartado|apdo\.?)\s*(?:postal\b|\d)'
+        . '|ص\s*\.?\s*ب(?!\p{L})|صندوق\s+(?:ال)?بريد'
+        . ')/u', $address);
+
+    return ($box === 1) ? 'po box' : 'street address';
 }
 // The label of RSS role $role, from its capitalised key: ucwords() works
 // byte by byte and turns the Turkish "içerik" into "Içerik". '' for none.
@@ -6306,5 +6315,5 @@ function pg_viewer_email_match_sql($column_sql, $email_address)
         return '(TRUE = FALSE)';
     }
 
-    return "(($column_sql = '" . escape($email_address) . "') AND ($column_sql != ''))";
+    return '((' . pg_email_address_sql($column_sql, $email_address) . ") AND ($column_sql != ''))";
 }

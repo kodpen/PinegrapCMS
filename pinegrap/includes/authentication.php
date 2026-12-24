@@ -189,6 +189,104 @@ function pg_email_fold($value)
 }
 
 /**
+ * Whether a domain written with letters that are not Latin can be turned into
+ * its xn-- form here: intl with UTS #46.
+ *
+ * @return bool
+ */
+function pg_email_idn_ready()
+{
+    return function_exists('idn_to_ascii') && function_exists('idn_to_utf8') && defined('INTL_IDNA_VARIANT_UTS46');
+}
+
+/**
+ * A domain in the one spelling it is stored, compared and mailed in: the
+ * xn-- form of one written with letters that are not Latin (例え.jp). A
+ * domain of plain Latin letters comes back byte for byte. So does one that
+ * cannot be converted, which the address check then refuses. Pure.
+ *
+ * The rules are the ones PHPMailer sends with: UTS #46 without the
+ * transitional mappings, so ß and ς stay letters of their own, and with the
+ * checks that keep signs, a misplaced joiner and mixed directions out.
+ *
+ * @param string    $domain
+ * @param bool|null $idn  whether intl may be used; null asks PHP
+ * @return string
+ */
+function pg_email_domain_ascii($domain, $idn = null)
+{
+    $domain = (string) $domain;
+
+    if (preg_match('/[\x80-\xFF]/', $domain) !== 1) {
+        return $domain;
+    }
+
+    if (($idn === null) ? !pg_email_idn_ready() : !$idn) {
+        return $domain;
+    }
+
+    // Two capitals do not have one answer: ẞ is "ss" or "ß" depending on the
+    // version of ICU, and İ becomes an i with a dot of its own, a domain other
+    // than the one with a plain i. Either could name another firm's domain.
+    if (preg_match('/\xE1\xBA\x9E|\xC4\xB0/', $domain) === 1) {
+        return $domain;
+    }
+
+    $ascii = @idn_to_ascii($domain, IDNA_USE_STD3_RULES | IDNA_CHECK_BIDI | IDNA_CHECK_CONTEXTJ | IDNA_NONTRANSITIONAL_TO_ASCII, INTL_IDNA_VARIANT_UTS46); // phpcs:ignore PHPCompatibility.Constants.NewConstants -- reached only when pg_email_idn_ready() found UTS #46
+
+    return (is_string($ascii) && (preg_match('/^[a-z0-9.-]+$/iD', $ascii) === 1)) ? strtolower($ascii) : $domain;
+}
+
+/**
+ * An e-mail address in its one spelling: the domain as pg_email_domain_ascii()
+ * gives it, the part before the @ as written. Every save, lookup and
+ * comparison of an address goes through here, so info@例え.jp and
+ * info@xn--r8jz45g.jp are one address. A plain Latin address, and a text that
+ * is not one address, comes back byte for byte. Pure.
+ *
+ * @param mixed     $address
+ * @param bool|null $idn  whether intl may be used; null asks PHP
+ * @return string
+ */
+function pg_email_one_spelling($address, $idn = null)
+{
+    $address = is_scalar($address) ? (string) $address : '';
+
+    if ((preg_match('/[\x80-\xFF]/', $address) !== 1) || (preg_match('/^[^\s@]+@[^\s@]+$/D', $address) !== 1)) {
+        return $address;
+    }
+
+    $at = strpos($address, '@') + 1;
+
+    return substr($address, 0, $at) . pg_email_domain_ascii(substr($address, $at), $idn);
+}
+
+/**
+ * The spellings a domain may be stored under: the xn-- form first, then the
+ * one in letters, for rows written before there was one spelling. The second
+ * is given only when it leads back to the first, so no other domain is ever
+ * named. Pure.
+ *
+ * @param string    $domain
+ * @param bool|null $idn  whether intl may be used; null asks PHP
+ * @return string[]
+ */
+function pg_email_domain_spellings($domain, $idn = null)
+{
+    $ascii = pg_email_domain_ascii($domain, $idn);
+
+    if ((stripos($ascii, 'xn--') === false) || (($idn === null) ? !pg_email_idn_ready() : !$idn)) {
+        return array($ascii);
+    }
+
+    $letters = @idn_to_utf8($ascii, IDNA_NONTRANSITIONAL_TO_UNICODE, INTL_IDNA_VARIANT_UTS46); // phpcs:ignore PHPCompatibility.Constants.NewConstants -- reached only when pg_email_idn_ready() found UTS #46
+
+    return (is_string($letters) && ($letters !== $ascii) && (pg_email_domain_ascii($letters, $idn) === strtolower($ascii)))
+        ? array($ascii, $letters)
+        : array($ascii);
+}
+
+/**
  * Whether an address is on a block list as the settings store it: entries
  * split by new lines, commas or semicolons, each a whole address
  * ("someone@example.com") or a domain ("example.com", "@example.com",
@@ -201,7 +299,7 @@ function pg_email_fold($value)
  */
 function pg_auth_email_on_list($email, $list)
 {
-    $email = pg_email_fold(trim((string) $email));
+    $email = pg_email_fold(pg_email_one_spelling(trim((string) $email)));
     $list = (string) $list;
 
     if (($email === '') || (trim($list) === '')) {
@@ -212,12 +310,17 @@ function pg_auth_email_on_list($email, $list)
     $domain = ($at === false) ? '' : substr($email, $at);   // keeps the "@"
 
     foreach (preg_split('/[\r\n,;]+/', $list) as $entry) {
-        $entry = pg_email_fold(trim($entry));
-        $entry = ltrim($entry, '*');
+        $entry = ltrim(trim($entry), '*');
 
         if ($entry === '') {
             continue;
         }
+
+        // The domain is compared in its one spelling, however it was typed.
+        $entry_at = strrpos($entry, '@');
+        $entry = pg_email_fold(($entry_at === false)
+            ? pg_email_domain_ascii($entry)
+            : substr($entry, 0, $entry_at + 1) . pg_email_domain_ascii(substr($entry, $entry_at + 1)));
 
         // A bare domain is written either way round; normalise to "@domain".
         if (strpos($entry, '@') === false) {
@@ -1239,10 +1342,12 @@ function pg_folder_private_access($folder_id, $user_id, $user_role, $asked_folde
 }
 
 // Whether an address someone gave (typed into a form, or reported by a
-// sign-in provider) is an account's stored address, letter case aside.
+// sign-in provider) is an account's stored address, letter case and the
+// spelling of the domain (pg_email_one_spelling()) aside.
 // A lookup on user.user_email compares under the column's collation, which
 // also folds accents: "jane@şirket.com" finds the account of
-// "jane@sirket.com" and the other way round, two different domains. A flow
+// "jane@sirket.com" and the other way round, two different domains, where a
+// row still holds the letters. A flow
 // that sends a secret to the address, or ties an identity to the account,
 // asks this after the lookup and treats any other row as not found. A blank
 // address on either side never matches. It lives here because get_file.php,
@@ -1256,7 +1361,7 @@ function pg_email_address_matches($given, $stored)
         return false;
     }
 
-    return mb_strtolower($given, 'UTF-8') === mb_strtolower($stored, 'UTF-8');
+    return mb_strtolower(pg_email_one_spelling($given), 'UTF-8') === mb_strtolower(pg_email_one_spelling($stored), 'UTF-8');
 }
 
 /**

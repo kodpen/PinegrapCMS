@@ -209,6 +209,7 @@ function api_schema() {
 				'tax_class' => '',
 				'vat_exemption_code' => '',
 				'market_prices' => 'store_markets id to minor units of its currency; null removes.',
+				'access_when_paid' => '',
 				'weight_unit' => '',
 				'dimension_unit' => ''
 			),
@@ -216,7 +217,7 @@ function api_schema() {
 			'status'  => 201,
 			'summary' => 'Add a product',
 			'description' => 'Creates one product. name is the shop\'s own article code: one already in the catalogue is refused with 409. Opening stock may be set here only; afterwards it belongs to the inventory endpoint. Send an Idempotency-Key so a retried call does not leave two products behind.',
-			'details' => 'A taken name is refused rather than quietly stored under a different one. Stock may be set on create because the row does not exist yet and nothing can be racing it. enabled is off by default, so an import can be checked before it goes live. compare_at_price is the merchant\'s own earlier or list price of the article; leaving it out also means none, and an offer does not change it. gives_tickets answers 503 service_unavailable before the database update that adds it. hs_code is digits in groups split by single dots, up to 16 characters. origin_country may be any country, not only those the shop ships to. Ending a pre-order leaves the back order as it is. group_ids: a variant is a product in the article\'s group, see the product-groups endpoint. attributes: both ids have to belong together. attributes in a variant set named in group_ids: one option of every attribute the set varies on and no combination a member has, else 422 on attributes (on group_ids when no attributes were sent). images are named by file name or by the url the API gives for it; the rest after the first are the gallery in this order. barcode is the EAN or UPC printed on the box, in the site\'s barcode format. google_product_category is for a marketplace or shopping feed that asks for one. details is the long detail text the product page shows under the description. extra_shipping_cost is in the shop\'s own currency. It, the weight points, container_required and preparation_time are used while Shipping is on in Site Settings; while it is off a changed value is refused. backorder on a bundle is the bundle\'s own choice: it takes effect while every tracked product in it takes back orders. A product on pre-order takes back orders, so backorder false is refused until the pre-order ends. out_of_stock_message and order_receipt_message are HTML; an empty one shows nothing. selection_type is how the product page asks for the product, checkbox by default. minimum_quantity and maximum_quantity limit one order, 0 is no limit; the three quantities are checked together with the stored ones. custom_field_1 to custom_field_4 need their label in Site Settings. tax_class needs "Rates by the buyer\'s country" in Site Settings. vat_exemption_code is the reason code of an untaxed sale on an e-document; empty is none, and a shop in Turkey uses a number of three digits. market_prices is an object of market id to a whole number of minor units in that market\'s own currency, in hundredths for every currency: 1500 yen is 150000. A market left out keeps its price, and null, an empty value or 0 returns the market to the converted price. slug is the last part of the product page\'s address: letters A to Z, digits, hyphens and single underscores; one a product or product group has is refused with 409 slug_taken.',
+			'details' => 'A taken name is refused rather than quietly stored under a different one. Stock may be set on create because the row does not exist yet and nothing can be racing it. enabled is off by default, so an import can be checked before it goes live. compare_at_price is the merchant\'s own earlier or list price of the article; leaving it out also means none, and an offer does not change it. access_when_paid: while an order waits for its payment, the membership days and the folder access the product sells wait too, and their days count from the payment; false opens them with the order. A new product has it on. It answers 503 service_unavailable before the database update that adds it. gives_tickets answers 503 service_unavailable before the database update that adds it. hs_code is digits in groups split by single dots, up to 16 characters. origin_country may be any country, not only those the shop ships to. Ending a pre-order leaves the back order as it is. group_ids: a variant is a product in the article\'s group, see the product-groups endpoint. attributes: both ids have to belong together. attributes in a variant set named in group_ids: one option of every attribute the set varies on and no combination a member has, else 422 on attributes (on group_ids when no attributes were sent). images are named by file name or by the url the API gives for it; the rest after the first are the gallery in this order. barcode is the EAN or UPC printed on the box, in the site\'s barcode format. google_product_category is for a marketplace or shopping feed that asks for one. details is the long detail text the product page shows under the description. extra_shipping_cost is in the shop\'s own currency. It, the weight points, container_required and preparation_time are used while Shipping is on in Site Settings; while it is off a changed value is refused. backorder on a bundle is the bundle\'s own choice: it takes effect while every tracked product in it takes back orders. A product on pre-order takes back orders, so backorder false is refused until the pre-order ends. out_of_stock_message and order_receipt_message are HTML; an empty one shows nothing. selection_type is how the product page asks for the product, checkbox by default. minimum_quantity and maximum_quantity limit one order, 0 is no limit; the three quantities are checked together with the stored ones. custom_field_1 to custom_field_4 need their label in Site Settings. tax_class needs "Rates by the buyer\'s country" in Site Settings. vat_exemption_code is the reason code of an untaxed sale on an e-document; empty is none, and a shop in Turkey uses a number of three digits. market_prices is an object of market id to a whole number of minor units in that market\'s own currency, in hundredths for every currency: 1500 yen is 150000. A market left out keeps its price, and null, an empty value or 0 returns the market to the converted price. slug is the last part of the product page\'s address: letters A to Z, digits, hyphens and single underscores; one a product or product group has is refused with 409 slug_taken.',
 			'params'  => array(
 				array('name' => 'name',              'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'The shop\'s article code, not this API\'s sku.'),
 				array('name' => 'enabled',           'in' => 'body', 'type' => 'bool',   'description' => 'Published. Off by default.'),
@@ -275,6 +276,7 @@ function api_schema() {
 				array('name' => 'custom_field_4',    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Needs its label in Site Settings.'),
 				array('name' => 'tax_class',         'in' => 'body', 'type' => 'enum', 'values' => array('standard', 'reduced', 'zero'), 'description' => 'VAT rate class. Needs Rates by the buyer\'s country on.'),
 				array('name' => 'vat_exemption_code','in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 10, 'description' => 'Why it is sold without VAT, for e-documents; null or empty: none.'),
+				array('name' => 'access_when_paid',  'in' => 'body', 'type' => 'bool',   'description' => 'The membership days and folder access it sells open when the order is paid. On by default.'),
 				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id (GET /store/markets) to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
 			)
 		),
@@ -289,10 +291,10 @@ function api_schema() {
 			'dry_run' => true,
 			'mcp_brief' => array(
 				'price' => 'Whole minor units: 1999 is 19.99.',
-				'compare_at_price' => 'The was price; empty removes it.',
+				'compare_at_price' => 'Was price; empty: none.',
 				'tax_rate' => 'Percent; empty: the tax zone\'s.',
 				'gives_tickets' => '',
-				'hs_code' => 'Tariff code.',
+				'hs_code' => '',
 				'origin_country' => 'Made in, ISO alpha-2.',
 				'preorder_date' => 'YYYY-MM-DD; empty ends it.',
 				'details' => '',
@@ -325,6 +327,7 @@ function api_schema() {
 				'tax_class' => '',
 				'vat_exemption_code' => '',
 				'market_prices' => 'store_markets id to minor units; null removes.',
+				'access_when_paid' => '',
 				'weight_unit' => '',
 				'dimension_unit' => ''
 			),
@@ -394,6 +397,7 @@ function api_schema() {
 				array('name' => 'custom_field_4',    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Needs its label in Site Settings.'),
 				array('name' => 'tax_class',         'in' => 'body', 'type' => 'enum', 'values' => array('standard', 'reduced', 'zero'), 'description' => 'VAT rate class. Needs Rates by the buyer\'s country on.'),
 				array('name' => 'vat_exemption_code','in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 10, 'description' => 'Why it is sold without VAT, for e-documents; null or empty: none.'),
+				array('name' => 'access_when_paid',  'in' => 'body', 'type' => 'bool',   'description' => 'The membership days and folder access it sells open when the order is paid, and their days count from then; false: with the order. 503 service_unavailable before the database update that adds it.'),
 				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id (GET /store/markets) to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
 			)
 		),
@@ -602,11 +606,11 @@ function api_schema() {
 			'returns' => array('list' => 'PriceHistoryEntry'),
 			'summary' => 'The price history of a product',
 			'description' => 'Every change of the price the product sold at over the last thirteen months, oldest first and cursor paged: the price it became, in which currency, when, and what changed it (initial, panel, import, api, offer, erp, rule, repricer, supplier). A rule or repricer row is a marketplace account\'s own price. An offer row is the price the open offers gave a visitor with no code, account or cart. The newest row at or before a moment is what such a visitor paid then. since reads only the changes at or after a moment, to keep a copy in step.',
-			'details' => 'A rule or repricer row is on the channel marketplace:<account id>; a supplier row is the price a supplier feed\'s price rule set. The first row of a product is initial, the price it had when the history started on this site. Rows older than thirteen months are removed by the site\'s scheduled job, except the few that still say what the price was at that point, so a longer history starts with those. An offer row is recorded by the site\'s scheduled job within the hour an offer began, ended or changed; the other rows are the product\'s own price as its writers set it, so a price set while an offer runs is followed by its offer row within the hour. A product in the Recycle Bin still answers; a site without the history table answers an empty list.',
+			'details' => 'A rule or repricer row is on the channel marketplace:<account id>; a row on the channel market:<market id> is the product\'s fixed price in that market, in the market\'s currency, or what an offer made of it; a supplier row is the price a supplier feed\'s price rule set. The first row of a product is initial, the price it had when the history started on this site. Rows older than thirteen months are removed by the site\'s scheduled job, except the few that still say what the price was at that point, so a longer history starts with those. An offer row is recorded by the site\'s scheduled job within the hour an offer began, ended or changed; the other rows are the product\'s own price as its writers set it, so a price set while an offer runs is followed by its offer row within the hour. A product in the Recycle Bin still answers; a site without the history table answers an empty list.',
 			'params'  => array(
 				array('name' => 'id',      'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'since',   'in' => 'query', 'type' => 'datetime', 'description' => 'Only changes recorded at or after this moment.'),
-				array('name' => 'channel', 'in' => 'query', 'type' => 'string', 'max_length' => 64, 'description' => 'One sales channel: web (the shop\'s own price), pos, or marketplace:<code>, where the code is the marketplace account\'s id. Every channel when left out.'),
+				array('name' => 'channel', 'in' => 'query', 'type' => 'string', 'max_length' => 64, 'description' => 'One sales channel: web (the shop\'s own price), pos, marketplace:<code>, where the code is the marketplace account\'s id, or market:<market id>, the product\'s fixed price in a market (the id from GET /store/markets), in that market\'s currency. Every channel when left out.'),
 				array('name' => 'limit',   'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50, 'description' => 'Rows per page.'),
 				array('name' => 'cursor',  'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.'),
 				array('name' => 'sort',    'in' => 'query', 'type' => 'enum', 'values' => array('oldest', 'newest'), 'default' => 'oldest', 'description' => 'oldest (the default) lists the earliest change first; newest lists the latest change first. The next page keeps the sort its cursor was made under; a cursor of the other sort is 400 invalid_cursor.')
@@ -927,7 +931,7 @@ function api_schema() {
 			'handler' => 'api_product_attributes_list',
 			'returns' => array('list' => 'ProductAttribute'),
 			'summary' => 'Product attributes',
-			'description' => 'What variants are told apart by (Size, Colour), each with its options in the order the shop shows them, by id, cursor paged. name is the attribute\'s unique code, label what the shop shows. An option with no_value is the "no thanks" choice. products and product_groups count where it is used. These are the attribute_id and option_id values POST /products takes in attributes.',
+			'description' => 'What variants are told apart by (Size, Colour), each with its options in the order the shop shows them, by id, cursor paged. name is the attribute\'s unique code, label what the shop shows. An option with no_value is the "no thanks" choice. several marks a quality a product can have several of, which no variant is told apart by. products and product_groups count where it is used. These are the attribute_id and option_id values POST /products takes in attributes.',
 			'params'  => array(
 				array('name' => 'q',      'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'Matches the name or the label.'),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -964,6 +968,7 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'name',    'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'The attribute\'s unique code, such as size.'),
 				array('name' => 'label',   'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'What the shop shows above the options, such as Choose a size.'),
+				array('name' => 'several', 'in' => 'body', 'type' => 'bool', 'description' => 'true for a quality a product can have several of (fits these models), never a shopper\'s choice.'),
 				array('name' => 'options', 'in' => 'body', 'type' => 'list', 'of' => array('label' => 'string', 'no_value' => 'boolean'), 'max_items' => 100, 'required' => true, 'description' => 'Objects of {label, no_value}, in the order the shop shows them. Labels are distinct, case ignored the English and the Turkish way (KIRMIZI is Kırmızı); no_value marks the "no thanks" choice.')
 			)
 		),
@@ -984,6 +989,7 @@ function api_schema() {
 				array('name' => 'id',                'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',              'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'label',             'in' => 'body', 'type' => 'string', 'max_length' => 255),
+				array('name' => 'several',           'in' => 'body', 'type' => 'bool', 'description' => 'As on create. 409 attribute_in_use names the variant sets it tells apart, or, taken off, the products with two options of it.'),
 				array('name' => 'options',           'in' => 'body', 'type' => 'list', 'of' => array('id' => 'integer?', 'label' => 'string', 'no_value' => 'boolean'), 'max_items' => 100, 'description' => 'Objects of {id, label, no_value}, each with its label: with the id of one of its options to rename it or change no_value, without one to add an option.'),
 				array('name' => 'remove_option_ids', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 100, 'description' => 'Ids of its options to remove, together with every product\'s link to them.')
 			)
@@ -1068,7 +1074,7 @@ function api_schema() {
 				array('name' => 'tax_exempt',     'in' => 'body', 'type' => 'bool', 'description' => 'true sells without tax to a buyer who is exempt, as the Tax-Exempt switch of the till: every line at 0 and the order marked tax_exempt. Left out or false, tax is taken. true is refused with 422 while Allow tax-exempt is off in the Commerce settings.'),
 				array('name' => 'payment_method', 'in' => 'body', 'type' => 'enum', 'values' => array('cash', 'card', 'transfer', 'cheque', 'other', 'later', 'split'), 'description' => 'How the customer paid; later (the default) records no money. With the ERP module off it is not recorded anywhere.'),
 				array('name' => 'till_id',        'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The ERP till or bank account the payment goes to; without it the invoice stays open with a warning.'),
-				array('name' => 'received',       'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Cash handed over, in minor units: less than the total is refused. Not stored.'),
+				array('name' => 'received',       'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'Cash handed over, in minor units: less than the total is refused. Not stored. Cash is rounded to the smallest coin of a currency with such a rule: take cash_to_take.'),
 				array('name' => 'payment_parts',  'in' => 'body', 'type' => 'list', 'of' => array('method' => 'string', 'till_id' => 'integer', 'amount' => 'integer'), 'max_items' => 2, 'description' => 'With split only: up to two {method (cash, card, transfer, cheque or other), till_id, amount in minor units}; what they leave stays owed on the account. A part of 0 is no part; a part that is not such an object, or whose amount is not a whole number from 0 up, is refused with 422 rather than left out. Needs the ERP module and the owner\'s ERP cash right.')
 			)
 		),
@@ -3138,7 +3144,7 @@ function api_schema() {
 			'status'  => 201,
 			'summary' => 'Create a contact group',
 			'description' => 'An empty group, as the contact group screen makes it. The name has to be free, whatever its case (409 name_taken names the group that has it). Only an account from the manager role up may create one (403 forbidden otherwise). Put contacts in with POST /contact-groups/{id}/members, or send by_rule true with rules: they fill it within about an hour, at once with POST /contact-groups/{id}/refresh. A dry run answers matching_contacts, how many contacts the rules select now.',
-			'details' => 'The rules are checked as the contact group screen checks them: at least one condition while by_rule is true, no condition that needs the shop while the shop is off or about bookings while no bookable service is on, else 422. A condition that cannot be read is 422 with its place, never left out.',
+			'details' => 'The rules are checked as the contact group screen checks them: at least one condition while by_rule is true, no condition that needs the shop while the shop is off or about bookings while the site has no booking and no service switched on, else 422. A condition that cannot be read is 422 with its place, never left out.',
 			'params'  => array(
 				array('name' => 'name',               'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true),
 				array('name' => 'description',        'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Shown with the group on the e-mail preferences page when it takes subscriptions.'),
@@ -3160,7 +3166,7 @@ function api_schema() {
 			'returns' => 'ContactGroup',
 			'summary' => 'Rename or change a contact group',
 			'description' => 'Only what is sent is changed; rules replace all the group\'s rules. A new name has to be free (409 name_taken). Switching email_subscription off keeps the members\' choices for the group\'s e-mail; subscription_type is kept while it is off. A dry run with by_rule or rules answers matching_contacts, how many contacts the rules select now. An account with the user role may change the groups given to it, but not their rules (403). Use POST, not PATCH, on IIS.',
-			'details' => 'The rules are checked as the contact group screen checks them: at least one condition while by_rule is true, no rule that reaches the group itself (directly or through another group filled by rules), no added condition that needs the shop while the shop is off or about bookings while no bookable service is on, else 422. A condition that cannot be read is 422 with its place, never left out. New rules run within about an hour, or at once with POST /contact-groups/{id}/refresh. by_rule false keeps the rules and the members they put in, who can then be changed by hand. PATCH is accepted as well, but not on an IIS server.',
+			'details' => 'The rules are checked as the contact group screen checks them: at least one condition while by_rule is true, no rule that reaches the group itself (directly or through another group filled by rules), no added condition that needs the shop while the shop is off or about bookings while the site has no booking and no service switched on, else 422. A condition that cannot be read is 422 with its place, never left out. New rules run within about an hour, or at once with POST /contact-groups/{id}/refresh. by_rule false keeps the rules and the members they put in, who can then be changed by hand. PATCH is accepted as well, but not on an IIS server.',
 			'params'  => array(
 				array('name' => 'id',                 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',               'in' => 'body', 'type' => 'string', 'max_length' => 100),
@@ -3302,7 +3308,7 @@ function api_schema() {
 			'returns' => array('list' => 'FediverseDelivery'),
 			'summary' => 'Fediverse deliveries',
 			'description' => 'What the site sent, or is sending, to its followers\' servers, newest first, cursor paged: one row per activity and inbox. type is Create, Update, Delete or Accept, object the address it is about. state is queued (next_attempt_at says when), sent or failed. Trying a failed one again is done on the settings screen. Read only.',
-			'details' => 'A shared inbox gets one row for all its followers. type is null for an activity this list cannot read; object is a page or record address. A delivery is tried six times over about a day, and a refusal that will not change (a 4xx other than 408 and 429) fails at once. Sent and failed rows are removed 30 days after they were made. 503 service_unavailable before the 2026.11.0 database update.',
+			'details' => 'A shared inbox gets one row for all its followers. type is null for an activity this list cannot read; object is a page or record address. A delivery is tried six times in all: at once, then after 1, 5 and 30 minutes and 2 and 6 hours, about eight and a half hours in all. A refusal that will not change (a 4xx other than 408 and 429) fails at once. Sent and failed rows are removed 30 days after they were made. 503 service_unavailable before the 2026.11.0 database update.',
 			'params'  => array(
 				array('name' => 'state',  'in' => 'query', 'type' => 'enum', 'values' => array('queued', 'sent', 'failed'), 'description' => 'Only the deliveries in this state.'),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -4121,8 +4127,8 @@ function api_schema() {
 			'handler' => 'api_customers_journey',
 			'returns' => array('list' => 'JourneyEntry', 'first_touch' => 'JourneyFirstTouch?'),
 			'summary' => 'A customer\'s journey: visits and acts in time order',
-			'description' => 'The Journey card of the contact screen, newest first, cursor paged: visits with their pages, forms, newsletter yes, campaign e-mails opened, downloads, bookings, orders and course steps. first_touch is where the customer first came from, null with no visit tied. Forms need forms:read, orders orders:read. For the user role only customers of its contact groups, 404 for the rest.',
-			'details' => 'Forms for the user role only on pages in folders the account may edit. Only visits of browsers that accepted marketing cookies are tied to a contact; a contact with panel work has no journey. kind is visit, form, newsletter, campaign_click, download, booking, order or course. A visit carries pages (each with the seconds spent, and item_type and item_id on a catalogue page) and minutes; an order its amount in minor units; a course step its course_id, with the finished lesson as id, or id 0 and complete true when the whole course was finished. Up to 200 rows of each source, inside the site\'s keep period.',
+			'description' => 'The Journey card of the contact screen, newest first, cursor paged: visits with their pages, forms, newsletter yes, campaign e-mails opened, downloads, bookings, orders and course steps. first_touch is where the customer first came from, null with no visit tied. Forms need forms:read, orders orders:read, bookings bookings:read. For the user role only customers of its contact groups, 404 for the rest.',
+			'details' => 'Forms for the user role only on pages in folders the account may edit, bookings only those on its own agenda. Only visits of browsers that accepted marketing cookies are tied to a contact; a contact with panel work has no journey. kind is visit, form, newsletter, campaign_click, download, booking, order or course. A visit carries pages (each with the seconds spent, and item_type and item_id on a catalogue page) and minutes; an order its amount in minor units; a course step its course_id, with the finished lesson as id, or id 0 and complete true when the whole course was finished. Up to 200 rows of each source, inside the site\'s keep period.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),

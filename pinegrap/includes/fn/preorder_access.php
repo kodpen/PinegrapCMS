@@ -26,6 +26,14 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once __DIR__ . '/order_access_paid.php';
+
+/**
+ * order_items.access_from of a line that waits for its order's payment. No
+ * reader may take it for a day: pg_order_paid_access_waits_sql() asks for it.
+ */
+define('PG_ACCESS_WAITS_PAYMENT', '9999-12-31');
+
 /** Orders one batch opens at most. */
 define('PG_PREORDER_OPEN_ORDERS', 200);
 
@@ -55,16 +63,39 @@ function pg_preorder_line_access_waits($stored)
 }
 
 /**
- * The condition that leaves out the lines whose access waits, for the WHERE
- * of a query on order_items; empty before the upgrade.
+ * The condition that a line waits for its order's payment, for a query on
+ * order_items once the column is there.
+ *
+ * @return string
+ */
+function pg_order_paid_access_waits_sql()
+{
+    return "(IFNULL(order_items.access_from, '') = '" . PG_ACCESS_WAITS_PAYMENT . "')";
+}
+
+/**
+ * The condition that leaves out the lines waiting for a payment, for the
+ * WHERE of a query on order_items; empty before the upgrade.
+ *
+ * @return string
+ */
+function pg_order_paid_access_open_sql()
+{
+    return pg_order_paid_access_ready() ? " AND NOT " . pg_order_paid_access_waits_sql() : '';
+}
+
+/**
+ * The condition that leaves out the lines whose access waits, for a pre-order
+ * day or for the payment, for the WHERE of a query on order_items; empty
+ * before the upgrade.
  *
  * @return string
  */
 function pg_preorder_access_open_sql()
 {
     return pg_preorder_access_ready()
-        ? " AND ((order_items.preorder_date IS NULL) OR (order_items.access_from IS NOT NULL))"
-        : '';
+        ? " AND ((order_items.preorder_date IS NULL) OR (order_items.access_from IS NOT NULL))" . pg_order_paid_access_open_sql()
+        : pg_order_paid_access_open_sql();
 }
 
 /**
@@ -82,14 +113,19 @@ function pg_preorder_access_day(array $line)
 
 /**
  * The moment an order line's access began, as an SQL expression over
- * order_items and orders: the order's own, or the day a pre-order opened.
+ * order_items and orders: the order's own, or the day a pre-order or a
+ * payment opened it. NULL while it waits for the payment: that mark is past
+ * what UNIX_TIMESTAMP() knows, where some servers answer 0, the order's day.
  *
  * @return string
  */
 function pg_preorder_access_at_sql()
 {
     return pg_preorder_access_ready()
-        ? "IF(order_items.access_from IS NULL, orders.order_date, GREATEST(orders.order_date, UNIX_TIMESTAMP(order_items.access_from)))"
+        ? "CASE
+            WHEN order_items.access_from IS NULL THEN orders.order_date
+            WHEN " . pg_order_paid_access_waits_sql() . " THEN NULL
+            ELSE GREATEST(orders.order_date, UNIX_TIMESTAMP(order_items.access_from)) END"
         : 'orders.order_date';
 }
 
@@ -103,14 +139,14 @@ function pg_preorder_access_select_sql()
 {
     return ", (IFNULL(products.grant_private_access, 0) = 1) AND (IFNULL(products.private_folder, 0) > 0) AS gives_access"
         . (pg_preorder_access_ready()
-            ? ", order_items.access_from, (order_items.preorder_date IS NOT NULL) AND (order_items.access_from IS NULL) AS access_waits"
+            ? ", order_items.access_from, ((order_items.preorder_date IS NOT NULL) AND (order_items.access_from IS NULL)) OR " . pg_order_paid_access_waits_sql() . " AS access_waits"
             : ", NULL AS access_from, 0 AS access_waits");
 }
 
 /**
  * The first day of the access an order line gives, or null: the line gives
- * none, waits for its pre-order day, or its order is not completed. Pure but
- * for the site's time zone.
+ * none, waits for its pre-order day or its payment, or its order is not
+ * completed. Pure but for the site's time zone.
  *
  * @param  array $line  pg_preorder_access_select_sql()'s fields
  * @param  array $order status, order_date
