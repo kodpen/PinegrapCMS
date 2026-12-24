@@ -598,6 +598,7 @@
     "Filled beside the page afterwards: {names}.": "Danach neben der Seite ausgefüllt: {names}.",
     "Filled by the server": "Vom Server gefüllt",
     "Filled by the site: one row for each payment method switched on in the store settings": "Von der Website gefüllt: eine Zeile für jede in den Shop-Einstellungen eingeschaltete Zahlungsart",
+    "Filled cells replace what the contact has; empty cells clear nothing. A row without a match becomes a new contact. Nobody is opted in who was not.": "Gefüllte Zellen ersetzen die Angaben des Kontakts, leere Zellen löschen nichts. Eine Zeile ohne Treffer wird ein neuer Kontakt. Niemand erhält eine Einwilligung, die er nicht hatte.",
     "Filled in by Connect. Write it only when the Paraşüt user works in more than one company; an empty box keeps the saved number.": "Von Verbinden ausgefüllt. Tragen Sie es nur ein, wenn der Paraşüt-Benutzer in mehr als einem Unternehmen arbeitet; ein leeres Feld behält die gespeicherte Nummer.",
     "Filled in from the channel's figures; change it as you like. @ and # tags work here.": "Aus den Zahlen des Kanals ausgefüllt; ändern Sie es nach Belieben. @- und #-Tags funktionieren hier.",
     "Filled in from the event's page; write the event's name if it is empty.": "Von der Seite der Veranstaltung ausgefüllt; schreiben Sie den Namen der Veranstaltung, wenn es leer ist.",
