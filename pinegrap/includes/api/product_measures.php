@@ -41,6 +41,13 @@ function api_product_measure_unit_names($metric = null) {
 
 }
 
+// The units a read asked for: the site's choice for units=site, else null.
+function api_product_measure_asked($params) {
+
+	return (isset($params['units']) && ($params['units'] === 'site')) ? pg_site_metric_units() : null;
+
+}
+
 // The figures of a write in the pounds and inches their columns keep.
 //
 // Answers 'params', the same request with the figures converted, or

@@ -33,11 +33,12 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 require_once(dirname(dirname(__FILE__)) . '/outbound/webhooks.php');
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
 require_once(dirname(dirname(__FILE__)) . '/product_fields.php');
+require_once(dirname(dirname(__FILE__)) . '/product_measures.php');
 require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_parts.php');
 
 // The shape of a product on the wire. One place, so the list and the single
 // reads cannot drift apart.
-function api_product_present($row, $extras = array(), $with_issues = false) {
+function api_product_present($row, $extras = array(), $with_issues = false, $metric = null) {
 
 	$id = (int)$row['id'];
 
@@ -86,7 +87,12 @@ function api_product_present($row, $extras = array(), $with_issues = false) {
 		// Each unit ordered gives an event ticket with a QR code once the
 		// order is completed and Tickets is on (includes/fn/event_tickets.php).
 		'gives_tickets'     => !empty($row['gives_tickets']),
-		'weight'            => ($row['weight'] > 0) ? (float)$row['weight'] : null,
+		// In pounds as it is kept, or in the site's unit where the caller asked
+		// for it (units=site). dimension_unit is the one of the product's
+		// length, width and height, which a write takes.
+		'weight'            => api_product_measure_weight($row['weight'], $metric),
+		'weight_unit'       => api_product_measure_unit_names($metric)['weight_unit'],
+		'dimension_unit'    => api_product_measure_unit_names($metric)['dimension_unit'],
 		// Customs data declared on labels of parcels sent abroad; null means
 		// none, and the label service's shop default is used.
 		'hs_code'           => api_product_customs_value($row, 'hs_code'),
@@ -483,11 +489,13 @@ function api_products_list($params) {
 
 	$extras = api_product_extras(array_map(function ($row) { return $row['id']; }, $rows));
 
+	$metric = api_product_measure_asked($params);
+
 	$out = array();
 
 	foreach ($rows as $row) {
 
-		$out[] = api_product_present($row, $extras);
+		$out[] = api_product_present($row, $extras, false, $metric);
 
 	}
 
@@ -505,7 +513,7 @@ function api_products_get($params) {
 
 	}
 
-	api_ok(api_product_present($row, api_product_extras(array($row['id'])), true));
+	api_ok(api_product_present($row, api_product_extras(array($row['id'])), true, api_product_measure_asked($params)));
 
 }
 
@@ -618,6 +626,8 @@ function api_products_create($params) {
 	require_once(dirname(dirname(dirname(dirname(__FILE__)))) . '/product_builder.php');
 
 	$name = api_products_name_or_fail($params['name']);
+
+	$params = api_product_measures_or_fail($params);
 
 	$app = api_current_app();
 
@@ -1517,6 +1527,8 @@ function api_products_update($params) {
 		'width'  => 'width',
 		'height' => 'height'
 	);
+
+	$params = api_product_measures_or_fail($params);
 
 	// The name is the SKU and is held to the rule POST /products applies: two
 	// products of one name leave the import and every lookup by name not
@@ -2851,6 +2863,8 @@ function api_product_schema() {
 		'free_shipping'     => 'boolean',
 		'gives_tickets'     => 'boolean',
 		'weight'            => 'number?',
+		'weight_unit'       => 'string',
+		'dimension_unit'    => 'string',
 		// '' in the column (the shop default) answers null.
 		'hs_code'           => 'string?',
 		'origin_country'    => 'string?',
