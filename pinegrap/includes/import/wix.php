@@ -447,7 +447,7 @@ function pg_import_wix_images($cell)
  */
 function pg_import_wix_cents($cell)
 {
-    if (!function_exists('pg_products_import_price_cents')) {
+    if (!function_exists('pg_pb_price_figure')) {
         require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
     }
 
