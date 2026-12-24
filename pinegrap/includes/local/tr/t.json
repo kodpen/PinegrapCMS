@@ -8253,6 +8253,7 @@
     "The range is not one in A1 notation, such as B2:D40.": "Aralık A1 biçiminde değil; örneğin B2:D40 yazın.",
     "The rate limit is a whole number of requests a minute, from 1 to 6000.": "Hız sınırı, dakikada 1 ile 6000 arası tam bir istek sayısıdır.",
     "The rate matched before, {var:1}, is no longer offered: choose another.": "Daha önce eşleştirilen {var:1} oranı artık sunulmuyor: başka birini seçin.",
+    "The rate of the base currency is always 1, so there is none to keep.": "Ana para biriminin kuru her zaman 1'dir, korunacak bir kuru yoktur.",
     "The rate of {var:1} could not be worked out on the new base and is kept until the next rate update.": "{var:1} kuru yeni ana para birimine göre hesaplanamadı; bir sonraki kur güncellemesine kadar eski değeri korunuyor.",
     "The rates can also be updated by hand in the panel.": "Kurlar panelden elle de güncellenebilir.",
     "The rates of the tax zones, the products' own rates, 0% for an untaxed sale and, with Rates by the buyer's country on, each EU state's standard and reduced rates.": "Vergi bölgelerinin oranları, ürünlerin kendi oranları, vergisiz satış için %0 ve Alıcının ülkesine göre oranlar açıkken her AB ülkesinin standart ve indirimli oranları.",

@@ -2643,6 +2643,7 @@
     "Exchange rate date": "Kur tarihi",
     "Exchange rate note": "Döviz kuru notu",
     "Exchange rate note (another currency)": "Kur notu (başka para birimi)",
+    "Exchange rate updates leave this rate as you entered it.": "Kur güncellemeleri bu kuru girdiğiniz gibi bırakır.",
     "Exchange rate, empty for a base-currency document": "Kur; ana para birimindeki belgede boş",
     "Exchange rate: {var:1}": "Döviz kuru: {var:1}",
     "Exchange rates": "Döviz kurları",
