@@ -1307,7 +1307,7 @@ if ($liveform->check_form_errors() == false) {
         && (pg_email_blocked($submitter_email_address) == false)
     ) {
         // Check if a user already exists for the email address.
-        $existing_user_id = db_value("SELECT user_id FROM user WHERE user_email = '" . escape($submitter_email_address) . "'");
+        $existing_user_id = db_value("SELECT user_id FROM user WHERE " . pg_email_address_sql('user_email', $submitter_email_address));
 
         // If a user does not exist, then create user.
         if (!$existing_user_id) {
@@ -1781,8 +1781,8 @@ if ($liveform->check_form_errors() == false) {
                 user_email AS email_address
             FROM user
             WHERE
-                (user_username = '" . escape($liveform->get_field_value('add_watcher')) . "')
-                OR (user_email = '" . escape($liveform->get_field_value('add_watcher')) . "')");
+                (" . pg_email_address_sql('user_username', $liveform->get_field_value('add_watcher')) . ")
+                OR (" . pg_email_address_sql('user_email', $liveform->get_field_value('add_watcher')) . ")");
         if (
             (!$add_watcher_user)
             || (($add_watcher_user['id'] != USER_ID) && (check_edit_access($folder_id) == false))

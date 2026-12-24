@@ -687,7 +687,7 @@ if (!$_POST) {
                         FROM opt_in
                         INNER JOIN contacts ON contacts.id = opt_in.contact_id
                         WHERE
-                            (contacts.email_address = '" . e($row[$email_address_key]) . "')
+                            (" . pg_email_address_sql('contacts.email_address', $row[$email_address_key]) . ")
                             AND (contacts.id != '" . (int) $contact_id . "')
                             AND (opt_in.opt_in = 0)"), 'contact_group_id');
 

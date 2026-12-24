@@ -929,7 +929,7 @@ function pg_audience_sql_did($sub, $did, array $values, array &$params)
  * of the account it was made with when no contact has that address, as Edit
  * Booking's customer card is found. One with a phone number alone is nobody's.
  * "Without" leaves out every contact of the address (pg_audience_sql_did()).
- * While the site takes no bookings both select nobody.
+ * Both select nobody on a site with no booking and no service switched on.
  *
  * @param string $where  a test on bookings, with ? placeholders
  * @param bool   $did
@@ -956,19 +956,21 @@ function pg_audience_sql_booked($where, $did, array $values, array &$params)
 }
 
 /**
- * The SQL test that the site takes bookings: a bookable service is switched
- * on. A service is never deleted, so switching all of them off is how a site
- * stops taking bookings.
+ * The SQL test that a rule about bookings counts: a bookable service is
+ * switched on or there is a booking, of any status. Services switched off for
+ * a holiday must not empty a group: its flows would read that as people
+ * leaving. Both sub-queries stop at their first row.
  *
  * @return string
  */
 function pg_audience_bookings_on_sql()
 {
-    return 'EXISTS (SELECT 1 FROM booking_services WHERE booking_services.enabled = 1)';
+    return '(EXISTS (SELECT 1 FROM booking_services WHERE booking_services.enabled = 1) OR EXISTS (SELECT 1 FROM bookings))';
 }
 
 /**
- * Whether the site takes bookings (pg_audience_bookings_on_sql()).
+ * Whether a rule about bookings counts on this site
+ * (pg_audience_bookings_on_sql()).
  *
  * @param bool|null $on null reads the site, a given answer is kept
  * @return bool
@@ -983,8 +985,8 @@ function pg_audience_bookings_on($on = null)
 }
 
 /**
- * Whether a rule set has a condition about bookings on a site that takes
- * none: it matches no contact, and the group's card says so.
+ * Whether a rule set has a condition about bookings on a site with no
+ * booking and no service switched on: it matches no contact, and the group's card says so.
  *
  * @param mixed     $rules
  * @param bool|null $bookings_on null reads the site
@@ -1850,8 +1852,9 @@ function pg_audience_job_run($budget = PG_AUDIENCE_TICK_SECONDS)
  * kind, operators and labels, the families, contact fields, consents and
  * subscription states, the rhythm stages, and the condition cap of a level.
  * 'shop' marks a condition or consent that needs the shop while it is
- * switched off, 'bookings' one about bookings while the site takes none: the
- * editor offers it only to a row that already has it.
+ * switched off, 'bookings' one about bookings on a site with no booking and
+ * no service switched on: the editor offers it only to a row that already has
+ * it.
  *
  * @param bool|null $shop_on     null reads the site's switch
  * @param bool|null $bookings_on null reads the site
@@ -2114,9 +2117,9 @@ function pg_audience_rules_lost($rules, $path = '')
 /**
  * Why a contact group may not be saved with these rules: filled by rules with
  * no condition, a condition that needs the shop added while the shop is off,
- * one about bookings added while the site takes none, a rule that reaches the
- * group itself. The group's screen and the Site API
- * ask here before they write. Pure.
+ * one about bookings added on a site with no booking and no service switched
+ * on, a rule that reaches the group itself. The group's screen and the Site
+ * API ask here before they write. Pure.
  *
  * @param int       $id             the group, 0 for a new one
  * @param array     $posted         pg_audience_editor_posted()
@@ -2141,7 +2144,7 @@ function pg_audience_save_refusals($id, array $posted, $stored, array $rules_by_
     }
 
     if (pg_audience_marked_added($posted['rules'], $stored, 'bookings') && !pg_audience_bookings_on($bookings_on)) {
-        $refusals[] = lang('This site takes no bookings: switch a service on in Site Settings › Bookings to use a rule about bookings.');
+        $refusals[] = lang('This site has no booking and no service switched on: switch a service on in Site Settings › Bookings to use a rule about bookings.');
     }
 
     // A rule on the group itself, directly or through another group filled by

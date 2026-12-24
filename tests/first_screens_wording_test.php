@@ -171,7 +171,8 @@ function test_first_screens_wording_sample_shipping_speaks_of_the_order()
 		pg_assert_false(strpos(strtolower($source), 'your gifts'), basename($file));
 
 		preg_match_all("/'description' => array\('string' => '([^']+)'\)/", $source, $matches);
-		pg_assert_true(count($matches[1]) > 0, basename($file) . ' has descriptions');
+		// Canada and India start without a shipping method, so without a text.
+		pg_assert_same(!in_array(basename($file), array('ca.php', 'in.php'), true), count($matches[1]) > 0, basename($file) . ' has descriptions');
 
 		foreach ($matches[1] as $text) {
 			foreach (array('tr', 'de', 'es', 'fr') as $language) {

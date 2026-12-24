@@ -2889,6 +2889,12 @@ function api_form_answer_check($field, $value, $choices, $site = null, &$removed
 
 	$value = trim(str_replace("\r\n", "\n", (string)$value));
 
+	if ($field['type'] === 'email address') {
+
+		$value = pg_email_one_spelling($value);
+
+	}
+
 	$max = api_form_answer_max_length($field);
 
 	if (mb_strlen($value) > $max) {

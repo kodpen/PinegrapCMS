@@ -405,6 +405,8 @@ function pg_import_record_column_rows($cell, $field, $prepared)
             $add($text);
         }
     } elseif ($type === 'email address') {
+        $cell = pg_email_one_spelling($cell);
+
         if (filter_var($cell, FILTER_VALIDATE_EMAIL) !== false) {
             $add($cell);
         } else {

@@ -191,7 +191,7 @@ function erp_mail_addresses($text)
 {
     $addresses = array();
 
-    foreach (preg_split('/[\s,;]+/', trim((string) $text)) as $address) {
+    foreach (preg_split('/[\s,;]+/', trim(pg_email_list_spelling($text))) as $address) {
         if ($address === '') {
             continue;
         }

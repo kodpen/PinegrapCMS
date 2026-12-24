@@ -5840,7 +5840,7 @@
     "changes names at least one change.": "changes en az bir değişiklik içermeli.",
     "changes, revisions, feedback, amendments": "değişiklikler, düzeltmeler, geri bildirim, revizyonlar",
     "changes, updates, notice": "değişiklikler, güncellemeler, duyuru",
-    "channel must be web, pos or marketplace:<code>.": "channel web, pos ya da marketplace:<code> olmalı.",
+    "channel must be web, pos, marketplace:<code> or market:<market id>.": "channel web, pos, marketplace:<code> ya da market:<market id> olmalı.",
     "channel_id is a discussion: send it as thread_id.": "channel_id bir tartışma: thread_id olarak gönderin.",
     "channel_id is the id of the channel the flow lives in.": "channel_id, akışın bulunduğu kanalın kimliğidir.",
     "channels opened": "açılan kanal",

@@ -159,6 +159,9 @@ function pg_catalog_posted_options_product_id(array $post, $page)
         $option_ids[(int) $match[1]] = (int) $value;
     }
 
+    // A page drawn before an attribute was marked still posts it.
+    $option_ids = pg_product_attribute_without_several($option_ids);
+
     // /shop-product/Office_Chair?x=1: the set's address name follows the
     // page's name.
     $path = rawurldecode((string) parse_url((string) $page, PHP_URL_PATH));
@@ -211,7 +214,8 @@ function pg_catalog_designed_options(array $post)
         }
     }
 
-    return $options;
+    // A page drawn before an attribute was marked still posts it.
+    return pg_product_attribute_without_several($options);
 }
 
 /**
@@ -351,7 +355,8 @@ function pg_catalog_designed_options_product(array $post, $posted_id, $page)
 }
 
 /**
- * The products on sale of a product group with their options.
+ * The products on sale of a product group with the options they are chosen
+ * by: none of an attribute a product can have several of.
  *
  * @param int $group_id
  * @return array product id => (attribute id => its option ids)
@@ -363,7 +368,7 @@ function pg_catalog_set_product_options($group_id)
         "SELECT products.id, products_attributes_xref.attribute_id, products_attributes_xref.option_id
         FROM products_groups_xref
         INNER JOIN products ON products.id = products_groups_xref.product
-        LEFT JOIN products_attributes_xref ON products_attributes_xref.product_id = products.id
+        LEFT JOIN products_attributes_xref ON (products_attributes_xref.product_id = products.id)" . pg_product_attribute_several_sql('products_attributes_xref.attribute_id') . "
         WHERE (products_groups_xref.product_group = '" . (int) $group_id . "') AND (products.enabled = '1')");
 
     foreach ($rows as $row) {
