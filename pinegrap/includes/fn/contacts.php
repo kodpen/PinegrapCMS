@@ -541,7 +541,7 @@ function pg_contact_wtable_cells_moved(array $types, array $cells, array $merged
  */
 function pg_contact_event_names_contact($event)
 {
-    return (strpos((string) $event, 'customer.') === 0) || ((string) $event === 'contact_group.joined');
+    return (strpos((string) $event, 'customer.') === 0) || in_array((string) $event, array('contact_group.joined', 'affiliate.applied', 'affiliate.approved'), true);
 }
 
 /**

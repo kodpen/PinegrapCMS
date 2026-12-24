@@ -28,7 +28,7 @@ description: What a file's values become in a workflow table import: Windows-125
 ## Does a downloaded table come back the same?
 - Yes, but for what `workflow-table-round-trip.md` lists. `ws_wtable_import_file_table()` runs `pg_csv_formula_unguard()` (`core/csv-formula-guard.md`) on every cell and heading, so text, headings (matched to columns) and text keys read as stored.
 - For a workbook too, as Import Products does: a guarded CSV saved as .xlsx keeps the apostrophe. A note's table has no guard and is read as written.
-- A text typed as `'+1` loses its apostrophe on import, as in every importer; `'tis` and `''+1` keep theirs.
+- From a workbook, which has no guard, `'+1` loses an apostrophe; from a CSV it reads as stored.
 - Symptom before the fix (#17663): a phone came back as `'+90 532…`, the heading `'-Note` matched no column, a keyed row was added again.
 
 ## Tests

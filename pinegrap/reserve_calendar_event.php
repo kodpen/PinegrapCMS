@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 validate_token_field();
 
@@ -55,13 +56,19 @@ $query =
     WHERE page_id = ?";
 $result = db_q($query, array((string) $page_id)) or output_error('Query failed.');
 
-// if the page was not found, then log activity and output error
-if (mysqli_num_rows($result) == 0) {
-    log_activity(pg_log_lang(array('string' => 'access denied to reserve calendar event because page does not exist')), $_SESSION['sessionusername'] ?? '');
-    output_error(lang('You do not have access to reserve this calendar event because the page does not exist.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
-}
-
 $row = mysqli_fetch_assoc($result);
+
+// A page the visitor may not open is answered as one that does not exist. One
+// that opens to whoever signs in, or goes on as a guest, is asked for below.
+if (!$row || (pg_page_for_visitor($page_id, '', true) === null)) {
+    if ($row) {
+        log_activity(pg_log_lang(array('string' => 'access denied to reserve calendar event ({var:1}) for page ({var:2}) because visitor does not have view access to page', 'vars' => array('#' . (int) $calendar_event_id, $row['page_name']))), $_SESSION['sessionusername'] ?? '');
+    } else {
+        log_activity(pg_log_lang(array('string' => 'access denied to reserve calendar event because page does not exist')), $_SESSION['sessionusername'] ?? '');
+    }
+
+    pg_page_not_found();
+}
 
 $page_name = $row['page_name'];
 $folder_id = $row['folder_id'];
@@ -77,7 +84,7 @@ $widget_page = ($page_type != 'calendar event view')
 // if the page type is not calendar event view, then log activity and output error
 if (($page_type != 'calendar event view') && !$widget_page) {
     log_activity(pg_log_lang(array('string' => 'access denied to reserve calendar event for page ({var:1}) because page is not a calendar event view', 'vars' => $page_name)), $_SESSION['sessionusername'] ?? '');
-    output_error(lang('You do not have access to reserve this calendar event because the page is not a calendar event view.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+    pg_page_not_found();
 }
 
 // An event that does not exist (or none given) stops at the check below, as
