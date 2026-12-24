@@ -14,8 +14,12 @@
 // same save, every value pg_reseal_registry() lists. The card counts the
 // sealed values per area and splits them into those the registry carries over
 // and those it does not; HMACs keyed with the key (signed-in devices, API
-// application and OAuth client secrets) cannot be carried over at all. The save asks for a confirmation only when the
-// second list is not empty.
+// application and OAuth client secrets) cannot be carried over at all. The save
+// asks for a confirmation only when the second list is not empty.
+//
+// A site without a key gets its first one here too, as a reset from the empty
+// key: by itself at the end of an update (pg_encryption_key_first_update()),
+// or from the same card where the second list is not empty.
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
@@ -123,6 +127,7 @@ function pg_encryption_key_reset_labels()
         'event_tickets' => lang('Event tickets key'),
         'ad_conversions' => lang('Ad conversion access tokens'),
         'erp_signatures' => lang('ERP document signatures'),
+        'form_signatures' => lang('Form signatures'),
     );
 }
 
@@ -362,4 +367,434 @@ function pg_encryption_key_reset_source()
     }
 
     return $source;
+}
+
+/**
+ * The config_text row that says what a first key still has to do.
+ */
+if (!defined('PG_ENCRYPTION_KEY_FIRST_STATE')) {
+    define('PG_ENCRYPTION_KEY_FIRST_STATE', 'encryption_key_first');
+}
+
+/**
+ * Seconds after which the job looks at a first key again: a request that began
+ * before the key was written has ended by then.
+ */
+if (!defined('PG_ENCRYPTION_KEY_FIRST_WAIT')) {
+    define('PG_ENCRYPTION_KEY_FIRST_WAIT', 900);
+}
+
+/**
+ * The most runs the job makes over values that could not be written, a day
+ * apart.
+ */
+if (!defined('PG_ENCRYPTION_KEY_FIRST_TRIES')) {
+    define('PG_ENCRYPTION_KEY_FIRST_TRIES', 7);
+}
+
+/**
+ * The key this request runs with; '' where none is set.
+ *
+ * @return string
+ */
+function pg_encryption_key_now()
+{
+    return defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+}
+
+/**
+ * What still holds a first key back: marks keyed with the key that are checked
+ * later and cannot be computed again, because only the mark is stored.
+ *
+ * null when a count could not be read: nothing may be written then.
+ *
+ * @return array|null area => count, every count above zero
+ */
+function pg_encryption_key_first_held()
+{
+    $reads = array(
+        'api_apps'      => array('api_apps', 'api_secret_hash', "api_secret_hash <> '' AND status <> 'revoked'"),
+        'oauth_clients' => array('oauth_clients', 'secret_hash', "secret_hash <> '' AND status <> 'revoked'"),
+        'devices'       => array('api_devices', 'refresh_expires', 'refresh_expires > ' . (int) time()),
+    );
+    $held = array();
+
+    foreach ($reads as $area => $read) {
+        if (!pg_schema_has($read[0], $read[1])) {
+            continue;
+        }
+
+        $result = db_q("SELECT COUNT(*) FROM " . $read[0] . " WHERE " . $read[2]);
+        $row = ($result instanceof mysqli_result) ? mysqli_fetch_row($result) : null;
+
+        if (!is_array($row)) {
+            return null;
+        }
+
+        if ((int) $row[0] > 0) {
+            $held[$area] = (int) $row[0];
+        }
+    }
+
+    return $held;
+}
+
+/**
+ * Writes config.php without giving it another owner.
+ *
+ * pg_write_config_file() renames a new file over the old one, which then
+ * belongs to the user that runs: an update started from the command line by
+ * another user would leave a file the web server may not read. There the text
+ * goes into the file itself.
+ *
+ * @param string      $content
+ * @param string|null $path    null is CONFIG_FILE_PATH
+ * @return bool
+ */
+function pg_encryption_key_first_write($content, $path = null)
+{
+    $path = ($path === null) ? CONFIG_FILE_PATH : (string) $path;
+    $owner = @fileowner($path);
+
+    if (($owner !== false) && function_exists('posix_geteuid') && (posix_geteuid() !== $owner)) {
+        if (!is_string($content) || (trim($content) === '') || !pg_file_write_in_place($path, $content)) {
+            return false;
+        }
+
+        pg_opcache_forget($path);
+
+        return true;
+    }
+
+    return pg_write_config_file($content, $path);
+}
+
+/**
+ * A config.php text without its comments, so a key line that is commented out
+ * is not taken for the site's key.
+ *
+ * Pure.
+ *
+ * @param string $content
+ * @return string
+ */
+function pg_encryption_key_uncommented($content)
+{
+    $text = '';
+
+    foreach (token_get_all((string) $content) as $token) {
+        if (!is_array($token)) {
+            $text .= $token;
+        } elseif (($token[0] !== T_COMMENT) && ($token[0] !== T_DOC_COMMENT)) {
+            $text .= $token[1];
+        }
+    }
+
+    return $text;
+}
+
+/**
+ * Gives a site its first key, in the order that can go on from any point: the
+ * row that says so, then config.php, then the stored values.
+ *
+ * Pure but for the callables and the file at 'path'.
+ *
+ * @param array $io 'key'      the key now, null when it is not defined
+ *                  'openssl'  bool
+ *                  'held'     pg_encryption_key_first_held()
+ *                  'path'     config.php
+ *                  'generate' () => a new key
+ *                  'mark'     (state) => bool, keeps the state
+ *                  'reseal'   (new key) => pg_reseal_run()'s result
+ * @return string 'has_key' there is one, here or in the file, 'held' something would stop
+ *                working, 'failed' the state could not be read or kept,
+ *                'unwritable' config.php does not take the line, 'written'
+ */
+function pg_encryption_key_first_set(array $io)
+{
+    if ((string) $io['key'] !== '') {
+        return 'has_key';
+    }
+
+    $content = @file_get_contents($io['path']);
+
+    // A key in the file that this request does not hold: the installation, or
+    // another run, has just written it.
+    if (is_string($content) && ((string) pg_encryption_key_config_key(pg_encryption_key_uncommented($content)) !== '')) {
+        return 'has_key';
+    }
+
+    if (!$io['openssl'] || !is_array($io['held'])) {
+        return 'failed';
+    }
+
+    if ($io['held']) {
+        call_user_func($io['mark'], 'held');
+
+        return 'held';
+    }
+
+    if (!is_string($content) || (trim($content) === '')) {
+        return 'unwritable';
+    }
+
+    $new_key = (string) call_user_func($io['generate']);
+    $written = ($new_key === '') ? '' : pg_encryption_key_config_content($content, '', $new_key, $io['key'] !== null);
+
+    if ($written === '') {
+        return 'unwritable';
+    }
+
+    // Kept before the file: from here on a run that stops is finished by the
+    // job (pg_encryption_key_first_daily()).
+    if (!call_user_func($io['mark'], 'written')) {
+        return 'failed';
+    }
+
+    if (!pg_encryption_key_first_write($written, $io['path'])) {
+        call_user_func($io['mark'], 'wanted');
+
+        return 'unwritable';
+    }
+
+    call_user_func($io['reseal'], $new_key);
+
+    return 'written';
+}
+
+/**
+ * Keeps what a first key still has to do; '' forgets it.
+ *
+ * @param string $state 'wanted', 'held', 'written' or ''
+ * @param int    $tries runs the job has made
+ * @return bool
+ */
+function pg_encryption_key_first_mark($state, $tries = 0)
+{
+    return pg_config_text_save(PG_ENCRYPTION_KEY_FIRST_STATE, ((string) $state === '') ? '' : json_encode(array(
+        'state' => (string) $state,
+        'at'    => time(),
+        'tries' => (int) $tries,
+    )));
+}
+
+/**
+ * pg_encryption_key_first_set() on this site, under the reset's own lock, and
+ * the administrators told when a key was written.
+ *
+ * @return string its answer, 'failed' while another reset runs
+ */
+function pg_encryption_key_first_run()
+{
+    if (pg_encryption_key_now() !== '') {
+        return 'has_key';
+    }
+
+    $lock = e(pg_encryption_key_reset_lock(DB_DATABASE));
+
+    if ((int) db_value("SELECT GET_LOCK('" . $lock . "', 0)") !== 1) {
+        return 'failed';
+    }
+
+    pg_reseal_keep_running();
+
+    $answer = pg_encryption_key_first_set(array(
+        'key'      => defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : null,
+        'openssl'  => extension_loaded('openssl'),
+        'held'     => pg_encryption_key_first_held(),
+        'path'     => CONFIG_FILE_PATH,
+        'generate' => 'generate_encryption_key',
+        'mark'     => 'pg_encryption_key_first_mark',
+        'reseal'   => function ($new_key) {
+            // Told before the values are carried over: that part may be cut
+            // and finished by the job.
+            create_notification(array(
+                'action'      => 'ops',
+                'type'        => 'info',
+                'title'       => lang('Keep a copy of data/config.php with your backups: a backup of the database alone cannot open the stored secrets.'),
+                'order_total' => 'encryption_key_set',
+                'user'        => 'system',
+            ));
+            log_activity(lang('The site was given its own encryption key.'), 'SYSTEM');
+
+            return pg_reseal_run('', $new_key);
+        },
+    ));
+
+    db_value("SELECT RELEASE_LOCK('" . $lock . "')");
+
+    return $answer;
+}
+
+/**
+ * The end of an update: a site without a key is given one. The wish is kept
+ * first, so an update that ends in between is finished by the job.
+ *
+ * @return string pg_encryption_key_first_run()'s answer
+ */
+function pg_encryption_key_first_update()
+{
+    if (pg_encryption_key_now() !== '') {
+        return 'has_key';
+    }
+
+    pg_encryption_key_first_mark('wanted');
+
+    return pg_encryption_key_first_run();
+}
+
+/**
+ * What the job does about a first key.
+ *
+ * Pure. With a key and a kept state, the values are sealed again from the
+ * empty key once more: for a run that stopped, for what a request stored that
+ * began before the key was there, and for a line added to config.php by hand.
+ * Without a key only a wish is tried again; what was held back stays with the
+ * administrator.
+ *
+ * @param array|null $state the kept row, decoded
+ * @param string     $key   the key now
+ * @param int        $now
+ * @return string 'reseal', 'set' or ''
+ */
+function pg_encryption_key_first_due($state, $key, $now)
+{
+    if (!is_array($state) || !isset($state['state'])) {
+        return '';
+    }
+
+    $tries = isset($state['tries']) ? (int) $state['tries'] : 0;
+    $wait = ($tries > 0) ? 86400 : PG_ENCRYPTION_KEY_FIRST_WAIT;
+
+    if (((int) $now - (isset($state['at']) ? (int) $state['at'] : 0)) < $wait) {
+        return '';
+    }
+
+    if ((string) $key !== '') {
+        return 'reseal';
+    }
+
+    return ($state['state'] === 'wanted') ? 'set' : '';
+}
+
+/**
+ * The job's part of a first key (pg_encryption_key_first_due()); one small
+ * read while there is nothing to do.
+ */
+function pg_encryption_key_first_daily()
+{
+    $raw = pg_config_text(PG_ENCRYPTION_KEY_FIRST_STATE);
+
+    if ($raw === '') {
+        return;
+    }
+
+    $state = json_decode($raw, true);
+    $due = pg_encryption_key_first_due($state, pg_encryption_key_now(), time());
+
+    if ($due === '') {
+        return;
+    }
+
+    // Kept before the work: a run that ends in between is not made again at
+    // every tick.
+    $tries = (isset($state['tries']) ? (int) $state['tries'] : 0) + 1;
+
+    if (!pg_encryption_key_first_mark((string) $state['state'], $tries)) {
+        return;
+    }
+
+    if ($due === 'set') {
+        pg_encryption_key_first_run();
+
+        return;
+    }
+
+    $failed = 0;
+
+    foreach (pg_reseal_run('', pg_encryption_key_now())['areas'] as $count) {
+        $failed += (int) $count['failed'];
+    }
+
+    if (($failed === 0) || ($tries >= PG_ENCRYPTION_KEY_FIRST_TRIES)) {
+        pg_encryption_key_first_mark('');
+    }
+}
+
+/**
+ * The line a config.php without a key needs, with a placeholder for the key:
+ * what is shown may be kept in a cache or sent in a message, so a real key is
+ * never in it.
+ *
+ * @return string
+ */
+function pg_encryption_key_line_example()
+{
+    return "define('ENCRYPTION_KEY', '" . lang('32 random letters and digits') . "');";
+}
+
+/**
+ * What Site health says while the site has no key.
+ *
+ * Pure but for lang().
+ *
+ * @param string     $key      the key now
+ * @param array|null $held     pg_encryption_key_first_held()
+ * @param bool       $writable whether config.php takes a new line
+ * @return array|null text and value; null with a key: there is no row then
+ */
+function pg_encryption_key_first_status($key, $held, $writable)
+{
+    if ((string) $key !== '') {
+        return null;
+    }
+
+    $missing = lang('This site has no encryption key of its own yet.');
+
+    if (!$writable) {
+        return array(
+            'text'  => $missing . ' ' . lang(array('string' => 'The web server cannot write to data/config.php: add this line to it, with your own letters and digits: {var:1}', 'vars' => array(pg_encryption_key_line_example()))),
+            'value' => lang('Add the line'),
+        );
+    }
+
+    if ($held) {
+        $labels = pg_encryption_key_reset_labels();
+        $lines = array();
+
+        foreach ($held as $area => $count) {
+            $lines[] = $labels[$area] . ' (' . (int) $count . ')';
+        }
+
+        return array(
+            'text'  => $missing . ' ' . lang(array('string' => 'With a key, these have to be set up again: {var:1}. Choose the moment and switch on Reset the encryption key.', 'vars' => array(implode(', ', $lines)))),
+            'value' => lang('No key yet'),
+        );
+    }
+
+    return array(
+        'text'  => $missing . ' ' . lang('Switch on Reset the encryption key and save.'),
+        'value' => lang('No key yet'),
+    );
+}
+
+/**
+ * Whether config.php takes a new text the way pg_write_config_file() gives it:
+ * through its folder, or in place.
+ *
+ * @return bool
+ */
+function pg_encryption_key_config_writable()
+{
+    return is_writable(CONFIG_FILE_PATH) || is_writable(dirname(CONFIG_FILE_PATH));
+}
+
+/**
+ * What the installer adds when config.php could not be written.
+ *
+ * @return string
+ */
+function pg_encryption_key_install_help()
+{
+    return lang(array('string' => 'A site needs its own encryption key. If you write data/config.php yourself, add this line to it, with your own letters and digits: {var:1}', 'vars' => array(pg_encryption_key_line_example())));
 }

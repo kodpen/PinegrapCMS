@@ -416,6 +416,12 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             output_error(lang('The encryption key could not be reset, because its line in the config.php file could not be found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
 
+        // A first key: the job seals once more what a request stores that began
+        // without it (pg_encryption_key_first_daily()).
+        if ((string) $old_encryption_key === '') {
+            pg_encryption_key_first_mark('written');
+        }
+
         // Write the new content before any card number is re-encrypted; a key
         // that is not on disk must not be used on the stored data.
         if (!pg_write_config_file($config_content)) {

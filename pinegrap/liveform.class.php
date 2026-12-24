@@ -38,6 +38,28 @@ class liveform {
         return in_array((string) $field, self::$request_only_fields, true);
     }
 
+    // A typed card number as the session keeps it: sealed with the site's key.
+    // Without a key it is kept as typed: the seal of an empty key is '', which
+    // would lose the number.
+    private static function card_number_sealed($value) {
+        return (defined('ENCRYPTION_KEY') && ((string) ENCRYPTION_KEY !== '') && extension_loaded('openssl'))
+            ? encrypt_credit_card_number($value, ENCRYPTION_KEY)
+            : $value;
+    }
+
+    // The card number behind card_number_sealed(). A number the session took
+    // before the site had a key is not sealed and reads as it is; every sealed form
+    // has letters in it.
+    private static function card_number_opened($value) {
+        if (!is_string($value) || preg_match('/^[0-9 .-]*$/D', $value)) {
+            return $value;
+        }
+
+        return (defined('ENCRYPTION_KEY') && extension_loaded('openssl'))
+            ? decrypt_credit_card_number($value, ENCRYPTION_KEY)
+            : $value;
+    }
+
     // Drops the request-only values; the next request starts without them.
     static function forget_request_values() {
         self::$request_values = array();
@@ -890,12 +912,8 @@ class liveform {
                 
                 // if this field is a credit card number field and encryption is enabled, then encrypt value before it is added to session,
                 // so that credit card number does not appear in session file unencrypted
-                if (
-                    ($field == 'card_number')
-                    && (defined('ENCRYPTION_KEY') == TRUE)
-                    && (extension_loaded('openssl') == TRUE)
-                ) {
-                    $value = encrypt_credit_card_number($value, ENCRYPTION_KEY);
+                if ($field == 'card_number') {
+                    $value = self::card_number_sealed($value);
                 }
                 
                 $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['value'] = $value;
@@ -919,12 +937,8 @@ class liveform {
 
         // if this field is a credit card number field and encryption is enabled, then encrypt value before it is added to session,
         // so that credit card number does not appear in session file unencrypted
-        if (
-            ($field == 'card_number')
-            && (defined('ENCRYPTION_KEY') == TRUE)
-            && (extension_loaded('openssl') == TRUE)
-        ) {
-            $value = encrypt_credit_card_number($value, ENCRYPTION_KEY);
+        if ($field == 'card_number') {
+            $value = self::card_number_sealed($value);
         }
         
         $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['value'] = $value;
@@ -951,12 +965,8 @@ class liveform {
 
             // if this field is a credit card number field and encryption is enabled, then encrypt value before it is added to session,
             // so that credit card number does not appear in session file unencrypted
-            if (
-                ($field == 'card_number')
-                && (defined('ENCRYPTION_KEY') == TRUE)
-                && (extension_loaded('openssl') == TRUE)
-            ) {
-                $value = encrypt_credit_card_number($value, ENCRYPTION_KEY);
+            if ($field == 'card_number') {
+                $value = self::card_number_sealed($value);
             }
 
             $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['value'] = $value;
@@ -1000,12 +1010,8 @@ class liveform {
                 $value = $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['value'];
 
                 // if this field is a credit card number field and encryption is enabled, then decrypt value
-                if (
-                    ($field == 'card_number')
-                    && (defined('ENCRYPTION_KEY') == TRUE)
-                    && (extension_loaded('openssl') == TRUE)
-                ) {
-                    $value = decrypt_credit_card_number($value, ENCRYPTION_KEY);
+                if ($field == 'card_number') {
+                    $value = self::card_number_opened($value);
                 }
 
                 return $value;
@@ -1037,12 +1043,8 @@ class liveform {
             $value = $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['value'];
             
             // if this field is a credit card number field and encryption is enabled, then decrypt value
-            if (
-                ($field == 'card_number')
-                && (defined('ENCRYPTION_KEY') == TRUE)
-                && (extension_loaded('openssl') == TRUE)
-            ) {
-                $value = decrypt_credit_card_number($value, ENCRYPTION_KEY);
+            if ($field == 'card_number') {
+                $value = self::card_number_opened($value);
             }
 
             return $value;
@@ -1766,13 +1768,8 @@ class liveform {
                 } else {
 
                     // if this field is a credit card number field and encryption is enabled, then decrypt value
-                    if (
-                        ($attribute == 'value')
-                        && ($name == 'card_number')
-                        && (defined('ENCRYPTION_KEY') == TRUE)
-                        && (extension_loaded('openssl') == TRUE)
-                    ) {
-                        $value = decrypt_credit_card_number($value, ENCRYPTION_KEY);
+                    if (($attribute == 'value') && ($name == 'card_number')) {
+                        $value = self::card_number_opened($value);
                     }
 
                     $new_attribute_html = ' ' . h($attribute) . '="' . h($value) . '"';

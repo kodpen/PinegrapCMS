@@ -133,6 +133,13 @@ function pg_ops_alert_codes()
             'url'    => 'settings_maintenance_scan.php#pgset-scan',
             'window' => 82800,
         ),
+        // Told once, by the update that wrote the key
+        // (pg_encryption_key_first_run()).
+        'encryption_key_set' => array(
+            'label' => lang('The site was given its own encryption key'),
+            'type'  => 'info',
+            'url'   => 'settings_security.php#pgset-encryption',
+        ),
         'payment_notice' => array(
             'label' => lang('A payment service reported a payment to check'),
             'type'  => 'warning',
