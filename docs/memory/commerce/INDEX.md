@@ -616,6 +616,7 @@
 - order-view-screen-rows.md: The panel order screen's card rows (includes/fn/order_view.php): empty rows hidden, address type, country, arrival date and contact named, the provider panel link (#2051, #2050)
 - order-view-surcharge-row.md: The order view's card surcharge row shows only when the order has a surcharge: has_surcharge on the starter row and stamped on saved trees
 - order-view-timeline-invoice-card.md: Order view timeline events/sources, readonly form/gift-card blocks, masked card number, status badge stages.
+- order-view-tracking-block.md: The order page's "Shipment Tracking" block (order view default layout): which flag shows the numbers and which the carrier's button, how templates get it, what sites made earlier keep
 - order-view-tracking-link.md: How a parcel's carrier, name and tracking link are found (pg_shipping_carrier: method code, site default, number shape; Turkish capitals), the order view tokens, and how to add a carrier
 - order-withdrawal-deadline.md: Last day of an order's right of withdrawal: latest delivery's window with parcel arrivals, estimate rules, none for a dateless delivery, order view token, fallback card, panel row
 - orders-cart-screens-hunt.md: Bug hunt of the order and cart screens (visitor cart and checkout, panel order list and view): five faults fixed in #12685, what was read clean and left [decision: here]
@@ -871,6 +872,7 @@
 - sold-out-and-back-hunt.md: A product sells out and comes back, end to end: links pressed again after a restock, the "out of stock since" day of API and ERP writes, stored lists after a sale or cancel by the job
 - sold-out-product-page.md: A sold-out product's own page: when the item view draws Add to Cart disabled (no choice left that can be bought), and the stock note's fall-back to "Out of stock" [decision: here]
 - spare-parts-shop-hunt.md: Bug hunt of a shop that sells spare parts (2026-12-24): codes with dashes, slashes and blanks in the searches, parts and machines, a replaced part; what was fixed, read clean, left
+- sports-studio-two-months-hunt.md: Bug hunt of a small sports studio's two months: weekly classes with places, a trial class, a monthly membership, a trainer who is ill, a class that moves, a closed day, the month's end
 - staff-store-credit-card.md: Store Credit card on Edit User: the answer on the card, typed values kept, Void asked after the reason check, the Voided state in every language, Source and Last day
 - stock-holds-hunt.md: The first bug hunt of stock holds (2026-12-17): the completion that counted taken units twice, what read clean, what was left
 - stock-holds-placing.md: Where submit_order.php places the stock hold before the payment (SH3), the way back when units are not free, a payment's return, and the releases on a failed payment and at the cart [decision: decisions-made-product-292.md]
