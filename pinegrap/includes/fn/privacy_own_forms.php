@@ -1,0 +1,291 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Whose a form submission is that names an account, no contact and no visitor
+ * address (forms.user_id, contact_id = 0, ip_address = 0). The address is
+ * stored as an IPv4 number, so a submission sent over IPv6 has none, and
+ * neither has a record entered in the panel or imported, whose account is the
+ * member of staff. The account decides: one that never had a right to a
+ * form's records cannot enter one in the panel, so the record is its own. One
+ * that is or was staff is not decided for: its records are counted and named
+ * for the person who erases or exports. The erasure, the export, the choice
+ * between people who share an address and the form submissions rule ask here.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+// Loaded by includes/fn/privacy.php where it is needed.
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * Whether an account's values hold a right to form records, the rule of
+ * validate_forms_access(): a role above User, or the forms right. A value that
+ * is not there says nothing. Pure.
+ *
+ * @param array $values user_role, user_manage_forms
+ * @return bool
+ */
+function pg_privacy_forms_right(array $values)
+{
+    $role = $values['user_role'] ?? null;
+
+    // Some releases wrote 1 or true for yes.
+    return (is_scalar($role) && ((string) $role !== '') && ((int) $role < 3))
+        || in_array(strtolower(trim((string) (is_scalar($values['user_manage_forms'] ?? null) ? $values['user_manage_forms'] : ''))), array('yes', '1', 'true'), true);
+}
+
+/**
+ * Whether one side of an audit trail line about an account shows such a
+ * right. A side too long to keep names its fields only: one that names these
+ * counts as a right, since what they held is not known. Pure.
+ *
+ * @param mixed $json before_json or after_json
+ * @return bool
+ */
+function pg_privacy_forms_right_in_trail($json)
+{
+    $values = is_string($json) ? json_decode($json, true) : null;
+
+    if (!is_array($values)) {
+        return false;
+    }
+
+    if (!empty($values['truncated']) && is_array($values['fields'] ?? null)) {
+        return (bool) array_intersect(array('user_role', 'user_manage_forms'), $values['fields']);
+    }
+
+    return pg_privacy_forms_right($values);
+}
+
+/**
+ * Of some accounts, those that cannot have entered a record in the panel: an
+ * account that is there, has no right to form records today and had none as
+ * far as the audit trail and the records themselves tell. The trail starts
+ * with 2026.11.0 and may be trimmed, so an account that last changed somebody
+ * else's record without being its form editor counts as staff too.
+ *
+ * @param int[] $user_ids
+ * @param bool  $look_in_records false leaves the records out: that reads the
+ *                               whole forms table, too much for each row of a
+ *                               nightly pass
+ * @return int[]
+ */
+function pg_privacy_member_accounts(array $user_ids, $look_in_records = true)
+{
+    $in = _pg_privacy_export_in('user_id', _pg_privacy_export_ids($user_ids));
+
+    if ($in === '') {
+        return array();
+    }
+
+    $members = array();
+
+    foreach ((array) db_items("SELECT user_id, user_role, user_manage_forms FROM user WHERE " . $in) as $row) {
+        if (((string) $row['user_role'] !== '') && !pg_privacy_forms_right($row)) {
+            $members[(int) $row['user_id']] = true;
+        }
+    }
+
+    if ($members && pg_audit_ready()) {
+        foreach ((array) db_items("SELECT entity_id, before_json, after_json FROM audit_log WHERE (entity_type = 'user') AND " . _pg_privacy_export_in('entity_id', array_keys($members))) as $row) {
+            if (pg_privacy_forms_right_in_trail($row['before_json']) || pg_privacy_forms_right_in_trail($row['after_json'])) {
+                unset($members[(int) $row['entity_id']]);
+            }
+        }
+    }
+
+    if ($members && $look_in_records) {
+        foreach ((array) db_values("SELECT DISTINCT last_modified_user_id FROM forms WHERE " . _pg_privacy_export_in('last_modified_user_id', array_keys($members)) . " AND (user_id <> last_modified_user_id) AND (form_editor_user_id <> last_modified_user_id)") as $user_id) {
+            unset($members[(int) $user_id]);
+        }
+    }
+
+    return _pg_privacy_export_ids(array_keys($members));
+}
+
+/**
+ * The condition that an account sent a submission from the site for nobody
+ * else: no contact of somebody else on it, and either a visitor address or an
+ * account that cannot have entered it in the panel. Pure.
+ *
+ * @param int[]  $user_ids   the person's accounts
+ * @param int[]  $member_ids of them, pg_privacy_member_accounts()
+ * @param string $alias      the table's alias with its dot, '' for none
+ * @return string  '' when there is no account
+ */
+function pg_privacy_own_forms_sql(array $user_ids, array $member_ids, $alias = '')
+{
+    $by_user = _pg_privacy_export_in($alias . 'user_id', $user_ids);
+
+    if ($by_user === '') {
+        return '';
+    }
+
+    $member = _pg_privacy_export_in($alias . 'user_id', array_values(array_intersect($member_ids, $user_ids)));
+    $address = "(" . $alias . "ip_address <> 0)";
+
+    return "(" . $by_user . " AND (" . $alias . "contact_id = 0) AND " . (($member !== '') ? "(" . $address . " OR " . $member . ")" : $address) . ")";
+}
+
+/**
+ * The account a submission belongs to by itself, as pg_privacy_own_forms_sql()
+ * decides. Pure.
+ *
+ * @param array $row        a forms row: user_id, contact_id, ip_address
+ * @param int[] $member_ids pg_privacy_member_accounts()
+ * @return int 0 for none
+ */
+function pg_privacy_own_form_user_id(array $row, array $member_ids)
+{
+    $user_id = (int) ($row['user_id'] ?? 0);
+
+    return (((int) ($row['contact_id'] ?? 0) === 0) && (((int) ($row['ip_address'] ?? 0) !== 0) || in_array($user_id, $member_ids, true))) ? $user_id : 0;
+}
+
+/**
+ * The accounts of some forms rows that only pg_privacy_member_accounts() can
+ * decide. Pure.
+ *
+ * @param array[] $rows user_id, contact_id, ip_address
+ * @return int[]
+ */
+function pg_privacy_own_forms_asked(array $rows)
+{
+    $ids = array();
+
+    foreach ($rows as $row) {
+        if (((int) $row['contact_id'] === 0) && ((int) $row['ip_address'] === 0) && ((int) $row['user_id'] > 0)) {
+            $ids[(int) $row['user_id']] = true;
+        }
+    }
+
+    return array_keys($ids);
+}
+
+/**
+ * The submissions under a person's accounts that are not decided for: no
+ * contact, no visitor address, and an account that is or was staff.
+ *
+ * @param array $scope pg_privacy_erase_scope(): user_ids, member_ids, form_ids
+ * @return array[] user_id, username, rows, oldest (Unix time), one an account
+ */
+function pg_privacy_unsure_forms(array $scope)
+{
+    $where = _pg_privacy_export_in('forms.user_id', array_values(array_diff($scope['user_ids'], $scope['member_ids'])));
+
+    if ($where === '') {
+        return array();
+    }
+
+    $taken = _pg_privacy_export_in('forms.id', $scope['form_ids']);
+
+    return (array) db_items("SELECT forms.user_id, user.user_username AS username, COUNT(*) AS `rows`, MIN(forms.submitted_timestamp) AS oldest
+        FROM forms
+        INNER JOIN user ON user.user_id = forms.user_id
+        WHERE " . $where . " AND (forms.contact_id = 0) AND (forms.ip_address = 0)" . (($taken !== '') ? " AND NOT (" . $taken . ")" : '') . "
+        GROUP BY forms.user_id, user.user_username
+        ORDER BY forms.user_id");
+}
+
+/**
+ * What the screens and the export's files say of those submissions, a
+ * sentence group an account, plain text. Pure but for lang().
+ *
+ * @param array[] $unsure pg_privacy_unsure_forms()
+ * @param string  $for    erase (the preview), erased or export
+ * @return string[]
+ */
+function pg_privacy_unsure_forms_texts(array $unsure, $for)
+{
+    $ends = array(
+        'erase'  => lang('They are not erased. Look at them first and delete the person\'s own by hand: after the erasure nothing leads from the person to them.'),
+        'erased' => lang('They were not erased.'),
+        'export' => lang('They are not in the export.'),
+    );
+    $texts = array();
+
+    foreach ($unsure as $account) {
+        $texts[] = lang(array(
+            'string' => 'Submissions under the account {var:1} with no contact and no visitor address: {var:2}. The account is or was one of staff, so the site cannot tell the ones this person sent from the ones they entered in the panel for others.',
+            'vars'   => array((string) $account['username'], pg_format_number((int) $account['rows'], 0)),
+        )) . ' ' . $ends[$for];
+    }
+
+    return $texts;
+}
+
+/**
+ * Where such an account's submissions are looked at: the list searched for its
+ * user name over every date, its other filters cleared. The list has no filter
+ * for a missing contact or address, so it shows all that name the account.
+ * Pure.
+ *
+ * @param array $account an entry of pg_privacy_unsure_forms()
+ * @param int   $now
+ * @return string a URL relative to the panel's directory
+ */
+function pg_privacy_unsure_forms_url(array $account, $now)
+{
+    return 'view_submitted_forms.php?' . http_build_query(array(
+        'query'            => (string) $account['username'],
+        'custom_form'      => '[All]',
+        'unread'           => '0',
+        'payment'          => 'any',
+        'answered'         => 'any',
+        'recent'           => '0',
+        'advanced_filters' => 'false',
+        'start_month'      => date('m', (int) $account['oldest']),
+        'start_day'        => date('d', (int) $account['oldest']),
+        'start_year'       => date('Y', (int) $account['oldest']),
+        'stop_month'       => date('m', (int) $now),
+        'stop_day'         => date('d', (int) $now),
+        'stop_year'        => date('Y', (int) $now),
+    ), '', '&');
+}
+
+/**
+ * Those texts as markup, each with the way to the submissions while the
+ * account is still there. Pure but for lang().
+ *
+ * @param array[] $unsure
+ * @param string  $for    see pg_privacy_unsure_forms_texts()
+ * @param int     $now
+ * @return string '' for none
+ */
+function pg_privacy_unsure_forms_html(array $unsure, $for, $now)
+{
+    $html = '';
+
+    foreach (pg_privacy_unsure_forms_texts($unsure, $for) as $index => $text) {
+        $html .= '<p class="pg-text-2 mb-3' . (($index > 0) ? ' mt-5' : '') . '">' . h($text) . '</p>'
+            . (($for === 'erased') ? '' : '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h(pg_privacy_unsure_forms_url($unsure[$index], $now)) . '"><i class="bi bi-list-ul" aria-hidden="true"></i>'
+                . h(lang(array('string' => 'Submissions that name {var:1}', 'vars' => array((string) $unsure[$index]['username'])))) . '</a>');
+    }
+
+    return $html;
+}
+
+/**
+ * The same as a card of the erasure and export screens.
+ *
+ * @param array[] $unsure
+ * @param string  $for
+ * @param int     $now
+ * @return string '' for none
+ */
+function pg_privacy_unsure_forms_card(array $unsure, $for, $now)
+{
+    return !$unsure ? '' : '
+            <div class="card overflow-hidden mb-12">
+                <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center">
+                    <span>' . h(lang('Submissions to look at yourself')) . '</span>
+                </div>
+                <div class="card-body">' . pg_privacy_unsure_forms_html($unsure, $for, $now) . '</div>
+            </div>';
+}

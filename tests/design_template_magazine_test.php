@@ -620,7 +620,7 @@ function test_magazine_public_views_carry_live_rule()
 		}
 		foreach (isset($w['config']['filters']) ? $w['config']['filters'] : array() as $f) {
 			$rows++;
-			pg_assert_true(isset($controls[$f['field']]), $key . ' filters on a field of the form: ' . $f['field']);
+			pg_assert_true(isset($controls[$f['field']]) || $f['field'] === 'reference_code', $key . ' filters on a field of the form or the reference code: ' . $f['field']);
 			pg_assert_true(in_array($f['operator'], $operators, true), $key . ' filters with a known operator: ' . $f['operator']);
 		}
 	}

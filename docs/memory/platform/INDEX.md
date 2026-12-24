@@ -15,6 +15,7 @@
 - activitypub-decisions.md: Why the Fediverse (ActivityPub) feature is shaped as it is: off by default, one actor, no library, what is published, remote replies as comments, WAF rules, the decided tables; where each part lives [decision: decisions-made-product-19.md, decisions-made-product-24.md, decisions-made-schema-10.md]
 - activitypub-inbox-hunt.md: Bug hunt of the ActivityPub inbox, inbound replies and moderation (2026-12-19): what was fixed, what read clean, what was left as an issue.
 - activitypub-inbox.md: The ActivityPub inbox: the checks a delivery passes, what each activity does to ap_followers, ap_reactions and ap_outbox, the AP4 hooks, the log and the inbox's WAF bucket.
+- activitypub-late-record-date.md: Which published date a record carries to Fediverse followers when it comes on the site long after it was sent (completed, approved, a field changed), and which records keep an older date
 - activitypub-moderation.md: Fediverse blocks (ap_blocks) by actor or domain: what a block removes, how values are stored, the comment screen's buttons, the erasure path shared with a Delete of the actor.
 - activitypub-outbox-collection.md: What the public ActivityPub outbox collection shows: each object's newest logged activity only, so withdrawn or rewritten content is not served.
 - activitypub-outbox.md: ActivityPub publishing: what counts as published, the general job's sweep that queues Create/Update/Delete into ap_outbox, the log and delivery rows, signing, retries, the outbox collection.

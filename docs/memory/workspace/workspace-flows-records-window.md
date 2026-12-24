@@ -29,4 +29,4 @@ description: The flow box Read the records of a list (list_records, #9978): the 
 - The window ran on a database (#19183); the picks and dates of a list's records are under tests only.
 
 ## Canvas? (#10176)
-- Palette Records group, offered while `FL.steps.list_pages` (`ws_flow_records_pages()`: pages with a public form list in a public folder) is not empty; `recordsFields()` (page, "Only records new since the last run" with the left-out note), `recordsMeta()`; icon `list_records` in workspace.js `FLOW_ICONS`. Try's records and left-out titles come as texts (`ws_flow_records_try_texts()`), drawn by `drawTry()` unchanged.
+- Palette Records group, offered while `FL.steps.list_pages` (`ws_flow_records_pages()`: pages with a public form list in a public folder whose form has an RSS title field) is not empty; `recordsFields()` (page, "Only records new since the last run" with the left-out note), `recordsMeta()`; icon `list_records` in workspace.js `FLOW_ICONS`. Try's records and left-out titles come as texts (`ws_flow_records_try_texts()`), drawn by `drawTry()` unchanged.

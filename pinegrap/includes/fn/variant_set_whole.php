@@ -106,9 +106,12 @@ function pg_variant_whole_match($word, $texts)
  */
 function pg_variant_whole_side($entry, $name, $longest)
 {
-    if (isset($entry[$name . '_id']) && is_numeric($entry[$name . '_id']) && ((int) $entry[$name . '_id'] > 0)
-        && ((int) $entry[$name . '_id'] < PG_VARIANT_WHOLE_NEW)) {
-        return array($name . '_id' => (int) $entry[$name . '_id']);
+    $id = $entry[$name . '_id'] ?? null;
+
+    // A whole number from JSON or a numeric text: 12.7 is no id, never 12.
+    if ((is_int($id) || is_float($id) || is_string($id)) && ((string) (int) $id === trim((string) $id)) && ((int) $id > 0)
+        && ((int) $id < PG_VARIANT_WHOLE_NEW)) {
+        return array($name . '_id' => (int) $id);
     }
 
     $text = pg_variant_whole_text($entry[$name] ?? '');
