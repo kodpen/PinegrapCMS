@@ -7677,7 +7677,7 @@
     "The payment service's card page could not be opened. Please try again later.": "Ödeme hizmetinin kart sayfası açılamadı. Lütfen daha sonra tekrar deneyin.",
     "The payment taken was not recorded either: once the invoice is issued, record it on the invoice.": "Alınan ödeme de kaydedilmedi: fatura kesildiğinde ödemeyi faturaya işleyin.",
     "The payment to the customer has to be recorded on the order's \"Invoice and delivery documents\" card; the invoice and the account then show a note about this money.": "Müşteriye yapılan ödeme, siparişin \"Fatura ve sevk belgeleri\" kartında kaydedilmelidir; fatura ve cari ardından bu para için bir not gösterir.",
-    "The payment to the customer is recorded in the ERP; the invoice and the account show a note about this money.": "Müşteriye yapılan ödeme ERP'de kayıtlı; fatura ve cari hesap bu parayla ilgili bir not gösteriyor.",
+    "The payment to the customer is recorded in the ERP; the invoice and the account show a note about this money.": "Müşteriye yapılan ödeme ERP'de kayıtlı; fatura ve cari bu para için bir not gösteriyor.",
     "The payment was NOT refunded automatically. Process the refund in your payment provider dashboard.": "Ödeme otomatik olarak iade EDİLMEDİ. İadeyi ödeme sağlayıcınızın panelinden yapın.",
     "The payment was NOT refunded automatically. Refund it on the provider's own screen ({var:1}).": "Ödeme otomatik olarak iade EDİLMEDİ. İadeyi sağlayıcının kendi ekranından yapın ({var:1}).",
     "The payment was NOT refunded automatically. Send the amount back to the customer by bank transfer.": "Ödeme otomatik olarak iade EDİLMEDİ. Tutarı müşteriye havaleyle geri gönderin.",
