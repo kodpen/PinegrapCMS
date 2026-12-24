@@ -6,7 +6,7 @@ module: assistant_panel
 
 ## What is it?
 - PP11 of `plans/pinegrap-ai-claude-parity.md`, after "Watch my screen" as text (`assistant-screen-view.md`): an assistant reads the person's screen again while it works, as it is now.
-- Pinegrap AI: the tool `look_at_screen` (`includes/workspace/ai_screen.php`), no arguments. Claude: `GET /workspace/claude/requests/{id}/screen` (`workspace.claude.requests.screen`, `api_claude.php`, workspace:read, no MCP). One function behind both: `ws_ai_screen_look()`. Claude's needs the request claimed (409 `not_claimed`).
+- Pinegrap AI: the tool `look_at_screen` (`includes/workspace/ai_screen.php`), no arguments. Claude: `GET /workspace/claude/requests/{id}/screen` (`workspace.claude.requests.screen`, `api_claude.php`, workspace:read, no MCP; outside a talk: `assistant-screen-mcp.md`). One function behind both: `ws_ai_screen_look()`. Claude's needs the request claimed (409 `not_claimed`).
 - Both are named in the talk's brief while the switch is on (`ws_ai_screen_told()`, after the `screen_view` block).
 
 ## When is it offered?

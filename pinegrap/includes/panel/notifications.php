@@ -4,7 +4,8 @@
  *
  * Panel actions - the notification bell and browser push notifications.
  *
- *   check_unread_notifications  the bell's unread count
+ *   check_unread_notifications  the bell's unread count; with it a ringing
+ *                               Workspace call and a look at this screen
  *   edit_notifications          deletes, marks read or unread the chosen
  *                               notification, or marks read every one
  *                               the caller sees
@@ -74,6 +75,13 @@ function pg_panel_check_unread_notifications($request, $action)
 
     if ($calls !== null) {
         $response['calls'] = $calls;
+    }
+
+    // A connection of the person's looks at this screen, or its values wait
+    // for them: asked only by a tab whose Assistant column watches.
+    if (isset($request['assistant_screen'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
+        $response['assistant_screen'] = ws_ai_outside_poll((int) $user['id'], $request['assistant_screen']);
     }
 
     echo encode_json($response);

@@ -13,14 +13,14 @@ module: activitypub_inbox
 ## What does each activity do?
 - `pg_ap_inbox_plan($activity, $site)` (pure) reads it into actions; `pg_ap_inbox_apply()` runs them. Follow of our actor: the follower's document is fetched (`pg_ap_remote_actor()`, signed GET, its `id` must match), an `ap_followers` row is upserted (inbox, shared inbox, name, avatar; `followed_at` kept) and an Accept queued for the follower's own inbox with `pg_ap_queue()`. 
 - Undo Follow removes the row only when the undone Follow's object is our actor (or not given).
-- Like / Announce of one of our objects (under the site's base address, not the actor itself): one `ap_reactions` row, `INSERT IGNORE` on `reaction_key` = sha1 of kind, actor, object (#6391). Undo removes by activity id or the recomputed key; an Undo with a bare id by activity id; one with no activity id by the key alone. An Undo naming neither an id nor a kind and object is ignored.
+- Like / Announce of one of our objects (under the site's base address, not the actor itself): one `ap_reactions` row, unique by `reaction_key` = sha1 of kind, actor first object address (`activitypub-put-back.md`); a repeat renews the activity id. Undo removes by activity id or the recomputed key; an Undo with a bare id by activity id; one with no activity id by the key alone. An Undo naming neither an id nor a kind and object is ignored.
 - Delete of the actor: `pg_ap_forget_actor()` removes its follower row, reactions and comments (`platform/activitypub-moderation.md`; a block takes the same path). Delete of an object on the actor's own host: `pg_ap_reply_deleted()` removes the comment it became.
 - Ignored: a Follow, Like or Announce with an address over 255 characters (cut short, its Undo never found it), a type given as a list (`pg_ap_inbox_type()`; `platform/activitypub-inbox-hunt.md`).
 - Create(Note) whose `inReplyTo` is ours, whose `attributedTo` is the sender, whose id is on the sender's host (a Delete comes only from there) and whose `to`/`cc` holds Public (#16202), checked by `pg_ap_inbox_reply_refusal()`: `pg_ap_reply_receive()` (`activitypub-comments.md`).
 - Update(Note) passing the same checks: `pg_ap_reply_updated()` (`activitypub-reply-edit.md`); an Update of a profile is ignored. Anything else: 202 and a log line.
 
 ## Why is a replay harmless?
-- Every action is idempotent: the follower upsert, the reaction's unique key, deletes. The Accept's id follows from the Follow's (`#accepts/<sha1>`), and `pg_ap_queue()` does not queue an activity already waiting for the same inbox. A captured request outside the signature window (1 hour) is refused by `pg_ap_verify()`.
+- Every action is idempotent. The Accept's id follows from the Follow's (`#accepts/<sha1>`), and `pg_ap_queue()` does not queue an activity already waiting for the same inbox. A captured request outside the signature window (1 hour) is refused by `pg_ap_verify()`.
 
 ## Where is it logged and counted?
 - `data/cache/ap/inbox.log`, one line per delivery (`pg_ap_inbox_log_line()`, at most 1,000 bytes), moved to `inbox.log.1` above 512 KB.
