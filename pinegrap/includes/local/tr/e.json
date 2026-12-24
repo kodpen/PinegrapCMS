@@ -262,6 +262,7 @@
     "Each change must be an object of {field_id, value, base}.": "Her değişiklik {field_id, value, base} biçiminde bir nesne olmalıdır.",
     "Each choice is one line of at most {var:1} characters.": "Her seçenek en fazla {var:1} karakterlik bir satırdır.",
     "Each class has its own minimum age, lessons and test.": "Her sınıfın kendi yaş sınırı, dersleri ve sınavı vardır.",
+    "Each class shows the days it runs; please pick a date that falls on one of them.": "Her dersin yanında hangi günlerde yapıldığı yazar; lütfen bu günlerden birine denk gelen bir tarih seçin.",
     "Each code signs you in once if you lose your passkey. Keep them somewhere safe; they are not shown again.": "Geçiş anahtarınızı kaybederseniz her kod bir kez oturum açmanızı sağlar. Kodları güvenli bir yerde saklayın; yeniden gösterilmezler.",
     "Each code signs you in once if you lose your phone. Keep them somewhere safe; they are not shown again.": "Telefonunuzu kaybederseniz her kod bir kez oturum açtırır. Güvenli bir yerde saklayın; bir daha gösterilmezler.",
     "Each colour goes through the glass, not on it, so a scratch never shows a different shade.": "Her renk camın üstünde değil içindedir; bir çizik asla farklı bir ton göstermez.",
