@@ -29,7 +29,7 @@ description: How a board card, a list row and the task card message draw a task'
 - A reader `ws_can_see_task()` refuses gets the number alone, before a field is read.
 
 ## When does a drawn message change?
-- As its label chips: a value changed, or the task moved, touches the task, so the next look (`ws_sync`) draws the card again. A field renamed, deleted or taken off the card, or a choice renamed, touches no task: the card follows when it is next read.
+- As its label chips: a value changed, or the task moved, touches the task, so the next look (`ws_sync`) draws the card again. A field renamed, deleted or taken off the card, or a choice renamed, stamps the card messages instead (`workspace-task-fields-follow.md`).
 
 ## Where is it tested?
 - `tests/workspace_task_field_badges_test.php` (both drawings, the CSS rules), `tests/workspace_task_row_parts_test.php` (the part).

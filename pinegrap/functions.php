@@ -399,6 +399,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_summary_sheet.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_icon.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/speculation.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_customs.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_day_added.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/audiences.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/audience_doors.php');
