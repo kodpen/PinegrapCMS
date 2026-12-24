@@ -2804,7 +2804,10 @@ function send_user_to_login_home()
     $home_page_name = pg_user_start_page_name($user['id'], $user['role'], $user['home']);
     // if there is a send to, then forward user to the send to
     if ((isset($_REQUEST['send_to']) == true) && ($_REQUEST['send_to'] != '')) {
-        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(($_REQUEST['send_to'] ?? '')));
+        // A page that refused the visitor is followed only by an account that
+        // may open it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(pg_sign_in_landing($_REQUEST['send_to'], $user['id'])));
         exit();
         // else if user has a home page, then forward user to that page; not
         // when the country restriction keeps the user to the control panel,

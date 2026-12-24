@@ -140,13 +140,13 @@ function test_order_sign_in_return_only_for_an_order()
 
 	$_SESSION = array();
 	pg_assert_same('', pg_order_sign_in_return('/order?order_id=12'), 'not sent there by an order');
-	$_SESSION = array('software' => array('order_sign_in' => array('url' => '/order?order_id=12')));
+	$_SESSION = array('software' => array('sign_in_refused' => array('/order?order_id=12' => array('folder' => 0))));
 	pg_assert_same('/order?order_id=12', pg_order_sign_in_return('/order?order_id=12'), 'sent there by it');
 	pg_assert_same('', pg_order_sign_in_return('/shop'), 'another address');
 	pg_assert_same('', pg_order_sign_in_return(''), 'none');
 
 	foreach (array('https://other.example/order?order_id=12', '//other.example/order?order_id=12') as $foreign) {
-		$_SESSION = array('software' => array('order_sign_in' => array('url' => $foreign)));
+		$_SESSION = array('software' => array('sign_in_refused' => array($foreign => array('folder' => 0))));
 		pg_assert_same('', pg_order_sign_in_return($foreign), $foreign);
 	}
 
@@ -160,5 +160,5 @@ function test_order_mail_button_is_wired()
 
 	pg_assert_contains('pg_order_mail_button_fitted($body, $order_id)', $completion, 'the receipt');
 	pg_assert_contains('pg_order_sign_in_first($order_id)', $widgets, 'the order view');
-	pg_assert_contains("pg_order_sign_in_return(_pg_member_query_path('send_to'))", $widgets, 'the sign-in widget');
+	pg_assert_contains("pg_order_sign_in_return(_pg_member_query_path('send_to'), \$send_to)", $widgets, 'the sign-in widget');
 }

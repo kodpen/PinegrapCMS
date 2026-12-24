@@ -1,6 +1,6 @@
 ---
 name: order-mail-button-account
-description: The "View your order" button of an order's mails: drawn only when the order has an account, taken out at the send; a signed-out visitor who opens an order's address signs in first and comes back
+description: The "View your order" button of an order's mails, drawn only when the order has an account; a visitor an order or a page refused signs in or signs up and comes back to it (pg_sign_in_refused())
 module: order_mail_button
 ---
 
@@ -21,8 +21,11 @@ module: order_mail_button
 - The elements left empty around it go too, and the paragraph before it that ends in a colon ("Your order and its receipt are also on the order page:"), when nothing else follows the button. A table cell beside others stays without its colour.
 - A link inside a sentence, or on the order's number, leaves its words.
 
-## Why does the sign-in page not lead to My Account?
-- The shipped templates give the sign-in widget a next page of its own (My Account), which goes before `send_to`. `pg_order_sign_in_return()` lets the order's address go first, only for a sign-in that address asked for (kept in the session). Every other sign-in goes where the widget says.
+## Why does a sign-in not always lead to My Account?
+- The shipped templates give the sign-in, registration and membership widgets a next page of their own (My Account), which goes before `send_to`. An order's address or a page that refused the visitor goes before it (#19425): `pg_order_sign_in_return()`, asked by all three.
+- How is a refusal known? The page that refuses writes its address into the visitor's session (`pg_sign_in_refused()`, from `get_page.php` and the order view). `send_to` counts only when it equals that note, so one typed into a link never does. A note leads one sign-in; the last five are kept.
+- After the sign-in `pg_sign_in_landing()` asks the page's folder for the account: closed to it, the widget's own page stands, and My Account names the products that open the page.
+- Not covered: a file's address (the sign-in goes where the widget says).
 
 ## What was left?
 - The classic "view order" page type sends a signed-out visitor to the registration entrance, which signs in and comes back, without these words.
