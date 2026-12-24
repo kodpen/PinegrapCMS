@@ -19,7 +19,7 @@ description: Bug hunt of finding something two years old in the Workspace (PR #1
 - Tests: `tests/workspace_find_old_test.php`.
 
 ## What read clean?
-- Time in the database at this volume: a search of one word 50 to 160 ms, of several words up to 330 ms (the text is read twice, no index serves `LIKE '%…%'`); My Notes with 500 notes 70 ms, a page of files 65 ms, decisions 31 ms, a year's export 210 ms.
+- Time in the database at this volume: a search of one word 50 to 160 ms (several words: `workspace-search-words.md`; no index serves `LIKE '%…%'`); My Notes with 500 notes 70 ms, a page of files 65 ms, decisions 31 ms, a year's export 210 ms.
 - Access: a private channel the reader is not in gives no hit, no name and no count.
 - Turkish letters in both cases, `%` and `_`, an accent written as two signs, a link's words and its address, a message in an archived channel, a date with its year.
 - A jump to a message two years back and reading on both ways; a link after the channel was archived; a channel, task or note that is not there says so.
@@ -27,8 +27,7 @@ description: Bug hunt of finding something two years old in the Workspace (PR #1
 - A found file that was deleted for good opens its message. One in the Recycle Bin was not tried.
 
 ## What was left?
-- The words are looked for as one phrase in the order typed; a mentioned person's name, "12500" for "12.500", a writer and dates are not searched: #19227.
-- My Tasks searches the open tasks unless Filter says otherwise and does not name the finished ones, nor finds a number: #19228.
+- A writer and a span of dates cannot be asked for (#19227; what words find: `workspace-search-words.md`).
 - Panel records keep 20 lines at most (`ws_ref_search()`), without a word about more.
 
 Related: docs/memory/workspace/workspace-search-hunt.md, docs/memory/ui/search-window.md

@@ -290,6 +290,11 @@ function mp_products_thumb($image_name) {
 
 	$address = pg_file_page_address($image_name);
 
+	// Another site makes no copies of its pictures.
+	if (($address === '') || pg_address_is_outside($address)) {
+		return $address;
+	}
+
 	return $address . ((strpos($address, '?') === false) ? '?' : '&') . 'w=480&f=webp';
 
 }
@@ -551,7 +556,7 @@ function mp_products_row_html($account, $row) {
 		$shop_name = mp_remote_products_shop_name($product);
 
 		$output .= '<div class="mpp-side shop">'
-			. mp_products_picture($thumb, ($thumb !== '') ? PATH . encode_url_path($product['image_name']) : '', $shop_name, $gallery, 1, false)
+			. mp_products_picture($thumb, pg_product_picture_url($product['image_name'], PATH), $shop_name, $gallery, 1, false)
 			. '<div class="mpp-text">'
 			. '<div class="mpp-origin">' . h(lang('In this shop')) . '</div>'
 			. '<a class="mpp-title" href="edit_product.php?id=' . (int) $product['id'] . '" target="_blank" rel="noopener">' . h($shop_name) . '</a>'
@@ -946,7 +951,7 @@ function mp_products_shop_row_html($account, $row) {
 	}
 
 	$output .= '<div class="mpp-side">'
-		. mp_products_picture($thumb, ($thumb !== '') ? PATH . encode_url_path($row['image_name']) : '', $name, 'mpp-shop-' . $id, 0, false)
+		. mp_products_picture($thumb, pg_product_picture_url($row['image_name'], PATH), $name, 'mpp-shop-' . $id, 0, false)
 		. '<div class="mpp-text"><div class="mpp-origin">' . h(lang('In this shop')) . '</div>'
 		. '<a class="mpp-title" href="edit_product.php?id=' . $id . '" target="_blank" rel="noopener">' . h($name) . '</a>'
 		. '<div class="mpp-meta">' . implode('', $meta) . '</div></div></div>';
@@ -1303,7 +1308,7 @@ function mp_products_article_html($account, $article) {
 
 	$output = '<div class="mpa-card is-' . h($article['state']) . '" data-mp-row="' . $id . '" data-mp-article="1" data-mp-title="' . h($title) . '">'
 		. '<input class="check mpa-check" type="checkbox" data-mp-select="' . $id . '" aria-label="' . h(lang(array('string' => 'Select {var:1}', 'vars' => array($title)))) . '">'
-		. mp_products_picture($thumb, ($thumb !== '') ? PATH . encode_url_path($article['image']) : '', $title, 'mpa-' . $id, 0, false)
+		. mp_products_picture($thumb, pg_product_picture_url($article['image'], PATH), $title, 'mpa-' . $id, 0, false)
 		. '<div class="mpa-body">'
 		. '<a class="mpp-title" href="edit_product_group.php?id=' . $id . '" target="_blank" rel="noopener">' . h($title) . '</a>'
 		. '<div class="mpp-meta"><code>' . h($article['name']) . '</code><span>'

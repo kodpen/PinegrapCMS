@@ -22,7 +22,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 // The seven statuses, in the order a return goes through them.
 function test_returns_statuses()
 {
-	pg_assert_same(array('requested', 'approved', 'rejected', 'shipped', 'received', 'refunded', 'closed'), pg_return_statuses());
+	pg_assert_same(array('requested', 'approved', 'rejected', 'shipped', 'received', 'refunded', 'closed', 'given_back'), pg_return_statuses());
 
 	pg_assert_same('approved', pg_return_status(' Approved '), 'case and spaces');
 	pg_assert_same('', pg_return_status('cancelled'), 'not a return status');
@@ -36,10 +36,11 @@ function test_returns_staff_moves()
 		'requested' => array('approved', 'rejected', 'closed'),
 		'approved'  => array('shipped', 'received', 'closed'),
 		'shipped'   => array('received', 'closed'),
-		'received'  => array('refunded', 'closed'),
+		'received'  => array('refunded', 'closed', 'given_back'),
 		'refunded'  => array('closed'),
 		'rejected'  => array(),
-		'closed'    => array(),
+		'closed'    => array('given_back'),
+		'given_back' => array(),
 	);
 
 	foreach ($allowed as $from => $targets) {

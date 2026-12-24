@@ -398,8 +398,9 @@ function ws_task_fields_for_card($fields)
  * @param array   $values field id => value (ws_task_field_values())
  * @param array   $people user id => person (ws_people())
  * @return array[] name, text, tone (a status choice's colour), status, tick,
- *                 type, user_id (0 but for a person), person (their face and
- *                 gone, whether they left; null but for a person)
+ *                 type, user_id (0 but for a person), person (their face,
+ *                 its letters and tone without a photo, and gone, whether
+ *                 they left; null but for a person)
  */
 function ws_task_field_card_parts($fields, $values, $people = array())
 {
@@ -455,6 +456,8 @@ function ws_task_field_card_parts($fields, $values, $people = array())
                 'name'        => $names[$user_id],
                 'avatar'      => (string) ($person['avatar'] ?? ''),
                 'avatar_kind' => (string) ($person['avatar_kind'] ?? ''),
+                'initials'    => (string) ($person['initials'] ?? ''),
+                'tone'        => (int) ($person['tone'] ?? 0),
                 'gone'        => !empty($person['gone']),
             ) : null,
         );
@@ -1400,7 +1403,7 @@ function ws_task_field_panel_action($action, $request)
 }
 
 /**
- * The words of the task page's part "Fields", the window and the card's line
+ * The words of the task page's part "Fields", the window and the card's badges
  * (assets/js/workspace_task_fields.js).
  *
  * @return array key => text
@@ -1450,5 +1453,7 @@ function ws_task_field_js_strings()
         'tf_none_choice'   => lang('None'),
         'tf_clear'         => lang('Clear'),
         'tf_new_name'      => lang('New name'),
+        'tf_named'         => ws_js_template('{var:1}: {var:2}', 2),
+        'tf_ticked'        => lang('Ticked'),
     );
 }

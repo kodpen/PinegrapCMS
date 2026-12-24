@@ -553,7 +553,7 @@ $pd_request_list = function ($page_key, $form_key, $view_key, $empty, $row_tree,
     use ($widget_root, $el, $loop, $pd_list_config) {
     $more = array('items_per_page' => 20);
     if ($search) {
-        $more += array('search_enabled' => true, 'search_fields' => $search, 'search_width' => 'half', 'search_label' => $search_label);
+        $more += array('search_enabled' => true, 'search_fields' => array_merge($search, array('reference_code')), 'search_width' => 'half', 'search_label' => $search_label);
     } else {
         $more += array('viewer_filter' => true, 'viewer_filter_submitter' => true, 'viewer_filter_watcher' => true, 'viewer_filter_editor' => true);
     }

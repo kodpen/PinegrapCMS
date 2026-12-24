@@ -592,17 +592,24 @@ foreach ($fields as $field_key => $field) {
 
         // If this field is a title field and there is not already an error for this field,
         // and the visitor entered a value for this field, and pretty URLs are enabled,
-        // then check if address name is already in use.
+        // then check if address name is already in use: only while the title
+        // makes the address, a filled slug field comes first.
         if (
             ($field['rss_field'] == 'title')
             && ($liveform->check_field_error($field['id']) == false)
             && ($liveform->get_field_value($field['id']) != '')
             && ($pretty_urls == true)
+            && ($address_field = pg_coll_address_field(array_map(function ($row) use ($liveform, $collection_kinds) {
+                return array(
+                    'id' => $row['id'],
+                    'data' => is_scalar($liveform->get_field_value($row['id'])) ? (string) $liveform->get_field_value($row['id']) : '',
+                    'kind' => $collection_kinds[(int) $row['id']]['kind'] ?? '',
+                    'rss' => $row['rss_field']);
+            }, $fields)))
+            && ((string) $address_field['id'] === (string) $field['id'])
         ) {
-            $address_name = create_address_name($liveform->get_field_value($field['id']));
-
             // If that address name is already in use, then output error.
-            if (db_value("SELECT COUNT(*) FROM forms WHERE (page_id = '" . escape($_POST['page_id'] ?? '') . "') AND (address_name = '" . escape($address_name) . "')") > 0) {
+            if (pg_record_address_taken($liveform->get_field_value($field['id']), $_POST['page_id'] ?? 0)) {
                 $liveform->mark_error($field['id'], lang(array('string'=>'Sorry, that {var:1} is already in use. Can you please enter a different {var:1}?','vars'=>h(function_exists('pg_tr_label') ? pg_tr_label($field['label']) : $field['label']))) );
             }
         }
@@ -1397,11 +1404,12 @@ if ($liveform->check_form_errors() == false) {
     if ($sql_update_contact) {
         // if contact does not exist, create new contact
         if (!$contact_id) {
-            $query = "INSERT INTO contacts (
-                        description,
-                        user,
-                        timestamp)
-                     VALUES ('', ?, UNIX_TIMESTAMP())";
+            $query = "INSERT INTO contacts
+                     SET
+                        description = '',
+                        " . pg_cf_new_contact_opt_in_sql((int) $contact_group_id) . ",
+                        user = ?,
+                        timestamp = UNIX_TIMESTAMP()";
             $result = db_q($query, array((int) $user_id)) or output_error('Query failed.');
             $contact_id = mysqli_insert_id(db::$con);
             $new_contact_id = $contact_id;
@@ -1562,6 +1570,18 @@ if ($liveform->check_form_errors() == false) {
                 pg_fs_group_opt_in($contact_id, $form_contact_group_id))
             && (pg_fs_group($form_contact_group_id) !== null)) {
             pg_fs_resubscribe_write($contact_id, $form_contact_group_id);
+        }
+
+        // A member's sign-up to a mailing list is their yes to marketing
+        // e-mail; with double opt-in the press on the mailed link is.
+        if (!$form_contact_group_held && ($double_opt_in !== 1)
+            && in_array($form_contact_group_id, array_map('intval', $contact_groups), true)
+            && ($form_contact_group = pg_fs_group($form_contact_group_id))
+            && pg_fs_sign_up_opts_in(
+                (int) $form_contact_group['email_subscription'] === 1,
+                USER_LOGGED_IN && !$contact_for_someone_else,
+                $contact_opt_in_asked)) {
+            pg_fs_opt_in_write($contact_id, (int) $user_id);
         }
 
         // connect contact to submitted form

@@ -22,7 +22,7 @@ module: payments
 - A subscription renewal's alert names no order and has no subject: any `payment_notice` row of the last 24 hours still holds it.
 
 ## Which payments are not covered?
-- The gateways without a driver in `submit_order.php`, the booking deposit and the form payment step.
+- The gateways without a driver in `submit_order.php`. The booking deposit and the form payment step raise it too (`pg_form_payment_answered()`).
 
 Tests: `tests/payment_unclear_alert_test.php`.
 Related: docs/memory/commerce/payment-unclear-answers.md, docs/memory/commerce/payment-callback.md
