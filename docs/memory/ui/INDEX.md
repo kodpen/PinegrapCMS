@@ -256,6 +256,7 @@
 - dashboard-list-links.md: Dashboard greeting and card links open their list on the period and filters they counted; dashboard day windows step calendar days [decision: decisions-made-product-140.md]
 - dashboard-module-switches.md: The dashboard and the Users list follow the Site Settings module switches (CALENDARS, FORMS, ECOMMERCE) and the greeting's feature lines link only to screens the reader can open
 - dashboard-old-new-parts.md: The old dashboard's widgets against the new dashboard's cards (compared 2026-11-29): the parts that came back and where, where out-of-stock products are, what is left out on purpose [decision: here]
+- dashboard-older-waiting.md: The quiet line for orders not shipped and submissions not answered that are older than the dashboard's window (30 days, 24 hours): where it stands, what it counts, the list it opens [decision: here]
 - dashboard-operations-desk-hunt.md: Operations Desk bug hunt (widget 9, ops card, 2026-12-19): refund wait from the cancellation, the parcels lane's "All Orders" link, what read clean, what was left [decision: decisions-made-product-259.md]
 - dashboard-ops-ship-paid-only.md: The Operations Desk's To ship lane leaves out an unpaid bank transfer (Offline Payment, paid_at 0) until its payment is marked, but keeps an unpaid cash-on-delivery order; where the condition lives [decision: here]
 - dashboard-percent-and-empty-text.md: Dashboard wording: '{var:1}%' percentage figures and the whole-sentence empty states of each card
@@ -498,6 +499,7 @@
 - generate-layout-screen.md: Generate Layout (generate_layout.php, includes/templates/generate_layout.php) in the edit screen pattern: the read-only code, the Summary, Copy the code and Edit Layout in the save bar
 - gift-card-shared-form.md: add_gift_card.php and edit_gift_card.php draw the Gift Card Options card and check its amount and date through includes/forms/gift_card_form.php; what each screen keeps
 - goal-bell-period.md: The period a "Goal reached" bell line names (pg_notification_goal_period()): "This year" while the goal's span runs, "2026", "Q4 2026", "Dec 2026" or its first day once it ended (#17950)
+- goal-new-customers-once.md: My goals, New customers: a customer who orders by phone without an e-mail address and gives one later is counted once, at the first order; why the live query groups twice, its measured time
 - google-analytics-state.md: Google Analytics' state as one line of two parts, the tag and the GA4 figures' account, the same on the Visitor Tracking card and Connections (PR #14792) [decision: decisions-made-product-199.md]
 - google-cloud-setup-hunt.md: Bug hunt of what setting up the site's Google application needs (2026-12-09): redirect addresses on every host, the Picker API for Drive; what read clean
 - graph-canvas-core-focus.md: Graph canvas core focus: adapter focus, canvas.focus() and focused(), out, in, hidden and dim classes, allEdges() faint arrows, groups() headings, press to focus, the announcement
@@ -1343,6 +1345,7 @@
 - submitted-form-writes-hunt.md: Bug hunt of Add and Edit Submitted Form, Delete Selected and their write path (includes/fn/submitted_form_writes.php), 2026-12-19: what was fixed, what read clean, what was left
 - submitted-forms-answer-columns.md: Submitted Forms narrowed to one form offers its answers in the Columns menu, hidden at first: which fields, headings, how a value is shown, who sees it, the queries it costs [decision: decisions-made-product-326.md]
 - submitted-forms-answered-filter.md: Submitted Forms' pill "Answered", the quiet toggle "Not answered" (never on a content form or a form that waits for no reply), the chip "Last 24 hours", the content form rule, a pressed quiet toggle [decision: here]
+- submitted-forms-bulk-editor-status.md: Submitted Forms' bulk actions Form Editor and Status beside Delete Selected (#19244): what each record goes through, what a record left as it is counts as, and where the form posts
 - submitted-forms-export-columns.md: The Forms screen's CSV and Excel export prints each record's field values against one heading list, sort order then id (#11453)
 - submitted-forms-import-date-order.md: The line on Import Submitted Forms that names the date order before the import: when it shows, how the screen asks about the chosen file, why its condition is narrower than the Data tables' one
 - submitted-forms-import-hunt.md: Bug hunt of Import Submitted Forms (2026-12-06, #14004): seven fixes (binned form, references, comma options, numbers, long cells, information blocks, spaced headings), what read clean, what is left

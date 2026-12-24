@@ -564,6 +564,7 @@
 - design-template-salon.md: Beauty Salon template (pinegrap-salon): its parts folder, the booking on the Clinic's request pattern, what is not built, the psl- look, tests.
 - design-template-sample-figures-words.md: Booking prices per base currency in every design template, words that need the shop, and shared lang keys that read wrong in Turkish
 - design-template-sample-pictures.md: A design template never says in words what a sample picture shows: no caption or legend that names marks, people, places or products on a picture; a marked drawing is the template's own inline SVG [decision: here]
+- design-template-sample-product-note.md: The text of a design template's sample product speaks to the visitor only; the go-live check tells the owner; which product counts as a sample; installed sites keep the old line [decision: here]
 - design-template-school-calendar-learning.md: Private School 2.1.0 (TR42): school calendar with a page per date, home learning on the course blocks in a learning folder, accessibility statement, features
 - design-template-school-pages.md: School template 2.0.0: home, programmes and the day page on the School blocks: the builders, each page's composition, motion, what left, the test
 - design-template-school-theme.md: Private School template 2.1.1: Nunito only under its own look (playful) and with no look, no pill buttons or chips, titles in the look's weight; what keeps a fixed colour

@@ -61,6 +61,7 @@
 - erp-cheque-receipts.md: Why a cheque's or note's receipt is not cancelled on its own (screen, erp_receipt_cancel(), API 409 receipt_belongs_to_cheque), and what to do with a cheque entered by mistake
 - erp-cheques-hunt.md: Bug hunt of ERP cheques and notes (2026-12-17, PR #15988): the bounce's exchange rate, the deposit's date, the API rehearsals, what read clean
 - erp-cheques.md: ERP cheques and promissory notes (4.101): the steps, money only through erp_post_receipt and erp_post_transfer, a step never rewrites an earlier movement, which tills hold them. [decision: decisions-made-product-15.md]
+- erp-contact-search-phone.md: The ERP account form's Find a contact shows the phone number of a result and of the picked contact, and its box says a phone number can be typed, to who has the contacts right (#19215)
 - erp-counter-sale-completion.md: Counter sale completion in pg_local_order_complete() (shared with the API): claim and numbering order, the invoice with the ERP on, receipts and split payment, the cash right, failures as warnings.
 - erp-credit-alerts-deductions-hunt.md: Bug hunt of the ERP credit limit, bell notices and an order's profit deductions (2026-12-22, #17658): what was fixed, what read clean, what was left
 - erp-credit-limit-and-on-account.md: ERP credit limit (4.98) and "Put it on my account" at checkout (10.60): where the limit is weighed, warn or block, the storefront rule, how the order is stored, queries that must tell it apart.
@@ -315,6 +316,7 @@
 - erp-till-opening-lock.md: A till's Opening Balance cannot change while the period lock covers a movement of the till; the same figure saves, no correction movement is written, the field is drawn read only (#15949) [decision: decisions-made-product-15.md]
 - erp-till-option-label.md: How a till picker labels a till, and why a till with no stored currency reads as the store currency instead of "Name ()"
 - erp-till-passive-empty.md: A till is set to passive only when empty: the refusal on the Status field of Open a Till and the till edit screen, why (a passive till is in no total), what an already passive till does
+- erp-till-period.md: Edit Till reads the Cash Book for a period: "from" and "to" days, the balance brought forward, the balance at the end, the printed sheet, how the range is kept over a receipt or an expense and back
 - erp-tills-hunt.md: Bug hunt of ERP tills and cash movements (2026-12-17): the cheque pay step's below-zero skip, what read clean, what was left for a decision [decision: decisions-made-product-15.md]
 - erp-transfer-blank-till-currency.md: A transfer counts a till with no currency stored as the store's currency and still checks both tills are in one currency (erp_transfer_till_currency()).
 - erp-transfer-cancel-after-gap.md: After the general job stood still, cancelling of unpaid bank transfer orders waits 24 hours and the team is told: the gap, the kept state, the bell row, the System Status tile [decision: here]
