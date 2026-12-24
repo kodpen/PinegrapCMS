@@ -1332,6 +1332,7 @@
     "Your orders": "Siparişleriniz",
     "Your orders, when you buy parts or accessories online": "İnternetten yedek parça ya da aksesuar aldığınızda siparişleriniz",
     "Your organization has not allowed this site to read OneDrive files yet: an administrator has to grant the application the SharePoint permission MyFiles.Read.": "Kuruluşunuz bu sitenin OneDrive dosyalarını okumasına henüz izin vermedi: bir yöneticinin uygulamaya SharePoint MyFiles.Read iznini vermesi gerekiyor.",
+    "Your organization is in another country: your rates, UPS's included, come through the label services that give prices (Shippo, Sendcloud and the local ones).": "Kuruluşunuz başka bir ülkede: UPS dahil fiyatlarınız, fiyat veren kargo etiketi servislerinden gelir (Shippo, Sendcloud ve yerel servisler).",
     "Your organization's name and address are written here when the campaign is saved.": "Kuruluşunuzun adı ve adresi kampanya kaydedilirken buraya yazılır.",
     "Your other answer for {var:1} can be at most 200 characters.": "{var:1} için diğer yanıtınız en fazla 200 karakter olabilir.",
     "Your own": "Sizinkiler",

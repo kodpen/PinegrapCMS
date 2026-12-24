@@ -973,6 +973,15 @@ function get_shipping_realtime_rate($properties) {
         return 0;
     }
 
+    // A carrier whose rates are in another currency than the shop's is not
+    // asked, and a rate kept from before the currency was another one is not
+    // charged: checkout goes on as with a carrier that gives no rate.
+    $rate_carrier = (string) strstr($service, '_', true);
+
+    if (pg_carrier_currency_refused($rate_carrier, pg_carrier_rate_currency($rate_carrier))) {
+        return false;
+    }
+
     $packages = array();
 
     // If there is more than one item or there is just one item and it requires a container,
@@ -1400,7 +1409,14 @@ function get_shipping_realtime_rate($properties) {
                         return false;
                     }
 
-                    foreach (pg_ups_rate_parse($response['data'], ($ups_account !== '')) as $rate_service => $rate) {
+                    $ups_rates = pg_ups_rate_parse($response['data'], ($ups_account !== ''), pg_carrier_shop_currency(), $other_currency);
+
+                    // UPS answered in a currency the shop does not charge in.
+                    if (pg_carrier_currency_refused('ups', $other_currency)) {
+                        return false;
+                    }
+
+                    foreach ($ups_rates as $rate_service => $rate) {
 
                         // No enabled shipping method uses this service.
                         if (!in_array($rate_service, $enabled_services)) {

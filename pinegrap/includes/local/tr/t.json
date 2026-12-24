@@ -3388,6 +3388,7 @@
     "The buildings and works we know best, and the projects we have built in each.": "En iyi bildiğimiz binalar ve işler, her birinde inşa ettiğimiz projeler.",
     "The built-in invoice template is back in use.": "Yerleşik fatura şablonu yeniden kullanımda.",
     "The built-in question needs no account. Turnstile and hCaptcha draw their own check and are verified with the provider when the form is sent; when the provider cannot be reached or refuses the keys, the form is not accepted and the visitor is asked to try again. Staff never see a CAPTCHA.": "Yerleşik soru hesap gerektirmez. Turnstile ve hCaptcha kendi denetimlerini çizer ve form gönderilirken sağlayıcıyla doğrulanır; sağlayıcıya ulaşılamazsa ya da anahtarları kabul etmezse form alınmaz ve ziyaretçiden yeniden denemesi istenir. Personel hiçbir zaman CAPTCHA görmez.",
+    "The built-in rates ({var:1}) are for parcels sent from the United States, in US dollars.": "Yerleşik fiyatlar ({var:1}) Amerika Birleşik Devletleri'nden gönderilen paketler içindir ve ABD doları cinsindendir.",
     "The built-in template is back in use for: {var:1}.": "Yerleşik şablon yeniden kullanımda: {var:1}.",
     "The bundle cannot make that change now.": "Paket bu değişikliği şu anda yapamaz.",
     "The bundle contents could not be saved.": "Paket içeriği kaydedilemedi.",
