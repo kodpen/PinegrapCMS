@@ -120,7 +120,7 @@ if ($scope == 'all') {
 $table = pg_products_export_table($where, 'name ASC');
 
 log_activity(
-    lang(array('string' => '{var:1} product(s) were exported', 'vars' => count($table['rows']))),
+    lang(array('string' => '{var:1} product(s) were exported', 'vars' => pg_products_export_count($table))),
     $_SESSION['sessionusername']);
 
 if ($format == 'xlsx') {
