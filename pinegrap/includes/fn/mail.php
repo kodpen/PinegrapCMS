@@ -443,15 +443,12 @@ function pg_email_preferences_default_form(array $args)
     }
 
     if ($args['contact_groups']) {
-        $html .= '<fieldset class="contact_groups d-none mb-5">
+        $html .= '<fieldset class="contact_groups mb-5">
             <legend class="pg-field-label">' . h(lang('Opt me in or out of the following lists')) . '</legend>';
 
         foreach ($args['contact_groups'] as $contact_group) {
             $id = 'contact_group_' . (int) $contact_group['id'];
-            $label = h($contact_group['name'])
-                . (($contact_group['description'] != '') ? '<span class="d-block pg-text-meta">' . h($contact_group['description']) . '</span>' : '');
-
-            $html .= pg_secure_check_row($id, '<input type="checkbox" name="' . $id . '" id="' . $id . '" value="1" class="pg-checkbox">', $label);
+            $html .= pg_secure_check_row($id, '<input type="checkbox" name="' . $id . '" id="' . $id . '" value="1" class="pg-checkbox">', h($contact_group['name']));
         }
 
         $html .= '</fieldset>';
@@ -707,6 +704,11 @@ function send_comment_email_to_custom_form_submitter($comment_id)
     $result = db_q($query, array((string) $item_id)) or output_error(lang('Query failed.'));
     $row = mysqli_fetch_assoc($result);
     $reference_code = $row['reference_code'];
+    // The author of a public thread follows it like anybody else and hears of
+    // this comment by the watchers' e-mail, while they follow.
+    if (pg_comment_author_follows($page_id, $item_id)) {
+        return;
+    }
     $email_address = pg_comment_submitter_address($item_id);
     // if there is a page to send and an e-mail address to e-mail, e-mail page
     if ($comments_submitter_email_page_id && $email_address) {
@@ -890,6 +892,8 @@ function send_comment_email_to_watchers($comment_id)
         $watchers = pg_comment_watchers_with_access($watchers, pg_comment_watcher_page_public(get_access_control_type($page_folder), ($item_type == 'submitted_form') ? pg_comment_record_view_access($page_id) : null), function ($user_id) use ($page_folder) {
             return pg_comment_watcher_can_view($page_folder, $user_id);
         });
+        // Somebody the submitter e-mail tells of this comment is not told twice.
+        $watchers = pg_comment_watchers_without($watchers, pg_comment_submitter_mail_address($page_id, $item_type, $item_id, $writer_user_id));
         // if the page that the comment was added to is a form item view, then check the subject line for variable data and replace any variables with content from the submitted form
         if ($page_type == 'form item view') {
             $comments_watcher_email_subject = pg_site_lang(function () use ($page_id, $item_id, $comments_watcher_email_subject) {
@@ -978,6 +982,123 @@ function pg_order_mail_lang(array $order, callable $build)
 
     return ($legal['language'] !== '') ? pg_tr_hold_language($legal['language'], $build) : pg_site_lang($build);
 }
+
+/**
+ * The language an automatic campaign about an order is written in: the one
+ * the customer checked out in (orders.legal_acceptance).
+ *
+ * @param int $order_id
+ * @return string '' when the order names none, or one the site no longer
+ *                serves beside its own
+ */
+function pg_auto_campaign_order_language($order_id)
+{
+    if (((int) $order_id <= 0) || !pg_schema_has('orders', 'legal_acceptance')) {
+        return '';
+    }
+
+    $json = db_value("SELECT legal_acceptance FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    return pg_order_legal_acceptance_read(is_string($json) ? $json : null, '', 0, pg_tr_served_languages())['language'];
+}
+
+/**
+ * Runs the builder of an automatic campaign about an order in the language
+ * the customer ordered in, else that of the visitor's own page or one already
+ * held, else the site's source language; never the panel's or the job's. The
+ * request has its own language back after, also when the builder throws.
+ *
+ * @param int      $order_id 0 for a campaign about no order: it is built in
+ *                           the language the request has
+ * @param callable $build
+ * @return mixed what the builder returns
+ */
+function pg_auto_campaign_lang($order_id, callable $build)
+{
+    if ((int) $order_id <= 0) {
+        return $build();
+    }
+
+    $language = pg_auto_campaign_order_language($order_id);
+
+    if ($language === '') {
+        return pg_site_lang($build, true);
+    }
+
+    pg_auto_campaign_renderer_language();
+
+    return pg_tr_hold_language($language, $build);
+}
+
+/**
+ * Lets get_page_content() translate a page in a request without a page
+ * language (the panel, a job, the API): it asks whether the constant is
+ * there before it reads a translation, and pg_tr_language() for the language
+ * itself, which is held. Empty, it changes no other text of the request.
+ *
+ * @return void
+ */
+function pg_auto_campaign_renderer_language()
+{
+    if (!defined('FRONTEND_LANGUAGE')) {
+        define('FRONTEND_LANGUAGE', '');
+    }
+}
+
+/**
+ * Whether a language beside the site's own is spoken now: its texts and page
+ * addresses differ. A held source language has neither.
+ *
+ * @return bool
+ */
+function pg_auto_campaign_translated()
+{
+    return pg_tr_active() && (pg_tr_language() !== pg_tr_source_language());
+}
+
+/**
+ * The words before the preferences link that the send adds to a plain-text
+ * commercial campaign, in the language of the order it is about.
+ *
+ * @param int $email_campaign_id
+ * @return string
+ */
+function pg_auto_campaign_preferences_label($email_campaign_id)
+{
+    static $labels = array();
+
+    $email_campaign_id = (int) $email_campaign_id;
+
+    if (!isset($labels[$email_campaign_id])) {
+        $order_id = (int) db_value("SELECT order_id FROM email_campaigns WHERE id = '" . $email_campaign_id . "'");
+        $labels[$email_campaign_id] = pg_auto_campaign_lang($order_id, function () {
+            return lang('Update email preferences or unsubscribe');
+        });
+    }
+
+    return $labels[$email_campaign_id];
+}
+
+/**
+ * The page of an automatic campaign in the language held: the texts it reads
+ * from the database, and its links to pages in the language's directory. A
+ * link to a field (^^tracking_url^^) is no address yet and stays. Unchanged
+ * in the site's source language, whose pages have no directory.
+ *
+ * @param string $body
+ * @return string
+ */
+function pg_auto_campaign_page_translated($body)
+{
+    if (!pg_auto_campaign_translated()) {
+        return $body;
+    }
+
+    $body = preg_replace('/(\shref\s*=\s*["\'])(?=\^\^)/i', '$1#pg-field:', (string) $body);
+
+    return str_replace('#pg-field:^^', '^^', pg_tr_email($body));
+}
+
 /**
  * Builds the options for a pick list of email campaign profiles.
  *
@@ -1426,7 +1547,22 @@ function pg_mail_merge_contact_fields($contact)
 // fields: An array of mail-merge fields (e.g. so ^^order_number^^ can be replaced in subject/body).
 // data: An array of misc data that will be passed to get_page_content(), so custom PHP on page can
 // use the data.
+// fields and data may each be a closure that returns the array: it runs in the language the
+// campaign is written in (pg_auto_campaign_lang()), so what it words speaks the reader's language.
 function create_auto_email_campaigns($properties)
+{
+    pg_auto_campaign_lang((int) ($properties['order_id'] ?? 0), function () use ($properties) {
+        foreach (array('fields', 'data') as $name) {
+            if (isset($properties[$name]) && ($properties[$name] instanceof Closure)) {
+                $properties[$name] = $properties[$name]();
+            }
+        }
+
+        pg_auto_campaigns_write($properties);
+    });
+}
+// Writes the campaigns create_auto_email_campaigns() was asked for, in the language it holds.
+function pg_auto_campaigns_write($properties)
 {
     // Everything except 'action' is optional (see the notes above), so fill in whatever the
     // caller left out.
@@ -1564,7 +1700,7 @@ function create_auto_email_campaigns($properties)
             // An HTML profile whose page row is gone (LEFT JOIN page gave no
             // name) would queue a body without the page content: skip it.
         } else if ($email_campaign_profile['page_name'] === null) {
-            log_activity(lang(array('string' => 'auto campaign for profile ({var:1}) was not created, because the page it sends has been deleted', 'vars' => array($email_campaign_profile['name']))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
+            log_activity(pg_log_lang(array('string' => 'auto campaign for profile ({var:1}) was not created, because the page it sends has been deleted', 'vars' => array($email_campaign_profile['name']))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
             continue;
         // Otherwise HTML was selected for the format, so prepare body for that format.
         } else {
@@ -1573,6 +1709,7 @@ function create_auto_email_campaigns($properties)
             $body = get_page_content($email_campaign_profile['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, $data);
             // A link made with the editor's Link button to a field holding a whole address (^^review_url^^, ^^tracking_url^^, ...) was stored with http:// in front of it.
             $body = pg_mail_merge_address_hrefs($body);
+            $body = pg_auto_campaign_page_translated($body);
             $body = pg_mail_page_absolute_links($body, URL_SCHEME . HOSTNAME_SETTING);
             $commercial_content = '';
             // If the campaign is commercial, then add tracking codes to links and prepare
@@ -1785,7 +1922,8 @@ function create_auto_email_campaigns($properties)
                     '" . e($email_address) . "',
 
                     '" . (isset($contact['id']) ? (int) $contact['id'] : 0) . "')");
-            // Get user-friendly action name for log message.
+            // Get user-friendly action name for log message, in the panel's language.
+            pg_tr_suspend(true);
             switch ($action) {
                 case 'calendar_event_reserved':
                     $log_action = lang('calendar event reserved');
@@ -1852,7 +1990,9 @@ function create_auto_email_campaigns($properties)
                     break;
             }
 
-            log_activity(lang(array('string' => 'auto campaign for profile ({var:1}) was created because of an action ({var:2})', 'vars' => array($email_campaign_profile['name'], $log_action))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
+            $log_text = lang(array('string' => 'auto campaign for profile ({var:1}) was created because of an action ({var:2})', 'vars' => array($email_campaign_profile['name'], $log_action)));
+            pg_tr_suspend(false);
+            log_activity($log_text, isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
         }
     }
 }
@@ -2524,6 +2664,19 @@ function pg_mail_last_sent_mime($set = null)
     return $mime;
 }
 
+/**
+ * A subject as the one line a mail header takes: a line break, with the
+ * blanks around it, is one space. PHPMailer takes the break out alone and
+ * leaves the words on both sides joined. Pure.
+ *
+ * @param mixed $subject
+ * @return string
+ */
+function pg_mail_subject_line($subject)
+{
+    return trim((string) preg_replace('/[ \t]*[\r\n][ \t\r\n]*/', ' ', (string) $subject));
+}
+
 function email($properties)
 {
     $to = isset($properties['to']) ? $properties['to'] : '';
@@ -2534,7 +2687,7 @@ function email($properties)
     $from_name = isset($properties['from_name']) ? $properties['from_name'] : '';
     $from_email_address = isset($properties['from_email_address']) ? $properties['from_email_address'] : '';
     $reply_to = isset($properties['reply_to']) ? $properties['reply_to'] : '';
-    $subject = isset($properties['subject']) ? $properties['subject'] : '';
+    $subject = pg_mail_subject_line($properties['subject'] ?? '');
     $format = isset($properties['format']) ? $properties['format'] : 'plain_text';
     $body = isset($properties['body']) ? $properties['body'] : '';
     $type = isset($properties['type']) ? $properties['type'] : 'system';

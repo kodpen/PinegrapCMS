@@ -856,7 +856,14 @@ if (!$_POST) {
 
                             // if this column is address_name, then prepare address name
                             if ($column_name == 'address_name') {
-                                $column_value = prepare_catalog_item_address_name($column_value, $product_id, 'product');
+                                // The address the same name gave it before
+                                // the table knew its letters stays.
+                                if (pg_catalog_address_name_kept($address_name, $column_value)) {
+                                    $column_value = $address_name;
+                                } else {
+                                    $column_value = prepare_catalog_item_address_name($column_value, $product_id, 'product');
+                                }
+
                                 $new_address_name = $column_value;
                             }
 
@@ -1004,6 +1011,9 @@ if (!$_POST) {
                     
                     $audit_before = pg_audit_fetch('products', $product_id);
                     $side_before = pg_products_import_side_state($product_id);
+                    $stock_before = $stock_columns_in_file
+                        ? db_item("SELECT inventory, inventory_quantity FROM products WHERE id = '" . (int) $product_id . "'")
+                        : null;
 
                     // Update row into products table
                     $query = "
@@ -1041,6 +1051,13 @@ if (!$_POST) {
 
                     if ($stock_columns_in_file) {
                         pg_products_import_stock_flag($product_id);
+
+                        // A higher count is goods that came in: the orders
+                        // that already wait take their units first.
+                        if ($stock_before && ((string) $stock_before['inventory'] === '1')) {
+                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+                            pg_stock_give_waiting($product_id, $stock_before['inventory_quantity']);
+                        }
                     }
 
                     pg_price_history_queue($product_id, 'import');
@@ -1261,14 +1278,20 @@ if (!$_POST) {
                 $insert_columns .= ', address_name';
                 $insert_values .= ", '" . escape(prepare_catalog_item_address_name($address_name)) . "'";
 
+                // The new product's own day; the update of a product that is
+                // already there leaves it.
+                $day_added = pg_product_day_added_insert_sql();
+
                 // Insert row into products table
                 $query = "
                     INSERT INTO products (
                         " . $insert_columns . ",
+                        " . $day_added['columns'] . "
                         user,
                         timestamp)
                     VALUES (
                         " . $insert_values . ",
+                        " . $day_added['values'] . "
                         '" . $user['id'] . "',
                         UNIX_TIMESTAMP())";
                 $result = mysqli_query(db::$con, $query) or output_error('Query failed.');

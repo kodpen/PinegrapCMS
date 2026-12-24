@@ -274,6 +274,10 @@ if (!$_POST) {
             $liveform_document->add_warning($stock_warning);
         }
 
+        foreach (erp_stock_waiting_notices() as $stock_notice) {
+            $liveform_document->add_notice($stock_notice);
+        }
+
         go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
     }
 

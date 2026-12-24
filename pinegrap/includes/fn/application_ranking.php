@@ -93,14 +93,21 @@ function pg_application_combine(array $entry_ids, array $reviews, $bound, $rank_
         }
     }
 
+    // A round may hold tens of thousands of reviews: each list goes as soon
+    // as the next one is made from it.
+    unset($reviews, $known);
+
     $raw = array();
     $corrected = array();
 
-    foreach (pg_application_leniency_correct($scored) as $review) {
+    $scored = pg_application_leniency_correct($scored);
+
+    foreach ($scored as $review) {
         $raw[(string) $review['entry']][] = $review['score'];
         $corrected[(string) $review['entry']][] = $review['corrected'];
     }
 
+    unset($scored);
     $combined = array();
 
     foreach ($entry_ids as $id) {
@@ -229,12 +236,62 @@ function pg_application_cut_stale($shortlisted, $in_cut, $decision)
 }
 
 /**
+ * The statements that store changed scores, 500 entries each: the first
+ * opening after a round's reviews may change thousands of entries. Pure.
+ *
+ * @param array $changed entry id => array(mean, corrected mean, spread (all
+ *                       times 100), consensus state)
+ * @return array list of SQL
+ */
+function pg_application_scores_write_sql(array $changed)
+{
+    $statements = array();
+
+    foreach (array_chunk($changed, 500, true) as $part) {
+        $sets = array();
+
+        foreach (array('score_raw', 'score_adjusted', 'spread', 'consensus') as $index => $column) {
+            $cases = '';
+
+            foreach ($part as $id => $stored) {
+                $cases .= ' WHEN ' . (int) $id . ' THEN ' . (int) $stored[$index];
+            }
+
+            $sets[] = $column . ' = CASE id' . $cases . ' END';
+        }
+
+        $statements[] = 'UPDATE application_entries SET ' . implode(', ', $sets) . ', updated_at = UNIX_TIMESTAMP() WHERE id IN (' . implode(',', array_map('intval', array_keys($part))) . ')';
+    }
+
+    return $statements;
+}
+
+/**
+ * The sent reviews of a round as pg_application_combine() takes them.
+ *
+ * @param array $program decoded
+ * @param int   $round
+ * @return array list of array('entry', 'reviewer', 'total')
+ */
+function _pg_application_round_reviews(array $program, $round)
+{
+    $reviews = array();
+    $result = db_q("SELECT entry_id, reviewer_id, total FROM application_reviews WHERE program_id = ? AND round = ? AND status = 2", array((int) $program['id'], (int) $round));
+
+    while ($result && ($row = mysqli_fetch_row($result))) {
+        $reviews[] = array('entry' => (int) $row[0], 'reviewer' => (int) $row[1], 'total' => ((int) $row[2]) / 100);
+    }
+
+    return $reviews;
+}
+
+/**
  * Combines the current round's sent reviews and writes each entry's mean,
  * corrected mean, spread (all times 100) and consensus state where they
  * changed.
  *
  * @param array $program decoded
- * @return array Entry id => the entry row (form_id, reference_code, category,
+ * @return array Entry id => the entry row (form_id, category,
  *               eligible, consensus, shortlisted, decision) with
  *               pg_application_combine()'s values added.
  */
@@ -246,28 +303,29 @@ function pg_application_scores_refresh(array $program)
 
     foreach (_pg_application_rows("SELECT application_entries.id, application_entries.form_id, application_entries.category, application_entries.eligible,
             application_entries.score_raw, application_entries.score_adjusted, application_entries.spread, application_entries.consensus, application_entries.shortlisted,
-            application_entries.decision, forms.reference_code
-        FROM application_entries LEFT JOIN forms ON forms.id = application_entries.form_id
-        WHERE application_entries.program_id = ? AND application_entries.round = ? ORDER BY application_entries.id", array((int) $program['id'], $round)) as $row) {
+            application_entries.decision
+        FROM application_entries
+        WHERE application_entries.program_id = ? AND application_entries.round = ? AND " . pg_application_entry_counts_sql() . " ORDER BY application_entries.id", array((int) $program['id'], $round)) as $row) {
         $entries[(int) $row['id']] = $row;
     }
 
-    $reviews = array();
+    $changed = array();
 
-    foreach (_pg_application_rows("SELECT entry_id, reviewer_id, total FROM application_reviews WHERE program_id = ? AND round = ? AND status = 2", array((int) $program['id'], $round)) as $row) {
-        $reviews[] = array('entry' => (int) $row['entry_id'], 'reviewer' => (int) $row['reviewer_id'], 'total' => ((int) $row['total']) / 100);
-    }
-
-    foreach (pg_application_combine(array_keys($entries), $reviews, $settings['spread'], $settings['rank_by']) as $id => $combined) {
+    // The reviews are handed on without a name here, so they can be freed there.
+    foreach (pg_application_combine(array_keys($entries), _pg_application_round_reviews($program, $round), $settings['spread'], $settings['rank_by']) as $id => $combined) {
         $row = $entries[$id];
         $consensus = pg_application_consensus_state($combined['needs'], $row['consensus']);
         $stored = array((int) round(($combined['raw'] ?? 0) * 100), (int) round(($combined['corrected'] ?? 0) * 100), (int) round($combined['spread'] * 100), $consensus);
 
         if ($stored !== array((int) $row['score_raw'], (int) $row['score_adjusted'], (int) $row['spread'], (int) $row['consensus'])) {
-            db_q("UPDATE application_entries SET score_raw = ?, score_adjusted = ?, spread = ?, consensus = ?, updated_at = UNIX_TIMESTAMP() WHERE id = ?", array($stored[0], $stored[1], $stored[2], $stored[3], $id));
+            $changed[$id] = $stored;
         }
 
         $entries[$id] = array_merge($row, $combined, array('consensus' => $consensus, 'eligible' => (int) $row['eligible'], 'shortlisted' => (int) $row['shortlisted']));
+    }
+
+    foreach (pg_application_scores_write_sql($changed) as $sql) {
+        db_q($sql);
     }
 
     return $entries;
@@ -320,7 +378,7 @@ function pg_application_cut_apply(array $program, array $cut)
  * @param int    $entry_id
  * @param string $note
  * @return bool false for an empty note or an entry of this programme that
- *              does not need consensus
+ *              does not need consensus or does not count as one now
  */
 function pg_application_consensus_settle(array $program, $entry_id, $note)
 {
@@ -330,7 +388,7 @@ function pg_application_consensus_settle(array $program, $entry_id, $note)
         return false;
     }
 
-    $ok = db_q("UPDATE application_entries SET consensus = 2, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND program_id = ? AND consensus = 1", array((int) $entry_id, (int) $program['id']));
+    $ok = db_q("UPDATE application_entries SET consensus = 2, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND program_id = ? AND consensus = 1 AND " . pg_application_entry_counts_sql(), array((int) $entry_id, (int) $program['id']));
 
     if (!$ok || (mysqli_affected_rows(db::$con) < 1)) {
         return false;
@@ -410,7 +468,7 @@ function pg_application_round_stay_text($stay)
  */
 function pg_application_round_move_rows(array $program)
 {
-    return pg_application_round_move_set(_pg_application_rows("SELECT id, shortlisted, decision FROM application_entries WHERE program_id = ? AND round = ? ORDER BY id", array((int) $program['id'], max(1, (int) $program['round']))));
+    return pg_application_round_move_set(_pg_application_rows("SELECT id, shortlisted, decision FROM application_entries WHERE program_id = ? AND round = ? AND " . pg_application_entry_counts_sql() . " ORDER BY id", array((int) $program['id'], max(1, (int) $program['round']))));
 }
 
 /**

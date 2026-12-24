@@ -162,8 +162,11 @@ function pg_mcp_tool_name($route_id) {
 
 // One parameter as JSON Schema: the OpenAPI document's translation of the
 // declared type, its description, and null allowed where the parameter
-// clears a field.
+// clears a field. Its unit is left out: the tool names the units of all its
+// figures in one sentence (pg_mcp_tool_units()).
 function pg_mcp_param_schema($param) {
+
+	unset($param['unit']);
 
 	$schema = api_openapi_type($param);
 
@@ -195,6 +198,30 @@ function pg_mcp_param_schema($param) {
 
 }
 
+// A parameter of a route with very many of them, cut to fit the tool's size
+// budget: its bounds are left to the router's refusal, and the route's
+// mcp_brief gives its words where the document's are long ('' for none). The
+// OpenAPI document keeps the bounds and the full description. Pure.
+function pg_mcp_param_brief($schema, $name, $brief) {
+
+	$schema = array_diff_key($schema, array('minimum' => 0, 'maximum' => 0, 'maxLength' => 0, 'maxItems' => 0));
+
+	if (isset($brief[$name])) {
+
+		unset($schema['description']);
+
+		if ($brief[$name] !== '') {
+
+			$schema['description'] = $brief[$name];
+
+		}
+
+	}
+
+	return $schema;
+
+}
+
 // The tool for a route.
 //
 // The hints tell the application how careful to be (MCP ToolAnnotations): a
@@ -213,6 +240,12 @@ function pg_mcp_tool_from_route($route) {
 
 		$properties[$param['name']] = pg_mcp_param_schema($param);
 
+		if (isset($route['mcp_brief'])) {
+
+			$properties[$param['name']] = pg_mcp_param_brief($properties[$param['name']], $param['name'], $route['mcp_brief']);
+
+		}
+
 		if (!empty($param['required'])) {
 
 			$required[] = $param['name'];
@@ -227,7 +260,7 @@ function pg_mcp_tool_from_route($route) {
 
 		$properties['dry_run'] = array(
 			'type'        => 'boolean',
-			'description' => 'Check the call without writing anything: the answer says what would have been done.'
+			'description' => 'Check the call, write nothing.'
 		);
 
 	}
@@ -252,6 +285,14 @@ function pg_mcp_tool_from_route($route) {
 	if (isset($route['description']) && ($route['description'] !== '')) {
 
 		$description .= (($description !== '') ? '. ' : '') . $route['description'];
+
+	}
+
+	$units = pg_mcp_tool_units($route);
+
+	if ($units !== '') {
+
+		$description .= (($description !== '') ? ' ' : '') . $units;
 
 	}
 
@@ -285,6 +326,36 @@ function pg_mcp_tool_from_route($route) {
 function pg_mcp_route_only_adds($last) {
 
 	return (preg_match('#(?:^|_)(?:create|propose)\z#', (string)$last) === 1);
+
+}
+
+// The units a route's figures are taken in, as one sentence of the tool's
+// description: "Weight in pounds; length, width, height in inches.",
+// or ''. Said once, because a word on each parameter takes the product tools
+// over their size budget. Pure.
+function pg_mcp_tool_units($route) {
+
+	$units = array();
+
+	foreach ((isset($route['params']) ? $route['params'] : array()) as $param) {
+
+		if (!empty($param['unit'])) {
+
+			$units[$param['unit']][] = $param['name'];
+
+		}
+
+	}
+
+	$said = array();
+
+	foreach ($units as $unit => $names) {
+
+		$said[] = implode(', ', $names) . ' in ' . $unit;
+
+	}
+
+	return empty($said) ? '' : ucfirst(implode('; ', $said)) . '.';
 
 }
 

@@ -474,6 +474,7 @@ function pg_delete_file_record($file)
     db("DELETE FROM system_theme_css_rules WHERE file_id = '" . e($file['id']) . "'");
     db("DELETE FROM preview_styles WHERE theme_id = '" . e($file['id']) . "'");
     @unlink(FILE_DIRECTORY_PATH . '/' . $file['name']);
+    pg_image_derivative_forget(array($file['id']));
 }
 
 // Delete one page with the full cleanup the pages screen performs. This is

@@ -39,6 +39,12 @@ define('WS_DELETE_TRACE_DEPTH', 8);
 define('WS_MESSAGES_SINCE_MAX', 200);
 
 /**
+ * How many task cards one look of the panel (ws_sync) may ask for by name;
+ * CARDS_ASKED_MAX in assets/js/workspace.js.
+ */
+define('WS_SYNC_CARDS_MAX', 200);
+
+/**
  * How many decisions the Decisions tab reads at once.
  */
 define('WS_DECISIONS_PAGE', 300);
@@ -251,7 +257,7 @@ function ws_message_payloads($viewer, $rows, $options = array())
     $tasks = array();
 
     if (!empty($task_ids)) {
-        foreach ((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', array_unique($task_ids)) . ") AND " . ws_task_live_sql()) as $task) {
+        foreach (ws_tasks_with_field_lines((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', array_unique($task_ids)) . ") AND " . ws_task_live_sql())) as $task) {
             $tasks[(int) $task['id']] = $task;
         }
     }
@@ -296,6 +302,9 @@ function ws_message_payloads($viewer, $rows, $options = array())
         'changes'    => function_exists('ws_changes_map') ? ws_bulk_pictures_entries(ws_changes_map($viewer, $ids)) : array(),
         // Page changes the answers propose (includes/designer_ai.php).
         'design'     => (function_exists('ws_design_ai') && ws_design_ai()) ? pg_design_ai_proposals_map($viewer, $ids) : array(),
+        // A permission an answer's application lacked
+        // (assistant_permission_card.php).
+        'permission' => function_exists('ws_ai_permission_map') ? ws_ai_permission_map($viewer, $ids) : array(),
         // How many earlier versions of an edited file the viewer may list
         // (file_edits.php).
         // The open share link of a file or a channel's note in an agent
@@ -563,6 +572,7 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         'changes'     => ($deleted || isset($extra['assist'][$id])) ? array() : ($extra['changes'][$id] ?? array()),
         'assist'      => $deleted ? null : ($extra['assist'][$id] ?? null),
         'design'      => $deleted ? array() : ($extra['design'][$id] ?? array()),
+        'permission'  => $deleted ? null : ($extra['permission'][$id] ?? null),
         // Mentioned, but not in the channel (see ws_message_mention_invite()).
         'invite'      => $deleted ? array() : ($extra['outside'][$id] ?? array()),
         'note_card'   => ($deleted || !isset($extra['note_cards'][$id])) ? null : $extra['note_cards'][$id] + array(
@@ -3661,8 +3671,9 @@ function ws_message_readable_rows($viewer, $where, $limit)
 }
 
 /**
- * Searches the messages of the channels this person can read, over line
- * ends and bold marks as the search box does (ws_palette_text_sql()).
+ * Searches the messages of the channels this person can read, by the rule
+ * of the search box (search_words.php): the ones that hold the whole phrase,
+ * then the ones that hold its words, the newest first.
  *
  * @param array  $viewer
  * @param string $query
@@ -3678,10 +3689,9 @@ function ws_message_search($viewer, $query, $channel_id = 0)
         return array();
     }
 
-    // A voice message is found by its transcript too.
-    $like = e(escape_like($query));
-    $visible = ws_message_readable_rows($viewer, "(" . ws_palette_text_sql('body', $query) . ws_voice_search_or($like) . ")"
-        . ws_channel_search_sql(ws_channel_search_ids($channel_id)), 50);
+    $visible = ws_search_phrase_first($query, ws_search_message_fields(), 50, function ($found, $limit) use ($viewer, $channel_id) {
+        return ws_message_readable_rows($viewer, $found . ws_channel_search_sql(ws_channel_search_ids($channel_id)), $limit);
+    });
     $channels = array_column($visible, '_channel', 'channel_id');
 
     $out = ws_message_payloads($viewer, $visible);

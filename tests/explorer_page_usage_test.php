@@ -5,7 +5,8 @@
  * Tests for the explorer's "Where used" sub-action for pages
  * (includes/explorer/handle_page_usage.php): which links count as links to
  * the page's address, which columns choose a page, the site settings that
- * hold the page's id and the cap on what is listed.
+ * hold the page's id and the cap on what is listed. The whole handler is run
+ * on the install schema with a stand-in for the database.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -18,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/explorer_page_usage_run.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 // The handler is loaded with the explorer and called by its case, behind
@@ -44,7 +46,7 @@ function test_explorer_page_link_found()
 	pg_assert_true(pg_explorer_page_link_found("<a href='https://example.com/about?x=1'>", 'about'), 'full address with a query');
 	pg_assert_true(pg_explorer_page_link_found('{"href":"\\/about#team"}', 'about'), 'JSON-escaped path with a fragment');
 	pg_assert_true(pg_explorer_page_link_found('/About', 'about'), 'case does not count');
-	pg_assert_true(pg_explorer_page_link_found('/shop/about', 'about'), 'a site under a path');
+	pg_assert_true(pg_explorer_page_link_found('/shop/about', 'about', array('hosts' => array(), 'path' => '/shop/', 'languages' => array())), 'a site under a path');
 	pg_assert_true(pg_explorer_page_link_found('/about', 'about'), 'the whole text');
 	pg_assert_false(pg_explorer_page_link_found('<a href="/about-us">', 'about'), 'a longer name');
 	pg_assert_false(pg_explorer_page_link_found('<a href="/about/team">', 'about'), 'a deeper path');
@@ -65,8 +67,8 @@ function test_explorer_page_usage_old_menu_address()
 	pg_assert_false(pg_explorer_page_link_found(pg_menu_item_url_whole('about-us', '/'), 'about'), 'a longer name');
 
 	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_page_usage.php');
-	pg_assert_contains("OR menu_items.link_url LIKE '" . '" . e(escape_like($usage_name)) . "' . "%'", $handler, 'such rows are read');
-	pg_assert_contains("pg_explorer_page_link_found(pg_menu_item_url_whole(\$row['link_url'], PATH), \$usage_name)", $handler, 'and compared whole');
+	pg_assert_contains("menu_items.link_url LIKE '" . '" . e(escape_like($usage_name)) . "' . "%'", $handler, 'such rows are read');
+	pg_assert_contains("pg_explorer_page_link_found(pg_menu_item_url_whole(\$row['link_url'], PATH), \$usage_name, \$usage_site)", $handler, 'and compared whole');
 }
 
 // "<something>_page_id" and the products' two older columns choose a page;
@@ -77,6 +79,10 @@ function test_explorer_page_usage_pointer_columns()
 		array('next_page_id', 'confirmation_page_id', 'send_to_page', 'email_page'),
 		pg_explorer_page_usage_pointer_columns(array('page_id', 'next_page_id', 'confirmation_alternative_page', 'confirmation_page_id', 'maximum_number_of_results_per_page', 'send_to_page', 'email_page', 'name')),
 		'pointer columns');
+	pg_assert_same(
+		array('next_page_id_with_shipping', 'next_page_id_without_shipping'),
+		pg_explorer_page_usage_pointer_columns(array('page_id', 'next_page_id_with_shipping', 'next_page_id_without_shipping', 'page_identity')),
+		'the cart page\'s two next pages');
 	pg_assert_same(array(), pg_explorer_page_usage_pointer_columns(array()), 'none');
 }
 
@@ -112,11 +118,19 @@ function test_explorer_page_usage_take()
 // caption both, and linked only for a role that may open the ad.
 function test_explorer_page_usage_reads_ads()
 {
-	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_page_usage.php');
+	$rows = array('ads' => array(
+		array('id' => 1, 'name' => 'content', 'ad_region_id' => 4, 'content' => '<a href="{path}about">'),
+		array('id' => 2, 'name' => 'caption', 'ad_region_id' => 6, 'caption' => '<a href="{path}about">')));
 
-	pg_assert_contains("defined('ADS') && ADS === true", $handler, 'only while ads are on');
-	pg_assert_contains("\$usage_columns('ads', array('content', 'caption'))", $handler, 'content and caption');
-	pg_assert_contains("in_array((int) \$row['ad_region_id'], \$usage_ad_regions, true)) ? ('edit_ad.php?id='", $handler, 'the link follows the ad screen\'s rule');
+	foreach (array(1 => array('edit_ad.php?id=1', 'edit_ad.php?id=2'), 3 => array('edit_ad.php?id=1', '')) as $role => $links) {
+		$answer = explorer_page_usage_test_answer($role, false, $rows);
+
+		if ($answer === null) {
+			return;
+		}
+
+		pg_assert_same($links, array_column($answer['groups'][0]['items'] ?? array(), 'url'), 'role ' . $role . ' ' . ($answer['error'] ?? ''));
+	}
 }
 
 // Rows are read window by window: a link past the first window is found,
@@ -152,11 +166,113 @@ function test_explorer_page_usage_reads_its_sources()
 	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_page_usage.php');
 
 	pg_assert_contains("\$usage_name = pg_explorer_usage_search_name(\$usage_page['page_name'], \$usage_page_id);", $handler, 'the binned page\'s own name');
-	pg_assert_contains("\$usage_columns('products', array('full_description', 'details', 'short_description'))", $handler, 'product descriptions');
-	pg_assert_contains("\$usage_columns('product_groups', array('description', 'short_description'))", $handler, 'product group descriptions');
-	pg_assert_contains("\$usage_columns('calendar_events', array('full_description'))", $handler, 'event descriptions');
-	pg_assert_contains("\$usage_columns('email_campaigns', array('body'))", $handler, 'campaign bodies');
-	pg_assert_contains('ORDER BY " . $order . " LIMIT " . (int) $offset', $handler, 'ordered windows');
-	pg_assert_contains("ORDER BY menus.name, menu_items.sort_order, menu_items.id", $handler, 'menu items in a fixed order');
-	pg_assert_contains("array('calendar_events', 'name', lang('Calendar Events'), \$usage_event_item, ', published')", $handler, 'events chosen by id follow their screen\'s rule');
+	pg_assert_contains('ORDER BY " . $table . "." . $key . "', $handler, 'ordered windows');
+	pg_assert_contains('$table . "." . $key . " > \'" . (int) $last . "\')', $handler, 'each after the last row read');
+}
+
+// The editor stores a site link as "{path}<name>", and a typed one may be
+// the bare name; an address that ends a sentence of a plain text counts.
+function test_explorer_page_link_found_as_the_editor_stores_it()
+{
+	foreach (array(
+		'<a href="{path}about">About</a>',
+		'<a href="{path}about?x=1">',
+		'<a href="{path}about#team">',
+		'<a href=\"{path}about\">',
+		'<a href="about">',
+		"<a href='about#team'>",
+		'{"html":"<a href=\"about\">"}',
+		'Read https://example.com/about. Then write to us.',
+		'Read https://example.com/about.') as $text) {
+		pg_assert_true(pg_explorer_page_link_found($text, 'about'), $text);
+	}
+
+	foreach (array(
+		'<a href="{path}about-us">',
+		'<a href="{path}about/team">',
+		'<a href="{path}about.html">',
+		'<a href="about-us">',
+		'<a title="about" href="/x">',
+		'{path}x about') as $text) {
+		pg_assert_false(pg_explorer_page_link_found($text, 'about'), $text);
+	}
+
+	pg_assert_true(pg_explorer_page_link_found('<a href="{path}my%20page">', 'my page'), 'a name written encoded');
+}
+
+// A column the schema does not have is skipped without a word, so a wrong
+// name would leave its text or its setting unread.
+function test_explorer_page_usage_asks_for_columns_that_exist()
+{
+	$schema = explorer_page_usage_test_schema();
+	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_page_usage.php');
+
+	pg_assert_true(preg_match_all("/\\\$usage_columns\('(\w+)', array\(([^)]*)\)/", $handler, $asked, PREG_SET_ORDER) > 0, 'columns are asked for');
+
+	foreach ($asked as $ask) {
+		preg_match_all("/'(\w+)'/", $ask[2], $columns);
+		pg_assert_same(array(), array_values(array_diff($columns[1], $schema[$ask[1]] ?? array())), $ask[1]);
+	}
+
+	foreach (array(pg_explorer_page_usage_text_columns(), array_map('array_keys', pg_explorer_page_usage_json_columns()), pg_explorer_page_usage_id_columns()) as $list) {
+		foreach ($list as $table => $columns) {
+			pg_assert_same(array(), array_values(array_diff($columns, $schema[$table] ?? array())), $table);
+		}
+	}
+
+	preg_match('/\$usage_setting_labels = array\((.*?)\);\n/s', $handler, $labels);
+	preg_match_all("/'(\w+_page_id)' =>/", $labels[1] ?? '', $settings);
+
+	pg_assert_same(4, count($settings[1]), 'the settings');
+	pg_assert_same(array(), array_values(array_diff($settings[1], $schema['config'])), 'config');
+}
+
+// Each text of a product and of a product group that can link to the page,
+// in each way a link is written; a look-alike name is not listed.
+function test_explorer_page_usage_lists_every_product_text()
+{
+	$texts = pg_explorer_file_usage_text_columns();
+	$ways = array('<a href="{path}about">', '<a href="/about?x=1">', '<a href="https://shop.example/about#team">', '<a href="about">', 'See https://shop.example/about.');
+	$rows = array();
+	$expected = array();
+	$id = 100;
+
+	foreach (array('products' => array('Products', 'edit_product.php?id='), 'product_groups' => array('Product Groups', 'edit_product_group.php?id=')) as $table => $kind) {
+		foreach (array_diff($texts[$table], array('image_name')) as $column) {
+			$id++;
+			$rows[$table][] = array('id' => $id, 'name' => $column, $column => $ways[$id % count($ways)]);
+			$expected[$kind[0]][] = array('name' => $column, 'note' => (($table === 'products') && ($column === 'short_description')) ? strip_tags($ways[$id % count($ways)]) : '', 'url' => $kind[1] . $id);
+		}
+
+		$rows[$table][] = array('id' => 90, 'name' => 'look-alike', 'full_description' => '<a href="{path}about-us"> <a href="/about/team">');
+	}
+
+	pg_assert_true(in_array('order_receipt_message', array_column($expected['Products'], 'name'), true), 'the receipt message is one of them');
+
+	$answer = explorer_page_usage_test_answer(1, true, $rows);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same('success', $answer['status'] ?? '', (string) ($answer['error'] ?? ''));
+	pg_assert_same($expected, array_column($answer['groups'], 'items', 'label'));
+
+	// Without the commerce right the names stand without a link, as before.
+	$answer = explorer_page_usage_test_answer(3, false, array('products' => array($rows['products'][0])));
+	pg_assert_same(array(array('name' => 'full_description', 'note' => '', 'url' => '')), $answer['groups'][0]['items'] ?? null);
+}
+
+// A cart page that sends its visitors on to the page is one of its page
+// settings, with shipping or without.
+function test_explorer_page_usage_lists_the_cart_page()
+{
+	$answer = explorer_page_usage_test_answer(1, true, array(
+		'shopping_cart_pages' => array(array('page_id' => 4, 'page_name' => 'cart', 'page_folder' => 1, 'page_type' => 'shopping cart', 'next_page_id_without_shipping' => 9))));
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('Page Settings' => array(array('name' => 'cart', 'note' => 'shopping cart', 'url' => 'edit_page.php?id=4'))), array_column($answer['groups'] ?? array(), 'items', 'label'), (string) ($answer['error'] ?? ''));
 }

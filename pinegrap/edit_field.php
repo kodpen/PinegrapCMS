@@ -220,7 +220,7 @@ if ($designer_form) {
 
     $field = db_item("SELECT * FROM form_fields WHERE id = '" . $id . "'");
     $field_options = db_items(
-        "SELECT label, value
+        "SELECT label, value, email_address
         FROM form_field_options
         WHERE form_field_id = '" . $id . "'
         ORDER BY sort_order");
@@ -240,6 +240,11 @@ if ($designer_form) {
 
         if ($option['value'] != $option['label']) {
             $output_field_options .= ' <span class="fg-secondary">(' . h($option['value']) . ')</span>';
+        }
+
+        // Who the answer also goes to, set in the designer's form settings.
+        if ($option['email_address'] != '') {
+            $output_field_options .= ' <span class="fg-secondary text-break">' . h($option['email_address']) . '</span>';
         }
 
         $output_field_options .= '</li>';
@@ -470,6 +475,7 @@ if (!$_POST) {
 
             // Delete all submitted form data for this field.
             db("DELETE FROM form_data WHERE form_field_id = '" . $id . "'");
+            pg_record_old_file_delete('form_field_id', $id);
 
         }
         

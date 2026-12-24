@@ -46,6 +46,25 @@ const ERP_ORDER_PROFIT_BATCH = 100;
 /** The config_text row that keeps where the recheck of computed orders stands. */
 const ERP_ORDER_PROFIT_CURSOR = 'erp_order_profit_cursor';
 
+/** The config_text row that keeps up to which new cost the pass has looked: "time|product id". */
+const ERP_ORDER_PROFIT_COSTS_SEEN = 'erp_order_profit_costs_seen';
+
+/**
+ * The config_text row that keeps which currencies had an exchange rate at the
+ * pass's last look, as "EUR,GBP"; while the products of new ones are still
+ * being gone through, "EUR,GBP|SEK|<last product id>".
+ */
+const ERP_ORDER_PROFIT_RATES_SEEN = 'erp_order_profit_rates_seen';
+
+/** Products with a new cost looked at per database read. */
+const ERP_ORDER_PROFIT_COST_BATCH = 500;
+
+/**
+ * Seconds before a look for new costs that the next look reads again: a
+ * document writes its cost's time before its transaction is committed.
+ */
+const ERP_ORDER_PROFIT_COST_OVERLAP = 600;
+
 /**
  * The source_ref of the fee a payment service kept (source gateway): one row
  * per order, as an order is paid once; a second write for it (a repeated
@@ -490,7 +509,7 @@ function erp_order_profit_break_even($group, $target = null)
  *   invoice_moves    the sale moves of the order's invoice: product_id, quantity, cost_total
  *   kept             product rows the pass wrote before from an average or a feed, ref => amount
  *   kept_sources     ref => the kept row's source (average, supplier)
- *   averages         product_id => avg_cost today
+ *   averages         product_id => avg_cost today, else the last price paid
  *   suppliers        product_id => a supplier feed's buy price, base minor units net of VAT
  *   components       order_item_id => list of product_id, quantity (per bundle), unit_cost
  *   rates            kind (payment, shipping, marketplace) => key => ['percent', 'fixed']
@@ -782,9 +801,11 @@ function erp_order_profit_input($order, $rates)
     $ids = array_filter(array_map('intval', array_keys($product_ids)));
 
     if (!empty($ids) && pg_schema_has('erp_product_costs')) {
-        foreach ((array) db_items("SELECT product_id, avg_cost FROM erp_product_costs
+        // The last price paid stands in for an average that came to nothing,
+        // as in the profit and loss report.
+        foreach ((array) db_items("SELECT product_id, avg_cost, last_cost FROM erp_product_costs
             WHERE product_id IN (" . implode(',', $ids) . ")") as $row) {
-            $averages[(int) $row['product_id']] = (int) $row['avg_cost'];
+            $averages[(int) $row['product_id']] = ((int) $row['avg_cost'] > 0) ? (int) $row['avg_cost'] : (int) $row['last_cost'];
         }
     }
 
@@ -1101,7 +1122,259 @@ function erp_order_profit_with_gift_cards($orders)
 }
 
 /**
- * The profit pass: orders marked to compute again, then finished orders with
+ * The products that were given a cost since a moment, in the order of their
+ * time: an average or last price in the ERP, or a supplier feed's buy price.
+ * Pure.
+ *
+ * @param int  $since    unix time
+ * @param int  $after    the last product already read at that very second
+ * @param bool $costs    erp_product_costs is there
+ * @param bool $feeds    a feed's buy price can cost a line (erp_order_profit_supplier_ready())
+ * @return string  '' without either
+ */
+function erp_order_profit_new_costs_sql($since, $after, $costs, $feeds)
+{
+    $since = (int) $since;
+    $reads = array();
+
+    if ($costs) {
+        $reads[] = "SELECT updated_at AS given_at, product_id FROM erp_product_costs
+            WHERE updated_at >= " . $since . " AND (avg_cost > 0 OR last_cost > 0)";
+    }
+
+    if ($feeds) {
+        $reads[] = "SELECT changed_at AS given_at, product_id FROM supplier_feed_items
+            WHERE changed_at >= " . $since . " AND buy_price > 0 AND product_id > 0 AND dismissed = 0";
+    }
+
+    if (empty($reads)) {
+        return '';
+    }
+
+    return "SELECT DISTINCT given_at, product_id FROM (" . implode(' UNION ALL ', $reads) . ") AS given
+        WHERE given_at > " . $since . " OR product_id > " . (int) $after . "
+        ORDER BY given_at, product_id LIMIT " . ERP_ORDER_PROFIT_COST_BATCH;
+}
+
+/**
+ * The incomplete orders with a line of these products, or with a bundle of
+ * them, that has no cost row yet. Pure.
+ *
+ * @param int[] $product_ids
+ * @param bool  $components  order_item_components is there
+ * @return string[]  one query each
+ */
+function erp_order_profit_waiting_sql($product_ids, $components)
+{
+    $in = implode(',', array_map('intval', $product_ids));
+    $waiting = function ($table, $item, $where) use ($in) {
+        return "SELECT DISTINCT " . $table . ".order_id FROM " . $table . "
+            INNER JOIN erp_order_profit ON erp_order_profit.order_id = " . $table . ".order_id
+            LEFT JOIN erp_order_costs ON erp_order_costs.order_id = " . $table . ".order_id
+                AND erp_order_costs.kind = 'product' AND erp_order_costs.source_ref = CONCAT('item:', " . $item . ")
+            WHERE " . $table . ".product_id IN (" . $in . ") AND " . $where . "
+                AND erp_order_profit.state = 'incomplete' AND erp_order_costs.id IS NULL";
+    };
+
+    $sql = array($waiting('order_items', 'order_items.id', 'order_items.saved_for_later = 0'));
+
+    if ($components) {
+        $sql[] = $waiting('order_item_components', 'order_item_components.order_item_id', 'order_item_components.unit_cost <= 0');
+    }
+
+    return $sql;
+}
+
+/**
+ * Mark the incomplete orders that wait for the cost of one of these products
+ * (erp_order_profit_waiting_sql()), so the pass computes them again.
+ *
+ * @param int[] $product_ids
+ * @param bool  $components  look at the parts of bundles too
+ * @return bool  false when a write failed
+ */
+function erp_order_profit_mark_waiting($product_ids, $components)
+{
+    $orders = array();
+
+    foreach (erp_order_profit_waiting_sql($product_ids, $components) as $waiting) {
+        foreach ((array) db_values($waiting) as $order_id) {
+            $orders[(int) $order_id] = (int) $order_id;
+        }
+    }
+
+    foreach (array_chunk($orders, 500) as $chunk) {
+        if (db("UPDATE erp_order_profit SET stale = 1 WHERE order_id IN (" . implode(',', $chunk) . ")") === false) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Where the look for new exchange rates goes on. A currency counts as new
+ * when it has a rate now and had none at the last look; a rate that only
+ * changed is not new, one taken away is forgotten and new when it comes back.
+ * Pure.
+ *
+ * @param string   $kept  ERP_ORDER_PROFIT_RATES_SEEN
+ * @param string[] $now   the currencies with a rate now, upper case
+ * @return array ['known' => string[], 'new' => string[], 'after' => int]
+ */
+function erp_order_profit_rates_new($kept, $now)
+{
+    $parts = array_pad(explode('|', (string) $kept), 3, '');
+    $known = array_values(array_intersect(array_filter(explode(',', $parts[0])), $now));
+    $new = array_values(array_diff($now, $known));
+    sort($known);
+    sort($new);
+
+    // The place holds for the very currencies it was kept for.
+    return array('known' => $known, 'new' => $new, 'after' => (implode(',', $new) === $parts[1]) ? (int) $parts[2] : 0);
+}
+
+/**
+ * The products with a supplier feed's buy price in one of these currencies,
+ * by id. Pure.
+ *
+ * @param string[] $codes  ISO codes, upper case
+ * @param int      $after  the last product already read
+ * @return string
+ */
+function erp_order_profit_rated_sql($codes, $after)
+{
+    $codes = array_filter($codes, function ($code) {
+        return preg_match('/^[A-Z]{3}$/', (string) $code) === 1;
+    });
+
+    return "SELECT DISTINCT product_id FROM supplier_feed_items
+        WHERE product_id > " . (int) $after . " AND currency IN ('" . implode("','", $codes) . "') AND buy_price > 0 AND dismissed = 0
+        ORDER BY product_id LIMIT " . ERP_ORDER_PROFIT_COST_BATCH;
+}
+
+/**
+ * Mark the incomplete orders whose supplier feed's price can be converted
+ * since the last look: its currency had no exchange rate then. It starts from
+ * the currencies that are new, so a run without one reads no order and no
+ * feed. The first look takes every currency for new and so finds the orders
+ * that have waited since before. A line that has its cost row is not waiting:
+ * no later change of a rate rewrites it.
+ *
+ * @param callable $time_left  Seconds left in this run
+ * @return string  done|more|error
+ */
+function erp_order_profit_mark_rated($time_left)
+{
+    if (!pg_schema_has('supplier_feed_items') || !erp_order_profit_supplier_ready()) {
+        return 'done';
+    }
+
+    $now = array();
+
+    // The base currency's own prices need no rate.
+    foreach (array_merge(db_values("SELECT code FROM currencies WHERE exchange_rate > 0"), array(erp_base_currency())) as $code) {
+        $code = strtoupper(trim((string) $code));
+
+        if (preg_match('/^[A-Z]{3}$/', $code) === 1) {
+            $now[$code] = $code;
+        }
+    }
+
+    $kept = (string) pg_config_text(ERP_ORDER_PROFIT_RATES_SEEN);
+    $look = erp_order_profit_rates_new($kept, array_values($now));
+    $after = $look['after'];
+
+    while (!empty($look['new'])) {
+        $products = db_values(erp_order_profit_rated_sql($look['new'], $after));
+
+        // A bundle's parts take no feed price.
+        if (!empty($products) && !erp_order_profit_mark_waiting($products, false)) {
+            return 'error';
+        }
+
+        if (count($products) < ERP_ORDER_PROFIT_COST_BATCH) {
+            break;
+        }
+
+        $after = (int) end($products);
+
+        if (call_user_func($time_left) <= 0) {
+            pg_config_text_save(ERP_ORDER_PROFIT_RATES_SEEN, implode(',', $look['known']) . '|' . implode(',', $look['new']) . '|' . $after);
+
+            return 'more';
+        }
+    }
+
+    sort($now);
+    $seen = implode(',', $now);
+
+    if ($seen !== $kept) {
+        pg_config_text_save(ERP_ORDER_PROFIT_RATES_SEEN, $seen);
+    }
+
+    return 'done';
+}
+
+/**
+ * Mark the incomplete orders whose missing cost came since the last look, so
+ * the pass computes them again. It starts from the products that were given
+ * a cost, not from the incomplete orders: those with no cost to come are
+ * never read. The first look goes through every known cost and so finds the
+ * orders that have waited since before. A line that has its cost row is not
+ * waiting, so a later average rewrites nothing.
+ *
+ * @param callable $time_left  Seconds left in this run
+ * @return string  done|more|error
+ */
+function erp_order_profit_mark_costed($time_left)
+{
+    $costs = pg_schema_has('erp_product_costs');
+    $feeds = pg_schema_has('supplier_feed_items') && erp_order_profit_supplier_ready();
+    $components = pg_schema_has('order_item_components');
+    $latest = time() - ERP_ORDER_PROFIT_COST_OVERLAP;
+    $seen = array_pad(explode('|', (string) pg_config_text(ERP_ORDER_PROFIT_COSTS_SEEN)), 2, '0');
+    $since = (int) $seen[0];
+    $after = (int) $seen[1];
+    $sql = erp_order_profit_new_costs_sql($since, $after, $costs, $feeds);
+
+    while ($sql !== '') {
+        $products = db_items($sql);
+
+        if (!is_array($products) || empty($products)) {
+            break;
+        }
+
+        if (!erp_order_profit_mark_waiting(array_unique(array_column($products, 'product_id')), $components)) {
+            return 'error';
+        }
+
+        if (count($products) < ERP_ORDER_PROFIT_COST_BATCH) {
+            break;
+        }
+
+        $last = end($products);
+        $since = (int) $last['given_at'];
+        $after = (int) $last['product_id'];
+
+        if (call_user_func($time_left) <= 0) {
+            pg_config_text_save(ERP_ORDER_PROFIT_COSTS_SEEN, ($since > $latest) ? $latest . '|0' : $since . '|' . $after);
+
+            return 'more';
+        }
+
+        $sql = erp_order_profit_new_costs_sql($since, $after, $costs, $feeds);
+    }
+
+    pg_config_text_save(ERP_ORDER_PROFIT_COSTS_SEEN, $latest . '|0');
+
+    return 'done';
+}
+
+/**
+ * The profit pass: the orders whose missing cost, or the exchange rate their
+ * supplier feed's price waited for, has come are marked, then
+ * orders marked to compute again, then finished orders with
  * no profit row yet, then a rolling recheck of the computed ones (a refund,
  * an invoice, a cancellation changes the basis). Resumable: each part stops
  * when the budget runs out, and the recheck's place is kept in config_text.
@@ -1135,9 +1408,18 @@ function erp_order_profit_run($time_left, $enabled = null)
     $rates = erp_order_profit_rates();
     $columns = erp_order_profit_order_columns();
     $done = 0;
+    $marked = erp_order_profit_mark_costed($time_left);
+
+    if ($marked === 'done') {
+        $marked = erp_order_profit_mark_rated($time_left);
+    }
+
+    if ($marked !== 'done') {
+        return array('reason' => $marked, 'done' => 0);
+    }
 
     $parts = array(
-        // Marked by a writer of a real cost.
+        // Marked by a writer of a real cost, or because a missing cost came.
         "SELECT " . $columns . " FROM erp_order_profit
             INNER JOIN orders ON orders.id = erp_order_profit.order_id
             WHERE erp_order_profit.stale = 1 ORDER BY erp_order_profit.order_id LIMIT " . ERP_ORDER_PROFIT_BATCH,

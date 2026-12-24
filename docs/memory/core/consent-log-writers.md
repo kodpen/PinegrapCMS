@@ -4,7 +4,8 @@ description: Who writes consent_log rows: own e-mail and SMS marketing answers (
 ---
 
 ## What is recorded?
-- A person's own answer to a marketing question they were shown (PR #1581). Staff, API, import, Workspace, job, marketplace writers add none; a spam complaint does (`mail-bounces.md`), and so does the switch of Import Contacts and Import Users (`contact-import-opt-in.md`, `import-users-opt-in.md`). Channel `email`: purpose `marketing` for `contacts.opt_in`, `group:<id>` for a list's `opt_in` row. Channel `sms`, `marketing`: the SMS box, the log being its only record (`sms-consent-box.md`).
+- A person's own answer to a marketing question they were shown (PR #1581). Staff, API, import, Workspace, job, marketplace writers add none; a spam complaint does (`mail-bounces.md`), and so does the switch of Import Contacts and Import Users (`contact-import-opt-in.md`, `import-users-opt-in.md`) and a shop import whose file has the consent column (`platform/import-shopify.md`).
+- Channel `email`: purpose `marketing` for `contacts.opt_in`, `group:<id>` for a list's `opt_in` row. Channel `sms`, `marketing`: the SMS box, the log being its only record (`sms-consent-box.md`).
 
 ## When is a row written?
 - `pg_consent_log_answers()` (`includes/fn/privacy.php`) reads the person's rows once, writes only answers that differ from the last recorded one (`pg_consent_log_changes()`; none or `pending` counts as no answer). A re-sent form or second one-click POST writes nothing. The baseline is the log, never `contacts.opt_in`.
@@ -12,10 +13,10 @@ description: Who writes consent_log rows: own e-mail and SMS marketing answers (
 
 ## Which writers?
 - `signup`: `pg_member_register()`, `pg_member_activate()` (`auth.php`) when `$opts['opt_in_asked']`; a ticked KVKK box adds `contract:kvkk` (commerce/checkout-kvkk-notice.md). The entrance scripts set it for every post without `pg_widget_id` (the legacy screen, whatever its layout draws: see the gaps file), for a widget post only when `pg_member_widget_asks_opt_in()` finds a non-hidden control named `opt_in` in that widget's tree of that type.
-- `email_preferences.php` form: `account` when signed in, else `unsubscribe` (signed link). `marketing` when `opt_in` was drawn (`pg_sw_posted_control()`); a list per drawn box, none when the global answer is no (hidden boxes still post 1), only open lists when the post created the contact.
+- `email_preferences.php` form: `account` when signed in, else `unsubscribe` (signed link). `marketing` as `pg_email_preferences_answer()` decides: a list ticked now is a yes, a first box not drawn no answer (`email-preferences-list-tick.md`); a list per drawn box, `refused` for all of them when the first box was cleared.
 - One-click POST: `marketing` refused, `unsubscribe`, with the account using the address and its contact, else the first contact with it.
 - `checkout`: `pg_consent_log_checkout()` right after the `UPDATE contacts` that writes `opt_in`, e-mail and SMS (`consent-log-checkout-writer.md`).
-- `custom_form.php`, `form`, `group:<id>` granted: single opt-in sign-up again (`form-single-opt-in-resubscribe.md`).
+- `custom_form.php`, `form`: `group:<id>` granted on a single opt-in sign-up again, `marketing` granted when a member's sign-up to a mailing list switched `contacts.opt_in` on (`form-single-opt-in-resubscribe.md`); `confirm_subscription.php` the same.
 - `custom_form.php`, `form`: a choice field (`pg_cf_type_has_options()`) bound to `opt_in`, not office use only, not hidden by `?show_<id>=false` in `send_to`, not a contact filled in for somebody else; answer = the stored `contacts.opt_in`. `opt_in_sms`: same call.
 
 ## Who writes contract rows?

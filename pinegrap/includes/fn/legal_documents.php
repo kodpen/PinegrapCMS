@@ -189,18 +189,18 @@ function pg_legal_document_lines_html(array $lines, $money)
     foreach ($lines as $line) {
         $rows .= '<tr>'
             . '<td>' . h((string) ($line['name'] ?? '')) . '</td>'
-            . '<td style="text-align: right">' . h((string) ($line['quantity'] ?? '')) . '</td>'
-            . '<td style="text-align: right; white-space: nowrap">' . h((string) $money((int) round($line['unit_price'] ?? 0))) . '</td>'
-            . '<td style="text-align: right; white-space: nowrap">' . h((string) $money((int) round($line['line_total'] ?? 0))) . '</td>'
+            . '<td style="text-align: end">' . h((string) ($line['quantity'] ?? '')) . '</td>'
+            . '<td style="text-align: end; white-space: nowrap">' . h((string) $money((int) round($line['unit_price'] ?? 0))) . '</td>'
+            . '<td style="text-align: end; white-space: nowrap">' . h((string) $money((int) round($line['line_total'] ?? 0))) . '</td>'
             . '</tr>';
     }
 
     return '<table class="pg-legal-lines" style="width: 100%; border-collapse: collapse">'
         . '<thead><tr>'
-        . '<th style="text-align: left">' . h(lang('Item')) . '</th>'
-        . '<th style="text-align: right">' . h(lang('Qty')) . '</th>'
-        . '<th style="text-align: right">' . h(lang('Unit Price')) . '</th>'
-        . '<th style="text-align: right">' . h(lang('Amount')) . '</th>'
+        . '<th style="text-align: start">' . h(lang('Item')) . '</th>'
+        . '<th style="text-align: end">' . h(lang('Qty')) . '</th>'
+        . '<th style="text-align: end">' . h(lang('Unit Price')) . '</th>'
+        . '<th style="text-align: end">' . h(lang('Amount')) . '</th>'
         . '</tr></thead>'
         . '<tbody>' . $rows . '</tbody>'
         . '</table>';
@@ -388,7 +388,8 @@ function pg_legal_document_values(array $order, array $lines, array $ship_tos, a
  *                         when missing) and donation (bool), in the order of their ids
  * @param array $ship_tos  each with cost (minor units)
  * @param array $seen      total (minor units or null), order_discount (minor units), billing (field => value), payment_method, typed (bool),
- *                         settle_rates (bool, pg_order_charges_settle_rates())
+ *                         settle_rates (bool, pg_order_charges_settle_rates()), step (the smallest
+ *                         amount the cart's currency has, pg_order_money_step(); 1 when missing)
  * @return array  the order fields with amounts, billing and payment method filled
  */
 function pg_legal_document_cart_order(array $order, array $lines, array $ship_tos, array $seen)
@@ -397,6 +398,7 @@ function pg_legal_document_cart_order(array $order, array $lines, array $ship_to
     $tax = 0;
     $shipping = 0;
     $charged = array();
+    $step = max(1, (int) ($seen['step'] ?? 1));
 
     foreach ($lines as $line) {
         if (isset($line['charged']) && !$line['charged']) {
@@ -425,7 +427,7 @@ function pg_legal_document_cart_order(array $order, array $lines, array $ship_to
     $order_discount = max(0, min($order_discount, max(0, $subtotal)));
 
     if (($order_discount > 0) && ($subtotal > 0)) {
-        $tax = pg_order_charged_tax($charged, $order_discount);
+        $tax = pg_order_charged_tax($charged, $order_discount, $step);
     }
 
     // Where the shipping holds tax on the order's invoice it is a minor unit
@@ -433,7 +435,7 @@ function pg_legal_document_cart_order(array $order, array $lines, array $ship_to
     // checkout shows and submit_order.php charges it
     // (pg_order_charges_reachable()).
     if (!empty($seen['settle_rates']) && ($shipping > 0)) {
-        $shipping = pg_order_charges_reachable($charged, $order_discount, array('shipping' => $shipping))['shipping'];
+        $shipping = pg_order_charges_reachable($charged, $order_discount, array('shipping' => $shipping), $step)['shipping'];
     }
 
     $goods = $subtotal - $order_discount + $tax;
@@ -1012,13 +1014,11 @@ function pg_legal_document_template_posted($type, $posted, $drawn, $language)
     };
     $value = $clean($posted);
 
-    foreach (array((string) $drawn, (string) $language) as $code) {
-        if (($code !== '') && ($value === $clean(pg_legal_document_default_template($type, $code)))) {
-            return '';
-        }
-    }
+    $built_in = function ($code) use ($clean, $type) {
+        return $clean(pg_legal_document_default_template($type, $code));
+    };
 
-    return $value;
+    return pg_built_in_text_posted($value, '', $drawn, $built_in, $language);
 }
 
 /**
@@ -1274,6 +1274,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
             $seen['settle_rates'] = pg_order_charges_settle_rates();
         }
 
+        $seen['step'] = pg_order_money_step($order_id);
         $order = pg_legal_document_cart_order($order, $lines, $ship_tos, $seen);
 
         // The checkout posts a country code; the documents name the country
@@ -1736,7 +1737,7 @@ function pg_legal_documents_for_cart(array $posted = array())
 function pg_legal_document_page_html($title, $body, $language, $note = '')
 {
     return '<!DOCTYPE html>
-<html lang="' . h((string) $language) . '">
+<html lang="' . h((string) $language) . '"' . pg_tr_dir_attr($language) . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1756,7 +1757,7 @@ th { font-weight: 600; }
 </style>
 </head>
 <body>
-<main>' . $body . ((trim((string) $note) !== '') ? '<p class="pg-legal-note">' . h((string) $note) . '</p>' : '') . '</main>
+<main dir="auto">' . $body . ((trim((string) $note) !== '') ? '<p class="pg-legal-note">' . h((string) $note) . '</p>' : '') . '</main>
 </body>
 </html>';
 }
@@ -1772,7 +1773,7 @@ th { font-weight: 600; }
  */
 function pg_legal_document_file_name($label, $order_number)
 {
-    $base = strtolower(pg_transliterate_to_ascii((string) $label));
+    $base = strtolower(pg_address_to_ascii((string) $label));
     $base = trim((string) preg_replace('/[^a-z0-9]+/', '-', $base), '-');
     $number = preg_replace('/[^0-9A-Za-z]+/', '', (string) $order_number);
 

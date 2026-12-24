@@ -62,8 +62,8 @@ function test_order_report_settings_button_and_open_state()
 	$source = order_report_screen_layout_source();
 
 	pg_assert_contains('id="report_settings_button" data-bs-toggle="drawer" data-bs-target="#report_settings"', $source);
-	pg_assert_contains("\$open_settings_at_load = ((isset(\$_GET['id']) == false) && (\$ready_report === null)) || \$returned_with_error;", $source);
-	pg_assert_contains("(\$open_settings_at_load ? ' data-pg-open-at-load=\"1\"' : '')", $source);
+	pg_assert_contains("\$open_settings_at_load = pg_list_period_settings_open(\$_GET, isset(\$_GET['id']) || (\$ready_report !== null), \$returned_with_error);", $source);
+	pg_assert_contains("((\$open_settings_at_load !== '') ? ' data-pg-open-at-load=\"' . \$open_settings_at_load . '\"' : '')", $source);
 
 	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_report_view.js');
 
@@ -79,13 +79,13 @@ function test_order_report_view_over_the_table()
 
 	$changer = strpos($source, "' . \$output_date_changer . '\n");
 	$view = strpos($source, '<section class="pg-report-view" id="pg_report_view"');
-	$table = strpos($source, '<table class="pg-report-table pg-report-share">');
+	$table = strpos($source, '<table class="pg-report-table');
 
 	pg_assert_true($changer !== false && $view !== false && $table !== false && $changer < $view && $view < $table, 'date changer, view, table');
 	pg_assert_contains('<script type="application/json" id="pg_report_view_data">\' . (string) json_encode($report_view, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . \'</script>', $source, 'data that cannot close its script');
 	pg_assert_contains("pg_js_bundle_tags('assets/js/pg_dash.min.js') . pg_js_bundle_tags('assets/js/pg_report_view.min.js')", $source, 'the drawing, then the view');
 	pg_assert_contains("'head' => '<link rel=\"stylesheet\" href=\"' . h(pg_dashboard_v2_style_url()) . '\">',", $source, 'the dashboard stylesheet');
-	pg_assert_contains("'figures' => pg_report_view_figures(\$grand, \$charge_columns, BASE_CURRENCY_SYMBOL),", $source, 'figures from the grand total');
+	pg_assert_contains("'figures' => pg_report_view_figures(\$grand, \$charge_columns, BASE_CURRENCY_SYMBOL, \$sale_columns),", $source, 'figures from the grand total');
 	pg_assert_contains('pg_report_view_chart($report_view_kind, $report_view_groups, $report_view_names, $report_view_label, BASE_CURRENCY_SYMBOL, $report_view_codes, ($report_view_level === \'offer\') ? $grand_total : null)', $source, 'chart from the first level, or the finest date level');
 	pg_assert_contains('pg_report_view_time_groups($results, $report_view_levels, \'update_summarize_by_name\')', $source, 'a line over the finest date level');
 
@@ -102,11 +102,11 @@ function test_order_report_empty_period_says_so_in_place_of_the_table()
 
 	$check = strpos($source, 'if ($grand_count == 0) {');
 	$sentence = strpos($source, '<p class="text-center fg-secondary py-7 mb-0">\' . h(($output_date_changer !== \'\') ? lang(\'No orders in this period.\') : lang(\'No orders match this report.\')) . \'</p>');
-	$table = strpos($source, '<table class="pg-report-table pg-report-share">');
+	$table = strpos($source, '<table class="pg-report-table');
 
 	pg_assert_true($check !== false && $sentence !== false && $table !== false, 'the check, the sentence and the table are there');
 	pg_assert_true($check < $sentence && $sentence < $table, 'the sentence is drawn before the table, in its place');
-	pg_assert_contains("    } else {\n        print '\n                        <table class=\"pg-report-table pg-report-share\">", $source, 'the table only when there are orders');
+	pg_assert_contains("    } else {\n        print '\n                        <table class=\"pg-report-table", $source, 'the table only when there are orders');
 
 	$total = strpos($source, '<tr class="pg-report-total">');
 	$guard = strrpos(substr($source, 0, (int) $total), 'if ($grand_count > 0) {');

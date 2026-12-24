@@ -375,7 +375,7 @@ function test_api_returns_write_functions_answer_a_code()
 		pg_assert_contains($code, $refund);
 	}
 
-	pg_assert_same(5, substr_count($move, ', $log_user);'), 'each log line of a move');
+	pg_assert_same(6, substr_count($move, ', $log_user);'), 'each log line of a move');
 	pg_assert_same(6, substr_count($refund, ', $log_user);'), 'each log line of a refund');
 }
 
@@ -436,4 +436,21 @@ function test_view_return_leads_to_the_contact()
 	pg_assert_contains('user_id, contact_id,', $screen, 'read with the order');
 	pg_assert_contains("pg_can_open_contact(\$user, \$order['contact_id'])", $screen, 'the contact\'s own access');
 	pg_assert_contains('href="edit_contact.php?id=', $screen);
+}
+
+// Received goods that went back to the customer with no refund free the lines.
+function test_api_returns_action_check_give_back()
+{
+	$received = array('received_at' => 1760000000, 'refunded_at' => 0) + api_returns_test_row('received');
+	$checked = api_return_action_check($received, array('action' => 'give_back'), array());
+
+	pg_assert_true($checked['ok']);
+	pg_assert_same('given_back', $checked['to']);
+	pg_assert_true(api_return_action_check(array('status' => 'closed') + $received, array('action' => 'give_back'), array())['ok'], 'closed since');
+
+	foreach (array(array('status' => 'closed', 'received_at' => 0), array('status' => 'refunded', 'refunded_at' => 1761000000), array('status' => 'shipped', 'received_at' => 0)) as $other) {
+		$checked = api_return_action_check($other + $received, array('action' => 'give_back'), array());
+
+		pg_assert_same('return_not_movable', $checked['code'], $other['status']);
+	}
 }

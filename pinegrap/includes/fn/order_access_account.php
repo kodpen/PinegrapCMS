@@ -99,7 +99,9 @@ function pg_order_access_waits($user_id, array $lines)
  * The line the checkout shows before payment, as an alert of the site's
  * page: to a visitor who is not signed in, while the cart holds a line that
  * grants a folder or sells membership days; to a customer who is signed in,
- * while it sells them what they already have without an end. '' otherwise.
+ * while it sells them what they already have without an end; and to both what
+ * a quantity of timed access gives (pg_order_access_quantity_line()). ''
+ * otherwise.
  *
  * @param int  $order_id  the cart's order
  * @param bool $signed_in
@@ -113,16 +115,19 @@ function pg_order_access_checkout_line($order_id, $signed_in)
         return '';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
+    $quantity_line = pg_order_access_quantity_line($order_id);
+
     if ($signed_in) {
         // Staff order for somebody else, so what they hold says nothing.
-        return (defined('USER_ID') && defined('USER_ROLE') && (USER_ROLE == 3))
+        return $quantity_line . ((defined('USER_ID') && defined('USER_ROLE') && (USER_ROLE == 3))
             ? pg_order_access_checkout_line_html(false, false, '', pg_order_access_held_lines($order_id, (int) USER_ID))
-            : '';
+            : '');
     }
 
     $lines = pg_order_access_cart_lines($order_id);
 
-    return pg_order_access_checkout_line_html(
+    return $quantity_line . pg_order_access_checkout_line_html(
         pg_order_access_folders($lines) !== array(),
         pg_order_access_membership_units($lines) > 0,
         ($lines !== array()) ? pg_order_access_sign_in_url() : '');
@@ -533,20 +538,23 @@ function pg_order_access_ended_folders($order_id, array $lines)
     }
 
     $order = ($folders === array()) ? null : db_item(
-        "SELECT orders.order_date, orders.user_id, user.user_role
+        "SELECT id, order_date, user_id, contact_id" . (pg_schema_has('orders', 'type') ? ", type" : ", '' AS type") . "
         FROM orders
-        INNER JOIN user ON user.user_id = orders.user_id
         WHERE
-            (orders.id = '" . (int) $order_id . "')
-            AND (orders.status IN ('complete', 'exported'))");
+            (id = '" . (int) $order_id . "')
+            AND (status IN ('complete', 'exported'))");
 
-    if (empty($order['user_id'])) {
+    // The buyer's account: the user_id of a counter sale is the cashier.
+    $user_id = is_array($order) ? pg_order_rights_user_id($order) : 0;
+    $account = ($user_id > 0) ? db_item("SELECT user_id, user_role FROM user WHERE user_id = '" . $user_id . "'") : null;
+
+    if (empty($account['user_id'])) {
         return array();
     }
 
     foreach (array_keys($folders) as $folder_id) {
-        if (pg_folder_private_access($folder_id, $order['user_id'], $order['user_role'])['expired']) {
-            $folders[$folder_id] = pg_order_access_ended_until($folder_id, $order['user_id']);
+        if (pg_folder_private_access($folder_id, $user_id, $account['user_role'])['expired']) {
+            $folders[$folder_id] = pg_order_access_ended_until($folder_id, $user_id);
         }
 
         if (!pg_order_access_ended_since($folders[$folder_id], $order['order_date'])) {
@@ -770,6 +778,14 @@ function pg_order_access_ended_until($folder_id, $user_id)
  */
 function pg_order_access_last_order($user_id, $product_sql)
 {
+    // Account 0 is every guest order's.
+    if ((int) $user_id <= 0) {
+        return array('', '');
+    }
+
+    // A file request (get_file.php) does not load it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+
     $page = (string) get_page_type_url('view order');
 
     $sold = "
@@ -777,7 +793,7 @@ function pg_order_access_last_order($user_id, $product_sql)
         INNER JOIN order_items ON order_items.order_id = orders.id
         INNER JOIN products ON products.id = order_items.product_id
         WHERE
-            (orders.user_id = '" . (int) $user_id . "')
+            " . pg_order_rights_orders_sql($user_id) . "
             AND (orders.status IN ('complete', 'exported'))
             AND (" . $product_sql . ")";
 
@@ -892,9 +908,9 @@ function pg_order_access_bought($user_id, $today)
         FROM orders
         INNER JOIN order_items ON order_items.order_id = orders.id
         INNER JOIN products ON products.id = order_items.product_id
-        INNER JOIN aclfolder ON (aclfolder.aclfolder_folder = products.private_folder) AND (aclfolder.aclfolder_user = orders.user_id)
+        INNER JOIN aclfolder ON (aclfolder.aclfolder_folder = products.private_folder) AND (aclfolder.aclfolder_user = '" . (int) $user_id . "')
         WHERE
-            (orders.user_id = '" . (int) $user_id . "')
+            " . pg_order_rights_orders_sql($user_id) . "
             AND (orders.status IN ('complete', 'exported'))
             AND (products.grant_private_access = '1')
             AND (products.private_folder > 0)

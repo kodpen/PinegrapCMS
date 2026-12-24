@@ -98,8 +98,9 @@ function webhook_payloads_test_builders()
 				'skills' => '["Driving"]', 'applied_at' => 1000, 'approved_at' => 2000, 'approved_by' => 7, 'role' => 'r1', 'programme_roles' => '{"r1":{"name":"Driver"}}', 'place' => 'Hall',
 				'start_time' => '2026-12-05 09:00:00', 'end_time' => '2026-12-05 12:00:00', 'how' => 'waitlist', 'needed' => 2, 'asked' => 3, 'check_in' => '2026-12-05 08:55:00', 'checked_by' => 0, 'minutes' => 180, 'worked_on' => null));
 		},
-		'pg_booking_event_payload' => function () {
-			return pg_booking_event_payload(array('id' => 1, 'service_id' => 2, 'staff_id' => 3, 'user_id' => 0, 'name' => 'A', 'email' => 'a@example.com', 'start_at' => 0, 'end_at' => 0, 'status' => 'confirmed', 'source' => 'site'));
+		'pg_booking_event_payload' => function ($event = '') {
+			return pg_booking_event_payload(array('id' => 1, 'service_id' => 2, 'staff_id' => 3, 'user_id' => 0, 'name' => 'A', 'email' => 'a@example.com', 'start_at' => 0, 'end_at' => 0, 'status' => 'confirmed', 'source' => 'site'),
+				($event === 'booking.rescheduled') ? array('staff_id' => 4, 'start_at' => 0) : array());
 		},
 		'pg_waiting_event_payload' => function () {
 			return pg_waiting_event_payload(array('id' => 1, 'place_id' => 2, 'service' => 's1', 'letter' => 'A', 'number' => 12, 'state' => 'waiting', 'source' => 'qr', 'priority' => '', 'party_size' => 0, 'booking_id' => 0,

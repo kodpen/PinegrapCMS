@@ -2351,7 +2351,7 @@ function pg_record_head_meta(array $parts)
         return '';
     }
 
-    return '<p class="pg-record-head-meta">' . implode(' · ', $parts) . '</p>';
+    return '<p class="pg-record-head-meta">' . implode(' · ', array_map('pg_rtl_isolate', $parts)) . '</p>';
 }
 
 /**
@@ -2742,6 +2742,24 @@ function pg_panel_brand_logo($url, $name)
     return '<span class="pg-brand-logo"><img src="' . h($url) . '" alt="' . $name . '"></span>';
 }
 
+/**
+ * The stylesheet a page of output_header_secure() links when it is written
+ * from right to left: it turns round what the panel's sheet places by one
+ * side. '' for a page written from left to right.
+ *
+ * @param string $attrs pg_guest_page_html_attrs()
+ * @return string HTML
+ */
+function pg_secure_rtl_stylesheet($attrs)
+{
+    if (strpos((string) $attrs, ' dir="rtl"') === false) {
+        return '';
+    }
+
+    return '
+    <link rel="stylesheet" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/css/secure_rtl.css?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/css/secure_rtl.css') . '">';
+}
+
 function output_header_secure($properties = false)
 {
     // Messages printed from here on are panel markup (liveform::panel_output()).
@@ -2772,8 +2790,14 @@ function output_header_secure($properties = false)
     $output_title = pg_panel_secure_title(is_array($properties) && isset($properties['title']) ? $properties['title'] : '', $output_visitor, $output_organization, $output_host, $software_title);
     $output_application = $output_visitor ? pg_panel_secure_site_name($output_organization, $output_host) : pg_panel_application_name($private_label, $output_organization, $output_host);
 
+    // The direction goes with the language the page's texts are in.
+    $output_html_attrs = pg_guest_page_html_attrs();
+
+    // Light until the head's script sets the visitor's theme: without scripts
+    // the page stays light in a dark system too, because the panel's dark
+    // colours hang on this attribute while light-dark() follows the system.
     $output = '<!DOCTYPE html>
-<html lang="' . h(lang(array('info' => ''))) . '">
+<html' . $output_html_attrs . ' data-bs-theme="light">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,minimum-scale=1">
@@ -2783,7 +2807,7 @@ function output_header_secure($properties = false)
     ' . pg_panel_favicon_secure_links(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '', pg_panel_favicon_staff(), OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY) . '
     <meta name="theme-color" content="#111111" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#222222" media="(prefers-color-scheme: dark)">
-    ' . output_control_panel_header_includes(false) . '
+    ' . output_control_panel_header_includes(false) . pg_secure_rtl_stylesheet($output_html_attrs) . '
 </head>
 <body' . $output_body_class . '>
 ' . pg_output_email_off_open();
@@ -8745,7 +8769,8 @@ function pg_designer_parts_for($conditions)
 
 /**
  * Every source of the visual designer: the bundled ones
- * (pg_designer_js_sources()), then the sources of its parts
+ * (pg_designer_js_sources(), then the scripts its bundle starts with), then
+ * the sources of its parts
  * (pg_designer_parts()). The readers of the editor's _sdT() keys read this
  * list, so a key only a part uses still reaches the editor's map.
  *
@@ -8756,7 +8781,7 @@ function pg_designer_js_all_sources()
     $out = pg_designer_js_sources();
     $bundles = pg_js_bundles();
 
-    foreach (pg_designer_parts() as $bundle) {
+    foreach (array_merge(array('assets/js/style_designer.min.js'), pg_designer_parts()) as $bundle) {
         foreach (isset($bundles[$bundle]) ? $bundles[$bundle] : array() as $source) {
             if (!in_array($source, $out, true)) {
                 $out[] = $source;

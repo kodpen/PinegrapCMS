@@ -47,7 +47,7 @@ function test_api_variant_set_rows_distinct_full_rows_pass()
 		api_variant_set_rows_test_row('TEE-BLUE-S', array(2 => 20, 1 => 11))
 	);
 
-	pg_assert_same(null, api_product_group_variant_rows_problem($rows), 'the order of the pairs does not matter');
+	pg_assert_same(null, pg_variant_whole_rows_problem($rows), 'the order of the pairs does not matter');
 }
 
 function test_api_variant_set_rows_same_combination_is_refused()
@@ -59,7 +59,7 @@ function test_api_variant_set_rows_same_combination_is_refused()
 	);
 
 	pg_assert_same(array('kind' => 'clash', 'sku' => 'TEE-RED-S2', 'other' => 'TEE-RED-S', 'attribute_id' => 0),
-		api_product_group_variant_rows_problem($rows), 'two rows of one combination');
+		pg_variant_whole_rows_problem($rows), 'two rows of one combination');
 }
 
 function test_api_variant_set_rows_a_missing_attribute_is_refused()
@@ -70,7 +70,7 @@ function test_api_variant_set_rows_a_missing_attribute_is_refused()
 	);
 
 	pg_assert_same(array('kind' => 'missing', 'sku' => 'TEE-RED', 'other' => '', 'attribute_id' => 2),
-		api_product_group_variant_rows_problem($rows), 'a row leaving out an attribute another row names');
+		pg_variant_whole_rows_problem($rows), 'a row leaving out an attribute another row names');
 
 	$rows = array(
 		api_variant_set_rows_test_row('TEE-RED', array(1 => 10)),
@@ -78,17 +78,59 @@ function test_api_variant_set_rows_a_missing_attribute_is_refused()
 	);
 
 	pg_assert_same(array('kind' => 'missing', 'sku' => 'TEE-RED', 'other' => '', 'attribute_id' => 2),
-		api_product_group_variant_rows_problem($rows), 'the first row is the short one');
+		pg_variant_whole_rows_problem($rows), 'the first row is the short one');
 }
 
 function test_api_variant_set_rows_the_route_checks_them()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/product_groups.php');
 
-	$start = strpos($source, 'function api_product_group_variant_rows(');
+	$start = strpos($source, 'function api_product_groups_variant_sets_create(');
 	$end = strpos($source, "\nfunction ", $start + 10);
+	$route = substr($source, $start, (($end === false) ? strlen($source) : $end) - $start);
 
-	pg_assert_contains('api_product_group_variant_rows_problem(', substr($source, $start, $end - $start), 'the row reader asks the check');
+	pg_assert_contains('pg_variant_whole_plan($set)', $route, 'the route reads the set whole, which holds the rows against each other');
+	pg_assert_contains('pg_variant_whole_row_problem($variants)', $route, 'and asks whether the SKUs and barcodes are free');
+	pg_assert_true(strpos($route, 'pg_variant_whole_row_problem(') < strpos($route, 'api_dry_run_stop('), 'a rehearsal meets both');
+}
+
+// What the kind variant_set of a change takes, the route takes, and the
+// other way round: a set proposed and a set sent are the same set.
+function test_api_variant_set_the_route_and_the_kind_take_the_same_fields()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+
+	$route = array();
+	$row = array();
+
+	foreach (api_schema() as $one) {
+		foreach (($one['id'] === 'product_groups.variant_sets_create') ? $one['params'] : array() as $param) {
+			$route[] = $param['name'];
+			$row = ($param['name'] === 'variants') ? array_keys($param['of']) : $row;
+		}
+	}
+
+	$types = pg_test_ws_change_types();
+	$kind = array_keys($types['variant_set']['fields'] + $types['variant_set']['create']);
+
+	// The route says description, as POST /products does.
+	$kind = array_map(function ($name) {
+		return ($name === 'full_description') ? 'description' : $name;
+	}, $kind);
+
+	sort($route);
+	sort($kind);
+
+	pg_assert_same($kind, $route, 'the same fields');
+
+	foreach (array('barcode', 'images', 'compare_at_price') as $name) {
+		pg_assert_contains($name, $row, 'a variant of the route has its own ' . $name);
+	}
+}
+
+function test_api_variant_set_price_rules_take_words()
+{
+	pg_assert_false(api_product_group_price_rule_dropped(array(array('attribute' => 'Size', 'mode' => 'adjust', 'options' => array(array('option' => 'XL', 'amount' => 200))))), 'an option named by its word');
 }
 
 // The descriptions an assistant reads before its next call: after making the
@@ -142,4 +184,13 @@ function test_api_variant_set_price_rule_dropped_values_are_named()
 	}
 
 	pg_assert_false(api_product_group_price_rule_dropped(array(array('attribute_id' => 1, 'mode' => 'bogus', 'options' => array()))), 'an unknown mode is left to the normalizer, which refuses the whole set');
+}
+
+function test_api_variant_set_parent_name_does_not_ask_for_the_top_category()
+{
+	$source = file_get_contents(__DIR__ . '/../pinegrap/includes/api/resources/product_groups.php');
+
+	// The default top category beside a parent_name would read as both given,
+	// and the set is refused for a parent_id the caller never sent.
+	pg_assert_true(preg_match('/\$parent_id = \(empty\(\$params\[\'parent_id\'\]\).*parent_name.*\) \? 0 : api_product_group_parent_or_fail\(\$params\);/', $source) === 1, 'the default parent is asked for only when no parent_name is given');
 }

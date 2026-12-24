@@ -580,7 +580,7 @@ $ad_list = function ($page_key, $form_key, $mode, $empty) use ($widget_root, $el
         $config += array(
             'search_enabled' => true,
             'search_fields'  => $form_key === 'apply'
-                ? array('child_first_name', 'child_last_name', 'first_name', 'last_name', 'email', 'programme', 'status')
+                ? array('child_first_name', 'child_last_name', 'first_name', 'last_name', 'email', 'programme', 'status', 'reference_code')
                 : array('first_name', 'last_name', 'email', 'phone', 'programme', 'status'),
             'search_width'   => 'half',
             'search_label'   => $form_key === 'apply'

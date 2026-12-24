@@ -29,7 +29,7 @@ function test_auto_campaign_group_opt_out_rules()
 
 function test_auto_campaign_reads_the_group_opt_in_for_commercial_joined_mail()
 {
-	$source = pg_test_function_source('create_auto_email_campaigns');
+	$source = pg_test_function_source('pg_auto_campaigns_write');
 
 	pg_assert_contains("\$action === 'contact_group_joined'", $source, 'the group is read for the joined action');
 	pg_assert_contains('pg_auto_campaign_group_opted_out(', $source, 'its opt_in row decides');

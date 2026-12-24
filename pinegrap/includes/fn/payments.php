@@ -46,6 +46,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/payments/driver.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_provider.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_earlier.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/transfer_buyer_account.php');
 
 /**
@@ -2183,16 +2185,23 @@ function pg_payment_redirect_switched_on($key)
  * (no complete()) is finished by the code in submit_order.php that has always
  * handled that return. A driver that is registered but cannot be loaded is
  * still the answer, so the payment is refused rather than taken by no one.
- * A return belongs to the driver its mode names.
+ * A return belongs to the driver its mode names: with $started, which says
+ * that this visit started that driver's payment for this order, whatever
+ * gateway the store has chosen meanwhile.
  *
  * @param string $method  the posted payment method
  * @param string $gateway ECOMMERCE_PAYMENT_GATEWAY
  * @param string $mode    the request's mode parameter
+ * @param bool   $started pg_payment_return_started()
  * @return string driver key, '' when submit_order.php's gateway code takes it
  */
-function pg_payment_checkout_driver($method, $gateway, $mode)
+function pg_payment_checkout_driver($method, $gateway, $mode, $started = false)
 {
-    $key = pg_payment_order_driver((string) $method, (string) $gateway);
+    $key = ($started && ((string) $mode !== '')) ? (string) array_search((string) $mode, pg_payment_return_modes(), true) : '';
+
+    if ($key === '') {
+        $key = pg_payment_order_driver((string) $method, (string) $gateway);
+    }
 
     if (($key === '') && ((string) $gateway === '') && ((string) $mode !== '')) {
         $key = (string) array_search((string) $mode, pg_payment_return_modes(), true);
@@ -2507,16 +2516,15 @@ function pg_payment_log_name($key)
 }
 
 /**
- * The driver that took an order's payment: a card order (the method
+ * The driver that takes a payment made with a method now: a card (the method
  * 'Credit/Debit Card') goes to the driver of the Payment Gateway value, any
  * other method to the driver of that method, whichever gateway the store has.
- * The order records the method and not the gateway, so a card order is
- * credited to the gateway the store has now.
+ * Who took a placed order's payment is pg_payment_provider()'s to say.
  *
- * @param string      $method  orders.payment_method
+ * @param string      $method  a payment method
  * @param string|null $gateway the Payment Gateway value; null for the store's
  *                             own (ECOMMERCE_PAYMENT_GATEWAY)
- * @return string driver key, '' when no driver serves the order
+ * @return string driver key, '' when no driver serves it
  */
 function pg_payment_order_driver($method, $gateway = null)
 {
@@ -2530,17 +2538,18 @@ function pg_payment_order_driver($method, $gateway = null)
 }
 
 /**
- * The driver the order screen gives an order's money back through.
+ * The driver an order's money is given back through
+ * (pg_payment_provider_driver()).
  *
- * @param string      $method  orders.payment_method
- * @param string|null $gateway as in pg_payment_order_driver()
+ * @param array|string $order   the orders row (payment_method,
+ *                              transaction_id, payment_driver), or a payment
+ *                              method alone
+ * @param string|null  $gateway as in pg_payment_order_driver()
  * @return string driver key, '' when the order's driver cannot refund
  */
-function pg_payment_refund_driver($method, $gateway = null)
+function pg_payment_refund_driver($order, $gateway = null)
 {
-    $key = pg_payment_order_driver($method, $gateway);
-
-    return (($key !== '') && pg_payment_can($key, 'refund')) ? $key : '';
+    return pg_payment_provider_driver($order, 'refund', $gateway);
 }
 
 /**
@@ -2657,15 +2666,13 @@ function pg_order_refunded_add_expr($cents)
  * The driver that voids an order's payment when the order is cancelled. A
  * gateway that is not driver-based leaves the refund to the operator.
  *
- * @param string      $method  orders.payment_method
- * @param string|null $gateway as in pg_payment_order_driver()
+ * @param array|string $order   as for pg_payment_refund_driver()
+ * @param string|null  $gateway as in pg_payment_order_driver()
  * @return string driver key, '' when the order's driver cannot cancel
  */
-function pg_payment_cancel_driver($method, $gateway = null)
+function pg_payment_cancel_driver($order, $gateway = null)
 {
-    $key = pg_payment_order_driver($method, $gateway);
-
-    return (($key !== '') && pg_payment_can($key, 'cancel')) ? $key : '';
+    return pg_payment_provider_driver($order, 'cancel', $gateway);
 }
 
 /**

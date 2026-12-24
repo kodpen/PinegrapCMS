@@ -587,10 +587,11 @@ function pg_order_page_list_pill_search(array $filter)
 
     $payment = pg_order_page_list_payment_word_sql($filter['paid_known'], $on_account, $refunded, $short, $quick('awaiting_payment'));
 
-    // An address counts as begun with a parcel that has a number or a counted
+    // An address counts as begun with a parcel that left the shop or a counted
     // line partly sent.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
     $lines = 'EXISTS (SELECT 1 FROM order_items AS sent'
-        . " LEFT JOIN shipping_tracking_numbers AS parcel ON parcel.order_id = sent.order_id AND parcel.ship_to_id = sent.ship_to_id AND TRIM(parcel.number) <> ''"
+        . " LEFT JOIN shipping_tracking_numbers AS parcel ON parcel.order_id = sent.order_id AND parcel.ship_to_id = sent.ship_to_id AND " . pg_shipment_left_shop_sql('parcel', (bool) $filter['status_ready'])
         . ' WHERE sent.order_id = orders.id AND sent.ship_to_id > 0';
     $shipping = 'CASE WHEN ' . $quick('returned') . " THEN 'returned' WHEN " . $quick('delivered') . " THEN 'delivered' WHEN " . $quick('shipped') . " THEN 'shipped'"
         . ' WHEN ' . $lines . ' AND (parcel.id IS NOT NULL'

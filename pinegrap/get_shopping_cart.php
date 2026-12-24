@@ -1660,8 +1660,10 @@ function get_shopping_cart_content($properties) {
                 $output_checkout_button_label = lang('Checkout');
             }
             
+            // What a quantity of timed access gives.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
             $output_shopping_cart =
-                $output_wysiwyg_javascript . '
+                $output_wysiwyg_javascript . pg_order_access_quantity_line((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) . '
                 <form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/shopping_cart.php" method="post"' . ($pg_form_has_file ? ' enctype="multipart/form-data"' : '') . ' style="margin: 0px 0px 15px 0px">
                     ' . get_token_field() . '
                     <input type="hidden" name="page_id" value="' . $page_id . '">
@@ -2378,7 +2380,7 @@ function get_shopping_cart_content($properties) {
                     $item['image_url'] = '';
 
                     if ($item['image_name'] != '') {
-                        $item['image_url'] = PATH . encode_url_path($item['image_name']);
+                        $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
                     }
 
                     // if mode is edit, add edit button for images
@@ -3021,9 +3023,12 @@ function get_shopping_cart_content($properties) {
             $attributes .= ' enctype="multipart/form-data"';
         }
 
+        // What a quantity of timed access gives.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
+
         $content = render_layout(array(
             'page_id' => $page_id,
-            'messages' => $form->get_messages(),
+            'messages' => $form->get_messages() . pg_order_access_quantity_line((int) ($_SESSION['ecommerce']['order_id'] ?? 0)),
             'edit' => $editable,
             'form' => $form,
             'attributes' => $attributes,

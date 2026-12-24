@@ -402,3 +402,129 @@ function test_workspace_flow_post_box_problems_on_the_canvas()
 	pg_assert_contains('ws_step_post_box_draft_problems(', workspace_flow_post_box_test_source('ws_flow_draft_checks'), 'as the flow opens');
 	pg_assert_contains('ws_step_post_box_draft_problems(', workspace_flow_post_box_test_source('ws_flow_save_check'), 'and as it is saved');
 }
+
+// Why the "Where" list is empty, from what ws_ai_posts_all_homes() found:
+// the application, the person, the site, each once; nothing while there is a
+// place, and the box's check says the same sentence.
+function test_workspace_flow_post_box_says_why_the_list_is_empty()
+{
+	$home = workspace_flow_post_box_test_home(12);
+	$bare = workspace_flow_post_box_test_home(7, 'studio', array(array('name' => 'mail', 'label' => 'Mail', 'type' => 'email address', 'options' => array())));
+	$all = function ($homes, $lacks = '') {
+		return array('homes' => array_column($homes, null, 'home'), 'lacks' => $lacks);
+	};
+
+	pg_assert_same(null, ws_step_post_box_empty(true, $all(array($home))));
+	pg_assert_same(null, ws_step_post_box_empty(true, $all(array($home), 'app')), 'article pages may be there without the forms permission');
+
+	$said = array();
+
+	foreach (array('app' => $all(array(), 'app'), 'person' => $all(array(), 'person'), 'place' => $all(array()), 'text' => $all(array($bare))) as $kind => $found) {
+		$why = ws_step_post_box_empty(true, $found);
+		pg_assert_same($kind, $why['kind']);
+		pg_assert_same($why['text'], ws_step_post_box_home($found, ws_step_post_box_normalize(array()), function () {
+			return true;
+		})['error'], 'the Problems list says the same');
+		$said[] = $why['text'];
+	}
+
+	pg_assert_same(4, count(array_unique($said)));
+	pg_assert_contains('forms:write', $said[0]);
+	pg_assert_contains('An administrator', $said[0], 'who can give it stands in the sentence');
+	pg_assert_contains('An administrator', $said[1]);
+	pg_assert_same('setup', ws_step_post_box_empty(false, array())['kind'], 'no Pinegrap AI');
+
+	pg_assert_same(12, workspace_flow_post_box_test_find(array($bare, $home), array())['home']['home'], 'a place without a text field is no choice, on the list or here');
+}
+
+// The way out beside the sentence: only where the reader may go.
+function test_workspace_flow_post_box_way_out()
+{
+	$links = array('settings' => 'site_settings.php#ws-ai', 'studio' => 'view_system_styles.php');
+
+	pg_assert_same('site_settings.php#ws-ai', ws_step_post_box_way(array('kind' => 'app', 'text' => 'x'), $links)['url']);
+	pg_assert_same('site_settings.php#ws-ai', ws_step_post_box_way(array('kind' => 'setup', 'text' => 'x'), $links)['url']);
+	pg_assert_same('view_system_styles.php', ws_step_post_box_way(array('kind' => 'place', 'text' => 'x'), $links)['url']);
+	pg_assert_same('view_system_styles.php', ws_step_post_box_way(array('kind' => 'text', 'text' => 'x'), $links)['url']);
+	pg_assert_same('', ws_step_post_box_way(array('kind' => 'person', 'text' => 'x'), $links)['url'], 'an administrator gives it');
+	pg_assert_same('', ws_step_post_box_way(array('kind' => 'app', 'text' => 'x'), array('settings' => '', 'studio' => ''))['url']);
+	pg_assert_same('x', ws_step_post_box_way(array('kind' => 'app', 'text' => 'x'), array())['text']);
+}
+
+// A draft with the box says the sentence before everything else.
+function test_workspace_flow_post_box_draft_says_it_first()
+{
+	$graph = ws_flow_graph_normalize(array('nodes' => array(array('id' => 'p', 'kind' => 'write_post')), 'edges' => array()));
+	$why = function () {
+		return array('kind' => 'place', 'text' => 'No place.');
+	};
+
+	pg_assert_same(array('No place.'), ws_step_post_box_empty_notes(array('id' => 3), $graph, $why));
+	pg_assert_same(array(), ws_step_post_box_empty_notes(array('id' => 3), $graph, function () {
+		return null;
+	}));
+	pg_assert_same(array(), ws_step_post_box_empty_notes(array('id' => 3), ws_flow_graph_empty(), function () {
+		throw new Exception('nothing is read for a draft without the box');
+	}));
+
+	$notes = ws_flow_ai_sketch_notes(array('left_out' => array('Print it'), 'reason' => 'Writes it.', 'graph' => $graph), array('No place.'));
+	pg_assert_same('No place.', $notes[0]);
+	pg_assert_contains('Print it', $notes[1]);
+
+	foreach (array('ws_flow_draft_proposal_row', 'ws_flow_ai_sketch') as $function) {
+		pg_assert_contains('ws_step_post_box_empty_notes(', workspace_flow_post_box_test_source($function), $function);
+	}
+}
+
+// What the "Where" field draws: a select while there is a place; the
+// sentence alone while there is none; a place gone is said and kept.
+function test_workspace_flow_post_box_where_field()
+{
+	$js = str_replace("\r\n", "\n", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js'));
+	$where = preg_match('/\n    function postBoxWhere\([^)]*\) \{\n.*?\n    \}\n/s', $js, $match) ? $match[0] : '';
+
+	pg_assert_true($where !== '', 'postBoxWhere() is in workspace_flow.js');
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgpost');
+	file_put_contents($file, 'function t(key) { return key; }' . $where . '
+var why = { text: "No place.", url: "", label: "" };
+var blog = { id: 12, name: "Blog", note: "" };
+console.log(JSON.stringify([postBoxWhere([], 0, why), postBoxWhere([], 12, why), postBoxWhere([blog], 0, null), postBoxWhere([blog], 99, null), postBoxWhere([blog, { id: 5, name: "News", note: "Hidden." }], 5, null), postBoxWhere([], 0, null)]));');
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out);
+	@unlink($file);
+	$read = json_decode(implode('', $out), true);
+
+	pg_assert_same(array('options' => null, 'note' => 'No place.'), $read[0] ?? null);
+	pg_assert_same(array('options' => null, 'note' => 'No place.'), $read[1] ?? null, 'a chosen place changes nothing');
+	pg_assert_same(array('options' => array(array(0, 'fl_post_box_home_only'), array(12, 'Blog')), 'note' => ''), $read[2] ?? null);
+	pg_assert_same(array('options' => array(array(12, 'Blog'), array(99, '#99')), 'note' => 'fl_post_box_home_gone'), $read[3] ?? null, 'kept until another is chosen');
+	pg_assert_same('Hidden.', $read[4]['note'] ?? null);
+	pg_assert_same(array(array(0, 'fl_post_box_home_pick')), $read[5]['options'] ?? null);
+
+	pg_assert_contains("lang('The place the box writes in is gone, or posts may not be written there.')", workspace_flow_post_box_test_source('ws_step_post_box_home'));
+	pg_assert_contains("'fl_post_box_home_gone' => lang('The place the box writes in is gone, or posts may not be written there.')", workspace_flow_post_box_test_source('ws_flow_js_strings'), 'the same sentence');
+}
+
+// Both guides an application reads name what a form's record gives.
+function test_workspace_flow_post_box_form_answers_named()
+{
+	$details = '';
+
+	foreach (ws_api_routes() as $route) {
+		if (($route['id'] ?? '') === 'workspace.flows.create') {
+			$details = (string) $route['details'];
+		}
+	}
+
+	pg_assert_contains('form_answer_FIELD_ID', $details);
+	pg_assert_contains('form_answer_FIELD_ID_title', $details);
+}

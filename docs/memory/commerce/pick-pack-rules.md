@@ -1,6 +1,6 @@
 ---
 name: pick-pack-rules
-description: Pick and pack's pure rules (includes/fn/pick_pack.php): shelf address sort, wave rule filter and ship-by day, cancelled order leaving a wave, pick list totals, scan verdict codes, pack state
+description: Pick and pack's pure rules (includes/fn/pick_pack.php): shelf address sort, wave rule filter and ship-by day, who leaves a wave, pick list totals, scan verdict codes, pack state
 module: pick_pack
 ---
 
@@ -13,10 +13,10 @@ module: pick_pack
 - `pg_pick_sort_lines()`: an empty address last; ties and the empty ones by product code (natural order), then product id.
 
 ## What does the wave rule let in?
-- `pg_pick_wave_rule_match()`: paid or cash on delivery (`cash-on-delivery-pick-pack.md`), not cancelled, not shipped (a tracking number or a shipped unit), no packed pack, in no open wave; then the rule's filters (`carrier`, `marketplace`, `location_id`, `ship_by_until`, `single_item` = exactly one unit). An empty filter lets all through.
+- `pg_pick_wave_rule_match()`: paid or cash on delivery (`cash-on-delivery-pick-pack.md`), not cancelled, something still to send (`units-to-send.md`), no packed pack, in no open wave; then the rule's filters (`carrier`, `marketplace`, `location_id`, `ship_by_until`, `single_item` = exactly one unit). An empty filter lets all through.
 - `pg_pick_wave_rule_filter()`: oldest ship-by day first, unknown day last, then order and address id; at most `PG_PICK_WAVE_MAX` (200).
 - `pg_pick_ship_by()`: the address's ship date, else the paid day (an unpaid COD order: its order date, `pg_pick_payable_from()`) plus handling days.
-- `pg_pick_wave_leavers()`: ship_to_ids of rows not yet removed whose order is cancelled; the caller sets `removed_at`.
+- `pg_pick_wave_leavers()`: ship_to_ids of rows not yet removed whose order is cancelled or whose address has nothing left to send and no pack closed short; the caller sets `removed_at`.
 - `pg_pick_wave_rule_clean()`: the Make a wave drawer's fields to a rule; ship-by `today` (due today or late) or `tomorrow`; an unknown value lets all through; carrier at most 20 characters.
 
 ## What do the pick list's ticks follow?

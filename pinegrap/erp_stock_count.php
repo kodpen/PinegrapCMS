@@ -120,6 +120,10 @@ if ($_POST) {
         log_activity(lang(array('string' => 'erp stock count ({var:1}) was applied: {var:2} of {var:3} product(s) changed', 'vars' => array((string) $count['title'], $applied['changed'], $applied['lines']))), $_SESSION['sessionusername']);
         $liveform->add_notice(h(lang(array('string' => 'The count was applied: the stock of {var:1} of {var:2} product(s) changed.', 'vars' => array($applied['changed'], $applied['lines'])))));
 
+        foreach (pg_stock_waiting_texts() as $waiting_text) {
+            $liveform->add_notice(h($waiting_text));
+        }
+
         if ($applied['skipped'] > 0) {
             $liveform->add_warning(h(lang(array('string' => '{var:1} product(s) on the count were left as they are: they no longer track stock or are bundles now.', 'vars' => $applied['skipped']))));
         }
@@ -159,6 +163,10 @@ $moved = $applied ? erp_stock_count_moved($count) : null;
 $stock_locations = $open ? pg_stock_locations() : array();
 $locations_text = erp_stock_count_locations_text($stock_locations);
 
+// The products some order already waits for, read once for the open count.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+$waiting_ids = $open ? array_flip(array_column(pg_stock_waiting_lines(array_column($items, 'product_id')), 'product_id')) : array();
+
 $output_rows = '';
 $total_diff = 0;
 $unkept = 0;
@@ -181,6 +189,7 @@ foreach ($items as $item) {
     $diff = ($skip === '') ? erp_stock_count_target((int) $item['counted'], $scan_stock, $system) - $system : 0;
     $note = '';
     $places = '';
+    $waiting_note = '';
 
     if ($applied && ($skip === '')) {
         list($diff, $note) = erp_stock_count_line_made($moved, (int) $item['product_id'], $system, $diff);
@@ -193,12 +202,18 @@ foreach ($items as $item) {
         $places = ($locations_text !== '') ? erp_stock_count_places_text($stock_locations, pg_stock_rows((int) $item['product_id']), $system) : '';
         $note = erp_stock_count_line_note((int) $item['counted'], $scan_stock, $system, (($scan_stock === null) || ($scan_stock === $system)) ? 0 : pg_pack_held_total((int) $item['product_id']));
         $unkept += ($scan_stock === null) ? 1 : 0;
+
+        // Pieces the apply brings in go to the orders that already wait.
+        if (($diff > 0) && isset($waiting_ids[(int) $item['product_id']])) {
+            $given = array_sum(array_column(pg_stock_waiting_plan_now((int) $item['product_id'], $system + $diff), 'units'));
+            $waiting_note = erp_stock_count_waiting_note($given, $system + $diff);
+        }
     }
 
     $output_rows .= '
         <tr>
             <td class="text-wrap text-break" style="max-width:14rem">' . h($name) . ((trim((string) $item['product_sku']) !== '' && trim((string) $item['product_sku']) !== trim($name)) ? '<div class="pg-text-2 font-monospace">' . h((string) $item['product_sku']) . '</div>' : '') . '</td>
-            <td class="text-end" data-sort="' . $system . '">' . h(erp_quantity_text($system)) . (($skip !== '') ? '<div class="pg-text-2 fg-warning">' . h(erp_stock_count_line_skip_text($skip)) . '</div>' : '') . (($places !== '') ? '<div class="pg-text-2 fg-secondary">' . h($places) . '</div>' : '') . (($note !== '') ? '<div class="pg-text-2 fg-secondary">' . h($note) . '</div>' : '') . '</td>
+            <td class="text-end" data-sort="' . $system . '">' . h(erp_quantity_text($system)) . (($skip !== '') ? '<div class="pg-text-2 fg-warning">' . h(erp_stock_count_line_skip_text($skip)) . '</div>' : '') . (($places !== '') ? '<div class="pg-text-2 fg-secondary">' . h($places) . '</div>' : '') . (($note !== '') ? '<div class="pg-text-2 fg-secondary">' . h($note) . '</div>' : '') . (($waiting_note !== '') ? '<div class="pg-text-2 fg-secondary">' . h($waiting_note) . '</div>' : '') . '</td>
             <td style="width:6rem" data-sort="' . (int) $item['counted'] . '">' . ($open
                 ? '<input type="text" class="form-control form-control-sm text-end" name="counted[' . (int) $item['product_id'] . ']" value="' . (int) $item['counted'] . '" inputmode="numeric" maxlength="7" aria-label="' . h(lang('Counted')) . '" />'
                     . '<input type="hidden" name="counted_shown[' . (int) $item['product_id'] . ']" value="' . (int) $item['counted'] . '" />'

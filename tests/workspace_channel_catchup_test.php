@@ -6,7 +6,7 @@
  * includes/workspace/briefing.php): shown only when something came or a task
  * is late, its counts as words, and the message it opens; what the screen
  * still shows of it once a mention was gone to or the line closed
- * (catchupShown() of workspace.js, run under node), and where it stands.
+ * (catchupShown() of workspace.js, run under node).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -98,44 +98,45 @@ function test_workspace_channel_task_counts_leave_an_empty_due_date_out()
 	pg_assert_same(2, $counts['mine']);
 }
 
-// The line's look: a quiet pill in the rounder scope that never scrolls; only
-// its summary does, and on a phone nothing in it is taller than its row.
-function test_workspace_channel_catchup_is_a_quiet_pill_that_never_scrolls()
+// The news is a pill that floats over the conversation from a holder with no
+// height; of the catch-up only the summary in the bar's panel scrolls.
+function test_workspace_channel_catchup_floats_as_a_pill_and_only_its_summary_scrolls()
 {
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
-
-	pg_assert_contains("var box = el('div', 'ws-catchup pg-round');", $js, 'the line is the rounder scope');
-	pg_assert_contains("var close = button('pg-icon-button ws-catchup-close', '', 'bi-x-lg', t('close'));", $js, 'Close is the look\'s icon button');
-	pg_assert_false(strpos($js, 'btn-close ws-catchup-close') !== false, 'not Bootstrap\'s close mark');
-
 	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
-	preg_match('/\n\.ws-catchup \{([^}]*)\}/', $css, $box);
-	pg_assert_contains('background: var(--pg-quiet);', $box[1] ?? '', 'a quiet fill');
-	pg_assert_contains('border-radius: var(--pg-radius-round);', $box[1] ?? '', 'a pill');
-	pg_assert_false(strpos($box[1] ?? '', 'ws-accent') !== false, 'no violet');
+	pg_assert_false(strpos($js, 'ws-catchup-row') !== false, 'no line of its own');
+	pg_assert_false(strpos($css, '.ws-catchup') !== false, 'nor its rules');
 
-	preg_match('/\n\.ws-strip > \.ws-catchup \{([^}]*)\}/', $css, $strip);
-	pg_assert_false(strpos($strip[1] ?? '', 'overflow') !== false, 'the line itself never scrolls');
+	preg_match('/\n\.ws-news \{([^}]*)\}/', $css, $holder);
+	pg_assert_contains('height: 0;', $holder[1] ?? '', 'the conversation keeps its height');
+	pg_assert_contains('pointer-events: none;', $holder[1] ?? '', 'what is beside the pill can be pressed');
 
-	preg_match('/\n\.ws-catchup-recap \{([^}]*)\}/', $css, $recap);
-	pg_assert_contains('overflow-y: auto;', $recap[1] ?? '', 'only the summary scrolls');
+	preg_match('/\n\.ws-news-pill \{([^}]*)\}/', $css, $pill);
+	pg_assert_contains('position: absolute;', $pill[1] ?? '', 'the pill floats');
+	pg_assert_contains('box-shadow: var(--pg-shadow-float);', $pill[1] ?? '');
+	pg_assert_false(strpos($pill[1] ?? '', 'overflow') !== false, 'and never scrolls');
+	pg_assert_contains('body.ws-keyboard .ws-center > .ws-news', $css, 'not drawn with the keyboard up');
+
+	preg_match('/\n\.ws-chbar-recap \{([^}]*)\}/', $css, $recap);
+	pg_assert_contains('overflow-y: auto;', $recap[1] ?? '', 'a long summary scrolls');
 	pg_assert_contains('max-height: 40vh;', $recap[1] ?? '');
 
-	preg_match_all('/\n  \.ws-catchup-(?:action|close|row) \{([^}]*)\}/', $css, $phone);
-	pg_assert_false(strpos(implode('', $phone[1]), 'margin-block: -') !== false, 'no negative margin lets a button stand taller than the row');
-	pg_assert_false(strpos(implode('', $phone[1]), 'min-height: 2.5rem') !== false, 'no touch minimum past the look\'s button');
+	pg_assert_same(1, substr_count($js, "api('ws_brief_recap'"), 'the pill and the panel ask for one summary');
+	pg_assert_contains("            // Without an AI connected there is no summary to offer.\n            if (facts.recap) {", $js);
 }
 
-// Runs catchupShown() and catchupSeenAfterGo() of workspace.js under node
-// over the cases; false when node is missing, null when the functions are
+// Runs catchupShown(), catchupSeenAfterGo(), newsPill() and newsPlace() of
+// workspace.js under node over the cases; false when node is missing, null when the functions are
 // not found.
 function workspace_channel_catchup_test_js($cases)
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	if (!preg_match('/^    function catchupShown\(line, seen, today\) \{.*?^    \}$/ms', $source, $shown)
-		|| !preg_match('/^    function catchupSeenAfterGo\(line, shown, seen\) \{.*?^    \}$/ms', $source, $after)) {
+		|| !preg_match('/^    function catchupSeenAfterGo\(line, shown, seen\) \{.*?^    \}$/ms', $source, $after)
+		|| !preg_match('/^    function newsPill\(shown, messages, gone\) \{.*?^    \}$/ms', $source, $pill)
+		|| !preg_match('/^    function newsPlace\(top, height, end, panel, call\) \{.*?^    \}$/ms', $source, $place)) {
 		return null;
 	}
 
@@ -153,9 +154,11 @@ function workspace_channel_catchup_test_js($cases)
 		return false;
 	}
 
-	file_put_contents($file, $shown[0] . "\n" . $after[0] . "\n"
+	file_put_contents($file, $shown[0] . "\n" . $after[0] . "\n" . $pill[0] . "\n" . $place[0] . "\n"
 		. 'var cases = ' . json_encode($cases) . ';' . "\n"
 		. 'console.log(JSON.stringify(cases.map(function (c) {' . "\n"
+		. '    if (c.place) { return newsPlace.apply(null, c.place); }' . "\n"
+		. '    if (c.pill) { return newsPill(catchupShown(c.line, c.seen, c.today), c.messages || 0, !!c.gone); }' . "\n"
 		. '    if (c.go) { var s = catchupShown(c.line, c.seen, c.today); return catchupSeenAfterGo(c.line, s, c.seen); }' . "\n"
 		. '    return catchupShown(c.line, c.seen, c.today);' . "\n"
 		. '})));');
@@ -168,9 +171,10 @@ function workspace_channel_catchup_test_js($cases)
 
 // Go to where you were mentioned steps through the mentions waiting, the
 // count going down, and takes the line away after the last; Go to new
-// messages and Close take it away; a message newer than what was dismissed
+// messages and Done take it away; a message newer than what was dismissed
 // brings it back, counting only the mentions not yet gone to; late tasks
-// alone are closed for the day.
+// alone are closed for the day. The chip and the pill read the same line;
+// Close takes the pill alone.
 function test_workspace_channel_catchup_goes_away_once_used_and_comes_back_with_news()
 {
 	$three = ws_channel_catchup(array('messages' => 4, 'first_unread' => 30, 'newest' => 60, 'mention_ids' => array(31, 44, 58)));
@@ -189,9 +193,15 @@ function test_workspace_channel_catchup_goes_away_once_used_and_comes_back_with_
 		array('line' => $later, 'seen' => array('upto' => 60), 'today' => '2026-12-06'),
 		array('line' => $tasks, 'seen' => array('upto' => 60, 'day' => '2026-12-06'), 'today' => '2026-12-06'),
 		array('line' => $tasks, 'seen' => array('upto' => 60, 'day' => '2026-12-05'), 'today' => '2026-12-06'),
+		array('line' => $three, 'seen' => null, 'today' => '2026-12-06', 'pill' => true, 'messages' => 4),
+		array('line' => $three, 'seen' => null, 'today' => '2026-12-06', 'pill' => true, 'messages' => 4, 'gone' => true),
+		array('line' => $three, 'seen' => array('upto' => 60), 'today' => '2026-12-06', 'pill' => true, 'messages' => 4),
+		array('line' => $plain, 'seen' => null, 'today' => '2026-12-06', 'pill' => true, 'messages' => 2),
+		array('line' => $later, 'seen' => array('upto' => 60), 'today' => '2026-12-06', 'pill' => true, 'messages' => 1),
+		array('line' => $tasks, 'seen' => null, 'today' => '2026-12-06', 'pill' => true),
 	));
 
-	pg_assert_true($result !== null, 'workspace.js defines catchupShown() and catchupSeenAfterGo()');
+	pg_assert_true($result !== null, 'workspace.js defines catchupShown(), catchupSeenAfterGo(), newsPill() and newsPlace()');
 
 	if ($result === false) {
 		return;
@@ -207,22 +217,43 @@ function test_workspace_channel_catchup_goes_away_once_used_and_comes_back_with_
 	pg_assert_same(array('go' => 75, 'mention' => true, 'mentions' => 1, 'tasks' => false), $result[7], 'a later mention brings the line back, the old ones left out');
 	pg_assert_same(null, $result[8], 'late tasks alone, closed today');
 	pg_assert_same(array('go' => 0, 'mention' => false, 'mentions' => 0, 'tasks' => true), $result[9], 'closed yesterday: shown again');
+
+	pg_assert_same(array('count' => 4, 'mentions' => 3), $result[10], 'the pill says the same news');
+	pg_assert_same(null, $result[11], 'Close, Go or the "New" line read: no pill in this visit');
+	pg_assert_same(array('go' => 31, 'mention' => true, 'mentions' => 3, 'tasks' => false), $result[0], 'and Close leaves the chip its count');
+	pg_assert_same(null, $result[12], 'Done takes both');
+	pg_assert_same(array('count' => 2, 'mentions' => 0), $result[13], 'without a mention');
+	pg_assert_same(array('count' => 1, 'mentions' => 1), $result[14], 'news after Done brings the pill back');
+	pg_assert_same(null, $result[15], 'late tasks alone draw no pill');
 }
 
-// On a wide screen the line stands in the tabs row when it fits whole;
-// the conversation keeps the strip for the rest.
-function test_workspace_channel_catchup_stands_in_the_tabs_row_when_it_fits()
+// The pill steps aside where it would cover what cannot be moved out from
+// under it, and is back after.
+function test_workspace_channel_news_pill_steps_aside_for_what_it_would_cover()
 {
-	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$result = workspace_channel_catchup_test_js(array(
+		array('place' => array(400, 600, 600, false, null)),
+		array('place' => array(0, 600, 900, false, null)),
+		array('place' => array(0, 600, 240, false, null)),
+		array('place' => array(0, 600, 493, false, null)),
+		array('place' => array(400, 90, 90, false, null)),
+		array('place' => array(400, 600, 600, true, null)),
+		array('place' => array(400, 600, 600, false, array('top' => -80, 'bottom' => 40))),
+		array('place' => array(400, 600, 600, false, array('top' => 300, 'bottom' => 500))),
+	));
 
-	pg_assert_contains("window.matchMedia('(min-width: 768px)')", $js, 'only from 768 px');
-	pg_assert_contains('tabs.parentNode.insertBefore(box, tabs.nextSibling);', $js, 'beside the tabs');
-	pg_assert_contains('strip.insertBefore(box, strip.firstChild);', $js, 'back over the conversation when it does not fit');
-	pg_assert_false(strpos($js, "'ws-brief-closed'") !== false, 'no longer closed for the day');
+	pg_assert_true($result !== null, 'workspace.js defines newsPlace()');
 
-	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
+	if ($result === false) {
+		return;
+	}
 
-	preg_match('/\n\.ws-channel-card > \.ws-catchup \{([^}]*)\}/', $css, $row);
-	pg_assert_contains('grid-column: 2;', $row[1] ?? '', 'the free column right of the tabs');
-	pg_assert_contains('justify-self: end;', $row[1] ?? '', 'as wide as its words, at the row\'s end');
+	pg_assert_same(10, $result[0], 'the top centre');
+	pg_assert_same(-1, $result[1], 'the first lines and "Older messages" stand there');
+	pg_assert_same(250, $result[2], 'a conversation shorter than the pane (folded application lines): under its last line');
+	pg_assert_same(-1, $result[3], 'no room under it beside the jump to the newest message');
+	pg_assert_same(-1, $result[4], 'a pane too low');
+	pg_assert_same(-1, $result[5], 'the open panel');
+	pg_assert_same(-1, $result[6], 'a call\'s window over its place');
+	pg_assert_same(10, $result[7], 'one that stands elsewhere');
 }

@@ -430,7 +430,7 @@ function test_legal_documents_page_html()
 
 	pg_assert_contains('<html lang="tr">', $page, 'language');
 	pg_assert_contains('<title>A &lt;b&gt;</title>', $page, 'title escaped');
-	pg_assert_contains('<main><h2>Body</h2><p class="pg-legal-note">Accepted &amp; kept</p></main>', $page, 'body and note');
+	pg_assert_contains('<main dir="auto"><h2>Body</h2><p class="pg-legal-note">Accepted &amp; kept</p></main>', $page, 'body and note');
 	pg_assert_contains('noindex', $page, 'not indexed');
 	pg_assert_false(strpos(pg_legal_document_page_html('T', 'B', 'en'), 'pg-legal-note">') !== false, 'no note');
 }
@@ -1002,7 +1002,7 @@ function test_legal_documents_submit_order_reads_the_ticked_rule()
 
 	pg_assert_false(strpos($source, "validate_required_field('legal_' . \$legal_type") !== false, 'the required-field check passes a posted 0');
 	pg_assert_false((bool) preg_match("/get_field_value\('legal_(preinfo|contract|kvkk)'\) == 1/", $source), 'acceptance read with == 1');
-	pg_assert_same(7, substr_count($source, 'pg_legal_document_ticked('));
+	pg_assert_same(4, substr_count($source, 'pg_legal_document_ticked('));
 }
 
 // The city line of an address prints the province only when it is not the

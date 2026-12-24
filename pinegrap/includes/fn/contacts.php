@@ -275,6 +275,120 @@ function pg_contact_merge_refused(array $contacts)
 }
 
 /**
+ * Whether first names of one address are more than one person's: two of them
+ * are told apart (pg_person_told_apart()), or each has a word the other
+ * lacks, as whole names typed in the first name field do ("Ayşe Yılmaz",
+ * "Mehmet Yılmaz"). An empty name is no difference. A merge cannot be undone,
+ * so a doubt (two alphabets, a short form) is a difference. Pure.
+ *
+ * @param array $names first names
+ * @return bool
+ */
+function pg_contact_merge_names_differ(array $names)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
+    $names = array_values(array_unique(array_map('trim', array_map('strval', $names))));
+
+    foreach ($names as $at => $one) {
+        $one_words = pg_person_name_words($one);
+
+        foreach (array_slice($names, $at + 1) as $other) {
+            $other_words = pg_person_name_words($other);
+
+            if (!$one_words || !$other_words) {
+                continue;
+            }
+
+            if (pg_person_told_apart($one, $other)
+                || (!pg_person_words_within($one_words, $other_words, true) && !pg_person_words_within($other_words, $one_words, true))) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The addresses a merge would make one contact of although their contacts
+ * have different first names (pg_contact_merge_names_differ()), each with the
+ * names of all its contacts. An address where every contact has a user
+ * account has nothing to merge. Pure.
+ *
+ * @param array $contacts rows of pg_contact_merge_select()
+ * @return array address in lower case => different full names
+ */
+function pg_contact_merge_different_names(array $contacts)
+{
+    $by_address = array();
+    $different = array();
+
+    foreach (pg_contact_merge_addressed($contacts) as $contact) {
+        $by_address[mb_strtolower($contact['email_address'])][] = $contact;
+    }
+
+    foreach ($by_address as $address => $rows) {
+        if (!in_array('', array_map('strval', array_column($rows, 'user_id')), true)
+            || !pg_contact_merge_names_differ(array_column($rows, 'first_name'))) {
+            continue;
+        }
+
+        $names = array();
+
+        foreach ($rows as $row) {
+            $names[] = trim($row['first_name'] . ' ' . ($row['last_name'] ?? ''));
+        }
+
+        $different[$address] = array_values(array_unique(array_filter($names, 'strlen')));
+    }
+
+    return $different;
+}
+
+/**
+ * The question of Merge Selected when ticked contacts of one address have
+ * different first names: the button's own, then each such address with its
+ * names, ten at most. Pure.
+ *
+ * @param array $contacts the ticked rows (pg_contact_merge_select())
+ * @return string plain text, '' when the button's own question is enough
+ */
+function pg_contact_merge_question(array $contacts)
+{
+    $different = pg_contact_merge_different_names($contacts);
+
+    if (!$different) {
+        return '';
+    }
+
+    $lines = array();
+
+    foreach (array_slice($different, 0, 10, true) as $address => $names) {
+        $lines[] = $address . ': ' . implode(', ', $names);
+    }
+
+    if (count($different) > 10) {
+        $lines[] = lang(array('string' => '{var:1} more address(es)', 'vars' => pg_format_number(count($different) - 10, 0)));
+    }
+
+    return pg_contact_merge_selected_text() . "\n\n"
+        . lang('Contacts with different first names will become one contact. They may be different people, and a merge cannot be undone:') . "\n"
+        . implode("\n", $lines);
+}
+
+/**
+ * The question Merge Selected asks of any selection.
+ *
+ * @return string plain text
+ */
+function pg_contact_merge_selected_text()
+{
+    return lang(array('string' => 'WARNING: The selected duplicate {var:1} will be merged together.', 'vars' => array(lang('contacts'))))
+        . ' ' . lang('Different notes (Description) of one person are all kept, one under the other.');
+}
+
+/**
  * The notice of a merge, for both screens that start one: how many contacts
  * were merged, and why each group that was left was left. Pure.
  *
@@ -302,6 +416,10 @@ function pg_contact_merge_notice($merged, array $refused)
 
     if (!empty($refused['note'])) {
         $notice[] = lang(array('string' => '{var:1} group(s) of duplicate contacts were not merged: their notes (Description) together are longer than the field holds. Shorten one of them, then merge again.', 'vars' => pg_format_number($refused['note'], 0)));
+    }
+
+    if (!empty($refused['names'])) {
+        $notice[] = lang(array('string' => '{var:1} group(s) of duplicate contacts were not merged: the contacts of the address have different first names, so they may be different people. To merge contacts of one person, select them and use Merge Selected.', 'vars' => pg_format_number($refused['names'], 0)));
     }
 
     return implode(' ', $notice);
@@ -1306,8 +1424,8 @@ function pg_contact_import_list_opt_outs(array $imported_group_ids, array $left_
 /**
  * Writes an opt_in row of 0 for each group an imported contact was just
  * put into that another contact with its address left
- * (pg_contact_import_list_opt_outs()). Used by Import Users, whose new
- * contact has no opt_in rows.
+ * (pg_contact_import_list_opt_outs()). Used by Import Users and by the Site
+ * API's create without an opt_in, whose new contact has no opt_in rows.
  *
  * @param int    $contact_id    the new contact
  * @param string $email_address its address
@@ -1624,8 +1742,9 @@ function pg_contact_merge_write($keep_id, array $merged_ids, array $changed)
 // This function merges duplicate contacts together and then forwards the user back to the all duplicate contacts view.
 // Every record that names a merged contact is re-pointed to the contact that stays (pg_contact_holders()); a group
 // of duplicates that cannot become one contact is left as it is and counted in $refused by its reason
-// (pg_contact_merge_refused()).
-function merge_contacts($contacts, &$refused = array())
+// (pg_contact_merge_refused()). So is an address whose contacts have different first names, unless a person ticked
+// the contacts one by one ($by_hand).
+function merge_contacts($contacts, &$refused = array(), $by_hand = false)
 {
     $refused = array();
 
@@ -1634,6 +1753,7 @@ function merge_contacts($contacts, &$refused = array())
     }
 
     $contacts = pg_contact_merge_addressed(pg_contact_merge_reread($contacts));
+    $different_names = $by_hand ? array() : pg_contact_merge_different_names($contacts);
     $child_contacts = array();
     $organized_contacts = array();
     /*** Start contacts array organization: ***/
@@ -1695,6 +1815,9 @@ function merge_contacts($contacts, &$refused = array())
             }
             // a group that would lose an ERP account or an earning affiliate code is not merged
             $reasons = (count($orphans_to_merge) > 0) ? pg_contact_merge_refused(array_merge(array($child), $orphans_to_merge)) : array();
+            if ((count($orphans_to_merge) > 0) && isset($different_names[mb_strtolower($contact['email_address'])])) {
+                $reasons = array_merge($reasons, array('names'));
+            }
             if ($reasons) {
                 foreach ($reasons as $reason) {
                     $refused[$reason] = ($refused[$reason] ?? 0) + 1;
@@ -1745,6 +1868,9 @@ function merge_contacts($contacts, &$refused = array())
             }
             // a group that would lose an ERP account or an earning affiliate code is not merged
             $reasons = (count($orphans_to_merge) > 1) ? pg_contact_merge_refused($orphans_to_merge) : array();
+            if ((count($orphans_to_merge) > 1) && isset($different_names[mb_strtolower($contact['email_address'])])) {
+                $reasons = array_merge($reasons, array('names'));
+            }
             if ($reasons) {
                 foreach ($reasons as $reason) {
                     $refused[$reason] = ($refused[$reason] ?? 0) + 1;

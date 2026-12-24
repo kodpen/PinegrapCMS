@@ -254,7 +254,7 @@ function ws_claude_api_routes()
                 array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'description' => 'The answer; required unless no_answer is true. ' . WS_WRITING_RULES_POINTER),
                 array('name' => 'no_answer', 'in' => 'body', 'type' => 'bool', 'description' => 'Close the request without writing anything: it needs no answer.'),
                 array('name' => 'more', 'in' => 'body', 'type' => 'bool', 'description' => 'Only for a request asked in the person\'s talk with the assistant: true when the work asked for is not finished with this answer and more steps follow. The answer then ends with a "Go on" button, whose press asks a new request that carries on; say in the text what the next steps are.'),
-                array('name' => 'tasks', 'in' => 'body', 'type' => 'list', 'of' => array('title' => 'string', 'description' => 'string', 'assignees' => 'integer[]', 'due_date' => 'string', 'priority' => 'string'), 'max_items' => 10, 'description' => 'Proposed tasks, as objects of {title, description, assignees (user ids), due_date (YYYY-MM-DD), priority (low, normal, high, urgent)}.'),
+                array('name' => 'tasks', 'in' => 'body', 'type' => 'list', 'of' => array('title' => 'string', 'description' => 'string', 'assignees' => 'integer[]', 'due_date' => 'string', 'priority' => 'string', 'new' => 'string', 'replaces' => 'string'), 'max_items' => 10, 'description' => 'Proposed tasks, as objects of {title, description, assignees (user ids), due_date (YYYY-MM-DD), priority (low, normal, high, urgent), new, replaces}. new names the task for a change of this answer that belongs to it (a task_note with task_id new:<name>); replaces as in changes. A task with steps, labels, a column or fields goes in changes (type task).'),
                 ws_api_changes_param('the person who asked'),
                 array('name' => 'fill', 'in' => 'body', 'type' => 'list', 'of' => array('key' => 'string', 'value' => 'string'), 'max_items' => WS_AI_FILL_MOST, 'description' => 'Values for the open screen\'s form, as objects of {key, value} with keys of the last look; a list as a JSON list, an empty value clears the field. Values by the field\'s type: ' . ws_claude_fill_types_text() . '.'),
             ),
@@ -974,6 +974,11 @@ function ws_api_claude_change_fields_present($list)
             $limit = array('min' => (int) $field[1][0], 'max' => (int) $field[1][1]);
         } elseif ($field[0] === 'decimal') {
             $limit = array('min' => $field[1][0], 'max' => $field[1][1], 'decimals' => (int) $field[1][2], 'may_be_empty' => !empty($field[1][3]));
+
+            // The unit of a bare figure; another is written beside it, "300 g".
+            if (ws_change_measure($field) !== '') {
+                $limit['unit'] = ws_change_measure_stored_unit(ws_change_measure($field));
+            }
         } elseif (in_array($field[0], array('lines', 'erp_lines', 'variants'), true)) {
             // A document's lines: max_length is a line's description; a
             // variant set's rows: a SKU or a short description.
@@ -983,6 +988,12 @@ function ws_api_claude_change_fields_present($list)
         } elseif ($field[0] === 'money') {
             // The column's ceiling in minor units, when the column has one.
             $limit = ((int) $field[1] > 0) ? array('max' => (int) $field[1]) : null;
+        } elseif ($field[0] === 'task_items') {
+            $limit = array('max_items' => (int) $field[1][0], 'max_length' => (int) $field[1][1]);
+        } elseif ($field[0] === 'task_ticks') {
+            $limit = array('max_items' => (int) $field[1][0], 'min' => 0, 'max' => (int) $field[1][1]);
+        } elseif ($field[0] === 'task_refs') {
+            $limit = array('max_items' => (int) $field[1]);
         } elseif (is_numeric($field[1]) && ((int) $field[1] > 0)) {
             $limit = array('max_length' => (int) $field[1]);
         }
@@ -1560,12 +1571,13 @@ function ws_api_claude_instructions_check($row, $sent)
  * The tasks an answer proposes, checked.
  *
  * @param mixed $tasks
- * @return array[] rows for ws_ai_drafts
+ * @return array[] rows for ws_ai_drafts; new and replaces where given
  */
 function ws_api_claude_drafts_input($tasks)
 {
     $team = array_map('intval', ws_team_ids());
     $out = array();
+    $names = array();
 
     foreach (array_slice(is_array($tasks) ? $tasks : array(), 0, 10) as $task) {
         if (!is_array($task)) {
@@ -1576,6 +1588,21 @@ function ws_api_claude_drafts_input($tasks)
 
         if ($title === '') {
             api_fail_validation(lang('A proposed task needs a title.'), 'tasks');
+        }
+
+        // Its name within the answer (change_new.php).
+        $new = ws_change_new_name($task['new'] ?? '');
+
+        if (($new === '') && !in_array($task['new'] ?? '', array('', null), true)) {
+            api_fail_validation(lang(array('string' => 'new is one word of at most {var:1} letters, digits, - and _.', 'vars' => WS_CHANGE_NEW_NAME_MAX)), 'tasks');
+        }
+
+        if (isset($names[$new])) {
+            api_fail_validation(lang(array('string' => 'Another new record is already named {var:1}.', 'vars' => 'new:' . $new)), 'tasks');
+        }
+
+        if ($new !== '') {
+            $names[$new] = true;
         }
 
         $due = (string) ($task['due_date'] ?? '');
@@ -1589,7 +1616,8 @@ function ws_api_claude_drafts_input($tasks)
             'assignees'   => implode(',', array_slice(array_unique($people), 0, 20)),
             'due_date'    => $due,
             'priority'    => in_array($priority, array('low', 'normal', 'high', 'urgent'), true) ? $priority : 'normal',
-        );
+        ) + (($new !== '') ? array('new' => $new) : array())
+            + (ws_change_new_replaces($task['replaces'] ?? '') ? array('replaces' => (string) $task['replaces']) : array());
     }
 
     return $out;
@@ -2286,7 +2314,7 @@ function ws_api_claude_answer($params)
     // Checked before anything is written: a change that cannot be made
     // refuses the answer, so it comes back with the change fixed or left out.
     // A flow draft waits under the answer as an application's would.
-    $changes = ws_changes_input($params['changes'] ?? array(), (int) $row['requested_by'], (int) $row['channel_id'], 0, false, true);
+    $changes = ws_changes_input($params['changes'] ?? array(), (int) $row['requested_by'], (int) $row['channel_id'], 0, false, true, ws_ai_new_names(array('tasks' => $drafts)));
 
     if (!$changes['ok']) {
         api_fail_validation($changes['error'], 'changes');
@@ -2388,6 +2416,8 @@ function ws_api_claude_answer($params)
         ws_voice_answer_spoken($channel, (int) $sent['message_id'], (int) $row['message_id'], $text, (int) $row['requested_by']);
     }
 
+    $made = array();
+
     foreach ($drafts as $draft) {
         db("INSERT INTO ws_ai_drafts (request_id, channel_id, message_id, title, description, assignees, due_date, priority, created_at)
             VALUES (
@@ -2400,9 +2430,11 @@ function ws_api_claude_answer($params)
                 " . (($draft['due_date'] !== '') ? "'" . e($draft['due_date']) . "'" : 'NULL') . ",
                 '" . e($draft['priority']) . "',
                 '" . $now . "')");
+
+        $made = ws_change_new_draft_made($made, $row, $draft, (int) mysqli_insert_id(db::$con));
     }
 
-    ws_changes_store($row, (int) $sent['message_id'], $changes['rows']);
+    ws_changes_store($row, (int) $sent['message_id'], $changes['rows'], $made);
 
     // Page proposals made for this request go under the answer.
     if (function_exists('ws_design_ai') && ws_design_ai()) {

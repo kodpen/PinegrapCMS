@@ -20,10 +20,12 @@
  *   pending   the service decides later; unclear: nobody knows whether the
  *             money was taken. Either way no further charge: next_charge_at
  *             is set to 0 until the outcome is settled.
- *   waiting   the stored card is sealed with another encryption key (a
- *             backup restored on another installation): not the customer's
- *             failure, so the row stays as it is, nobody but the staff is
- *             told, and it is charged once its key is back.
+ *   waiting   the store cannot ask for the payment: the stored card is
+ *             sealed with another encryption key (a backup restored on
+ *             another installation), or its payment service has no keys here
+ *             or refuses them. Not the customer's failure, so the row stays
+ *             as it is, nobody but the staff is told, and it is charged once
+ *             the key is back.
  *
  * Each row is charged under a named database lock and read again inside it,
  * and its update is conditional on the values read, so two runs at once
@@ -55,7 +57,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_subscription_renewal_due_sql()
 {
-    return "SELECT id, next_charge_at, card_ref FROM subscriptions
+    return "SELECT id, next_charge_at, card_ref, driver FROM subscriptions
         WHERE status IN ('active', 'past_due') AND next_charge_at > 0 AND next_charge_at <= ?
             AND ((next_charge_at > ?) OR ((next_charge_at = ?) AND (id > ?)))
         ORDER BY next_charge_at ASC, id ASC
@@ -116,15 +118,133 @@ function pg_subscription_renewal_card_unreadable($stored, $key = null)
 }
 
 /**
- * The staff alert's sentence about the renewals that wait for the key. At
+ * Whether this site lacks a key a renewal of a payment service needs: never
+ * entered, removed (Disconnect), or stored but not opened by the site's
+ * encryption key. Asked before the service is, for every driver:
+ *
+ *   iyzico        signs each request with both keys, so either missing is it
+ *   Stripe        charges with the secret key alone; the publishable key
+ *                 draws the checkout's card form
+ *   an add-on's   every key it requires
+ *   not installed there is nothing to ask with
+ *
+ * Whether the driver takes the store's new payments does not matter: a
+ * running subscription stays with the service that keeps its card.
+ *
+ * @param string $driver driver key
+ * @return bool
+ */
+function pg_subscription_renewal_keys_missing($driver)
+{
+    $definition = pg_payment_driver((string) $driver);
+
+    if (($definition === null) || !pg_payment_load((string) $driver)) {
+        return true;
+    }
+
+    if ((string) $driver === 'iyzico') {
+        $settings = pg_payment_iyzico_settings();
+
+        return (trim($settings['api_key']) === '') || (trim($settings['secret_key']) === '');
+    }
+
+    return pg_subscription_renewal_fields_missing((string) $driver, pg_payment_fields((string) $driver), pg_payment_settings((string) $driver));
+}
+
+/**
+ * pg_subscription_renewal_keys_missing() of a driver whose keys are its own
+ * fields. Pure.
+ *
+ * @param string $driver
+ * @param array  $fields   pg_payment_fields()
+ * @param array  $settings pg_payment_settings()
+ * @return bool
+ */
+function pg_subscription_renewal_fields_missing($driver, $fields, $settings)
+{
+    if ((string) $driver === 'stripe') {
+        $fields = array_filter($fields, function ($field) {
+            return $field['name'] === 'secret_key';
+        });
+    }
+
+    return !pg_payment_driver_keys_complete($fields, $settings);
+}
+
+/**
+ * Whether a payment service's answer says that it does not take the site's
+ * own keys (raw.keys, pg_payment_answer()): nothing was charged, and no card
+ * could have been. Only an answer that is certain counts; an unclear one
+ * never does. Pure.
+ *
+ * @param mixed $answer a driver's answer
+ * @return string '' or raw.keys: 'refused' (no request of this site is
+ *                taken) or 'mode' (test keys beside this live subscription)
+ */
+function pg_subscription_renewal_keys_refused($answer)
+{
+    if (!is_array($answer) || !empty($answer['success']) || !empty($answer['unclear'])) {
+        return '';
+    }
+
+    $keys = (string) ($answer['raw']['keys'] ?? '');
+
+    return in_array($keys, array('refused', 'mode'), true) ? $keys : '';
+}
+
+/**
+ * Why the store cannot ask for a row's payment, before any service is asked.
+ *
+ * @param array $row the subscriptions row (card_ref, driver)
+ * @param array $io  unreadable, keys_missing (pg_subscription_renewal_io())
+ * @return string card, missing, or '' when it can be asked
+ */
+function pg_subscription_renewal_wait_reason($row, array $io)
+{
+    if (isset($io['unreadable']) && call_user_func($io['unreadable'], $row['card_ref'] ?? '')) {
+        return 'card';
+    }
+
+    if (isset($io['keys_missing']) && call_user_func($io['keys_missing'], (string) ($row['driver'] ?? ''))) {
+        return 'missing';
+    }
+
+    return '';
+}
+
+/**
+ * The staff alert's sentence about the renewals that wait for one reason. At
  * most 250 characters in every language, the alert's length
  * (pg_ops_alert_clean_detail()).
  *
- * @param int $waiting
+ * @param int    $waiting
+ * @param string $reason card, missing or refused
+ * @param string $driver the driver whose keys they wait for
  * @return string
  */
-function pg_subscription_renewals_waiting_line($waiting)
+function pg_subscription_renewals_waiting_line($waiting, $reason = 'card', $driver = '')
 {
+    if (($reason !== 'card') && (pg_payment_driver((string) $driver) === null)) {
+        return lang(array(
+            'string' => 'Subscriptions waiting for their renewal: {var:1}. Their payment service is not on this site any more: {var:2}. Nothing was charged and no customer was told. They go on once it is installed again.',
+            'vars'   => array((int) $waiting, pg_subscription_driver_name($driver)),
+        ));
+    }
+
+    if ($reason === 'missing') {
+        return lang(array(
+            'string' => 'Subscriptions waiting for their renewal: {var:1}. The keys of {var:2} are missing on this site. Nothing was charged and no customer was told. They go on once the keys are entered again.',
+            'vars'   => array((int) $waiting, pg_subscription_driver_name($driver)),
+        ));
+    }
+
+    if ($reason === 'refused') {
+        return lang(array(
+            'string' => 'Subscriptions waiting for their renewal: {var:1}. {var:2} refuses the keys stored on this site (wrong, withdrawn or of the other mode). Nothing was charged and no customer was told. They go on once the keys and the mode are right.',
+            'vars'   => array((int) $waiting, pg_subscription_driver_name($driver)),
+        ));
+    }
+
     return lang(array(
         'string' => 'Subscriptions waiting for their renewal: {var:1}. This site\'s encryption key does not open their stored cards. Nothing was charged and no customer was told. They go on once config.php holds the earlier key again.',
         'vars'   => array((int) $waiting),
@@ -306,7 +426,7 @@ function pg_subscription_renewal_known_figures($amount, $item)
 {
     $today = $item['today'];
     $quantity = max(1, (int) ($item['quantity'] ?? 1));
-    $price = (int) round((float) ($today['price'] ?? 0));
+    $price = (int) pg_round_to_step((int) round((float) ($today['price'] ?? 0)), (int) ($today['step'] ?? 1));
     $rate = (float) ($today['rate'] ?? 0);
 
     if (pg_subscription_price_amount($item, $price) !== $amount) {
@@ -577,7 +697,8 @@ function pg_subscription_renewal_status_after($row, $plan)
  *                  notice) when price changes are applied; commission (the
  *                  affiliate's commission of a written renewal order);
  *                  unreadable (whether the site's key does not open a
- *                  card_ref); card_page_opened (whether the customer opened
+ *                  card_ref); keys_missing (whether the site lacks a
+ *                  driver's keys); card_page_opened (whether the customer opened
  *                  the service's card page since the last renewal) and
  *                  cards_elsewhere (their other running subscriptions with
  *                  their cards, pg_subscription_cards_elsewhere()); card_follow
@@ -587,7 +708,7 @@ function pg_subscription_renewal_status_after($row, $plan)
  *                  profiles are in the shop's base currency)
  * @return string the outcome, 'skipped' when another run holds the row, it
  *                is no longer due or the profiles are not settled, 'waiting' when its card is sealed with
- *                another key, 'refused' when it cannot be charged,
+ *                another key or its service's keys are missing or refused, 'refused' when it cannot be charged,
  *                'ended' when the line's number of payments was reached
  */
 function pg_subscription_renewal_run_row($id, $now, array $io)
@@ -616,8 +737,9 @@ function pg_subscription_renewal_run_row($id, $now, array $io)
         return 'skipped';
     }
 
-    // The site cannot open its own stored card: the row stays due as it is.
-    if (isset($io['unreadable']) && call_user_func($io['unreadable'], $row['card_ref'] ?? '')) {
+    // The site cannot open its own stored card, or has no keys of the
+    // service: the row stays due as it is.
+    if (pg_subscription_renewal_wait_reason($row, $io) !== '') {
         call_user_func($io['unlock'], $id);
 
         return 'waiting';
@@ -695,6 +817,14 @@ function pg_subscription_renewal_run_row($id, $now, array $io)
     }
 
     $answer = call_user_func($io['charge'], $row['driver'], $driver_row);
+
+    // The service does not take the site's keys, so no card was asked.
+    if (pg_subscription_renewal_keys_refused($answer) !== '') {
+        call_user_func($io['unlock'], $id);
+
+        return 'waiting';
+    }
+
     $outcome = pg_subscription_renewal_outcome($answer);
     $plan = pg_subscription_renewal_plan($row, $outcome, $answer, $now, $first['item'], $left === 1);
 
@@ -777,6 +907,7 @@ function pg_subscription_renewal_io()
             return $rows;
         },
         'unreadable' => 'pg_subscription_renewal_card_unreadable',
+        'keys_missing' => 'pg_subscription_renewal_keys_missing',
         'card_page_opened' => function ($id) {
             return (string) db_value("SELECT kind FROM subscription_events
                 WHERE (subscription_id = '" . e((int) $id) . "') AND (kind IN ('renewed', 'card_update_opened'))
@@ -1265,7 +1396,7 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
         'last_modified_timestamp' => (int) $now,
         'transaction_id'          => mb_substr((string) ($answer['transaction_id'] ?? ''), 0, 50),
         'paid_at'                 => (int) $now,
-    );
+    ) + pg_payment_provider_values($row['driver'] ?? '');
 
     if ($page_column) {
         $values['checkout_page_id'] = pg_order_checkout_page_id($order['checkout_page_id']);
@@ -1675,21 +1806,43 @@ function pg_subscription_renewal_holds_run($now, array $io, $limit = 200)
 
 /**
  * Charges the subscriptions that are due, in batches, for at most $limit
- * rows (the job comes back the next day for the rest). A row whose card the
- * site's key does not open stays due and is the oldest at every run: it is
- * passed over without counting towards the limit, and the walk goes on past
- * the limit so that every one of them is counted.
+ * rows (the job comes back the next day for the rest). A row that waits for
+ * a key stays due and is the oldest at every run: it is passed over without
+ * counting towards the limit, and the walk goes on past the limit so that
+ * every one of them is counted. A service that refused the site's keys once
+ * is not asked again in this run.
  *
  * @param int   $now
  * @param int   $limit
  * @param array $io pg_subscription_renewal_io()
- * @return array outcome => count, done: the rows tried
+ * @return array outcome => count, done: the rows tried, waits: driver =>
+ *               reason => count of the waiting rows ('' for the card reason)
  */
 function pg_subscription_renewals_charge_due($now, $limit, array $io)
 {
-    $counts = array('paid' => 0, 'failed' => 0, 'confirm' => 0, 'pending' => 0, 'unclear' => 0, 'refused' => 0, 'skipped' => 0, 'ended' => 0, 'waiting' => 0, 'done' => 0);
+    $counts = array('paid' => 0, 'failed' => 0, 'confirm' => 0, 'pending' => 0, 'unclear' => 0, 'refused' => 0, 'skipped' => 0, 'ended' => 0, 'waiting' => 0, 'done' => 0, 'waits' => array());
     $after_at = 0;
     $after_id = 0;
+    $refused = array();
+    $keys = '';
+    $charge = $io['charge'];
+
+    $io['charge'] = function ($driver, $driver_row) use ($charge, &$refused, &$keys) {
+        $answer = call_user_func($charge, $driver, $driver_row);
+        $keys = pg_subscription_renewal_keys_refused($answer);
+
+        if ($keys === 'refused') {
+            $refused[(string) $driver] = true;
+        }
+
+        return $answer;
+    };
+
+    $wait = function ($driver, $reason) use (&$counts) {
+        $driver = ($reason === 'card') ? '' : $driver;
+        $counts['waiting']++;
+        $counts['waits'][$driver][$reason] = ($counts['waits'][$driver][$reason] ?? 0) + 1;
+    };
 
     // Each batch starts after the last row read, so a row a run could not
     // move (held by another run, or its update lost) is not tried twice.
@@ -1698,8 +1851,15 @@ function pg_subscription_renewals_charge_due($now, $limit, array $io)
             $after_at = (int) $found['next_charge_at'];
             $after_id = (int) $found['id'];
 
-            if (call_user_func($io['unreadable'], $found['card_ref'])) {
-                $counts['waiting']++;
+            $driver = (string) ($found['driver'] ?? '');
+            $reason = pg_subscription_renewal_wait_reason($found, $io);
+
+            if (($reason === '') && isset($refused[$driver])) {
+                $reason = 'refused';
+            }
+
+            if ($reason !== '') {
+                $wait($driver, $reason);
                 continue;
             }
 
@@ -1707,7 +1867,16 @@ function pg_subscription_renewals_charge_due($now, $limit, array $io)
                 continue;
             }
 
-            $counts[pg_subscription_renewal_run_row($after_id, $now, $io)]++;
+            $keys = '';
+            $outcome = pg_subscription_renewal_run_row($after_id, $now, $io);
+
+            if (($outcome === 'waiting') && ($keys !== '')) {
+                $wait($driver, 'refused');
+                continue;
+            }
+
+            // Waiting without an answer: the row changed since it was listed.
+            $counts[($outcome === 'waiting') ? 'skipped' : $outcome]++;
             $counts['done']++;
         }
     }
@@ -1716,8 +1885,8 @@ function pg_subscription_renewals_charge_due($now, $limit, array $io)
 }
 
 /**
- * The daily run: the due charges, the staff alert about the renewals that
- * wait for the key, the held rows whose wait is over and the price notices.
+ * The daily run: the due charges, a staff alert for each reason renewals
+ * wait for, the held rows whose wait is over and the price notices.
  *
  * @param int $now
  * @param int $limit
@@ -1733,18 +1902,29 @@ function pg_subscription_renewals_run($now, $limit = 200)
     $io = pg_subscription_renewal_io();
     $counts = pg_subscription_renewals_charge_due($now, $limit, $io);
 
-    if ($counts['waiting'] > 0) {
-        pg_ops_alert('renewals_waiting', pg_subscription_renewals_waiting_line($counts['waiting']));
+    foreach ($counts['waits'] as $driver => $reasons) {
+        foreach ($reasons as $reason => $waiting) {
+            $line = pg_subscription_renewals_waiting_line($waiting, $reason, (string) $driver);
 
-        // With the alerts switched off the Site Log is the only place that
-        // says why nothing is charged.
-        if (!pg_ops_alerts_enabled()) {
-            log_activity(pg_subscription_renewals_waiting_line($counts['waiting']), 'SYSTEM');
+            // Each reason is told on its own: keys that go missing in the
+            // week after another alert are not kept back by it.
+            pg_ops_alert('renewals_waiting', $line, ($reason === 'card') ? '' : $reason . ':' . $driver);
+
+            // With the alerts switched off the Site Log is the only place
+            // that says why nothing is charged.
+            if (!pg_ops_alerts_enabled()) {
+                log_activity($line, 'SYSTEM');
+            }
         }
     }
 
     // A held renewal no outcome came for ends as the ladder's last step does.
     $counts['ended'] += pg_subscription_renewal_holds_run($now, $io, $limit);
+
+    // A row whose service refused the keys waits like one without them.
+    $io['keys_missing'] = function ($driver) use ($counts) {
+        return isset($counts['waits'][$driver]['refused']) || pg_subscription_renewal_keys_missing($driver);
+    };
 
     pg_subscription_price_notices_run($now, $io);
 
@@ -2061,8 +2241,6 @@ function pg_subscription_webhook_data($row, $contact_id, $event, $status_before,
     // The stored date outlives the last charge: a row cancelled with a payment
     // due is never charged on it.
     $next = pg_subscription_operator_next_charge($row, $now);
-    // A cancelled or ended row is never charged the new amount.
-    $pending = in_array((string) ($row['status'] ?? ''), array('active', 'past_due', 'paused'), true) ? ($row['price_pending'] ?? null) : null;
 
     return array(
         'id'              => (int) ($row['id'] ?? 0),
@@ -2078,6 +2256,24 @@ function pg_subscription_webhook_data($row, $contact_id, $event, $status_before,
         'retry_count'     => (int) ($row['retry_count'] ?? 0),
         'product_name'    => (string) ($row['product_name'] ?? ''),
         'order_number'    => (string) ($row['order_number'] ?? ''),
+    ) + pg_subscription_price_pending_fields($row);
+}
+
+/**
+ * A price change told but not charged yet, as the webhook and the API name
+ * it: new_amount (minor units of the subscription's currency) from
+ * new_amount_date (Y-m-d) on, both null for none and for a cancelled or
+ * ended row, which is never charged it. Pure.
+ *
+ * @param array $row the subscriptions row, with price_pending
+ *                   (pg_subscription_price_pending()) when read
+ * @return array new_amount, new_amount_date
+ */
+function pg_subscription_price_pending_fields($row)
+{
+    $pending = in_array((string) ($row['status'] ?? ''), array('active', 'past_due', 'paused'), true) ? ($row['price_pending'] ?? null) : null;
+
+    return array(
         'new_amount'      => is_array($pending) ? (int) $pending['amount'] : null,
         'new_amount_date' => is_array($pending) ? (string) $pending['date'] : null,
     );
@@ -2260,7 +2456,8 @@ function pg_subscription_line_taxed_at($item, $rate, $step = 1)
  * its rate is another than the line's, the tax is the cart's at that rate
  * (pg_order_line_taxes()); else the line's own tax moves with the price, so
  * an unchanged price and rate make the amount charged to the minor unit.
- * Pure.
+ * In a currency without decimals the price is taken in whole units, as the
+ * cart charges it. Pure.
  *
  * @param array     $item          the first order's line (price, quantity,
  *                                 tax_total, tax_rate; today:
@@ -2270,7 +2467,7 @@ function pg_subscription_line_taxed_at($item, $rate, $step = 1)
  */
 function pg_subscription_price_amount($item, $product_price)
 {
-    $price = (int) round((float) $product_price);
+    $price = (int) pg_round_to_step((int) round((float) $product_price), (int) ($item['today']['step'] ?? 1));
     $line_price = (int) round((float) ($item['price'] ?? 0));
     $quantity = max(1, (int) ($item['quantity'] ?? 1));
 
@@ -2573,20 +2770,94 @@ function pg_subscription_price_next_change($charged, array $notices, $today)
 }
 
 /**
- * The next price change of a subscription told but not charged yet
- * (pg_subscription_price_next_change()). For the lists of My Account and the
- * operator screen, and the webhook.
+ * The next price change of a subscription told but not charged yet. For the
+ * lists of My Account and the operator screen, and the webhook.
  *
  * @param array $row the subscriptions row (id, amount, currency)
  * @return array|null amount, date (Y-m-d)
  */
 function pg_subscription_price_pending($row)
 {
-    if (!pg_subscription_price_comparable($row)) {
+    return pg_subscription_rows_price_pending(array($row))[0]['price_pending'];
+}
+
+/**
+ * Subscription rows with the next price change of each, told but not charged
+ * yet, as price_pending (amount, date; null for none). One query for all.
+ *
+ * @param array $rows subscriptions rows (id, amount, currency)
+ * @return array the rows, keys kept
+ */
+function pg_subscription_rows_price_pending(array $rows)
+{
+    $ids = array();
+
+    foreach ($rows as $row) {
+        // The amount told to a subscription in another currency may be the
+        // product's base figure: it is not charged.
+        if (((int) ($row['id'] ?? 0) > 0) && pg_subscription_price_comparable($row)) {
+            $ids[] = (int) $row['id'];
+        }
+    }
+
+    $told = array();
+
+    if (!empty($ids)) {
+        foreach ((array) db_items(pg_subscription_price_pending_sql($ids)) as $notice) {
+            $told[(int) $notice['id']][] = $notice;
+        }
+    }
+
+    foreach ($rows as $key => $row) {
+        $rows[$key]['price_pending'] = pg_subscription_price_pending_of($row, $told[(int) ($row['id'] ?? 0)] ?? array(), date('Y-m-d'));
+    }
+
+    return $rows;
+}
+
+/**
+ * The next change of the notices given (pg_subscription_price_next_change()),
+ * null when the last of a fixed number of payments is taken before its date.
+ * Pure.
+ *
+ * @param array  $row     the subscriptions row (amount)
+ * @param array  $notices pg_subscription_price_pending_sql() rows of the
+ *                        subscription, the latest first
+ * @param string $today   Y-m-d
+ * @return array|null amount, date (Y-m-d)
+ */
+function pg_subscription_price_pending_of($row, array $notices, $today)
+{
+    $change = pg_subscription_price_next_change($row['amount'] ?? 0, $notices, $today);
+
+    if (($change === null) || !pg_subscription_price_reached($notices[0], $notices[0], (int) strtotime($change['date']))) {
         return null;
     }
 
-    return pg_subscription_price_next_change($row['amount'] ?? 0, pg_subscription_price_notices((int) ($row['id'] ?? 0)), date('Y-m-d'));
+    return $change;
+}
+
+/**
+ * The price notices of several subscriptions, the latest first, each with
+ * what its schedule is counted from: none for a donation, as
+ * pg_subscription_price_notices().
+ *
+ * @param int[] $ids
+ * @return string
+ */
+function pg_subscription_price_pending_sql(array $ids)
+{
+    return "SELECT s.id, e.amount, e.detail, s.created_at, s.period, s.next_charge_at,
+            oi.recurring_start_date, oi.recurring_number_of_payments,
+            (SELECT COUNT(*) FROM subscription_events AS r
+                WHERE (r.subscription_id = s.id) AND (r.kind = 'renewed')) AS renewed_count
+        FROM subscription_events AS e
+        INNER JOIN subscriptions AS s ON s.id = e.subscription_id
+        LEFT JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
+        LEFT JOIN products AS p ON p.id = s.product_id
+        WHERE (e.subscription_id IN (" . implode(', ', array_map('intval', $ids)) . ")) AND (e.kind = 'price_notice')
+            AND ((p.selection_type IS NULL) OR (p.selection_type <> 'donation'))
+        ORDER BY e.id DESC";
 }
 
 /**
@@ -2623,7 +2894,7 @@ function pg_subscription_price_notices($id)
  */
 function pg_subscription_price_notice_sql($one = false)
 {
-    return "SELECT s.id, s.status, s.period, s.amount, s.currency, s.next_charge_at, s.created_at, s.card_ref,
+    return "SELECT s.id, s.status, s.period, s.amount, s.currency, s.next_charge_at, s.created_at, s.card_ref, s.driver,
             oi.price, oi.quantity, oi.tax_total, " . (pg_schema_has('order_items', 'tax_rate') ? 'oi.tax_rate, ' : '') . "oi.recurring_start_date, oi.recurring_number_of_payments, p.price AS product_price,
             (SELECT COUNT(*) FROM subscription_events AS r
                 WHERE (r.subscription_id = s.id) AND (r.kind = 'renewed')) AS renewed_count,
@@ -2640,9 +2911,9 @@ function pg_subscription_price_notice_sql($one = false)
 /**
  * Tells one subscription of a price change: a price_notice event and the
  * subscription_price_changed mail, under the renewal's lock and checked again
- * inside it, so two runs write one notice. A due row whose card the site's
- * key does not open is told nothing while it waits: the date in the mail
- * could pass without a charge.
+ * inside it, so two runs write one notice. A due row that waits for a key
+ * (pg_subscription_renewal_wait_reason()) is told nothing meanwhile: the
+ * date in the mail could pass without a charge.
  *
  * @param array $found pg_subscription_price_notice_sql()'s row
  * @param int   $now
@@ -2664,7 +2935,7 @@ function pg_subscription_price_notice_run_row($found, $now, array $io)
         return 'nothing';
     }
 
-    if (isset($io['unreadable']) && pg_subscription_renewal_is_due($found, $now) && call_user_func($io['unreadable'], $found['card_ref'] ?? '')) {
+    if (pg_subscription_renewal_is_due($found, $now) && (pg_subscription_renewal_wait_reason($found, $io) !== '')) {
         return 'nothing';
     }
 

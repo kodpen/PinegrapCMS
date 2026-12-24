@@ -366,7 +366,8 @@ function pg_market_prices_card($product_id)
         $symbols[strtoupper(trim((string) $row['code']))] = (string) $row['symbol'];
     }
 
-    return pg_market_prices_card_html($markets, pg_market_prices_for_product($product_id), $symbols);
+    return pg_market_prices_card_html($markets, pg_market_prices_for_product($product_id), $symbols,
+        pg_bundle_summed($product_id) ? pg_bundle_price_gaps_note($product_id) : '');
 }
 
 /**
@@ -376,9 +377,11 @@ function pg_market_prices_card($product_id)
  * @param array $markets id => row with name, currency_code, enabled
  * @param array $prices  market id => minor units
  * @param array $symbols currency code => symbol (HTML)
+ * @param string $note   pg_bundle_price_gaps_note() of a bundle priced as the
+ *                       sum of its products, HTML
  * @return string HTML
  */
-function pg_market_prices_card_html(array $markets, array $prices, array $symbols)
+function pg_market_prices_card_html(array $markets, array $prices, array $symbols, $note = '')
 {
     $rows = '';
 
@@ -411,6 +414,7 @@ function pg_market_prices_card_html(array $markets, array $prices, array $symbol
                             </div>
                             <div class="card-body">
                                 <div class="pg-field-help">' . h(lang('A fixed price in the market\'s currency. Left empty, the unit price is converted at the day\'s rate and rounded by the market\'s rule.')) . '</div>
+                                ' . (($note !== '') ? '<div class="alert theme-info mt-3 mb-0" role="status">' . $note . '</div>' : '') . '
                                 <div class="row">' . $rows . '
                                 </div>
                             </div>
@@ -455,20 +459,21 @@ function pg_market_price_export_cells(array $markets, array $prices)
 }
 
 /**
- * Every fixed price, product id => (market id => minor units), for the
- * export.
+ * The fixed prices of several products, product id => (market id => minor
+ * units), for the export.
  *
+ * @param array $product_ids
  * @return array
  */
-function pg_market_prices_by_product()
+function pg_market_prices_by_product(array $product_ids)
 {
-    if (!pg_market_prices_ready()) {
+    if (!$product_ids || !pg_market_prices_ready()) {
         return array();
     }
 
     $by_product = array();
 
-    foreach ((array) db_items("SELECT market_id, product_id, price FROM market_prices") as $row) {
+    foreach ((array) db_items("SELECT market_id, product_id, price FROM market_prices WHERE product_id IN (" . implode(',', array_map('intval', $product_ids)) . ")") as $row) {
         $by_product[(int) $row['product_id']][(int) $row['market_id']] = (int) $row['price'];
     }
 
@@ -693,6 +698,21 @@ function pg_market_price_pair($price)
 }
 
 /**
+ * A base figure of a product as a cart in no market charges it: whole units
+ * where the shop's own currency has no decimals (15% off 1,999 JPY is 1,699,
+ * not 1,699.15), else what is given.
+ *
+ * @param mixed $minor
+ * @return mixed
+ */
+function pg_market_own_minor($minor)
+{
+    $step = pg_market_cart_step_for(null);
+
+    return (($step > 1) && is_numeric($minor)) ? pg_round_to_step((int) round((float) $minor), $step) : $minor;
+}
+
+/**
  * A product's list price and the price the visitor pays, as a page shows
  * them: in a market in its currency ('market' is true: print them with
  * pg_shown_money(), never convert them again), otherwise the base figures
@@ -713,11 +733,11 @@ function pg_product_price_shown($product_id, $base_minor, $offer_minor = null, $
         return pg_market_price_pair($price) + array('market' => true);
     }
 
-    $base_minor = (int) round((float) $base_minor);
+    $base_minor = (int) pg_market_own_minor((int) round((float) $base_minor));
 
     return array(
         'list' => $base_minor,
-        'price' => is_numeric($offer_minor) ? (int) round((float) $offer_minor) : $base_minor,
+        'price' => is_numeric($offer_minor) ? (int) pg_market_own_minor((int) round((float) $offer_minor)) : $base_minor,
         'market' => false,
     );
 }
@@ -742,7 +762,7 @@ function pg_product_price_output($product_id, $original_price, $discounted, $dis
     $price = pg_market_visitor_price($product_id, $original_price);
 
     if ($price === null) {
-        return prepare_price_for_output($original_price, $discounted, $discounted_price, $format, $show_code, $show_html_entity_symbol);
+        return prepare_price_for_output(pg_market_own_minor($original_price), $discounted, pg_market_own_minor($discounted_price), $format, $show_code, $show_html_entity_symbol);
     }
 
     $pair = pg_market_price_pair($price);
@@ -888,6 +908,12 @@ function pg_market_range_with($range, $pair, $original = null, $discounted = nul
 function pg_price_range_shown($range)
 {
     if (!isset($range['market']) || !is_array($range['market'])) {
+        foreach (array('smallest_price', 'largest_price', 'original_price') as $key) {
+            if (isset($range[$key])) {
+                $range[$key] = pg_market_own_minor($range[$key]);
+            }
+        }
+
         return $range;
     }
 

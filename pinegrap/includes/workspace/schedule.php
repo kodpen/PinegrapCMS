@@ -1250,7 +1250,7 @@ function ws_event_save_check($viewer, $data)
             $about = array_filter(ws_event_named_ids($event_id), 'ws_is_team_member');
 
             if (!ws_leave_kept($kind, $scope, $people, $about)) {
-                return $fail(lang('You can change the days, the title and the note of this leave, not its kind or who it is about.'), ($kind !== 'leave') ? 'kind' : 'people');
+                return $fail(ws_leave_kept_reason(), ($kind !== 'leave') ? 'kind' : 'people');
             }
         }
     }
@@ -1336,6 +1336,25 @@ function ws_event_contacts_ready()
     }
 
     return $ready;
+}
+
+/**
+ * The department a plan item is for, as its form names it. The departments in
+ * use are read by everybody on the team; the name of an archived one goes only
+ * to a person who may change the item, whose form sends it back. Pure.
+ *
+ * @param string     $scope    the item's
+ * @param array|null $row      ws_department()
+ * @param bool       $can_edit ws_can_edit_event()
+ * @return array|null id, name
+ */
+function ws_event_department_of($scope, $row, $can_edit)
+{
+    if (((string) $scope !== 'department') || !is_array($row) || (((int) $row['archived'] === 1) && !$can_edit)) {
+        return null;
+    }
+
+    return array('id' => (int) $row['id'], 'name' => (string) $row['name']);
 }
 
 /**
@@ -1560,6 +1579,17 @@ function ws_leave_kept($kind, $scope, $people, $about)
     sort($about);
 
     return ($kind === 'leave') && ($scope === 'people') && !empty($about) && ($people === $about);
+}
+
+/**
+ * What somebody whose right is over the leave alone may change: the refusal of
+ * a save, and the reason beside the fields the form keeps closed.
+ *
+ * @return string
+ */
+function ws_leave_kept_reason()
+{
+    return lang('You can change the days, the title and the note of this leave, not its kind or who it is about.');
 }
 
 /**

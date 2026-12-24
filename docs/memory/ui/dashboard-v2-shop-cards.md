@@ -4,7 +4,7 @@ description: The new dashboard's shop cards (shop, salesmap, orders, offers, fx)
 ---
 
 ## Where does each shop card read from? (#4881)
-- `shop` (Ecommerce summary): one query sums the period, the window it is compared with (the period before or the same days a year ago) and the last seven days (`pg_dashboard_v2_shop_windows()`), over orders `complete` or `exported` as widget 3 counts; best sellers are widget 3's `pg_dashboard_best_sellers()` since the period start.
+- `shop` (Ecommerce summary): one query sums the period, the window it is compared with (the period before or the same days a year ago) and the last seven days (`pg_dashboard_v2_shop_windows()`), over orders `complete` or `exported` as widget 3 counts; best sellers are widget 3's `pg_dashboard_best_sellers()` since the period start, gift cards in one row of their own after them (`commerce/gift-card-sales-apart.md`).
 - The window compared with stops at the same time of day as now, and the change says so ("vs. yesterday until 10:30"): `dashboard-v2-change-same-hour.md`. Before #17112 it ran to midnight and read "down" every morning.
 - `shop`'s "See all" (`pg_dashboard_v2_shop_url()`): the ready report sales over time with the card's days for whoever may open the order reports, else the orders list for the `shop` gate, else none (`commerce/order-report-ready-strip.md`, #8724).
 - `salesmap`: `pg_sales_map_collect()` (widget 1's one query), the `d30` period only. The home country's regions shaded in the quantile steps of `pg_sales_map_steps()` when a map of it ships (`assets/maps/`), else the world map (`dashboard-v2-salesmap-world.md`). "See all": the ready report sales by region (`commerce/order-report-ready-reports.md`, #8691).

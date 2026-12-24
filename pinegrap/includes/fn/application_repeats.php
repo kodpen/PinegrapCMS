@@ -117,7 +117,7 @@ function pg_application_repeat_rows(array $program)
         LEFT JOIN user ON user.user_id = forms.user_id
         LEFT JOIN form_fields ON (form_fields.page_id = forms.page_id) AND ((form_fields.contact_field = 'email_address') OR (form_fields.type = 'email address'))
         LEFT JOIN form_data ON (form_data.form_id = forms.id) AND (form_data.form_field_id = form_fields.id)
-        WHERE application_entries.program_id = ?
+        WHERE application_entries.program_id = ? AND " . pg_application_entry_counts_sql() . "
         ORDER BY application_entries.id, form_data.id", array((int) $program['id']));
 
     // The rows come entry by entry, so only one entry's answers are held.
@@ -148,6 +148,35 @@ function pg_application_repeat_rows(array $program)
     }
 
     return $rows;
+}
+
+/**
+ * The given entries and every entry sharing an address, an account or a
+ * contact with one of them: enough for pg_application_repeats() to answer
+ * for the given ones as it would from all rows. Pure.
+ *
+ * @param array $rows pg_application_repeat_rows()
+ * @param array $ids  entry ids, those of the page drawn
+ * @return array a list of rows, in the same order
+ */
+function pg_application_repeat_rows_near(array $rows, array $ids)
+{
+    $ids = array_flip($ids);
+    $shared = array('address' => array(), 'user_id' => array(), 'contact_id' => array());
+
+    foreach ($rows as $row) {
+        if (isset($ids[$row['id']])) {
+            foreach ($shared as $name => $values) {
+                if ($row[$name]) {
+                    $shared[$name][$row[$name]] = true;
+                }
+            }
+        }
+    }
+
+    return array_values(array_filter($rows, function ($row) use ($ids, $shared) {
+        return isset($ids[$row['id']]) || isset($shared['address'][$row['address']]) || isset($shared['user_id'][$row['user_id']]) || isset($shared['contact_id'][$row['contact_id']]);
+    }));
 }
 
 /**

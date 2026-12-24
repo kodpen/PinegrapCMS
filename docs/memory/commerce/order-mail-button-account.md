@@ -1,6 +1,6 @@
 ---
 name: order-mail-button-account
-description: The "View your order" button of an order's mails: drawn only when the order has an account, taken out at the send; a signed-out visitor who opens an order's address signs in first and comes back
+description: The "View your order" button of an order's mails, drawn only when the order has an account; a visitor an order or a page refused signs in or signs up and comes back to it (pg_sign_in_refused())
 module: order_mail_button
 ---
 
@@ -12,7 +12,7 @@ module: order_mail_button
 
 ## Which mail has no button?
 - The one of an order that belongs to no account (or to one deleted since): nobody could open it, and the order is written in the mail itself. An account opened at that order (`pg_order_auto_register()`) counts: the order names it before the receipt is sent.
-- The one of a counter sale (`orders.type` `local`): its account is the cashier's, not the buyer's.
+- The one of a counter sale (`orders.type` `local`) to a walk-in customer or to a contact without an account. Its account is the contact's (`pg_order_rights_user_id()`), never the cashier's; with one, the button is drawn (#19744).
 - `pg_order_mail_button_drawn($order_id)` is the rule. Any other mail of an order that links to it asks the same function, or sends its drawn HTML through `pg_order_mail_button_fitted($html, $order_id)`.
 
 ## How is the button taken out?
@@ -21,13 +21,16 @@ module: order_mail_button
 - The elements left empty around it go too, and the paragraph before it that ends in a colon ("Your order and its receipt are also on the order page:"), when nothing else follows the button. A table cell beside others stays without its colour.
 - A link inside a sentence, or on the order's number, leaves its words.
 
-## Why does the sign-in page not lead to My Account?
-- The shipped templates give the sign-in widget a next page of its own (My Account), which goes before `send_to`. `pg_order_sign_in_return()` lets the order's address go first, only for a sign-in that address asked for (kept in the session). Every other sign-in goes where the widget says.
+## Why does a sign-in not always lead to My Account?
+- The shipped templates give the sign-in, registration and membership widgets a next page of their own (My Account), which goes before `send_to`. An order's address or a page that refused the visitor goes before it (#19425): `pg_order_sign_in_return()`, asked by all three.
+- How is a refusal known? The page that refuses writes its address into the visitor's session (`pg_sign_in_refused()`, from `get_page.php` and the order view). `send_to` counts only when it equals that note, so one typed into a link never does. A note leads one sign-in; the last five are kept.
+- After the sign-in, sign-up or activation `pg_sign_in_landing()` asks the page's folder for the account: closed to it, the widget's own page stands (unless that is closed too, `core/start-page-passed-over.md`), and My Account names the products that open the page.
+- Not covered: a file's address (the sign-in goes where the widget says).
 
 ## What was left?
 - The classic "view order" page type sends a signed-out visitor to the registration entrance, which signs in and comes back, without these words.
 - The store's own copy (BCC) of a receipt keeps the button; it opens the order only for the buyer.
 
-Test: `tests/order_mail_button_test.php`.
+Tests: `tests/order_mail_button_test.php`, `tests/counter_sale_buyer_access_test.php`.
 
 Related: docs/memory/designer/order-view-not-found.md, docs/memory/platform/return-address-send-to.md, docs/memory/commerce/order-receipt-email-drawing.md

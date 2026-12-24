@@ -10,6 +10,10 @@
  * its Total. A cart (an incomplete order) has no such figures yet and is
  * reported from its active lines, as the orders list shows its cart total.
  *
+ * Beside them stand what was sold in gift cards and the net sales
+ * (pg_order_report_sale_names()): a part of the subtotal shown apart, no
+ * further term of the Total.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -31,6 +35,19 @@ function pg_order_report_figure_names()
 }
 
 /**
+ * The figures that tell the sale of goods from the sale of gift cards: the
+ * gift card lines after their share of the discount, and what is left of the
+ * subtotal less the discount without them, before tax and shipping, as Profit
+ * and loss counts net sales.
+ *
+ * @return array figure names
+ */
+function pg_order_report_sale_names()
+{
+    return array('gift_cards_sold', 'net_sales');
+}
+
+/**
  * One order's row of the report, in base minor units: the report adds
  * orders up, so an order kept in another currency counts at its rate
  * (pg_order_base_amount(); 0 when the rate is not known). Pure.
@@ -40,9 +57,28 @@ function pg_order_report_figure_names()
  *                         and charged_rate when the site has them)
  * @param array|null $cart an incomplete order's active lines summed
  *                         (subtotal, tax, shipping), null when it has none
+ * @param int        $gift_cards_sold the order's gift card lines in base minor
+ *                         units (pg_gift_card_sales())
  * @return array id, order_number, order_date and the figures as int
  */
-function pg_order_report_order($row, $cart = null)
+function pg_order_report_order($row, $cart = null, $gift_cards_sold = 0)
+{
+    $order = pg_order_report_order_figures($row, $cart);
+    $order['gift_cards_sold'] = (int) $gift_cards_sold;
+    $order['net_sales'] = $order['subtotal'] - $order['discount'] - $order['gift_cards_sold'];
+
+    return $order;
+}
+
+/**
+ * The figures that make an order's Total (pg_order_report_figure_names()).
+ * Pure.
+ *
+ * @param array      $row  as pg_order_report_order() takes it
+ * @param array|null $cart as pg_order_report_order() takes it
+ * @return array id, order_number, order_date and the figures as int
+ */
+function pg_order_report_order_figures($row, $cart)
 {
     $order = array(
         'id' => $row['id'] ?? 0,
@@ -124,7 +160,7 @@ function pg_order_report_bucket($name)
 {
     $bucket = array('name' => $name, 'count' => 0);
 
-    foreach (pg_order_report_figure_names() as $figure) {
+    foreach (array_merge(pg_order_report_figure_names(), pg_order_report_sale_names()) as $figure) {
         $bucket[$figure] = 0;
     }
 
@@ -142,7 +178,7 @@ function pg_order_report_add($bucket, $order)
 {
     $bucket['count']++;
 
-    foreach (pg_order_report_figure_names() as $figure) {
+    foreach (array_merge(pg_order_report_figure_names(), pg_order_report_sale_names()) as $figure) {
         $bucket[$figure] += $order[$figure];
     }
 
@@ -168,6 +204,19 @@ function pg_order_report_charge_columns($grand)
     }
 
     return $columns;
+}
+
+/**
+ * The columns after Total: Gift cards sold and Net sales, only when the report
+ * holds a sold gift card. Without one the net sales are the subtotal less the
+ * discount, which the table already shows. Pure.
+ *
+ * @param array $grand the grand total bucket
+ * @return array figure names, in column order
+ */
+function pg_order_report_sale_columns($grand)
+{
+    return ((int) ($grand['gift_cards_sold'] ?? 0) !== 0) ? pg_order_report_sale_names() : array();
 }
 
 /**
@@ -273,6 +322,25 @@ function pg_order_report_default_filters()
 }
 
 /**
+ * Whether a column can keep a value: an ENUM takes one it does not list as ''
+ * without an error, so a report would be saved without it. Pure.
+ *
+ * @param mixed  $type  pg_schema_column_type(), '' when it is not known
+ * @param string $value
+ * @return bool
+ */
+function pg_report_column_keeps($type, $value)
+{
+    $type = (string) $type;
+
+    if (stripos($type, 'enum(') === 0) {
+        return stripos($type, "'" . str_replace("'", "''", (string) $value) . "'") !== false;
+    }
+
+    return (preg_match('/^(?:var)?char\((\d+)\)/i', $type, $match) === 1) && (mb_strlen((string) $value) <= (int) $match[1]);
+}
+
+/**
  * The SQL a filter field compares, or '' for an empty or unknown field: such
  * a filter adds nothing to the report, so a report saved with one still
  * opens. A field of the order's lines reads order_items, one of its
@@ -324,6 +392,9 @@ function pg_order_report_filter_column($field, $from = null, $to = null)
 
         case 'order_status':
             return 'orders.status';
+
+        case 'payment_driver':
+            return pg_payment_provider_listed('order_report_filters', array('field')) ? pg_payment_provider_sql() : '';
 
         case 'opt_in_status':
             return 'orders.opt_in';

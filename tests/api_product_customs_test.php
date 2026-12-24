@@ -129,6 +129,6 @@ function test_api_product_customs_handlers_check_before_the_dry_run()
 		pg_assert_true($read !== false && $stop !== false && $read < $stop, $handler . ' checks them before the dry run stops');
 	}
 
-	$param = api_product_customs_test_source('api_products_customs_param');
+	$param = api_product_customs_test_source('api_products_customs_read');
 	pg_assert_true(strpos($param, 'pg_product_customs_ready()') !== false, 'a site before 11.0.130 is refused, not ignored');
 }

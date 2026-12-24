@@ -60,6 +60,7 @@ function pg_test_account_form_post($overrides = array())
 		'invoice_email' => 'bills@example.com',
 		'invoice_mail' => '1',
 		'credit_limit' => '1.250,50',
+		'language' => 'fr',
 	), $overrides));
 }
 
@@ -81,7 +82,7 @@ function test_erp_account_form_save_fields_keys()
 
 	$keys = array('contact_id', 'kind', 'title', 'is_person', 'tax_number', 'tax_office', 'email', 'phone', 'address', 'district', 'city',
 		'state', 'postcode', 'country_code', 'currency', 'status', 'notes', 'payment_days', 'lead_days', 'overdue_notify_days', 'overdue_notify_customer',
-		'invoice_email', 'invoice_mail', 'credit_limit');
+		'invoice_email', 'invoice_mail', 'credit_limit', 'language');
 
 	pg_assert_same($keys, array_keys($fields), 'every key the screens send, and no id or created_by');
 	pg_assert_same(7, $fields['contact_id']);
@@ -95,6 +96,7 @@ function test_erp_account_form_save_fields_keys()
 	pg_assert_same('bills@example.com', $fields['invoice_email']);
 	pg_assert_same(true, $fields['invoice_mail']);
 	pg_assert_same(125050, $fields['credit_limit']);
+	pg_assert_same('fr', $fields['language']);
 }
 
 function test_erp_account_form_save_fields_turkish_state()

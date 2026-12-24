@@ -1544,7 +1544,9 @@ function pg_og_image_share_copy($image)
  * not run it. The lookup is by the indexed name column. A name that is not an
  * image type returns nothing - a PDF can be a product attachment but not a
  * share picture. The URL is still built when the files row is missing, because
- * product images resolve through the same public path either way.
+ * product images resolve through the same public path either way. A picture on
+ * another site is shared by its own address, which often names no kind of file
+ * (photo-1523?w=800); nothing is fetched, so it has no width or height.
  */
 function pg_og_image_from_file_name($file_name)
 {
@@ -1554,10 +1556,16 @@ function pg_og_image_from_file_name($file_name)
         return null;
     }
 
-    $extension = mb_strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
+    $outside = pg_product_picture_outside($file_name);
+    $path = ($outside !== '') ? (string) parse_url($outside, PHP_URL_PATH) : $file_name;
+    $extension = mb_strtolower(pathinfo($path, PATHINFO_EXTENSION));
 
-    if (!in_array($extension, pg_og_image_extensions())) {
+    if (!in_array($extension, pg_og_image_extensions()) && (($outside === '') || ($extension !== ''))) {
         return null;
+    }
+
+    if ($outside !== '') {
+        return array('url' => $outside, 'width' => 0, 'height' => 0, 'alt' => '');
     }
 
     $file = db_item("SELECT * FROM files WHERE name = '" . e($file_name) . "' LIMIT 1");
@@ -3087,6 +3095,13 @@ function pg_record_list_classic_settings($page_ids)
 
         $field = (string) $row['standard_field'];
 
+        // A word that is no field a view filters by closes the list, as a
+        // field that left the form does; it is never read as a form field's
+        // name.
+        if (($field !== '') && !in_array($field, pg_form_list_view_field_values(), true)) {
+            $field = '#0';
+        }
+
         if (($field === '') && ((int) $row['form_field_id'] > 0)) {
             $field = ((string) $row['name'] !== '') ? (string) $row['name'] : '#' . (int) $row['form_field_id'];
         }
@@ -3790,7 +3805,8 @@ function pg_product_jsonld_description($product)
 /**
  * The image of a Product: its picture, then its gallery, each address once,
  * only files every visitor can open. $public_names lists those file names
- * (null: no check). One address as a string, several as a list, '' for none.
+ * (null: no check); a picture on another site is in no folder here and goes
+ * in by its own address. One address as a string, several as a list, '' for none.
  * Pure.
  *
  * @param array      $file_names   the picture first, then the gallery
@@ -3805,14 +3821,17 @@ function pg_product_jsonld_image_value($file_names, $public_names, $base_url)
 
     foreach ((array) $file_names as $file_name) {
         $file_name = trim((string) $file_name);
+        $url = pg_product_picture_outside($file_name);
 
-        if (($file_name === '') || (($open !== null) && !isset($open[$file_name]))) {
-            continue;
+        if ($url === '') {
+            if (($file_name === '') || (($open !== null) && !isset($open[$file_name]))) {
+                continue;
+            }
+
+            $url = pg_normalize_url_slashes(pg_product_picture_url($file_name, $base_url));
         }
 
-        $url = pg_normalize_url_slashes((string) $base_url . encode_url_path($file_name));
-
-        if (!in_array($url, $urls, true)) {
+        if (($url !== '') && !in_array($url, $urls, true)) {
             $urls[] = $url;
         }
     }
@@ -5263,25 +5282,27 @@ function pg_visitor_enum_lists($type, $value)
  * behind one address (an office, a phone operator) took the first one's visit
  * and gave it their own campaign. A medium beside a tracking code counts
  * without a source too (pg_visitor_code_tags()). A request without tags is
- * matched as before. Pure.
+ * matched as before. An address the column cannot hold is matched by its
+ * digest, never by the 0 all of them are stored as. Pure.
  *
  * @param string $ip_address
  * @param int    $since
  * @param string $tracking_code
  * @param string $affiliate_code
  * @param array  $utm utm_source, utm_medium, utm_campaign of the request
+ * @param string|null $ip_match pg_visitor_ip_match(), null to match by the address
  * @return array array(SQL, values)
  */
-function pg_visitor_same_visit_query($ip_address, $since, $tracking_code, $affiliate_code, array $utm = array())
+function pg_visitor_same_visit_query($ip_address, $since, $tracking_code, $affiliate_code, array $utm = array(), $ip_match = null)
 {
     $sql = "SELECT id
         FROM visitors
         WHERE
-            (ip_address = IFNULL(INET_ATON(?), 0))
+            " . (($ip_match === null) ? '(ip_address = IFNULL(INET_ATON(?), 0))' : '(ip_match = UNHEX(?))') . "
             AND (stop_timestamp > ?)
             AND (tracking_code = ?)
             AND (affiliate_code = ?)";
-    $values = array((string) $ip_address, (string) $since, (string) $tracking_code, (string) $affiliate_code);
+    $values = array(($ip_match === null) ? (string) $ip_address : (string) $ip_match, (string) $since, (string) $tracking_code, (string) $affiliate_code);
 
     if (((string) ($utm['utm_source'] ?? '') !== '') || ((string) ($utm['utm_medium'] ?? '') !== '')) {
         foreach (array('utm_source', 'utm_medium', 'utm_campaign') as $tag) {
@@ -5357,6 +5378,7 @@ function init_tracking()
 	// that belongs to an open visit is written on that visit below. One that
 	// only comes back from the cookie is no new campaign.
 	$visit_is_open = !empty($_SESSION['software']['visitor_id']);
+	pg_visitor_visit_returned($visit_is_open);
 	$code_arrived = false;
 	$code_tags = null;
 	// if there is a tracking code in the query string, then store tracking code in session and cookie (overwrite existing cookie, if there is one)
@@ -5629,7 +5651,8 @@ function init_tracking()
 		//
 		// ORDER BY + LIMIT make the choice deterministic now that more than
 		// one row can match; the most recently active record wins.
-		list($query, $values) = pg_visitor_same_visit_query($visitor_ip_address, $thirty_minutes_ago, $tracking_code, $affiliate_code, $_SESSION['software'] ?? array());
+		$visitor_ip_match = pg_visitor_ip_match_ready() ? pg_visitor_ip_match($visitor_ip_address) : null;
+		list($query, $values) = pg_visitor_same_visit_query($visitor_ip_address, $thirty_minutes_ago, $tracking_code, $affiliate_code, $_SESSION['software'] ?? array(), $visitor_ip_match);
 		$result = db_q($query, $values) or output_error(lang('Query failed.'));
 		// if a matching visitor was found, connect visitor to existing record
 		if (mysqli_num_rows($result) > 0)
@@ -5744,6 +5767,12 @@ function init_tracking()
 			$visitor_country = function_exists('pg_geo_country_code') ? pg_geo_country_code() : '';
 			$visitor_country = ($visitor_country === 'T1') ? '' : $visitor_country;
 			$visitor_city = function_exists('pg_geo_city') ? pg_geo_city() : '';
+
+			// Hex digits only (pg_visitor_ip_match()).
+			if ($visitor_ip_match !== null) {
+				$sql_text_columns .= ' ip_match,';
+				$sql_text_values .= " UNHEX('" . $visitor_ip_match . "'),";
+			}
 
 			$query = "INSERT INTO visitors (
 
@@ -5937,12 +5966,17 @@ function update_visitor_page_data($page_name, $page_id = 0)
         $sql_landing_page_name = '';
         $values = array((string) $visitor_id);
     }
+    // The browser came back with its visit: nothing looks for it by its
+    // address any more.
+    $sql_ip_match = (pg_visitor_visit_returned() && pg_visitor_ip_match_ready()) ? 'ip_match = NULL,' : '';
     // update visitor record
     $query = "UPDATE visitors
 
              SET
 
                 $sql_landing_page_name
+
+                $sql_ip_match
 
                 page_views = page_views + 1,
 

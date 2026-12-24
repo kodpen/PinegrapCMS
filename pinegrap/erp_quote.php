@@ -23,6 +23,7 @@
  */
 
 include('init.php');
+pg_guest_page_language();
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_landing.php');
 
 // Nothing of the quote is kept by a proxy, indexed, framed by another site
@@ -68,7 +69,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     }
 
     if ($result['success']) {
-        header('Location: ' . $self . '?t=' . rawurlencode($token), true, 303);
+        header('Location: ' . pg_tr_script_url($self . '?t=' . rawurlencode($token)), true, 303);
         exit;
     }
 
@@ -123,7 +124,7 @@ if ($state === 'open') {
         // The same figures the panel's quote prints for the line.
         $amounts = erp_quote_line_amounts($line);
         $rows .= '<tr><td>' . h((string) $line['description']) . erp_line_code_html($codes[(int) ($line['product_id'] ?? 0)] ?? '', $line['description'], 'pg-cart-quote-code') . '</td>'
-            . '<td class="text-end" data-label="' . h($labels['quantity']) . '">' . h(erp_quantity_text($line['quantity'])) . '</td>'
+            . '<td class="text-end" data-label="' . h($labels['quantity']) . '"><span>' . erp_quantity_unit_html($line['quantity'], (string) ($line['unit_code'] ?? '')) . '</span></td>'
             . '<td class="text-end" data-label="' . h($labels['price']) . '">' . $money($line['unit_price']) . '</td>'
             . '<td class="text-end" data-label="' . h($labels['discount']) . '">' . (($amounts['discount'] > 0) ? $money($amounts['discount']) : '') . '</td>'
             . '<td class="text-end" data-label="' . h($labels['tax']) . '">' . h(erp_percent_text($amounts['tax_rate']) . (($amounts['tax2_rate'] > 0) ? (' + ' . erp_percent_text($amounts['tax2_rate'])) : '')) . '</td>'
@@ -152,7 +153,7 @@ if ($state === 'open') {
         . ((trim((string) $quote['notes']) !== '') ? '<p class="pg-cart-quote-meta">' . nl2br(h((string) $quote['notes'])) . '</p>' : '');
 
     if (erp_signatures_ready()) {
-        $card .= '<form method="post" action="' . h($self) . '" autocomplete="off" class="mt-5">'
+        $card .= '<form method="post" action="' . h(pg_tr_script_url($self)) . '" autocomplete="off" class="mt-5">'
             . get_token_field()
             . '<input type="hidden" name="t" value="' . h($token) . '">'
             . '<input type="hidden" name="d" value="' . h(erp_quote_shown_hash($quote)) . '">'
@@ -182,7 +183,7 @@ if ($state === 'open') {
 $title = h(lang('Sales quote') . ((($quote !== null) && ($state !== 'revoked')) ? ' ' . $quote['full_number'] : '') . (($site !== '') ? ' · ' . $site : ''));
 
 echo '<!DOCTYPE html>
-<html lang="' . h(lang(array('info' => ''))) . '">
+<html' . pg_guest_page_html_attrs() . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

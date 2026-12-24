@@ -274,6 +274,13 @@ function pg_campaign_held_bell_display($notification)
 {
     $parts = explode(':', (string) ($notification['order_total'] ?? '')) + array('email', 0, 0, 0);
 
+    // The automatic e-mails that wait for the job have one line together.
+    if ($parts[0] === 'auto') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/automatic_mail_wait.php');
+
+        return pg_automatic_mail_bell_display($parts);
+    }
+
     return array(
         'title'       => lang(array('string' => 'Campaign "{var:1}" waits for your answer', 'vars' => array((string) ($notification['title'] ?? '')))),
         // The numbers first: the drawer cuts the text after two lines.

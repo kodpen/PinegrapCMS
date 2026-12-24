@@ -280,7 +280,7 @@ $estimate_list = function ($page_key, $staff, $empty) use ($widget_root, $el, $l
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => array('first_name', 'last_name', 'email', 'phone', 'service', 'area', 'status'),
+            'search_fields'  => array('first_name', 'last_name', 'email', 'phone', 'service', 'area', 'status', 'reference_code'),
             'search_width'   => 'half',
             'search_label'   => lang('Search by customer, e-mail, phone, service, area or status...'),
         );

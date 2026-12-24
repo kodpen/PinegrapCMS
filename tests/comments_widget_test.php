@@ -2804,7 +2804,7 @@ function test_comments_widget_thread_look_starter()
 	pg_assert_contains('View {var:1} more replies', $json, 'its words');
 	$once = &_pg_once_state();
 	unset($once['widget_layout']);
-	pg_assert_contains('pg_carousel_layout.css?v=9"', pg_sw_parts_css('<a class="pg-comment-like">'), 'the stylesheet comes with the Like');
+	pg_assert_contains('pg_carousel_layout.css?v=10"', pg_sw_parts_css('<a class="pg-comment-like">'), 'the stylesheet comes with the Like');
 	unset($once['widget_layout']);
 }
 

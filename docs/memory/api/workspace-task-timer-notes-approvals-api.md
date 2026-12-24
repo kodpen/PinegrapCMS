@@ -18,7 +18,7 @@ description: GB6 API/MCP: task timer start and stop, a task note changed or dele
 ## How does a client find a task's approval requests?
 - `WorkspaceApproval.task_id`: the task a request is about (`record_type` task), null otherwise (`ws_api_approval_task_id()`, pure).
 - `GET /workspace/channels/{id}/approvals?task_id=` lists only the requests about that task.
-- `GET /workspace/tasks/{id}` carries `waiting_approval` (`WorkspaceTaskApproval?`: id, channel_id, message_id, title, closes_at): the newest open request about it whose deadline has not passed, in a channel the owner reads (Claude's key: only where Claude may be asked). Only on the single read, not on the lists.
+- `GET /workspace/tasks/{id}` carries `waiting_approval` (`WorkspaceTaskApproval?`: id, channel_id, message_id, title, closes_at): the newest open request about it whose deadline has not passed, asked for in the channel's running conversation (one from before a clear takes no answer; `state=open` of `GET /workspace/channels/{id}/approvals` leaves it out too, `all` lists it), in a channel the owner reads (Claude's key: only where Claude may be asked). Only on the single read, not on the lists.
 
 ## What happens when the update moves a repeating task?
 - `POST /workspace/tasks/{id}` calls `ws_recurrence_moved()` after `ws_task_update()`, as a move on the board does. Body `series`: `this` (default) keeps the copy standing for its day of the rule; `following` moves the copies after it too when it is the newest copy of a running series.

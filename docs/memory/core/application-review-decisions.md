@@ -6,7 +6,7 @@ module: application_decisions
 
 ## Where is it?
 - The programme's screen, tab "Decisions" (`edit_application_program.php?id=…&view=decisions&filter=shortlist|round|all`), same gate as Set-up. Code: `includes/fn/application_decisions.php`; pure parts tested in `tests/application_decisions_test.php`.
-- Filter "Shortlist": the current round's shortlisted and decided entries; "Round N" the round; "All rounds" all. Order: round, ranking score, entry.
+- Filter "Shortlist": the current round's shortlisted and decided entries; "Round N" the round; "All rounds" all. Order: round, ranking score, entry. Pages and ticks: `application-lists-paged.md`.
 
 ## How is a decision made?
 - A row's select (No decision, Accepted, Rejected, Waitlisted; "Declined the place" only when accepted) and "Save the chosen decisions", or ticked rows with Accept, Reject, Waitlist.
@@ -16,7 +16,7 @@ module: application_decisions
 - Each change, and the waitlist call's acceptance, is announced as `application.decided` (`application-review-report.md`).
 
 ## How does the waitlist call work?
-- Set-up › Decision e-mails has the switch "When an accepted applicant declines, accept the next on the waitlist by itself" (`waitlist_auto`).
+- Set-up › Decision e-mails has the switch `waitlist_auto` (accept the next by itself).
 - On: Declined calls at once. Off: the row shows "Call the next".
 - `pg_application_waitlist_next()`: the declined entry's category; among waitlisted entries the latest round, then the higher score by "Rank by", then the earlier entry. It becomes Accepted, its e-mail waiting.
 - Once per declined entry: the call is the `audit_log` line `waitlist_call` (after `called`) on the declined entry, and `pg_application_waitlist_called()` reads it; the called entry gets a `decision` line with `called_for`.
@@ -26,12 +26,12 @@ module: application_decisions
 - Only on a press (`application-review.md`): the fill "Send the decision e-mails" opens a drawer: 1. counts per decision (e-mails, those with no address, "No text written"), 2. a preview per decision rendered with its first recipient's answers, 3. Send with the number that goes. It names addresses getting both yes and no.
 - Texts: `texts.accepted|rejected|waitlisted` `{subject, body}`, plain text, `^^field^^` filled by `get_variable_submitted_form_data_for_content()`. An empty subject or text sends nothing.
 - Address: the rule of `get_submitter_email_address()`, read at once (`application-review-repeats.md`).
-- The drawer posts what it drew (`mail_shown`, "id:decision,…"): only those go, later decisions wait.
+- The drawer posts what it drew (`mail_shown`): only those go.
 - `pg_application_mail_send()` claims each entry by `UPDATE … SET mailed_at WHERE mailed_at = 0 AND decision = ?` before `email()` (queued), then writes `audit_log` `mail`. Refused: `mail-single-server-down-hunt.md`.
 
 ## What does the submitter see?
 - `get_form_item_view.php` prints `pg_application_result_html()` above the entry (system layout) or before the layout's output (custom layout): the programme's name and Accepted, Not accepted, On the waitlist or Place declined.
 - Only once mailed (`pg_application_result_visible()`, `mailed_at` > 0) and only to the submitter: this session's reference codes, the submitting account, or the account whose proven address matches (`pg_proven_email_address()`). Watchers and managers see nothing.
-- The submitter cannot decline from the site; a manager records it.
+- Only a manager records a decline, not the submitter.
 
 Related: docs/memory/core/application-review-ranking.md, docs/memory/core/application-review-programme.md, docs/memory/core/application-review.md

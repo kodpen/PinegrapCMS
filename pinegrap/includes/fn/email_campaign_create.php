@@ -134,7 +134,7 @@ function pg_email_campaign_find_recipients($user, $purpose, $groups, $entered)
  * The recipients of a campaign about to be written
  * (pg_email_campaign_find_recipients()). For a user above the user role an
  * entered address that no contact or user has yet becomes a contact, as on
- * the create screen.
+ * the create screen, not subscribed and marked as not asked.
  *
  * @param array  $user
  * @param string $purpose
@@ -154,8 +154,16 @@ function pg_email_campaign_pick_recipients($user, $purpose, $groups, $entered)
             $in_users = db_value("SELECT COUNT(*) FROM user WHERE user_email = '" . escape($entered) . "'");
 
             if (((int) $in_contacts === 0) && ((int) $in_users === 0)) {
+                // The person was asked nothing, so the contact starts off. This
+                // campaign still reaches the address: it is stored as typed,
+                // without the contact.
                 $result = db_q(
-                    "INSERT INTO contacts (email_address, user, timestamp) VALUES (?, ?, UNIX_TIMESTAMP())",
+                    "INSERT INTO contacts
+                    SET
+                        email_address = ?,
+                        " . pg_contact_opt_in_sql(false, true, 0) . ",
+                        user = ?,
+                        timestamp = UNIX_TIMESTAMP()",
                     array((string) $entered, (string) $user['id']));
 
                 if ($result !== false) {

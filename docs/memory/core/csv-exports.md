@@ -30,4 +30,4 @@ description: Panel CSV exports start with pg_csv_download_start() (UTF-8 charset
 
 ## Do the orders CSV figures add up to the order?
 - Item `tax` = `pg_order_export_line_taxes()` (`order_export.php`, a portion of orders at a time): the line's own tax (`pg_order_item_line_tax()`: `tax_total`, else unit `tax` x quantity) less its share of the order discount (`pg_order_line_charged_taxes()`, the `pg_order_charged_tax()` rule per line), so lines add up to `orders.tax`; read from all the order's lines (#4171, PR #4221).
-- Both orders files end with `installment_charges` after `ip_address`, before the custom billing columns: `orders.total` includes it. Tests: `tests/order_export_test.php`.
+- Both orders files have `installment_charges` after `ip_address`, then the custom billing columns, then `payment_provider`: `orders.total` includes the first. Tests: `tests/order_export_test.php`.

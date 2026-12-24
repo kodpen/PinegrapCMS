@@ -106,8 +106,11 @@ function get_search_results($properties) {
 
             // The best matches come first; the page shows the first 100 of
             // them, the limit of the page search below, and says so.
-            $catalog_limited = (count($catalog_items) > 100);
-            $catalog_items = array_slice($catalog_items, 0, 100);
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+            $best = pg_catalog_search_best($catalog_items);
+            $catalog_items = $best['items'];
+            $catalog_limited = $best['limited'];
+            unset($best);
 
             // The title that opens a result: an item saved without a Product
             // Name has only its own name.
@@ -609,15 +612,22 @@ function get_search_results($properties) {
                         
                         // if there is an image name then prepare and output image
                         if ($item['image_name'] != '') {
-                            // The size the picture is shown at: a phone photo is
-                            // stored on its side and turned by the browser.
-                            list($image_width, $image_height) = pg_image_display_size(FILE_DIRECTORY_PATH . '/' . $item['image_name']);
+                            // The size of a picture on another site is not known:
+                            // the width alone, the browser works out the height.
+                            if (pg_product_picture_outside($item['image_name']) !== '') {
+                                $thumbnail_size = ' width="100"';
+                            } else {
+                                // The size the picture is shown at: a phone photo is
+                                // stored on its side and turned by the browser.
+                                list($image_width, $image_height) = pg_image_display_size(FILE_DIRECTORY_PATH . '/' . $item['image_name']);
 
-                            // get scaled dimensions of the image
-                            $thumbnail_dimensions = get_thumbnail_dimensions($image_width, $image_height, 100);
-                            
+                                // get scaled dimensions of the image
+                                $thumbnail_dimensions = get_thumbnail_dimensions($image_width, $image_height, 100);
+                                $thumbnail_size = ' width="' . $thumbnail_dimensions['width'] . '" height="' . $thumbnail_dimensions['height'] . '"';
+                            }
+
                             // output image
-                            $output_image = '<div class="image">' . $output_link_start . '<img class="image-primary" src="' . OUTPUT_PATH . h(encode_url_path($item['image_name'])) . '" width="' . $thumbnail_dimensions['width'] . '" height="' . $thumbnail_dimensions['height'] . '" alt="" border="0" />' . $output_link_end . '</div>';
+                            $output_image = '<div class="image">' . $output_link_start . '<img class="image-primary" src="' . h(pg_product_picture_url($item['image_name'], PATH)) . '"' . $thumbnail_size . ' alt="" border="0" />' . $output_link_end . '</div>';
                             
                             // if edit mode is on then add the edit button to images in content
                             if ($editable == TRUE) {
@@ -744,7 +754,7 @@ function get_search_results($properties) {
                 // then that means the 100 result limit was enforced, so output message to express that.
                 // The same when catalog items were left out.
                 if ((count($results) == 100) || $catalog_limited) {
-                    $output_heading = '<div class="search_results_heading" style="font-weight: bold; margin-bottom: 1.5em">' . lang(array('string' => 'Showing {var:1} of the most relevant results for: {var:2}', 'vars' => array(pg_format_number($number_of_results, 0), h($query)))) . '</div>';
+                    $output_heading = '<div class="search_results_heading" style="font-weight: bold; margin-bottom: 1.5em">' . pg_catalog_search_best_text($number_of_results, $query) . '</div>';
 
                 // Otherwise the number of results from the fulltext/boolean search is less than 100,
                 // so the results were not limited, so output message to express that.
@@ -816,7 +826,7 @@ function get_search_results($properties) {
                 $number_of_results = count($pages) + count($featured_items) + count($catalog_items);
 
                 if ($catalog_limited) {
-                    $output_heading = lang(array('string' => 'Showing {var:1} of the most relevant results for: {var:2}', 'vars' => array(pg_format_number($number_of_results, 0), h($query))));
+                    $output_heading = pg_catalog_search_best_text($number_of_results, $query);
                 } else {
                     $output_heading = lang(array('string' => 'Found {var:1} result(s) for &quot;{var:2}&quot;.', 'vars' => array(pg_format_number($number_of_results, 0), h($query))));
                 }
@@ -882,15 +892,22 @@ function get_search_results($properties) {
                         
                         // if there is an image name then prepare and output image
                         if ($item['image_name'] != '') {
-                            // The size the picture is shown at: a phone photo is
-                            // stored on its side and turned by the browser.
-                            list($image_width, $image_height) = pg_image_display_size(FILE_DIRECTORY_PATH . '/' . $item['image_name']);
+                            // The size of a picture on another site is not known:
+                            // the width alone, the browser works out the height.
+                            if (pg_product_picture_outside($item['image_name']) !== '') {
+                                $thumbnail_size = ' width="100"';
+                            } else {
+                                // The size the picture is shown at: a phone photo is
+                                // stored on its side and turned by the browser.
+                                list($image_width, $image_height) = pg_image_display_size(FILE_DIRECTORY_PATH . '/' . $item['image_name']);
 
-                            // get scaled dimensions of the image
-                            $thumbnail_dimensions = get_thumbnail_dimensions($image_width, $image_height, 100);
-                            
+                                // get scaled dimensions of the image
+                                $thumbnail_dimensions = get_thumbnail_dimensions($image_width, $image_height, 100);
+                                $thumbnail_size = ' width="' . $thumbnail_dimensions['width'] . '" height="' . $thumbnail_dimensions['height'] . '"';
+                            }
+
                             // output image
-                            $output_image = '<div class="image">' . $output_link_start . '<img class="image-primary" src="' . OUTPUT_PATH . h(encode_url_path($item['image_name'])) . '" width="' . $thumbnail_dimensions['width'] . '" height="' . $thumbnail_dimensions['height'] . '" alt="" border="0" />' . $output_link_end . '</div>';
+                            $output_image = '<div class="image">' . $output_link_start . '<img class="image-primary" src="' . h(pg_product_picture_url($item['image_name'], PATH)) . '"' . $thumbnail_size . ' alt="" border="0" />' . $output_link_end . '</div>';
                             
                             // if edit mode is on then add the edit button to images in content
                             if ($editable == TRUE) {
@@ -1076,7 +1093,7 @@ function get_search_results($properties) {
                     $item['image_url'] = '';
 
                     if ($item['image_name'] != '') {
-                        $item['image_url'] = PATH . encode_url_path($item['image_name']);
+                        $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
                     }
 
                     $output_price = '';

@@ -547,7 +547,7 @@ $request_list = function ($page_key, $form_key, $view_key, $staff, $empty, $sear
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => $search,
+            'search_fields'  => array_merge($search, array('reference_code')),
             'search_width'   => 'half',
             'search_label'   => $search_label,
         );

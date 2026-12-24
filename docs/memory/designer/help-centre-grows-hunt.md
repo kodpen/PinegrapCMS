@@ -23,7 +23,6 @@ module: site_search, widgets_lists_tree, record_old_address, support_requests, s
 
 ## What was left?
 - Search finds whole words only: "iptal" does not find "iptali" (a word typed with `*` does).
-- Sub-categories shown only inside a row are in neither the sitemap nor the search (#18970).
 - A new article waits for the daily pass; the related titles of a `__ref` binding stay untranslated (`collection-references.md`).
 - A form that is no collection, taken off with Convert Incomplete on Edit Submitted Form, does not keep its name; the list's Status does.
 - Two people editing one article: the edit screen was held by another PR.

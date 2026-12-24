@@ -2,9 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The "View your order" button of an order's e-mails: which order's e-mail
- * draws it, how it is taken out of an e-mail's HTML, and who is asked to sign
- * in when the address it opens is visited.
+ * The "View your order" button of an order's e-mails: how it is taken out of
+ * an e-mail's HTML, and who is asked to sign in when the address it opens is
+ * visited. Which order's e-mail draws it: counter_sale_buyer_access_test.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -22,16 +22,6 @@ require_once(dirname(__DIR__) . '/pinegrap/includes/fn/order_mail_button.php');
 function order_mail_button_test_cut($html, $order_id = 12)
 {
 	return pg_order_mail_button_removed($html, $order_id, array('host' => 'shop.example', 'software' => 'pinegrap', 'order_page' => '/my-order'));
-}
-
-function test_order_mail_button_needs_an_account()
-{
-	pg_assert_true(pg_order_mail_button_has_account(array('user_id' => '7', 'account_id' => '7')), 'an account');
-	pg_assert_false(pg_order_mail_button_has_account(array('user_id' => '0', 'account_id' => null)), 'a guest');
-	pg_assert_false(pg_order_mail_button_has_account(array('user_id' => '7', 'account_id' => null)), 'an account deleted since');
-	pg_assert_false(pg_order_mail_button_has_account(false), 'no order');
-	pg_assert_true(pg_order_mail_button_has_account(array('user_id' => '7', 'account_id' => '7', 'type' => '')), 'a site order');
-	pg_assert_false(pg_order_mail_button_has_account(array('user_id' => '7', 'account_id' => '7', 'type' => 'local')), 'a counter sale: the account is the cashier\'s');
 }
 
 function test_order_mail_button_removed_once_and_twice()
@@ -140,13 +130,13 @@ function test_order_sign_in_return_only_for_an_order()
 
 	$_SESSION = array();
 	pg_assert_same('', pg_order_sign_in_return('/order?order_id=12'), 'not sent there by an order');
-	$_SESSION = array('software' => array('order_sign_in' => array('url' => '/order?order_id=12')));
+	$_SESSION = array('software' => array('sign_in_refused' => array('/order?order_id=12' => array('folder' => 0))));
 	pg_assert_same('/order?order_id=12', pg_order_sign_in_return('/order?order_id=12'), 'sent there by it');
 	pg_assert_same('', pg_order_sign_in_return('/shop'), 'another address');
 	pg_assert_same('', pg_order_sign_in_return(''), 'none');
 
 	foreach (array('https://other.example/order?order_id=12', '//other.example/order?order_id=12') as $foreign) {
-		$_SESSION = array('software' => array('order_sign_in' => array('url' => $foreign)));
+		$_SESSION = array('software' => array('sign_in_refused' => array($foreign => array('folder' => 0))));
 		pg_assert_same('', pg_order_sign_in_return($foreign), $foreign);
 	}
 
@@ -160,5 +150,5 @@ function test_order_mail_button_is_wired()
 
 	pg_assert_contains('pg_order_mail_button_fitted($body, $order_id)', $completion, 'the receipt');
 	pg_assert_contains('pg_order_sign_in_first($order_id)', $widgets, 'the order view');
-	pg_assert_contains("pg_order_sign_in_return(_pg_member_query_path('send_to'))", $widgets, 'the sign-in widget');
+	pg_assert_contains('pg_order_sign_in_return($asked, $send_to)', $widgets, 'the sign-in widget');
 }

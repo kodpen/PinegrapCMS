@@ -35,21 +35,27 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 /**
- * How a document reads to the customer.
+ * How a document reads to the customer. Pure.
+ *
+ * An invoice nothing is owed on any more reads as returned only when its
+ * returns alone closed it. With anything settled on it, it reads as paid: a
+ * payment, and just as well a credit the customer had from elsewhere (a
+ * return of another invoice, money paid in advance), which they spent on it.
  *
  * @param string $doc_type  'invoice' | 'return'
  * @param int    $open      Still owed on it (kurus), from the aging module
  * @param int    $days      Days past due (positive when late)
- * @param int    $paid      What has been collected on it (kurus)
- * @return string  'return' | 'paid' | 'overdue' | 'partial' | 'open'
+ * @param int    $paid      What has been settled on it (kurus)
+ * @param int    $returned  What its own returns took off it (kurus)
+ * @return string  'return' | 'returned' | 'paid' | 'overdue' | 'partial' | 'open'
  */
-function erp_storefront_document_state($doc_type, $open, $days, $paid)
+function erp_storefront_document_state($doc_type, $open, $days, $paid, $returned = 0)
 {
     if ((string) $doc_type === 'return') {
         return 'return';
     }
     if ((int) $open <= 0) {
-        return 'paid';
+        return (((int) $paid <= 0) && ((int) $returned > 0)) ? 'returned' : 'paid';
     }
     if ((int) $days > 0) {
         return 'overdue';
@@ -344,8 +350,11 @@ function erp_storefront_documents($account_id, $limit = 50)
 
     foreach ($rows as $index => $row) {
         $aged = isset($open[(int) $row['id']]) ? $open[(int) $row['id']] : null;
-        $future = ($aged === null) && ((string) $row['doc_type'] === 'invoice') && ((string) $row['issue_date'] > $today);
-        $returned = $future ? erp_invoice_returned_total((int) $row['id']) : 0;
+        // Its returns are asked for only where they tell something: on a
+        // future-dated invoice, and on one that is closed with nothing settled.
+        $asked = ($aged === null) && ((string) $row['doc_type'] === 'invoice')
+            && (((string) $row['issue_date'] > $today) || ((int) $row['paid_total'] <= 0));
+        $returned = $asked ? erp_invoice_returned_total((int) $row['id']) : 0;
 
         $rows[$index] = erp_storefront_document_figures($row, $aged, $today, $returned) + $row;
     }
@@ -366,7 +375,8 @@ function erp_storefront_documents($account_id, $limit = 50)
  *                              grand_total, grand_total_base, paid_total
  * @param array|null $aged      Its erp_aging_invoices() row, null for none
  * @param string     $today     Y-m-d
- * @param int        $returned  erp_invoice_returned_total() of a future-dated invoice
+ * @param int        $returned  erp_invoice_returned_total() of an invoice
+ *                              without an aging row
  * @return array  open, open_base, days, state (erp_storefront_document_state())
  */
 function erp_storefront_document_figures($row, $aged, $today, $returned = 0)
@@ -389,7 +399,7 @@ function erp_storefront_document_figures($row, $aged, $today, $returned = 0)
         'open' => $open,
         'open_base' => $open_base,
         'days' => $days,
-        'state' => erp_storefront_document_state($row['doc_type'], $open, $days, (int) $row['paid_total']),
+        'state' => erp_storefront_document_state($row['doc_type'], $open, $days, (int) $row['paid_total'], $returned),
     );
 }
 
@@ -425,11 +435,13 @@ function erp_storefront_balance($position, $base, $fx_on)
  *
  * The balance is the ledger's as of today, in the currency
  * erp_storefront_balance() picks; the overdue total is what the aging module
- * counts late, in the base currency.
+ * counts late, in the base currency. Money the account holds that no invoice
+ * has taken is named beside them and taken off neither.
  *
  * @param int $account_id
  * @return array  balance (kurus, signed: positive = the customer owes),
- *                currency, overdue (kurus, base currency), overdue_count
+ *                currency, overdue (kurus, base currency), overdue_count,
+ *                held (erp_held_money())
  */
 function erp_storefront_account_figures($account_id)
 {
@@ -440,14 +452,20 @@ function erp_storefront_account_figures($account_id)
     $overdue = 0;
     $count = 0;
 
-    foreach (erp_aging_invoices('sales', $today, array('account_id' => $account_id, 'overdue' => true)) as $aged) {
-        $overdue += (int) $aged['open_base'];
-        $count++;
+    // Both directions and every due date: what is held depends on all of them.
+    $open_rows = erp_aging_invoices('', $today, array('account_id' => $account_id));
+
+    foreach ($open_rows as $aged) {
+        if (((string) $aged['direction'] === 'sales') && ((int) $aged['days'] > 0)) {
+            $overdue += (int) $aged['open_base'];
+            $count++;
+        }
     }
 
     return erp_storefront_balance($position, erp_base_currency(), erp_fx_enabled()) + array(
         'overdue' => $overdue,
         'overdue_count' => $count,
+        'held' => erp_held_money($account_id, $today, 'sales', $open_rows),
     );
 }
 

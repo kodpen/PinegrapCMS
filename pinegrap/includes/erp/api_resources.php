@@ -222,12 +222,33 @@ function erp_api_account_present($row)
         'payment_days' => (int) ($row['payment_days'] ?? 0),
         'credit_limit' => api_money($row['credit_limit'] ?? 0),
         'invoice_email' => (string) ($row['invoice_email'] ?? ''),
+        'language' => erp_account_language_known($row['language'] ?? ''),
         'price_account_id' => (int) ($row['price_account_id'] ?? 0),
         'status' => (string) $row['status'],
         'notes' => (string) $row['notes'],
         'created_at' => api_time($row['created_at']),
         'updated_at' => api_time($row['updated_at']),
     );
+}
+
+/**
+ * The document language a caller sent, as the site writes the code. A
+ * language the site does not have is refused rather than dropped: the
+ * documents would go out in another one than the caller asked for.
+ *
+ * @param mixed $value
+ * @return string  '' for the site's own language
+ */
+function erp_api_account_language($value)
+{
+    $value = trim((string) $value);
+    $language = erp_account_language_known($value);
+
+    if (($value !== '') && ($language === '')) {
+        api_fail_validation(lang('The site does not have this language.'), 'language');
+    }
+
+    return $language;
 }
 
 // What erp_api_account_present() returns, declared for the OpenAPI document.
@@ -257,6 +278,7 @@ function erp_api_account_schema()
         'payment_days' => 'integer',
         'credit_limit' => 'integer',
         'invoice_email' => 'string',
+        'language' => 'string',
         'price_account_id' => 'integer',
         'status' => 'string',
         'notes' => 'string',
@@ -485,6 +507,10 @@ function erp_api_accounts_create($params)
         $data['invoice_email'] = (string) $params['invoice_email'];
     }
 
+    if (isset($params['language'])) {
+        $data['language'] = erp_api_account_language($params['language']);
+    }
+
     if (isset($params['country_code']) && (trim((string) $params['country_code']) !== '')) {
         $data['country_code'] = strtoupper(trim((string) $params['country_code']));
     }
@@ -642,7 +668,7 @@ function erp_api_accounts_update($params)
 
     $writable = array('title', 'kind', 'is_person', 'tax_number', 'tax_office', 'email', 'phone',
         'address', 'district', 'city', 'state', 'country_code', 'postcode', 'payment_days', 'status', 'notes',
-        'credit_limit', 'invoice_email');
+        'credit_limit', 'invoice_email', 'language');
 
     $changed = array();
 
@@ -663,6 +689,10 @@ function erp_api_accounts_update($params)
 
         if (($name === 'invoice_email') && ($value !== '') && !filter_var($value, FILTER_VALIDATE_EMAIL)) {
             api_fail_validation(lang('That is not an e-mail address.'), 'invoice_email');
+        }
+
+        if ($name === 'language') {
+            $value = erp_api_account_language($value);
         }
 
         if ($name === 'country_code') {
@@ -992,6 +1022,8 @@ function erp_api_invoice_present($row, $lines)
             'grand_total_base' => api_money($row['grand_total_base'] ?? $row['grand_total']),
             'paid' => api_money($row['paid_total']),
             'open' => api_money($open),
+            // Money a return left on the invoice, more than it asks for.
+            'over_allocated' => api_money(erp_over_allocated($row)['over']),
         ),
         'is_internet_sale' => ((int) $row['is_internet_sale'] === 1),
         'payment_method' => (string) $row['payment_method'],
@@ -1055,6 +1087,7 @@ function erp_api_invoice_schema()
             'grand_total_base' => 'integer',
             'paid' => 'integer',
             'open' => 'integer',
+            'over_allocated' => 'integer',
         ),
         'is_internet_sale' => 'boolean',
         'payment_method' => 'string',
@@ -1269,7 +1302,7 @@ function erp_api_receipt_select()
  * The invoices a page of receipts was allocated to, keyed by ledger row.
  *
  * @param array $ledger_ids
- * @return array  account_txn_id => [{invoice_id, invoice_number, amount}]
+ * @return array  account_txn_id => [{invoice_id, invoice_number, amount, over_allocated}]
  */
 function erp_api_receipt_settlements($ledger_ids)
 {
@@ -1286,12 +1319,15 @@ function erp_api_receipt_settlements($ledger_ids)
         ORDER BY s.id ASC");
 
     $out = array();
+    $over = erp_over_allocated_receipts($ledger_ids);
 
     foreach ($rows as $row) {
         $out[(int) $row['account_txn_id']][] = array(
             'invoice_id' => (int) $row['invoice_id'],
             'invoice_number' => (string) $row['full_number'],
             'amount' => api_money($row['amount']),
+            // What a return left on the invoice from this receipt, more than it asks for.
+            'over_allocated' => api_money($over[(int) $row['account_txn_id']][(int) $row['invoice_id']]['own']['over'] ?? 0),
         );
     }
 
@@ -1342,6 +1378,7 @@ function erp_api_receipt_schema()
             'invoice_id' => 'integer',
             'invoice_number' => 'string',
             'amount' => 'integer',
+            'over_allocated' => 'integer',
         )),
         'created_at' => 'datetime?',
     );
@@ -1646,7 +1683,7 @@ function erp_api_cash_accounts_list($params)
 
 function erp_api_waybill_select()
 {
-    return "SELECT w.*, w.updated_at AS _sort, a.title AS account_title, o.order_number, i.full_number AS invoice_number
+    return "SELECT w.*, w.updated_at AS _sort, a.title AS live_account_title, o.order_number, i.full_number AS invoice_number
         FROM erp_waybills w
         LEFT JOIN erp_accounts a ON a.id = w.account_id
         LEFT JOIN orders o ON o.id = w.order_id
@@ -1693,7 +1730,7 @@ function erp_api_waybill_present($row, $lines)
         'number' => (string) $row['full_number'],
         'status' => (string) $row['status'],
         'account_id' => (int) $row['account_id'],
-        'account_title' => (string) ($row['account_title'] ?? ''),
+        'account_title' => erp_waybill_account_title($row),
         'order_id' => (int) $row['order_id'],
         'order_number' => (string) ($row['order_number'] ?? ''),
         'ship_to_id' => (int) ($row['ship_to_id'] ?? 0),
@@ -3522,6 +3559,7 @@ function erp_api_aging_account_present($account)
         'count' => (int) $account['count'],
         'oldest_days' => (int) $account['oldest_days'],
         'total' => api_money($account['total']),
+        'unallocated' => api_money($account['unallocated']),
         'buckets' => erp_api_aging_buckets_present($account['buckets']),
     );
 }
@@ -3540,6 +3578,7 @@ function erp_api_aging_report_present($direction, $as_of, $folded)
         'currency' => erp_base_currency(),
         'count' => (int) $folded['totals']['count'],
         'total' => api_money($folded['totals']['total']),
+        'unallocated' => api_money($folded['totals']['unallocated']),
         'buckets' => erp_api_aging_buckets_present($folded['totals']['buckets']),
         'accounts' => array_values(array_map('erp_api_aging_account_present', $folded['accounts'])),
     );
@@ -3554,6 +3593,7 @@ function erp_api_aging_report_schema()
         'currency' => 'string',
         'count' => 'integer',
         'total' => 'integer',
+        'unallocated' => 'integer',
         'buckets' => erp_api_aging_buckets_schema(),
         'accounts' => array(array(
             'account_id' => 'integer',
@@ -3561,6 +3601,7 @@ function erp_api_aging_report_schema()
             'count' => 'integer',
             'oldest_days' => 'integer',
             'total' => 'integer',
+            'unallocated' => 'integer',
             'buckets' => erp_api_aging_buckets_schema(),
         )),
     );
@@ -3571,15 +3612,9 @@ function erp_api_reports_aging($params)
     $direction = (string) ($params['direction'] ?? 'sales');
     $as_of = erp_aging_as_of(isset($params['as_of']) ? erp_api_day($params['as_of']) : '');
 
-    $filters = array();
-
-    if (isset($params['account_id'])) {
-        $filters['account_id'] = (int) $params['account_id'];
-    }
-
     // The aging screen's own reading: the invoices open on the day, folded
     // into one line per account.
-    $folded = erp_aging_by_account(erp_aging_invoices($direction, $as_of, $filters));
+    $folded = erp_aging_report($direction, $as_of, (int) ($params['account_id'] ?? 0));
 
     api_ok(erp_api_aging_report_present($direction, $as_of, $folded));
 }

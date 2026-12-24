@@ -13,8 +13,8 @@ description: Workspace dates a person reads follow the site's date order and clo
 
 ## And in the browser?
 - `hashMessageWhen()` (`assets/js/workspace.js`) says a recent message pick's time as `ws_time_label()` does. It reads the order and the clock from `datetimepicker_options`, which `get_date_picker_format()` prints on every Workspace page and in the record loader; `CFG` holds neither. Without it: day first, 24 hours.
-- `when()` (`assets/js/workspace_flow.js`) does the same for a flow run's moments: the runs list, the run's panel, a box's Started and Ended, a counts pill's runs, the job record, a variable's last change. It took the order from the panel's language before, so a month-first site read "Started at 22.12.2026 12:45".
-- Not moved: the copied messages (`copySelected()` in `workspace.js`), `workspace_board_channel.js`, `workspace_page_card.js`, `workspace_conversation_timeline.js` still use `toLocaleString()`.
+- `when()` (`assets/js/workspace_flow.js`) does the same for a flow run's moments: the runs list, the run's panel, a box's Started and Ended, a counts pill's runs, the job record, a variable's last change.
+- The other scripts: `workspace-dates-in-scripts.md`.
 
 ## May a line that is stored say Today or Tomorrow?
 - No: it is read on later days. `ws_task_due_label()` and `ws_scheduled_moment()` are for text drawn when it is read; a kept line takes `pg_short_time_text()` (`ws_calsync_due_text()` in the Site Log line of a task moved from a calendar, `ws_flow_hours_moment()`). Bell lines keep only their title, which holds no due date; the rest is drawn from the row.
@@ -27,6 +27,7 @@ description: Workspace dates a person reads follow the site's date order and clo
 - `flow_values.php`: the shapes a flow can write a date in.
 - `ws_written_day_pattern()`: the day before the month in words, by language.
 
-## What is still to be moved?
-- `actions.php`, `ai.php`, `flows.php`, `refs.php`: the "Still to be moved" list in `tests/workspace_dates_site_format_test.php`. That test fails on a new `'d.m…'` line in `includes/workspace/`; when a file is moved, lower or drop its number there.
-- Built without `date()`, so the test does not see them: the `date` fields of a change card (`ws_change_show()` in `changes.php`, `ws_assist_rd_date_text()` in `assist_review.php`), `dmy()` and "The reminder goes on …" in `workspace.js` (#19080).
+## Which day-first dates were put together by hand?
+- Moved in #19824: a change card's `date` and `datetime` fields (`ws_change_show()`), an assistant's review date (`ws_assist_rd_date_text()`), a roadmap step on a card (`ws_ai_pk_step_text()`), a chip's small print (`refs.php`), a flow's start in short words (`flows.php`), a new share link's end and an all-day entry of a customer's history (`actions.php`), the hour of a task's due label (`ws_task_due_label()`), a Data table's deleted rows.
+- A `Y-m-d` day goes through `ws_customer_date_text()` (`customer.php`): read at noon in the site's zone, so no zone moves it; `''` for no day.
+- `tests/workspace_dates_site_format_test.php` fails on a new one: `'d.m…'` in `includes/workspace/`, and in all PHP and scripts `date('d.m')`, `$p[2] . '.' . $p[1]`, `getDate() + '.'`. A place that stays is named there with its reason.

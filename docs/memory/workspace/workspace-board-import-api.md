@@ -10,7 +10,7 @@ description: The Trello import in the external API: POST /workspace/board-import
 ## What does the first call take and answer?
 - `board` is the export as a JSON object (re-encoded and held to `ws_board_import_bytes_max()`, else 413 `file_too_large`). The choices of "Check" ride in the same body: `lists` (list key => todo, doing, waiting, done), `members` (member key => user id, 0 nobody), `archived`, and the channel's `name`, `kind`, `topic`, `department_id`, `channel_members`, `color` (hex), `icon`.
 - A list or member left out keeps the preview's guess; a key not on the board, `cancelled`, or a person the owner may not give tasks to is a 422 naming `lists.KEY` / `members.KEY` (`ws_api_board_import_request()`, pure). The 12-column count, a taken name (409 `name_taken`) and the department are checked before anything is staged.
-- Answers the preview (`WorkspaceBoardImport`): `id` (the stage token), lists with the status and members with the `user_id` the import will use, `people`, labels, `columns`, warnings.
+- Answers the preview (`WorkspaceBoardImport`): `id` (the stage token), lists with the status and members with the `user_id` the import will use, `people`, labels, `fields` (key, name, type, on_card), `columns`, warnings.
 
 ## Where is the stage kept?
 - The panel's stage folder (`ws_board_import_stage_board()`, shared with the upload) with `app` and `request` (the choices and channel fields) in `stage.json`, plus `app.txt`. A new create removes this application's stages that were never run (no `write.json`); the day sweep removes the rest.

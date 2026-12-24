@@ -154,6 +154,7 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
     $privacy_erase_inventory = pg_privacy_inventory();
     $privacy_erase_categories = pg_privacy_inventory_categories();
     $privacy_erase_rows = array('delete' => '', 'anonymise' => '');
+    $privacy_erase_threads = pg_privacy_thread_notes($privacy_erase_result['threads']);
     // Said once, under the kept records or else under the deleted ones.
     $privacy_erase_notes = pg_privacy_erase_left_notes($privacy_erase_result['tables'], $privacy_erase_result['erp_audit_left']);
 
@@ -177,6 +178,13 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
             continue;
         }
 
+        // What happens to the threads under the submissions, then the notes.
+        $privacy_erase_said = array_values(array_filter(array($privacy_erase_threads[($privacy_erase_action === 'delete') ? 'gone' : 'kept']), 'strlen'));
+
+        if (($privacy_erase_action === 'anonymise') || ($privacy_erase_rows['anonymise'] === '')) {
+            $privacy_erase_said = array_merge($privacy_erase_said, $privacy_erase_notes);
+        }
+
         $privacy_erase_body .= '
             <div class="card overflow-hidden mb-12">
                 <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center">
@@ -193,12 +201,14 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
                         <tbody>' . $privacy_erase_rows[$privacy_erase_action] . '
                         </tbody>
                     </table>
-                </div>' . (($privacy_erase_notes && (($privacy_erase_action === 'anonymise') || ($privacy_erase_rows['anonymise'] === ''))) ? '
-                <div class="card-body pg-text-meta">' . implode('<br>', array_map('h', $privacy_erase_notes)) . '</div>' : '') . '
+                </div>' . ($privacy_erase_said ? '
+                <div class="card-body pg-text-meta">' . implode('<br>', array_map('h', $privacy_erase_said)) . '</div>' : '') . '
             </div>';
     }
 
+    $privacy_erase_body .= pg_privacy_erase_bookings_card($privacy_erase_result['bookings'], $privacy_erase_done);
     $privacy_erase_body .= pg_privacy_erase_wtables_card($privacy_erase_result['wtables'], $privacy_erase_done);
+    $privacy_erase_body .= pg_privacy_unsure_forms_card($privacy_erase_result['unsure_forms'], $privacy_erase_done ? 'erased' : 'erase', time());
 
     // Who was found, and the erasure itself once the dry run has been read.
     $privacy_erase_found = $privacy_erase_result['found'];
@@ -297,7 +307,7 @@ pg_page_shell(array(
         'extra classes'       => 'contact pg-measure-edit',
         'icon'                => 'contact',
         'heading'             => lang('Personal data erasure'),
-        'heading_description' => lang('Erase one person for a request under KVKK or GDPR: their account and contact go, orders and invoices stay without their personal fields.'),
+        'heading_description' => lang('Erase one person who asked for it: their account and contact go; orders, invoices and submissions other people answered stay without their personal fields.'),
         'cancel'              => true,
     )) . '
 <main id="content" class="container-fluid">

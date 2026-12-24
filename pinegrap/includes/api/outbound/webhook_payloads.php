@@ -352,7 +352,14 @@ function api_webhook_event_payloads() {
 
 		'booking.created'     => array('fields' => $booking, 'sample' => $booking_sample('requested', '2026-11-20T07:00:00Z', '2026-11-20T07:45:00Z')),
 		'booking.confirmed'   => array('fields' => $booking, 'sample' => $booking_sample('confirmed', '2026-11-20T07:00:00Z', '2026-11-20T07:45:00Z')),
-		'booking.rescheduled' => array('fields' => $booking, 'sample' => $booking_sample('confirmed', '2026-11-21T11:00:00Z', '2026-11-21T11:45:00Z')),
+		'booking.rescheduled' => array(
+			'fields' => $booking + array(
+				'previous_start_at'   => array('string', 'The start before the move (UTC); the same as start_at when only the staff member changed.'),
+				'previous_staff_id'   => array('integer', 'The staff member before the move; the same as staff_id when only the time changed.'),
+				'previous_staff_name' => array('string', 'That staff member\'s name, empty when not known.')
+			),
+			'sample' => $booking_sample('confirmed', '2026-11-21T11:00:00Z', '2026-11-21T11:45:00Z') + array('previous_start_at' => '2026-11-20T07:00:00Z', 'previous_staff_id' => 5, 'previous_staff_name' => 'Ece')
+		),
 		'booking.cancelled'   => array('fields' => $booking, 'sample' => $booking_sample('cancelled', '2026-11-20T07:00:00Z', '2026-11-20T07:45:00Z')),
 		'booking.completed'   => array('fields' => $booking, 'sample' => $booking_sample('done', '2026-11-20T07:00:00Z', '2026-11-20T07:45:00Z')),
 
@@ -818,9 +825,10 @@ function api_webhook_event_payloads_site() {
 				'form_id'        => array('integer', 'The form.'),
 				'form_name'      => array('string', 'The form\'s name.'),
 				'reference_code' => array('string', 'The submission\'s reference code.'),
-				'contact_id'     => array('integer?', 'The contact the submission was filed under, null for none. The answers themselves are never sent.')
+				'contact_id'     => array('integer?', 'The contact the submission was filed under, null for none. The answers themselves are never sent.'),
+				'address_held'   => array('boolean', 'Whether the sender\'s e-mail address was over its limit of submissions for the day: the submission is stored, and the site mailed, subscribed and registered nothing for the address. A receiver that writes to the sender should not either. Only a submission sent from the site carries it.')
 			),
-			'sample' => array('id' => 2210, 'form_id' => 14, 'form_name' => 'Contact us', 'reference_code' => 'K4M9QZ', 'contact_id' => 884)
+			'sample' => array('id' => 2210, 'form_id' => 14, 'form_name' => 'Contact us', 'reference_code' => 'K4M9QZ', 'contact_id' => 884, 'address_held' => false)
 		),
 
 		'application.scored' => array(

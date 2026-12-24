@@ -2946,6 +2946,10 @@
             this.input.setAttribute('aria-describedby', String(this.input.getAttribute('aria-describedby') || '').split(' ').filter(function (id) { return id && id !== note.id; }).join(' '));
             note.remove();
         }
+        var asks = this.root.querySelector('[data-pg-picker-asks]');
+        if (asks) {
+            asks.hidden = !(item && item.asks);
+        }
         this.show(false);
         this.value.dispatchEvent(new Event('change', { bubbles: true }));
     };

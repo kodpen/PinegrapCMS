@@ -855,6 +855,69 @@ function pg_booking_agenda_time($timestamp, $with_date = false)
 }
 
 /**
+ * From when to when a booking lasts, as every staff screen writes it. The
+ * end names its day when the range is a whole day (23 to 25 hours, as in
+ * pg_booking_message_times()) or ends on another date; an evening until
+ * exactly midnight keeps its two times. In the hour the clocks repeat, an
+ * end that would read as no later than its start names the zone of both.
+ *
+ * @param int  $start     unix
+ * @param int  $end       unix
+ * @param bool $with_date the start with its date too
+ * @return string
+ */
+function pg_booking_agenda_range($start, $end, $with_date = false)
+{
+    $start = (int) $start;
+    $end = (int) $end;
+    $from = pg_booking_agenda_time($start, $with_date);
+
+    if ($end <= $start) {
+        return $from;
+    }
+
+    $same_day = (date('Y-m-d', $start) === date('Y-m-d', $end));
+    $dated = ($end - $start >= 82800) || (!$same_day && (date('H:i', $end) !== '00:00'));
+    $to = pg_booking_agenda_time($end, $dated);
+
+    if ($same_day && !$dated && (date('H:i', $end) <= date('H:i', $start))) {
+        $from .= ' ' . date('T', $start);
+        $to .= ' ' . date('T', $end);
+    }
+
+    return $from . ' – ' . $to;
+}
+
+/**
+ * The free times staff choose from, each until the end the booking is stored
+ * with (pg_booking_end_at()). Two times that read the same, in the hour the
+ * clocks repeat, name their zone, as pg_booking_time_labels() does for the
+ * customer.
+ *
+ * @param int[] $starts         unix starts
+ * @param int   $length_minutes booking_services.length_minutes
+ * @return string[] start => text
+ */
+function pg_booking_agenda_slot_labels($starts, $length_minutes)
+{
+    $labels = array();
+
+    foreach ((array) $starts as $start) {
+        $labels[(int) $start] = pg_booking_agenda_range($start, pg_booking_end_at($start, $length_minutes));
+    }
+
+    $counts = array_count_values($labels);
+
+    foreach ($labels as $start => $label) {
+        if ($counts[$label] > 1) {
+            $labels[$start] = $label . ' ' . date('T', $start);
+        }
+    }
+
+    return $labels;
+}
+
+/**
  * A status badge.
  *
  * @param string $status

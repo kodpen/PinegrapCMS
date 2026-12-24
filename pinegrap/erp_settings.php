@@ -40,7 +40,7 @@ $doc_url = $self_url . (($doc === 'invoice') ? '' : '?doc=' . $doc);
 
 // Every field of the three forms is one value. One posted as an array counts
 // as not given: (string) read it as "Array" and saved that as the template.
-pg_request_single_values(array('rules', 'vat_net_withholding', 'vat_exemption_code', 'late_fee', 'late_fee_rate', 'late_fee_tax_rate', 'remainder', 'erp_remainder_limit', 'efatura_threshold', 'erp_efatura_web_threshold', 'erp_efatura_general_threshold', 'stock_plan', 'stock_plan_safety_days', 'stock_plan_cover_days', 'stock_plan_dead_days', 'reset', 'template'));
+pg_request_single_values(array('rules', 'vat_net_withholding', 'vat_exemption_code', 'fiscal_year', 'erp_fiscal_year_day', 'erp_fiscal_year_month', 'late_fee', 'late_fee_rate', 'late_fee_tax_rate', 'remainder', 'erp_remainder_limit', 'efatura_threshold', 'erp_efatura_web_threshold', 'erp_efatura_general_threshold', 'stock_plan', 'stock_plan_safety_days', 'stock_plan_cover_days', 'stock_plan_dead_days', 'reset', 'template'));
 
 // The Site Settings dialog and screens are for role < 3. For them the
 // seller, the accounting rules, the late payment fee and the e-Fatura
@@ -54,6 +54,7 @@ $can_site_settings = ((int) $user['role'] < 3);
 // Accounting pane of Site Settings saves them (includes/erp/settings_cards.php).
 $card_forms = array(
     'rules' => array('#erp_rules', lang('The accounting rules were saved.')),
+    'fiscal_year' => array('#erp_fiscal_year', lang('The start of the fiscal year was saved.')),
     'late_fee' => array('#erp_late_fee', lang('The late payment fee terms were saved.')),
     'remainder' => array('#erp_remainder', lang('The limit for small remainders was saved.')),
     'efatura_threshold' => array('#erp_efatura_threshold', lang('The e-Fatura thresholds were saved.')),
@@ -247,6 +248,7 @@ $placeholders = array(
         'product_code' => lang('Product ID / SKU'),
         'quantity' => lang('Quantity'),
         'unit' => lang('Unit code'),
+        'unit_name' => lang('Unit name, as in kilogram'),
         'unit_price' => lang('Unit price'),
         'discount' => lang('Discount'),
         'has_discount' => lang('True when the line carries a discount'),
@@ -329,6 +331,7 @@ foreach ($placeholders as $group => $names) {
 $output_cards = '';
 $output_seller = '';
 $output_seller_title = '';
+$output_fiscal_year = '';
 $output_late_fee = '';
 $output_remainder = '';
 $output_efatura_threshold = '';
@@ -349,6 +352,19 @@ if ($stock_plan_fields !== '') {
 }
 
 $output_auto_receipts = $can_site_settings ? '' : erp_auto_receipts_card();
+
+if (!$can_site_settings && erp_fiscal_year_ready()) {
+    $output_fiscal_year = '
+            <form action="erp_settings.php" method="post" id="erp_fiscal_year" class="card my-7">
+                ' . get_token_field() . '
+                <input type="hidden" name="fiscal_year" value="1">
+                <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Fiscal year') . '</h2>
+                <div class="card-body">
+                    ' . erp_settings_fiscal_year_fields() . '
+                    <div class="mt-5"><button type="submit" class="pg-button pg-button-fill"><i class="bi bi-check2" aria-hidden="true"></i>' . lang('Save') . '</button></div>
+                </div>
+            </form>';
+}
 
 if (!$can_site_settings && erp_late_fee_ready()) {
     $output_late_fee = '
@@ -496,6 +512,7 @@ echo pg_page_shell(array(
     <div class="row">
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
 ' . $output_cards . '
+' . $output_fiscal_year . '
 ' . $output_late_fee . '
 ' . $output_remainder . '
 ' . $output_efatura_threshold . '

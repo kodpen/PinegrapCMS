@@ -71,6 +71,102 @@ function pg_store_currency_rate_shown_decimals($rate)
 }
 
 /**
+ * Whether the switch "Keep my rate" has its column yet: the files of an
+ * update may be on a site before its database is.
+ *
+ * @return bool
+ */
+function pg_store_currency_keep_rate_ready()
+{
+    return pg_schema_has('currencies', 'keep_rate');
+}
+
+/**
+ * Whether the rate update leaves a currency's rate alone. Never the base's,
+ * which is always 1. Pure.
+ *
+ * @param array $currency a currencies row (base, keep_rate when there is one)
+ * @return bool
+ */
+function pg_store_currency_rate_kept($currency)
+{
+    return ((int) ($currency['base'] ?? 0) !== 1) && ((int) ($currency['keep_rate'] ?? 0) === 1);
+}
+
+/**
+ * The currencies whose rate the update leaves alone, as they stand now.
+ *
+ * @return array code => rate; empty before the column is there
+ */
+function pg_store_currency_rates_kept()
+{
+    if (!pg_store_currency_keep_rate_ready()) {
+        return array();
+    }
+
+    $kept = array();
+
+    foreach ((array) db_items("SELECT code, base, exchange_rate, keep_rate FROM currencies WHERE keep_rate = 1") as $row) {
+        if (pg_store_currency_rate_kept($row)) {
+            $kept[strtoupper(trim((string) $row['code']))] = (string) $row['exchange_rate'];
+        }
+    }
+
+    return $kept;
+}
+
+/**
+ * The values of a save with keep_rate as it is written: left out when the
+ * caller did not send it (the switch stays) or the column is not there yet;
+ * 0 for the base, whose rate is always 1. Pure.
+ *
+ * @param array $values as pg_store_currency_save() takes them
+ * @param bool  $ready  pg_store_currency_keep_rate_ready()
+ * @return array
+ */
+function pg_store_currency_keep_values($values, $ready)
+{
+    if (!$ready) {
+        unset($values['keep_rate']);
+    } elseif ((int) $values['base'] === 1) {
+        $values['keep_rate'] = 0;
+    } elseif (array_key_exists('keep_rate', $values)) {
+        $values['keep_rate'] = ((int) $values['keep_rate'] === 1) ? 1 : 0;
+    }
+
+    return $values;
+}
+
+/**
+ * Makes sure the dated history holds a kept rate as one set by hand, for the
+ * documents and prices that read it: a rate kept as the feed gave it, or
+ * rebased on another base, is not there under today's base yet. The day of
+ * that row is since when the rate stands.
+ *
+ * @param string $code
+ * @param string $rate units of the currency per base unit
+ * @return bool whether the rate the history gives moved
+ */
+function pg_store_currency_kept_rate_dated($code, $rate)
+{
+    // The history keeps eight decimals; a rate it would keep as 0 is none.
+    $dated = ((float) $rate > 0) ? number_format(1 / (float) $rate, 8, '.', '') : '0';
+
+    if (((float) $dated <= 0) || !pg_currency_rates_table_exists()) {
+        return false;
+    }
+
+    $now = pg_currency_rate($code, date('Y-m-d'), (string) BASE_CURRENCY_CODE);
+    $same = $now && (number_format((float) $now['rate'], 8, '.', '') === $dated);
+
+    if (!$same || ((string) $now['source'] !== 'store')) {
+        pg_currency_rate_store(date('Y-m-d'), (string) BASE_CURRENCY_CODE, $code, $dated, 'store');
+    }
+
+    return !$same;
+}
+
+/**
  * Creates (id 0) or updates a currency. A currency made the base takes the
  * switch off every other one: prices are kept in one base currency.
  * Announces currency.created or currency.updated.
@@ -82,7 +178,9 @@ function pg_store_currency_rate_shown_decimals($rate)
  * @param int   $currency_id 0 to create
  * @param array $values      name, code, symbol (as stored: HTML the pages
  *                           print), exchange_rate (eight decimals, 1 for the
- *                           base), base (0/1), checked by the caller
+ *                           base), base (0/1), checked by the caller;
+ *                           keep_rate (0/1) when the switch changes, the
+ *                           stored one stays without it
  * @param int   $user_id
  * @param array $kept        update only: columns not written
  * @param string $answer     what a change of the base was answered with
@@ -97,6 +195,8 @@ function pg_store_currency_save($currency_id, $values, $user_id, $kept = array()
 
     $currency_id = (int) $currency_id;
     $base = ((int) $values['base'] === 1) ? 1 : 0;
+    $keep_ready = pg_store_currency_keep_rate_ready();
+    $values = pg_store_currency_keep_values($values, $keep_ready);
     $kept = ($currency_id > 0) ? (array) $kept : array();
     $makes_base = ($base === 1) && !in_array('base', $kept, true);
 
@@ -119,7 +219,7 @@ function pg_store_currency_save($currency_id, $values, $user_id, $kept = array()
         return 0;
     };
 
-    $before = ($currency_id > 0) ? db_item("SELECT code, exchange_rate, base FROM currencies WHERE id = '" . $currency_id . "'") : null;
+    $before = ($currency_id > 0) ? db_item("SELECT code, exchange_rate, base" . ($keep_ready ? ", keep_rate" : "") . " FROM currencies WHERE id = '" . $currency_id . "'") : null;
 
     // The rates before the write: a currency made the base rebases them
     // from its old rate.
@@ -169,8 +269,14 @@ function pg_store_currency_save($currency_id, $values, $user_id, $kept = array()
             (int) $user_id,
         );
 
-        $result = db_q("INSERT INTO currencies (name, base, code, symbol, exchange_rate, created_user_id, created_timestamp, last_modified_user_id, last_modified_timestamp)
-            VALUES (?, ?, ?, ?, ?, ?, UNIX_TIMESTAMP(), ?, UNIX_TIMESTAMP())", $row);
+        $keeps = array_key_exists('keep_rate', $values);
+
+        if ($keeps) {
+            $row[] = $values['keep_rate'];
+        }
+
+        $result = db_q("INSERT INTO currencies (name, base, code, symbol, exchange_rate, created_user_id, created_timestamp, last_modified_user_id, last_modified_timestamp" . ($keeps ? ", keep_rate" : "") . ")
+            VALUES (?, ?, ?, ?, ?, ?, UNIX_TIMESTAMP(), ?, UNIX_TIMESTAMP()" . ($keeps ? ", ?" : "") . ")", $row);
 
         $currency_id = $result ? (int) mysqli_insert_id(db::$con) : 0;
         $created = true;
@@ -208,6 +314,13 @@ function pg_store_currency_save($currency_id, $values, $user_id, $kept = array()
 
     if (!in_array('exchange_rate', $kept, true) && pg_store_currency_rate_by_hand($before, (string) $values['code'], $rate, $base)) {
         pg_store_currency_rate_by_hand_keep((string) $values['code'], $before ? (string) $before['exchange_rate'] : '', $rate);
+    }
+
+    // Switched on: the rate stands from today, also one a feed gave.
+    if (pg_store_currency_rate_kept(array('base' => $base) + $values) && !pg_store_currency_rate_kept((array) $before)
+        && pg_store_currency_kept_rate_dated(strtoupper(trim((string) $values['code'])), $rate)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_pricing_settings.php');
+        mp_pricing_requeue_rates(array(strtoupper(trim((string) $values['code']))));
     }
 
     return $currency_id;
@@ -293,7 +406,8 @@ function pg_store_currency_rebased_rates(array $rates, $new_base_id)
 /**
  * Writes the rates rebased on a new base (pg_store_currency_rebased_rates()).
  * A rate the column cannot keep is left as it was for the next refresh; its
- * code is kept for pg_store_currency_rebase_unwritten().
+ * code is kept for pg_store_currency_rebase_unwritten(), and it loses the
+ * switch "Keep my rate", which would keep the old base's figure for good.
  *
  * @param int   $new_base_id
  * @param array $old_rates id => rate read before the base moved
@@ -324,6 +438,11 @@ function pg_store_currency_rebase($new_base_id, array $old_rates, $user_id)
 
         if ($rate === '') {
             $unwritten[] = $codes[$id];
+
+            if (pg_store_currency_keep_rate_ready() && !db_q("UPDATE currencies SET keep_rate = 0 WHERE id = ?", array($id))) {
+                return null;
+            }
+
             continue;
         }
 
@@ -505,6 +624,11 @@ function pg_store_currency_update_sets($values, $kept)
         'symbol' => (string) $values['symbol'],
         'exchange_rate' => (string) $values['exchange_rate'],
     );
+
+    if (array_key_exists('keep_rate', $values)) {
+        $columns['keep_rate'] = (int) $values['keep_rate'];
+    }
+
     $sets = array();
     $row = array();
 
@@ -568,14 +692,16 @@ function pg_store_currency_event($code, $currency_id, $exchange_rate, $base)
 
 /**
  * The codes a rate refresh asks the feeds for: the store's currencies and
- * the ERP's document currencies, without the base and without repeats. Pure.
+ * the ERP's document currencies, without the base, the ones whose rate is
+ * kept and repeats. Pure.
  *
  * @param array  $store_codes the store's codes, any case
  * @param string $erp_codes   ERP_FX_CURRENCIES, comma separated
  * @param string $base_code
+ * @param array  $kept_codes  in capitals
  * @return array
  */
-function pg_store_currency_rates_wanted($store_codes, $erp_codes, $base_code)
+function pg_store_currency_rates_wanted($store_codes, $erp_codes, $base_code, array $kept_codes = array())
 {
     $wanted = array();
     $base_code = strtoupper(trim((string) $base_code));
@@ -583,7 +709,7 @@ function pg_store_currency_rates_wanted($store_codes, $erp_codes, $base_code)
     foreach (array_merge((array) $store_codes, explode(',', (string) $erp_codes)) as $code) {
         $code = strtoupper(trim((string) $code));
 
-        if (($code !== '') && ($code !== $base_code)) {
+        if (($code !== '') && ($code !== $base_code) && !in_array($code, $kept_codes, true)) {
             $wanted[] = $code;
         }
     }
@@ -621,7 +747,8 @@ function pg_store_currency_rate_storable($rate)
  * the store's currencies get the new rate, the dated history
  * (currency_rates) gets the reciprocal for the ERP. The base is 1 to itself
  * in both. A store currency whose stored rate moved announces
- * currency.updated.
+ * currency.updated. A currency whose rate is kept (keep_rate) is neither
+ * asked for nor written.
  *
  * @param int $user_id 0 for the scheduled job
  * @return array wanted (codes asked for), reached (whether a feed answered),
@@ -629,7 +756,7 @@ function pg_store_currency_rate_storable($rate)
  *               rate the column cannot keep, or a refused one), refused
  *               (codes whose rate is too far from the last one to be right,
  *               pg_currency_rate_plausible()), updated (how many rates
- *               were written)
+ *               were written), kept (codes left alone)
  */
 function pg_store_currency_rates_refresh($user_id)
 {
@@ -643,14 +770,14 @@ function pg_store_currency_rates_refresh($user_id)
         $store_currencies[strtoupper(trim((string) $row['code']))] = $row;
     }
 
-    $wanted = pg_store_currency_rates_wanted(array_keys($store_currencies), defined('ERP_FX_CURRENCIES') ? (string) ERP_FX_CURRENCIES : '', $base_code);
+    $wanted = pg_store_currency_rates_wanted(array_keys($store_currencies), defined('ERP_FX_CURRENCIES') ? (string) ERP_FX_CURRENCIES : '', $base_code, array_map('strval', array_keys(pg_store_currency_rates_kept())));
 
     $fetched = pg_currency_rates_fetch($base_code, $wanted);
 
     // The rates count from the base this request began with: none is written
     // when another currency was made the base meanwhile, or is being made it.
     if (!pg_base_move_lock()) {
-        return array('wanted' => $wanted, 'reached' => !empty($fetched), 'failed' => $wanted, 'refused' => array(), 'updated' => 0);
+        return array('wanted' => $wanted, 'reached' => !empty($fetched), 'failed' => $wanted, 'refused' => array(), 'updated' => 0, 'kept' => array_keys(pg_store_currency_rates_kept()));
     }
 
     $base_now = strtoupper(trim((string) db_value("SELECT code FROM currencies WHERE base = 1 ORDER BY id LIMIT 1")));
@@ -658,8 +785,12 @@ function pg_store_currency_rates_refresh($user_id)
     if (($base_now !== '') && ($base_now !== $base_code)) {
         pg_base_move_lock(false);
 
-        return array('wanted' => $wanted, 'reached' => !empty($fetched), 'failed' => $wanted, 'refused' => array(), 'updated' => 0);
+        return array('wanted' => $wanted, 'reached' => !empty($fetched), 'failed' => $wanted, 'refused' => array(), 'updated' => 0, 'kept' => array_keys(pg_store_currency_rates_kept()));
     }
+
+    // Read again: a switch may have gone on while the feeds answered.
+    $kept = pg_store_currency_rates_kept();
+    $wanted = array_values(array_diff($wanted, array_keys($kept)));
 
     if (isset($store_currencies[$base_code])) {
         db_q("UPDATE currencies SET
@@ -680,6 +811,12 @@ function pg_store_currency_rates_refresh($user_id)
     $updated = 0;
     $changed = array();
     $dated = array();
+
+    foreach ($kept as $code => $rate) {
+        if (pg_store_currency_kept_rate_dated($code, $rate)) {
+            $dated[] = $code;
+        }
+    }
 
     foreach ($wanted as $code) {
         if (!isset($fetched[$code])) {
@@ -770,6 +907,7 @@ function pg_store_currency_rates_refresh($user_id)
         'failed' => $failed,
         'refused' => $refused,
         'updated' => $updated,
+        'kept' => array_keys($kept),
     );
 }
 

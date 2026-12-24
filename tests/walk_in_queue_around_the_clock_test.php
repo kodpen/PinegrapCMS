@@ -295,3 +295,97 @@ function test_walk_in_queue_around_the_clock_one_place_reads_the_highest_number(
 	// One lock for the place: two people at the stroke of midnight.
 	pg_assert_same(2, (new ReflectionFunction('pg_waiting_take_lock_name'))->getNumberOfParameters());
 }
+
+// Which of these bookings (id => local time) a person finds, the nearest
+// first, by the window pg_waiting_booking_find() reads.
+function _walk_in_queue_around_found($hours, $exceptions, $text, $bookings, $zone = 'UTC', $in_queue = array())
+{
+	return _walk_in_queue_around_in_zone($zone, function () use ($hours, $exceptions, $text, $bookings, $zone, $in_queue) {
+		$now = _walk_in_queue_around_at($text, $zone);
+		list($start, $end) = pg_waiting_booking_window(array('hours' => $hours, 'exceptions' => $exceptions), $now);
+		$rows = array();
+
+		foreach ($bookings as $id => $at) {
+			$at = _walk_in_queue_around_at($at, $zone);
+
+			if (($at >= $start) && ($at < $end)) {
+				$rows[] = array('id' => $id, 'start_at' => $at, 'status' => 'confirmed', 'name' => '');
+			}
+		}
+
+		$found = pg_waiting_booking_pick($rows, $in_queue, $now);
+
+		return $found ? $found['id'] : 0;
+	});
+}
+
+function test_walk_in_queue_around_the_clock_booking_is_found_past_midnight()
+{
+	$always = _walk_in_queue_around_always();
+
+	pg_assert_same(1, _walk_in_queue_around_found($always, array(), '2026-11-27 23:50', array(1 => '2026-11-28 00:10')));
+	pg_assert_same(1, _walk_in_queue_around_found($always, array(), '2026-11-28 00:05', array(1 => '2026-11-27 23:55')));
+	pg_assert_same(2, _walk_in_queue_around_found($always, array(), '2026-11-27 23:50', array(1 => '2026-11-27 23:00', 2 => '2026-11-28 00:10')), 'the nearest');
+	pg_assert_same(1, _walk_in_queue_around_found($always, array(), '2026-11-27 23:50', array(1 => '2026-11-27 23:00', 2 => '2026-11-28 00:10'), 'UTC', array(2)), 'but one with a number');
+
+	// Two hours and no more.
+	pg_assert_same(1, _walk_in_queue_around_found($always, array(), '2026-11-27 23:50', array(1 => '2026-11-28 01:59')));
+	pg_assert_same(0, _walk_in_queue_around_found($always, array(), '2026-11-27 23:50', array(1 => '2026-11-28 02:00')));
+	pg_assert_same(1, _walk_in_queue_around_found($always, array(), '2026-11-28 00:05', array(1 => '2026-11-27 22:00')));
+	pg_assert_same(0, _walk_in_queue_around_found($always, array(), '2026-11-28 00:05', array(1 => '2026-11-27 21:59')));
+
+	pg_assert_contains('pg_waiting_booking_window($place, $now)', pg_test_function_source('pg_waiting_booking_find'), 'the finder reads this window');
+}
+
+function test_walk_in_queue_around_the_clock_booking_day_of_a_place_that_closes_stays()
+{
+	$cases = array(
+		'an office'             => array('{"5":[["09:00","17:00"]],"6":[["09:00","17:00"]]}', '2026-11-27 16:50'),
+		'no hours'              => array(array(), '2026-11-27 23:50'),
+		'open until midnight'   => array('{"5":[["18:00","24:00"]],"6":[["18:00","24:00"]]}', '2026-11-27 23:50'),
+		'open until two'        => array('{"5":[["18:00","24:00"]],"6":[["00:00","02:00"],["18:00","24:00"]]}', '2026-11-28 00:30'),
+		'the evening after it'  => array('{"5":[["18:00","24:00"]],"6":[["00:00","02:00"],["18:00","24:00"]]}', '2026-11-28 19:00'),
+	);
+
+	foreach ($cases as $name => $case) {
+		_walk_in_queue_around_in_zone('UTC', function () use ($name, $case) {
+			$place = array('hours' => $case[0], 'exceptions' => array());
+			$now = _walk_in_queue_around_at($case[1]);
+			pg_assert_same(pg_waiting_day_bounds($place, $now), pg_waiting_booking_window($place, $now), $name);
+		});
+	}
+
+	// Friday 18:00 to Sunday 02:00: only the midnight it is open through.
+	$weekend = WALK_IN_QUEUE_AROUND_WEEKEND;
+	_walk_in_queue_around_in_zone('UTC', function () use ($weekend) {
+		$place = array('hours' => $weekend, 'exceptions' => array());
+		$at = '_walk_in_queue_around_at';
+		pg_assert_same(array($at('2026-11-27 00:00'), $at('2026-11-28 02:00')), pg_waiting_booking_window($place, $at('2026-11-27 23:50')), 'Friday: past its end');
+		pg_assert_same(array($at('2026-11-27 22:00'), $at('2026-11-29 02:00')), pg_waiting_booking_window($place, $at('2026-11-28 12:00')), 'Saturday: past its start, and to the closing time');
+	});
+
+	// Closed on Saturday by a special day: Friday ends at midnight.
+	pg_assert_same(0, _walk_in_queue_around_found(_walk_in_queue_around_always(), array('2026-11-28' => array()), '2026-11-27 23:50', array(1 => '2026-11-28 00:10')));
+}
+
+// Berlin: 28 March 2027 has 23 hours, 31 October 2027 has 25. Santiago skips
+// midnight on 5 September 2027.
+function test_walk_in_queue_around_the_clock_booking_window_on_a_clock_change()
+{
+	$always = _walk_in_queue_around_always();
+
+	foreach (array('2027-03-28' => 23, '2027-10-31' => 25) as $day => $hours) {
+		_walk_in_queue_around_in_zone('Europe/Berlin', function () use ($always, $day, $hours) {
+			list($start, $end) = pg_waiting_booking_window(array('hours' => $always, 'exceptions' => array()), _walk_in_queue_around_at($day . ' 12:00', 'Europe/Berlin'));
+			pg_assert_same(($hours + 4) * 3600, $end - $start, $day);
+		});
+
+		$next = pg_waiting_date_shift($day, 1);
+		$before = pg_waiting_date_shift($day, -1);
+		pg_assert_same(1, _walk_in_queue_around_found($always, array(), $day . ' 23:50', array(1 => $next . ' 00:10'), 'Europe/Berlin'), $day);
+		pg_assert_same(1, _walk_in_queue_around_found($always, array(), $day . ' 00:05', array(1 => $before . ' 23:55'), 'Europe/Berlin'), $day);
+	}
+
+	pg_assert_same(1, _walk_in_queue_around_found($always, array(), '2027-09-04 23:50', array(1 => '2027-09-05 01:10'), 'America/Santiago'), 'twenty minutes away: midnight is skipped');
+	pg_assert_same(1, _walk_in_queue_around_found($always, array(), '2027-09-05 01:05', array(1 => '2027-09-04 23:55'), 'America/Santiago'));
+}

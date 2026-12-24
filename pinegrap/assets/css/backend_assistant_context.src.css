@@ -61,6 +61,23 @@
   gap: 8px;
   padding: 2px 0 4px;
 }
+/* Who looked at this screen last, under "Watching this screen": its place is
+   kept while it is empty, and a long name is cut, never the time. */
+.pg-assistant-looked {
+  display: flex;
+  min-height: 1.5em;
+  margin-bottom: 4px;
+  line-height: 1.5;
+  white-space: pre;
+}
+.pg-assistant-looked > span {
+  flex: none;
+}
+.pg-assistant-looked-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 /* "Read my plans" in a head menu: its help line wraps under the name. */
 .pg-assistant-plans-text {
   width: 15rem;

@@ -499,7 +499,8 @@ function ws_talk_change_card($change, $icon)
     foreach ($fields as $field) {
         $from = (string) ($field['from'] ?? '');
         $to = (string) ($field['to'] ?? '');
-        $rows[] = array('label' => (string) ($field['label'] ?? ''), 'from' => $from, 'to' => $to, 'html' => (string) ($field['html'] ?? ''));
+        $rows[] = array('label' => (string) ($field['label'] ?? ''), 'from' => $from, 'to' => $to, 'html' => (string) ($field['html'] ?? ''))
+            + (isset($field['steps']) ? array('steps' => $field['steps']) : array());
 
         if (($from !== '') || ($action === 'update')) {
             $compare[] = array('label' => (string) ($field['label'] ?? ''), 'from' => !empty($field['stands']) ? $to : $from, 'to' => $to);
@@ -515,7 +516,8 @@ function ws_talk_change_card($change, $icon)
     } elseif ($status === 'applied') {
         $line = ($decided !== '') ? lang(array('string' => 'Applied · {var:1}', 'vars' => $decided)) : lang('Applied');
     } elseif ($status === 'dismissed') {
-        $line = lang('Dismissed');
+        // Set aside for its corrected proposal, or closed unanswered.
+        $line = ((string) ($change['error'] ?? '') !== '') ? (string) $change['error'] : lang('Dismissed');
     } elseif ($status === 'undone') {
         $line = ((string) ($change['undone'] ?? '') !== '') ? lang(array('string' => 'Undone · {var:1}', 'vars' => (string) $change['undone'])) : lang('Undone');
     } elseif ($status === 'failed') {
@@ -555,6 +557,9 @@ function ws_talk_change_card($change, $icon)
     // card, those past the first ones folded; a row that was not written
     // is named with its reason.
     $pictures = $bulk && !empty($bulk['pictures']);
+    // So is every part of a task given whole (task_whole.php).
+    $folds = $pictures || (((string) ($change['type'] ?? '') === 'task') && ($action === 'create'));
+    $more = ($folds && !$pictures) ? 0 : $more;
 
     // E-mail conversations: what was left as it was and why, and how an
     // Undo went (ai_mail_kinds.php).
@@ -604,8 +609,8 @@ function ws_talk_change_card($change, $icon)
         'action'      => (string) ($change['action_label'] ?? ''),
         'name'        => $name,
         'record_html' => ($name === '') ? (string) ($change['record_html'] ?? '') : '',
-        'rows'        => $pictures ? $rows : array_slice($rows, 0, WS_TALK_CARD_ROWS),
-        'fold'        => $pictures ? WS_TALK_CARD_ROWS : 0,
+        'rows'        => $folds ? $rows : array_slice($rows, 0, WS_TALK_CARD_ROWS),
+        'fold'        => $folds ? WS_TALK_CARD_ROWS : 0,
         'take_out'    => $pictures && !empty($bulk['take_out']),
         'more'        => $more,
         'hidden'      => !empty($change['hidden']),
@@ -640,7 +645,7 @@ function ws_talk_change_card($change, $icon)
         'elsewhere'   => (!$here && !$draft && ($status === 'pending')) ? lang('Decide it in the Workspace.') : '',
         'compare'     => ($here && !$bulk && !$mcp && ($action !== 'create') && !empty($compare) && empty($change['hidden'])) ? $compare : array(),
         // A card of a kind with rows: every row under "Compare".
-        'table'       => ($here && !$mcp && !$pictures && empty($change['hidden'])) ? ws_talk_change_table($change) : null,
+        'table'       => ($here && !$mcp && !$folds && empty($change['hidden'])) ? ws_talk_change_table($change) : null,
     );
 }
 
@@ -691,7 +696,8 @@ function ws_talk_change_table($change)
             foreach ((array) ($field['matrix']['rows'] ?? array()) as $row) {
                 $manual = !empty($row['manual']);
                 $note = $manual ? '* ' . (string) ($field['matrix']['manual'] ?? '') : $note;
-                $rows[] = array_merge(array_map('strval', (array) ($row['options'] ?? array())), array((string) ($row['sku'] ?? ''), (string) ($row['price'] ?? '') . ($manual ? ' *' : '')));
+                $rows[] = array_merge(array_map('strval', (array) ($row['options'] ?? array())), array((string) ($row['sku'] ?? ''), (string) ($row['price'] ?? '') . ($manual ? ' *' : '')),
+                    isset($row['stock']) ? array_map('strval', array_merge(array($row['stock']), (array) ($row['more'] ?? array()))) : array());
             }
         }
 
@@ -914,6 +920,8 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $lines[$index]['designs'] = (array) ($drawn[$id] ?? array());
         // The message to Kodpen it drafted (ai_feedback.php).
         $lines[$index]['feedback'] = function_exists('ws_ai_feedback_card_of') ? ws_ai_feedback_card_of($requests[$id] ?? 0, $files[$id]) : null;
+        // A permission its application lacked (assistant_permission_card.php).
+        $lines[$index]['permission'] = function_exists('ws_ai_permission_card_of') ? ws_ai_permission_card_of($requests[$id] ?? 0, $files[$id], $viewer) : null;
         // The operations it carries to the open canvas (assistant_talk_canvas.php).
         $lines[$index]['canvas'] = function_exists('ws_talk_canvas_line_ops') ? ws_talk_canvas_line_ops($files[$id]) : array();
         // The values it wrote into the open form (ai_screen_fill.php).
@@ -955,7 +963,9 @@ function ws_talk_work_running($open)
  *                          slice of a bulk change the person applied) |
  *                          take_out:<product> (its row leaves a card of
  *                          pictures for many products)
- * @return array ok, error, card (ws_talk_change_card() as it stands after);
+ * @return array ok, error, card (ws_talk_change_card() as it stands after),
+ *               cards (all of the answer's, where another change names this
+ *               new record: change_new.php);
  *               after open also flow_url and left (what the flow did not
  *               keep of a drafted scheduled action)
  */
@@ -982,6 +992,7 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
     }
 
     $card = null;
+    $linked = ws_change_new_named('change:' . (int) $row['id'], (int) $row['message_id']);
     $cards = ws_talk_answer_cards($viewer, (int) $row['message_id']);
 
     foreach ($cards as $one) {
@@ -990,7 +1001,8 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
         }
     }
 
-    $out = array('ok' => true, 'error' => '', 'card' => $card, 'bulk' => ws_talk_bulk($cards));
+    $out = array('ok' => true, 'error' => '', 'card' => $card, 'bulk' => ws_talk_bulk($cards))
+        + ($linked ? array('cards' => ws_talk_answer_all_cards($viewer, (int) $row['message_id'])) : array());
 
     if ($decision === 'open') {
         $out['flow_url'] = ws_talk_flow_url((int) ($done['data']['flow_id'] ?? 0));
@@ -1410,7 +1422,8 @@ function ws_talk_task_card($draft)
     } elseif ($card_status === 'applying') {
         $line = lang('Being applied…');
     } elseif ($card_status === 'dismissed') {
-        $line = lang(array('string' => 'Set aside by {var:1}', 'vars' => $by));
+        // By nobody: a later answer corrected it (change_new.php).
+        $line = ($by !== '') ? lang(array('string' => 'Set aside by {var:1}', 'vars' => $by)) : lang('Replaced');
     }
 
     $can = ($card_status === 'pending') && !empty($draft['can_decide']);
@@ -1496,7 +1509,8 @@ function ws_talk_answer_task_cards($viewer, $message_id)
  * @param array  $talk     the talk
  * @param int    $draft_id ws_ai_drafts id
  * @param string $decision open | dismiss
- * @return array ok, error, card (ws_talk_task_card() as it stands after)
+ * @return array ok, error, card (ws_talk_task_card() as it stands after);
+ *               cards and bulk where a change of the answer names the task
  */
 function ws_talk_task_decide($viewer, $talk, $draft_id, $decision)
 {
@@ -1521,5 +1535,12 @@ function ws_talk_task_decide($viewer, $talk, $draft_id, $decision)
         }
     }
 
-    return array('ok' => true, 'error' => '', 'card' => $card);
+    $out = array('ok' => true, 'error' => '', 'card' => $card);
+
+    if (ws_change_new_named('draft:' . (int) $row['id'], (int) $row['message_id'])) {
+        $out['cards'] = ws_talk_answer_all_cards($viewer, (int) $row['message_id']);
+        $out['bulk'] = ws_talk_bulk($out['cards']);
+    }
+
+    return $out;
 }

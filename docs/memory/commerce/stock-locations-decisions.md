@@ -13,7 +13,7 @@ description: Stock per location as a whole: why it exists, the sum contract, wha
 - An order's location lacking units is refused as the total would be; nothing is taken from another location (#5042 question 2).
 
 ## What stays on the total?
-- Marketplace pushes and imports, ERP documents and stock counts, Workspace and product import change or send the total; their location is a later question. A transfer leaves the total as it is, so it announces nothing and queues no marketplace.
+- Marketplace pushes and imports, ERP documents and stock counts, Workspace and product import change or send the total; their location is a later question. A transfer leaves the total as it is, so it announces nothing and queues no marketplace (a waiting order's take there does: `arrived-goods-waiting-orders.md`).
 
 ## Where is each part?
 - Tables, writer, seeding: `stock-locations-model.md`. Product screens, bulk edit, import/export: `stock-locations-screens.md`. Sales, scans, the API's `location`, event keys: `stock-locations-completion.md`. Settings card, history, transfers: `stock-locations-moves.md`. Pickup at a location: `stock-locations-pickup.md`. API locations, levels and transfer, MCP: `api/api-inventory-locations.md`.

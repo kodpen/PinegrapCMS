@@ -32,6 +32,9 @@ define('PG_CUSTOMER_RHYTHM_PRODUCTS_SHOWN', 50);
 // Customers read per query by the list's CSV.
 define('PG_CUSTOMER_RHYTHM_CSV_BATCH', 1000);
 
+// The latest orders read per query for one customer's products due.
+define('PG_CUSTOMER_RHYTHM_CUSTOMER_ORDERS', 1000);
+
 /**
  * The order that counts as the customer coming back after their last
  * reminder (H13): the first of their own orders (not a marketplace order)
@@ -781,6 +784,33 @@ function pg_customer_rhythm_settings_html($settings)
 }
 
 /**
+ * The buttons that pick a stage above the customers' list. They wrap inside
+ * the page, so on a phone every stage and the chosen one are in view, and
+ * are 44 px high under a finger. Pure but for the words.
+ *
+ * @param string $stage   the chosen stage's name, '' for all
+ * @param array  $labels  name => label
+ * @return string HTML
+ */
+function pg_customer_rhythm_stage_strip($stage, array $labels)
+{
+    $items = '';
+
+    foreach (array('' => lang('All')) + $labels as $key => $label) {
+        $items .= '<a class="pg-seg-item' . (($stage === $key) ? ' is-active" aria-current="true"' : '"') . ' href="' . h('view_customer_report.php?part=rhythm' . (($key !== '') ? '&stage=' . $key : '')) . '#pg_rhythm_list_title">' . h($label) . '</a>';
+    }
+
+    return '<style>@layer custom {
+        @media (hover: none), (pointer: coarse) {
+            .pg-rhythm-stages > .pg-seg-item {
+                min-height: 44px;
+            }
+        }
+    }</style>
+            <div class="pg-seg pg-seg-wrap pg-rhythm-stages mb-3" role="group" aria-label="' . h(lang('Stage')) . '">' . $items . '</div>';
+}
+
+/**
  * The Rhythm part of the Customers Report: before the first pass, how far
  * it is; then the stages, who came back after a reminder, the list of the
  * chosen stage, the products with their rhythm and, for a Manager, the
@@ -884,16 +914,11 @@ function pg_customer_rhythm_report_html($user, $stage, $names)
 
     if ($source !== null) {
         $page = pg_list_table_page($source, array(), null);
-        $filter = '<a class="pg-seg-item' . (($stage === '') ? ' is-active" aria-current="true"' : '"') . ' href="view_customer_report.php?part=rhythm#pg_rhythm_list_title">' . h(lang('All')) . '</a>';
-
-        foreach ($labels as $key => $label) {
-            $filter .= '<a class="pg-seg-item' . (($stage === $key) ? ' is-active" aria-current="true"' : '"') . ' href="' . h('view_customer_report.php?part=rhythm&stage=' . $key) . '#pg_rhythm_list_title">' . h($label) . '</a>';
-        }
 
         $output .= '
         <section aria-labelledby="pg_rhythm_list_title">
             <h3 class="pg-title-section mt-7 mb-3" id="pg_rhythm_list_title">' . h(($stage === '') ? lang('Customers') : $labels[$stage]) . '</h3>
-            <div class="pg-seg mb-3" role="group" aria-label="' . h(lang('Stage')) . '">' . $filter . '</div>
+            ' . pg_customer_rhythm_stage_strip($stage, $labels) . '
             ' . (!$names ? '<p class="fg-secondary small">' . h(lang('Names are shown to users who may manage contacts.')) . '</p>' : '') . '
             ' . (is_array($page) ? pg_list_table_html($source, $page, lang('Customers')) . pg_js_bundle_tags('assets/js/pg_list_table.min.js') : '') . '
         </section>';
@@ -967,7 +992,7 @@ function pg_customer_rhythm_select($sql, $params = array())
 /**
  * The customer_rhythm row of a contact: the one keyed by their e-mail
  * address, else the one keyed by the contact, else the one whose orders
- * last named the contact.
+ * last named the contact, else the one their own latest order joined.
  *
  * @param int    $contact_id
  * @param string $email
@@ -987,7 +1012,165 @@ function pg_customer_rhythm_contact_row($contact_id, $email)
 
     $rows = pg_customer_rhythm_select("SELECT * FROM customer_rhythm WHERE contact_id = ? ORDER BY last_order_at DESC LIMIT 1", array((int) $contact_id));
 
+    if ($rows || ((int) $contact_id <= 0)) {
+        return $rows ? $rows[0] : null;
+    }
+
+    // Their orders joined an address another contact used last, so the row
+    // names that contact: the address their own latest order went to.
+    $latest = array(0, '');
+
+    foreach (pg_customer_rhythm_orders_placed(_pg_customer_rhythm_orders_read('contact_id = ?', array((int) $contact_id)), defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '') as $key => $orders) {
+        foreach ($orders as $order) {
+            if ((int) $order['order_date'] >= $latest[0]) {
+                $latest = array((int) $order['order_date'], (string) $key);
+            }
+        }
+    }
+
+    $rows = ($latest[1] === '') ? array() : pg_customer_rhythm_select("SELECT * FROM customer_rhythm WHERE customer_key = ?", array($latest[1]));
+
     return $rows ? $rows[0] : null;
+}
+
+/**
+ * The latest orders a condition on the orders table finds, with what the
+ * counting rule and the customer's key are worked out from.
+ *
+ * @param string $where
+ * @param array  $params
+ * @return array  order id => order; at most PG_CUSTOMER_RHYTHM_CUSTOMER_ORDERS
+ */
+function _pg_customer_rhythm_orders_read($where, $params)
+{
+    $columns = array('id', 'order_date', 'total', 'currency_code', 'status', 'billing_email_address', 'contact_id');
+
+    foreach (array('refunded_amount', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
+        if (pg_schema_has('orders', $column)) {
+            $columns[] = $column;
+        }
+    }
+
+    $orders = array();
+
+    foreach (pg_customer_rhythm_select("SELECT " . implode(', ', $columns) . " FROM orders WHERE (" . $where . ") AND (status IN ('complete', 'exported')) AND (order_date > 0) ORDER BY order_date DESC, id DESC LIMIT " . PG_CUSTOMER_RHYTHM_CUSTOMER_ORDERS, $params) as $order) {
+        $orders[(int) $order['id']] = $order;
+    }
+
+    return $orders;
+}
+
+/**
+ * Whose customer each order is, by the pass's rule: only counting orders,
+ * read by date, each put where pg_customer_value_place() puts it. Pure.
+ *
+ * @param array  $orders  order rows, in any order
+ * @param string $base    BASE_CURRENCY_CODE
+ * @return array  customer key => (order id => order), each by date
+ */
+function pg_customer_rhythm_orders_placed($orders, $base)
+{
+    usort($orders, function ($a, $b) {
+        return ((int) $a['order_date'] - (int) $b['order_date']) ?: ((int) $a['id'] - (int) $b['id']);
+    });
+
+    $placed = array();
+    $links = array();
+
+    foreach ($orders as $order) {
+        if (!pg_customer_value_order_counts($order)) {
+            continue;
+        }
+
+        list($key, $waiting) = pg_customer_value_place($links, $order, $base);
+
+        if ($key === '') {
+            continue;
+        }
+
+        if (($waiting !== '') && isset($placed[$waiting])) {
+            $placed[$key] = $placed[$waiting] + (isset($placed[$key]) ? $placed[$key] : array());
+            unset($placed[$waiting]);
+        }
+
+        $placed[$key][(int) $order['id']] = $order;
+    }
+
+    return $placed;
+}
+
+/**
+ * The orders of a customer_rhythm row's customer as they are now: those with
+ * the address, and those without one of the contacts who gave it. A row
+ * still under a contact who has given an address since the pass is read as
+ * the customer its last order belongs to now.
+ *
+ * @param array $row  customer_key, orders, last_order_id, updated_at
+ * @return array  order id => order; none when no order carries the key
+ */
+function pg_customer_rhythm_customer_orders($row)
+{
+    $key = (string) $row['customer_key'];
+    $base = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
+
+    if (substr($key, 0, 1) === 'c') {
+        $placed = pg_customer_rhythm_orders_placed(_pg_customer_rhythm_orders_read('contact_id = ?', array((int) substr($key, 1))), $base);
+
+        foreach ($placed as $orders) {
+            if (isset($orders[(int) $row['last_order_id']])) {
+                return $orders;
+            }
+        }
+
+        return isset($placed[$key]) ? $placed[$key] : array();
+    }
+
+    // The row holds no address: the last order has it, or when that one has
+    // none, another order of its contact.
+    $last = pg_customer_rhythm_select("SELECT billing_email_address, contact_id FROM orders WHERE id = ?", array((int) $row['last_order_id']));
+    $found = $last;
+
+    if ($last && (trim((string) $last[0]['billing_email_address']) === '') && ((int) $last[0]['contact_id'] > 0)) {
+        $found = pg_customer_rhythm_select("SELECT DISTINCT billing_email_address FROM orders WHERE (contact_id = ?) AND (billing_email_address <> '')", array((int) $last[0]['contact_id']));
+    }
+
+    $address = '';
+
+    foreach ($found as $one) {
+        if (pg_customer_value_key(array('billing_email_address' => $one['billing_email_address'])) === $key) {
+            $address = (string) $one['billing_email_address'];
+            break;
+        }
+    }
+
+    if ($address === '') {
+        return array();
+    }
+
+    $orders = _pg_customer_rhythm_orders_read('billing_email_address = ?', array($address));
+    $contacts = array();
+    $known = 0;
+
+    foreach ($orders as $order) {
+        if ((int) $order['contact_id'] > 0) {
+            $contacts[(int) $order['contact_id']] = (int) $order['contact_id'];
+        }
+
+        if (((int) $order['order_date'] <= (int) $row['updated_at']) && (!isset($order['type']) || ((string) $order['type'] !== 'marketplace'))
+            && pg_customer_value_order_counts($order) && (pg_customer_value_key($order) === $key)) {
+            $known++;
+        }
+    }
+
+    // orders.contact_id has no index: read by it only when the pass counted
+    // more orders than carry the address, so some joined it.
+    if ($contacts && ($known < (int) $row['orders'])) {
+        $orders += _pg_customer_rhythm_orders_read('contact_id IN (' . implode(',', $contacts) . ')', array());
+    }
+
+    $placed = pg_customer_rhythm_orders_placed($orders, $base);
+
+    return isset($placed[$key]) ? $placed[$key] : array();
 }
 
 /**
@@ -1004,33 +1187,10 @@ function pg_customer_rhythm_contact_row($contact_id, $email)
 function pg_customer_rhythm_contact_due($row, $summary, $settings, $now)
 {
     $key = (string) $row['customer_key'];
-    $columns = array('id', 'order_date', 'total', 'status', 'billing_email_address', 'contact_id');
-
-    foreach (array('refunded_amount', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
-        if (pg_schema_has('orders', $column)) {
-            $columns[] = $column;
-        }
-    }
-
-    if (substr($key, 0, 1) === 'c') {
-        $where = "contact_id = ? AND ((billing_email_address IS NULL) OR (billing_email_address = ''))";
-        $param = (int) substr($key, 1);
-    } else {
-        $last = pg_customer_rhythm_select("SELECT billing_email_address FROM orders WHERE id = ?", array((int) $row['last_order_id']));
-        $param = $last ? (string) $last[0]['billing_email_address'] : '';
-        $where = 'billing_email_address = ?';
-
-        if ($param === '') {
-            return array();
-        }
-    }
-
     $times = array();
 
-    foreach (pg_customer_rhythm_select("SELECT " . implode(', ', $columns) . " FROM orders WHERE " . $where . " AND (status IN ('complete', 'exported')) AND (order_date > 0) ORDER BY order_date DESC LIMIT 1000", array($param)) as $order) {
-        if (pg_customer_value_order_counts($order) && (pg_customer_value_key($order) === $key)) {
-            $times[(int) $order['id']] = array((int) $order['order_date'], (isset($order['type']) && ((string) $order['type'] === 'marketplace')) ? 'marketplace' : 'online');
-        }
+    foreach (pg_customer_rhythm_customer_orders($row) as $order) {
+        $times[(int) $order['id']] = array((int) $order['order_date'], (isset($order['type']) && ((string) $order['type'] === 'marketplace')) ? 'marketplace' : 'online');
     }
 
     $rhythms = array();
@@ -1108,6 +1268,25 @@ function pg_customer_rhythm_card_view($row, $now)
 }
 
 /**
+ * A stage as the contact card's figure. The figure is half a phone wide and
+ * cuts what does not fit on one line, so the pill's words wrap inside it.
+ * Pure but for the words.
+ *
+ * @param string $stage  a stage's name, '' for none
+ * @return string HTML
+ */
+function pg_customer_rhythm_stage_pill($stage)
+{
+    $labels = pg_customer_rhythm_stage_labels();
+
+    if (!isset($labels[$stage])) {
+        return h(lang('Not yet known'));
+    }
+
+    return '<span class="pg-pill pg-tone-' . pg_customer_rhythm_stage_tone($stage) . ' h-auto max-w-100 py-1 lh-sm text-start text-wrap text-break">' . h($labels[$stage]) . '</span>';
+}
+
+/**
  * The contact screen's "Order rhythm" card, or its grey line when the
  * contact has no counted order; '' with commerce off, before the first
  * pass, or for a user without a commerce right.
@@ -1139,7 +1318,6 @@ function pg_customer_rhythm_contact_card($contact_id, $email, array $user)
 
     $now = time();
     $view = pg_customer_rhythm_card_view($row, $now);
-    $labels = pg_customer_rhythm_stage_labels();
     $symbol = defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : '';
     $date = function ($time) {
         return h(get_absolute_time(array('timestamp' => (int) $time, 'type' => 'date', 'format' => 'plain_text')));
@@ -1148,8 +1326,7 @@ function pg_customer_rhythm_contact_card($contact_id, $email, array $user)
         return '<div class="pg-card pg-figure"><div class="pg-figure-label">' . h($label) . '</div><div class="pg-figure-value">' . $value . '</div>' . (($note !== '') ? '<div class="pg-figure-note">' . h($note) . '</div>' : '') . '</div>';
     };
 
-    $stage = ($view['stage'] !== '') ? '<span class="pg-pill pg-tone-' . pg_customer_rhythm_stage_tone($view['stage']) . '">' . h($labels[$view['stage']]) . '</span>' : h(lang('Not yet known'));
-    $figures = $figure(lang('Stage'), $stage, lang(array('string' => '{var:1} days since the last order', 'vars' => array($view['days_since']))))
+    $figures = $figure(lang('Stage'), pg_customer_rhythm_stage_pill($view['stage']), lang(array('string' => '{var:1} days since the last order', 'vars' => array($view['days_since']))))
         . $figure(lang('Own interval'), ($view['interval'] > 0) ? h(lang(array('string' => '{var:1} days', 'vars' => array($view['interval'])))) : '—', $view['own'] ? '' : lang('The store\'s median until a second order'))
         . $figure(lang('Next due day'), ($view['next_due'] > 0) ? $date($view['next_due']) : '—')
         . $figure(lang('Chance still a customer'), h(lang(array('string' => '{var:1}%', 'vars' => array($view['chance'])))))

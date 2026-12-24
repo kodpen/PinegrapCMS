@@ -163,8 +163,8 @@ function pg_session_payment_find(array $session, $script, $driver, $page_id)
  * Whether the payment a session names is the one this database knows: the
  * order is still incomplete and agrees with what the payment was started
  * with. A service whose payment id the order keeps is compared by that id and
- * the total. The others keep none: a 3-D Secure payment of iyzico has its own
- * row, and Pay With Iyzico compares the total in its complete(). Pure.
+ * the total. For the others a 3-D Secure payment of iyzico has its own row, and
+ * Pay With Iyzico compares the total in its complete(). Pure.
  *
  * @param array      $payment pg_session_payment_find()
  * @param array|null $order   id, status, total, transaction_id

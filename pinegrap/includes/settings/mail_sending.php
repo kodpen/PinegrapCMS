@@ -29,6 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_sending_rows.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_test_sent_with.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/config_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/automatic_mail_wait.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 
 // The search index draws every category to read its labels: the test e-mail
@@ -73,6 +74,8 @@ $mail_campaign_kept = (defined('CAMPAIGN_SMTP_PASSWORD') && ((string) CAMPAIGN_S
 $mail_campaign_stored = pg_mail_campaign_way();
 // The job's own test: a define of 1 or 'TRUE' runs the job and shows on.
 $mail_campaign_on = email_campaign_job_enabled();
+// The automatic e-mails an off job leaves waiting; the search index needs none.
+$mail_automatic_waiting = ($mail_campaign_on || !empty($_GET['search'])) ? array('count' => 0, 'oldest' => 0, 'late' => 0) : pg_automatic_mail_waiting(time());
 
 $mail_form = !empty($pg_settings_in_dialog) ? 'pg_settings_modal_form' : 'pg_settings_page_form';
 $mail_parts = array();
@@ -260,9 +263,10 @@ $mail_parts['campaign'] = array('html' => '
                                                 <div class="switch"><input type="checkbox" name="email_campaign_job" id="email_campaign_job" value="true"' . ($mail_campaign_on ? ' checked="checked"' : '') . ' class="collapse-switcher" data-bs-target="#email_campaign_job_row"></div>
                                                 <label for="email_campaign_job">' . lang('Enable Email Campaign Job') . '</label>
                                             </div>
+                                            ' . pg_automatic_mail_wait_note($mail_automatic_waiting, time()) . '
                                         </div>
                                     </div>
-                                    <div class="collapse" id="email_campaign_job_row">
+                                    <div class="collapse" id="email_campaign_job_row">' . pg_automatic_mail_late_field($mail_automatic_waiting) . '
                                         <div class="row mt-3">
                                             <div class="col-12">
                                                 <label for="email_campaign_job_number_of_emails" class="form-label pg-field-label">' . lang('Max. a run') . '</label>
@@ -293,7 +297,7 @@ $mail_parts['campaign'] = array('html' => '
                                     </div>
                                 </div>
                             </div>
-                        </div>') + pg_mail_sending_fold_campaign($mail_campaign_on, defined('EMAIL_CAMPAIGN_JOB_NUMBER_OF_EMAILS') ? EMAIL_CAMPAIGN_JOB_NUMBER_OF_EMAILS : 0);
+                        </div>') + pg_mail_sending_fold_campaign($mail_campaign_on, defined('EMAIL_CAMPAIGN_JOB_NUMBER_OF_EMAILS') ? EMAIL_CAMPAIGN_JOB_NUMBER_OF_EMAILS : 0, $mail_automatic_waiting['count']);
 
 // ── Sending domain ──
 // SPF, DKIM and DMARC from DNS, the bounce and complaint rates. The DKIM row

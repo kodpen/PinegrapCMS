@@ -29,6 +29,7 @@ require('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/automatic_mail_wait.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_present_text.php');
 
@@ -226,7 +227,7 @@ function email_campaign_job_prepare($email_recipient)
                 "\n" .
                 $organization . "\n" .
                 "\n" .
-                lang('Update email preferences or unsubscribe') . ':' . "\n" .
+                pg_auto_campaign_preferences_label($email_recipient['email_campaign_id']) . ':' . "\n" .
                 "\n" .
                 URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/email_preferences.php?' . pg_email_preferences_query($email_recipient['email_address'], $email_recipient['contact_id']);
         }
@@ -603,3 +604,6 @@ if (!empty($suppressed)) {
 
 // Scheduled-task health: record that this job finished. See pg_cron_ran().
 pg_cron_ran('email_campaign_job');
+
+// The bell that says nothing sends the automatic e-mails has had its time.
+pg_automatic_mail_bell_clear();

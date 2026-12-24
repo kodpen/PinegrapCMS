@@ -2951,7 +2951,7 @@ function test_forum_faq_on_replies()
 		}
 	};
 	$walk($pages['faq']['tree'], '');
-	pg_assert_same(lang('Yes: every reply to a topic you started comes to you by e-mail. To follow another topic, choose Follow this topic under its replies, or tick the box under the reply form when you reply: its new replies then come to you too.'), $answers[3] ?? null, 'question 3: following a topic');
+	pg_assert_same(lang('Yes: you follow every topic you start, so each new reply comes to you by e-mail; choose Stop following this topic under the replies to end that. To follow another topic, choose Follow this topic under its replies, or tick the box under the reply form when you reply.'), $answers[3] ?? null, 'question 3: following a topic');
 	pg_assert_same(lang('The question of the topic has an answer. When a reply solves your question, say so in a reply: a moderator marks the topic as solved and shows that reply first, as the best answer.'), $answers[5] ?? null, 'question 5: the best answer');
 	pg_assert_same(lang('Feedback on guides appears once a moderator has read it. Until then you find it under Your replies in My topics, marked Awaiting approval. Questions get the quickest answer as a topic in the forum.'), $answers[12] ?? null, 'question 12: feedback waiting');
 	pg_assert_same(lang('Choose Reply under it: your answer goes right under it, and deep in a thread it quotes it. Share copies a link that opens the topic at that reply: paste it in a reply, or in a report to the moderators.'), $answers[13] ?? null, 'question 13: answering one reply');

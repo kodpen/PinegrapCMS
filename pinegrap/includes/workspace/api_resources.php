@@ -5684,8 +5684,12 @@ function ws_api_approvals_list($params)
         $where[] = "a.record_id = '" . (int) $params['task_id'] . "'";
     }
 
+    // One asked for before the conversation was cleared is kept, but takes no
+    // answer any more: it is listed with the rest, not among the open ones.
+    $live = ($state === 'open') ? ws_approvals_live_join_sql() : '';
+
     $rows = db_items("SELECT a.* FROM ws_approvals a
-        INNER JOIN ws_messages m ON m.id = a.message_id
+        INNER JOIN ws_messages m ON m.id = a.message_id" . $live . "
         WHERE " . implode(' AND ', $where) . "
         ORDER BY a.id DESC LIMIT " . max(1, $limit));
     $rows = is_array($rows) ? $rows : array();
@@ -6155,7 +6159,7 @@ function ws_api_tasks_list($params)
 }
 
 /**
- * The filters of GET /workspace/tasks the Board has too: label, column,
+ * The filters of GET /workspace/tasks the Board has too: label, field, column,
  * search, priority, parent and the due date range, as ws_tasks_list() reads
  * them. A column the owner may not read answers as one that is not there.
  *
@@ -6190,6 +6194,8 @@ function ws_api_tasks_list_narrow($viewer, $params)
     if ((int) ($params['label'] ?? 0) !== 0) {
         $filters['label'] = (int) $params['label'];
     }
+
+    $filters['field'] = ws_api_task_field_filter(ws_api_task_fields_of($viewer, (int) ($params['field'] ?? 0), (int) ($params['channel_id'] ?? 0)), $params);
 
     if ((int) ($params['parent'] ?? 0) > 0) {
         $filters['parent'] = (int) $params['parent'];
@@ -6247,6 +6253,7 @@ function ws_api_task_detail_schema()
  * The newest approval request about a task that still waits for an answer,
  * in a channel the owner may read; null when none. One whose deadline has
  * passed is not waiting any more, though the hourly look has not closed it.
+ * Nor is one asked for before its channel's conversation was cleared.
  *
  * @param array $viewer
  * @param array $task
@@ -6259,7 +6266,7 @@ function ws_api_task_waiting_approval($viewer, $task)
     }
 
     $rows = (array) db_items("SELECT a.id, a.message_id, a.channel_id, a.title, a.closes_at FROM ws_approvals a
-        INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0
+        INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0" . ws_approvals_live_join_sql() . "
         WHERE a.record_type = 'task' AND a.record_id = '" . (int) $task['id'] . "'
             AND a.closed_at = 0 AND (a.closes_at = 0 OR a.closes_at > '" . time() . "')
         ORDER BY a.id DESC LIMIT 10");
@@ -6375,7 +6382,7 @@ function ws_api_task_check($viewer, $after, $people, $force)
 
     $check = ws_assignment_check($viewer, $after, $people);
 
-    if ($check['hard'] && (!$force || !ws_may_override_api($viewer, (int) ($after['department_id'] ?? 0)))) {
+    if ($check['hard'] && (!$force || !ws_may_override($viewer, (int) ($after['department_id'] ?? 0)))) {
         $messages = array();
 
         foreach ($check['items'] as $item) {
@@ -6394,17 +6401,6 @@ function ws_api_task_check($viewer, $after, $people, $force)
     }
 
     return $warnings;
-}
-
-/**
- * ws_may_override() lives with the panel's actions; the API asks the same.
- *
- * @return bool
- */
-function ws_may_override_api($viewer, $department_id)
-{
-    return $viewer['board'] || ($viewer['role'] < 3)
-        || (($department_id > 0) && in_array($department_id, ws_lead_departments($viewer['id']), true));
 }
 
 function ws_api_tasks_create($params)
@@ -6428,6 +6424,18 @@ function ws_api_tasks_create($params)
         }
 
         $data['status'] = $picked;
+    }
+
+    // Its steps, as items of its description's checklist.
+    if (!empty($params['checklist'])) {
+        $steps = ws_task_whole_value(array('task_items', array(WS_CHANGES_LIST_MAX, 500)), $params['checklist']);
+        $data['description'] = ws_task_items_added((string) ($data['description'] ?? ''), (array) $steps);
+
+        if (($steps === null) || (mb_strlen($data['description']) > 8000)) {
+            api_fail_validation(($steps === null)
+                ? lang(array('string' => 'A checklist is a list of texts: at most {var:1} items of {var:2} characters.', 'vars' => array(WS_CHANGES_LIST_MAX, 500)))
+                : lang('The description is full: the item does not fit.'), 'checklist');
+        }
     }
 
     $after = array(
@@ -6542,23 +6550,13 @@ function ws_api_tasks_create($params)
  */
 function ws_api_task_create_stage($viewer, $channel_id, $ref)
 {
-    if ($channel_id <= 0) {
-        api_fail_validation(lang('A board column needs the task\'s channel.'), 'column');
+    $found = ws_task_whole_stage($viewer, $channel_id, $ref);
+
+    if ($found['error'] !== '') {
+        api_fail_validation($found['error'], 'column');
     }
 
-    $channel = ws_channel($channel_id);
-
-    if (!ws_can_read_channel($viewer, $channel) || !ws_channel_stages_ready() || !ws_channel_board_available($channel)) {
-        api_fail_validation(lang('This task\'s channel has no board.'), 'column');
-    }
-
-    $stage = ws_channel_stage_find(ws_channel_stages_view($channel), $ref);
-
-    if ($stage === null) {
-        api_fail_validation(lang('That column is not on this board.'), 'column');
-    }
-
-    return $stage;
+    return $found['stage'];
 }
 
 /**
@@ -7699,6 +7697,14 @@ function ws_api_change_fields_present($row, $action, $entry = array())
         // gives this reader.
         if ((ws_change_points_to($type, $name) !== '') || ws_change_reader_field($type, $name)) {
             $shown['to_shown'] = array_column((array) ($entry['fields'] ?? array()), 'to', 'name')[$name] ?? $shown['to_shown'];
+        }
+
+        // New records it names that are not made yet (change_new.php), beside
+        // the ones that are there.
+        if (!empty($item['new'])) {
+            $shown['to_shown'] = implode(', ', array_column(array_filter((array) ($entry['fields'] ?? array()), function ($one) use ($name) {
+                return (string) ($one['name'] ?? '') === $name;
+            }), 'to'));
         }
 
         $out[] = $shown;

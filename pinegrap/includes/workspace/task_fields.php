@@ -353,6 +353,132 @@ function ws_task_field_value_text($field, $value, $people = array())
 }
 
 /**
+ * The fields the Board's "Filter" offers, in the channel's order: those
+ * whose values are few enough to choose from. Pure.
+ *
+ * @param array[] $fields the channel's fields (options decoded)
+ * @return array[] id, name, type, choices (a status's: key, label, color)
+ */
+function ws_task_fields_filterable($fields)
+{
+    $out = array();
+
+    foreach ((array) $fields as $field) {
+        $type = (string) $field['type'];
+
+        if (!in_array($type, array('status', 'checkbox', 'person'), true)) {
+            continue;
+        }
+
+        $choices = array();
+
+        foreach (($type === 'status') ? (array) ($field['options']['choices'] ?? array()) : array() as $choice) {
+            $choices[] = array('key' => (string) $choice['key'], 'label' => (string) $choice['label'], 'color' => (string) ($choice['color'] ?? ''));
+        }
+
+        $out[] = array('id' => (int) $field['id'], 'name' => (string) $field['name'], 'type' => $type, 'choices' => $choices);
+    }
+
+    return $out;
+}
+
+/**
+ * A field and a value asked of a list of tasks, as the filter
+ * ws_tasks_field_sql() reads: a status by the key of one of its choices, a
+ * checkbox by 1 or 0 (true or false), a person by their user id or -1 for
+ * nobody. Pure.
+ *
+ * @param array[] $fields   the channel's fields
+ * @param int     $field_id
+ * @param mixed   $value
+ * @return array error ('', field_unknown, field_type or field_value), type,
+ *               keys (a status's choices), filter (null when refused:
+ *               channel_id, id, type, value)
+ */
+function ws_task_field_filter_check($fields, $field_id, $value)
+{
+    $value = is_scalar($value) ? strtolower(trim(is_bool($value) ? ($value ? '1' : '0') : (string) $value)) : '';
+    $field = null;
+
+    foreach ((array) $fields as $row) {
+        if ((int) $row['id'] === (int) $field_id) {
+            $field = $row;
+        }
+    }
+
+    if ($field === null) {
+        return array('error' => 'field_unknown', 'type' => '', 'keys' => array(), 'filter' => null);
+    }
+
+    $type = (string) $field['type'];
+    $offered = ws_task_fields_filterable(array($field));
+
+    if (empty($offered)) {
+        return array('error' => 'field_type', 'type' => $type, 'keys' => array(), 'filter' => null);
+    }
+
+    $keys = array_column($offered[0]['choices'], 'key');
+    $ticks = array('1' => true, 'true' => true, '0' => false, 'false' => false);
+    $kept = null;
+
+    if ($type === 'status') {
+        $kept = in_array($value, $keys, true) ? $value : null;
+    } elseif ($type === 'checkbox') {
+        $kept = $ticks[$value] ?? null;
+    } elseif (($value === '-1') || (preg_match('/^[0-9]{1,10}$/', $value) && ((int) $value > 0))) {
+        $kept = (int) $value;
+    }
+
+    if ($kept === null) {
+        return array('error' => 'field_value', 'type' => $type, 'keys' => $keys, 'filter' => null);
+    }
+
+    return array('error' => '', 'type' => $type, 'keys' => $keys, 'filter' => array(
+        'channel_id' => (int) $field['channel_id'],
+        'id'         => (int) $field['id'],
+        'type'       => $type,
+        'value'      => $kept,
+    ));
+}
+
+/**
+ * The tasks a field filter keeps, as SQL on t. ws_tasks.fields is the
+ * compact JSON ws_task_fields_write() writes: a key is a field's id, so
+ * "<id>": stands once, outside every text (a quote inside a text is
+ * escaped), and the value ends at the next comma or brace, as neither a
+ * choice's key, true nor a user id holds one. The text is cut apart
+ * instead of read with a JSON function, which the oldest servers the
+ * installer accepts lack. Without the key the whole text stays, which
+ * starts with a brace and is no value.
+ *
+ * "Not ticked" and "Nobody" keep the tasks that hold no value too, and
+ * "Nobody" those of a person whose account is gone, "Former member" on the
+ * card (ws_people()). Pure.
+ *
+ * @param array $filter ws_task_field_filter_check()'s filter
+ * @return string
+ */
+function ws_tasks_field_sql($filter)
+{
+    $held = "SUBSTRING_INDEX(SUBSTRING_INDEX(SUBSTRING_INDEX(t.fields, '\"" . (int) $filter['id'] . "\":', -1), ',', 1), '}', 1)";
+    $sql = "(t.channel_id = '" . (int) $filter['channel_id'] . "' AND ";
+
+    if ($filter['type'] === 'status') {
+        return $sql . $held . " = '\"" . e((string) $filter['value']) . "\"')";
+    }
+
+    if ($filter['type'] === 'checkbox') {
+        return $sql . (!empty($filter['value']) ? $held . " = 'true')" : '(t.fields IS NULL OR ' . $held . " <> 'true'))");
+    }
+
+    if ((int) $filter['value'] > 0) {
+        return $sql . $held . " = '" . (int) $filter['value'] . "')";
+    }
+
+    return $sql . '(t.fields IS NULL OR NOT EXISTS (SELECT 1 FROM user u WHERE u.user_id = CAST(' . $held . ' AS UNSIGNED))))';
+}
+
+/**
  * The count in the "Task fields" window's head, "4 of 50". Pure but for
  * lang().
  *
@@ -398,8 +524,9 @@ function ws_task_fields_for_card($fields)
  * @param array   $values field id => value (ws_task_field_values())
  * @param array   $people user id => person (ws_people())
  * @return array[] name, text, tone (a status choice's colour), status, tick,
- *                 type, user_id (0 but for a person), person (their face and
- *                 gone, whether they left; null but for a person)
+ *                 type, user_id (0 but for a person), person (their face,
+ *                 its letters and tone without a photo, and gone, whether
+ *                 they left; null but for a person)
  */
 function ws_task_field_card_parts($fields, $values, $people = array())
 {
@@ -455,12 +582,65 @@ function ws_task_field_card_parts($fields, $values, $people = array())
                 'name'        => $names[$user_id],
                 'avatar'      => (string) ($person['avatar'] ?? ''),
                 'avatar_kind' => (string) ($person['avatar_kind'] ?? ''),
+                'initials'    => (string) ($person['initials'] ?? ''),
+                'tone'        => (int) ($person['tone'] ?? 0),
                 'gone'        => !empty($person['gone']),
             ) : null,
         );
     }
 
     return $parts;
+}
+
+/**
+ * The badges of a task's fields on the task card message: the server's
+ * drawing of cardLine() (assets/js/workspace_task_fields.js), one shape with
+ * it. A badge is one image to a screen reader, named "name: value", and no
+ * button; name and value are each written in their own direction. Pure.
+ *
+ * @param array[] $parts ws_task_field_card_parts()
+ * @return string HTML, '' without a part
+ */
+function ws_task_field_badges_html($parts)
+{
+    $html = '';
+
+    foreach ((array) $parts as $part) {
+        $text = (string) $part['text'];
+        $title = lang(array('string' => '{var:1}: {var:2}', 'vars' => array((string) $part['name'], !empty($part['tick']) ? lang('Ticked') : $text)));
+        $name = '<span class="ws-tf-badge-name" dir="auto">' . h($part['name']) . '</span>';
+
+        $html .= '<span class="ws-tf-badge" title="' . h($title) . '" role="img" aria-label="' . h($title) . '">';
+
+        if (!empty($part['tick'])) {
+            $html .= '<i class="bi bi-check2 ws-tf-badge-tick" aria-hidden="true"></i>' . $name . '</span>';
+
+            continue;
+        }
+
+        $html .= $name;
+
+        if (!empty($part['status'])) {
+            $tone = (string) $part['tone'];
+            $html .= '<span class="ws-tf-dot"' . (preg_match('/^#[0-9a-f]{6}$/iD', $tone) ? ' style="--ws-tf-tone: ' . $tone . '"' : '') . '></span>';
+        } elseif (!empty($part['person'])) {
+            $html .= pg_avatar_markup(array('name' => '') + $part['person']);
+        }
+
+        if ((string) $part['type'] === 'person') {
+            // The first name; "Former member" is not a name to cut.
+            if (!empty($part['person']) && empty($part['person']['gone'])) {
+                $words = preg_split('/\s+/u', $text, 2, PREG_SPLIT_NO_EMPTY);
+                $text = empty($words) ? $text : $words[0];
+            }
+        } elseif (((string) $part['type'] === 'text') && (mb_strlen($text, 'UTF-8') > 32)) {
+            $text = mb_substr($text, 0, 32, 'UTF-8') . '…';
+        }
+
+        $html .= '<span class="ws-tf-badge-value' . ((mb_strlen($text, 'UTF-8') < 5) ? ' is-short' : '') . '" dir="auto">' . h($text) . '</span></span>';
+    }
+
+    return ($html === '') ? '' : '<div class="ws-tf-badges">' . $html . '</div>';
 }
 
 /**
@@ -482,6 +662,8 @@ function ws_task_field_error_text($error, $name = '')
             return lang('This channel has no such task field.');
         case 'limit_reached':
             return lang(array('string' => 'A channel has at most {var:1} task fields.', 'vars' => WS_TASK_FIELDS_MAX));
+        case 'field_type':
+            return lang('Tasks are filtered by a status, checkbox or person field only.');
         case 'type_fixed':
             return lang('A field\'s type cannot change once it is made.');
         case 'type_unknown':
@@ -681,6 +863,15 @@ function ws_task_field_write($viewer, $channel, $action, $field = null, $data = 
 
     ws_task_fields($channel_id, true);
 
+    // Off the card before and after: no card shows a difference.
+    if (is_array($field)) {
+        $now = ws_task_field($channel_id, $id);
+
+        if (ws_task_field_on_card($field) || (is_array($now) && ws_task_field_on_card($now))) {
+            ws_task_field_cards_touch($field);
+        }
+    }
+
     $done = array('add' => 'created', 'change' => 'updated', 'move' => 'moved', 'delete' => 'deleted');
 
     if (isset($done[$action])) {
@@ -688,6 +879,47 @@ function ws_task_field_write($viewer, $channel, $action, $field = null, $data = 
     }
 
     return $check + array('id' => $id);
+}
+
+/**
+ * How many task card messages a change of a field stamps: the newest ones,
+ * under the 50 changed messages a look (ws_sync) brings, so another change
+ * of the same moment still fits.
+ */
+define('WS_TASK_FIELD_CARDS_TOUCHED', 40);
+
+/**
+ * After a field "On the card" changed: the card messages of the tasks that
+ * hold a value of it are stamped, in the channel and its discussions, so
+ * whoever has the conversation open gets them with their next look, as
+ * ws_wtable_card_touch() does for a table's card. The tasks are left as they
+ * are: none of them changed.
+ *
+ * @param array $field
+ */
+function ws_task_field_cards_touch($field)
+{
+    if (!ws_task_fields_ready() || !ws_interact_ready()) {
+        return;
+    }
+
+    $channel_id = (int) $field['channel_id'];
+    $places = array($channel_id);
+
+    if (ws_threads_ready()) {
+        $places = array_merge($places, array_map('intval', (array) db_values("SELECT channel_id FROM ws_threads WHERE parent_channel_id = '" . $channel_id . "'")));
+    }
+
+    $ids = array_map('intval', (array) db_values("SELECT m.id FROM ws_messages m
+        INNER JOIN ws_tasks t ON t.id = m.task_id
+        WHERE m.channel_id IN (" . implode(',', $places) . ") AND m.kind = 'task' AND t.channel_id = '" . $channel_id . "'
+            AND t.fields LIKE '%\"" . (int) $field['id'] . "\"%' AND " . ws_task_live_sql('t') . "
+        ORDER BY m.id DESC
+        LIMIT " . WS_TASK_FIELD_CARDS_TOUCHED));
+
+    if (!empty($ids)) {
+        db("UPDATE ws_messages SET touched_at = '" . time() . "' WHERE id IN (" . implode(',', $ids) . ")");
+    }
 }
 
 /**
@@ -1400,7 +1632,7 @@ function ws_task_field_panel_action($action, $request)
 }
 
 /**
- * The words of the task page's part "Fields", the window and the card's line
+ * The words of the task page's part "Fields", the window and the card's badges
  * (assets/js/workspace_task_fields.js).
  *
  * @return array key => text
@@ -1450,5 +1682,10 @@ function ws_task_field_js_strings()
         'tf_none_choice'   => lang('None'),
         'tf_clear'         => lang('Clear'),
         'tf_new_name'      => lang('New name'),
+        'tf_named'         => ws_js_template('{var:1}: {var:2}', 2),
+        'tf_ticked'        => lang('Ticked'),
+        'tf_unticked'      => lang('Not ticked'),
+        'tf_filter'        => lang('Field'),
+        'tf_filter_every'  => lang('Every field'),
     );
 }

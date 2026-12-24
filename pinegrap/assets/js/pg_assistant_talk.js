@@ -468,7 +468,9 @@
             // Under an answer: its work list, its proposals' cards, its
             // pictures, its link buttons.
             if (cards && !item.mine && !item.quiet) {
-                node.appendChild(cards.under(item, words, decide, decideAll, {leave: leave, goOn: goOn, again: again, post: post}));
+                node.appendChild(cards.under(item, words, decide, decideAll, {leave: leave, goOn: goOn, again: again, post: post, asked: function () {
+                    refresh(true);
+                }}));
             }
 
             // What the holder's own place puts under an answer (the canvas:
@@ -1195,6 +1197,11 @@
                         (item.cards || []).forEach(function (one, index) {
                             if (one.id === id) {
                                 item.cards[index] = after;
+                                // Others name this new record: their cards
+                                // follow its decision.
+                                if (answer.data.cards) {
+                                    item.cards = answer.data.cards;
+                                }
                                 // A design proposal's answer carries no row.
                                 if ("bulk" in answer.data) {
                                     item.bulk = answer.data.bulk || null;
@@ -1204,6 +1211,11 @@
                     });
                     resolve(after);
                     jobMarks(answer.data.job);
+                    if (answer.data.cards) {
+                        window.setTimeout(function () {
+                            draw(false);
+                        }, 0);
+                    }
                 }).fail(function () {
                     reject("");
                 });

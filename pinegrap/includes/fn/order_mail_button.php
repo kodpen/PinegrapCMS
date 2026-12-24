@@ -25,37 +25,25 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * Whether an order's e-mail draws the button: the order names the buyer's
- * account and that account is still there. A counter sale names the member of
- * staff who sold it, so nobody who gets its e-mail could open it. Pure.
- *
- * @param array|false|null $order user_id (the order's), account_id (that
- *                                account's own row, empty when it is gone) and
- *                                type ('local' for a counter sale)
- * @return bool
- */
-function pg_order_mail_button_has_account($order)
-{
-    return is_array($order)
-        && ((string) ($order['type'] ?? '') !== 'local')
-        && ((int) ($order['user_id'] ?? 0) > 0)
-        && ((int) ($order['account_id'] ?? 0) === (int) $order['user_id']);
-}
-
-/**
- * Whether the e-mails of an order draw the button that opens it. Every
- * e-mail with such a link asks here, after the order was given its account.
+ * Whether the e-mails of an order draw the button that opens it: the order
+ * belongs to an account that is still there. A counter sale's is the account
+ * of its contact, never the member of staff who rang it up
+ * (pg_order_rights_user_id()); a walk-in sale has none. Every e-mail with
+ * such a link asks here, after the order was given its account.
  *
  * @param int $order_id
  * @return bool
  */
 function pg_order_mail_button_drawn($order_id)
 {
-    return pg_order_mail_button_has_account(db_item(
-        "SELECT orders.user_id, user.user_id AS account_id" . (pg_schema_has('orders', 'type') ? ', orders.type' : '') . "
+    $order = db_item(
+        "SELECT id, user_id, contact_id" . (pg_schema_has('orders', 'type') ? ", type" : ", '' AS type") . "
         FROM orders
-        LEFT JOIN user ON user.user_id = orders.user_id
-        WHERE orders.id = '" . (int) $order_id . "'"));
+        WHERE id = '" . (int) $order_id . "'");
+    $user_id = is_array($order) ? pg_order_rights_user_id($order) : 0;
+
+    return ($user_id > 0)
+        && ((int) db_value("SELECT user_id FROM user WHERE user_id = '" . $user_id . "'") === $user_id);
 }
 
 /**
@@ -306,24 +294,158 @@ function pg_order_sign_in_first($order_id)
         $form->add_notice($notice);
     }
 
-    $_SESSION['software']['order_sign_in'] = array('url' => $back);
+    pg_sign_in_refused($back);
 
     header('Location: ' . URL_SCHEME . HOSTNAME . $url);
     exit();
 }
 
 /**
- * The return address of a sign-in that an order's address asked for, '' for
- * every other one. The sign-in widget's own next page (My Account in the
- * shipped templates) gives way to it: the visitor came to see that order. An
- * address that is no path on this site is dropped.
+ * Notes in the visitor's own session that a page of this site has just sent
+ * them away from this address. Only the page that refuses writes it, so a
+ * return address typed into a link by somebody else is never such a note.
+ * The last five are kept: a visitor may have several pages open.
+ *
+ * @param string $url       the refused address
+ * @param int    $folder_id its page's folder; 0 where the page itself decides
+ *                          again what it shows (an order)
+ * @return void
+ */
+function pg_sign_in_refused($url, $folder_id = 0)
+{
+    $url = (string) $url;
+
+    if ($url === '') {
+        return;
+    }
+
+    $notes = pg_sign_in_refused_notes();
+    unset($notes[$url]);
+    $notes[$url] = array('folder' => (int) $folder_id);
+
+    $_SESSION['software']['sign_in_refused'] = array_slice($notes, -5, null, true);
+}
+
+/**
+ * The refused addresses of this session, the latest last.
+ *
+ * @return array address => array: folder, else (the sign-in widget's own next
+ *               page) and used (a sign-in was already led by it)
+ */
+function pg_sign_in_refused_notes()
+{
+    $notes = $_SESSION['software']['sign_in_refused'] ?? null;
+
+    return is_array($notes) ? array_filter($notes, 'is_array') : array();
+}
+
+/**
+ * Notes the address of the page this request refuses. A feed, a calendar
+ * file or a posted form is no page to come back to.
+ *
+ * @param int $folder_id the page's folder
+ * @return void
+ */
+function pg_sign_in_refused_page($folder_id)
+{
+    if (in_array($_SERVER['REQUEST_METHOD'] ?? '', array('GET', 'HEAD'), true) && pg_membership_page_view($_GET)) {
+        pg_sign_in_refused(pg_visitor_return_url(), $folder_id);
+    }
+}
+
+/**
+ * The return address of a sign-in or a sign-up that a refused page asked for
+ * (an order's address, a page only some may open), '' for every other one.
+ * The widget's own next page (My Account in the shipped templates) gives way
+ * to it: the visitor came to see that page. An address that is no path on
+ * this site is dropped.
  *
  * @param string $send_to the sign-in page's send_to
+ * @param string $else    the widget's own next page, for an account that may
+ *                        not open the refused one (pg_sign_in_landing())
  * @return string
  */
-function pg_order_sign_in_return($send_to)
+function pg_order_sign_in_return($send_to, $else = '')
 {
-    $asked = $_SESSION['software']['order_sign_in']['url'] ?? '';
+    $send_to = (string) $send_to;
+    $notes = pg_sign_in_refused_notes();
 
-    return (is_string($asked) && ($asked !== '') && ($asked === (string) $send_to)) ? pg_local_return_address($asked) : '';
+    if (($send_to === '') || !isset($notes[$send_to]) || !empty($notes[$send_to]['used'])) {
+        return '';
+    }
+
+    $_SESSION['software']['sign_in_refused'][$send_to]['else'] = (string) $else;
+
+    return pg_local_return_address($send_to);
+}
+
+/**
+ * Where somebody who has just signed in or signed up goes: a refused page
+ * the account may not open gives way to the widget's own next page, which
+ * then says what opens it when it is the account page. A note leads one
+ * sign-in only; one still closed is kept for the order that may open it
+ * (pg_order_access_way_back()).
+ *
+ * @param mixed $send_to the posted return address
+ * @param int   $user_id the account just signed in
+ * @return mixed $send_to, or the widget's next page
+ */
+function pg_sign_in_landing($send_to, $user_id)
+{
+    $note = is_string($send_to) ? (pg_sign_in_refused_notes()[$send_to] ?? null) : null;
+    $else = is_array($note) ? (string) ($note['else'] ?? '') : '';
+    $folder_id = is_array($note) ? (int) ($note['folder'] ?? 0) : 0;
+
+    if (!is_array($note)) {
+        return $send_to;
+    }
+
+    if (($folder_id <= 0) || pg_sign_in_opens($folder_id, $user_id)) {
+        unset($_SESSION['software']['sign_in_refused'][$send_to]);
+
+        return $send_to;
+    }
+
+    $_SESSION['software']['sign_in_refused'][$send_to]['used'] = true;
+
+    if ($else === '') {
+        return $send_to;
+    }
+
+    if ((get_access_control_type($folder_id) === 'private') && (parse_url($else, PHP_URL_PATH) === parse_url(_pg_acct_page_url(0, 'my account'), PHP_URL_PATH))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
+
+        $sales = pg_order_access_sales($folder_id);
+
+        if ($sales !== array()) {
+            (new liveform('my_account'))->add_notice(pg_order_access_came_for_html($sales));
+        }
+    }
+
+    return $else;
+}
+
+/**
+ * Whether an account may open what a folder holds, asked in the request that
+ * signed it in: the visitor's constants are still those of nobody.
+ *
+ * @param int $folder_id
+ * @param int $user_id
+ * @return bool
+ */
+function pg_sign_in_opens($folder_id, $user_id)
+{
+    $row = db_item(
+        "SELECT user.user_role, contacts.member_id, contacts.expiration_date
+        FROM user
+        LEFT JOIN contacts ON contacts.id = user.user_contact
+        WHERE user.user_id = '" . (int) $user_id . "'");
+
+    return is_array($row) && pg_folder_view_access($folder_id, array(
+        'signed_in' => true,
+        'id' => (int) $user_id,
+        'role' => (int) $row['user_role'],
+        'member' => (pg_membership_refusal($row['member_id'], $row['expiration_date'], date('Y-m-d')) === ''),
+        'guest' => false,
+    ));
 }

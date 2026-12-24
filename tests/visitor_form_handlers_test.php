@@ -108,7 +108,8 @@ function test_custom_form_guest_rows_bind_numbers()
 	pg_assert_contains("(string) (int) @filesize(FILE_DIRECTORY_PATH . '/' . \$file_name),\n            (int) \$user_id))", $source, 'uploaded file owner');
 	pg_assert_contains("(int) \$file_id,", $source, 'field row file id');
 	pg_assert_contains("user = '\" . (int) \$user_id . \"',", $source, 'contact update');
-	pg_assert_contains("VALUES ('', ?, UNIX_TIMESTAMP())\";\n            \$result = db_q(\$query, array((int) \$user_id))", $source, 'new contact');
+	pg_assert_contains("user = ?,\n                        timestamp = UNIX_TIMESTAMP()\";\n            \$result = db_q(\$query, array((int) \$user_id))", $source, 'new contact');
+	pg_assert_contains("description = '',\n                        \" . pg_cf_new_contact_opt_in_sql((int) \$contact_group_id)", $source, 'new contact names its description');
 	pg_assert_contains("\$expiration_date = '0000-00-00';", $source, 'offer code with no end date');
 	pg_assert_contains("'\" . (int) USER_ID . \"',", $source, 'offer code user');
 }

@@ -23,7 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // Draws the lines in a fresh PHP (DATE_FORMAT and TIME_FORMAT are constants a
 // test run cannot define twice); null when PHP cannot be started again.
-function workspace_dates_site_format_run($date_format, $time_format)
+function workspace_dates_site_format_run($date_format, $time_format, $zone = 'Europe/Istanbul')
 {
 	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
 		return null;
@@ -40,7 +40,8 @@ define('SOFTWARE_LANGUAGE', 'en');
 foreach (array('URL_SCHEME' => 'https://', 'HOSTNAME_SETTING' => 'site.test', 'PATH' => '/', 'SOFTWARE_DIRECTORY' => 'pinegrap') as $name => $value) {
 	defined($name) || define($name, $value);
 }
-date_default_timezone_set('Europe/Istanbul');
+date_default_timezone_set($pg_zone);
+class db { public static $con = null; }
 require $pg_dir . '/functions.php';
 require $pg_dir . '/includes/workspace/bootstrap.php';
 require_once $pg_dir . '/includes/workspace/assistants_fold.php';
@@ -119,12 +120,23 @@ echo json_encode(array(
 	'einvoice'    => erp_account_form_einvoice_state(array('einvoice_checked_at' => $at, 'einvoice_user' => 0, 'einvoice_alias' => '')),
 	'backup'      => pg_install_ui_backup_line(array('installable' => true, 'modified' => $at)),
 	'rollback'    => pg_install_ui_rollback(array(array('name' => 'old.zip', 'version' => '2026.10.0', 'created' => $at))),
+	'change_card' => array(ws_change_show('task', 'due_date', '2026-12-24'), ws_change_show('task', 'due_date', ''), ws_change_show('task', 'due_date', 'soon'),
+		ws_change_show('calendar_event', 'start_time', '2026-12-24 16:05:00'), ws_change_show('calendar_event', 'start_time', '')),
+	'review_line' => ws_assist_rd_line(array(array('name' => 'review_on', 'from' => '', 'to' => '2026-12-24'))),
+	'due_label'   => array(ws_task_due_label(array('due_date' => '2026-12-24', 'due_time' => '16:05:00'), '2026-12-24'), ws_task_due_label(array('due_date' => '2026-12-24', 'due_time' => null), '2026-12-24')),
+	'plan_step'   => array(ws_ai_pk_step_text(array('title' => 'Call', 'day' => '2026-12-24')), ws_ai_pk_step_text(array('title' => 'Call', 'day' => ''))),
+	'flow_short'  => array_map('ws_flow_start_short', array(
+		array('type' => 'at', 'date' => '2026-12-24', 'time' => '16:05', 'repeat' => 'none'),
+		array('type' => 'at', 'date' => '2026-12-24', 'time' => '16:05', 'repeat' => 'daily'),
+		array('type' => 'at', 'date' => '2026-12-24', 'time' => '16:05', 'repeat' => 'yearly'))),
+	'restore_step' => pg_install_short_time_text($at),
 	'model_none'  => ws_status_ai_tasks(array(array('id' => 1, 'title' => 't', 'due' => '', 'due_date' => '', 'days' => 2)))[0],
 ));
 PHP;
 
 	file_put_contents($file, '<?php' . "\n"
 		. '$pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . ";\n"
+		. '$pg_zone = ' . var_export($zone, true) . ";\n"
 		. "define('DATE_FORMAT', " . var_export($date_format, true) . ");\n"
 		. "define('TIME_FORMAT', " . var_export($time_format, true) . ");\n"
 		. $script . "\n");
@@ -206,6 +218,15 @@ function workspace_dates_site_format_check($date_format, $time_format, $date_tim
 	pg_assert_contains('Due: ' . $date_time . "\n", $result['remind_mail']);
 	pg_assert_contains('Due: ' . $date . "\n", $result['remind_day'], 'no hour: no clock');
 
+	// A change card's fields, an assistant's review date, a roadmap's step, a
+	// flow's start; the last step of an unfinished restore.
+	pg_assert_same(array($date, '(empty)', 'soon', $date_time, ''), $result['change_card']);
+	pg_assert_same(array('(empty)', $date), $result['review_line']);
+	pg_assert_same(array('Call · ' . $date, 'Call'), $result['plan_step']);
+	pg_assert_same(array('Today ' . $time, 'Today'), $result['due_label'], 'a due time follows the clock');
+	pg_assert_same(array('On ' . $date . ' at ' . $time, 'Every day ' . $time, 'Every year on ' . $day . ' ' . $time), $result['flow_short']);
+	pg_assert_same($date_time, $result['restore_step']);
+
 	// Outside the Workspace: Site Settings, an ERP account, the installer.
 	pg_assert_same(array('Last test ' . $time . ' · accepted', 'Last test ' . $date_time . ' · accepted'), $result['mail_test']);
 	pg_assert_contains('asked ' . $date_time . '<', $result['einvoice']);
@@ -225,6 +246,27 @@ function test_workspace_dates_site_format_month_first_twelve_hours()
 function test_workspace_dates_site_format_day_first_twenty_four_hours()
 {
 	workspace_dates_site_format_check('day_month', 'twenty_four_hours', '24.12.2026 16:05', '24.12.2026', '24.12', '16:05', '17:05', '25.12.2026', '16:05:09');
+}
+
+// A day without a time (a due day, a review day, a step's day) is the same day
+// on a site far west and far east of Greenwich.
+function test_workspace_dates_site_format_day_alone_in_any_zone()
+{
+	foreach (array('Pacific/Honolulu', 'Pacific/Tongatapu') as $zone) {
+		foreach (array('month_day' => '12/24/2026', 'day_month' => '24.12.2026') as $date_format => $date) {
+			$result = workspace_dates_site_format_run($date_format, 'twelve_hours', $zone);
+
+			if ($result === null) {
+				return;
+			}
+
+			pg_assert_false(isset($result['error']), $result['error'] ?? '');
+			pg_assert_same($date, $result['change_card'][0] ?? null, $zone);
+			pg_assert_same($date . ' 4:05 PM', $result['change_card'][3] ?? null, $zone);
+			pg_assert_same(array('(empty)', $date), $result['review_line'] ?? null, $zone);
+			pg_assert_same('Call · ' . $date, $result['plan_step'][0] ?? null, $zone);
+		}
+	}
 }
 
 // The Site Log is read on later days: its line may hold no relative day.
@@ -294,6 +336,11 @@ function test_workspace_dates_site_format_places_read_in_source()
 		'includes/fn/ops_alerts.php'          => 'pg_short_time_text((int) $known[\'ends\'], \'date\')',
 		'includes/migrations/runner.php'      => 'pg_install_short_time_text($last[\'time\'])',
 		'includes/workspace/reminders.php'    => 'pg_short_time_text($sent)',
+		'includes/workspace/actions.php'      => '\'until\' => pg_short_time_text((int) $checked[\'expires_at\'])',
+		'includes/workspace/refs.php'         => 'pg_short_time_text((int) $row[\'starts_at\'], \'date\')',
+		'workspace_wtables.php'               => 'pg_short_time_text((int) $row[\'expires_at\'], \'date\')',
+		'install/index.php'                   => 'pg_install_short_time_text((int) $install_unfinished_restore[\'updated\'])',
+		'view_orders.php'                     => 'pg_short_time_text($spark_time, \'day\')',
 		'includes/workspace/ai_design_kinds.php' => 'pg_short_time_text((int) $row[\'created_at\'])',
 	) as $file => $call) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
@@ -318,11 +365,6 @@ function test_workspace_dates_site_format_no_new_fixed_pattern()
 		// Chosen beside the month-first pattern.
 		'steps.php'           => 1,
 		'wtable_screen.php'   => 1,
-		// Still to be moved.
-		'actions.php'         => 3,
-		'ai.php'              => 3,
-		'flows.php'           => 2,
-		'refs.php'            => 4,
 	);
 	$files = glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php');
 	pg_assert_true(count($files) > 100, 'the files are found');
@@ -332,4 +374,64 @@ function test_workspace_dates_site_format_no_new_fixed_pattern()
 		$lines = preg_grep("/'d\\.m/", (array) file($file));
 		pg_assert_true(count($lines) <= ($known[$name] ?? 0), $name . ' prints a fixed d.m date; use pg_short_time_text(): ' . implode(' | ', array_map('trim', $lines)));
 	}
+}
+
+// The same outside the Workspace, and the shapes a search for date() does not
+// find: a day put together from its parts, in PHP and in the scripts. Each
+// place that stays is named with the most lines it may hold.
+function test_workspace_dates_site_format_no_date_put_together_by_hand()
+{
+	$known = array(
+		// Files a person keeps or prints from an export: one shape everywhere.
+		'workspace_channel_export.php'  => 3,
+		'workspace_notes_export.php'    => 1,
+		'includes/workspace/channel_export.php' => 6,
+		// Told to a model, or read back by a program.
+		'includes/workspace/briefing.php' => 1,
+		'includes/workspace/notes.php'  => 1,
+		'includes/workspace/runs_ai.php' => 1,
+		'includes/workspace/status.php' => 1,
+		// A template's sample, beside the format its own widget is bound with.
+		'includes/design_templates/pinegrap-planetarium/cards.php' => 2,
+		'includes/design_templates/pinegrap-zoo/events.php' => 1,
+		// The format chosen in a picture's data description.
+		'includes/fn/image_draw_data.php' => 1,
+		'assets/js/pg_image_editor_model.js' => 1,
+		// The designer's sample where the site's own is not handed over.
+		'assets/js/style_designer.src.js' => 1,
+		// Chosen beside the month first.
+		'assets/js/workspace_flow.js'   => 1,
+	);
+	$php = "/\\bdate\\(\\s*['\"][^'\"]*[dj][.\\/][mn]\\b"
+		. "|\\[['\"]?[23]\\w*['\"]?\\]\\s*\\.\\s*['\"][.\\/]['\"]\\s*\\.\\s*\\$\\w+\\[2?1?\\]"
+		. "|substr\\([^()]*,\\s*8,\\s*2\\)\\s*\\.\\s*['\"][.\\/]['\"]/";
+	$js = "/getDate\\(\\)\\)?\\s*\\+\\s*['\"][.\\/]['\"]|\\[[23]\\]\\s*\\+\\s*['\"][.\\/]['\"]\\s*\\+\\s*\\w+\\[[12]\\]/";
+	$skip = '~(^|/)(vendor|lib|data|node_modules|phpmailer|iyzipay-php)/|\.min\.js$~';
+	$found = array();
+	$seen = 0;
+
+	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS)) as $file) {
+		$name = str_replace('\\', '/', substr($file->getPathname(), strlen(PG_FUNCTIONS_DIR) + 1));
+
+		if (!preg_match('/\.(php|js)$/', $name, $type) || preg_match($skip, $name)) {
+			continue;
+		}
+
+		$seen++;
+		$source = (string) file_get_contents($file->getPathname());
+		$pattern = ($type[1] === 'php') ? $php : $js;
+
+		if (!preg_match($pattern, $source)) {
+			continue;
+		}
+
+		$lines = array_map('trim', preg_grep($pattern, explode("\n", $source)));
+
+		if (count($lines) > ($known[$name] ?? 0)) {
+			$found[] = $name . ': ' . implode(' | ', $lines);
+		}
+	}
+
+	pg_assert_true($seen > 500, 'the files are found');
+	pg_assert_same(array(), $found, 'a date is written by pg_short_time_text(), in a script by PGWsDates.text()');
 }

@@ -105,7 +105,7 @@ function test_workspace_flow_form_answers_text()
 	pg_assert_same('2026-10-29 14:30', $text('date and time', '2026-10-29 14:30:00'));
 	pg_assert_same('', $text('date and time', '0000-00-00 00:00:00'));
 	pg_assert_same('14:30', $text('time', '14:30:00'));
-	pg_assert_same('Hello you', $text('text area', '<p>Hello&nbsp;<span>you</span></p>', array('html' => true)));
+	pg_assert_same('2 < 3 <b>', $text('text area', '2 < 3 <b>'), 'typed into a plain field');
 
 	// Kept with the box as the text it fills in.
 	$kept = ws_step_result_data('record_get', array('record' => 'form', 'id' => '4', 'page_id' => 7, 'fields' => $fields), array('ok' => true, 'record_id' => 4, 'data' => $data));

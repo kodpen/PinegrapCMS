@@ -2035,10 +2035,8 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
     // next query into "product_id = ''", which MySQL reads as 0 and which
     // matches every row that belongs to no product — page forms, and since
     // 2026.4 variant set form templates as well. An order line whose product is
-    // gone has no product form to print.
-    if ($product_id === NULL || $product_id === '' || (int) $product_id <= 0) {
-        return '';
-    }
+    // gone has no form left, only what the buyer answered.
+    $product_id = max(0, (int) $product_id);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
     // get all fields for this form
     $query = "SELECT
@@ -2061,7 +2059,7 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
 
         FROM form_fields
 
-        WHERE (product_id = ?) AND (form_type = 'product')
+        WHERE (product_id = ?) AND (product_id > 0) AND (form_type = 'product')
 
         ORDER BY sort_order";
     $result = db_q($query, array((string) $product_id)) or output_error(lang('Query failed.'));
@@ -2593,7 +2591,8 @@ function get_form_review_info($properties)
                 . pg_field_form_page_type_filter($page_type, ($type == 'custom_shipping_form') ? 'shipping' : 'billing');
             break;
         case 'product_form':
-            $sql_field_where = "product_id = '" . e($product_id) . "' AND form_type = 'product'";
+            // Product 0 would match the forms that belong to no product.
+            $sql_field_where = "product_id = '" . (int) $product_id . "' AND product_id > 0 AND form_type = 'product'";
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
             break;
     }
@@ -2802,10 +2801,16 @@ function send_user_to_login_home()
     $user = validate_user();
     // get home page name, '' for one this user cannot open now
     $home_page_name = pg_user_start_page_name($user['id'], $user['role'], $user['home']);
-    // if there is a send to, then forward user to the send to; not to the
-    // site's own page after the sign-in while it is closed to this user
-    if ((isset($_REQUEST['send_to']) == true) && ($_REQUEST['send_to'] != '') && !pg_sign_in_site_page_closed($user['id'], $user['role'], $_REQUEST['send_to'])) {
-        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(($_REQUEST['send_to'] ?? '')));
+    // if there is a send to, then forward user to the send to; a page that
+    // refused the visitor only when this account may open it, and the site's
+    // own page after the sign-in only while it is not closed to this user
+    $send_to = '';
+    if ((isset($_REQUEST['send_to']) == true) && ($_REQUEST['send_to'] != '')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+        $send_to = pg_sign_in_landing($_REQUEST['send_to'], $user['id']);
+    }
+    if (($send_to != '') && !pg_sign_in_site_page_closed($user['id'], $user['role'], $send_to)) {
+        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to));
         exit();
         // else if user has a home page, then forward user to that page; not
         // when the country restriction keeps the user to the control panel,
@@ -3673,6 +3678,10 @@ function get_duplicate_catalog_item_address_name_number($address_name, $number =
 // its dotless i and dotted I are the pair that most often breaks an address.
 //
 // The table itself is pg_transliterate_ascii_table(); this applies it.
+//
+// For comparing, sorting and searching. An address or a file name is spelled
+// by pg_address_to_ascii() (address_letters.php), which knows more letters;
+// they are not added here, or a Cyrillic value would equal a Latin one.
 function pg_transliterate_to_ascii($text)
 {
     static $accented = null;
@@ -3688,8 +3697,7 @@ function pg_transliterate_to_ascii($text)
 }
 
 // The accented letters pg_transliterate_to_ascii() replaces, as
-// accented => plain. The product screen passes it to its address preview so
-// the browser builds the address with this table instead of a copy of it.
+// accented => plain. pg_address_ascii_table() starts with them.
 function pg_transliterate_ascii_table()
 {
     static $table = null;
@@ -3756,9 +3764,17 @@ function pg_catalog_address_excluded_ids($item_id, $item_type = '')
  */
 function pg_catalog_address_slug($address_name)
 {
-    $address_name = trim($address_name);
-    $address_name = pg_transliterate_to_ascii($address_name);
+    return pg_catalog_address_of_ascii(pg_address_to_ascii(trim($address_name)));
+}
 
+/**
+ * The same from a name whose letters are already spelled in ASCII. Pure.
+ *
+ * @param string $address_name
+ * @return string
+ */
+function pg_catalog_address_of_ascii($address_name)
+{
     // Everything that is not allowed becomes an underscore rather than
     // disappearing, so two different names cannot collapse into one.
     $address_name = preg_replace('/[^A-Za-z0-9\[\]_-]/', '_', $address_name);
@@ -3776,7 +3792,7 @@ function pg_catalog_address_slug($address_name)
     }
 
     // An address written entirely in a script this cannot transliterate -
-    // Arabic, Greek, Chinese - reduces to nothing. An empty path segment is
+    // Arabic, Hebrew, Chinese - reduces to nothing. An empty path segment is
     // not an address, so fall back to a placeholder and let the duplicate
     // numbering make each one unique.
     if ($address_name === '') {
@@ -3892,6 +3908,7 @@ function get_catalog_item_from_url($forget = false)
     $item_full_description = '';
     $item_address_name = '';
     $item_price = '';
+    $item_selection_type = '';
     $item_brand = '';
     $item_meta_description = '';
     $item_mpn = '';
@@ -3942,6 +3959,7 @@ function get_catalog_item_from_url($forget = false)
                 full_description,
                 address_name,
                 products.price as price,
+                products.selection_type as selection_type,
                 products.brand as brand,
                 products.meta_description as meta_description,
                 products.mpn as mpn,
@@ -3965,6 +3983,7 @@ function get_catalog_item_from_url($forget = false)
             $item_full_description = $row['full_description'];
             $item_address_name = $row['address_name'];
             $item_price = $row['price'];
+            $item_selection_type = $row['selection_type'];
             $item_brand = $row['brand'];
             $item_meta_description = $row['meta_description'];
             $item_mpn = $row['mpn'];
@@ -3991,6 +4010,7 @@ function get_catalog_item_from_url($forget = false)
         'full_description' => $item_full_description,
         'address_name' => $item_address_name,
         'price' => $item_price,
+        'selection_type' => $item_selection_type,
         'brand' => $item_brand,
         'meta_description' => $item_meta_description,
         'mpn' => $item_mpn,
@@ -4419,6 +4439,8 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
 
                 form_data.data,
 
+                form_data.type as data_type,
+
                 count(*) as number_of_values,
 
                 form_fields.name,
@@ -4451,6 +4473,8 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reference_titles.php');
         $reference_kinds = pg_submitted_form_reference_kinds(array_column($fields, 'form_field_id'));
         $reference_values = array();
+        // Field id => how its answer is stored, 'html' for a rich text.
+        $data_types = array();
         // loop through all field data
         foreach ($fields as $field) {
             // if there is more than one value, get all values
@@ -4489,6 +4513,7 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
                 }
             }
             $submitted_form['field_' . $field['form_field_id']] = $data;
+            $data_types[(int) $field['form_field_id']] = (string) ($field['data_type'] ?? '');
             if (isset($reference_kinds[(int) $field['form_field_id']])) {
                 $reference_values[(int) $field['form_field_id']] = (array) $field['data'];
             }
@@ -4648,6 +4673,15 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
                         // go to a visitor or to staff.
                         if (isset($reference_values[(int) $field_id])) {
                             $data = pg_form_reference_titles($reference_kinds[(int) $field_id], $reference_values[(int) $field_id]);
+                        }
+                        // A plain text has no tags: a rich text answer goes in
+                        // as text. A "<" typed into a plain field stays.
+                        if (!$prepare_for_html && ($field_type == 'text area')) {
+                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
+
+                            if (pg_form_answer_is_rich($data, $data_types[(int) $field_id] ?? '', $field_wysiwyg == 1)) {
+                                $data = pg_form_rich_answer_text($data);
+                            }
                         }
                         // if this field is a WYSIWYG field, then do not prepare for HTML
                         if ($field_wysiwyg == 1) {

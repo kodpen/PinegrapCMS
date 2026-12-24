@@ -154,6 +154,10 @@ if (check_edit_access($folder_id) == false) {
     output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
 }
 
+// Opening the comment reads its bell row for the person who opened it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+pg_notification_record_opened('comment_id', $comment_id, $user);
+
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_moderation.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/comment_form.php');

@@ -5445,6 +5445,17 @@ const StyleDesigner = (function () {
         return String(fs.notify_email || '').trim() === '' && !parseInt(fs.confirm_email || 0, 10);
     }
 
+    // "Send the answer by choice": who gets the answer of each choice of the
+    // page's own form (assets/js/pg_choice_mail.js).
+    var _cfMailApi = null;
+    function _cfMail() {
+        return _cfMailApi || (_cfMailApi = window.PGChoiceMail({
+            _sdT: _sdT, esc: esc, pages: function () { return _pages || []; },
+            _pgActivePage: _pgActivePage, _pgTreeOf: _pgTreeOf, _cfWidgetsOn: _cfWidgetsOn, _cfControls: _cfControls,
+            _cfFieldsOf: _cfFieldsOf, _cfNodeAttr: _cfNodeAttr, _cfIsOtherInput: _cfIsOtherInput, _sdReadChoices: _sdReadChoices
+        }));
+    }
+
     // A custom form widget just placed or turned into a page form: when the
     // page has no form record yet, its notification address starts as the
     // site's own address. A page whose form already exists keeps what it
@@ -7218,6 +7229,8 @@ const StyleDesigner = (function () {
         if (_sdLgState && !_sdLgDrawing) _sdLgKeep();
         var key = _saveStateRun.one || ((typeof coalesceKey === 'string' && coalesceKey !== '') ? coalesceKey : null);
         var now = Date.now();
+
+        _cfMail().bindAll();
 
         // The tree is about to change; anything indexed by its shape is stale.
         // Before the coalescing check, because a coalesced call still mutates —
@@ -10616,6 +10629,20 @@ const StyleDesigner = (function () {
         return (document.documentElement && document.documentElement.lang) || 'en';
     }
 
+    // A site written in Arabic, Hebrew, Persian or Urdu: its pages say
+    // dir="rtl" and load Bootstrap's right-to-left file on the way out
+    // (pg_tr_rtl_page()), so the canvas and the preview do too. The tree, the
+    // assets and the exported HTML keep the usual file.
+    function _sdDocRtl() {
+        var langs = (typeof sdDesign !== 'undefined' && sdDesign && Array.isArray(sdDesign.siteLanguages)) ? sdDesign.siteLanguages : [];
+        return !!(langs[0] && langs[0].rtl);
+    }
+    function _sdDirSheet(href) {
+        return _sdDocRtl()
+            ? String(href || '').replace(/^(https:\/\/cdn\.jsdelivr\.net\/npm\/bootstrap@5[^\/]*\/dist\/css\/bootstrap)((?:\.min)?\.css)/, '$1.rtl$2')
+            : href;
+    }
+
     // Controls that run on the canvas as on the page: Bootstrap's data-api
     // hooks and the platform scripts' own controls (the theme toggle's
     // button, a scroller's previous / next buttons; the theme switch is an
@@ -10662,11 +10689,11 @@ const StyleDesigner = (function () {
         }
         // The editor's view of the design sits on <html>, where the theme
         // switchers' engine writes it too (applyCanvasTheme()).
-        doc.write('<!DOCTYPE html><html lang="' + esc(_sdDocLang()) + '"' + (canvasDarkTheme ? ' data-bs-theme="dark"' : '') + '><head><meta charset="utf-8"><base href="' + _canvasBase + '">' +
+        doc.write('<!DOCTYPE html><html lang="' + esc(_sdDocLang()) + '"' + (_sdDocRtl() ? ' dir="rtl"' : '') + (canvasDarkTheme ? ' data-bs-theme="dark"' : '') + '><head><meta charset="utf-8"><base href="' + _canvasBase + '">' +
             '<meta name="viewport" content="width=device-width,initial-scale=1">' +
             '<script>' + _sdMotionShim(_sdMotionPaused()) + '<\/script>' +
             _sdConsoleHookScript() +
-            (_fwInfo.css ? '<link rel="stylesheet" crossorigin="anonymous" href="' + esc(_fwInfo.css) + '">' : '') +
+            (_fwInfo.css ? '<link rel="stylesheet" crossorigin="anonymous" href="' + esc(_sdDirSheet(_fwInfo.css)) + '">' : '') +
             '<link rel="stylesheet" id="sd-icons-css" crossorigin="anonymous" href="' + esc(_sdIconsUrl()) + '">' +
             '<style id="sd-canvas-css">' + _sdIframeCss() + '</style></head><body' +
             (_bodyCls.length ? ' class="' + _bodyCls.join(' ') + '"' : '') + '></body></html>');
@@ -18689,6 +18716,7 @@ const StyleDesigner = (function () {
                     eo_address_book_shipping:  _sdT('Saved Addresses for shipping (the member\'s address book — hidden when empty)'),
                     eo_upsell_offers:          _sdT('Upsell Offers (notice strip, "only $100 to go")'),
                     eo_applied_offers:         _sdT('Applied Offers (from the offers of the order and its lines)'),
+                    eo_store_credit:           _sdT('Use my store credit (check box, shown to a customer who has credit)'),
                     eo_totals:                 _sdT('Order Totals (calculated by the backend — VAT, surcharge, total)'),
                     eo_submit_button:          _sdT('Complete the Order Button'),
                     eo_update_button:          _sdT('Update Button (for the cart quantities)')
@@ -19596,7 +19624,6 @@ const StyleDesigner = (function () {
         '__error_message': _sdT('Sorry, the item could not be found.'),
         '__requested_url': '/old-page',
         '__group_name': _sdT('Newsletter'),
-        '__group_description': _sdT('News and campaigns, once a month.'),
         '__opt_in_sms_label': _sdT('Yes, you may send me text messages.'),
         '__recipient_full_name': _sdT('Jane Doe'),
         '__recipient_address': _sdT('Sample Street 1, 34000 Istanbul, Türkiye'),
@@ -21835,6 +21862,11 @@ const StyleDesigner = (function () {
             __installment_count: '3', __installment_charges: _sdMoney(0), __installment_per_month: _sdMoney(394.63),
             __tracking_codes: 'TRK-000123',
             __withdrawal_text: _sdT('Last day of the right of withdrawal: {var:1}', day),
+            __access_waiting_text: _sdT('What you bought is not open yet. The shop has been told; write to them with your order number if it takes long.'),
+            __no_renewal_text: _sdT('The subscription in this order will not renew by itself.'),
+            __item_member_line: 'M-1042 · ' + _sdT('Your membership is open in your account.'),
+            __item_contents: _sdT('Contents') + ': 1 × ' + _sdT('Ceramic Mug'),
+            __item_booking: '',
             __order_po_number: 'PO-7781', __order_custom_field_1_label: _sdT('Tax office'), __order_custom_field_1: _sdT('Springfield'),
             __order_custom_field_2_label: _sdT('Tax number'), __order_custom_field_2: '1234567890',
             __order_gift_card_discount: _sdMoney(0), __order_currency: 'TRY', __order_paid_date: stamp,
@@ -21967,7 +21999,7 @@ const StyleDesigner = (function () {
             __id: '1001', __name: 'PRD-1001', __sku: 'PRD-1001', __short_description: name, __image_alt: name,
             __description: _sdT('Washed linen with a relaxed fit and mother-of-pearl buttons, sewn in small batches.'),
             __details: _sdT('Care: wash at 30 °C and hang to dry.'),
-            __address_name: 'linen-shirt', __sort_order: '10', __created_at: day, __row_type: 'product',
+            __address_name: 'linen-shirt', __sort_order: '10', __created_at: day, __updated_at: day, __row_type: 'product',
             __not_found_message: _sdT('This product could not be found.'),
             __price: _sdMoney(450), __price_formatted: _sdMoney(450), __price_min: _sdMoney(450), __price_max: _sdMoney(520),
             __price_range: _sdMoney(450) + ' – ' + _sdMoney(520), __reference_price: _sdMoney(480),
@@ -22078,7 +22110,7 @@ const StyleDesigner = (function () {
             __passkey_count: '1', __passkey_notice: _sdT('Passkeys work at {var:1} only. Open the site there and try again.', ['www.example.com']),
             // Account invoices: the open invoice is the loop's card.
             __account_title: bill[2], __document_count: '2',
-            __balance: _sdMoney(m.open), __overdue_total: _sdMoney(m.open),
+            __balance: _sdMoney(m.open), __overdue_total: _sdMoney(m.open), __held_money: _sdT('Your account holds money that is not yet matched to an invoice. Please let us know what this money is for.'),
             __invoice_number: 'INV-2026-0042', __invoice_kind: _sdT('Invoice'), __invoice_date: day, __invoice_due_date: day,
             __invoice_total: _sdMoney(m.open), __invoice_open: _sdMoney(m.open),
             __invoice_status: _sdT('{var:1} days overdue', [String(m.overdue_days)]),
@@ -39058,7 +39090,7 @@ const StyleDesigner = (function () {
         // ── CSS: external links ──
         var cssHrefs = [];
         cssRows.forEach(function(f) {
-            if (f.type === 'external-css' && f.content && f.content.trim()) cssHrefs.push(_sdAssetHref(f));
+            if (f.type === 'external-css' && f.content && f.content.trim()) cssHrefs.push(_sdDirSheet(_sdAssetHref(f)));
         });
         _sdSyncCanvasLinks('pg-ext-css-', cssHrefs, true);
         // The editor's own Bootstrap Icons sheet (its toolbars draw with it)
@@ -48409,6 +48441,7 @@ const StyleDesigner = (function () {
                     eo_upsell_offers:          _sdT('Upsell Offers (alert strip)'),
                     eo_applied_offers:         _sdT('Applied Offers (promotions active in the cart)'),
                     eo_payment_periods:        _sdT('Recurring Totals (one line per payment period)'),
+                    eo_store_credit:           _sdT('Use my store credit'),
                     eo_totals:                 _sdT('Order Totals'),
                     eo_submit_button:          _sdT('Complete the Order button'),
                     eo_update_button:          _sdT('Update button')
@@ -48424,7 +48457,7 @@ const StyleDesigner = (function () {
                 // _bindings.eo_field='billing_country' — server injects options
                 // via the field-binding walker. No section anchor needed.
                 var _eoRequiredKeys  = ['eo_payment_methods'];
-                var _eoSectionsOrder = ['eo_errors_notices', 'eo_upsell_offers', 'eo_saved_cart_link', 'eo_shipping', 'eo_billing_country_select', 'eo_payment_methods', 'eo_installment', 'eo_applied_offers', 'eo_terms'];
+                var _eoSectionsOrder = ['eo_errors_notices', 'eo_upsell_offers', 'eo_saved_cart_link', 'eo_shipping', 'eo_billing_country_select', 'eo_payment_methods', 'eo_installment', 'eo_applied_offers', 'eo_store_credit', 'eo_terms'];
                 var _eoMissingReq    = _eoRequiredKeys.filter(function (k) { return !_eoPresent[k]; });
                 var _eoHasAnyBinding = Object.keys(_eoPresent).length > 0;
 
@@ -48832,6 +48865,7 @@ const StyleDesigner = (function () {
                                 esc(_sdT('This form notifies nobody: no notification address and no auto-reply.')) +
                             '</div>'
                         ) +
+                        _cfMail().partHtml(_cfActive, row) +
                         row(_sdT('Notification subject'),
                             '<input type="text" class="form-control form-control-sm sd-cf-s" data-s="notify_subject" value="' + esc(_cfFS.notify_subject || '') + '" maxlength="255" placeholder="' + esc(_sdT('New form submission')) + '">'
                         ) +
@@ -49004,6 +49038,9 @@ const StyleDesigner = (function () {
                                 _cfFL += '<div style="font-size:.66rem;color:#888;line-height:1.4">' + _sdT('The fields are <strong>read-only</strong>: they are edited on that form\'s own page.') + '</div>';
                             }
                             _cfExistingRows += row(_sdT('Fields ({var})', _cfF.fields.length), _cfFL);
+                            var _cfMailOf = _swFormCollRow(_cfFormId);
+                            var _cfMailSeen = _cfMail().foreignHtml(_cfF, (_cfMailOf && (_cfMailOf.page_name || _cfMailOf.form_name)) || (_cfF.settings && _cfF.settings.form_name) || '');
+                            if (_cfMailSeen) _cfExistingRows += row(_sdT('Send the answer by choice'), _cfMailSeen);
                         }
                     }
                 }
@@ -51223,6 +51260,8 @@ const StyleDesigner = (function () {
             });
         });
 
+        _cfMail().wire();
+
         // The fee: written as one object in the server's shape; the product
         // and the amount source show or hide the rows under them.
         document.querySelectorAll('.sd-cf-pay').forEach(function (el) {
@@ -51308,6 +51347,7 @@ const StyleDesigner = (function () {
                 }
                 delete _cfForeign[from];
                 p.formSettings = (res.settings && typeof res.settings === 'object') ? res.settings : {};
+                p.choiceMail = null;
                 // The rows moved page; the controls point at them under the
                 // new page's id from now on.
                 _cfAdoptIds(p, res.fields || []);
@@ -52817,6 +52857,7 @@ const StyleDesigner = (function () {
             ['__link_label',        _sdT('View / Expand (whichever applies)')],
             ['__sort_order',        _sdT('Sort order (within the group)')],
             ['__created_at',        _sdT('Date added')],
+            ['__updated_at',        _sdT('Last changed')],
             // Group rows — a catalog listing runs products AND product groups
             // through one template, and these say which kind a row is so
             // visibility can be bound per kind.
@@ -53020,6 +53061,7 @@ const StyleDesigner = (function () {
             ['__detail_url',        _sdT('Page URL (canonical)')],
             ['__sort_order',        _sdT('Sort order (within the group)')],
             ['__created_at',        _sdT('Date added')],
+            ['__updated_at',        _sdT('Last changed')],
             ['__not_found_message',         _sdT('Not-found message')]
         ]},
         { label: _sdT('Price'), tokens: [
@@ -53243,8 +53285,7 @@ const StyleDesigner = (function () {
         ]},
         { label: _sdT('Mailing List (loop_area)'), tokens: [
             ['__group_id',          _sdT('List ID')],
-            ['__group_name',        _sdT('List name')],
-            ['__group_description', _sdT('List description')]
+            ['__group_name',        _sdT('List name')]
         ]},
         { label: _sdT('Links (href)'), tokens: [
             ['__my_account_url',    _sdT('My account page address (the link drops when there is none)')],
@@ -53509,6 +53550,7 @@ const StyleDesigner = (function () {
             ['__account_title',        _sdT('Account name')],
             ['__balance',              _sdT('Balance (what is owed today, or the credit in the customer\'s favour)')],
             ['__overdue_total',        _sdT('Overdue total')],
+            ['__held_money',           _sdT('Money the account holds that no invoice has taken (a sentence)')],
             ['__document_count',       _sdT('Number of documents listed')]
         ]},
         { label: _sdT('Document (loop_area)'), tokens: [
@@ -54230,6 +54272,13 @@ const StyleDesigner = (function () {
             ['__withdrawal_deadline',   _sdT('Last day of the right of withdrawal')],
             ['__withdrawal_text',       _sdT('The right of withdrawal line (last day, estimate or end)')]
         ]},
+        { label: _sdT('Account and access'), tokens: [
+            ['__new_account_email',            _sdT('New account email (when the order opened one)')],
+            ['__new_account_set_password_url', _sdT('Set password link address (only for the buyer)')],
+            ['__access_waiting_text',          _sdT('Notice that what was bought is not open yet')],
+            ['__no_renewal_text',              _sdT('Notice that the subscription will not renew by itself')],
+            ['__access_return_url',            _sdT('Address of the page the buyer came for')]
+        ]},
         { label: _sdT('More order details'), tokens: SW_ORDER_ENTITY_TOKENS },
         { label: _sdT('More recipient details'), tokens: SW_SHIP_TO_ENTITY_TOKENS },
         { label: _sdT('More item details (loop)'), tokens: SW_ORDER_LINE_ENTITY_TOKENS },
@@ -54249,6 +54298,9 @@ const StyleDesigner = (function () {
             ['__item_url',               _sdT('Product detail page URL')],
             ['__item_ship_to',           _sdT('This item\'s shipping address')],
             ['__item_preorder_label',    _sdT('Pre-order note')],
+            ['__item_member_line',       _sdT('Member number and where the membership is open (HTML)')],
+            ['__item_contents',          _sdT('Contents of the bundle as it was sold')],
+            ['__item_booking',           _sdT('The booking a deposit holds')],
             // The item form and gift card parts' boxes show by these; their
             // rows are the order.item_forms and order.item_gift_cards lists.
             ['__item_has_form_data',     _sdT('Has product form answers (1 or empty)')],
@@ -55332,12 +55384,12 @@ const StyleDesigner = (function () {
                 out += '</div>';
             } else if (style === 'button_group' || style === 'button_list') {
                 out += mirror('pg-civ-variant-attr d-none')
-                    + '<div class="' + (style === 'button_list' ? 'btn-group-vertical w-100' : 'btn-group') + ' ' + esc(ctlCls) + '"' + group;
+                    + '<div class="' + (style === 'button_list' ? 'btn-group-vertical w-100' : 'btn-group flex-wrap') + ' ' + esc(ctlCls) + '"' + group;
                 options.forEach(function (o) {
                     var oid = parseInt(o[0], 10) || 0, rid = name + '_' + oid;
                     out += '<input type="radio" class="btn-check pg-civ-variant-attr-radio" name="attribute_' + aid + '" id="' + esc(rid) + '"'
                         + ' value="' + oid + '" data-pg-civ-attr-mirror="' + aid + '" autocomplete="off"' + (oid === sel ? ' checked' : '') + '>'
-                        + '<label class="btn btn-outline-primary' + (oid === sel ? ' active' : '') + ' ' + esc(itmCls) + '" for="' + esc(rid) + '">' + esc(String(o[1])) + '</label>';
+                        + '<label class="btn btn-outline-primary text-break' + (oid === sel ? ' active' : '') + ' ' + esc(itmCls) + '" for="' + esc(rid) + '">' + esc(String(o[1])) + '</label>';
                 });
                 out += '</div>';
             } else {
@@ -58265,6 +58317,11 @@ const StyleDesigner = (function () {
             ['has_tax',                 _sdT('There is tax')],
             ['has_shipping_cost',       _sdT('There is a shipping cost')],
             ['has_surcharge',           _sdT('There is a card surcharge')],
+            ['has_new_account',         _sdT('The order just opened an account for the buyer')],
+            ['has_set_password_link',   _sdT('A set password link is ready for the buyer')],
+            ['has_access_waiting',      _sdT('What was bought is not open yet')],
+            ['has_no_renewal',          _sdT('The subscription will not renew by itself')],
+            ['has_access_return',       _sdT('The order opened the page the buyer came for')],
             ['has_timeline',            _sdT('The order has a history')],
             ['can_print_invoice',       _sdT('The order summary can be printed')],
             ['has_legal_documents',     _sdT('Legal documents are kept with the order')],
@@ -58528,8 +58585,7 @@ const StyleDesigner = (function () {
             ['is_signed_out',      _sdT('The visitor is signed out and has no campaign link')],
             ['has_contact_groups', _sdT('There are mailing lists to choose')],
             ['no_contact_groups',  _sdT('There are no mailing lists to choose')],
-            ['shows_opt_in_sms',   _sdT('The SMS box is offered (SMS is on and the contact has a mobile number)')],
-            ['group_has_description', _sdT('Row: the mailing list has a description')]
+            ['shows_opt_in_sms',   _sdT('The SMS box is offered (SMS is on and the contact has a mobile number)')]
         ],
         address_book: [
             ['is_signed_in',   _sdT('The visitor is signed in')],
@@ -58558,6 +58614,7 @@ const StyleDesigner = (function () {
             ['password_not_set',    _sdT('The account has no password yet (signs in with Google)')],
             ['has_devices',         _sdT('There are remembered devices')],
             ['no_devices',          _sdT('There are no remembered devices')],
+            ['only_this_device',    _sdT('No device but this browser is signed in')],
             ['device_is_current',   _sdT('Row: this browser')],
             ['device_online',       _sdT('Row: used in the last five minutes')],
             ['device_offline',      _sdT('Row: not used in the last five minutes')],
@@ -58593,9 +58650,11 @@ const StyleDesigner = (function () {
             ['has_credit',         _sdT('The balance is in the customer\'s favour')],
             ['no_balance',         _sdT('The balance is zero')],
             ['has_overdue',        _sdT('Something is overdue')],
+            ['has_held_money',     _sdT('The account holds money no invoice has taken')],
             ['invoice_is_invoice', _sdT('Row: an invoice')],
             ['invoice_is_return',  _sdT('Row: a return')],
             ['invoice_is_paid',    _sdT('Row: paid')],
+            ['invoice_is_returned', _sdT('Row: closed by its returns, nothing paid')],
             ['invoice_is_unpaid',  _sdT('Row: nothing paid yet, not yet due')],
             ['invoice_is_partial', _sdT('Row: partly paid, not yet due')],
             ['invoice_is_overdue', _sdT('Row: past its due date')],
@@ -63266,7 +63325,8 @@ const StyleDesigner = (function () {
             }).map(function (o) {
                 var v = _sdAttr(o, 'value');
                 var txt = _sdTextOf(o);
-                return { value: (v === null ? txt : v),
+                return { cid: o._id,
+                         value: (v === null ? txt : v),
                          label: txt,
                          selected: _sdAttr(o, 'selected') !== null,
                          node: o };
@@ -63284,7 +63344,8 @@ const StyleDesigner = (function () {
                 // A picture choice's tile carries the option's picture.
                 var pText = lbl ? _cfPictureTextNode(lbl) : null;
                 var pImg = pText ? _cfPictureImg(lbl) : null;
-                return { value: _sdAttr(inp, 'value') || '',
+                return { cid: inp._id,
+                         value: _sdAttr(inp, 'value') || '',
                          label: _sdTextOf(pText || lbl),
                          selected: _sdAttr(inp, 'checked') !== null,
                          picture: pText ? String((pImg && pImg.props.src) || '') : null,
@@ -63403,6 +63464,11 @@ const StyleDesigner = (function () {
      * blocks are AMENDED and only the surplus is removed / the shortfall
      * cloned — a designer who styled the first checkbox keeps that styling on
      * every choice, and does not lose it by adding a fifth answer.
+     *
+     * A choice keeps the `_id` of its element (`cid`, _sdReadChoices()): the
+     * boxes stay where they are and take the ids of the choices they now
+     * hold, so what is held by element (PGChoiceMail bind()) follows a removed or
+     * a renamed choice, and undo finds it again.
      */
     /* @pg-site-output */
     function _sdWriteChoices(n, list) {
@@ -63411,8 +63477,10 @@ const StyleDesigner = (function () {
             n.children = list.map(function (c) {
                 var attrs = [{ name: 'value', value: c.value }];
                 if (c.selected) attrs.push({ name: 'selected', value: '' });
-                return createNode('semantic', { tag: 'option', customName: _sdT('Option'),
-                                                text: c.label || c.value, _attrs: attrs });
+                var option = createNode('semantic', { tag: 'option', customName: _sdT('Option'),
+                                                      text: c.label || c.value, _attrs: attrs });
+                if (c.cid) option._id = c.cid;
+                return option;
             });
             return;
         }
@@ -63452,6 +63520,10 @@ const StyleDesigner = (function () {
             if (idx !== -1) kids.splice(idx, 1);
         }
         g.owner.children = kids;
+        list.forEach(function (c, at) {
+            var box = _sdBlockInput(existing[at]);
+            if (box) box._id = c.cid || gid();
+        });
     }
 
     function _sdApplyChoiceToBlock(block, choice, template, stem, index) {
@@ -63525,7 +63597,7 @@ const StyleDesigner = (function () {
         };
 
         var read = function () { return _sdReadChoices(n).map(function (c) {
-            return { value: c.value, label: c.label, selected: c.selected, picture: c.picture }; }); };
+            return { cid: c.cid, value: c.value, label: c.label, selected: c.selected, picture: c.picture }; }); };
         var isPic = _sdChoiceKind(n) === 'check' && !!_cfPictureRowOf(n);
 
         document.querySelectorAll('.sd-choice-row').forEach(function (rowEl) {
@@ -63656,6 +63728,8 @@ const StyleDesigner = (function () {
                 var lb = (parts[1] !== undefined && parts[1].trim() !== '') ? parts[1].trim() : v;
                 l.push({ value: v, label: lb, selected: (parts[2] || '').trim().toLowerCase() === 'on' });
             });
+            var had = read(), same = _cfMail().same(had, l);
+            l.forEach(function (c, i) { if (same[i] !== undefined) c.cid = had[same[i]].cid; });
             commit(l);
         });
     }
@@ -77106,6 +77180,8 @@ const StyleDesigner = (function () {
                 ['__item_image_alt',         _sdT('Image alt text')],
                 ['__item_url',               _sdT('Product detail page URL')],
                 ['__item_ship_to',           _sdT('This item\'s shipping address')],
+                ['__item_contents',          _sdT('Contents of the bundle as it was sold')],
+                ['__item_booking',           _sdT('The booking a deposit holds')],
                 ['__item_has_form_data',     _sdT('Has product form answers (1 or empty)')],
                 ['__item_has_gift_card',     _sdT('Has gift cards (1 or empty)')]
             ].concat(SW_ORDER_LINE_ENTITY_TOKENS, SW_PRODUCT_ENTITY_TOKENS)
@@ -78179,7 +78255,8 @@ const StyleDesigner = (function () {
                             text('span', '', _sdT('Quantity'), '1', '__item_qty'),
                             sem('span', '', _sdT('Times'), { text: ' × ' }),
                             text('span', '', _sdT('Unit price'), '₺99,90', '__item_price')
-                        ])
+                        ]),
+                        text('div', 'small text-body-secondary', _sdT('Contents of the bundle as it was sold'), _sdT('Contents of the bundle as it was sold'), '__item_contents', '__item_contents')
                     ]),
                     text('div', 'fw-semibold text-nowrap', _sdT('Row total'), '₺99,90', '__item_total')
                 ])
@@ -79946,6 +80023,7 @@ const StyleDesigner = (function () {
                             sem('h2', 'h6 mb-0 fw-semibold', _sdT('Gift card code'))
                         ]),
                         sem('div', 'card-body', [
+                            bind('store_credit'),
                             sem('div', 'input-group', [
                                 input('gift_card_code', 'text', _sdT('Enter your code if you have one'), false, false, [
                                     { name: 'maxlength',    value: '50' },
@@ -81714,7 +81792,12 @@ const StyleDesigner = (function () {
                                     _bindings: { text: '__item_short_description' } }),
                                 createNode('content', { contentType: 'paragraph',
                                     text: _sdT('Stock code'), cssClass: 'text-muted small mb-0 font-monospace',
-                                    _bindings: { text: '__item_number' } })
+                                    _bindings: { text: '__item_number' } }),
+                                // What a bundle held when it was sold.
+                                createNode('content', { contentType: 'paragraph',
+                                    text: _sdT('Contents of the bundle as it was sold'), cssClass: 'text-muted small mb-0',
+                                    _bindings: { text: '__item_contents', show_if: '__item_contents' },
+                                    _bindParams: { show_if: { op: 'not_empty' } } })
                             ]),
                             // Qty + line total stack on right
                             createNode('semantic', { tag: 'div', cssClass: 'text-end flex-shrink-0', customName: _sdT('Quantity/Amount') }, [
@@ -82564,9 +82647,7 @@ const StyleDesigner = (function () {
                             _attrs: [{ name: 'type', value: 'checkbox' }, { name: 'name', value: 'contact_group' },
                                      { name: 'value', value: '1' }] }),
                         createNode('semantic', { tag: 'label', cssClass: 'form-check-label', text: _sdT('List name'), customName: _sdT('Label'),
-                            _attrs: [{ name: 'for', value: 'contact_group' }], _bindings: { text: '__group_name' } }),
-                        createNode('content', { contentType: 'paragraph', text: _sdT('List description'), cssClass: 'small text-muted mb-0',
-                            _bindings: { text: '__group_description' } })
+                            _attrs: [{ name: 'for', value: 'contact_group' }], _bindings: { text: '__group_name' } })
                     ])
                 ]);
                 return _swAcctPage(_sdT('Email Preferences Card'), '8', '6', [
@@ -82941,6 +83022,8 @@ const StyleDesigner = (function () {
                             createNode('content', { contentType: 'heading', tag: 'h6', text: _sdT('Remembered devices'), cssClass: 'mb-2' }),
                             createNode('content', { contentType: 'paragraph', text: _sdT('No remembered devices.'), cssClass: 'text-muted mb-0',
                                 _bindings: { eo_visible_if: 'no_devices' } }),
+                            createNode('content', { contentType: 'paragraph', text: _sdT('No other device is signed in to your account.'), cssClass: 'text-muted',
+                                _bindings: { eo_visible_if: 'only_this_device' } }),
                             asForm(_sdT('Devices Form'), 'has_devices', '', [
                                 createNode('semantic', { tag: 'div', cssClass: 'list-group mb-3', customName: _sdT('Device List') }, [asDevice]),
                                 asButton(_sdT('Sign out of all devices'), 'logout_all', 'btn btn-sm btn-outline-danger', _sdT('Sign Out All Button'))
@@ -83070,6 +83153,7 @@ const StyleDesigner = (function () {
                             ]),
                             createNode('semantic', { tag: 'div', cssClass: 'd-flex flex-wrap justify-content-end align-items-center gap-2 mt-1', customName: _sdT('Status and PDF') }, [
                                 aiBadge(_sdT('Paid'), 'text-bg-success', 'invoice_is_paid', _sdT('Paid Badge')),
+                                aiBadge(_sdT('Returned'), 'text-bg-secondary', 'invoice_is_returned', _sdT('Returned Badge')),
                                 aiBadge(_sdT('Open'), 'text-bg-secondary', 'invoice_is_unpaid', _sdT('Open Badge')),
                                 aiBadge(_sdT('Partially paid'), 'text-bg-warning', 'invoice_is_partial', _sdT('Partially Paid Badge')),
                                 aiBadge(_sdT('12 days overdue'), 'text-bg-danger', 'invoice_is_overdue', _sdT('Overdue Badge'), '__invoice_status'),
@@ -83100,6 +83184,8 @@ const StyleDesigner = (function () {
                         createNode('content', { contentType: 'link', text: _sdT('Download the statement'), href: '#', cssClass: 'btn btn-sm btn-outline-secondary ms-auto',
                             _bindings: { href: '__statement_url' } })
                     ]),
+                    createNode('semantic', { tag: 'div', cssClass: 'alert alert-info', text: _sdT('Your account holds money that is not yet matched to an invoice. Please let us know what this money is for.'), customName: _sdT('Unallocated Money'),
+                        _bindings: { text: '__held_money', eo_visible_if: 'has_held_money' } }),
                     createNode('content', { contentType: 'paragraph', text: _sdT('You have no invoices yet.'), cssClass: 'text-muted mb-0',
                         _bindings: { eo_visible_if: 'no_documents' } }),
                     createNode('semantic', { tag: 'div', cssClass: 'list-group', customName: _sdT('Documents'),
@@ -87619,6 +87705,7 @@ const StyleDesigner = (function () {
 
         // Also keep <base href> as belt-and-suspenders for any missed URL patterns.
         var _baseTag = '<base href="' + esc(_siteUrl) + '">';
+        if (_sdDocRtl()) html = html.replace(/<html\b(?![^>]*\sdir\s*=)/i, '<html dir="rtl"');
         html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n\n        ' + _baseTag);
 
         // Replace the <meta_tags> placeholder with the design's and the page's
@@ -87653,7 +87740,7 @@ const StyleDesigner = (function () {
         }
         var _pvThemeDone = false;
         html = html.replace('<stylesheet></stylesheet>',
-            (!_pvSentinel && _pvFw.css ? '<link rel="stylesheet" href="' + esc(_pvFw.css) + '">\n        ' : '') +
+            (!_pvSentinel && _pvFw.css ? '<link rel="stylesheet" href="' + esc(_sdDirSheet(_pvFw.css)) + '">\n        ' : '') +
             '<!--pg-theme-slot-->' +
             (!_pvSentinel && !_pvOwnIcons ? '<link rel="stylesheet" href="' + esc(_sdIconsUrl()) + '">' : ''));
 
@@ -87694,7 +87781,7 @@ const StyleDesigner = (function () {
                 return;
             }
             if (f.type === 'external-css') {
-                if (f.content && f.content.trim()) _pvExtCss += '    <link rel="stylesheet" href="' + f.content.trim() + '">\n';
+                if (f.content && f.content.trim()) _pvExtCss += '    <link rel="stylesheet" href="' + _sdDirSheet(f.content.trim()) + '">\n';
                 if (_pvTheme && _sdIsBootstrapCssHref(f.content)) { _pvExtCss += _pvTheme + '\n'; _pvThemeDone = true; }
             } else {
                 if (f.content) _pvInlineCss += '/* ' + f.name.replace(/\*\//g, '') + ' */\n' + f.content + '\n';
@@ -97049,6 +97136,7 @@ const StyleDesigner = (function () {
                 eo_installment: _sdT('Instalment Picker'), eo_terms: _sdT('Terms Acceptance (LEGACY)'),
                 eo_saved_cart_link: _sdT('Saved Cart Link'), eo_address_book: _sdT('Address Book'),
                 eo_upsell_offers: _sdT('Upsell Offers'), eo_applied_offers: _sdT('Applied Offers'),
+                eo_store_credit: _sdT('Use my store credit'),
                 eo_totals: _sdT('Order Totals'), eo_submit_button: _sdT('Complete the Order button'),
                 eo_update_button: _sdT('Update button'), eo_errors_notices: _sdT('Error / Notice')
             };
@@ -99511,6 +99599,7 @@ const StyleDesigner = (function () {
             // are the widget's controls, and the copy is a different page —
             // its rows are created under its own id on the first save.
             formSettings: JSON.parse(JSON.stringify(src.formSettings || {})),
+            choiceMail: null,
             // The copied texts keep their marks while they stay as they are.
             aiText: JSON.parse(JSON.stringify(src.aiText || {}))
         };
@@ -102360,7 +102449,7 @@ const StyleDesigner = (function () {
             // the server reads them off the widget tree flushed before this
             // request. `page_id: 0` means "this page", resolved on the server.
             if (!rec.unchanged && p.formSettings && typeof p.formSettings === 'object' && _cfPageHasOwnForm(t)) {
-                rec.forms = [{ page_id: p.page_id || 0, settings: p.formSettings }];
+                rec.forms = [{ page_id: p.page_id || 0, settings: _cfMail().send(p) }];
             }
             out.push(rec);
         }
@@ -102432,6 +102521,7 @@ const StyleDesigner = (function () {
                 _cfAdoptIds(p, Array.isArray(f.fields) ? f.fields : []);
                 _cfDropFieldCache(f.page_id);
                 p.formSettings = (f.settings && typeof f.settings === 'object') ? f.settings : {};
+                _cfMail().bind(p);
                 // A page form that e-mails nobody is published as asked; it
                 // is said once per page and editor session, not blocked.
                 if (p.formSettings.exists && _cfSettingsSilent(p.formSettings) && !_cfSilentWarned[f.page_id] &&
@@ -112032,12 +112122,22 @@ const StyleDesigner = (function () {
         };
     }
 
+    // Whether a collection's own page places no component that may count: the
+    // twin of _pg_design_frame_bare() (includes/fn/design_frame.php), which
+    // says why such a page does not count. Pure.
+    function _sdFrameBare(t, names) {
+        return !((t && t.children) || []).some(function (n) {
+            return n && n.type === 'shared_ref' && Object.prototype.hasOwnProperty.call(names, _sdRefId(n));
+        });
+    }
+
     // The frame a page added with the "+" starts with, handed to `done`: of
     // this design's pages as they stand in the editor. A new page nothing was
-    // put on yet does not count. A component not read yet is asked for first,
+    // put on yet and a collection's own bare page do not count. A component not read yet is asked for first,
     // since only its row says whether it is a system widget.
     function _sdDesignFrame(done) {
-        var trees = _pages.filter(function (p) { return p.page_id || !_sdEmptyTarget(_pgTreeOf(p)); }).map(_pgTreeOf);
+        var pages = _pages.filter(function (p) { return p.page_id || !_sdEmptyTarget(_pgTreeOf(p)); });
+        var trees = pages.map(_pgTreeOf);
         var ids = {};
         trees.forEach(function (t) {
             ((t && t.children) || []).forEach(function (n) { if (n && n.type === 'shared_ref' && _sdRefId(n)) ids[_sdRefId(n)] = true; });
@@ -112048,7 +112148,9 @@ const StyleDesigner = (function () {
                 var c = _sharedCache[id];
                 if (c && !c.system_region_config) names[id] = c.name || '';
             });
-            done(_sdFrameOf(trees, names));
+            done(_sdFrameOf(trees.filter(function (t, i) {
+                return !(parseInt((pages[i].formSettings || {}).collection, 10) === 1 && _sdFrameBare(t, names));
+            }), names));
         };
         var missing = Object.keys(ids).filter(function (id) { return !_sharedCache[id]; }).map(Number);
         if (missing.length) prefetchShared(missing, give); else give();

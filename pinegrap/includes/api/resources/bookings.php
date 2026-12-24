@@ -11,7 +11,7 @@
 // Appointment bookings (includes/fn/bookings.php): the staff agenda over the
 // external API. An application lists and reads bookings, asks for a day's
 // free times, books one for a customer as the agenda does, moves a booking's
-// status and cancels it.
+// status, moves it to another time or staff member and cancels it.
 //
 // Every write goes through the agenda's own functions
 // (includes/fn/booking_agenda.php): the same checks, the same slot engine,
@@ -28,6 +28,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
 
 // A booking row as the API shows it. $services and $staff are
@@ -121,8 +122,6 @@ function api_booking_slot_schema() {
 // Pure.
 function api_booking_slots_present($starts, $service, $staff) {
 
-	$length = (int)$service['length_minutes'] * 60;
-
 	$out = array();
 
 	foreach ($starts as $staff_id => $list) {
@@ -133,7 +132,7 @@ function api_booking_slots_present($starts, $service, $staff) {
 				'staff_id'   => (int)$staff_id,
 				'staff_name' => isset($staff[$staff_id]) ? (string)$staff[$staff_id]['name'] : '',
 				'start_at'   => api_time($start),
-				'end_at'     => api_time((int)$start + $length),
+				'end_at'     => api_time(pg_booking_end_at($start, $service['length_minutes'])),
 				'_start'     => (int)$start,
 			);
 
@@ -393,9 +392,16 @@ function api_bookings_get_for($owner, $params) {
 
 function api_bookings_slots($params) {
 
+	api_bookings_slots_for(api_current_app()['owner'], $params);
+
+}
+
+// api_bookings_slots() for one owner, as api_bookings_list_for().
+function api_bookings_slots_for($owner, $params) {
+
 	api_bookings_ready_or_fail();
 
-	$scope = api_bookings_scope();
+	$scope = api_bookings_scope($owner);
 
 	$day = (string)$params['day'];
 
@@ -405,17 +411,53 @@ function api_bookings_slots($params) {
 
 	}
 
-	$services = api_bookings_offered_services();
+	$now = time();
 
-	$service_id = (int)$params['service'];
+	// The times of a booking being moved: its own service, also one switched
+	// off for new bookings, and the staff members it may go to.
+	$booking = isset($params['booking']) ? api_booking_load_or_fail($params['booking'], $scope) : null;
 
-	if (!isset($services[$service_id])) {
+	if ($booking) {
 
-		api_fail_not_found(lang('Service'));
+		$services = pg_booking_agenda_services();
+
+		$service_id = (int)$booking['service_id'];
+
+		if (isset($params['service']) && ((int)$params['service'] !== $service_id)) {
+
+			api_fail_validation(lang('This is not the service of the booking. Leave service out: a booking keeps its own.'), 'service');
+
+		}
+
+		if (!pg_booking_move_open($booking, isset($services[$service_id]) ? $services[$service_id] : null, $now)) {
+
+			api_booking_move_fail('closed');
+
+		}
+
+		$staff = pg_booking_move_targets(pg_booking_agenda_staff(), $booking, $scope);
+
+	} else {
+
+		if (!isset($params['service'])) {
+
+			api_fail_validation(lang('Send service, or the booking whose free times are asked for.'), 'service');
+
+		}
+
+		$services = api_bookings_offered_services();
+
+		$service_id = (int)$params['service'];
+
+		if (!isset($services[$service_id])) {
+
+			api_fail_not_found(lang('Service'));
+
+		}
+
+		$staff = api_bookings_offered_staff($scope);
 
 	}
-
-	$staff = api_bookings_offered_staff($scope);
 
 	if (isset($params['staff'])) {
 
@@ -429,15 +471,15 @@ function api_bookings_slots($params) {
 
 	}
 
-	$now = time();
-
 	$starts = array();
 
 	foreach ($staff as $id => $member) {
 
 		if (in_array($service_id, $member['service_ids'], true)) {
 
-			$starts[$id] = pg_booking_agenda_free_slots($services[$service_id], $member, $day, $now);
+			$starts[$id] = $booking
+				? pg_booking_move_slots($booking, $services[$service_id], $member, $day, $now)
+				: pg_booking_agenda_free_slots($services[$service_id], $member, $day, $now);
 
 		}
 
@@ -492,7 +534,7 @@ function api_bookings_create($params) {
 
 	$status = (isset($params['status']) && ($params['status'] === 'requested')) ? 'requested' : 'confirmed';
 
-	api_dry_run_stop('created', 'booking', array('status' => $status, 'end_at' => api_time($fields['start_at'] + ((int)$service['length_minutes'] * 60))));
+	api_dry_run_stop('created', 'booking', array('status' => $status, 'end_at' => api_time(pg_booking_end_at($fields['start_at'], $service['length_minutes']))));
 
 	$written = pg_booking_confirm(array('service' => $service) + $fields, $status, $now, 'api');
 
@@ -628,6 +670,134 @@ function api_bookings_status($params) {
 	api_dry_run_stop('updated', 'booking', array('id' => (int)$row['id'], 'from' => (string)$row['status'], 'to' => $status));
 
 	api_bookings_move_write($row, $status, '', $scope);
+
+}
+
+// Where a move takes the booking: what the call leaves out stays as the
+// booking has it. day is the start's in the site's zone. Pure.
+function api_booking_move_choice($params, $row) {
+
+	$start = isset($params['start']) ? (int)$params['start'] : (int)$row['start_at'];
+
+	return array(
+		'staff_id' => isset($params['staff_id']) ? (int)$params['staff_id'] : (int)$row['staff_id'],
+		'start_at' => $start,
+		'day'      => date('Y-m-d', $start),
+	);
+
+}
+
+// Whether the booking stands there already, so there is nothing to move. Pure.
+function api_booking_move_stands($choice, $row) {
+
+	return ($choice['staff_id'] === (int)$row['staff_id']) && ($choice['start_at'] === (int)$row['start_at']);
+
+}
+
+// Refuses a move for what pg_booking_move() or pg_booking_move_refusal()
+// answered: a code of its own for each reason, and what to do next.
+function api_booking_move_fail($answer) {
+
+	switch ($answer) {
+
+		case 'closed':
+
+			api_fail(409, 'booking_state', lang('This booking can no longer be moved: only a requested or confirmed one that has not started and whose service still exists can be. Make a new booking instead.'));
+
+		case 'staff':
+
+			api_fail(422, 'booking_staff', lang('The booking cannot be with this staff member. Send the staff_id of one who takes bookings and gives its service; GET /bookings/slots with the booking lists them.'), 'staff_id');
+
+		case 'time':
+
+			api_fail_validation(lang('Send start, one of the free times of GET /bookings/slots with the booking.'), 'start');
+
+		case 'taken':
+
+			api_fail(409, 'slot_taken', lang('This time is not free with the staff member. Send one of the free times of GET /bookings/slots with the booking.'), 'start');
+
+		case 'changed':
+
+			api_fail(409, 'booking_changed', lang('The booking was changed meanwhile and was not moved. Read it again, then send the move again if it is still wanted.'));
+
+	}
+
+	api_fail(500, 'server_error', lang('The booking could not be moved. Send the move again in a moment.'));
+
+}
+
+// Moves a booking to another time, to another staff member, or both, with the
+// panel's own function ("Move or hand over", includes/fn/booking_move.php).
+function api_bookings_move($params) {
+
+	api_bookings_ready_or_fail();
+
+	$scope = api_bookings_scope();
+
+	$row = api_booking_load_or_fail($params['id'], $scope);
+
+	if (!isset($params['staff_id']) && !isset($params['start'])) {
+
+		api_fail_validation(lang('Send start, staff_id or both: the time or the staff member the booking moves to.'), 'start');
+
+	}
+
+	$now = time();
+
+	$services = pg_booking_agenda_services();
+
+	$service = isset($services[(int)$row['service_id']]) ? $services[(int)$row['service_id']] : null;
+
+	if (!pg_booking_move_open($row, $service, $now)) {
+
+		api_booking_move_fail('closed');
+
+	}
+
+	$choice = api_booking_move_choice($params, $row);
+
+	if (api_booking_move_stands($choice, $row)) {
+
+		api_fail_validation(lang('The booking is already with this staff member at this time. Send another start or staff_id.'), isset($params['start']) ? 'start' : 'staff_id');
+
+	}
+
+	$targets = pg_booking_move_targets(pg_booking_agenda_staff(), $row, $scope);
+
+	$tell = !isset($params['notify']) || (bool)$params['notify'];
+
+	if (api_dry_run_requested()) {
+
+		$starts = isset($targets[$choice['staff_id']])
+			? pg_booking_move_slots($row, $service, $targets[$choice['staff_id']], $choice['day'], $now)
+			: array();
+
+		$refusal = pg_booking_move_refusal($row, $service, $targets, $choice, $starts, $now);
+
+		if ($refusal !== '') {
+
+			api_booking_move_fail($refusal);
+
+		}
+
+	}
+
+	api_dry_run_stop('moved', 'booking', array(
+		'id'     => (int)$row['id'],
+		'from'   => array('staff_id' => (int)$row['staff_id'], 'start_at' => api_time($row['start_at'])),
+		'to'     => array('staff_id' => $choice['staff_id'], 'start_at' => api_time($choice['start_at']), 'end_at' => api_time(pg_booking_end_at($choice['start_at'], $service['length_minutes']))),
+		'notify' => $tell,
+	));
+
+	$answer = pg_booking_move($row, $service, $targets, $choice, $now, $tell, (string)api_current_app()['owner']['username']);
+
+	if ($answer !== 'ok') {
+
+		api_booking_move_fail($answer);
+
+	}
+
+	api_booking_answer($row['id'], $scope);
 
 }
 

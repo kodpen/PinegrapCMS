@@ -32,7 +32,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 //
 //   Basic:       ^^__id^^, ^^__name^^, ^^__short_description^^, ^^__description^^,
 //                ^^__address_name^^, ^^__detail_url^^, ^^__sort_order^^,
-//                ^^__created_at^^
+//                ^^__created_at^^, ^^__updated_at^^
 //   Price:       ^^__price^^, ^^__price_formatted^^
 //   Image:       ^^__image_url^^, ^^__image_alt^^, ^^__thumbnail_url^^,
 //                ^^__gallery_count^^
@@ -2174,13 +2174,11 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             'products.keywords', 'products.meta_keywords', 'products.meta_description', 'products.address_name',
         ), pg_product_search_columns('site'), pg_product_search_columns('options'));
         $extra_conditions .= ' AND ' . pg_list_search_filled(pg_product_search_where($search_query, $_pg_search_columns, $_pg_search_charset)) . ' ';
-
-        // The products holding the whole text stand above those holding only
-        // its words, unless the visitor chose a sort.
-        if (($sort_url_key === '') && pg_product_search_words($search_query)) {
-            $order_by_sql = '(CASE WHEN ' . pg_catalog_listing_search_sql($search_query, $_pg_search_columns, $_pg_search_charset) . ' THEN 0 ELSE 1 END), ' . $order_by_sql;
-        }
     }
+    // While a text is typed the products that carry it in their name stand
+    // first (pg_shop_search_ids()), unless the visitor chose a sort;
+    // going back to "Default order" in the sort box is choosing none.
+    $_pg_best_first = $search_active && in_array($sort_url_key, array('', 'sort_order'), true);
     if ($pmin_param !== null || $pmax_param !== null) {
         // The visitor types the range in the currency the prices are shown
         // in; the stored prices are in the base currency.
@@ -2325,14 +2323,36 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
 
     // ── Count total matching rows ─────────────────────────────────────────
     $total_records = 0;
+    $_pg_best_ids = array();
     if (!$no_products) {
-        $total_records = (int)db_value(
-            "SELECT COUNT(DISTINCT products.id)
-             FROM products
-             $group_join
-             WHERE products.enabled = 1
-               $search_where"
-        );
+        if ($_pg_best_first) {
+            // Every product found, by id and name alone; the page's own are
+            // read whole below. The ids are the count too.
+            $_pg_whole_sql = pg_product_search_words($search_query)
+                ? pg_catalog_listing_search_sql($search_query, $_pg_search_columns, $_pg_search_charset)
+                : '1';
+            $_pg_found = pg_db_run(
+                "SELECT products.id, products.name, products.short_description,
+                        " . pg_product_search_whole_sql($search_query, 'products', $_pg_search_charset, false) . " AS is_code,
+                        $_pg_whole_sql AS is_whole
+                 FROM products
+                 $group_join
+                 WHERE products.enabled = 1
+                   $search_where
+                 GROUP BY products.id
+                 ORDER BY $order_by_sql"
+            );
+            if ($_pg_found) $_pg_best_ids = pg_shop_search_ids($_pg_found, $search_query);
+            $total_records = count($_pg_best_ids);
+        } else {
+            $total_records = (int)db_value(
+                "SELECT COUNT(DISTINCT products.id)
+                 FROM products
+                 $group_join
+                 WHERE products.enabled = 1
+                   $search_where"
+            );
+        }
         // The pages run through the products after the offset.
         $total_records = max(0, $total_records - $offset_records);
         if ($total_records === 0) {
@@ -2379,6 +2399,14 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         $rating_cols = _pg_catalog_rating_columns(pg_reviews_ready());
         $preorder_cols = pg_preorder_select_sql('products', pg_product_preorder_ready());
         $preorder_today = pg_preorder_today();
+        $_pg_page_where = $search_where;
+        $_pg_page_order = "$order_by_sql
+             LIMIT $page_limit OFFSET " . ($offset_records + $offset);
+        if ($_pg_best_first) {
+            $_pg_page_ids   = implode(',', array_slice($_pg_best_ids, $offset_records + $offset, $page_limit));
+            $_pg_page_where = " AND products.id IN ($_pg_page_ids) ";
+            $_pg_page_order = "FIELD(products.id, $_pg_page_ids)";
+        }
         $products = db_items(
             "SELECT
                  products.id, products.name, products.address_name,
@@ -2392,16 +2420,16 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                  products.shippable, products.taxable, products.reward_points,
                  products.seo_score, $rating_cols$preorder_cols,
                  products.custom_field_1, products.custom_field_2,
-                 products.custom_field_3, products.custom_field_4
+                 products.custom_field_3, products.custom_field_4,
+                 " . pg_product_day_added_select_sql() . "
                  " . pg_sw_entity_select('product', 'products') . "
                  $xref_select
              FROM products
              $group_join
              WHERE products.enabled = 1
-               $search_where
+               $_pg_page_where
              GROUP BY products.id
-             ORDER BY $order_by_sql
-             LIMIT $page_limit OFFSET " . ($offset_records + $offset)
+             ORDER BY $_pg_page_order"
         );
         if (!$products) {
             $no_products = true;
@@ -2569,9 +2597,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         $oos_label = $out_of_stock ? (string)lang('Out of stock') : '';
 
         // Image URL (primary). Empty image_name → empty token (designer can hide via CSS).
-        $image_url = !empty($p['image_name'])
-            ? $base_path . encode_url_path((string)$p['image_name'])
-            : '';
+        $image_url = pg_product_picture_url($p['image_name'] ?? '', $base_path);
 
         // Detail URL — catalog uses path-style: /<detail_page_name>/<product.address_name>.
         // Fallback '#' when either is missing (matches form_list_view convention).
@@ -2617,7 +2643,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             '__details'             => isset($p['details']) ? (string)$p['details'] : '',
             '__detail_url'          => $detail_url,
             '__sort_order'          => (string)$sort_order_val,
-            '__created_at'          => !empty($p['timestamp']) ? date('Y-m-d', (int)$p['timestamp']) : '',
+            '__created_at'          => pg_product_day_text($p['created_timestamp']),
+            '__updated_at'          => pg_product_day_text($p['timestamp']),
 
             // Price — effective (post-discount when one applies).
             //   • __price (numeric, no symbol) — use for math / data attrs
@@ -3145,6 +3172,12 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         if ($search_active) {
             $_q_sql = pg_catalog_listing_search_sql($search_query, array('product_groups.name', 'product_groups.short_description', 'product_groups.address_name'), pg_list_search_connection_charset());
             $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns, $_q_sql));
+            // The groups too: the name that carries the text first.
+            if ($children && $_pg_best_first) {
+                $_pg_groups_by_id = array_column($children, null, 'id');
+                $children = array();
+                foreach (pg_shop_search_ids($_pg_groups_by_id, $search_query) as $_pg_gid) $children[] = $_pg_groups_by_id[$_pg_gid];
+            }
         } else {
             $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns));
         }
@@ -3224,9 +3257,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 } elseif ($cg['display_type'] === 'select' && $detail_url_prefix !== '' && !empty($cg['address_name'])) {
                     $cg_url = $detail_url_prefix . encode_url_path((string)$cg['address_name']);
                 }
-                $cg_image_url = !empty($cg['image_name'])
-                    ? $base_path . encode_url_path((string)$cg['image_name'])
-                    : '';
+                $cg_image_url = pg_product_picture_url($cg['image_name'] ?? '', $base_path);
                 // Price range for this group — single price when min == max
                 // (all products same effective price), otherwise "min - max".
                 // Empty when the group has no priceable products.
@@ -4632,7 +4663,9 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
                     case 'button_group':
                     case 'button_list':
                         $is_vertical = ($style === 'button_list');
-                        $grp_cls = $is_vertical ? 'btn-group-vertical w-100' : 'btn-group';
+                        // Options wider than the row go on to the next one, and
+                        // a word wider than the screen breaks.
+                        $grp_cls = $is_vertical ? 'btn-group-vertical w-100' : 'btn-group flex-wrap';
                         $out .= '<select class="pg-civ-variant-attr d-none" data-pg-civ-attr="' . $aid_int . '">';
                         $out .= '<option value="">' . h(lang('Select...')) . '</option>';
                         foreach ($options as $oid => $olbl) {
@@ -4651,7 +4684,7 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
                                   . ' value="' . (int)$oid . '"'
                                   . ' data-pg-civ-attr-mirror="' . $aid_int . '"'
                                   . ' autocomplete="off"' . $chk . '>'
-                                  . '<label class="btn btn-outline-primary' . $active . ' ' . h($itmCls) . '" for="' . h($rid) . '">'
+                                  . '<label class="btn btn-outline-primary text-break' . $active . ' ' . h($itmCls) . '" for="' . h($rid) . '">'
                                   . h((string)$olbl) . '</label>';
                         }
                         $out .= '</div>';
@@ -6242,20 +6275,17 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             $_civ_pid       = (int)$_civ_pre_p['id'];
             $_civ_path      = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
             $_civ_main_img  = db_value("SELECT image_name FROM products WHERE id = '$_civ_pid' LIMIT 1");
-            if ($_civ_main_img) {
-                $_civ_gallery[] = $_civ_path . encode_url_path($_civ_main_img);
-            }
+            $_civ_gallery[] = pg_product_picture_url($_civ_main_img, $_civ_path);
             $_civ_extra_imgs = db_items(
                 "SELECT file_name FROM products_images_xref
                  WHERE product = '$_civ_pid' AND file_name != ''"
             );
             if (is_array($_civ_extra_imgs)) {
                 foreach ($_civ_extra_imgs as $_civ_row) {
-                    if (!empty($_civ_row['file_name'])) {
-                        $_civ_gallery[] = $_civ_path . encode_url_path($_civ_row['file_name']);
-                    }
+                    $_civ_gallery[] = pg_product_picture_url($_civ_row['file_name'], $_civ_path);
                 }
             }
+            $_civ_gallery = array_values(array_filter($_civ_gallery, 'strlen'));
         }
         // Per-widget messages — inject/scope BEFORE binding pass so any
         // existing messages node gets formName='catalog_detail' and legacy
@@ -6324,6 +6354,15 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     // quantity prices and the attributes (_civ_list_part_html()).
     foreach (array_keys(_civ_list_part_marks()) as $_civ_list_source) _civ_list_part_mark($tree_decoded, $_civ_list_source);
     $split = _split_widget_tree($tree_decoded);
+
+    // Without a product the layout drawn below is thrown away for the message
+    // area alone, and its Messages node has used up the refusal of the Add to
+    // Cart that sent the buyer back here: kept for that area.
+    $_civ_refusal = '';
+    if (!$_civ_pre_p && !pg_sw_messages_held_back()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_gone.php');
+        $_civ_refusal = pg_catalog_refusal_pending($_SESSION['software']['liveforms']['catalog_detail'][0] ?? null);
+    }
 
     if ($split['loop_children'] === null) {
         // No loop_area → render the whole tree as the per-product template.
@@ -6411,7 +6450,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.shippable, products.taxable, products.reward_points,
                  products.seo_score, $_civ_rating_cols$_civ_ai_col$_civ_preorder_cols,
                  products.custom_field_1, products.custom_field_2,
-                 products.custom_field_3, products.custom_field_4
+                 products.custom_field_3, products.custom_field_4,
+                 " . pg_product_day_added_select_sql() . "
                  " . pg_sw_entity_select('product', 'products') . "
              FROM products
              WHERE products.enabled = 1
@@ -6480,7 +6520,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                          products.shippable, products.taxable, products.reward_points,
                          products.seo_score, $_civ_rating_cols$_civ_ai_col$_civ_preorder_cols,
                          products.custom_field_1, products.custom_field_2,
-                         products.custom_field_3, products.custom_field_4
+                         products.custom_field_3, products.custom_field_4,
+                         " . pg_product_day_added_select_sql() . "
                          " . pg_sw_entity_select('product', 'products') . "
                      FROM products
                      INNER JOIN products_groups_xref pgx ON pgx.product = products.id
@@ -6504,7 +6545,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.shippable, products.taxable, products.reward_points,
                  products.seo_score, $_civ_rating_cols$_civ_ai_col$_civ_preorder_cols,
                  products.custom_field_1, products.custom_field_2,
-                 products.custom_field_3, products.custom_field_4
+                 products.custom_field_3, products.custom_field_4,
+                 " . pg_product_day_added_select_sql() . "
                  " . pg_sw_entity_select('product', 'products') . "
              FROM products
              WHERE products.enabled = 1
@@ -6728,6 +6770,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                     ) + pg_preorder_variant_fields(array(
                         'preorder'           => $_vr['preorder'],
                         'preorder_date'      => $_vr['preorder_date'],
+                        'preorder_parts_date' => $_vr['preorder_parts_date'] ?? '',
                         'inventory'          => $_p_inv,
                         'inventory_quantity' => $_p_inv_qty,
                     ), $_civ_preorder_today);
@@ -7002,6 +7045,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             '__detail_url'           => '#',
             '__sort_order'           => '',
             '__created_at'           => '',
+            '__updated_at'           => '',
             '__price'                => '',
             '__price_formatted'      => '',
             '__price_min'            => '',
@@ -7131,9 +7175,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $gallery_urls = array();
         if (is_array($gallery_rows)) {
             foreach ($gallery_rows as $gr) {
-                if (!empty($gr['file_name'])) {
-                    $gallery_urls[] = $base_path . encode_url_path((string)$gr['file_name']);
-                }
+                $_civ_gallery_url = pg_product_picture_url($gr['file_name'], $base_path);
+                if ($_civ_gallery_url !== '') $gallery_urls[] = $_civ_gallery_url;
             }
         }
         $gallery_count = count($gallery_urls);
@@ -7210,9 +7253,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $oos_label    = $out_of_stock ? (string)lang('Out of stock') : '';
 
         // Image URL (primary product image).
-        $image_url = !empty($p['image_name'])
-            ? $base_path . encode_url_path((string)$p['image_name'])
-            : '';
+        $image_url = pg_product_picture_url($p['image_name'] ?? '', $base_path);
 
         // Self URL (canonical page URL — same page the user is already on).
         // Reconstruct from $_GET['page'] so ^^__detail_url^^ can serve as
@@ -7282,7 +7323,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             '__ai_generated'         => pg_ai_fields_note('product', $p),
             '__detail_url'           => $self_url,
             '__sort_order'           => (string)$sort_order_val,
-            '__created_at'           => !empty($p['timestamp']) ? date('Y-m-d', (int)$p['timestamp']) : '',
+            '__created_at'           => pg_product_day_text($p['created_timestamp']),
+            '__updated_at'           => pg_product_day_text($p['timestamp']),
 
             // Price — effective (post-discount when one applies).
             //   • __price (numeric, no symbol) — for math / data attrs
@@ -7609,8 +7651,14 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     // opened from old e-mails, in a tab with nothing to go back to.
     if (!$p) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_gone.php');
+        if ($_civ_refusal !== '') {
+            // Read in place of the not-found message, by this visitor alone.
+            $_civ_lf = new liveform('catalog_detail');
+            $_civ_lf->mark_error('product_id', $_civ_refusal, false);
+            pg_page_cache_personal('message');
+        }
         return '<div class="pg-sw-civ-not-found">'
-             . _pg_sw_render_message_only($tree_decoded, 'catalog_detail', h($not_found_message), 'warning', pg_catalog_item_gone_link_html(pg_wishlist_widget_shop_url(0)))
+             . _pg_sw_render_message_only($tree_decoded, 'catalog_detail', ($_civ_refusal !== '') ? '' : h($not_found_message), 'warning', pg_catalog_item_gone_link_html(pg_wishlist_widget_shop_url(0)))
              . '</div>';
     }
 
@@ -8325,8 +8373,8 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
 
     $image_link = '';
     if (!empty($product['image_name'])) {
-        $image_url = URL_SCHEME . HOSTNAME_SETTING . (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . h(encode_url_path($product['image_name']));
-        $image_link = '<g:image_link>' . $image_url . '</g:image_link>';
+        $image_url = pg_product_picture_url($product['image_name'], URL_SCHEME . HOSTNAME_SETTING . (defined('PATH') ? PATH : '/'));
+        $image_link = ($image_url !== '') ? '<g:image_link>' . h($image_url) . '</g:image_link>' : '';
     }
     if (!empty($extra['gallery'])) {
         $image_link .= _pg_product_rss_additional_images_xml(
@@ -8373,13 +8421,11 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
 function _pg_product_rss_additional_images_xml($image_name, $gallery, $base_url)
 {
     $main = trim((string)$image_name);
-    $seen = ($main !== '') ? array((string)$base_url . encode_url_path($main) => true) : array();
+    $seen = array('' => true, pg_product_picture_url($main, $base_url) => true);
     $xml  = '';
     $count = 0;
     foreach ((array)$gallery as $file_name) {
-        $file_name = trim((string)$file_name);
-        if ($file_name === '') continue;
-        $url = (string)$base_url . encode_url_path($file_name);
+        $url = pg_product_picture_url($file_name, $base_url);
         if (isset($seen[$url])) continue;
         $seen[$url] = true;
         $xml .= '<g:additional_image_link>' . h($url) . '</g:additional_image_link>';
@@ -8391,8 +8437,8 @@ function _pg_product_rss_additional_images_xml($image_name, $gallery, $base_url)
 // The gallery of products $product_ids for their feed items: file names
 // from products_images_xref in file name order, as the product page, its
 // JSON-LD and the product feeds read it, only files every visitor opens
-// (pg_files_public_sql()). Product id => list of names; none under the
-// Structured data switch turned off.
+// (pg_files_public_sql()) and pictures on another site. Product id => list
+// of names; none under the Structured data switch turned off.
 function _pg_product_rss_galleries($product_ids)
 {
     $ids = array();
@@ -8402,14 +8448,15 @@ function _pg_product_rss_galleries($product_ids)
     if (!$ids || !pg_feed_structured_data_on() || !function_exists('pg_files_public_sql')) {
         return array();
     }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
     $out = array();
     foreach ((array)db_items(
         "SELECT products_images_xref.product, products_images_xref.file_name
          FROM products_images_xref
-         JOIN files ON files.name = products_images_xref.file_name
+         LEFT JOIN files ON files.name = products_images_xref.file_name
          WHERE (products_images_xref.product IN (" . implode(', ', $ids) . "))
              AND (products_images_xref.file_name != '')
-             AND " . pg_files_public_sql() . "
+             AND (" . pg_product_picture_address_sql('products_images_xref.file_name') . " OR (" . pg_files_public_sql() . "))
          ORDER BY products_images_xref.product ASC, products_images_xref.file_name ASC"
     ) as $row) {
         $out[(int)$row['product']][] = (string)$row['file_name'];

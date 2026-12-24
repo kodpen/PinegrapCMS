@@ -226,7 +226,7 @@ function pg_site_plan_pages($answer, $most = 0, $asked = array(), $site = null)
             $address = (string) parse_url(trim($address), PHP_URL_PATH);
         }
         $address = pg_site_plan_fold($address);
-        $address = pg_site_plan_unique($address !== '' ? $address : pg_site_plan_address($row['name']), $taken, $limits['address'], $site);
+        $address = pg_site_plan_unique($address !== '' ? $address : pg_site_plan_address(pg_address_to_ascii($row['name'])), $taken, $limits['address'], $site);
         $taken[$address] = true;
         $menu = (isset($p['menu']) && is_string($p['menu']) && in_array($p['menu'], $menus, true)) ? $p['menu'] : $menus[0];
 

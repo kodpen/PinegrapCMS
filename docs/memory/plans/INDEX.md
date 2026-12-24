@@ -25,6 +25,9 @@
 - agent-question-stack-top-bar.md: Plan agent-question-stack, the channel bar (CT1): tabs left and four chips right in one row in place of the share row, the catch-up, pinned and open items lines; widths and the phone
 - agent-question-stack-top-panel.md: Plan agent-question-stack, the channel bar's one panel behind every chip (CT1) and the news pill over the conversation (CT2); which memory files the bar makes stale
 - agent-question-stack.md: Plan (owner 2026-12-24): a channel's top rows as one bar of tabs and chips, and the agent questions waiting for the reader as a stack of cards above the message box; steps CT1-CT2, AQS1-AQS4
+- application-access-redraw-connect.md: Screens of plans/application-access-redraw.md in words: New application in a window under the Step line, Connect with the token first (AR4), the agent's set-up and its one start text (AR5)
+- application-access-redraw-screens.md: Screens of plans/application-access-redraw.md in words: the list's Access column of area tiles (AR1), the permission picker as rails (AR2), the application's window and its tabs (AR3)
+- application-access-redraw.md: Plan (owner 2026-12-24): Application Access drawn again: area tiles in the list, a rail an area, windows instead of drawers, the token first, one agent start text; steps AR1-AR6
 - assistant-actions-census.md: Plan assistant-actions: what Pinegrap AI and Claude could not do on 2026-12-23, five trials on a dev site and the code read: tasks, plans, variant products, screen fill, MCP
 - assistant-actions-steps-claude.md: Plan assistant-actions, steps AA18-AA21: what a Claude desktop connection may do and says it cannot, the guide and skills, the tools only Pinegrap AI has, steps for the register's owed rows
 - assistant-actions-steps-engine.md: Plan assistant-actions, steps AA1-AA3: several new records in one answer, no answer naming a card that is not there, the parity register both ways and over MCP, no raw tag
@@ -84,8 +87,9 @@
 - flow-writes-post.md: Plan (owner 2026-12-23): a flow box "Write a post" asks Pinegrap AI for a post where the site keeps its posts, a draft by default, live at once with the box's switch; FW1-FW2
 - github-channel-connection.md: Plan (owner 2026-11-08): connect GitHub with OAuth from Settings › Connections, the site sets its own webhook on chosen repositories and writes CI, pull request and label lines into a channel
 - global-features.md: Owner (2026-11-27, poll 246): nine features for selling and working outside Turkey; their order, which plan carries each, which start with a census because they may need a table
+- install-asks-country-cli.md: Step IC5 of plans/install-asks-country.md: the command line and Docker install take the new path with PG_INSTALL_DESIGN, the country and the time zone; without it nothing changes
 - install-asks-country-look.md: How the installer's first step asks the country (plan install-asks-country, IC2): the field under the language tiles, the line that says what the site starts with, the Summary's lines
-- install-asks-country.md: Plan (owner 2026-12-23, poll 406): the installer's first step also asks the country; a region by country, not by language; region files for Germany, Spain and France; steps IC1-IC4
+- install-asks-country.md: Plan (owner 2026-12-23, poll 406): the installer's first step also asks the country; a region by country, not by language; region files for Germany, Spain and France; steps IC1-IC5
 - integrations-census-aggregators.md: Census (2026-11-17) of services where one integration brings many: marketplace integrators, channel and feed tools, cargo and payment aggregators, what each states and whether its API is open
 - integrations-census-connectors.md: Census (2026-11-17) of AI assistants' connector directories for a site's own MCP server: Claude's URL pattern and install link, the MCP Registry, the ecosystem's size, what may be claimed
 - integrations-census-machinery.md: Census (2026-11-17) of what an outside program can do with a site: API size, webhooks as REST hooks, the OAuth and MCP servers, no address shared by all sites, what an automation app would miss
@@ -132,6 +136,8 @@
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
 - settings-tidy-census-order.md: Survey of the Site Settings categories, its second part: which categories still look old, their plans, and what is decided for every tidy
 - settings-tidy-census.md: Survey of the Site Settings categories (owner 2026-11-21: tidy every settings screen): the contradictions and scattered settings still open, with the plan that takes each
+- shop-prices-with-tax-rules.md: Plan shop-prices-with-tax, the rules every step keeps: which amounts hold tax, the tax worked out of a price, the buyer who pays no tax, what a placed order keeps, turning it on
+- shop-prices-with-tax.md: Plan (owner 2026-12-23 and 24): a shop setting "Prices include tax"; the price typed is the price paid, the tax is worked out of it; steps PT1-PT8
 - site-complete-kits.md: Plan site-complete, SC1-SC3: the site kit taken from the templates (account, inbox, staff, blog, shop, search, error, e-mail pages, folders), when the plan adds each part, how the run builds it
 - site-complete-legal.md: Plan site-complete, SC4: the legal check of "Describe it" (Turkey first): what Pinegrap already has, what the plan screen asks for each missing part, why no legal text is written by a model
 - site-complete-studio.md: Plan site-complete, SC5-SC8: capabilities from the brief (member posting, collections, booking), content and pictures, the completeness check, the Studio assistant's tools to do the same later

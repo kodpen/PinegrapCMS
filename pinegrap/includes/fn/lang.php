@@ -541,6 +541,28 @@ function pg_lang_shard_wording($text, $key)
 }
 
 /**
+ * A built-in text's wording in one language, the English text when the
+ * language has none. Only the text's own line is read, the language is not
+ * loaded.
+ *
+ * @param string $string the English text, a literal lang() is called with too
+ * @param string $code   an offered language
+ * @return string
+ */
+function pg_lang_wording($string, $code)
+{
+    $string = (string) $string;
+    $source = pg_lang_source($code);
+
+    // A language kept in one file (English, its few changed texts) is small.
+    $word = (($source !== null) && is_dir($source))
+        ? pg_lang_shard_wording((string) @file_get_contents($source . '/' . pg_lang_shard_of($string) . '.json'), $string)
+        : lang(array('string' => $string, 'language' => (string) $code, 'if_known' => true));
+
+    return (is_string($word) && (trim($word) !== '')) ? $word : $string;
+}
+
+/**
  * A built-in text as it may have been stored: the English text, then its
  * wording in every offered language, each once. The panel's language can be
  * switched, so a stored word is recognised by all of them, never by lang()
@@ -563,21 +585,67 @@ function pg_lang_wordings($string)
     $words = array($string);
 
     foreach (array_keys(pg_software_languages()) as $code) {
-        $source = pg_lang_source($code);
-
-        // A language kept in one file (English, its few changed texts) is small.
-        $word = (($source !== null) && is_dir($source))
-            ? pg_lang_shard_wording((string) @file_get_contents($source . '/' . pg_lang_shard_of($string) . '.json'), $string)
-            : lang(array('string' => $string, 'language' => (string) $code, 'if_known' => true));
-
-        if (is_string($word) && (trim($word) !== '')) {
-            $words[] = $word;
-        }
+        $words[] = pg_lang_wording($string, $code);
     }
 
     $cache[$string] = array_values(array_unique($words));
 
     return $cache[$string];
+}
+
+/**
+ * A text a settings form posted, as it is stored: '' for the built-in one,
+ * so it follows the language and a later wording. The panel's language may
+ * have been switched while the form was open, so the built-in text of the
+ * language the form was drawn in counts as untouched too. A stored text sent
+ * back as it was stays stored, even one that is a built-in text; another
+ * language's built-in text was put there by hand and is kept.
+ *
+ * @param string   $value    the posted text, normalised as it is stored
+ * @param string   $stored   the text stored now, '' for the built-in one
+ * @param mixed    $drawn    the posted language the form was drawn in
+ * @param callable $built_in the built-in text of a language code, normalised
+ *                           like $value
+ * @param string   $language the language of the request that saves
+ * @return string
+ */
+function pg_built_in_text_posted($value, $stored, $drawn, callable $built_in, $language)
+{
+    if (($value === '') || ($value === $stored)) {
+        return $value;
+    }
+
+    $codes = array((string) $language);
+
+    if (pg_software_language_offered($drawn)) {
+        $codes[] = $drawn;
+    }
+
+    foreach (array_unique($codes) as $code) {
+        if (($code !== '') && ($value === $built_in($code))) {
+            return '';
+        }
+    }
+
+    return $value;
+}
+
+/**
+ * The note under a settings text that is stored as the site's own but is a
+ * built-in text of some language, word for word: such a text no longer
+ * follows the language. It is not changed unasked; the note says how.
+ *
+ * @param string $stored  the stored text, '' for the built-in one
+ * @param string $english the built-in text in English
+ * @return string HTML, '' when there is nothing to say
+ */
+function pg_built_in_text_note($stored, $english)
+{
+    if (($stored === '') || !in_array($stored, pg_lang_wordings($english), true)) {
+        return '';
+    }
+
+    return '<div class="form-text">' . lang('This is a built-in text saved as the site\'s own, so it stays in this language. Empty the box and save to use the built-in text again.') . '</div>';
 }
 
 /**
@@ -600,4 +668,48 @@ function pg_site_lang(callable $build, $own = false)
     }
 
     return function_exists('pg_tr_hold_language') ? pg_tr_hold_language(pg_tr_source_language(), $build) : $build();
+}
+
+/**
+ * The language of a page that only somebody outside the panel opens, by a
+ * link they were mailed: the one its address names (pg_lang), otherwise the
+ * site's source language, which the mail was written in (pg_site_lang()).
+ * Without it lang() would answer in the panel's language. Such a page calls
+ * this right after init.php, before its first lang(); what it writes for the
+ * staff stays in theirs through pg_staff_lang() and pg_log_lang(). A page a
+ * signed-in customer or the staff open too does not call it.
+ *
+ * @return string the language taken
+ */
+function pg_guest_page_language()
+{
+    if (pg_tr_active()) {
+        return pg_tr_language();
+    }
+
+    // Defined, not held: a held language counts as a translated page
+    // (pg_tr_active()), whose addresses and texts would be rewritten.
+    if (!defined('FRONTEND_LANGUAGE')) {
+        define('FRONTEND_LANGUAGE', pg_tr_source_language());
+    }
+
+    return pg_tr_source_language();
+}
+
+/**
+ * The lang and dir attributes of a page's <html>, with a leading space; dir
+ * only for a language written from right to left.
+ *
+ * @param string|null $code null for the language lang() answers in
+ * @return string
+ */
+function pg_guest_page_html_attrs($code = null)
+{
+    $code = ($code === null) ? (string) lang(array('info' => '')) : (string) $code;
+    $code = ($code !== '') ? $code : 'en';
+
+    pg_tr_load();
+    $known = pg_tr_known_languages();
+
+    return ' lang="' . h($code) . '"' . ((isset($known[$code]) && ($known[$code][5] === 1)) ? ' dir="rtl"' : '');
 }

@@ -297,7 +297,7 @@ function pg_application_fix_send(array $application)
     $program = $application['program'];
     $fields = pg_application_fix_fields($entry['note']['reasons'] ?? array());
 
-    if (pg_application_fix_link_state($entry, $program['status'], $program['closes_at'], time()) !== 'open' || !$fields) {
+    if (!pg_application_entry_counts($entry['complete'], $entry['decision']) || pg_application_fix_link_state($entry, $program['status'], $program['closes_at'], time()) !== 'open' || !$fields) {
         return lang('A correction link is sent only for a not eligible entry while the programme takes entries.');
     }
 

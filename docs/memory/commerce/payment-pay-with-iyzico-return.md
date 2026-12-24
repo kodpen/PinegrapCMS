@@ -6,7 +6,7 @@ description: What the Pay With Iyzico return checks before the order is paid: to
 ## What does the return check, in order?
 - `pg_payment_pay_with_iyzico_complete_with()` (includes/payments/iyzico.php): the posted token must be the session state's, for the session's order, else "Session could not be verified" and iyzico is not asked.
 - iyzico's checkout form detail (`PayWithIyzico::retrieve`): not readable twice → "do not pay again", the wait kept (`payment-iyzico-lost-answers.md`); a `status` other than success → "Payment could not be verified. Please try again.".
-- `paymentStatus` other than `SUCCESS` (any case) → the same sentence, no cancel, one Site Log line with payment id, order, payment status, code and message. An answer without the field is read as before.
+- `paymentStatus` other than `SUCCESS` (any case) → the same sentence, no cancel, the wait kept unless it is `FAILURE`, one Site Log line with payment id, order, payment status, code and message. An answer without the field is read as before.
 - `fraudStatus` -1 → "Payment was found to be risky and rejected."; 0 is logged ("holds payment … for a fraud review") and paid, as on the card (`payment-iyzico-threeds-return.md`).
 - Amount: the order still at the started total, iyzico's paid price equal to it (more only with two or more instalments), else the payment is cancelled (`pg_payment_iyzico_void()`).
 
