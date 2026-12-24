@@ -912,7 +912,9 @@ function pg_sw_list_account_credit_rows($account_id, $cards)
 // values of one field joined with ", ", rich text filtered, the rest
 // prepared for HTML; an information field gives its label and text (an
 // empty one nothing). A File Upload answer's row may carry file_html
-// (pg_pfu_order_answer_html()), drawn in place of its text.
+// (pg_pfu_order_answer_html()), drawn in place of its text. A line of more
+// pieces than forms says so in an information field of the last form, as a
+// custom layout does (pg_product_form_reviews_with_pieces_without()).
 function pg_sw_list_order_item_form_rows($item, $fields, $data)
 {
     $out = array('order.item_forms' => array(), 'order.item_form_fields' => array());
@@ -960,6 +962,8 @@ function pg_sw_list_order_item_form_rows($item, $fields, $data)
                 : prepare_form_data_for_output($value, $type, true));
             $rows[] = array('__field_label' => $label, '__field_value_html' => (string)$html, '__field_info_html' => '', '__field_is_info' => '');
         }
+        $without = ($q === $count) ? pg_product_form_pieces_without_html($item['form_quantity_type'] ?? '', $item['qty'] ?? 1, $count) : '';
+        if ($without !== '') $rows[] = array('__field_label' => '', '__field_value_html' => '', '__field_info_html' => $without, '__field_is_info' => '1');
         if ($rows) $out['order.item_form_fields'][$key] = $rows;
     }
     return $out;
