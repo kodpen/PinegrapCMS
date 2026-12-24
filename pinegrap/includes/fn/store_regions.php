@@ -108,9 +108,11 @@ function pg_store_country_delete($country_id)
     }
 
     foreach (array('states', 'zones_countries_xref', 'tax_zones_countries_xref') as $table) {
-        $sql = "DELETE FROM " . $table . " WHERE country_id = ?";
+        $done = ($table === 'tax_zones_countries_xref')
+            ? pg_store_tax_area_take("DELETE FROM " . $table . " WHERE country_id = ?", array($country_id))
+            : db_q("DELETE FROM " . $table . " WHERE country_id = ?", array($country_id));
 
-        if (!(($table === 'tax_zones_countries_xref') ? pg_store_tax_area_take($sql, array($country_id)) : db_q($sql, array($country_id)))) {
+        if (!$done) {
             return false;
         }
     }
@@ -193,9 +195,11 @@ function pg_store_state_save($state_id, $values, $user_id, &$zone_changes = null
 function pg_store_state_unlink($state_id)
 {
     foreach (array('zones_states_xref', 'tax_zones_states_xref', 'verified_shipping_addresses') as $table) {
-        $sql = "DELETE FROM " . $table . " WHERE state_id = ?";
+        $done = ($table === 'tax_zones_states_xref')
+            ? pg_store_tax_area_take("DELETE FROM " . $table . " WHERE state_id = ?", array((int) $state_id))
+            : db_q("DELETE FROM " . $table . " WHERE state_id = ?", array((int) $state_id));
 
-        if (!(($table === 'tax_zones_states_xref') ? pg_store_tax_area_take($sql, array((int) $state_id)) : db_q($sql, array((int) $state_id)))) {
+        if (!$done) {
             return false;
         }
     }

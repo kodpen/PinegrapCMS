@@ -2016,16 +2016,20 @@ function erp_order_invoice_notes($order, $turkish = null)
         $order['vat_lines'] = pg_vat_order_lines((int) $order['id']);
     }
 
-    $turkish = ($turkish === null) ? erp_turkish_features() : $turkish;
-    $mode = pg_vat_order_tax_mode($order['tax_exempt'] ?? '', (string) ($order['vat_id'] ?? ''));
-    $outside = array();
+    $exempt = pg_vat_order_tax_mode($order['tax_exempt'] ?? '', (string) ($order['vat_id'] ?? '')) === 'exempt';
+    $outside = $exempt ? array() : ($order['outside_countries'] ?? pg_vat_order_outside_countries((int) ($order['id'] ?? 0)));
 
-    if (($mode === 'taxed') && !$turkish) {
-        $outside = isset($order['outside_countries']) ? $order['outside_countries'] : pg_vat_order_outside_countries((int) ($order['id'] ?? 0));
+    if (($exempt || $outside) && (($turkish === null) ? erp_turkish_features() : $turkish)) {
+        $exempt = false;
+        $outside = array();
     }
 
-    return (string) pg_order_mail_lang($order, function () use ($order, $mode, $turkish, $outside) {
-        if (($mode === 'exempt') && !$turkish) {
+    if (!$exempt && !$outside && (trim((string) ($order['vat_id'] ?? '')) === '')) {
+        return '';
+    }
+
+    return (string) pg_order_mail_lang($order, function () use ($order, $exempt, $outside) {
+        if ($exempt) {
             return lang('Tax-Exempt');
         }
 
