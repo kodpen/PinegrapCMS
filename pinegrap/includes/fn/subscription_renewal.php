@@ -354,9 +354,9 @@ function pg_subscription_renewal_next_at($created_at, $period, $now)
  * the tax that makes up the subscription's amount. With $item['today'] an
  * amount the store charges today is split at the product's price and today's
  * tax rate, and one of before a change as the line it was charged with
- * (pg_subscription_renewal_known_figures()). Without it (a subscription kept
- * in another currency than the store's base) the first order's line is
- * scaled to the amount. Pure.
+ * (pg_subscription_renewal_known_figures()). Without it (the product or the
+ * first recipient is gone) the first order's line is scaled to the amount.
+ * Pure.
  *
  * @param array $subscription the subscriptions row (amount)
  * @param array $item         the first order's line (price, quantity,
@@ -2402,12 +2402,8 @@ function pg_subscription_price_comparable($row, $base = null)
  */
 function pg_subscription_price_today($row)
 {
-    if (!pg_subscription_price_comparable($row)) {
-        return null;
-    }
-
     $sale = db_item("SELECT o.id AS order_id, o.billing_country, o.billing_state, o.tax_exempt" . (pg_vat_order_ready() ? ', o.vat_id, o.vat_checked_at, o.vat_request_id' : '') . ",
-            oi.ship_to_id, st.id AS recipient_id, st.country, st.state,
+            oi.ship_to_id, oi.product_id, oi.price AS line_price, oi.quantity, oi.tax_total, " . (pg_schema_has('order_items', 'tax_rate') ? 'oi.tax_rate AS line_rate, ' : '') . "st.id AS recipient_id, st.country, st.state,
             p.price, p.taxable, p.tax_rate" . (pg_schema_has('products', 'tax_class') ? ', p.tax_class' : '') . "
         FROM subscriptions AS s
         INNER JOIN orders AS o ON o.id = s.order_id
@@ -2433,6 +2429,15 @@ function pg_subscription_price_today($row)
         $today['free_rate'] = $today['rate'];
         $today['taxed_rate'] = pg_subscription_tax_rate_today(pg_subscription_tax_order($sale, $vat, ''), date('Y-m-d'));
         $today['rate'] = $today[($vat['status'] === 'ended') ? 'taxed_rate' : 'free_rate'];
+    }
+
+    if (!pg_subscription_price_comparable($row)) {
+        return pg_subscription_own_today($row, $today, array(
+            'price'     => $sale['line_price'],
+            'quantity'  => $sale['quantity'],
+            'tax_total' => $sale['tax_total'],
+            'tax_rate'  => $sale['line_rate'] ?? null,
+        ), pg_subscription_renewal_last_line(array('id' => $row['id'], 'product_id' => $sale['product_id'])), pg_subscription_price_notices((int) $row['id']));
     }
 
     return $today;
@@ -2486,9 +2491,10 @@ function pg_subscription_line_taxed_at($item, $rate, $step = 1)
 }
 
 /**
- * What a subscription line costs at the product's price now: the unit price
- * times the line's quantity, plus its tax. While $item['today'] is known and
- * its rate is another than the line's, the tax is the cart's at that rate
+ * What a subscription line costs at the product's price now, or at its own
+ * net price in another currency than the store's: the unit price times the
+ * line's quantity, plus its tax. While $item['today'] is known and its rate
+ * is another than the line's, the tax is the cart's at that rate
  * (pg_order_line_taxes()); else the line's own tax moves with the price, so
  * an unchanged price and rate make the amount charged to the minor unit.
  * In a currency without decimals the price is taken in whole units, as the
@@ -2609,10 +2615,11 @@ function pg_subscription_price_reached($row, $item, $at)
 /**
  * The price notice a running subscription needs now: the product's price
  * and today's tax rate make an amount other than the one last told (the
- * latest notice, else the amount charged). An increase and a decrease alike, so the mail always says
- * what will be charged; the same new amount is never told twice. None for a
- * subscription in another currency (pg_subscription_price_comparable()), nor
- * for one whose last payment comes before the date. An amount above a told
+ * latest notice, else the amount charged). An increase and a decrease alike,
+ * so the mail always says what will be charged; the same new amount is never
+ * told twice. In another currency than the store's the subscription's own
+ * net price stands for the product's (pg_subscription_own_today()). None for
+ * one whose last payment comes before the date. An amount above a told
  * decrease that is not charged yet starts a charge after it, so the decrease
  * is charged on the date the customer was given.
  * Pure but for the default base.
@@ -2630,7 +2637,18 @@ function pg_subscription_price_reached($row, $item, $at)
  */
 function pg_subscription_price_notice_plan($row, $item, $product_price, $notice_amount, $now, $base = null, array $notices = array())
 {
-    if (!pg_subscription_price_comparable($row, $base)) {
+    $own = $item['today'] ?? null;
+
+    if (isset($own['currency'])) {
+        // While its rate stands the amount is not worked out again.
+        if (isset($own['held']) && pg_subscription_line_taxed_at($own['held'], (float) $own['rate'], (int) $own['step'])) {
+            return null;
+        }
+
+        $product_price = $own['price'];
+        $notice_amount = $own['told'];
+        $notices = pg_subscription_own_notices($row, $notices, $base);
+    } elseif (!pg_subscription_price_comparable($row, $base)) {
         return null;
     }
 
@@ -2755,9 +2773,9 @@ function pg_subscription_price_decrease_until($charged, array $notices, $amount,
 
 /**
  * The amount a renewal charges after its price notices
- * (pg_subscription_price_on()), when it is another than the row's. A notice
- * of a subscription in another currency than the base is not charged: its
- * amount may be the product's base figure. Pure but for the default base.
+ * (pg_subscription_price_on()), when it is another than the row's. Only by
+ * the notices it can be charged by (pg_subscription_own_notices()). Pure but
+ * for the default base.
  *
  * @param array       $row     the subscriptions row
  * @param array|null  $notices pg_subscription_price_notices(), or one notice
@@ -2768,13 +2786,14 @@ function pg_subscription_price_decrease_until($charged, array $notices, $amount,
  */
 function pg_subscription_price_due($row, $notices, $now, $base = null)
 {
-    if (!is_array($notices) || !pg_subscription_price_comparable($row, $base)) {
+    if (!is_array($notices)) {
         return 0;
     }
 
+    $notices = pg_subscription_own_notices($row, isset($notices['detail']) ? array($notices) : $notices, $base);
     $charged = (int) ($row['amount'] ?? 0);
     $today = date('Y-m-d', (int) $now);
-    $amount = pg_subscription_price_on($charged, pg_subscription_price_open_notices($charged, isset($notices['detail']) ? array($notices) : $notices, $today), $today);
+    $amount = pg_subscription_price_on($charged, pg_subscription_price_open_notices($charged, $notices, $today), $today);
 
     return ($amount === $charged) ? 0 : $amount;
 }
@@ -2838,9 +2857,7 @@ function pg_subscription_rows_price_pending(array $rows)
     $ids = array();
 
     foreach ($rows as $row) {
-        // The amount told to a subscription in another currency may be the
-        // product's base figure: it is not charged.
-        if (((int) ($row['id'] ?? 0) > 0) && pg_subscription_price_comparable($row)) {
+        if ((int) ($row['id'] ?? 0) > 0) {
             $ids[] = (int) $row['id'];
         }
     }
@@ -2854,7 +2871,7 @@ function pg_subscription_rows_price_pending(array $rows)
     }
 
     foreach ($rows as $key => $row) {
-        $rows[$key]['price_pending'] = pg_subscription_price_pending_of($row, $told[(int) ($row['id'] ?? 0)] ?? array(), date('Y-m-d'));
+        $rows[$key]['price_pending'] = pg_subscription_price_pending_of($row, pg_subscription_own_notices($row, $told[(int) ($row['id'] ?? 0)] ?? array()), date('Y-m-d'));
     }
 
     return $rows;
@@ -3004,7 +3021,7 @@ function pg_subscription_price_notice_run_row($found, $now, array $io)
     }
 
     $reason = pg_subscription_notice_reason($row['today'] ?? null, $row['amount'], $notices, date('Y-m-d', (int) $now));
-    $event_id = call_user_func($io['event'], $id, 'price_notice', 0, $plan['amount'], trim($plan['detail'] . ' ' . $reason));
+    $event_id = call_user_func($io['event'], $id, 'price_notice', 0, $plan['amount'], pg_subscription_notice_detail($plan['detail'], $reason, $row['today'] ?? null));
     call_user_func($io['unlock'], $id);
     call_user_func($io['mail'], $id, (int) $event_id, 'price_notice', (string) $row['status'], (string) $row['status'], 0, $plan['detail']);
 

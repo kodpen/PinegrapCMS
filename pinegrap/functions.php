@@ -267,6 +267,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/payments.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_vat.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_own_currency.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_payments.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_payment_step.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_mails.php');

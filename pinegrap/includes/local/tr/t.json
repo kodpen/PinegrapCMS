@@ -9759,7 +9759,6 @@
     "The subscription in this order will not renew by itself.": "Bu siparişteki abonelik kendiliğinden yenilenmeyecek.",
     "The subscription is already paused.": "Abonelik zaten duraklatılmış.",
     "The subscription is charged again from its next charge date.": "Abonelik, sonraki ödeme tarihinden itibaren yeniden ücretlendirilir.",
-    "The subscription is in another currency than the store's, so its amount does not change by itself: it goes on without VAT.": "Abonelik mağazanınkinden başka bir para biriminde olduğu için tutarı kendiliğinden değişmez: KDV'siz devam eder.",
     "The subscription is not created yet: create it or close the form.": "Abonelik henüz oluşturulmadı: oluşturun ya da formu kapatın.",
     "The subscription key under Settings › General is not entered.": "Ayarlar › Genel altındaki abonelik anahtarı girilmemiş.",
     "The subscription key under Site Settings › General › Software is not entered.": "Site Ayarları › Genel › Yazılım altındaki abonelik anahtarı girilmemiş.",
