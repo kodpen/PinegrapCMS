@@ -244,6 +244,17 @@ function test_product_attribute_several_category_turned_into_a_set()
 	});
 }
 
+// A set written whole (the API, a Workspace card) is one transaction: the
+// lock is held from before it to after its end.
+function test_product_attribute_several_lock_outlasts_the_transaction()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
+	$write = substr($source, strpos($source, 'function pg_variant_whole_write('));
+
+	pg_assert_true(strpos($write, 'pg_product_attribute_several_lock()') < strpos($write, '"START TRANSACTION"'), 'taken before it');
+	pg_assert_true(strpos($write, 'pg_product_attribute_several_unlock()') > strpos($write, '"COMMIT"'), 'let go after it');
+}
+
 // A category's product page is only reached by an address typed by hand. It
 // draws the plain list of products once no attribute is left to choose by.
 function test_product_attribute_several_category_page_lists_the_products()
@@ -269,7 +280,7 @@ function test_product_attribute_several_every_reader_asks_the_one_function()
 		pg_assert_contains('pg_product_attribute_several_sql(', $source($file), $file);
 	}
 
-	foreach (array('edit_product_group.php', 'includes/fn/ecommerce.php', 'includes/api/resources/product_groups.php') as $file) {
+	foreach (array('edit_product_group.php', 'includes/fn/ecommerce.php', 'includes/fn/variant_set_whole.php') as $file) {
 		pg_assert_contains('pg_product_attribute_several_axis_refusal(', $source($file), $file);
 	}
 
