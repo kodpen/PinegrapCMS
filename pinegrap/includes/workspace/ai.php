@@ -3703,6 +3703,11 @@ function ws_ai_propose_change($row, &$state, $args)
     // Nor is the second field of a pair held against its first
     // (change_moves.php).
     $waits = ($action === 'update') ? ws_change_waits_for($type, array_keys($change['fields'])) : array();
+    $half = $checked['ok'] ? '' : ws_booking_move_half($type, $action, $change['fields'], $checked['error']);
+
+    if ($half !== '') {
+        $waits[] = $half;
+    }
 
     // A task given whole is held to it at once.
     if (!$checked['ok'] && (($action !== 'create') || !empty($args['whole'])) && empty($waits)) {

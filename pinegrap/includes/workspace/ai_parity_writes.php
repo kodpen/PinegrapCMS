@@ -493,7 +493,7 @@ function ws_ai_parity_writes()
             'calendars.location_delete' => 'propose_change:event_location',
             'bookings.create'           => 'propose_change:booking',
             'bookings.status'           => 'propose_change:booking',
-            'bookings.move'             => 'owed:a booking moved to another time or handed to another staff member',
+            'bookings.move'             => 'propose_change:booking',
             'bookings.cancel'           => 'propose_change:booking',
         ),
         'campaigns' => array(

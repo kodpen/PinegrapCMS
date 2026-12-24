@@ -1199,6 +1199,9 @@ function ws_change_value($field, $value)
             return trim($value);
 
         case 'datetime':
+            // With an offset, as the API writes a moment: in the site's zone.
+            $value = ws_change_local_moment($value);
+
             if (!is_string($value) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::\d{2})?)?$/', trim($value), $match)
                 || !checkdate((int) $match[2], (int) $match[3], (int) $match[1])
                 || ((int) ($match[4] ?? 0) > 23) || ((int) ($match[5] ?? 0) > 59)) {
@@ -3944,6 +3947,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $list = ws_order_ship_fill($record, $list);
         }
 
+        // Whether the customer is told of a booking's move is on the card.
+        if ($type === 'booking') {
+            $list = ws_booking_move_fill($action, $list);
+        }
+
         $proposed = array();
 
         foreach ($list as $item) {
@@ -4232,6 +4240,13 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
 
     if ($whole !== null) {
         return $whole;
+    }
+
+    // A booking's staff member, service and time (change_booking_move.php).
+    $booking = ($type === 'booking') ? ws_booking_move_show($name, $value, $record_id) : null;
+
+    if ($booking !== null) {
+        return $booking;
     }
 
     // A revision, a page's time, an ad's and an auto dialog's choices
@@ -4854,7 +4869,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             }
         }
 
-        $warning = '';
+        // How the customer hears of a booking's move (change_booking_move.php).
+        $warning = ($sees && ($row['status'] === 'pending')) ? ws_booking_move_warning($type, (int) $row['record_id'], $values) : '';
 
         if ($sees && $cancels) {
             $warning = lang('Cancelling tries to refund the payment and e-mails the customer.');

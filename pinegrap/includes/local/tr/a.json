@@ -209,6 +209,7 @@
     "A booking is done": "Bir randevu tamamlandı",
     "A booking is made": "Bir randevu alındı",
     "A booking is moved": "Bir randevunun zamanı değişti",
+    "A booking is moved and its status changed in two changes.": "Bir randevunun taşınması ve durumunun değiştirilmesi iki ayrı değişiklikle yapılır.",
     "A booking keeps its time when late by": "Randevu şu kadar gecikmeye kadar sırasını korur",
     "A booking keeps the time set on the agenda; the event was written back.": "Randevu, ajandada belirlenen saatini korur; etkinlik eski haline yazıldı.",
     "A booking was cancelled, by the customer or by staff": "Bir rezervasyon müşteri ya da personel tarafından iptal edildi",
