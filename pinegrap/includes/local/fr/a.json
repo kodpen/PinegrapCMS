@@ -10027,6 +10027,7 @@
     "a link to buy the product again, empty when there is no way to buy it": "un lien pour racheter le produit, vide s’il n’y a aucun moyen de l’acheter",
     "a link to the customer's account page": "un lien vers la page de compte du client",
     "a link where the customer confirms the charge with the bank (failed charges)": "un lien où le client confirme le paiement auprès de la banque (paiements échoués)",
+    "a link where the customer follows the parcel": "un lien où le client suit le colis",
     "a link where the customer moves or cancels the booking": "un lien où le client déplace ou annule la réservation",
     "a link where the customer updates the card (failed charges)": "un lien où le client met à jour la carte (paiements échoués)",
     "a loop over {var:1}": "une boucle sur {var:1}",
