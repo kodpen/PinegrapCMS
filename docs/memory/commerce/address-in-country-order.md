@@ -7,7 +7,7 @@ module: address_order
 ## In which order is an address written?
 - In the order of its own country (#20062). Every writer asks `pg_address_rows($address, $writing)`, `pg_address_lines()` or `pg_address_html()` (`includes/fn/address_order.php`) and keeps no order of its own.
 - `$writing` names today's way of a country whose order is the software's own (`pg_address_own_writing()`: document, plain, receipt, slip, panel, parts, print, recipient, line, contact). Such a country prints to the letter as before; a country of the list ignores it.
-- The country's name is the last line, also in Japan. The state prints as a code or a name, as given. A missing field leaves no line, comma or space. A layout with the name in a cell of its own passes `name` as '' and keeps it there.
+- The country's name is the last line, also in Japan. The state prints as given, code or name; a Latin address gets the Latin name of one in the country's letters (`platform/install-region-states-data.md`). A missing field leaves no line, comma or space. A layout with the name in a cell of its own passes `name` as '' and keeps it there.
 - Untouched, by field: carriers, marketplaces, e-documents, exports, the API's fields, the boxes of the forms.
 
 ## Where does the list come from?

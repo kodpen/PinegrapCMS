@@ -386,8 +386,7 @@ function _pg_acct_country_options()
 function _pg_acct_states()
 {
     $states = array();
-    foreach ((array)db_items("SELECT states.code, states.name, countries.code AS country_code FROM states
-        LEFT JOIN countries ON countries.id = states.country_id ORDER BY states.name") as $s) {
+    foreach (pg_state_rows() as $s) {
         $states[(string)$s['country_code']][] = array((string)$s['code'], (string)$s['name']);
     }
     $zip = array();

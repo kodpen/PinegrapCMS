@@ -280,14 +280,7 @@ function get_express_order_content($properties) {
             $country_options[$label] = $country['code'];
         }
 
-        $states = db_items(
-            "SELECT
-                states.name,
-                states.code,
-                countries.code AS country_code
-            FROM states
-            LEFT JOIN countries ON countries.id = states.country_id
-            ORDER BY states.name");
+        $states = pg_state_rows();
 
         // Loop through the states in order to add them to countries.
         foreach ($states as $state) {

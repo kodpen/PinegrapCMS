@@ -159,6 +159,17 @@ function erp_state_code($state, $country_code)
         WHERE c.code = '" . escape($country) . "' AND (s.code = '" . escape($state) . "' OR s.name = '" . escape($state) . "')
         LIMIT 1");
 
+    if ($code === '') {
+        // Either name of a state named in two scripts ("東京都 (Tokyo)").
+        foreach ((array) db_items("SELECT s.code, s.name FROM states s
+            INNER JOIN countries c ON c.id = s.country_id
+            WHERE c.code = '" . escape($country) . "' AND s.name LIKE '% (%)'") as $row) {
+            if (pg_state_name_is($row['name'], $state)) {
+                return (string) $row['code'];
+            }
+        }
+    }
+
     return $code;
 }
 

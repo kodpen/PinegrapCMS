@@ -65,6 +65,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_crawlers.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/meta_tags.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_letters.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_order.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/country_states.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/editor.php');

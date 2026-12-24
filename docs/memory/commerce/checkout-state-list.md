@@ -14,6 +14,9 @@ module: widgets_express_order, widgets_shipping_address
 - The text box's id is the field name and the list's `<field>_list`, so `form.elements[name]` may be a collection: the place suggester and the address autocomplete take its visible member; the checkout script reads `[name=…]:not([disabled])`.
 - The checkout script's address refetch (`fetchMethods(rid)`) listens on the form and tests the changed control's name, since the name moves between the two state controls; bound to the control named at load, a state picked from the list after a country change did not refresh the methods (#7564).
 
+## Which states, in which order?
+- `pg_state_rows()` (`includes/fn/country_states.php`): every state of the site in the page language's order; a name in two scripts and the shipped lists: `platform/install-region-states-data.md`.
+
 ## When is a state required?
 - Where the country has states, as the handlers ask it (`express_order.php`, `submit_order.php`, `billing_information.php`, `shipping_address_and_arrival.php`, `update_address_book.php`). For any other country the text box is shown, may stay empty and its label loses the star: `_pg_sa_state_controls()` when the page is drawn, `pg_sa_state_script()` on a country change.
 - Before #19856 the browser held the checkout back until a buyer in Germany or France typed a state.

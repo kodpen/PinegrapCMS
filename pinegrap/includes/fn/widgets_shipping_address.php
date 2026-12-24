@@ -294,8 +294,10 @@ function pg_sa_state_script($form_id, $states, $zip, $prefix = '')
         .   'x.querySelectorAll("span").forEach(function(y){if(y.textContent.trim()==="*")y.hidden=!on;});});}'
         . 'var cur=c.value,at=0;'
         . 'function fold(v){return String(v||"").replace(/[\u0130I\u0131]/g,"i").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();}'
+        // A state named in two scripts is found by either: pg_state_name_is().
+        . 'function named(n,v){var m=/^([^A-Za-z]+) \\((.+)\\)$/.exec(n);return fold(n)===fold(v)||(!!m&&(fold(m[1])===fold(v)||fold(m[2])===fold(v)));}'
         . 'function pick(v){var i,o=l.options;for(i=0;i<o.length;i++)if(o[i].value===v)return v;'
-        .   'for(i=0;i<o.length;i++)if(v&&(fold(o[i].text)===fold(v)||fold(o[i].value)===fold(v)))return o[i].value;return "";}'
+        .   'for(i=0;i<o.length;i++)if(v&&(named(o[i].text,v)||fold(o[i].value)===fold(v)))return o[i].value;return "";}'
         . 'function sync(first){var s=d.states[c.value],on=l&&l.name?l:t,v=on?on.value:"",'
         .   'keep=first?((l&&l.value)||(t?t.value:"")):(c.value===cur||(on===t&&(cur===""||Date.now()-at<1000))?v:"");cur=c.value;'
         .   'if(l&&s){l.innerHTML="";l.appendChild(new Option("",""));'
@@ -795,7 +797,7 @@ function _pg_sa_state_controls(&$tree, $value, $country_states, $name = 'state')
 /**
  * The state code the pick list chooses for a stored value: the code itself,
  * else the code of a state whose name matches (case and outer spacing
- * ignored), so a state typed into the text box before the form had a list
+ * ignored; either name of a state named in two scripts), so a state typed into the text box before the form had a list
  * ("İstanbul") is still chosen; '' when none matches.
  *
  * @param string $value          the stored or posted state
@@ -806,12 +808,11 @@ function pg_sa_state_pick($value, $country_states)
 {
     $value = trim((string)$value);
     if ($value === '') return '';
-    $lower = function ($s) { return function_exists('mb_strtolower') ? mb_strtolower($s, 'UTF-8') : strtolower($s); };
     foreach ((array)$country_states as $s) {
         if ((string)$s[0] === $value) return (string)$s[0];
     }
     foreach ((array)$country_states as $s) {
-        if ($lower(trim((string)$s[1])) === $lower($value)) return (string)$s[0];
+        if (pg_state_name_is($s[1], $value)) return (string)$s[0];
     }
     return '';
 }
@@ -994,8 +995,7 @@ function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_
     $zip = array();
     $countries = array();
     if ($has_recipient) {
-        foreach ((array)db_items("SELECT states.id, states.code, states.name, countries.code AS country_code FROM states
-            LEFT JOIN countries ON countries.id = states.country_id ORDER BY states.name") as $s) {
+        foreach (pg_state_rows() as $s) {
             $states[(string)$s['country_code']][] = array((string)$s['code'], (string)$s['name']);
             $verified_states[] = array((string)$s['id'], (string)$s['name'], (string)$s['country_code']);
         }
