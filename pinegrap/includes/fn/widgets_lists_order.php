@@ -263,6 +263,7 @@ function pg_sw_list_order_sources()
                 array('__return_item_gift_card', lang('Gift card (1 or empty)')),
                 array('__return_item_qty_label', lang('Label of the quantity box')),
                 array('__return_item_qty', lang('Quantity entered')),
+                array('__return_item_qty_invalid', lang('Error class of the quantity box')),
             ),
         ),
         'account.orders' => array(
@@ -1128,6 +1129,7 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
         foreach ((array)$delivery['lines'] as $line) {
             $left = max(0, (int)$line['returnable']);
             if ($left > 0) $any = true;
+            $box = pg_return_quantity_box(($mine && isset($sent['qty'][(int)$line['id']])) ? (string)$sent['qty'][(int)$line['id']] : null, $left);
             $lines[] = array(
                 '__return_item_id'        => (string)(int)$line['id'],
                 '__return_item_name'      => (string)$line['name'],
@@ -1135,7 +1137,8 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
                 '__return_item_left'      => (string)$left,
                 '__return_item_gift_card' => !empty($line['gift_card']) ? '1' : '',
                 '__return_item_qty_label' => lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string)$line['name']))),
-                '__return_item_qty'       => ($mine && isset($sent['qty'][(int)$line['id']])) ? (string)$sent['qty'][(int)$line['id']] : '0',
+                '__return_item_qty'       => $box['value'],
+                '__return_item_qty_invalid' => $box['invalid'] ? 'is-invalid' : '',
             );
         }
         if (!$any) continue;

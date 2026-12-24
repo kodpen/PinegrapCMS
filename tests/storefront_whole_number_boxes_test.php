@@ -136,3 +136,68 @@ function test_refused_points_are_kept_in_their_box()
 	pg_assert_contains('pg_credit_points_posted(', whole_number_boxes_source('convert_reward_points.php'));
 	pg_assert_contains("mark_error('points'", whole_number_boxes_source('convert_reward_points.php'), 'the box is named');
 }
+
+/* Quantity of a return request -------------------------------------------- */
+
+function whole_number_boxes_deliveries()
+{
+	return array(array('ship_to_id' => 7, 'label' => 'Home', 'deadline' => '', 'lines' => array(
+		array('id' => 11, 'name' => 'Shirt', 'quantity' => 2000, 'returnable' => 2000),
+		array('id' => 12, 'name' => 'Mug', 'quantity' => 2, 'returnable' => 2),
+	)));
+}
+
+// The storefront's form is read with the site's separators; the API's own
+// figures reach pg_return_check_lines() as they are, where "1.250" is none.
+function test_return_quantities_are_read_with_the_sites_separators()
+{
+	$german = array('decimal' => ',', 'thousands' => '.');
+	pg_assert_same(array(11 => 1250, 12 => '1,5', 13 => '', 14 => 'abc'), pg_return_posted_quantities(array('11' => '1.250', '12' => '1,5', '13' => ' ', '14' => 'abc'), $german));
+	pg_assert_same('x', pg_return_posted_quantities('x', $german), 'no list is left for the check to refuse');
+
+	$lines = array(11 => array('name' => 'Shirt', 'returnable' => 2000), 12 => array('name' => 'Mug', 'returnable' => 2));
+	pg_assert_same(array(11 => 1250), pg_return_check_lines(pg_return_posted_quantities(array('11' => '1.250'), $german), $lines)['lines']);
+
+	foreach (array('1,5', '1.5', '1.250', 1.5) as $value) {
+		$checked = pg_return_check_lines(array(11 => 1, 12 => $value), $lines);
+		pg_assert_false($checked['ok'], (string) $value);
+		pg_assert_same(lang(array('string' => '{var:1}: enter the number of items to return as a whole number.', 'vars' => array('Mug'))), $checked['error'], 'the line is named');
+	}
+
+	pg_assert_contains('pg_return_posted_quantities(', whole_number_boxes_source('order_return.php'));
+	pg_assert_false(strpos(whole_number_boxes_source('includes/api/resources/orders.php'), 'pg_return_posted_quantities(') !== false, 'the API writes numbers its own way');
+}
+
+function test_refused_return_quantity_is_kept_in_its_box()
+{
+	$sent = pg_return_form_sent(array('order_id' => 5, 'ship_to_id' => 7, 'qty' => array(11 => '1,5"', 12 => '3'), 'reason' => 'other', 'note' => ''), 5);
+	pg_assert_same(array(11 => '1,5"', 12 => '3'), $sent['qty']);
+
+	$form = array('action' => '/x.php', 'send_to' => '/o', 'token' => '', 'order_id' => 5);
+	$html = pg_return_form_html(whole_number_boxes_deliveries(), $form + array('sent' => $sent));
+	pg_assert_same(2, preg_match_all('/<input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-sm text-end is-invalid"/', $html), 'both are marked: one unreadable, one over what is left');
+	pg_assert_contains('value="1,5&quot;" aria-invalid="true"', $html);
+
+	$html = pg_return_form_html(whole_number_boxes_deliveries(), $form);
+	pg_assert_false(strpos($html, 'is-invalid') !== false, 'nothing refused');
+	pg_assert_false(strpos($html, 'type="number"') !== false);
+
+	$rows = pg_sw_list_order_return_form_rows(whole_number_boxes_deliveries(), $sent);
+	pg_assert_same(array('1,5"', '3'), array_column($rows['order.return_delivery_lines'][7], '__return_item_qty'));
+	pg_assert_same(array('is-invalid', 'is-invalid'), array_column($rows['order.return_delivery_lines'][7], '__return_item_qty_invalid'));
+	$rows = pg_sw_list_order_return_form_rows(whole_number_boxes_deliveries());
+	pg_assert_same(array('', ''), array_column($rows['order.return_delivery_lines'][7], '__return_item_qty_invalid'));
+	$sources = pg_sw_list_sources();
+	pg_assert_same(array_column($sources['order.return_delivery_lines']['tokens'], 0), array_keys($rows['order.return_delivery_lines'][7][0]), 'the source tokens');
+}
+
+// A design saved with a number box posts a text box too.
+function test_designed_return_quantity_is_a_text_box()
+{
+	$tree = array('type' => 'root', 'props' => array(), 'children' => pg_sw_part_order_return_form());
+	pg_sw_order_return_form_wire($tree, array('action' => '/x.php', 'token' => '', 'order_id' => 9, 'send_to' => '/o'));
+	$json = json_encode($tree);
+	pg_assert_contains('{"name":"type","value":"text"},{"name":"name","value":"qty[^^__return_item_id^^]"}', $json);
+	pg_assert_false(strpos($json, '"value":"number"') !== false);
+	pg_assert_contains('form-control form-control-sm text-end ^^__return_item_qty_invalid^^', $json);
+}

@@ -791,6 +791,54 @@ function pg_return_returnable($quantity, $held, $gift_card = false)
 }
 
 /**
+ * The quantities a customer typed into the boxes of the return form: a whole
+ * number, or one grouped the site's way ("1.250" where thousands take a
+ * point), becomes that number; an empty box and anything else ("1,5") stays
+ * as it was typed for pg_return_check_lines() to judge. The API does not pass
+ * here: its figures follow no site's separators.
+ *
+ * @param mixed      $posted     order item id => text
+ * @param array|null $separators pg_number_separators() (null: the site's)
+ * @return mixed
+ */
+function pg_return_posted_quantities($posted, $separators = null)
+{
+    if (!is_array($posted)) {
+        return $posted;
+    }
+
+    foreach ($posted as $id => $typed) {
+        if (is_string($typed)) {
+            $count = pg_cart_posted_quantity($typed, $separators);
+            $posted[$id] = ($count !== null) ? $count : trim($typed);
+        }
+    }
+
+    return $posted;
+}
+
+/**
+ * What a quantity box of the return form shows, and whether it is marked: a
+ * refused request brings back what was typed, and the boxes that hold no
+ * whole number or more than may go back are the ones to fix.
+ *
+ * @param string|null $typed pg_return_form_sent()'s quantity, null when the
+ *                           request named nothing for the line
+ * @param int         $left  what may still go back
+ * @return array value, invalid
+ */
+function pg_return_quantity_box($typed, $left)
+{
+    if (($typed === null) || ($typed === '')) {
+        return array('value' => '0', 'invalid' => false);
+    }
+
+    $count = pg_cart_posted_quantity($typed);
+
+    return array('value' => $typed, 'invalid' => ($count === null) || ($count > $left));
+}
+
+/**
  * The lines a request names, checked against the lines of the delivery.
  *
  * A line is named by its order_items id with a whole, non-negative quantity;
@@ -815,6 +863,10 @@ function pg_return_check_lines($requested, $lines)
 
     foreach ($requested as $id => $quantity) {
 
+        $not_whole = isset($lines[(int) $id]['name'])
+            ? lang(array('string' => '{var:1}: enter the number of items to return as a whole number.', 'vars' => array((string) $lines[(int) $id]['name'])))
+            : lang('Enter the number of items to return as a whole number.');
+
         if (is_int($quantity)) {
             $count = $quantity;
         } elseif (is_string($quantity) && (preg_match('/^\s*\d{1,9}\s*$/', $quantity) === 1)) {
@@ -824,11 +876,11 @@ function pg_return_check_lines($requested, $lines)
             // for on that line, like 0.
             $count = 0;
         } else {
-            return $refuse(lang('Enter the number of items to return as a whole number.'));
+            return $refuse($not_whole);
         }
 
         if ($count < 0) {
-            return $refuse(lang('Enter the number of items to return as a whole number.'));
+            return $refuse($not_whole);
         }
 
         if ($count === 0) {
@@ -2184,8 +2236,8 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
  * @param mixed $stored   the kept value
  * @param int   $order_id the order the page shows; another order's values
  *                        are ignored
- * @return array ship_to_id, qty (order item id => quantity, whole numbers,
- *               else '0'), reason (a code of pg_return_reasons() or ''), note
+ * @return array ship_to_id, qty (order item id => what was typed, at most 20
+ *               characters; '0' for an empty box), reason (a code of pg_return_reasons() or ''), note
  *               (at most PG_RETURN_NOTE_MAX characters); array() when nothing
  *               was kept for this order
  */
@@ -2197,7 +2249,7 @@ function pg_return_form_sent($stored, $order_id)
     foreach ((isset($stored['qty']) && is_array($stored['qty'])) ? $stored['qty'] : array() as $item => $n) {
         if ((int)$item <= 0 || (string)(int)$item !== (string)$item) continue;
         $n = is_scalar($n) ? trim((string)$n) : '';
-        $qty[(int)$item] = (strlen($n) <= 6 && ctype_digit($n)) ? (string)(int)$n : '0';
+        $qty[(int)$item] = ($n !== '') ? mb_substr($n, 0, 20, 'UTF-8') : '0';
     }
     $reason = (isset($stored['reason']) && is_string($stored['reason'])) ? $stored['reason'] : '';
     $note = (isset($stored['note']) && is_string($stored['note'])) ? $stored['note'] : '';
@@ -2251,8 +2303,9 @@ function pg_return_form_html($deliveries, $form)
 
             if ($left > 0) {
                 $any = true;
-                $cell = '<input type="number" class="form-control form-control-sm text-end" id="pg-ov-return-qty-' . $id . '"'
-                    . ' name="qty[' . $id . ']" min="0" max="' . $left . '" step="1" value="' . h(($mine && isset($sent['qty'][$id])) ? (string) $sent['qty'][$id] : '0') . '" inputmode="numeric"'
+                $box = pg_return_quantity_box(($mine && isset($sent['qty'][$id])) ? (string) $sent['qty'][$id] : null, $left);
+                $cell = '<input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-sm text-end' . ($box['invalid'] ? ' is-invalid' : '') . '" id="pg-ov-return-qty-' . $id . '"'
+                    . ' name="qty[' . $id . ']" value="' . h($box['value']) . '"' . ($box['invalid'] ? ' aria-invalid="true"' : '')
                     . ' aria-label="' . h(lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string) $line['name'])))) . '">';
             } elseif (!empty($line['gift_card'])) {
                 // Never returnable (pg_return_returnable()), not in a return.
