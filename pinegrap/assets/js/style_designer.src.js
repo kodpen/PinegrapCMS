@@ -97144,7 +97144,11 @@ const StyleDesigner = (function () {
             if (_sharedDirty[k] && _sharedCache[k] && _sharedCache[k].tree) _normalizeToggleableShowState(_sharedCache[k].tree);
         });
         var had = Object.keys(_sharedDirty).filter(function (k) { return !!_sharedDirty[k]; }).length;
-        _flushDirtyShared().then(function () {
+        _sdFormAnswersWord = [];
+        _flushDirtyShared().catch(function (err) {
+            // Stopped at the question about answers: the component stays unsaved.
+            if (err !== _sdFormAnswersStop) throw err;
+        }).then(function () {
             var left = Object.keys(_sharedDirty).filter(function (k) { return !!_sharedDirty[k]; }).length;
             if (left) {
                 if (typeof opts.onError === 'function') opts.onError();
@@ -97503,6 +97507,7 @@ const StyleDesigner = (function () {
         var _asSaveStart = Date.now();
         var _asSid = _sdAutosaveSid();
         var _asPageKeys = _pages.filter(function (p) { return !_pgSaveHold[p.key]; }).map(function (p) { return p.key; });
+        _sdFormAnswersWord = [];
         if (prepareFormData() === false) { _abandon(); return; }
         var _asSent = _pgSentMark();
         var _asHold = _pgSaveHold;
@@ -97599,15 +97604,22 @@ const StyleDesigner = (function () {
 
         // The widget trees first, then the page: the server derives a custom
         // form's fields from the widget tree it finds stored.
-        Promise.resolve(_sharedFlushPromise).then(function () {
+        var _send = function () {
+            fd.set('form_answers', JSON.stringify(_sdFormAnswersWord));
             return fetch(form.action, {
                 method: 'POST',
                 body: fd,
                 credentials: 'same-origin',
                 headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+            }).then(_sdSaveReply).then(function (res) {
+                if (!res.data || res.data.code !== 'form_answers') return res;
+                return _sdFormAnswersAsk([res.data]).then(function (yes) {
+                    if (yes) return _send();
+                    throw _sdFormAnswersStop;
+                });
             });
-        })
-        .then(_sdSaveReply)
+        };
+        Promise.resolve(_sharedFlushPromise).then(_send)
         .then(function (res) {
             _sdSaveButtonBusy(btn, false);
             if (res.data && res.data.status === 'success') {
@@ -97622,8 +97634,15 @@ const StyleDesigner = (function () {
             sdToast('<strong>' + esc(_asDraft ? _sdT('It could not be saved:') : _sdT('It could not be published:')) + '</strong><br>' + esc(msg), 'error');
             _abandon();
         })
-        .catch(function () {
+        .catch(function (err) {
             _sdSaveButtonBusy(btn, false);
+            // Stopped at the question about answers: nothing was sent, or the
+            // server refused it and stored nothing.
+            if (err === _sdFormAnswersStop) {
+                sdToast(esc(_sdT('The page was not saved. No answer was deleted.')), 'info', 5000);
+                _abandon();
+                return;
+            }
             _sdSaveLost = { key: _asSendKey, take: _take, tell: _tell };
             sdToast(_asDraft ? _sdT('Network error — the changes could not be saved.') : _sdT('Network error — the changes could not be published.'), 'error', 5000);
             _abandon();
@@ -104310,10 +104329,45 @@ const StyleDesigner = (function () {
         });
     }
 
+    // ── Questions with answers a save would delete
+    // The server refuses such a save (code 'form_answers') and names the
+    // pages, the questions and the number of answers in its message. A yes
+    // adds the fields' ids to the word every later request of this save
+    // carries (`form_answers`), so one save asks about a field once. The
+    // word ends with the save (_saveAjaxImpl(), _sdSaveComponentOnly()).
+    var _sdFormAnswersWord = [];
+    // What a flush the person stopped is rejected with.
+    var _sdFormAnswersStop = { formAnswers: true };
+
+    function _sdFormAnswersAsk(refusals) {
+        var here = _pgActivePage();
+        // Another page's answers: the widget stands there too.
+        var others = refusals.some(function (r) {
+            return (Array.isArray(r.page_ids) ? r.page_ids : []).some(function (id) { return !here || id !== parseInt(here.page_id, 10); });
+        });
+        return sdChoose({
+            title: _sdT('Delete the answers?'),
+            html: '<div class="text-break" style="white-space:pre-line">' + refusals.map(function (r) { return esc(r.message); }).join('\n\n') + '</div>' +
+                  (others ? '<p class="mt-3 mb-0">' + esc(_sdT('To change the form on this page only, cancel and choose "Make a copy for this page" in the settings of its widget.')) + '</p>' : ''),
+            choices: [
+                { value: 'cancel', label: _sdT('Cancel'), variant: 'outline-secondary' },
+                { value: 'delete', label: _sdT('Save and delete the answers'), variant: 'danger', icon: 'bi-trash' }
+            ]
+        }).then(function (choice) {
+            if (choice !== 'delete') return false;
+            refusals.forEach(function (r) {
+                _sdFormAnswersWord = _sdFormAnswersWord.concat(Array.isArray(r.form_answers) ? r.form_answers : []);
+            });
+            return true;
+        });
+    }
+
     // Push updated tree_json for each dirty shared component. Returns a
     // promise that settles when every push has been answered: the page save
     // that follows reads the widget trees on the server (a custom form's
-    // fields come from there), so it must not overtake them.
+    // fields come from there), so it must not overtake them. It is rejected
+    // with _sdFormAnswersStop when the person kept the answers a push would
+    // delete: the save ends there.
     function _flushDirtyShared() {
         // A variant being edited is kept first: its props are on the nodes.
         _sdCoVarFinish();
@@ -104323,6 +104377,7 @@ const StyleDesigner = (function () {
                       (typeof software_directory !== 'undefined' ? software_directory + '/' : '') + 'api.php';
         var token   = (typeof software_token !== 'undefined') ? software_token : '';
         var pending = [];
+        var refused = [];   // pushes held back for the question about answers
         // A content-level operator writes only a component opened to them,
         // through content_update: the server takes what their level allows
         // (as it does for a page) and answers with the tree it stored.
@@ -104350,9 +104405,15 @@ const StyleDesigner = (function () {
                 credentials: 'same-origin',
                 body: JSON.stringify({
                     action: 'shared_component', sub_action: contentLevel ? 'content_update' : 'update',
-                    id: sid, tree_json: currentJson, token: token
+                    id: sid, tree_json: currentJson, token: token,
+                    form_answers: _sdFormAnswersWord
                 })
             }).then(function (r) { return r.json(); }).then(function (resp) {
+                if (resp && resp.code === 'form_answers') {
+                    _sharedDirty[sid] = true;
+                    refused.push(resp);
+                    return;
+                }
                 // Refused — a loop of nested components, for one: it stays
                 // unsaved and the operator is told why.
                 if (!resp || resp.status !== 'success') {
@@ -104388,6 +104449,11 @@ const StyleDesigner = (function () {
         });
         return Promise.all(pending).then(function () {
             if (redraw) { _sdEditableInvalidate(); render(); }
+            if (!refused.length) return;
+            return _sdFormAnswersAsk(refused).then(function (yes) {
+                if (yes) return _flushDirtyShared();
+                throw _sdFormAnswersStop;
+            });
         });
     }
 

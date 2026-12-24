@@ -1793,17 +1793,21 @@ function pg_cf_translate_flag($wanted, $type, $stored = null)
  * delete plus an insert. That is why the control carries the id and this
  * function trusts it over the name.
  *
- * Deleting is never silent: the count of fields removed - and of submissions
- * that lose a value with them - comes back so the caller can say so.
+ * Deleting is never silent: the count of fields removed - and of answers
+ * that go with them - comes back so the caller can say so. A field that has
+ * answers is deleted only when its id is in $settings['__delete_answers']
+ * (the caller asked first: includes/fn/form_answers.php); without that word
+ * its row and answers stay, no longer required, and its id is in 'kept'.
  *
  * Every field is an array with the keys pg_cf_load_page_fields() returns.
- * Returns array('written', 'created', 'deleted', 'orphaned', 'lost_values').
+ * Returns array('written', 'created', 'deleted', 'orphaned', 'lost_values',
+ * 'kept').
  */
 function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings = array())
 {
     $page_id = (int)$page_id;
     $result  = array('written' => 0, 'created' => 0, 'deleted' => 0,
-                     'orphaned' => 0, 'lost_values' => 0);
+                     'orphaned' => 0, 'lost_values' => 0, 'kept' => array());
     if ($page_id <= 0 || !is_array($fields) || !pg_cf_page_form_ready()) return $result;
 
     $form_name = trim((string)$form_name);
@@ -1983,12 +1987,21 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     // An information or signature row has no control a designed form could
     // carry: a classic layout drawn beside the widget still prints it, and a
     // signature's evidence is never deleted from here.
-    foreach ($existing as $id => $row) {
-        if (isset($kept[$id])) continue;
-        if (in_array((string)$row['type'], array('information', 'signature'), true)) continue;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
+    $gone    = pg_form_answers_dropped($existing, array_keys($kept));
+    $answers = pg_form_answers_counts(array_keys($gone));
+    $may_go  = pg_form_answers_word(isset($settings['__delete_answers']) ? $settings['__delete_answers'] : null);
+    foreach ($gone as $id => $row) {
+        $count = isset($answers[$id]) ? $answers[$id] : 0;
+        if ($count > 0 && !in_array((int)$id, $may_go, true)) {
+            // Nobody said these answers may go. The question is on no page
+            // any more, so it must not refuse the submissions either.
+            db("UPDATE form_fields SET required = 0" . ($has_rules ? ", rules = NULL" : "") . " WHERE id = '" . (int)$id . "'");
+            $result['kept'][] = (int)$id;
+            continue;
+        }
         $result['deleted']++;
-        $result['lost_values'] += (int)db_value(
-            "SELECT COUNT(*) FROM form_data WHERE form_field_id = '" . (int)$id . "'");
+        $result['lost_values'] += $count;
         db("DELETE FROM form_field_options WHERE form_field_id = '" . (int)$id . "'");
         db("DELETE FROM target_options WHERE trigger_form_field_id = '" . (int)$id . "'");
         db("DELETE FROM product_submit_form_fields WHERE form_field_id = '" . (int)$id . "'");
@@ -5037,8 +5050,12 @@ function pg_cf_awaits_reply_spread_written($page_id, $mark = false)
  *
  * A widget set to "existing form" that points at this very page is the
  * page's own form as well - the controls on the canvas are its fields.
+ *
+ * $tree is read instead of the page's stored one; $instead holds rows not
+ * saved yet (id => tree_json, system_region_config), read instead of the
+ * stored ones.
  */
-function _pg_cf_page_form_widgets($page_id, $tree = null)
+function _pg_cf_page_form_widgets($page_id, $tree = null, $instead = array())
 {
     $page_id = (int)$page_id;
     if ($tree === null) $tree = json_decode((string)pg_page_tree_json($page_id), true);
@@ -5061,7 +5078,10 @@ function _pg_cf_page_form_widgets($page_id, $tree = null)
         "SELECT id, tree_json, system_region_config FROM shared_components
          WHERE id IN (" . implode(',', array_map('intval', $sids)) . ")");
     $by_id = array();
-    foreach ((array)$rows as $row) $by_id[(int)$row['id']] = $row;
+    foreach ((array)$rows as $row) {
+        $id = (int)$row['id'];
+        $by_id[$id] = isset($instead[$id]) ? array_merge($row, $instead[$id]) : $row;
+    }
 
     $out = array();
     foreach ($sids as $sid) {
@@ -5136,6 +5156,56 @@ function _pg_cf_stamp_ids($widget, $page_id, $ids_by_name)
 }
 
 /**
+ * The fields the form widgets of a page draw, by lower-cased name, each with
+ * the id of the page's row it is ('id', 0 for a new field). The writer and
+ * the question before a save that deletes answers (form_answers.php) both
+ * read it, so they always mean the same fields.
+ *
+ * @param array $widgets  _pg_cf_page_form_widgets()
+ * @param int   $page_id
+ * @param array $existing the page's rows: id, name
+ * @return array
+ */
+function _pg_cf_wanted_fields($widgets, $page_id, $existing)
+{
+    // One list across every owning widget on the page; the first control to
+    // claim a name defines the field.
+    $wanted = array();
+    foreach ($widgets as $w) {
+        foreach (_pg_cf_controls($w['tree'], $page_id) as $key => $field) {
+            if (!isset($wanted[$key])) $wanted[$key] = $field;
+        }
+    }
+
+    // Resolve row ids: a stamped id that is really this page's row wins; a
+    // control with no id takes the row of the same name. Every stamped id
+    // is read first, or a new control given a renamed field's old name would
+    // take the renamed field's row and answers.
+    $by_id = array();
+    $by_name = array();
+    foreach ((array)$existing as $f) {
+        $by_id[(int)$f['id']] = $f;
+        $by_name[mb_strtolower((string)$f['name'], 'UTF-8')] = (int)$f['id'];
+    }
+    $claimed = array();
+    foreach ($wanted as $key => &$field) {
+        $id = (int)$field['id'];
+        if ($id > 0 && (!isset($by_id[$id]) || isset($claimed[$id]))) $id = 0;
+        $field['id'] = $id;
+        if ($id > 0) $claimed[$id] = true;
+    }
+    unset($field);
+    foreach ($wanted as $key => &$field) {
+        if ($field['id'] > 0 || !isset($by_name[$key]) || isset($claimed[$by_name[$key]])) continue;
+        $field['id'] = $by_name[$key];
+        $claimed[$field['id']] = true;
+    }
+    unset($field);
+
+    return $wanted;
+}
+
+/**
  * Make the page's form_fields rows match what its custom_form widgets draw.
  *
  * Run on every page save, after the page tree is written. The field list is
@@ -5143,8 +5213,9 @@ function _pg_cf_stamp_ids($widget, $page_id, $ids_by_name)
  * is written: a control with a row id keeps that row (renamed, retyped, it
  * does not matter), a control without one takes the row of the same name if
  * there is one and is created otherwise, and a row no control draws any more
- * is deleted along with the submitted values under it - counted, and
- * reported back, never silent.
+ * is deleted - counted, and reported back, never silent. A row with answers
+ * goes only with the caller's word for it ($settings['__delete_answers'],
+ * see pg_cf_sync_page_form()).
  *
  * $settings are the form-level settings the editor sent for this page (name,
  * notification address, confirmation...); an empty array writes none.
@@ -5156,39 +5227,13 @@ function _pg_cf_stamp_ids($widget, $page_id, $ids_by_name)
 function pg_cf_reconcile_page_form($page_id, $user_id, $settings = array())
 {
     $page_id = (int)$page_id;
-    $none    = array('synced' => false, 'written' => 0, 'created' => 0, 'deleted' => 0, 'orphaned' => 0, 'lost_values' => 0);
+    $none    = array('synced' => false, 'written' => 0, 'created' => 0, 'deleted' => 0, 'orphaned' => 0, 'lost_values' => 0, 'kept' => array());
     if ($page_id <= 0 || !pg_cf_page_form_ready()) return $none;
 
     $widgets = _pg_cf_page_form_widgets($page_id);
     if (empty($widgets)) return $none;
 
-    // One list across every owning widget on the page; the first control to
-    // claim a name defines the field.
-    $wanted = array();
-    foreach ($widgets as $w) {
-        foreach (_pg_cf_controls($w['tree'], $page_id) as $key => $field) {
-            if (!isset($wanted[$key])) $wanted[$key] = $field;
-        }
-    }
-
-    // Resolve row ids: a stamped id that is really this page's row wins; a
-    // control with no id takes the row of the same name.
-    $existing = pg_cf_load_page_fields($page_id);
-    $by_id = array();
-    $by_name = array();
-    foreach ($existing as $f) {
-        $by_id[(int)$f['id']] = $f;
-        $by_name[mb_strtolower((string)$f['name'], 'UTF-8')] = (int)$f['id'];
-    }
-    $claimed = array();
-    foreach ($wanted as $key => &$field) {
-        $id = (int)$field['id'];
-        if ($id > 0 && (!isset($by_id[$id]) || isset($claimed[$id]))) $id = 0;
-        if ($id <= 0 && isset($by_name[$key]) && !isset($claimed[$by_name[$key]])) $id = $by_name[$key];
-        $field['id'] = $id;
-        if ($id > 0) $claimed[$id] = true;
-    }
-    unset($field);
+    $wanted = _pg_cf_wanted_fields($widgets, $page_id, pg_cf_load_page_fields($page_id));
 
     // A widget saved with a name stands on all its pages under that name:
     // this page takes it, and so do the other pages it stands on.

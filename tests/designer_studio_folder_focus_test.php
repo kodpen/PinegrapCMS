@@ -158,7 +158,7 @@ var btn = {
 		toggle: function (c, on) { if (on) btn.classes[c] = 1; else delete btn.classes[c]; }
 	}
 };
-function FormData() {} FormData.prototype.has = function () { return false; }; FormData.prototype.append = function () {};
+function FormData() {} FormData.prototype.has = function () { return false; }; FormData.prototype.append = function () {}; FormData.prototype.set = function () {};
 function fetch() {
 	log.sent++;
 	return new Promise(function (ok, no) {
@@ -170,7 +170,7 @@ function fetch() {
 }
 var none = function () {};
 var _sharedLoadInFlight = 0, _collab = { mayEdit: true }, _pages = [], _sharedCache = {}, _sharedDirty = {}, _design = null,
-	_activeKey = 'a', _styleBaseline = null, _pgSaveHold = {}, _sharedFlushPromise = null, _suppressUnloadWarn = false, _sdSaveLost = null, _sdSaveMove = null;
+	_activeKey = 'a', _styleBaseline = null, _pgSaveHold = {}, _sharedFlushPromise = null, _sdFormAnswersWord = [], _sdFormAnswersStop = {}, _suppressUnloadWarn = false, _sdSaveLost = null, _sdSaveMove = null;
 var _sdCodeFlush = none, _sdLgCancel = none, _sdSharedCatchEdits = none, _sdAutosaveFlush = none, _sdLegacyRegionForget = none,
 	_pgTabsAfterSave = none, _pgSentMark = none, _pgChangedSince = none, _pgKeepUnsaved = none, _sdSavedToast = none, _sdShowSaveMessages = none, _sdSaveComponentOnly = none, _pgPublishFocusKeep = none;
 var _sdComponentOnly = function () { return false; }, _pgActiveIsDraft = function () { return true; }, _sdAutosaveSid = function () { return ''; },
