@@ -17450,6 +17450,9 @@ const StyleDesigner = (function () {
             { __gift_card_code: '************5678', __gift_card_amount: '₺40,00', __gift_card_balance: '₺0,00', __gift_card_remove_url: '#' },
             { __gift_card_code: '************9012', __gift_card_amount: '₺10,00', __gift_card_balance: '₺90,00', __gift_card_remove_url: '#' }
         ],
+        'cart.offers': [
+            { __offer_code: 'SHIP500', __offer_text: _sdT('Free shipping over 500') }
+        ],
         'checkout.periods': [
             { __period_name: _sdT('Yearly'), __period_subtotal: '₺499,00', __period_tax: '₺99,80', __period_total: '₺598,80' }
         ],
@@ -17536,7 +17539,7 @@ const StyleDesigner = (function () {
     var _SD_ONE_ROW_LISTS = {
         'order.item_forms': 1, 'cart.item_forms': 1, 'order.shipments': 1, 'checkout.recipients': 1,
         'checkout.ship_tos': 1, 'checkout.line_gift_cards': 1,
-        'order.item_gift_cards': 1, 'cart.item_gift_cards': 1, 'cart.item_schedule': 1,
+        'order.item_gift_cards': 1, 'cart.item_gift_cards': 1, 'cart.item_schedule': 1, 'cart.periods': 1,
         'order.returns': 1, 'order.return_lines': 1, 'order.return_deliveries': 1
     };
     var _SD_ORDER_LINE_LISTS = { 'order.items': 1, 'cart.items': 1 };
@@ -21796,7 +21799,7 @@ const StyleDesigner = (function () {
             __cart_subtotal_cents: String(Math.round(m.subtotal * 100)), __cart_total_cents: String(Math.round(m.due * 100)),
             __cart_total_with_surcharge_cents: String(Math.round(m.due * 100)),
             __cart_count: '3', __cart_count_label: _sdT('3 items'), __surcharge_percentage: '0%',
-            __applied_offers_count: '1', __special_offer_code_message: _sdT('10% off your first order'),
+            __applied_offers_count: '2', __special_offer_code_message: _sdT('10% off your first order'),
             __empty_message: _sdT('Your cart is empty.'), __has_shippable_item: '1', __has_recurring_items: '',
             __currency_disclaimer: _sdT('Your card is charged in Turkish Lira; the amounts in other currencies are estimates.'),
             // Payment.
@@ -32893,6 +32896,8 @@ const StyleDesigner = (function () {
                 { label: _sdT('Referrals of the member'), type: 'loop_area', icon: 'bi-people', extra: { listSource: 'account.referrals' } },
                 { label: _sdT('Volunteer shifts of the member'), type: 'loop_area', icon: 'bi-person-heart', extra: { listSource: 'account.volunteering' } },
                 { label: _sdT('Products in the cart'), type: 'loop_area', icon: 'bi-cart', extra: { listSource: 'cart.items' } },
+                { label: _sdT('Offers applied to the cart'), type: 'loop_area', icon: 'bi-tag', extra: { listSource: 'cart.offers' } },
+                { label: _sdT('Recurring totals by period'), type: 'loop_area', icon: 'bi-arrow-repeat', extra: { listSource: 'cart.periods' } },
                 { label: _sdT('Offers applied to the order'), type: 'loop_area', icon: 'bi-tag', extra: { listSource: 'checkout.offers' } },
                 { label: _sdT('Offers to suggest'), type: 'loop_area', icon: 'bi-megaphone', extra: { listSource: 'checkout.suggestions' } },
                 { label: _sdT('Gift cards applied to the order'), type: 'loop_area', icon: 'bi-gift', extra: { listSource: 'checkout.gift_cards' } },
@@ -46129,6 +46134,8 @@ const StyleDesigner = (function () {
             'cart.item_form_fields': _sdT('One row for every field of the product form the row stands in: put a control for each kind of field in it, shown by a condition on "Control of the field"; the cart gives them their names, values, limits and whether they are required, and a deleted control comes back.'),
             'cart.item_form_field_options': _sdT('One row for every choice of the radio button or check box field the row stands in: put a check control and its label in it.'),
             'cart.item_schedule': _sdT('One row when the customer may set the payment schedule of the cart line the row stands in: put the frequency, number of payments and start date controls in it; the cart gives them their names, values and the payment gateway\'s rules, and a required control comes back when it is deleted.'),
+            'cart.offers':        _sdT('One row for every offer the cart\'s applied offers box names. An offer without a message shows its code. The cart then adds no box of its own.'),
+            'cart.periods':       _sdT('One row for every payment period of the cart\'s recurring products, with what they come to in each period; none without a recurring product.'),
             'checkout.offers':    _sdT('One row for every offer applied to the order: a discount on the cart, an item\'s or a recipient\'s bonus. An offer without a message shows its code.'),
             'checkout.suggestions': _sdT('One row for every offer the cart could still earn, with its message; a condition on "Offer page URL" shows its button only when the offer points to a page.'),
             'checkout.gift_cards': _sdT('One row for every gift card applied to the order: the masked code, the amount taken, the balance left and a link that removes it.'),
@@ -54614,6 +54621,7 @@ const StyleDesigner = (function () {
         if (_sdMemberOpens(kind, section, node)) return _sdMemberOpenRow();
         if (kind === 'data_view') return _sdDataViewOpens(node, _sdSystemWidgetCfgOf(node)) ? _sdDataViewOpenRow() : '';
         if (_sdOrderPreviewOpens(kind, section)) return _sdOrderPreviewOpenRow();
+        if (_sdCartOpens(kind, section)) return _sdCartOpenRow();
         if (_sdAccountOpens(kind, section)) {
             return '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 mt-2 text-wrap" data-sd-op-open>' +
                     '<span class="bi bi-magic me-1"></span>' + esc(_sdT('Convert to design elements')) + '</button>' +
@@ -55817,6 +55825,90 @@ const StyleDesigner = (function () {
         box.style.cssText = 'pointer-events:none';
         box.innerHTML = html + '<div class="small text-body-secondary fst-italic mt-1">' + esc(note) + '</div>';
         return box;
+    }
+
+    // The elements that take a shopping cart section's place when it is
+    // opened (pg_cart_part()): the applied offers box and the recurring
+    // totals, each around a list of the cart's rows.
+    /* @pg-site-output */
+    function _sdCartPart(section) {
+        var list = function (source, kids) { return createNode('loop_area', { source: source }, kids); };
+        var bound = function (tag, cls, name, token) { return _sdPartEl(tag, cls, name, { _bindings: { text: token } }); };
+        if (section === 'applied_offers') {
+            // One offer or several: the heading in its own words for each.
+            var heading = function (text, when) {
+                return _sdPartEl('div', 'fw-semibold small mb-1', _sdT('Heading'), when, [
+                    _sdPartEl('i', 'bi bi-tag-fill me-1', _sdT('Icon')),
+                    _sdPartEl('span', '', _sdT('Text'), { text: text })
+                ]);
+            };
+            return [_sdPartEl('div', 'pg-cart-applied-offers alert alert-success py-2 px-3 mb-2', _sdT('Applied Offers'),
+                _sdPartWhen('__applied_offers_count', 'gt', '0'), [
+                    heading(_sdT('Applied Offers'), _sdPartWhen('__applied_offers_count', 'gt', '1')),
+                    heading(_sdT('Applied Offer'), _sdPartWhen('__applied_offers_count', 'eq', '1')),
+                    _sdPartEl('ul', 'mb-0 ps-3 small', _sdT('Offers applied to the cart'), {}, [
+                        list('cart.offers', [bound('li', '', _sdT('Offer text'), '__offer_text')])
+                    ])
+                ])];
+        }
+        if (section === 'payment_periods') {
+            return [_sdPartEl('table', 'table pg-cart-payment-periods', _sdT('Recurring totals by period'),
+                { _bindings: { eo_visible_if: 'has_recurring_products' } }, [
+                    _sdPartEl('tbody', '', _sdT('Body'), {}, [
+                        list('cart.periods', [
+                            _sdPartEl('tr', '', _sdT('Payment Period'), {}, [
+                                _sdPartSentence('th', 'text-end w-100', _sdT('Payment Period'), _sdT('{var:1} Subtotal:'), '__period_name',
+                                    { _attrs: [{ name: 'scope', value: 'row' }] }),
+                                bound('td', 'text-end text-nowrap', _sdT('Subtotal'), '__period_subtotal')
+                            ])
+                        ])
+                    ])
+                ])];
+        }
+        return [];
+    }
+
+    // Whether a shopping cart section opens into elements.
+    function _sdCartOpens(kind, section) {
+        return kind === 'shopping_cart' && _sdCartPart(section).length > 0;
+    }
+
+    function _sdCartOpenRow() {
+        return '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 mt-2 text-wrap" data-sd-op-open>' +
+                '<span class="bi bi-magic me-1"></span>' + esc(_sdT('Convert to design elements')) + '</button>' +
+            '<div style="font-size:.66rem;color:#888;margin-top:3px">' +
+                esc(_sdT('Puts what the site prints here as elements you design, a list repeating its row for each one in the visitor\'s cart. The site prints the same until you change them.')) +
+            '</div>';
+    }
+
+    // The shopping cart section `node`, in place, as its part (as
+    // _sdOrderPreviewSectionToTree()). The Applied Offers content element
+    // opens too: the site prints no element of its own for it, so it becomes
+    // the box itself, or with conditions of its own a container around the
+    // box that keeps them. Returns the node, or null when it does not open.
+    function _sdCartSectionToTree(node) {
+        var p = (node && node.props) || {};
+        var isContent = !!node && node.type === 'content';
+        var section = isContent ? p.contentType : (p._bindings || {}).section;
+        if (!_sdCartOpens(_getSystemWidgetRegionType(node), section)) return null;
+        var part = _sdCartPart(section);
+        if (isContent) {
+            node.type = 'semantic';
+            if (_sdCondPresent(p) || (p._bindings || {}).eo_visible_if) {
+                node.props = { tag: 'div', cssClass: '', customName: p.customName || _sdT('Applied Offers'), _bindings: p._bindings };
+                if (p._bindParams) node.props._bindParams = p._bindParams;
+            } else {
+                node.props = part[0].props;
+                part = part[0].children;
+            }
+        } else {
+            delete p._bindings.section;
+            if (!Object.keys(p._bindings).length) delete p._bindings;
+        }
+        node.children = part;
+        var hit = _sdAnyParent(node);
+        if (hit && hit.sid) _sharedDirty[hit.sid] = true;
+        return node;
     }
 
     // ── Order preview blocks (offers, gift cards, periods, installments) ──
@@ -64288,6 +64380,12 @@ const StyleDesigner = (function () {
                 '</div></div>';
         }
 
+        // The applied offers box of a cart opens into elements.
+        if (ct === 'applied_offers') {
+            var _aoOpen = _sdSectionOpenRow(_getSystemWidgetRegionType(n), ct, n);
+            if (_aoOpen) h += row(_sdT('Applied Offers'), _aoOpen);
+        }
+
         // Carousel: dedicated UI (not the generic dp-iterator) so:
         //   • thumbsPosition is a select (not free-text)
         //   • indicator/controls toggles use real switches
@@ -68342,7 +68440,7 @@ const StyleDesigner = (function () {
             el.addEventListener('click', function () {
                 if (!selectedNode) return;
                 saveState();
-                var node = _sdOrderPreviewSectionToTree(selectedNode) || _sdAccountSectionToTree(selectedNode);
+                var node = _sdOrderPreviewSectionToTree(selectedNode) || _sdAccountSectionToTree(selectedNode) || _sdCartSectionToTree(selectedNode);
                 if (!node) return;
                 selectedNodes = [];
                 if (typeof expandAncestorsAnywhere === 'function') expandAncestorsAnywhere(node);
@@ -77308,6 +77406,24 @@ const StyleDesigner = (function () {
         // The express order's sources (pg_sw_list_checkout_sources()): rows
         // under the whole order only; a cart list inside a recipients row
         // lists that recipient's products.
+        'cart.offers': {
+            label: _sdT('Offers applied to the cart'),
+            arg: '', argRequired: false,
+            kinds: ['shopping_cart'],
+            rows: [
+                ['__offer_code', _sdT('Offer code')],
+                ['__offer_text', _sdT('Offer text')]
+            ]
+        },
+        'cart.periods': {
+            label: _sdT('Recurring totals by period'),
+            arg: '', argRequired: false,
+            kinds: ['shopping_cart'],
+            rows: [
+                ['__period_name',     _sdT('Payment Period')],
+                ['__period_subtotal', _sdT('Subtotal')]
+            ]
+        },
         'checkout.offers': {
             label: _sdT('Offers applied to the order'),
             arg: '', argRequired: false,
@@ -77796,6 +77912,8 @@ const StyleDesigner = (function () {
     // The card of a list whose values differ from the shared row samples
     // (_SD_LIST_ROW_PREVIEWS), by list source.
     var _SD_LIST_CARD_SAMPLES = {
+        'cart.offers': { __offer_code: 'SHIRTS10', __offer_text: _sdT('10% off all shirts') },
+        'cart.periods': { __period_name: _sdT('Monthly'), __period_subtotal: _sdMoney(19.9) },
         'account.past_bookings': {
             __booking_id: '4', __booking_service: _sdT('Haircut'), __booking_status: 'done', __booking_status_label: _sdT('Done'),
             __booking_tone: 'secondary', __booking_details: '22.09.2026 10:00 – 10:45 · ' + _sdT('Sam Carter'), __booking_manage_url: '',
@@ -77871,6 +77989,9 @@ const StyleDesigner = (function () {
         if (source === 'account.volunteering') return _sdAccountVolunteeringList(bs);
         if (source.indexOf('order.') === 0 || source.indexOf('account.') === 0 || source === 'cart.items') return _sdOrderListStarter(source, bs);
         if (source.indexOf('checkout.') === 0) return _sdCheckoutListStarter(source, bs);
+        // The offers and the recurring totals as the cart's parts draw them.
+        if (source === 'cart.offers') return _sdCartPart('applied_offers')[0];
+        if (source === 'cart.periods') return _sdCartPart('payment_periods')[0];
         if (source === 'menu.children') {
             return createNode('semantic', { tag: 'ul', cssClass: bs ? 'list-unstyled ps-3' : '', customName: _sdT('Sub-items of a menu item') }, [
                 createNode('loop_area', { source: source }, [
@@ -81296,12 +81417,9 @@ const StyleDesigner = (function () {
                             // Right column — coupon, summary, checkout
                             createNode('col', { xs: '12', sm: '', md: '4', lg: '', xl: '', xxl: '',
                                                offsetXs: '', offsetMd: '', order: '', cssClass: '' }, [
-                                // Applied offers info — real `applied_offers`
-                                // content type. Designer sees the styled
-                                // placeholder in the canvas; backend swaps
-                                // the marker with the live alert HTML at
-                                // request time.
-                                createNode('content', { contentType: 'applied_offers', cssClass: '' }),
+                                // The applied offers box, as elements
+                                // around a list of the cart's offers.
+                                _sdCartPart('applied_offers')[0],
                                 // Campaign gifts — bonus products the cart
                                 // qualifies for but the visitor has to claim.
                                 // Its own <form>, so it must live OUTSIDE the
@@ -106262,6 +106380,10 @@ const StyleDesigner = (function () {
                                     d: _sdT('Repeats its row for each coming volunteer shift of the signed-in member.') },
             'l:cart.items': { v: 'l-cart-items', k: 'cart items products basket list repeat loop',
                                     d: _sdT('Repeats its row for each product in the cart, with its quantity and price.') },
+            'l:cart.offers': { v: 'l-offers', k: 'applied offers discounts cart basket list repeat loop',
+                                    d: _sdT('Repeats its row for each offer applied to the cart, in the words the offer shows.') },
+            'l:cart.periods': { v: 'l-periods', k: 'recurring totals periods subscription cart basket list repeat loop',
+                                    d: _sdT('Repeats its row for each payment period of the cart, such as monthly, with its recurring amount.') },
             'l:checkout.offers': { v: 'l-offers', k: 'applied offers discounts checkout list repeat loop',
                                     d: _sdT('Repeats its row for each offer applied to the order, with the amount it takes off.') },
             'l:checkout.suggestions': { v: 'l-suggestions', k: 'suggested offers upsell checkout list repeat loop',
