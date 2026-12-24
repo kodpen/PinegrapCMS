@@ -128,6 +128,7 @@ function pg_panel_actions()
         'assistant_talk_leave' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_leave', 'exempt' => true, 'token' => true, 'write' => true),
         // What the column wrote of an answer's fill of the open screen.
         'assistant_talk_filled' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_filled', 'exempt' => true, 'token' => true, 'write' => true),
+        'assistant_screen' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_screen', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_piece' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_piece', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_download' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_download', 'exempt' => true, 'token' => true, 'write' => false),
         // The caller's own layout of the new dashboard, every backend role;

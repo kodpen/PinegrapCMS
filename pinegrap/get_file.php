@@ -659,7 +659,7 @@ if (
                 } else if ($access_check['access'] == false) {
                     log_activity(pg_log_lang(array('string' => 'access denied to private file ({var:1})', 'vars' => array($file['name']))), $_SESSION['sessionusername']);
 
-                    output_error(get_file_text('Sorry, you do not have access to view this file.'), 403);
+                    output_error(get_file_ended_message('refused', $file['folder_id'], 'Sorry, you do not have access to view this file.'), 403);
                 }
 
             // else the user is not logged in, so forward user to login screen
@@ -2001,16 +2001,16 @@ function initialize_user()
     $row = mysqli_fetch_assoc($result);
     $remember_me = $row['remember_me'];
 
-    // Remember-me via the software[auth] token, but only when no session user is
+    // Remember-me via the sign-in cookie's token, but only when no session user is
     // set yet. Same shape as initialize_user(): verify the token, load the row by
     // id, adopt it into the session. This used to be a second copy of the cookie
     // auto-login; it now shares pg_load_user_row() with initialize_user().
     if (
         ($remember_me == 1)
-        && (isset($_COOKIE['software']['auth']) == TRUE)
         && (isset($_SESSION['sessionuserid']) == FALSE)
+        && (pg_sign_in_cookie() !== '')
     ) {
-        $token_user_id = pg_auth_token_verify($_COOKIE['software']['auth']);
+        $token_user_id = pg_auth_token_verify(pg_sign_in_cookie());
 
         // The refusals initialize_user() makes, from the same function: a
         // disabled account's or a blocked member's token signs nobody in and
@@ -2028,7 +2028,7 @@ function initialize_user()
 
             if (is_array($user) && isset($user['id'])) {
                 pg_session_sign_in($user['id'], $user['username']);
-                pg_session_bind_token((string) strtok((string) $_COOKIE['software']['auth'], ':'), $user['id']);
+                pg_session_bind_token(pg_sign_in_cookie_selector(), $user['id']);
                 log_activity(pg_log_lang(array('string' => 'user logged in')), $user['username']);
             } else {
                 $user = null;
@@ -2036,7 +2036,7 @@ function initialize_user()
 
         // else the token is not valid, so delete the cookie
         } else {
-            setcookie('software[auth]', '', time() - 1000, '/');
+            pg_sign_in_cookie_clear();
         }
 
     // else if there is a signed-in user id in the session, load that row
@@ -2053,8 +2053,7 @@ function initialize_user()
 
             session_unset();
             session_destroy();
-            setcookie('software[auth]', '', time() - 1000, '/');
-            unset($_COOKIE['software']['auth']);
+            pg_sign_in_cookie_clear();
         } elseif (!pg_auth_user_disabled((int) $_SESSION['sessionuserid'])) {
             // A disabled account's live session is treated as signed out.
             $user = pg_load_user_row((int) $_SESSION['sessionuserid']);
@@ -2151,9 +2150,10 @@ function get_file_is_subresource()
 /**
  * What the signed-in visitor reads whose own access to a file's folder, or
  * own membership, has ended: what a page of the folder says, with the day and
- * the order. A file fetched as a part of a page keeps the general sentence.
+ * the order; and who never had access, the products on sale that open the
+ * folder. A file fetched as a part of a page keeps the general sentence.
  *
- * @param string $kind      'access' or 'membership'
+ * @param string $kind      'access', 'membership' or 'refused'
  * @param int    $folder_id the file's folder
  * @param string $text      the general sentence
  * @return string HTML
@@ -2173,6 +2173,12 @@ function get_file_ended_message($kind, $folder_id, $text)
     require_once(PG_FUNCTIONS_DIR . '/includes/file_access_ended.php');
 
     $config = $GLOBALS['router_config_row'] ?? null;
+
+    if ($kind === 'refused') {
+        $message = pg_file_access_sale_message($folder_id, $config);
+
+        return ($message !== '') ? $message : get_file_text($text);
+    }
 
     return ($kind === 'membership') ? pg_file_membership_ended_message($config) : pg_file_access_ended_message($folder_id, $config);
 }

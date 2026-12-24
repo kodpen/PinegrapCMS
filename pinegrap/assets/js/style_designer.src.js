@@ -19596,7 +19596,6 @@ const StyleDesigner = (function () {
         '__error_message': _sdT('Sorry, the item could not be found.'),
         '__requested_url': '/old-page',
         '__group_name': _sdT('Newsletter'),
-        '__group_description': _sdT('News and campaigns, once a month.'),
         '__opt_in_sms_label': _sdT('Yes, you may send me text messages.'),
         '__recipient_full_name': _sdT('Jane Doe'),
         '__recipient_address': _sdT('Sample Street 1, 34000 Istanbul, Türkiye'),
@@ -21835,6 +21834,9 @@ const StyleDesigner = (function () {
             __installment_count: '3', __installment_charges: _sdMoney(0), __installment_per_month: _sdMoney(394.63),
             __tracking_codes: 'TRK-000123',
             __withdrawal_text: _sdT('Last day of the right of withdrawal: {var:1}', day),
+            __access_waiting_text: _sdT('What you bought is not open yet. The shop has been told; write to them with your order number if it takes long.'),
+            __no_renewal_text: _sdT('The subscription in this order will not renew by itself.'),
+            __item_member_line: 'M-1042 · ' + _sdT('Your membership is open in your account.'),
             __order_po_number: 'PO-7781', __order_custom_field_1_label: _sdT('Tax office'), __order_custom_field_1: _sdT('Springfield'),
             __order_custom_field_2_label: _sdT('Tax number'), __order_custom_field_2: '1234567890',
             __order_gift_card_discount: _sdMoney(0), __order_currency: 'TRY', __order_paid_date: stamp,
@@ -48122,6 +48124,8 @@ const StyleDesigner = (function () {
             // ── search_results settings ───────────────────────────────────────
             if (_isSearchResults) {
                 var _srScope   = (typeof _cfg.search_scope === 'string' && ['all','pages','products'].indexOf(_cfg.search_scope) !== -1) ? _cfg.search_scope : 'all';
+                // As pg_search_order_setting() reads it.
+                var _srOrder   = (_cfg.result_order === 'pages' || _cfg.result_order === 'relevance') ? _cfg.result_order : 'products';
                 var _srPerPage = parseInt(_cfg.results_per_page, 10);
                 if (!(_srPerPage > 0)) _srPerPage = 20;
                 var _srNoResults = (typeof _cfg.empty_message === 'string') ? _cfg.empty_message : _sdT('No results found.');
@@ -48159,6 +48163,14 @@ const StyleDesigner = (function () {
                     row(_sdT('Search only in'),
                         '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="search_folder_id" data-sw-cfg-kind="int" min="0">' + _srFolderOpts + '</select>' +
                         '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('The pages and records of this folder and its sub-folders, such as the articles of a help centre. Products and pinned results are left out.')) + '</div>'
+                    ) +
+                    row(_sdT('Order of results'),
+                        '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="result_order" data-sw-cfg-kind="choice" data-sw-cfg-choices="products,pages,relevance">' +
+                            '<option value="products"'  + (_srOrder === 'products'  ? ' selected' : '') + '>' + esc(_sdT('Products first')) + '</option>' +
+                            '<option value="pages"'     + (_srOrder === 'pages'     ? ' selected' : '') + '>' + esc(_sdT('Pages first')) + '</option>' +
+                            '<option value="relevance"' + (_srOrder === 'relevance' ? ' selected' : '') + '>' + esc(_sdT('By relevance')) + '</option>' +
+                        '</select>' +
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('By relevance: a result with the searched words in its title comes before one that has them only in its text. Featured results stay on top in every order.')) + '</div>'
                     ) +
                     row(_sdT('Results per page'),
                         '<input type="number" class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="results_per_page" data-sw-cfg-kind="int" min="1" max="200" value="' + _srPerPage + '">'
@@ -53233,8 +53245,7 @@ const StyleDesigner = (function () {
         ]},
         { label: _sdT('Mailing List (loop_area)'), tokens: [
             ['__group_id',          _sdT('List ID')],
-            ['__group_name',        _sdT('List name')],
-            ['__group_description', _sdT('List description')]
+            ['__group_name',        _sdT('List name')]
         ]},
         { label: _sdT('Links (href)'), tokens: [
             ['__my_account_url',    _sdT('My account page address (the link drops when there is none)')],
@@ -54220,6 +54231,13 @@ const StyleDesigner = (function () {
             ['__withdrawal_deadline',   _sdT('Last day of the right of withdrawal')],
             ['__withdrawal_text',       _sdT('The right of withdrawal line (last day, estimate or end)')]
         ]},
+        { label: _sdT('Account and access'), tokens: [
+            ['__new_account_email',            _sdT('New account email (when the order opened one)')],
+            ['__new_account_set_password_url', _sdT('Set password link address (only for the buyer)')],
+            ['__access_waiting_text',          _sdT('Notice that what was bought is not open yet')],
+            ['__no_renewal_text',              _sdT('Notice that the subscription will not renew by itself')],
+            ['__access_return_url',            _sdT('Address of the page the buyer came for')]
+        ]},
         { label: _sdT('More order details'), tokens: SW_ORDER_ENTITY_TOKENS },
         { label: _sdT('More recipient details'), tokens: SW_SHIP_TO_ENTITY_TOKENS },
         { label: _sdT('More item details (loop)'), tokens: SW_ORDER_LINE_ENTITY_TOKENS },
@@ -54239,6 +54257,7 @@ const StyleDesigner = (function () {
             ['__item_url',               _sdT('Product detail page URL')],
             ['__item_ship_to',           _sdT('This item\'s shipping address')],
             ['__item_preorder_label',    _sdT('Pre-order note')],
+            ['__item_member_line',       _sdT('Member number and where the membership is open (HTML)')],
             // The item form and gift card parts' boxes show by these; their
             // rows are the order.item_forms and order.item_gift_cards lists.
             ['__item_has_form_data',     _sdT('Has product form answers (1 or empty)')],
@@ -58255,6 +58274,11 @@ const StyleDesigner = (function () {
             ['has_tax',                 _sdT('There is tax')],
             ['has_shipping_cost',       _sdT('There is a shipping cost')],
             ['has_surcharge',           _sdT('There is a card surcharge')],
+            ['has_new_account',         _sdT('The order just opened an account for the buyer')],
+            ['has_set_password_link',   _sdT('A set password link is ready for the buyer')],
+            ['has_access_waiting',      _sdT('What was bought is not open yet')],
+            ['has_no_renewal',          _sdT('The subscription will not renew by itself')],
+            ['has_access_return',       _sdT('The order opened the page the buyer came for')],
             ['has_timeline',            _sdT('The order has a history')],
             ['can_print_invoice',       _sdT('The order summary can be printed')],
             ['has_legal_documents',     _sdT('Legal documents are kept with the order')],
@@ -58518,8 +58542,7 @@ const StyleDesigner = (function () {
             ['is_signed_out',      _sdT('The visitor is signed out and has no campaign link')],
             ['has_contact_groups', _sdT('There are mailing lists to choose')],
             ['no_contact_groups',  _sdT('There are no mailing lists to choose')],
-            ['shows_opt_in_sms',   _sdT('The SMS box is offered (SMS is on and the contact has a mobile number)')],
-            ['group_has_description', _sdT('Row: the mailing list has a description')]
+            ['shows_opt_in_sms',   _sdT('The SMS box is offered (SMS is on and the contact has a mobile number)')]
         ],
         address_book: [
             ['is_signed_in',   _sdT('The visitor is signed in')],
@@ -82554,9 +82577,7 @@ const StyleDesigner = (function () {
                             _attrs: [{ name: 'type', value: 'checkbox' }, { name: 'name', value: 'contact_group' },
                                      { name: 'value', value: '1' }] }),
                         createNode('semantic', { tag: 'label', cssClass: 'form-check-label', text: _sdT('List name'), customName: _sdT('Label'),
-                            _attrs: [{ name: 'for', value: 'contact_group' }], _bindings: { text: '__group_name' } }),
-                        createNode('content', { contentType: 'paragraph', text: _sdT('List description'), cssClass: 'small text-muted mb-0',
-                            _bindings: { text: '__group_description' } })
+                            _attrs: [{ name: 'for', value: 'contact_group' }], _bindings: { text: '__group_name' } })
                     ])
                 ]);
                 return _swAcctPage(_sdT('Email Preferences Card'), '8', '6', [
@@ -112022,12 +112043,22 @@ const StyleDesigner = (function () {
         };
     }
 
+    // Whether a collection's own page places no component that may count: the
+    // twin of _pg_design_frame_bare() (includes/fn/design_frame.php), which
+    // says why such a page does not count. Pure.
+    function _sdFrameBare(t, names) {
+        return !((t && t.children) || []).some(function (n) {
+            return n && n.type === 'shared_ref' && Object.prototype.hasOwnProperty.call(names, _sdRefId(n));
+        });
+    }
+
     // The frame a page added with the "+" starts with, handed to `done`: of
     // this design's pages as they stand in the editor. A new page nothing was
-    // put on yet does not count. A component not read yet is asked for first,
+    // put on yet and a collection's own bare page do not count. A component not read yet is asked for first,
     // since only its row says whether it is a system widget.
     function _sdDesignFrame(done) {
-        var trees = _pages.filter(function (p) { return p.page_id || !_sdEmptyTarget(_pgTreeOf(p)); }).map(_pgTreeOf);
+        var pages = _pages.filter(function (p) { return p.page_id || !_sdEmptyTarget(_pgTreeOf(p)); });
+        var trees = pages.map(_pgTreeOf);
         var ids = {};
         trees.forEach(function (t) {
             ((t && t.children) || []).forEach(function (n) { if (n && n.type === 'shared_ref' && _sdRefId(n)) ids[_sdRefId(n)] = true; });
@@ -112038,7 +112069,9 @@ const StyleDesigner = (function () {
                 var c = _sharedCache[id];
                 if (c && !c.system_region_config) names[id] = c.name || '';
             });
-            done(_sdFrameOf(trees, names));
+            done(_sdFrameOf(trees.filter(function (t, i) {
+                return !(parseInt((pages[i].formSettings || {}).collection, 10) === 1 && _sdFrameBare(t, names));
+            }), names));
         };
         var missing = Object.keys(ids).filter(function (id) { return !_sharedCache[id]; }).map(Number);
         if (missing.length) prefetchShared(missing, give); else give();

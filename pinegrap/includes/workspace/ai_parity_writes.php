@@ -40,6 +40,9 @@ function ws_ai_parity_writes()
             'workspace.messages.file.office.replace'  => 'propose_change:message_file',
             'workspace.messages.file.office.copy'     => 'propose_change:message_file',
         ),
+        'screen' => array(
+            'workspace.screen.fill' => 'fill_screen',
+        ),
         'messages' => array(
             'notifications.read'                          => 'owed:notices marked read or unread',
             'notifications.unread'                        => 'owed:notices marked read or unread',
@@ -487,6 +490,7 @@ function ws_ai_parity_writes()
             'calendars.location_delete' => 'propose_change:event_location',
             'bookings.create'           => 'propose_change:booking',
             'bookings.status'           => 'propose_change:booking',
+            'bookings.move'             => 'owed:a booking moved to another time or handed to another staff member',
             'bookings.cancel'           => 'propose_change:booking',
         ),
         'campaigns' => array(

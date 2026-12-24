@@ -72,7 +72,7 @@ function ws_ai_parity()
             'tools'  => array('read_file', 'propose_change'),
         ),
         'voice' => array('channel_tool' => 'voice', 'label' => 'Voice message', 'area' => 'inputs'),
-        'screen' => array('label' => 'Looking at the screen again', 'area' => 'inputs', 'routes' => array('workspace.claude.requests.screen'), 'tools' => array('look_at_screen', 'fill_screen')),
+        'screen' => array('label' => 'Looking at the screen again', 'area' => 'inputs', 'routes' => array('workspace.claude.requests.screen', 'workspace.screen.*'), 'tools' => array('look_at_screen', 'fill_screen')),
 
         // ── Workspace ──
         'messages' => array(

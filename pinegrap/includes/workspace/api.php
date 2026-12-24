@@ -89,6 +89,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_meeting_link.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_ai_allowance.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_calls.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_share_links.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_screen.php');
 
 /**
  * The permission rows on the Application Access screen.
@@ -138,6 +139,16 @@ function ws_scope_groups()
             'read'        => '',
             'write'       => 'workspace:personal_plans',
         ),
+        // The panel screen a person has open: their own connection alone
+        // reaches it (api_screen.php). With no read half no preset ticks it
+        // and no assistant key holds it.
+        'screen' => array(
+            'label'       => lang('Your open screen'),
+            'description' => lang('Reads the panel screen you have open and offers values for its fields, only while "Watch my screen" is on; for your own connections only'),
+            'icon'        => 'bi-window',
+            'read'        => '',
+            'write'       => 'workspace:screen',
+        ),
     );
 }
 
@@ -160,7 +171,7 @@ function ws_owner_scopes($owner)
 
     // Which mailbox a person may send from is checked when the mail is sent
     // (ws_mail_send_check()).
-    return array('workspace:read', 'workspace:write', 'workspace:commands', 'workspace:mail_send', 'tasks:read', 'tasks:write', 'workspace:personal_plans');
+    return array('workspace:read', 'workspace:write', 'workspace:commands', 'workspace:mail_send', 'tasks:read', 'tasks:write', 'workspace:personal_plans', 'workspace:screen');
 }
 
 /**
@@ -382,6 +393,8 @@ function ws_openapi_objects()
         'WorkspaceAppCommand'      => 'ws_api_app_command_schema',
         'WorkspaceSavedReply'      => 'ws_api_saved_reply_schema',
         'WorkspacePersonalPlan'    => 'ws_api_personal_plan_schema',
+        'WorkspaceScreen'          => 'ws_api_screen_schema',
+        'WorkspaceScreenFill'      => 'ws_api_screen_fill_schema',
         'WorkspaceChannelAgent'        => 'ws_api_channel_agent_schema',
         'WorkspaceChannelAgentRemoval' => 'ws_api_channel_agent_removal_schema',
         'WorkspaceAddableAgent'        => 'ws_api_addable_agent_schema',
@@ -528,7 +541,7 @@ function ws_api_routes()
         array('name' => 'end_date', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD, for an item over several days; the start day when left out.'),
         array('name' => 'all_day', 'in' => 'body', 'type' => 'bool', 'description' => 'Always true for leave and holidays.'),
         array('name' => 'start_time', 'in' => 'body', 'type' => 'string', 'max_length' => 5, 'description' => 'HH:MM, when not all day; 09:00 when left out on a new item.'),
-        array('name' => 'end_time', 'in' => 'body', 'type' => 'string', 'max_length' => 5, 'description' => 'HH:MM on the end day, when not all day; 10:00 when left out on a new item.'),
+        array('name' => 'end_time', 'in' => 'body', 'type' => 'string', 'max_length' => 5, 'description' => 'HH:MM on the end day, when not all day; at or before start_time on the same day it is the next day\'s. An hour after the start when left out on a new item.'),
         array('name' => 'scope', 'in' => 'body', 'type' => 'enum', 'values' => array('people', 'department', 'company'), 'description' => 'Who the item is about; people when left out on a new item.'),
         array('name' => 'department_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'For scope department. See GET /workspace/departments.'),
         array('name' => 'people', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 50, 'description' => 'User ids, for scope people; ids of people outside the team are left out.'),
@@ -2839,7 +2852,7 @@ function ws_api_routes()
             'description' => 'The search box of the workspace screens (Ctrl+K): channels, messages, decisions, tasks, notes, files posted in channels and panel records, a few hits of each group in that order, from what the owner of the application may see. Starting q with # looks only among records (#order 1045 among one kind); with @, among the people of the team. Tasks are searched only with tasks:read, and each kind of record only with the scope that reads it (orders:read for orders, customers:read for contacts and so on).',
             'details'     => 'url opens the hit on the panel; for a file, the file itself.',
             'params'      => array(
-                array('name' => 'q', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'required' => true, 'description' => 'At least two characters, or one after # with a kind.'),
+                array('name' => 'q', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'required' => true, 'description' => 'At least two characters, or one after # with a kind. Every word is looked for, in any order; words in double quotes as one phrase.'),
                 array('name' => 'type', 'in' => 'query', 'type' => 'enum', 'values' => array('channels', 'messages', 'decisions', 'tasks', 'notes', 'files', 'records'), 'description' => 'Only this group.'),
                 array('name' => 'channel_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only what was written in this channel: messages, decisions, tasks and files.'),
                 array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 20, 'default' => 8, 'description' => 'Hits per group.'),
@@ -3869,6 +3882,9 @@ function ws_api_routes()
 
     // A Trello board brought in as a new channel (api_board_imports.php).
     $routes = array_merge($routes, ws_board_import_api_routes());
+
+    // The panel screen the person has open (api_screen.php).
+    $routes = array_merge($routes, ws_screen_api_routes());
 
     // Asking Claude in a channel (api_claude.php), the changes an
     // application proposes (api_proposals.php), workflow tables

@@ -84,6 +84,9 @@ function ws_js_strings()
         'bar_remove_filter'      => ws_js_template('Remove the filter: {var:1}', 1),
         'tasks_views'            => lang('Which tasks'),
         'tasks_found_none'       => lang('No task matches the filters or the search.'),
+        'tasks_finished'         => ws_js_template('{var:1} finished tasks match', 1),
+        'tasks_finished_one'     => lang('1 finished task matches'),
+        'tasks_finished_show'    => lang('Show finished tasks'),
         'tasks_none_title'       => lang('No tasks'),
         'board_none_title'       => lang('Nobody on the board'),
         'board_found_none'       => lang('Nobody in this department is on the board.'),
@@ -425,6 +428,8 @@ function ws_js_strings()
         'person'                 => lang('Team member'),
         'pick_channel'           => lang('Choose a channel from the channel list, or create one.'),
         'plan_saved'             => lang('The plan was saved.'),
+        // Under the hours of a plan that passes midnight (formParts.night()).
+        'plan_next_day'          => ws_js_template('Ends the next day, {var:1}.', 1),
         'planning_board'         => lang('Planning Board'),
         'poll_add_option'        => lang('Add an option'),
         'poll_anonymous'         => lang('Anonymous'),

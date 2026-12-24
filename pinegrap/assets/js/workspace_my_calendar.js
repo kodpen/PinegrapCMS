@@ -936,8 +936,12 @@
             var times = part.pair(part.field(s('plan_from'), from), part.field(s('plan_until'), until));
             body.appendChild(times);
 
+            var night = part.night(first, last, from, until, function () { return whole.checked; });
+            body.appendChild(night.line);
+
             function timeView() {
                 times.classList.toggle('d-none', whole.checked);
+                night.again();
             }
 
             whole.addEventListener('change', timeView);

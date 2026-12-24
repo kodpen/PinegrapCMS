@@ -370,7 +370,7 @@ function pg_of_row_html($row_tree, $product, $posted, $prefill, $schedule, $widg
         '__description'          => (string)$p['full_description'],
         // A donation has no price, ordered or not (the classic page).
         '__price_formatted'      => ((string)($p['selection_type'] ?? '') === 'donation') ? '' : (string)($p['price_html'] ?? ''),
-        '__image_url'            => (string)$p['image_name'] !== '' ? h(PATH . encode_url_path((string)$p['image_name'])) : '',
+        '__image_url'            => h(pg_product_picture_url($p['image_name'], PATH)),
         '__image_alt'            => h(pg_product_store_name($p['short_description'], $p['name'])),
         '__out_of_stock_message' => $out_of_stock,
     ));

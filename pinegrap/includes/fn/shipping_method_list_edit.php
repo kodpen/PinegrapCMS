@@ -538,13 +538,13 @@ function pg_shipping_method_list_cells($method, array $zones = array(), array $q
             $attributes('name', array('data-pg-sort-value' => $name))),
         'message' => pg_list_cell('<div class="text-wrap text-break" style="max-width:24rem;">' . h((string) ($method['description'] ?? '')) . '</div>', 'align-middle', $attributes('message')),
         'code' => pg_list_cell('<span class="badge fg-body fw-light">' . h((string) ($method['code'] ?? '')) . '</span>', 'align-middle', $attributes('code', array('data-pg-sort-value' => (string) ($method['code'] ?? '')))),
-        'service' => pg_list_cell(h(($service !== '') ? get_shipping_service_name($service) : ''), 'align-middle', $attributes('service')),
-        'realtime_rate' => $check('realtime_rate', 'realtime_rate'),
         // A variable base rate lists every step with its subtotal: text.
         'base_rate' => pg_list_cell_export(pg_list_cell($base_rate, 'align-middle text-end', $attributes('base_rate', array('data-pg-sort-value' => (string) (int) ($method['base_rate'] ?? 0)))), empty($method['variable_base_rate']) ? 'money' : '', (int) ($method['base_rate'] ?? 0)),
         'primary_weight_rate' => $rate('primary_weight_rate'),
         'secondary_weight_rate' => $rate('secondary_weight_rate'),
         'item_rate' => $rate('item_rate'),
+        'service' => pg_list_cell(h(($service !== '') ? get_shipping_service_name($service) : ''), 'align-middle', $attributes('service')),
+        'realtime_rate' => $check('realtime_rate', 'realtime_rate'),
         // Blank instead of zero handling days.
         'handling' => pg_list_cell_export(pg_list_cell(!empty($method['handle_days']) ? h((string) $method['handle_days']) : '', 'align-middle', $attributes('handling', array('data-pg-sort-value' => (string) (int) ($method['handle_days'] ?? 0)))), 'number', !empty($method['handle_days']) ? (int) $method['handle_days'] : null),
         'transit' => pg_list_cell_export(pg_list_cell(h((string) ($method['base_transit_days'] ?? '')), 'align-middle', $attributes('transit', array('data-pg-sort-value' => (string) (int) ($method['base_transit_days'] ?? 0)))), 'number', $method['base_transit_days'] ?? null),

@@ -230,14 +230,14 @@ function pg_short_link_form_cards($liveform, $form)
                                             </div>
                                             <div class="col-12 md:col-6 lg:col-5 my-3" id="catalog_page_id_row"' . $style['catalog_page_id'] . '>
                                                 <label for="catalog_page_id" class="form-label">' . lang('Catalog Page') . '</label>
-                                                ' . pg_picker_field('page_catalog', 'catalog_page_id', $liveform->get_field_value('catalog_page_id'), array('invalid' => $liveform->check_field_error('catalog_page_id'))) . '
+                                                ' . pg_picker_field('page_catalog', 'catalog_page_id', $liveform->get_field_value('catalog_page_id'), array('invalid' => $liveform->check_field_error('catalog_page_id'))) . pg_short_link_form_page_note('page_catalog') . '
                                             </div>
                                             <div class="col-12 lg:col-2 my-3 lg:text-center align-self-end" id="or_row"' . $style['or'] . '>
                                                 -' . lang('or') . '-
                                             </div>
                                             <div class="col-12 md:col-6 lg:col-5 my-3" id="catalog_detail_page_id_row"' . $style['catalog_detail_page_id'] . '>
                                                 <label for="catalog_detail_page_id" class="form-label">' . lang('Catalog Detail Page') . '</label>
-                                                ' . pg_picker_field('page_catalog_detail', 'catalog_detail_page_id', $liveform->get_field_value('catalog_detail_page_id'), array('invalid' => $liveform->check_field_error('catalog_detail_page_id'))) . '
+                                                ' . pg_picker_field('page_catalog_detail', 'catalog_detail_page_id', $liveform->get_field_value('catalog_detail_page_id'), array('invalid' => $liveform->check_field_error('catalog_detail_page_id'))) . pg_short_link_form_page_note('page_catalog_detail') . '
                                             </div>
                                             <div class="col-12 pg-field-span-6 my-3" id="product_group_id_row"' . $style['product_group_id'] . '>
                                                 <label for="product_group_id" class="form-label">' . lang('Product Group') . '</label>
@@ -323,6 +323,83 @@ function pg_short_link_form_cards($liveform, $form)
                                 $(\'#short_link_summary_destination\').text(this.value === \'\' ? \'\' : $(this).find(\'option:selected\').text());
                             });
                         </script>';
+}
+
+/**
+ * The line under a Catalog Page or Catalog Detail Page field while the site
+ * has no page the user could choose there: what is missing. '' when there is
+ * one.
+ *
+ * @param string     $kind_name page_catalog or page_catalog_detail
+ * @param array|null $user      validate_user(); null for the signed-in user
+ * @return string
+ */
+function pg_short_link_form_page_note($kind_name, $user = null)
+{
+    if (($user === null) && defined('USER_ID') && defined('USER_ROLE')) {
+        $user = array('id' => USER_ID, 'role' => USER_ROLE);
+    }
+
+    if (($user === null) || pg_picker_has_page($kind_name, $user)) {
+        return '';
+    }
+
+    return '<div class="form-text">' . (($kind_name === 'page_catalog')
+        ? lang('There is no page you can choose here yet. Publish a page with the Catalog widget, or create a page of the type Catalog.')
+        : lang('There is no page you can choose here yet. Publish a page with the Catalog Detail widget, or create a page of the type Catalog Detail.')) . '</div>';
+}
+
+/**
+ * Why a page cannot be the page of a link to a product or a product group:
+ * it is none of the pages the pickers offer, or it is a designed page with
+ * the Catalog Detail widget alone, which answers 404 for a product group
+ * shown for browsing (a page of the type Catalog Detail opens one). '' when
+ * it can, and for what the link already has.
+ *
+ * @param string     $destination_type
+ * @param mixed      $page_id
+ * @param mixed      $product_group_id the group of a product group link
+ * @param array|null $current          the stored link, null on create
+ * @return string
+ */
+function pg_short_link_form_page_problem($destination_type, $page_id, $product_group_id, $current = null)
+{
+    $group = ((string) $destination_type === 'product_group');
+
+    if (!$group && ((string) $destination_type !== 'product')) {
+        return '';
+    }
+
+    $page_id = (int) $page_id;
+    $kept = ((string) ($current['destination_type'] ?? '') === (string) $destination_type) && ((int) ($current['page_id'] ?? 0) === $page_id);
+
+    if ($kept && (!$group || ((int) ($current['product_group_id'] ?? 0) === (int) $product_group_id))) {
+        return '';
+    }
+
+    $kinds = pg_picker_kinds();
+    $type = (string) db_value("SELECT page_type FROM page WHERE page_id = '" . $page_id . "'");
+    $detail = in_array($page_id, pg_picker_widget_page_ids($kinds['page_catalog_detail']), true);
+
+    if (in_array($type, $kinds['page_catalog_detail']['types'], true)) {
+        return '';
+    }
+
+    if (!$group) {
+        return ($detail || $kept) ? '' : lang('This page does not show a product. Choose a page with the Catalog Detail widget, or a page of the type Catalog Detail.');
+    }
+
+    if (in_array($type, $kinds['page_catalog']['types'], true) || in_array($page_id, pg_picker_widget_page_ids($kinds['page_catalog']), true)) {
+        return '';
+    }
+
+    if ($detail) {
+        return ((string) db_value("SELECT display_type FROM product_groups WHERE id = '" . (int) $product_group_id . "'") === 'select')
+            ? ''
+            : lang('This page opens a product group only when its display type is Select. Choose a page with the Catalog widget for this product group.');
+    }
+
+    return $kept ? '' : lang('This page does not show product groups. Choose a page with the Catalog or the Catalog Detail widget, or a page of one of these types.');
 }
 
 /**
@@ -752,6 +829,15 @@ function pg_short_link_form_validate_destination($liveform, $current, $shop_on =
             && pg_recycle_page_binned($page_id)
         ) {
             $liveform->mark_error($page_field_name, lang('The page is in the Recycle Bin. Restore it in the File Manager or choose another page.'));
+        }
+
+        // A page the pickers do not offer would open without the product.
+        if ($liveform->check_form_errors() == FALSE) {
+            $problem = pg_short_link_form_page_problem($liveform->get_field_value('destination_type'), $page_id, $liveform->get_field_value('product_group_id'), $current);
+
+            if ($problem !== '') {
+                $liveform->mark_error($page_field_name, $problem);
+            }
         }
     }
 

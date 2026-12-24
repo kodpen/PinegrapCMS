@@ -34,7 +34,7 @@ module: product_form_pieces
 
 ## What was left?
 - Decisions: more than 100 pieces on a line (#19158), a set that holds a product with its own form (#19159), which piece a return means (#19160), a text corrected after the order (#19161).
-- The classic order page and the receipts still count the pieces by the product of today (#19162).
+- The classic order page and the receipts count the pieces by what was answered too, since #19570 ([[order-returns-after-a-repair]]).
 - A quantity lowered takes the last piece: the shopper cannot take the second of three texts out, only write over it.
 - The export of several files (`orders.zip`) holds no product form answers at all.
 

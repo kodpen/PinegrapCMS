@@ -292,7 +292,7 @@ function test_consent_page_services_reads_unquoted_attributes()
 // until a visitor happened to see it.
 function test_consent_ui_keys_match_the_notice()
 {
-	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/consent.php') . pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/consent_players.php');
 
 	preg_match_all("/lang\\('((?:[^'\\\\]|\\\\.)*)'\\)/", $source, $matches);
 

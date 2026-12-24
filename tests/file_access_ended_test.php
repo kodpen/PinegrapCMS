@@ -60,6 +60,9 @@ function db_items($query) {
 		}
 		return $rows;
 	}
+	if (strpos($query, 'private_folder IN (5)') !== false) {
+		return $site['on_sale'] ? array(array('id' => 3, 'name' => 'M', 'short_description' => 'One month', 'address_name' => 'one month', 'price' => '900', 'selection_type' => 'quantity')) : array();
+	}
 	if (strpos($query, 'FROM page') === false) { return array(); }
 	$pages = array();
 	foreach (array(21 => array('order page', 9), 22 => array('product page', 8)) as $id => $page) {
@@ -106,6 +109,7 @@ require PG_FUNCTIONS_DIR . '/includes/fn/lang.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/request_scheme.php';
 require PG_FUNCTIONS_DIR . '/includes/file_access_ended.php';
 $config = array('date_format' => $site['date_format'], 'ecommerce' => $site['shop'] ? '1' : '0');
+if ($argv[2] === 'refused') { exit(pg_file_access_sale_message(5, $config)); }
 echo ($argv[2] === 'access') ? pg_file_access_ended_message(5, $config) : pg_file_membership_ended_message($config);
 PHP;
 
@@ -127,6 +131,15 @@ function test_file_access_ended_names_the_day_and_the_order()
 	pg_assert_same('Your access to this page ended on 12/20/2026. ' . FILE_ACCESS_ENDED_TEST_ORDER, _file_access_ended_run('access', array('date_format' => 'month_day')), 'the site\'s date format');
 	pg_assert_same('Your access to this page ended on 20/12/2026.', _file_access_ended_run('access', array('order' => false)), 'access given by hand');
 	pg_assert_same('Your access to this page ended on 20/12/2026.', _file_access_ended_run('access', array('pages' => false)), 'no page shows an order');
+}
+
+// Who never had access reads which product on sale opens the folder.
+function test_file_access_refused_names_the_product()
+{
+	pg_assert_same('You need access to open this file. Get access: <a class="pg-error-link" href="/product%20page/one%20month">One month</a>', _file_access_ended_run('refused', array('designed' => 'plain')));
+	pg_assert_same('', _file_access_ended_run('refused', array('designed' => 'plain', 'on_sale' => false)), 'nothing on sale');
+	pg_assert_same('', _file_access_ended_run('refused', array('designed' => 'plain', 'shop' => false)), 'the shop is off');
+	pg_assert_same('', _file_access_ended_run('refused', array('designed' => '')), 'no product page');
 }
 
 // A designed order page without the reorder link cannot sell anything again, so
@@ -160,6 +173,8 @@ function test_file_access_ended_wiring()
 
 	pg_assert_contains("output_error(get_file_ended_message('access', \$file['folder_id'], 'Sorry, you do not have access to view this file because your access has expired.'), 403);", $source);
 	pg_assert_contains("output_error(get_file_ended_message('membership', \$file['folder_id'], 'Sorry, the file that you requested requires membership. Your membership could not be verified.", $source);
+
+	pg_assert_contains("output_error(get_file_ended_message('refused', \$file['folder_id'], 'Sorry, you do not have access to view this file.'), 403);", $source);
 
 	$start = (int) strpos($source, 'function get_file_ended_message(');
 	$body = substr($source, $start, strpos($source, "\n}", $start) - $start);

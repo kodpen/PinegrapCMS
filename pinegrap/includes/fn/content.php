@@ -2035,10 +2035,8 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
     // next query into "product_id = ''", which MySQL reads as 0 and which
     // matches every row that belongs to no product — page forms, and since
     // 2026.4 variant set form templates as well. An order line whose product is
-    // gone has no product form to print.
-    if ($product_id === NULL || $product_id === '' || (int) $product_id <= 0) {
-        return '';
-    }
+    // gone has no form left, only what the buyer answered.
+    $product_id = max(0, (int) $product_id);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
     // get all fields for this form
     $query = "SELECT
@@ -2061,7 +2059,7 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
 
         FROM form_fields
 
-        WHERE (product_id = ?) AND (form_type = 'product')
+        WHERE (product_id = ?) AND (product_id > 0) AND (form_type = 'product')
 
         ORDER BY sort_order";
     $result = db_q($query, array((string) $product_id)) or output_error(lang('Query failed.'));
@@ -2593,7 +2591,8 @@ function get_form_review_info($properties)
                 . pg_field_form_page_type_filter($page_type, ($type == 'custom_shipping_form') ? 'shipping' : 'billing');
             break;
         case 'product_form':
-            $sql_field_where = "product_id = '" . e($product_id) . "' AND form_type = 'product'";
+            // Product 0 would match the forms that belong to no product.
+            $sql_field_where = "product_id = '" . (int) $product_id . "' AND product_id > 0 AND form_type = 'product'";
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
             break;
     }
@@ -2802,10 +2801,16 @@ function send_user_to_login_home()
     $user = validate_user();
     // get home page name, '' for one this user cannot open now
     $home_page_name = pg_user_start_page_name($user['id'], $user['role'], $user['home']);
-    // if there is a send to, then forward user to the send to; not to the
-    // site's own page after the sign-in while it is closed to this user
-    if ((isset($_REQUEST['send_to']) == true) && ($_REQUEST['send_to'] != '') && !pg_sign_in_site_page_closed($user['id'], $user['role'], $_REQUEST['send_to'])) {
-        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(($_REQUEST['send_to'] ?? '')));
+    // if there is a send to, then forward user to the send to; a page that
+    // refused the visitor only when this account may open it, and the site's
+    // own page after the sign-in only while it is not closed to this user
+    $send_to = '';
+    if ((isset($_REQUEST['send_to']) == true) && ($_REQUEST['send_to'] != '')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+        $send_to = pg_sign_in_landing($_REQUEST['send_to'], $user['id']);
+    }
+    if (($send_to != '') && !pg_sign_in_site_page_closed($user['id'], $user['role'], $send_to)) {
+        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to));
         exit();
         // else if user has a home page, then forward user to that page; not
         // when the country restriction keeps the user to the control panel,
@@ -3229,47 +3234,54 @@ function get_catalog_search_results($search_query, $product_group_id)
     $added_items = array_merge($added_items, $search_results['added_items']);
     return $items;
 }
-// we will use the function below to get all product groups and products that can appear in search results,
-// because they have a certain type and are in the product group tree scope
+/**
+ * The product groups and products a search may list: the select groups below
+ * a group and the products of its browse groups, its own among them, each
+ * once. The rows are sorted by their parent once and the tree is walked down
+ * from there, so the time grows with the rows and not with the rows for each
+ * group. Pure.
+ *
+ * @param int|string $parent_product_group_id
+ * @param array      $product_groups                rows with id, parent_id and display_type
+ * @param array      $products_product_groups_xrefs rows with product_id and product_group_id
+ * @return array product_groups and products, each a list of ids
+ */
 function get_catalog_items_that_can_appear_in_search_results($parent_product_group_id, $product_groups, $products_product_groups_xrefs)
 {
-    $items_that_can_appear_in_search_results = array();
-    $items_that_can_appear_in_search_results['product_groups'] = array();
-    $items_that_can_appear_in_search_results['products'] = array();
-    $child_product_groups = array();
-    // loop through product groups array in order to get all product groups that are in parent product group
+    $child_groups = array();
     foreach ($product_groups as $product_group) {
-        // if the parent product group id for this product group is equal to the parent product group id, then this is a child product group, so add to array
-        if ($product_group['parent_id'] == $parent_product_group_id) {
-            $child_product_groups[] = $product_group;
-        }
+        $child_groups[$product_group['parent_id']][] = $product_group;
     }
-    // loop through child product groups
-    foreach ($child_product_groups as $child_product_group) {
-        // if this child product group is a select product group, then add it to array
-        if ($child_product_group['display_type'] == 'select') {
-            $items_that_can_appear_in_search_results['product_groups'][] = $child_product_group['id'];
-            // else this child product group is a browse product group, so get items under this product group, via recursion
-        } else {
-            // get child items
-            $child_items_that_can_appear_in_search_results = get_catalog_items_that_can_appear_in_search_results($child_product_group['id'], $product_groups, $products_product_groups_xrefs);
-            // add child product groups to array
-            $items_that_can_appear_in_search_results['product_groups'] = array_merge($items_that_can_appear_in_search_results['product_groups'], $child_items_that_can_appear_in_search_results['product_groups']);
-            // add child products to array
-            $items_that_can_appear_in_search_results['products'] = array_merge($items_that_can_appear_in_search_results['products'], $child_items_that_can_appear_in_search_results['products']);
-        }
-    }
-    // loop through products_product_groups_xrefs array in order to get all products that are in the parent product group
+    $group_products = array();
     foreach ($products_product_groups_xrefs as $products_product_groups_xref) {
-        // if this product is in the parent product group, then add it to the array
-        if ($products_product_groups_xref['product_group_id'] == $parent_product_group_id) {
-            $items_that_can_appear_in_search_results['products'][] = $products_product_groups_xref['product_id'];
-        }
+        $group_products[$products_product_groups_xref['product_group_id']][] = $products_product_groups_xref['product_id'];
     }
-    // remove duplicate entries
-    $items_that_can_appear_in_search_results['product_groups'] = array_unique($items_that_can_appear_in_search_results['product_groups']);
-    $items_that_can_appear_in_search_results['products'] = array_unique($items_that_can_appear_in_search_results['products']);
-    return $items_that_can_appear_in_search_results;
+    // id => id, so an item met again keeps its first place
+    $found = array('product_groups' => array(), 'products' => array());
+    $walk = function ($group_id) use (&$walk, &$child_groups, &$group_products, &$found) {
+        $children = isset($child_groups[$group_id]) ? $child_groups[$group_id] : array();
+        // a group is walked once, also in a tree that leads back to it
+        unset($child_groups[$group_id]);
+        foreach ($children as $child) {
+            // a select group is listed itself, a browse group for what is in it
+            if ($child['display_type'] == 'select') {
+                $found['product_groups'][$child['id']] = $child['id'];
+            } else {
+                $walk($child['id']);
+            }
+        }
+        foreach (isset($group_products[$group_id]) ? $group_products[$group_id] : array() as $product_id) {
+            if (!isset($found['products'][$product_id])) {
+                $found['products'][$product_id] = $product_id;
+            }
+        }
+    };
+    $walk($parent_product_group_id);
+
+    return array(
+        'product_groups' => array_values($found['product_groups']),
+        'products' => array_values($found['products'])
+    );
 }
 /**
  * The condition a product or product group column meets for a catalog search
@@ -3426,8 +3438,14 @@ function get_catalog_search_results_for_condition($group_condition, $product_con
 {
     // initialize array that will store items
     $items = array();
-    // initialize array that will store data for sorting
+    // initialize array that will store data for sorting, read by a ranked search only
     $item_names = array();
+    // The lists come and go as plain lists of ids; they are asked for every
+    // matched row, so here they are keyed by id.
+    $allowed_groups = array_fill_keys($items_that_can_appear_in_search_results['product_groups'], true);
+    $allowed_products = array_fill_keys($items_that_can_appear_in_search_results['products'], true);
+    $listed_groups = array_fill_keys($added_items['product_groups'], true);
+    $listed_products = array_fill_keys($added_items['products'], true);
     // get all select product groups where the field matches the comparison
     $query = "SELECT
 
@@ -3452,7 +3470,7 @@ function get_catalog_search_results_for_condition($group_condition, $product_con
     // loop through product groups in order to add them to array
     while ($row = mysqli_fetch_assoc($result)) {
         // if this product group can appear in search results and it has not been added already, then add it
-        if ((in_array($row['id'], $items_that_can_appear_in_search_results['product_groups']) == true) && (in_array($row['id'], $added_items['product_groups']) == false)) {
+        if (isset($allowed_groups[$row['id']]) && !isset($listed_groups[$row['id']])) {
             $items[] = array(
                 'id' => $row['id'],
                 'name' => $row['name'],
@@ -3461,9 +3479,12 @@ function get_catalog_search_results_for_condition($group_condition, $product_con
                 'display_type' => 'select',
                 'type' => 'product group'
             );
-            $item_names[] = _catalog_search_sort_key($rank, 'product_group:' . $row['id'], $row['name']);
+            if ($rank !== null) {
+                $item_names[] = _catalog_search_sort_key($rank, 'product_group:' . $row['id'], $row['name']);
+            }
             // remember that this product group has been added
             $added_items['product_groups'][] = $row['id'];
+            $listed_groups[$row['id']] = true;
         }
     }
     // get all products that are in a product group where the product's field matches the comparison
@@ -3514,7 +3535,7 @@ function get_catalog_search_results_for_condition($group_condition, $product_con
         // if this product's product group is a browse product group, then add continue to determine if product should be added to array
         if ($row['product_group_display_type'] == 'browse') {
             // if this product can appear in search results and it has not been added already, then add it
-            if ((in_array($row['product_id'], $items_that_can_appear_in_search_results['products']) == true) && (in_array($row['product_id'], $added_items['products']) == false)) {
+            if (isset($allowed_products[$row['product_id']]) && !isset($listed_products[$row['product_id']])) {
                 $items[] = array(
                     'id' => $row['product_id'],
                     'name' => $row['product_name'],
@@ -3526,15 +3547,18 @@ function get_catalog_search_results_for_condition($group_condition, $product_con
                     'selection_type' => $row['product_selection_type'],
                     'type' => 'product'
                 );
-                $item_names[] = _catalog_search_sort_key($rank, 'product:' . $row['product_id'], $row['product_name']);
+                if ($rank !== null) {
+                    $item_names[] = _catalog_search_sort_key($rank, 'product:' . $row['product_id'], $row['product_name']);
+                }
                 // remember that this product has been added
                 $added_items['products'][] = $row['product_id'];
+                $listed_products[$row['product_id']] = true;
             }
             // else this product's product group is a select product group, so continue to determine if we should add product group to array
             // because we don't want to forward the customer directly to the product
         } else {
             // if this product group can appear in search results and it has not been added already, then add it
-            if ((in_array($row['product_group_id'], $items_that_can_appear_in_search_results['product_groups']) == true) && (in_array($row['product_group_id'], $added_items['product_groups']) == false)) {
+            if (isset($allowed_groups[$row['product_group_id']]) && !isset($listed_groups[$row['product_group_id']])) {
                 $items[] = array(
                     'id' => $row['product_group_id'],
                     'name' => $row['product_group_name'],
@@ -3543,12 +3567,17 @@ function get_catalog_search_results_for_condition($group_condition, $product_con
                     'display_type' => 'select',
                     'type' => 'product group'
                 );
-                $item_names[] = _catalog_search_sort_key($rank, 'product:' . $row['product_id'], $row['product_group_name']);
+                if ($rank !== null) {
+                    $item_names[] = _catalog_search_sort_key($rank, 'product:' . $row['product_id'], $row['product_group_name']);
+                }
                 // remember that this product group has been added
                 $added_items['product_groups'][] = $row['product_group_id'];
+                $listed_groups[$row['product_group_id']] = true;
             }
         }
     }
+    // the rows are in the items now; a large shop's are let go before the sort
+    mysqli_free_result($result);
     // sort the items by name, or by their translated rank
     if ($rank === null) {
         $items = pg_catalog_browse_sort($items);

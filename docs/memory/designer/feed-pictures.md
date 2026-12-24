@@ -7,7 +7,7 @@ module: widgets
 ## Which pictures does a form feed item carry?
 - Every field with the media role (`rss_field = 'media'`), in field order (`sort_order`, then id): `pg_sw_feed_media_field_ids()` → `pg_record_media_field_ids()` (pure, `includes/fn/seo.php`).
 - `pg_sw_feed_record_pictures()` reads them: an upload only when `pg_file_open_to_everyone()` opens it, with its size, type and, when the file row has both, `image_width`/`image_height` (`SELECT *`); a typed address by `pg_sw_feed_url_picture()` (length 0, type from the extension, else none).
-- `pg_sw_feed_pictures_xml()` (pure): the first picture is the `<enclosure>` (RSS allows one); under the Structured data switch each picture is also a `<media:content url type medium [width height]>`, medium from the type (`pg_feed_media_medium()`: image, video, audio, else document). `pg_feed_namespaces_xml()` then declares `xmlns:media`.
+- `pg_sw_feed_pictures_xml()` (pure): the first sound or video is the `<enclosure>`, else the first file (RSS allows one, [[feed-sound-before-picture]]); under the Structured data switch each picture is also a `<media:content url type medium [width height]>`, medium from the type (`pg_feed_media_medium()`: image, video, audio, else document). `pg_feed_namespaces_xml()` then declares `xmlns:media`.
 - Switch off: the enclosure alone, as before. A teaser carries none (`form-feed-detail-access.md`).
 - Both form feeds (designed `pg_sw_form_feed_parts()`, classic list in `get_page.php`) call the same three helpers; the old-MySQL classic builder writes no media, as before.
 

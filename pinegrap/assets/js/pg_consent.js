@@ -255,7 +255,7 @@
     // ── Held scripts and players ────────────────────────────────────────
 
     // A held player (pg_consent_hold_player()) gets its address back on the
-    // same element, so its box and any reference a script holds to it stay.
+    // same element, so its place and any reference a script holds to it stay.
     // Its own document goes first: a frame with both shows that one, and
     // must not ask for the address in between.
     function play(choices) {
@@ -266,16 +266,135 @@
                 return;
             }
 
-            ['srcdoc', 'src'].forEach(function (name) {
-                var value = node.getAttribute('data-pg-' + name);
+            if (node.hasAttribute('data-pg-player')) {
+                load(node, false);
+                return;
+            }
 
-                if (value !== null) {
-                    node.removeAttribute('data-pg-' + name);
-                    node.setAttribute(name, value);
-                }
-            });
+            restore(node);
         });
     }
+
+    function restore(node) {
+        ['srcdoc', 'src'].forEach(function (name) {
+            var value = node.getAttribute('data-pg-' + name);
+
+            if (value !== null) {
+                node.removeAttribute('data-pg-' + name);
+                node.setAttribute(name, value);
+            }
+        });
+    }
+
+    // ── Players held by themselves ──────────────────────────────────────
+
+    // A player of a known service (pg_consent_hold_players()) shows a box of
+    // ours in its frame. It leaves the page for the moment its address comes
+    // back, so the browser opens it as a new frame: changed in place, the
+    // box would stay behind the video in the visitor's history, and Back
+    // would close the video instead of leaving the page. Played by its
+    // button, the video starts without a second press.
+    function load(node, pressed) {
+        var parent = node.parentNode;
+        var next = node.nextSibling;
+        var limits = node.getAttribute('data-pg-sandbox');
+
+        if (!parent || !node.hasAttribute('data-pg-src')) {
+            return;
+        }
+
+        if (pressed) {
+            var address = node.getAttribute('data-pg-src').split('#');
+            var allow = node.getAttribute('allow') || '';
+
+            address[0] = address[0].replace(/([?&])autoplay=[^&]*&?/g, '$1').replace(/[?&]$/, '');
+            address[0] += (address[0].indexOf('?') === -1 ? '?' : '&') + 'autoplay=1';
+            node.setAttribute('data-pg-src', address.join('#'));
+
+            if (!/(^|[;\s])autoplay\b/.test(allow)) {
+                node.setAttribute('allow', allow.replace(/[;\s]*$/, '') + (allow ? '; ' : '') + 'autoplay');
+            }
+        }
+
+        parent.removeChild(node);
+        node.removeAttribute('srcdoc');
+
+        if (limits !== null) {
+            node.removeAttribute('data-pg-sandbox');
+            node.setAttribute('sandbox', limits);
+        }
+
+        restore(node);
+        parent.insertBefore(node, next);
+
+        if (pressed) {
+            node.focus();
+        }
+    }
+
+    // The box's button: shown here, as without this script it does nothing.
+    // The press plays this one video and keeps no answer. The notice's
+    // colours, which a design may set on .pg-cc, hold in the box too.
+    function wire(node) {
+        var inner = null;
+
+        try {
+            inner = node.contentDocument;
+        } catch (e) {
+            return;
+        }
+
+        var button = inner && inner.querySelector('.pg-cc-player button[hidden]');
+
+        if (!button) {
+            return;
+        }
+
+        var link = inner.querySelector('.pg-cc-player a');
+        var style = window.getComputedStyle(root);
+
+        ['bg', 'fg', 'muted', 'line', 'soft', 'accent', 'accent-fg'].forEach(function (name) {
+            var value = style.getPropertyValue('--pg-cc-' + name);
+
+            if (value) {
+                inner.body.style.setProperty('--pg-cc-' + name, value);
+            }
+        });
+
+        button.hidden = false;
+
+        if (link) {
+            link.hidden = true;
+        }
+
+        button.addEventListener('click', function () {
+            load(node, true);
+        });
+    }
+
+    function held(node) {
+        return !!node && node.nodeName === 'IFRAME' && node.hasAttribute('data-pg-player') && node.hasAttribute('data-pg-src');
+    }
+
+    // A frame's load does not bubble, but it is seen on its way down: the
+    // box of a lazy frame, of one in a closed tab or window, and of a list
+    // the page adds later opens after this script has run. A part added
+    // after the visitor allowed the category plays at once.
+    document.addEventListener('load', function (event) {
+        var node = event.target;
+
+        if (!held(node)) {
+            return;
+        }
+
+        if ((read() || {})[node.getAttribute('data-pg-consent')]) {
+            load(node, false);
+        } else {
+            wire(node);
+        }
+    }, true);
+
+    Array.prototype.forEach.call(document.querySelectorAll('iframe[data-pg-player]'), wire);
 
     // A held script is re-created as a live one in the same place. External
     // scripts keep their relative order (async off unless the original asked

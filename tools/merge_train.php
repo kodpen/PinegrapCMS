@@ -26,7 +26,8 @@
  *             fork is left out even when named), merges it
  *             with --no-ff --no-commit, settles the mechanical conflicts
  *             (language files, the generated memory indexes and module
- *             list, .min.js bundles, .min.css stylesheets), writes the
+ *             list, .min.js bundles, .min.css stylesheets, the installer's
+ *             index of the design templates), writes the
  *             PR's changelog.txt lines from the Changelog section of its
  *             body and commits.
  *             Refuses the whole call, before the first merge, when the train
@@ -39,8 +40,8 @@
  *             conflict it cannot settle or a [SCHEME] item, which is worded
  *             by hand. After the last merge it runs tools/memory_index.php
  *             and commits what changed as "Regenerate the memory indexes",
- *             then tools/build_js.php and tools/build_css.php as "Rebuild
- *             the bundles" (Node with npx needed): a PR carries no
+ *             then tools/build_js.php, tools/build_css.php and
+ *             tools/build_design_index.php as "Rebuild the bundles" (Node with npx needed): a PR carries no
  *             generated memory list and no bundle (tools/check_pr.php).
  *             Then pushes the branch and opens or retitles its draft PR,
  *             unless --no-push.
@@ -1368,8 +1369,8 @@ function merge_train_settle()
 		}
 	}
 
-	$generated = array('index' => array(), 'script' => array(), 'style' => array());
-	$open = array('index' => false, 'script' => false, 'style' => false);
+	$generated = array('index' => array(), 'script' => array(), 'style' => array(), 'template' => array());
+	$open = array('index' => false, 'script' => false, 'style' => false, 'template' => false);
 
 	foreach (merge_train_unmerged() as $path) {
 		$kind = merge_train_generated($path);
@@ -1386,7 +1387,7 @@ function merge_train_settle()
 		}
 	}
 
-	$tools = array('index' => 'tools/memory_index.php', 'script' => 'tools/build_js.php', 'style' => 'tools/build_css.php');
+	$tools = array('index' => 'tools/memory_index.php', 'script' => 'tools/build_js.php', 'style' => 'tools/build_css.php', 'template' => 'tools/build_design_index.php');
 
 	foreach ($tools as $kind => $tool) {
 		if ($generated[$kind] && !$open[$kind]) {
@@ -1426,12 +1427,17 @@ function merge_train_generated_changed($porcelain, $kind)
 
 // The generator that writes a path: 'index' (the memory README and INDEX
 // files, the module list and the decisions list, memory_index.php), 'script' (.min.js bundles,
-// build_js.php), 'style' (.min.css stylesheets, build_css.php), or '' for a
-// file written by hand.
+// build_js.php), 'style' (.min.css stylesheets, build_css.php), 'template' (the
+// installer's index of the design templates, build_design_index.php), or '' for
+// a file written by hand.
 function merge_train_generated($path)
 {
 	if (((strpos($path, 'docs/memory/') === 0) && in_array(basename($path), array('README.md', 'INDEX.md'), true)) || in_array($path, array(MERGE_TRAIN_MODULE_LIST, MERGE_TRAIN_DECISION_LIST), true)) {
 		return 'index';
+	}
+
+	if ($path === 'pinegrap/includes/design_templates/index.json') {
+		return 'template';
 	}
 
 	if (substr($path, -7) === '.min.js') {
@@ -1441,12 +1447,16 @@ function merge_train_generated($path)
 	return (substr($path, -8) === '.min.css') ? 'style' : '';
 }
 
-// The generator that reads a hand-written path ('index', 'script', 'style'
-// as above), or ''.
+// The generator that reads a hand-written path ('index', 'script', 'style',
+// 'template' as above), or ''.
 function merge_train_source_of($path)
 {
 	if (strpos($path, 'docs/memory/') === 0) {
 		return 'index';
+	}
+
+	if (strpos($path, 'pinegrap/includes/design_templates/') === 0) {
+		return 'template';
 	}
 
 	if (substr($path, -3) === '.js') {
@@ -1456,15 +1466,14 @@ function merge_train_source_of($path)
 	return (substr($path, -4) === '.css') ? 'style' : '';
 }
 
-// Runs the generators of $kinds ('index', 'script', 'style', as in
-// merge_train_generated()) on the current branch and commits the files of
+// Runs the generators of $kinds (as in merge_train_generated()) on the current branch and commits the files of
 // those kinds they changed as $message: a pull request carries no generated
 // memory list and no bundle (tools/check_pr.php), so every landing writes
 // them in the commits it pushes. No commit when nothing changed. Stops on a
 // generator that fails or a commit that fails.
 function merge_train_regenerate(array $kinds, $message)
 {
-	$tools = array('index' => 'tools/memory_index.php', 'script' => 'tools/build_js.php', 'style' => 'tools/build_css.php');
+	$tools = array('index' => 'tools/memory_index.php', 'script' => 'tools/build_js.php', 'style' => 'tools/build_css.php', 'template' => 'tools/build_design_index.php');
 
 	foreach ($kinds as $kind) {
 		if (merge_train_run(array(PHP_BINARY, $tools[$kind]), $out) !== 0) {
@@ -1500,7 +1509,7 @@ function merge_train_regenerate(array $kinds, $message)
 function merge_train_regenerate_all()
 {
 	merge_train_regenerate(array('index'), MERGE_TRAIN_INDEX_COMMIT);
-	merge_train_regenerate(array('script', 'style'), MERGE_TRAIN_BUNDLE_COMMIT);
+	merge_train_regenerate(array('script', 'style', 'template'), MERGE_TRAIN_BUNDLE_COMMIT);
 }
 
 // The PRs a train branch carries since its start, from its merge commits'
