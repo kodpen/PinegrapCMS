@@ -4076,7 +4076,7 @@ function pg_sw_route_record_address($page_id, $segment)
  * visitor may open, the view's filters), so an old name tells no more than a
  * live one. '' when no record had the name or a check fails: the page then
  * answers as for an unknown name. A record without a name today (a title in
- * Cyrillic) is sent on to its reference code.
+ * Arabic) is sent on to its reference code.
  *
  * @param int    $page_id      the page asked for
  * @param array  $cfg          its Form Item View widget's settings
@@ -6788,25 +6788,9 @@ function pg_sw_form_feed_pick($page_id, $page_name, $feed, $extra = array())
     $live_name     = ws_flow_records_live_field($filters);
     $live_field_id = ws_flow_records_live_field_id($form_page_id, $live_name);
     $live_rules    = ($live_field_id > 0) ? ws_flow_records_live_rules($filters, $live_name) : array();
-    $limit         = pg_sw_form_feed_limit($extra);
-    if ($live_field_id > 0) {
-        $extra['select'] = (isset($extra['select']) ? (string)$extra['select'] : '') . pg_sw_form_feed_live_select($live_field_id);
-    }
-
-    $records = pg_sw_form_feed_newest(db_items(pg_sw_form_feed_pick_sql($form_page_id, $filter_clause, $extra)), $live_rules, $limit);
-
-    // Every record of the right 50 is among the 50 sent last or, of those
-    // sent before them, the 50 that went live last: the second lot is asked
-    // only when the first is full.
-    $planned_from = ($live_field_id > 0) ? pg_sw_form_feed_planned_from($records, $limit) : '';
-    if ($planned_from !== '') {
-        $sent    = min(array_map('intval', array_column($records, 'submitted_timestamp')));
-        $planned = array_column((array)db_items(pg_sw_form_feed_planned_sql($live_field_id, $planned_from, $sent)), 'id');
-        if ($planned) {
-            $planned = db_items(pg_sw_form_feed_pick_sql($form_page_id, $filter_clause, pg_sw_form_feed_planned_extra($extra, $planned)));
-            $records = pg_sw_form_feed_newest(array_merge($records, (array)$planned), $live_rules, $limit);
-        }
-    }
+    $records       = pg_sw_form_feed_rows($extra, $live_field_id, $live_rules, function ($extra) use ($form_page_id, $filter_clause) {
+        return db_items(pg_sw_form_feed_pick_sql($form_page_id, $filter_clause, $extra));
+    });
 
     return array(
         'records'          => $records,
@@ -6818,6 +6802,37 @@ function pg_sw_form_feed_pick($page_id, $page_name, $feed, $extra = array())
         'filter_clause'    => $filter_clause,
         'filters'          => $filters,
     );
+}
+
+// The rows of a form feed's pick, designed or classic (get_page.php), dated
+// and in order (pg_sw_form_feed_newest()). $read runs the list's own query,
+// its filters on, with the `select`, `where`, `order` and `limit` of the
+// $extra it is given. $live_field_id is the date field the filters hold to
+// now and $live_rules its rules; 0 and none ask the one query, unchanged.
+// $ids reads the ids of the records planned ahead, db_items() by default.
+function pg_sw_form_feed_rows($extra, $live_field_id, $live_rules, $read, $ids = 'db_items')
+{
+    $limit = pg_sw_form_feed_limit($extra);
+    if ($live_field_id > 0) {
+        $extra['select'] = (isset($extra['select']) ? (string)$extra['select'] : '') . pg_sw_form_feed_live_select($live_field_id);
+    }
+
+    $records = pg_sw_form_feed_newest($read($extra), $live_rules, $limit);
+
+    // Every record of the right 50 is among the 50 sent last or, of those
+    // sent before them, the 50 that went live last: the second lot is asked
+    // only when the first is full.
+    $planned_from = ($live_field_id > 0) ? pg_sw_form_feed_planned_from($records, $limit) : '';
+    if ($planned_from !== '') {
+        $sent    = min(array_map('intval', array_column($records, 'submitted_timestamp')));
+        $planned = array_column((array)$ids(pg_sw_form_feed_planned_sql($live_field_id, $planned_from, $sent)), 'id');
+        if ($planned) {
+            $planned = $read(pg_sw_form_feed_planned_extra($extra, $planned));
+            $records = pg_sw_form_feed_newest(array_merge($records, (array)$planned), $live_rules, $limit);
+        }
+    }
+
+    return $records;
 }
 
 // How many records a feed's pick gives: 50, or the `limit` of $extra. Pure.
@@ -9466,7 +9481,8 @@ function pg_ov_layout_flags_named($tree_json)
 //     visibility flags: has_new_account, has_set_password_link,
 //                       has_access_waiting, has_no_renewal, has_access_return
 //     A layout that places none of them gets one block above the order; so
-//     does the membership's line without ^^__item_member_line^^ in the row.
+//     does the membership's line without ^^__item_member_line^^ in the row,
+//     and a bundle's contents without ^^__item_contents^^.
 //
 //   Legacy (kept for backward compat):
 //     __shipping_address — same as __shipping_full_address (or billing fallback)
@@ -9486,6 +9502,7 @@ function pg_ov_layout_flags_named($tree_json)
 //   ^^__item_url^^              detail page link (products.address_name)
 //   ^^__item_ship_to^^          per-item shipping address summary (one-liner)
 //   ^^__item_member_line^^      member number and where the membership is open (HTML)
+//   ^^__item_contents^^         "Contents: 2 × …", what a bundle held when it was sold
 //
 // Note: while the shop is off (ECOMMERCE) only the order this session has just
 // completed is drawn, without the parts whose endpoints refuse then (cancel,
@@ -10353,6 +10370,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $_ov_told = pg_order_view_told($order, $just_completed, !empty($sw_ctx['email']));
     $_ov_vis_ctx = array_merge($_ov_vis_ctx, pg_order_view_told_flags($_ov_told));
     // What the layout places no token for stands above the order.
+    foreach ($items as $_ov_key => $_ov_item) {
+        $items[$_ov_key]['contents'] = pg_bundle_contents_line($_ov_told['contents'], $_ov_item['id']);
+    }
     pg_transfer_html_into_tree($tree_decoded, pg_order_view_told_html($_ov_told, json_encode($tree_decoded)));
     // A converted classic layout's flags: the order's further columns and
     // the shipped quantities read only when the tree names one.
@@ -10463,6 +10483,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 '__item_preorder_label'    => h($item['preorder_label']),
                 // HTML: the number and a link (pg_order_receipt_member_words()).
                 '__item_member_line'       => isset($_ov_told['members'][(int)$item['id']]) ? $_ov_told['members'][(int)$item['id']] : '',
+                '__item_contents'          => h($item['contents']),
                 // Whether the item's product form answers and gift cards
                 // have rows (the item form and gift card parts' boxes).
                 '__item_has_form_data'     => !empty($item['has_form_data']) ? '1' : '',

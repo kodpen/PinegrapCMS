@@ -1313,15 +1313,20 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 							}
 						}
 					}
+					// The 50 items by the day each record went live, where the filters
+					// hold one date field to now, else by the day it was sent.
+					list($rss_live_field_id, $rss_live_rules) = pg_form_list_view_live_filter($filters_closed ? array() : $filters, $custom_fields);
 					// get submitted forms
-					$query = "SELECT 
+					$submitted_forms = pg_sw_form_feed_rows(array(), $rss_live_field_id, $rss_live_rules, function ($rss_extra) use ($sql_select_category, $sql_select_title, $sql_select_description, $sql_join, $custom_form_page_id, $sql_where, $sql_viewer_filter)
+					{
+						$query = "SELECT 
                                 " . $sql_select_category . "
                                 " . $sql_select_title . "
                                 " . $sql_select_description . "
                                 forms.id,
                                 forms.reference_code,
                                 forms.address_name,
-                                forms.submitted_timestamp
+                                forms.submitted_timestamp" . ($rss_extra['select'] ?? '') . "
                             FROM forms
                             $sql_join
                             WHERE
@@ -1329,10 +1334,12 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
                                 " . pg_form_list_view_complete_sql(false) . "
                                 $sql_where
                                 $sql_viewer_filter
-                            ORDER BY forms.submitted_timestamp DESC
+                                " . ($rss_extra['where'] ?? '') . "
+                            ORDER BY " . ($rss_extra['order'] ?? 'forms.submitted_timestamp DESC') . "
                             LIMIT 50";
-					$result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
-					$submitted_forms = mysqli_fetch_items($result);
+						$result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
+						return mysqli_fetch_items($result);
+					});
 					$pretty_urls = check_if_pretty_urls_are_enabled($custom_form_page_id);
 					// The name each record was first on the site under, for its guid.
 					$rss_first_names = ($pretty_urls == true) ? pg_record_first_address_names(array_column($submitted_forms, 'id')) : array();
@@ -1396,7 +1403,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
             <link>' . $output_form_item_view_page_link . '</link>
             ' . $output_rss_guid . '
             ' . $output_rss_media . pg_feed_item_creator($submitted_form['id'], $rss_teaser) . pg_feed_item_content_xml($submitted_form['id'], $rss_content_field_id, $rss_teaser, URL_SCHEME . HOSTNAME_SETTING) . '
-            <pubDate>' . date('D, d M Y H:i:s O', $submitted_form['submitted_timestamp']) . '</pubDate>
+            <pubDate>' . date('D, d M Y H:i:s O', $submitted_form['feed_timestamp']) . '</pubDate>
         </item>';
 					}
 					// else the MySQL version is below 4.1, so get form list view
@@ -1494,13 +1501,16 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						}
 						$sql_filters .= "AND (" . prepare_sql_operation($filter['operator'], $operand_1, $operand_2) . ") ";
 					}
-					$submitted_forms = array();
 					// run query in order to fix the following error on certain hosting providers (e.g. BlueHost)
 					// The SELECT would examine more than MAX_JOIN_SIZE rows; check your WHERE and use SET SQL_BIG_SELECTS=1 or SET SQL_MAX_JOIN_SIZE=# if the SELECT is okay
 					$query = "SET SQL_BIG_SELECTS=1";
 					$result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
+					// The same pick as above.
+					list($rss_live_field_id, $rss_live_rules) = pg_form_list_view_live_filter($filters_closed ? array() : $filters, $custom_fields);
 					// get submitted forms
-					$query = "SELECT 
+					$submitted_forms = pg_sw_form_feed_rows(array(), $rss_live_field_id, $rss_live_rules, function ($rss_extra) use ($rss_live_field_id, $form_item_view_page_id_for_comments, $sql_field_joins, $custom_form_page_id, $sql_filters)
+					{
+						$query = "SELECT 
 
                                 forms.id,
 
@@ -1508,7 +1518,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 
                                 forms.address_name,
 
-                                forms.submitted_timestamp
+                                forms.submitted_timestamp" . (($rss_live_field_id > 0) ? ", field_" . $rss_live_field_id . ".data AS pg_feed_live_value" : '') . "
 
                             FROM forms
 
@@ -1528,18 +1538,16 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
                                 " . pg_form_list_view_complete_sql(false) . "
 
                                 $sql_filters
+                                " . ($rss_extra['where'] ?? '') . "
 
                             GROUP BY forms.id 
 
-                            ORDER BY submitted_timestamp DESC
+                            ORDER BY " . ($rss_extra['order'] ?? 'submitted_timestamp DESC') . "
 
                             LIMIT 50";
-					$result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
-					// put submitted forms into an array
-					while ($row = mysqli_fetch_assoc($result))
-					{
-						$submitted_forms[] = $row;
-					}
+						$result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
+						return mysqli_fetch_items($result);
+					});
 					$pretty_urls = check_if_pretty_urls_are_enabled($custom_form_page_id);
 					// loop through submitted forms, in order to prepare output
 					foreach ($submitted_forms as $submitted_form)
@@ -1628,7 +1636,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
             ' . (($rss_teaser || ($output_rss_description === '')) ? '' : '<description>' . $output_rss_description . '</description>') . '
             <link>' . $output_form_item_view_page_link . '</link>
             ' . pg_feed_item_creator($submitted_form['id'], $rss_teaser) . '
-            <pubDate>' . date('D, d M Y H:i:s O', $submitted_form['submitted_timestamp']) . '</pubDate>
+            <pubDate>' . date('D, d M Y H:i:s O', $submitted_form['feed_timestamp']) . '</pubDate>
         </item>';
 					}
 				}

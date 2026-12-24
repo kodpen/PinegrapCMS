@@ -995,11 +995,15 @@ function pg_contact_form_lead_source_field($values, $sources)
  * @param string $work_extra Columns added to the work group's folded fields
  * @param string $groups_html The contact group cells (pg_contact_form_group_cells())
  * @param array|null $sources Referral sources (pg_referral_sources()), read when null
+ * @param string $store_country ISO code of the seller (pg_erp_store_country())
  * @return string
  */
-function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sources = null)
+function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sources = null, $store_country = '')
 {
     $sources = ($sources === null) ? pg_referral_sources() : $sources;
+    // A Turkish store's card asks a VKN or TCKN; elsewhere an EU VAT id with
+    // its letters has to fit (contacts.tax_number is VARCHAR(20)).
+    $store_country = strtoupper((string) $store_country);
 
     $output_work =
         pg_contact_form_text_field($values, 'company', lang('Company'), 50, '', 'col-12 md:col-6') .
@@ -1007,9 +1011,9 @@ function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sourc
         pg_contact_form_address_fields($values, 'business') .
         pg_contact_form_text_field($values, 'business_phone', lang('Phone'), 50, 'tel', 'col-12 md:col-6') . '
                                                 <div class="col-12 md:col-6 my-3">
-                                                    <label for="tax_number" class="form-label pg-field-label">VKN / TCKN</label>
-                                                    <input value="' . pg_contact_form_value($values, 'tax_number') . '" type="text" name="tax_number" id="tax_number" class="pg-input" maxlength="11" inputmode="numeric" aria-describedby="tax_number_hint" />
-                                                    <div class="pg-field-help" id="tax_number_hint">' . lang('11-digit TCKN for individuals, 10-digit VKN for companies.') . '</div>
+                                                    <label for="tax_number" class="form-label pg-field-label">' . h(pg_vat_tax_number_label($store_country)) . '</label>
+                                                    <input value="' . pg_contact_form_value($values, 'tax_number') . '" type="text" name="tax_number" id="tax_number" class="pg-input" maxlength="' . pg_vat_tax_number_width($store_country) . '"' . (($store_country === 'TR') ? ' inputmode="numeric"' : '') . ' aria-describedby="tax_number_hint" />
+                                                    <div class="pg-field-help" id="tax_number_hint">' . h(($store_country === 'TR') ? lang('11-digit TCKN for individuals, 10-digit VKN for companies.') : lang('An EU VAT id with its country prefix, for example DE123456789.')) . '</div>
                                                 </div>
                                                 <div class="col-12 md:col-6 my-3">
                                                     <label for="tax_office" class="form-label pg-field-label">' . lang('Tax Office') . '</label>

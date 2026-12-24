@@ -300,6 +300,7 @@ function erp_account_post($movement)
         'doc_type' => (string) ($movement['doc_type'] ?? ''),
         'doc_id' => (int) ($movement['doc_id'] ?? 0),
         'reverses' => (int) ($movement['reverses'] ?? 0),
+        'doc_date' => (string) ($movement['doc_date'] ?? date('Y-m-d')),
         'created_by' => (int) ($movement['created_by'] ?? 0),
     );
 

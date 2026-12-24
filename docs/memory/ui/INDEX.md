@@ -483,7 +483,7 @@
 - form-keeper.md: assets/js/pg_form_keeper.js, the one keeper of typed work in posted panel forms: the leave question, Save asking session_state.php first, one send per save, guarded drawers, how a screen joins
 - form-list-view-carried-query.md: How a form list view's browse filter and pagination links carry the current query string, and the nested-list crash it fixed
 - form-list-view-default-results.md: When a classic form list view page (get_form_list_view.php) lists its records, and why a page with browse and search both off always lists
-- form-list-view-field-columns.md: Which order-by and filter fields a form list view can store, the address_name ENUM widening and the screen's refusal of other values
+- form-list-view-field-columns.md: Which order-by and filter fields a form list view can store: the one list in code, plain text columns, what a reader does with another word, the screen's refusal
 - form-list-view-page-order.md: A classic form list view's page order ends on the record id, so records sharing a sort value are neither shown twice nor skipped between pages
 - form-list-view-template-texts.md: Form list view built-in layouts print their visitor texts through lang(); the Turkish starter theme's file field label; why their Bootstrap 3 markup stays
 - form-mail-link-variables.md: ^^email_preferences_url^^ and ^^confirm_subscription_url^^ in form e-mails: who gets a link, where and in which order they are filled in, why they are not standard fields (PR #1385)
@@ -505,6 +505,7 @@
 - forms-screen-create-menu.md: The Forms screen's Create menu (New form, Add a submission), the list's "No form yet." place, and why Add a submission never offers or takes a form whose page is in the Recycle Bin
 - generate-layout-hunt.md: The bug hunt of Generate Layout (2026-12-18): the tax boxes missing from the billing and profile custom layouts, the custom form's Save for Later name and label; what was read clean
 - generate-layout-screen.md: Generate Layout (generate_layout.php, includes/templates/generate_layout.php) in the edit screen pattern: the read-only code, the Summary, Copy the code and Edit Layout in the save bar
+- gift-card-key-code-paged-lists.md: Gift Cards and Key Codes are read by the server 100 rows at a time (list_table_rows): their sources, what the search finds in SQL, their sorts, who gets a full code
 - gift-card-shared-form.md: add_gift_card.php and edit_gift_card.php draw the Gift Card Options card and check its amount and date through includes/forms/gift_card_form.php; what each screen keeps
 - goal-bell-period.md: The period a "Goal reached" bell line names (pg_notification_goal_period()): "This year" while the goal's span runs, "2026", "Q4 2026", "Dec 2026" or its first day once it ended (#17950)
 - goal-new-customers-once.md: My goals, New customers: a customer who orders by phone without an e-mail address and gives one later is counted once, at the first order; why the live query groups twice, its measured time
@@ -738,7 +739,7 @@
 - list-table-branches.md: A list table driver source read as branches (MA2b, #9275): the branches and branch_id keys, the wrapper each batch puts round a branch, the count per branch, the measured times
 - list-table-bulk-question.md: The question before a list's bulk action (Delete Selected, Cancel Selected) ends with "Rows selected: 3": where the number is written, why on the press, Submitted forms, wording for both languages
 - list-table-campaign-system-lists.md: E-mail campaigns and campaign profiles, SMS campaigns, visitor reports, the 404 log, backups, DNS records and database tables on the list table driver; gift card redemptions a plain ledger
-- list-table-commerce-lists.md: Orders, gift cards, key codes, shipping methods (TD8a) and the ERP account prices, minimum stock and stock lists (TD8b) on the list table driver: printed whole, quick edit, bulk actions as ids
+- list-table-commerce-lists.md: Orders, gift cards, key codes, shipping methods and the ERP account prices, minimum stock and stock lists on the list table driver: server read or printed whole, quick edit
 - list-table-details-narrow.md: List table driver below 1024 px: the details sheet follows only the switch pressed on the page and opens once a row is picked; the kept switch is the wide window's
 - list-table-driver-browser.md: List table driver in the browser (assets/js/pg_list_table.js): selection, Ctrl+A and Select all, undo, rows on scroll, search, columns menu, details panel, phone cards, thumbnails, layout [decision: decisions-made-product-288.md]
 - list-table-driver-hunt.md: Bug hunt of the list table driver itself (list_table.php, pg_list_table.js): the long sort value cursor fixed, what read clean, what was left

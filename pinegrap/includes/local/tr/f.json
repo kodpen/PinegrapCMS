@@ -1894,6 +1894,7 @@
     "Form Item View URL": "Form Öğesi Görünümü Adresi",
     "Form List View": "Form Listesi Görünümü",
     "Form List View Heading": "Form Listesi Görünümü Başlığı",
+    "Form List View: a new field to sort or filter by no longer needs a database step. The lists already set up are not changed.": "Form Listesi Görünümü: Sıralama ya da filtre için yeni bir alan artık veritabanı adımı gerektirmez. Mevcut listeler değiştirilmedi.",
     "Form List Views": "Form Listesi Görünümleri",
     "Form Name": "Form Adı",
     "Form Properties": "Form Özellikleri",

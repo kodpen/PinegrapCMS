@@ -210,6 +210,31 @@ function erp_reconciliation_fc_sentence($balance_fc, $balance_base, $currency_co
 }
 
 /**
+ * What the letter says of money no invoice has taken, read after the balance
+ * sentence: the balance has it taken off already, so without a word the
+ * account cannot tell an open invoice it has paid from one it has not. An
+ * account that is both a customer and a supplier can be told of both sides.
+ *
+ * It is part of letter.sentence, so a letter template saved by the shop says
+ * it too.
+ *
+ * @param int    $account_id
+ * @param string $as_of  Y-m-d
+ * @return string  '' when the account holds none, or has nothing open
+ */
+function erp_reconciliation_held_sentence($account_id, $as_of)
+{
+    $open_rows = erp_aging_invoices('', $as_of, array('account_id' => (int) $account_id));
+    $texts = array();
+
+    foreach (array('sales', 'purchase') as $direction) {
+        $texts = array_merge($texts, erp_held_money_texts(erp_held_money($account_id, $as_of, $direction, $open_rows), $direction));
+    }
+
+    return implode(' ', $texts);
+}
+
+/**
  * The own-currency figure the letter's balance box prints under the base
  * amount, above the base balance's Debit / Credit caption. When the figure
  * runs the other way or the base balance is zero
@@ -356,6 +381,12 @@ function erp_reconciliation_data($account_id, $options)
 
     if ($fc_sentence !== '') {
         $sentence .= ' ' . $fc_sentence;
+    }
+
+    $held_sentence = erp_reconciliation_held_sentence($account_id, $options['as_of']);
+
+    if ($held_sentence !== '') {
+        $sentence .= ' ' . $held_sentence;
     }
 
     // -------------------------------------------------------- the reply terms

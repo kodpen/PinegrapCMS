@@ -53,6 +53,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/open_deposits.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/over_allocated.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/aging.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/held_money.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/notify.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/returns.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/document.php');

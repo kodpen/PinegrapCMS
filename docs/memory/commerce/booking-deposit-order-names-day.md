@@ -16,6 +16,8 @@ module: booking_deposits, order_receipt_notes
 - A hold that ran out: "Hold ran out" on View Order, "Cancelled" on the receipt.
 - Paid after its time was taken: the receipt names no day and says that the time is no longer held; View Order says "Requested" and "Deposit awaiting refund".
 
+- A bundle's contents stand in the same place (`pg_order_receipt_notes()['contents']`, [[product-bundle-parts-told]]).
+
 ## Is the staff member named only when the customer chose one?
 - No: the booking does not keep whether the customer picked a person or "Anyone available". The person it was given to is named, as every booking mail does, by the contact's name, never the login name.
 

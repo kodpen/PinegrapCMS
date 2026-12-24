@@ -88,6 +88,8 @@ function pg_vat_checkout_outcome(array $check, array $decision)
 
     if ($reason === 'unavailable') {
         $outcome['notice'] = lang('The EU VAT service (VIES) could not confirm the VAT id right now, so VAT is charged on this order.');
+    } elseif ($reason === 'withdrawn') {
+        $outcome['notice'] = lang('The EU VAT service (VIES) no longer confirms the VAT id, so VAT is charged on this order.');
     } elseif ($reason === 'other_country') {
         $outcome['error'] = lang('The VAT id belongs to a member state other than the billing country.');
     } elseif ($reason === 'invalid') {
@@ -111,6 +113,7 @@ function pg_vat_checkout_notices()
     foreach (array(
         array('exempt' => true, 'reason' => 'exempt'),
         array('exempt' => false, 'reason' => 'unavailable'),
+        array('exempt' => false, 'reason' => 'withdrawn'),
     ) as $decision) {
         $notices[] = h(pg_vat_checkout_outcome(array(), $decision)['notice']);
     }
@@ -129,6 +132,66 @@ function pg_vat_checkout_notices()
 function pg_vat_tax_number_width($store_country)
 {
     return (strtoupper((string) $store_country) === 'TR') ? 11 : 20;
+}
+
+/**
+ * Takes the VAT check's notices off a form and answers them; its other
+ * notices stay. submit_order.php sends an order back while its form holds a
+ * notice, and these say what the tax is, not that something is wrong: left
+ * there, an express order with a confirmed VAT id could never be placed.
+ *
+ * @param liveform $form
+ * @return array the notices taken, as stored on the form
+ */
+function pg_vat_checkout_notices_take($form)
+{
+    $notices = $form->get_notices();
+    $taken = array_values(array_intersect($notices, pg_vat_checkout_notices()));
+
+    if ($taken) {
+        $form->clear_notices();
+
+        foreach (array_diff($notices, $taken) as $notice) {
+            $form->add_notice($notice);
+        }
+    }
+
+    return $taken;
+}
+
+/**
+ * What the tax number box and row are called: VKN / TCKN in a Turkish store,
+ * a tax number elsewhere, as View Order and the ERP name it. Pure.
+ *
+ * @param string|null $store_country ISO code; null: the store's own
+ * @return string plain text, not escaped
+ */
+function pg_vat_tax_number_label($store_country = null)
+{
+    if ($store_country === null) {
+        $store_country = pg_erp_store_country();
+    }
+
+    return (strtoupper((string) $store_country) === 'TR') ? lang('VKN / TCKN') : lang('Tax number');
+}
+
+/**
+ * Whether the starter site's checkout asks the buyer's tax number: a Turkish
+ * store writes it on the invoice, and in an EU member state it is the VAT id
+ * the reverse charge rests on. Elsewhere it decides nothing at the checkout.
+ *
+ * @param string|null $store_country ISO code; null: the store's own
+ * @return bool
+ */
+function pg_vat_tax_boxes_offered($store_country = null)
+{
+    if ($store_country === null) {
+        $store_country = pg_erp_store_country();
+    }
+
+    $store_country = strtoupper((string) $store_country);
+
+    return ($store_country === 'TR') || pg_vat_eu_member($store_country);
 }
 
 /**
@@ -248,15 +311,7 @@ function pg_vat_checkout_apply($form, $tax_exempt, $order_id, $notice_form = nul
 
     // The next screen keeps its notices until the order is placed: a notice
     // of an earlier try (another id, another country) is dropped first.
-    $kept = array_values(array_diff($target->get_notices(), pg_vat_checkout_notices()));
-
-    if (count($kept) !== count($target->get_notices())) {
-        $target->clear_notices();
-
-        foreach ($kept as $notice) {
-            $target->add_notice($notice);
-        }
-    }
+    pg_vat_checkout_notices_take($target);
 
     if ($outcome['notice'] !== '') {
         $target->add_notice(h($outcome['notice']));
@@ -265,6 +320,66 @@ function pg_vat_checkout_apply($form, $tax_exempt, $order_id, $notice_form = nul
     pg_vat_order_write($order_id, $outcome['fields']);
 
     return ($outcome['tax_exempt'] !== null) ? (int) $outcome['tax_exempt'] : $tax_exempt;
+}
+
+/**
+ * Whether the answer an open order's reverse charge rests on is older than
+ * the day an answer is kept (PG_VAT_CACHE_TTL). Pure.
+ *
+ * @param array|null $order a row of orders (tax_exempt, vat_id, vat_checked_at)
+ * @param int        $now
+ * @return bool
+ */
+function pg_vat_order_stale($order, $now)
+{
+    return is_array($order)
+        && (pg_vat_order_tax_mode($order['tax_exempt'] ?? '', (string) ($order['vat_id'] ?? '')) === 'reverse_charge')
+        && ((int) $now - (int) ($order['vat_checked_at'] ?? 0) >= PG_VAT_CACHE_TTL);
+}
+
+/**
+ * Asks VIES again about the VAT id of an open order whose answer is no longer
+ * of the day: the billing page checks the id once, and a cart left on the
+ * preview page for weeks would otherwise be sold without VAT on an id given
+ * up since. An id VIES still confirms gets its new time; for any other answer
+ * the order is taxed and the notice says why. Called before the order's tax
+ * is taken; a placed order is never asked about.
+ *
+ * @param string|int $order_id
+ * @param array      $options pg_vat_check()'s
+ * @return string the notice for the customer, '' for none; plain text
+ */
+function pg_vat_order_recheck($order_id, array $options = array())
+{
+    if (((int) $order_id <= 0) || !pg_vat_order_ready()) {
+        return '';
+    }
+
+    $order = db_item("SELECT tax_exempt, vat_id, vat_checked_at, billing_country
+        FROM orders
+        WHERE id = '" . (int) $order_id . "' AND status = 'incomplete'");
+
+    if (!pg_vat_order_stale($order, time())) {
+        return '';
+    }
+
+    $check = pg_vat_check($order['vat_id'], array('country' => $order['billing_country']) + $options);
+    $decision = pg_vat_exempt_decision($check, $order['billing_country'], (string) pg_erp_store_country());
+
+    if (empty($decision['exempt']) && ($decision['reason'] !== 'unavailable')) {
+        $decision['reason'] = 'withdrawn';
+    }
+
+    $outcome = pg_vat_checkout_outcome($check, $decision);
+    pg_vat_order_write($order_id, $outcome['fields']);
+
+    if ($outcome['tax_exempt'] === 1) {
+        return '';
+    }
+
+    db_q("UPDATE orders SET tax_exempt = 0 WHERE id = ?", array((int) $order_id));
+
+    return $outcome['notice'];
 }
 
 /**

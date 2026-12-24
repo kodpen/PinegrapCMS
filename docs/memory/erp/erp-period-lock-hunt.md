@@ -12,7 +12,7 @@ description: The bug hunt of the ERP period lock and the accountant pack (archit
 
 ## What was read clean?
 - Writers: `erp_account_post()` and `erp_cash_post()` are the only inserts into the two ledgers and both refuse a locked date; invoice issue, order invoice, return, cancel (by the original date), receipt, transfer, cheque create and steps, expense save, pay and cancel, account opening (panel and API), both recurring jobs (skip and note a locked date), e-document "move to today" ask up front.
-- Reversals of a cancel, a gift card credit and an exchange difference are dated today, so they never meet the lock.
+- Reversals of a cancel and a gift card credit are dated today, so they never meet the lock; an exchange difference moves to the first open day (`erp-fx-difference-date.md`).
 - Pack link: 48-hex random token, only its sha256 kept, expiry checked in SQL, wrong or spent token gets the same 404; a failed e-mail restores the previous link.
 - Who fetches: download, link and e-mail of a pack with till sheets need the cash right (`USER_MANAGE_ERP_CASH` matches `validate_erp_access($user, 'cash')`); link and e-mail refuse the read-only right; lock and settings need the ERP settings right.
 - Pack against screens: documents, lines, per-document figures, VAT by rate, withholding and the difference come from the same functions as the VAT report (`erp_accountant_documents()`, `erp_accountant_document_figures()`, `erp_vat_add_document()`, `erp_vat_difference()`); the till sheet uses `erp_cashflow_by_till()`.

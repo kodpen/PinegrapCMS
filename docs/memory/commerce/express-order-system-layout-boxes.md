@@ -9,7 +9,7 @@ module: vat_checkout, address_lengths
 - Symptom fixed: they stopped at 20 or 30 characters without a word, so the order and the invoice carried half a company name (#18676).
 
 ## Does the system layout ask the tax number?
-- Yes, after Email: VKN / TCKN and Tax Office, as the shipped layout file and the billing information page do. `pg_vat_tax_boxes_prepare()` runs before the form is built: a signed-in customer's own number and office are filled in, a guest and staff seeing the page as a customer get empty boxes.
+- Yes, after Email: Tax number (VKN / TCKN on a Turkish store) and Tax Office, as the shipped layout file and the billing information page do. `pg_vat_tax_boxes_prepare()` runs before the form is built: a signed-in customer's own number and office are filled in, a guest and staff seeing the page as a customer get empty boxes.
 
 Tests: `tests/classic_checkout_button_and_boxes_test.php`.
 

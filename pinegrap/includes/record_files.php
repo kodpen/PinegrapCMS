@@ -1229,7 +1229,7 @@ function pg_record_file_layout_prints($layout, $field_name, $media = false)
 /**
  * The SQL of the standard fields a classic form list view may filter by, as
  * get_standard_fields_for_view() names them, by field. Order Number and Paid
- * are left out: form_list_view_filters.standard_field cannot hold them.
+ * are left out: a view does not filter by them (pg_form_list_view_field_values()).
  *
  * @return array value => SQL expression
  */

@@ -127,9 +127,16 @@ foreach ($comments as $comment) {
     // them; a comment that is not about a form record runs no query.
     pg_comment_refresh_record_info($comment['page_id'], $comment['item_type'], $comment['item_id']);
 
-    send_comment_email_to_administrators($comment['id']);
+    // The administrators heard of the comment, and of its schedule, when it
+    // was written; one that told nobody (an imported comment) tells them now.
+    $told = pg_comment_admin_told($comment['id']);
 
-    pg_comment_announce($comment['id']);
+    if (!$told) {
+        send_comment_email_to_administrators($comment['id']);
+        $told = pg_comment_admin_list($comment['id']);
+    }
+
+    pg_comment_announce($comment['id'], array('told' => $told));
 
     // A question with a published answer, or the answer to a published
     // question, mails the asker, as the comment screen does when it

@@ -30,7 +30,7 @@ function _test_address_taken($title)
 
 function test_record_address_taken_without_a_name()
 {
-	foreach (array('Зима у моста', 'Χειμώνας', 'شتاء', '冬天的桥', '🎄🎄', '?!…', '—', '', '  ') as $title) {
+	foreach (array('שלום', 'शीत', 'شتاء', '冬天的桥', '🎄🎄', '?!…', '—', '', '  ') as $title) {
 		pg_assert_same('', create_address_name($title), $title . ' gives no address name');
 		pg_assert_same(array(false, array()), _test_address_taken($title), $title . ' is no other record\'s, and none is looked for');
 	}
@@ -38,9 +38,16 @@ function test_record_address_taken_without_a_name()
 
 function test_record_address_taken_with_a_part_of_a_name()
 {
-	pg_assert_same(create_address_name('Зима 2026'), create_address_name('Лето 2026'), 'two titles, one name');
-	foreach (array('Зима 2026', 'Обзор iPhone 15', '冬 2026') as $title) {
+	pg_assert_same(create_address_name('冬 2026'), create_address_name('春 2026'), 'two titles, one name');
+	foreach (array('冬 2026', '春 iPhone 15') as $title) {
 		pg_assert_same(false, _test_address_taken($title)[0], $title . ': the name says a part of the title');
+	}
+
+	// Two titles of another alphabet may be written alike: the second name is
+	// numbered, the title is not refused.
+	pg_assert_same(create_address_name('Все'), create_address_name('Всё'), 'one name');
+	foreach (array('Все', 'Зима у моста', 'Χειμώνας') as $title) {
+		pg_assert_same(false, _test_address_taken($title)[0], $title);
 	}
 }
 
@@ -74,7 +81,7 @@ function test_record_address_taken_is_asked_everywhere()
 	pg_assert_same(true, pg_rec_new_address_taken('Winter', 11, $io));
 }
 
-// A record renamed from "Winter" to "Зима" has no name today: its old
+// A record renamed from "Winter" to "冬" has no name today: its old
 // address leads to its reference code, it does not become an unknown one.
 function test_record_without_a_name_keeps_its_old_address()
 {
