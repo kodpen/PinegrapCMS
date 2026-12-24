@@ -19,6 +19,11 @@ description: An order sold before its product had a cost: the order profit job f
 - A cost of 0.00 (a purchase at no price) is no cost: the order stays Incomplete and Profit and loss counts the line in "no cost known".
 - With one of two products costed the order stays Incomplete and counts the known part. A bundle needs every part's cost.
 
+## What when the feed's price is in a currency that had no exchange rate? (#19795)
+- Once the rate is added, the next run works the waiting orders out: `erp_order_profit_mark_rated()` compares the currencies that have a rate now with those of its last look (`config_text` `erp_order_profit_rates_seen`) and reads only the products whose feed price is in a new one. Before, the order stayed Incomplete until the feed's price itself changed.
+- A rate that changes, or is taken away, moves no order: a line that has its cost keeps it.
+- The rate is the store's own (`currencies.exchange_rate`) at the moment the job works the order out, as for every line costed from a feed; not the rate of the order's day.
+
 ## Can it change a closed period?
 - No booked figure: the pass writes `erp_order_costs` and `erp_order_profit` only, no invoice, ledger or till. The profit shown for an old order does change, as Profit and loss does.
 
