@@ -113,3 +113,100 @@ function test_liveform_chosen_values_still_come_back()
 		pg_assert_contains('value="ff0000"', $form->prepare('<input type="hidden" name="font_color" value="000000">'), 'a hidden field of a script');
 	});
 }
+
+// Posts $fields with an error to the form $name, then opens it as a page with
+// the query $get and the address $uri does, and answers that form.
+function _test_drawn_fields_other_record($name, $fields, $get, $uri, $callback)
+{
+	$saved = array(isset($_SESSION) ? $_SESSION : null, $_REQUEST, $_POST, $_GET, $_SERVER);
+	$_SESSION = array();
+	$_REQUEST = $_POST = $fields;
+	$_SERVER['REQUEST_METHOD'] = 'POST';
+
+	try {
+		$form = new liveform($name);
+		$form->add_fields_to_session();
+		$form->mark_error('first_name', 'First Name is required.');
+		$form->add_notice('Kept notice');
+
+		$_SERVER['REQUEST_METHOD'] = 'GET';
+		$_SERVER['REQUEST_URI'] = $uri;
+		$_POST = array();
+		$_REQUEST = $_GET = $get;
+
+		$callback(new liveform($name));
+	} finally {
+		liveform::forget_request_values();
+		list($_SESSION, $_REQUEST, $_POST, $_GET, $_SERVER) = $saved;
+	}
+}
+
+// What was typed for one record is not offered on the page of another, nor is
+// its error; the same record gets both back.
+function test_liveform_kept_values_belong_to_their_record()
+{
+	$cases = array(
+		array('shipping_address_and_arrival', array('ship_to_id' => '7'), array('ship_to_id' => '7'), true),
+		array('shipping_address_and_arrival', array('ship_to_id' => '7'), array('ship_to_id' => '8'), false),
+		array('shipping_method', array('ship_to_id' => '7'), array('ship_to_id' => '8'), false),
+		array('update_address_book', array('id' => '5'), array('id' => '5'), true),
+		array('update_address_book', array('id' => '5'), array('id' => '6'), false),
+		array('update_address_book', array('id' => '5'), array(), false),
+		array('update_address_book', array('id' => ''), array('id' => '0'), true),
+		array('update_address_book', array('id' => ''), array('id' => '5'), false),
+		array('edit_gift_card', array('id' => '5'), array('id' => '6'), false),
+		array('view_order', array('id' => '5'), array('id' => '6'), false),
+		array('view_order', array('id' => '5'), array('id' => '5'), true),
+		array('billing_information', array('page_id' => '5'), array('id' => '6'), true),
+	);
+
+	foreach ($cases as $case) {
+		list($name, $fields, $get, $same) = $case;
+		$what = $name . ' ' . json_encode($fields) . ' then ' . json_encode($get);
+
+		_test_drawn_fields_other_record($name, $fields + array('last_name' => 'Typed'), $get, '/step', function ($form) use ($same, $what) {
+			pg_assert_same($same ? 'Typed' : null, $form->get_field_value('last_name'), $what . ': value');
+			pg_assert_same($same, (bool) $form->check_form_errors(), $what . ': error');
+			pg_assert_same($same, $form->field_in_session('last_name'), $what . ': the page fills in its own');
+			pg_assert_same(array('Kept notice'), $form->get_notices(), $what . ': a notice stays');
+		});
+	}
+}
+
+// A product and a commented item are known by the address of their page.
+function test_liveform_kept_values_belong_to_their_address()
+{
+	$cases = array(
+		array('catalog_detail', 'current_url', '/shop/chair', '/shop/chair?color=2', true),
+		array('catalog_detail', 'current_url', '/shop/chair', '/shop/desk', false),
+		array('catalog_detail', 'current_url', '', '/shop/desk', true),
+		array('add_comment', 'send_to', '/thread?r=AAA&x=1', '/thread?r=AAA', true),
+		array('add_comment', 'send_to', '/thread?r=AAA', '/thread?r=BBB', false),
+		array('add_question', 'send_to', '/shop/chair', '/shop/desk', false),
+	);
+
+	foreach ($cases as $case) {
+		list($name, $field, $kept, $uri, $same) = $case;
+
+		_test_drawn_fields_other_record($name, array($field => $kept, 'message' => 'Typed'), array(), $uri, function ($form) use ($same, $name, $kept, $uri) {
+			pg_assert_same($same ? 'Typed' : null, $form->get_field_value('message'), $name . ' ' . $kept . ' then ' . $uri);
+		});
+	}
+}
+
+// A send for another record carries no error of the first one's refusal.
+function test_liveform_a_send_for_another_record_starts_clean()
+{
+	_test_drawn_fields_posted(array(), function () {
+		$_REQUEST = $_POST = array('ship_to_id' => '7', 'first_name' => '');
+		$form = new liveform('shipping_address_and_arrival');
+		$form->add_fields_to_session();
+		$form->mark_error('first_name', 'First Name is required.');
+
+		$_REQUEST = $_POST = array('ship_to_id' => '8', 'first_name' => 'Bob');
+		$form = new liveform('shipping_address_and_arrival');
+		$form->add_fields_to_session();
+		pg_assert_false((bool) $form->check_form_errors(), 'no error of the other recipient');
+		pg_assert_same('Bob', $form->get_field_value('first_name'), 'its own value');
+	});
+}

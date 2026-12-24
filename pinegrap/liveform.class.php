@@ -44,6 +44,24 @@ class liveform {
         'pg_form_issued', 'pg_form_drawing'
     );
 
+    // Forms kept under one name for every record they edit, with the field
+    // that names the record; a page of theirs has the same name in its query.
+    // Values typed for one record are not offered on the page of another.
+    private static $record_fields = array(
+        'shipping_address_and_arrival' => 'ship_to_id', 'shipping_method' => 'ship_to_id',
+        'update_address_book' => 'id', 'email_preferences' => 'id',
+        'edit_commission' => 'id', 'edit_email_campaign_profile' => 'id', 'edit_gift_card' => 'id',
+        'edit_product_attribute' => 'id', 'edit_recurring_commission_profile' => 'id',
+        'edit_short_link' => 'id', 'edit_theme_file' => 'id',
+        'view_order' => 'id', 'view_order_report' => 'id', 'view_visitor_report' => 'id'
+    );
+
+    // The same for forms whose record is known by the address of its page
+    // alone: a product, a commented item.
+    private static $record_addresses = array(
+        'catalog_detail' => 'current_url', 'add_comment' => 'send_to', 'add_question' => 'send_to'
+    );
+
     // This request's values of the request-only fields, by form, index, field.
     private static $request_values = array();
 
@@ -73,6 +91,10 @@ class liveform {
     function __construct($form, $index = 0) {
         $this->form = $form;
         $this->index = $index;
+
+        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
+            $this->forget_other_record();
+        }
     }
 
     // PHP 4-style alias kept as a regular method so any (rare) code that
@@ -823,6 +845,69 @@ class liveform {
         return ($_SESSION['software']['liveforms'][$this->form][$this->index]['__posted'] ?? false) === true;
     }
 
+    // Whether the values kept from a send are of another record than the one
+    // this request is about.
+    private function kept_for_other_record()
+    {
+        if (!$this->was_posted()) {
+            return false;
+        }
+
+        if (isset(self::$record_fields[$this->form])) {
+            $field = self::$record_fields[$this->form];
+            $kept = $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['value'] ?? '';
+            $asked = $_REQUEST[$field] ?? '';
+
+            // No id and 0 are both a new record.
+            return is_scalar($kept) && is_scalar($asked)
+                && ((((string) $kept === '0') ? '' : (string) $kept) !== ((trim((string) $asked) === '0') ? '' : trim((string) $asked)));
+        }
+
+        if (isset(self::$record_addresses[$this->form])) {
+            $field = self::$record_addresses[$this->form];
+            $kept = $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['value'] ?? '';
+
+            // The router may have changed the address the page is known by.
+            $asked = (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST')
+                ? array($_REQUEST[$field] ?? '')
+                : array($_SERVER['REQUEST_URI'] ?? '', defined('REQUEST_URL') ? REQUEST_URL : '');
+
+            $asked = array_filter($asked, function ($address) {
+                return is_string($address) && ($address !== '');
+            });
+
+            return is_string($kept) && ($kept !== '') && $asked
+                && !in_array(self::address_record($kept), array_map(array(__CLASS__, 'address_record'), $asked), true);
+        }
+
+        return false;
+    }
+
+    // What names the record in an address: its path, and the reference code
+    // or id of an item page. Other parameters (a sort, a chosen option) do not.
+    private static function address_record($address)
+    {
+        parse_str((string) parse_url($address, PHP_URL_QUERY), $query);
+
+        return array((string) parse_url($address, PHP_URL_PATH), $query['r'] ?? '', $query['id'] ?? '');
+    }
+
+    // Drops the values and errors kept for another record. Notices stay: they
+    // tell what was done, and are not about the values.
+    private function forget_other_record()
+    {
+        if (!$this->kept_for_other_record()) {
+            return;
+        }
+
+        $messages = array_intersect_key($_SESSION['software']['liveforms'][$this->form][$this->index], array('notices' => 1, 'warnings' => 1));
+        unset($_SESSION['software']['liveforms'][$this->form][$this->index]);
+
+        if ($messages) {
+            $_SESSION['software']['liveforms'][$this->form][$this->index] = $messages;
+        }
+    }
+
     // Whether a hidden field keeps the value it is drawn with.
     private static function keeps_drawn_value($field, $value)
     {
@@ -852,6 +937,8 @@ class liveform {
         } else {
             $trim = true;
         }
+
+        $this->forget_other_record();
 
         // if there are fields in this session, loop through all fields in session, in order to clear values
         // we must do this in order to clear values for check boxes and pick lists because they do not pass POST values when nothing is selected

@@ -17,6 +17,12 @@ module: auth
 - Faults this ended: a custom layout answered "This form has expired" to every further send, because the old drawn time came back; a send on a second page of the same kind went to the first page; the next recipient's address step was sent for the recipient before.
 - A new hidden field that names what was drawn joins that list. One a script fills with the visitor's choice does not: it has to come back.
 
+## Are values typed for one record shown on another's page?
+- No. A form kept under one name for every record drops what a refused send left when it is opened, or sent, for another record: `liveform::$record_fields` names the field (recipient, address book entry, the panel's edit and report screens), `$record_addresses` the page address where only that tells a product or commented item apart. No id and 0 are both a new record.
+- Values and errors go, notices stay. They are not kept for a way back to the first record; that page shows its stored values.
+- Why: with the hidden id of the page as drawn, one recipient's typed address would be saved to the next one.
+- A new form with one name for many records joins one of the two lists; one with the record in its index (`new liveform('edit_calendar_event', $id)`) needs nothing. A refusal must lead back to the same id or address, or its own error is dropped.
+
 ## What about a form drawn as the session ends?
 - A sign-in ended from elsewhere (device limit, revoked device) is noticed while a page is asked for. `initialize_user()` opens an empty session again before the page is drawn, as `logout.php` does; before, that page's form token was kept nowhere and its first send was refused.
 
