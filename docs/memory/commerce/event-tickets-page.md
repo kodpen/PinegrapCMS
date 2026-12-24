@@ -18,8 +18,7 @@ module: event_tickets_page, widgets_event_tickets
 - A valid ticket reads "Event is over" a whole day after the event's end (`pg_event_ticket_event_over()`; a series: its last date): the QR stays, "Add to calendar" and the entrance sentence go.
 - "Add to calendar" per event ticket that is not void or over: `&ics=<event>-<occurrence>`, only for an occurrence the order holds a ticket for; `pg_calendar_event_ics()`, no repeat rule; UID: `calendar-event-ics.md`.
 - Print: `window.print()`; the buttons carry `pg-print-none` and a ticket is never split over two pages.
-
-- A ticket of a deleted event or a removed date reads "Not on the calendar", asks its holder to write to the site (`event-changed-after-sale-hunt.md`).
+- A ticket of a deleted event or a removed date reads "Not on the calendar" and asks to write to the site (`event-changed-after-sale-hunt.md`).
 
 ## What does My Account show?
 - Section `tickets` and flag `has_tickets` in `_pg_my_account_extras()` (shop sites, signed in): the buyer's orders holding tickets (counter sales too), newest 50 (`pg_event_tickets_account_rows()`), each linking to its signed page, named by event, product or order line. Built even with the switch off, so tickets sold before still open.
