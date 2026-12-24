@@ -168,6 +168,14 @@ function test_offer_member_counts_the_account_and_its_guest_orders()
 	offer_same_customer_assert(true, 6, '', array(), 'no order at all');
 }
 
+// A member's orders are told by the account: an order of another account does
+// not count for them by its billing address.
+function test_offer_member_is_not_told_by_the_billing_address_alone()
+{
+	offer_same_customer_assert(true, 6, '', array(array(5, 'new@example.test')), 'an order of another account with the member\'s address');
+	offer_same_customer_assert(true, 6, 'cemkaya@gmail.com', array(array(0, 'cemkaya@gmail.com')), 'the address on the member\'s cart is not asked');
+}
+
 // A counter sale keeps the cashier in user_id and its buyer in contact_id:
 // account 5 has contact 50, account 6 contact 60.
 function test_offer_counter_sale_is_the_buyers_order()
