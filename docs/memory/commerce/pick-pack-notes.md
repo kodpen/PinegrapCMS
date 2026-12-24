@@ -1,11 +1,11 @@
 ---
 name: pick-pack-notes
-description: The Pack screen shows what the buyer wrote for the parcel (#18731), the form answers under the scan field and in their line; the packing right alone reads no e-mail address; the pick list has none
+description: The Pack screen shows the order's note and the form answers above the lines, a product form's in its line; no e-mail address for the packing right alone; a wave marks orders with a note
 module: pack
 ---
 
 ## What does the packer see of what the buyer wrote?
-- "Buyer's note": a card right under the scan card with this recipient's shipping form answers (a gift note), whole, with their line ends. No answer, no card.
+- "Buyer's note": a card right under the scan card with the note written with the order (`order-buyer-note.md`), then this recipient's shipping form answers (a gift note), whole, with their line ends. Neither, no card. An order sent to several addresses shows its note on each: nothing says which parcel it is about.
 - A product form's answers stand in the line they belong to, under its name and count; a line answered more than once numbers them "1 of 2". Two order lines of one product are one pack line, so both lines' answers are in it; a bundle's answers are in its first component's line.
 - An amber pill "Read the buyer's note" beside the unit count leads to them, so a phone's first screen holds the scan field and the word that something is written.
 - Before, neither was read: who packed from the screen without printing the slip sent a present without its card.
@@ -23,6 +23,7 @@ module: pack
 - The API's pack and `order.packed` carry none of it: they name no customer data.
 
 ## Does the pick list show them?
-- No. A pick list row is a product and a shelf summed over a wave's addresses; a note belongs to one address and is written at the packing table. A card or a ribbon the shop sells is a product line and is picked as one.
+- The form answers: no. A pick list row is a product and a shelf summed over a wave's addresses; an answer belongs to one address and is read at the packing table. A card or a ribbon the shop sells is a product line and is picked as one.
+- The order's note: a mark at the order and the text once, after the orders, on paper and under the wave's Addresses. The shelf rows stay free of it: they are summed over orders, and one long note among 40 orders must not push the codes apart.
 
 Tests: `tests/pack_notes_test.php`. Related: docs/memory/commerce/pick-pack-pack.md, docs/memory/commerce/gift-for-another-hunt.md
