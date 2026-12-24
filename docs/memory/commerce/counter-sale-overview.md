@@ -17,6 +17,7 @@ description: Start file of the counter sale notes (Create Order, add_order.php, 
 - Focus and keyboard on the Create Order screen: `counter-sale-keyboard-focus.md`; on a phone: `counter-sale-phone.md`.
 - The buyer's phone on the order, and who does not write to it: `counter-sale-buyer-phone.md`.
 - The order screen of a counter sale (Walk-in customer, Sold by, Payment): `counter-sale-order-screen.md`.
+- Which address the sale's e-mails go to, and the mail when it is paid later: `order-mails-contact-address.md`.
 - Goods brought back, recorded by staff: `counter-sale-returns.md`.
 - What the second bug hunt fixed and read clean: `counter-sale-2-hunt.md`.
 

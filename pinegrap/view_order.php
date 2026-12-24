@@ -44,6 +44,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_opened_earlier.php');
 
 // The e-mail that tells the buyer of a refund.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_mail.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
 
 // Whether the event date of a line still takes place.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
@@ -2211,9 +2212,10 @@ if (!$_POST) {
         }
 
         $refund_typed_message = $refund_refused ? $liveform->get_field_value('refund_message') : '';
+        $refund_mail_to = pg_order_mail_address((int) $id);
         $output_refund_mail_fields = pg_order_refund_mail_fields(
-            (string) ($head_order['billing_email_address'] ?? ''),
-            pg_order_refund_mail_refusal($head_order),
+            $refund_mail_to,
+            pg_order_refund_mail_refusal($head_order, $refund_mail_to),
             !$refund_refused || ((string) $liveform->get_field_value('refund_tell_buyer') === '1'),
             is_scalar($refund_typed_message) ? (string) $refund_typed_message : '',
             $liveform->check_field_error('refund_message')
@@ -2512,7 +2514,7 @@ if (!$_POST) {
         $cancel_order_id = $id;
         $cancel_mails = (!defined('ECOMMERCE_CANCEL_EMAIL_NOTIFICATION') || (ECOMMERCE_CANCEL_EMAIL_NOTIFICATION !== false))
             && pg_order_cancellation_mails_customer(array('type' => $order_type))
-            && (strpos(trim((string) $billing_email_address), '@') !== false)
+            && (pg_order_mail_address((int) $id) !== '')
             && defined('EMAIL_ADDRESS') && (EMAIL_ADDRESS !== '');
         $cancel_yesterday = date('Y-m-d', strtotime('-1 day'));
         $cancel_commissions = (pg_schema_has('commissions', 'status_before_cancel')
@@ -3540,7 +3542,7 @@ if (!$_POST) {
         // that does not go changes nothing above. One e-mail a refund: none
         // when the cancellation wrote to them.
         $refund_told = null;
-        if ((pg_order_refund_mail_refusal($order_row) === '')
+        if ((pg_order_refund_mail_refusal($order_row, pg_order_mail_address((int) $order_id)) === '')
             && pg_order_refund_mail_due($refund_mail['send'], $refund_cancel_status, pg_order_refund_cancel_mails())) {
             $refund_told = pg_order_refund_mail_send(
                 $order_row,

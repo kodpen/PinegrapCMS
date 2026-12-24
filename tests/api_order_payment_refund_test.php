@@ -139,14 +139,14 @@ function test_api_order_payment_notice_follows_the_mail()
 {
 	$order = api_order_payment_refund_test_order();
 
-	pg_assert_same('email', api_order_payment_notice($order, 'payment', 'shop@example.test'));
-	pg_assert_same('none', api_order_payment_notice($order, 'payment', ''), 'no sender address');
-	pg_assert_same('none', api_order_payment_notice(array('billing_email_address' => '') + $order, 'payment', 'shop@example.test'));
-	pg_assert_same('marketplace', api_order_payment_notice(array('type' => 'marketplace') + $order, 'payment', 'shop@example.test'));
+	pg_assert_same('email', api_order_payment_notice($order, 'payment', 'shop@example.test', 'ada@example.test'));
+	pg_assert_same('none', api_order_payment_notice($order, 'payment', '', 'ada@example.test'), 'no sender address');
+	pg_assert_same('none', api_order_payment_notice($order, 'payment', 'shop@example.test', ''), 'no address');
+	pg_assert_same('marketplace', api_order_payment_notice(array('type' => 'marketplace') + $order, 'payment', 'shop@example.test', 'ada@example.test'));
 
 	$both = array('gift_card_short' => 700) + $order;
-	pg_assert_same('still_awaiting', api_order_payment_notice($both, 'gift_card_short', 'shop@example.test'));
-	pg_assert_same('email', api_order_payment_notice(array('paid_at' => 1766000000) + $both, 'gift_card_short', 'shop@example.test'));
+	pg_assert_same('still_awaiting', api_order_payment_notice($both, 'gift_card_short', 'shop@example.test', 'ada@example.test'));
+	pg_assert_same('email', api_order_payment_notice(array('paid_at' => 1766000000) + $both, 'gift_card_short', 'shop@example.test', 'ada@example.test'));
 }
 
 function test_api_order_payment_undo_keeps_the_screens_gate()

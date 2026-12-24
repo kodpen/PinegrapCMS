@@ -90,5 +90,5 @@ function test_order_paid_mail_speaks_the_orders_language()
 	$held = strpos($source, 'pg_order_mail_lang($order,');
 
 	pg_assert_true(($held !== false) && ($held < strpos($source, "'The payment of your order")) && ($held < strpos($source, 'pg_order_money(')));
-	pg_assert_true(strpos($source, 'return (bool) email(') > strpos($source, 'pg_order_paid_mail_body('), 'sent after the language is let go');
+	pg_assert_true(strpos($source, '$sent = (bool) email(') > strpos($source, 'pg_order_paid_mail_body('), 'sent after the language is let go');
 }

@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
+
 /**
  * The amount the mail names, in minor units of the order's currency, or 0
  * when the order gets no mail: it is not placed or is cancelled, a
@@ -103,6 +105,100 @@ function pg_order_paid_mail_url(array $order)
 }
 
 /**
+ * When a counter sale was paid, from the receipts on its own ERP invoice: its
+ * orders.paid_at stays 0, the till keeps the money there. 0 while the
+ * receipts are short of the whole invoice, when goods brought back closed it,
+ * when the sale was paid once before and its receipt undone, and when the
+ * money was recorded more than a day ago and only allocated now:
+ * the buyer paid long since.
+ *
+ * @param int $order_id
+ * @return int unix time, 0 for no payment to tell of
+ */
+function pg_order_paid_mail_counter_paid_at($order_id)
+{
+    if (!pg_schema_has('orders', 'erp_invoice_id') || !pg_schema_has('erp_settlements')) {
+        return 0;
+    }
+
+    if (pg_order_paid_mail_counter_undone($order_id)) {
+        return 0;
+    }
+
+    $row = db_item(
+        "SELECT erp_invoices.grand_total, SUM(erp_settlements.amount) AS paid, MAX(erp_account_transactions.created_at) AS paid_at
+        FROM orders
+        INNER JOIN erp_invoices ON erp_invoices.id = orders.erp_invoice_id
+        INNER JOIN erp_settlements ON erp_settlements.invoice_id = erp_invoices.id
+        INNER JOIN erp_account_transactions ON erp_account_transactions.id = erp_settlements.account_txn_id
+        WHERE (orders.id = '" . (int) $order_id . "') AND (orders.erp_invoice_id > 0) AND (erp_invoices.doc_type = 'invoice') AND (erp_invoices.status = 'paid')
+        GROUP BY erp_invoices.id, erp_invoices.grand_total");
+
+    return is_array($row) ? pg_order_paid_mail_counter_told($row, time()) : 0;
+}
+
+/**
+ * pg_order_paid_mail_counter_paid_at() on what was read. Pure.
+ *
+ * @param array $row grand_total, paid (minor units), paid_at (when the newest
+ *                   receipt was recorded)
+ * @param int   $now
+ * @return int
+ */
+function pg_order_paid_mail_counter_told(array $row, $now)
+{
+    $total = (int) ($row['grand_total'] ?? 0);
+    $paid_at = (int) ($row['paid_at'] ?? 0);
+
+    return (($total > 0) && ((int) ($row['paid'] ?? 0) >= $total) && ($paid_at > (int) $now - 86400)) ? $paid_at : 0;
+}
+
+/**
+ * Whether a counter sale was paid once and its payment undone (a receipt
+ * cancelled or an allocation taken off): kept as a config_text row, written
+ * with the undo and so rolled back with it. The sale's own row has no place
+ * for it, its paid_at stays 0.
+ *
+ * @param int       $order_id
+ * @param bool|null $set true to keep it, null to ask
+ * @return bool
+ */
+function pg_order_paid_mail_counter_undone($order_id, $set = null)
+{
+    $name = 'order_payment_undone_' . (int) $order_id;
+
+    if (!pg_schema_has('config_text')) {
+        return false;
+    }
+
+    if ($set) {
+        return (bool) pg_config_text_save($name, '1');
+    }
+
+    return (string) db_value("SELECT value FROM config_text WHERE name = '" . e($name) . "'") !== '';
+}
+
+/**
+ * Whether an order is being paid at the till right now: a counter sale whose
+ * money is taken while it is completed waited for no payment, so its receipts
+ * send no mail.
+ *
+ * @param int       $order_id
+ * @param bool|null $set true while the sale is completed, false after, null to ask
+ * @return bool
+ */
+function pg_order_paid_mail_at_till($order_id, $set = null)
+{
+    static $orders = array();
+
+    if ($set !== null) {
+        $orders[(int) $order_id] = (bool) $set;
+    }
+
+    return !empty($orders[(int) $order_id]);
+}
+
+/**
  * Tells the buyer that the payment just recorded on their order was
  * received. Inside an open ERP transaction (a receipt that closes the
  * order's invoice) it waits for the end of the request, since the receipt
@@ -116,6 +212,10 @@ function pg_order_paid_mail_url(array $order)
 function pg_order_paid_mail($order_id, $short = 0)
 {
     static $queue = null;
+
+    if (pg_order_paid_mail_at_till($order_id)) {
+        return;
+    }
 
     if (!function_exists('erp_tx_depth') || (erp_tx_depth() <= 0)) {
         pg_order_paid_mail_send($order_id, $short);
@@ -155,11 +255,18 @@ function pg_order_paid_mail($order_id, $short = 0)
 function pg_order_paid_mail_send($order_id, $short = 0)
 {
     try {
-        $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
-        $amount = is_array($order) ? pg_order_paid_mail_amount($order, $short) : 0;
-        $to = is_array($order) ? trim((string) ($order['billing_email_address'] ?? '')) : '';
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
 
-        if (($amount <= 0) || (strpos($to, '@') === false) || !defined('EMAIL_ADDRESS') || (EMAIL_ADDRESS === '')) {
+        $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
+
+        if (is_array($order) && pg_order_is_counter_sale($order) && ((int) ($order['paid_at'] ?? 0) <= 0)) {
+            $order['paid_at'] = pg_order_paid_mail_counter_paid_at((int) $order_id);
+        }
+
+        $amount = is_array($order) ? pg_order_paid_mail_amount($order, $short) : 0;
+        $to = ($amount > 0) ? pg_order_mail_address((int) $order_id) : '';
+
+        if (($amount <= 0) || ($to === '') || !defined('EMAIL_ADDRESS') || (EMAIL_ADDRESS === '')) {
             return false;
         }
 
@@ -185,7 +292,7 @@ function pg_order_paid_mail_send($order_id, $short = 0)
             );
         });
 
-        return (bool) email(array(
+        $sent = (bool) email(array(
             'to'                 => $to,
             'to_name'            => $customer,
             'from_name'          => $from_name,
@@ -197,6 +304,12 @@ function pg_order_paid_mail_send($order_id, $short = 0)
             'source'             => 'order:' . (int) $order_id,
             'queue'              => true,
         ));
+
+        if ($sent) {
+            pg_order_mail_to_contact_log($order, $to, $mail['subject']);
+        }
+
+        return $sent;
     } catch (Throwable $error) {
         if (function_exists('pg_error_write') && function_exists('pg_error_entry')) {
             pg_error_write(pg_error_entry(

@@ -870,6 +870,9 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
         return local_sale_ok('', array('result' => $result, 'level' => empty($result['warnings']) ? 'success' : 'warning'));
     }
 
+    // The receipts of this sale are written while the buyer stands at the till.
+    pg_order_paid_mail_at_till($order_id, true);
+
     // 7. The invoice, for every counter sale.
     $made = erp_invoice_from_order($order_id, array('created_by' => (int) $user['id']));
 
@@ -881,6 +884,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
             $result['warnings'][] = $unrecorded;
         }
         $result['retry_invoice'] = true;
+        pg_order_paid_mail_at_till($order_id, false);
         return local_sale_ok('', array('result' => $result, 'level' => 'warning'));
     }
 
@@ -972,6 +976,8 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
             }
         }
     }
+
+    pg_order_paid_mail_at_till($order_id, false);
 
     return local_sale_ok('', array('result' => $result, 'level' => empty($result['warnings']) ? 'success' : 'warning'));
 }

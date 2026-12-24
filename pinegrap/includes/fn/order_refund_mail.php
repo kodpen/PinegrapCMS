@@ -31,18 +31,17 @@ if (!defined('PG_ORDER_REFUND_MESSAGE_MAX')) {
 /**
  * Why the buyer of an order cannot be written to, '' when they can.
  *
- * @param array $order orders row: type, billing_email_address
+ * @param array  $order orders row: type
+ * @param string $to    pg_order_mail_address()
  * @return string plain text for the refund dialog
  */
-function pg_order_refund_mail_refusal(array $order)
+function pg_order_refund_mail_refusal(array $order, $to)
 {
     if (!pg_order_cancellation_mails_customer($order)) {
         return lang('The marketplace tells its own buyer, so no e-mail is sent from here.');
     }
 
-    $to = trim((string) ($order['billing_email_address'] ?? ''));
-
-    if (($to === '') || (strpos($to, '@') === false)) {
+    if ((string) $to === '') {
         return lang('The order has no e-mail address, so the buyer cannot be told by e-mail.');
     }
 
@@ -210,8 +209,8 @@ function pg_order_refund_mail_body(array $data)
 }
 
 /**
- * Tells the buyer that a part of the order's money went back, at the billing
- * address, through the mail queue. Called after the money is back and booked:
+ * Tells the buyer that a part of the order's money went back, at
+ * pg_order_mail_address(), through the mail queue. Called after the money is back and booked:
  * whatever stops the e-mail only answers false.
  *
  * @param array  $order   orders row
@@ -222,7 +221,11 @@ function pg_order_refund_mail_body(array $data)
  */
 function pg_order_refund_mail_send(array $order, $cents, array $lines = array(), $message = '')
 {
-    if (pg_order_refund_mail_refusal($order) !== '') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+
+    $to = pg_order_mail_address((int) ($order['id'] ?? 0));
+
+    if (pg_order_refund_mail_refusal($order, $to) !== '') {
         return array('mailed' => false, 'error' => '');
     }
 
@@ -253,7 +256,7 @@ function pg_order_refund_mail_send(array $order, $cents, array $lines = array(),
         });
 
         $mailed = (bool) email(array(
-            'to'                 => trim((string) $order['billing_email_address']),
+            'to'                 => $to,
             'to_name'            => $customer,
             'from_name'          => $from_name,
             'from_email_address' => EMAIL_ADDRESS,
@@ -264,6 +267,10 @@ function pg_order_refund_mail_send(array $order, $cents, array $lines = array(),
             'source'             => 'order:' . (int) $order['id'],
             'queue'              => true,
         ));
+
+        if ($mailed) {
+            pg_order_mail_to_contact_log($order, $to, $mail['subject']);
+        }
     } catch (\Throwable $e) {
         log_activity(pg_log_lang(array('string' => 'The refund e-mail of order #{var:1} could not be sent: {var:2}', 'vars' => array(pg_order_log_number($order), $e->getMessage()))));
 
@@ -277,7 +284,7 @@ function pg_order_refund_mail_send(array $order, $cents, array $lines = array(),
  * The refund dialog's part about the e-mail: the switch and the shop's
  * sentence, or the line that says why the buyer is not written to.
  *
- * @param string $to      the buyer's address
+ * @param string $to      pg_order_mail_address()
  * @param string $refusal pg_order_refund_mail_refusal()
  * @param bool   $tell    the switch is on
  * @param string $message the sentence as typed
