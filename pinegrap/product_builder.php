@@ -5499,7 +5499,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                     price:            ' . json_encode($values['price'], JSON_HEX_TAG) . ',
                     attributes:       ' . json_encode($bc_attributes, JSON_HEX_TAG) . ',
                     labelTemplate:    ' . json_encode(BARCODE_LABEL_TEMPLATE, JSON_HEX_TAG) . ',
-                    productImageSrc:  ' . json_encode(pg_product_picture_url($values['image_name'], PATH), JSON_HEX_TAG) . ',
+                    productImageSrc:  ' . json_encode(pg_file_page_address($values['image_name']), JSON_HEX_TAG) . ',
                     apiToken:         ' . json_encode($_SESSION['software']['token'] ?? '', JSON_HEX_TAG) . '
                 };
                 </script>' .

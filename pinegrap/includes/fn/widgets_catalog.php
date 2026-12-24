@@ -6307,13 +6307,9 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             $_civ_path      = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
             $_civ_main_img  = db_value("SELECT image_name FROM products WHERE id = '$_civ_pid' LIMIT 1");
             $_civ_gallery[] = pg_product_picture_url($_civ_main_img, $_civ_path);
-            $_civ_extra_imgs = db_items(
-                "SELECT file_name FROM products_images_xref
-                 WHERE product = '$_civ_pid' AND file_name != ''"
-            );
-            if (is_array($_civ_extra_imgs)) {
-                foreach ($_civ_extra_imgs as $_civ_row) {
-                    $_civ_gallery[] = pg_product_picture_url($_civ_row['file_name'], $_civ_path);
+            foreach (pg_product_more_images(array($_civ_pid)) as $_civ_extra_imgs) {
+                foreach ($_civ_extra_imgs as $_civ_extra_img) {
+                    $_civ_gallery[] = pg_product_picture_url($_civ_extra_img, $_civ_path);
                 }
             }
             $_civ_gallery = array_values(array_filter($_civ_gallery, 'strlen'));
@@ -6856,28 +6852,16 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             $vattrs = _civ_variant_attr_order($vattrs, $_civ_attr_sort, $_civ_option_sort);
         }
 
-        // Gallery URLs per product — one batched lookup so we don't issue
-        // a query per variant. Fed into the JS payload as `gallery: [url, …]`.
+        // Gallery URLs per product, in the order the shop saved — one batched
+        // lookup so we don't issue a query per variant. Fed into the JS payload
+        // as `gallery: [url, …]`.
         $variant_attr_count = count($vattrs);
         if ($vproducts) {
-            $_pids_csv = implode(',', array_map('intval', array_keys($vproducts)));
-            // products_images_xref has no `id` column — only (product,file_name).
-            // Order by product groups all images for one product together;
-            // file_name is a stable secondary so the gallery order is at
-            // least deterministic across requests.
-            $_gx_rows = db_items(
-                "SELECT product, file_name FROM products_images_xref
-                 WHERE product IN ($_pids_csv)
-                 ORDER BY product ASC, file_name ASC"
-            );
             foreach ($vproducts as &$_vp_ref) { $_vp_ref['gallery'] = array(); }
             unset($_vp_ref);
-            if (is_array($_gx_rows)) {
-                foreach ($_gx_rows as $_gx) {
-                    $_pid = (int)$_gx['product'];
-                    if (isset($vproducts[$_pid]) && !empty($_gx['file_name'])) {
-                        $vproducts[$_pid]['gallery'][] = pg_file_page_address((string)$_gx['file_name'], $base_path);
-                    }
+            foreach (pg_product_more_images(array_keys($vproducts)) as $_pid => $_gx_names) {
+                foreach ($_gx_names as $_gx_name) {
+                    $vproducts[$_pid]['gallery'][] = pg_file_page_address($_gx_name, $base_path);
                 }
             }
             // Prepend the main image to each product's gallery (so the
@@ -7198,17 +7182,12 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             pg_sw_list_publish('crumbs', array('catalog.crumbs' => array(1 => _civ_breadcrumb_rows($p, (int)$select_group_id, (string)$select_group_name, $_civ_cat_pid, $_civ_cat_root, $_civ_root_label))));
         }
 
-        // Gallery images from products_images_xref (up to 5 named tokens + total count).
-        $gallery_rows = db_items(
-            "SELECT file_name FROM products_images_xref
-             WHERE product = '" . (int)$p_id . "'
-             ORDER BY file_name ASC
-             LIMIT 10"
-        );
+        // The first ten gallery images in the order the shop saved (up to 5
+        // named tokens + total count).
         $gallery_urls = array();
-        if (is_array($gallery_rows)) {
-            foreach ($gallery_rows as $gr) {
-                $_civ_gallery_url = pg_product_picture_url($gr['file_name'], $base_path);
+        foreach (pg_product_more_images(array($p_id)) as $_civ_gallery_names) {
+            foreach (array_slice($_civ_gallery_names, 0, 10) as $_civ_gallery_name) {
+                $_civ_gallery_url = pg_product_picture_url($_civ_gallery_name, $base_path);
                 if ($_civ_gallery_url !== '') $gallery_urls[] = $_civ_gallery_url;
             }
         }
@@ -8495,31 +8474,23 @@ function _pg_product_rss_additional_images_xml($image_name, $gallery, $base_url)
 }
 
 // The gallery of products $product_ids for their feed items: file names
-// from products_images_xref in file name order, as the product page, its
-// JSON-LD and the product feeds read it, only files every visitor opens
-// (pg_files_public_sql()) and pictures on another site. Product id => list
-// of names; none under the Structured data switch turned off.
+// in the order the shop saved (pg_product_more_images()), as the product page,
+// its JSON-LD and the product feeds give it, only files every visitor opens
+// (pg_product_pictures_open()) and pictures on another site. Product id =>
+// list of names; none under the Structured data switch turned off.
 function _pg_product_rss_galleries($product_ids)
 {
-    $ids = array();
-    foreach ((array)$product_ids as $id) {
-        if ((int)$id > 0) $ids[(int)$id] = (int)$id;
-    }
-    if (!$ids || !pg_feed_structured_data_on() || !function_exists('pg_files_public_sql')) {
+    if (!pg_feed_structured_data_on() || !function_exists('pg_files_public_sql')) {
         return array();
     }
+    $galleries = pg_product_more_images($product_ids);
+    if (!$galleries) return array();
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
-    $out = array();
-    foreach ((array)db_items(
-        "SELECT products_images_xref.product, products_images_xref.file_name
-         FROM products_images_xref
-         LEFT JOIN files ON files.name = products_images_xref.file_name
-         WHERE (products_images_xref.product IN (" . implode(', ', $ids) . "))
-             AND (products_images_xref.file_name != '')
-             AND (" . pg_product_picture_address_sql('products_images_xref.file_name') . " OR (" . pg_files_public_sql() . "))
-         ORDER BY products_images_xref.product ASC, products_images_xref.file_name ASC"
-    ) as $row) {
-        $out[(int)$row['product']][] = (string)$row['file_name'];
+    $open = pg_product_pictures_open(call_user_func_array('array_merge', array_values($galleries)));
+    $out  = array();
+    foreach ($galleries as $id => $names) {
+        $names = pg_product_pictures_keep_open($names, $open);
+        if ($names) $out[$id] = $names;
     }
     return $out;
 }
