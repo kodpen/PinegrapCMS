@@ -9409,7 +9409,8 @@ function pg_ov_layout_flags_named($tree_json)
 //     __tracking_link          first parcel's carrier page (empty when unknown)
 //     __tracking_company_name  first parcel's carrier ("Yurtiçi Kargo" etc.)
 //     visibility flags: has_tracking_code, has_tracking_link
-//     Carrier from ship_tos.shipping_method_code, then the site's default
+//     Carrier from the parcel, then the shipping method (its carrier, else
+//     its code: pg_shipment_methods()), then the site's default
 //     (the ECOMMERCE_DEFAULT_TRACKING_PROVIDER define), then the number's own
 //     shape (pg_shipping_carrier); the keys are those of pg_shipping_carriers().
 //     Known: yurtici | surat | aras | mng | ptt | ups | fedex | usps
@@ -9984,7 +9985,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     //
     // Since 11.0.20 the row holds the carrier and the link the panel, the API
     // or a marketplace saved; they win, as on the order screen. Without them
-    // the carrier comes from the shipping method the customer chose, failing
+    // the carrier comes from the shipping method the customer chose (its
+    // carrier, else its code: pg_shipment_methods()), failing
     // that from the carrier the site names for the whole shop
     // (ECOMMERCE_DEFAULT_TRACKING_PROVIDER), and failing that from the number's
     // own shape (pg_sw_order_parcels(), pg_shipment_view()).
@@ -9993,15 +9995,14 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         : '';
 
     $tracking_rows = db_items("SELECT shipping_tracking_numbers.number,
-            shipping_tracking_numbers.ship_to_id,
-            ship_tos.shipping_method_code" . $tracking_columns . "
+            shipping_tracking_numbers.ship_to_id" . $tracking_columns . "
         FROM shipping_tracking_numbers
-        LEFT JOIN ship_tos ON ship_tos.id = shipping_tracking_numbers.ship_to_id
         WHERE (shipping_tracking_numbers.order_id = '$oid_esc')
             AND (TRIM(shipping_tracking_numbers.number) != '')
         ORDER BY shipping_tracking_numbers.id ASC");
 
-    $tracking_parcels = pg_sw_order_parcels(is_array($tracking_rows) ? $tracking_rows : array(), pg_shipping_default_carrier());
+    $tracking_rows = is_array($tracking_rows) ? $tracking_rows : array();
+    $tracking_parcels = pg_sw_order_parcels($tracking_rows, pg_shipping_default_carrier(), pg_shipment_methods(array_column($tracking_rows, 'ship_to_id')));
 
     // The first parcel answers the singular tokens, which is what a one-parcel
     // order - nearly all of them - needs; __tracking_codes carries the rest.

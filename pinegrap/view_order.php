@@ -1076,16 +1076,11 @@ if (!$_POST) {
                     // "Automatic" resolves to the carrier the shipping method
                     // names, else to the guess every screen makes from the
                     // method code, the site's default and the number.
-                    $shipment_method = (string) $recipient['shipping_method_code'];
-
-                    if ($recipient['shipping_method_id'] && pg_shipment_rows_ready()) {
-                        $shipment_method_carrier = (string) db_value("SELECT carrier FROM shipping_methods WHERE id = '" . (int) $recipient['shipping_method_id'] . "'");
-
-                        if (pg_shipping_carrier_exists($shipment_method_carrier)) {
-                            $shipment_method = $shipment_method_carrier;
-                        }
+                    if (!isset($shipment_methods)) {
+                        $shipment_methods = pg_shipment_methods(array_column($ship_tos, 'ship_to_id'));
                     }
 
+                    $shipment_method = $shipment_methods[$ship_to_id] ?? '';
                     $shipment_default = pg_shipping_default_carrier();
 
                     foreach ($shipment_rows as $shipment_row) {
