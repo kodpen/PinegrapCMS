@@ -818,6 +818,9 @@ define('TRANSLATION_READY', is_array($row) && array_key_exists('translation_pref
 define('TRANSLATION_SOURCE_LANGUAGE', (($row['translation_source_language'] ?? '') !== '')
     ? (string) $row['translation_source_language']
     : ((isset($row['software_language']) && $row['software_language'] !== '' && $row['software_language'] !== 'undefined') ? (string) $row['software_language'] : 'en'));
+// Whether that is a choice of the site: without one the pages are in the
+// panel's language (pg_page_language()).
+define('TRANSLATION_SOURCE_CHOSEN', ($row['translation_source_language'] ?? '') !== '');
 define('TRANSLATION_PREFIXES', (string) ($row['translation_prefixes'] ?? ''));
 // The Google Cloud key stays encrypted (cipher:iv) in the constant and is
 // decoded on the request that calls Google (pg_tr_google_key()).
@@ -1066,6 +1069,13 @@ if (!empty($_SERVER['HTTP_HOST'])) {
 
 
 define('PRIVATE_LABEL', $private_label);
+
+// custom_form.php: a form sent by another person than the one a form signed in
+// here is handled as a new visitor's (includes/fn/form_account.php). Before the
+// user is read, as the request keeps the user it starts with.
+if (defined('PG_CUSTOM_FORM_ENTRY')) {
+    pg_form_account_leave();
+}
 
 // Initialize user in order to handle remember me and set user information if user is logged in.
 initialize_user();

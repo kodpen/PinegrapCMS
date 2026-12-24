@@ -18,7 +18,7 @@ module: contacts, privacy_flows
 - A run another flow's box started has no subject but carries the event (`event_payload`), and a queued start has no run yet. Written in the same merge, subject and context never differ.
 
 ## Which ids inside are the contact's?
-- `pg_contact_flow_payload_moved()` (pure): `contact_id`, `customer_id`, `record_id` beside `record_type` contact, contact links in a table row's `cells`, and the event's own `id` for `customer.*` and `contact_group.joined` (`pg_contact_event_names_contact()`). An order or a row of the same number stays. A number kept as text stays text.
+- `pg_contact_flow_payload_moved()` (pure): `contact_id`, `customer_id`, `record_id` beside `record_type` contact, contact links in a table row's `cells`, and the event's own `id` for `customer.*`, `contact_group.joined` and `affiliate.*` (`pg_contact_event_names_contact()`). An order or a row of the same number stays. A number kept as text stays text.
 - `tests/contact_holders_test.php` lays this against `ws_events_record_of()` for every event the Workspace hears: a new event about a contact under another name fails it.
 
 ## What does not move?

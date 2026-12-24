@@ -874,14 +874,14 @@ function pg_ai_write_target_rules($target, $record)
             return array(
                 'field'  => 'the title of a ' . $noun . ' in the browser tab and in search results',
                 'shape'  => 'One line of plain text with the most important words first, without quotation marks.',
-                'length' => 'Between 50 and 60 characters, never more than 60.',
+                'length' => 'Between 50 and 60 characters, never more than 60; a Chinese, Japanese or Korean letter counts as two.',
             );
 
         case 'seo_description':
             return array(
                 'field'  => 'the description search engines show under the title of a ' . $noun . ' in their results',
                 'shape'  => 'One or two sentences of plain text that make a searcher want to open the page, without quotation marks.',
-                'length' => 'Between 150 and 160 characters, never more than 160.',
+                'length' => 'Between 150 and 160 characters, never more than 160; a Chinese, Japanese or Korean letter counts as two.',
             );
 
         case 'image_alt':

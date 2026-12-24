@@ -60,6 +60,12 @@ if ($_POST) {
     $_POST['from_name'] = trim(pg_email_campaign_posted_text($_POST, 'from_name'));
     $_POST['body'] = pg_email_campaign_posted_text($_POST, 'body');
 
+    foreach (array('from_email_address', 'reply_email_address', 'entered_email_address') as $address_field) {
+        if (is_string($_POST[$address_field] ?? null)) {
+            $_POST[$address_field] = pg_email_address_pasted(trim($_POST[$address_field]));
+        }
+    }
+
     $errors = pg_email_campaign_field_errors(array(
         'subject' => $_POST['subject'] ?? '',
         'from_email_address' => $_POST['from_email_address'] ?? '',

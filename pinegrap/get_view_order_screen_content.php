@@ -19,6 +19,7 @@
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 
 function get_view_order_screen_content($properties)
 {
@@ -174,7 +175,8 @@ function get_view_order_screen_body($properties)
     $billing_zip_code = $row['billing_zip_code'];
     // Named in the visitor's language from the stored code, also when the
     // country was deleted after the order.
-    $billing_country = pg_geo_country_label_site($row['billing_country']);
+    $billing_country_code = (string) $row['billing_country'];
+    $billing_country = pg_geo_country_label_site($billing_country_code);
     $billing_phone_number = $row['billing_phone_number'];
     $billing_fax_number = $row['billing_fax_number'];
     $billing_email_address = $row['billing_email_address'];
@@ -234,6 +236,9 @@ function get_view_order_screen_body($properties)
     if (!pg_order_view_owner_matches($order_user_id, $user_id)) {
         output_error(lang('You do not have access to this order.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
     }
+
+    // The buyer's own note, read once the order is known to be the visitor's.
+    $order_note = pg_order_note($order_id);
 
     // The booking a deposit's line holds, in the words of the receipt.
     $line_notes['booking'] = pg_booking_deposit_of_order($order_id, null, $deposit_booking_id);
@@ -379,6 +384,7 @@ function get_view_order_screen_body($properties)
                 $state = $row['state'] ?? '';
                 $zip_code = $row['zip_code'] ?? '';
                 $country = $row['country'] ?? '';
+                $country_code = (string) $country;
                 $address_verified = $row['address_verified'] ?? '';
                 $arrival_date = $row['arrival_date'] ?? '';
                 $arrival_date_id = $row['arrival_date_id'] ?? '';
@@ -900,83 +906,11 @@ function get_view_order_screen_body($properties)
                             );
                         }
 
-                        $address = '';
-                        
-                        // if there is a salutation and a last name, then add salutation to address
-                        if (($salutation != '') && ($last_name != '')) {
-                            $address .= h($salutation);
-                        }
-                        
-                        // if there is a first name, then add it to address
-                        if ($first_name != '') {
-                            // if the address is not blank, then add a space
-                            if ($address != '') {
-                                $address .= ' ';
-                            }
-                            
-                            $address .= h($first_name);
-                        }
-                        
-                        // if there is a last name, then add it to address
-                        if ($last_name != '') {
-                            // if the address is not blank, then add a space
-                            if ($address != '') {
-                                $address .= ' ';
-                            }
-                            
-                            $address .= h($last_name);
-                        }
-                        
-                        // if the address is not blank, then add a line break
-                        if ($address != '') {
-                            $address .= '<br />';
-                        }
-                        
-                        if ($company) {
-                            $address .= h($company) . ', ';
-                        }
-                        
-                        $address .= h($address_1);
-
-                        if ($address_2) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($address_2);
-                        }
-
-                        if ($city) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($city);
-                        }
-                        
-                        if ($state) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($state);
-                        }
-
-                        if ($zip_code) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($zip_code);
-                        }
-
-                        if ($country) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($country);
-                        }
+                        $address = pg_address_html(array(
+                            'salutation' => ($last_name != '') ? $salutation : '', 'first_name' => $first_name, 'last_name' => $last_name,
+                            'company' => $company, 'address_1' => $address_1, 'address_2' => $address_2, 'city' => $city, 'state' => $state,
+                            'zip_code' => $zip_code, 'country' => $country_code, 'country_label' => $country,
+                        ), 'recipient');
 
                         $output_ship_tos .=
                             '<tr class="ship_tos">
@@ -1073,83 +1007,11 @@ function get_view_order_screen_body($properties)
                             $output_ship_to_name = ' <span class="software_highlight">' . h($ship_to_name) . '</span>';
                         }
 
-                        $address = '';
-                        
-                        // if there is a salutation and a last name, then add salutation to address
-                        if (($salutation != '') && ($last_name != '')) {
-                            $address .= h($salutation);
-                        }
-                        
-                        // if there is a first name, then add it to address
-                        if ($first_name != '') {
-                            // if the address is not blank, then add a space
-                            if ($address != '') {
-                                $address .= ' ';
-                            }
-                            
-                            $address .= h($first_name);
-                        }
-                        
-                        // if there is a last name, then add it to address
-                        if ($last_name != '') {
-                            // if the address is not blank, then add a space
-                            if ($address != '') {
-                                $address .= ' ';
-                            }
-                            
-                            $address .= h($last_name);
-                        }
-                        
-                        // if the address is not blank, then add a line break
-                        if ($address != '') {
-                            $address .= '<br />';
-                        }
-                        
-                        if ($company) {
-                            $address .= h($company) . ', ';
-                        }
-                        
-                        $address .= h($address_1);
-
-                        if ($address_2) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($address_2);
-                        }
-
-                        if ($city) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($city);
-                        }
-                        
-                        if ($state) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($state);
-                        }
-
-                        if ($zip_code) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($zip_code);
-                        }
-
-                        if ($country) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($country);
-                        }
+                        $address = pg_address_html(array(
+                            'salutation' => ($last_name != '') ? $salutation : '', 'first_name' => $first_name, 'last_name' => $last_name,
+                            'company' => $company, 'address_1' => $address_1, 'address_2' => $address_2, 'city' => $city, 'state' => $state,
+                            'zip_code' => $zip_code, 'country' => $country_code, 'country_label' => $country,
+                        ), 'recipient');
 
                         $output_recurring_ship_tos .=
                             '<tr class="ship_tos">
@@ -1548,28 +1410,12 @@ function get_view_order_screen_body($properties)
             $output_billing_information .= h($custom_field_2_label) . ': ' . h($custom_field_2) . '<br />';
         }
         
-        if ($billing_salutation) {
-            $output_billing_information .= h($billing_salutation) . ' ' . h($billing_first_name) . ' ' . h($billing_last_name) . '<br />';
-        } else {
-            $output_billing_information .= h($billing_first_name) . ' ' . h($billing_last_name) . '<br />';
-        }
-
-        if ($billing_company) {
-            $output_billing_information .= h($billing_company) . '<br />';
-        }
-
-        $output_billing_information .= h($billing_address_1) . '<br />';
-
-        if ($billing_address_2) {
-            $output_billing_information .= h($billing_address_2) . '<br />';
-        }
-
-        if ($billing_city) {
-            $output_billing_information .= h($billing_city) . ', ';
-        }
-
-        $output_billing_information .= h($billing_state) . ' ' . h($billing_zip_code) . '<br />
-            ' . h($billing_country) . '<br />';
+        $output_billing_information .= pg_address_html(array(
+            'salutation' => $billing_salutation, 'first_name' => $billing_first_name, 'last_name' => $billing_last_name,
+            'company' => $billing_company, 'address_1' => $billing_address_1, 'address_2' => $billing_address_2,
+            'city' => $billing_city, 'state' => $billing_state, 'zip_code' => $billing_zip_code,
+            'country' => $billing_country_code, 'country_label' => $billing_country,
+        ), 'receipt') . '<br />';
 
         if ($billing_phone_number) {
             $output_billing_information .= h(lang('Phone')) . ': ' . h($billing_phone_number) . '<br />';
@@ -1703,6 +1549,8 @@ function get_view_order_screen_body($properties)
                 '. $output_billing_information . '
                 ' . get_submitted_form_content_with_form_fields(array('type' => 'custom_billing_form', 'order_id' => $order_id)) . '
             </div>
+            ' . (($order_note !== '') ? '<div class="billing heading">' . h(lang('Your note')) . '</div>
+            <div class="billing data order_note" dir="auto" style="margin-bottom: 15px; overflow-wrap: anywhere">' . pg_order_note_html($order_note) . '</div>' : '') . '
             ' . $output_applied_gift_cards . '
             ' . $output_payment_information;
 
@@ -1900,79 +1748,8 @@ function get_view_order_screen_body($properties)
 
                 $recipient['name'] = '';
 
-                if ($recipient['salutation'] and $recipient['last_name']) {
-                    $recipient['name'] = $recipient['salutation'];
-                }
-
-                if ($recipient['first_name']) {
-                    if ($recipient['name']) {
-                        $recipient['name'] .= ' ';
-                    }
-                    
-                    $recipient['name'] .= $recipient['first_name'];
-                }
-
-                if ($recipient['last_name']) {
-                    if ($recipient['name']) {
-                        $recipient['name'] .= ' ';
-                    }
-                    
-                    $recipient['name'] .= $recipient['last_name'];
-                }
-
-                $recipient['address'] = $recipient['company'];
-
-                if ($recipient['address_1']) {
-                    if ($recipient['address']) {
-                        $recipient['address'] .= ', ';
-                    }
-                    
-                    $recipient['address'] .= $recipient['address_1'];
-                }
-                
-                if ($recipient['address_2']) {
-                    if ($recipient['address']) {
-                        $recipient['address'] .= ', ';
-                    }
-                    
-                    $recipient['address'] .= $recipient['address_2'];
-                }
-                
-                if ($recipient['city']) {
-                    if ($recipient['address']) {
-                        $recipient['address'] .= ', ';
-                    }
-                    
-                    $recipient['address'] .= $recipient['city'];
-                }
-                
-                if ($recipient['state']) {
-                    if ($recipient['address']) {
-                        $recipient['address'] .= ', ';
-                    }
-                    
-                    $recipient['address'] .= $recipient['state'];
-                }
-                
-                if ($recipient['zip_code']) {
-                    if ($recipient['address']) {
-                        $recipient['address'] .= ', ';
-                    }
-                    
-                    $recipient['address'] .= $recipient['zip_code'];
-                }
-                
-                if ($recipient['country']) {
-                    if ($recipient['address']) {
-                        if (!$recipient['zip_code']) {
-                            $recipient['address'] .= ',';
-                        }
-
-                        $recipient['address'] .= ' ';
-                    }
-                    
-                    $recipient['address'] .= $recipient['country'];
-                }
+                $recipient['name'] = pg_person_name($recipient['first_name'], $recipient['last_name'], $recipient['country'], $recipient['last_name'] ? $recipient['salutation'] : '');
+                $recipient['address'] = implode(', ', pg_address_lines(array('name' => '') + $recipient, 'line'));
 
                 $recipient['form'] = false;
 
@@ -2562,7 +2339,7 @@ function get_view_order_screen_body($properties)
         $auto_registration = ($auto_registration_email_address !== '');
         $auto_registration_for_customer = pg_order_new_account_drawn_for_customer();
         $auto_registration_set_password_url = $auto_registration ? pg_order_new_account_link() : '';
-        $auto_registration_password = $auto_registration ? pg_cf_new_account_password_note($auto_registration_set_password_url, $auto_registration_for_customer) : '';
+        $auto_registration_password = $auto_registration ? pg_cf_new_account_password_note($auto_registration_set_password_url, $auto_registration_for_customer, pg_order_new_account_link_mailed()) : '';
 
         $currency = false;
         $currency_attributes = '';
@@ -2624,6 +2401,11 @@ function get_view_order_screen_body($properties)
         // A layout of the page's own that has no place under the line gets the
         // lines above the order.
         $output_order_state .= implode('', pg_order_receipt_page_messages($line_notes, $page_id));
+        $own_layout = ($order_note !== '') ? pg_order_receipt_page_layout($page_id) : null;
+
+        if ($own_layout !== null) {
+            $output_order_state .= pg_order_note_mail_html($order_note, $own_layout, 'order_note', lang('Your note'));
+        }
 
         $content = render_layout(array(
             'page_id' => $page_id,
@@ -2688,6 +2470,7 @@ function get_view_order_screen_body($properties)
             'billing_fax_number' => $billing_fax_number,
             'billing_email_address' => $billing_email_address,
             'po_number' => $po_number,
+            'order_note' => $order_note,
             'tax_exempt' => $tax_exempt,
             'vat_note' => $vat_note,
             'discount_offer_id' => $discount_offer_id,

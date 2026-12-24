@@ -65,6 +65,30 @@ function api_settings_hooks_blocked($app_id) {
 
 }
 
+// Why Send again would send none of a subscription's events for want of a
+// permission, or ''.
+function api_settings_hook_stopped_text($app_id, $events) {
+
+	$rows = api_webhook_app_rows(array($app_id));
+
+	if (!isset($rows[(int)$app_id])) {
+
+		return '';
+
+	}
+
+	$state = api_webhook_hook_state($rows[(int)$app_id], $events);
+
+	if (!$state['stopped']) {
+
+		return '';
+
+	}
+
+	return ($state['text'] !== '') ? $state['text'] : api_webhook_lost_text('application', $state['application'], '');
+
+}
+
 // The refusal of Send again or Send a sample for that reason.
 function api_settings_hooks_blocked_text($reason) {
 
@@ -622,17 +646,22 @@ if ($_POST) {
 		// leaving the count where it was would let it try once and give up.
 		$webhook_id = isset($_POST['webhook_id']) ? (int)$_POST['webhook_id'] : 0;
 
-		$hook = db_item("SELECT id, url FROM api_webhooks
+		$hook = db_item("SELECT id, url, events FROM api_webhooks
 			WHERE id = '" . $webhook_id . "' AND app_id = '" . $app_id . "' LIMIT 1");
 
 		// The dispatcher deletes what it picks up for an application that is
-		// switched off, expired, gone or without an available owner: a retry now would throw away the
-		// held events it promises to send.
+		// switched off, expired, gone or without an available owner, or that
+		// lacks the permission: a retry now would throw away the held events
+		// it promises to send.
 		$hook_off = $hook ? api_settings_hooks_blocked($app_id) : '';
 
 		if ($hook_off !== '') {
 
 			$liveform->add_error(api_settings_hooks_blocked_text($hook_off));
+
+		} elseif ($hook && (($stopped_text = api_settings_hook_stopped_text($app_id, (array)json_decode((string)$hook['events'], true))) !== '')) {
+
+			$liveform->add_error(h($stopped_text));
 
 		} elseif ($hook && (($twin = api_webhook_hold($app_id, array('status' => 'active'), (int)$hook['id'])) !== null)) {
 
@@ -696,7 +725,7 @@ if ($_POST) {
 		// row of POST /webhooks (api_webhook_create_check(),
 		// api_webhook_hold(), api_webhook_store()). What comes back opens the drawer on that tab
 		// again: the form with its error, or the secret once.
-		$owner_app = db_item("SELECT id, name, scopes FROM api_apps WHERE id = '" . $app_id . "' AND kind = 'server' LIMIT 1");
+		$owner_app = db_item("SELECT id, name FROM api_apps WHERE id = '" . $app_id . "' AND kind = 'server' LIMIT 1");
 
 		$hook_url = isset($_POST['hook_url']) ? (string)$_POST['hook_url'] : '';
 
@@ -710,7 +739,20 @@ if ($_POST) {
 
 		} else {
 
-			$checked = api_webhook_create_check($hook_url, $hook_events, api_webhook_held_count($app_id), json_decode((string)$owner_app['scopes'], true));
+			// The permissions in force, as POST /webhooks is checked with, and
+			// first the one a subscription itself needs, which the route asks
+			// of the call.
+			$own_rows = api_webhook_app_rows(array($app_id));
+
+			$checked = api_webhook_create_check($hook_url, $hook_events, api_webhook_held_count($app_id), api_webhook_app_scopes($own_rows[$app_id]));
+
+			$lost_text = api_webhook_panel_refusal($own_rows[$app_id], $hook_events);
+
+			if ($lost_text !== '') {
+
+				$checked['refusal'] = api_webhook_refusal(403, 'insufficient_scope', 'events', $lost_text);
+
+			}
 
 			if (($checked['refusal'] === null) || ($checked['refusal']['code'] === 'too_many_webhooks')) {
 
@@ -787,7 +829,17 @@ if ($_POST) {
 
 			$payloads = api_webhook_event_payloads();
 
-			$refusal = api_webhook_test_refusal($hook, $event, $payloads, json_decode((string)db_value("SELECT scopes FROM api_apps WHERE id = '" . $app_id . "' LIMIT 1"), true));
+			$own_rows = api_webhook_app_rows(array($app_id));
+
+			$refusal = api_webhook_test_refusal($hook, $event, $payloads, api_webhook_app_scopes($own_rows[$app_id]));
+
+			$lost_text = api_webhook_panel_refusal($own_rows[$app_id], array($event));
+
+			if ($lost_text !== '') {
+
+				$refusal = api_webhook_refusal(403, 'insufficient_scope', 'event', $lost_text);
+
+			}
 
 			$queued = ($refusal === null) ? api_webhook_test_queue((int)$hook['id'], $event, $payloads[$event]['sample']) : null;
 
@@ -1222,17 +1274,9 @@ if (is_array($hooks) && !empty($hooks)) {
 
 	}
 
-	// What each application may read, for the events its subscriptions are
-	// not sent (api_webhook_hook_blocked()).
-	$hook_app_scopes = array();
-
-	foreach ($apps as $scope_app) {
-
-		$hook_app_scopes[(int)$scope_app['id']] = json_decode((string)$scope_app['scopes'], true);
-
-	}
-
-	$hook_event_scopes = api_webhook_event_scopes();
+	// What each application's calls may read now, for the events its
+	// subscriptions are not sent (api_webhook_hook_state()).
+	$hook_apps = api_webhook_app_rows(array_map(function ($hook) { return $hook['app_id']; }, $hooks));
 
 	foreach ($hooks as $hook) {
 
@@ -1247,6 +1291,11 @@ if (is_array($hooks) && !empty($hooks)) {
 		$state = isset($queue_state[(int)$hook['id']])
 			? $queue_state[(int)$hook['id']]
 			: array('waiting' => 0, 'given_up' => 0, 'held' => 0, 'error' => '');
+
+		// An application that is gone says so by itself.
+		$held_back = isset($hook_apps[$key])
+			? api_webhook_hook_state($hook_apps[$key], $events)
+			: array('stopped' => false, 'application' => array(), 'text' => '');
 
 		// Scheme and host only: an address a platform gives carries its
 		// secret in the path, and only the form that stores it shows it whole.
@@ -1264,7 +1313,11 @@ if (is_array($hooks) && !empty($hooks)) {
 			'given_up'     => $state['given_up'],
 			'held'         => $state['held'],
 			'error'        => $state['error'],
-			'blocked'      => array_keys(api_webhook_hook_blocked($events, isset($hook_app_scopes[$key]) ? $hook_app_scopes[$key] : array(), $hook_event_scopes)),
+			// The permissions the application was not given, the one line for
+			// any other cause, and whether nothing of it is delivered.
+			'blocked'      => $held_back['application'],
+			'blocked_text' => $held_back['text'],
+			'stopped'      => $held_back['stopped'],
 			'channel_group_id' => isset($hook['channel_group_id']) ? (int)$hook['channel_group_id'] : 0
 		);
 
@@ -1664,6 +1717,27 @@ if (!empty($webhook_all)) {
 
 		$blocked = ($block_reason !== '');
 
+		// Held back for want of a permission: the lines the Events tab shows.
+		$held_lines = array();
+
+		if (!$blocked) {
+
+			if ($hook['blocked_text'] !== '') {
+
+				$held_lines[] = lang('Not delivered') . ': ' . $hook['blocked_text'];
+
+			}
+
+			foreach ($hook['blocked'] as $scope) {
+
+				$held_lines[] = lang(array('string' => 'Not delivered: the application lacks {var:1}. Give it that permission and save.', 'vars' => $scope));
+
+			}
+
+		}
+
+		$sent_nothing = $blocked || $hook['stopped'];
+
 		if ($orphan) {
 
 			$owner = lang('The application that registered this is gone; nothing is delivered.');
@@ -1746,7 +1820,7 @@ if (!empty($webhook_all)) {
 
 		}
 
-		if ($blocked && $hook['status'] !== 'disabled') {
+		if ($sent_nothing && $hook['status'] !== 'disabled') {
 
 			$status_class = 'warn';
 
@@ -1776,6 +1850,9 @@ if (!empty($webhook_all)) {
 				. ($hook['twin'] !== ''
 					? '<div class="api-hook-error"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>' . h($hook['twin']) . '</div>'
 					: '')
+				. implode('', array_map(function ($line) {
+					return '<div class="api-hook-error"><i class="bi bi-slash-circle me-1" aria-hidden="true"></i>' . h($line) . '</div>';
+				}, $held_lines))
 				// A subscription of a row whose owner outranks the editor gets no
 				// buttons; the server refuses those actions anyway.
 				. (($owner_app !== null && $owner_app['locked']) ? '' : '
@@ -1783,7 +1860,7 @@ if (!empty($webhook_all)) {
 					' . get_token_field() . '
 					<input type="hidden" name="app_id" value="' . $hook_app_id . '">
 					<input type="hidden" name="webhook_id" value="' . (int)$hook['id'] . '">'
-					. (!$blocked && ($hook['given_up'] > 0 || $hook['held'] > 0 || $hook['status'] === 'failing')
+					. (!$sent_nothing && ($hook['given_up'] > 0 || $hook['held'] > 0 || $hook['status'] === 'failing')
 						? '<button type="submit" name="api_action" value="webhook_retry"
 							class="pg-button pg-button-quiet pg-button-sm">' . lang('Send again') . '</button>'
 						: '') . '
@@ -2135,7 +2212,7 @@ echo pg_page_shell(array(
    3:1 in the light theme. */
 .api-hook-meta.fg-danger { opacity: 1; }
 .api-hook-error { font-size: var(--pg-text-count); color: var(--pg-danger-fg-emphasis); margin-top: 5px; word-break: break-word; }
-.api-hook-acts { display: flex; gap: 5px; margin-top: 8px; }
+.api-hook-acts { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
 .api-guide { background: var(--pg-bg-1); border: 1px solid var(--pg-border-color); border-radius: 8px;
 	padding: 10px 12px; margin-bottom: 10px; font-size: var(--pg-text-meta); }
 .api-guide-title { font-weight: var(--pg-weight-strong); margin-bottom: 6px; }
@@ -2391,7 +2468,7 @@ echo '
 		box.innerHTML = hooks.map(function (h) {
 			// A stopped subscription keeps its own word; any other of an
 			// application that is sent nothing reads as the site-wide card.
-			var held = off && (h.status !== "disabled");
+			var held = (off || h.stopped) && (h.status !== "disabled");
 			var meta = [esc(h.number)];
 			if (h.last_success) { meta.push(' . json_encode(lang('Last delivered'), JSON_UNESCAPED_UNICODE) . ' + " " + h.last_success); }
 			if (h.last_failure) { meta.push(' . json_encode(lang('Last failure'), JSON_UNESCAPED_UNICODE) . ' + " " + h.last_failure); }
@@ -2409,7 +2486,10 @@ echo '
 				(meta.length ? "<div class=\'api-hook-meta\'>" + meta.join(" &middot; ") + "</div>" : "") +
 				(h.error ? "<div class=\'api-hook-error\'><i class=\'bi bi-exclamation-triangle me-1\'></i>" + esc(h.error) + "</div>" : "") +
 				(h.twin ? "<div class=\'api-hook-error\'><i class=\'bi bi-exclamation-triangle me-1\' aria-hidden=\'true\'></i>" + esc(h.twin) + "</div>" : "") +
-				(held ? "<div class=\'api-hook-error\'><i class=\'bi bi-slash-circle me-1\' aria-hidden=\'true\'></i>" + esc(off) + "</div>" : "") +
+				((off && held) ? "<div class=\'api-hook-error\'><i class=\'bi bi-slash-circle me-1\' aria-hidden=\'true\'></i>" + esc(off) + "</div>" : "") +
+				// A permission the application cannot be given from here: the
+				// account that owns it lacks the right, or its module is off.
+				((h.blocked_text && !off) ? "<div class=\'api-hook-error\'><i class=\'bi bi-slash-circle me-1\' aria-hidden=\'true\'></i>" + esc(HOOK_OFF_LABEL + ": " + h.blocked_text) + "</div>" : "") +
 				// Events held back for a scope the application lacks, each
 				// scope with the way to give it.
 				(h.blocked || []).map(function (scope) {
@@ -2424,12 +2504,12 @@ echo '
 				"<div class=\'api-hook-acts\'>" +
 					// Send again and a sample would be deleted unsent while the
 					// application is sent nothing; the server refuses them too.
-					((!off && (h.given_up || h.held || h.status === "failing"))
+					((!off && !h.stopped && (h.given_up || h.held || h.status === "failing"))
 						? "<button type=\'button\' class=\'pg-button pg-button-quiet pg-button-sm api-hook-act\' data-act=\'webhook_retry\' data-id=\'" + h.id + "\'>" +
 							' . json_encode(lang('Send again'), JSON_UNESCAPED_UNICODE) . ' + "</button>"
 						: "") +
 					// A stopped subscription is sent nothing, a sample neither.
-					((h.status !== "disabled" && !off)
+					((h.status !== "disabled" && !off && !h.stopped)
 						? "<button type=\'button\' class=\'pg-button pg-button-quiet pg-button-sm api-sample-open\' data-id=\'" + h.id + "\' aria-expanded=\'false\'>" +
 							"<i class=\'bi bi-send\' aria-hidden=\'true\'></i>" + ' . json_encode(lang('Send a sample'), JSON_UNESCAPED_UNICODE) . ' + "</button>"
 						: "") +
