@@ -1,0 +1,29 @@
+---
+name: erp-stock-count-value
+description: The Value column of a stock count and its missing, more and net totals: at which cost, how a product without a cost is named, in which currency and decimals, who sees it
+---
+
+## What does the count's screen show?
+- Each line's difference at the product's average cost (the Value column of `erp_stock_count.php`), and in the Summary card the value missing, the value more and the net. `includes/erp/stock_count_value.php` works them out.
+- The formula is the stock screen's (`erp_stock.php`) and the accountant's pack's: `round(avg_cost * pieces)`, with `erp_stock_cost()`.
+- Open count: the difference the apply would make. Applied count: the difference it made, as the Difference column shows it.
+
+## At which day's cost?
+- Today's. The average cost of the day of the apply is not stored (no column for it), so a purchase invoice booked later moves the figures; the screen says so on an applied count, with the date.
+
+## What of a product without a cost?
+- Its value is a dash and it is not counted as 0: the Summary says how many products with a difference have no cost.
+
+## In which currency?
+- The books' (`BASE_CURRENCY_CODE`), in the currency's smallest unit: a yen shop's line is rounded to whole yen and written without decimals, so the lines add up to the totals.
+
+## Who sees it?
+- Whoever opens the count: the screen has the same gate as the stock screen (`validate_erp_access()`), which shows every average cost.
+
+## Is it booked?
+- No. Architect (2026-12-24): information only. A count carries no cost and writes no entry (`erp-stock-count.md`).
+- The API gives each line's `difference` without a value.
+
+Tests: `tests/erp_stock_count_value_test.php`.
+
+Related: docs/memory/erp/erp-stock-count.md, docs/memory/erp/erp-stock-moves-and-cost.md
