@@ -15788,7 +15788,7 @@ function pg_erp_overdue_badge_count()
  * only settlements dated up to today are subtracted. A return takes any date
  * from the invoice's on and counts in the status the same way, so one dated
  * after today keeps the invoice a candidate and only returns dated up to
- * today are subtracted. Pure.
+ * today are subtracted.
  *
  * @param string $today Y-m-d
  * @return string
@@ -15806,7 +15806,7 @@ function pg_erp_overdue_badge_sql($today)
  * by today and of its live returns dated by today, as the aging report's open_base reads it
  * (erp_aging_invoices()). A foreign invoice paid at a higher rate can read
  * as over-covered in base while money is still owed in its own currency; it
- * adds nothing rather than a negative. Pure.
+ * adds nothing rather than a negative.
  *
  * @param string $today Y-m-d
  * @return string
@@ -15861,7 +15861,9 @@ function pg_erp_returns_join_sql($day)
 /**
  * The WHERE of the overdue sales invoices (alias i, with the returns of
  * pg_erp_returns_join_sql() as ret), shared by the menu count and the
- * overdue amount; see pg_erp_overdue_badge_sql().
+ * overdue amount; see pg_erp_overdue_badge_sql(). The invoice of an order
+ * paid at the door that is still on its way is left out
+ * (pg_order_cod_on_road_sql()).
  *
  * @param string $today Y-m-d
  * @return string
@@ -15869,13 +15871,15 @@ function pg_erp_returns_join_sql($day)
 function pg_erp_overdue_where_sql($today)
 {
     $today = pg_erp_overdue_day($today);
+    $on_road = pg_order_cod_on_road_sql('i', $today);
 
     return "i.doc_type = 'invoice' AND i.direction = 'sales' AND i.status NOT IN ('draft', 'cancelled')
           AND (i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date > '" . $today . "')
             OR ret.last_return > '" . $today . "')
           AND i.issue_date <= '" . $today . "'
           AND IF(i.due_date = '0000-00-00', i.issue_date, i.due_date) < '" . $today . "'
-          AND i.grand_total - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "') - COALESCE(ret.returned, 0) > 0";
+          AND i.grand_total - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "') - COALESCE(ret.returned, 0) > 0"
+        . (($on_road !== '') ? ' AND NOT ' . $on_road : '');
 }
 
 /**

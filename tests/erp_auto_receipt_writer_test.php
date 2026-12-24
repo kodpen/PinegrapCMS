@@ -61,6 +61,14 @@ function test_erp_auto_receipt_never_covers_what_a_gift_card_paid()
 	pg_assert_same(0, erp_auto_receipt_amount($transfer, 2000, 9000), 'never below nothing');
 }
 
+// A paid download goes into the bank transfer's till, not the door's.
+function test_erp_auto_receipt_asks_whether_goods_are_handed_over()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/auto_receipt_writer.php');
+
+	pg_assert_contains('pg_cod_event_on(), pg_order_hands_over($order_id))', $source);
+}
+
 function test_erp_auto_receipt_words_how_the_money_came()
 {
 	pg_assert_same('cash', erp_auto_receipt_cash_method('#cod', 'cash'));
@@ -139,6 +147,7 @@ function db_value($sql) { $value = $GLOBALS['pdo']->query($sql)->fetchColumn(); 
 function pg_config_text($name) { return ($name === 'erp_auto_receipts') ? '1' : json_encode($GLOBALS['tills']); }
 function pg_schema_has() { return true; }
 function pg_cod_event_on() { return $GLOBALS['cod']; }
+function pg_order_hands_over($order_id) { return true; }
 function pg_order_is_cod($method, $on_account, $on) { return $on && ($method === 'Offline Payment'); }
 function pg_order_gift_card_redeemed_sql($id) { return "(SELECT COALESCE(SUM(amount), 0) FROM applied_gift_cards WHERE order_id = " . $id . ")"; }
 function pg_order_erp_returned($id) { return 0; }

@@ -7209,6 +7209,7 @@
     "The order is incomplete. You may only reorder complete orders.": "Sipariş tamamlanmamış. Yalnızca tamamlanmış siparişleri yineleyebilirsiniz.",
     "The order is marked as invoiced outside Pinegrap.": "Sipariş, faturası Pinegrap dışında kesilmiş olarak işaretlendi.",
     "The order is paid": "Sipariş ödendi",
+    "The order is paid on delivery and is not delivered yet, so this invoice is not overdue and no reminder goes out.": "Siparişin tutarı kapıda ödenecek ve sipariş henüz teslim edilmedi. Bu yüzden faturanın vadesi geçmiş sayılmaz ve hatırlatma gönderilmez.",
     "The order is shipped": "Sipariş kargoyla gönderiliyor",
     "The order is tax-exempt": "Sipariş vergiden muaf",
     "The order just opened an account for the buyer": "Sipariş alıcı için az önce bir hesap açtı",

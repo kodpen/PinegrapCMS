@@ -213,13 +213,15 @@ function pg_transfer_script()
 
 /**
  * The account of the visitor's cart on the payment step. None while Offline
- * Payment means cash on delivery (pg_cod_event_on()).
+ * Payment means cash on delivery: the event is on and the cart hands
+ * goods over (pg_order_is_cod()).
  *
  * @return array|null
  */
 function pg_transfer_checkout_account()
 {
-    if (!defined('ERP_ENABLED') || !ERP_ENABLED || pg_cod_event_on()) {
+    if (!defined('ERP_ENABLED') || !ERP_ENABLED
+        || (pg_cod_event_on() && pg_order_hands_over((int) ($_SESSION['ecommerce']['order_id'] ?? 0)))) {
         return null;
     }
 
@@ -264,7 +266,7 @@ function pg_transfer_checkout_html($move = false)
  * Whether an order is one the buyer pays by transfer: Offline Payment, not on
  * the customer's account and not collected on delivery. Pure.
  *
- * @param array $order  payment_method, erp_on_account
+ * @param array $order  as pg_order_row_is_cod() takes it
  * @param bool  $cod_on pg_cod_event_on()
  * @return bool
  */
@@ -272,7 +274,7 @@ function pg_transfer_order_is_one(array $order, $cod_on)
 {
     return ((string) ($order['payment_method'] ?? '') === 'Offline Payment')
         && empty($order['erp_on_account'])
-        && !pg_order_is_cod($order['payment_method'], 0, $cod_on);
+        && !pg_order_row_is_cod($order, $cod_on);
 }
 
 /**

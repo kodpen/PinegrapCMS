@@ -242,7 +242,7 @@ function erp_auto_receipt_ask(array $order)
         return $ask;
     }
 
-    $ask['method'] = erp_auto_receipt_method($order['payment_method'], $order['erp_on_account'] ?? 0, pg_cod_event_on());
+    $ask['method'] = erp_auto_receipt_method($order['payment_method'], $order['erp_on_account'] ?? 0, pg_cod_event_on(), pg_order_hands_over($order_id));
     $ask['money'] = erp_order_invoice_currency($order, erp_base_currency());
 
     return erp_auto_receipt_till($ask['method'], $ask['money']['currency']) + $ask;

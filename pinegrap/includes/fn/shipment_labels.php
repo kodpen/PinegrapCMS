@@ -523,8 +523,8 @@ function pg_shipment_label_shipment($order, $ship_to, $items, $state_code = '', 
  * order with another active outbound label has its money collected by that
  * one; a return label collects nothing.
  *
- * @param array $order        payment_method, erp_on_account, paid_at, total,
- *                            gift_card_short
+ * @param array $order        payment_method, erp_on_account, id or hands_over,
+ *                            paid_at, total, gift_card_short
  * @param bool  $event_on     pg_cod_event_on()
  * @param int   $other_labels the order's other active outbound labels
  * @param bool  $return
@@ -535,7 +535,7 @@ function pg_shipment_label_collect($order, $event_on, $other_labels, $return)
     $order = is_array($order) ? $order : array();
 
     if ($return || ((int) $other_labels > 0)
-        || !pg_order_is_cod(isset($order['payment_method']) ? $order['payment_method'] : '', isset($order['erp_on_account']) ? $order['erp_on_account'] : 0, $event_on)) {
+        || !pg_order_row_is_cod($order, $event_on)) {
         return 0;
     }
 
@@ -560,7 +560,7 @@ function pg_shipment_label_collect_for($order_id, $ship_to_id, $return)
         return 0;
     }
 
-    $columns = array('payment_method', 'total');
+    $columns = array('id', 'payment_method', 'total');
 
     foreach (array('paid_at', 'erp_on_account', 'gift_card_short') as $column) {
         if (pg_schema_has('orders', $column)) {
