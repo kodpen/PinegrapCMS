@@ -64,7 +64,7 @@ $limit = 500;
 $badges = array('active' => 'badge theme-success', 'past_due' => 'badge theme-warning', 'paused' => 'badge theme-secondary', 'cancelled' => 'badge theme-danger', 'ended' => 'badge theme-secondary');
 
 $output_amount = function ($amount, $currency) {
-    return h(trim(pg_format_number((int) $amount / 100, 2) . ' ' . (string) $currency));
+    return h(trim(pg_money_figure((int) $amount / 100, (string) $currency) . ' ' . (string) $currency));
 };
 
 $output_date = function ($time) {

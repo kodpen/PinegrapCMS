@@ -28,11 +28,35 @@ function software_number_separator(separator) {
 	return (separator === '.') ? format.decimal : format.thousands;
 }
 
+// How many decimals an amount prints with, as pg_money_decimals(): none for a
+// whole amount in a currency without a smaller unit. The server says which are
+// (software_money_format); the currency is the code after the figure, and the
+// base one without a code. A symbol tells nothing: the yen and the yuan share
+// one.
+function software_money_decimals(amount, suffix) {
+	var format = (typeof software_money_format !== 'undefined') ? software_money_format : null;
+	var base = format && format.base;
+	if (!base) {
+		return 2;
+	}
+	var code = String(suffix || '').trim();
+	var own = !code || (code === base.code);
+	var shown = !own && (code === String(format.suffix || '').trim());
+	if ((own ? base.decimals : (shown ? format.decimals : 2)) !== 0) {
+		return 2;
+	}
+	return ((shown && format.whole) || (Math.round(Math.abs(amount) * 100) % 100 === 0)) ? 0 : 2;
+}
+
+// The figure alone, with the site's separators.
+function software_money_figure(amount, suffix) {
+	return Math.abs(amount).toFixed(software_money_decimals(amount, suffix)).replace(/(\d)(?=(\d{3})+(?!\d))/g, '$1,').replace(/[.,]/g, software_number_separator);
+}
+
 function software_format_money(amount, symbol, suffix) {
 	amount = Number(amount) || 0;
 	var negative = (Math.round(amount * 100) < 0);
-	var text = Math.abs(amount).toFixed(2).replace(/(\d)(?=(\d{3})+\.)/g, '$1,').replace(/[.,]/g, software_number_separator);
-	return (negative ? '-' : '') + (symbol || '') + text + (suffix || '');
+	return (negative ? '-' : '') + (symbol || '') + software_money_figure(amount, suffix) + (suffix || '');
 }
 
 // Reads an amount back from text the page shows ("₺1.234,56", "$1,234.56").
@@ -5392,8 +5416,8 @@ var software = {
                         // then show original price and discounted price.
                         if ((number_of_products == 1) && (discounted_products_exist == true)) {
 
-                            var original_price = (original_price / 100 * visitor_currency_exchange_rate).toFixed(2).replace(/(\d)(?=(\d{3})+\.)/g, '$1,').replace(/[.,]/g, software_number_separator);
-                            var discounted_price = (smallest_price / 100 * visitor_currency_exchange_rate).toFixed(2).replace(/(\d)(?=(\d{3})+\.)/g, '$1,').replace(/[.,]/g, software_number_separator);
+                            var original_price = software_money_figure(original_price / 100 * visitor_currency_exchange_rate, visitor_currency_code_for_output);
+                            var discounted_price = software_money_figure(smallest_price / 100 * visitor_currency_exchange_rate, visitor_currency_code_for_output);
 
                             output_price =
                                 '<span style="text-decoration: line-through; white-space: nowrap">' + visitor_currency_symbol + original_price + visitor_currency_code_for_output + '</span>\
@@ -5409,7 +5433,7 @@ var software = {
                                 output_discount_class = ' class="software_discounted_price"';
                             }
 
-                            var price = (smallest_price / 100 * visitor_currency_exchange_rate).toFixed(2).replace(/(\d)(?=(\d{3})+\.)/g, '$1,').replace(/[.,]/g, software_number_separator);
+                            var price = software_money_figure(smallest_price / 100 * visitor_currency_exchange_rate, visitor_currency_code_for_output);
 
                             output_price = '<span style="white-space: nowrap"' + output_discount_class + '>' + visitor_currency_symbol + price + visitor_currency_code_for_output + '</span>';
                         }
@@ -5425,8 +5449,8 @@ var software = {
                             output_discount_container_end = '</span>';
                         }
 
-                        var output_smallest_price = (smallest_price / 100 * visitor_currency_exchange_rate).toFixed(2).replace(/(\d)(?=(\d{3})+\.)/g, '$1,').replace(/[.,]/g, software_number_separator);
-                        var output_largest_price = (largest_price / 100 * visitor_currency_exchange_rate).toFixed(2).replace(/(\d)(?=(\d{3})+\.)/g, '$1,').replace(/[.,]/g, software_number_separator);
+                        var output_smallest_price = software_money_figure(smallest_price / 100 * visitor_currency_exchange_rate, visitor_currency_code_for_output);
+                        var output_largest_price = software_money_figure(largest_price / 100 * visitor_currency_exchange_rate, visitor_currency_code_for_output);
 
                         output_price =
                             output_discount_container_start +
@@ -7395,14 +7419,14 @@ software.prepare_price = function(properties) {
         symbol = software.visitor_currency_symbol;
     }
 
-    // Set price to have two decimal places and commas.
-    price = price.toFixed(2).replace(/(\d)(?=(\d{3})+\.)/g, '$1,').replace(/[.,]/g, software_number_separator);
-
     if (code) {
         code = ' ' + code;
     } else {
         code = software.visitor_currency_code_for_output;
     }
+
+    // Commas and the decimals of the currency.
+    price = software_money_figure(price, code);
 
     price =
         '<span style="white-space: nowrap">' +

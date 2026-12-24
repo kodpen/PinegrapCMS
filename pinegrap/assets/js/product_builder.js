@@ -2465,9 +2465,16 @@
     function plainMoney(cents) {
 
         var seps  = cfg.moneySeparators || { decimal: '.', thousands: ',' };
-        var parts = (Math.abs(cents) / 100).toFixed(2).split('.');
+        var parts = moneyParts(Math.abs(cents) / 100);
 
-        return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, seps.thousands) + seps.decimal + parts[1];
+        return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, seps.thousands) + (parts[1] ? seps.decimal + parts[1] : '');
+    }
+
+    /* The whole and the fraction an amount prints with: no fraction for a
+       whole amount in a currency without a smaller unit
+       (pg_money_decimals()). */
+    function moneyParts(value) {
+        return value.toFixed(((cfg.moneyDecimals === 0) && (Math.round(value * 100) % 100 === 0)) ? 0 : 2).split('.');
     }
 
     function plainFactor(value) {
@@ -3283,11 +3290,11 @@
     function previewMoney(value) {
 
         var seps  = cfg.moneySeparators || { decimal: '.', thousands: ',' };
-        var parts = Math.abs(value || 0).toFixed(2).split('.');
+        var parts = moneyParts(Math.abs(value || 0));
         var whole = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, seps.thousands);
         var sign  = (value < 0) ? '-' : '';
 
-        return sign + $('<div>').html(symbol).text() + whole + seps.decimal + parts[1];
+        return sign + $('<div>').html(symbol).text() + whole + (parts[1] ? seps.decimal + parts[1] : '');
     }
 
     /* What a visitor is shown. One price with one product; with a matrix, the

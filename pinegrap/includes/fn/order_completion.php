@@ -5316,7 +5316,7 @@ function pg_order_complete_money_text($amount, $money, $base_symbol)
     $symbol = isset($money['symbol']) ? (string) $money['symbol'] : (string) $base_symbol;
     $suffix = isset($money['suffix']) ? html_entity_decode((string) $money['suffix'], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
 
-    return pg_money_text(((int) round((float) $amount)) / 100, html_entity_decode($symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $suffix);
+    return pg_money_text(((int) round((float) $amount)) / 100, html_entity_decode($symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $suffix, $money['code'] ?? null);
 }
 
 /**
@@ -5702,7 +5702,7 @@ function pg_order_gift_card_error_message($order_number, $required_amount, $rede
 
         $detail .= ' ' . pg_log_lang(array('string' => 'Gift card: {var:1}. Attempted redemption amount: {var:2}.', 'vars' => array(
             $protected_gift_card_code,
-            pg_money_text($error['amount'] / 100, $symbol, $suffix)
+            pg_money_text($error['amount'] / 100, $symbol, $suffix, $money['code'] ?? null)
         )));
 
         if (isset($error['curl_errno']) == TRUE) {
@@ -5719,8 +5719,8 @@ function pg_order_gift_card_error_message($order_number, $required_amount, $rede
 
     return pg_log_lang(array('string' => 'Order ({var:1}) was accepted, but one or more gift cards could not be redeemed. The order should not be fulfilled until the payment is settled. Total to redeem: {var:2}. Total redeemed: {var:3}.', 'vars' => array(
         $order_number,
-        pg_money_text($required_amount / 100, $symbol, $suffix),
-        pg_money_text($redeemed_amount / 100, $symbol, $suffix)
+        pg_money_text($required_amount / 100, $symbol, $suffix, $money['code'] ?? null),
+        pg_money_text($redeemed_amount / 100, $symbol, $suffix, $money['code'] ?? null)
     ))) . $detail;
 }
 

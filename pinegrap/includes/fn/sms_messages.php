@@ -641,7 +641,7 @@ function pg_sms_message_order($order_id, $ship_to_id = 0, $numbers = array())
  * the base symbol.
  *
  * @param array $order  order_number, billing_first_name, total
- * @param array $money  symbol, suffix from pg_order_money_parts()
+ * @param array $money  symbol, suffix, code from pg_order_money_parts()
  * @return array order_number, name, total
  */
 function pg_sms_order_fields($order, $money)
@@ -649,7 +649,7 @@ function pg_sms_order_fields($order, $money)
     return array(
         'order_number' => (string) $order['order_number'],
         'name'         => (string) $order['billing_first_name'],
-        'total'        => pg_money_text(((int) $order['total']) / 100, (string) $money['symbol'], (string) $money['suffix']),
+        'total'        => pg_money_text(((int) $order['total']) / 100, (string) $money['symbol'], (string) $money['suffix'], $money['code'] ?? null),
     );
 }
 

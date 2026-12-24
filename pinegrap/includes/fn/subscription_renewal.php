@@ -2035,7 +2035,7 @@ function pg_subscription_mail_fields($row, $context)
 
     return array(
         array('name' => 'subscription_product', 'data' => (string) ($context['product_name'] ?? ''), 'type' => ''),
-        array('name' => 'subscription_amount', 'data' => ($amount > 0) ? trim(pg_format_number($amount / 100, 2) . ' ' . $currency) : '', 'type' => ''),
+        array('name' => 'subscription_amount', 'data' => ($amount > 0) ? trim(pg_money_figure($amount / 100, $currency) . ' ' . $currency) : '', 'type' => ''),
         array('name' => 'subscription_next_date', 'data' => ($next > 0) ? date('Y-m-d', $next) : '', 'type' => 'date'),
         array('name' => 'subscription_card_url', 'data' => (string) ($context['card_url'] ?? ''), 'type' => ''),
         array('name' => 'subscription_confirm_url', 'data' => (string) ($context['confirm_url'] ?? ''), 'type' => ''),

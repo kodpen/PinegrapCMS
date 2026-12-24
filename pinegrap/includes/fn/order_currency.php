@@ -87,6 +87,104 @@ function pg_currency_minor_step($code)
 }
 
 /**
+ * How many decimals an amount prints with in a currency: none for a whole
+ * amount in a currency without decimals, two for anything else. A fraction
+ * such a currency should not have (an older order, a price typed as 19.99)
+ * is printed, never hidden behind a rounded figure. Pure.
+ *
+ * @param float|int|string $amount  major units
+ * @param string           $code
+ * @return int  0 or 2
+ */
+function pg_money_decimals($amount, $code)
+{
+    if (pg_currency_decimals($code) !== 0) {
+        return 2;
+    }
+
+    $minor = round((is_numeric($amount) ? (float) $amount : 0.0) * 100);
+
+    return (fmod($minor, 100) == 0) ? 0 : 2;
+}
+
+/**
+ * An amount's figure alone, with the site's separators and the decimals it
+ * prints with in its currency (pg_money_decimals()).
+ *
+ * @param float|int|string $amount  major units
+ * @param string           $code
+ * @return string
+ */
+function pg_money_figure($amount, $code)
+{
+    return pg_format_number($amount, pg_money_decimals($amount, $code));
+}
+
+/**
+ * The currency an amount is in, as told by what is written around it: the
+ * code after the figure, else the base currency for its symbol, else the
+ * visitor's for theirs. '' when neither says it: two currencies can share a
+ * symbol (JPY and CNY), so a caller that knows the code passes it.
+ *
+ * @param string|null $symbol  as stored, maybe an entity; null = the visitor's
+ * @param string      $suffix  " USD"
+ * @return string
+ */
+function pg_money_code_of($symbol, $suffix = '')
+{
+    $code = pg_order_currency_code(html_entity_decode((string) $suffix, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+
+    if ($code !== '') {
+        return $code;
+    }
+
+    $visitor = defined('VISITOR_CURRENCY_CODE') ? (string) VISITOR_CURRENCY_CODE : '';
+
+    if ($symbol === null) {
+        return $visitor;
+    }
+
+    $plain = function ($value) {
+        return trim(html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    };
+    $symbol = $plain($symbol);
+
+    if ($symbol === '') {
+        return '';
+    }
+
+    if (defined('BASE_CURRENCY_SYMBOL') && ($symbol === $plain(BASE_CURRENCY_SYMBOL))) {
+        return defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
+    }
+
+    return (defined('VISITOR_CURRENCY_SYMBOL') && ($symbol === $plain(VISITOR_CURRENCY_SYMBOL))) ? $visitor : '';
+}
+
+/**
+ * Whether the site turns a base amount into another currency only to show it:
+ * the visitor picked one, no market prices the page and no order kept in its
+ * own currency is drawn.
+ *
+ * @return bool
+ */
+function pg_money_converts()
+{
+    return pg_order_display_converts() && !(function_exists('pg_market_pricing') && pg_market_pricing());
+}
+
+/**
+ * A converted amount as it is shown: whole in a currency without decimals,
+ * where the rate's fraction is nothing anybody stored or pays.
+ *
+ * @param float $amount  major units of the visitor's currency
+ * @return float
+ */
+function pg_money_converted($amount)
+{
+    return (pg_money_converts() && (pg_currency_decimals(VISITOR_CURRENCY_CODE) === 0)) ? round($amount) : $amount;
+}
+
+/**
  * Stored hundredths rounded half away from zero to a currency's smallest
  * unit (pg_currency_minor_step()). As it is for a step of 1. Pure.
  *
@@ -653,21 +751,22 @@ function pg_order_line_charged_sql($expr, $from, $items = 'order_items', $orders
  * @param string $base         BASE_CURRENCY_CODE
  * @param string $base_symbol  BASE_CURRENCY_SYMBOL
  * @param array  $symbols      code => symbol from currencies
- * @return array  array('symbol' => string, 'suffix' => string)
+ * @return array  array('symbol' => string, 'suffix' => string, 'code' => string)
  */
 function pg_order_money_parts($code, $base, $base_symbol, $symbols)
 {
     $code = pg_order_currency_code($code);
+    $base = pg_order_currency_code($base);
 
-    if (($code === '') || ($code === pg_order_currency_code($base))) {
-        return array('symbol' => (string) $base_symbol, 'suffix' => '');
+    if (($code === '') || ($code === $base)) {
+        return array('symbol' => (string) $base_symbol, 'suffix' => '', 'code' => $base);
     }
 
     if (isset($symbols[$code]) && (trim((string) $symbols[$code]) !== '')) {
-        return array('symbol' => (string) $symbols[$code], 'suffix' => '');
+        return array('symbol' => (string) $symbols[$code], 'suffix' => '', 'code' => $code);
     }
 
-    return array('symbol' => '', 'suffix' => ' ' . $code);
+    return array('symbol' => '', 'suffix' => ' ' . $code, 'code' => $code);
 }
 
 /**
@@ -696,18 +795,19 @@ function pg_order_money($order, $amount)
 
     $parts = pg_order_money_parts($code, $base, defined('BASE_CURRENCY_SYMBOL') ? (string) BASE_CURRENCY_SYMBOL : '', (array) $symbols);
 
-    return pg_money_text(((int) $amount) / 100, $parts['symbol'], $parts['suffix']);
+    return pg_money_text(((int) $amount) / 100, $parts['symbol'], $parts['suffix'], $parts['code']);
 }
 
 /**
- * The symbol and suffix a panel screen writes an order's amounts with, ready
- * for HTML: pg_format_money($major, $money['symbol'], $money['suffix']). The
+ * The symbol, suffix and code a panel screen writes an order's amounts with,
+ * ready for HTML: pg_format_money($major, $money['symbol'], $money['suffix'],
+ * $money['code']). The
  * base symbol as stored (an entity prints as its glyph) for an order in the
  * base currency, the order's currency symbol, else its code after the figure.
  * Read once a request.
  *
  * @param array $order  charged_currency
- * @return array  array('symbol' => string, 'suffix' => string)
+ * @return array  array('symbol' => string, 'suffix' => string, 'code' => string)
  */
 function pg_order_money_symbol($order)
 {
@@ -726,7 +826,7 @@ function pg_order_money_symbol($order)
 
     $parts = pg_order_money_parts($code, $base, defined('BASE_CURRENCY_SYMBOL') ? (string) BASE_CURRENCY_SYMBOL : '', (array) $symbols);
 
-    return array('symbol' => $parts['symbol'], 'suffix' => h($parts['suffix']));
+    return array('symbol' => $parts['symbol'], 'suffix' => h($parts['suffix']), 'code' => $parts['code']);
 }
 
 /**
@@ -736,7 +836,7 @@ function pg_order_money_symbol($order)
  * writes it.
  *
  * @param array      $order  total in major units, charged_currency
- * @param array|null $money  symbol and suffix ready for HTML; null reads
+ * @param array|null $money  symbol, suffix (ready for HTML), code; null reads
  *                           pg_order_money_symbol($order)
  * @return string
  */
@@ -746,7 +846,7 @@ function pg_order_total_html($order, $money = null)
         $money = pg_order_money_symbol($order);
     }
 
-    return pg_format_money(isset($order['total']) ? $order['total'] : 0, $money['symbol'], $money['suffix']);
+    return pg_format_money(isset($order['total']) ? $order['total'] : 0, $money['symbol'], $money['suffix'], $money['code'] ?? null);
 }
 
 /**

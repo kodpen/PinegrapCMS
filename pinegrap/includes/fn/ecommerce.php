@@ -10939,10 +10939,14 @@ function pg_money_mask_html($separators = null, $decimals = 2)
  *                                  entity such as &#8378;); null = the
  *                                  visitor's currency.
  * @param string           $suffix  Written after the figure, e.g. " USD"
+ * @param string|null      $code    the amount's currency, for the decimals it
+ *                                  prints with; null = as the symbol and the
+ *                                  suffix tell it (pg_money_code_of())
  * @return string  HTML-safe as long as $symbol and $suffix are
  */
-function pg_format_money($amount, $symbol = null, $suffix = '')
+function pg_format_money($amount, $symbol = null, $suffix = '', $code = null)
 {
+    $code = ($code === null) ? pg_money_code_of($symbol, $suffix) : $code;
     if ($symbol === null) {
         $symbol = defined('VISITOR_CURRENCY_SYMBOL') ? VISITOR_CURRENCY_SYMBOL : '';
     }
@@ -10953,7 +10957,7 @@ function pg_format_money($amount, $symbol = null, $suffix = '')
         $negative = '-';
         $amount = abs($amount);
     }
-    return $negative . $symbol . pg_format_number($amount, 2) . $suffix;
+    return $negative . $symbol . pg_money_figure($amount, $code) . $suffix;
 }
 
 /**
@@ -10979,14 +10983,14 @@ function pg_visitor_amount($base_amount)
  * kept in another currency (its amounts are then printed as they are).
  *
  * @param string|null $symbol  null = the visitor's currency symbol
- * @return array  symbol (as stored, maybe an entity), suffix (plain text)
+ * @return array  symbol (as stored, maybe an entity), suffix (plain text), code
  */
 function pg_visitor_currency_parts($symbol = null)
 {
     $display = function_exists('pg_order_display') ? pg_order_display() : null;
 
     if ($display !== null) {
-        return array('symbol' => (string) $display['symbol'], 'suffix' => (string) $display['suffix']);
+        return array('symbol' => (string) $display['symbol'], 'suffix' => (string) $display['suffix'], 'code' => (string) ($display['code'] ?? ''));
     }
 
     // The visitor's currency depends on their country on a site with
@@ -10998,6 +11002,7 @@ function pg_visitor_currency_parts($symbol = null)
     return array(
         'symbol' => ($symbol === null) ? (defined('VISITOR_CURRENCY_SYMBOL') ? (string) VISITOR_CURRENCY_SYMBOL : '') : (string) $symbol,
         'suffix' => defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? (string) VISITOR_CURRENCY_CODE_FOR_OUTPUT : '',
+        'code'   => defined('VISITOR_CURRENCY_CODE') ? (string) VISITOR_CURRENCY_CODE : '',
     );
 }
 
@@ -11014,7 +11019,7 @@ function pg_visitor_currency_parts($symbol = null)
 function pg_visitor_money($base_amount, $symbol = null)
 {
     $parts = pg_visitor_currency_parts($symbol);
-    return pg_format_money(pg_visitor_price($base_amount), $parts['symbol'], h($parts['suffix']));
+    return pg_format_money(pg_money_converted(pg_visitor_price($base_amount)), $parts['symbol'], h($parts['suffix']), $parts['code']);
 }
 
 /**
@@ -11025,17 +11030,19 @@ function pg_visitor_money($base_amount, $symbol = null)
  * @param float|int|string $amount
  * @param string|null      $symbol  null = the visitor's currency
  * @param string           $suffix
+ * @param string|null      $code    as in pg_format_money()
  * @return string
  */
-function pg_money_text($amount, $symbol = null, $suffix = '')
+function pg_money_text($amount, $symbol = null, $suffix = '', $code = null)
 {
+    $code = ($code === null) ? pg_money_code_of($symbol, $suffix) : $code;
     if ($symbol === null) {
         $symbol = defined('VISITOR_CURRENCY_SYMBOL') ? VISITOR_CURRENCY_SYMBOL : '';
     }
     if (mb_substr((string) $symbol, 0, 1) === '&') {
         $symbol = html_entity_decode((string) $symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
-    return pg_format_money($amount, (string) $symbol, $suffix);
+    return pg_format_money($amount, (string) $symbol, $suffix, $code);
 }
 
 /**
@@ -11050,7 +11057,7 @@ function pg_money_text($amount, $symbol = null, $suffix = '')
 function pg_visitor_money_text($base_amount, $symbol = null)
 {
     $parts = pg_visitor_currency_parts($symbol);
-    return pg_money_text(pg_visitor_price($base_amount), $parts['symbol'], $parts['suffix']);
+    return pg_money_text(pg_money_converted(pg_visitor_price($base_amount)), $parts['symbol'], $parts['suffix'], $parts['code']);
 }
 
 /**
@@ -11211,13 +11218,18 @@ function pg_normalize_amount($value)
 
 /**
  * What the storefront scripts need to write money the same way: a data
- * attribute value (JSON) with the separators and the visitor's symbol.
+ * attribute value (JSON) with the separators, the visitor's symbol and how
+ * many decimals a whole amount prints with (pg_currency_decimals()) in the
+ * visitor's currency and in the base one. "whole" is true when a converted
+ * amount is shown in whole units (pg_money_converted()).
  *
  * @return string JSON
  */
 function pg_money_format_json()
 {
     $s = pg_number_separators();
+    $base = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
+    $code = defined('VISITOR_CURRENCY_CODE') ? (string) VISITOR_CURRENCY_CODE : $base;
     $symbol = defined('VISITOR_CURRENCY_SYMBOL') ? VISITOR_CURRENCY_SYMBOL : '';
     if (mb_substr($symbol, 0, 1) === '&') {
         $symbol = html_entity_decode($symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8');
@@ -11228,6 +11240,13 @@ function pg_money_format_json()
         'symbol'    => $symbol,
         'suffix'    => defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? VISITOR_CURRENCY_CODE_FOR_OUTPUT : '',
         'rate'      => pg_visitor_amount(1),
+        'decimals'  => pg_currency_decimals($code),
+        'whole'     => (pg_currency_decimals($code) === 0) && pg_money_converts(),
+        'base'      => array(
+            'symbol'   => pg_plain_text_currency_symbol(defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : ''),
+            'code'     => $base,
+            'decimals' => pg_currency_decimals($base),
+        ),
     ), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
 }
 
@@ -11255,7 +11274,7 @@ function prepare_price_for_output($original_price, $discounted, $discounted_pric
     // In a market a price is converted and rounded by the market's rule
     // (pg_visitor_price()); an order drawn in its own currency is as it is.
     $market = ($display === null) && function_exists('pg_market_pricing') && pg_market_pricing();
-    $original_amount = $market ? pg_visitor_price($original_price / 100) : get_currency_amount($original_price / 100, $exchange_rate);
+    $original_amount = $market ? pg_visitor_price($original_price / 100) : pg_money_converted(get_currency_amount($original_price / 100, $exchange_rate));
     $original_negative = '';
     // A negative amount shows its sign before the symbol; one that rounds to
     // 0.00 in the visitor's currency (a cent of the base at a small rate)
@@ -11265,7 +11284,7 @@ function prepare_price_for_output($original_price, $discounted, $discounted_pric
     }
     $original_amount = abs($original_amount);
     if ($discounted) {
-        $discounted_amount = $market ? pg_visitor_price($discounted_price / 100) : get_currency_amount($discounted_price / 100, $exchange_rate);
+        $discounted_amount = $market ? pg_visitor_price($discounted_price / 100) : pg_money_converted(get_currency_amount($discounted_price / 100, $exchange_rate));
         $discounted_negative = '';
         // The sign as for the original amount above.
         if (round($discounted_amount, 2) < 0) {
@@ -11287,20 +11306,20 @@ function prepare_price_for_output($original_price, $discounted, $discounted_pric
         case 'html':
             // if the product is discounted by an offer, then prepare to show original price and discounted price
             if ($discounted == true) {
-                return '<span style="text-decoration: line-through; white-space: nowrap">' . $original_negative . $output_symbol . pg_format_number($original_amount, 2) . $output_code . '</span> <span style="white-space: nowrap" class="software_discounted_price">' . $discounted_negative . $output_symbol . pg_format_number($discounted_amount, 2) . $output_code . '</span>';
+                return '<span style="text-decoration: line-through; white-space: nowrap">' . $original_negative . $output_symbol . pg_money_figure($original_amount, $currency['code']) . $output_code . '</span> <span style="white-space: nowrap" class="software_discounted_price">' . $discounted_negative . $output_symbol . pg_money_figure($discounted_amount, $currency['code']) . $output_code . '</span>';
                 // else the product is not discounted by an offer, so prepare to just show the product price
             } else {
-                return '<span style="white-space: nowrap">' . $original_negative . $output_symbol . pg_format_number($original_amount, 2) . $output_code . '</span>';
+                return '<span style="white-space: nowrap">' . $original_negative . $output_symbol . pg_money_figure($original_amount, $currency['code']) . $output_code . '</span>';
             }
             break;
         // if the format is plain text then prepare to show price with no styling
         case 'plain_text':
             // if the product is discounted by an offer, then prepare to show original price and discounted price
             if ($discounted == true) {
-                return lang(array('string' => '{var:1} (was {var:2})', 'vars' => array($discounted_negative . $output_symbol . pg_format_number($discounted_amount, 2) . $output_code, $original_negative . $output_symbol . pg_format_number($original_amount, 2) . $output_code)));
+                return lang(array('string' => '{var:1} (was {var:2})', 'vars' => array($discounted_negative . $output_symbol . pg_money_figure($discounted_amount, $currency['code']) . $output_code, $original_negative . $output_symbol . pg_money_figure($original_amount, $currency['code']) . $output_code)));
                 // else the product is not discounted by an offer, so prepare to just show the product price
             } else {
-                return $original_negative . $output_symbol . pg_format_number($original_amount, 2) . $output_code;
+                return $original_negative . $output_symbol . pg_money_figure($original_amount, $currency['code']) . $output_code;
             }
             break;
     }
@@ -11328,7 +11347,7 @@ function prepare_amount($amount)
         $negative_symbol = '-';
         $amount = abs($amount);
     }
-    return $negative_symbol . BASE_CURRENCY_SYMBOL . pg_format_number($amount, 2);
+    return $negative_symbol . BASE_CURRENCY_SYMBOL . pg_money_figure($amount, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
 }
 // Create function that is responsible for checking minimum and maximum quantity for products
 // and adjusting order items as necessary.
