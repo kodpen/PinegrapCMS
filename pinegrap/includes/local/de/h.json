@@ -475,6 +475,8 @@
     "Hedges between the pitches": "Hecken zwischen den Stellplätzen",
     "Height": "Höhe",
     "Height (mm)": "Höhe (mm)",
+    "Height (number, in {var:1})": "Höhe (Zahl, in {var:1})",
+    "Height (with unit)": "Höhe (mit Einheit)",
     "Height is required.": "Höhe ist erforderlich.",
     "Height of row {1}, in points": "Höhe der Zeile {1}, in Punkt",
     "Held": "Durchgeführt",
