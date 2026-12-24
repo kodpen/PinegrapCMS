@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once __DIR__ . '/helpers/source_reader.php';
+
 function test_exchange_rates_wrong_rate_is_told_from_a_jump()
 {
 	// Euros for one lira: 0.02 yesterday.

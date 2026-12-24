@@ -5,7 +5,7 @@
  * A marketplace account's Pricing tab and a listing's own price
  * (2026.11.0): the tab's fields read into marketplace_price_rules rows,
  * whether a save moves the prices, and the one-time requeue a price-moving
- * save or a change of the shop's tax asks for, done by the general job in
+ * save or a change of the shop's tax or of an exchange rate asks for, done by the general job in
  * batches instead of in the request; a listing's own price and strategy in marketplace_price_state.
  *
  * The functions above the "readers and writers" line are pure.
@@ -375,6 +375,71 @@ function mp_pricing_tax_moved($known, $account_ids, $key)
 }
 
 /**
+ * The currency an account's prices are converted to when they are sent, as
+ * its connector chooses it: '' when nothing is converted (a marketplace that
+ * sells in the shop's own currency, or an account not set up yet), '*' when
+ * only the marketplace, or the feeds' market, tells it. Pure.
+ *
+ * @param array $account provider, credentials (decoded)
+ * @return string
+ */
+function mp_pricing_rate_currency($account)
+{
+    $credentials = (isset($account['credentials']) && is_array($account['credentials'])) ? $account['credentials'] : array();
+    $stored = function ($key) use ($credentials) {
+        return (isset($credentials[$key]) && is_string($credentials[$key])) ? $credentials[$key] : '';
+    };
+
+    switch ((string) ($account['provider'] ?? '')) {
+        case 'ebay':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/ebay.php');
+            $sites = pg_ebay_sites();
+
+            return (string) ($sites[$stored('site')] ?? $sites['EBAY_US'])['currency'];
+
+        case 'amazon':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/amazon.php');
+
+            return (string) (pg_amazon_marketplaces()[$stored('marketplace')]['currency'] ?? '');
+
+        case 'tiktok_shop':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/tiktok_shop.php');
+
+            return (string) (pg_tiktok_shop_markets()[pg_tiktok_shop_shop_parts($stored('shop'))['region']] ?? '');
+
+        case 'etsy':
+        case 'merchant_center':
+            return '*';
+    }
+
+    return '';
+}
+
+/**
+ * The accounts whose prices were worked out with one of the rates that
+ * moved. Pure.
+ *
+ * @param array    $accounts mp_accounts()
+ * @param string[] $codes    the currencies whose rate moved
+ * @return int[]
+ */
+function mp_pricing_rate_accounts($accounts, $codes)
+{
+    $codes = array_map('strtoupper', array_map('strval', (array) $codes));
+    $moved = array();
+
+    foreach ((array) $accounts as $account) {
+        $currency = $codes ? mp_pricing_rate_currency($account) : '';
+
+        if (($currency === '*') || (($currency !== '') && in_array($currency, $codes, true))) {
+            $moved[] = (int) $account['id'];
+        }
+    }
+
+    return $moved;
+}
+
+/**
  * The strategies a marketplace offers, strategy => label. Win and Grow
  * while winning work from a buybox read, which Trendyol answers; every
  * other marketplace (n11) keeps the rules' price.
@@ -662,6 +727,31 @@ function mp_pricing_requeue_tax_check()
     }
 
     return count($moved);
+}
+
+/**
+ * Ask for the listings again of the accounts that sell in a currency whose
+ * exchange rate moved: a price is converted when it is sent, and no product
+ * is saved when the rate moves. The writers of a rate tell it.
+ *
+ * @param string[] $codes the currencies whose rate moved
+ * @return int  the accounts asked for
+ */
+function mp_pricing_requeue_rates($codes)
+{
+    if (!$codes || !mp_pricing_ready()) {
+        return 0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/connectors/base.php');
+
+    $asked = 0;
+
+    foreach (mp_pricing_rate_accounts(mp_accounts('', 'active'), $codes) as $account_id) {
+        $asked += mp_pricing_requeue_request($account_id) ? 1 : 0;
+    }
+
+    return $asked;
 }
 
 /**

@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once __DIR__ . '/helpers/source_reader.php';
+
 require_once PG_FUNCTIONS_DIR . '/includes/erp/fx.php';
 
 function test_exchange_rate_by_hand_moved_only_when_the_rate_did()

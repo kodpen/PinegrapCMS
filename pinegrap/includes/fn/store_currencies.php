@@ -251,6 +251,9 @@ function pg_store_currency_rate_by_hand_keep($code, $old_rate, $rate)
 
     if (pg_currency_rates_table_exists()) {
         pg_currency_rate_store(date('Y-m-d'), (string) BASE_CURRENCY_CODE, $code, 1 / (float) $rate, 'store');
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_pricing_settings.php');
+        mp_pricing_requeue_rates(array($code));
     }
 
     if ((float) $old_rate > 0) {
@@ -676,6 +679,7 @@ function pg_store_currency_rates_refresh($user_id)
     $refused = array();
     $updated = 0;
     $changed = array();
+    $dated = array();
 
     foreach ($wanted as $code) {
         if (!isset($fetched[$code])) {
@@ -726,9 +730,14 @@ function pg_store_currency_rates_refresh($user_id)
         // which is what an amount on a document is multiplied by, under the
         // day the feed published it.
         if ($history) {
+            $rate_before = pg_currency_rate($code, $today, $base_code);
             $day = pg_currency_rate_refresh_day(pg_currency_rate_feed_day($fetched[$code]['date'] ?? '', $today), pg_currency_rate_hand_day($base_code, $code), $today);
 
             pg_currency_rate_store($day, $base_code, $code, 1 / (float) $fetched[$code]['rate'], (string) $fetched[$code]['source']);
+
+            if (($rate_before['rate'] ?? 0) !== (pg_currency_rate($code, $today, $base_code)['rate'] ?? 0)) {
+                $dated[] = $code;
+            }
         }
 
         $updated++;
@@ -741,6 +750,13 @@ function pg_store_currency_rates_refresh($user_id)
     if ($changed !== array()) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_choice.php');
         pg_supplier_feed_rates_note($changed);
+    }
+
+    // The marketplaces convert with the dated rate, of a currency the store
+    // itself does not have too.
+    if ($dated !== array()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_pricing_settings.php');
+        mp_pricing_requeue_rates($dated);
     }
 
     return array(
