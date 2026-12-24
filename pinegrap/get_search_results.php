@@ -56,7 +56,7 @@ function get_search_results($properties) {
     pg_search_record_visit_term($query);
 
     // get current URL parts in order to deal with query string parameters
-    $url_parts = parse_url(defined('REQUEST_URL') ? REQUEST_URL : '');
+    $url_parts = parse_url(defined('REQUEST_URL') ? pg_market_link_strip(REQUEST_URL) : '');
 
     // put query string parameters into an array.
     //

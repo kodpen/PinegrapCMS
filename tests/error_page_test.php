@@ -206,7 +206,7 @@ function test_error_page_canonical_is_the_requested_address()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-	pg_assert_true(preg_match('/\} else if \(\(\$page_type == \'error\'\)\s*\|\| \(function_exists\(\'pg_sw_error_context\'\) && \(pg_sw_error_context\(\) !== null\)\)\) \{\s*\$path = REQUEST_URL;/', $source) === 1, 'the requested address on every error screen');
+	pg_assert_true(preg_match('/\} else if \(\(\$page_type == \'error\'\)\s*\|\| \(function_exists\(\'pg_sw_error_context\'\) && \(pg_sw_error_context\(\) !== null\)\)\) \{\s*\$path = pg_market_link_strip\(REQUEST_URL\);/', $source) === 1, 'the requested address, without the country a link may name, on every error screen');
 }
 
 // The requested address is one long word (/shop?utm_source=...&utm_campaign=...)

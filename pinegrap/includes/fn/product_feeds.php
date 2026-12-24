@@ -563,7 +563,8 @@ function pg_product_feed_item($product, $extra, $site)
         'id'                      => (string) (int) $product['id'],
         'title'                   => $title,
         'description'             => ($description !== '') ? $description : $title,
-        'url'                     => $base_url . (($detail_page !== '') ? encode_url_path($detail_page) . '/' : '') . encode_url_path(trim((string) $product['address_name'])),
+        // A market's feed opens the page in the price the feed names.
+        'url'                     => pg_market_link_url($base_url . (($detail_page !== '') ? encode_url_path($detail_page) . '/' : '') . encode_url_path(trim((string) $product['address_name'])), $site['market']['country'] ?? ''),
         'image_urls'              => $image_urls,
         'outside_image_urls' => $outside_image_urls,
         'price'                   => $priced['price'],
@@ -1369,6 +1370,7 @@ function pg_product_feed_products($options = array(), $each = null)
     $site['market'] = $market;
 
     if ($market !== null) {
+        $site['market']['country'] = pg_market_link_country_of($market['id']);
         $site['currency'] = $market['currency'];
     }
 

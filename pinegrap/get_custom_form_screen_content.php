@@ -679,7 +679,7 @@ function get_custom_form_screen_content($properties) {
                         get_token_field() . '
 
                         <input type="hidden" name="page_id" value="' . h($current_page_id) . '">
-                        <input type="hidden" name="send_to" value="' . h(REQUEST_URL) . '">' .
+                        <input type="hidden" name="send_to" value="' . h(pg_market_link_strip(REQUEST_URL)) . '">' .
                         pg_cf_issued_field();
 
                     if (!$connect_to_contact) {

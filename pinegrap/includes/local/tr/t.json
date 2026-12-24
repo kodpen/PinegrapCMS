@@ -6407,6 +6407,7 @@
     "The links could not be checked.": "Bağlantılar denetlenemedi.",
     "The links could not be read.": "Bağlantılar okunamadı.",
     "The links of an option must be a list.": "Bir seçeneğin bağlantıları liste olmalıdır.",
+    "The links of such a feed open the page in that market's country, so it shows the same price.": "Böyle bir beslemenin bağlantıları sayfayı o pazarın ülkesinde açar; sayfa da aynı fiyatı gösterir.",
     "The links of {var:1} e-mail campaign(s) waiting to be sent were changed to the new address.": "Gönderilmeyi bekleyen {var:1} e-posta kampanyasının bağlantıları yeni adrese çevrildi.",
     "The links sent for these stop working: {var:1}.": "Şunlar için gönderilen bağlantılar çalışmaz olur: {var:1}.",
     "The list beside the settings takes you straight to a section.": "Ayarların yanındaki liste sizi doğrudan ilgili bölüme götürür.",

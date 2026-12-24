@@ -1074,7 +1074,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     } else if (($page_type == 'error')
         || (function_exists('pg_sw_error_context') && (pg_sw_error_context() !== null))) {
         
-        $path = REQUEST_URL;
+        $path = pg_market_link_strip(REQUEST_URL);
 
     // Otherwise figure out the path and query string.
     } else {
