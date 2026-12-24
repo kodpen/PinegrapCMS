@@ -214,7 +214,7 @@ function test_coworking_events_signup()
 				pg_assert_true(isset($fields[$token]), "$key reads $token, a field of the sign-up");
 			}
 		}
-		foreach ($widget['config']['search_fields'] ?? array() as $s) pg_assert_true(isset($fields[$s]), "$key: search field $s");
+		foreach ($widget['config']['search_fields'] ?? array() as $s) pg_assert_true($s === 'reference_code' || isset($fields[$s]), "$key: search field $s");
 	}
 	pg_assert_same(5, $checked, 'the record page, both lists and both e-mails');
 	pg_assert_same('submitter_only', $w['signup_detail']['config']['access_control'], 'a sign-up is its sender\'s');

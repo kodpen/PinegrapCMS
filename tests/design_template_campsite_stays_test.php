@@ -207,7 +207,7 @@ function test_campsite_stays_records_lists_and_mail()
 		pg_assert_same('comments', $d['widgets'][$messages]['config']['regionType']);
 		pg_assert_true(!empty($d['widgets'][$mine]['config']['viewer_filter_submitter']), "$mine: the guest's own");
 		pg_assert_true(!empty($d['widgets'][$staff]['config']['search_enabled']), "$staff: a search");
-		foreach ($d['widgets'][$staff]['config']['search_fields'] as $f) pg_assert_true(in_array($f, $fields, true), "$staff searches the field $f");
+		foreach ($d['widgets'][$staff]['config']['search_fields'] as $f) pg_assert_true($f === 'reference_code' || in_array($f, $fields, true), "$staff searches the field $f");
 		foreach (array($mine, $staff) as $list) {
 			pg_assert_same('{{tab:' . $form_key . '}}', $d['widgets'][$list]['config']['custom_form_page_id']);
 			pg_assert_same('{{tab:' . $view . '}}', $d['widgets'][$list]['config']['detail_page_id']);

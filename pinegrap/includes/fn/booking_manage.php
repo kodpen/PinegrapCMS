@@ -429,7 +429,7 @@ function pg_booking_manage_move($row, $service, $start, $now)
         return array('answer' => ($answer === 'taken') ? 'taken' : (($answer === 'changed') ? 'changed' : 'error'), 'token' => '');
     }
 
-    pg_booking_changed($id, 'rescheduled');
+    pg_booking_changed($id, 'rescheduled', true, $row);
     pg_booking_staff_bell($id, 'rescheduled');
 
     return array('answer' => 'ok', 'token' => $token);

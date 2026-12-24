@@ -126,7 +126,7 @@ function test_settings_privacy_fold_pane_is_rows()
 	pg_assert_same(0, substr_count($pane, 'popover'), 'no popover is left');
 	pg_assert_same(0, substr_count($pane, 'collapse-switcher'), 'no switch hides fields');
 	pg_assert_same(0, substr_count($pane, 'class="switch"'), 'no old switch drawing');
-	pg_assert_same(5, substr_count($pane, 'class="pg-switch"'), 'Record visits, the daily summary, cookie consent, legal documents and the KVKK notice are pg-switch');
+	pg_assert_same(6, substr_count($pane, 'class="pg-switch"'), 'Record visits, the daily summary, cookie consent, the held players, legal documents and the KVKK notice are pg-switch');
 	pg_assert_same(0, substr_count($pane, '<details><details'), 'nothing more than one fold deep');
 
 	foreach (array('Pay Per Click', 'Tracking Code Duration', 'Enable Visitor Tracking') as $old) {

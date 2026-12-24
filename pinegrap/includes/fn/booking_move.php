@@ -284,9 +284,11 @@ function pg_booking_move_write($booking, $service, $staff_id, $start, $now)
  * @param array      $choice  staff_id, day ('YYYY-MM-DD'), start_at
  * @param int        $now
  * @param bool       $tell
+ * @param string     $by      the user name the Site Log line carries where
+ *                            nobody is signed in (the API); '' for the one who is
  * @return string ok, closed, staff, time, taken, changed or error
  */
-function pg_booking_move($booking, $service, $targets, $choice, $now, $tell = true)
+function pg_booking_move($booking, $service, $targets, $choice, $now, $tell = true, $by = '')
 {
     $staff_id = (int) ($choice['staff_id'] ?? 0);
     $starts = (isset($targets[$staff_id]) && pg_booking_move_open($booking, $service, $now))
@@ -305,8 +307,8 @@ function pg_booking_move($booking, $service, $targets, $choice, $now, $tell = tr
     $id = (int) $booking['id'];
 
     pg_booking_agenda_audit('update', $id, $booking, (array) db_item("SELECT * FROM bookings WHERE id = '" . $id . "'"));
-    log_activity('booking #' . $id . ' was moved', 'ACTIVITY');
-    pg_booking_changed($id, 'rescheduled', (bool) $tell);
+    log_activity('booking #' . $id . ' was moved', (string) $by);
+    pg_booking_changed($id, 'rescheduled', (bool) $tell, $booking);
 
     return 'ok';
 }

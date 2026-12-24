@@ -11,7 +11,7 @@ module: install_first_day
 ## What was built instead? (plan install-baseline, IB1-IB7, closed 2026-12-11)
 - The baseline `includes/install/baseline.sql`: the state a template installation reached, without sample rows, words or region; a tool builds it, never a hand, so it cannot part from the upgrade chain (`install-baseline-build.md`). It records the last released version, so a new site reruns the open version's steps (`release/migration-step-helpers.md`).
 - Words: every language-bound value and the 240 country names through `lang()` in the chosen language (`install-seed-words.md`). A new language costs a language file, never a dump.
-- Region apart from language: one file a country (`install-region-files.md`, `install-region-shipping.md`).
+- Region apart from language: by the country, its own file or a region built for it (`install-region-files.md`, `install-region-built.md`).
 - Content: the template, or "later" (`install-design-later.md`); a "Sample pictures" folder (`install-sample-pictures.md`).
 - The census that sorted every table: `install-baseline-census.md`.
 
@@ -25,6 +25,6 @@ module: install_first_day
 
 ## What was not built, and what comes later?
 - Not built: a dump for any language; a change to a running site, a restored backup or their `data/backups` folders; the classic site's removal; the starter's sample products, contacts, calendars, orders and files on the new path.
-- Later: the new path on the command line, which the owner sees coming with one-click installers and Docker (`decisions-made-product-206.md`, "What comes later?"). A country field on the installer was not asked then; the owner chose it on 2026-12-23 (poll 406, `workflow/decisions-made-product-327.md`, plan `plans/install-asks-country.md`). Until that plan lands a language takes its region (`install-region-files.md`).
+- Later: the new path on the command line, which the owner sees coming with one-click installers and Docker (`decisions-made-product-206.md`, "What comes later?"). A country field on the installer was not asked then; the owner chose it on 2026-12-23 (poll 406, `workflow/decisions-made-product-327.md`, plan `plans/install-asks-country.md`). Where no country is given a site takes its language's home country.
 
 Related: docs/memory/platform/install-overview.md, docs/memory/workflow/decisions-made-product-203.md

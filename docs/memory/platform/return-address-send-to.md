@@ -8,7 +8,7 @@ module: return_address
 - Architect (2026-12-23): the membership pages (sign in, forgot password, set password, registration entrance, membership entrance) link to one another with the `send_to` they were opened with, as it came, or with none; never with their own address. A widget with a next page of its own still passes on the address the visitor came with (#18209).
 - On every other page the return address of a sign-in, registration or sign-out link is the page's address without its own `send_to`. The Form List View's item links keep the same rule ([[form-list-send-to-nesting]]).
 - `includes/fn/return_address.php`: `pg_visitor_return_url($fragment)` answers both, `pg_url_with_send_to($url, $send_to)` adds it (nothing for `''`), `pg_url_without_send_to($url)` strips. A new link or redirect to a sign-in page uses them, never `urlencode(get_request_uri())`.
-- One exception to a sign-in widget's own next page (architect, 2026-12-24): the visitor sent to sign in from an order's address goes back to that order (`pg_order_sign_in_return()`, `commerce/order-mail-button-account.md`); every other sign-in keeps the widget's page.
+- One exception to a sign-in, registration or membership widget's own next page (architect, 2026-12-24): the visitor an order's address or a page refused goes back to it (`pg_order_sign_in_return()`, `commerce/order-mail-button-account.md`); every other sign-in keeps the widget's page.
 - Panel links of the staff (`edit_….php?…&send_to=…`) and a posted form's hidden `send_to` are not such links.
 
 ## Why?

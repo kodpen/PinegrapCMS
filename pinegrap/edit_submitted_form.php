@@ -1254,9 +1254,11 @@ if (!$_POST) {
                 // If the visitor is not at an ugly URL and pretty URLs are enabled,
                 // and the address name has changed, then replace old address name in send to,
                 // with new address name, so that we don't forward the visitor to an invalid address.
+                // A record without a name now keeps the old address, which leads on to it.
                 if (
                     (mb_strpos(mb_strtolower($send_to), 'r=') === false)
                     && ($pretty_urls == true)
+                    && ($new_address_name != '')
                     && ($new_address_name != $old_address_name)
                 ) {
                     $send_to_parts = parse_url($send_to);

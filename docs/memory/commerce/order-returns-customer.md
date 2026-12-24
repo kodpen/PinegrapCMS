@@ -24,7 +24,7 @@ description: Customer side of returns in My Account's order view: the switch, __
 - Symptom (#856): two clicks on "İade talep et" saved two identical requests (two mails, two bells, the second unit "Zaten iadede"). Inside the order lock and before the quantity check, `pg_return_create()` now looks for a `requested` return of the same order, delivery, source and person from the last `PG_RETURN_REPEAT_SECONDS` (60) with the same reason, note and lines (`pg_return_repeat_of()`, pure); found, it answers `ok` with that id and `repeat => true`, and `order_return.php` only says "received", without mail, bell or log.
 
 ## What follows a request?
-- A mail to the billing address (`pg_return_send_request_mail()`, through the mail queue when the general job runs). A failed mail does not undo the request.
+- A mail to `pg_order_mail_address()` (`pg_return_send_request_mail()`, through the mail queue when the general job runs). A failed mail does not undo the request.
 - Bell and push: action `order_return` (title the order number, `order_total` requested or shipped, `form_id` the return), for `manage_ecommerce` (`includes/notifications.php`), opening the return's screen (`view_return.php?id=<form_id>`; a row without one opens the order); external API subject `order`.
 - Activity log lines for the request, the withdrawal and the parcel sent back.
 
