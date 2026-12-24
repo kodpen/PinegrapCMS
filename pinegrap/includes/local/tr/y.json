@@ -1623,6 +1623,8 @@
     "Your time of arrival, a berth near the showers, a crew change or a boat in need of repair.": "Varış saatiniz, duşlara yakın bir bağlama yeri, bir ekip değişikliği ya da onarım gereken bir tekne.",
     "Your timer is running on {var:1}.": "Sayacınız {var:1} üzerinde çalışıyor.",
     "Your timer is running on {var:1}. Starting it here stops that one.": "Sayacınız {var:1} üzerinde çalışıyor. Burada başlatmak onu durdurur.",
+    "Your timer on {var:1} ran for {var:2}": "{var:1} üzerindeki sayacınız {var:2} çalıştı",
+    "Your timer on {var:1} was left running; nothing is left to correct": "{var:1} üzerindeki sayacınız açık kalmıştı; düzeltilecek bir şey kalmadı",
     "Your timer runs on another task now.": "Zamanlayıcınız artık başka bir görevde çalışıyor.",
     "Your timer runs on {var:1}: {var:2} so far.": "Sayacınız {var:1} üzerinde çalışıyor: şimdiye kadar {var:2}.",
     "Your tip": "İpucunuz",
