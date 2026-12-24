@@ -39,10 +39,6 @@ define('BASE_CURRENCY_CODE', $shop['base']);
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
-$pdo->sqliteCreateFunction('DATE_FORMAT', function ($date, $format) {
-    return date(str_replace('%', '', $format), strtotime($date));
-});
-
 $tables = array(
     'products' => 'id INTEGER PRIMARY KEY, name, short_description, tax_rate, start DEFAULT 0, selection_type DEFAULT \'\', gift_card INTEGER DEFAULT 0',
     'orders' => 'id INTEGER PRIMARY KEY, order_number, status DEFAULT \'complete\', order_date INTEGER, subtotal INTEGER DEFAULT 0, discount INTEGER DEFAULT 0,'
@@ -85,6 +81,7 @@ function pg_test_sql($sql, $params = array())
 
     $sql = str_replace(array('LEAST(', 'GREATEST(', ' / NULLIF(', 'ON DUPLICATE KEY UPDATE'), array('MIN(', 'MAX(', ' * 1.0 / NULLIF(', 'ON CONFLICT DO UPDATE SET'), $sql);
     $sql = preg_replace(array('/= VALUES\((\w+)\)/', '/CONCAT\(([\w.]+), \' \', ([\w.]+)\)/'), array('= excluded.$1', '($1 || \' \' || $2)'), $sql);
+    $sql = preg_replace("/DATE_FORMAT\(([\w.]+), ('[^']+')\)/", 'strftime($2, $1)', $sql);
     $statement = $pdo->prepare($sql);
     $statement->execute(array_values((array) $params));
 
