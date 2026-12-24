@@ -630,7 +630,7 @@ function pg_shipping_import_order($order_number, $rows, $notify)
         return $refuse(lang('This order was never completed.'));
     }
 
-    $recipients = db_items("SELECT id, ship_date, delivery_date FROM ship_tos WHERE order_id = '" . (int) $order['id'] . "' ORDER BY id");
+    $recipients = db_items("SELECT id FROM ship_tos WHERE order_id = '" . (int) $order['id'] . "' ORDER BY id");
 
     if (count($recipients) === 0) {
         return $refuse(lang('This order has no shipping address, so there is nothing to ship.'));
@@ -640,7 +640,46 @@ function pg_shipping_import_order($order_number, $rows, $notify)
         return $refuse(lang('This order ships to more than one address. Enter its tracking numbers on the order screen.'));
     }
 
-    $recipient = $recipients[0];
+    // The numbers are read, added to, written back whole and mailed as one
+    // step: a second file or the API may be at the same order, and its number
+    // would be dropped from the list or the customer mailed twice.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+
+    if (!pg_order_ship_mark_lock((int) $order['id'])) {
+        return $refuse(lang('This order is being shipped by somebody else at this moment. Import its row again.'));
+    }
+
+    $out = pg_shipping_import_order_write($order, $recipients[0], $rows, $notify);
+    pg_order_ship_mark_unlock((int) $order['id']);
+
+    return ($out === null) ? $refuse(lang('The tracking numbers could not be saved.')) : $out;
+}
+
+/**
+ * Writes the rows of pg_shipping_import_order(), which holds the order's ship
+ * mark lock meanwhile. The state is read here: a wait for the lock may have
+ * ended with the order cancelled, its dates changed or the numbers on it.
+ *
+ * @param  array $order     orders row: id
+ * @param  array $recipient ship_tos row: id
+ * @param  array $rows      the order's valid rows
+ * @param  bool  $notify
+ * @return array|null line => array(badge class, message); null when nothing
+ *                    could be saved
+ */
+function pg_shipping_import_order_write($order, $recipient, $rows, $notify)
+{
+    if (db_value("SELECT status FROM orders WHERE id = '" . (int) $order['id'] . "'") === 'cancelled') {
+        $message = lang('This order was cancelled, so a shipment cannot be recorded against it.');
+
+        return array_fill_keys(array_column($rows, 'line'), array('danger', $message));
+    }
+
+    $recipient = db_item("SELECT id, ship_date, delivery_date FROM ship_tos WHERE id = '" . (int) $recipient['id'] . "'");
+
+    if (!is_array($recipient)) {
+        return null;
+    }
 
     $existing = array();
 
@@ -676,7 +715,7 @@ function pg_shipping_import_order($order_number, $rows, $notify)
     )));
 
     if (!is_array($outcome) || (($outcome['status'] ?? '') !== 'success')) {
-        return $refuse(lang('The tracking numbers could not be saved.'));
+        return null;
     }
 
     // A number of a shape its carrier does not use was saved with a warning,

@@ -172,3 +172,50 @@ function test_order_ship_mark_screens()
 
 	pg_assert_contains("el.attr('data-confirm-link-href')", $js);
 }
+
+// An address that already sent something says so on Pack: by the numbers the
+// customer was told of, or by its lines when it was marked without a number.
+// A label bought before the box is packed is no parcel that left.
+function test_order_sent_already()
+{
+	$open = array(array('quantity' => 2, 'shipped_quantity' => 0));
+	$full = array(array('quantity' => 2, 'shipped_quantity' => 2));
+
+	pg_assert_same(null, pg_order_sent_already(array(), $open));
+	pg_assert_same(null, pg_order_sent_already(array(), array()), 'no lines is not all lines');
+	pg_assert_same(null, pg_order_sent_already(array(array('number' => 'LBL1', 'source' => 'carrier')), $open), 'label first, box after');
+	pg_assert_same(array('numbers' => array('TRK1'), 'full' => false), pg_order_sent_already(array(array('number' => 'TRK1', 'source' => '')), $open));
+	pg_assert_same(array('numbers' => array(), 'full' => true), pg_order_sent_already(array(), $full));
+}
+
+function test_order_sent_already_html()
+{
+	pg_assert_same('', pg_order_sent_already_html(null));
+
+	$html = pg_order_sent_already_html(array('numbers' => array('TRK<1>', 'TRK2'), 'full' => false));
+
+	pg_assert_contains('TRK&lt;1&gt;, TRK2', $html);
+	pg_assert_contains(h(lang('A parcel of this order was already sent')), $html);
+	pg_assert_contains(h(lang('This order was already sent')), pg_order_sent_already_html(array('numbers' => array(), 'full' => true)));
+	pg_assert_contains('pg_order_sent_already_html(', file_get_contents(PG_FUNCTIONS_DIR . '/pack.php'));
+}
+
+// An import reads an address's numbers and writes the list back whole: it and
+// the API's shipment take the order's lock, or a number recorded meanwhile is
+// dropped.
+function test_order_ship_mark_lock_holds_import_and_api()
+{
+	foreach (array(
+		'/includes/fn/shipping_import.php' => array('function pg_shipping_import_order(', 'pg_shipping_import_order_write($order', 'pg_shipment_rows($recipient['),
+		'/includes/api/resources/orders.php' => array('function api_orders_ship($params)', 'update_order(array(', 'update_order(array('),
+	) as $file => $marks) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . $file);
+		$source = substr($source, (int) strpos($source, $marks[0]));
+		$lock = strpos($source, 'pg_order_ship_mark_lock(');
+		$unlock = strpos($source, 'pg_order_ship_mark_unlock(');
+
+		pg_assert_true($lock !== false && $unlock !== false, $file . ' takes the lock and lets it go');
+		pg_assert_true($lock < strpos($source, $marks[1]) && strpos($source, $marks[1]) < $unlock, $file . ' writes under the lock');
+		pg_assert_true($lock < strpos($source, $marks[2]), $file . ' reads the numbers after the lock');
+	}
+}
