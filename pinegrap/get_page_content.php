@@ -6490,10 +6490,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // widget. A form whose schema type is None describes its records
         // with nothing but the page's own JSON-LD below.
         if (!empty($pg_blog_form_id) && (($pg_blog_schema_type ?? 'BlogPosting') !== 'none')) {
+            // The language pass draws the head's tags and leaves scripts as
+            // they are, so the block takes the same words here.
+            $pg_jsonld_title = pg_tr_data_text($page_title, 'text', 'seo');
+            $pg_jsonld_description = pg_tr_data_text($page_meta_description, 'text', 'seo');
             $pg_jsonld_out .= "\n" . '<script type="application/ld+json">' . pg_jsonld_script_json(pg_build_blogposting_jsonld(array(
                 'type'        => $pg_blog_schema_type ?? 'BlogPosting',
-                'headline'    => $page_title,
-                'description' => $page_meta_description,
+                'headline'    => $pg_jsonld_title,
+                'description' => $pg_jsonld_description,
                 'url'         => $canonical_url,
                 'image'       => pg_og_image_share_copy((!empty($pg_og_image_candidate)) ? $pg_og_image_candidate : pg_og_default_image()),
                 'published'   => $pg_og_article['published'] ?? 0,
@@ -6515,12 +6519,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
             if ($pg_list_page && !$pg_list_page['home']) {
                 $pg_breadcrumb_items[] = array(
-                    'name' => $pg_list_page['name'],
+                    'name' => pg_tr_data_text($pg_list_page['name'], 'text', 'seo'),
                     'url'  => URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($pg_list_page['page_name']),
                 );
             }
 
-            $pg_breadcrumb_items[] = array('name' => $page_title, 'url' => $canonical_url);
+            $pg_breadcrumb_items[] = array('name' => $pg_jsonld_title, 'url' => $canonical_url);
 
             $pg_jsonld_out .= "\n" . '<script type="application/ld+json">' . pg_jsonld_script_json(pg_build_breadcrumb_jsonld($pg_breadcrumb_items)) . '</script>';
         }
