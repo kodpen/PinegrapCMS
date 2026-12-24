@@ -9,15 +9,19 @@ description: An application of Application Access opens in a window (a dialog of
 - No link of another screen opens an application: they lead to the list, or to `#events`, the card of the site's own webhooks.
 
 ## Which tabs, in which order?
-- General, Permissions, Events, Connect, Logs; Devices and AI agent only for an application that has them.
-- The foot says "{n} of {m} permissions", then Cancel and Save. A locked application, and a tab with nothing to save (Connect, AI agent), show Close alone.
+- General, Permissions, Events, Connect, AI agent, Devices, Logs; Events, AI agent and Devices only for an application that has them.
+- The foot says "{n} of {m} permissions", then Cancel and Save. A locked application, and a tab with nothing to save (Connect, AI agent), show Close alone. The links to the API documentation and Connections stand at the end of the Connect tab.
+- Save and Cancel are 44 px high on a phone (`api_app_window_style()`).
 
 ## How is a change that is not saved shown?
 - The tab whose fields differ from what the window opened with carries a dot and the words "Unsaved changes" for a screen reader.
-- Closing with a change asks once; a window with none closes at once.
+- `assets/js/api_app_window.js` (`window.pgAppWindow`) compares each tab with a snapshot taken once the stored values are in; what a refused Save hands back counts as unsaved.
+- Closing with a change asks once ("Keep editing", "Discard the changes"); a window with none closes at once. A phone's second Back closes a dialog past its `hide` event: the window then opens again on "Keep editing".
+- A button that posts one tab (a subscription's Stop, a new secret, a device's Sign out) asks first when another tab holds a change, for the post drops it; Delete does not.
 
 ## What does a Save without a change do?
-- Nothing: no write, no line in the Site Log. The posted values are compared with the row.
+- Nothing: no write, no line in the Site Log. The posted values are compared with the row (`api_app_save_changes()`, `includes/api/app_window.php`) and the answer is "Nothing changed."
+- Two people at once: the last Save wins, every field of the form.
 
 ## Where is a new key or token shown?
 - On the page the answer draws, once, as before: never in an address, in the page's stored state or in the history.

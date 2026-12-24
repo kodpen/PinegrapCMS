@@ -5741,7 +5741,6 @@
     "The key file search engines check is in place.": "Le fichier de clé que vérifient les moteurs de recherche est en place.",
     "The key is 8 to 512 characters without spaces.": "La clé comporte 8 à 512 caractères sans espaces.",
     "The key is kept on the provider's page of Connections.": "La clé se trouve sur la page du fournisseur dans Connexions.",
-    "The key is not a secret: it stays readable on the application's Overview.": "La clé n’est pas un secret : elle reste lisible dans la vue d’ensemble de l’application.",
     "The key is not shown in the list, only its prefix. The secret cannot be read back anywhere.": "La clé n’est pas affichée dans la liste, seulement son préfixe. Le secret ne peut être relu nulle part.",
     "The key is set but its key file is missing: save the key again.": "La clé est définie mais son fichier manque : enregistrez-la à nouveau.",
     "The key issued for this site": "La clé émise pour ce site",

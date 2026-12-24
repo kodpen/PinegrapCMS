@@ -2283,6 +2283,7 @@
     "{var:1} of {var:2} pages opened": "{var:2} sayfanın {var:1} tanesi açıldı",
     "{var:1} of {var:2} parcels delivered": "{var:2} koliden {var:1} tanesi teslim edildi",
     "{var:1} of {var:2} parcels delivered, the rest is still to be shipped": "{var:2} koliden {var:1} tanesi teslim edildi, kalanı henüz gönderilmedi",
+    "{var:1} of {var:2} permissions": "{var:1} / {var:2} izin",
     "{var:1} of {var:2} picked": "{var:1} / {var:2} toplandı",
     "{var:1} of {var:2} products cannot be ordered now.": "{var:2} üründen {var:1} tanesi şu anda sipariş edilemiyor.",
     "{var:1} of {var:2} products read": "{var:2} üründen {var:1} okundu",

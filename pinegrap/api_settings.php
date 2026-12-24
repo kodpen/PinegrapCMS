@@ -37,6 +37,7 @@ require_once(dirname(__FILE__) . '/includes/api/app_new_view.php');
 require_once(dirname(__FILE__) . '/includes/api/app_permissions_view.php');
 require_once(dirname(__FILE__) . '/includes/api/app_guides.php');
 require_once(dirname(__FILE__) . '/includes/api/app_drawer_view.php');
+require_once(dirname(__FILE__) . '/includes/api/app_window.php');
 require_once(dirname(__FILE__) . '/includes/api/app_agent_view.php');
 require_once(dirname(__FILE__) . '/includes/api/app_mail_send_view.php');
 require_once(dirname(__FILE__) . '/includes/api/scopes.php');
@@ -234,7 +235,7 @@ if ($_POST) {
 				$kind = $start_cards[$start]['kind'];
 			}
 
-			// The sheet's Advanced part: the same checks as the drawer's
+			// The sheet's Advanced part: the same checks as the window's
 			// Security tab, before anything is written.
 			$too_long = api_app_text_too_long(array(
 				'name'         => $liveform->get_field_value('name'),
@@ -375,9 +376,10 @@ if ($_POST) {
 
 	} elseif ($action === 'update' && $app_id > 0) {
 
-		$existing = db_item("SELECT id, name, kind FROM api_apps WHERE id = '" . $app_id . "' LIMIT 1");
+		$existing = db_item("SELECT id, name, kind, description, scopes, ip_allowlist, status, expires_at, rate_limit_per_min
+			FROM api_apps WHERE id = '" . $app_id . "' LIMIT 1");
 
-		// The drawer's Name box sits on a tab that may be hidden at Save, so
+		// The window's Name box sits on a tab that may be hidden at Save, so
 		// a blank name is refused here rather than by the browser.
 		$name = isset($_POST['name']) ? (is_string($_POST['name']) ? trim($_POST['name']) : '') : ($existing ? $existing['name'] : '');
 
@@ -438,7 +440,7 @@ if ($_POST) {
 				$liveform->add_error(lang('The rate limit is a whole number of requests a minute, from 1 to 6000.'));
 			}
 
-			// The drawer writes the sentence of the first fault under its
+			// The window writes the sentence of the first fault under its
 			// field (plain text there) and marks every rejected chip.
 			api_app_drawer_refused($app_id, $_POST, ($bad_ip !== '') ? 'ip' : 'rate',
 				($bad_ip !== '')
@@ -473,8 +475,6 @@ if ($_POST) {
 			// are missing and the read fails.
 			$mail_before = is_array($mail_send) ? db_item("SELECT mail_send_boxes, mail_send_daily FROM api_apps WHERE id = '" . $app_id . "'") : null;
 
-			$audit_before = pg_audit_fetch('api_apps', $app_id);
-
 			$status = (isset($_POST['status']) && in_array($_POST['status'], array('active', 'disabled'), true))
 				? $_POST['status']
 				: 'disabled';
@@ -488,6 +488,37 @@ if ($_POST) {
 				if ($parsed !== false) { $expires = (int)$parsed; }
 
 			}
+
+			$changes = api_app_save_changes($existing, array(
+				'name'         => $name,
+				'description'  => isset($_POST['description']) ? $_POST['description'] : '',
+				'status'       => $status,
+				'ip_allowlist' => isset($_POST['ip_allowlist']) ? $_POST['ip_allowlist'] : '',
+				'expires'      => $expires,
+				'rate'         => $rate,
+				'scopes'       => $posted_scopes
+			), api_scope_groups());
+
+			// A mailbox that is no longer there is not on the screen either.
+			if (is_array($mail_send) && is_array($mail_before) && (pg_app_mail_send_change(
+				array('mail_send_boxes' => pg_app_mail_send_keep($mail_before['mail_send_boxes'], array_keys(api_app_mail_send_box_list()))) + $mail_before,
+				$mail_send
+			) !== '')) {
+				$changes[] = 'mail_send';
+			}
+
+			// Saved as it was opened: nothing is written and nothing logged.
+			if (!$changes) {
+
+				$liveform->add_notice(lang('Nothing changed.'));
+
+				header('Location: ' . $screen_url);
+
+				exit();
+
+			}
+
+			$audit_before = pg_audit_fetch('api_apps', $app_id);
 
 			db("UPDATE api_apps SET
 					name = '" . escape($name) . "',
@@ -694,7 +725,7 @@ if ($_POST) {
 		// "New subscription" on the Events tab: an address a platform gives
 		// for incoming webhooks, subscribed with the checks, the limit and the
 		// row of POST /webhooks (api_webhook_create_check(),
-		// api_webhook_hold(), api_webhook_store()). What comes back opens the drawer on that tab
+		// api_webhook_hold(), api_webhook_store()). What comes back opens the window on that tab
 		// again: the form with its error, or the secret once.
 		$owner_app = db_item("SELECT id, name, scopes FROM api_apps WHERE id = '" . $app_id . "' AND kind = 'server' LIMIT 1");
 
@@ -980,7 +1011,7 @@ if (isset($_SESSION['software']['api_new_credentials'])) {
 
 }
 
-// What the Events tab's form or "Send a sample" handed over: the drawer opens
+// What the Events tab's form or "Send a sample" handed over: the window opens
 // on that tab again with the form and its error, the new subscription's
 // secret (shown once) or the sample's line. Read once and removed.
 $hooks_back = null;
@@ -1032,7 +1063,7 @@ if (is_array($rows)) {
 
 }
 
-// The most recent calls and errors of each application, for the drawer's log
+// The most recent calls and errors of each application, for the window's log
 // tab: one round trip, a bounded subquery per application on the
 // (app_id, timestamp) index (api_app_log_sql()), so one busy application does
 // not empty the others' lists.
@@ -1060,7 +1091,7 @@ $oauth_served_id = api_app_oauth_served_id($apps, time());
    Presentation helpers
    --------------------------------------------------------------------------- */
 
-// Who is signed in through each team devices application, for the drawer's
+// Who is signed in through each team devices application, for the window's
 // Devices tab. One query for the screen, grouped in PHP, like the log above.
 $device_rows = array();
 
@@ -1144,11 +1175,11 @@ function api_settings_ago($timestamp) {
 // reason the request log is read in one pass.
 $webhook_rows = array();
 
-// The same subscriptions, flat and in one list. The drawer answers "what is
+// The same subscriptions, flat and in one list. The window answers "what is
 // this application subscribed to"; the card at the foot of the screen answers
 // the other question - "what is this site telling, and how do I stop it" - and
 // that one cannot be answered per application, because a subscription whose
-// application has gone belongs to no drawer at all. Both are drawn from this
+// application has gone belongs to no window at all. Both are drawn from this
 // one read, so they cannot disagree.
 $webhook_all = array();
 
@@ -1339,7 +1370,7 @@ $mail_sent_today = api_app_mail_send_box_list() ? api_app_mail_send_sent_today(a
 $summary_counts = array('on' => 0, 'off' => 0, 'expired' => 0, 'unused' => 0, 'owner' => 0);
 
 // Each state of api_app_state(): the class of the list's pill, its words and
-// the drawer's tone.
+// the window's tone.
 $state_faces = array(
 	'on'      => array('on', lang('Active'), 'teal'),
 	'off'     => array('off', lang('Disabled'), 'gray'),
@@ -1403,7 +1434,7 @@ foreach ($apps as $app) {
 	$app_kind = $is_oauth ? 'oauth' : ($is_device ? 'device' : 'server');
 
 	// The name is the row's button; a click elsewhere on the row opens the
-	// same drawer (the script below).
+	// same window (the script below).
 	$app_rows .= '
 	<div class="api-row" data-app="' . (int)$app['id'] . '" data-find="' . h(implode(' ', $scope_names)) . '">
 		<div class="api-name">
@@ -1430,7 +1461,7 @@ foreach ($apps as $app) {
 		<div class="api-go" aria-hidden="true"><i class="bi bi-chevron-right"></i></div>
 	</div>';
 
-	// Everything the drawer needs, and nothing more. No secret is in here: the
+	// Everything the window needs, and nothing more. No secret is in here: the
 	// stored value is a hash and could not be shown even if this wanted to.
 	// Send e-mail without approval: the mailboxes that still exist.
 	$mail_boxes = pg_app_mail_send_boxes(pg_app_mail_send_keep(isset($app['mail_send_boxes']) ? $app['mail_send_boxes'] : '', array_keys(api_app_mail_send_box_list())));
@@ -1545,8 +1576,8 @@ $agent_typed = isset($_SESSION['software']['api_agent_typed']) ? $_SESSION['soft
 
 unset($_SESSION['software']['api_agent_typed']);
 
-// What a refused drawer Save typed (api_app_drawer_typed()), read once: the
-// drawer opens again on the tab of the fault with it.
+// What a refused Save of the window typed (api_app_drawer_typed()), read once: the
+// window opens again on the tab of the fault with it.
 $drawer_typed = isset($_SESSION['software']['api_drawer_typed']) && is_array($_SESSION['software']['api_drawer_typed']) ? $_SESSION['software']['api_drawer_typed'] : null;
 
 unset($_SESSION['software']['api_drawer_typed']);
@@ -1597,9 +1628,9 @@ if (is_array($hooks_back) && isset($hooks_back['secret']['secret'])) {
    Event notifications, site wide
    --------------------------------------------------------------------------- */
 
-// Drawn on the screen rather than in the drawer, and drawn server side.
+// Drawn on the screen rather than in the window, and drawn server side.
 //
-// The drawer's Events tab answers a question about one application. This
+// The window's Events tab answers a question about one application. This
 // answers the question the dashboard asks - the status tile says "3 active" and
 // the operator has to be able to see which three and switch one off - and that
 // list cannot live under an application, because the subscription that most
@@ -2147,13 +2178,11 @@ echo pg_page_shell(array(
 .api-snippet code { white-space: pre; overflow-x: auto; word-break: normal; }
 .api-danger-zone { border-top: 1px solid var(--pg-border-color); margin-top: 18px; padding-top: 14px; }
 /* The site chat launcher is fixed at z-index 1080, an offcanvas is 1045, so the
-   bubble sits on top of whatever the drawer puts in its bottom right corner -
-   which here is Save. Hidden while the drawer is open rather than moved: the
-   drawer is a modal context, and a chat bubble floating over the button that
-   commits the form is not something to nudge sideways. */
-body.api-drawer-open .pg-chat-launcher { display: none !important; }
-/* On a phone the drawer is a sheet from the bottom, not the full height. */
-#api_drawer.drawer-bottom { --pg-drawer-height: 88vh; }
+   bubble sits on top of whatever a drawer or a window puts in its bottom right
+   corner - which here is Save. Hidden while the window is open rather than
+   moved: a chat bubble floating over the button that commits the form is not
+   something to nudge sideways. */
+body.api-window-open .pg-chat-launcher { display: none !important; }
 /* The one-time values of step 3: the name column of each row. On a phone
    the name sits above its value, which then takes the full width of the row. */
 .api-cred-name { flex: 0 0 9.5rem; min-width: 0; }
@@ -2161,16 +2190,16 @@ body.api-drawer-open .pg-chat-launcher { display: none !important; }
 	.api-cred-row { flex-wrap: wrap; gap: 6px; }
 	.api-cred-name { flex-basis: 100%; }
 }
-/* Row titles in the drawers at their recipe size, not the drawer body size. */
-#api_drawer .pg-list-row-title, #api_new .pg-list-row-title { font-size: var(--pg-text-base); }
+/* Row titles at their recipe size, not the size of the body around them. */
+#api_window .pg-list-row-title, #api_new .pg-list-row-title { font-size: var(--pg-text-base); }
 /* A guide that does not suit the application: its name in the secondary
    ink and its tile grey, still readable; the reason is the first line inside. */
 .api-guide-off .pg-set-fold-name { color: var(--pg-fg-2); }
 .api-guide-off .pg-icon-tile { --pg-tone: var(--pg-tone-gray); }
-#api_drawer.api-locked .api-hook-acts,
-#api_drawer.api-locked .api-hook-new,
-#api_drawer.api-locked .api-hook-form,
-#api_drawer.api-locked .api-hook-sample { display: none; }
+#api_window.api-locked .api-hook-acts,
+#api_window.api-locked .api-hook-new,
+#api_window.api-locked .api-hook-form,
+#api_window.api-locked .api-hook-sample { display: none; }
 /* The Events tab\'s "New subscription" and "Send a sample" boxes. */
 .api-hook-form, .api-hook-sample { background: var(--pg-bg-1); border: 1px solid var(--pg-border-color);
 	border-radius: 8px; padding: 10px 12px; }
@@ -2279,7 +2308,7 @@ body.api-drawer-open .pg-chat-launcher { display: none !important; }
 	</div>
 </main>
 
-' . api_app_drawer_view(array(
+' . api_app_window_style() . api_app_window_script_tag() . api_app_drawer_view(array(
 	'guides'          => $guides,
 	'permission_rows' => $permission_rows,
 	'hook_secret'     => $hook_secret_html,
@@ -2299,7 +2328,7 @@ echo '
 	var APPS = ' . json_encode($app_data, JSON_UNESCAPED_UNICODE) . ';
 
 	var API_BASE = ' . json_encode($api_base_url, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . ';
-	// The drawer\'s head for each kind of application.
+	// The window\'s head for each kind of application.
 	var ACTS_LABEL = ' . json_encode(lang('Acts as:'), JSON_UNESCAPED_UNICODE) . ';
 	var KIND_FACE = ' . json_encode(array(
 		'server' => array('kind' => lang('Integration'), 'auth' => lang('key and secret'), 'acts' => api_app_acts_text('application'), 'tone' => 'blue', 'icon' => 'bi-key'),
@@ -2316,8 +2345,8 @@ echo '
 	// The line under each subscription of an application that is sent
 	// nothing (api_app_hooks_blocked()), and the pill it shows instead.
 	var HOOK_OFF_TEXT = ' . json_encode(array(
-		'off'     => lang('Not delivered: this application is switched off. Turn it on under Overview and save.'),
-		'expired' => lang('Not delivered: this application has expired. Clear or move its expiry date under Overview and save.'),
+		'off'     => lang('Not delivered: this application is switched off. Turn it on under General and save.'),
+		'expired' => lang('Not delivered: this application has expired. Clear or move its expiry date under General and save.'),
 		'owner'   => lang('Not delivered: the account that owns this application is disabled or deleted.')
 	), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) . ';
 	var HOOK_OFF_LABEL = ' . json_encode(lang('Not delivered'), JSON_UNESCAPED_UNICODE) . ';
@@ -2339,10 +2368,10 @@ echo '
 	// This runs while the page is parsed; Bootstrap is reached through pgUI
 	// only when a row is opened, so a Bootstrap that loads later (6 is a
 	// deferred module) is in place by then.
-	var drawerElement = document.getElementById("api_drawer");
+	var appWindow = document.getElementById("api_window");
 
 	function setRadio(name, value) {
-		var chosen = document.querySelector("#api_drawer [name=\'" + name + "\'][value=\'" + value + "\']");
+		var chosen = document.querySelector("#api_window [name=\'" + name + "\'][value=\'" + value + "\']");
 		if (chosen) { chosen.checked = true; }
 	}
 
@@ -2478,7 +2507,7 @@ echo '
 	// look\'s field error (pgFieldInvalid()), the rejected IP chips in the
 	// danger tone. It goes on the field\'s first change: a chip added or
 	// removed, typing, the switch. A refusal that names no field is written
-	// at the top of the drawer body.
+	// at the top of the window body.
 	var refusal = null;
 
 	function dropRefusal() {
@@ -2490,7 +2519,7 @@ echo '
 		if (!back || !back.message) { return; }
 		var field = back.focus ? document.getElementById(back.focus) : null;
 		if (!field || typeof window.pgFieldInvalid !== "function") {
-			var body = drawerElement.querySelector(".drawer-body");
+			var body = appWindow.querySelector(".dialog-body");
 			var note = document.createElement("div");
 			note.className = "invalid-feedback d-block mb-5";
 			note.textContent = back.message;
@@ -2522,17 +2551,35 @@ echo '
 		refusal = clear;
 	}
 
+	// The fields a Save posts, from a stored application or, after a refused
+	// Save, from what was typed.
+	function fillFields(app) {
+		// The AI agent tab and the e-mail section fill themselves
+		// (app_agent_view.php, app_mail_send_view.php).
+		document.dispatchEvent(new CustomEvent("pg:api-app-open", {detail: app}));
+		document.getElementById("d_name").value = app.name;
+		document.getElementById("d_description").value = app.description || "";
+		document.getElementById("d_status").checked = (app.status === "active");
+		// One window serves every application, so the chips are redrawn with
+		// the addresses of the application being opened.
+		pgChips.set("#d_ip", (app.ip || "").split(/[\s,;]+/).filter(Boolean));
+		window.pgDatePicker.set(document.getElementById("d_expires"), app.expires || "");
+		document.getElementById("d_rate").value = app.rate;
+		Object.keys(app.scopes).forEach(function (group) {
+			setRadio("scope[" + group + "]", app.scopes[group]);
+		});
+		paintPermCount();
+		// The picker\'s own rails and counts (api_app_access.js) follow a click
+		// or a key; a fill has neither.
+		if (window.pgAppAccess && window.pgAppAccess.refreshAll) { window.pgAppAccess.refreshAll(); }
+	}
+
 	function openApp(id, back) {
 		var saved = APPS[id];
 		if (!saved) { return; }
 		current = saved;
 		dropRefusal();
-		// After a refused Save the fields show what was typed; the head keeps
-		// the saved name.
-		var app = (back && back.typed) ? Object.assign({}, saved, back.typed) : saved;
-		// The AI agent tab and the e-mail section fill themselves from the
-		// application (app_agent_view.php, app_mail_send_view.php).
-		document.dispatchEvent(new CustomEvent("pg:api-app-open", {detail: app}));
+		var app = saved;
 		// The new subscription\'s secret belongs to the request that made it.
 		if (!back || !back.secret) { dropHookSecret(); }
 		resetHookForm();
@@ -2557,8 +2604,6 @@ echo '
 		factErrors.textContent = app.errors;
 		factErrors.classList.toggle("is-bad", app.errors > 0);
 		document.getElementById("d_fact_owner").textContent = app.owner;
-		document.getElementById("d_name").value = app.name;
-		document.getElementById("d_description").value = app.description || "";
 		document.getElementById("d_key").textContent = app.key;
 		// The example carries the real key of the application being looked at,
 		// so only the secret is left to fill in. A line with two placeholders
@@ -2568,17 +2613,6 @@ echo '
 		document.getElementById("d_hint").textContent = app.hint
 			? ("•••••••• " + app.hint)
 			: ' . json_encode(lang('No secret issued yet'), JSON_UNESCAPED_UNICODE) . ';
-		document.getElementById("d_status").checked = (app.status === "active");
-		// One drawer serves every application, so the chips are redrawn with
-		// the addresses of the application being opened.
-		pgChips.set("#d_ip", (app.ip || "").split(/[\s,;]+/).filter(Boolean));
-		window.pgDatePicker.set(document.getElementById("d_expires"), app.expires || "");
-		document.getElementById("d_rate").value = app.rate;
-
-		Object.keys(app.scopes).forEach(function (group) {
-			setRadio("scope[" + group + "]", app.scopes[group]);
-		});
-
 		document.getElementById("d_log_errors").checked = false;
 		renderLog(app.log, false);
 
@@ -2615,24 +2649,21 @@ echo '
 		// Save, new secret, delete and webhook and device buttons are hidden.
 		var locked = !!app.locked;
 		document.getElementById("d_locked_note").classList.toggle("d-none", !locked);
-		document.getElementById("d_save").classList.toggle("d-none", locked);
 		document.getElementById("d_rotate").classList.toggle("d-none", locked);
 		document.getElementById("d_danger_zone").classList.toggle("d-none", locked);
 		document.getElementById("d_danger_label").classList.toggle("d-none", locked);
-		paintPermCount();
-		// The picker\'s own rails and counts (api_app_access.js) follow a click
-		// or a key; a reopen on page load has neither.
-		if (window.pgAppAccess && window.pgAppAccess.refreshAll) { window.pgAppAccess.refreshAll(); }
-		drawerElement.classList.toggle("api-locked", locked);
-		var firstTab = document.querySelector("#api_drawer .pg-seg-item[data-bs-target=\'" + (back ? (back.tab || "#d_hooks") : "#d_general") + "\']");
+		// First what is stored, which a change is measured from; then, after a
+		// refused Save, what was typed over it.
+		fillFields(saved);
+		window.pgAppWindow.opened(locked);
+		if (back && back.typed) { fillFields(Object.assign({}, saved, back.typed)); }
+		appWindow.classList.toggle("api-locked", locked);
+		var firstTab = document.querySelector("#api_window .pg-seg-item[data-bs-target=\'" + (back ? (back.tab || "#d_hooks") : "#d_general") + "\']");
 		if (firstTab) { pgUI.tab.show(firstTab); }
 		// A refused field inside a shut fold (Advanced) is shown open.
 		var faultFold = (back && back.fold) ? document.getElementById(back.fold) : null;
 		if (faultFold) { window.pgSettingsFoldOpen(faultFold); }
-		document.getElementById("d_foot_connections").hidden = false;
-		document.getElementById("d_foot_docs").hidden = true;
-		document.getElementById("d_close").hidden = true;
-		document.getElementById("d_save").hidden = false;
+		window.pgAppWindow.foot((back ? (back.tab || "#d_hooks") : "#d_general").slice(1));
 		if (back && back.form && !locked) {
 			openHookForm();
 			document.getElementById("d_hook_url").value = back.form.url || "";
@@ -2644,16 +2675,14 @@ echo '
 			error.classList.toggle("d-none", !back.form.error);
 		}
 
+		window.pgAppWindow.paint();
+
 		document.getElementById("d_delete_ask").classList.remove("d-none");
 		document.getElementById("d_delete_confirm").classList.add("d-none");
 
-		// On a phone the drawer is a sheet from the bottom.
-		var phone = window.matchMedia("(max-width: 575.98px)").matches;
-		drawerElement.classList.toggle("drawer-end", !phone);
-		drawerElement.classList.toggle("drawer-bottom", phone);
 		// After a refused Save the focus goes to the field at fault, which
 		// may sit below the fold on a phone.
-		pgUI.drawer.show(drawerElement).then(function () {
+		pgUI.dialog.show(appWindow).then(function () {
 			markRefusal(back);
 			var fault = (back && back.focus) ? document.getElementById(back.focus) : null;
 			if (!fault || fault.disabled) { return; }
@@ -2696,29 +2725,18 @@ echo '
 		});
 		document.getElementById("d_perms_count").textContent = on;
 		var line = document.getElementById("d_sum_perms");
-		line.textContent = line.dataset.text.replace("{1}", on).replace("{2}", rows.length);
+		[line, document.getElementById("d_foot_count")].forEach(function (node) {
+			node.textContent = node.dataset.text.replace("{1}", on).replace("{2}", rows.length);
+		});
 	}
 
-	// Connect is read, not saved: its foot names the API document and
-	// closes; the other tabs keep Save.
-	drawerElement.addEventListener("click", function (e) {
+	appWindow.addEventListener("click", function (e) {
 		var go = e.target.closest("[data-go-tab]");
-		if (go) {
-			var tab = document.querySelector("#api_drawer .pg-seg-item[data-bs-target=\'" + go.dataset.goTab + "\']");
-			if (tab) { pgUI.tab.show(tab); tab.focus(); }
-			return;
-		}
-		var item = e.target.closest("#api_drawer .pg-seg-item");
-		if (!item) { return; }
-		var connect = (item.dataset.bsTarget === "#d_connect");
-		// The AI agent tab saves with its own button.
-		var own = connect || (item.dataset.bsTarget === "#d_agent");
-		document.getElementById("d_foot_connections").hidden = connect;
-		document.getElementById("d_foot_docs").hidden = !connect;
-		document.getElementById("d_close").hidden = !own;
-		document.getElementById("d_save").hidden = own || !!(current && current.locked);
+		if (!go) { return; }
+		var tab = document.querySelector("#api_window .pg-seg-item[data-bs-target=\'" + go.dataset.goTab + "\']");
+		if (tab) { pgUI.tab.show(tab); tab.focus(); }
 	});
-	drawerElement.addEventListener("change", function (e) {
+	appWindow.addEventListener("change", function (e) {
 		if (e.target.closest("#d_perms")) { paintPermCount(); }
 	});
 
@@ -2733,17 +2751,17 @@ echo '
 		eye.querySelector("i").className = shown ? "bi bi-eye-slash" : "bi bi-eye";
 	});
 
-	pgUI.drawer.on(drawerElement, "show", function () {
-		document.body.classList.add("api-drawer-open");
+	pgUI.dialog.on(appWindow, "show", function () {
+		document.body.classList.add("api-window-open");
 	});
 
-	pgUI.drawer.on(drawerElement, "hidden", function () {
-		document.body.classList.remove("api-drawer-open");
+	pgUI.dialog.on(appWindow, "hidden", function () {
+		document.body.classList.remove("api-window-open");
 		dropHookSecret();
 	});
 
 	document.querySelectorAll(".api-row").forEach(function (row) {
-		// The name takes the focus, so it comes back there when the drawer closes.
+		// The name takes the focus, so it comes back there when the window closes.
 		row.addEventListener("click", function () {
 			row.querySelector(".api-open").focus();
 			openApp(row.dataset.app);
@@ -2823,20 +2841,29 @@ echo '
 		}, 500);
 	});
 
-	// The subscription buttons post through the form the drawer already has: a
+	// A post one of the window\'s own buttons sends: asked first when it
+	// would drop a change of another tab.
+	function sendAction(action, fields) {
+		window.pgAppWindow.maySend(action).then(function (yes) {
+			if (!yes) { return; }
+			document.getElementById("d_action").value = action;
+			Object.keys(fields).forEach(function (id) { document.getElementById(id).value = fields[id]; });
+			document.getElementById("d_action").form.submit();
+		});
+	}
+
+	// The subscription buttons post through the form the window already has: a
 	// form inside a form is not valid HTML, and that one already carries the
 	// application id and the token this needs.
 	document.addEventListener("click", function (e) {
 		var button = e.target.closest(".api-device-act");
 		if (!button) { return; }
 		if (!window.confirm(button.dataset.confirm)) { return; }
-		document.getElementById("d_action").value = "device_revoke";
-		document.getElementById("d_device_id").value = button.dataset.id;
-		document.getElementById("d_action").form.submit();
+		sendAction("device_revoke", {d_device_id: button.dataset.id});
 	});
 
 	// "Open Permissions" under a subscription held back for a scope: the
-	// drawer\'s own Permissions tab, where the scope is given and saved.
+	// window\'s own Permissions tab, where the scope is given and saved.
 	document.addEventListener("click", function (e) {
 		if (!e.target.closest(".api-hook-perms")) { return; }
 		document.getElementById("d_perms_label").click();
@@ -2846,12 +2873,10 @@ echo '
 		var button = e.target.closest(".api-hook-act");
 		if (!button) { return; }
 		if (button.dataset.confirm && !window.confirm(button.dataset.confirm)) { return; }
-		document.getElementById("d_action").value = button.dataset.act;
-		document.getElementById("d_webhook_id").value = button.dataset.id;
-		document.getElementById("d_action").form.submit();
+		sendAction(button.dataset.act, {d_webhook_id: button.dataset.id});
 	});
 
-	// The site-wide card posts its own forms rather than driving the drawer, so
+	// The site-wide card posts its own forms rather than driving the window, so
 	// its irreversible button asks here instead of in the handler above.
 	document.addEventListener("click", function (e) {
 		var button = e.target.closest(".api-confirm");
@@ -2860,7 +2885,7 @@ echo '
 	});
 
 	/* The Events tab: "New subscription" and "Send a sample". Both post
-	   through the drawer form, like the other subscription buttons. */
+	   through the window form, like the other subscription buttons. */
 	var hookChosen = [];
 	var hookSearch = document.getElementById("d_hook_search");
 
@@ -2946,7 +2971,7 @@ echo '
 	});
 
 	hookSearch.addEventListener("input", renderHookList);
-	// Return in the search box would post the drawer form (Save).
+	// Return in the search box would post the window form (Save).
 	hookSearch.addEventListener("keydown", function (e) {
 		if (e.key === "Enter") { e.preventDefault(); }
 	});
@@ -2976,8 +3001,7 @@ echo '
 	});
 
 	document.getElementById("d_hook_create").addEventListener("click", function () {
-		document.getElementById("d_action").value = "webhook_create";
-		document.getElementById("d_action").form.submit();
+		sendAction("webhook_create", {});
 	});
 
 	// Nothing typed is dropped in silence: Save posts the application, not
@@ -2995,7 +3019,7 @@ echo '
 		var saving = !submitter || submitter.id === "d_save" || !submitter.name;
 		if (!saving || !hookFormHolds()) { return; }
 		e.preventDefault();
-		var tab = document.querySelector("#api_drawer .pg-seg-item[data-bs-target=\'#d_hooks\']");
+		var tab = document.querySelector("#api_window .pg-seg-item[data-bs-target=\'#d_hooks\']");
 		if (tab) { pgUI.tab.show(tab); }
 		document.getElementById("d_hook_unsaved").classList.remove("d-none");
 		document.getElementById("d_hook_form").scrollIntoView({ block: "start" });
@@ -3004,7 +3028,7 @@ echo '
 
 	// Leaving the Events tab takes the new subscription\'s secret out.
 	document.addEventListener("click", function (e) {
-		var tab = e.target.closest("#api_drawer .pg-seg-item");
+		var tab = e.target.closest("#api_window .pg-seg-item");
 		if (tab && tab.dataset.bsTarget !== "#d_hooks") { dropHookSecret(); }
 	});
 
@@ -3055,10 +3079,7 @@ echo '
 		}
 		if (!e.target.closest("#d_sample_send")) { return; }
 		var open = document.querySelector("#d_hook_rows .api-hook-sample");
-		document.getElementById("d_action").value = "webhook_sample";
-		document.getElementById("d_webhook_id").value = open.dataset.id;
-		document.getElementById("d_sample_event").value = document.getElementById("d_sample_select").value;
-		document.getElementById("d_action").form.submit();
+		sendAction("webhook_sample", {d_webhook_id: open.dataset.id, d_sample_event: document.getElementById("d_sample_select").value});
 	});
 
 	/* New application: a drawer in steps. Step 1 picks a starting point,
@@ -3184,7 +3205,7 @@ echo '
 		window.addEventListener("load", function () { pgUI.drawer.show(newSheet); });
 	}
 
-	// Back from the Events tab\'s form or a sample: the drawer opens there again.
+	// Back from the Events tab\'s form or a sample: the window opens there again.
 	if (DRAWER_TYPED && APPS[DRAWER_TYPED.app_id]) {
 		window.addEventListener("load", function () { openApp(DRAWER_TYPED.app_id, {tab: DRAWER_TYPED.tab, fold: DRAWER_TYPED.fold, focus: DRAWER_TYPED.focus, message: DRAWER_TYPED.message, rejected: DRAWER_TYPED.rejected, typed: DRAWER_TYPED.values}); });
 	}

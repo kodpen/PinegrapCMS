@@ -5,7 +5,7 @@ description: The Claude Console guide of api_app_guides() (#11203): a Claude Man
 
 ## Where is the guide?
 - `api_app_console_guide($at)` in `includes/api/app_guides.php`, id `console`, after One token. An integration with a secret only (`api_app_guide_fit()`: `kind` on OAuth, `no_secret` without a secret). Acts as the application.
-- Shown on the edit drawer's Connect tab and in step 3 of New application under "Connecting another way?" (`application-access-drawer-guides.md`).
+- Shown on the Connect tab of an application's window and in step 3 of New application under "Connecting another way?" (`application-access-drawer-guides.md`).
 
 ## What does it say first?
 - Its `intro`, drawn above "Acts as:" by `api_app_guide_body_html()`: it follows Anthropic's Claude Managed Agents pages as read on 20 November 2026 and the product is in beta (`claude-console-agents.md`). Other guides have `intro` ''.
