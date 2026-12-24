@@ -1303,7 +1303,7 @@ if (!$_POST) {
 
                     $shipping_method =
                         '<a class="pg-link-secondary" href="edit_shipping_method.php?id=' . h($recipient['shipping_method_id']) . '">' .
-                            h($recipient['shipping_method_name']) . ' (' . h($recipient['shipping_method_code']) . ')' .
+                            h($recipient['shipping_method_name'] . ((trim((string) $recipient['shipping_method_code']) !== '') ? ' (' . $recipient['shipping_method_code'] . ')' : '')) .
                         '</a>';
 
                     // The place a pickup order is collected at, also when the location
