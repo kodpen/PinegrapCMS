@@ -296,7 +296,8 @@ function pg_subscription_operator_select_sql()
             COALESCE(o.id, 0) AS order_row,
             TRIM(CONCAT(COALESCE(o.billing_first_name, ''), ' ', COALESCE(o.billing_last_name, ''))) AS customer_name,
             COALESCE(o.billing_email_address, '') AS customer_email,
-            COALESCE(u.user_username, '') AS customer_username
+            COALESCE(u.user_username, '') AS customer_username,
+            (s.user_id > 0 AND u.user_id IS NULL) AS account_deleted
         FROM subscriptions AS s
         LEFT JOIN order_items AS oi ON oi.id = s.order_item_id
         LEFT JOIN products AS p ON p.id = s.product_id
@@ -365,6 +366,24 @@ function pg_subscription_operator_rows($filter, $limit)
         WHERE " . pg_subscription_operator_where($filter) . "
         ORDER BY " . pg_subscription_operator_order_sql() . "
         LIMIT " . max(1, (int) $limit));
+}
+
+/**
+ * How many running subscriptions belong to an account that was deleted:
+ * nobody can cancel them in My Account any more, and they go on being
+ * charged.
+ *
+ * @return int
+ */
+function pg_subscription_operator_deleted_accounts()
+{
+    if (!pg_subscriptions_ready()) {
+        return 0;
+    }
+
+    return (int) db_value("SELECT COUNT(*) FROM subscriptions AS s
+        LEFT JOIN user AS u ON u.user_id = s.user_id
+        WHERE (s.user_id > 0) AND (u.user_id IS NULL) AND (s.status IN ('active', 'past_due', 'paused'))");
 }
 
 /**

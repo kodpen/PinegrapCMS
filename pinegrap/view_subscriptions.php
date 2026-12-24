@@ -77,7 +77,8 @@ $output_customer = function ($row) {
         $name = '#' . (int) $row['user_id'];
     }
 
-    return h($name) . (((string) $row['customer_email'] !== '') ? '<div class="small fg-secondary">' . h((string) $row['customer_email']) . '</div>' : '');
+    return h($name) . (((string) $row['customer_email'] !== '') ? '<div class="small fg-secondary">' . h((string) $row['customer_email']) . '</div>' : '')
+        . (!empty($row['account_deleted']) ? '<div class="small fg-secondary">' . h(lang('Account deleted')) . '</div>' : '');
 };
 
 $output_status = function ($status) use ($badges) {
@@ -334,6 +335,12 @@ if ($subscription_id > 0) {
     $output_limit = (count($rows) >= $limit) ? '
             <p class="small fg-secondary">' . h(lang(array('string' => 'The first {var:1} subscriptions are shown. Narrow the list with the filters.', 'vars' => array($limit)))) . '</p>' : '';
 
+    // A deleted account's subscriptions go on being charged, and only this
+    // screen can still cancel them.
+    $deleted_accounts = pg_subscription_operator_deleted_accounts();
+    $output_deleted_accounts = ($deleted_accounts > 0) ? '
+            <div class="alert theme-warning" role="status">' . h(lang(array('string' => 'Running subscriptions whose account was deleted: {var:1}. They go on being charged until they are cancelled here.', 'vars' => pg_format_number($deleted_accounts, 0)))) . '</div>' : '';
+
     $output_content = '
             ' . pg_screen_toolbar(array(
                 // Below 768 px the search field is the head row and the
@@ -353,6 +360,7 @@ if ($subscription_id > 0) {
                 </form>',
                 ),
             ), array('class' => 'navigation')) . '
+            ' . $output_deleted_accounts . '
             ' . $output_limit . '
             ' . pg_list_table_html($list['source'], $list['page'], $title) . '
 ';

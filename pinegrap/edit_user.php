@@ -503,7 +503,7 @@ if (!$_POST) {
     $output_delete_button = pg_user_form_delete_button($allow_delete, $delete_note);
 
     if ($allow_delete) {
-        $output_delete_button = pg_user_left_behind_button($output_delete_button, trim(pg_user_left_behind_text($left_behind) . ' ' . pg_user_still_has_text($still_has, 'delete')));
+        $output_delete_button = pg_user_delete_question_button($output_delete_button, pg_user_left_behind_text($left_behind), $still_has);
     }
 
     // Save asks the same before it disables the account, when there is
@@ -1366,11 +1366,34 @@ if (!$_POST) {
 
         // if the user is allowed to be deleted
         if ($allow_delete == true) {
+            // The switch in the question: the subscriptions are cancelled
+            // first, and the account stays when one of them goes on.
+            $cancelled = array('cancelled' => 0, 'reason' => '', 'notes' => array());
+
+            if (($_POST['cancel_subscriptions'] ?? '') === '1') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+                $cancelled = pg_user_cancel_subscriptions(pg_subscription_operator_detail($user), pg_user_running_subscription_ids($audit_user_id));
+
+                foreach ($cancelled['notes'] as $cancel_note) {
+                    $liveform_view_users->add_warning(h($cancel_note));
+                }
+
+                if ($cancelled['reason'] !== '') {
+                    $liveform_view_users->add_error(h(pg_user_cancel_refused_text($deleted_username, $cancelled)));
+                    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($_REQUEST['send_to'] ?? '', PATH . SOFTWARE_DIRECTORY . '/view_users.php'));
+                    exit();
+                }
+            }
+
             $closed = pg_user_delete($audit_user_id, (int) $user['id']);
 
             log_activity(lang(array('string'=>'user ({var:1}) was deleted','vars'=>$deleted_username)), $_SESSION['sessionusername']);
             
             $liveform_view_users->add_notice(lang('The user has been deleted.'));
+
+            if ($cancelled['cancelled'] > 0) {
+                $liveform_view_users->add_notice(h(pg_user_cancelled_text($cancelled['cancelled'])));
+            }
 
             // Its flows switched off and its scheduled messages cancelled.
             if ($closed !== '') {

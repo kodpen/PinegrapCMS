@@ -10,7 +10,8 @@
  *
  * And what a customer still has with the shop: a running subscription, store
  * credit, reward points. The questions before an account is deleted or
- * disabled name it; they tell, and stop nothing.
+ * disabled name it; the one before a delete offers to cancel the running
+ * subscriptions first. Nothing is cancelled without that tick.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -124,11 +125,109 @@ function pg_user_left_behind_button($button, $text)
 /**
  * The statuses of a subscription that has not been cancelled.
  *
- * @return string SQL list
+ * @return string[]
+ */
+function pg_user_running_subscription_statuses()
+{
+    return array('active', 'past_due', 'paused');
+}
+
+/**
+ * The same as a condition on the subscriptions table.
+ *
+ * @return string SQL
  */
 function pg_user_running_subscriptions_sql()
 {
-    return "status IN ('active', 'past_due', 'paused')";
+    return "status IN ('" . implode("', '", pg_user_running_subscription_statuses()) . "')";
+}
+
+/**
+ * The running subscriptions of an account.
+ *
+ * @param int $user_id
+ * @return int[]
+ */
+function pg_user_running_subscription_ids($user_id)
+{
+    if (((int) $user_id <= 0) || !pg_subscriptions_ready()) {
+        return array();
+    }
+
+    return array_map('intval', (array) db_values("SELECT id FROM subscriptions WHERE user_id = '" . (int) $user_id . "' AND " . pg_user_running_subscriptions_sql() . ' ORDER BY id'));
+}
+
+/**
+ * Cancels the running subscriptions of an account about to be deleted, with
+ * the Subscriptions screen's own cancel (its status, history line and mail,
+ * and the card forgotten at the payment service). Stops at the first one that
+ * stays running: its account must not be deleted then. One that ended or was
+ * cancelled meanwhile is no reason to stop.
+ *
+ * @param string     $detail who cancels, for the history:
+ *                           pg_subscription_operator_detail()
+ * @param int[]      $ids    pg_user_running_subscription_ids()
+ * @param array|null $io     stand-ins for tests; null for the database
+ * @return array cancelled: how many; reason: why one goes on, '' for none;
+ *               notes: what the cancel logged (a card the payment service
+ *               did not forget), which keeps no account
+ */
+function pg_user_cancel_subscriptions($detail, array $ids, $io = null)
+{
+    $answer = array('cancelled' => 0, 'reason' => '', 'notes' => array());
+    $io = ($io === null) ? pg_subscription_customer_io() : $io;
+    $log = $io['log'];
+    $io['log'] = function ($message) use ($log, &$answer) {
+        $log($message);
+        $answer['notes'][] = (string) $message;
+    };
+
+    foreach ($ids as $id) {
+        $row = $io['read']((int) $id);
+
+        if (!$row || !in_array((string) $row['status'], pg_user_running_subscription_statuses(), true)) {
+            continue;
+        }
+
+        if (pg_subscription_store_move($row, 'cancel', $detail, $io)) {
+            $answer['cancelled']++;
+            continue;
+        }
+
+        $row = $io['read']((int) $id);
+
+        if ($row && in_array((string) $row['status'], pg_user_running_subscription_statuses(), true)) {
+            $answer['reason'] = lang('The subscription changed meanwhile. Look at it again and retry.');
+            break;
+        }
+    }
+
+    return $answer;
+}
+
+/**
+ * Says that an account was kept because a subscription of it could not be
+ * cancelled. Plain text. Pure.
+ *
+ * @param string $username
+ * @param array  $result   pg_user_cancel_subscriptions()
+ * @return string
+ */
+function pg_user_cancel_refused_text($username, array $result)
+{
+    return lang(array('string' => '{var:1} was not deleted: a running subscription could not be cancelled.', 'vars' => (string) $username))
+        . ' ' . $result['reason'] . (($result['cancelled'] > 0) ? ' ' . pg_user_cancelled_text($result['cancelled']) : '');
+}
+
+/**
+ * How many subscriptions were cancelled. Plain text. Pure.
+ *
+ * @param int $count
+ * @return string
+ */
+function pg_user_cancelled_text($count)
+{
+    return lang(array('string' => 'Subscriptions cancelled: {var:1}.', 'vars' => pg_format_number((int) $count, 0)));
 }
 
 /**
@@ -166,11 +265,12 @@ function pg_user_still_has($user_id)
  * then asked with the readers of one person.
  *
  * @param int[] $user_ids
- * @return int[] subscriptions, credit, points
+ * @return int[] subscriptions, credit, points: people; running: how many
+ *               subscriptions those people have together
  */
 function pg_user_still_have(array $user_ids)
 {
-    $counts = array('subscriptions' => 0, 'credit' => 0, 'points' => 0);
+    $counts = array('subscriptions' => 0, 'credit' => 0, 'points' => 0, 'running' => 0);
     $ids = implode(',', array_filter(array_map('intval', $user_ids)));
 
     if ($ids === '') {
@@ -178,7 +278,9 @@ function pg_user_still_have(array $user_ids)
     }
 
     if (pg_subscriptions_ready()) {
-        $counts['subscriptions'] = (int) db_value('SELECT COUNT(DISTINCT user_id) FROM subscriptions WHERE user_id IN (' . $ids . ') AND ' . pg_user_running_subscriptions_sql());
+        $running = db_item('SELECT COUNT(DISTINCT user_id) AS people, COUNT(*) AS running FROM subscriptions WHERE user_id IN (' . $ids . ') AND ' . pg_user_running_subscriptions_sql());
+        $counts['subscriptions'] = (int) ($running['people'] ?? 0);
+        $counts['running'] = (int) ($running['running'] ?? 0);
     }
 
     if (pg_credit_ready()) {
@@ -200,30 +302,80 @@ function pg_user_still_have(array $user_ids)
 }
 
 /**
- * Where a subscription is cancelled, said after one is named.
+ * What becomes of the running subscriptions, said after they are named.
+ * Plain text. Pure.
  *
+ * @param string $action 'delete', 'cancel' (deleted, cancelled first) or
+ *                       'disable'
  * @return string
  */
-function pg_user_still_has_cancel_hint()
+function pg_user_subscriptions_text($action)
 {
-    return ' ' . lang('A subscription is cancelled on the Subscriptions screen.');
+    if ($action === 'cancel') {
+        return lang('The subscriptions are cancelled before the account is deleted, and nothing more is charged.');
+    }
+
+    if ($action === 'disable') {
+        return lang('The subscriptions go on being charged while the account is disabled; only the Subscriptions screen can cancel them then. The account can be enabled again.');
+    }
+
+    return lang('The subscriptions go on being charged after the account is deleted: the customer can no longer cancel them in My Account, only the Subscriptions screen can.');
+}
+
+/**
+ * The switch the question before a delete offers. Pure.
+ *
+ * @param int $count running subscriptions
+ * @return string
+ */
+function pg_user_cancel_label($count)
+{
+    return lang(array('string' => 'Also cancel the running subscriptions ({var:1})', 'vars' => pg_format_number((int) $count, 0)));
+}
+
+/**
+ * Edit User's Delete with its whole question: what is left behind, what the
+ * person still has, and the switch that cancels the running subscriptions
+ * first (field cancel_subscriptions), off at the start. Pure.
+ *
+ * @param string $button    HTML, its question in data-confirm-content
+ * @param string $left_text pg_user_left_behind_text()
+ * @param array  $has       pg_user_still_has()
+ * @return string HTML
+ */
+function pg_user_delete_question_button($button, $left_text, array $has)
+{
+    $asked = pg_user_left_behind_button($button, trim($left_text . ' ' . pg_user_still_has_text($has, 'delete')));
+    $ticked = pg_user_left_behind_button($button, trim($left_text . ' ' . pg_user_still_has_text($has, 'cancel')));
+
+    if (empty($has['subscriptions']) || !preg_match('/data-confirm-content="([^"]*)"/', $ticked, $question)) {
+        return $asked;
+    }
+
+    $check = ' data-confirm-check-name="cancel_subscriptions" data-confirm-check-label="' . h(pg_user_cancel_label(count($has['subscriptions']))) . '"'
+        . ' data-confirm-check-content="' . $question[1] . '"';
+
+    return preg_replace_callback('/data-confirm-content="[^"]*"/', function ($match) use ($check) {
+        return $match[0] . $check;
+    }, $asked, 1);
 }
 
 /**
  * What a customer still has, in words, '' for nothing. Plain text. Pure.
  *
  * @param array  $has    pg_user_still_has()
- * @param string $action 'delete' or 'disable'
+ * @param string $action 'delete', 'cancel' (deleted, its subscriptions
+ *                       cancelled first) or 'disable'
  * @return string
  */
 function pg_user_still_has_text(array $has, $action)
 {
-    $deleted = ($action === 'delete');
+    $deleted = ($action !== 'disable');
     $subscriptions = (array) ($has['subscriptions'] ?? array());
     $parts = array();
 
     if ($subscriptions) {
-        $parts[] = lang(array('string' => 'running subscriptions, which go on being charged: {var:1}', 'vars' => pg_format_number(count($subscriptions), 0) . ' (' . implode(', ', $subscriptions) . ')'));
+        $parts[] = lang(array('string' => 'running subscriptions: {var:1}', 'vars' => pg_format_number(count($subscriptions), 0) . ' (' . implode(', ', $subscriptions) . ')'));
     }
 
     if ((string) ($has['credit'] ?? '') !== '') {
@@ -235,20 +387,21 @@ function pg_user_still_has_text(array $has, $action)
     }
 
     return $parts
-        ? lang(array('string' => 'What the person still has: {var:1}.', 'vars' => implode('; ', $parts))) . ($subscriptions ? pg_user_still_has_cancel_hint() : '')
+        ? lang(array('string' => 'What the person still has: {var:1}.', 'vars' => implode('; ', $parts))) . ($subscriptions ? ' ' . pg_user_subscriptions_text($action) : '')
         : '';
 }
 
 /**
  * The same of several people about to be deleted. Plain text. Pure.
  *
- * @param int[] $counts pg_user_still_have()
+ * @param int[]  $counts pg_user_still_have()
+ * @param string $action 'delete' or 'cancel', as in pg_user_still_has_text()
  * @return string
  */
-function pg_user_still_have_text(array $counts)
+function pg_user_still_have_text(array $counts, $action = 'delete')
 {
     $labels = array(
-        'subscriptions' => 'a running subscription, which goes on being charged: {var:1}',
+        'subscriptions' => 'a running subscription: {var:1}',
         'credit'        => 'store credit, which is voided: {var:1}',
         'points'        => 'reward points, which are lost: {var:1}',
     );
@@ -261,7 +414,7 @@ function pg_user_still_have_text(array $counts)
     }
 
     return $parts
-        ? lang(array('string' => 'Selected people who still have {var:1}.', 'vars' => implode('; ', $parts))) . (!empty($counts['subscriptions']) ? pg_user_still_has_cancel_hint() : '')
+        ? lang(array('string' => 'Selected people who still have {var:1}.', 'vars' => implode('; ', $parts))) . (!empty($counts['subscriptions']) ? ' ' . pg_user_subscriptions_text($action) : '')
         : '';
 }
 
@@ -273,24 +426,38 @@ function pg_user_still_have_text(array $counts)
  *
  * @param array $editor   the signed-in user: id, role
  * @param int[] $user_ids the selected users
- * @return string plain text, '' for nothing
+ * @return string[] plain text: text; cancel_text, the same while the
+ *                  subscriptions are cancelled first, and cancel_label, its
+ *                  switch, both '' without a running subscription
  */
 function pg_user_delete_selected_question($editor, array $user_ids)
 {
     $ids = implode(',', array_filter(array_map('intval', $user_ids)));
 
     if ($ids === '') {
-        return '';
+        return array('text' => '', 'cancel_text' => '', 'cancel_label' => '');
     }
 
     $ids = db_values('SELECT user_id FROM user WHERE user_id IN (' . $ids . ") AND user_id != '" . (int) $editor['id'] . "'"
         . (((int) $editor['role'] === 0) ? '' : " AND user_role > '" . (int) $editor['role'] . "'"));
 
     if (count($ids) === 1) {
-        return pg_user_still_has_text(pg_user_still_has((int) $ids[0]), 'delete');
+        $has = pg_user_still_has((int) $ids[0]);
+        $running = count($has['subscriptions']);
+        $text = pg_user_still_has_text($has, 'delete');
+        $cancel_text = pg_user_still_has_text($has, 'cancel');
+    } else {
+        $has = pg_user_still_have($ids);
+        $running = $has['running'];
+        $text = pg_user_still_have_text($has);
+        $cancel_text = pg_user_still_have_text($has, 'cancel');
     }
 
-    return pg_user_still_have_text(pg_user_still_have($ids));
+    return array(
+        'text'         => $text,
+        'cancel_text'  => ($running > 0) ? $cancel_text : '',
+        'cancel_label' => ($running > 0) ? pg_user_cancel_label($running) : '',
+    );
 }
 
 /**

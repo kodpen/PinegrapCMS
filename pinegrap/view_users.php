@@ -76,7 +76,7 @@ if (isset($_POST['ask_delete'])) {
     $selected = pg_user_list_selected_ids($user, $_POST['selection'] ?? '', $_POST['list_params'] ?? '');
 
     header('Content-Type: application/json; charset=utf-8');
-    echo encode_json(array('text' => $selected ? pg_user_delete_selected_question($user, $selected) : ''));
+    echo encode_json(pg_user_delete_selected_question($user, $selected ?: array()));
     exit;
 }
 
@@ -133,6 +133,7 @@ echo
                 <form name="form" action="delete_users.php" method="post" class="disable_shortcut">
                     ' . get_token_field() . '
                     <input type="hidden" name="selection" />
+                    <input type="hidden" name="cancel_subscriptions" value="" />
                     <input type="hidden" name="list_params" value="' . h(encode_json(array('filter' => $filter))) . '" />
                     <input type="hidden" name="send_to" value="' . h(REQUEST_URL) . '" />
                     ' . pg_list_table_html($list_source, $list_page, lang($heading), $output_bulk_buttons) . '
@@ -154,6 +155,8 @@ echo
             // Before its question, Delete Selected asks the server what the
             // selected people still have, then the click is sent again. No
             // answer within five seconds: the question is asked without it.
+            // With a running subscription the question is asked here, as it
+            // has a switch that cancels them first, off at the start.
             root.addEventListener(\'click\', function (event) {
                 var button = event.target.closest ? event.target.closest(\'button[value="Delete Selected"]\') : null;
 
@@ -176,7 +179,7 @@ echo
                 var selection = document.form.selection.value;
                 var warning = button.pgWarning || (button.pgWarning = button.getAttribute(\'data-confirm-content\'));
                 var done = false;
-                var ask = function (text) {
+                var ask = function (answer) {
                     if (done) {
                         return;
                     }
@@ -189,6 +192,28 @@ echo
                         return;
                     }
 
+                    var text = String(answer.text || \'\');
+
+                    document.form.cancel_subscriptions.value = \'\';
+
+                    if (answer.cancel_label && (typeof window.pgConfirm === \'function\')) {
+                        var check = { label: String(answer.cancel_label), message: warning + \' \' + String(answer.cancel_text || \'\') };
+
+                        window.pgConfirm({
+                            title: button.textContent.trim(),
+                            message: warning + \' \' + text,
+                            check: check,
+                            confirmText: button.textContent.trim(),
+                            variant: \'danger\'
+                        }).then(function (ok) {
+                            if (ok && (document.form.selection.value === selection)) {
+                                document.form.cancel_subscriptions.value = check.checked ? \'1\' : \'\';
+                                document.form.submit();
+                            }
+                        });
+                        return;
+                    }
+
                     button.setAttribute(\'data-confirm-content\', text ? warning + \' \' + text : warning);
                     button.pgToldFor = selection;
                     button.click();
@@ -197,13 +222,13 @@ echo
 
                 body.append(\'ask_delete\', \'1\');
                 button.pgAsking = true;
-                window.setTimeout(ask, 5000, \'\');
+                window.setTimeout(ask, 5000, {});
                 fetch(\'view_users.php\', { method: \'POST\', body: body, credentials: \'same-origin\' }).then(function (response) {
                     return response.json();
                 }).then(function (answer) {
-                    ask(String((answer && answer.text) || \'\'));
+                    ask(answer || {});
                 }).catch(function () {
-                    ask(\'\');
+                    ask({});
                 });
             }, true);
         }

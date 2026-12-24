@@ -2982,6 +2982,7 @@
     "Running low: {{record}}": "Azalıyor: {{record}}",
     "Running out": "Süresi doluyor",
     "Running subscriptions charged through it: {var:1}. Their next payments will fail, and the customers will be told so.": "Ödemesi buradan alınan, süren abonelik: {var:1}. Sonraki ödemeleri başarısız olur ve müşterilere bu bildirilir.",
+    "Running subscriptions whose account was deleted: {var:1}. They go on being charged until they are cancelled here.": "Hesabı silinmiş süren abonelik: {var:1}. Buradan iptal edilene kadar ücretleri çekilmeye devam eder.",
     "Running subscriptions whose cards it keeps and charges: {var:1}.": "Kartını saklayıp ödemesini aldığı, süren abonelik: {var:1}.",
     "Running the charity": "Derneğin işleyişi",
     "Running the site": "Site işletimi",
@@ -3301,7 +3302,7 @@
     "running flows that stop: {var:1}": "duracak çalışan akışlar: {var:1}",
     "running flows: {var:1}": "süren akışlar: {var:1}",
     "running side by side": "yan yana",
-    "running subscriptions, which go on being charged: {var:1}": "ücreti çekilmeye devam eden süren abonelik: {var:1}",
+    "running subscriptions: {var:1}": "süren abonelik: {var:1}",
     "running, marathon": "koşu, maraton",
     "runs": "çalıştırma",
     "runs the flow “{var:1}”": "“{var:1}” akışını çalıştırır"
