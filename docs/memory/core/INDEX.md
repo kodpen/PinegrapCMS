@@ -429,6 +429,7 @@
 - software-text-in-site-languages.md: Which language the software's own texts take on a site page in a language with no language file: English, except the cookie window (owner decision 2026-10-09), and how that exception is fed. [decision: decisions-made-product-118.md]
 - sortablejs-library.md: The vendored SortableJS (assets/lib/sortablejs/, 1.15.7, unmodified): why it replaced jQuery UI .sortable(), which screens load it, how to update it [decision: decisions-made-panel-2.md]
 - special-character-names-hunt.md: Bug hunt of names with quotes, &, <>, %, a backslash, Turkish letters or an emoji from the save to every place that shows them (2026-12-22): fixed, clean, left
+- staff-who-is-customer-hunt.md: Bug hunt of a member of staff who also buys from the shop (2026-12-23): counter sales read as the cashier's own purchases, the readers fixed and the ones still open
 - stripe-classic-embedding.md: The classic Stripe library (1.17.2, includes/stripe) behind the 'Stripe' gateway, and the local patch that keeps it quiet on PHP 8.1 to 8.5
 - style-tag-css.md: CSS printed inside a <style> element goes through pg_style_tag_css(), never h(); the theme designer preview in get_page.php (edit_theme) and its theme_id key
 - submitted-form-content-helpers.md: pg_submitted_form_page() fills the page row keys of submitted billing/shipping forms; pg_form_reference_title_row() escapes the reference code title row; faults fixed.

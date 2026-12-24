@@ -423,6 +423,7 @@
 - guest-agent-lines.md: The guest page lists the agents' and assistants' messages beside people's (GV1): which senders, how drawn, what a guest may do on them, and that nothing a guest does asks an agent [decision: decisions-made-workspace-24.md]
 - guest-page-content.md: What a guest sees of what agents and canvases put in a room (GP1-GP3): role and model, files, a canvas as its picture, task cards, a live page card in the guarded frame; read only [decision: decisions-made-workspace-60.md]
 - held-row-tool-bar.md: A message row held out of layout after a panel edge drag loses its mark when hovered or focused, so its hover tool bar is not clipped (#16648)
+- hourly-consultant-hunt.md: Bug hunt 2026-12-23: hours recorded on Workspace tasks and billed from the ERP (task_time.php): what a billed hour comes to, which hours the draft form reaches, a cancelled invoice
 - kind-tags.md: A tag that names a change's kind and no record type (<#product_attribute:5>) said in words: where it is changed, who reads the record's name, what a new kind needs
 - mail-add-sheet.md: Add a mailbox as the three-step sheet (EM5 #11175): Choose, Sign in, Details; the provider buttons on the site's own applications, the return, Test connection before the box is stored, Finish
 - mail-add-waiting.md: After Add a mailbox's Test connection: the answer, Details opened again on the page and in the settings dialog, the "waiting for its last step" row with Continue and Discard (#12696)
