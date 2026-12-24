@@ -9,6 +9,7 @@ description: Decisions made, product part 309 (2026-12-23, architect): an order 
 ## Does an order without a shipping address take a delivery note? (architect, 2026-12-23, #18689)
 - Yes, one, as before the notes went by address: `ship_to_id` 0, every line, the account's own address, from the order and from its invoice. Such orders: a counter sale, an order of a shop with shipping off, an imported order without an address.
 - It narrows the architect's rule of the same day, "an order with no shipped line takes no delivery note": that refused what a running shop did, a customer carrying goods away from the counter with a note.
+- Narrowed (2026-12-24, `decisions-made-product-325.md`): a donation product's line enters no delivery note.
 - In an order that has lines with an address and lines without, the lines with one go on their address's note and the others on none: nothing is carried for them. One note for the whole order is still refused when the goods go to several addresses.
 - The rule by address: `decisions-made-schema-83.md`.
 
