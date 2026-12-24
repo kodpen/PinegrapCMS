@@ -8,7 +8,7 @@ description: Read a Pinegrap store's products and stock, and prepare product or 
 ## Before anything else
 - The tools named here are this site's own; the app may show them with a prefix.
 - Call `guide_read` with `topic` "store" once before the first product call, and follow it.
-- `meta_read` says whether the store is on and its currency. Prices are whole numbers of the currency's smallest unit (`minor_units`); show them to the person in the currency.
+- `meta_read` says whether the store is on and its currency. Money is a whole number of minor units, which are hundredths in every currency: 1999 is 19.99, and 500000 is 5000 yen, whatever decimals the currency has. Show prices to the person in the currency.
 
 ## Reading
 - Find products: `products_list` with `search`, `sku`, `barcode`, `enabled`, `in_stock`, `limit`.

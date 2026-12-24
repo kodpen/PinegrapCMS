@@ -65,7 +65,7 @@ function pg_agent_guide_start_sections() {
 			'id'      => 'calls',
 			'heading' => 'Every call',
 			'lines'   => array(
-				'Money is an integer in minor units: 1999 is 19.99.',
+				'Money is a whole number of minor units, which are hundredths in every currency: 1999 is 19.99, and 500000 is 5000 yen, whatever decimals the currency has.',
 				'Lists are paged: pass page.next_cursor back as cursor while page.has_more is true.',
 				'A refusal is an error object with a stable code, a message and the field it is about.'
 			)

@@ -61,8 +61,9 @@ function api_meta_read($params) {
 				'symbol'        => defined('BASE_CURRENCY_SYMBOL') ? api_currency_symbol_text(BASE_CURRENCY_SYMBOL) : '',
 				'minor_units'   => api_currency_minor_units($currency_code),
 				// Spelled out because it is the single most common way to get an
-				// integration wrong: 1999 is 19.99, not 1999.00.
-				'money_format'  => 'Integer count of minor units.'
+				// integration wrong: 1999 is 19.99, not 1999.00. minor_units says how
+				// many decimals the currency is shown with; it does not scale amounts.
+				'money_format'  => 'Money is a whole number of minor units, which are hundredths in every currency: 1999 is 19.99, and 500000 is 5000 yen, whatever decimals the currency has.'
 			)
 		),
 		'order_statuses' => api_order_statuses(),
@@ -358,9 +359,9 @@ function api_meta_uploads() {
 
 }
 
-// How many minor units make one major unit. Almost every currency uses two
-// decimal places; the exceptions matter because a client that divides by a
-// hundred in Japan is out by a factor of a hundred.
+// How many decimals the currency is shown with: two for almost every one.
+// Amounts are hundredths all the same, in a currency without decimals too,
+// so a client divides by a hundred and then rounds to these.
 function api_currency_minor_units($code) {
 
 	$code = strtoupper(trim((string)$code));

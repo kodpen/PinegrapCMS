@@ -8,7 +8,7 @@ description: Read a Pinegrap store's orders, their documents and returns, withou
 ## Before anything else
 - The tools named here are this site's own; the app may show them with a prefix.
 - Call `guide_read` with `topic` "store" once before the first order call, and follow it.
-- `meta_read` gives the currency and the order statuses. Amounts are whole numbers of the currency's smallest unit (`minor_units`); show them in the currency.
+- `meta_read` gives the currency and the order statuses. Money is a whole number of minor units, which are hundredths in every currency: 1999 is 19.99, and 500000 is 5000 yen, whatever decimals the currency has. Show amounts in the order's own currency.
 
 ## Reading
 - Find orders: `orders_list` with `status`, `updated_since`, `date_to`, `order_number`, `email`, `sort`, `limit`. It lists the oldest first; `sort` "placed_desc" gives the most recent first. A cart that never became an order has status `incomplete`.
