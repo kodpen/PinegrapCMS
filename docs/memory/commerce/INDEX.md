@@ -83,6 +83,7 @@
 - base-currency-move-settings.md: Which amounts in settings a base currency move converts (BC5b; owner poll 369, architect 2026-12-23): bounds, limits, goals, points; the rate history, stored sums, what it cannot find [decision: decisions-made-product-293.md]
 - base-currency-move-sums-told.md: Base currency move, last part and end (BC5b, #18782): visit and daily totals, customer figures worked out again; the list of what is converted, left and looked at by hand, its notice
 - base-currency-overview.md: Start file for the base-currency-* files: a changed base currency of the shop, its decisions, the count of stored amounts, the move job and its parts, which file holds what [decision: decisions-made-product-290.md]
+- book-launch-hunt.md: Bug hunt of a writer who brings out a book (#19349): advance orders in pick waves, the automatic label and the Google and OpenAI feeds; what read clean and what was left
 - booking-buffers.md: Buffers between two bookings (#10805): the larger of the two sides counts, in either order; a Workspace event or holiday keeps only the new service's buffers [decision: here]
 - booking-calendar-uid.md: The UID of a booking's .ics keeps the Hostname the booking was made under (config_text booking_uid_hosts, #17988); why a list and not one fixed domain; which other calendar files were checked
 - booking-deposit-gateway-return.md: A booking deposit paid with a gateway that posts the visitor back keeps the session: the cookie is re-issued as SameSite=None before authorize() (issue #12570, PR #12588)
@@ -109,7 +110,7 @@
 - bought-not-shipped-hunt.md: Bug hunt (2026-12-23, PR #18612): a download, days of access and a membership bought from the product page to a year later; what was fixed, what read clean, what is left
 - bulk-stock-relative-write.md: Edit Selected and the Catalog Manager bulk edit write a stock increase or decrease inside the UPDATE (pg_explorer_bulk_quantity_sql()); the lost update it fixed.
 - cake-shop-new-year-hunt.md: Bug hunt of a cake shop in the week before New Year's Eve (2026-12-23, PR #19282): cakes for a chosen day, three pickup places, own delivery, closed on 1 January; fixed, read clean, left
-- calendar-event-ics.md: The .ics file a calendar event view page answers with ?icalendar=true: escaping, folding, all-day dates, what is still floating.
+- calendar-event-ics.md: The .ics file a calendar event view page answers with ?icalendar=true: escaping, folding, all-day dates, the zone of the times, the UID and SEQUENCE a moved event keeps.
 - calendar-reserve-occurrence.md: Which occurrence of a calendar event a visitor may reserve through reserve_calendar_event.php, why a posted number is checked, and when a series with shared places leaves the cart
 - calendar-separate-places-locked.md: Edit Event's "Manage Reservations Separately" switch cannot change while a placed order holds places of the event (#18560): what counts as sold, what the screen shows, what was left
 - card-brand-switches.md: How the checkout reads the accepted card brand switches (Visa, MasterCard, American Express, ...) and why American Express was never counted
@@ -488,6 +489,7 @@
 - one-day-sale-hunt.md: Bug hunt of a shop's one-day sale (2026-12-23, #18939): offer, code, gift, page schedule and SMS from the week before to a later sale; what was fixed, what read clean, what was left [decision: decisions-made-product-324.md]
 - one-hour-sale-hunt.md: Bug hunt (2026-12-23) of a sale that lasts one hour, from the day before to the unpaid order: what was fixed, what read clean, what was left
 - one-sale-same-figures-hunt.md: Bug hunt (2026-12-22, PR #17981): one sale's count, total, tax, refund and profit read in every report, screen, export and API answer; what was fixed, what differs on purpose, what was not tried
+- online-talk-hunt.md: Bug hunt of an online talk from the sign-up to the recording (2026-12-23): who still gets a reminder, by campaign or by flow, the calendar file, what was left
 - only-required-fields-hunt.md: Bug hunt of records saved with only their required fields (#18528): names shown for a product with only its SKU, an offer without a message, an order without a name; what was left
 - open-amount-donation-search-engines.md: A donation whose amount the visitor types (price 0) has no offers in the Product JSON-LD and no item in the catalog RSS feed; one with a suggested price keeps both
 - open-cart-tax-switches.md: Tax or Allow tax-exempt switched off while carts are open: the Commerce save takes the stored tax and the ticked exemption off them (pg_open_cart_tax_clear()), which carts are left alone and why
@@ -790,6 +792,7 @@
 - products-quick-edit-stock-retry.md: Products list quick edit: after a stock "changed" refusal the cell opens with the stored count the answer reports, so a retry is saved without reloading the list
 - products-variant-model.md: products/product_groups access and price units, the no-separate-variant-table model and its xref tables, external API field source, and the no per-row queries list rule. [decision: decisions-made-product-26.md]
 - queue-places-hunt.md: Bug hunt of Calendars › Queue places and desks (2026-12-08, #14341): one fault fixed (removed keys given again), one bug issue (#14342), what read clean
+- rate-jumps-overnight-hunt.md: Bug hunt of a night in which the exchange rate jumps (2026-12-24): the rates job, a rate set by hand, open carts, orders and the ERP; what was fixed, what read clean, what is left
 - recurring-calendar-days.md: Recurring start dates are counted in calendar days with pg_calendar_days_later(), never time() + 86400 * N, so a clock change does not shift the date
 - recurring-commission-time-zone.md: The daily recurring commission check knows a period already written after the site's time zone is changed: a commission of the profile within two days of the period's start (#18836)
 - recycled-product-pickers-tag-cloud.md: A product in the Recycle Bin leaves the deposit product and form fee product lists and the Tag Cloud; what a setting that already names it shows, and why the cloud is filtered where it is read
