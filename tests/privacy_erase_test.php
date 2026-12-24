@@ -137,7 +137,7 @@ function test_privacy_erase_tables_are_pinned()
 			'gift_cards' => array('from_name' => '', 'message' => '', 'recipient_email_address' => ''),
 			'order_item_gift_cards' => array('from_name' => '', 'message' => '', 'recipient_email_address' => ''),
 			'store_credit' => array('user_id' => 0),
-			'subscriptions' => array('card_ref' => '', 'card_last4' => '', 'user_id' => 0),
+			'subscriptions' => array('card_ref' => '', 'card_last4' => '', 'user_id' => 0, 'address_book_id' => null),
 			'erp_audit_log' => array('label' => '{name}'),
 			'erp_accounts' => array(
 				'title' => '{name}', 'tax_number' => '', 'tax_office' => '', 'email' => '{token}',

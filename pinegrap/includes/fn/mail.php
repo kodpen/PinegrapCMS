@@ -1544,6 +1544,8 @@ function pg_mail_merge_contact_fields($contact)
 // contact_id: The ID of the contact that generated the action.
 // email_address: You can pass an email address for recipient, instead of the contact above.
 // If you pass both, then the contact email address will be used.
+// email_address_first: true uses the passed email address before the contact's; the contact's
+// opt-out still counts.
 // fields: An array of mail-merge fields (e.g. so ^^order_number^^ can be replaced in subject/body).
 // data: An array of misc data that will be passed to get_page_content(), so custom PHP on page can
 // use the data.
@@ -1601,7 +1603,7 @@ function pg_auto_campaigns_write($properties)
             WHERE id = '" . e($contact_id) . "'");
     }
     // If a contact email was found, then use that email address for recipient.
-    if (!empty($contact['email_address'])) {
+    if (!empty($contact['email_address']) && (empty($properties['email_address_first']) || !$email_address)) {
         $email_address = $contact['email_address'];
         // Otherwise if no email address was passed either, then return, because we have no one to email.
     } else if (!$email_address) {

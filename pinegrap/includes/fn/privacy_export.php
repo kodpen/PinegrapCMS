@@ -117,7 +117,8 @@ function pg_privacy_export_subscriptions_sql(array $user_ids, array $order_ids)
     }
 
     return "SELECT id, user_id, product_id, order_id, order_item_id, driver, status, period, amount, currency,
-            next_charge_at, retry_count, card_last4, created_at, updated_at, cancelled_at, ended_at
+            next_charge_at, retry_count, card_last4, created_at, updated_at, cancelled_at, ended_at"
+            . (pg_schema_has('subscriptions', 'address_book_id') ? ', address_book_id' : '') . "
         FROM subscriptions WHERE " . $where . " ORDER BY id";
 }
 
