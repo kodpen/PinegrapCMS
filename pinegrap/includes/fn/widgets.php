@@ -709,17 +709,17 @@ function pg_sw_address_runs_script($html)
 // dates as the classic screens do, in the order the site reads them
 // (DATE_FORMAT); a language file changes the shape by translating these
 // PHP date() formats (tr.json: "j/n/Y" → "d.m.Y"). The time beside a day is
-// on the site's clock in every language, as the booking and event widgets
-// write it; $time_format (TIME_FORMAT when null) is pg_time_format_code()'s.
-// '' for anything that is not a date.
+// on the site's clock; $time_format (TIME_FORMAT when null) is
+// pg_time_format_code()'s. '' for anything that is not a date.
 function pg_sw_default_date_format($type, $time_format = null)
 {
-    if ($type === 'date and time') return pg_sw_default_date_format('date') . ' ' . pg_time_format_code($time_format);
-    if ($type !== 'date')          return '';
-    // A page served in another language writes dates that language's way.
+    if (!in_array($type, array('date', 'date and time'), true)) return '';
+    // A page served in another language writes dates that language's way,
+    // with a 24-hour clock.
     $locale = function_exists('pg_tr_locale') ? pg_tr_locale('date') : '';
-    if ($locale !== '') return $locale;
-    return (defined('DATE_FORMAT') && DATE_FORMAT == 'month_day') ? lang('n/j/Y') : lang('j/n/Y');
+    if ($locale !== '') return ($type === 'date') ? $locale : $locale . ' H:i';
+    $day = (defined('DATE_FORMAT') && DATE_FORMAT == 'month_day') ? lang('n/j/Y') : lang('j/n/Y');
+    return ($type === 'date') ? $day : $day . ' ' . pg_time_format_code($time_format);
 }
 
 // An element marked pg-hide-if-empty is dropped when it came out empty, so
