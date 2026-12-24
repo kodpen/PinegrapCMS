@@ -26,7 +26,7 @@ module: product_form_pieces
 - Before, the heading came from the first piece alone. A picture given for the second cup only stood under "engraving" and its text under "note".
 
 ## How many pieces does an order show once the product's form has changed?
-- `pg_product_form_pieces()`: as many as the product asks for today, never fewer than the order was answered for, never more than its quantity. The packing slip and the designed order page (`pg_sw_list_order_item_form_rows()`) use it. A form switched off or a deleted product still shows the answers.
+- `pg_product_form_pieces()`: as many as the product asks for today, never fewer than the order was answered for, never more than its quantity. The packing slip and the designed order page (`pg_sw_list_order_item_form_rows()`) use it; the classic order page, the receipts and their e-mails through `pg_product_form_line_pieces()`. A form switched off or a deleted product still shows the answers.
 - Before, a form set to one per product hid every text but the first, and the designed order page showed nothing for a form switched off.
 
 ## What read clean?
@@ -34,7 +34,6 @@ module: product_form_pieces
 
 ## What was left?
 - Decisions: more than 100 pieces on a line (#19158), a set that holds a product with its own form (#19159), which piece a return means (#19160), a text corrected after the order (#19161).
-- The classic order page and the receipts still count the pieces by the product of today (#19162).
 - A quantity lowered takes the last piece: the shopper cannot take the second of three texts out, only write over it.
 - The export of several files (`orders.zip`) holds no product form answers at all.
 

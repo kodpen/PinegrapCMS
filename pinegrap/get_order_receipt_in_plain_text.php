@@ -387,24 +387,12 @@ function get_order_receipt_in_plain_text_content($order_id)
                 // assume that there is not a form to output until we find out otherwse
                 $output_forms = '';
                 
-                // if there is a form for this product, then prepare to output form
-                if ($form == 1) {
-                    // if there should be one form per quantity, then set the number of forms to the quantity of this order item
-                    if ($form_quantity_type == 'One Form per Quantity') {
-                        // if the quantity is 100 or less, then set the number of forms to the quantity
-                        if ($quantity <= 100) {
-                            $number_of_forms = $quantity;
-                            
-                        // else the quantity is greater than 100, so set the number of forms to 100
-                        } else {
-                            $number_of_forms = 100;
-                        }
-                        
-                    // else there should be one form per product, so set the number of forms to 1
-                    } elseif ($form_quantity_type == 'One Form per Product') {
-                        $number_of_forms = 1;
-                    }
-                    
+                // The forms of today's product, or those the order was answered for
+                // although the form changed or the product was deleted since.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+                $number_of_forms = pg_product_form_line_pieces($form, $form_quantity_type, $quantity, pg_product_form_answered($order_item_id));
+
+                if ($number_of_forms > 0) {
                     // create loop in order to output all forms
                     for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
                         $output_form_header = '';

@@ -37,6 +37,41 @@ function pg_product_form_pieces($form_quantity_type, $quantity, $answered)
 }
 
 /**
+ * How many product forms an order's page or e-mail draws for a line: the
+ * pieces of a product that has a form today, or that the order was answered
+ * for although the form was switched off or the product deleted since. Pure.
+ *
+ * @param int|string|null $form products.form today, null for a deleted product
+ * @param string|null     $form_quantity_type products.form_quantity_type today
+ * @param int             $quantity the line's quantity
+ * @param int|string|null $answered pg_product_form_answered()
+ * @return int 0 for a line without a form
+ */
+function pg_product_form_line_pieces($form, $form_quantity_type, $quantity, $answered)
+{
+    if (((int) $form !== 1) && ((int) $answered <= 0)) {
+        return 0;
+    }
+
+    return pg_product_form_pieces($form_quantity_type, $quantity, (int) $answered);
+}
+
+/**
+ * The highest piece an order line was answered for.
+ *
+ * @param int|string $order_item_id
+ * @return int 0 for a line without answers
+ */
+function pg_product_form_answered($order_item_id)
+{
+    if ((int) $order_item_id <= 0) {
+        return 0;
+    }
+
+    return (int) db_value("SELECT MAX(quantity_number) FROM form_data WHERE order_item_id = '" . (int) $order_item_id . "'");
+}
+
+/**
  * The product form answers of an order line for the orders CSV: a heading
  * with every field answered on any of its pieces, then one row a piece, each
  * answer under its own field. Several values of one field are joined with a

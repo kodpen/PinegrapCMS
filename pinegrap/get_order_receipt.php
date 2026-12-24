@@ -545,24 +545,12 @@ function get_order_receipt_content($properties) {
                     // assume that there is not a form to output until we find out otherwse
                     $output_forms = '';
                     
-                    // if there is a form for this product, then prepare to output form
-                    if ($form == 1) {
-                        // if there should be one form per quantity, then set the number of forms to the quantity of this order item
-                        if ($form_quantity_type == 'One Form per Quantity') {
-                            // if the quantity is 100 or less, then set the number of forms to the quantity
-                            if ($quantity <= 100) {
-                                $number_of_forms = $quantity;
-                                
-                            // else the quantity is greater than 100, so set the number of forms to 100
-                            } else {
-                                $number_of_forms = 100;
-                            }
-                            
-                        // else there should be one form per product, so set the number of forms to 1
-                        } elseif ($form_quantity_type == 'One Form per Product') {
-                            $number_of_forms = 1;
-                        }
-                        
+                    // The forms of today's product, or those the order was answered for
+                    // although the form changed or the product was deleted since.
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+                    $number_of_forms = pg_product_form_line_pieces($form, $form_quantity_type, $quantity, pg_product_form_answered($order_item_id));
+
+                    if ($number_of_forms > 0) {
                         // create loop in order to output all forms
                         for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
                             $output_legend_content = '';
@@ -574,7 +562,7 @@ function get_order_receipt_content($properties) {
                             
                             // if number of forms is greater than 1, then add quantity number to legend
                             if ($number_of_forms > 1) {
-                                $output_legend_content .= ' (' . $quantity_number . ' of ' . $number_of_forms . ')';
+                                $output_legend_content .= ' (' . lang(array('string' => '{var:1} of {var:2}', 'vars' => array($quantity_number, $number_of_forms))) . ')';
                             }
                             
                             $output_legend = '';
@@ -2035,29 +2023,14 @@ function get_order_receipt_content($properties) {
 
                 }
 
-                // If this item has a product form, then prepare info.
-                if ($item['form']) {
+                // The forms of today's product, or those the order was answered for
+                // although the form changed or the product was deleted since.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+                $item['number_of_forms'] = pg_product_form_line_pieces($item['form'], $item['form_quantity_type'], $item['quantity'], pg_product_form_answered($item['id']));
 
-                    // If there should be one form per quantity,
-                    // then set the number of forms to the quantity of this order item.
-                    if ($item['form_quantity_type'] == 'One Form per Quantity') {
-                        // If the quantity is 100 or less,
-                        // then set the number of forms to the quantity
-                        if ($item['quantity'] <= 100) {
-                            $item['number_of_forms'] = $item['quantity'];
-                            
-                        // Otherwise the quantity is greater than 100,
-                        // so set the number of forms to 100.
-                        } else {
-                            $item['number_of_forms'] = 100;
-                        }
-                        
-                    // Otherwise there should be one form per product,
-                    // so set the number of forms to 1.
-                    } elseif ($item['form_quantity_type'] == 'One Form per Product') {
-                        $item['number_of_forms'] = 1;
-                    }
-
+                if ($item['number_of_forms'] > 0) {
+                    // A layout draws the forms of an item that has this on.
+                    $item['form'] = 1;
                     $item['forms'] = array();
 
                     // Loop through all forms in order to get data.

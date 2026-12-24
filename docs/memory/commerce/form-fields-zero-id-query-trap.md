@@ -17,7 +17,7 @@ description: Product-form reads must pin form_type = 'product' (template rows ha
 
 ## What was the deleted-product receipt bug?
 - `get_submitted_product_form_content_with_form_fields()` gets the product id from `order_items LEFT JOIN products`. If the product was deleted, `products.id` is NULL, the query becomes `WHERE product_id = ''`, MySQL turns it into 0 and ALL rows belonging to no product match (before 2026.4 that was page-form rows; template rows enlarge the set, and `pg_pb_delete_variant_set()` makes product deletion routine).
-- The function now returns empty when the product does not exist.
+- The function reads no fields when the product does not exist: the order line's own answers print under their stored names.
 - GENERAL RULE: before putting an id obtained via `LEFT JOIN products` into a query, check it is non-empty. Comparing an `INT` column with `''` does not error, it silently becomes 0.
 
 Related: docs/memory/commerce/variant-set-form-template.md

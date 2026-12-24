@@ -2030,44 +2030,42 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
     $row = mysqli_fetch_assoc($result);
     $product_id = $row['id'];
     $label_column_width = $row['form_label_column_width'];
-    // The join above is a LEFT JOIN, so a product that has since been deleted
-    // comes back as NULL. Falling through with an empty $product_id turns the
-    // next query into "product_id = ''", which MySQL reads as 0 and which
-    // matches every row that belongs to no product — page forms, and since
-    // 2026.4 variant set form templates as well. An order line whose product is
-    // gone has no product form to print.
-    if ($product_id === NULL || $product_id === '' || (int) $product_id <= 0) {
-        return '';
-    }
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
-    // get all fields for this form
-    $query = "SELECT
-
-            id,
-
-            name,
-
-            label,
-
-            type,
-
-            information,
-
-            wysiwyg,
-
-            spacing_above,
-
-            spacing_below
-
-        FROM form_fields
-
-        WHERE (product_id = ?) AND (form_type = 'product')
-
-        ORDER BY sort_order";
-    $result = db_q($query, array((string) $product_id)) or output_error(lang('Query failed.'));
     $form_fields = array();
-    while ($row = mysqli_fetch_assoc($result)) {
-        $form_fields[] = $row;
+    // The join above is a LEFT JOIN, so a product that has since been deleted
+    // comes back as NULL. An empty $product_id would turn the query below into
+    // "product_id = ''", which MySQL reads as 0 and which matches every row
+    // that belongs to no product (page forms, variant set form templates). A
+    // deleted product has no fields: its answers print under their stored names.
+    if ((int) $product_id > 0) {
+        // get all fields for this form
+        $query = "SELECT
+
+                id,
+
+                name,
+
+                label,
+
+                type,
+
+                information,
+
+                wysiwyg,
+
+                spacing_above,
+
+                spacing_below
+
+            FROM form_fields
+
+            WHERE (product_id = ?) AND (form_type = 'product')
+
+            ORDER BY sort_order";
+        $result = db_q($query, array((string) $product_id)) or output_error(lang('Query failed.'));
+        while ($row = mysqli_fetch_assoc($result)) {
+            $form_fields[] = $row;
+        }
     }
     $matched = pg_product_form_answers_matched($form_fields, pg_product_form_answers_read($order_item_id, $quantity_number));
     $form_fields = $matched['fields'];

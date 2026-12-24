@@ -38,6 +38,39 @@ function test_product_form_pieces_form_changed_since_the_order()
 	pg_assert_same(2, pg_product_form_pieces('One Form per Product', 2, 3), 'a text above the quantity belongs to no piece');
 }
 
+function test_product_form_pieces_of_an_order_line()
+{
+	$count = 'pg_product_form_line_pieces';
+
+	pg_assert_same(2, $count(1, 'One Form per Quantity', 2, 2));
+	pg_assert_same(2, $count(1, 'One Form per Product', 2, 2), 'one form a product since: the second text is lost');
+	pg_assert_same(2, $count('0', 'One Form per Product', 2, 2), 'the form was switched off: no text is shown');
+	pg_assert_same(2, $count(null, null, 2, '2'), 'the product was deleted: no text is shown');
+	pg_assert_same(2, $count(1, 'One Form per Quantity', 2, null), 'a form nobody answered is still drawn');
+	pg_assert_same(0, $count('0', 'One Form per Quantity', 2, null), 'a product without a form draws none');
+	pg_assert_same(0, $count(null, null, 2, null));
+}
+
+function test_product_form_pieces_order_page_receipt_and_mail_count_by_the_order()
+{
+	foreach (array('get_view_order_screen_content.php' => 2, 'get_order_receipt.php' => 2, 'get_order_receipt_in_plain_text.php' => 1) as $file => $layouts) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_same($layouts, substr_count($source, 'pg_product_form_line_pieces('), $file);
+		pg_assert_false(strpos($source, "== 'One Form per"), $file . ' counts the texts by the product as it is today');
+	}
+}
+
+function test_product_form_pieces_deleted_product_keeps_its_answers()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
+	$start = strpos($source, 'function get_submitted_product_form_content_with_form_fields(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_false(strpos($body, "return '';"), 'the answers of a deleted product are not drawn');
+	pg_assert_contains('(int) $product_id > 0', $body, 'an empty product id matches the fields of no product');
+}
+
 function test_product_form_pieces_csv_keeps_each_answer_in_its_column()
 {
 	// The second cup alone has a picture, stored before its texts.
