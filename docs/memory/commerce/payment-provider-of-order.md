@@ -22,7 +22,8 @@ module: payment_provider, payments
 ## Where is the provider named?
 - View Order (card orders), its panel link (`pg_payment_provider_panel()`: iyzico and Stripe at the payment), the REFUND ACTION REQUIRED line, `payment.provider` in the API (`api/api-order-payment-state.md`).
 - Order Reports: the level and the filter "Payment Provider" show once `order_reports.summarize_by_1..3` and `order_report_filters.field` can keep `payment_driver` (`pg_report_column_keeps()`); an ENUM without it saves ''. A level the screen does not know is refused on save.
-- `pg_payment_provider_name($order)` gives an export its text; `pg_payment_provider_sql()` is the same rule in SQL.
+- The orders export: `payment_provider`, the last column (`orders-export-portions.md`).
+- `pg_payment_provider_name($order)` gives its text; `pg_payment_provider_sql()` is the same rule in SQL.
 
 ## Where does a return go after the shop changed its gateway?
 - To the driver its mode names, when this visit started that driver's payment for this order (`pg_payment_checkout_driver()` with `pg_payment_return_started()`); also when the method was switched off meanwhile. Order, amount and payment are still checked in `complete()`. The recurring lines follow that gateway too.

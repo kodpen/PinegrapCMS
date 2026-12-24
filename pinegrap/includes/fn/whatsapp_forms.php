@@ -453,7 +453,9 @@ function pg_whatsapp_form_message($page_id, $form_id)
         return false;
     }
 
-    $values = pg_whatsapp_form_values(db_items("SELECT form_field_id, data FROM form_data WHERE form_id = '" . $form_id . "' ORDER BY id"));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
+
+    $values = pg_whatsapp_form_values(pg_form_answers_as_text($form_id));
     $phone = isset($values['field:' . $setting['phone_field']]) ? $values['field:' . $setting['phone_field']] : '';
 
     if ($phone === '') {
