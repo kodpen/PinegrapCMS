@@ -56,21 +56,62 @@ function test_erp_zero_invoice_paid_at_issue()
 	pg_assert_same(array('status' => 'issued', 'payment_date' => '2026-12-08'), erp_invoice_issue_state(11800, '2026-12-10', '2026-12-08'), 'and keeps the one its order gave it');
 }
 
-// The rule has to reach the stored status: the order's writer stores it, the
-// refresh hands the total over, and the daily job sets the ones stored before.
+// The rule has to reach the stored status: both writers store it and the
+// refresh hands the total over.
 function test_erp_zero_invoice_paid_is_stored()
 {
 	$writer = erp_zero_invoice_paid_test_body('includes/erp/order_bridge.php', 'erp_invoice_from_order_locked');
 	pg_assert_contains('erp_invoice_issue_state(', $writer, 'an order\'s invoice');
 	pg_assert_same(false, strpos($writer, "status = 'issued'"), 'no status of its own');
 
+	$typed = erp_zero_invoice_paid_test_body('includes/erp/invoice_manual.php', 'erp_invoice_issue');
+	pg_assert_contains('erp_invoice_issue_state(', $typed, 'a typed invoice');
+	pg_assert_same(false, strpos($typed, "status = 'issued'"), 'no status of its own either');
+
 	$refresh = erp_zero_invoice_paid_test_body('includes/erp/settlement.php', 'erp_invoice_refresh_paid');
 	pg_assert_contains("erp_invoice_paid_status(\$paid, \$due, (int) \$invoice['grand_total'])", $refresh, 'the refresh');
+}
 
-	$sql = erp_zero_invoices_settle_sql(1766500000);
-	pg_assert_contains("doc_type = 'invoice' AND status = 'issued' AND grand_total = 0", $sql, 'only issued invoices of 0');
-	pg_assert_contains("payment_date = IF(payment_date = '0000-00-00', issue_date, payment_date)", $sql, 'dated by the invoice, a stated date kept');
+// The daily job's one UPDATE, run on SQLite: the rows it takes and the rows
+// it leaves, among them the invoice a return brought down to 0.
+function test_erp_zero_invoices_settle_rows()
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		return;
+	}
 
+	$pdo = new PDO('sqlite::memory:');
+	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$pdo->exec('CREATE TABLE erp_invoices (id INTEGER, doc_type TEXT, parent_invoice_id INTEGER, status TEXT, grand_total INTEGER, paid_total INTEGER, issue_date TEXT, payment_date TEXT, updated_at INTEGER)');
+	$pdo->exec("INSERT INTO erp_invoices VALUES
+		(1, 'invoice', 0, 'issued', 0, 0, '2026-12-10', '0000-00-00', 5),
+		(2, 'invoice', 0, 'issued', 0, 0, '2026-12-10', '2026-12-08', 5),
+		(3, 'invoice', 0, 'draft', 0, 0, '2026-12-10', '0000-00-00', 5),
+		(4, 'invoice', 0, 'cancelled', 0, 0, '2026-12-10', '0000-00-00', 5),
+		(5, 'invoice', 0, 'issued', 11800, 0, '2026-12-10', '0000-00-00', 5),
+		(6, 'invoice', 0, 'partially_paid', 11800, 5000, '2026-12-10', '0000-00-00', 5),
+		(7, 'invoice', 0, 'issued', 9900, 0, '2026-12-10', '0000-00-00', 5),
+		(8, 'return', 7, 'issued', 9900, 0, '2026-12-11', '0000-00-00', 5),
+		(9, 'return', 1, 'issued', 0, 0, '2026-12-11', '0000-00-00', 5),
+		(10, 'invoice', 0, 'paid', 0, 0, '2026-12-10', '2026-12-10', 5)");
+	$before = $pdo->query('SELECT * FROM erp_invoices WHERE id > 2 ORDER BY id')->fetchAll(PDO::FETCH_NUM);
+
+	pg_assert_same(2, $pdo->exec(erp_zero_invoices_settle_sql(1766500000)), 'only the two issued invoices of 0');
+
+	$taken = array();
+	foreach ($pdo->query('SELECT status, paid_total, payment_date, updated_at FROM erp_invoices WHERE id < 3 ORDER BY id')->fetchAll(PDO::FETCH_NUM) as $row) {
+		$taken[] = implode(' ', $row);
+	}
+
+	pg_assert_same(array('paid 0 2026-12-10 1766500000', 'paid 0 2026-12-08 1766500000'), $taken, 'dated by the invoice, a stated date kept, updated_at moved');
+	pg_assert_same($before, $pdo->query('SELECT * FROM erp_invoices WHERE id > 2 ORDER BY id')->fetchAll(PDO::FETCH_NUM), 'every other row is left as it was');
+	pg_assert_same(0, $pdo->exec(erp_zero_invoices_settle_sql(1766500000)), 'a second run finds none');
+}
+
+// The job runs it and its log line says how many it changed.
+function test_erp_zero_invoices_settle_in_the_job()
+{
 	$job = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_overdue_job.php');
-	pg_assert_contains('erp_zero_invoices_settle();', $job, 'the daily job runs it');
+	pg_assert_contains('$zero_invoices = erp_zero_invoices_settle();', $job, 'the daily job runs it');
+	pg_assert_contains("'vars' => array(\$zero_invoices)", $job, 'the log line carries the count');
 }

@@ -9,8 +9,8 @@ description: An issued ERP invoice of 0 (a guarantee repair, a part given free) 
 - A draft and a cancelled one keep their status. An invoice whose total came down to 0 through a return is not this case: only money makes that one paid (`erp-invoice-cancel-and-open-amount.md`).
 
 ## Where is it stored?
-- The status is a stored column, so no reader has a test of its own. `erp_invoice_issue_state()` gives the status and payment date at issue to the order's writer (`erp_invoice_from_order_locked()`), and `erp_invoice_refresh_paid()` passes the total to the rule.
-- `erp_zero_invoices_settle()`, run by the daily `erp_overdue_job.php` whether or not the reminders are on, marks paid every issued invoice of 0 still stored as `issued`: those from before, without a migration step, and a typed one, whose issue (`erp_invoice_issue()`) writes `issued` itself.
+- The status is a stored column, so no reader has a test of its own. `erp_invoice_issue_state()` gives the status and payment date at issue to both writers (`erp_invoice_from_order_locked()` for an order, `erp_invoice_issue()` for a typed one), and `erp_invoice_refresh_paid()` passes the total to the rule.
+- `erp_zero_invoices_settle()`, run by the daily `erp_overdue_job.php` whether or not the reminders are on, marks paid every invoice of 0 still stored as `issued`: those from before, without a migration step. Architect (2026-12-24): one UPDATE, no event, no receipt; the site log says how many it changed, so a writer that stores one wrong is seen there after the first run.
 - Overdue, aging, the open lists and the storefront go by the amount owed and never counted it.
 
 ## Is the paid event sent for it?

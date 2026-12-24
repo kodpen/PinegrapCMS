@@ -1022,6 +1022,9 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
         return $fail($refusal);
     }
 
+    // One of 0 owes nothing and is paid from its issue.
+    $issued = erp_invoice_issue_state((int) $totals['grand_total'], $issue_date, (string) ($invoice['payment_date'] ?? '0000-00-00'));
+
     $ok = erp_query("UPDATE erp_invoices SET
             series = '" . escape($series) . "',
             number = '" . (int) $numbered['number'] . "',
@@ -1037,7 +1040,8 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
             invoice_type = " . (((int) $totals['withholding_total'] > 0) ? "'TEVKIFAT'" : "IF(invoice_type = 'TEVKIFAT', 'SATIS', invoice_type)") . ",
             grand_total = '" . (int) $totals['grand_total'] . "',
             grand_total_base = '" . (int) $grand_total_base . "',
-            status = 'issued',
+            status = '" . escape($issued['status']) . "',
+            payment_date = '" . escape($issued['payment_date']) . "',
             updated_at = '" . time() . "'
         WHERE id = '" . $invoice_id . "' AND status = 'draft'");
 

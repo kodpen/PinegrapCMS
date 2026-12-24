@@ -240,7 +240,8 @@ function erp_invoice_issue_state($total, $issue_date, $payment_date)
 }
 
 /**
- * The update that marks the issued invoices of 0 paid. Pure.
+ * The update that marks the issued invoices of 0 paid. An invoice a return
+ * brought down to 0 keeps its own total, so it is not among them. Pure.
  *
  * @param int $now Unix time
  * @return string
@@ -249,7 +250,7 @@ function erp_zero_invoices_settle_sql($now)
 {
     return "UPDATE erp_invoices
         SET status = 'paid',
-            payment_date = IF(payment_date = '0000-00-00', issue_date, payment_date),
+            payment_date = CASE WHEN payment_date = '0000-00-00' THEN issue_date ELSE payment_date END,
             updated_at = '" . (int) $now . "'
         WHERE doc_type = 'invoice' AND status = 'issued' AND grand_total = 0";
 }
@@ -258,11 +259,15 @@ function erp_zero_invoices_settle_sql($now)
  * Mark paid the invoices of 0 that are stored as issued. Run by the daily
  * overdue job. No payment was made, so no paid event is announced.
  *
- * @return bool
+ * @return int how many were changed
  */
 function erp_zero_invoices_settle()
 {
-    return erp_query(erp_zero_invoices_settle_sql(time())) !== false;
+    if (erp_query(erp_zero_invoices_settle_sql(time())) === false) {
+        return 0;
+    }
+
+    return max(0, (int) mysqli_affected_rows(db::$con));
 }
 
 /**

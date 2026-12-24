@@ -1976,6 +1976,7 @@
     "Dynamic regions stay PHP, edited from their node.": "Dinamik bölgeler PHP olarak kalır ve kendi düğümünden düzenlenir.",
     "Dynamic: ": "Dinamik: ",
     "d ago": "gün önce",
+    "daily ERP job marked {var:1} issued invoice(s) of 0 as paid": "günlük ERP işi, tutarı 0 olan {var:1} kesilmiş faturayı ödenmiş olarak işaretledi",
     "daily routine, timetable, schedule, lunch, nap": "günlük rutin, ders programı, saatler, öğle yemeği, uyku",
     "daily routine, timetable, schedule, lunch, nap, pick-up, drop-off": "günlük rutin, ders programı, saatler, öğle yemeği, uyku, alma, bırakma",
     "daily sitemap.xml check alerted search engines about updated sitemap.xml": "günlük sitemap.xml kontrolü, arama motorlarını güncellenmiş sitemap.xml hakkında uyardı",
