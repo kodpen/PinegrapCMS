@@ -24,12 +24,13 @@ Minor units, no currency beside them, relabelled by a move, unless said. Marks: 
 | 13 | `custom_form_pages.payment` JSON amount_min, amount_max | form's payment card → fee check | 0 = no bound [R] |
 | 14 | `contact_groups.rules` JSON, condition "Total spent" | group form → members, audiences | the sum it is compared with is relabelled too [R] |
 | 15 | `ws_scheduled_actions.rules` JSON, "Sales today", "Amount overdue on sales invoices" | scheduled action → run | [R] |
-| 16 | `ws_flows.draft`, `ws_flow_versions.graph` JSON, amounts in conditions; `ws_flow_variables.num_value` | flow editor → runs | a value read from a record is in major units; nothing says which number is money [R] |
+| 16 | `ws_flows.draft`, `ws_flow_versions.graph` JSON, amounts in conditions; `ws_flow_variables.num_value` | flow editor → runs | nothing says which number is money [R] |
 | 17 | `dashboard_layout.layout` JSON, My goals target of Revenue and average order | dashboard → goal ring | whole units [R] |
 | 18 | `erp_expense_recurrences.amount` | expense → next expenses | own `currency`: stays the old base, now foreign; waits for a recorded rate [R] |
 | 19 | `erp_invoice_recurrences` grand_total, form_data JSON | invoice → next invoices | own currency, as 18; a draft is made without a rate [R] |
 | 20 | `erp_quote_templates.form_data` JSON | quote template → new quote | own currency or none; with none its prices fill as the new base [R] |
 | 21 | `ws_wtables` money columns (`ws_wtable_rows.cells`) | tables → tables, flows | own currency in the column's options, or none: printed without a code, so nothing changes [R] |
+| 22 | `config.erp_remainder_limit` | Accounting settings → invoice | 0 = none [R] |
 
 ## Which settings only name a currency?
 - `config.erp_fx_currencies`: a list of codes; the base is taken out when it is read, so the old base is offered only when it is in the list. `markets.currency_code`: a market in the new base stays a market [R].

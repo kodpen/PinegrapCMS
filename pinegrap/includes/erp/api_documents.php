@@ -890,6 +890,81 @@ function erp_api_invoices_cancel($params)
     erp_api_invoice_answer((int) $invoice['id']);
 }
 
+/**
+ * What both remainder routes ask first: the owner's cash right and an issued
+ * invoice that stands.
+ *
+ * @param array $params
+ * @return array  the invoice row
+ */
+function erp_api_remainder_invoice($params)
+{
+    if (!erp_api_owner()['cash']) {
+        api_fail(403, 'forbidden', lang('The application owner does not hold the ERP cash right.'));
+    }
+
+    $invoice = erp_api_invoice_for_write((int) $params['id']);
+
+    if ((string) $invoice['status'] === 'draft') {
+        api_fail(409, 'invoice_is_draft', lang('A draft is not a document yet; issue it first.'));
+    }
+
+    if ((string) $invoice['status'] === 'cancelled') {
+        api_fail(409, 'invoice_cancelled', lang('That invoice has been cancelled.'));
+    }
+
+    return $invoice;
+}
+
+function erp_api_invoices_close_remainder($params)
+{
+    $invoice = erp_api_remainder_invoice($params);
+    $open = erp_invoice_open_amount($invoice);
+
+    if (($refusal = erp_remainder_refusal($invoice, $open, erp_remainder_limit())) !== '') {
+        api_fail_validation($refusal, 'id');
+    }
+
+    if (($refusal = erp_lock_refusal(date('Y-m-d'))) !== '') {
+        api_fail(422, 'period_locked', $refusal, 'id');
+    }
+
+    api_dry_run_stop('closed', 'erp_invoice_remainder', array('id' => (int) $invoice['id'], 'number' => (string) $invoice['full_number'], 'amount' => api_money($open)));
+
+    // It logs itself, with the application's name in the audit trail.
+    $closed = erp_remainder_close((int) $invoice['id'], erp_api_owner()['id'], $open);
+
+    if (empty($closed['success'])) {
+        api_fail_validation((string) $closed['error'], 'id');
+    }
+
+    erp_api_invoice_answer((int) $invoice['id']);
+}
+
+function erp_api_invoices_reopen_remainder($params)
+{
+    $invoice = erp_api_remainder_invoice($params);
+    $standing = erp_remainder_standing((int) $invoice['id']);
+
+    if ($standing === null) {
+        api_fail_validation(lang('No closed remainder stands on this invoice.'), 'id');
+    }
+
+    if (($refusal = erp_lock_refusal((string) $standing['doc_date'])) !== '') {
+        api_fail(422, 'period_locked', $refusal, 'id');
+    }
+
+    api_dry_run_stop('reopened', 'erp_invoice_remainder', array('id' => (int) $invoice['id'], 'number' => (string) $invoice['full_number'], 'amount' => api_money($standing['amount'])));
+
+    $taken = erp_remainder_take_back((int) $standing['settlement_id'], erp_api_owner()['id']);
+
+    if (empty($taken['success'])) {
+        api_fail_validation((string) $taken['error'], 'id');
+    }
+
+    erp_api_invoice_answer((int) $invoice['id']);
+}
+
 function erp_api_invoices_return($params)
 {
     $invoice = erp_api_invoice_for_write((int) $params['id']);

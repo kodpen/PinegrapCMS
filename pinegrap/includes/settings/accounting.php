@@ -404,6 +404,22 @@ if (erp_late_fee_ready()) {
     </div>') + pg_accounting_fold_late_fee($accounting_late_fee['rate'], rtrim(rtrim(number_format((float) $accounting_late_fee['rate'], 3, $accounting_late_fee_mark, ''), '0'), $accounting_late_fee_mark));
 }
 
+// ── Small Remainders ──
+// Drawn once the upgrade added its column; the save writes it only then.
+if (erp_remainder_ready()) {
+    $accounting_parts['remainder'] = array('html' => '
+    <div id="pgset-remainder" class="pg-set-card">
+        <div class="card">
+            <div class="card-header bg-reset border-0 pg-title-section">
+                ' . lang('Small remainders') . '
+            </div>
+            <div class="card-body">
+                        ' . erp_settings_remainder_fields() . '
+            </div>
+        </div>
+    </div>') + pg_accounting_fold_remainder(erp_remainder_limit(), erp_money_out(erp_remainder_limit()));
+}
+
 // ── e-Fatura Threshold ──
 // A Turkish rule: outside Turkey the card is drawn hidden, like the E-Invoice
 // card, so a save finds the stored amounts and keeps them.

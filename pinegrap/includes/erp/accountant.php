@@ -746,6 +746,13 @@ function erp_accountant_collect($from, $to, $options = array())
         ), 'rows' => $till_rows);
     }
 
+    // What was given up on invoices, when the period has any.
+    $remainder_sheet = erp_remainder_sheet($from, $to);
+
+    if ($remainder_sheet !== null) {
+        $sheets['remainders'] = $remainder_sheet;
+    }
+
     // Who owes what when the period ends, from the ledger as it stood then.
     $balance_rows = array();
     $receivable = 0;

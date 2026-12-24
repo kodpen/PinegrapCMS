@@ -88,6 +88,7 @@ function pg_base_move_settings_config()
         'erp_notify_collection_min' => array('whole', 9007199254740991),
         'erp_efatura_web_threshold' => array('whole', 9007199254740991),
         'erp_efatura_general_threshold' => array('whole', 9007199254740991),
+        'erp_remainder_limit' => array('minor', 4294967295),
         // -1 is none, 0 is free.
         'merchant_shipping_rate' => array('minor', 2147483647),
     );
@@ -693,6 +694,7 @@ function pg_base_move_settings_names()
         'credit_points_per_unit' => lang('Reward points'),
         'erp_auto_invoice_min_total' => lang('Accounting bounds'),
         'erp_notify_collection_min' => lang('Accounting bounds'),
+        'erp_remainder_limit' => lang('Accounting bounds'),
         'erp_efatura_web_threshold' => lang('Accounting bounds'),
         'erp_efatura_general_threshold' => lang('Accounting bounds'),
         'merchant_shipping_rate' => lang('Shipping fee in search results'),

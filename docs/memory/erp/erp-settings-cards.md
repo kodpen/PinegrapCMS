@@ -4,14 +4,14 @@ description: ERP settings cards from includes/erp/settings_cards.php: Accounting
 ---
 
 ## Why are the cards drawn in two places?
-- Decision #3828 (A): Site Settings › Accounting shows the accounting rules, the late payment fee, the e-Fatura threshold and the document templates for role < 3. `erp_settings.php` keeps them for a role-3 user with `manage_erp_settings`, who has no Site Settings (`settings_pane.php` stays `manager`-only). No right changed.
+- Decision #3828 (A): Site Settings › Accounting shows the accounting rules, the late payment fee, the small remainders (`erp-close-remainder.md`), the e-Fatura threshold and the document templates for role < 3. `erp_settings.php` keeps them for a role-3 user with `manage_erp_settings`, who has no Site Settings (`settings_pane.php` stays `manager`-only). No right changed.
 
 ## What does erp_settings.php show to whom?
 - Role < 3 (`$can_site_settings`): only the document template editor, headed "Document Templates", with one line linking `pg_settings_link('accounting')`. No Seller Information, rules, late fee or threshold card. A `rules` / `late_fee` / `efatura_threshold` post (a form left open) is answered with a notice and nothing is saved; it never falls through to the template form, which would read its missing template as a reset. Owner choice of 2026-10-31 (#4055).
-- Role 3 with `manage_erp_settings`: unchanged, all four cards plus the editor (#3828); the Seller Information card names the places as plain text.
+- Role 3 with `manage_erp_settings`: all the cards plus the editor (#3828); the Seller Information card names the places as plain text.
 - System Status's e-Fatura tile links role < 3 to `pgset-efatura-threshold` in the pane, role 3 to `#erp_efatura_threshold`. Pane anchors: `pgset-erp-rules`, `pgset-late-fee`, `pgset-efatura-threshold`.
 - Each card's long text stands behind its "How does this work?" button, in both places (`ui/erp-settings-intros-ease-round.md`).
-- One code path: `includes/erp/settings_cards.php` draws the fields (`erp_settings_rules_fields()`, `erp_settings_late_fee_fields()`, `erp_settings_efatura_threshold_fields()`) and saves them (`erp_settings_cards_save($post, $cards)`); the pane and the screen only wrap them. Since #3840.
+- One code path: `includes/erp/settings_cards.php` draws the fields (`erp_settings_rules_fields()`, `erp_settings_late_fee_fields()`, `erp_settings_remainder_fields()`, `erp_settings_efatura_threshold_fields()`) and saves them (`erp_settings_cards_save($post, $cards)`); the pane and the screen only wrap them. Since #3840.
 
 ## How does each place save?
 - The screen (role 3 only): one form per card, a hidden `rules` / `late_fee` / `efatura_threshold` flag, `erp_settings_cards_save($_POST, array($card))`, then back to `#erp_rules`, `#erp_late_fee`, `#erp_efatura_threshold` (System Status links the last one for role 3).
@@ -20,7 +20,7 @@ description: ERP settings cards from includes/erp/settings_cards.php: Accounting
 
 ## Which cards are drawn when?
 - Rules: always; the two VAT fields only with `erp_settings_rules_editable()` (Turkish features and the columns).
-- Late fee: once its columns exist. Threshold: once its columns exist, hidden outside Turkey like E-Invoice, and left out of the list with it.
+- Late fee, small remainders: once their columns exist. Threshold: once its columns exist, hidden outside Turkey like E-Invoice, and left out of the list with it.
 - Templates: in the pane a status list (saved or built-in) linking the screen's editor; the editor's Preview, Reset and document pills cannot ride one pane Save. So `erp_settings.php` does not redirect role < 3 to `#settings/accounting` yet.
 
 ## Where does the menu's ERP Settings entry lead?

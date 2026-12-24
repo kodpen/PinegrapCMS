@@ -34,6 +34,10 @@ if (erp_late_fee_ready() && isset($_POST['late_fee_rate'], $_POST['late_fee_tax_
     $erp_settings_cards[] = 'late_fee';
 }
 
+if (erp_remainder_ready() && isset($_POST['erp_remainder_limit'])) {
+    $erp_settings_cards[] = 'remainder';
+}
+
 if (erp_efatura_threshold_ready() && isset($_POST['erp_efatura_web_threshold'], $_POST['erp_efatura_general_threshold'])) {
     $erp_settings_cards[] = 'efatura_threshold';
 }
