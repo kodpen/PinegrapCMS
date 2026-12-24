@@ -81,6 +81,20 @@ function ws_order_booking_filled($list, $asks)
 }
 
 /**
+ * A change's fields where nobody reads a card (a scheduled action, a flow):
+ * without the cancel_booking the fill named, unless the change was written
+ * with it. Pure.
+ *
+ * @param array[] $list    name, from, to
+ * @param array   $written the fields as the change was written, name => value
+ * @return array[]
+ */
+function ws_order_booking_unasked($list, $written)
+{
+    return array_key_exists('cancel_booking', (array) $written) ? $list : ws_order_booking_filled($list, false);
+}
+
+/**
  * The card's sentence of the booking that rests on the order, '' for none.
  *
  * @param array $viewer

@@ -198,7 +198,7 @@ function test_booking_deposit_back_doors()
 	pg_assert_contains('$bulk_cancel_booking', $read('edit_orders.php'));
 	pg_assert_contains('data-confirm-ask="cancel_question" data-confirm-check-name="cancel_booking"', $read('view_orders.php'));
 	pg_assert_contains('true, 0, false);', $read('job.php'), 'the job asks nobody');
-	pg_assert_contains("!array_key_exists('cancel_booking', (array) \$action['fields'])", $read('includes/workspace/scheduled.php'), 'nor does a scheduled action or a flow');
+	pg_assert_contains("ws_order_booking_unasked(\$change['fields'], (array) \$action['fields'])", $read('includes/workspace/scheduled.php'), 'nor does a scheduled action or a flow');
 
 	$api = pg_test_function_source('api_orders_update');
 	pg_assert_true(strpos($api, 'api_orders_cancel_booking_gate(') < strpos($api, 'api_dry_run_stop('), 'refused in a rehearsal too');
@@ -223,5 +223,8 @@ function test_booking_deposit_back_workspace_card()
 	pg_assert_same(array($status, array('name' => 'cancel_booking', 'from' => null, 'to' => true)), ws_order_booking_filled(array($status), true), 'on when left out');
 	pg_assert_same(array($status, $keep), ws_order_booking_filled(array($status, $keep), true), 'the answer given stands');
 	pg_assert_same(array($status), ws_order_booking_filled(array($status, $keep), false), 'no booking, nothing to choose');
+	$filled = ws_order_booking_filled(array($status), true);
+	pg_assert_same(array($status), ws_order_booking_unasked($filled, array('status' => 'cancelled')), 'a flow that does not name it leaves the booking');
+	pg_assert_same($filled, ws_order_booking_unasked($filled, array('status' => 'cancelled', 'cancel_booking' => true)));
 	pg_assert_same(array($keep), ws_order_booking_fill(array(), 40, array($keep)), 'without a cancel it stays for the check to refuse');
 }
