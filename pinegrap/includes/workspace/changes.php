@@ -3216,9 +3216,13 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             return '';
 
         case 'calendar_event':
+            if ($action === 'delete') {
+                return ws_change_event_published_refusal($viewer, $record);
+            }
+
             $refusal = ws_change_event_published_refusal($viewer, $record);
 
-            if (($refusal !== '') || ($action === 'delete')) {
+            if ($refusal !== '') {
                 return $refusal;
             }
 
