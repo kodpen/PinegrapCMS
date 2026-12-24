@@ -264,7 +264,7 @@
 - custom-form-shared-name.md: A form widget in "new form" mode standing on several pages gives them one form name; strangers are numbered; nothing renamed by an update. [decision: decisions-made-product-160.md]
 - custom-form-shown-when.md: "Shown when" rule of a designed form field (rules.shown_when): hidden row and disabled controls in the browser, value dropped and checks skipped on the server, cascade, designer row. [decision: decisions-made-product-161.md, decisions-made-product-19.md]
 - custom-form-steps.md: Steps of a designed form (FL2, FL3): the Step break (section form_step), pg_cf_apply_steps() fieldsets, Back/Next, progress, pg_cf_steps_script(), the sessionStorage draft and Start over
-- custom-form-summary-read.md: The read behind a form's answers summary (pg_form_summary()): shapes by kind, a form name on several pages, the list's filters, the queries and their time
+- custom-form-summary-read.md: The read behind a form's answers summary (pg_form_summary()): shapes by kind, a form name on several pages, the list's filters, the queries and their time [decision: decisions-made-product-326.md]
 - custom-form-surveys.md: What binds the designed forms' survey parts (conditions, Try the form, Star rating, Scale, Table question, Ranking, Picture choice, "Other", the Summary tab) and what was left out [decision: decisions-made-product-161.md, decisions-made-product-19.md]
 - custom-form-sync.md: custom_form field derivation on the server, per-page ids map and its PHP round-trip trap, name/group rules (_cfEnsureNames), RSS roles per widget. [decision: decisions-made-product-160.md]
 - custom-form-table.md: The "Table question" form field (kind table, board N3): each row a radio field of its own listed as "Table · Row", the markup, the Rows and Columns panel lists, the phone cards, what is stored
@@ -1289,10 +1289,11 @@
 - list-paging-hunt.md: Bug hunt of list widget paging and page scheduling (2026-12-15): the add-to-cart notice parameter left out of list links, an empty catalog listing clamped to page 1; what read clean
 - list-search-sort-price-forms.md: List widget search, sort and price forms (server box, catalog's bound form) and page links: accessible names, translated words, no router page name in hidden inputs or links (#4457, #4538).
 - listen-script.md: The "Listen" block's script pg_listen.js and its two doors: what it reads, in which language, when the button shows, the markup it expects
-- listing-until-sold-hunt.md: Bug hunt of a property listing kept as a collection record from its first day to sold (2026-12-23, #19067): what was fixed, what held, the issues, what the software does not do
+- listing-until-sold-hunt.md: Bug hunt of a property listing kept as a collection record from its first day to sold (2026-12-23, #19067): what was fixed, what held, the issues, what the software does not do [decision: decisions-made-product-326.md]
 - live-home-page-redesigned-hunt.md: Bug hunt of the live home page's redesign (draft beside the live page, new version, experiment, night release, take-back): a draft's form and files on the live page, what was fixed, read clean, left
 - look-dark-card-edge.md: The thin light edge of a card, list and menu on a dark page in the six looks without a card border (Pill, Layered, Display, Glass, Organic, Playful); why the light block is last
 - loop-band-canvas.md: The loop band and the element chips on the canvas: band height and tooltips, the chip row (Only when, Off, Shown when) in the flow, see-through wrappers, the Turkish band terms (#2523) [decision: decisions-made-product-48.md]
+- magazine-for-subscribers-hunt.md: Bug hunt of a magazine that sells its articles to subscribers (2026-12-24, #19396): what a visitor, a reader and an editor meet around a paid article; what was fixed, what read clean, what was left
 - magazine-month-hunt.md: Bug hunt that follows a small magazine's month (2026-12-23), from a draft to an old article put back live; what was fixed, what held, what was left
 - markdown-component.md: The Markdown palette component (DO26): the reader pg_markdown_html() and its twin PGMarkdown, what it draws, the safe addresses, the part 'markdown', where the text is edited and translated
 - markdown-tree-search-hunt.md: Bug hunt of the designer Markdown reader and its twin, and of the search over designer trees (2026-12-18, PR #16221): seven faults fixed, what read clean, what was left
@@ -1301,6 +1302,7 @@
 - member-widgets-open-slots.md: Sign-in and sign-up widgets' slots opened (CB7, #9895): password rules and the three links as elements, the sign-in buttons drawn true (settings only)
 - member-widgets-rendering.md: Membership widget render rules: closed feature = no output, canvas twin _sdMemberBindingOff, Messages node stamping, always render own tree, signed-in state.
 - member-widgets-tokens-and-fields.md: Membership widget tokens/sections, Google rules, core vs contacts-column fields, login-screen redirect, register-link tri-state, reset screens, page-name box. [decision: decisions-made-product-13.md]
+- members-forum-year-hunt.md: Bug hunt of a members' forum's first year (Forum and Social templates): topics, long threads, reports, a blocked and a leaving member, search, mails, counts; what was opened, read clean
 - membership-designed-sign-in.md: A signed-out visitor of a members' page or a closed classic gallery album goes to the designed sign-in page (pg_sw_sign_in_url()), else to the classic screen; no membership means the refusal (#17784)
 - membership-entrance-hunt.md: Bug hunt of the classic membership entrance (get_membership_entrance.php, membership_entrance.php): the Google prefill and sign-in buttons fixed, what read clean, what was left
 - menu-scroll-rows.md: A menu's "Mark the section in view" (Bootstrap scrollspy) and "After scrolling" rows (DO22): the attributes they write, what pg_page_scroll.js does with them, defaults, lists, bytes

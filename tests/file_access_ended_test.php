@@ -21,10 +21,12 @@ if (!defined('PG_TEST_RUNNER')) {
 
 // The message in a process without functions.php. $call: 'access' or
 // 'membership'. $site: 'date_format', 'until' (the ended row's day), 'order'
-// (the account bought it), 'pages' (the site has its order and account page).
+// (the account bought it), 'pages' (the site has its order and account page),
+// 'designed' (its order page is a designed one: 'plain', or 'reorder' with the
+// reorder link), 'on_sale' (the bought product still is), 'shop' (the switch).
 function _file_access_ended_run($call, array $site = array())
 {
-	$site += array('date_format' => 'day_month', 'until' => '2026-12-20', 'order' => true, 'pages' => true);
+	$site += array('date_format' => 'day_month', 'until' => '2026-12-20', 'order' => true, 'pages' => true, 'designed' => '', 'on_sale' => true, 'shop' => true);
 
 	$script = <<<'PHP'
 <?php
@@ -41,17 +43,43 @@ class db { public static $con = true; }
 function output_error($message, $code = 0) { exit('ERROR ' . $message); }
 function log_activity($description, $user) {}
 function get_request_uri() { return '/a.pdf'; }
+if ($site['designed'] !== '') {
+	function pg_schema_has($table, $column = null) { return true; }
+}
 function escape($text) { return addslashes($text); }
-function db_items($query) { return array(); }
+function db_items($query) {
+	global $site;
+	if ($site['designed'] === '') { return array(); }
+	$widgets = array('order_view' => 9, 'catalog_item_view' => 8);
+	if (strpos($query, 'FROM shared_components') !== false) {
+		$rows = array();
+		foreach ($widgets as $type => $id) {
+			if ((strpos($query, $type) !== false) || preg_match('/\\b' . $id . '\\b/', $query)) {
+				$rows[] = array('id' => $id, 'system_region_config' => json_encode(array('regionType' => $type)));
+			}
+		}
+		return $rows;
+	}
+	if (strpos($query, 'FROM page') === false) { return array(); }
+	$pages = array();
+	foreach (array(21 => array('order page', 9), 22 => array('product page', 8)) as $id => $page) {
+		$pages[] = array('page_id' => $id, 'page_name' => $page[0], 'page_title' => $page[0], 'page_folder' => 1, 'page_style' => 1, 'tree' => '{"type":"shared_ref","props":{"sharedId":' . $page[1] . '}}');
+	}
+	return $pages;
+}
 function db_item($query) {
 	global $site;
 	if (strpos($query, 'page_type = ') !== false) {
-		if (!$site['pages']) { return null; }
+		if (!$site['pages'] || (($site['designed'] !== '') && (strpos($query, "'view order'") !== false))) { return null; }
 		return array('page_name' => (strpos($query, "'view order'") !== false) ? 'my order' : 'my account', 'page_folder' => 1);
 	}
 	if (strpos($query, 'orders.order_number') !== false) {
 		if (strpos($query, "orders.user_id = '17'") === false) { exit('ERROR another account'); }
 		return $site['order'] ? array('id' => 42, 'order_number' => '1<b>') : null;
+	}
+	if (strpos($query, 'products.address_name') !== false) {
+		if ((strpos($query, "orders.user_id = '17'") === false) || (strpos($query, "products.enabled = '1'") === false)) { exit('ERROR another product'); }
+		return ($site['order'] && $site['on_sale']) ? array('address_name' => 'one month') : null;
 	}
 	if (strpos($query, 'FROM folder') !== false) {
 		return array('folder_id' => 1, 'folder_parent' => 0, 'folder_access_control_type' => 'public');
@@ -64,6 +92,12 @@ function db_value($query) {
 		if (strpos($query, "'17'") === false) { exit('ERROR another account'); }
 		return $site['until'];
 	}
+	if (strpos($query, 'SELECT tree_json') !== false) {
+		return ($site['designed'] === 'reorder') ? '{"href":"__reorder_url"}' : '{}';
+	}
+	if (strpos($query, 'page.page_id = ') !== false) {
+		return (strpos($query, "'21'") !== false) ? '{"type":"shared_ref","props":{"sharedId":9}}' : '{"type":"shared_ref","props":{"sharedId":8}}';
+	}
 	return (strpos($query, 'folder_access_control_type') !== false) ? 'public' : 0;
 }
 require PG_FUNCTIONS_DIR . '/includes/authentication.php';
@@ -71,7 +105,7 @@ require PG_FUNCTIONS_DIR . '/includes/fn/lang_files.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/lang.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/request_scheme.php';
 require PG_FUNCTIONS_DIR . '/includes/file_access_ended.php';
-$config = array('date_format' => $site['date_format']);
+$config = array('date_format' => $site['date_format'], 'ecommerce' => $site['shop'] ? '1' : '0');
 echo ($argv[2] === 'access') ? pg_file_access_ended_message(5, $config) : pg_file_membership_ended_message($config);
 PHP;
 
@@ -93,6 +127,19 @@ function test_file_access_ended_names_the_day_and_the_order()
 	pg_assert_same('Your access to this page ended on 12/20/2026. ' . FILE_ACCESS_ENDED_TEST_ORDER, _file_access_ended_run('access', array('date_format' => 'month_day')), 'the site\'s date format');
 	pg_assert_same('Your access to this page ended on 20/12/2026.', _file_access_ended_run('access', array('order' => false)), 'access given by hand');
 	pg_assert_same('Your access to this page ended on 20/12/2026.', _file_access_ended_run('access', array('pages' => false)), 'no page shows an order');
+}
+
+// A designed order page without the reorder link cannot sell anything again, so
+// the way back is the page of the product, while it is on sale.
+function test_file_access_ended_designed_order_page()
+{
+	$text = 'Your access to this page ended on 20/12/2026.';
+
+	pg_assert_same($text . ' <a class="pg-error-link" href="/product%20page/one%20month">Buy it again</a>.', _file_access_ended_run('access', array('designed' => 'plain')));
+	pg_assert_same($text . ' <a class="pg-error-link" href="/order%20page?id=42">See order #1&lt;b&gt;, where you can buy it again</a>.', _file_access_ended_run('access', array('designed' => 'reorder')), 'the page places the reorder link');
+	pg_assert_same($text, _file_access_ended_run('access', array('designed' => 'plain', 'on_sale' => false)), 'the product is no longer sold');
+	pg_assert_same($text, _file_access_ended_run('access', array('designed' => 'plain', 'shop' => false)), 'the shop is off');
+	pg_assert_contains('View your membership status</a>. <a class="pg-error-link" href="/product%20page/one%20month">Buy it again</a>.', _file_access_ended_run('membership', array('designed' => 'plain')));
 }
 
 function test_file_membership_ended_names_the_day_and_the_ways_on()

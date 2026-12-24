@@ -61,15 +61,20 @@ if (!function_exists('prepare_form_data_for_output')) {
 }
 
 /**
- * The site's date format, as init.php defines it from the config row.
+ * The site's date format and shop switch, as init.php defines them from the
+ * config row.
  *
  * @param array|null $config
  * @return void
  */
-function pg_file_access_date_format($config)
+function pg_file_access_site($config)
 {
     if (!defined('DATE_FORMAT')) {
         define('DATE_FORMAT', (string) ($config['date_format'] ?? ''));
+    }
+
+    if (!defined('ECOMMERCE')) {
+        define('ECOMMERCE', !empty($config['ecommerce']));
     }
 }
 
@@ -83,7 +88,7 @@ function pg_file_access_date_format($config)
  */
 function pg_file_access_ended_message($folder_id, $config)
 {
-    pg_file_access_date_format($config);
+    pg_file_access_site($config);
 
     return pg_order_access_ended_message($folder_id, USER_ID);
 }
@@ -97,7 +102,7 @@ function pg_file_access_ended_message($folder_id, $config)
  */
 function pg_file_membership_ended_message($config)
 {
-    pg_file_access_date_format($config);
+    pg_file_access_site($config);
 
     return pg_membership_page_ended_message(
         USER_EXPIRATION_DATE,
