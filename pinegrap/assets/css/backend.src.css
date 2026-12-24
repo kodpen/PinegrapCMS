@@ -39358,7 +39358,7 @@ html.ws-flow-layer-on body {
 .wsf-strip:has(> .wsf-strip-more.show) {
   z-index: 6;
 }
-/* The narrow shape, or a strip reaching under the map (stripLift()): the
+/* The narrow shape, or a strip reaching under the map (stripWatch()): the
    map stands above the strip (its bottom at the strip's top plus 8 px),
    so neither covers the other. */
 .wsf-strip-narrow ~ .wsf-map,
@@ -43746,6 +43746,60 @@ select.pg-input:is([multiple], [size]:not([size="1"])),
   height: var(--pg-icon-button-size-sm);
   border-radius: var(--pg-radius-icon-button-sm);
   font-size: 14px;
+}
+/* A finger's room around a small control: an unseen layer of the control's
+   own on its middle, 44 px high and no wider than it, so the drawn control,
+   its row and the control beside it stay as they are. A mouse has none of
+   it. --pg-press lowers the layer where the next control stands closer, or
+   where a row that scrolls would be made higher. */
+@media (pointer: coarse) {
+  :where(.pg-icon-button, .pg-list-table-sort, .pg-gather-toggle, .ws-side-toggle, #ws-menu-side .ws-side-find,
+    .pg-dash-btn, .pg-dash-btn-sm, .pg-dash-card-edit, .pg-dash-card-period, .pg-dash-brief-again,
+    .pg-dash-card-more, .pg-dash-personal-add, .pg-dash-status-details, .pg-dash-queue-row > .btn, .pg-dash .pg-button-sm) {
+    position: relative;
+  }
+  :where(.pg-icon-button, .pg-list-table-sort, .pg-gather-toggle, .ws-side-toggle, #ws-menu-side .ws-side-find, .pg-switch,
+    .pg-dash-btn, .pg-dash-btn-sm, .pg-dash-card-edit, .pg-dash-card-period, .pg-dash-brief-again,
+    .pg-dash-card-more, .pg-dash-personal-add, .pg-dash-status-details, .pg-dash-queue-row > .btn, .pg-dash .pg-button-sm)::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: max(100%, var(--pg-press, 44px));
+    transform: translateY(-50%);
+  }
+  .pg-toolbar-tools {
+    --pg-press: 40px;
+  }
+  .wsf-palette-rail {
+    --pg-press: 36px;
+  }
+  .wsf-palette-top {
+    --pg-press: 38px;
+  }
+  .pg-assistant-box-row {
+    --pg-press: 40px;
+  }
+  .pg-pic-fail {
+    --pg-press: 36px;
+  }
+  .ws-agset-edit {
+    --pg-press: 32px;
+  }
+  .ws-file-tile {
+    --pg-press: 0px;
+  }
+  /* The strip's row clips the layer at its own height: as high as the strip. */
+  .wsf-strip-row {
+    align-self: stretch;
+  }
+  /* The cross is a mask, which hides a layer from the finger too: the room is
+     its own padding, taken back from the margins. An alert's is high enough. */
+  .btn-close:not(.alert > *, .pg-alert-dismissible > *) {
+    margin-block: -10px;
+    padding-block: calc(0.25em + 10px);
+  }
 }
 /* Disabled or busy: faded and without hover, as .pg-button; a segment
    whose hidden input is disabled (a checkbox segment) the same. */
