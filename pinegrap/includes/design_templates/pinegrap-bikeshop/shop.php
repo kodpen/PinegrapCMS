@@ -96,7 +96,6 @@ $catalog = array(
     'details' => array(
         lang('Bikes are built and checked in the workshop and collected in the shop: we write when yours is ready, with its first check free within six weeks.'),
         lang('Parts and accessories are posted within two working days; a workshop voucher comes by e-mail within one working day, with its code.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => $catalog_groups,
 );

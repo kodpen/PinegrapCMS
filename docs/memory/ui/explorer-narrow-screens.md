@@ -7,6 +7,8 @@ description: File Manager and Catalogue Manager below 1024 px: the details sheet
 - Below 1024 px the preview panel (`#explorer_preview_pane`) has no room and stays hidden. "Details" in the item menu (only offered at that width, `detailsSheetWidth()`) and the "Details" row of Quick look's ⋯ menu (drawn at that width only, `view-windows-head.md`) call `openDetailsSheet(item)`: it selects the item (so `renderPreview()` fills the panel) and adds `details-sheet-open` to `#explorer_app`, which draws the same panel fixed on the right (max 420 px) over a backdrop.
 - It closes with `#explorer_details_close`, the backdrop or Escape (a capture-phase listener, so the screen's own Escape handling does not also clear the selection). Focus goes back where it was.
 
+- "Where is it used?" of the item menu opens the same sheet below that width, since its answer is drawn in the panel; before #19225 the hidden panel took it and nothing was seen.
+
 ## Why does Quick look show no keyboard hint on a phone?
 - `@media (hover: none) and (pointer: coarse)` hides `.ql-hint` ("Space closes, the arrow keys walk the folder"): a touch screen has neither key.
 

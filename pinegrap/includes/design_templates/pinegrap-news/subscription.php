@@ -77,7 +77,6 @@ $sub_catalog = array(
     'details' => array(
         lang('Renews each period until you cancel it in My Account; the subscription stops at the end of the period already paid.'),
         lang('Every article stays free to read: your subscription pays for the reporting.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'subscriptions' => array(

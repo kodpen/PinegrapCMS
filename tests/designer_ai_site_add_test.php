@@ -51,7 +51,7 @@ function test_designer_ai_site_add_parts_come_with_what_they_need()
 {
 	$check = pg_design_ai_site_check(array('op' => 'add_site_part', 'parts' => array('blog')), false);
 	pg_assert_true($check['ok'], 'a blog is added');
-	pg_assert_same(array('account', 'staff', 'blog'), $check['add']['parts'], 'with the staff area and the account it needs, in kit order');
+	pg_assert_same(array('account', 'staff', 'comment', 'blog'), $check['add']['parts'], 'with the staff area, the account and the comment e-mail it needs, in kit order');
 	pg_assert_same(array('blog'), $check['add']['asked']);
 
 	$words = pg_design_ai_site_check(array('op' => 'add_site_part', 'parts' => 'account, search'), false);
@@ -59,7 +59,7 @@ function test_designer_ai_site_add_parts_come_with_what_they_need()
 
 	$unknown = pg_design_ai_site_check(array('op' => 'add_site_part', 'parts' => array('forum')), false);
 	pg_assert_false($unknown['ok']);
-	pg_assert_true(strpos($unknown['error'], 'account, inbox, staff, blog, shop, search, error') !== false, 'the refusal names the parts');
+	pg_assert_true(strpos($unknown['error'], 'account, inbox, staff, comment, blog, shop, search, error') !== false, 'the refusal names the parts');
 
 	pg_assert_false(pg_design_ai_site_check(array('op' => 'add_site_part', 'parts' => array()), false)['ok'], 'no part given');
 }
@@ -279,13 +279,13 @@ function test_designer_ai_site_add_capability()
 	pg_assert_true($result['ok'], $result['error']);
 	pg_assert_same(pg_design_ai_hash($tree), pg_design_ai_hash($result['tree']), 'the page is as it was');
 	pg_assert_same(array('part', 'capability'), array($result['place'][0]['add']['kind'], $result['place'][1]['add']['kind']));
-	pg_assert_same(array('account', 'staff'), $result['place'][0]['add']['parts']);
+	pg_assert_same(array('account', 'staff', 'comment'), $result['place'][0]['add']['parts']);
 	pg_assert_same(1, count($result['site']), 'one line on the card');
 
 	$line = pg_design_ai_site_present($result['site'])[0];
 	pg_assert_same('Member posting (forum)', $line['line']);
 	pg_assert_same('12', $line['values'][0]['value'], 'its pages counted');
-	pg_assert_same('Sign-in and account, Staff area', $line['values'][1]['value']);
+	pg_assert_same('Sign-in and account, Staff area, New Comment E-mail', $line['values'][1]['value']);
 }
 
 // A page the site has saved is named by its id, an open one by its tab; a

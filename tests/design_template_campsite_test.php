@@ -129,7 +129,7 @@ function _test_cp_page_keys()
 	$keys = array(
 		'home', 'stays', 'facilities', 'activities', 'prices', 'location', 'rules', 'about', 'faq',
 		'units', 'unit', 'unit_new',
-		'book', 'request_view', 'my_requests', 'staff_requests', 'privacy', 'email_reply',
+		'book', 'request_view', 'my_requests', 'staff_requests', 'privacy', 'email_reply', 'email_comment',
 		'groups', 'group_enquiry', 'enquiry_view', 'my_enquiries', 'staff_enquiries',
 		'email_request_new', 'email_request_received', 'email_enquiry_new', 'email_enquiry_received',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',

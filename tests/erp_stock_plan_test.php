@@ -81,6 +81,32 @@ function test_erp_stock_plan_counts_each_source()
 	});
 }
 
+// Goods sold by weight: the day is added up as it was sold and rounded once.
+function test_erp_stock_plan_rounds_the_day_not_the_line()
+{
+	erp_stock_plan_test_with_zone('UTC', function () {
+		$small = array_fill(0, 20, erp_stock_plan_test_invoice('issued', 0, '2026-11-19', 1, '0.3850'));
+		pg_assert_same(array('2026-11-19' => array(1 => 8)), erp_stock_plan_count_units($small, array(1 => true), array()), 'twenty sales of 0.385 are 7.7, eight units');
+
+		$over = array_fill(0, 3, erp_stock_plan_test_invoice('issued', 0, '2026-11-19', 1, '1.6200'));
+		pg_assert_same(array('2026-11-19' => array(1 => 5)), erp_stock_plan_count_units($over, array(1 => true), array()), 'three of 1.62 are 4.86, five and not six');
+
+		$halves = array_fill(0, 15, erp_stock_plan_test_invoice('issued', 0, '2026-11-19', 1, '0.1000'));
+		pg_assert_same(array('2026-11-19' => array(1 => 2)), erp_stock_plan_count_units($halves, array(1 => true), array()), 'fifteen of 0.1 are 1.5, whatever the binary sum');
+
+		$days = array(
+			erp_stock_plan_test_invoice('issued', 0, '2026-11-18', 1, '0.3000'),
+			erp_stock_plan_test_invoice('issued', 0, '2026-11-19', 1, '0.3000'),
+			erp_stock_plan_test_invoice('issued', 0, '2026-11-19', 1, '0.3000'),
+			erp_stock_plan_test_invoice('issued', 0, '2026-11-19', 1, '-2.0000'),
+		);
+		pg_assert_same(array('2026-11-19' => array(1 => 1)), erp_stock_plan_count_units($days, array(1 => true), array()), 'each day on its own; a day under half a unit has no row');
+
+		$bundle = array_fill(0, 2, erp_stock_plan_test_invoice('issued', 0, '2026-11-19', 9, '0.4000'));
+		pg_assert_same(array('2026-11-19' => array(2 => 1, 3 => 2)), erp_stock_plan_count_units($bundle, array(2 => true, 3 => true), array(9 => array(2 => 1, 3 => 2))), 'a part is rounded after its units are added');
+	});
+}
+
 function test_erp_stock_plan_skips_carts_and_cancelled()
 {
 	erp_stock_plan_test_with_zone('UTC', function () {

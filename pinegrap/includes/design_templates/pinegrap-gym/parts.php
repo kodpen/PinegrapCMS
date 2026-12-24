@@ -165,13 +165,13 @@ $places = array(
 // gym's opening hours on each. A class starts no earlier than the opening
 // and ends before the closing (a test holds the timetable to these).
 $days = array(
-    'mon' => array('title' => lang('Monday'), 'open' => '06:00', 'close' => '23:00'),
-    'tue' => array('title' => lang('Tuesday'), 'open' => '06:00', 'close' => '23:00'),
-    'wed' => array('title' => lang('Wednesday'), 'open' => '06:00', 'close' => '23:00'),
-    'thu' => array('title' => lang('Thursday'), 'open' => '06:00', 'close' => '23:00'),
-    'fri' => array('title' => lang('Friday'), 'open' => '06:00', 'close' => '23:00'),
-    'sat' => array('title' => lang('Saturday'), 'open' => '08:00', 'close' => '20:00'),
-    'sun' => array('title' => lang('Sunday'), 'open' => '09:00', 'close' => '18:00'),
+    'mon' => array('title' => lang('Monday'), 'short' => lang('Mon'), 'open' => '06:00', 'close' => '23:00'),
+    'tue' => array('title' => lang('Tuesday'), 'short' => lang('Tue'), 'open' => '06:00', 'close' => '23:00'),
+    'wed' => array('title' => lang('Wednesday'), 'short' => lang('Wed'), 'open' => '06:00', 'close' => '23:00'),
+    'thu' => array('title' => lang('Thursday'), 'short' => lang('Thu'), 'open' => '06:00', 'close' => '23:00'),
+    'fri' => array('title' => lang('Friday'), 'short' => lang('Fri'), 'open' => '06:00', 'close' => '23:00'),
+    'sat' => array('title' => lang('Saturday'), 'short' => lang('Sat'), 'open' => '08:00', 'close' => '20:00'),
+    'sun' => array('title' => lang('Sunday'), 'short' => lang('Sun'), 'open' => '09:00', 'close' => '18:00'),
 );
 // The opening hours in three lines, the way the footer and the contact
 // page show them.
@@ -346,6 +346,19 @@ $focus_titles = array();
 foreach ($focuses as $f) $focus_titles[] = $f['title'];
 $class_names = array();
 foreach ($classes as $c) $class_names[] = $c['name'];
+// The class as the booking request's list shows it, with the days it runs
+// in the order of the week, by their short names so that a phone's closed
+// list still shows them all: name => words. The answer kept is the name.
+$class_choices = array();
+foreach ($classes as $ckey => $c) {
+    $class_days = array();
+    foreach ($days as $dkey => $d) {
+        foreach ($timetable as $s) {
+            if ($s['class'] === $ckey && $s['day'] === $dkey) $class_days[$dkey] = $d['short'];
+        }
+    }
+    $class_choices[$c['name']] = $c['name'] . ($class_days ? ' (' . implode(', ', $class_days) . ')' : '');
+}
 $day_titles = array();
 foreach ($days as $d) $day_titles[] = $d['title'];
 // Every start time on the timetable, in order: the booking request's Time.
@@ -851,15 +864,17 @@ $textarea = function ($id, $name, $rows, $required = true, $cf = array()) use ($
     return $el('textarea', 'form-control', lang('Field'), array(), $props);
 };
 // A pick list: the first, empty option is the prompt, not an answer.
-// $selected is the answer chosen to begin with (no prompt then).
+// $selected is the answer chosen to begin with (no prompt then). An option
+// is its own answer, or answer => words where the words say more.
 $select = function ($id, $name, $prompt, $options, $required = true, $selected = '', $cf = array()) use ($el, $attr) {
     $children = array();
     if ($selected === '') {
         $children[] = $el('option', '', lang('Option'), array(), array('text' => $prompt, '_attrs' => array($attr('value', ''))));
     }
-    foreach ($options as $text) {
-        $oattrs = array($attr('value', $text));
-        if ($text === $selected) $oattrs[] = $attr('selected', '');
+    foreach ($options as $value => $text) {
+        if (is_int($value)) $value = $text;
+        $oattrs = array($attr('value', $value));
+        if ($value === $selected) $oattrs[] = $attr('selected', '');
         $children[] = $el('option', '', lang('Option'), array(), array('text' => $text, '_attrs' => $oattrs));
     }
     $attrs = array($attr('name', $name));

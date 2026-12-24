@@ -628,7 +628,8 @@ function test_consent_answer_same_origin()
 }
 
 // The notice names the endpoint only when it has something to ask, and the
-// script sends the answer from decide(), never from the stored-answer path.
+// script sends the answer from decide(), never the stored answer of a page
+// view (consent_js_revoke_test.php runs one).
 function test_consent_notice_names_the_answer_endpoint()
 {
 	pg_assert_contains('/consent_answer.php"', pg_consent_markup(consent_test_page_with_categories()), 'with categories');
@@ -639,7 +640,8 @@ function test_consent_notice_names_the_answer_endpoint()
 	$decide = substr($script, strpos($script, 'function decide('), 600);
 
 	pg_assert_contains('report(', $decide, 'decide reports');
-	pg_assert_same(2, substr_count($script, 'report('), 'one definition, one call');
+	// The third is send_unsent(), for an answer given while offline.
+	pg_assert_same(3, substr_count($script, 'report('), 'one definition, the call in decide(), the unsent answer');
 }
 
 // The endpoint counts per address before it writes and reads the signed-in

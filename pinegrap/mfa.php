@@ -506,6 +506,7 @@ if (($mode === 'setup') && !empty($pending['codes'])) {
                 var texts = ' . json_encode(array(
                     'cancelled' => lang('The passkey was not used. Please try again.'),
                     'failed'    => lang('Your browser could not use a passkey here.'),
+                    'network'   => lang('The site did not answer. Check the connection and try again.'),
                 ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
                 block.classList.remove("d-none");
                 var unsupported = document.getElementById("mfa_passkey_unsupported");
@@ -523,7 +524,7 @@ if (($mode === 'setup') && !empty($pending['codes'])) {
                         form.submit();
                     }).catch(function (error) {
                         button.disabled = false;
-                        notice.textContent = error.message || ((error.code === "NotAllowedError" || error.code === "AbortError") ? texts.cancelled : texts.failed);
+                        notice.textContent = error.message || ((error.code === "NotAllowedError" || error.code === "AbortError") ? texts.cancelled : (error.code === "network") ? texts.network : texts.failed);
                         notice.classList.remove("d-none");
                     });
                 });

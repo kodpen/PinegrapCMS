@@ -132,7 +132,7 @@ function list_tab_test_contacts_run($body)
 	$files = array($root . '/includes/forms/contact_form.php');
 	file_put_contents($files[0], '<?php function pg_contact_form_groups($user) { return array(); }');
 
-	foreach (array('list_paging', 'list_period', 'output', 'list_tab', 'list_table', 'sms', 'contact_list_edit', 'contact_list') as $module) {
+	foreach (array('list_paging', 'list_period', 'output', 'list_tab', 'list_table', 'counter_sale', 'sms', 'contact_list_edit', 'contact_list') as $module) {
 		$files[] = $root . '/includes/fn/' . $module . '.php';
 		file_put_contents(end($files), '<?php require_once(' . var_export(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php', true) . ');');
 	}

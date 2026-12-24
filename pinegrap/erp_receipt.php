@@ -38,7 +38,17 @@ if ($receipt === null) {
     exit();
 }
 
-$self_url = PATH . SOFTWARE_DIRECTORY . '/erp_receipt.php?id=' . $cash_id;
+// The till's Cash Book this receipt was opened from: the period it was read
+// for stays in its address, on the way back and over a correction made here.
+$send_to = pg_send_to_url('');
+$send_to_query = ($send_to !== '') ? '&send_to=' . urlencode($send_to) : '';
+$send_to_field = ($send_to !== '') ? '<input type="hidden" name="send_to" value="' . h($send_to) . '" />' : '';
+$till_url = pg_send_to_list_url(PATH . SOFTWARE_DIRECTORY . '/edit_erp_till.php');
+if ($send_to === '' || $till_url !== $send_to) {
+    $till_url = PATH . SOFTWARE_DIRECTORY . '/edit_erp_till.php?id=' . (int) $receipt['cash_account_id'];
+}
+
+$self_url = PATH . SOFTWARE_DIRECTORY . '/erp_receipt.php?id=' . $cash_id . $send_to_query;
 $ledger_id = (int) $receipt['ledger_id'];
 $is_collection = ((string) $receipt['doc_type'] === 'collection');
 $is_cancelled = ((int) $receipt['reversal_id'] > 0);
@@ -218,7 +228,7 @@ $output_header = '
                         <dt>' . lang('Account') . '</dt>
                         <dd><a href="edit_erp_account.php?id=' . (int) $receipt['account_id'] . '" class="pg-link-body-emphasis">' . h($receipt['account_title']) . '</a></dd>
                         <dt>' . lang('Till or Bank Account') . '</dt>
-                        <dd><a href="edit_erp_till.php?id=' . (int) $receipt['cash_account_id'] . '" class="pg-link-body-emphasis">' . h($receipt['cash_account_name']) . '</a></dd>
+                        <dd><a href="' . h($till_url) . '" class="pg-link-body-emphasis">' . h($receipt['cash_account_name']) . '</a></dd>
                         <dt>' . lang('Payment Method') . '</dt>
                         <dd>' . h(isset($method_labels[$receipt['payment_method']]) ? $method_labels[$receipt['payment_method']] : (string) $receipt['payment_method']) . '</dd>
                         <dt>' . lang('Description') . '</dt>
@@ -245,6 +255,7 @@ foreach ($settlements as $settlement) {
         $output_remove = '<form method="post" action="erp_receipt.php" class="d-inline">
                                         ' . get_token_field() . '
                                         <input type="hidden" name="id" value="' . $cash_id . '" />
+                                        ' . $send_to_field . '
                                         <input type="hidden" name="erp_action" value="unsettle" />
                                         <input type="hidden" name="settlement_id" value="' . (int) $settlement['id'] . '" />
                                         <button type="submit" class="btn btn-sm btn-outline theme-warning" title="' . lang('Remove allocation') . '" data-confirm-content="' . h(lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.')) . (($remove_orders !== '') ? ' ' . $remove_orders : '') . '"><i class="bi bi-x-circle me-1"></i>' . lang('Remove') . '</button>
@@ -324,6 +335,7 @@ if (!$readonly && !$no_allocation && ($unallocated > 0)) {
             <form name="allocate_form" action="erp_receipt.php" method="post">
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . $cash_id . '" />
+                ' . $send_to_field . '
                 <input type="hidden" name="erp_action" value="allocate" />
                 <div class="card my-7">
                     <h2 class="card-header bg-reset border-0 pg-title-section">
@@ -411,6 +423,7 @@ if ($receipt_cheque !== null) {
                     <form class="d-contents" method="post" action="erp_receipt.php">
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . $cash_id . '" />
+                        ' . $send_to_field . '
                         <input type="hidden" name="erp_action" value="cancel" />
                             <div class="dialog-header">
                                 <h5 class="dialog-title" id="cancel_receipt_modal_label">' . ($is_collection ? lang('Cancel the Receipt') : lang('Cancel the Payment')) . '</h5>
@@ -449,10 +462,10 @@ pg_page_shell([
     'icon' => 'erp',
     'heading' => $title . ' #' . $cash_id,
     'heading_description' => lang('The movement, the invoices it closed, and the corrections it allows.'),
-    'cancel' => array('enable' => 'true', 'url' => 'edit_erp_till.php?id=' . (int) $receipt['cash_account_id'], 'title' => $receipt['cash_account_name']),
+    'cancel' => array('enable' => 'true', 'url' => $till_url, 'title' => $receipt['cash_account_name']),
     'breadcrumb' => array(
         array('label' => lang('Cash and Bank'), 'url' => $list_url),
-        array('label' => $receipt['cash_account_name'], 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_till.php?id=' . (int) $receipt['cash_account_id']),
+        array('label' => $receipt['cash_account_name'], 'url' => $till_url),
         array('label' => $title . ' #' . $cash_id),
     ),
 ]) . '

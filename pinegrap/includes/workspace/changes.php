@@ -206,6 +206,9 @@ function ws_change_types()
                 'compare_at_price'        => array('money', 2147483647, lang('Compare-at Price'), 'compare_at_price'),
                 'market_prices'           => array('market_prices', 50, lang('Prices by market'), '__market_prices'),
                 'address'                 => array('address', 255, lang('Catalog Name'), 'address_name'),
+                // The zones it ships to, the whole list; a new product that
+                // names none gets every zone.
+                'zone_ids'                => array('zones', 500, lang('Allowed Zones'), '__zone_ids'),
             ),
             'create'   => array(
                 'quantity'  => array('int', array(0, 1000000), lang('Quantity in stock'), ''),
@@ -1195,6 +1198,7 @@ function ws_change_value($field, $value)
         case 'options':
         case 'market_prices':
         case 'address':
+        case 'zones':
             return ws_pr_value($field, $value);
         // A page's address, cleaned as the page screen cleans a name
         // (change_page.php).
@@ -2024,8 +2028,10 @@ function ws_change_current_value($field, $row)
 
             return (strpos($raw, '0000-00-00') === 0) ? '' : $raw;
 
-        // A new form's fields, as read back from the form.
+        // A new form's fields, as read back from the form, and a product's
+        // shipping zones.
         case 'form_fields':
+        case 'zones':
             return is_array($raw) ? $raw : array();
 
         // A product's pictures, options and prices by market (ws_pr_record()).
@@ -4076,6 +4082,7 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
         case 'images':
         case 'options':
         case 'market_prices':
+        case 'zones':
             return ws_pr_show($field, $value, $limit);
     }
 
@@ -5728,7 +5735,7 @@ function ws_change_write_product($viewer, $action, $record, $values)
             $product['address_name'] = $product['title'];
         }
 
-        $id = (int) pg_pb_create_product($product, array('group_ids' => (array) ($values['group_ids'] ?? array()), 'attributes' => array(), 'submit_form' => array()));
+        $id = (int) pg_pb_create_product($product, array('group_ids' => (array) ($values['group_ids'] ?? array()), 'zone_ids' => $values['zone_ids'] ?? null, 'attributes' => array(), 'submit_form' => array()));
 
         if ($id <= 0) {
             return array('ok' => false, 'error' => lang('The product could not be created.'), 'id' => 0);
@@ -6800,7 +6807,12 @@ function ws_change_write_product_group($viewer, $action, $record, $values)
  */
 function ws_change_write_variant_set($viewer, $action, $record, $values)
 {
+    if (!function_exists('pg_pb_new_product_zone_ids')) {
+        require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
+    }
+
     $data = ws_change_variant_set_data($values, (int) $viewer['id']);
+    $data['zone_ids'] = pg_pb_new_product_zone_ids();
 
     // Parent 0 would be a second catalogue root, which the storefront, search and feeds never read.
     if ($data['parent_id'] <= 0) {

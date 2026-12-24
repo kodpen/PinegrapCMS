@@ -271,9 +271,10 @@ function ws_quick_edit_fields($viewer, $type, $id)
     $fields = array();
 
     foreach (ws_change_fields_for($types[$type], 'update') as $name => $field) {
-        // A product's pictures, options and prices by market are lists the
-        // drawer has no input for: the product screen and a change set them.
-        if (in_array((string) $field[0], array('images', 'options', 'market_prices'), true)) {
+        // A product's pictures, options, prices by market and zones are lists
+        // the drawer has no input for: the product screen and a change set
+        // them.
+        if (in_array((string) $field[0], array('images', 'options', 'market_prices', 'zones'), true)) {
             continue;
         }
 
