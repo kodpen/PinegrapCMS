@@ -742,7 +742,7 @@ if (!$_POST) {
     // Who this account is, and the actions that act on the account rather than
     // on the form. They used to be a row of link buttons above the form with no
     // frame around them and no picture to anchor them.
-    $identity_name = trim($first_name . ' ' . $last_name);
+    $identity_name = pg_person_name($first_name, $last_name);
 
     if ($identity_name == '') {
         $identity_name = $username;
@@ -1449,7 +1449,7 @@ if (!$_POST) {
         }
 
         $_POST['username'] = trim($_POST['username'] ?? '');
-        $_POST['email'] = trim($_POST['email'] ?? '');
+        $_POST['email'] = pg_email_address_pasted(trim($_POST['email'] ?? ''));
 
         // The save writes every right anew, so it is refused when they are no
         // longer the ones the screen opened with. A form without the field

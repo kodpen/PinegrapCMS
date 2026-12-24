@@ -501,7 +501,7 @@ function pg_membership_activation_contact($number, $last_name, $email)
         WHERE contacts.member_id = '" . e($number) . "'
             AND contacts.last_name = '" . e($last_name) . "'
             AND user.user_id IS NULL
-        ORDER BY (contacts.email_address = '" . e($email) . "') DESC, contacts.id
+        ORDER BY (" . pg_email_address_sql('contacts.email_address', $email) . ") DESC, contacts.id
         LIMIT 1");
 
     return (is_array($contact) && $contact) ? $contact : null;
@@ -772,7 +772,7 @@ function pg_membership_activation_password_ok($form, $optional)
  */
 function pg_membership_activation_address_used($email)
 {
-    return (int) db_value("SELECT COUNT(*) FROM user WHERE (user_email = '" . e($email) . "') OR (user_username = '" . e($email) . "')") > 0;
+    return (int) db_value("SELECT COUNT(*) FROM user WHERE (" . pg_email_address_sql('user_email', $email) . ") OR (" . pg_email_address_sql('user_username', $email) . ")") > 0;
 }
 
 /**

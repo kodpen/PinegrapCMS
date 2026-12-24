@@ -1278,7 +1278,7 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
     return array(
         'ship_to'    => array(
             'id'            => (int) $ship_to['id'],
-            'name'          => trim(trim((string) $ship_to['first_name']) . ' ' . trim((string) $ship_to['last_name'])),
+            'name'          => pg_person_name($ship_to['first_name'], $ship_to['last_name'], $ship_to['country'] ?? ''),
             'ship_to_name'  => trim((string) $ship_to['ship_to_name']),
             'ship_date'     => pg_return_date((string) $ship_to['ship_date']),
             'delivery_date' => pg_return_date((string) $ship_to['delivery_date']),
@@ -1294,7 +1294,9 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
  * The lines of some returns, each with the order line's name.
  *
  * @param int[] $return_ids
- * @return array return id => list of order_item_id, quantity, product_id, name
+ * @return array return id => list of order_item_id, quantity, product_id,
+ *               name, fit_quantity (units fit for sale, null while nobody
+ *               has said), fit_location_id (0 for none)
  */
 function pg_return_items_of($return_ids)
 {
@@ -1312,7 +1314,9 @@ function pg_return_items_of($return_ids)
             order_return_items.quantity,
             order_items.product_id,
             order_items.product_name,
-            products.short_description
+            products.short_description" . (pg_schema_has('order_return_items', 'fit_quantity') ? ",
+            order_return_items.fit_quantity,
+            order_return_items.fit_location_id" : "") . "
         FROM order_return_items
         LEFT JOIN order_items ON order_items.id = order_return_items.order_item_id
         LEFT JOIN products ON products.id = order_items.product_id
@@ -1327,6 +1331,8 @@ function pg_return_items_of($return_ids)
             'quantity'      => (int) $row['quantity'],
             'product_id'    => (int) $row['product_id'],
             'name'          => ($name !== '') ? $name : (string) $row['product_name'],
+            'fit_quantity'    => isset($row['fit_quantity']) ? (int) $row['fit_quantity'] : null,
+            'fit_location_id' => isset($row['fit_location_id']) ? (int) $row['fit_location_id'] : 0,
         );
     }
 
@@ -2363,12 +2369,7 @@ function pg_return_send_address_of(array $locations, array $organization)
 
     return pg_stock_pickup_place(array(
         'name'    => $part('name'),
-        'address' => pg_legal_document_address(array(
-            $street,
-            $part('address_2'),
-            array($part('zip_code'), $part('city'), $part('state')),
-            $part('country'),
-        )),
+        'address' => implode("\n", pg_address_lines(array('name' => '', 'company' => '', 'address_1' => $street) + $organization, 'plain')),
     ));
 }
 
@@ -2838,7 +2839,7 @@ function pg_return_mail_context($return_id)
     return array(
         'return'       => $return,
         'to'           => $to,
-        'customer'     => trim(trim((string) $order['billing_first_name']) . ' ' . trim((string) $order['billing_last_name'])),
+        'customer'     => pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country'] ?? ''),
         'order_number' => ((string) $order['order_number'] !== '') ? (string) $order['order_number'] : (string) (int) $order['id'],
         'user_id'      => (int) $order['user_id'],
         'currency'     => array('charged_currency' => isset($order['charged_currency']) ? (string) $order['charged_currency'] : ''),
@@ -3000,7 +3001,7 @@ function pg_return_customer_name($order)
     };
 
     return implode(' · ', array_filter(array(
-        trim($text('billing_first_name') . ' ' . $text('billing_last_name')),
+        pg_person_name($text('billing_first_name'), $text('billing_last_name'), $text('billing_country')),
         $text('billing_company'),
     ), 'strlen'));
 }
@@ -3349,18 +3350,28 @@ function pg_return_audit_create_fields($row)
  * @param string $to
  * @param array  $options note, carrier, carrier_code, tracking_number,
  *                        status_was (as pg_return_move() takes them);
+ *                        stock, with received: what is said of the goods'
+ *                        stock (pg_return_stock_check()), left out: nothing;
  *                        log_user, the name the activity log line carries
  *                        ('' is the signed-in person, as on the panel)
  * @param int    $user_id the person making the move
- * @return array ok, error, code (note_required, busy, changed; '' when ok),
- *               return (the row as it is now), mailed
+ * The stock of received goods is written in the transaction of the move
+ * (includes/fn/returns_stock.php): both stand or neither does. Goods that go
+ * back to the customer leave the stock the same way.
+ *
+ * @return array ok, error, code (note_required, busy, changed, stock; ''
+ *               when ok), return (the row as it is now), mailed, stock (what
+ *               moved: done, texts); a refusal of the stock also carries
+ *               field and item (pg_return_stock_check())
  */
 function pg_return_staff_move($return_id, $to, $options = array(), $user_id = 0)
 {
     $options = is_array($options) ? $options : array();
     $to = pg_return_status($to);
     $log_user = isset($options['log_user']) ? (string) $options['log_user'] : '';
+    $said = (isset($options['stock']) && is_array($options['stock']) && ($to === 'received')) ? $options['stock'] : array();
     unset($options['log_user']);
+    unset($options['stock']);
 
     if (($to === 'rejected') && (pg_return_text(isset($options['note']) ? $options['note'] : '', PG_RETURN_NOTE_MAX) === '')) {
         return array('ok' => false, 'error' => lang('Tell the customer why the return is rejected.'), 'code' => 'note_required', 'return' => null, 'mailed' => false);
@@ -3382,14 +3393,36 @@ function pg_return_staff_move($return_id, $to, $options = array(), $user_id = 0)
         $before = db_item("SELECT * FROM order_returns WHERE id = '" . (int) $return_id . "'");
     }
 
-    $moved = pg_return_move($return_id, $to, array_merge($options, array('by' => 'staff', 'user_id' => (int) $user_id, 'announce' => false)));
+    $move = function () use ($return_id, $to, $options, $user_id) {
+        return pg_return_move($return_id, $to, array_merge($options, array('by' => 'staff', 'user_id' => (int) $user_id, 'announce' => false)));
+    };
+    $stock = null;
+
+    if ($before && ($said || ($to === 'given_back'))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+        $stock = pg_return_stock_move($return_id, $to, $said, $move, (int) $user_id);
+        $moved = $stock['moved'];
+    } else {
+        $moved = $move();
+    }
 
     if ($lock !== '') {
         db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
     }
 
+    if (($stock !== null) && ($stock['error'] !== '')) {
+        return array('ok' => false, 'error' => $stock['error'], 'code' => $stock['code'], 'field' => $stock['field'], 'item' => $stock['item'], 'return' => null, 'mailed' => false);
+    }
+
     if (!$moved['ok']) {
         return array('ok' => false, 'error' => $moved['error'], 'code' => 'changed', 'return' => null, 'mailed' => false);
+    }
+
+    $stocked = array('done' => array(), 'texts' => array());
+
+    if ($stock !== null) {
+        pg_return_stock_announce($stock['done']);
+        $stocked = array('done' => $stock['done'], 'texts' => pg_return_stock_texts($stock['done']));
     }
 
     // Announced once the lock is let go, as pg_return_move() would have.
@@ -3406,6 +3439,10 @@ function pg_return_staff_move($return_id, $to, $options = array(), $user_id = 0)
 
     pg_audit('update', 'order_return', (int) $after['id'], pg_return_audit_fields($before), pg_return_audit_fields($after),
         lang(array('string' => 'Return {var:1} of order {var:2}', 'vars' => array((int) $after['id'], $order_number))));
+
+    if (($stock !== null) && ($stock['before'] !== $stock['after'])) {
+        pg_return_stock_record($after, $stock['before'], $stock['after'], $log_user);
+    }
 
     $vars = array((int) $after['id'], $order_number);
 
@@ -3442,7 +3479,7 @@ function pg_return_staff_move($return_id, $to, $options = array(), $user_id = 0)
         $mail_error = $mailed ? '' : trim(pg_mail_last_error());
     }
 
-    return array('ok' => true, 'error' => '', 'code' => '', 'return' => $after, 'mailed' => $mailed, 'mail_error' => $mail_error);
+    return array('ok' => true, 'error' => '', 'code' => '', 'return' => $after, 'mailed' => $mailed, 'mail_error' => $mail_error, 'stock' => $stocked);
 }
 
 /**
@@ -4112,7 +4149,7 @@ function pg_return_staff_refusal($code, $error)
  *
  * @param array $recorded pg_return_staff_record()'s answer: repeat, mailed
  *                        (null when no e-mail was asked for), mail_error,
- *                        counter (a counter sale's goods)
+ *                        counter (a counter sale's goods), stock
  * @return string text, not yet escaped
  */
 function pg_return_staff_notice($recorded)
@@ -4122,7 +4159,10 @@ function pg_return_staff_notice($recorded)
     }
 
     if (!empty($recorded['counter'])) {
-        return lang('The return was recorded and its goods marked as received. Give the money back next.');
+        $stock = isset($recorded['stock']) ? $recorded['stock'] : null;
+
+        return trim(lang('The return was recorded and its goods marked as received. Give the money back next.')
+            . ($stock ? ' ' . ($stock['ok'] ? implode(' ', $stock['texts']) : lang('The goods are not in stock yet:') . ' ' . $stock['error']) : ''));
     }
 
     if (!isset($recorded['mailed'])) {
@@ -4202,15 +4242,34 @@ function pg_return_order_number_input($value)
  * @param string $reason     a code of pg_return_reasons()
  * @param string $note       the customer's words; needed for "other"
  * @param array  $options    user_id (who recorded it), notify (true: e-mail
- *                           the customer)
+ *                           the customer), stock (a counter sale: what is
+ *                           said of the goods' stock, the posted fields
+ *                           pg_return_stock_short() reads)
  * @return array pg_return_create()'s answer (ok, error, id, repeat, field,
  *               code) and mailed (true or false when the e-mail was asked
- *               for, else null), counter (a counter sale's goods, received)
+ *               for, else null), counter (a counter sale's goods,
+ *               received), stock (what moved into stock:
+ *               pg_return_stock_save()'s answer, null when nothing was said)
  */
 function pg_return_staff_record($order_id, $ship_to_id, $quantities, $reason, $note, $options = array())
 {
     $options = is_array($options) ? $options : array();
     $user_id = isset($options['user_id']) ? max(0, (int) $options['user_id']) : 0;
+
+    $said = array();
+
+    // Asked before the return is written, so that a wrong figure goes back
+    // to the form with nothing recorded.
+    if (!empty($options['stock']) && ((int) $ship_to_id === 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+        $asked = pg_return_stock_short($order_id, $quantities, $reason, (array) $options['stock']);
+
+        if (!$asked['ok']) {
+            return array('ok' => false, 'error' => $asked['error'], 'id' => 0, 'repeat' => false, 'field' => $asked['field'], 'code' => 'stock', 'mailed' => null);
+        }
+
+        $said = $asked['said'];
+    }
 
     $created = pg_return_create($order_id, $ship_to_id, $quantities, $reason, $note, array('source' => 'panel', 'user_id' => $user_id));
 
@@ -4240,6 +4299,10 @@ function pg_return_staff_record($order_id, $ship_to_id, $quantities, $reason, $n
         log_activity(lang(array('string' => 'The goods of return request {var:1} of order {var:2} were received.', 'vars' => array($id, $order_number))));
     }
 
+    // The return stands whatever the stock answers: what was refused can be
+    // said on its screen. The same form sent again never gets here.
+    $stock = ($counter && $said) ? pg_return_stock_save($id, $said, $user_id) : null;
+
     // The request stands whatever happens to the e-mail.
     $mailed = null;
     $mail_error = '';
@@ -4250,7 +4313,7 @@ function pg_return_staff_record($order_id, $ship_to_id, $quantities, $reason, $n
         $mail_error = $mailed ? '' : trim(pg_mail_last_error());
     }
 
-    return array_merge($created, array('mailed' => $mailed, 'mail_error' => $mail_error, 'counter' => $counter));
+    return array_merge($created, array('mailed' => $mailed, 'mail_error' => $mail_error, 'counter' => $counter, 'stock' => $stock));
 }
 
 /* ---------------------------------------------------------------------------
@@ -5082,6 +5145,14 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         $release();
 
         return $fail(lang('The refund amount must be greater than 0.'), 'amount');
+    }
+
+    $refusal = pg_order_refund_amount_refusal($plan['order'], $amount, array($plan['remaining'], $plan['gift_card_owed']));
+
+    if ($refusal !== '') {
+        $release();
+
+        return $fail($refusal, 'amount');
     }
 
     $split = pg_return_refund_split($method, $amount, $plan['remaining'], $plan['gift_card_owed']);

@@ -101,6 +101,8 @@ function db($sql)
 	return true;
 }
 
+require PG_FUNCTIONS_DIR . '/includes/authentication.php';
+require PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php';
 require PG_FUNCTIONS_DIR . '/edit_offer_f.php';
 

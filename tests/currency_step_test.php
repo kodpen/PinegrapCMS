@@ -743,3 +743,241 @@ function test_currency_step_part_wiring()
 		}
 	}
 }
+
+// A renewal split from its amount alone: no line of before comes to it, or
+// today's price is not known (a subscription in another currency than the
+// shop's).
+function test_currency_step_renewal_split()
+{
+	$first = array('price' => '199900', 'quantity' => '1', 'tax_total' => '20000', 'tax_rate' => '10.000');
+
+	$split = pg_subscription_renewal_figures(array('amount' => 237000, 'currency' => 'JPY'), array('today' => array('price' => '180000', 'rate' => 10.0, 'step' => 100)) + $first);
+	pg_assert_same(array(215500, 21500, 237000), array($split['price'], $split['tax'], $split['total']), 'at today\'s rate');
+
+	$split = pg_subscription_renewal_figures(array('amount' => 237000, 'currency' => 'JPY'), $first);
+	pg_assert_same(array(215400, 21600, 237000), array($split['price'], $split['tax'], $split['total']), 'the first order\'s line moved to the amount');
+
+	// Three pieces: the price never takes more than the amount holds.
+	$free = array('price' => '100000', 'quantity' => '3', 'tax_total' => '0');
+	$split = pg_subscription_renewal_figures(array('amount' => 200000, 'currency' => 'KRW'), $free);
+	pg_assert_same(array(66600, 199800, 200), array($split['price'], $split['subtotal'], $split['tax']));
+
+	// The line's own amount, and one charged in hundredths before.
+	$split = pg_subscription_renewal_figures(array('amount' => 219900, 'currency' => 'JPY'), $first);
+	pg_assert_same(array(199900, 20000), array($split['price'], $split['tax']));
+	$old = pg_subscription_renewal_figures(array('amount' => 237045, 'currency' => 'JPY'), $first);
+	pg_assert_same(215486, $old['price'], 'an amount in hundredths keeps its figures');
+
+	foreach (array('USD', 'EUR', 'KWD', '') as $code) {
+		$split = pg_subscription_renewal_figures(array('amount' => 237000, 'currency' => $code), $first);
+		pg_assert_same(array(215445, 21555), array($split['price'], $split['tax']), $code);
+	}
+}
+
+// The VAT taken out of an expense, or put on it.
+function test_currency_step_expense_figures()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/expenses.php');
+	$parts = function ($figures) {
+		return array($figures['net'], $figures['tax'], $figures['total'], $figures['error']);
+	};
+
+	pg_assert_same(array(181700, 18200, 199900, ''), $parts(erp_expense_figures(199900, true, 10, null, 100)), '1,999 yen with its tax');
+	pg_assert_same(array(199900, 16000, 215900, ''), $parts(erp_expense_figures(199900, false, 8, null, 100)), '1,999 yen before tax');
+
+	// The paper's own tax stands: a Japanese till cuts the fraction off.
+	pg_assert_same(array(181800, 18100, 199900, ''), $parts(erp_expense_figures(199900, true, 10, 18100, 100)));
+	pg_assert_same('tax_amount', erp_expense_figures(199900, true, 10, 22000, 100)['field'], 'one the rate cannot give');
+	pg_assert_contains(erp_money_out(18200, false), erp_expense_figures(199900, true, 10, 22000, 100)['error'], 'the refusal names the whole tax');
+
+	// A figure typed in hundredths is kept as typed.
+	pg_assert_same($parts(erp_expense_figures(199950, true, 10)), $parts(erp_expense_figures(199950, true, 10, null, 100)));
+	pg_assert_same(array(181727, 18173, 199900, ''), $parts(erp_expense_figures(199900, true, 10, 18173, 100)));
+
+	foreach (array('USD', 'EUR', 'KWD') as $code) {
+		pg_assert_same(array(181727, 18173, 199900, ''), $parts(erp_expense_figures(199900, true, 10, null, pg_currency_minor_step($code))), $code);
+		pg_assert_same(array(199900, 15992, 215892, ''), $parts(erp_expense_figures(199900, false, 8, null, pg_currency_minor_step($code))), $code);
+	}
+
+	pg_assert_contains('$data[\'tax_amount\'] : null,
+            pg_currency_minor_step($currency)', file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/expenses.php'), 'the save counts in the expense\'s own currency');
+}
+
+// The expense form's preview, its script run under Node, shows what the save
+// books.
+function test_currency_step_expense_preview()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/expenses.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_erp_expense.php');
+	pg_assert_same(1, preg_match('/\n    function round\(value\) \{.*?\n    }\n/s', $source, $round));
+	pg_assert_same(1, preg_match('/\n    function figures\(.*?\n    }\n/s', $source, $figures), 'the script has figures()');
+	pg_assert_contains('figures(amount, included, percent, typed, smallestUnit())', $source);
+	@exec('node --version 2>&1', $out, $code);
+
+	if (($code !== 0) || empty($figures)) {
+		return;
+	}
+
+	$cases = array();
+
+	foreach (array('JPY', 'USD', 'EUR', 'KWD') as $currency) {
+		foreach (array(array(199900, true, 10, null), array(199900, false, 8, null), array(199900, true, 10, 18100), array(199950, true, 10, null), array(199900, true, 10, 18173)) as $case) {
+			$cases[] = array_merge($case, array(pg_currency_minor_step($currency)));
+		}
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgexp');
+	file_put_contents($file, $round[0] . $figures[0] . 'console.log(JSON.stringify(' . json_encode($cases) . '.map(function (c) { return figures.apply(null, c); })));');
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out);
+	unlink($file);
+
+	$shown = json_decode(implode('', $out), true);
+
+	foreach ($cases as $index => $case) {
+		$booked = erp_expense_figures(...$case);
+		pg_assert_same(array($booked['net'], $booked['tax']), $shown[$index] ?? null, json_encode($case));
+	}
+}
+
+// A repeating expense typed before tax, as the cash forecast counts it: what
+// the repeat will book.
+function test_currency_step_cash_forecast_expense()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/expenses.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/cash_forecast.php');
+	$row = array('amount' => '199900', 'includes_tax' => '0', 'tax_rate' => '8.000');
+
+	foreach (array('JPY' => 215900, 'krw' => 215900, 'USD' => 215892, 'EUR' => 215892, 'KWD' => 215892) as $code => $gross) {
+		pg_assert_same($gross, erp_cash_forecast_expense_gross(array('currency' => $code) + $row), $code);
+		pg_assert_same($gross, erp_expense_figures(199900, false, 8, null, pg_currency_minor_step($code))['total'], $code . ' as booked');
+	}
+
+	pg_assert_same(215946, erp_cash_forecast_expense_gross(array('amount' => '199950', 'currency' => 'JPY') + $row), 'an amount typed in hundredths');
+	pg_assert_same(199900, erp_cash_forecast_expense_gross(array('includes_tax' => '1', 'currency' => 'JPY') + $row), 'the tax is in it');
+}
+
+// Points turned into store credit and taken back: a card in whole units of
+// the shop's currency, and no more taken off it than whole units.
+function test_currency_step_points()
+{
+	pg_assert_same(array('value' => 33300, 'points' => 999), pg_credit_points_take(1000, 3, 0, 100), '1,000 points at 3 to the yen');
+	pg_assert_same(array('value' => 0, 'points' => 0), pg_credit_points_take(2, 3, 0, 100), 'under one yen');
+	pg_assert_same(3, pg_credit_points_minimum(3, 0, 100), 'the fewest points that give one yen');
+	pg_assert_same(303, pg_credit_points_minimum(3, 10050, 100), 'a smallest conversion of 100.50 is reached by 101 yen');
+	pg_assert_same('small', pg_credit_points_check(2, 10, 3, 0, 100));
+
+	pg_assert_same(array('points' => 0, 'short' => 999, 'value' => 33300), pg_credit_points_take_back_plan(0, 999, 3, 100), 'what the conversion gave');
+	pg_assert_same(300, pg_credit_points_take_back_plan(0, 7, 3, 100)['value'], '2.33 yen is 3: rounded up, as in hundredths');
+	pg_assert_same(7, pg_credit_points_of_cut(pg_credit_points_take_back_plan(0, 7, 3, 100), 300, 3));
+
+	foreach (array(200, 3, 0.3333, 7, 10) as $rate) {
+		foreach (array(13, 99, 5000) as $points) {
+			$take = pg_credit_points_take($points, $rate, 0, 100);
+			pg_assert_same(0, $take['value'] % 100);
+			pg_assert_true(pg_credit_points_take_back_plan(0, $take['points'], $rate, 100)['value'] >= $take['value'], $rate . ', ' . $points);
+		}
+	}
+
+	foreach (array('USD', 'EUR', 'KWD') as $code) {
+		$step = pg_currency_minor_step($code);
+		pg_assert_same(array('value' => 33333, 'points' => 1000), pg_credit_points_take(1000, 3, 0, $step), $code);
+		pg_assert_same(234, pg_credit_points_take_back_plan(0, 7, 3, $step)['value'], $code);
+	}
+
+	// Each caller counts in the shop's currency; a take-back leaves a card
+	// given in hundredths before in hundredths.
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_points.php');
+	pg_assert_same(4, substr_count($source, "\$settings['smallest'], pg_shop_money_step())"));
+	pg_assert_contains("pg_money_step_kept(pg_shop_money_step(), array_column(\$cards, 'balance'))", $source);
+}
+
+// A typed unit price of 19.99 or 333.33 yen: the invoice's line is whole
+// yen, and so is every return of a part of it; the last one takes the rest.
+function test_currency_step_return_of_typed_price()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/returns.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_manual.php');
+	$typed = array(array('description' => 'Screws', 'quantity' => 7, 'unit_price' => 33333, 'tax_rate' => 10, 'discount_rate' => 5));
+
+	$returns = function ($step, $order) use ($typed) {
+		$invoice = erp_manual_lines_build($typed, $step);
+		$line = array('id' => 1, 'returned_qty' => 0, 'remaining_qty' => 7.0, 'returned_line_total' => 0, 'returned_discount' => 0, 'returned_tax' => 0, 'money_step' => $step) + $invoice['lines'][0];
+		$totals = array();
+
+		foreach ($order as $count) {
+			$built = erp_return_build(array($line), array(1 => $count));
+			pg_assert_same('', $built['error']);
+			pg_assert_same(33333, $built['lines'][0]['unit_price'], 'the price as typed');
+			$totals[] = $built['totals']['grand_total'];
+			$line['returned_qty'] += $count;
+			$line['remaining_qty'] -= $count;
+			$line['returned_line_total'] += $built['lines'][0]['line_total'];
+			$line['returned_discount'] += $built['lines'][0]['discount_amount'];
+			$line['returned_tax'] += $built['lines'][0]['tax_total'];
+		}
+
+		return array($invoice['totals']['grand_total'], $totals);
+	};
+
+	foreach (array('JPY', 'KRW', 'CLP') as $code) {
+		foreach (array(array(1, 6), array(2, 2, 3), array(1, 1, 1, 1, 1, 1, 1)) as $order) {
+			list($charged, $given) = $returns(pg_currency_minor_step($code), $order);
+			pg_assert_same($charged, array_sum($given), $code . ': the returns are the invoice');
+			foreach ($given as $total) {
+				pg_assert_same(0, $total % 100, $code . ' ' . json_encode($given));
+			}
+		}
+	}
+
+	pg_assert_same(array(243800, array(34800, 209000)), $returns(100, array(1, 6)));
+
+	foreach (array('USD', 'EUR', 'KWD') as $code) {
+		pg_assert_same(array(243830, array(34833, 208997)), $returns(pg_currency_minor_step($code), array(1, 6)), $code);
+	}
+
+	// Half a piece at 1 yen is rounded once, on the exact product.
+	$cheap = array('id' => 1, 'product_id' => 0, 'description' => '', 'unit_code' => 'C62', 'quantity' => 1, 'unit_price' => 101, 'line_total' => 100, 'discount_amount' => 0, 'tax_rate' => 0, 'tax_total' => 0, 'returned_qty' => 0, 'remaining_qty' => 1);
+	pg_assert_same(0, erp_return_build(array($cheap), array(1 => 0.495), 100)['totals']['grand_total'], '0.49995 yen');
+}
+
+// A part refund typed with a fraction: refused in a currency without
+// decimals, in View Order, on the return, through the API and from the
+// assistant.
+function test_currency_step_typed_refund()
+{
+	$yen = array('charged_currency' => 'JPY');
+	$refusal = lang('Please enter a valid amount.');
+	pg_assert_same($refusal, pg_order_refund_amount_refusal($yen, 120050, array(716400, 0)), '1,200.50 yen');
+	pg_assert_same('', pg_order_refund_amount_refusal($yen, 120000, array(716400, 0)));
+	pg_assert_same('', pg_order_refund_amount_refusal($yen, 0, array(716400)));
+	pg_assert_same('', pg_order_refund_amount_refusal($yen, 716457, array(716457, 0)), 'an order charged in hundredths before gives its fraction back');
+
+	foreach (array('USD', 'EUR', 'KWD', 'TRY') as $code) {
+		pg_assert_same('', pg_order_refund_amount_refusal(array('charged_currency' => $code), 120050, array(716400, 0)), $code);
+	}
+
+	if (!defined('PG_API_ENTRY')) {
+		define('PG_API_ENTRY', true);
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/returns.php');
+	$row = array('status' => 'received');
+	$ask = array('action' => 'refund', 'amount' => 120050, 'method' => 'manual');
+	$plan = array('driver' => '', 'remaining' => 716400, 'gift_card_owed' => 0);
+	$checked = api_return_action_check($row, $ask, array('plan' => $plan + array('order' => $yen + array('status' => 'complete'))));
+	pg_assert_same(array(422, 'validation_failed', 'amount', $refusal), array($checked['http'], $checked['code'], $checked['field'], $checked['message']));
+	$checked = api_return_action_check($row, $ask, array('plan' => $plan + array('order' => array('charged_currency' => 'USD', 'status' => 'complete'))));
+	pg_assert_same(120050, $checked['options']['amount'] ?? null, 'dollars keep their cents');
+
+	$callers = array(
+		'view_order.php'                      => 'pg_money_fraction_refusal(lang(\'Refund Amount\'), $refund_cents, pg_order_amount_currency($order_row, BASE_CURRENCY_CODE), $remaining_cents)',
+		'includes/fn/returns.php'             => 'pg_order_refund_amount_refusal($plan[\'order\'], $amount, array($plan[\'remaining\'], $plan[\'gift_card_owed\']))',
+		'includes/workspace/ai_store_kinds.php' => 'pg_order_refund_amount_refusal($plan[\'order\'], (int) round((float) $values[\'amount\']), array($plan[\'remaining\'], $plan[\'gift_card_owed\']))',
+	);
+
+	foreach ($callers as $file => $call) {
+		pg_assert_contains($call, file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}

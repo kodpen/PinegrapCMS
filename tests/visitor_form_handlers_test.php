@@ -93,7 +93,7 @@ function test_reservation_and_watcher_forms_take_one_id()
 
 	pg_assert_contains("pg_request_single_values(array('page_id', 'id', 'item_id', 'item_type', 'action', 'username_or_email_address', 'management'));", $watcher, 'watcher fields');
 	pg_assert_contains("\$liveform = new liveform('add_or_remove_watcher', \$_POST['page_id'] ?? 0);\n\$liveform->add_fields_to_session();", $watcher, 'watcher form entry');
-	pg_assert_contains("\$row = mysqli_fetch_assoc(\$result) ?: array('page_name' => '', 'page_type' => '', 'folder_id' => 0, 'comments' => 0,", $watcher, 'an unknown page stops as one with comments off');
+	pg_assert_contains("if (!\$row || (pg_page_for_visitor(\$page_id, '', true) === null)) {", $watcher, 'an unknown page stops as one the visitor may not open');
 }
 
 // A guest has no user id (USER_ID is ''). Bound as text into the INT columns

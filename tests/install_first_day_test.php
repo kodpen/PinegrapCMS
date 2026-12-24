@@ -239,6 +239,7 @@ function test_install_order_shipped_profile_in_every_language()
 		'es' => 'Se ha enviado su pedido 1001',
 		'fr' => 'Votre commande 1001 a été expédiée',
 	);
+	$for = array('en' => 'For: ', 'tr' => 'Alıcı: ', 'de' => 'Für: ', 'es' => 'Para: ', 'fr' => "Pour\u{00A0}: ");
 	$lines = array('Hello,', 'Tracking number: {var:1}', 'Track your parcel: {var:1}', 'Thank you for shopping with us.');
 	$merge = function ($text, $values) {
 		$fields = array();
@@ -249,8 +250,8 @@ function test_install_order_shipped_profile_in_every_language()
 
 		return replace_variables(array('content' => $text, 'fields' => $fields, 'format' => 'plain_text'));
 	};
-	$sent = array('order_number' => '1001', 'tracking_numbers' => 'TRK77', 'tracking_url' => 'https://carrier.example/TRK77');
-	$unsent = array('order_number' => '1001', 'tracking_numbers' => '', 'tracking_url' => '');
+	$sent = array('order_number' => '1001', 'tracking_numbers' => 'TRK77', 'tracking_url' => 'https://carrier.example/TRK77', 'recipient_names' => '');
+	$unsent = array('order_number' => '1001', 'tracking_numbers' => '', 'tracking_url' => '', 'recipient_names' => '');
 
 	pg_assert_same(array(), array_diff(array_keys(pg_software_languages()), array_keys($subjects)), 'every offered language is read here');
 
@@ -269,6 +270,9 @@ function test_install_order_shipped_profile_in_every_language()
 		pg_assert_same(
 			$say($lines[0]) . "\n\n" . $subject . ".\n\n" . $say($lines[3]),
 			$merge($profile['body'], $unsent), $language . ': the body without one');
+		pg_assert_same(
+			$say($lines[0]) . "\n\n" . $subject . ".\n" . $for[$language] . "Ava Miller, Acme Inc.\n\n" . $say($lines[1], 'TRK77') . "\n" . $say($lines[2], 'https://carrier.example/TRK77') . "\n\n" . $say($lines[3]),
+			$merge($profile['body'], array('recipient_names' => 'Ava Miller, Acme Inc.') + $sent), $language . ': an order to several addresses names them on a line of its own');
 
 		if ($language !== 'en') {
 			foreach (array_merge(array('Order Shipped'), $lines) as $line) {

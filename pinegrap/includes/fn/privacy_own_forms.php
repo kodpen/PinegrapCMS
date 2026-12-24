@@ -12,6 +12,10 @@
  * for the person who erases or exports. The erasure, the export, the choice
  * between people who share an address and the form submissions rule ask here.
  *
+ * A submission of no contact and no account carries only an address: it is the
+ * person's when the form's own field for the sender's address holds it
+ * (pg_privacy_address_only_forms()).
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -166,6 +170,136 @@ function pg_privacy_own_forms_asked(array $rows)
     }
 
     return array_keys($ids);
+}
+
+/**
+ * The address a submission's own fields give for its sender, by the rule of
+ * get_submitter_email_address(): the field filed with the contact's address,
+ * else the only e-mail field the form has. An account is a sender of its own,
+ * so a plain e-mail field of its record names nobody. Pure.
+ *
+ * @param array[] $answers     every answer of such fields, in order:
+ *                             contact_field, type, data
+ * @param bool    $has_account the record names an account that is still there
+ * @return string  as pg_privacy_normalize_email() writes it, '' for none
+ */
+function pg_privacy_form_sender(array $answers, $has_account)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/application_repeats.php');
+
+    $contact = array();
+    $fields = array();
+
+    foreach ($answers as $answer) {
+        if (((string) $answer['contact_field'] === 'email_address') && (trim((string) $answer['data']) !== '')) {
+            $contact[] = $answer['data'];
+        }
+
+        if ((string) $answer['type'] === 'email address') {
+            $fields[] = $answer['data'];
+        }
+    }
+
+    return pg_privacy_normalize_email(pg_application_submitter_address($contact, '', $has_account ? array() : $fields));
+}
+
+/**
+ * The submissions that carry only a person's address: the form's own field
+ * for the sender holds it, and no contact and no account that is still there
+ * is behind the record. With a shared address they follow the tick for such
+ * records (pg_privacy_row_is_meant()) and are counted when left out
+ * (pg_privacy_address_left()). Not among them: a record of the person's own
+ * account that pg_privacy_unsure_forms() names, and a row another record
+ * lists, whose sender is that record's.
+ *
+ * Found by the index on form_data.data, then by record.
+ *
+ * @param string[]   $emails
+ * @param int[]      $user_ids the person's accounts
+ * @param array|null $meant    pg_privacy_people_choice() with own; null when
+ *                             the address is not shared
+ * @return int[]
+ */
+function pg_privacy_address_only_forms(array $emails, array $user_ids, $meant)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+
+    $by_address = _pg_privacy_export_in('d.data', $emails);
+
+    if ($by_address === '') {
+        return array();
+    }
+
+    $of_fields = "((ff.contact_field = 'email_address') OR (ff.type = 'email address'))";
+    $form_ids = _pg_privacy_export_ids((array) db_values("SELECT DISTINCT d.form_id FROM form_data AS d INNER JOIN form_fields AS ff ON ff.id = d.form_field_id WHERE (d.form_id > 0) AND " . $by_address . " AND " . $of_fields));
+    $senders = array();
+
+    foreach (array_chunk($form_ids, 500) as $chunk) {
+        $forms = array_column((array) db_items("SELECT id, page_id, reference_code, user_id, contact_id, ip_address FROM forms WHERE " . _pg_privacy_export_in('id', $chunk)), null, 'id');
+        $contacts = _pg_privacy_people_live('contacts', 'id', array_column($forms, 'contact_id'));
+        $users = _pg_privacy_people_live('user', 'user_id', array_column($forms, 'user_id'));
+        $answers = array();
+
+        foreach ((array) db_items("SELECT d.form_id, d.data, ff.contact_field, ff.type FROM form_data AS d INNER JOIN form_fields AS ff ON ff.id = d.form_field_id WHERE " . _pg_privacy_export_in('d.form_id', $chunk) . " AND " . $of_fields . " ORDER BY d.form_id, d.id") as $answer) {
+            $answers[(int) $answer['form_id']][] = $answer;
+        }
+
+        foreach ($forms as $id => $form) {
+            $sender = pg_privacy_form_sender($answers[(int) $id] ?? array(), in_array((int) $form['user_id'], $users, true));
+
+            if (
+                in_array($sender, $emails, true)
+                && !in_array((int) $form['contact_id'], $contacts, true)
+                && !(((int) $form['contact_id'] === 0) && in_array((int) $form['user_id'], $user_ids, true))
+            ) {
+                $senders[(int) $id] = array('sender' => $sender, 'users' => $users) + $form;
+            }
+        }
+    }
+
+    $senders = array_diff_key($senders, _pg_privacy_listed_rows($senders));
+    $rows = array();
+
+    foreach (_pg_privacy_form_rows(array_keys($senders)) as $row) {
+        $row['value'] = $senders[(int) $row['id']]['sender'];
+
+        // Sent by an account that is still there: that account's.
+        if (!in_array((int) $row['user_id'], $senders[(int) $row['id']]['users'], true)) {
+            $rows[] = $row;
+        }
+    }
+
+    return is_array($meant) ? _pg_privacy_address_ids('forms', $rows, $meant) : _pg_privacy_export_column($rows, 'id');
+}
+
+/**
+ * Of some records, those a Record rows field of another record lists.
+ *
+ * @param array[] $forms  forms rows by id: page_id, reference_code
+ * @return array  id => true
+ */
+function _pg_privacy_listed_rows(array $forms)
+{
+    $codes = array();
+    $listed = array();
+
+    foreach ($forms as $id => $form) {
+        $codes[(int) $form['page_id']][(string) $form['reference_code']] = (int) $id;
+    }
+
+    $parents = ($codes && pg_coll_ready())
+        ? _pg_privacy_export_ids((array) db_values("SELECT DISTINCT reference_page_id FROM form_fields WHERE (collection_kind = 'rows') AND " . _pg_privacy_export_in('reference_page_id', array_keys($codes))))
+        : array();
+
+    foreach ($parents as $page_id) {
+        foreach (array_chunk(array_map('strval', array_keys($codes[$page_id])), 100) as $chunk) {
+            foreach (pg_coll_rows_taken($chunk, (array) db_values(pg_coll_rows_held_sql($chunk, $page_id, 0, 0))) as $code) {
+                $listed[$codes[$page_id][$code]] = true;
+            }
+        }
+    }
+
+    return $listed;
 }
 
 /**

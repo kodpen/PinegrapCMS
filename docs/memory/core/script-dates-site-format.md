@@ -19,6 +19,9 @@ module: core
 - Digits: the assistant's request list, the picker's list, the document head's tooltip, the prototype's comments and verdict (viewer and designer), History (revisions, snapshots, autosave), "Saved … by …", the share links, a page's schedule.
 - Letters: the document head's "saved" on an earlier day, the queue screens' "Last refreshed …", Activity's day heads (their days are the same zone's, `pg_designer_activity.js`), Clean up, the style guide, the printed site map, a record edited in the preview (the page's language).
 
+## Which sample dates does the canvas show?
+- Those the server writes: `software_date_samples` (`designer_screen.php`) holds today as `date`, `datetime` and `statement` (the accessibility statement's date with its month in letters, `pg_a11y_statement_date_text()`). The script put the day first on every site and took the browser's day.
+
 ## What stays with the browser's `Intl`?
 - A visitor's page in the page's language with the month in letters (`pg_booking.js`, `pg_course.js`), the designer's drawing of it, and days in letters in the Workspace. Numbers are another matter (`ui/panel-script-number-format.md`).
 - `tests/script_dates_site_format_test.php` names each with the lines it may hold and fails on a new one.
