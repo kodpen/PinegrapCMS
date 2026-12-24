@@ -218,7 +218,7 @@ $launch_css = implode("\n", array(
 
 return array(
     'name'        => lang('Phone Launch Site'),
-    'version'     => '2.2.5',
+    'version'     => '2.2.6',
     'framework'   => 'bootstrap5',
     'order'       => 74,
     'icon'        => 'bi-phone',

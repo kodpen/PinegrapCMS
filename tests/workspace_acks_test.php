@@ -57,8 +57,12 @@ function test_workspace_ack_of_a_cleared_conversation_waits_for_nobody()
 	$acks = 'includes/workspace/acks.php';
 	$waiting = workspace_acks_test_function($acks, 'ws_acks_waiting');
 
-	pg_assert_contains('m.id > c.era_floor', $waiting, 'the list leaves out what is under the floor before it is cut to twenty');
-	pg_assert_contains('ws_eras_ready()', $waiting, 'on a database that has the floor');
+	$join = workspace_acks_test_function('includes/workspace/eras.php', 'ws_live_messages_join_sql');
+
+	pg_assert_contains('" . ws_live_messages_join_sql() . "', $waiting, 'the list leaves out what is under the floor before it is cut to twenty');
+	pg_assert_same(false, strpos($waiting, 'era_floor'), 'by the rule every such count shares, none of its own');
+	pg_assert_contains("' > live.era_floor'", $join);
+	pg_assert_contains('ws_eras_ready()', $join, 'on a database that has the floor');
 	pg_assert_contains('ws_message_in_past($message)', workspace_acks_test_function($acks, 'ws_ack_set_check'), 'the answer is refused for every caller');
 	pg_assert_contains('!ws_message_in_past($row)', workspace_acks_test_function($acks, 'ws_acks_map'), 'the message offers no button');
 

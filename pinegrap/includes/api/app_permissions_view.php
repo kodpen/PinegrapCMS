@@ -89,6 +89,7 @@ function api_app_permission_area_keys() {
 		'workspace_mail'     => 'workspace',
 		'tasks'              => 'workspace',
 		'personal_plans'     => 'workspace',
+		'screen'             => 'workspace',
 		'erp'                => 'accounting',
 		'erp_cash'           => 'accounting',
 		'seo'                => 'site',
