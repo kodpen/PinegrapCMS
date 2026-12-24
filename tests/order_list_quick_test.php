@@ -170,11 +170,21 @@ function _order_list_quick_db(array $orders)
 		return null;
 	}
 
-	$db = new PDO('sqlite::memory:');
-	// SQLite has CONCAT() of its own only since 3.44.
-	$db->sqliteCreateFunction('CONCAT', function () {
+	// SQLite has CONCAT() of its own only since 3.44. PHP 8.5 deprecates
+	// PDO::sqliteCreateFunction() for the driver class PHP 8.4 brought.
+	$concat = function () {
 		return implode('', func_get_args());
-	});
+	};
+	$driver_class = 'Pdo\\Sqlite';
+
+	if (class_exists($driver_class)) {
+		$db = new $driver_class('sqlite::memory:');
+		$db->createFunction('CONCAT', $concat);
+	} else {
+		$db = new PDO('sqlite::memory:');
+		$db->sqliteCreateFunction('CONCAT', $concat);
+	}
+
 	$db->exec('CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INT, refund_type TEXT, notes TEXT)');
 	$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, order_date INT)');
 	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, quantity INT, shipped_quantity INT, show_shipped_quantity INT)');
