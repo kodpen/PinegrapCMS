@@ -2512,11 +2512,12 @@ function pg_subscription_price_comparable($row, $base = null)
 /**
  * What the store charges today for a subscription's product: its price, and
  * the tax rate the cart takes for the address it goes to (the one chosen for
- * it, else the first order's recipient, else the billing one). Null for a subscription kept in another
- * currency than the store's base, whose price and tax stay as they were
- * made, and when the first order, its recipient or the product is gone.
+ * it, else the first order's recipient, else the billing one). For a
+ * subscription kept in another currency than the store's base its own net
+ * price stands for the product's (pg_subscription_own_today()). Null when
+ * the first order, its recipient or the product is gone.
  *
- * @param array $row the subscriptions row (id, currency)
+ * @param array $row the subscriptions row (id, amount, currency)
  * @return array|null price (minor units), rate (percent), step (the smallest
  *                    unit of the order's money); for a first order under the
  *                    reverse charge also vat (pg_subscription_vat_state()),

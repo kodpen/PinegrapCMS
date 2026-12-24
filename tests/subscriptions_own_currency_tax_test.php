@@ -352,3 +352,16 @@ function test_own_currency_split_of_a_told_amount_in_whole_yen()
 	pg_assert_same(array(100, 0), array_values(array_intersect_key(pg_subscription_whole_unit_figures(array('price' => 60, 'quantity' => 1, 'subtotal' => 60, 'tax' => 40, 'total' => 100), 100), array('price' => 1, 'tax' => 1))));
 	pg_assert_same(219945, pg_subscription_whole_unit_figures(array('price' => 199950, 'quantity' => 1, 'subtotal' => 199950, 'tax' => 19995, 'total' => 219945), 100)['total']);
 }
+
+// Sent to a place of another rate: until the notice's date the amount told
+// before is split at the new rate. That split is not its net price.
+function test_own_currency_net_stays_beside_a_split_renewal()
+{
+	$line = array('price' => '10000', 'quantity' => '1', 'tax_total' => '1900', 'tax_rate' => '19.000');
+	$split = array('price' => '9917', 'quantity' => '1', 'tax_total' => '1983', 'tax_rate' => '20.000');
+	$row = array('currency' => 'USD', 'amount' => '11900');
+	$today = array('price' => '777700', 'rate' => 20.0, 'step' => 1);
+
+	pg_assert_same('10000', pg_subscription_own_today($row, $today, $line, $split, array())['price']);
+	pg_assert_same('10000', pg_subscription_own_today($row, $today, $line, $split, array(array('amount' => '12000', 'detail' => '2027-03-01 USD 10000')))['price']);
+}
