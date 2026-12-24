@@ -6846,10 +6846,11 @@ function pg_contact_group_delete_offer_sentences(array $names, $shown = 5)
  * customer, as the offers' "new customer" and "per customer" conditions
  * count them. A member's are the account's orders, the counter sales made to
  * the account's contact and the guest orders given with the account's e-mail
- * address; a guest's are the guest orders given with the same address. A
- * counter sale (type 'local') keeps the operator who rang it up in user_id
- * and its buyer in contact_id, so it is never the operator's own order. ''
- * for nobody in particular. Pure.
+ * address; a guest's are every order whose billing address is the cart's,
+ * whatever account the order carries, counter sales included. A counter sale
+ * (type 'local') keeps the operator who rang it up in user_id and its buyer
+ * in contact_id, so it is never the operator's own order. '' for nobody in
+ * particular. Pure.
  *
  * Addresses are compared folded as pg_referral_fold_email() folds them: the
  * column's collation ignores letter case, the +tag and the Gmail dots are
@@ -6911,8 +6912,10 @@ function pg_offer_customer_orders_sql($user_id, $email, $contact_id = 0)
             . " AND (" . $local_sql . " = '" . e($local) . "')"
             . " AND (SUBSTRING_INDEX(TRIM(orders.billing_email_address), '@', -1) IN (" . ($gmail ? "'gmail.com', 'googlemail.com'" : "'" . e($domain) . "'") . "))";
     }
-    $guest_orders = "((orders.user_id = '0') AND " . $address . ")";
-    return ($who === '') ? $guest_orders : "(" . $who . " OR " . $guest_orders . ")";
+    if ($who === '') {
+        return "(" . $address . ")";
+    }
+    return "(" . $who . " OR ((orders.user_id = '0') AND (" . $address . ")))";
 }
 
 // pg_offer_customer_orders_sql() for the shopper in front of us: the signed-in
