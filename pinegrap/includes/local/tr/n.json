@@ -3380,6 +3380,7 @@
     "Not an e-mail block: mail programs draw it without its look. Use a block of the E-mail group.": "E-posta bloğu değil: e-posta programları bunu görünümü olmadan çizer. E-posta grubundan bir blok kullanın.",
     "Not answered": "Yanıtlanmadı",
     "Not answered yet": "Henüz yanıtlanmadı",
+    "Not answered: {var:1}": "Yanıt vermeyen: {var:1}",
     "Not applicable": "Uygulanmaz",
     "Not applied": "Uygulanmadı",
     "Not applied at once, left as a proposal": "Hemen uygulanmadı, öneri olarak kaldı",

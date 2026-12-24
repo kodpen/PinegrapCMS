@@ -88,12 +88,15 @@ function pg_notification_data_kinds()
 // answer came in time to a mail one wrote (mail_no_answer), a mail waiting
 // for its time was held because its writer may no longer answer there
 // (mail_held), an application key one owns reached its daily limit of
-// e-mails sent by itself (mail_app_limit). Mail
+// e-mails sent by itself (mail_app_limit), one stands in for somebody who is
+// away, on other days than before, or no longer (stand_in_named,
+// stand_in_moved, stand_in_released). Mail
 // is read with the Workspace off (ws_mail_on()), so the bell shows them
 // then too. Pure.
 function pg_notification_mail_kinds()
 {
-	return array('mail_assigned', 'mail_customer', 'mail_unsent', 'mail_remind', 'mail_no_answer', 'mail_held', 'mail_app_limit');
+	return array('mail_assigned', 'mail_customer', 'mail_unsent', 'mail_remind', 'mail_no_answer', 'mail_held', 'mail_app_limit',
+		'stand_in_named', 'stand_in_moved', 'stand_in_released');
 }
 
 // The kinds of Workspace inbox line the bell shows with the Workspace off:
