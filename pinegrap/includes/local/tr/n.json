@@ -2261,6 +2261,7 @@
     "No message asked this request, so there is nothing to leave an emoji on.": "Bu isteği bir mesaj sormadı, bu yüzden emoji bırakılacak bir yer yok.",
     "No message in the discussion asked for it.": "Tartışmada bunu isteyen bir mesaj yok.",
     "No message is switched on": "Hiçbir mesaj açık değil",
+    "No message of the move reaches the customer: the booking has no address for one, or the messages are switched off.": "Müşteriye taşıma için ileti gitmez: randevuda ileti gönderilecek bir adres yok ya da iletiler kapalı.",
     "No message yet.": "Henüz mesaj yok.",
     "No messages are sent.": "Mesaj gönderilmez.",
     "No messages in this range.": "Bu aralıkta mesaj yok.",

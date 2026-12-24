@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_booking_move.php');
+
 /**
  * The fields without a column that change the record on their own, by kind.
  * A field without a column that is not listed is a remark (the reason of a
@@ -103,6 +105,10 @@ function ws_change_waits_for($type, $names)
         'task_handover' => array(
             'instruction' => array(array('agent')),
         ),
+        // Whether the customer is told of a booking's move.
+        'booking' => array(
+            'notify' => array(array('staff_id', 'start_at')),
+        ),
     );
     $waits = array();
 
@@ -176,6 +182,11 @@ function ws_change_item_kept($type, $item, $record)
         $item['from_refunded'] = (int) $record['__order_refunded'];
     }
 
+    // Where a booking stood when its move was proposed.
+    if (((string) $type === 'booking') && ws_booking_move_asked(array((string) $item['name'] => true))) {
+        $item['from_booking'] = ws_booking_move_state($record);
+    }
+
     // A task's repeat, whom it is with, when it was deleted.
     $state = function_exists('ws_ai_tk_state') ? ws_ai_tk_state($type, (array) $record) : null;
 
@@ -203,6 +214,10 @@ function ws_change_item_moved($type, $item, $record)
 
     if (isset($item['from_pages'])) {
         return (string) ($record['__pages'] ?? '') !== (string) $item['from_pages'];
+    }
+
+    if (isset($item['from_booking'])) {
+        return ws_booking_move_state($record) !== (string) $item['from_booking'];
     }
 
     if (isset($item['from_state'])) {
