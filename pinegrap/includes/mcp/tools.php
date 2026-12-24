@@ -330,14 +330,19 @@ function pg_mcp_route_only_adds($last) {
 }
 
 // The units a route's figures are taken in, as one sentence of the tool's
-// description: "Weight in pounds; length, width, height in inches.",
-// or ''. Said once, because a word on each parameter takes the product tools
-// over their size budget. Pure.
+// description: "Weight in pounds; length, width, height in inches.", or ''.
+// Said once, because a word on each parameter takes the product tools over
+// their size budget. Where the caller may name another unit it also hears
+// which ones the site's own screens show, as a person reads the figures there.
 function pg_mcp_tool_units($route) {
 
 	$units = array();
 
+	$named = false;
+
 	foreach ((isset($route['params']) ? $route['params'] : array()) as $param) {
+
+		$named = $named || !empty($param['unit_by']);
 
 		if (!empty($param['unit'])) {
 
@@ -355,7 +360,15 @@ function pg_mcp_tool_units($route) {
 
 	}
 
-	return empty($said) ? '' : ucfirst(implode('; ', $said)) . '.';
+	if (empty($said)) {
+
+		return '';
+
+	}
+
+	return ucfirst(implode('; ', $said)) . ($named
+		? ' unless you send a unit; this site\'s screens show ' . (pg_site_metric_units() ? 'kg and cm' : 'lb and in')
+		: '') . '.';
 
 }
 

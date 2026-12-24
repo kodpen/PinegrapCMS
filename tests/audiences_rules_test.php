@@ -471,3 +471,46 @@ function test_audiences_not_in_a_deleted_group_selects_nobody()
 	pg_assert_true(strpos($sql, 'EXISTS') === false, '"is in" a deleted group already selects nobody');
 	pg_assert_same(array(9), $params, 'one id for "is in"');
 }
+
+// What a rule set that did not come from the editor would lose in the
+// cleaning is named by its place, so a writer refuses it instead of saving a
+// rule that selects other contacts.
+function test_audience_rules_lost_names_what_the_cleaning_would_drop()
+{
+	$country = array('key' => 'country', 'op' => 'eq', 'value' => 'JP');
+	$rules = function () {
+		return array('match' => 'all', 'conditions' => func_get_args());
+	};
+	$any = array('match' => 'any', 'conditions' => array($country, array('key' => 'country', 'op' => 'eq', 'value' => 'CA')));
+
+	pg_assert_same('', pg_audience_rules_lost($rules($country, $any, array('key' => 'membership', 'op' => 'expiring', 'value' => 30))), 'all kept');
+	pg_assert_same('', pg_audience_rules_lost($rules()), 'no condition loses none');
+	pg_assert_same('', pg_audience_rules_lost(array('conditions' => array($country))), 'match left out is all');
+	pg_assert_same('', pg_audience_rules_lost($rules(array('key' => 'order_count', 'op' => 'gte', 'value' => '2'))), 'a number as text');
+	pg_assert_same('conditions', pg_audience_rules_lost(array('match' => 'all')), 'no conditions list');
+	pg_assert_same('match', pg_audience_rules_lost(array('match' => 'none', 'conditions' => array($country))), 'an unknown match');
+	pg_assert_same('conditions[1]', pg_audience_rules_lost($rules($country, array('key' => 'postcode', 'op' => 'eq', 'value' => '1'))), 'an unknown key');
+	pg_assert_same('conditions[0]', pg_audience_rules_lost($rules(array('key' => 'country', 'op' => 'gte', 'value' => 'JP'))), 'an operator it does not take');
+	pg_assert_same('conditions[0]', pg_audience_rules_lost($rules('country')), 'not an object');
+	pg_assert_same('conditions[0]', pg_audience_rules_lost($rules(array('key' => 'city', 'op' => 'contains', 'value' => str_repeat('x', PG_AUDIENCE_MAX_TEXT + 1)))), 'a text that would be cut');
+	pg_assert_same('conditions[1].conditions[0]', pg_audience_rules_lost($rules($country, array('match' => 'any', 'conditions' => array(array('key' => 'country', 'op' => 'eq'))))), 'inside a nested set');
+	pg_assert_same('conditions[0].conditions[0]', pg_audience_rules_lost($rules(array('match' => 'any', 'conditions' => array($any)))), 'a second level');
+	pg_assert_same('conditions[0]', pg_audience_rules_lost($rules(array('match' => 'any', 'conditions' => array()))), 'an empty nested set');
+	pg_assert_same('conditions[' . PG_AUDIENCE_MAX_CONDITIONS . ']', pg_audience_rules_lost(array('match' => 'all', 'conditions' => array_fill(0, PG_AUDIENCE_MAX_CONDITIONS + 1, $country))), 'one too many');
+}
+
+function test_audience_save_refusals_are_the_screens()
+{
+	$dynamic = function ($conditions) {
+		return pg_audience_editor_posted(array('kind' => 'dynamic', 'rules' => json_encode(array('match' => 'all', 'conditions' => $conditions))));
+	};
+	$city = array('key' => 'city', 'op' => 'eq', 'value' => 'Osaka');
+	$bought = array('key' => 'customer', 'op' => 'yes');
+
+	pg_assert_same(array(), pg_audience_save_refusals(5, $dynamic(array($city, $bought)), '', array(), true), 'may be saved');
+	pg_assert_same(1, count(pg_audience_save_refusals(5, $dynamic(array()), '', array(), true)), 'no condition');
+	pg_assert_same(array(), pg_audience_save_refusals(5, pg_audience_editor_posted(array('kind' => 'static')), '', array(), true), 'a hand group needs none');
+	pg_assert_same(array(lang('E-commerce is not enabled on this site.')), pg_audience_save_refusals(5, $dynamic(array($bought)), '', array(), false), 'shop off');
+	pg_assert_same(array(), pg_audience_save_refusals(5, $dynamic(array($bought)), json_encode(array('conditions' => array($bought))), array(), false), 'shop off, the condition was there');
+	pg_assert_same(1, count(pg_audience_save_refusals(5, $dynamic(array(array('key' => 'group', 'op' => 'in', 'value' => 5))), '', array(), true)), 'the group itself');
+}

@@ -32,6 +32,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
+
 if (!defined('ERP_EXPENSE_FILE_MAX_BYTES')) {
     define('ERP_EXPENSE_FILE_MAX_BYTES', 10 * 1048576);
 }
@@ -838,18 +840,22 @@ function erp_expense_all_period($first, $last, $today)
 }
 
 /**
- * The years the expenses list's period picker offers, the newest first: this
- * year and last year, and every earlier one back to the first expense, so a
- * year does not leave the picker on 1 January while it has expenses. Pure.
+ * The fiscal years the expenses list's period picker offers, the newest
+ * first: this year and last year, and every earlier one back to the first
+ * expense, so a year does not leave the picker on its last day while it has
+ * expenses. Pure when the start is handed over.
  *
- * @param string $first  Y-m-d of the earliest expense, '' when there is none
- * @param string $today  Y-m-d
- * @return int[]
+ * @param string   $first  Y-m-d of the earliest expense, '' when there is none
+ * @param string   $today  Y-m-d
+ * @param int|null $start  the day the year starts on; the firm's when null
+ * @return int[]  the calendar years they start in, for erp_fiscal_year()
  */
-function erp_expense_period_years($first, $today)
+function erp_expense_period_years($first, $today, $start = null)
 {
-    $year = (int) substr((string) $today, 0, 4);
-    $oldest = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $first) ? (int) substr((string) $first, 0, 4) : $year;
+    $start = ($start === null) ? erp_fiscal_year_start() : $start;
+    $year = erp_fiscal_year_of($today, $start)['year'];
+    $oldest = erp_fiscal_year_of($first, $start);
+    $oldest = ($oldest === null) ? $year : $oldest['year'];
 
     return range($year, min($year - 1, max(ERP_PROFIT_FIRST_YEAR, $oldest)));
 }

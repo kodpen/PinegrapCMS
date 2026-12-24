@@ -26,7 +26,7 @@ module: page_copy_parts, experiments_sheet, page_versions, page_bundles_screen
 - Experiment: the variant's body with the live page's title and address; its form's message is stored.
 
 ## Which issues were opened?
-- #19196 a new version's style changes are live at Save (said on the screen, `designer-new-version-styles.md`); #19197 files of a served variant (fixed, `design-asset-records.md`); #19198 a design taken back cannot replace the page again; #19199 a planned release after a correction. #19198 and #19199 need a decision.
+- #19196 a new version's style changes are live at Save (said on the screen, `designer-new-version-styles.md`); #19197 files of a served variant (fixed, `design-asset-records.md`); #19198 a design taken back (fixed, `release-bundle-try-again.md`); #19199 a planned release after a correction (fixed, `release-bundle-carried-over.md`).
 
 ## What was not tried?
 - The page cache's stored copies of the home page: its form keeps the page out of the cache on the sandbox. The customer's comments on a preview link after the release; a link from another site to a section (`/#prices`) the new design no longer has: no screen promises to report it.

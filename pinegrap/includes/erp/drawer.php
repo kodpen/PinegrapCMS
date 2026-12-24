@@ -416,10 +416,10 @@ function erp_drawer_waybill($waybill_id)
         erp_waybill_country_label((string) $waybill['ship_to_country']),
     ))));
 
-    $output_summary = ($is_cancelled ? '<div class="mb-3"><span class="badge theme-secondary">' . lang('Cancelled') . '</span></div>' : '') . erp_drawer_facts(array(
+    $output_summary = ($is_cancelled ? '<div class="mb-3">' . pg_pill(lang('Cancelled'), 'danger') . '</div>' : '') . erp_drawer_facts(array(
         lang('Recipient') => h((string) $waybill['ship_to_title']),
         lang('Address') => h($address),
-        lang('Account') => ((int) $waybill['account_id'] > 0) ? '<a href="edit_erp_account.php?id=' . (int) $waybill['account_id'] . '" class="pg-link-body-emphasis">' . h((string) $waybill['account_title']) . '</a>' : '',
+        lang('Account') => ((int) $waybill['account_id'] > 0) ? '<a href="edit_erp_account.php?id=' . (int) $waybill['account_id'] . '" class="pg-link-body-emphasis">' . h(erp_waybill_account_title($waybill)) . '</a>' : '',
         lang('Date') => h(prepare_form_data_for_output((string) $waybill['issue_date'], 'date')),
         lang('Shipment Date') => ((string) $waybill['ship_date'] > '0000-00-00') ? h(prepare_form_data_for_output((string) $waybill['ship_date'], 'date')) : '',
         lang('Carrier') => h(trim((string) $waybill['carrier_title'] . (((string) $waybill['carrier_vkn'] !== '') ? ' · ' . $waybill['carrier_vkn'] : ''))),

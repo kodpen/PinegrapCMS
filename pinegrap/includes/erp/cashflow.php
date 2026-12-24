@@ -27,12 +27,38 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
+
 
 if (!defined('ERP_CASHFLOW_MAX_DAYS')) {
     // The longest period one report covers; longer ranges are trimmed from
     // the start. Three years of days is 1100 rows, which is already more than
     // a table reads well.
     define('ERP_CASHFLOW_MAX_DAYS', 1100);
+}
+
+/**
+ * The quick ranges of the toolbar's period select. The two years are the
+ * firm's fiscal years: this one up to today, the one before it whole. Pure.
+ *
+ * @param string $today  Y-m-d
+ * @param int    $start  the day the year starts on, month times 100 plus day
+ * @return array  key => [label, from, to]
+ */
+function erp_cashflow_quick_ranges($today, $start)
+{
+    $day = strtotime($today . ' 12:00:00');
+    $last_month = strtotime('first day of last month', $day);
+    $year = erp_fiscal_year_of($today, $start);
+    $year_before = erp_fiscal_year($year['year'] - 1, $start);
+
+    return array(
+        'this_month' => array(lang('This month'), date('Y-m-01', $day), $today),
+        'last_month' => array(lang('Last month'), date('Y-m-01', $last_month), date('Y-m-t', $last_month)),
+        'last_90' => array(lang('Last 90 days'), date('Y-m-d', strtotime('-89 days', $day)), $today),
+        'this_year' => array(lang('This year'), $year['first'], $today),
+        'last_year' => array(lang('Last year'), $year_before['first'], $year_before['last']),
+    );
 }
 
 /**

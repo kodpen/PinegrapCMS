@@ -20,7 +20,7 @@ description: Bug hunt over one year of a trade customer who buys on account and 
 
 ## What was left?
 - The credit a return leaves on a paid invoice stays in that invoice's allocation; a later invoice reads overdue at a balance of 0 until somebody frees it (`erp-free-over-allocated.md`, #19117).
-- The late fee's default start is 1 January, so the past year's days drop out (#19119, needs a decision).
+- The late fee's default start is the first day of the fiscal year, so the past year's days drop out (#19119); the panel names them (`erp-late-fee-left-out-days.md`).
 - My Invoices says "Paid" of an invoice returned in full and never paid (#19120).
 - Not tried: a real mail server, SMS, an e-document provider, orders typed on the counter sale screen.
 

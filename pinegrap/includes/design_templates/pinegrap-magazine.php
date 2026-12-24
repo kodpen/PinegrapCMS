@@ -3603,11 +3603,10 @@ $widgets['author_list'] = $article_list('author', 10, 0, array($f('byline', 'is 
         $el('div', 'pm-river', lang('List'), array($loop(array($river_card('h3', 'section', $head(1)))))),
     ), $show_when('has_filter_value'))),
     array('filter_title' => lang('Stories by {value}')));
-// Under the story: the four newest live stories (the open one may be among
-// them: a list cannot leave the record of the page out). Two to a row from
-// the phone up, so four cards do not stack into a long column.
-$widgets['article_more'] = $article_list('blog_post', 4, 4, array(),
-    lang('No live stories yet.'),
+// Under the story: the four newest live stories but the one being read. Two
+// to a row from the phone up, so four cards do not stack into a long column.
+$widgets['article_more'] = $article_list('blog_post', 4, 4, array($f('reference_code', 'is not equal to', '', 'shown record', '')),
+    lang('No other stories yet.'),
     array($el('div', 'row row-cols-2 g-3 g-lg-4', lang('List'), array(
         $loop(array($el('div', 'col', lang('Column'), array($landscape_card($head(2)))))),
     ))));
@@ -4884,7 +4883,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Long-Read Magazine'),
-    'version'     => '1.6.1',
+    'version'     => '1.6.2',
     'framework'   => 'bootstrap5',
     'order'       => 80,
     'icon'        => 'bi-journal-richtext',

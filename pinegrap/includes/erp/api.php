@@ -51,6 +51,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_documents.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_stock.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_stock_plan.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_cash.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_allocations.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_reports.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_order_profit.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_purchase_orders.php');
@@ -229,6 +230,7 @@ function erp_openapi_objects()
         'ErpInvoice' => 'erp_api_invoice_schema',
         'ErpInvoiceRecurrence' => 'erp_api_invoice_recurrence_schema',
         'ErpReceipt' => 'erp_api_receipt_schema',
+        'ErpAllocation' => 'erp_api_allocation_schema',
         'ErpCashAccount' => 'erp_api_cash_account_schema',
         'ErpWaybill' => 'erp_api_waybill_schema',
         'ErpDocument' => 'erp_api_document_schema',
@@ -498,7 +500,7 @@ function erp_api_routes()
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'as_of', 'in' => 'query', 'type' => 'datetime', 'description' => 'The day the balance is stated for. Today when left out; a future day is not a statement and falls back to today.'),
-                array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'The first day of the movements listed. The first day of the as_of year when left out.'),
+                array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'The first day of the movements listed. The first day of the fiscal year as_of is in when left out.'),
                 array('name' => 'reply_days', 'in' => 'query', 'type' => 'int', 'min' => 0, 'max' => 90, 'description' => 'Days the counterparty is given to object. 0 leaves the deadline sentence out. 7 when left out.'),
             ),
         ),
@@ -515,7 +517,7 @@ function erp_api_routes()
             'details' => 'A month is 30 days. Payments and returns lower the fee from the day they came; an invoice paid late counts up to the day it was paid. Once from has moved past charged_through it can fall after to, with nothing to charge. Fee invoices earn no fee themselves. Without a from the days of past years are not in total: uncharged_from, uncharged_to and uncharged_total name the days before from that no fee ever charged and what they would add, null, null and 0 when nothing is left out. uncharged_from is the day after charged_through, or the oldest due date that earned a fee when none was ever charged. unallocated is the money the account holds on the last day that is matched to no document, one entry per currency in that currency\'s minor units. It is set against the invoice due first, in the same currency, from the day it came in; unallocated_off is what that took off total, in the store currency.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'The first day of the period. 1 January of the as_of year when left out.'),
+                array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'The first day of the period. The first day of the fiscal year as_of is in when left out.'),
                 array('name' => 'as_of', 'in' => 'query', 'type' => 'datetime', 'description' => 'The last day counted, today at the latest. Today when left out.'),
             ),
         ),
@@ -534,7 +536,7 @@ function erp_api_routes()
             'details' => 'Money on the account matched to no invoice lowers the fee, as in the GET. The draft is in the store currency, at the fee tax rate set in the ERP settings (the account\'s own rate when none is set), with the period on the line and each invoice\'s days and fee in the notes. Once it is issued, the account\'s next fee starts the day after the period (late_fee_through), so no day is charged twice, and uncharged days before the period can no longer be charged: read uncharged_from first and send it as from to take them in. Deleting the draft charges nothing. A new draft answers 201.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'from', 'in' => 'body', 'type' => 'datetime', 'description' => 'The first day of the period. 1 January of the as_of year when left out; uncharged_from takes in the days before it.'),
+                array('name' => 'from', 'in' => 'body', 'type' => 'datetime', 'description' => 'The first day of the period. The first day of the fiscal year as_of is in when left out; uncharged_from takes in the days before it.'),
                 array('name' => 'as_of', 'in' => 'body', 'type' => 'datetime', 'description' => 'The last day charged, today at the latest. Today when left out.'),
             ),
         ),
@@ -742,6 +744,23 @@ function erp_api_routes()
         ),
 
         array(
+            'id' => 'erp.invoices.free_over_allocated',
+            'method' => 'POST',
+            'path' => '/erp/invoices/{id}/free-over-allocated',
+            'scope' => 'erp_cash:write',
+            'handler' => 'erp_api_invoices_free_over_allocated',
+            'dry_run' => true,
+            'returns' => 'ErpAllocation',
+            'summary' => 'Free the money a return left on an invoice',
+            'description' => 'After a return an invoice can hold more money than it still asks for: its over_allocated. This lowers the allocations by it, so the money is unallocated on its receipts again. No till moves and no money is paid back. amount must be what can be freed now, or 422 validation_failed names that figure: the part standing on a receipt of the locked period stays. 422 period_locked when all of it does. The answer shows what is open on each receipt and on the invoice. The owner must hold the ERP cash right.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'amount', 'in' => 'body', 'type' => 'money', 'min' => 1, 'required' => true, 'description' => 'Minor units of the invoice currency: over_allocated of the invoice, or of the receipt\'s settlement with receipt_id.'),
+                array('name' => 'receipt_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Free only this receipt\'s part.'),
+            ),
+        ),
+
+        array(
             'id' => 'erp.invoices.return',
             'method' => 'POST',
             'path' => '/erp/invoices/{id}/returns',
@@ -925,6 +944,42 @@ function erp_api_routes()
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'reason', 'in' => 'body', 'type' => 'string', 'max_length' => 200, 'required' => true, 'description' => 'Why it is cancelled: a bank line posted twice, the wrong account.'),
+            ),
+        ),
+
+        array(
+            'id' => 'erp.receipts.allocate',
+            'method' => 'POST',
+            'path' => '/erp/receipts/{id}/allocate',
+            'scope' => 'erp_cash:write',
+            'handler' => 'erp_api_receipts_allocate',
+            'dry_run' => true,
+            'returns' => 'ErpAllocation',
+            'summary' => 'Put a recorded receipt on invoices',
+            'description' => 'Says which open invoices a receipt or payment already recorded pays: its unallocated money is put on each invoice listed, all of them or none. No till moves. An invoice must be issued, open, of the same account and in the receipt\'s currency, a sales invoice for a collection and a purchase invoice for a payment; no amount may pass what the invoice is short of or the receipt has left. A refusal names the line, as in allocations[1].amount. The answer shows what stays open on the receipt and each invoice. The owner must hold the ERP cash right.',
+            'details' => 'An amount comes on top of what the receipt already holds on that invoice. A cancelled receipt and one of a bounced cheque are refused. Use it for one payment over several invoices, or for money that came before its invoice.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'allocations', 'in' => 'body', 'type' => 'list', 'max_items' => ERP_API_ALLOCATIONS_MAX, 'required' => true, 'of' => array(
+                    'invoice_id' => 'integer',
+                    'amount' => 'integer',
+                ), 'description' => 'One or more of {invoice_id, amount}, amount in minor units of the receipt currency; each invoice once.'),
+            ),
+        ),
+
+        array(
+            'id' => 'erp.receipts.unallocate',
+            'method' => 'POST',
+            'path' => '/erp/receipts/{id}/unallocate',
+            'scope' => 'erp_cash:write',
+            'handler' => 'erp_api_receipts_unallocate',
+            'dry_run' => true,
+            'returns' => 'ErpAllocation',
+            'summary' => 'Take a receipt off an invoice',
+            'description' => 'Removes the receipt\'s allocation to one invoice: the money is unallocated on the receipt again and the invoice is open by that amount. The receipt itself stays and no till moves. orders_waiting lists the store orders that wait for their payment again because of it. 422 validation_failed when the receipt is not on that invoice or the invoice is cancelled; 422 period_locked when the receipt is dated in the locked period. The owner must hold the ERP cash right.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'invoice_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The invoice to take the receipt off, from its settlements.'),
             ),
         ),
 

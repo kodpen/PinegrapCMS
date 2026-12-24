@@ -2451,7 +2451,7 @@ JS
 
 // The MCP box: the palette offers it only while a server is listed for the
 // person; its form takes a tool that asks first once it has the channel its
-// owner is asked in, and tells one no longer on, a server out of reach and
+// owner is asked in, and tells one no longer on and
 // arguments that are no JSON object (each value read as empty, a value
 // outside quotes leaves none), as the server's check does.
 function test_workspace_flows_canvas_mcp_box()
@@ -2508,15 +2508,16 @@ JS
 
 	pg_assert_same(-1, $result['none'], 'no server, no MCP box in the palette');
 	pg_assert_true($result['offered'], 'a server listed: the palette offers it');
-	pg_assert_same(array('', 'fl_approval_no_channel', '', 'fl_mcp_tool_off gone docs', 'fl_mcp_server_out', '', ''), $result['tools'], 'a tool that asks first runs once it has its channel');
+	pg_assert_same(array('', 'fl_approval_no_channel', '', 'fl_mcp_tool_off gone docs', '', '', ''), $result['tools'], 'a tool that asks first runs once it has its channel');
 	pg_assert_same(array(true, false, false, false), $result['asks'], 'only a tool the server lists as asking first asks');
 	pg_assert_same(array('', '', '', 'fl_mcp_arguments_bad', 'fl_mcp_arguments_bad', 'fl_mcp_arguments_bad', 'fl_mcp_arguments_bad'), $result['args']);
 
 	// The lists come with the flows config, built by the steps' helper with
 	// the person's account on an OAuth server.
 	$config = ws_flows_canvas_test_function_source('includes/workspace/flows.php', 'ws_flow_js_config');
-	pg_assert_contains("\$steps['mcp'] = ws_step_mcp_form_servers(ws_mcp_active_servers()", $config);
-	pg_assert_contains('ws_mcp_oauth_account($server, (int) $viewer[\'id\'])', $config);
+	pg_assert_contains("\$steps['mcp'] = ws_flow_mcp_offered(\$viewer)", $config);
+	pg_assert_contains('ws_step_mcp_form_servers(ws_mcp_active_servers()', ws_flows_canvas_test_function_source('includes/workspace/flow_box_lists.php', 'ws_flow_mcp_offered'));
+	pg_assert_contains('ws_mcp_oauth_account($server, (int) $viewer[\'id\'])', ws_flows_canvas_test_function_source('includes/workspace/flow_box_lists.php', 'ws_flow_mcp_account'));
 }
 
 
@@ -2711,7 +2712,7 @@ JS
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	$fields = ws_flows_canvas_test_script_function($source, 'rowGetFields');
 
-	pg_assert_contains("stepLists().tables.map", $fields, 'every table the person reads is offered');
+	pg_assert_contains("tableChoice(node, 'tables',", $fields, 'every table the person reads is offered');
 	pg_assert_contains("rowByField(box, node);", $fields, 'the way and the row follow the table');
 	pg_assert_contains("rowGetFields(box, node);", $source, 'the settings draw it');
 }

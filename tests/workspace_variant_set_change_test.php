@@ -340,6 +340,13 @@ function test_workspace_variant_set_rows_by_word_with_their_own_fields()
 	pg_assert_same(array(0.4, '1', 'OX-1'), array($data['common']['weight'], $data['common']['free_shipping'], $data['common']['mpn']), 'the shared fields');
 	pg_assert_same(array('Cotton', array('set.jpg')), array($data['details'], $data['images']), 'the group\'s');
 
+	// The shared weight and sizes take their unit beside the figure.
+	$kind = ws_change_types()['variant_set'];
+
+	pg_assert_same('0.6614', (string) ws_change_value(ws_change_field($kind, 'weight'), '300 g'), 'grams kept as pounds');
+	pg_assert_same('11.811', (string) ws_change_value(ws_change_field($kind, 'length'), '30 cm'), 'centimetres kept as inches');
+	pg_assert_contains('300 g', ws_change_measures_unsaid($kind, array('weight' => 0.3)), 'an assistant is asked for the unit');
+
 	foreach (array('a barcode too long' => array('barcode' => str_repeat('1', 101)), 'a "was" price in dollars' => array('compare_at_price' => 49.5)) as $what => $own) {
 		pg_assert_true(is_string(ws_change_variant_rows(array($own + $rows[0], $rows[1]), $limit)), $what . ' is refused');
 	}

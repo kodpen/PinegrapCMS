@@ -484,7 +484,8 @@ function pg_booking_deposit_mark_paid($order_id, $now = null)
  * @param array $row     pg_booking_message_row()
  * @param array $context zone, date_code, time_code
  * @param int   $now
- * @return array id, staff_id, service, when, staff, state
+ * @return array id, staff_id, service, when, start_at, end_at (Unix times),
+ *               staff, state
  */
 function pg_booking_deposit_order_facts($row, $context, $now)
 {
@@ -502,9 +503,23 @@ function pg_booking_deposit_order_facts($row, $context, $now)
         'staff_id' => (int) $row['staff_id'],
         'service'  => trim((string) ($row['service_name'] ?? '')),
         'when'     => $times['date'] . ' ' . $times['time'] . ' (' . $times['zone'] . ')',
+        'start_at' => (int) $row['start_at'],
+        'end_at'   => (int) $row['end_at'],
         'staff'    => trim((string) ($row['staff_name'] ?? '')),
         'state'    => $state,
     );
+}
+
+/**
+ * The column a query on orders asks for the booking an order's deposit holds
+ * (its id, 0 or NULL for none), so that an order without one costs its reader
+ * no query of its own. It goes to pg_booking_deposit_of_order() as $booking_id.
+ *
+ * @return string SQL ending in AS deposit_booking_id
+ */
+function pg_booking_deposit_order_column()
+{
+    return (pg_booking_deposit_ready() ? '(SELECT MIN(bookings.id) FROM bookings WHERE bookings.order_id = orders.id)' : '0') . ' AS deposit_booking_id';
 }
 
 /**
@@ -515,17 +530,19 @@ function pg_booking_deposit_order_facts($row, $context, $now)
  *
  * @param int      $order_id
  * @param int|null $now
+ * @param int|null $booking_id what the caller's own query read
+ *                             (pg_booking_deposit_order_column()); null looks it up
  * @return array|null pg_booking_deposit_order_facts() with order_item_id
  */
-function pg_booking_deposit_of_order($order_id, $now = null)
+function pg_booking_deposit_of_order($order_id, $now = null, $booking_id = null)
 {
     $order_id = (int) $order_id;
 
-    if (($order_id <= 0) || !pg_booking_deposit_ready()) {
+    if (($order_id <= 0) || (($booking_id !== null) && ((int) $booking_id <= 0)) || !pg_booking_deposit_ready()) {
         return null;
     }
 
-    $row = pg_booking_message_row((int) db_value("SELECT id FROM bookings WHERE order_id = '$order_id' ORDER BY id LIMIT 1"));
+    $row = pg_booking_message_row(($booking_id !== null) ? (int) $booking_id : (int) db_value("SELECT id FROM bookings WHERE order_id = '$order_id' ORDER BY id LIMIT 1"));
 
     if ($row === null) {
         return null;

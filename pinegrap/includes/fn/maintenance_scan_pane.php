@@ -670,7 +670,7 @@ function pg_maintenance_scan_problems_html(array $lines, array $findings, $scann
 
     return '
             <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-                <span class="pg-seg" role="group" aria-label="' . h(lang('Filter')) . '">' . $seg . '</span>' . (($boxes > 0) ? pg_maintenance_scan_fix_bar_html($ticked) : '') . '
+                <span class="pg-seg pg-seg-wrap" role="group" aria-label="' . h(lang('Filter')) . '">' . $seg . '</span>' . (($boxes > 0) ? pg_maintenance_scan_fix_bar_html($ticked) : '') . '
             </div>
             <div id="pg_mscan_result" role="status" aria-live="polite"></div>
             <ul class="list-unstyled mb-0" id="pg_mscan_rows">' . $rows . '

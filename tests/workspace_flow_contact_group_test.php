@@ -144,7 +144,8 @@ function test_workspace_flow_contact_group_reach_where()
 
 	$check = ws_flow_contact_group_test_source('ws_step_contact_group_check');
 	pg_assert_true(strpos($check, 'ws_step_contact_group_choices(') === false, 'the check does not walk the capped list');
-	pg_assert_contains('ws_step_contact_group_reach_where(', $check);
+	pg_assert_contains('ws_step_contact_group_name(', $check);
+	pg_assert_contains('ws_step_contact_group_reach_where(', ws_flow_contact_group_test_source('ws_step_contact_group_name'));
 }
 
 // A box that names its contact by a value never falls back to the run's
