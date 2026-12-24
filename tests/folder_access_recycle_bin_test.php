@@ -81,7 +81,8 @@ function test_binned_folders_left_out_of_live_readers()
 	$pages = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_pages.php');
 	$auth = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/authentication.php');
 
-	pg_assert_contains('pg_folder_binned($folder_id)', $page, 'page answers 410 in the bin');
+	pg_assert_contains('pg_page_put_away($folder_id, $folder_archived)', $page, 'page answers 410 in the bin');
+	pg_assert_contains('pg_folder_binned($folder_id)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php'), 'a page in the bin is put away');
 	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_list.php');
 
 	// The SEO summary's rows are a shared read (pg_seo_pages_summary_rows()).

@@ -46,8 +46,7 @@ window.PGChoiceMail = function (K) {
         var t = function (c, k) { return String(c[k] === null || c[k] === undefined ? '' : c[k]).trim(); };
         [
             function (a, b) { return t(a, 'value') === t(b, 'value') && t(a, 'label') === t(b, 'label'); },
-            function (a, b) { return t(a, 'value') === t(b, 'value'); },
-            function (a, b) { return t(a, 'value').toLowerCase() === t(b, 'value').toLowerCase(); }
+            function (a, b) { return t(a, 'value') === t(b, 'value'); }
         ].forEach(function (is) {
             options.forEach(function (o, i) {
                 if (out[i] !== undefined) return;

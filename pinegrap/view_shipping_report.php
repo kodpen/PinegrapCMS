@@ -129,6 +129,7 @@ $order_items = db_items(
         products.id AS live_product_id,
         products.name,
         products.short_description,
+        orders.order_date,
         ship_tos.ship_date
     FROM order_items
     LEFT JOIN orders ON order_items.order_id = orders.id
@@ -138,95 +139,20 @@ $order_items = db_items(
         (order_items.ship_to_id != '0')
         $sql_status_filter
         AND (orders.status IN ('complete', 'exported'))
-        AND (ship_tos.ship_date != '0000-00-00')
+        AND (ship_tos.id IS NOT NULL)
     ORDER BY COALESCE(products.name, order_items.product_name) ASC");
 
-// Create array for product data in report.
-$products = array();
+// The units of each product by the column its address's ship date falls in,
+// and the Grand Total row (includes/fn/store_lookups.php).
+list($products, $totals) = pg_shipping_report_count($order_items, $dates, (string) ($_SESSION['software']['ecommerce']['view_shipping_report']['status'] ?? ''));
 
-// If there is at least one order item, then continue to prepare data for report.
-if (count($order_items) > 0) {
-    // Create an array that will be used to store total data for last row in table.
-    $totals = array();
-    $totals['before'] = 0;
+// Units whose address has no ship date have a column of their own, drawn
+// only when there is one.
+$has_no_date = (($totals['no_date'] ?? 0) > 0);
 
-    // Loop through the dates in the date range, in order to initialize values for each date.
-    foreach ($dates as $date) {
-        $totals[$date] = 0;
-    }
-
-    $totals['after'] = 0;
-    $totals['total'] = 0;
-
-    // Loop through the order items in order to prepare data for report.
-    foreach ($order_items as $order_item) {
-        // A deleted product's lines are counted under the name the order kept.
-        $line_product = pg_shipping_report_line_product($order_item);
-        $product_key = $line_product['key'];
-
-        // If this is the first order item for this product, then initialize array for product.
-        if (isset($products[$product_key]) == false) {
-            $products[$product_key] = array();
-            $products[$product_key]['total'] = 0;
-            $products[$product_key]['name'] = $line_product['name'];
-            $products[$product_key]['id'] = $line_product['id'];
-            $products[$product_key]['short_description'] = $line_product['short_description'];
-            $products[$product_key]['before'] = 0;
-
-            // Loop through the dates in the date range, in order to initialize values for each date.
-            foreach ($dates as $date) {
-                $products[$product_key][$date] = 0;
-            }
-
-            $products[$product_key]['after'] = 0;
-        }
-
-        // Get the quantity differently based on the status.
-        switch (($_SESSION['software']['ecommerce']['view_shipping_report']['status'] ?? '')) {
-            case 'any':
-                // If the ordered quantity is greater than the shipped quantity,
-                // then use ordered quantity for the quantity.
-                if ($order_item['quantity'] > $order_item['shipped_quantity']) {
-                    $quantity = $order_item['quantity'];
-
-                // Otherwise use the shipped quantity.
-                } else {
-                    $quantity = $order_item['shipped_quantity'];
-                }
-
-                break;
-
-            case 'unshipped':
-                $quantity = $order_item['quantity'] - $order_item['shipped_quantity'];
-                break;
-            
-            case 'shipped':
-                $quantity = $order_item['shipped_quantity'];
-                break;
-        }
-
-        // If the ship date is in the before category, then add quantity to that category.
-        if ($order_item['ship_date'] < $start_date) {
-            $products[$product_key]['before'] += $quantity;
-            $totals['before'] += $quantity;
-
-        // Otherwise if the ship date is in the date range, then increment value for the ship date.
-        } else if (($order_item['ship_date'] >= $start_date) && ($order_item['ship_date'] <= $end_date)) {
-            $products[$product_key][$order_item['ship_date']] += $quantity;
-            $totals[$order_item['ship_date']] += $quantity;
-
-        // Otherwise if the ship date is in the after category, then add quantity to that category.
-        } else if ($order_item['ship_date'] > $end_date) {
-            $products[$product_key]['after'] += $quantity;
-            $totals['after'] += $quantity;
-        }
-
-        // Add quantity to total for this product.
-        $products[$product_key]['total'] += $quantity;
-
-        $totals['total'] += $quantity;
-    }
-}
+// The columns beside the days take the day columns' narrow sides then, so
+// fourteen days and the Total still fit at 1440 px.
+$side_class = $has_no_date ? 'text-end pg-report-day' : 'text-end';
 
 // If there is at least data for one product, then output report.
 if (count($products) > 0) {
@@ -287,6 +213,12 @@ if (count($products) > 0) {
             $output_description .= h($product['short_description']);
         }
 
+        $output_no_date_cell = '';
+
+        if ($has_no_date) {
+            $output_no_date_cell = '<td class="' . $side_class . '">' . (($product['no_date'] > 0) ? pg_format_number($product['no_date'], 0) : '') . '</td>';
+        }
+
         $output_before = '';
 
         // If the before value is not 0, then prepare to output value.
@@ -325,9 +257,10 @@ if (count($products) > 0) {
         $output_product_rows .=
             '<tr>
                 <th scope="row" class="chart_label fw-normal">' . (($can_open_commerce && $product['id']) ? '<a href="' . h('edit_product.php?id=' . (int) $product['id']) . '">' . $output_description . '</a>' : $output_description) . '</th>
-                <td class="text-end">' . $output_before . '</td>
+                ' . $output_no_date_cell . '
+                <td class="' . $side_class . '">' . $output_before . '</td>
                 ' . $output_date_cells . '
-                <td class="text-end">' . $output_after . '</td>
+                <td class="' . $side_class . '">' . $output_after . '</td>
                 <td class="text-end">' . $output_total . '</td>
             </tr>';
     }
@@ -367,6 +300,22 @@ if (count($products) > 0) {
         $output_grand_total = pg_format_number($totals['total'], 0);
     }
 
+    // Opens the orders the column counts: those with units of the report's
+    // status for an address without a ship date, from the first one's order
+    // date to the last one's.
+    $output_no_date_heading = '';
+
+    if ($has_no_date) {
+        list($no_date_first, $no_date_last) = pg_shipping_report_no_date_bounds($order_items);
+        $output_no_date_heading = '<th class="' . $side_class . '">' . $output_orders_heading(h('view_orders.php?' . http_build_query(array(
+            'reset' => 'true',
+            'status' => 'complete_or_exported',
+            'advanced_filters' => 'true',
+            'shipping_status' => (string) ($_SESSION['software']['ecommerce']['view_shipping_report']['status'] ?? 'any'),
+        )) . '&date_type=no_ship_date&start_month=' . date('m', strtotime($no_date_first)) . '&start_day=' . date('d', strtotime($no_date_first)) . '&start_year=' . date('Y', strtotime($no_date_first))
+            . '&stop_month=' . date('m', strtotime($no_date_last)) . '&stop_day=' . date('d', strtotime($no_date_last)) . '&stop_year=' . date('Y', strtotime($no_date_last))), h(lang('No date'))) . '</th>';
+    }
+
     // A plain report table, not a list: its columns are the period's days,
     // its headings open the orders of a day and its foot is the Grand Total.
     $output_report =
@@ -374,9 +323,10 @@ if (count($products) > 0) {
             <thead>
                 <tr>
                     <th>' . lang('Product') . '</th>
-                    <th class="text-end">' . $output_orders_heading('view_orders.php?reset=true&amp;status=complete_or_exported&amp;advanced_filters=true' . $output_view_orders_shipping_status . '&amp;date_type=ship_date&amp;start_month=' . date('m', strtotime($link_first)) . '&amp;start_day=' . date('d', strtotime($link_first)) . '&amp;start_year=' . date('Y', strtotime($link_first)) . '&amp;stop_month=' . date('m', strtotime('-1 day', strtotime($start_date))) . '&amp;stop_day=' . date('d', strtotime('-1 day', strtotime($start_date))) . '&amp;stop_year=' . date('Y', strtotime('-1 day', strtotime($start_date))) . '', lang('Before')) . '</th>
+                    ' . $output_no_date_heading . '
+                    <th class="' . $side_class . '">' . $output_orders_heading('view_orders.php?reset=true&amp;status=complete_or_exported&amp;advanced_filters=true' . $output_view_orders_shipping_status . '&amp;date_type=ship_date&amp;start_month=' . date('m', strtotime($link_first)) . '&amp;start_day=' . date('d', strtotime($link_first)) . '&amp;start_year=' . date('Y', strtotime($link_first)) . '&amp;stop_month=' . date('m', strtotime('-1 day', strtotime($start_date))) . '&amp;stop_day=' . date('d', strtotime('-1 day', strtotime($start_date))) . '&amp;stop_year=' . date('Y', strtotime('-1 day', strtotime($start_date))) . '', lang('Before')) . '</th>
                     ' . $output_date_heading_cells . '
-                    <th class="text-end">' . $output_orders_heading('view_orders.php?reset=true&amp;status=complete_or_exported&amp;advanced_filters=true' . $output_view_orders_shipping_status . '&amp;date_type=ship_date&amp;start_month=' . date('m', strtotime('+1 day', strtotime($end_date))) . '&amp;start_day=' . date('d', strtotime('+1 day', strtotime($end_date))) . '&amp;start_year=' . date('Y', strtotime('+1 day', strtotime($end_date))) . '&amp;stop_month=' . date('m', strtotime($link_last)) . '&amp;stop_day=' . date('d', strtotime($link_last)) . '&amp;stop_year=' . date('Y', strtotime($link_last)), lang('After')) . '</th>
+                    <th class="' . $side_class . '">' . $output_orders_heading('view_orders.php?reset=true&amp;status=complete_or_exported&amp;advanced_filters=true' . $output_view_orders_shipping_status . '&amp;date_type=ship_date&amp;start_month=' . date('m', strtotime('+1 day', strtotime($end_date))) . '&amp;start_day=' . date('d', strtotime('+1 day', strtotime($end_date))) . '&amp;start_year=' . date('Y', strtotime('+1 day', strtotime($end_date))) . '&amp;stop_month=' . date('m', strtotime($link_last)) . '&amp;stop_day=' . date('d', strtotime($link_last)) . '&amp;stop_year=' . date('Y', strtotime($link_last)), lang('After')) . '</th>
                     <th class="text-end">' . $output_orders_heading('view_orders.php?reset=true&amp;status=complete_or_exported&amp;advanced_filters=true' . $output_view_orders_shipping_status . '&amp;date_type=ship_date&amp;start_month=' . date('m', strtotime($link_first)) . '&amp;start_day=' . date('d', strtotime($link_first)) . '&amp;start_year=' . date('Y', strtotime($link_first)) . '&amp;stop_month=' . date('m', strtotime($link_last)) . '&amp;stop_day=' . date('d', strtotime($link_last)) . '&amp;stop_year=' . date('Y', strtotime($link_last)), lang('Total')) . '</th>
                 </tr>
             </thead>
@@ -384,9 +334,10 @@ if (count($products) > 0) {
             <tfoot>
                 <tr class="pg-report-total">
                     <th scope="row">' . lang('Grand Total') . '</th>
-                    <td class="text-end">' . $output_total_before . '</td>
+                    ' . ($has_no_date ? '<td class="' . $side_class . '">' . pg_format_number($totals['no_date'], 0) . '</td>' : '') . '
+                    <td class="' . $side_class . '">' . $output_total_before . '</td>
                     ' . $output_total_date_cells . '
-                    <td class="text-end">' . $output_total_after . '</td>
+                    <td class="' . $side_class . '">' . $output_total_after . '</td>
                     <td class="text-end">' . $output_grand_total . '</td>
                 </tr>
             </tfoot>
@@ -399,7 +350,6 @@ if (count($products) > 0) {
 
 // The figures and the chart over the table (includes/fn/report_view.php),
 // read from the Grand Total row and the day columns the table prints.
-$report_view_totals = isset($totals) ? $totals : array();
 $report_view_names = array();
 
 foreach ($dates as $date) {
@@ -407,8 +357,8 @@ foreach ($dates as $date) {
 }
 
 $report_view = array(
-    'figures' => pg_report_view_shipping_figures($report_view_totals, $dates, count($products)),
-    'chart' => pg_report_view_shipping_chart($report_view_totals, $dates, $report_view_names),
+    'figures' => pg_report_view_shipping_figures($totals, $dates, count($products)),
+    'chart' => pg_report_view_shipping_chart($totals, $dates, $report_view_names),
     'strings' => pg_report_view_strings(),
 );
 
@@ -451,6 +401,7 @@ print
                 <div class="pg-report-frame-body">
                     ' . $output_report . '
                 </div>
+                ' . ($has_no_date ? '<p class="pg-report-frame-note px-7 py-5 mb-0">' . h(lang('Units under “No date” have no ship date because their shipping method has no Handling Time and Base Transit Time, or because nobody entered a date; the ship date is entered on the order.')) . '</p>' : '') . '
             </section>
         </div>
     </div>

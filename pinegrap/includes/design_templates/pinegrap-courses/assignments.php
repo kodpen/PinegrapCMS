@@ -163,7 +163,7 @@ $study_pages[] = array(
     'title'    => lang('My Enrolment'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $record_comments(lang('There is a new message about your enrolment')),
+    'comments' => $record_comments(pg_comment_mail_subject(lang('There is a new message about your enrolment'), 'course')),
     'tree'     => $page(array(
         $widget('enrolment_detail'),
         $comments_section(lang('Messages'), 'enrolment_messages'),
@@ -215,7 +215,7 @@ $study_pages[] = array(
     'title'    => lang('My Assignment'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $record_comments(lang('There is new feedback on your assignment')),
+    'comments' => $record_comments(pg_comment_mail_subject(lang('There is new feedback on your assignment'), 'course')),
     'tree'     => $page(array(
         $widget('assignment_detail'),
         $comments_section(lang('Feedback'), 'assignment_feedback'),

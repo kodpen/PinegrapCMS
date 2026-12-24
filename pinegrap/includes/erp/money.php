@@ -20,6 +20,10 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+// pg_currency_decimals() and pg_money_decimals(): how many decimals an amount
+// prints in its currency.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
+
 // The largest line amount in kurus (ten trillion in the main unit) and the
 // bound on a line's quantity; erp_line_amount_fits() checks both. A quantity
 // must stay below the bound: 99,999,999,999.9999 is the most the DECIMAL(15,4)
@@ -925,6 +929,9 @@ function erp_percent_shares($amounts)
  *                          'withholding_rate' => float, percentage of the VAT withheld
  *                          'tax2_rate'        => float, second tax percentage
  *                      ]; a missing rate is zero
+ * @param int   $step   pg_currency_minor_step() of the document's currency: each tax and each
+ *                      line's share in whole units of a currency without decimals, unless a net
+ *                      is not whole (erp_money_in_units())
  * @return array [
  *     'lines'       => key => ['vat' => int, 'tax2' => int, 'withholding' => int],
  *     'groups'      => list of ['tax_rate', 'withholding_rate', 'net', 'vat'],
@@ -934,8 +941,22 @@ function erp_percent_shares($amounts)
  *     'withholding' => int,
  * ]
  */
-function erp_rate_vat($lines)
+function erp_rate_vat($lines, $step = 1)
 {
+    $step = (int) $step;
+
+    if (($step > 1) && (($units = erp_money_in_units((array) $lines, array('net'), $step)) !== null)) {
+        $taxes = erp_rate_vat($units);
+        $taxes['lines'] = erp_money_from_units($taxes['lines'], array('vat', 'tax2', 'withholding'), $step);
+        $taxes['groups'] = erp_money_from_units($taxes['groups'], array('net', 'vat'), $step);
+
+        foreach (array('vat', 'tax2', 'withholding') as $total) {
+            $taxes[$total] *= $step;
+        }
+
+        return $taxes;
+    }
+
     $out = array();
     $groups = array();
     $members = array();
@@ -1062,7 +1083,8 @@ function erp_money_out($kurus, $show_sign = true)
  * the character it stands for; plain text, for callers to escape.
  *
  * @param string $currency_code
- * @return array  array('symbol' => string, 'suffix' => string)
+ * @return array  array('symbol' => string, 'suffix' => string,
+ *                'decimals' => int), decimals as pg_currency_decimals() gives
  */
 function erp_currency_marks($currency_code)
 {
@@ -1096,7 +1118,7 @@ function erp_currency_marks($currency_code)
         $symbol = html_entity_decode($symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
-    return array('symbol' => $symbol, 'suffix' => $suffix);
+    return array('symbol' => $symbol, 'suffix' => $suffix, 'decimals' => pg_currency_decimals($currency_code));
 }
 
 /**
@@ -1123,7 +1145,7 @@ function erp_money_out_currency($kurus, $currency_code, $show_sign = true)
     $suffix = $marks['suffix'];
 
     $separators = erp_number_separators();
-    $output = $symbol . number_format(abs($kurus) / 100, 2, $separators['decimal'], $separators['thousands']) . $suffix;
+    $output = $symbol . number_format(abs($kurus) / 100, pg_money_decimals($kurus / 100, $currency_code), $separators['decimal'], $separators['thousands']) . $suffix;
 
     return (($kurus < 0) && $show_sign) ? ('-' . $output) : $output;
 }

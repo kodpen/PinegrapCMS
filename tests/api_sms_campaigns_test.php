@@ -98,7 +98,7 @@ function test_api_sms_campaigns_sent_event()
 }
 
 // includes/fn/sms_campaigns.php is not among the modules functions.php loads,
-// so the handler requires it: without it the readiness check found no
+// so the readiness check requires it: without it the check found no
 // function and GET /campaigns/sms answered 503 on every site.
 function test_api_sms_campaigns_list_loads_its_module()
 {
@@ -106,7 +106,9 @@ function test_api_sms_campaigns_list_loads_its_module()
 	pg_assert_false(strpos($functions, "/includes/fn/sms_campaigns.php'") !== false, 'functions.php does not load the module');
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/campaigns.php');
-	$start = strpos($source, 'function api_campaigns_sms_list(');
+	pg_assert_true(substr_count($source, 'api_sms_campaigns_ready_or_fail();') >= 3, 'the list and the writes ask first');
+
+	$start = strpos($source, 'function api_sms_campaigns_ready_or_fail(');
 	$require = strpos($source, "require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_campaigns.php');", (int) $start);
 	$ready = strpos($source, 'pg_sms_campaigns_ready()', (int) $start);
 

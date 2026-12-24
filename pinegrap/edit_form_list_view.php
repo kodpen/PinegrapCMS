@@ -798,19 +798,19 @@ if (!$_POST) {
                                         <div class="col-12 my-3">
                                             <div class="row g-2 align-items-center my-3">
                                                 <label for="order_by_1" class="col-12 md:col form-label mb-0">' . lang('Summarize by') . '</label>
-                                                <div class="col-12 md:col"><select class="form-control" id="order_by_1" name="order_by_1" onchange="change_order_by(1)">' . select_order_by($order_by_1, $standard_fields, $custom_fields, TRUE) . '</select></div>
+                                                <div class="col-12 md:col"><select class="form-control" id="order_by_1" name="order_by_1" onchange="change_order_by(1)">' . select_order_by($order_by_1, pg_form_list_view_order_fields(), $custom_fields, TRUE) . '</select></div>
                                                 <label for="order_by_1_type" class="col-12 md:col form-label mb-0">' . lang('order by') . '</label>
                                                 <div class="col-12 md:col"><select class="form-control" id="order_by_1_type" name="order_by_1_type"' . $output_order_by_1_type_style . '>' . select_order_by_type($order_by_1_type) . '</select></div>
                                             </div>
                                             <div class="row g-2 align-items-center my-3">
                                                 <label for="order_by_2" class="col-12 md:col form-label mb-0">' . lang('and then by') . '</label>
-                                                <div class="col-12 md:col"><select class="form-control" id="order_by_2" name="order_by_2" onchange="change_order_by(2)">' . select_order_by($order_by_2, $standard_fields, $custom_fields, FALSE) . '</select></div>
+                                                <div class="col-12 md:col"><select class="form-control" id="order_by_2" name="order_by_2" onchange="change_order_by(2)">' . select_order_by($order_by_2, pg_form_list_view_order_fields(), $custom_fields, FALSE) . '</select></div>
                                                 <label for="order_by_2_type" class="col-12 md:col form-label mb-0">' . lang('order by') . '</label>
                                                 <div class="col-12 md:col"><select class="form-control" id="order_by_2_type" name="order_by_2_type"' . $output_order_by_2_type_style . '>' . select_order_by_type($order_by_2_type) . '</select></div>
                                             </div>
                                             <div class="row g-2 align-items-center my-3">
                                                 <label for="order_by_3" class="col-12 md:col form-label mb-0">' . lang('and finally by') . '</label>
-                                                <div class="col-12 md:col"><select class="form-control" id="order_by_3" name="order_by_3" onchange="change_order_by(3)">' . select_order_by($order_by_3, $standard_fields, $custom_fields, FALSE) . '</select></div>
+                                                <div class="col-12 md:col"><select class="form-control" id="order_by_3" name="order_by_3" onchange="change_order_by(3)">' . select_order_by($order_by_3, pg_form_list_view_order_fields(), $custom_fields, FALSE) . '</select></div>
                                                 <label for="order_by_3_type" class="col-12 md:col form-label mb-0">' . lang('order by') . '</label>
                                                 <div class="col-12 md:col"><select class="form-control" id="order_by_3_type" name="order_by_3_type"' . $output_order_by_3_type_style . '>' . select_order_by_type($order_by_3_type) . '</select></div>
                                             </div>
@@ -1045,7 +1045,7 @@ if (!$_POST) {
     $field_error = '';
 
     foreach (array(1, 2, 3) as $number) {
-        if (!pg_form_list_view_field_allowed($_POST['order_by_' . $number] ?? '', $form_field_ids, $number == 1)) {
+        if (!pg_form_list_view_order_allowed($_POST['order_by_' . $number] ?? '', $form_field_ids, $number == 1)) {
             $field_error = lang('An order by field is not one this view can sort by. Please choose another field.');
         }
     }

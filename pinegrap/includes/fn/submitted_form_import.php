@@ -83,6 +83,19 @@ function pg_submitted_form_import_values($cell, $field, $exists = null)
 }
 
 /**
+ * Whether a time of day in a file has seconds a Time field does not keep:
+ * 01:59:07, not 17:05:00. A race's finish times came in as hours and minutes
+ * without a word. Pure.
+ *
+ * @param string $text
+ * @return bool
+ */
+function pg_submitted_form_import_seconds($text)
+{
+    return preg_match('/(?:^|\s)[0-9]{1,2}:[0-9]{1,2}:([0-9]{1,2})(?:\s|$)/', trim((string) $text), $match) && ((int) $match[1] > 0);
+}
+
+/**
  * An imported cell of a date, date and time or time field as the add screen
  * stores it: '2026-12-20', '2026-12-20 17:05', '17:05'
  * (pg_import_cell_date(), pg_import_cell_time()). An empty cell is ''; a
@@ -409,8 +422,11 @@ function pg_submitted_form_import_map($page_id, $columns, $rows_kinds)
             $mapped_field_ids[$field_id] = true;
             
             // A check box group's or multiple pick list's option values
-            // keep an option holding a comma one item.
-            $options = (($row['type'] == 'check box') || ($row['type'] == 'pick list')) ? pg_submitted_form_option_values($field_id) : array();
+            // keep an option holding a comma one item, one an earlier export
+            // holds under a value it had too.
+            $options = (($row['type'] == 'check box') || ($row['type'] == 'pick list'))
+                ? array_merge(pg_submitted_form_option_values($field_id), array_map('strval', array_keys(pg_cf_option_earlier(
+                    pg_schema_has('form_fields', 'rules') ? db_item("SELECT type, rules FROM form_fields WHERE id = '" . (int) $field_id . "'") : array())))) : array();
 
             $fields[] =
                 array(

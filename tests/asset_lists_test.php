@@ -56,7 +56,7 @@ function test_asset_lists_build_the_bundles()
 	$js = pg_js_bundles();
 	pg_assert_same(pg_asset_lists('js')['workspace'], $js['assets/js/workspace.min.js'], 'a list file is its bundle');
 	pg_assert_same('assets/js/workspace.js', end($js['assets/js/workspace.min.js']), 'in its order');
-	pg_assert_same(array('assets/js/pg_token_retry.js', 'assets/js/backend.src.js', 'assets/js/pg_search_window.js', 'assets/js/pg_panel_search.js', 'assets/js/pg_form_keeper.js', 'assets/js/pg_print_light.js', 'assets/js/pg_call_ring.js', 'assets/js/pg_launch_summary.js', 'assets/js/workspace_ref_drag.js'), $js['assets/js/backend.min.js'], 'the renewal of a stale form token, the panel script, the search window and the search box of the panel, the keeper of typed work, the light scheme on paper, the call card, the agency summary drawer and the drag of a list row into the Assistant, on every panel screen');
+	pg_assert_same(array('assets/js/pg_token_retry.js', 'assets/js/workspace_dates.js', 'assets/js/backend.src.js', 'assets/js/pg_search_window.js', 'assets/js/pg_panel_search.js', 'assets/js/pg_form_keeper.js', 'assets/js/pg_print_light.js', 'assets/js/pg_call_ring.js', 'assets/js/pg_launch_summary.js', 'assets/js/workspace_ref_drag.js'), $js['assets/js/backend.min.js'], 'the renewal of a stale form token, the dates, the panel script, the search window and the search box of the panel, the keeper of typed work, the light scheme on paper, the call card, the agency summary drawer and the drag of a list row into the Assistant, on every panel screen');
 	pg_assert_true(isset($js['assets/js/style_designer.min.js']), 'the designer is added');
 
 	$css = pg_css_bundles();

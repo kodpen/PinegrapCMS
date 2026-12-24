@@ -56,6 +56,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/lang_files.php');
+// As init.php does: a PHP worker hands on the memory of the request before.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_limit.php');
+pg_memory_limit_raise();
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/lang.php');
 // The forwarded-scheme parser and the peer trust check, which the local
 // check_if_request_is_secure() below decides with, and the request's address
@@ -1425,8 +1428,8 @@ if (($erp_document === false) && ($workspace_file === false) && ($file['attachme
         $image_negotiation_mode);
 }
 
-// A photo sent through a form's image field has the copies a picture of the
-// File Manager has (?w=, ?f=). It is let through here, after the attachment
+// A photo sent through a form's image field or with a comment has the copies a
+// picture of the File Manager has (?w=, ?f=). It is let through here, after the attachment
 // check above opened the original to this visitor, and nowhere else: a copy
 // has no check and no address of its own. It is never negotiated, so its own
 // address keeps answering with the bytes the sender gave.
@@ -1553,7 +1556,7 @@ $file['download_name'] = $file['name'];
 // made on the first request and kept under data/cache/img. Whether this
 // visitor may have the file was decided above for the original and holds for
 // its derivatives. ERP documents and attachments are personal data and get no
-// copies in the cache; a photo of a form's image field ($form_photo) does,
+// copies in the cache; a photo of a form or a comment ($form_photo) does,
 // sent private as its original is and deleted with it
 // (pg_image_derivative_forget()). A workspace file gets one: its 320 px
 // copy in its own format, whatever else ?w= or ?f= ask, for a tile of the

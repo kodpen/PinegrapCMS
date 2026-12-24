@@ -474,9 +474,10 @@ function pg_product_feed_row_skip($product)
 //
 // $extra: 'category_path', 'group_id' (variant chooser group, 0 for none),
 // 'gallery' (file names after the main image), 'choices' (attribute label =>
-// option label), 'sale_price' (offer price in minor units or null),
-// 'sale_end' (the last day of the offer that gives it, Y-m-d) and
-// 'fixed_price' (the product's fixed price in the feed's market, or null).
+// option label), 'sale_price' (offer price in base minor units or null),
+// 'sale_end' (the last day of the offer that gives it, Y-m-d), and in a
+// market 'fixed_price' (the product's fixed price there, or null) and
+// 'offers' (the product's rows of pg_market_visitor_offers()).
 // $site: 'base_url' (scheme, host and site path, ending in "/"),
 // 'detail_page' (name of the page products open on), 'currency',
 // 'default_brand' (used when the product has none) and 'market'
@@ -522,21 +523,15 @@ function pg_product_feed_item($product, $extra, $site)
         }
     }
 
-    $price = (int) $product['price'];
-    $sale_price = null;
-
-    if (isset($extra['sale_price']) && ($extra['sale_price'] !== null)) {
-        $offer_price = (int) round((float) $extra['sale_price']);
-
-        // Only a price that really undercuts the regular one is a sale price.
-        if (($offer_price > 0) && ($offer_price < $price)) {
-            $sale_price = $offer_price;
-        }
-    }
-
-    $priced = pg_product_feed_market_prices($price, $sale_price, isset($extra['fixed_price']) ? $extra['fixed_price'] : null, isset($site['market']) ? $site['market'] : null);
-    $price = $priced['price'];
-    $sale_price = $priced['sale_price'];
+    $priced = pg_product_feed_priced(
+        $product['price'],
+        $extra['sale_price'] ?? null,
+        $extra['sale_end'] ?? '',
+        $extra['fixed_price'] ?? null,
+        $site['market'] ?? null,
+        $extra['offers'] ?? array(),
+        time()
+    );
 
     $brand = pg_product_feed_text(isset($product['brand']) ? $product['brand'] : '');
 
@@ -566,9 +561,9 @@ function pg_product_feed_item($product, $extra, $site)
         'url'                     => $base_url . (($detail_page !== '') ? encode_url_path($detail_page) . '/' : '') . encode_url_path(trim((string) $product['address_name'])),
         'image_urls'              => $image_urls,
         'outside_image_urls' => $outside_image_urls,
-        'price'                   => $price,
-        'sale_price'              => $sale_price,
-        'sale_window'             => ($sale_price === null) ? null : pg_product_feed_sale_window(isset($extra['sale_end']) ? $extra['sale_end'] : '', time()),
+        'price'                   => $priced['price'],
+        'sale_price'              => $priced['sale_price'],
+        'sale_window'             => $priced['sale_window'],
         'currency'                => strtoupper(trim((string) $site['currency'])),
         'availability'            => pg_product_feed_availability($product),
         'preorder_date'           => pg_product_feed_preorder_date($product, pg_preorder_today()),
@@ -644,15 +639,44 @@ function pg_product_feed_market_for($market_id, $markets, $rates, $base)
     );
 }
 
+// What a feed and the push to Merchant Center name for a product: its price,
+// its sale price (null for none) and when that holds
+// (pg_product_feed_sale_window()). The one function both ask, so Google reads
+// the same figures from the file and from the push.
+//
+// $price and $sale_price are base minor units, $sale_end the last day of the
+// offer that gives $sale_price. $market is pg_product_feed_market() (null for
+// the base currency), $fixed the product's fixed price there and $offers its
+// offers: in a market they decide the sale price and its last day.
+function pg_product_feed_priced($price, $sale_price, $sale_end, $fixed, $market, $offers, $now)
+{
+    $price = (int) $price;
+    $sale_price = ($sale_price === null) ? null : (int) round((float) $sale_price);
+
+    // Only a price that really undercuts the regular one is a sale price.
+    if (($sale_price !== null) && (($sale_price <= 0) || ($sale_price >= $price))) {
+        $sale_price = null;
+    }
+
+    $priced = pg_product_feed_market_prices($price, $sale_price, $fixed, $market, (array) $offers, $sale_end);
+    $priced['sale_window'] = ($priced['sale_price'] === null) ? null : pg_product_feed_sale_window($sale_end, $now);
+
+    return $priced;
+}
+
 // A product's price and sale price (base minor units, sale null for none) as
 // the feed's market charges them. No market: as they are, in whole units
-// where the shop's own currency has no decimals. In a market the
-// price is the product's fixed price there, else the base price at the rate
-// rounded by the market's rule (pg_market_price_minor(), as the cart and the
-// site print it). An offer's saving is converted at the rate, as the cart
-// converts an offer's amount, and taken off that price; it is a sale price
+// where the shop's own currency has no decimals. In a market both are what
+// the product's page and the cart ask there (pg_market_product_price_for()):
+// the fixed price, else the base price at the rate rounded by the market's
+// rule, and on it the offer that leaves the lowest price. It is a sale price
 // only while it stays above 0 and below the price.
-function pg_product_feed_market_prices($price, $sale_price, $fixed, $market)
+//
+// $offers: the product's rows of pg_market_visitor_offers(), base amounts
+// and percentages. Without them (null) the saving from $price to $sale_price
+// counts as an amount off. $sale_end is set to the last day of the offer
+// that gives the market's sale price, which need not be the best one in base.
+function pg_product_feed_market_prices($price, $sale_price, $fixed, $market, $offers = null, &$sale_end = '')
 {
     $price = (int) $price;
 
@@ -669,19 +693,22 @@ function pg_product_feed_market_prices($price, $sale_price, $fixed, $market)
         return array('price' => $own_price, 'sale_price' => $own_sale);
     }
 
-    $step = (int) ($market['step'] ?? 1);
-    $market_price = ($fixed !== null) ? pg_round_to_step((int) $fixed, $step) : pg_market_price_minor($price, $market['rate'], $market['rounding'], $step);
-    $market_sale = null;
-
-    if ($sale_price !== null) {
-        $offer = $market_price - pg_round_to_step((int) round(($price - (int) $sale_price) * (float) $market['rate']), $step);
-
-        if (($offer > 0) && ($offer < $market_price)) {
-            $market_sale = $offer;
-        }
+    if ($offers === null) {
+        $offers = ($sale_price === null) ? array() : array(array('amount' => $price - (int) $sale_price, 'end_date' => $sale_end));
     }
 
-    return array('price' => $market_price, 'sale_price' => $market_sale);
+    // The feed's market, never the visitor's: a build runs for whoever asked.
+    $state = pg_market_cart_state_for($market['id'], $market['currency'], $market['rate'], $market['rounding'],
+        defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
+    $priced = pg_market_product_price_for($state, $price, $fixed, $offers);
+
+    if (($priced['offer'] === null) || ($priced['price'] <= 0) || ($priced['price'] >= $priced['list'])) {
+        return array('price' => $priced['list'], 'sale_price' => null);
+    }
+
+    $sale_end = (string) ($offers[$priced['offer']]['end_date'] ?? '');
+
+    return array('price' => $priced['list'], 'sale_price' => $priced['price']);
 }
 
 // The market of the setup's market_id with the site's markets and rates
@@ -1362,6 +1389,10 @@ function pg_product_feed_products($options = array(), $each = null)
         $sale_prices = array();
     }
 
+    // In a market the sale price is worked out there from the offers the
+    // line above read, so a percentage is taken of the market's price.
+    $offers = ($market !== null) ? pg_market_visitor_offers(false) : array();
+
     $skip = function ($reason) use (&$result) {
         $result['skipped'][$reason] = (isset($result['skipped'][$reason]) ? $result['skipped'][$reason] : 0) + 1;
     };
@@ -1468,6 +1499,7 @@ function pg_product_feed_products($options = array(), $each = null)
                 'sale_price'    => isset($sale_prices[$id]) ? $sale_prices[$id] : null,
                 'sale_end'      => isset($sale_ends[$id]) ? $sale_ends[$id] : '',
                 'fixed_price'   => isset($fixed[$id]) ? $fixed[$id] : null,
+                'offers'        => $offers[$id] ?? array(),
             ), $site);
         }
 

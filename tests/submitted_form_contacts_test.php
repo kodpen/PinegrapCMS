@@ -104,6 +104,16 @@ function test_submitted_form_contacts_messages_leave_with_the_form()
 	pg_assert_false(strpos(pg_mail_properties_encode(array('body' => '"source":"form:12"')), '"source":"form:12"'));
 }
 
+// Delete All Forms has no switch, so its question says how many stay.
+function test_submitted_form_contacts_delete_all_names_them()
+{
+	$list = file_get_contents(PG_FUNCTIONS_DIR . '/view_submitted_forms.php');
+
+	pg_assert_contains("pg_submitted_form_contacts_question((int) (\$mass_contacts_row['contacts'] ?? 0), array(), false)['stay']", $list);
+	pg_assert_contains('COUNT(DISTINCT contacts.id)', $list, 'a contact deleted before is not counted');
+	pg_assert_contains("data-confirm-content=\"' . h(\$mass_question) . '\"", $list);
+}
+
 // The delete screen: nothing goes unasked, the right is asked again, and the
 // contacts are read before the forms go and judged after.
 function test_submitted_form_contacts_delete_screen()

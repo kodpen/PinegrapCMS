@@ -134,7 +134,7 @@ function test_bundles_with_a_product_off_sale_view()
 
 function test_product_off_sale_is_said_where_a_product_is_switched_off()
 {
-	foreach (array('/edit_product.php', '/edit_products.php', '/view_products.php', '/includes/explorer/handle_products_bulk.php') as $file) {
+	foreach (array('/edit_product.php', '/edit_products.php', '/view_products.php', '/includes/explorer/handle_products_bulk.php', '/includes/explorer/handle_catalog.php') as $file) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . $file);
 		$before = strpos($source, 'pg_products_on_sale_among(');
 		$after = strpos($source, 'pg_product_switched_off_');
@@ -147,4 +147,84 @@ function test_product_off_sale_is_said_where_a_product_is_switched_off()
 
 	pg_assert_contains('toast(saveResponse.message_html', pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php'));
 	pg_assert_contains('notice_html', pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_list_table_edit.js'));
+}
+
+function test_product_off_sale_pieces_join_into_the_sentence()
+{
+	$facts = product_off_sale_test_facts(array(9 => 'Tea & set', 10 => 'Gift box'), array(4 => 3));
+	$pieces = pg_product_off_sale_pieces($facts);
+	$words = '';
+
+	foreach ($pieces as $piece) {
+		$words .= $piece['list'] ? '' : $piece['text'];
+	}
+
+	pg_assert_same(pg_product_off_sale_sentence($facts, false), $words);
+	pg_assert_same('Still sold in the bundles Tea & set, Gift box. 3 subscriptions go on renewing it.', $words);
+	pg_assert_same(array(9, 10), array_values(array_filter(array_column($pieces, 'product'))));
+	pg_assert_same(array('Show the subscriptions'), array_column(array_filter($pieces, function ($piece) {
+		return $piece['list'];
+	}), 'text'));
+	pg_assert_same(array(), pg_product_off_sale_pieces(array()));
+}
+
+function test_product_off_sale_of_a_file_counts_the_bundles()
+{
+	$one = pg_product_off_sale_sentence(product_off_sale_test_facts(array(9 => 'Tea set')), true, true);
+	pg_assert_contains('Still sold in 1 bundle. <a', $one);
+	pg_assert_contains('filter=off_sale_part_bundles', $one);
+	pg_assert_same(false, strpos($one, 'Tea set'), 'counted, never named');
+	pg_assert_same('Still sold in 2 bundles.', pg_product_off_sale_sentence(product_off_sale_test_facts(array(9 => 'A', 10 => 'B')), false, true));
+
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/import_products.php');
+	pg_assert_contains("\$enabled_column_exists && ((string) \$row_2['enabled'] === '1')", $source, 'only what was on sale before the file');
+	pg_assert_contains('pg_product_switched_off_facts($on_sale_before), true, true)', str_replace(array("\$off_sale_facts = ", ";\n        \$off_sale_warning = pg_product_off_sale_sentence(\$off_sale_facts"), '', $source));
+}
+
+function test_workspace_change_that_switches_a_product_off()
+{
+	pg_assert_true(ws_off_sale_switches('product', 'update', array('enabled' => false)));
+	pg_assert_same(false, ws_off_sale_switches('product', 'update', array('enabled' => true)));
+	pg_assert_same(false, ws_off_sale_switches('product', 'update', array('price' => 1)));
+	pg_assert_same(false, ws_off_sale_switches('product', 'create', array('enabled' => false)), 'a new product goes on nowhere');
+	pg_assert_same(false, ws_off_sale_switches('product_group', 'update', array('enabled' => false)));
+
+	$spec = array('type' => 'product', 'action' => 'update', 'field' => 'enabled', 'operation' => 'set', 'value' => false);
+	pg_assert_same(array(4, 5), ws_off_sale_bulk_ids($spec, array(4, 5)));
+	pg_assert_same(array(), ws_off_sale_bulk_ids(array('value' => true) + $spec, array(4, 5)));
+	pg_assert_same(array(), ws_off_sale_bulk_ids(array('field' => 'price') + $spec, array(4, 5)));
+	pg_assert_same(array(), ws_off_sale_bulk_ids(null, array(4)));
+	pg_assert_same(array(5), ws_off_sale_bulk_ids(array('operation' => 'values', 'values' => array(4 => true, 5 => false, 6 => false)) + $spec, array(4, 5)), 'only those it reaches and switches off');
+}
+
+function test_workspace_says_it_in_words_and_tags_never_in_markup()
+{
+	$facts = product_off_sale_test_facts(array(9 => '<b>Tea</b>'), array(4 => 3));
+
+	pg_assert_same('Still sold in the bundle <#product:9>. 3 subscriptions go on renewing it.', ws_off_sale_said($facts), 'the tag shows the name to who may see it');
+	pg_assert_same('', ws_off_sale_said(array()));
+	pg_assert_same(null, ws_off_sale_line(product_off_sale_test_facts(array())));
+	pg_assert_same(array(), ws_off_sale_told(array(array('type' => 'product', 'action' => 'update', 'record_id' => 4, 'fields' => array(array('name' => 'price', 'to' => 1))))), 'an assistant is told of a switch off alone');
+
+	$card = ws_talk_change_card(array('id' => 1, 'type' => 'product', 'action' => 'update', 'status' => 'pending', 'off_sale' => ws_off_sale_line($facts)), '');
+	pg_assert_same('<b>Tea</b>', $card['off_sale']['pieces'][1]['text'], 'a piece is text, which the screen writes as text');
+	pg_assert_same('', $card['confirm'], 'Apply asks nothing more');
+
+	foreach (array('workspace.js', 'pg_assistant_cards.js') as $file) {
+		pg_assert_contains('createTextNode(piece.text)', pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/' . $file));
+	}
+}
+
+function test_workspace_doors_say_where_a_product_goes_on()
+{
+	$changes = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+	pg_assert_contains("'off_sale'     => \$sees ? ws_off_sale_line_bulk(", $changes);
+	pg_assert_contains("'off_sale'     => \$sees ? ws_off_sale_line_change(", $changes);
+	pg_assert_contains('ws_off_sale_said(ws_off_sale_facts_after(', $changes, 'the decision');
+	pg_assert_contains("'off_sale' => ws_off_sale_line(\$off_sale)", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php'));
+	pg_assert_contains("'off_sale' => \$saved['off_sale']", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'));
+
+	$bulk = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/bulk.php');
+	pg_assert_true(strpos($bulk, "\$state['on_sale'] = ws_off_sale_bulk_before(") < strpos($bulk, "ws_bulk_step((int) \$change['id']);\n\n    return"), 'read before the first write');
+	pg_assert_same(2, substr_count(pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php'), ") + ws_off_sale_told("), 'both tools of Pinegrap AI');
 }

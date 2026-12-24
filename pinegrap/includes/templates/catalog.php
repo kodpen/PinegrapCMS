@@ -42,6 +42,8 @@ if (!defined('PG_INIT_LOADED')) {
 				<div> <?=$item['price_info']?> </div>
 				<?php endif ?> <?php if ($item['reference_price_info']): ?> 
 				<?=$item['reference_price_info'] // The price before the discount ?> 
+				<?php endif ?> <?php if ($item['preorder_label']): ?> 
+				<div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
 				<?php endif ?> <?=$item['edit_end'] // Close the edit grid ?> 
 			</div>
 			<?php endforeach ?> 

@@ -57,7 +57,7 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                                 <div class="col-12 md:col-6 my-3">
                                     <label for="scanner_quantity_input" class="form-label">' . lang('Quantity') . '</label>
                                     <input type="number" min="1" value="1" class="form-control" id="scanner_quantity_input">
-                                    ' . pg_stock_scan_location_field() . '
+                                    ' . pg_stock_scan_location_field(true) . '
                                 </div>
                                 ' . $output_cost_hint . '
                             </div>
@@ -486,7 +486,7 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                         'status' => 'error',
                         'message' => ($scan['error'] === 'too_many')
                             ? lang(array('string' => '{var:1} is too large.', 'vars' => array(lang('New Inventory Quantity'))))
-                            : lang('The stock could not be changed. Try again.')));
+                            : (($scan['error'] === 'closed') ? pg_stock_closed_take_text($scan['location']['name']) : lang('The stock could not be changed. Try again.'))));
                     exit();
                 }
 

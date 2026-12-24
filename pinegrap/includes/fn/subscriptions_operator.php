@@ -535,6 +535,16 @@ function pg_subscription_operator_event_label($kind)
         return lang('Payment awaits the customer\'s confirmation');
     }
 
+    $labels = array(
+        'renewal_sent'    => lang('Payment asked for, no result yet'),
+        'renewal_unsent'  => lang('Payment not sent: the renewal waits'),
+        'renewal_unclear' => lang('No answer from the payment service'),
+    );
+
+    if (isset($labels[(string) $kind])) {
+        return $labels[(string) $kind];
+    }
+
     return pg_subscription_customer_event_label($kind);
 }
 

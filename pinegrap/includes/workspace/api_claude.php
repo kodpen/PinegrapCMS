@@ -1568,10 +1568,85 @@ function ws_api_claude_instructions_check($row, $sent)
 }
 
 /**
+ * A value of an answer said back in a message: cut, and without the marks a
+ * message reads as a mention, a record or a link. Pure.
+ *
+ * @param mixed $value
+ * @param int   $max
+ * @return string
+ */
+function ws_api_claude_plain_words($value, $max)
+{
+    return trim(mb_substr(trim((string) preg_replace('/[<>@#*_`\[\]\s]+/u', ' ', (string) $value)), 0, $max));
+}
+
+/**
+ * The people an answer proposes for a task: the members of the team among the
+ * ids sent, and the values that name none of them. An id is read whole, so
+ * "5-x" is not person 5. Pure.
+ *
+ * @param mixed $assignees
+ * @param int[] $team
+ * @return array people (int[]), left_out (string[])
+ */
+function ws_api_claude_draft_people($assignees, $team)
+{
+    $out = array('people' => array(), 'left_out' => array());
+
+    foreach ((array) $assignees as $person) {
+        if (in_array($person, array(null, ''), true)) {
+            continue;
+        }
+
+        if (pg_is_whole_number($person) && in_array((int) $person, $team, true)) {
+            $out['people'][(int) $person] = (int) $person;
+        } else {
+            $said = is_bool($person) ? ($person ? 'true' : 'false') : (is_scalar($person) ? ws_api_claude_plain_words($person, 40) : '?');
+            $out['left_out'][$said] = $said;
+        }
+    }
+
+    return array('people' => array_values($out['people']), 'left_out' => array_values($out['left_out']));
+}
+
+/**
+ * An answer's text with a line for each proposed task that lost somebody it
+ * was meant for, so that who opens the task sees that a person is missing. An
+ * answer that leaves no room for them ends earlier: it is never refused for
+ * its length because of them. Pure.
+ *
+ * @param string  $text
+ * @param array[] $drafts ws_api_claude_drafts_input()
+ * @return string
+ */
+function ws_api_claude_text_with_left_out($text, $drafts)
+{
+    $lines = array();
+
+    foreach ($drafts as $draft) {
+        if ($draft['left_out']) {
+            $lines[] = lang(array(
+                'string' => 'The proposed task “{var:1}” is shown without these assignees, who are not members of the team: {var:2}.',
+                'vars'   => array(ws_api_claude_plain_words($draft['title'], 60), implode(', ', array_slice($draft['left_out'], 0, 5)))));
+        }
+    }
+
+    if (!$lines) {
+        return $text;
+    }
+
+    $note = "\n\n" . mb_substr(implode("\n", $lines), 0, 2000);
+    $room = WS_MESSAGE_MAX - mb_strlen($note);
+
+    return ((mb_strlen($text) > $room) ? rtrim(mb_substr($text, 0, $room - 1)) . '…' : $text) . $note;
+}
+
+/**
  * The tasks an answer proposes, checked.
  *
  * @param mixed $tasks
- * @return array[] rows for ws_ai_drafts; new and replaces where given
+ * @return array[] rows for ws_ai_drafts, left_out (the assignees not taken,
+ *                 as they were sent); new and replaces where given
  */
 function ws_api_claude_drafts_input($tasks)
 {
@@ -1608,12 +1683,13 @@ function ws_api_claude_drafts_input($tasks)
         $due = (string) ($task['due_date'] ?? '');
         $due = (preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/', $due) && (strtotime($due . ' 12:00:00') !== false)) ? $due : '';
         $priority = (string) ($task['priority'] ?? 'normal');
-        $people = array_values(array_intersect(array_map('intval', (array) ($task['assignees'] ?? array())), $team));
+        $asked = ws_api_claude_draft_people($task['assignees'] ?? array(), $team);
 
         $out[] = array(
             'title'       => $title,
             'description' => ws_tokens_normalise(trim(mb_substr((string) ($task['description'] ?? ''), 0, 4000))),
-            'assignees'   => implode(',', array_slice(array_unique($people), 0, 20)),
+            'assignees'   => implode(',', array_slice($asked['people'], 0, 20)),
+            'left_out'    => $asked['left_out'],
             'due_date'    => $due,
             'priority'    => in_array($priority, array('low', 'normal', 'high', 'urgent'), true) ? $priority : 'normal',
         ) + (($new !== '') ? array('new' => $new) : array())
@@ -2172,6 +2248,23 @@ function ws_api_claude_talk_canvas_stop($channel_id)
 }
 
 /**
+ * Tells the assistant where the products its changes switch off go on being
+ * sold, in warnings of the answer and of its rehearsal: the rehearsal comes
+ * before the words are written, so they can say it.
+ *
+ * @param array   $row  the request
+ * @param array[] $rows ws_changes_input() rows
+ */
+function ws_api_claude_off_sale_note($row, $rows)
+{
+    $goes_on = ws_off_sale_proposed_text($rows, ws_change_viewer_for_id((int) $row['requested_by']));
+
+    if ($goes_on !== '') {
+        api_answer_warnings(array($goes_on));
+    }
+}
+
+/**
  * POST /workspace/claude/requests/{id}/answer.
  */
 function ws_api_claude_answer($params)
@@ -2297,6 +2390,8 @@ function ws_api_claude_answer($params)
             api_fail_validation($changes['error'], 'changes');
         }
 
+        ws_api_claude_off_sale_note($row, $changes['rows']);
+
         api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'task', 'changes' => count($changes['rows'])));
 
         if (ws_task_delegation_answer($row, (string) $params['text'])) {
@@ -2320,6 +2415,8 @@ function ws_api_claude_answer($params)
         api_fail_validation($changes['error'], 'changes');
     }
 
+    ws_api_claude_off_sale_note($row, $changes['rows']);
+
     // The person who asked is told, whatever the answer says; nobody asked
     // for the daily summary, so it mentions nobody.
     $summary = ws_claude_is_summary_request($row);
@@ -2334,6 +2431,8 @@ function ws_api_claude_answer($params)
     if (!$summary && !$talk && (strpos($text, $mention) === false)) {
         $text = $mention . ' ' . $text;
     }
+
+    $text = ws_api_claude_text_with_left_out($text, $drafts);
 
     if ($summary && (!empty($params['tasks']) || !empty($params['changes']))) {
         api_fail_validation(lang('The daily summary is answered with text only: no tasks, no changes.'), empty($params['tasks']) ? 'changes' : 'tasks');

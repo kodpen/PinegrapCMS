@@ -199,7 +199,7 @@ function pg_volunteer_sms_text(array $message, $when, $link)
  * @param array  $programme
  * @param array  $shift   pg_volunteer_shift_decode()
  * @param array  $person  id, first_name, email_address, mobile_phone,
- *                        call_channel, link_hash, link_issued_at
+ *                        home_country, business_country, call_channel, link_hash, link_issued_at
  * @param string $kind    call or reminder
  * @param array  $allowed the channels the programme lets this kind use
  * @return string the channel it went by, '' when none took it
@@ -225,11 +225,11 @@ function pg_volunteer_send(array $programme, array $shift, array $person, $kind,
 function _pg_volunteer_send(array $programme, array $shift, array $person, $kind, array $allowed)
 {
     $email = (string) ($person['email_address'] ?? '');
-    $phone = pg_sms_number((string) ($person['mobile_phone'] ?? ''));
+    $phone = pg_sms_number((string) ($person['mobile_phone'] ?? ''), pg_sms_contact_countries($person));
     $channels = pg_volunteer_message_channels((string) ($person['call_channel'] ?? ''), $allowed, $phone !== '', validate_email_address($email));
     $message = pg_volunteer_message($programme['texts'], $kind, array('name' => (string) ($person['first_name'] ?? ''), 'programme' => $programme['name']));
     $when = pg_volunteer_shift_when($shift);
-    $token = pg_volunteer_live_token($person, defined('ENCRYPTION_KEY') ? ENCRYPTION_KEY : '');
+    $token = pg_volunteer_live_token($person, pg_encryption_key_own());
     $link = ($token !== '') ? pg_volunteer_link_url((int) $person['id'], $token) : '';
     $reference = 'volunteer:' . (int) $shift['id'] . ':' . (int) $person['id'] . ':' . $kind;
 
@@ -386,7 +386,7 @@ function pg_volunteer_reminders_run($now)
             continue;
         }
 
-        foreach ((array) db_items("SELECT volunteers.id, volunteers.call_channel, volunteers.link_hash, volunteers.link_issued_at, contacts.first_name, contacts.email_address, contacts.mobile_phone FROM volunteer_signups
+        foreach ((array) db_items("SELECT volunteers.id, volunteers.call_channel, volunteers.link_hash, volunteers.link_issued_at, contacts.first_name, contacts.email_address, contacts.mobile_phone, contacts.home_country, contacts.business_country FROM volunteer_signups
             INNER JOIN volunteers ON volunteers.id = volunteer_signups.volunteer_id
             LEFT JOIN contacts ON contacts.id = volunteers.contact_id
             WHERE volunteer_signups.shift_id = '" . (int) $shift['id'] . "' AND volunteer_signups.state = 'signed' AND volunteers.state <> 'left'") as $person) {

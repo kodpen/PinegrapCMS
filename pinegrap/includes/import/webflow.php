@@ -13,7 +13,7 @@
  *   one Product Handle are one product. Items go to the product writer
  *   (write_product.php) in the shape the Shopify reader gives it; physical
  *   and service products come in, other types are named and skipped. The
- *   weight carries no unit: the import's plan step asks it.
+ *   weight and sizes carry no unit: the import's plan step asks them.
  * - the 301 redirects export: an old path and a new one per row, with or
  *   without a header. Each row is a redirect item for the redirect writer
  *   (write_redirect.php); a row with Webflow's wildcard (.*) has no short
@@ -138,8 +138,9 @@ function pg_import_webflow_first_line($file)
 
 /**
  * The mapping rows of the uploaded file: a collection's rows, the products
- * file's product group, picture folder and weight unit (pounds at first,
- * as products.weight holds them), none for redirects.
+ * file's product group, picture folder and the units of its weight and
+ * sizes (pounds and inches at first, as products keeps them), none for
+ * redirects.
  *
  * @param string $file the uploaded export
  * @return array
@@ -160,13 +161,8 @@ function pg_import_webflow_mapping($file = '')
     return array(
         'product_group' => array('label' => lang('Product group the categories go under'), 'type' => 'product_group', 'required' => false),
         'file_folder'   => array('label' => lang('Folder for pictures'), 'type' => 'folder', 'required' => false),
-        'weight_unit'   => array(
-            'label'    => lang('Unit of the Weight column'),
-            'type'     => 'select',
-            'required' => true,
-            'default'  => 'lb',
-            'choices'  => array('kg' => lang('Kilograms (kg)'), 'g' => lang('Grams (g)'), 'lb' => lang('Pounds (lb)'), 'oz' => lang('Ounces (oz)')),
-        ),
+        'weight_unit'   => pg_import_measure_unit_row('weight_unit', 'lb'),
+        'dimension_unit' => pg_import_measure_unit_row('dimension_unit', 'in'),
     );
 }
 
@@ -417,7 +413,7 @@ function pg_import_webflow_images($cell)
  */
 function pg_import_webflow_money($row)
 {
-    if (!function_exists('pg_products_import_price_cents')) {
+    if (!function_exists('pg_pb_price_figure')) {
         require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
     }
 
@@ -558,11 +554,10 @@ function pg_import_webflow_product($rows, $line)
             'price'      => $money['price'],
             'compare_at' => $money['compare_at'],
             'stock'      => pg_import_webflow_stock($row),
-            'weight'     => pg_import_squarespace_figure($row['variant weight'] ?? ''),
             'images'     => pg_import_webflow_images($row['main variant image'] ?? ''),
             'options'    => $options,
             'error'      => '',
-        );
+        ) + pg_import_squarespace_measures($row, 'variant ');
 
         if ($money['refused'] !== '') {
             $variant['error'] = $money['refused'];
@@ -608,7 +603,10 @@ function pg_import_webflow_product($rows, $line)
         'compare_at'    => $base['compare_at'],
         'stock'         => $base['stock'],
         'weight'        => '',
-        'weight_figure' => $base['weight'],
+        'weight_figure' => $base['weight_figure'],
+        'length_figure' => $base['length_figure'],
+        'width_figure'  => $base['width_figure'],
+        'height_figure' => $base['height_figure'],
         'addresses'     => ($handle !== '') ? array('/product/' . $handle) : array(),
         'axes'          => array(),
         'variants'      => array(),
@@ -625,7 +623,7 @@ function pg_import_webflow_product($rows, $line)
                 continue;
             }
 
-            unset($variant['error'], $variant['weight']);
+            unset($variant['error']);
             $data['variants'][] = $variant;
         }
 

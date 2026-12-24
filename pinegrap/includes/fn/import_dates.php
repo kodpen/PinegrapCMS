@@ -135,7 +135,7 @@ function pg_import_dates_tables($path, $name)
             $started = false;
 
             foreach (pg_sheet_rows($path, $kind, $error, $sheet) as $cells) {
-                $row = array_map('pg_sheet_cell_text', $cells);
+                $row = array_map('pg_sheet_import_cell_text', $cells);
                 // The first row with text is the header (pg_sheet_import_csv()).
                 $started = $started || !pg_csv_row_blank($row);
 

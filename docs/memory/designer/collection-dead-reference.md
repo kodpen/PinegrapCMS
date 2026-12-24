@@ -17,6 +17,6 @@ module: collection_rows
 - "12 other submitted forms name it in a Reference field: they are not deleted, but they no longer show this name." (`pg_coll_reference_named_note()`; "one of them" for several.) Nobody names it: nothing is added. "Convert Incomplete" asks nothing.
 - `pg_coll_reference_named_count()`: by reference code or address name, byte for byte; a record that goes too is not counted; past 1,000 it says "More than 1,000". Asks nothing for a form no Reference field points into.
 - One code a row is found by the index on `form_data.data`; only a text box (codes joined by commas) is searched through, by its field.
-- Cost, MariaDB 10.11, 100,000 posts each with a pick list and a text box reference: about 85 ms for one category. Submitted Forms with "Delete All Forms" allowed (`mass_deletion`) counts at each draw: all 100,000 on one list 400 ms, 155 before.
+- Cost, MariaDB 10.11, 100,000 posts each with a pick list and a text box reference: about 85 ms for one category. Submitted Forms with "Delete All Forms" allowed (`mass_deletion`) counts at each draw: all 100,000 on one list 400 ms, 155 before. 20,000 forms that 700 others name: 47 ms. Delete Selected counts as the button is pressed.
 
 Tests: `tests/collections_named_delete_test.php`, `tests/collections_lists_test.php`, `tests/collections_feeds_test.php`. Related: docs/memory/designer/collection-rows-delete-history.md, docs/memory/designer/collection-references.md

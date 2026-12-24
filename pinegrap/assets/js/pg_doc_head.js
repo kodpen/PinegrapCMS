@@ -82,8 +82,8 @@
 
     /**
      * How long ago a save was, in words: "Just now" under a minute, minutes
-     * under an hour, then the clock time (hh:mm, the browser's own zone),
-     * with the date before it on an earlier day.
+     * under an hour, then the time on the site's clock, with the date before
+     * it on an earlier day (window.PGWsDates).
      */
     DH.ago = function (time, now, words) {
         var seconds = Math.max(0, Math.round((now - time) / 1000));
@@ -96,11 +96,12 @@
             return DH.word('{var:1} min ago', words, Math.floor(seconds / 60));
         }
 
-        var date = new Date(time);
-        var today = new Date(now);
-        var clock = ('0' + date.getHours()).slice(-2) + ':' + ('0' + date.getMinutes()).slice(-2);
+        var dates = window.PGWsDates;
+        var date = dates.text(time / 1000, 'iso');
+        var today = dates.text(now / 1000, 'iso');
+        var clock = dates.text(time / 1000, 'time');
 
-        if (date.toDateString() === today.toDateString()) {
+        if (date === today) {
             return clock;
         }
 
@@ -109,18 +110,11 @@
         // read as today.
         var day = { day: 'numeric', month: 'short' };
 
-        if (date.getFullYear() !== today.getFullYear()) {
+        if (date.slice(0, 4) !== today.slice(0, 4)) {
             day.year = 'numeric';
         }
 
-        // In the page's language (the panel's), not the browser's.
-        var lang = window.document && window.document.documentElement ? window.document.documentElement.lang : '';
-
-        try {
-            return date.toLocaleDateString(lang || undefined, day) + ' ' + clock;
-        } catch (e) {
-            return date.toLocaleDateString(undefined, day) + ' ' + clock;
-        }
+        return dates.words(time / 1000, day) + ' ' + clock;
     };
 
     /**
@@ -139,7 +133,7 @@
         var view = { state: state, text: DH.word(DH.STATES[state], words), title: '' };
 
         if (state === 'saved' && info.time) {
-            view.title = new Date(info.time).toLocaleString();
+            view.title = window.PGWsDates.text(info.time / 1000);
 
             if (info.ago) {
                 view.text += ' · ' + DH.ago(info.time, now, words);

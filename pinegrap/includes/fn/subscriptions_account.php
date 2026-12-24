@@ -435,6 +435,9 @@ function pg_subscription_customer_event_label($kind)
             return lang('Started');
         case 'renewed':
             return lang('Renewed');
+        case 'renewal_sent':
+        case 'renewal_unsent':
+            return lang('Payment in progress');
         case 'renewal_failed':
             return lang('Payment failed');
         case 'confirm_needed':
@@ -442,6 +445,10 @@ function pg_subscription_customer_event_label($kind)
         case 'renewal_pending':
         case 'renewal_unclear':
             return lang('Payment in progress');
+        case 'address_changed':
+            return lang('Delivery address changed');
+        case 'address_cleared':
+            return lang('Delivery address set back to the first order\'s');
         case 'card_update_opened':
             return lang('Card update opened');
         case 'price_notice':
@@ -492,7 +499,7 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
         $line = array(
             'id'           => $id,
             'product'      => (string) $row['product_name'],
-            'amount'       => trim(pg_format_number((int) $row['amount'] / 100, 2) . ' ' . (string) $row['currency']),
+            'amount'       => trim(pg_money_figure((int) $row['amount'] / 100, (string) $row['currency']) . ' ' . (string) $row['currency']),
             'status'       => $status,
             'status_label' => pg_subscription_customer_status_label($status),
             'tone'         => ($status === 'past_due') ? 'warning' : (($status === 'active') ? 'success' : 'secondary'),
@@ -514,7 +521,7 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
         if (is_array($pending) && $running) {
             $line['price'] = lang(array(
                 'string' => 'New amount from {var:1}: {var:2}',
-                'vars'   => array(_pg_sw_short_date((int) strtotime($pending['date']), $date_format), trim(pg_format_number($pending['amount'] / 100, 2) . ' ' . (string) $row['currency'])),
+                'vars'   => array(_pg_sw_short_date((int) strtotime($pending['date']), $date_format), trim(pg_money_figure($pending['amount'] / 100, (string) $row['currency']) . ' ' . (string) $row['currency'])),
             ));
 
             if (!empty($pending['reason'])) {

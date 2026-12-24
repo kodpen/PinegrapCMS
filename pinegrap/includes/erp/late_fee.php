@@ -511,7 +511,7 @@ function erp_late_fee_invoices($account_id, $charged, $as_of)
 
     // Still open, or something came off it after its due date and the last
     // day charged: the rest earned no fee whatever their history.
-    $invoices = (array) db_items("SELECT i.id, i.full_number, i.currency, i.exchange_rate, i.grand_total, i.grand_total_base, " . $due . " AS effective_due
+    $invoices = (array) db_items("SELECT i.id, i.full_number, i.currency, i.exchange_rate, i.grand_total, i.grand_total_base, i.order_id, " . $due . " AS effective_due
         FROM erp_invoices i
         WHERE i.account_id = '" . (int) $account_id . "' AND i.direction = 'sales' AND i.doc_type = 'invoice'
           AND i.status IN ('issued', 'partially_paid', 'paid') AND i.late_fee_through IS NULL
@@ -543,6 +543,44 @@ function erp_late_fee_invoices($account_id, $charged, $as_of)
 
     foreach ($invoices as $key => $invoice) {
         $invoices[$key]['reductions'] = $reductions[(int) $invoice['id']] ?? array();
+    }
+
+    $order_ids = array_unique(array_filter(array_map('intval', array_column($invoices, 'order_id'))));
+
+    return erp_late_fee_order_facts($invoices, erp_overdue_orders($invoices), pg_order_cod_owed_from($order_ids));
+}
+
+/**
+ * What the orders behind the invoices say of the fee. Pure.
+ *
+ * An order that is paid (erp_overdue_unpaid_documents()) owes nothing from
+ * the day its payment came, though its invoice waits for the receipt. An
+ * order paid at the door owes nothing before it is delivered: its whole amount
+ * is off on the due date and owed again from that day. As reductions both also
+ * keep the invoice from taking a share of the money the account holds
+ * (erp_held_money_cover()).
+ *
+ * @param array $invoices   With order_id, effective_due and reductions
+ * @param array $orders     erp_overdue_orders()
+ * @param array $owed_from  pg_order_cod_owed_from()
+ * @return array  the invoices, with those reductions added
+ */
+function erp_late_fee_order_facts($invoices, $orders, $owed_from)
+{
+    $paid_at = array_column((array) $orders, 'paid_at', 'id');
+    $unpaid = array_column(erp_overdue_unpaid_documents($invoices, $orders), 'id', 'id');
+
+    foreach ($invoices as $key => $invoice) {
+        $order_id = (int) $invoice['order_id'];
+
+        if (!isset($unpaid[$invoice['id']])) {
+            $invoices[$key]['reductions'][] = array('date' => date('Y-m-d', (int) $paid_at[$order_id]), 'amount' => (int) $invoice['grand_total']);
+        }
+
+        if (isset($owed_from[$order_id]) && ($owed_from[$order_id] > (string) $invoice['effective_due'])) {
+            $invoices[$key]['reductions'][] = array('date' => (string) $invoice['effective_due'], 'amount' => (int) $invoice['grand_total']);
+            $invoices[$key]['reductions'][] = array('date' => $owed_from[$order_id], 'amount' => -(int) $invoice['grand_total']);
+        }
     }
 
     return $invoices;

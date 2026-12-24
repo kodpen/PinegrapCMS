@@ -944,9 +944,17 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
             $mass_named_count = pg_coll_reference_named_count(array_merge($mass_target_ids, $mass_rows), $mass_ids);
         }
 
+        // The contacts the forms name stay: this delete has no switch for them.
+        $mass_contacts_result = db_q("SELECT COUNT(DISTINCT contacts.id) AS contacts " . $list_filter['from'] . " " . $list_filter['where'], $list_filter['params']);
+        $mass_contacts_row = $mass_contacts_result ? mysqli_fetch_assoc($mass_contacts_result) : null;
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_contacts.php');
+        $mass_question = trim(pg_coll_rows_delete_question(lang('WARNING: All forms that match the filters will be permanently deleted. This includes forms from all result pages that might exist. Please make sure that you perform an update to the filters before you attempt to delete. An update will allow you to see which forms will be deleted before you actually delete them. If you would like to continue with the deletion, please click OK. Otherwise, please click Cancel.'), $mass_rows_count, true, $mass_named_count)
+            . ' ' . pg_submitted_form_contacts_question((int) ($mass_contacts_row['contacts'] ?? 0), array(), false)['stay']);
+
         $output_delete_forms_button = ' 
         <div class=" btn-group btn-group-sm flex-wrap">
-            <button type="submit" name="submit_data" value="Delete Forms" class="pg-button pg-button-ghost fg-emphasis-danger" data-confirm-content="' . h(pg_coll_rows_delete_question(lang('WARNING: All forms that match the filters will be permanently deleted. This includes forms from all result pages that might exist. Please make sure that you perform an update to the filters before you attempt to delete. An update will allow you to see which forms will be deleted before you actually delete them. If you would like to continue with the deletion, please click OK. Otherwise, please click Cancel.'), $mass_rows_count, true, $mass_named_count)) . '"><span class="bi bi-trash3-fill" aria-hidden="true"></span>' . lang(array('string'=>'Delete All Forms') ) . '</button>
+            <button type="submit" name="submit_data" value="Delete Forms" class="pg-button pg-button-ghost fg-emphasis-danger" data-confirm-content="' . h($mass_question) . '"><span class="bi bi-trash3-fill" aria-hidden="true"></span>' . lang(array('string'=>'Delete All Forms') ) . '</button>
         </div>';
     }
 

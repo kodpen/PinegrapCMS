@@ -1007,6 +1007,28 @@ function pg_img_sizes($width, $natural_width, $auto = false, $shrinks = false)
 
 
 /**
+ * The most pixels an image can be drawn wide: its file's width, or the
+ * max-width in pixels its style attribute sets when that is less. A photo of
+ * 4000 px shown at 160 px at most (a comment's) was sent a copy as wide as
+ * the window. Pure.
+ *
+ * @param string $tag           the <img> tag
+ * @param int    $natural_width the file's displayed width
+ * @return int
+ */
+function pg_img_tag_drawn_width($tag, $natural_width)
+{
+    $natural_width = (int) $natural_width;
+
+    if (preg_match('/(?:^|;)\s*max-width\s*:\s*([0-9]{1,5})px\s*(?:;|$)/i', pg_img_tag_attr($tag, 'style'), $match) && ((int) $match[1] > 0)) {
+        return ($natural_width < 1) ? (int) $match[1] : min($natural_width, (int) $match[1]);
+    }
+
+    return $natural_width;
+}
+
+
+/**
  * How a designer image's width or height prop is written. A whole number is
  * the width / height attribute: it is in pixels and keeps the image's layout
  * box before the file arrives. Anything else is CSS with its own unit
@@ -1226,8 +1248,8 @@ function pg_img_file_name($src, $extensions = array('jpg', 'jpeg', 'png', 'webp'
 /**
  * The files rows of these names, read with one query for the names not
  * asked about before in this request: name => row, or false when there is
- * no such file. form_photo tells a photo of a form's image field from the
- * other attachments (pg_record_file_photo_ids(), one query more when there
+ * no such file. form_photo tells a photo of a form's image field or of a
+ * comment from the other attachments (pg_record_file_photo_ids(), one query more when there
  * is an attachment among them).
  *
  * @param array $names
@@ -1268,7 +1290,7 @@ function pg_img_file_rows($names)
         }
 
         // The attachments that have smaller copies: photos of a form's image
-        // field.
+        // field and of comments.
         if ($attachments) {
             require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 
@@ -1700,7 +1722,7 @@ function pg_img_responsive_html($html, $resolve = 'pg_img_responsive')
 
         if (!preg_match('~\ssizes\s*=~i', $tag)) {
             $auto = (strtolower(pg_img_tag_attr($tag, 'loading')) === 'lazy') && pg_img_fills_width(pg_img_tag_attr($tag, 'class')) && pg_img_height_given($tag);
-            $add .= ' sizes="' . h(pg_img_sizes(pg_img_tag_attr($tag, 'width'), $sets['width'], $auto, pg_img_shrinks(pg_img_tag_attr($tag, 'class')))) . '"';
+            $add .= ' sizes="' . h(pg_img_sizes(pg_img_tag_attr($tag, 'width'), pg_img_tag_drawn_width($tag, $sets['width']), $auto, pg_img_shrinks(pg_img_tag_attr($tag, 'class')))) . '"';
         }
 
         // Before the closing > or />, keeping the space a self-closing tag

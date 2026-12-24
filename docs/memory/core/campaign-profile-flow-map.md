@@ -7,7 +7,7 @@ description: An e-mail campaign profile's action, delay and send time laid again
 - A profile acts in `create_auto_email_campaigns()` (`includes/fn/mail.php`) at its action; a flow starts from the row `pg_event_record()` writes, taken later by `ws_events_process()`. The event start box narrows to a form (`page_id`), a contact group or an order status; any other item is a Condition on `{{trigger.record_id}}`.
 - With a start: `custom_form_submitted` → `form.submitted` on that form; `order_completed` → `order.created`; `order_shipped`, `order_delivered` → `order.shipped`, `order.delivered`; `contact_group_joined` → `contact_group.joined` on that group; `calendar_event_reserved` → `calendar_event.reserved` and a Condition record_id = the event.
 - Also: `subscription_renewed`, `_failed`, `_cancelled` → `subscription.*`; `booking_confirmed`, `_rescheduled`, `_cancelled` → `booking.*`; `credit_issued` → `credit.issued`.
-- No start today: `order_abandoned` (the scan in `job.php`), `order_review_request` (`pg_review_request_start()`), `product_ordered` (one call per order line; `order.created` names no products), `booking_reminder`, `credit_expiring`, `subscription_price_changed` (called where their moment is worked out; no event).
+- No start today: `order_abandoned` (the scan in `job.php`), `order_review_request` (`pg_review_request_start()`), `product_ordered` (one call per order line; `order.created` names no products), `booking_reminder`, `credit_expiring`, `access_ending`, `subscription_price_changed` (called where their moment is worked out; no event).
 - `email_campaign_sent` (the followed profile) has no start: it becomes boxes after its leader's e-mail box ([[campaign-profile-flow-switch]]).
 
 ## What do the delay and the send time become?

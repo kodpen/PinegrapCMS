@@ -110,7 +110,7 @@ function test_customer_other_language_completion_mails()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
 
 	foreach (array("\$line['gift_card_email_page_id']", "\$custom_form_page['submitter_email_page_id']", 'ECOMMERCE_REWARD_PROGRAM_EMAIL_PAGE_ID', "\$page_id, ''") as $page) {
-		pg_assert_contains('pg_tr_email(get_page_content(' . $page, $source, 'the page is translated');
+		pg_assert_same(1, preg_match('/pg_tr_email\((?:pg_mail_decode_merge_fields\()?get_page_content\(' . preg_quote($page, '/') . '/', $source), $page . ': the page is translated');
 	}
 
 	pg_assert_contains("pg_order_line_fill(pg_tr_text(\$subject, 'text', 'seo'), \$variable_fields", $source, 'the subject before the customer\'s values');

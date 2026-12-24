@@ -168,7 +168,7 @@ $class_pages[] = array(
 
 // One class booking request: the request, its status and the messages.
 $class_pages[] = $request_view('booking_view', lang('class-booking-request'), lang('Class Booking Request'),
-    'booking_detail', 'booking_messages', lang('There is a new message about your class booking'));
+    'booking_detail', 'booking_messages', pg_comment_mail_subject(lang('There is a new message about your class booking'), 'class'));
 
 // My Class Bookings: the member's own requests (for the staff, everybody's).
 $class_pages[] = array(
@@ -237,7 +237,7 @@ $class_pages[] = array(
 
 // One join request: the request, its status and the messages.
 $class_pages[] = $request_view('join_view', lang('join-request'), lang('Join Request'),
-    'join_detail', 'join_messages', lang('There is a new message about your request to join'));
+    'join_detail', 'join_messages', pg_comment_mail_subject(lang('There is a new message about your request to join'), 'plan'));
 
 $class_pages[] = $staff_list_page('staff_joins', lang('all-join-requests'), lang('Join Requests'),
     lang('Every join request, newest first: book the first visit, set the status and write to the visitor under each.'),

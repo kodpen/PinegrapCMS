@@ -210,8 +210,9 @@ function pg_express_order_quantity_written($order_item_id, $was, $now)
 /**
  * The express_order_pages row of a designer checkout page, added when the
  * page has none: the legacy handler's messages name its cart and special
- * offer labels (the widget's own labels, else the defaults). Also called
- * before a Terms Page is written to a checkout page not drawn yet.
+ * offer labels (the widget's own labels, else the defaults in the language
+ * of this request; pg_express_order_labels() words those for the reader).
+ * Also called before a Terms Page is written to a checkout page not drawn yet.
  *
  * @param int   $page_id the checkout page
  * @param array $cfg     the express order widget's settings
@@ -231,6 +232,55 @@ function pg_express_order_page_row_add($page_id, $cfg = array(), $offline = 0)
 
     return db("INSERT INTO express_order_pages (page_id, shopping_cart_label, special_offer_code_label, shipping_form, form, offline_payment_always_allowed)
          VALUES ('" . $page_id . "', '" . e($cart) . "', '" . e($offer) . "', 0, 0, '" . ((int) $offline ? 1 : 0) . "')") !== false;
+}
+
+/**
+ * A label of an express_order_pages row for the visitor who reads it. A
+ * built-in text, stored in the language of the page's first view
+ * (pg_express_order_page_row_add()), is worded in the language lang() speaks
+ * now, the site's own translation of it first. The shop's own label is
+ * returned as stored, and so is an empty one: the shop shows none.
+ *
+ * @param string|null $stored
+ * @param string      $english the built-in text in English
+ * @return string
+ */
+function pg_express_order_label($stored, $english)
+{
+    if (trim((string) $stored) === '') {
+        return (string) $stored;
+    }
+
+    $word = lang($english);
+
+    if (pg_tr_active()) {
+        $source = pg_tr_hold_language(pg_tr_source_language(), function () use ($english) {
+            return lang($english);
+        });
+        $translated = (string) pg_tr_text($source);
+        $word = ($translated !== $source) ? $translated : $word;
+    }
+
+    return pg_order_receipt_subject_pick($stored, $word, pg_lang_wordings($english));
+}
+
+/**
+ * An express_order_pages row with its cart and special offer labels as the
+ * visitor reads them (pg_express_order_label()); a column the row does not
+ * carry is not added. Every page and message for a visitor reads them here.
+ *
+ * @param array $row
+ * @return array
+ */
+function pg_express_order_labels(array $row)
+{
+    foreach (array('shopping_cart_label' => 'cart', 'special_offer_code_label' => 'Special Offer Code') as $column => $english) {
+        if (isset($row[$column])) {
+            $row[$column] = pg_express_order_label($row[$column], $english);
+        }
+    }
+
+    return $row;
 }
 
 // ── Designer bindings: walk tree for express-order section markers ──────────
@@ -761,7 +811,7 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
  * @param array $item  a row of the widget's items: 'recurring',
  *                     'recurring_payment_period', 'payment_period',
  *                     'inventory', 'backorder', 'inventory_quantity',
- *                     'out_of_stock_message'
+ *                     'out_of_stock_message', 'preorder_label'
  * @param array $event the reserved event (get_calendar_event()): 'name',
  *                     'date_and_time_range' (markup)
  * @return array token => value, escaped
@@ -776,6 +826,7 @@ function pg_eo_item_layout_values($item, $event = array())
     return array(
         '^^__item_recurring_period^^'      => (!empty($item['recurring']) && $period !== '') ? h(lang($period)) : '',
         '^^__item_out_of_stock_message^^'  => ($out && trim(strip_tags($message)) !== '') ? _pg_rich_text_to_inline($message) : '',
+        '^^__item_preorder_label^^'        => h((string)($item['preorder_label'] ?? '')),
         '^^__item_calendar_event_name^^'   => h((string)($event['name'] ?? '')),
         '^^__item_calendar_event_dates^^'  => (string)($event['date_and_time_range'] ?? ''),
     );
@@ -1255,6 +1306,8 @@ function _eo_fit_tax_number_field(&$tree, $store_country = null)
     }
     $hint = pg_vat_tax_number_hint($store_country);
     if ($hint === '') return;
+    // A VAT id says nothing to a buyer of a store outside the EU.
+    if (!pg_vat_tax_boxes_offered($store_country)) $hint = lang('Your tax number, printed on the invoice.');
     $source = '11 digits for a person, 10 for a company.';
     $digits_hints = array($source, lang($source));
     $walk = function (&$node) use (&$walk, $store_country, $hint, $digits_hints) {
@@ -1465,6 +1518,11 @@ function _eo_apply_field_bindings(&$tree, $lf, $ship_rid = 0, &$renamed = null)
             $tree['props']['cssClass'] = 'form-control';
         }
 
+        if ($field === 'notes') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+            pg_order_note_box_limit($tree);
+        }
+
         // Pre-fill value from liveform session. Skip for type=submit/button
         // (those are action triggers, not data fields).
         if ($lf && $tag_lc !== 'button') {
@@ -1607,8 +1665,8 @@ function _eo_control_fallback_name($name)
 // The style a cart row's quantity box gets beside its own declarations $own:
 // '' when they already hold its width. Bootstrap lets a box between two
 // buttons shrink to nothing, and a narrow column then hides the number at a
-// large text size. The floor holds three digits beside the browser's own
-// arrows and is in em, so it grows with the text. A width in percent is a
+// large text size. The floor holds three digits and is in em, so it grows
+// with the text. A width in percent is a
 // share of the cell and shrinks with it.
 function _eo_quantity_box_floor($own = '')
 {
@@ -1627,6 +1685,22 @@ function _eo_quantity_box_keep_room(&$props)
         return;
     }
     $props['_attrs'][] = array('name' => 'style', 'value' => $floor);
+}
+
+// pg_cart_refused_qty_box() for a row of the express order: its box is so
+// narrow between the two buttons that Bootstrap's error icon hides the
+// number, so the red frame marks it alone.
+function _eo_refused_qty_box($html, $name, $lf)
+{
+    if (!$lf->check_field_error($name)) return $html;
+    $re = '~<input\b[^>]*\bname="' . preg_quote($name, '~') . '"[^>]*>~';
+    return preg_replace_callback($re, function ($m) {
+        $plain = 'background-image:none;padding-right:.5rem';
+        $tag = preg_replace_callback('~\sstyle="([^"]*)"~', function ($s) use ($plain) {
+            return ' style="' . rtrim($s[1], '; ') . ';' . $plain . '"';
+        }, $m[0], 1, $count);
+        return $count ? $tag : substr($tag, 0, 6) . ' style="' . $plain . '"' . substr($tag, 6);
+    }, pg_cart_refused_qty_box($html, $name, $lf));
 }
 
 // Gives the quantity boxes room for their number, and gives the controls
@@ -2449,9 +2523,9 @@ function _eo_default_designer_tree()
                                                                 'tag' => 'input',
                                                                 'cssClass' => 'form-control form-control-sm text-center',
                                                                 '_attrs' => array(
-                                                                    array('name' => 'type',  'value' => 'number'),
-                                                                    array('name' => 'min',   'value' => '0'),
-                                                                    array('name' => 'step',  'value' => '1'),
+                                                                    array('name' => 'type',  'value' => 'text'),
+                                                                    array('name' => 'inputmode', 'value' => 'numeric'),
+                                                                    array('name' => 'autocomplete', 'value' => 'off'),
                                                                     array('name' => 'name',  'value' => 'quantity[^^__item_id^^]'),
                                                                     array('name' => 'value', 'value' => '^^__item_qty^^'),
                                                                     array('name' => 'form',  'value' => '^^__form_id^^'),
@@ -3001,7 +3075,7 @@ function _eo_render_cart_summary($items, $widget_id, $form_id, $fmt, $lf = null,
 
         // Qty cell — input-group with - / + buttons attached. The JS handler
         // (emitted once per page via _pg_qty_stepper_inline_js()) wires the
-        // buttons to the closest input[type=number] within the same .input-group
+        // buttons to the closest quantity box within the same .input-group
         // and dispatches a synthetic `input` event so any framework / aria
         // listeners see the change. The buttons do NOT auto-submit; the visitor
         // confirms the new quantities by clicking the Update button (designer-
@@ -3017,7 +3091,7 @@ function _eo_render_cart_summary($items, $widget_id, $form_id, $fmt, $lf = null,
           .     '<div class="input-group input-group-sm flex-nowrap pg-qty-stepper ms-0 ms-lg-auto" style="max-width:9rem;display:inline-flex">'
           .       '<button type="button" class="btn btn-outline-secondary" data-pg-qty-action="dec"'
           .              ' aria-label="' . h(lang('Decrease')) . '" tabindex="-1">&minus;</button>'
-          .       '<input type="number" min="0" step="1" class="form-control form-control-sm text-center" style="' . _eo_quantity_box_floor() . '"'
+          .       '<input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-sm text-center" style="' . _eo_quantity_box_floor() . '"'
           .             ' name="quantity[' . $iid . ']" value="' . $qty . '" form="' . h($form_id) . '" aria-label="' . h(pg_sw_quantity_label($title)) . '">'
           .       '<button type="button" class="btn btn-outline-secondary" data-pg-qty-action="inc"'
           .              ' aria-label="' . h(lang('Increase')) . '" tabindex="-1">+</button>'
@@ -3302,7 +3376,7 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
     if (count($methods) === 1) {
         return _eo_payment_box_html('<input type="hidden" name="payment_method" value="' . h($methods[0]) . '">'
              . '<div class="text-muted small">' . _eo_payment_method_label_html($methods[0]) . '</div>'
-             . $hosted);
+             . _eo_card_saved_html() . $hosted);
     }
     $html = '';
     foreach ($methods as $m) {
@@ -3314,7 +3388,7 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
               . '<label class="form-check-label" for="' . h($id) . '">' . _eo_payment_method_label_html($m) . '</label>'
               . '</div>';
     }
-    return _eo_payment_box_html($html . $hosted);
+    return _eo_payment_box_html($html . _eo_card_saved_html() . $hosted);
 }
 
 /**
@@ -3378,20 +3452,47 @@ function _eo_payment_box_html($methods_html)
 }
 
 /**
+ * The sentence above the card of an order that charges nothing today and
+ * saves the card for its subscription. The page's script shows it while the
+ * total is 0 and the card is the method picked (syncPayment()), and the live
+ * tax answer brings its words again.
+ *
+ * @return string '' when the card would not be saved
+ */
+function _eo_card_saved_html()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
+
+    $text = pg_subscription_checkout_card_text((int) ($_SESSION['ecommerce']['order_id'] ?? 0), 'widget');
+
+    return ($text !== '') ? '<div class="alert alert-info small mt-3 mb-3" data-pg-eo-card-saved="1" style="display:none">' . h($text) . '</div>' : '';
+}
+
+/**
  * The card section when the card gateway's driver takes the card in the
  * payment service's own fields (Stripe's Payment Element): the box the fields
  * are drawn in, the hidden input the service's token is posted in, the
  * service's script and the site's script that draws the fields
  * (assets/js/payment_hosted.js). '' when the card inputs are the site's own.
  *
- * @param int $amount_cents what the card would be charged (surcharge included)
+ * @param int $amount_cents what the card would be charged (surcharge included);
+ *                          0 draws the form that only saves the card, for an
+ *                          order whose card is saved without a payment
  * @return string
  */
 function _eo_hosted_card_html($amount_cents)
 {
     $key = function_exists('pg_payment_hosted_card_driver') ? pg_payment_hosted_card_driver() : '';
 
-    if (($key === '') || ((int) $amount_cents <= 0)) {
+    if ($key === '') {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
+
+    $saves_card = pg_subscription_checkout_saves_card((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
+    if (((int) $amount_cents <= 0) && !$saves_card) {
         return '';
     }
 
@@ -3403,8 +3504,22 @@ function _eo_hosted_card_html($amount_cents)
     // The checkout shows a payment's waiting page (BLIK): submit_order.php
     // echoes the page the driver answers.
     $order['page_step'] = true;
-    $prepare = pg_payment_call($key, 'prepare', array($order, (int) $amount_cents));
+    $prepare = pg_payment_call($key, 'prepare', array($order, max(0, (int) $amount_cents)));
     $client = (isset($prepare['client']) && is_array($prepare['client'])) ? $prepare['client'] : array();
+
+    // The total can fall to 0 or rise from it on the page itself (a shipping
+    // method, a tax): the service's other form goes along, and per_hundred,
+    // 100.00 in the service's units, from which the page's script works out
+    // the amount (assets/js/payment_hosted.js).
+    if ($saves_card && ($client !== array())) {
+        $other = pg_payment_call($key, 'prepare', array($order, ((int) $amount_cents > 0) ? 0 : 10000));
+
+        if ($other['success'] && ((int) $amount_cents > 0)) {
+            $prepare['client'] += array('other' => $other['client'], 'per_hundred' => ((int) ($client['amount'] ?? 0)) * 10000 / (int) $amount_cents);
+        } elseif ($other['success']) {
+            $prepare['client']['other'] = $other['client'] + array('per_hundred' => (int) ($other['client']['amount'] ?? 0));
+        }
+    }
 
     return pg_payment_box($key, $prepare, null, !empty($client['blik'])
         ? _eo_hosted_blik_choice_html(isset($client['payment_method_types']) ? (array) $client['payment_method_types'] : array())
@@ -4103,7 +4218,7 @@ function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '')
         $html .= '<input type="hidden" name="payment_method" value="' . h($methods[0]) . '">';
         $html .= '<div class="text-muted small mb-3">' . _eo_payment_method_label_html($methods[0]) . '</div>';
     }
-    $html = _eo_payment_box_html($html);
+    $html = _eo_payment_box_html($html . _eo_card_saved_html());
 
     // Card fields — drawn when the card is the method picked; the page's
     // script follows the choice and the total from there (syncPayment()).
@@ -5507,6 +5622,8 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         var hTws = form.querySelector('input[name="total_with_surcharge"]');
         if (hTotal) hTotal.value = (json.total / 100).toFixed(2);
         if (hTws) hTws.value = (json.total_with_surcharge / 100).toFixed(2);
+        // The renewals' amounts hold the tax too.
+        if (json.card_saved) form.querySelectorAll('[data-pg-eo-card-saved]').forEach(function (el) { el.textContent = json.card_saved; });
         syncPayment();
         // A method picked on the page is not stored yet: it is counted
         // again on the new baselines.
@@ -5562,6 +5679,12 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
                 else el.removeAttribute('required');
             });
         });
+        // Nothing to pay today: the card is only saved, and the service's
+        // fields are the ones for that.
+        form.querySelectorAll('[data-pg-eo-card-saved]').forEach(function (el) {
+            el.style.display = (card && TOTAL_BASE <= 0) ? '' : 'none';
+        });
+        if (form.pgHosted && form.pgHosted.total) form.pgHosted.total(cardPays() ? TOTAL_CARD : TOTAL_BASE);
         // The parts that follow the method by themselves (the service's
         // fields, the cash-on-delivery code) hear that it came or went.
         if (due !== paymentWasDue) {

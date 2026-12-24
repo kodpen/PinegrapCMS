@@ -105,7 +105,7 @@ function submit_order($type) {
         // If there is an incomplete recipient, show error.
         if ($incomplete_recipient_id) {
             $message = lang('Sorry, your order could not be completed because the shipping info is incomplete. Please update the shipping info below.');
-            log_activity($message);
+            log_activity(pg_log_lang(array('string' => 'Sorry, your order could not be completed because the shipping info is incomplete. Please update the shipping info below.')));
 
             // If the customer came from order preview, then send customer to shipping address page.
             if ($type == 'order preview') {
@@ -144,7 +144,7 @@ function submit_order($type) {
 
             $message = lang('Sorry, your order could not be completed because the billing info is incomplete. Please update the billing info below.');
 
-            log_activity($message);
+            log_activity(pg_log_lang(array('string' => 'Sorry, your order could not be completed because the billing info is incomplete. Please update the billing info below.')));
 
             // If the customer came from order preview, then send customer to billing info page.
             if ($type == 'order preview') {
@@ -667,17 +667,11 @@ function submit_order($type) {
                 WHERE id = ?";
             $result = db_q($query, array((string) ($liveform->get_field_value('billing_salutation')), (string) ($liveform->get_field_value('billing_first_name')), (string) ($liveform->get_field_value('billing_last_name')), (string) ($liveform->get_field_value('billing_company')), (string) ($liveform->get_field_value('billing_address_1')), (string) ($liveform->get_field_value('billing_address_2')), (string) ($liveform->get_field_value('billing_city')), (string) ($liveform->get_field_value('billing_state')), (string) ($liveform->get_field_value('billing_zip_code')), (string) ($liveform->get_field_value('billing_country')), (string) $address_verified, (string) ($liveform->get_field_value('billing_phone_number')), (string) ($liveform->get_field_value('billing_fax_number')), (string) ($liveform->get_field_value('billing_email_address')), (string) ($liveform->get_field_value('custom_field_1')), (string) ($liveform->get_field_value('custom_field_2')), (string) $opt_in, (string) $tax_exempt, (string) ($liveform->get_field_value('po_number')), (string) ($liveform->get_field_value('referral_source')), (string) $billing_complete, (string) pg_auth_request_address(), (string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
 
-            // Visitor-supplied order note (EO widget: `_bindings.eo_field='notes'`).
-            // The `notes` column is only present on upgraded installs — probe once
-            // per request before attempting the UPDATE. Defensive: never fatal,
-            // never bypassed if the column is missing. Empty submitted value
-            // clears any prior note for this draft order.
+            // The buyer's note (EO widget: `_bindings.eo_field='notes'`). An
+            // empty one clears what this draft order held.
             if ($liveform->field_in_session('notes')) {
-                if (pg_schema_has('orders', 'notes')) {
-                    db("UPDATE orders SET notes = '"
-                        . escape($liveform->get_field_value('notes'))
-                        . "' WHERE id = '" . ($_SESSION['ecommerce']['order_id'] ?? '') . "'");
-                }
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+                pg_order_note_save($_SESSION['ecommerce']['order_id'] ?? 0, $liveform->get_field_value('notes'));
             }
 
             // If the user is logged in and not ghosting and the user selected that he/she
@@ -768,7 +762,7 @@ function submit_order($type) {
                 // payment page never brings back, and the contact keeps the
                 // answer then too. A gateway return skips this block.
                 pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, $liveform->get_field_value('opt_in_displayed'), $ghost, $opt_in,
-                    pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms')));
+                    pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms'), $liveform->get_field_value('billing_country')));
             } else {
                 if ($liveform->field_in_session('tax_number')) {
                     // The card is not updated from the billing block, but a card with no
@@ -1028,7 +1022,7 @@ function submit_order($type) {
     // is not gift card lines, so no applied card ever buys a new gift card
     // (pg_gift_card_applied_discount()).
     if ($total > 0) {
-        $gift_card_discount = pg_gift_card_applied_discount($total, pg_gift_card_lines_part($charged_lines, $discount),
+        $gift_card_discount = pg_gift_card_applied_discount($total, pg_gift_card_lines_part($charged_lines, $discount, $money_step),
             $credit_balance, $gift_card_balance - $credit_balance, $money_step)['discount'];
     }
     
@@ -1201,15 +1195,16 @@ function submit_order($type) {
                 }
             }
 
-            // A driver that runs subscriptions itself stores the card only
-            // with a payment: an order that charges nothing today and whose
-            // recurring lines all start later would leave them no card.
+            // On a driver that runs subscriptions itself and cannot save a
+            // card without a payment, an order that charges nothing today and
+            // whose recurring lines all start later would leave them no card.
             if ($liveform->check_field_error('payment_method') == FALSE) {
                 $later_start_driver = pg_payment_order_driver((string) $liveform->get_field_value('payment_method'), (string) ECOMMERCE_PAYMENT_GATEWAY);
 
                 if (
                     ($later_start_driver !== '')
-                    && pg_subscription_checkout_starts_later_only($products, pg_payment_recurring_mode($later_start_driver), ($nonrecurring_transaction == TRUE), date('Y-m-d'))
+                    && pg_subscription_checkout_starts_later_only($products, pg_payment_recurring_mode($later_start_driver), ($nonrecurring_transaction == TRUE), date('Y-m-d'),
+                        pg_payment_can($later_start_driver, 'save_card'))
                 ) {
                     $liveform->mark_error('payment_method', lang('Nothing is charged today, so your card cannot be saved for the subscription. Please choose today as the start date.'));
                 }
@@ -1742,9 +1737,9 @@ function submit_order($type) {
         && (($nonrecurring_transaction == TRUE) || ($recurring_transaction == TRUE))
         && ($liveform->check_form_errors() == FALSE)
         && ($liveform->check_form_notices() == FALSE)
-        && pg_sms_cod_applies($liveform->get_field_value('payment_method'), $erp_on_account_requested, pg_sms_code_on('cod'))
+        && pg_sms_cod_applies($liveform->get_field_value('payment_method'), $erp_on_account_requested, pg_sms_code_on('cod'), pg_order_hands_over((int) ($_SESSION['ecommerce']['order_id'] ?? 0)))
     ) {
-        $sms_code_refusal = pg_sms_code_verify('cod', 'order:' . (int) ($_SESSION['ecommerce']['order_id'] ?? 0), (string) $billing_phone_number, $sms_code_posted);
+        $sms_code_refusal = pg_sms_code_verify('cod', 'order:' . (int) ($_SESSION['ecommerce']['order_id'] ?? 0), (string) $billing_phone_number, $sms_code_posted, (string) $billing_country);
 
         if ($sms_code_refusal !== '') {
             $liveform->mark_error(($sms_code_refusal === 'number') ? 'billing_phone_number' : 'sms_code', pg_sms_code_sentence($sms_code_refusal));
@@ -2127,10 +2122,19 @@ function submit_order($type) {
         }
     }
     
+    // An order that charges nothing today but sells a subscription has its
+    // card saved by the driver instead of charged. A visitor who comes back
+    // from confirming that card started it here (the kept state says so).
+    $card_save_driver = pg_payment_order_driver((string) $liveform->get_field_value('payment_method'), (string) ECOMMERCE_PAYMENT_GATEWAY);
+    $card_save = ($card_save_driver !== '')
+        && (pg_subscription_checkout_card_step($products, pg_payment_recurring_mode($card_save_driver), pg_payment_can($card_save_driver, 'save_card'), $nonrecurring_transaction == TRUE) === 'save_card');
+    $card_save_returned = $card_save && pg_payment_is_return_mode($_GET['mode'] ?? '');
+    $card_save_confirmed = $card_save_returned && !empty($_SESSION['ecommerce']['payment_state'][$card_save_driver]['save_card']);
+
     // A payment a driver serves (includes/payments/) is taken by the driver,
     // and the gateway code below does not run for it. The order records the
     // driver's answer in the same variables the gateway code sets.
-    $payment_driver = ($nonrecurring_transaction == TRUE)
+    $payment_driver = (($nonrecurring_transaction == TRUE) || ($card_save && (!$card_save_returned || $card_save_confirmed)))
         ? pg_payment_checkout_driver((string) $liveform->get_field_value('payment_method'), (string) ECOMMERCE_PAYMENT_GATEWAY, (string) ($_GET['mode'] ?? ''),
             pg_payment_return_started($_GET['mode'] ?? '', $_SESSION['ecommerce'] ?? null, $_POST))
         : '';
@@ -2192,6 +2196,20 @@ function submit_order($type) {
         }
     }
 
+    // A gift card or a coupon took the rest of the order while the customer was
+    // at the payment. On the way back that payment is settled above and kept no
+    // card; a card typed into the service's own fields was typed to be
+    // charged, and the service saves none from it. It is entered once more.
+    if (
+        (($payment_driver === '') && $card_save_returned)
+        || ($card_save && !$card_save_returned && ($payment_earlier['answer'] === null) && ($payment_hosted_card_driver !== '') && ((float) $liveform->get('total') > 0))
+    ) {
+        $liveform->mark_error('payment_gateway', lang('Your order has nothing to pay today any more. Please enter your card once more, so that it can be saved for the subscription.'));
+        pg_stock_hold_release($stock_hold_order_id);
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . get_page_name($page_id));
+        exit();
+    }
+
     if ($payment_driver !== '') {
         if ($payment_earlier['answer'] !== null) {
             $payment_answer = $payment_earlier['answer'];
@@ -2203,7 +2221,7 @@ function submit_order($type) {
                 $_SESSION['ecommerce']['payment_state'][$payment_driver] ?? array(),
             ));
         } else {
-            $payment_answer = pg_payment_call($payment_driver, 'authorize', array($payment_order, $total, array(
+            $payment_request = array(
                 'card_number'              => isset($card_number) ? $card_number : '',
                 'expiration_month'         => isset($expiration_month) ? $expiration_month : '',
                 'expiration_year'          => isset($expiration_year) ? $expiration_year : '',
@@ -2234,12 +2252,21 @@ function submit_order($type) {
                 'token'                    => (isset($_POST['payment_token']) && is_string($_POST['payment_token'])) ? $_POST['payment_token'] : '',
                 // BLIK's code, typed into the checkout's own field.
                 'blik_code'                => $payment_blik_code,
-            )));
+            );
+
+            $payment_answer = $card_save
+                ? pg_payment_call($payment_driver, 'save_card', array($payment_order, $payment_request))
+                : pg_payment_call($payment_driver, 'authorize', array($payment_order, $total, $payment_request));
         }
 
         // What the driver keeps for the visitor's return stays in the session,
         // never in the page; an answer without it ends the wait.
         $payment_state = pg_payment_return_state($payment_answer, $payment_return_mode, (int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
+        // The return finishes a saved card, not a payment.
+        if (($payment_state !== array()) && $card_save) {
+            $payment_state['save_card'] = 1;
+        }
 
         if ($payment_state !== array()) {
             $_SESSION['ecommerce']['payment_state'][$payment_driver] = $payment_state;
@@ -3768,11 +3795,12 @@ function submit_order($type) {
     
     // if Credit/Debit Card payment method was selected, then prepare to update fields in order table for Credit/Debit Card
     if ($liveform->get_field_value('payment_method') == 'Credit/Debit Card') {
-        // A gateway took the payment: only the masked number is kept. Otherwise
+        // A gateway took the payment, or saved the card for the subscription's
+        // renewals: only the masked number is kept. Otherwise
         // the number is kept encrypted for manual processing, cleared once the
         // order is processed (pg_order_card_data_clear()), never in clear. The
         // security code is never stored.
-        if ($transaction_id != '') {
+        if (($transaction_id != '') || ($payment_status === 'saved')) {
             $processed_card_number = protect_credit_card_number($card_number);
         } elseif (credit_card_encryption_is_available()) {
             $processed_card_number = encrypt_credit_card_number($card_number, ENCRYPTION_KEY);
@@ -3930,6 +3958,8 @@ function submit_order($type) {
             ),
             'new_account' => $registration['account'],
             'auto_registration' => $registration['type'],
+            'card_saved' => ($payment_status === 'saved'),
+            'card_last4' => ($payment_status === 'saved') ? (string) $payment_answer['card_last4'] : '',
             'key_code' => $key_code,
             'affiliate_rate' => $affiliate_rate,
             'recurring_products' => $recurring_products,
