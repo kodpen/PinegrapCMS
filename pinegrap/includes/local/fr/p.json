@@ -3709,6 +3709,7 @@
     "Publishing day": "Jour de publication",
     "Publishing failed.": "Échec de la publication.",
     "Publishing options": "Options de publication",
+    "Publishing puts the draft in its place. Make the same changes in the draft first, then say so here.": "La publication met le brouillon à sa place. Faites d’abord les mêmes modifications dans le brouillon, puis indiquez-le ici.",
     "Publishing the flow sets it to start on its own then, as its owner.": "La publication du scénario le fait ensuite démarrer seul à ce moment, au nom de son propriétaire.",
     "Publishing {var:1}…": "Publication : {var:1}…",
     "Publishing:": "Publication :",

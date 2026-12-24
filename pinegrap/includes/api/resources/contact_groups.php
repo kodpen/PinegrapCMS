@@ -81,13 +81,25 @@ function api_contact_group_member_counts($ids) {
 
 }
 
-function api_contact_group_present($row, $members) {
+// The rules of a group are read and written from the manager role up, as on its
+// screen: they tell of orders, consents and visits, which an account with the
+// user role does not see elsewhere.
+function api_contact_group_may_rules($owner) {
+
+	return ((int)$owner['role'] < 3);
+
+}
+
+// $may_rules: whether the reader is told the rules, api_contact_group_may_rules().
+function api_contact_group_present($row, $members, $may_rules = false) {
 
 	$subscription = ((int)$row['email_subscription'] === 1);
 
 	// The kind column comes with the database update that adds rules; before
 	// it every group is filled by hand.
 	$by_rule = (isset($row['kind']) && ((string)$row['kind'] === 'dynamic'));
+
+	$rules = ($may_rules && isset($row['rules'])) ? pg_audience_rules_clean((string)$row['rules']) : array();
 
 	return array(
 		'id'                => (int)$row['id'],
@@ -106,6 +118,9 @@ function api_contact_group_present($row, $members) {
 		// members change is refused), and POST /contact-groups/{id}/refresh
 		// runs them now.
 		'by_rule'           => $by_rule,
+		// The rules as the screen saves them; a hand group may keep the ones it
+		// had. Null for none, and for an account with the user role.
+		'rules'             => empty($rules['conditions']) ? null : $rules,
 		// When the rules last ran to the end; null for a hand group or one
 		// whose first pass has not finished.
 		'computed_at'       => ($by_rule && isset($row['computed_at'])) ? api_time((int)$row['computed_at']) : null,
@@ -128,6 +143,7 @@ function api_contact_group_schema() {
 		'subscription_type'  => 'string?',
 		'members'            => 'integer',
 		'by_rule'            => 'boolean',
+		'rules'              => 'object?',
 		'computed_at'        => 'datetime?',
 		'created_by'         => 'string?',
 		'created_at'         => 'datetime?',
@@ -301,6 +317,100 @@ function api_contact_group_fields($params, $row = null) {
 
 }
 
+// The rules part of a create or a change, null when neither by_rule nor rules
+// was sent: what the group has with what was sent laid over it, in the shape
+// the screen posts, so by_rule false keeps the rules for a later switch.
+function api_contact_group_rules_posted($params, $row = null) {
+
+	if (!isset($params['by_rule']) && !isset($params['rules'])) {
+
+		return null;
+
+	}
+
+	$by_rule = isset($params['by_rule']) ? (bool)$params['by_rule'] : (isset($row['kind']) && ((string)$row['kind'] === 'dynamic'));
+
+	return pg_audience_editor_posted(array(
+		'kind'  => $by_rule ? 'dynamic' : 'static',
+		'rules' => isset($params['rules']) ? (string)json_encode($params['rules'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : (string)($row['rules'] ?? '')
+	));
+
+}
+
+// api_contact_group_rules_posted() once the group's screen would save it. A
+// condition the screen's cleaning would drop is refused here instead: the
+// editor never sends one, and without it the rule would select other contacts.
+function api_contact_group_rules_or_fail($params, $owner, $row = null) {
+
+	$posted = api_contact_group_rules_posted($params, $row);
+
+	if ($posted === null) {
+
+		return null;
+
+	}
+
+	if (!api_contact_group_may_rules($owner)) {
+
+		api_fail(403, 'forbidden', lang('The rules of a contact group are changed from the manager role up, as on the contact group screen.'));
+
+	}
+
+	if (!pg_audience_ready()) {
+
+		api_fail(503, 'service_unavailable', lang('Rules for contact groups wait for the database update.'));
+
+	}
+
+	$field = isset($params['rules']) ? 'rules' : 'by_rule';
+
+	$lost = isset($params['rules']) ? pg_audience_rules_lost($params['rules']) : '';
+
+	if ($lost !== '') {
+
+		api_fail_validation(lang(array(
+			'string' => 'This part of the rules cannot be used: {var:1}. Check its key, operator and value; a level takes at most {var:2} conditions, and a group of conditions holds no other group.',
+			'vars'   => array($lost, PG_AUDIENCE_MAX_CONDITIONS)
+		)), 'rules');
+
+	}
+
+	$groups = pg_audience_dynamic_rules();
+
+	if ($groups === null) {
+
+		api_fail_server();
+
+	}
+
+	$refusals = pg_audience_save_refusals(($row === null) ? 0 : (int)$row['id'], $posted, ($row === null) ? '' : (string)$row['rules'], $groups);
+
+	if (!empty($refusals)) {
+
+		api_fail_validation($refusals[0], $field);
+
+	}
+
+	return $posted;
+
+}
+
+// What a dry run tells of a group: with rules in it, how many contacts they
+// select now, the figure of "Contacts that match" on the screen.
+function api_contact_group_dry_run_detail($detail, $rules) {
+
+	if ($rules !== null) {
+
+		$detail['by_rule'] = ($rules['kind'] === 'dynamic');
+
+		$detail['matching_contacts'] = pg_audience_count($rules['rules']);
+
+	}
+
+	return $detail;
+
+}
+
 // The contact, campaign and form screens tell groups apart by name, so the
 // group screens refuse a second group of the same name. The column compares
 // without regard to case, and so does this.
@@ -405,7 +515,7 @@ function api_contact_groups_list($params) {
 
 	foreach ($rows as $row) {
 
-		$out[] = api_contact_group_present($row, $counts[(int)$row['id']]);
+		$out[] = api_contact_group_present($row, $counts[(int)$row['id']], api_contact_group_may_rules($app['owner']));
 
 	}
 
@@ -415,16 +525,19 @@ function api_contact_groups_list($params) {
 
 function api_contact_groups_get($params) {
 
+	$app = api_current_app();
+
 	$row = api_contact_group_load_or_fail($params['id']);
 
 	$counts = api_contact_group_member_counts(array($row['id']));
 
-	api_ok(api_contact_group_present($row, $counts[(int)$row['id']]));
+	api_ok(api_contact_group_present($row, $counts[(int)$row['id']], api_contact_group_may_rules($app['owner'])));
 
 }
 
 // As on the add screen: an empty group, recorded under the account that owns
-// the application.
+// the application. With rules it is what the group's own screen makes of it
+// next, and they fill it on their next run.
 function api_contact_groups_create($params) {
 
 	$app = api_current_app();
@@ -439,7 +552,9 @@ function api_contact_groups_create($params) {
 
 	$data['name'] = api_contact_group_name_or_fail($data['name']);
 
-	api_dry_run_stop('created', 'contact_group', array('name' => $data['name']));
+	$rules = api_contact_group_rules_or_fail($params, $app['owner']);
+
+	api_dry_run_stop('created', 'contact_group', api_contact_group_dry_run_detail(array('name' => $data['name']), $rules));
 
 	$owner_id = (int)$app['owner']['id'];
 
@@ -454,7 +569,7 @@ function api_contact_groups_create($params) {
 
 	$id = api_insert_id();
 
-	if ($id <= 0) {
+	if (($id <= 0) || (($rules !== null) && !pg_audience_save($id, $rules, array('kind' => 'static', 'rules' => '')))) {
 
 		api_fail_server();
 
@@ -471,7 +586,7 @@ function api_contact_groups_create($params) {
 		'vars'   => array($data['name'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
-	api_ok(api_contact_group_present(api_contact_group_load_or_fail($id), 0), 201);
+	api_ok(api_contact_group_present(api_contact_group_load_or_fail($id), 0, true), 201);
 
 }
 
@@ -488,7 +603,7 @@ function api_contact_groups_update($params) {
 
 	$sent = false;
 
-	foreach (array('name', 'description', 'email_subscription', 'subscription_type') as $key) {
+	foreach (array('name', 'description', 'email_subscription', 'subscription_type', 'by_rule', 'rules') as $key) {
 
 		if (isset($params[$key])) {
 
@@ -500,7 +615,7 @@ function api_contact_groups_update($params) {
 
 	if (!$sent) {
 
-		api_fail_validation(lang('Send at least one of name, description, email_subscription or subscription_type.'));
+		api_fail_validation(lang('Send at least one of name, description, email_subscription, subscription_type, by_rule or rules.'));
 
 	}
 
@@ -512,7 +627,9 @@ function api_contact_groups_update($params) {
 
 	}
 
-	api_dry_run_stop('updated', 'contact_group', array('id' => $id, 'name' => $data['name']));
+	$rules = api_contact_group_rules_or_fail($params, $app['owner'], $row);
+
+	api_dry_run_stop('updated', 'contact_group', api_contact_group_dry_run_detail(array('id' => $id, 'name' => $data['name']), $rules));
 
 	api_exec("UPDATE contact_groups SET
 			name = '" . escape($data['name']) . "',
@@ -522,6 +639,12 @@ function api_contact_groups_update($params) {
 			last_modified_user_id = '" . (int)$app['owner']['id'] . "',
 			last_modified_timestamp = UNIX_TIMESTAMP()
 		WHERE id = '" . $id . "'");
+
+	if (($rules !== null) && !pg_audience_save($id, $rules, $row, pg_audience_switch_action(array('switch_rows' => $params['existing_members'] ?? 'keep')))) {
+
+		api_fail_server();
+
+	}
 
 	// Translate on save: a mailing list's name and description go to the
 	// engine.
@@ -536,7 +659,7 @@ function api_contact_groups_update($params) {
 
 	$counts = api_contact_group_member_counts(array($id));
 
-	api_ok(api_contact_group_present(api_contact_group_load_or_fail($id), $counts[$id]));
+	api_ok(api_contact_group_present(api_contact_group_load_or_fail($id), $counts[$id], api_contact_group_may_rules($app['owner'])));
 
 }
 
@@ -786,7 +909,7 @@ function api_contact_groups_members_update($params) {
 
 	$counts = api_contact_group_member_counts(array($id));
 
-	$out = api_contact_group_present($group, $counts[$id]);
+	$out = api_contact_group_present($group, $counts[$id], api_contact_group_may_rules($app['owner']));
 
 	$out['added'] = count($changes['add']);
 
