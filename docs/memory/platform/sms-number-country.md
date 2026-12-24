@@ -10,15 +10,15 @@ module: sms
 - Codes and trunk prefixes: `pg_ad_conversion_calling_codes()`, the one table (`api/ad-conversions-phone.md`). `pg_sms_number_local()` adds lengths: North America exactly ten digits; an Italian `393…`, an Indian `91…` of ten digits is local, not a number with its code.
 
 ## When is a number Turkish?
-- `05xx…`, `5xx…`, `90 5xx…` (ten digits from the 5): for a Turkish contact anywhere, and for EVERY contact of a site in Turkey or of a site whose country cannot be told, also one with a foreign address: a Turkish mobile on a contact living in Germany is common.
+- `05xx…`, `5xx…`, `90 5xx…` (ten digits from the 5): for a Turkish contact anywhere, and for EVERY contact of a site in Turkey or of a site whose country cannot be told, also one with a foreign address: a Turkish mobile on a contact living in Germany is common. The cost: a US contact of a Turkish shop kept as `555 123 4567` without +1 is read as Turkish.
 
 ## Which country is the site in?
 - `pg_sms_site_country()`: the organization's country; not while its address is still the sample (an old site carries "USA" nobody chose), then the base currency's (TRY → TR), then the default country of the address forms.
 
 ## Whose yes and whose no count for a number?
-- A yes: only of a contact whose number reads as exactly this number. A no (consent log or İYS): of every contact whose stored text can be this number under any country's rule (`pg_sms_number_near()`), so a refusal holds when the reading changes. `pg_sms_marketing_permission_of()` (pure).
+- A yes: only of a contact whose number reads as exactly this number. A no (consent log or İYS): of every contact whose stored text can be this number under any country's rule (`pg_sms_number_near()`), so a refusal holds when the reading changes. Such a near no only keeps the text back, with a sentence of its own; it is never written or told as the refusal of the contact whose number it is. `pg_sms_marketing_permission_of()` (pure).
 - `pg_sms_number_variants()` therefore lists the national forms of every country; a row found by them is confirmed with its country before it counts.
-- A stop word is written for the contacts the number is of; when it is nobody's, for those it can be of. A campaign's excluded group leaves out a number by any form, and a merge of contacts keeps a refusal by any form.
+- A stop word is written for the contacts the number is of; when it is nobody's, for those it can be of (one or two: a short or broken number is no form of any). A campaign's excluded group leaves out a number by any form, and a merge of contacts keeps a refusal by any form.
 - İYS: Turkish numbers only. Pushed is a number read by its own country (`pg_iys_push_row_read()`); a pulled change goes to every contact whose text is the Turkish number.
 
 ## What happens to a number that cannot be read in a campaign?
@@ -29,7 +29,7 @@ module: sms
 
 ## Why?
 - Symptom (issue #19963): a contact of a UK shop kept as `07911 000 111` was left out of an SMS campaign and counted nowhere, and a ten-digit local number starting with 5 became a Turkish mobile in every country.
-- Stored numbers stay as typed. `+44 (0)7911…` keeps its 0, as before.
+- Stored numbers stay as typed. `+44 (0)7911…` is read without its bracketed 0 (`pg_sms_number_bracket_zero()`; Italy keeps it), `+4407911…` as typed.
 
 Tests: `tests/sms_number_country_test.php`.
 
