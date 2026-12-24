@@ -13,6 +13,9 @@ module: widgets
 - A server that compresses the answer adds its coding to the tag it sends (Apache mod_deflate `"…-gzip"`, mod_brotli `"…-br"`) and the reader sends that back: it matches as the bare tag. Before bug hunt #13091 such a reader never got 304.
 - `If-Modified-Since` alone never answers 304 (bug hunt #13091): the newest item date does not move when an item is edited or removed or a record is published under an older date, so a reader sending only the date kept the old feed.
 
+## Does a 304 build the feed?
+- With the page cache off, yes: the tag is made from the finished bytes. With it on, a public feed is read from its kept copy, tag and 304 included (`platform/page-cache-feeds.md`).
+
 ## Where are the tests?
 - `tests/form_feed_items_test.php` (`test_feed_not_modified*`). Added by RF1 of plan structured-data-feed-quality (PR #12839).
 

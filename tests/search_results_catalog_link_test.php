@@ -73,7 +73,7 @@ function test_search_results_page_stops_at_100_catalog_items()
 	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_search_results.php');
 	$search = strpos($src, '$catalog_items = get_catalog_search_results(');
 	$best = strpos($src, '$best = pg_catalog_search_best($catalog_items);');
-	$cut = strpos($src, "\$catalog_items = \$best['items'];");
+	$cut = strpos($src, "\$catalog_items = pg_catalog_search_item_details(\$best['items']);");
 	$limited = strpos($src, "\$catalog_limited = \$best['limited'];");
 	$named = strpos($src, "\$catalog_items[\$key]['short_description'] = pg_product_store_name(");
 

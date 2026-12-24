@@ -130,6 +130,7 @@ function test_stock_waiting_every_way_goods_come_in_asks_it()
 		'includes/workspace/changes.php'        => array('function ws_change_write_stock(', "pg_announce('inventory.changed'"),
 		'import_products.php'                   => array('$stock_before = ', '$row_changed)'),
 		'includes/fn/stock_moves.php'           => array('function pg_stock_transfer(', "return array('ok' => true"),
+		'includes/fn/stock_locations_closed.php' => array('function pg_stock_closed_announce(', 'pg_product_stock_changed('),
 	) as $file => $between) {
 		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		$from = strpos($source, $between[0]);

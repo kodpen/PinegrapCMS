@@ -368,6 +368,124 @@ function pg_sa_verified_box_html($box_id, $countries, $default)
 }
 
 /**
+ * The elements that take the section verified_addresses' place when a
+ * designer opens it; the designer's twin is _sdShippingAddressPart(). Each
+ * piece the script reads carries its data-pg-sa-v, by which
+ * pg_sa_verified_open() finds it too. The words of the message, the picked
+ * address and the options stand for what the site fills in, and are seen on
+ * the canvas alone. Empty for any other section.
+ *
+ * @param string $section
+ * @return array tree nodes
+ */
+function pg_sa_part($section)
+{
+    if ($section !== 'verified_addresses') return array();
+    $hook = function ($name, $attrs = array()) {
+        return array('_attrs' => array_merge(array(array('name' => 'data-pg-sa-v', 'value' => $name)), $attrs));
+    };
+    $list = function ($part, $label, $name) use ($hook) {
+        return pg_sw_part_el('div', 'mb-3', $name, $hook($part . '-wrap'), array(
+            pg_sw_part_el('label', 'form-label', lang('Label'), array('text' => $label)),
+            pg_sw_part_el('select', 'form-select', lang('Pick list'), $hook($part), array(
+                pg_sw_part_el('option', '', lang('Option'), array('text' => lang('Filled by the server'),
+                    '_attrs' => array(array('name' => 'value', 'value' => '')))),
+            )),
+        ));
+    };
+    return array(pg_sw_part_el('div', 'pg-sa-verified', lang('Verified Addresses'),
+        array('_bindings' => array('eo_visible_if' => 'has_verified_addresses')), array(
+            $list('country', lang('Select a Country:'), lang('Country')),
+            $list('state', lang('Select a State:'), lang('State')),
+            $list('address', lang('Select a Verified Address:'), lang('Address')),
+            pg_sw_part_el('div', 'mb-2', lang('Message'), array('text' => lang('The message for the visitor'))
+                + $hook('message', array(array('name' => 'role', 'value' => 'status')))),
+            pg_sw_part_el('div', 'mb-3 fw-bold', lang('Chosen address'), array('text' => lang('The chosen address')) + $hook('summary')),
+            pg_sw_part_el('div', 'mb-3', lang('Button'), $hook('button-wrap'), array(
+                pg_sw_part_el('button', 'btn btn-primary', lang('Use This Address'), array('text' => lang('Use This Address'))
+                    + $hook('use', array(array('name' => 'type', 'value' => 'button')))),
+            )),
+        )));
+}
+
+/**
+ * Prepare the opened help box (pg_sa_part()) in a widget's tree for the
+ * page: the pick lists get an id and their options, what waits for a choice
+ * is hidden, and the canvas's sample words go. The three pick lists work
+ * together: with one of them missing, or with no address to offer, every
+ * marked piece is dropped, so no visitor meets a list that does nothing. A
+ * second copy of a piece is dropped too, the script reads the first.
+ *
+ * @param array  $tree      the widget's tree
+ * @param string $box_id    prefix of the ids, unique on the page
+ * @param array  $countries as pg_sa_verified_box_html()
+ * @param string $default   country code chosen at first
+ * @param bool   $offered   whether the site has a verified address
+ * @return bool whether the box stands in the tree and its script is needed
+ */
+function pg_sa_verified_open(&$tree, $box_id, $countries, $default, $offered)
+{
+    $part_of = function ($node) {
+        $attrs = _pg_cf_node_attrs($node);
+        return isset($attrs['data-pg-sa-v']) ? (string)$attrs['data-pg-sa-v'] : '';
+    };
+    $lists = array('country', 'state', 'address');
+    $found = array();
+    $look = function ($node) use (&$look, &$found, $part_of, $lists) {
+        if (!is_array($node)) return;
+        $part = $part_of($node);
+        if (in_array($part, $lists, true) && isset($node['props']['tag']) && strtolower((string)$node['props']['tag']) === 'select') $found[$part] = true;
+        foreach (isset($node['children']) ? (array)$node['children'] : array() as $child) $look($child);
+    };
+    $look($tree);
+    $open = $offered && count($found) === count($lists);
+
+    $seen = array();
+    $fit = function (&$node) use (&$fit, &$seen, $part_of, $lists, $open, $box_id, $countries, $default) {
+        if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return;
+        $kept = array();
+        foreach ($node['children'] as $child) {
+            $part = $part_of($child);
+            if ($part !== '') {
+                if (!$open || isset($seen[$part])) continue;
+                $seen[$part] = true;
+                if (in_array($part, $lists, true)) {
+                    $attrs = _pg_cf_node_attrs($child);
+                    $child['props']['id'] = !empty($attrs['id']) ? (string)$attrs['id'] : $box_id . '-' . $part;
+                    $child['children'] = ($part === 'country') ? _pg_sa_verified_country_nodes($countries, $default) : array();
+                } elseif ($part === 'message' || $part === 'summary') {
+                    $child['props']['text'] = '';
+                    $child['children'] = array();
+                }
+                if (in_array($part, array('state-wrap', 'address-wrap', 'message', 'summary', 'button-wrap'), true)) {
+                    _pg_member_set_attr($child, 'hidden', '');
+                }
+            }
+            $fit($child);
+            $kept[] = $child;
+        }
+        $node['children'] = $kept;
+    };
+    $fit($tree);
+
+    return $open;
+}
+
+// The options of the opened box's country list: the empty choice, then the
+// countries, the default one selected.
+function _pg_sa_verified_country_nodes($countries, $default)
+{
+    $nodes = array();
+    foreach (array_merge(array(array('', '')), (array)$countries) as $i => $c) {
+        if ($i > 0 && (string)$c[0] === '') continue;
+        $attrs = array(array('name' => 'value', 'value' => (string)$c[0]));
+        if ($i > 0 && (string)$c[0] === (string)$default) $attrs[] = array('name' => 'selected', 'value' => '');
+        $nodes[] = array('type' => 'semantic', 'props' => array('tag' => 'option', 'text' => (string)$c[1], '_attrs' => $attrs), 'children' => array());
+    }
+    return $nodes;
+}
+
+/**
  * The script of the help box, as the classic page's software_change_verified_*
  * and software_use_verified_address() work: the country lists its states,
  * the state its verified addresses, a picked address is shown, and the
@@ -376,7 +494,10 @@ function pg_sa_verified_box_html($box_id, $countries, $default)
  * the state script (pg_sa_state_script()) switches the state control.
  *
  * @param string $form_id   id of the widget's form
- * @param string $box_id    id of the help box
+ * @param string $box_id    id of the help box, '' for the opened one
+ *                          (pg_sa_part()): its pieces are looked for in the
+ *                          whole form, and hidden inline as well, since a
+ *                          layout class such as d-flex beats `hidden`
  * @param array  $states    list of [id, name, country code]
  * @param array  $addresses rows of _pg_sa_verified_addresses() with a `label`
  * @return string
@@ -402,14 +523,20 @@ function pg_sa_verified_script($form_id, $box_id, $states, $addresses)
         ),
     ));
     $data = str_replace('</', '<\/', $data);
+    $open = ((string)$box_id === '');
+    $show = $open
+        ? 'var own={};function show(n,on){var e=q(n);if(!e)return;var y=e.style;if(!own[n])own[n]=[y.getPropertyValue("display"),y.getPropertyPriority("display")];'
+            . 'e.hidden=!on;if(!on)y.setProperty("display","none","important");else if(own[n][0]!=="")y.setProperty("display",own[n][0],own[n][1]);else y.removeProperty("display");}'
+        : 'function show(n,on){var e=q(n);if(e)e.hidden=!on;}';
+    $said = $open ? 'show("message",true);' : 'msg.hidden=false;';
     return '<script>(function(){'
-        . 'var f=document.getElementById(' . encode_json((string)$form_id) . '),b=document.getElementById(' . encode_json((string)$box_id) . ');'
+        . 'var f=document.getElementById(' . encode_json((string)$form_id) . '),b=' . ($open ? 'f' : 'document.getElementById(' . encode_json((string)$box_id) . ')') . ';'
         . 'if(!f||!b)return;var d=' . $data . ';'
         . 'function q(n){return b.querySelector("[data-pg-sa-v="+n+"]");}'
         . 'var cs=q("country"),ss=q("state"),as=q("address"),msg=q("message"),sum=q("summary");'
         . 'if(!cs||!ss||!as)return;'
-        . 'function show(n,on){var e=q(n);if(e)e.hidden=!on;}'
-        . 'function say(t,bad){if(!msg)return;msg.textContent=t;msg.classList.toggle("text-danger",bad);msg.hidden=false;}'
+        . $show
+        . 'function say(t,bad){if(!msg)return;msg.textContent=t;msg.classList.toggle("text-danger",bad);' . $said . '}'
         . 'function fill(s,rows){s.innerHTML="";s.appendChild(new Option("",""));rows.forEach(function(r){s.appendChild(new Option(r[1],r[0]));});return rows.length>0;}'
         . 'function picked(){var v=as.value,hit=null;d.addresses.forEach(function(a){if(a.id===v)hit=a;});return hit;}'
         . 'function country(){["state-wrap","address-wrap","message","summary","button-wrap"].forEach(function(n){show(n,false);});'
@@ -765,7 +892,8 @@ function _pg_sa_state_list_insert(&$node, $name)
 // ^^__custom_form_title^^, ^^__cart_url^^.
 // Sections: custom_shipping_form (the page's custom shipping form fields),
 // verified_addresses (the verified shipping address help box, with its
-// script; shown by has_verified_addresses).
+// script; shown by has_verified_addresses). Opened into elements
+// (pg_sa_part()), the box is prepared by pg_sa_verified_open().
 // Flags: pg_sa_flags(). Errors: liveform 'shipping_address_and_arrival'.
 // cfg: next_page_id, address_type (bool), address_type_page_id.
 function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
@@ -901,7 +1029,8 @@ function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_
     $scripts = '';
     $sections = array('custom_shipping_form' => '', 'verified_addresses' => '');
     $verified_id = 'pg-sa-verified-w' . $widget_id;
-    if ($verified) $sections['verified_addresses'] = pg_sa_verified_box_html($verified_id, $countries, _pg_acct_default_country());
+    $verified_open = pg_sa_verified_open($tree, $verified_id, $countries, _pg_acct_default_country(), count($verified) > 0);
+    if ($verified && !$verified_open) $sections['verified_addresses'] = pg_sa_verified_box_html($verified_id, $countries, _pg_acct_default_country());
     if ($custom_form) {
         $info = get_form_info($page_id, 0, 0, 0, (string)$settings['form_label_column_width'], false, $lf, 'frontend', false, 'desktop', 0);
         if (trim((string)$info['content']) !== '') {
@@ -962,7 +1091,7 @@ function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_
     $folder_id = $page_id > 0 ? (int)db_value("SELECT page_folder FROM page WHERE page_id = '" . (int)$page_id . "'") : 0;
     $scripts .= pg_sa_state_script($form_id, $states, $zip);
     $scripts .= pg_ship_to_district_script();
-    if ($verified) $scripts .= pg_sa_verified_script($form_id, $verified_id, $verified_states, $verified);
+    if ($verified) $scripts .= pg_sa_verified_script($form_id, $verified_open ? '' : $verified_id, $verified_states, $verified);
     $rendered = _pg_member_form_wrap($rendered . $scripts, _pg_acct_software_path() . '/shipping_address_and_arrival.php', array(
         'page_id'    => $page_id,
         'ship_to_id' => $ship_to_id,

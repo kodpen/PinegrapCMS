@@ -93,7 +93,7 @@ $membership_pages[] = array(
 
 // One library card request: the request, its status and the messages.
 $membership_pages[] = $request_view('membership_view', lang('library-card-request'), lang('Library Card Request'),
-    'membership_detail', 'membership_messages', lang('There is a new message about your library card'));
+    'membership_detail', 'membership_messages', pg_comment_mail_subject(lang('There is a new message about your library card'), 'card_kind'));
 
 // My Library Card: the reader's own requests (for the staff, everybody's).
 $membership_pages[] = array(
@@ -161,7 +161,7 @@ $membership_pages[] = array(
 
 // One reservation: the request, its status and the messages.
 $membership_pages[] = $request_view('reservation_view', lang('title-reservation'), lang('Title Reservation'),
-    'reservation_detail', 'reservation_messages', lang('There is a new message about your reservation'));
+    'reservation_detail', 'reservation_messages', pg_comment_mail_subject(lang('There is a new message about your reservation'), 'title'));
 
 // My Reserved Titles: the reader's own reservations (for the staff,
 // everybody's).

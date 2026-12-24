@@ -1505,7 +1505,8 @@ function pg_csv_export_time($timestamp, $date_format = null, $time_format = null
 // is stepped over, so the first heading reads without it.
 // A UTF-16 file with a byte order mark (Excel's "Unicode Text") is converted
 // to UTF-8 first (pg_csv_utf16_handle()).
-// A line that is not UTF-8 is read as Windows-1254 (pg_csv_utf8_handle()).
+// A line that is not UTF-8 is read as Windows-1254, a file in the code page
+// of Japan, China, Korea or Thailand as that (pg_csv_utf8_handle()).
 // Returns the handle, or false with $error 'open' when the file cannot be
 // opened and 'write' when its copy does not fit the temporary folder
 // (pg_csv_open_message() has the sentence for each).
@@ -1695,7 +1696,9 @@ function pg_csv_fallback_encoding()
 // cut 'Güral' to 'G' and the headings did not match. The handle is returned
 // as it is, at its start, when every line is UTF-8; otherwise the file is
 // copied into a temporary stream with each line that is not UTF-8 converted,
-// so a UTF-8 line beside a damaged one keeps its letters. Returns false, the
+// so a UTF-8 line beside a damaged one keeps its letters. A file in the code
+// page Excel uses in Japan, China, Korea or Thailand is converted from that
+// one, whole (pg_csv_country_encoding()). Returns false, the
 // handle closed, when the copy does not fit the temporary folder.
 function pg_csv_utf8_handle($handle)
 {
@@ -1714,11 +1717,18 @@ function pg_csv_utf8_handle($handle)
         return $handle;
     }
 
+    $country = pg_csv_handle_country_encoding($handle);
     $copy = fopen('php://temp', 'w+');
     $written = true;
 
     while ($written && (($line = fgets($handle)) !== false)) {
-        $written = pg_stream_write_all($copy, mb_check_encoding($line, 'UTF-8') ? $line : mb_convert_encoding($line, 'UTF-8', pg_csv_fallback_encoding()));
+        if ($country !== '') {
+            $line = pg_csv_country_utf8($line, $country);
+        } elseif (!mb_check_encoding($line, 'UTF-8')) {
+            $line = mb_convert_encoding($line, 'UTF-8', pg_csv_fallback_encoding());
+        }
+
+        $written = pg_stream_write_all($copy, $line);
     }
 
     return pg_csv_copy_finish($handle, $copy, $written);
@@ -3919,6 +3929,20 @@ function pg_time_format_code($time_format = null)
  */
 function pg_short_time_text($timestamp, $parts = 'date_and_time', $date_format = null, $time_format = null)
 {
+    return date(pg_short_time_pattern($parts, $date_format, $time_format), (int) $timestamp);
+}
+/**
+ * The date() pattern pg_short_time_text() writes with: 'd.m.Y H:i' with the
+ * day first and the 24-hour clock, 'm/d/Y g:i A' with the month first and
+ * the 12-hour clock.
+ *
+ * @param string      $parts       as pg_short_time_text()
+ * @param string|null $date_format 'day_month' or 'month_day'; DATE_FORMAT when null
+ * @param string|null $time_format 'twenty_four_hours' or 'twelve_hours'; TIME_FORMAT when null
+ * @return string
+ */
+function pg_short_time_pattern($parts = 'date_and_time', $date_format = null, $time_format = null)
+{
     if ($date_format === null) {
         $date_format = defined('DATE_FORMAT') ? DATE_FORMAT : 'month_day';
     }
@@ -3936,7 +3960,36 @@ function pg_short_time_text($timestamp, $parts = 'date_and_time', $date_format =
         'time'             => $clock,
     );
 
-    return date($patterns[$parts] ?? $patterns['date_and_time'], (int) $timestamp);
+    return $patterns[$parts] ?? $patterns['date_and_time'];
+}
+/**
+ * What a script needs to write a date as the server's texts beside it do
+ * (window.pgSiteDates, read by assets/js/workspace_dates.js): the site's date
+ * order and clock in the shapes of get_date_picker_format(), and the zone of
+ * get_absolute_time(), the person's own when they have one, else the site's.
+ *
+ * @return array 'dateFormat', 'timeFormat', 'zone'
+ */
+function pg_site_dates()
+{
+    $zone = (pg_time_uses_user_zone(array())) ? pg_timezone_canonical(USER_TIMEZONE) : '';
+
+    return array(
+        'dateFormat' => (defined('DATE_FORMAT') && (DATE_FORMAT !== 'month_day')) ? 'd/m/yy' : 'm/d/yy',
+        'timeFormat' => pg_picker_time_format(),
+        'zone'       => ($zone !== '') ? $zone : date_default_timezone_get(),
+    );
+}
+/**
+ * pg_site_dates() as a statement of an inline script. The panel's head
+ * prints it on every screen; a page without that head prints it beside the
+ * script that writes dates.
+ *
+ * @return string JavaScript
+ */
+function pg_site_dates_js()
+{
+    return 'window.pgSiteDates = ' . json_encode(pg_site_dates(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';';
 }
 /**
  * The date order and clock the installer writes: the site's own two settings

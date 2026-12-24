@@ -35,7 +35,7 @@ function test_stock_api_location_present()
 	));
 
 	pg_assert_same(array(
-		'id' => 7, 'name' => 'Warehouse', 'address' => 'Dock 2', 'enabled' => true, 'is_default' => true, 'sort_order' => 3,
+		'id' => 7, 'name' => 'Warehouse', 'address' => 'Dock 2', 'enabled' => true, 'is_default' => true, 'sort_order' => 3, 'closed_to_sale' => false,
 	), $out);
 
 	$off = api_inventory_location_present(array('id' => 5, 'name' => 'Closed', 'address' => '', 'enabled' => '0', 'is_default' => '0', 'sort_order' => '0'));

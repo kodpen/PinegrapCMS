@@ -16,10 +16,10 @@ module: stock_moves
 - Waiting orders keep the place on the order screen, receipts and mails (`stock-locations-pickup.md`); no message goes to their buyers.
 
 ## Why do its units still count in the total?
-- Architect (2026-12-23): the total stays the sum of every location, on or off, so no figure of a running shop changes; the shop is told what is left there instead. Taking the units out of the total was not chosen. So a shop that turns one off knowingly still shows and sends them as in stock, while the cart takes the product off; a cancelled order's units go back there too, and whoever cancels is told (`stock-put-back-note.md`).
+- Architect (2026-12-23): the total stays the sum of every location open to sale, on or off, so no figure of a running shop changes; the shop is told what is left there instead. Taking the units out of the total was not chosen. So a shop that turns one off knowingly still shows and sends them as in stock, while the cart takes the product off; a cancelled order's units go back there too, and whoever cancels is told (`stock-put-back-note.md`).
 
 ## Where else can one be turned off?
-- Nowhere: the API and MCP only read locations. None is deleted, and the default stays on, so the last one on cannot be turned off.
+- Nowhere: the API and MCP read locations and only close them to sale or open them. None is deleted, and the default stays on, so the last one on cannot be turned off.
 
 ## What guards it?
 - `tests/stock_location_off_test.php`; a list the card posts must be named in `registry.php` (`lists` of Ecommerce), or every save is refused.

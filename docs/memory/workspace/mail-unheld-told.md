@@ -5,7 +5,7 @@ description: A customer's e-mail, SMS or WhatsApp message in a conversation nobo
 
 ## Who hears that a customer wrote?
 - One function for e-mail, WhatsApp and SMS: `ws_mail_notice_tell()` (`includes/workspace/mail_notice.php`), called by `ws_mail_ingest()` and `ws_mail_phone_ingest()` after the rules and after `ws_gone_mail_take_back()`.
-- Held: the holder alone (`mail_customer`, a line a message). On leave or in quiet hours they are still the only one: nobody else is woken (architect, 2026-12-24). A holder who can no longer open the channel counts as nobody.
+- Held: the holder alone (`mail_customer`, a line a message; none for an automatic mail, #20020). On leave or in quiet hours they are still the only one: nobody else is woken (architect, 2026-12-24). A holder who can no longer open the channel counts as nobody.
 - Held by nobody: `ws_mail_notice_people()`, the members of the channel (or of the mailbox's own room) who may answer there (`ws_mail_can_answer()`) and whose notifications are "Tell me about every message". That is the default of every member (`ws_channel_members.notify`), so a fresh site tells everybody. "Only when I am mentioned" and "Never" hear nothing, nor does the team outside a public channel.
 
 ## How many lines and wakes?
@@ -20,7 +20,7 @@ description: A customer's e-mail, SMS or WhatsApp message in a conversation nobo
 
 ## When is the line read?
 - For everybody when somebody takes the conversation, is given it, or it is closed (`ws_mail_notice_settle()` in `ws_mail_conversation_set()`); a queued banner is dropped.
-- For one person: the channel opened, the conversation opened in Incoming e-mail or an app (`ws_mail_notice_read()`; not in `frame.php`, which panel pages load alone), Mark all as read, or the bell.
+- For one person: the channel opened, the conversation opened in Incoming e-mail or an app (`ws_mail_notice_read()`; not in `frame.php`, which panel pages load alone), Mark all as read, or the bell. The holder's `mail_customer` lines too (#20020).
 - For everybody too when a person answers without taking it (`ws_mail_notice_answered()`), a Send later mail when it is written, an answer from another mail program when the Sent folder is read. An automatic answer is none; "Waiting" set by hand leaves the line.
 
 ## What does it say?

@@ -377,9 +377,9 @@ function pg_calendar_event_notice_side($event_id)
 
 /**
  * The orders that hold a place of an event: those
- * pg_calendar_event_places_reserved() counts, on any date. An order without
- * a billing address is told at its account's, a counter sale at its
- * contact's: its user_id is the cashier.
+ * pg_calendar_event_places_reserved() counts, on any date, each at the address
+ * its e-mails go to (pg_order_mail_address()). An order without one is told at
+ * its account's, never a counter sale's: its user_id is the cashier.
  *
  * @param int $event_id
  * @return array rows of order_id, recurrence_number, email, language
@@ -391,7 +391,6 @@ function pg_calendar_event_notice_holders($event_id)
         "SELECT
             orders.id AS order_id,
             order_items.recurrence_number,
-            orders.billing_email_address,
             orders.legal_acceptance,
             " . ($counter ? "IF(orders.type <=> 'local', contacts.email_address, user.user_email)" : "user.user_email") . " AS owner_email
         FROM order_items
@@ -403,10 +402,13 @@ function pg_calendar_event_notice_holders($event_id)
             AND (order_items.quantity > " . pg_calendar_event_returned_sql() . ")
         ORDER BY orders.id, order_items.id");
     $served = pg_tr_served_languages();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+    $addresses = pg_order_mail_addresses(array_column($rows, 'order_id'));
     $holders = array();
 
     foreach ($rows as $row) {
-        $email = pg_stock_notify_email((string) $row['billing_email_address']);
+        $email = pg_stock_notify_email($addresses[(int) $row['order_id']] ?? '');
 
         $holders[] = array(
             'order_id'          => (int) $row['order_id'],

@@ -138,7 +138,7 @@ function test_order_access_checkout_line_is_drawn()
 
 	foreach (array('express' => $express, 'preview' => $preview) as $name => $source) {
 		pg_assert_contains("' . \$access_account_line . '", $source, $name . ': the system layout');
-		pg_assert_contains("'messages' => \$form->get_messages() . \$access_account_line,", $source, $name . ': a custom layout');
+		pg_assert_contains("'messages' => \$form->get_messages() . \$access_account_line", $source, $name . ': a custom layout');
 	}
 
 	pg_assert_same(2, substr_count($widget, ". \$_eo_access_line\n"), 'the widget, designed and plain');

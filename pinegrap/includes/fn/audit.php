@@ -830,6 +830,32 @@ function pg_audit_label_of($table, array $row)
 }
 
 /**
+ * How this request first met a record: 'read' when a writer read it for the
+ * trail before changing it (pg_audit_fetch()), 'created' when the request
+ * recorded its creation, '' for one the trail has not met, which a writer
+ * is still making. A writer of a record's own side table asks here whether
+ * what it writes is a change or part of the creation. The first answer
+ * stands, whatever is recorded later.
+ *
+ * @param string      $table
+ * @param int|string  $id
+ * @param string|null $as    'read' or 'created' to note it, null to ask
+ * @return string
+ */
+function pg_audit_seen($table, $id, $as = null)
+{
+    static $seen = array();
+
+    $id = is_scalar($id) ? (int) $id : 0;
+
+    if (($as !== null) && ($id > 0) && !isset($seen[$table][$id])) {
+        $seen[$table][$id] = $as;
+    }
+
+    return $seen[$table][$id] ?? '';
+}
+
+/**
  * Rows of a pg_audit_tables() table as the trail compares them, keyed by id.
  * Read with the plain connection: a failed read gives no rows and stops
  * nothing. The config table has one row, returned under key 0.
@@ -841,6 +867,10 @@ function pg_audit_label_of($table, array $row)
 function pg_audit_fetch_many($table, array $ids)
 {
     $tables = pg_audit_tables();
+
+    foreach ($ids as $id) {
+        pg_audit_seen($table, $id, 'read');
+    }
 
     if (!isset($tables[$table]) || !pg_audit_ready()) {
         return array();
@@ -994,10 +1024,24 @@ function pg_audit_record($action, $table, $id, array $before = array(), $label =
         return false;
     }
 
+    if ($action === 'create') {
+        pg_audit_seen($table, $id, 'created');
+    }
+
     $after = ($action === 'delete') ? array() : pg_audit_fetch($table, $id);
 
     if (!$before && !$after) {
         return false;
+    }
+
+    // Every way a product is saved comes through here, so Site health's list
+    // of taxed gift cards is refreshed from here.
+    if ($table === 'products') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_product_tax.php');
+
+        if (pg_gift_card_taxed_changed($before, $after)) {
+            pg_system_status_forget();
+        }
     }
 
     if ($label === null) {
@@ -1107,6 +1151,12 @@ function pg_audit_record_many($action, $table, array $before_rows)
 
     if (!$before_rows || !isset($tables[$table]) || !pg_audit_ready()) {
         return 0;
+    }
+
+    if ($action === 'create') {
+        foreach (array_keys($before_rows) as $id) {
+            pg_audit_seen($table, $id, 'created');
+        }
     }
 
     $after_rows = ($action === 'delete') ? array() : pg_audit_fetch_many($table, array_keys($before_rows));

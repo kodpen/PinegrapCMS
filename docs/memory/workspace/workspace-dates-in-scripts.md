@@ -4,8 +4,8 @@ description: PGWsDates.text() (workspace_dates.js) writes a moment in the site's
 ---
 
 ## How does a Workspace script write a date in digits?
-- With `window.PGWsDates.text(seconds, parts, zone)` (`assets/js/workspace_dates.js`, in the `workspace` bundle), never `toLocaleString()`. `parts` are those of `pg_short_time_text()`: `date_and_time` (default), `date`, `day` (no year), `day_and_time`, `time`; `iso` is a date field's value (`YYYY-MM-DD`). `zone` is the kit's `cfg.timezone`; a zone the browser does not know falls back to its own.
-- The order and the clock come from `datetimepicker_options` (`get_date_picker_format()`), which `CFG` does not hold. Without it: day first, 24 hours.
+- With `window.PGWsDates.text(seconds, parts, zone)` (`assets/js/workspace_dates.js`, in the `backend` bundle; outside the Workspace: `core/script-dates-site-format.md`), never `toLocaleString()`. `parts` are those of `pg_short_time_text()`: `date_and_time` (default), `date`, `day` (no year), `day_and_time`, `time`; `iso` is a date field's value (`YYYY-MM-DD`). `zone` is the kit's `cfg.timezone`; a zone the browser does not know falls back to its own.
+- The order and the clock come from `datetimepicker_options` (`get_date_picker_format()`), which `CFG` does not hold, else from `window.pgSiteDates`. Without both: day first, 24 hours.
 - Symptom (#18242): a month-first, 12-hour site with a Turkish panel read "22.12.2026 12:45" in copied messages and on cards, beside a message time "12/22 12:45 PM".
 
 ## Who uses it?
@@ -14,6 +14,8 @@ description: PGWsDates.text() (workspace_dates.js) writes a moment in the site's
 - `dmy()` of `workspace.js` (the kit's `h.dmy`), which writes a `YYYY-MM-DD` day this way: the calendar's coming copies, "moved from", a task's and an event's span, My Calendar, the timeline's date filter; the drawer's "The reminder goes on …" and "No time is set, so …" (`faceText()`: the typed time as it is, no zone); a page's day in the notebook import lists (#19824).
 - The timeline and the runs wrote the month as a word ("22 Ara"); they now write "22.12" or "12/22" as the message times do, and add the year to an earlier year's time.
 - The date field of a memory entry's form opens with the site's day (`iso`), the zone the server reads it in (`ws_memory_panel_expiry()`). It took the browser's day before, a day off for a reader in another zone.
+
+- The time under a message (`clockText()`, `workspace.js`): it took the panel language's clock ("04:05 PM" on a 24-hour site with an English panel).
 
 ## What keeps the panel language's order?
 - A day written in words: the line over a day's messages (`dayLineText()`, "Thursday 31 December").

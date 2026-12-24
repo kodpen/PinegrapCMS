@@ -482,7 +482,7 @@ function mp_line_cancel_dropped_amount($line)
  */
 function mp_line_cancel_money($cents, $currency)
 {
-    return trim(pg_format_number(((int) $cents) / 100, 2) . ' ' . (string) $currency);
+    return trim(pg_money_figure(((int) $cents) / 100, (string) $currency) . ' ' . (string) $currency);
 }
 
 /**

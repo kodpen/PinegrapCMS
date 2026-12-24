@@ -83,7 +83,7 @@ $automated_upgrade_requested = false;
 // screen starts by itself and applies one version per request.
 $install_autostart = false;
 
-// php install/index.php install: a starter site installed without the screen, from the
+// php install/index.php install: a site installed without the screen, from the
 // PG_INSTALL_* environment variables (includes/install_cli.php). The fields the screen would
 // post are filled in before anything reads them, the installation below runs as the screen's
 // does, and its steps are printed as lines of text.
@@ -295,6 +295,16 @@ if(defined('EDITION')){
 }else{
 	define('EDITION', 'CE');
 }
+
+// The installer comes without init.php, which raises PHP's memory limit for
+// every other request before the code is read.
+if (!defined('PG_FUNCTIONS_DIR')) {
+	define('PG_FUNCTIONS_DIR', dirname(dirname(__FILE__)));
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_limit.php');
+pg_memory_limit_raise();
+
 require (dirname(__FILE__) . '/../functions.php');
 
 // The "Site name" field of the Administrator step.
@@ -1194,6 +1204,17 @@ function get_install_system_checks() {
 	}
 
 	$checks[] = array('label' => lang('PHP version'), 'value' => PHP_VERSION, 'state' => $php_state);
+
+	// Advice only: Pinegrap runs without OPcache and under PHP's default memory limit.
+	$memory_raised = pg_memory_limit_raise();
+	$memory_advice = pg_memory_limit_advice(pg_lang_cache_useful(), pg_memory_limit_given(), $memory_raised);
+
+	$checks[] = array(
+		'label' => lang('PHP memory'),
+		'value' => (pg_memory_limit_given() > 0) ? get_install_size_label(pg_memory_limit_given()) : lang('No limit'),
+		'state' => ($memory_advice === '') ? 'ok' : 'warning',
+		'detail' => $memory_advice
+	);
 
 	$database_value = lang('Not available');
 
@@ -4995,7 +5016,8 @@ else {
 		// The language of the new site's content, '' for a backup. A new site with a design
 		// template or "later" starts from the baseline, its words and region written in the
 		// chosen language (pg_install_from_baseline()); the classic sample site loads the English
-		// starter folder whatever the language; the command line loads the folder it posts.
+		// starter folder whatever the language; the command line without
+		// PG_INSTALL_DESIGN loads the folder it posts.
 		$install_new_site_language = get_starter_site_language($liveform->get_field_value('install_from_folder'));
 
 		$install_baseline = pg_install_from_baseline($install_new_site_language, (string) $liveform->get_field_value('design_template'), is_file(pg_restore_dump_path(pg_restore_baseline_name())));
@@ -6202,6 +6224,7 @@ else {
 		if (!pg_write_config_file($config_data)) {
 
 			$liveform->mark_error('', lang('The configuration (data/config.php) could not be written. Check that the web server can write to the data/ folder and that the disk is not full, then try again: the database is in place, and the installation goes on from here.'));
+			$liveform->mark_error('', pg_encryption_key_install_help());
 
 			return_to_form();
 
@@ -6310,7 +6333,7 @@ else {
 		$install_restore['owed']['chosen_language'] = pg_install_owed_chosen_language($install_new_site_language, (string) $liveform->get_field_value('default_software_language'));
 
 		// A site from the baseline (a template or "later") is owed the "Sample pictures"
-		// folder; the classic sample site, a backup and the command line are not.
+		// folder; the classic sample site and a backup are not.
 		$install_restore['owed']['baseline'] = ($install_baseline == true);
 
 		// The address the backup was taken at, when this is another one: the last steps and
@@ -6522,10 +6545,14 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 		// The command line has printed the steps; its last line says what is where.
 		if ($install_cli == true) {
 
-			$install_cli_summary = 'installed ' . $install_directory_path . ' ' . $software_version .
+			// A site from the baseline has no starter folder to name.
+			$install_cli_name = ($install_baseline == true) ? 'a new site' : $install_directory_path;
+
+			$install_cli_summary = 'installed ' . $install_cli_name . ' ' . $software_version .
 				' into ' . $liveform->get_field_value('db_database') . '@' . $liveform->get_field_value('db_host') .
 				'; administrator ' . $liveform->get_field_value('admin_username') . ' (' . $liveform->get_field_value('admin_email_address') . ')' .
-				'; control panel ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
+				'; control panel ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/' .
+				(($install_baseline == true) ? '; closed to visitors until its first design is on it' : '');
 
 			$liveform->remove_form('install');
 

@@ -8,7 +8,7 @@ description: Dashboard greeting and card links open their list on the period and
 - New contacts this week: the week, `advanced_filters=false`, `contact_group=[All]` (translated, as the list compares it).
 - Forms this week: the week, `advanced_filters=false`, `custom_form=[All]`, `query=` empty. The list's hidden date type stays (default "last modified"): a form submitted this week was also last modified this week, so every counted one is on it.
 - Refunds (greeting and Operations Desk "N more waiting"): `reset=true&status=refund_pending&type=any` from the oldest waiting order's `order_date`; the count is all time and all types, the list's own default is a month of every type (orders-list-hidden-by-filters.md).
-- Pending shipments: `reset=true&advanced_filters=true&shipping_status=unshipped` over the same 30 days the greeting counted.
+- Pending shipments: `reset=true&type=any&quick=to_ship` over the same 30 days the greeting counted (`pg_order_to_ship_list_url()`), the quick filter it counts with.
 - New dashboard: the Orders today tile, the "Orders · N" shortcut and the "N new orders" / "N new forms" chips through `pg_dashboard_v2_counted_list_url()` (`includes/dashboard/v2/figures.php`): orders `reset=true&type=any`, forms every filter reset; "N tasks done" opens My Tasks with `status=closed` (`dashboard-v2-walk-head.md`).
 - Baskets: the greeting's "N baskets" (the week) and the new dashboard's Carts box (its period, `pg_dashboard_v2_pipeline_carts_url()`) open `reset=true&status=incomplete&type=any` over what they counted (#12950). Before, the list's default month: "Today: 2 left" listed a month of carts beside an Orders box that opened its period.
 - Left as it is: the welcome card.

@@ -13,7 +13,7 @@ module: image_editor
 
 ## What was left out, and why?
 - Illustration sets: none chosen. A set under CC0 (Open Peeps) may come, its licence read again before it ships; a set whose licence forbids redistribution in a product or a competing service is never shipped.
-- AI-generated designs or pictures, video and music libraries: not proposed.
+- AI-generated designs, pictures from a picture model, video and music libraries: not proposed. Drawings with the look of a 3D render, made from a recipe: plan `plans/canvas-3d-drawings.md` (owner, 2026-12-24).
 - Anything from Canva: its APIs read no layer and forbid export into another design tool (`api/canva-api-terms.md`). A design made in Canva is opened from the person's own .pptx export (`image-editor-design-file.md`).
 - A logo: no known setting holds it; a person keeps it in Files and uses Picture from Files.
 

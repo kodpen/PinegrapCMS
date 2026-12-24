@@ -199,7 +199,7 @@ $filter_names = array(
     'overdue' => lang('Overdue'),
     'due_week' => lang('Due this week'),
     'open' => lang('Open'),
-);
+) + (pg_cod_event_on() ? array('on_road' => lang('Paid on delivery, on the road')) : array());
 // Each filter is one value; one sent as an array (?filter[]=x) counts as not
 // given: it wrote "Array to string conversion" into the log.
 $filter = is_string($_GET['filter'] ?? null) ? $_GET['filter'] : '';
@@ -223,6 +223,7 @@ if ($filter !== '') {
     $aged = erp_aging_invoices($filter_direction, $filter_as_of, array(
         'account_id' => $filter_account_id,
         'overdue' => ($filter === 'overdue'),
+        'on_road' => ($filter === 'on_road'),
         'due_within' => ($filter === 'due_week') ? 7 : 0,
         'bucket' => $filter_bucket,
     ));
@@ -333,6 +334,12 @@ $output_invoice_count = ($invoice_total > count($invoices))
 
 $output_cap_note = '';
 
+// The overdue view names the invoices it leaves out: paid on delivery and
+// still on the road.
+$output_on_road = (($filter === 'overdue') && ($filter_direction !== 'purchase') && ($filter_bucket === ''))
+    ? erp_on_road_line_html(count(erp_aging_invoices('sales', $filter_as_of, array('account_id' => $filter_account_id, 'on_road' => true))), $filter_account_id)
+    : '';
+
 if ($invoice_total > count($invoices)) {
     $output_cap_note = '
                 <div class="form-text px-5 pb-5">' . h(lang(array('string' => 'Only the latest {var:1} of the {var:2} matching invoices are shown; pick dates, a due-date view or an e-document view to narrow the list.', 'vars' => array(pg_format_number(count($invoices), 0), pg_format_number($invoice_total, 0))))) . '</div>';
@@ -384,6 +391,10 @@ $list_rows = array();
 // home currency; a list holding a foreign one keeps their shown text.
 $money_typed = erp_list_one_currency(array_column($invoices, 'currency'), erp_base_currency());
 
+// The invoices whose order is paid at the door and still on its way: past
+// their due date, yet not overdue.
+$on_road = erp_invoices_on_road(array_column($invoices, 'id'), $today);
+
 // What the returns of the rows give back, one read for the whole list.
 $returned_totals = erp_invoices_returned_totals($invoices);
 
@@ -422,7 +433,9 @@ foreach ($invoices as $invoice) {
         if ($open > 0) {
             $days = erp_aging_days($effective_due, $today);
 
-            if ($days > 0) {
+            if (($days > 0) && isset($on_road[$id])) {
+                $output_due .= '<div>' . pg_pill(lang('Payment on delivery'), 'secondary') . '</div>';
+            } elseif ($days > 0) {
                 // Reminders put off: the bell is crossed out until the date.
                 $snoozed_until = (int) ($invoice['overdue_snoozed_until'] ?? 0);
                 $snoozed_text = ($snoozed_until > $now)
@@ -654,7 +667,7 @@ pg_page_shell([
             ' . $output_filter_note . '
             ' . ($edoc_bulk ? '<form id="erp_edoc_bulk" method="post" action="' . h($self_url) . '">' . get_token_field() : '') . '
             <div class="card my-7">
-                ' . pg_list_table_html($list['source'], $list['page'], lang('Invoices'), $output_bulk_menu) . $output_cap_note . '
+                ' . pg_list_table_html($list['source'], $list['page'], lang('Invoices'), $output_bulk_menu) . $output_cap_note . $output_on_road . '
             </div>
             ' . ($edoc_bulk ? '</form>' : '') . '
         </div>

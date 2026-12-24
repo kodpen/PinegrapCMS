@@ -10,8 +10,8 @@
  * until the pass is done. The server cleans whatever is posted: the editor
  * only helps to write a valid set.
  *
- * Pickers (product, product group, contact group, form, form field) are
- * native selects hooked as pgCombobox fields that search
+ * Pickers (product, product group, contact group, form, form field, bookable
+ * service) are native selects hooked as pgCombobox fields that search
  * edit_contact_group.php?request=pick.
  *
  * @author      Erdal Güral (Kodpen)
@@ -25,7 +25,7 @@
 
     var root, store, config, text, catalogue, byKey, state, countTimer, countRun = 0, uid = 0;
 
-    var PICKERS = { product: 1, product_group: 1, folder: 1, contact_group: 1, form: 1 };
+    var PICKERS = { product: 1, product_group: 1, folder: 1, contact_group: 1, form: 1, booking_service: 1 };
     var NUMBERS = { number: 1, money: 1, days: 1 };
 
     function el(tag, attrs, children) {
@@ -127,14 +127,19 @@
         });
     }
 
-    // Whether a condition or consent is offered: one marked shop needs the
-    // shop, which is off, and stays only in the row that was opened with it.
+    // Whether a condition or consent is offered: one marked shop or bookings
+    // needs what is switched off, and stays only in the row that was opened
+    // with it.
     function offered(entry, id, kept) {
-        return !entry.shop || id === kept;
+        return !(entry.shop || entry.bookings) || id === kept;
     }
 
-    function shopLabel(entry, label) {
-        return entry.shop ? label + ' (' + text.shop_off + ')' : label;
+    function offLabel(entry, label) {
+        if (!entry.shop && !entry.bookings) {
+            return label;
+        }
+
+        return label + ' (' + (entry.shop ? text.shop_off : text.bookings_off) + ')';
     }
 
     // The value parts of one condition row, for its key and operator.
@@ -192,6 +197,14 @@
             parts.push(windowPart);
         }
 
+        // One service, or left empty for any.
+        if (entry.service) {
+            var service = picker('booking_service', condition.service);
+            service.setAttribute('data-placeholder', text.any_service);
+            service.setAttribute('data-part', 'service');
+            parts.push(labelled(text.service, service));
+        }
+
         return parts;
     }
 
@@ -199,7 +212,7 @@
         return catalogue.consents.filter(function (consent) {
             return offered(consent, consent.id, kept);
         }).map(function (consent) {
-            return { id: consent.id, text: shopLabel(consent, consent.text) };
+            return { id: consent.id, text: offLabel(consent, consent.text) };
         });
     }
 
@@ -217,7 +230,7 @@
                 node.appendChild(groups[entry.family]);
             }
 
-            var option = el('option', { value: entry.key, text: shopLabel(entry, entry.label) });
+            var option = el('option', { value: entry.key, text: offLabel(entry, entry.label) });
 
             if (entry.key === key) {
                 option.selected = true;
@@ -319,6 +332,12 @@
 
         if (days !== undefined) {
             condition.days = parseInt(days, 10);
+        }
+
+        var service = parseInt(partValue(row, 'service'), 10);
+
+        if (service) {
+            condition.service = service;
         }
 
         return condition;

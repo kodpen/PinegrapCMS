@@ -1514,7 +1514,9 @@ function pg_notification_display($notification, $reader_role = null)
 		// One message: form_id the mail_outbox row, order_total the
 		// recipient, title the reason. Several given up in one run: title is
 		// their count and form_id empty (pg_mail_given_up_notices()). The
-		// subject is read from the row while the queue still keeps it.
+		// subject is read from the row while the queue still keeps it. The
+		// link opens Communication › Sends on that message, or on the failed
+		// ones of the longest period, as its default shows the last 7 days.
 		$outbox_id = (int) ($notification['form_id'] ?? 0);
 
 		if ($outbox_id > 0) {
@@ -1527,12 +1529,13 @@ function pg_notification_display($notification, $reader_role = null)
 				? lang(array('string' => 'To {var:1}: {var:2}', 'vars' => array(h($notification['order_total'] ?? ''), h($subject))))
 				: lang(array('string' => 'To {var:1}', 'vars' => array(h($notification['order_total'] ?? ''))));
 			$display['details']     = h($notification['title'] ?? '');
+			$display['url']         = 'messages_sends.php?message=' . $outbox_id;
 		} else {
+			$display['url']         = 'messages_sends.php?channel=email&state=failed&period=90';
 			$display['title']       = lang('E-mails could not be sent');
 			$display['description'] = lang(array('string' => '{var:1} e-mail(s) did not leave. Retry in Communication › Sends sends them again.', 'vars' => array((int) ($notification['title'] ?? 0))));
 		}
 
-		$display['url']    = 'mail_queue.php';
 		$display['icon']   = 'assets/images/notification-general.png';
 		$display['badge']  = 'assets/images/notification-general-badge.png';
 		$display['action'] = $action;

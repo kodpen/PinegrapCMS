@@ -51,6 +51,7 @@ $GLOBALS['connected'] = true;
 
 function lang($text) { return is_array($text) ? str_replace('{var:1}', implode('', (array) $text['vars']), $text['string']) : $text; }
 function pg_log_lang($text) { return lang($text); }
+function pg_staff_lang($build) { return $build(); }
 function log_activity($text, $user = '') { $GLOBALS['log'][] = $text; }
 function pg_recycle_bin_folder_id($recheck = false) { return 9; }
 function pg_curl_run($method, $url, $options)

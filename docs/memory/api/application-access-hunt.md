@@ -12,7 +12,7 @@ description: Bug hunt of Application Access (api_settings.php and its includes/a
 - AI agent tab: Return in a field posted the drawer's default (`api_action=update`): "The application was saved." and no agent. Return now presses the tab's own button.
 - New application, "Agent in a channel": Agent name was copied from Application name when the card was picked, before that name was typed, so Create refused the agent for a missing name. It now follows Application name until typed in (cut to 100).
 - Allowed browser origins: a refused list was replaced in the box by the saved one; the box now shows what was typed (session, read once).
-- Permission picker: "{n} permissions that move money are ticked." stayed when another application was opened or another starting point ticked its rows (`clearPickNote()`).
+- Permission picker: "{n} permissions that move money are ticked." stayed when another application was opened or another starting point ticked its rows (the count and its line are gone since the rails; "All write" asks instead).
 - AI agent tab: a refused save (a handle taken, a bad push address) opened the tab again with the saved agent's values; it now shows what was typed (`api_app_agent_typed()`, session `api_agent_typed`).
 
 ## What was opened as an issue?

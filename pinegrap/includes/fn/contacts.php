@@ -1107,20 +1107,24 @@ function pg_contact_merge_set(array $keep, array $merged, array $columns, $weak)
  * What IYS last said, for the contact that stays: a refusal of any of the
  * contacts wins over an approval. The e-mail answer is about the address,
  * which the contacts share; the SMS answer is about a mobile number, so only
- * the contacts with the number that stays are asked. Pure.
+ * the contacts with the number that stays are asked, each number read by its
+ * contact's own country; a refusal also counts where the number can be the
+ * same by another country's rule (pg_sms_number_near()). Pure.
  *
  * @param array  $keep
  * @param array  $merged newest first
  * @param string $mobile the mobile number the contact has after the merge
+ * @param string|array $country the country it is then read by
  * @return array column => value, only the columns that change
  */
-function pg_contact_merge_iys(array $keep, array $merged, $mobile)
+function pg_contact_merge_iys(array $keep, array $merged, $mobile, $country = '')
 {
-    $number = function ($value) {
-        $plain = pg_sms_number($value);
+    $number = function ($value, $country) {
+        $plain = pg_sms_number($value, $country);
 
         return ($plain !== '') ? $plain : trim((string) $value);
     };
+    $stays = $number($mobile, $country);
     $changed = array();
 
     foreach (array('iys_email_status', 'iys_sms_status') as $column) {
@@ -1133,7 +1137,8 @@ function pg_contact_merge_iys(array $keep, array $merged, $mobile)
         foreach (array_merge(array($keep), $merged) as $row) {
             $said = (string) ($row[$column] ?? '');
 
-            if (($column === 'iys_sms_status') && ($number($row['mobile_phone'] ?? '') !== $number($mobile))) {
+            if (($column === 'iys_sms_status') && ($number($row['mobile_phone'] ?? '', pg_sms_contact_countries($row)) !== $stays)
+                && (($said !== 'refused') || !pg_sms_number_near($row['mobile_phone'] ?? '', $stays))) {
                 continue;
             }
 
@@ -1200,7 +1205,7 @@ function pg_contact_merge_columns(array $keep, array $merged, array $exclude)
         }
     }
 
-    return $changed + pg_contact_merge_iys($keep, $merged, $changed['mobile_phone'] ?? ($keep['mobile_phone'] ?? ''));
+    return $changed + pg_contact_merge_iys($keep, $merged, $changed['mobile_phone'] ?? ($keep['mobile_phone'] ?? ''), pg_sms_contact_countries($changed + $keep));
 }
 
 /**
@@ -2394,7 +2399,7 @@ function pg_contact_quick_save($user_id, $first_name, $last_name, $mobile_phone 
     }
 
     if (function_exists('log_activity')) {
-        log_activity(lang(array('string' => 'user ({var:1}) completed their address book details', 'vars' => (string) $user['user_username'])), (string) $user['user_username']);
+        log_activity(pg_log_lang(array('string' => 'user ({var:1}) completed their address book details', 'vars' => (string) $user['user_username'])), (string) $user['user_username']);
     }
 
     return array('ok' => true, 'error' => '');
@@ -3001,6 +3006,76 @@ function pg_affiliate_approved_event($contact_id, $affiliate_code, $affiliate_na
 }
 
 /**
+ * What affiliate.applied carries: the applicant's contact, the code and the
+ * name applied with. Pure.
+ *
+ * @param int    $contact_id
+ * @param string $affiliate_code
+ * @param string $affiliate_name
+ * @return array
+ */
+function pg_affiliate_applied_event($contact_id, $affiliate_code, $affiliate_name)
+{
+    return array(
+        'id'             => (int) $contact_id,
+        'affiliate_code' => (string) $affiliate_code,
+        'affiliate_name' => ((string) $affiliate_name !== '') ? (string) $affiliate_name : null,
+    );
+}
+
+/**
+ * Which event a stored send of the affiliate sign-up form gives: one at
+ * most. Pure.
+ *
+ * @param mixed $was_approved contacts.affiliate_approved before the send, null for a new contact
+ * @param mixed $is_approved  the value stored
+ * @param bool  $unchanged    a waiting application was sent again as it stands
+ * @return string 'affiliate.approved' when the program approved by itself,
+ *                'affiliate.applied' when the applicant is left waiting,
+ *                '' for an affiliate already approved or an unchanged send
+ */
+function pg_affiliate_sign_up_event($was_approved, $is_approved, $unchanged)
+{
+    if (pg_affiliate_switch_moved($was_approved, $is_approved) === 'on') {
+        return 'affiliate.approved';
+    }
+
+    return (((int) $is_approved === 1) || $unchanged) ? '' : 'affiliate.applied';
+}
+
+/**
+ * Announces a stored send of the affiliate sign-up form. A failure on the
+ * way, a failed query included, is logged and goes no further: the
+ * application is stored, and the applicant's page must follow.
+ *
+ * @param string $event pg_affiliate_sign_up_event()
+ * @param int    $contact_id
+ * @param string $affiliate_code
+ * @param string $affiliate_name
+ */
+function pg_announce_affiliate_sign_up($event, $contact_id, $affiliate_code, $affiliate_name)
+{
+    // A failed query would end the request on the error screen.
+    $throws = pg_error_throws();
+    pg_error_throws(true);
+
+    try {
+        if ($event === 'affiliate.approved') {
+            pg_announce('affiliate.approved', pg_affiliate_approved_event($contact_id, $affiliate_code, $affiliate_name));
+        } elseif ($event === 'affiliate.applied') {
+            pg_announce('affiliate.applied', pg_affiliate_applied_event($contact_id, $affiliate_code, $affiliate_name));
+        }
+    } catch (\Throwable $exception) {
+        log_activity(pg_log_lang(array(
+            'string' => 'The affiliate application of contact {var:1} could not be announced: {var:2}',
+            'vars'   => array((int) $contact_id, $exception->getMessage()),
+        )), 'UNKNOWN');
+    } finally {
+        pg_error_throws($throws);
+    }
+}
+
+/**
  * How a save moves an affiliate's Approved switch: 'on', 'off', or '' when
  * it stays where it was. Pure.
  *
@@ -3233,14 +3308,22 @@ function pg_affiliate_approve($contact_id, $user_id)
     // form's own welcome does.
     $_SESSION['software']['affiliate_welcome']['affiliate_code'] = $affiliate_code;
 
+    // The affiliate reads it, not whoever approves.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
+    pg_auto_campaign_renderer_language();
+
+    list($subject, $body) = pg_outside_mail_lang(array('contact_id' => $contact_id, 'email' => $contact['email_address']), function () {
+        return array(lang('Welcome to the Affiliate Program'), pg_tr_email(get_affiliate_welcome_screen()));
+    });
+
     email(array(
         'to' => $contact['email_address'],
         'bcc' => AFFILIATE_EMAIL_ADDRESS,
         'from_name' => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject' => lang('Welcome to the Affiliate Program'),
+        'subject' => $subject,
         'format' => 'html',
-        'body' => get_affiliate_welcome_screen()));
+        'body' => $body));
 
     pg_announce('affiliate.approved', pg_affiliate_approved_event($contact_id, $affiliate_code, (string) $contact['affiliate_name']));
 
