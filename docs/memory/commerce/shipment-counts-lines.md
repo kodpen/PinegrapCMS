@@ -5,7 +5,7 @@ module: shipping_import, order_ship_mark
 ---
 
 ## Which lines does a reported parcel count as sent?
-- `pg_shipping_sent_items_read()` (`includes/fn/shipping_import.php`), under the order's ship mark lock: every line of the address in full, a gift card, a download and a bundle like any other. Before #19521 a short pack was counted as sent in full.
+- `pg_shipping_sent_items_read()` (`includes/fn/shipping_import.php`), for the tracking number file and POST /orders/{id}/shipment, under the order's ship mark lock: every line of the address in full, a gift card, a download and a bundle like any other. Before #19521 the API counted none and the file counted a short pack in full. An API call without `tracking_numbers` counts none.
 - An address whose pack was closed "Short" (`order_packs.status` 2): the units in `missing` stay unsent, so the order stays in the Unshipped filter, the shipping report and the dashboard. The same product on two lines: the last line stays short. A bundle that misses a component is left out whole.
 - A quantity already counted is never lowered. "Mark as shipped" and "Mark Shipped Selected" still ship every line in full (`pg_shipping_full_items()`).
 
