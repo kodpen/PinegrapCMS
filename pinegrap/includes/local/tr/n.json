@@ -2669,6 +2669,7 @@
     "No release notes yet.": "Henüz sürüm notu yok.",
     "No remembered devices.": "Hatırlanan cihaz yok.",
     "No reminder": "Hatırlatma yok",
+    "No reminder for {var:1} overdue document(s): the unallocated money on the account covers them.": "Vadesi geçmiş {var:1} belge için hatırlatma gönderilmedi: hesaptaki tahsis edilmemiş para bunları karşılıyor.",
     "No reminder mail or text is switched on: Reminders send nothing.": "Açık bir hatırlatma e-postası ya da SMS'i yok: Hatırlatmalar hiçbir şey göndermez.",
     "No remote backup destination is set.": "Uzak yedek hedefi ayarlanmamış.",
     "No remote copy has been sent yet.": "Henüz uzak kopya gönderilmedi.",

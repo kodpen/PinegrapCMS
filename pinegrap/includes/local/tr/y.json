@@ -749,6 +749,7 @@
     "Your account has no e-mail address to send a code to.": "Hesabınızda kod gönderilecek bir e-posta adresi yok.",
     "Your account has no e-mail address. Add one to your profile first.": "Hesabınızda e-posta adresi yok. Önce profilinize bir adres ekleyin.",
     "Your account has no password yet, because you sign in with Google. Set one here to sign in with your email address as well.": "Google ile giriş yaptığınız için hesabınızın henüz parolası yok. E-posta adresinizle de giriş yapabilmek için burada bir parola belirleyin.",
+    "Your account holds {var:1} that is not yet matched to a document. Set against the oldest document first, it leaves {var:2} to pay on the documents above.": "Hesabınızda henüz bir belgeyle eşleştirilmemiş {var:1} bulunuyor. En eski belgeden başlayarak düşüldüğünde yukarıdaki belgeler için ödenecek {var:2} kalıyor.",
     "Your account is open. Sign in with this e-mail address to follow your service requests and the workshop's messages, your bike fit appointments and your orders.": "Hesabınız açıldı. Servis taleplerinizi ve atölyenin mesajlarını, bike fit randevularınızı ve siparişlerinizi izlemek için bu e-posta adresiyle oturum açın.",
     "Your account is ready.": "Hesabınız hazır.",
     "Your account is ready. Set up your profile with a picture and a few words, then share your first photo: the community is waiting to see it.": "Hesabınız hazır. Profilinizi bir fotoğraf ve birkaç sözle hazırlayın, sonra ilk fotoğrafınızı paylaşın: topluluk onu görmeyi bekliyor.",
