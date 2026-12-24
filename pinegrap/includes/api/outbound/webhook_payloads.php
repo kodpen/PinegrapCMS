@@ -471,9 +471,9 @@ function api_webhook_event_payloads() {
 		'inventory.changed' => array(
 			'fields' => array(
 				'product_id'   => array('integer', 'The product (GET /products/{id}).'),
-				'quantity'     => array('integer', 'The stock left, all locations together.'),
+				'quantity'     => array('integer', 'The stock left, all locations open to sale together.'),
 				'out_of_stock' => array('boolean', 'Whether nothing is left.'),
-				'source'       => array('string', 'Only from the site\'s own writers: checkout, local_sale, cancel (a cancelled order\'s stock put back), marketplace (put back for an order the marketplace cancelled), panel (a screen, or an order restored), barcode, bulk_edit or bundle.')
+				'source'       => array('string', 'Only from the site\'s own writers: checkout, local_sale, cancel (a cancelled order\'s stock put back), marketplace (put back for an order the marketplace cancelled), panel (a screen, or an order restored), barcode, bulk_edit, transfer (to or from a location closed to sale), api (a location closed to sale or opened) or bundle.')
 			) + $location,
 			'sample' => array('product_id' => 215, 'quantity' => 4, 'out_of_stock' => false, 'source' => 'checkout') + $location_sample
 		),
@@ -482,7 +482,7 @@ function api_webhook_event_payloads() {
 			'fields' => array(
 				'product_id' => array('integer', 'The product (GET /products/{id}).'),
 				'name'       => array('string', 'The product\'s name.'),
-				'quantity'   => array('integer', 'The stock left, all locations together.'),
+				'quantity'   => array('integer', 'The stock left, all locations open to sale together.'),
 				'threshold'  => array('integer', 'The low-stock threshold it fell to or below.')
 			) + $location,
 			'sample' => array('product_id' => 215, 'name' => 'Ceramic mug', 'quantity' => 4, 'threshold' => 5) + $location_sample

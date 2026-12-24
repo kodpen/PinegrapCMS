@@ -638,6 +638,10 @@ function ws_pf_write_stock($id, $values)
     foreach ((array) $values['stock_by_location'] as $location => $units) {
         $done = api_inventory_apply((int) $id, '', 'set', (int) $units, false, false, (int) $location, 'workspace');
 
+        if ($done['status'] === 'closed') {
+            return pg_stock_closed_take_text(pg_stock_location_name($location));
+        }
+
         if ($done['status'] !== 'ok') {
             return lang('The stock could not be changed at this location: the change would pass the largest quantity it can hold.');
         }

@@ -1870,7 +1870,11 @@ function api_products_update($params) {
 
 	}
 
-	api_ok(api_product_present($row, api_product_extras(array($id)), true));
+	// What a location closed to sale held, when tracking was switched off.
+	$forgotten = pg_stock_closed_forgotten_text();
+
+	api_ok(api_product_present($row, api_product_extras(array($id)), true)
+		+ (($forgotten !== '') ? array('warnings' => array($forgotten)) : array()));
 
 }
 

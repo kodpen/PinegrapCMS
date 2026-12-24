@@ -11479,6 +11479,8 @@
     "They answer in short, numbered steps that can be followed one at a time.": "Tek tek izlenebilen kısa, numaralı adımlarla yanıt verirler.",
     "They answered within the hour, made exactly the cake my daughter drew, and it tasted even better than it looked.": "Bir saat içinde yanıt verdiler, kızımın çizdiği pastanın aynısını yaptılar; tadı görüntüsünden bile güzeldi.",
     "They are added to the channel and the mention reaches them.": "Kanala eklenir ve anma kendisine iletilir.",
+    "They are for sale again: the product's stock went from {var:1} to {var:2}.": "Yeniden satışta: ürünün stoku {var:1} iken {var:2} oldu.",
+    "They are no longer for sale: the product's stock went from {var:1} to {var:2}.": "Artık satışta değil: ürünün stoku {var:1} iken {var:2} oldu.",
     "They are not erased. Look at them first and delete the person's own by hand: after the erasure nothing leads from the person to them.": "Bunlar silinmez. Önce onlara bakın ve kişinin kendisine ait olanları elle silin: silme işleminden sonra kişiden bunlara ulaşılamaz.",
     "They are not in the export.": "Bunlar dışa aktarımda yer almaz.",
     "They are sent once this job is on.": "Bu iş açılınca gönderilirler.",

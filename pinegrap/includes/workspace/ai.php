@@ -6552,7 +6552,11 @@ function ws_ai_record_present($asker, $type, $id)
 
             // The names of the ids stock_by_location and shelf are given by.
             if (($type === 'product') && pg_stock_has_locations()) {
-                $fields['stock_locations'] = array_column(pg_stock_locations(), 'name', 'id');
+                $fields['stock_locations'] = array();
+
+                foreach (pg_stock_locations() as $location) {
+                    $fields['stock_locations'][(int) $location['id']] = pg_stock_location_label($location);
+                }
             }
 
             if (($type === 'file') && isset($record['content']) && ($record['content'] !== '')) {
