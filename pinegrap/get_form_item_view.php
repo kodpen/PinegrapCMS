@@ -747,6 +747,8 @@ function get_form_item_view($properties) {
                     <button type="submit" name="incomplete_button" value="Incomplete" class="software_input_submit_secondary">' . lang('Incomplete') . '</button>&nbsp;&nbsp;';
             }
             
+            $output_delete_button = '';
+
             // if the user has access to delete the submitted form, then output delete button
             if ($delete_access == TRUE) {
                 // Example code desc.: Standardize confirmation via native browser confirm modal
