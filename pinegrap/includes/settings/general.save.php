@@ -183,6 +183,14 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
         $liveform->add_notice(h(lang('The file storage, the remote backup copies and the calendars are written from this address again.')));
     }
 
+    // Who and what goes on using the old Support E-mail Address: its lines
+    // carry links and are HTML already.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_address_left.php');
+
+    foreach (pg_company_address_said($company_before['email_address'], post_value('email_address'), $user) as $address_line) {
+        $liveform->add_warning($address_line);
+    }
+
     if (post_value('site_copy_seen') === '1') {
         pg_site_copy_seen();
     }

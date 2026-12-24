@@ -92,10 +92,13 @@ $flows = ' . var_export(array(
 	), true) . ';
 $graphs = ' . var_export(array(11 => $typed, 12 => $typed), true) . ';
 $asked = array();
+function lang($text) { return is_array($text) ? str_replace("{var:1}", $text["vars"][0], $text["string"]) : $text; }
+function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, "UTF-8"); }
 function escape($value) { return addslashes((string) $value); }
 function db_items($sql) {
 	global $flows, $asked;
 	$asked[] = $sql;
+	if (strpos($sql, "FROM ws_mail_boxes") !== false) { return array(array("name" => "Support", "address" => "old@example.test"), array("name" => "", "address" => "old@example.test")); }
 	if (strpos($sql, "FROM user ") !== false) {
 		return array(array("user_id" => 4, "user_username" => "admin", "user_role" => 0), array("user_id" => 5, "user_username" => "mia", "user_role" => 2), array("user_id" => 6, "user_username" => "ben", "user_role" => 3));
 	}
@@ -107,8 +110,13 @@ require $pg_dir . "/includes/fn/company_address_left.php";
 echo json_encode(array(
 	"admin" => pg_company_address_accounts("old@example.test", 0, "/p/"),
 	"manager" => pg_company_address_accounts("old@example.test", 2, "/p/"),
+	"designer" => pg_company_address_accounts("old@example.test", 1, "/p/"),
+	"user" => pg_company_address_accounts("old@example.test", 3, "/p/"),
 	"flows" => pg_company_address_flows("old@example.test", "/p/", function ($flow) { return $flow["id"] !== 2; }),
 	"asked" => $asked,
+	"boxes_open" => pg_company_address_mailboxes("old@example.test", "/p/boxes"),
+	"boxes_closed" => implode(" ", pg_company_address_lines("old@example.test", array("accounts" => pg_company_address_kind(array()), "flows" => pg_company_address_kind(array()),
+		"mailboxes" => pg_company_address_kind(pg_company_address_mailboxes("old@example.test", ""))))),
 ));');
 
 	if ($answer === null) {
@@ -117,8 +125,21 @@ echo json_encode(array(
 
 	pg_assert_same(array(array('admin', '/p/edit_user.php?id=4'), array('mia', '/p/edit_user.php?id=5'), array('ben', '/p/edit_user.php?id=6')), $answer['admin'] ?? $answer, 'an administrator opens every account');
 	pg_assert_same(array('', '', '/p/edit_user.php?id=6'), array_column($answer['manager'], 1), 'a manager only those with less power');
+	pg_assert_same(array('', '/p/edit_user.php?id=5', '/p/edit_user.php?id=6'), array_column($answer['designer'], 1), 'a designer a manager too, not an administrator');
+	pg_assert_same(array('', '', ''), array_column($answer['user'], 1), 'a user none');
+	pg_assert_same(array(array('Support', '/p/boxes'), array('old@example.test', '/p/boxes')), $answer['boxes_open'], 'a mailbox by its name, else its address');
+	pg_assert_contains('2 you cannot open', $answer['boxes_closed'], 'without the Workspace settings right the mailboxes are counted');
+	pg_assert_same(false, strpos($answer['boxes_closed'], 'Support'), 'and not named');
 	pg_assert_same(array(array('Both', '/p/workspace_flows.php?flow=1'), array('Live only', ''), array('#4', '/p/workspace_flows.php?flow=4')), $answer['flows'], 'draft and version in use, each flow once, a mere text not');
-	pg_assert_contains("status <> 'binned'", $answer['asked'][2], 'deleted flows are left out');
+	pg_assert_contains("status <> 'binned'", $answer['asked'][4], 'deleted flows are left out');
+}
+
+function test_company_address_left_asks_each_screens_own_gate()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/company_address_left.php');
+
+	pg_assert_contains('pg_settings_mail_settings_allowed($user) ? ', $source, 'the gate of the Mailboxes settings');
+	pg_assert_contains("(ws_enabled() || pg_flows_enabled()) && (ws_flow_access(ws_viewer(\$user), \$flow) !== '')", $source, 'the gates of the flows screen and of the flow');
 }
 
 function test_company_address_left_is_said_by_the_save()
