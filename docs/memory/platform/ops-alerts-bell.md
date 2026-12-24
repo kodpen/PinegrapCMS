@@ -15,9 +15,10 @@ module: ops_alerts
 ## Where does a bell row open?
 - The catalogue's `url`, the dashboard for a reader the screen would refuse (`pg_ops_alert_reader_url()`: `integrity`; `backup_failed` and `backup_stale` by the backup rule, `backups-designer-and-administrator.md`).
 - A sales watch row with a `product_id` opens that product while its row is there; once the product was deleted, the code's screen (`pg_ops_alert_bell_url()`, #11358: before, "Page not found").
+- `mail_failures` opens Communication › Sends on e-mail and 30 days, the time a failed message is kept (`ops-alerts-wording.md`).
 
 ## How does an alert name a failing webhook?
 - Scheme and host only (`pg_ops_alert_mask_url()`): Slack, Discord and Zapier carry the secret in the path; the full URL stays on the webhook's edit screen (#5057).
 
 Tests: `tests/ops_alerts_test.php`, `api_notifications_scope_test.php`, `notification_links_test.php`.
-Related: docs/memory/platform/ops-alerts.md
+Related: docs/memory/platform/ops-alerts.md, docs/memory/platform/ops-alerts-wording.md

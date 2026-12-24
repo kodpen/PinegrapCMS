@@ -54,7 +54,23 @@
             list.appendChild(item);
         });
 
-        body.appendChild(list);
+        if (data.quiet) {
+            body.appendChild(el("p", "pg-dash-card-empty", data.quiet));
+        }
+        if (list.firstChild) {
+            body.appendChild(list);
+        }
+
+        // What waits from before the rows' windows: quiet links, no tone.
+        if (data.older && data.older.length) {
+            var box = el("div", "pg-dash-olders");
+            data.older.forEach(function (line) {
+                var older = el("a", "pg-dash-older", line.text);
+                older.href = line.url;
+                box.appendChild(older);
+            });
+            body.appendChild(box);
+        }
     };
 
     // The pipeline: the title names the preset's line; each step is a box

@@ -572,6 +572,7 @@ function pg_shipment_label_collect_for($order_id, $ship_to_id, $return)
 
     if ($order) {
         $order['received'] = pg_order_erp_received((int) $order_id);
+        $order['returned'] = pg_order_erp_returned((int) $order_id);
     }
 
     $others = (int) db_value(

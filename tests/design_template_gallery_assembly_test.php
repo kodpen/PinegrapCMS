@@ -206,7 +206,7 @@ function test_gallery_assembly_comment_threads()
 {
 	$tpl = _tpl_threads_tpl('pinegrap-gallery');
 	_tpl_threads_check_no_fixed_block('pinegrap-gallery', array(
-		'enquiry_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments',
+		'enquiry_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments', 'email_post_comment' => 'comments',
 		'viewing_messages' => 'comments', 'post_comments' => 'comments', 'product_reviews' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'enquiry_view' => lang('Message'), 'viewing_view' => lang('Message'),
@@ -225,7 +225,8 @@ function test_gallery_assembly_comment_threads()
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the owner\'s own');
 	}
 	_tpl_threads_check_email_card('pinegrap-gallery', 'email_comment', 'email_reply',
-		array('blog_post', 'enquiry_view', 'viewing_view', 'conversation'));
+		array('enquiry_view', 'viewing_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-gallery', 'email_post_comment', 'email_comment', array('blog_post'));
 }
 
 // The gallery's Google reviews follow the collectors' words on the home

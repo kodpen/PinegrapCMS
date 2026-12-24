@@ -94,7 +94,7 @@ function _test_dlr_page_keys()
 		'home', 'service', 'finance', 'about', 'visit', 'faq',
 		'vehicle_new', 'vehicles', 'new_cars', 'used_cars', 'vehicle',
 		'test_drive', 'book_online', 'test_drive_view', 'my_test_drives', 'staff_test_drives',
-		'tradein', 'tradein_view', 'my_tradeins', 'staff_tradeins', 'privacy', 'email_reply',
+		'tradein', 'tradein_view', 'my_tradeins', 'staff_tradeins', 'privacy', 'email_reply', 'email_comment',
 		'email_test_drive_new', 'email_test_drive_received', 'email_tradein_new', 'email_tradein_received',
 		'finance_apply', 'finance_view', 'my_finance', 'staff_finance',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
@@ -112,7 +112,7 @@ function test_dealership_request_pages_and_widgets()
 	pg_assert_same(array(
 		'test_drive', 'book_online', 'test_drive_view', 'my_test_drives', 'staff_test_drives',
 		'tradein', 'tradein_view', 'my_tradeins', 'staff_tradeins', 'privacy',
-		'email_test_drive_new', 'email_test_drive_received', 'email_tradein_new', 'email_tradein_received', 'email_reply',
+		'email_test_drive_new', 'email_test_drive_received', 'email_tradein_new', 'email_tradein_received', 'email_reply', 'email_comment',
 	), $keys, 'the request pages in order');
 
 	$known = array_flip(_test_dlr_page_keys());
@@ -246,7 +246,7 @@ function test_dealership_request_classes_and_mail()
 	pg_assert_contains('#0047ab', $mail, 'e-mail link colour is the palette\'s');
 	pg_assert_false(strpos($mail, '#0f766e') !== false, 'no other template\'s colour');
 	foreach ($d['requests']['widgets'] as $key => $w) {
-		if (strpos($key, 'email_') !== 0 || $key === 'email_comment') continue;
+		if (strpos($key, 'email_') !== 0 || $key === 'email_comment' || $key === 'email_post_comment') continue;
 		pg_assert_contains('?r=^^reference_code^^', json_encode($w['tree'], JSON_UNESCAPED_SLASHES), "$key: opens the request by its code");
 	}
 }

@@ -60,38 +60,66 @@ if (!$_POST) {
         return h(erp_fx_enabled() ? erp_money_out_currency((int) $kurus, $till_currency, $show_sign) : erp_money_out((int) $kurus, $show_sign));
     };
 
+    // The whole till, whatever period its book is read for: these say whether
+    // it can be deleted, its currency changed and its opening figure edited.
+    $till_totals = db_item("SELECT COUNT(*) AS movements, MIN(doc_date) AS first_date, MAX(doc_date) AS last_date
+        FROM erp_cash_transactions WHERE cash_account_id = '" . $till_id . "'");
+    $movement_count = (int) ($till_totals['movements'] ?? 0);
+    $has_movements = ($movement_count > 0);
+    $first_movement_date = (string) ($till_totals['first_date'] ?? '');
+
+    // The two days the Cash Book is read between; none is the whole book.
+    $period = erp_till_book_period(
+        is_string($_GET['from'] ?? null) ? trim($_GET['from']) : '',
+        is_string($_GET['to'] ?? null) ? trim($_GET['to']) : '',
+        $first_movement_date,
+        (string) ($till_totals['last_date'] ?? '')
+    );
+    $in_period = ($period['from'] !== '');
+    $sql_period = '';
+    $start_balance = (int) $till['opening_balance'];
+
+    if ($in_period) {
+        $sql_period = " AND c.doc_date BETWEEN '" . escape($period['from']) . "' AND '" . escape($period['to']) . "'";
+        $start_balance += (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0)
+            FROM erp_cash_transactions WHERE cash_account_id = '" . $till_id . "' AND doc_date < '" . escape($period['from']) . "'");
+    }
+
     // A receipt that was cancelled is still in the book, struck through, next
     // to the reversal that cancelled it; the reversal row is what says so.
     $movements = (array) db_items("SELECT c.*, a.title AS account_title,
             (SELECT r.id FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id LIMIT 1) AS reversal_id
         FROM erp_cash_transactions c
         LEFT JOIN erp_accounts a ON c.account_id = a.id
-        WHERE c.cash_account_id = '" . $till_id . "'
+        WHERE c.cash_account_id = '" . $till_id . "'" . $sql_period . "
         ORDER BY c.doc_date ASC, c.id ASC");
 
     // Deliberately not a sortable list: a cash book is read down the page in date
     // order, and the running balance on each line only means anything in that
     // order.
-    $running = (int) $till['opening_balance'];
+    $book = erp_till_book_rows($start_balance, $movements);
+
+    // The way back from a movement opens the same period again.
+    $send_to_query = $in_period ? h('&send_to=' . urlencode(REQUEST_URL)) : '';
     $output_movements = '
         <tr class="fg-secondary" data-pg-sort-fixed="top">
-            <td colspan="4">' . lang('Opening Balance') . '</td>
-            <td class="text-end">' . $money($running) . '</td>
+            <td colspan="4">' . ($in_period ? lang('Balance brought forward') : lang('Opening Balance')) . '</td>
+            <td class="text-end">' . $money($start_balance) . '</td>
         </tr>';
 
-    foreach ($movements as $movement) {
+    foreach ($book['rows'] as $movement) {
         $in = ((string) $movement['direction'] === 'in');
         $amount = (int) $movement['amount'];
-        $running += ($in ? $amount : -$amount);
+        $running = (int) $movement['running'];
 
         $is_receipt = in_array((string) $movement['doc_type'], array('collection', 'payment'), true);
         $is_cancelled = ((int) $movement['reversal_id'] > 0);
 
         $output_description = h($movement['description']);
         if ($is_receipt) {
-            $output_description = '<a href="erp_receipt.php?id=' . (int) $movement['id'] . '" class="pg-link-body-emphasis">' . (($output_description !== '') ? $output_description : ('#' . (int) $movement['id'])) . '</a>';
+            $output_description = '<a href="erp_receipt.php?id=' . (int) $movement['id'] . $send_to_query . '" class="pg-link-body-emphasis">' . (($output_description !== '') ? $output_description : ('#' . (int) $movement['id'])) . '</a>';
         } elseif (((string) $movement['doc_type'] === 'expense') && ((int) $movement['doc_id'] > 0)) {
-            $output_description = '<a href="edit_erp_expense.php?id=' . (int) $movement['doc_id'] . '" class="pg-link-body-emphasis">' . (($output_description !== '') ? $output_description : ('#' . (int) $movement['doc_id'])) . '</a>';
+            $output_description = '<a href="edit_erp_expense.php?id=' . (int) $movement['doc_id'] . $send_to_query . '" class="pg-link-body-emphasis">' . (($output_description !== '') ? $output_description : ('#' . (int) $movement['doc_id'])) . '</a>';
         }
         if ($is_cancelled) {
             $output_description = '<span class="text-decoration-line-through fg-secondary">' . $output_description . '</span> <span class="badge theme-secondary">' . lang('Cancelled') . '</span>';
@@ -110,23 +138,39 @@ if (!$_POST) {
 
     if (empty($movements)) {
         $output_movements .= '
-        <tr data-pg-sort-fixed><td colspan="5" class="text-center fg-secondary py-7">' . lang('There are no movements in this till yet.') . '</td></tr>';
+        <tr data-pg-sort-fixed><td colspan="5" class="text-center fg-secondary py-7">' . ($has_movements ? lang('There were no movements in this period.') : lang('There are no movements in this till yet.')) . '</td></tr>';
     }
+
+    $output_closing = $in_period ? '
+                        <tfoot>
+                            <tr class="fw-bold">
+                                <td colspan="4">' . lang('Closing Balance') . '</td>
+                                <td class="text-end">' . $money($book['closing']) . '</td>
+                            </tr>
+                        </tfoot>' : '';
 
     // The period lock holds the opening figure once it covers a movement of
     // the till: the field is drawn read only with the lock's sentence.
-    $opening_lock_note = erp_till_opening_lock_note(erp_lock_date(), empty($movements) ? '' : (string) $movements[0]['doc_date']);
+    $opening_lock_note = erp_till_opening_lock_note(erp_lock_date(), $first_movement_date);
 
     $balance = (int) $till['balance'];
     $kind_labels = array('cash' => lang('Cash'), 'bank' => lang('Bank'), 'pos' => lang('Card terminal'), 'credit_card' => lang('Credit card'));
 
+    $book_title = lang('Cash Book');
+    if ($in_period) {
+        $book_title .= ' · ' . (($period['from'] === $period['to'])
+            ? prepare_form_data_for_output($period['from'], 'date', false)
+            : erp_profit_period_title($period['from'], $period['to']));
+    }
+
     // The head of the printed cash book: the form above it is not printed.
-    $output_paper_head = erp_statement_print_head(lang('Cash Book'), (string) $till['name'], array(
+    // A period's sheet carries the balance at its end, not today's.
+    $output_paper_head = erp_statement_print_head($book_title, (string) $till['name'], array(
         lang('Type') => $kind_labels[(string) $till['kind']] ?? (string) $till['kind'],
         lang('Bank') => (string) $till['bank_name'],
         lang('IBAN') => (string) $till['iban'],
-        lang('Balance') => html_entity_decode($money($balance), ENT_QUOTES, 'UTF-8'),
-        lang('Period') => erp_statement_print_period($movements),
+        lang('Balance') => html_entity_decode($money($in_period ? $book['closing'] : $balance), ENT_QUOTES, 'UTF-8'),
+        lang('Period') => erp_statement_print_period($movements, $period),
     ), (string) prepare_form_data_for_output(date('Y-m-d H:i:s'), 'date and time', false));
 
     // The read-only accountant sees the till's details without a way to
@@ -157,11 +201,13 @@ if (!$_POST) {
 
     ' . ($readonly ? '<fieldset disabled>' : '<form name="form" action="edit_erp_till.php" method="post">
         ' . get_token_field() . '
-        ' . $liveform->field(array('type' => 'hidden', 'name' => 'id'))) . '
+        ' . $liveform->field(array('type' => 'hidden', 'name' => 'id')) . ($in_period ? '
+        <input type="hidden" name="from" value="' . h($period['from']) . '" />
+        <input type="hidden" name="to" value="' . h($period['to']) . '" />' : '')) . '
     <div class="row">
         <!-- The form column; what is read sits beside it, as on the other ERP edit screens. -->
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
-            ' . erp_till_form_cards($liveform, !empty($movements), true, $opening_lock_note) . '
+            ' . erp_till_form_cards($liveform, $has_movements, true, $opening_lock_note) . '
         </div>
 
         <!--
@@ -183,7 +229,7 @@ if (!$_POST) {
                             </div>
                             <div class="col-6 sm:col-4 lg:col-12 my-3">
                                 <div class="form-label fg-secondary">' . lang('Movements') . '</div>
-                                <div>' . count($movements) . '</div>
+                                <div>' . $movement_count . '</div>
                             </div>
                         </div>
                     </div>
@@ -196,7 +242,7 @@ if (!$_POST) {
                 <div class="container">
                     <div class="btn-group flex-wrap justify-content-center">
                         ' . pg_save_bar_return_button() . '
-                        ' . (empty($movements)
+                        ' . (!$has_movements
                             ? '<button type="submit" id="delete_button" name="submit_delete" value="Delete" class="btn my-1 btn-outline theme-danger" data-confirm-content="' . h(lang(array('string' => 'Delete the till {var:1}? This cannot be undone.', 'vars' => $till['name']))) . '"><i class="bi bi-trash me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string' => 'Delete')) . '</span></button>'
                             : '') . '
                         <button type="submit" id="save_button" name="submit_save" value="Save" class="btn my-1 btn-solid theme-success"><i class="bi bi-check-circle me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string' => 'Save')) . '</span></button>
@@ -207,11 +253,26 @@ if (!$_POST) {
     </div>
     ' . ($readonly ? '</fieldset>' : '</form>') . '
 
+    <form method="get" action="edit_erp_till.php#erp_till_period" class="pg-report-tools mt-7" id="erp_till_period">
+        <input type="hidden" name="id" value="' . $till_id . '" />
+        <span class="pg-report-field">
+            <label class="pg-report-label" for="from">' . lang('Start') . '</label>
+            <input type="date" data-pg-date class="form-control" id="from" name="from" min="' . ERP_PROFIT_FIRST_YEAR . '-01-01" max="' . ERP_PROFIT_LAST_YEAR . '-12-31" value="' . h($period['from']) . '" />
+        </span>
+        <span class="pg-report-field">
+            <label class="pg-report-label" for="to">' . lang('End') . '</label>
+            <input type="date" data-pg-date class="form-control" id="to" name="to" min="' . ERP_PROFIT_FIRST_YEAR . '-01-01" max="' . ERP_PROFIT_LAST_YEAR . '-12-31" value="' . h($period['to']) . '" />
+        </span>
+        <button type="submit" class="pg-button pg-button-quiet"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . lang('Show') . '</button>
+        ' . ($in_period ? '<a class="pg-button pg-button-quiet" href="edit_erp_till.php?id=' . $till_id . '#erp_till_period"><i class="bi bi-x-lg" aria-hidden="true"></i>' . lang('Whole book') . '</a>' : '') . '
+        ' . (($period['error'] !== '') ? '<span class="fg-danger" role="alert">' . h($period['error']) . '</span>' : '') . '
+    </form>
+
     <div class="row erp-paper">
         <div class="col-12">' . $output_paper_head . '
-            <div class="card pg-card my-7">
+            <div class="card pg-card erp-list-card mb-7" id="erp_till_book">
                 <h2 class="card-header bg-reset border-0 pg-title-section">
-                    ' . lang('Cash Book') . '
+                    ' . h($book_title) . '
                 </h2>
                 <div class="card-body p-0 position-relative table-responsive">
                     <table class="table table-hover align-middle mb-0" data-pg-sort>
@@ -224,13 +285,14 @@ if (!$_POST) {
                                 <th class="text-end">' . lang('Balance') . '</th>
                             </tr>
                         </thead>
-                        <tbody>' . $output_movements . '</tbody>
+                        <tbody>' . $output_movements . '</tbody>' . $output_closing . '
                     </table>
                 </div>
             </div>
         </div>
     </div>
-</main>' .
+</main>
+' . get_date_picker_format() . pg_fields_script() .
     output_footer();
 
     $liveform->remove_form();
@@ -242,11 +304,17 @@ if (!$_POST) {
     // Every field of the form is one value. One posted as an array counts as
     // not given: (int) read an array id as 1, so Delete removed till 1 and
     // Save wrote over it; (string) wrote "Array" into the name, bank or IBAN.
-    pg_request_single_values(array('id', 'name', 'kind', 'currency', 'is_active', 'bank_name', 'iban', 'opening_balance', 'submit_delete'));
+    pg_request_single_values(array('id', 'name', 'kind', 'currency', 'is_active', 'bank_name', 'iban', 'opening_balance', 'submit_delete', 'from', 'to'));
 
     $liveform->add_fields_to_session();
 
     $till_id = (int) $liveform->get_field_value('id');
+
+    // A refused Save or Delete opens the till again on the period it showed.
+    $period_query = '';
+    if (((string) ($_POST['from'] ?? '') !== '') && ((string) ($_POST['to'] ?? '') !== '')) {
+        $period_query = '&' . http_build_query(array('from' => (string) $_POST['from'], 'to' => (string) $_POST['to']));
+    }
 
     // This screen only changes the till it was opened for. Without one behind
     // the id, Delete and Save would announce a change that never happened.
@@ -263,7 +331,7 @@ if (!$_POST) {
 
         if ($movement_count > 0) {
             $liveform->mark_error('_error', lang('This till has movements in it, so it cannot be deleted. Set it to passive instead.'));
-            go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_till.php?id=' . $till_id);
+            go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_till.php?id=' . $till_id . $period_query);
         }
 
         db("DELETE FROM erp_cash_accounts WHERE id = '" . $till_id . "'");
@@ -325,7 +393,7 @@ if (!$_POST) {
     }
 
     if ($liveform->check_form_errors() == true) {
-        go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_till.php?id=' . $till_id);
+        go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_till.php?id=' . $till_id . $period_query);
     }
 
     // The currency may only change while nothing has moved through the till:
@@ -346,10 +414,12 @@ if (!$_POST) {
             }
 
             if ($liveform->check_form_errors() == true) {
-                go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_till.php?id=' . $till_id);
+                go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_till.php?id=' . $till_id . $period_query);
             }
         }
     }
+
+    $till_before = db_item("SELECT iban, is_active FROM erp_cash_accounts WHERE id = '" . $till_id . "' LIMIT 1");
 
     erp_query("UPDATE erp_cash_accounts SET
         name = '" . escape(trim((string) $liveform->get_field_value('name'))) . "',
@@ -369,6 +439,17 @@ if (!$_POST) {
     $liveform->remove_form();
     $liveform_list = new liveform('erp_cash');
     $liveform_list->add_notice(lang('The till has been saved.'));
+
+    // The invoice template, a receipt or a page may tell customers to pay
+    // into the old IBAN: the save says where it is still written.
+    $till_after = db_item("SELECT iban, is_active FROM erp_cash_accounts WHERE id = '" . $till_id . "' LIMIT 1");
+    if (is_array($till_before) && is_array($till_after) && ((int) $till_before['is_active'] === 1)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+
+        foreach (pg_company_iban_changed_lines($till_before['iban'], ((int) $till_after['is_active'] === 1) ? $till_after['iban'] : '') as $till_line) {
+            $liveform_list->add_warning(h($till_line));
+        }
+    }
 
     go(PATH . SOFTWARE_DIRECTORY . '/erp_cash.php');
 }

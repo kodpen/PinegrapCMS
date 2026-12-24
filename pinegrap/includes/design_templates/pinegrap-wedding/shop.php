@@ -68,7 +68,6 @@ $catalog = array(
     'details' => array(
         lang('A deposit is paid once you have agreed to our proposal; the rest is paid in parts before the wedding.'),
         lang('A gift card is sent by e-mail within one working day of the order, with its code.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'wedding_shop' => array(

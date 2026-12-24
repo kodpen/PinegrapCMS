@@ -763,12 +763,11 @@ function ws_task_delegation_run_check($viewer, $task, $key)
         return $fail(lang('An assistant is already working on this task. Wait for its answer or stop it first.'));
     }
 
-    // A registry agent's runs go by the brake its channel requests have:
-    // so many requests an hour, whoever asked.
+    // A registry agent's runs go by the brake its channel requests have: a
+    // person's run is never held back, an application's call is refused once
+    // the hour is full and is told so at once.
     if (ws_assistant_is_agent($key)) {
-        $last_hour = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests WHERE agent = '" . e($key) . "' AND created_at > '" . (time() - 3600) . "'");
-
-        if (ws_agent_brake(0, $last_hour) !== '') {
+        if (!ws_agent_call_by_person() && (ws_agent_brake(0, ws_agent_hour_count($key)) !== '')) {
             return $fail(lang(array('string' => '@{var:1} was not woken: it was woken too often in the last hour.', 'vars' => ltrim((string) ws_assistant($key)['handle'], '@'))));
         }
 
@@ -826,9 +825,9 @@ function ws_task_delegation_run($viewer, $task, $key, $instruction)
     // own agent as Pinegrap AI's (mcp_agent.php takes agent mcp).
     list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
 
-    db("INSERT INTO ws_ai_requests (channel_id, message_id, task_id, note_text, requested_by, status, agent, created_at" . (($server_id > 0) ? ', mcp_server_id' : '') . $pv_column . ")
+    db("INSERT INTO ws_ai_requests (channel_id, message_id, task_id, note_text, requested_by, status, agent, mcp_task_note, created_at" . (($server_id > 0) ? ', mcp_server_id' : '') . $pv_column . ")
         VALUES ('0', '0', '" . (int) $task['id'] . "', '" . e(ws_delegation_instruction_clean($instruction)) . "',
-            '" . (int) $viewer['id'] . "', 'queued', '" . e($agent) . "', '" . time() . "'" . (($server_id > 0) ? ", '" . $server_id . "'" : '') . $pv_value . ")");
+            '" . (int) $viewer['id'] . "', 'queued', '" . e($agent) . "', '" . (ws_assistant_is_agent($key) ? ws_agent_wake_cause(ws_agent_call_by_person()) : '') . "', '" . time() . "'" . (($server_id > 0) ? ", '" . $server_id . "'" : '') . $pv_value . ")");
 
     $request_id = (int) mysqli_insert_id(db::$con);
 

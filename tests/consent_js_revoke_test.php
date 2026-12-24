@@ -26,7 +26,11 @@ if (!defined('PG_TEST_RUNNER')) {
 // extra attributes with the category under 'data-pg-consent'. $players are
 // the page's iframes, each an array of attributes; 'players' in the result
 // holds, per iframe, its attributes afterwards and the order of the writes.
-function consent_js_revoke_test_run($cookies, $button, $held = array(), $players = array())
+// $line tests the record of the answer: array(stored values, JavaScript run
+// after the press), on a page that is offline and has an address for the
+// record; 'posted' and 'stored' in the result hold what went out and what
+// the browser keeps.
+function consent_js_revoke_test_run($cookies, $button, $held = array(), $players = array(), $line = null)
 {
 	if (!function_exists('exec')) {
 		return null;
@@ -92,11 +96,18 @@ function consent_js_revoke_test_run($cookies, $button, $held = array(), $players
 		. '});' . "\n"
 		. 'var window = { addEventListener: function () {} };' . "\n"
 		. 'var location = { hostname: "www.example.com", protocol: "https:", hash: "", reload: function () { reloaded = true; } };' . "\n"
-		. 'var navigator = {};' . "\n"
+		. 'var navigator = {}, posted = [], stored = ' . json_encode((object) (($line === null) ? array() : $line[0])) . ', online = [];' . "\n"
+		. (($line === null) ? '' : 'root.attrs["data-log"] = "/consent_answer.php";' . "\n"
+		. 'function Blob(parts) { this.text = parts.join(""); }' . "\n"
+		. 'navigator = { onLine: false, sendBeacon: function (url, blob) { posted.push(blob.text); return true; } };' . "\n"
+		. 'function back() { navigator.onLine = true; online.forEach(function (fn) { fn(); }); }' . "\n"
+		. 'window.addEventListener = function (type, fn) { if (type === "online") { online.push(fn); } };' . "\n"
+		. 'window.localStorage = { getItem: function (n) { return stored.hasOwnProperty(n) ? stored[n] : null; }, setItem: function (n, v) { stored[n] = String(v); }, removeItem: function (n) { delete stored[n]; } };' . "\n")
 		. 'function CustomEvent() {}' . "\n"
 		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_consent.js') . "\n"
 		. (($button === null) ? '' : (($button === 'fab') ? 'onclick({ target: fab });' : 'onclick({ target: el({ "data-pg-cc": ' . json_encode($button) . ' }) });') . "\n")
-		. 'console.log(JSON.stringify({ cookies: jar, reloaded: reloaded, started: started, types: types, players: players.map(function (n) { return { attrs: n.attrs, writes: n.writes }; }), close: [x.attrs["aria-label"], x.attrs.title] }));';
+		. (($line === null) ? '' : $line[1] . "\n")
+		. 'console.log(JSON.stringify({ posted: posted, stored: stored, cookies: jar, reloaded: reloaded, started: started, types: types, players: players.map(function (n) { return { attrs: n.attrs, writes: n.writes }; }), close: [x.attrs["aria-label"], x.attrs.title] }));';
 
 	$file = @tempnam(sys_get_temp_dir(), 'pgcc');
 
@@ -278,4 +289,47 @@ function test_consent_js_starts_a_held_player_in_place()
 	$result = consent_js_revoke_test_run(array('pg_consent' => '1.a1.m1'), 'reject', array(), $players);
 
 	pg_assert_same(true, $result['reloaded'], 'a withdrawal reloads');
+}
+
+// An answer given while the browser is offline: a beacon would be taken and
+// dropped, so the record waits in the browser and goes out as the line
+// comes back, or from the next page.
+function test_consent_js_offline_answer_is_recorded_later()
+{
+	$given = consent_js_revoke_test_run(array('pg_consent' => '1.a1.m1'), 'reject', array(), array(), array(array(), ''));
+
+	if ($given === null) {
+		return;
+	}
+
+	pg_assert_same(array(), $given['posted'], 'nothing is thrown at a dead line');
+	pg_assert_same(array('pg_consent_unsent' => '1.a1.m1'), $given['stored'], 'the value before is kept');
+	pg_assert_same('1.a0.m0', $given['cookies']['pg_consent'], 'the answer holds at once');
+
+	$back = consent_js_revoke_test_run(array('pg_consent' => '1.a1.m1'), 'reject', array(), array(), array(array(), 'back(); back();'));
+	pg_assert_same(array('before=1.a1.m1&answer=1.a0.m0'), $back['posted'], 'sent once, as the line comes back');
+	pg_assert_same(array(), $back['stored'], 'nothing kept');
+
+	$next = consent_js_revoke_test_run(array('pg_consent' => '1.a0.m0'), null, array(), array(), array(array('pg_consent_unsent' => '1.a1.m1'), 'back();'));
+	pg_assert_same(array('before=1.a1.m1&answer=1.a0.m0'), $next['posted'], 'from another page');
+
+	$view = consent_js_revoke_test_run(array('pg_consent' => '1.a0.m0'), null, array(), array(), array(array(), 'back();'));
+	pg_assert_same(array(), $view['posted'], 'a page view with nothing waiting posts nothing');
+}
+
+// Several answers offline are one change, from the first value to the last;
+// an answer taken back is none.
+function test_consent_js_offline_answers_are_one_change()
+{
+	$first = consent_js_revoke_test_run(array(), 'reject', array(), array(), array(array(), "onclick({ target: el({ 'data-pg-cc': 'accept' }) }); back();"));
+
+	if ($first === null) {
+		return;
+	}
+
+	pg_assert_same(array('before=&answer=1.a1.m1'), $first['posted'], 'a first answer changed before the line came back');
+
+	$undone = consent_js_revoke_test_run(array('pg_consent' => '1.a1.m1'), 'reject', array(), array(), array(array(), "onclick({ target: el({ 'data-pg-cc': 'accept' }) }); back();"));
+	pg_assert_same(array(), $undone['posted'], 'taken back');
+	pg_assert_same(array(), $undone['stored'], 'nothing kept');
 }

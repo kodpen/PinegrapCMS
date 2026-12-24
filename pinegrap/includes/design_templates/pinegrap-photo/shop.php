@@ -81,7 +81,6 @@ $catalog = array(
     'details' => array(
         lang('A deposit is paid after the studio confirms your date in your booking request; it is taken off the price of the session.'),
         lang('A gift voucher comes by e-mail to the address given at the checkout as soon as the order completes, with its code, and is valid for a year.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'sessions' => array(

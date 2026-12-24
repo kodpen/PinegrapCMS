@@ -245,3 +245,51 @@ function test_launch_journey_facts_team_step_counts_accounts_that_can_sign_in()
 	pg_assert_contains('INNER JOIN user ON user.user_id = dashboard_layout.user_id', $facts, 'a deleted account left its row');
 	pg_assert_contains("pg_user_enabled_sql('user')", $facts, 'a switched off account is not in the team');
 }
+
+// A template product is a sample while its SKU, its price and its picture (or
+// none) are all still the template's.
+function test_launch_journey_facts_sample_product()
+{
+	$catalog = array('groups' => array(
+		'bikes' => array('products' => array(
+			array('sku' => 'T-ROAD', 'price' => array('USD' => 19.99, 'TRY' => 799)),
+			array('sku' => 'T-TRAIL', 'price' => array('USD' => 50)),
+		)),
+		'empty' => array(),
+	));
+	$row = array('name' => 'T-ROAD', 'price' => '1999', 'picture' => 'none');
+	$sold = function ($change, $currency = 'USD') use ($catalog, $row) {
+		return pg_launch_journey_sample_sold(pg_launch_journey_sample_prices($catalog, $currency), array($change + $row));
+	};
+
+	pg_assert_same(array('T-ROAD' => 1999, 'T-TRAIL' => 5000), pg_launch_journey_sample_prices($catalog, 'USD'));
+	pg_assert_same(array('T-ROAD' => 79900, 'T-TRAIL' => 5000), pg_launch_journey_sample_prices($catalog, 'TRY'), 'the USD figure for a currency not listed');
+
+	pg_assert_true($sold(array()), 'no picture');
+	pg_assert_true($sold(array('picture' => 'template')), 'the template\'s own picture');
+	pg_assert_true($sold(array('price' => '79900'), 'TRY'), 'the price in the base currency');
+
+	pg_assert_false($sold(array('name' => 'MY-ROAD')), 'another SKU');
+	pg_assert_false($sold(array('price' => '2499')), 'another price');
+	pg_assert_false($sold(array('picture' => 'own')), 'another picture');
+	pg_assert_false($sold(array('name' => 'MY-ROAD', 'price' => '2499', 'picture' => 'own')), 'all three');
+
+	// One left among changed ones is enough; none on sale is none.
+	$prices = pg_launch_journey_sample_prices($catalog, 'USD');
+	pg_assert_true(pg_launch_journey_sample_sold($prices, array(array('price' => '1') + $row, array('name' => 'T-TRAIL', 'price' => '5000', 'picture' => 'none'))));
+	pg_assert_false(pg_launch_journey_sample_sold($prices, array()));
+
+	// A template whose file cannot be read, or without a catalog.
+	pg_assert_same(array(), pg_launch_journey_sample_prices(null, 'USD'));
+	pg_assert_same(array(), pg_launch_journey_sample_prices(array(), 'USD'));
+	pg_assert_same(array(), pg_launch_journey_sample_prices(array('groups' => array('a' => array('products' => array(array('title' => 'No SKU'))))), 'USD'));
+	pg_assert_false(pg_launch_journey_sample_sold(array(), array($row)));
+}
+
+function test_launch_journey_facts_sample_template_by_its_folder()
+{
+	pg_assert_same('pinegrap-bikeshop', pg_launch_journey_sample_template('pinegrap_bikeshop_catalog'));
+	pg_assert_same('', pg_launch_journey_sample_template('pinegrap_bikeshop'));
+	pg_assert_same('', pg_launch_journey_sample_template('my_pinegrap_x_catalog'));
+	pg_assert_same('', pg_launch_journey_sample_template('pinegrap_../x_catalog'));
+}

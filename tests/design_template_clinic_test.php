@@ -43,7 +43,7 @@ function test_design_template_clinic_comment_widgets()
 	$tpl = _tpl_threads_tpl('pinegrap-clinic');
 	pg_assert_true(version_compare($tpl['version'], '1.3.0', '>='), 'the version moved');
 	_tpl_threads_check_no_fixed_block('pinegrap-clinic', array(
-		'appointment_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments', 'post_comments' => 'comments',
+		'appointment_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments', 'email_post_comment' => 'comments', 'post_comments' => 'comments',
 	));
 	pg_assert_same('google_reviews', pg_sw_widget_kind($tpl['widgets']['google_reviews']['config']), 'and a Google Reviews widget');
 	// Each thread keeps its page's comment settings: signed-in writers,
@@ -72,7 +72,8 @@ function test_design_template_clinic_comment_threads()
 
 function test_design_template_clinic_comment_email()
 {
-	_tpl_threads_check_email_card('pinegrap-clinic', 'email_comment', 'email_reply', array('blog_post', 'appointment_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-clinic', 'email_comment', 'email_reply', array('appointment_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-clinic', 'email_post_comment', 'email_comment', array('blog_post'));
 }
 
 function test_design_template_clinic_google_reviews()

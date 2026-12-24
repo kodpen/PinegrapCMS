@@ -336,7 +336,7 @@ function test_stock_taken_bundle_row_moves_no_stock()
 	$again = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_order_stock_take_again');
 	pg_assert_contains('pg_stock_row_moves_stock($row[\'inventory\'], $row[\'bundle\'])', $again, 'the restore leaves a bundle alone');
 
-	$preview = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_order_stock_put_back_units');
+	$preview = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_orders_stock_put_back_rows');
 	pg_assert_contains('pg_stock_row_moves_stock($item[\'inventory\'], $item[\'bundle\'])', $preview, 'the cancel box counts as the put-back');
 
 	pg_assert_same(0, pg_order_stock_put_back_preview(array(

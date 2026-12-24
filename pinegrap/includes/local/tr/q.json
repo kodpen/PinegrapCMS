@@ -241,6 +241,8 @@
     "Quote approval": "Teklif onayı",
     "Quote cancelled": "Teklif iptal edildi",
     "Quote card": "Alıntı kartı",
+    "Quote changed": "Teklif değiştirildi",
+    "Quote changed, total was {var:1}": "Teklif değiştirildi, önceki toplam {var:1}",
     "Quote number": "Teklif numarası",
     "Quote of the comment it answers (start of its text)": "Yanıtladığı yorumdan alıntı (metninin başı)",
     "Quote on request": "Fiyat teklif üzerine",

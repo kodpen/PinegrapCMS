@@ -11,7 +11,10 @@
  * has one running timer at most: starting another stops and keeps the first.
  * Stopping counts the minutes from started_at on the server, so a closed tab
  * or a sleeping laptop does not lose or invent time; anything shorter than a
- * minute is kept as a minute.
+ * minute is kept as a minute. A timer that ran far past the person's
+ * working day (ws_task_time_limit()) was forgotten: Stop in the drawer asks how long was worked, and
+ * where nobody can be asked the row is kept as not billable
+ * (WS_TASK_TIME_KEPT) and the person is told, with a link to correct it.
  *
  * The channel's Summary tab adds up the time on the channel's tasks, per
  * person, this month and unbilled. Where the channel's customer is an ERP
@@ -36,6 +39,20 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/source_line.php');
 /** The most minutes one row may hold, as for an estimate. */
 if (!defined('WS_TASK_TIME_MAX')) {
     define('WS_TASK_TIME_MAX', 100000);
+}
+
+/** The working day, in minutes, of a person whose schedule names none. */
+if (!defined('WS_TASK_TIME_DAY')) {
+    define('WS_TASK_TIME_DAY', 480);
+}
+
+/**
+ * ws_task_time.billable of a row a forgotten timer left: not billable, and
+ * waiting for its person to say how long they worked. Every reader that
+ * bills asks for billable = 1.
+ */
+if (!defined('WS_TASK_TIME_KEPT')) {
+    define('WS_TASK_TIME_KEPT', 2);
 }
 
 /**
@@ -127,6 +144,141 @@ function ws_task_time_elapsed($started_at, $now)
 }
 
 /**
+ * A person's working day: the hours a day of their work schedule. Pure when
+ * the schedule is given.
+ *
+ * @param int        $user_id
+ * @param array|null $capacity ws_capacity(), read when null
+ * @return int minutes
+ */
+function ws_task_time_day($user_id, $capacity = null)
+{
+    $capacity = is_array($capacity) ? $capacity : ws_capacity($user_id);
+    $day = (int) ($capacity['day_minutes'] ?? 0);
+
+    return ($day > 0) ? $day : WS_TASK_TIME_DAY;
+}
+
+/**
+ * How long a timer may run before it counts as forgotten: half as long again
+ * as the person's working day (12 hours for a day of 8), so breaks and an
+ * evening at work pass. It is shorter than the shortest calendar day there is
+ * (23 hours, when the clocks go forward), so a timer that ran through a whole
+ * day of leave, a holiday or a day off is always past it. Pure.
+ *
+ * @param int $day ws_task_time_day()
+ * @return int minutes
+ */
+function ws_task_time_limit($day)
+{
+    return min((23 * 60) - 1, intdiv((int) $day * 3, 2));
+}
+
+/**
+ * Was a timer forgotten (ws_task_time_limit())? Counted in elapsed
+ * minutes, so neither midnight nor a clock change matters. Pure.
+ *
+ * @param int $started_at
+ * @param int $now
+ * @param int $day        ws_task_time_day()
+ * @return bool
+ */
+function ws_task_time_forgotten($started_at, $now, $day)
+{
+    return ws_task_time_elapsed($started_at, $now) > ws_task_time_limit($day);
+}
+
+/**
+ * How long a timer ran, as the question and the notes say it: whole days from
+ * two days on, hours and minutes below.
+ *
+ * @param int $minutes
+ * @return string
+ */
+function ws_task_time_ran_label($minutes)
+{
+    $days = intdiv(max(0, (int) $minutes), 1440);
+
+    return ($days >= 2) ? lang(array('string' => '{var:1} days', 'vars' => $days)) : ws_task_time_label($minutes);
+}
+
+/**
+ * What to offer as the time worked: until the person was last seen at work,
+ * or, where that is not known, what their working day has left beside the
+ * time already written for that day. As h:mm, which ws_task_time_parse()
+ * reads in every language. Pure.
+ *
+ * @param int $day     ws_task_time_day()
+ * @param int $written minutes already written for the day
+ * @param int $seen    minutes from the start until last seen, 0 for unknown
+ * @return string '' when the day is full
+ */
+function ws_task_time_suggestion($day, $written, $seen = 0)
+{
+    $left = ((int) $seen > 0) ? (int) $seen : (int) $day - max(0, (int) $written);
+
+    return ($left > 0) ? sprintf('%d:%02d', intdiv($left, 60), $left % 60) : '';
+}
+
+/**
+ * When the person was last seen at work while a timer ran: their latest line
+ * in the Site Log, message in the Workspace or note on the task within one
+ * working day of the start. The first minutes are left out: a start itself
+ * can write a line. The moment they were last online says nothing here, as
+ * it is moved on by the page the question is asked on.
+ *
+ * @param array $row ws_task_time row
+ * @param int   $day ws_task_time_day()
+ * @return int 0 for unknown
+ */
+function ws_task_time_last_seen($row, $day)
+{
+    $from = (int) $row['started_at'] + 300;
+    $to = min(time(), (int) $row['started_at'] + ((int) $day * 60));
+    $between = function ($column) use ($from, $to) {
+        return $column . " >= '" . $from . "' AND " . $column . " <= '" . $to . "'";
+    };
+    $username = (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $row['user_id'] . "'");
+
+    return max(
+        ($username === '') ? 0 : (int) db_value("SELECT MAX(log_timestamp) FROM log WHERE " . $between('log_timestamp') . " AND log_user = '" . e($username) . "'"),
+        (int) db_value("SELECT MAX(created_at) FROM ws_messages WHERE sender_kind = 'user' AND sender_id = '" . (int) $row['user_id'] . "' AND " . $between('created_at')),
+        (int) db_value("SELECT MAX(created_at) FROM ws_task_notes WHERE task_id = '" . (int) $row['task_id'] . "' AND sender_kind = 'user' AND sender_id = '" . (int) $row['user_id'] . "' AND " . $between('created_at'))
+    );
+}
+
+/**
+ * ws_task_time_suggestion() for a stored row, with the moment it stands on.
+ *
+ * @param array $row ws_task_time row
+ * @return array suggest, seen_at (0 when it is the working day's hours)
+ */
+function ws_task_time_suggest($row)
+{
+    $day = ws_task_time_day($row['user_id']);
+    $seen_at = ws_task_time_last_seen($row, $day);
+    $written = (int) db_value("SELECT COALESCE(SUM(minutes), 0) FROM ws_task_time
+        WHERE user_id = '" . (int) $row['user_id'] . "' AND worked_on = '" . e((string) $row['worked_on']) . "'
+        AND id <> '" . (int) $row['id'] . "' AND billable <> " . WS_TASK_TIME_KEPT);
+
+    return array(
+        'suggest' => ws_task_time_suggestion($day, $written, ($seen_at > 0) ? ws_task_time_elapsed($row['started_at'], $seen_at) : 0),
+        'seen_at' => $seen_at,
+    );
+}
+
+/**
+ * Is this a row a forgotten timer left, not corrected yet? Pure.
+ *
+ * @param array $row ws_task_time row
+ * @return bool
+ */
+function ws_task_time_is_kept($row)
+{
+    return ((int) $row['billable'] === WS_TASK_TIME_KEPT) && ((int) $row['minutes'] > 0);
+}
+
+/**
  * Minutes as hours for an invoice line, at the four places the line stores
  * its quantity with (erp_quantity_round()): at two, twenty minutes were 0.33
  * and an hour split over three tasks was billed as 0.99.
@@ -194,7 +346,7 @@ function ws_task_time_may_log($viewer, $task, $assignees, $user_id = 0)
 // ─── Reading ────────────────────────────────────────────────────────────
 
 /**
- * Staff, who write time for others, delete anybody's row and undo an
+ * Staff, who write time for others, delete anybody's row and undo any
  * invoice tie.
  *
  * @param array $viewer
@@ -285,6 +437,8 @@ function ws_task_time_present($viewer, $row, $people = array())
     $person = $people[(int) $row['user_id']] ?? (ws_people(array($row['user_id']))[(int) $row['user_id']] ?? null);
     $running = ((int) $row['minutes'] === 0) && ((int) $row['started_at'] > 0);
     $mine = ((int) $row['user_id'] === (int) $viewer['id']);
+    $can_change = ((int) $row['invoice_id'] === 0) && ($mine || ws_task_time_is_manager($viewer));
+    $kept = ws_task_time_is_kept($row);
 
     return array(
         'id'         => (int) $row['id'],
@@ -300,11 +454,13 @@ function ws_task_time_present($viewer, $row, $people = array())
         'invoice_id' => (int) $row['invoice_id'],
         'running'    => $running,
         'started_at' => (int) $row['started_at'],
-        'can_delete' => ((int) $row['invoice_id'] === 0) && ($mine || ws_task_time_is_manager($viewer)),
+        'can_delete' => $can_change,
         // The same gates as ws_task_time_update_check(): who may delete it,
         // and not while the timer runs.
-        'can_edit'   => !$running && ((int) $row['invoice_id'] === 0) && ($mine || ws_task_time_is_manager($viewer)),
-    );
+        'can_edit'   => !$running && $can_change,
+        // A forgotten timer's row, and what its form opens with.
+        'kept'       => $kept,
+    ) + (($kept && $can_change) ? ws_task_time_suggest($row) : array());
 }
 
 /**
@@ -365,6 +521,9 @@ function ws_task_time_detail($viewer, $task, $assignees)
             'started_at' => (int) $running['started_at'],
             'number'     => ws_task_number($running['task_id']),
         ) : null,
+        // The reader's forgotten timers, for the notice after a start that
+        // stopped one.
+        'kept'        => ws_task_time_kept_list($viewer),
         'now'         => time(),
         // Where the reader is, and the last day time may be written for.
         'today'       => ws_task_reader_today(),
@@ -412,16 +571,27 @@ function ws_task_time_timer_offer($can_log, $timer)
 // ─── Writing ────────────────────────────────────────────────────────────
 
 /**
- * Stops a running timer and keeps what it counted.
+ * Stops a running timer and keeps what it counted, or what its person says
+ * they worked. One forgotten (ws_task_time_forgotten()), with nobody
+ * to ask, is kept as not billable and its person told.
  *
- * @param array $row
- * @return int the minutes kept
+ * @param array    $row
+ * @param int|null $worked the person's answer in minutes, null when not asked
+ * @param bool     $tell   false where the person is told later (a task that
+ *                         goes to the bin: ws_task_time_tell_restored())
+ * @return array minutes, kept (a forgotten timer, not billable)
  */
-function ws_task_time_close($row)
+function ws_task_time_close($row, $worked = null, $tell = true)
 {
-    $minutes = ws_task_time_elapsed($row['started_at'], time());
+    $now = time();
+    $minutes = ws_task_time_elapsed($row['started_at'], $now);
+    $kept = ($worked === null) && ws_task_time_forgotten($row['started_at'], $now, ws_task_time_day($row['user_id']));
 
-    db("UPDATE ws_task_time SET minutes = '" . $minutes . "'
+    if ($worked !== null) {
+        $minutes = max(1, min($minutes, (int) $worked));
+    }
+
+    db("UPDATE ws_task_time SET minutes = '" . $minutes . "'" . ($kept ? ', billable = ' . WS_TASK_TIME_KEPT : '') . "
         WHERE id = '" . (int) $row['id'] . "' AND minutes = 0");
 
     if (mysqli_affected_rows(db::$con) > 0) {
@@ -429,10 +599,161 @@ function ws_task_time_close($row)
 
         if ($task) {
             ws_task_time_announce($task, ws_task_time_entry($row['id']));
+
+            if ($kept && $tell) {
+                ws_task_time_tell($row['user_id'], $row['task_id']);
+            }
         }
     }
 
-    return $minutes;
+    return array('minutes' => $minutes, 'kept' => $kept);
+}
+
+/**
+ * Tells a person in their inbox that a forgotten timer of theirs was kept as
+ * not billable; the line opens the task, where the time is corrected.
+ *
+ * @param int $user_id
+ * @param int $task_id
+ */
+function ws_task_time_tell($user_id, $task_id)
+{
+    if (function_exists('ws_notify')) {
+        ws_notify($user_id, 'timer_kept', array('task_id' => (int) $task_id, 'actor_id' => 0));
+    }
+}
+
+/**
+ * A task came back from the bin: the people whose forgotten timers its
+ * delete stopped are told now, as nothing could be corrected there before.
+ *
+ * @param int $task_id
+ */
+function ws_task_time_tell_restored($task_id)
+{
+    if (!ws_task_time_ready()) {
+        return;
+    }
+
+    foreach ((array) db_values("SELECT DISTINCT user_id FROM ws_task_time
+        WHERE task_id = '" . (int) $task_id . "' AND minutes > 0 AND billable = " . WS_TASK_TIME_KEPT) as $user_id) {
+        ws_task_time_tell($user_id, $task_id);
+    }
+}
+
+/**
+ * A forgotten timer's row was corrected or deleted: its line in the person's
+ * inbox is read once none of theirs is left on the task.
+ *
+ * @param array $entry the row as it was
+ */
+function ws_task_time_settle($entry)
+{
+    if (!ws_task_time_is_kept($entry) || !function_exists('ws_inbox_settled')) {
+        return;
+    }
+
+    if (!db_value("SELECT id FROM ws_task_time WHERE task_id = '" . (int) $entry['task_id'] . "' AND user_id = '" . (int) $entry['user_id'] . "'
+        AND minutes > 0 AND billable = " . WS_TASK_TIME_KEPT . " LIMIT 1")) {
+        ws_inbox_settled(array('timer_kept'), 'task_id', $entry['task_id'], array($entry['user_id']));
+    }
+}
+
+/**
+ * What the inbox line of a forgotten timer says and opens
+ * (ws_inbox_describe(), kind timer_kept).
+ *
+ * @param array      $row  ws_inbox row
+ * @param array|null $task
+ * @param string     $base the panel's address
+ * @return array title, body, url, icon
+ */
+function ws_task_time_inbox_describe($row, $task, $base)
+{
+    $number = is_array($task) ? ws_task_number($task['id']) : '';
+    $entry = ws_task_time_ready() ? db_item("SELECT minutes FROM ws_task_time
+        WHERE task_id = '" . (int) $row['task_id'] . "' AND user_id = '" . (int) $row['user_id'] . "' AND minutes > 0 AND billable = " . WS_TASK_TIME_KEPT . "
+        ORDER BY id DESC LIMIT 1") : null;
+
+    return array(
+        'title' => is_array($entry)
+            ? lang(array('string' => 'Your timer on {var:1} ran for {var:2}', 'vars' => array($number, ws_task_time_ran_label($entry['minutes']))))
+            : lang(array('string' => 'Your timer on {var:1} was left running; nothing is left to correct', 'vars' => $number)),
+        'body'  => (is_array($entry) ? lang('The time is kept as not billable. Write how long you worked.') . ' — ' : '') . (is_array($task) ? (string) $task['title'] : ''),
+        'url'   => $base . 'workspace_tasks.php?task=' . (int) $row['task_id'],
+        'icon'  => 'bi-stopwatch',
+    );
+}
+
+/**
+ * The reader's rows left by forgotten timers and not corrected yet, on tasks
+ * they still see, the newest first.
+ *
+ * @param array $viewer
+ * @return array[] task_id, number, title, line
+ */
+function ws_task_time_kept_list($viewer)
+{
+    $out = array();
+
+    foreach ((array) db_items("SELECT task_id, minutes FROM ws_task_time
+        WHERE user_id = '" . (int) $viewer['id'] . "' AND minutes > 0 AND billable = " . WS_TASK_TIME_KEPT . " AND invoice_id = 0
+        ORDER BY id DESC LIMIT 20") as $row) {
+        $task = ws_task_time_seen_task($viewer, $row['task_id']);
+
+        if ($task) {
+            $number = ws_task_number($row['task_id']);
+
+            $out[] = array(
+                'task_id' => (int) $row['task_id'],
+                'number'  => $number,
+                'title'   => (string) $task['title'],
+                'line'    => lang(array('string' => 'The timer on {var:1} ran for {var:2}. Its time is kept as not billable until you correct it.', 'vars' => array($number, ws_task_time_ran_label($row['minutes'])))),
+            );
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The question Stop asks of a forgotten timer.
+ *
+ * @param array $running ws_task_time_running()
+ * @param int   $now
+ * @return array|null text, entry_id, suggest, seen_at; null when there is nothing to ask
+ */
+function ws_task_time_question($running, $now)
+{
+    if (!ws_task_time_forgotten($running['started_at'], $now, ws_task_time_day($running['user_id']))) {
+        return null;
+    }
+
+    return array(
+        'entry_id' => (int) $running['id'],
+        'text'     => lang(array('string' => 'It ran for {var:1}. How long did you work?', 'vars' => ws_task_time_ran_label(round(((int) $now - (int) $running['started_at']) / 60)))),
+    ) + ws_task_time_suggest($running);
+}
+
+/**
+ * The minutes of a typed answer to ws_task_time_question(). Pure.
+ *
+ * @param string $text
+ * @param int    $ran  the minutes the timer ran
+ * @return array ok, error, minutes
+ */
+function ws_task_time_answer($text, $ran)
+{
+    $minutes = ws_task_time_parse($text);
+    $error = '';
+
+    if ($minutes < 1) {
+        $error = lang('Write the time as minutes or as 1s 30d.');
+    } elseif ($minutes > (int) $ran) {
+        $error = lang('That is longer than the timer ran.');
+    }
+
+    return array('ok' => ($error === ''), 'error' => $error, 'minutes' => $minutes);
 }
 
 /**
@@ -441,23 +762,25 @@ function ws_task_time_close($row)
  *
  * @param array $viewer
  * @param array $task
- * @return array ok, error, id, stopped (the task number of the timer stopped, or '')
+ * @return array ok, error, id, stopped (the task number of the timer stopped, or ''),
+ *               kept (it was a forgotten one, kept as not billable)
  */
 function ws_task_time_start($viewer, $task)
 {
     if (!ws_task_time_ready() || !ws_task_time_may_log($viewer, $task, ws_task_assignee_ids($task['id']))) {
-        return array('ok' => false, 'error' => lang('Only the people on a task, the one who created it and staff can write time on it.'), 'id' => 0, 'stopped' => '');
+        return array('ok' => false, 'error' => lang('Only the people on a task, the one who created it and staff can write time on it.'), 'id' => 0, 'stopped' => '', 'kept' => false);
     }
 
     $running = ws_task_time_running($viewer['id']);
     $stopped = '';
+    $kept = false;
 
     if ($running) {
         if ((int) $running['task_id'] === (int) $task['id']) {
-            return array('ok' => true, 'error' => '', 'id' => (int) $running['id'], 'stopped' => '');
+            return array('ok' => true, 'error' => '', 'id' => (int) $running['id'], 'stopped' => '', 'kept' => false);
         }
 
-        ws_task_time_close($running);
+        $kept = ws_task_time_close($running)['kept'];
         $stopped = ws_task_number($running['task_id']);
     }
 
@@ -469,7 +792,7 @@ function ws_task_time_start($viewer, $task)
     $id = (int) mysqli_insert_id(db::$con);
 
     if ($id <= 0) {
-        return array('ok' => false, 'error' => lang('The time could not be saved.'), 'id' => 0, 'stopped' => $stopped);
+        return array('ok' => false, 'error' => lang('The time could not be saved.'), 'id' => 0, 'stopped' => $stopped, 'kept' => $kept);
     }
 
     // Two tabs that start at the same moment both read no running timer and
@@ -480,7 +803,7 @@ function ws_task_time_start($viewer, $task)
         ws_task_time_close($row);
     }
 
-    return array('ok' => true, 'error' => '', 'id' => $id, 'stopped' => $stopped);
+    return array('ok' => true, 'error' => '', 'id' => $id, 'stopped' => $stopped, 'kept' => $kept);
 }
 
 /**
@@ -523,23 +846,48 @@ function ws_task_time_stops_here($running, $task_id)
  * Stops the person's running timer, wherever it runs, or only on the task
  * named (ws_task_time_stops_here()).
  *
- * @param array $viewer
- * @param int   $task_id the task the Stop was pressed on, 0 for any
- * @return array ok, error, minutes, task_id
+ * @param array       $viewer
+ * @param int         $task_id the task the Stop was pressed on, 0 for any
+ * @param string|null $answer  how long the person says they worked, '' when
+ *                             they can be asked and were not yet; null where
+ *                             nobody can be asked (the API, a command)
+ * @return array ok, error, field, minutes, task_id, kept, ask
+ *               (ws_task_time_question(): nothing was stopped)
  */
-function ws_task_time_stop($viewer, $task_id = 0)
+function ws_task_time_stop($viewer, $task_id = 0, $answer = null)
 {
+    $out = array('ok' => false, 'error' => '', 'field' => '', 'minutes' => 0, 'task_id' => 0, 'kept' => false, 'ask' => null);
     $running = ws_task_time_ready() ? ws_task_time_running($viewer['id']) : null;
 
     if (!$running) {
-        return array('ok' => false, 'error' => lang('No timer of yours is running.'), 'minutes' => 0, 'task_id' => 0);
+        return array('error' => lang('No timer of yours is running.')) + $out;
     }
+
+    $out['task_id'] = (int) $running['task_id'];
 
     if (!ws_task_time_stops_here($running, $task_id)) {
-        return array('ok' => false, 'error' => lang('Your timer runs on another task now.'), 'minutes' => 0, 'task_id' => (int) $running['task_id']);
+        return array('error' => lang('Your timer runs on another task now.')) + $out;
     }
 
-    return array('ok' => true, 'error' => '', 'minutes' => ws_task_time_close($running), 'task_id' => (int) $running['task_id']);
+    $worked = null;
+
+    if ((string) $answer !== '') {
+        $read = ws_task_time_answer($answer, ws_task_time_elapsed($running['started_at'], time()));
+
+        if (!$read['ok']) {
+            return array('error' => $read['error'], 'field' => 'minutes') + $out;
+        }
+
+        $worked = $read['minutes'];
+    } elseif ($answer !== null) {
+        $ask = ws_task_time_question($running, time());
+
+        if ($ask !== null) {
+            return array('ok' => true, 'ask' => $ask) + $out;
+        }
+    }
+
+    return array('ok' => true) + ws_task_time_close($running, $worked) + $out;
 }
 
 /**
@@ -678,6 +1026,8 @@ function ws_task_time_delete($viewer, $entry)
 
     db("DELETE FROM ws_task_time WHERE id = '" . (int) $entry['id'] . "' AND invoice_id = 0");
 
+    ws_task_time_settle($entry);
+
     return array('ok' => true, 'error' => '');
 }
 
@@ -696,7 +1046,9 @@ function ws_task_time_note($text)
  * May this person change a time row, and to what? Whoever may delete it may
  * change it: their own row, or anybody's for staff. A row on an invoice
  * draft and a running timer stay as they are. Only the fields in $changes
- * change; the others are the row's own.
+ * change; the others are the row's own. A forgotten timer's row
+ * (WS_TASK_TIME_KEPT) whose time is corrected is billable again, unless the
+ * change says otherwise.
  *
  * @param array       $viewer
  * @param array       $entry   ws_task_time row
@@ -728,7 +1080,7 @@ function ws_task_time_update_check($viewer, $entry, $changes, $today = null)
         'minutes'   => (int) $entry['minutes'],
         'worked_on' => (string) $entry['worked_on'],
         'note'      => (string) $entry['note'],
-        'billable'  => ((int) $entry['billable'] === 1) ? 1 : 0,
+        'billable'  => ws_task_time_is_kept($entry) ? WS_TASK_TIME_KEPT : (((int) $entry['billable'] === 1) ? 1 : 0),
     );
 
     if (array_key_exists('minutes', $changes)) {
@@ -743,6 +1095,7 @@ function ws_task_time_update_check($viewer, $entry, $changes, $today = null)
         }
 
         $data['minutes'] = $minutes;
+        $data['billable'] = ws_task_time_is_kept($entry) ? 1 : $data['billable'];
     }
 
     if (array_key_exists('worked_on', $changes)) {
@@ -811,6 +1164,8 @@ function ws_task_time_update($viewer, $entry, $changes)
         note = '" . e($data['note']) . "', billable = '" . (int) $data['billable'] . "'
         WHERE id = '" . (int) $entry['id'] . "' AND invoice_id = 0 AND minutes > 0");
 
+    ws_task_time_settle($entry);
+
     return $checked;
 }
 
@@ -874,6 +1229,112 @@ function ws_task_time_can_invoice($viewer, $user, $channel)
 }
 
 /**
+ * ws_task_time_can_invoice() for a reader built by ws_viewer(), which holds
+ * the ERP right as the user row does.
+ *
+ * @param array $viewer
+ * @param array $channel
+ * @return bool
+ */
+function ws_task_time_viewer_can_invoice($viewer, $channel)
+{
+    return ws_task_time_can_invoice($viewer, array(
+        'manage_erp'          => !empty($viewer['erp']),
+        'manage_erp_readonly' => !empty($viewer['erp_readonly']),
+    ), $channel);
+}
+
+/**
+ * May this person undo the tie of time to an invoice? Staff any; a person
+ * who may invoice the channel's time the ones they made themselves. The maker
+ * counts and not who wrote the time down: a draft takes everybody's unbilled
+ * time in the channel. Pure.
+ *
+ * @param array $viewer
+ * @param bool  $can_invoice ws_task_time_can_invoice()
+ * @param int   $maker_id    who made the invoice, 0 when not known
+ * @return bool
+ */
+function ws_task_time_may_unlink($viewer, $can_invoice, $maker_id)
+{
+    if (ws_task_time_is_manager($viewer)) {
+        return true;
+    }
+
+    return $can_invoice && ((int) $maker_id > 0) && ((int) $maker_id === (int) $viewer['id']);
+}
+
+/**
+ * One line of the ERP's audit trail about an invoice and the time on it.
+ * Without the ERP there is no trail and nothing is written.
+ *
+ * @param int    $invoice_id
+ * @param string $description
+ * @param array  $detail
+ * @return void
+ */
+function ws_task_time_audit($invoice_id, $description, $detail)
+{
+    if (!defined('ERP_ENABLED') || !ERP_ENABLED) {
+        return;
+    }
+
+    if (!function_exists('erp_audit_write')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+    }
+
+    erp_audit_write(array(
+        'event'       => 'log',
+        'object_type' => 'invoice',
+        'object_id'   => (int) $invoice_id,
+        'description' => $description,
+        'detail'      => $detail,
+    ));
+}
+
+/**
+ * Who made each draft, from the audit lines ws_task_time_invoice() wrote,
+ * oldest first. Pure.
+ *
+ * @param array $rows object_id, detail
+ * @return array invoice id => user id
+ */
+function ws_task_time_makers_from($rows)
+{
+    $makers = array();
+
+    foreach ($rows as $row) {
+        $detail = json_decode((string) $row['detail'], true);
+
+        if (is_array($detail) && !empty($detail['hours_draft_by'])) {
+            $makers[(int) $row['object_id']] = (int) $detail['hours_draft_by'];
+        }
+    }
+
+    return $makers;
+}
+
+/**
+ * Who made the drafts that were deleted since: their rows are gone, the
+ * audit trail's lines stay. A draft made before those lines were written has
+ * no maker here, and its tie is left to staff.
+ *
+ * @param int[] $invoice_ids
+ * @return array invoice id => user id
+ */
+function ws_task_time_deleted_makers($invoice_ids)
+{
+    $ids = implode(',', array_map('intval', $invoice_ids));
+
+    if (($ids === '') || !waf_table_has_column('erp_audit_log', 'request_id')) {
+        return array();
+    }
+
+    return ws_task_time_makers_from((array) db_items("SELECT object_id, detail FROM erp_audit_log
+        WHERE object_type = 'invoice' AND object_id IN (" . $ids . ") AND event = 'log' ORDER BY id"));
+}
+
+/**
  * What the channel's Summary tab shows about the time spent on its tasks.
  *
  * @param array $viewer
@@ -926,7 +1387,7 @@ function ws_task_time_channel($viewer, $user, $channel)
     }
 
     if (!empty($tied)) {
-        foreach ((array) db_items("SELECT id, status, full_number FROM erp_invoices WHERE id IN (" . implode(',', array_keys($tied)) . ")") as $row) {
+        foreach ((array) db_items("SELECT id, status, full_number, created_by FROM erp_invoices WHERE id IN (" . implode(',', array_keys($tied)) . ")") as $row) {
             $stored[(int) $row['id']] = $row;
         }
     }
@@ -935,6 +1396,8 @@ function ws_task_time_channel($viewer, $user, $channel)
         return (string) $invoice['status'] !== 'cancelled';
     });
     $lineless_of = ws_task_time_lineless_of($channel_id, array_keys($live));
+    $can_invoice = ws_task_time_can_invoice($viewer, $user, $channel);
+    $deleted_makers = $can_invoice ? ws_task_time_deleted_makers(array_keys(array_diff_key($tied, $stored))) : array();
 
     foreach ($tied as $invoice_id => $row) {
         $invoice = $stored[$invoice_id] ?? null;
@@ -949,6 +1412,7 @@ function ws_task_time_channel($viewer, $user, $channel)
         }
 
         $can_unlink = ws_task_time_unlinkable($invoice);
+        $maker_id = is_array($invoice) ? (int) $invoice['created_by'] : ($deleted_makers[$invoice_id] ?? 0);
         $state = ws_task_time_invoice_state($invoice, array_map(function ($task) {
             return $task['minutes'];
         }, $lineless));
@@ -963,7 +1427,7 @@ function ws_task_time_channel($viewer, $user, $channel)
             'time_label' => ws_task_time_label($row['minutes']),
             'url'        => (is_array($invoice) && ((string) $invoice['status'] === 'draft') && !empty($viewer['erp']))
                 ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice_draft.php?id=' . (int) $row['invoice_id'] : '',
-            'can_unlink' => ws_task_time_is_manager($viewer) && ($can_unlink || !empty($lineless)),
+            'can_unlink' => ws_task_time_may_unlink($viewer, $can_invoice, $maker_id) && ($can_unlink || !empty($lineless)),
         );
     }
 
@@ -980,7 +1444,7 @@ function ws_task_time_channel($viewer, $user, $channel)
         'people'         => $by_person,
         'invoices'       => $invoices,
         'held_note'      => ws_task_time_held_note($held_entries, $held_minutes),
-        'can_invoice'    => ws_task_time_can_invoice($viewer, $user, $channel),
+        'can_invoice'    => $can_invoice,
         // The home currency, which the draft and its rate are in.
         'currency'       => defined('BASE_CURRENCY_CODE') ? strtoupper((string) BASE_CURRENCY_CODE) : '',
         'today'          => ws_task_time_last_day(),
@@ -1174,12 +1638,53 @@ function ws_task_time_unlinkable($invoice)
 }
 
 /**
+ * The days work was done in, as an ERP document writes a day. Pure.
+ *
+ * @param string $first Y-m-d
+ * @param string $last  Y-m-d
+ * @return string '' when a day is not known
+ */
+function ws_task_time_period_text($first, $last)
+{
+    $from = erp_document_date($first);
+    $to = erp_document_date($last);
+
+    if (($from === '') || ($to === '')) {
+        return '';
+    }
+
+    return ($from === $to) ? $from : $from . ' - ' . $to;
+}
+
+/**
+ * What the customer reads on an invoice draft made from time: that it is
+ * time spent, and its days. The channel's and the tasks' names are the
+ * team's own and are never written here. In lang()'s language, the one the
+ * invoice is drawn in. Pure.
+ *
+ * @param string $first Y-m-d
+ * @param string $last  Y-m-d
+ * @return array line, note
+ */
+function ws_task_time_bill_texts($first, $last)
+{
+    $period = ws_task_time_period_text($first, $last);
+
+    // Both texts are in every language pack: a text not translated yet would
+    // reach the customer in English.
+    return array(
+        'line' => lang('Time spent') . (($period !== '') ? ', ' . $period : ''),
+        'note' => ($period !== '') ? lang('Period') . ': ' . $period : '',
+    );
+}
+
+/**
  * Turns the channel's unbilled billable time between two days into an ERP
- * invoice draft: one line per task (its number and title, the hours rounded
+ * invoice draft: one line per task (the days worked on it, the hours rounded
  * to four decimals, the hourly rate typed in), the VAT rate typed in. The rows
  * are locked while it is written and take the draft's id in the same
  * transaction; a refused draft leaves them as they were. The channel gets a
- * locked decision line.
+ * locked decision line, the audit trail who made the draft.
  *
  * @param array $viewer
  * @param array $user    validate_user()
@@ -1237,7 +1742,7 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
 
     // Locked until the draft's id is on them: a second request for the same
     // rows waits here, then finds them taken.
-    $rows = (array) db_items("SELECT tt.id, tt.task_id, tt.minutes FROM ws_task_time tt
+    $rows = (array) db_items("SELECT tt.id, tt.task_id, tt.minutes, tt.worked_on FROM ws_task_time tt
         INNER JOIN ws_tasks t ON t.id = tt.task_id AND t.channel_id = '" . (int) $channel['id'] . "' AND " . ws_task_live_sql('t') . "
         WHERE tt.minutes > 0 AND tt.billable = 1 AND tt.invoice_id = 0
         AND tt.worked_on >= '" . e($from) . "' AND tt.worked_on <= '" . e($to) . "'
@@ -1251,11 +1756,13 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
     }
 
     $per_task = array();
+    $days = array();
     $entry_ids = array();
     $minutes = 0;
 
     foreach ($rows as $row) {
         $per_task[(int) $row['task_id']] = ($per_task[(int) $row['task_id']] ?? 0) + (int) $row['minutes'];
+        $days[(int) $row['task_id']][] = (string) $row['worked_on'];
         $entry_ids[] = (int) $row['id'];
         $minutes += (int) $row['minutes'];
     }
@@ -1263,10 +1770,8 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
     $lines = array();
 
     foreach ($per_task as $task_id => $task_minutes) {
-        $task = ws_task($task_id);
-
         $lines[] = array(
-            'description' => mb_substr(ws_task_number($task_id) . ' · ' . ($task ? $task['title'] : ''), 0, 255),
+            'description' => mb_substr(ws_task_time_bill_texts(min($days[$task_id]), max($days[$task_id]))['line'], 0, 255),
             'quantity'    => ws_task_time_hours($task_minutes),
             'unit_code'   => 'HUR',
             'unit_price'  => $rate,
@@ -1275,13 +1780,15 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
         );
     }
 
+    $all_days = array_merge(...array_values($days));
+
     $saved = erp_invoice_draft_save(array(
         'direction'  => 'sales',
         'account_id' => (int) $account_id,
         'issue_date' => date('Y-m-d'),
         'due_date'   => '',
         'series'     => defined('ERP_DEFAULT_SERIES') ? ERP_DEFAULT_SERIES : 'PGF',
-        'notes'      => lang(array('string' => 'Time spent on the tasks of #{var:1}', 'vars' => (string) $channel['name'])),
+        'notes'      => ws_task_time_bill_texts(min($all_days), max($all_days))['note'],
         'lines'      => $lines,
         'created_by' => (int) $viewer['id'],
     ), 0);
@@ -1303,6 +1810,12 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
 
         return $fail(($tied === false) ? lang('The invoice draft could not be saved.') : lang('The time was being invoiced by somebody else at the same moment. Try again.'));
     }
+
+    // In the same transaction: ws_task_time_deleted_makers() reads the maker
+    // from here once the draft is deleted.
+    ws_task_time_audit($invoice_id, lang(array('string' => 'Invoice draft #{var:1} was made from {var:2} time entries, {var:3}', 'vars' => array(
+        $invoice_id, count($entry_ids), ws_task_time_label($minutes),
+    ))), array('hours_draft_by' => (int) $viewer['id'], 'entries' => count($entry_ids), 'minutes' => $minutes));
 
     if (!erp_tx_commit()) {
         erp_tx_rollback();
@@ -1329,8 +1842,9 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
 }
 
 /**
- * Undoes the tie of a channel's time rows to an invoice (staff): after the
- * draft was deleted, or to make it again. Where lines were taken off a
+ * Undoes the tie of a channel's time rows to an invoice (staff, and the
+ * person who made the invoice): after the draft was deleted, or to make it
+ * again. The audit trail keeps who undid it. Where lines were taken off a
  * standing invoice only their time is freed; an issued invoice keeps the rest.
  *
  * @param array $viewer
@@ -1342,11 +1856,19 @@ function ws_task_time_unlink($viewer, $channel, $invoice_id)
 {
     $invoice_id = (int) $invoice_id;
 
-    if (!ws_task_time_ready() || !ws_task_time_is_manager($viewer) || ($invoice_id <= 0)) {
-        return array('ok' => false, 'error' => lang('Only staff can undo the tie of time to an invoice.'), 'entries' => 0);
+    $refused = array('ok' => false, 'error' => lang('Only staff and the person who made the invoice can undo the tie of time to it.'), 'entries' => 0);
+
+    if (!ws_task_time_ready() || ($invoice_id <= 0)) {
+        return $refused;
     }
 
-    $invoice = db_item("SELECT id, status FROM erp_invoices WHERE id = '" . $invoice_id . "'");
+    $invoice = db_item("SELECT id, status, created_by FROM erp_invoices WHERE id = '" . $invoice_id . "'");
+    $can_invoice = ws_task_time_viewer_can_invoice($viewer, $channel);
+    $maker_id = is_array($invoice) ? (int) $invoice['created_by'] : ($can_invoice ? (ws_task_time_deleted_makers(array($invoice_id))[$invoice_id] ?? 0) : 0);
+
+    if (!ws_task_time_may_unlink($viewer, $can_invoice, $maker_id)) {
+        return $refused;
+    }
 
     $live = is_array($invoice) && ((string) $invoice['status'] !== 'cancelled');
     $lineless = $live ? (ws_task_time_lineless_of($channel['id'], array($invoice_id))[$invoice_id] ?? array()) : array();
@@ -1355,11 +1877,22 @@ function ws_task_time_unlink($viewer, $channel, $invoice_id)
         return array('ok' => false, 'error' => lang('The invoice has been issued; its time stays on it.'), 'entries' => 0);
     }
 
-    db("UPDATE ws_task_time tt INNER JOIN ws_tasks t ON t.id = tt.task_id AND t.channel_id = '" . (int) $channel['id'] . "'
-        SET tt.invoice_id = 0 WHERE tt.invoice_id = '" . $invoice_id . "'"
-        . ($lineless ? ' AND tt.task_id IN (' . implode(',', array_keys($lineless)) . ')' : ''));
+    $rows = "ws_task_time tt INNER JOIN ws_tasks t ON t.id = tt.task_id AND t.channel_id = '" . (int) $channel['id'] . "'";
+    $where = " WHERE tt.invoice_id = '" . $invoice_id . "'"
+        . ($lineless ? ' AND tt.task_id IN (' . implode(',', array_keys($lineless)) . ')' : '');
+    $minutes = (int) db_value("SELECT COALESCE(SUM(tt.minutes), 0) FROM " . $rows . $where);
 
-    return array('ok' => true, 'error' => '', 'entries' => (int) mysqli_affected_rows(db::$con));
+    db("UPDATE " . $rows . " SET tt.invoice_id = 0" . $where);
+
+    $entries = (int) mysqli_affected_rows(db::$con);
+
+    if ($entries > 0) {
+        ws_task_time_audit($invoice_id, lang(array('string' => 'The tie of {var:1} time entries, {var:2}, to invoice #{var:3} was undone', 'vars' => array(
+            $entries, ws_task_time_label($minutes), $invoice_id,
+        ))), array('hours_untied' => $entries, 'minutes' => $minutes));
+    }
+
+    return array('ok' => true, 'error' => '', 'entries' => $entries);
 }
 
 // ─── A person's own time, the board, the counts ─────────────────────────
@@ -1377,7 +1910,7 @@ function ws_task_time_mine($viewer, $weeks = 8)
     $weeks = max(1, min(52, (int) $weeks));
     $monday = date('Y-m-d', strtotime('monday this week'));
     $since = date('Y-m-d', strtotime($monday . ' 12:00:00 -' . ($weeks - 1) . ' weeks'));
-    $out = array('weeks' => array(), 'total' => 0, 'total_label' => '', 'since' => $since);
+    $out = array('weeks' => array(), 'total' => 0, 'total_label' => '', 'since' => $since, 'kept' => array());
 
     if (!ws_task_time_ready()) {
         return $out;
@@ -1438,6 +1971,7 @@ function ws_task_time_mine($viewer, $weeks = 8)
     $running = ws_task_time_running($viewer['id']);
     $out['running'] = $running ? array('task_id' => (int) $running['task_id'], 'number' => ws_task_number($running['task_id']), 'started_at' => (int) $running['started_at']) : null;
     $out['now'] = time();
+    $out['kept'] = ws_task_time_kept_list($viewer);
 
     return $out;
 }
@@ -1713,6 +2247,11 @@ function ws_task_time_js_strings()
         'tt_delete_confirm'  => lang('Delete this time entry?'),
         'tt_on_invoice'      => lang('On an invoice'),
         'tt_not_billable'    => lang('Not billable'),
+        'tt_throw_away'      => lang('Throw the entry away'),
+        'tt_kept'            => lang('The timer ran much longer than a working day. Write how long was worked and the time is billable again.'),
+        'tt_correct'         => lang('Correct the time'),
+        'tt_seen'            => ws_js_template('Until last seen at work: {var:1}', 1),
+        'tt_day_hours'       => lang('The hours of a working day'),
         'tt_total'           => ws_js_template('Total {var:1}', 1),
         'tt_over'            => lang('More than estimated'),
         'tt_card'            => lang('Time spent'),

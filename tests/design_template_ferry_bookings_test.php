@@ -106,7 +106,7 @@ function test_ferry_bookings_pages_and_widgets()
 	$d = _test_fyb_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
 	pg_assert_same(array('booking_request', 'booking_view', 'my_bookings', 'staff_bookings', 'privacy',
-		'email_booking_new', 'email_booking_received', 'email_reply',
+		'email_booking_new', 'email_booking_received', 'email_reply', 'email_comment',
 		'group_enquiry', 'group_view', 'my_groups', 'staff_groups',
 		'email_group_new', 'email_group_received'), array_keys($d['pages']));
 	$folders = array('booking_request' => 'public', 'privacy' => 'public', 'group_enquiry' => 'public',

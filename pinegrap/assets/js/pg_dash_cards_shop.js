@@ -357,6 +357,12 @@
                 more.href = lane.url;
                 item.appendChild(more);
             }
+            // What waits from before the lane's window, in no count.
+            if (lane.older) {
+                var older = el("a", "pg-dash-older", lane.older.text);
+                older.href = lane.older.url;
+                item.appendChild(older);
+            }
             box.appendChild(item);
         });
         body.appendChild(box);

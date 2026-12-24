@@ -1442,6 +1442,18 @@ function ws_claude_request_is_claudes($value)
 }
 
 /**
+ * Whether the kept reason (config.ws_claude_error) is the daily allowance,
+ * in whatever panel language it was written.
+ *
+ * @param string $error
+ * @return bool
+ */
+function ws_claude_error_is_allowance($error)
+{
+    return in_array((string) $error, pg_lang_wordings('The routine\'s daily run allowance is used up.'), true);
+}
+
+/**
  * Where a request stands in its own agent's words (ws_claude_request_state()).
  *
  * @param array $viewer
@@ -1477,7 +1489,7 @@ function ws_claude_request_state_own($viewer, $row, $session = false)
         case 'queued':
             if ($hold <= time()) {
                 $label = lang('Waiting to be sent to Claude');
-            } elseif (ws_claude_config()['error'] === lang('The routine\'s daily run allowance is used up.')) {
+            } elseif (ws_claude_error_is_allowance(ws_claude_config()['error'])) {
                 $label = lang(array('string' => 'Waiting: Claude\'s runs for today are used up. Next try: {var:1}.', 'vars' => pg_short_time_text($hold, 'time')));
             } else {
                 $label = lang(array('string' => 'Waiting: Claude could not be reached. Next try: {var:1}.', 'vars' => pg_short_time_text($hold, 'time')));
@@ -2243,7 +2255,9 @@ Work through the queue:
           height (numbers), track_stock, backorder, out_of_stock_message,
           minimum_quantity, maximum_quantity, reward_points, order_receipt_message,
           custom_field_1 to custom_field_4, notes, images (the whole list of
-          file names, the main picture first), and on a product already made
+          file names, the main picture first), zone_ids (the whole list of
+          shipping zone ids; an empty list ships nowhere, and a new product
+          without it ships to every zone), and on a product already made
           options (the whole list of {attribute_id, option_id}, one per
           attribute), compare_at_price (minor units, the "was" price; 0 takes it
           off), market_prices (an object of market id => minor units, only the

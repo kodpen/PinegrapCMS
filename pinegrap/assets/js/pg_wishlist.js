@@ -22,7 +22,7 @@
  *
  * A click saves or removes the product: every heart of it on the page
  * follows at once, and goes back if the server refuses, whose words are
- * read out to a screen reader (the page's own words when there are none,
+ * shown at the foot of the screen for a while and read out (the page's own words when there are none,
  * or no answer came at all). A refusal because the session ended (its
  * token gone with it) reads the state for the new token and sends the
  * change once more first. The button stays a button throughout, usable
@@ -46,6 +46,13 @@
     var MARK = '[data-pg-wishlist]';
     var HIDDEN = 'data-pg-wishlist-hidden';
     var STATUS_ID = 'pg-wishlist-status';
+    // How long a refusal stays on the screen, in milliseconds.
+    var SHOWN = 6000;
+    // The look of the line assets/js/pg_send_once.js draws; pages of any
+    // design have it, so it brings its own colours.
+    var LINE = 'position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);z-index:2147483001;'
+        + 'box-sizing:border-box;width:max-content;max-width:calc(100vw - 2rem);padding:.75rem 1rem;border:1px solid #6c757d;border-radius:.5rem;'
+        + 'background:#212529;color:#fff;font-size:1rem;line-height:1.4;text-align:center;pointer-events:none';
 
     /**
      * The hearts of one document.
@@ -65,6 +72,7 @@
         var saved = null;
         // Product id => true while a change of it is on its way.
         var pending = {};
+        var fading = null;
 
         function label(key) {
             return Object.prototype.hasOwnProperty.call(labels, key) ? String(labels[key]) : '';
@@ -147,8 +155,8 @@
             }
         }
 
-        // The polite status line a refusal is read out in, visually hidden;
-        // null without a body. start() puts it on the page empty: screen
+        // The polite status line a refusal is said in, visually hidden while
+        // it says nothing; null without a body. start() puts it on the page empty: screen
         // readers read out a change to a live region already there, and
         // often skip one that arrives with its words.
         function statusBox() {
@@ -163,12 +171,24 @@
             return box;
         }
 
-        // Read out to a screen reader.
+        function rest(box) {
+            box.textContent = '';
+            box.classList.add('visually-hidden');
+            if (box.style) box.style.cssText = '';
+        }
+
+        // Said on the screen for a while, and read out to a screen reader.
         function announce(text) {
+            var view = env.window;
             var box = text ? statusBox() : null;
             if (!box) return;
             box.textContent = '';
+            box.classList.remove('visually-hidden');
+            if (box.style) box.style.cssText = LINE;
             box.textContent = text;
+            if (!view || typeof view.setTimeout !== 'function') return;
+            view.clearTimeout(fading);
+            fading = view.setTimeout(function () { rest(box); }, SHOWN);
         }
 
         // The visitor's list and the session token. Answers whether it came.
@@ -249,7 +269,7 @@
                 return true;
             };
             // The hearts go back to the state given and the refusal is
-            // read out.
+            // said.
             var refused = function (on, error) {
                 done(on);
                 announce((error && error.message) ? error.message : label('failed'));
@@ -319,6 +339,11 @@
                 // load: read both anew.
                 view.addEventListener('pageshow', function (event) {
                     if (event && event.persisted) refresh();
+                });
+                // The page opened without a line: the hearts it hid come
+                // when the list can be read.
+                view.addEventListener('online', function () {
+                    if (saved === null) refresh();
                 });
             }
             return refresh();

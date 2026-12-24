@@ -81,7 +81,7 @@ function test_dealership_finance_links_name_template_pages()
 {
 	$d = _test_dl_fin_load();
 	$known = array_flip(array(
-		'home', 'finance', 'vehicles', 'vehicle', 'privacy', 'email_reply', 'forgot_password',
+		'home', 'finance', 'vehicles', 'vehicle', 'privacy', 'email_reply', 'email_comment', 'forgot_password',
 		'finance_apply', 'finance_view', 'my_finance', 'staff_finance', 'email_finance_new', 'email_finance_received',
 	));
 	$nodes = array();

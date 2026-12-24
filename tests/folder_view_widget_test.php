@@ -217,3 +217,15 @@ function test_folder_view_pages_count_for_usage()
 	pg_assert_same(array(), pg_fv_pages_listing_file(array('name' => 'cv.pdf', 'folder' => 3, 'attachment' => 1)), 'a form\'s upload');
 	pg_assert_same(array(), pg_fv_pages_listing_file(array('name' => 'DKIM.key', 'folder' => 3, 'attachment' => 0)), 'the signing key');
 }
+
+// The search index takes every file a folder view page lists: one in a folder
+// for members is not in what a visitor who is not signed in is shown.
+function test_folder_view_listed_files_are_searched()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_folder_view.php');
+	$listed = substr($source, strpos($source, 'function pg_fv_listed_file_names()'), 700);
+
+	pg_assert_contains("(string)\$row['page_search'] === '1'", $listed);
+	pg_assert_contains('pg_fv_files_sql($id, pg_fv_chat_ready())', $listed);
+	pg_assert_contains('isset($listed_file_names[mb_strtolower($file[\'name\'])])', file_get_contents(PG_FUNCTIONS_DIR . '/update_search_index.php'));
+}
