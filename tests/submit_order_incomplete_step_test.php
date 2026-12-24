@@ -45,6 +45,7 @@ function submit_order_step($recipient, $shipping_id, $billing_id, $without = arr
 		function pg_payment_posted_secret($name) { return ""; }
 		function pg_payment_is_return_mode($mode) { return $mode !== ""; }
 		function pg_payment_return_method($mode) { return ""; }
+		function pg_payment_return_gate($type_value, $mode) {}
 		function pg_ship_to_active_sql() { return ""; }
 		function pg_sw_cart_url() { return "/shop/cart"; }
 		$_GET["mode"] = "' . (($mode !== null) ? $mode : ($recipient ? '' : 'iyzipay_threeds_return')) . '";
