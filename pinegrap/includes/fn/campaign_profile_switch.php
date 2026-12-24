@@ -1076,6 +1076,7 @@ function pg_profile_flow_action_names()
         'contact_group_joined'       => lang('Joined a Contact Group'),
         'credit_issued'              => lang('Store Credit Issued'),
         'credit_expiring'            => lang('Store Credit Expiring'),
+        'access_ending'              => lang('Access Ends Soon'),
     );
 }
 

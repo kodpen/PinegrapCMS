@@ -1905,8 +1905,10 @@ function pg_cron_inactive_jobs()
  * marketing lane), 'site_push' (visitor notifications), 'whatsapp_marketing'
  * (the WhatsApp queue's marketing rows, pg_whatsapp_queue_due_condition())
  * 'store_credit_notice' (the credit_expiring mails of pg_credit_mails_run();
- * ended cards are still closed), 'stock_notify' (back-in-stock notices and
- * the event waiting list, includes/fn/stock_notify.php) and
+ * ended cards are still closed), 'access_ending_notice' (the mails before
+ * bought access ends, pg_access_ending_mails_run()), 'stock_notify'
+ * (back-in-stock notices and the event waiting list,
+ * includes/fn/stock_notify.php) and
  * 'volunteer_calls' (shift calls and day-before reminders,
  * pg_volunteer_job_run()).
  *
@@ -1927,6 +1929,7 @@ function pg_cron_maintenance_waiting()
         'site_push',
         'whatsapp_marketing',
         'store_credit_notice',
+        'access_ending_notice',
         'stock_notify',
         'volunteer_calls',
     );
@@ -1948,9 +1951,10 @@ function pg_cron_waits_in_maintenance($name, $maintenance)
 
 /**
  * Whether a pass waits because the shop is switched off: the back-in-stock
- * notices and the expiring store credit mails call a customer to a product
- * or a checkout that is not there. Passed over as in maintenance, so the
- * first run with the shop on again sends what is still true. Pure.
+ * notices, the expiring store credit mails and those before bought access
+ * ends call a customer to a product or a checkout that is not there. Passed
+ * over as in maintenance, so the first run with the shop on again sends what
+ * is still true. Pure.
  *
  * @param string $name    catalogue job name or pass name
  * @param bool   $shop_on ECOMMERCE
@@ -1958,7 +1962,7 @@ function pg_cron_waits_in_maintenance($name, $maintenance)
  */
 function pg_cron_waits_for_shop($name, $shop_on)
 {
-    return !$shop_on && in_array((string) $name, array('stock_notify', 'store_credit_notice'), true);
+    return !$shop_on && in_array((string) $name, array('stock_notify', 'store_credit_notice', 'access_ending_notice'), true);
 }
 
 /**
