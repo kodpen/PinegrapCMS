@@ -1836,6 +1836,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                     'out_of_stock_message'     => (string)($r['out_of_stock_message'] ?? ''),
                     'preorder'                 => (int)($r['preorder'] ?? 0),
                     'preorder_date'            => (string)($r['preorder_date'] ?? ''),
+                    'preorder_parts_date'      => (string)($r['preorder_parts_date'] ?? ''),
                     // Recipient grouping. The query now orders by ship_to_id
                     // first (matching legacy, which loops ship_tos in id order
                     // and items within each), so rows for one recipient are
