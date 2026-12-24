@@ -1084,24 +1084,6 @@ function pg_order_print_lines(array $items, $order_date, $clearcommerce = false)
 }
 
 /**
- * The units of an order line that have left: its shipped quantity where one
- * was typed, a typed 0 too; else the whole line once its address has a parcel
- * with a number; else none. No date is read. Pure.
- *
- * @param array $line       quantity, shipped_quantity, show_shipped_quantity
- * @param bool  $has_parcel its address has a numbered parcel
- * @return int
- */
-function pg_order_line_shipped_units(array $line, $has_parcel)
-{
-    if (!empty($line['show_shipped_quantity'])) {
-        return (int) ($line['shipped_quantity'] ?? 0);
-    }
-
-    return $has_parcel ? (int) ($line['quantity'] ?? 0) : 0;
-}
-
-/**
  * How far one address of an order has gone, by its parcels and shipped
  * quantities: 'returned' when the carrier is bringing back, or brought back,
  * every parcel of it; 'delivered' when every parcel is delivered and no
@@ -1112,14 +1094,14 @@ function pg_order_line_shipped_units(array $line, $has_parcel)
  * The ship and delivery date are not read: checkout writes its estimates
  * into the columns staff type real days into, so a date alone proves nothing.
  *
- * What of a line has left is pg_order_line_shipped_units(): a line with no
- * quantity typed went with its address's parcel, as on the customer's
- * timeline (pg_shipment_timeline_steps()); without a parcel it has still to
- * leave. A unit refunded before it was sent is not left to ship. pg_order_list_quick_sql() is the same rule in SQL.
+ * What of a line was sent, and refunded before that, is pg_units_to_send()'s
+ * answer: a line with no quantity typed went with its address's parcel;
+ * without one it has still to leave, however old the order is, so the
+ * reader's "not known" is not asked. pg_order_list_quick_sql() is the same rule in SQL.
  *
  * @param array $address lines (quantity, shipped_quantity,
- *                       show_shipped_quantity, refunded when some units were:
- *                       pg_order_addresses_refunded()), parcels (status strings)
+ *                       show_shipped_quantity; refunded and returned units
+ *                       when there are: pg_order_addresses_refunded()), parcels (status strings)
  * @return string
  */
 function pg_order_view_address_shipping(array $address)
@@ -1143,12 +1125,17 @@ function pg_order_view_address_shipping(array $address)
     $lines = isset($address['lines']) && is_array($address['lines']) ? $address['lines'] : array();
     $left_to_ship = false;
     $begun = false;
-    foreach ($lines as $line) {
-        $sent = pg_order_line_shipped_units($line, $parcels !== array());
-        if ($sent + (int) ($line['refunded'] ?? 0) < (int) ($line['quantity'] ?? 0)) {
+    $rows = array();
+    foreach (array_values($lines) as $index => $line) {
+        $rows[] = array('id' => $index, 'tracked' => ($parcels !== array())) + $line;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+    foreach (pg_units_to_send(array(), $rows, 0, 0) as $units) {
+        if ($units['sent'] + $units['refunded'] < $units['ordered']) {
             $left_to_ship = true;
         }
-        if ($sent > 0) {
+        if ($units['sent'] > 0) {
             $begun = true;
         }
     }

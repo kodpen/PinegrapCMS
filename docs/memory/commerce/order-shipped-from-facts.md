@@ -12,8 +12,8 @@ module: order_view, order_list
 - Architect (2026-12-24): a date alone makes nothing. `ship_tos.ship_date` and `delivery_date` start as checkout's estimates, staff type real days into the same columns, and nothing tells the two apart.
 
 ## What of units refunded before they were sent?
-- They are not left to ship. A refund by lines on View Order notes its lines on `order_refunds.notes` (`pg_order_refunded_units()`); an order with every unit refunded unsent leaves "To ship".
-- A refunded return takes nothing off (its goods had left), nor does a refund typed as an amount (it names no line). The notes do not say whether the unit had been sent: with 1 of 2 sent and 1 refunded, the unsent one is taken.
+- They are not left to ship, as `pg_units_to_send()` says (`units-to-send.md`): a refund by lines on View Order (`order_refunds.notes`) takes the unsent units; one that also came back as a return had been sent. An order with every unit refunded unsent leaves "To ship".
+- A refund typed as an amount names no line and takes nothing off. The notes do not say whether the unit had been sent: with 1 of 2 sent and 1 refunded, the unsent one is taken.
 
 ## Which symptom did it fix?
 - With no handling or transit time set, a bank transfer order placed today read "Delivered" beside "Awaiting bank transfer" and was missing from "To ship" (#19046); with a transit time it turned Shipped, then Delivered, by itself on the estimated days.
@@ -23,12 +23,11 @@ module: order_view, order_list
 - An address with no parcel has no way to read Delivered.
 
 ## Where is the rule?
-- One address: `pg_order_view_address_shipping()`; the units of a line that left: `pg_order_line_shipped_units()` (`includes/fn/order_view.php`).
-- In SQL: `pg_order_list_quick_sql()` (quick filters, the menu's Orders count, the search in the Shipping column) and `pg_order_line_shipped_units_sql()` (Shipping Report). `tests/order_list_quick_test.php` holds each pair equal.
-- This answers the state of an address. How many units of a line are still to send is the question of the reader planned in #19567 (`pg_units_to_send()`); once both have landed one of them calls the other, never two counts.
+- One address: `pg_order_view_address_shipping()` (`includes/fn/order_view.php`). It works out no units of its own: `sent` and `refunded` come from `pg_units_to_send()` (#19567). Its `to_send` and `known` are not read: they give 0 for an order older than 90 days with nothing recorded, which "To ship" keeps.
+- In SQL: `pg_order_list_quick_sql()` (quick filters, the menu's Orders count, the search in the Shipping column) and `pg_order_line_shipped_units_sql()` (Shipping Report). `tests/order_list_quick_test.php` holds them equal to the pill and to the reader's `sent`: a change to the reader's rule changes the SQL with it.
 
 ## Who still reads something else?
 - `ship_date` up to today: `erp_order_shipment()` and, beside a parcel or a quantity, `pg_return_goods_left()`.
 - Quantities alone, no parcel and no refund: the dashboard, the daily digest, the advanced filter "Shipping Status". The Shipping Report takes no refund off.
 
-Related: docs/memory/commerce/orders-list-quick-filters.md, docs/memory/commerce/order-screen-head.md, docs/memory/commerce/shipping-report.md, docs/memory/commerce/shipping-today.md
+Related: docs/memory/commerce/units-to-send.md, docs/memory/commerce/orders-list-quick-filters.md, docs/memory/commerce/order-screen-head.md, docs/memory/commerce/shipping-report.md, docs/memory/commerce/shipping-today.md

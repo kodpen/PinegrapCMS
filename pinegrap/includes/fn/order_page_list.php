@@ -582,7 +582,7 @@ function pg_order_page_list_pill_search(array $filter)
     $refunded = pg_schema_has('orders', 'refunded_amount') ? 'orders.refunded_amount' : '0';
     $short = $short_ready ? pg_order_gift_card_short_waits_sql('orders') : '(1 = 0)';
     $quick = function ($name) use ($filter) {
-        return pg_order_list_quick_sql($name, $filter['today'], $filter['paid_known'], $filter['status_ready'], false, null, null, $filter['notes_known'] ?? null);
+        return pg_order_list_quick_sql($name, $filter['today'], $filter['paid_known'], $filter['status_ready'], false, null, null, $filter['refunds_known'] ?? null);
     };
 
     $payment = pg_order_page_list_payment_word_sql($filter['paid_known'], $on_account, $refunded, $short, $quick('awaiting_payment'));
@@ -594,7 +594,7 @@ function pg_order_page_list_pill_search(array $filter)
         . ' WHERE sent.order_id = orders.id AND sent.ship_to_id > 0';
     $shipping = 'CASE WHEN ' . $quick('returned') . " THEN 'returned' WHEN " . $quick('delivered') . " THEN 'delivered' WHEN " . $quick('shipped') . " THEN 'shipped'"
         . ' WHEN ' . $lines . ' AND (parcel.id IS NOT NULL'
-        . " OR (sent.show_shipped_quantity <> 0 AND sent.shipped_quantity > 0))) THEN 'partial'"
+        . " OR (sent.shipped_quantity > 0))) THEN 'partial'"
         . " WHEN orders.status <> 'cancelled' AND " . $lines . ") THEN 'none' ELSE '' END";
 
     $labels = array(
