@@ -452,9 +452,10 @@ function pg_order_access_waiting($order_id)
 /**
  * What the receipt page, the receipt e-mail in both its halves and My
  * Account's order print in place of the products' own receipt messages: one
- * sentence while what the order sold is not open yet, or that the order is
- * cancelled. A product's message is written for a purchase that is open
- * ("Download now"), so it must not be shown before or after that.
+ * sentence while what the order sold is not open yet, the last day once it
+ * has ended, or that the order is cancelled. A product's message is written
+ * for a purchase that is open ("Download now"), so it must not be shown
+ * before or after that.
  *
  * @param int $order_id
  * @return array product id => HTML, pg_order_access_receipt_texts()
@@ -474,15 +475,76 @@ function pg_order_access_receipt_messages($order_id)
         WHERE order_items.order_id = '$order_id'
         ORDER BY order_items.id ASC");
 
+    $lines = is_array($lines) ? $lines : array();
+
     return pg_order_access_receipt_texts(
-        is_array($lines) ? $lines : array(),
+        $lines,
         pg_order_access_waiting($order_id),
-        (string) db_value("SELECT status FROM orders WHERE id = '$order_id'") === 'cancelled');
+        (string) db_value("SELECT status FROM orders WHERE id = '$order_id'") === 'cancelled',
+        pg_order_access_ended_folders($order_id, $lines));
+}
+
+/**
+ * The folders an order sold that its account can no longer open because the
+ * time it bought has ended.
+ *
+ * @param int   $order_id
+ * @param array $lines    rows with grant_private_access and private_folder
+ * @return array folder id => last day, Y-m-d
+ */
+function pg_order_access_ended_folders($order_id, array $lines)
+{
+    $folders = array();
+
+    foreach ($lines as $line) {
+        if (!empty($line['grant_private_access']) && ((int) $line['private_folder'] > 0)) {
+            $folders[(int) $line['private_folder']] = '';
+        }
+    }
+
+    $order = ($folders === array()) ? null : db_item(
+        "SELECT orders.order_date, orders.user_id, user.user_role
+        FROM orders
+        INNER JOIN user ON user.user_id = orders.user_id
+        WHERE
+            (orders.id = '" . (int) $order_id . "')
+            AND (orders.status IN ('complete', 'exported'))");
+
+    if (empty($order['user_id'])) {
+        return array();
+    }
+
+    foreach (array_keys($folders) as $folder_id) {
+        if (pg_folder_private_access($folder_id, $order['user_id'], $order['user_role'])['expired']) {
+            $folders[$folder_id] = pg_order_access_ended_until($folder_id, $order['user_id']);
+        }
+
+        if (!pg_order_access_ended_since($folders[$folder_id], $order['order_date'])) {
+            unset($folders[$folder_id]);
+        }
+    }
+
+    return $folders;
+}
+
+/**
+ * Whether access that ended is the one an order gave. The receipt e-mail is
+ * made before the order gives its access, so a day before the order's own is
+ * the end of an earlier purchase. Pure but for the site's time zone.
+ *
+ * @param mixed      $until      last day, Y-m-d; anything else is no day
+ * @param int|string $order_date
+ * @return bool
+ */
+function pg_order_access_ended_since($until, $order_date)
+{
+    return (preg_match('/^[1-9]\d{3}-\d{2}-\d{2}$/', (string) $until) === 1)
+        && ((string) $until >= date('Y-m-d', (int) $order_date));
 }
 
 /**
  * The products whose own receipt message is not shown, with what stands in
- * its place: the sentence once, at the first of them, '' at the others. The
+ * its place: each sentence once, at the first of them, '' at the others. The
  * reason something waits is for the staff only, so the sentence is the same
  * for each. Pure.
  *
@@ -490,9 +552,10 @@ function pg_order_access_receipt_messages($order_id)
  *                         private_folder and membership_renewal
  * @param array $waiting   pg_order_access_waiting()
  * @param bool  $cancelled the order is cancelled
+ * @param array $ended     pg_order_access_ended_folders()
  * @return array product id => HTML
  */
-function pg_order_access_receipt_texts(array $lines, array $waiting, $cancelled)
+function pg_order_access_receipt_texts(array $lines, array $waiting, $cancelled, array $ended = array())
 {
     $text = $cancelled
         ? lang('This order was cancelled.')
@@ -503,12 +566,25 @@ function pg_order_access_receipt_texts(array $lines, array $waiting, $cancelled)
     foreach ($lines as $line) {
         $product_id = (int) ($line['product_id'] ?? 0);
 
-        $waits = (!empty($line['grant_private_access']) && isset($waiting['folders'][(int) ($line['private_folder'] ?? 0)]))
+        $folder_id = !empty($line['grant_private_access']) ? (int) ($line['private_folder'] ?? 0) : 0;
+
+        $waits = isset($waiting['folders'][$folder_id])
             || (!empty($waiting['membership']) && ((int) ($line['membership_renewal'] ?? 0) > 0));
 
-        if (($cancelled || $waits) && !isset($texts[$product_id])) {
-            $texts[$product_id] = ($texts === array()) ? '<p>' . h($text) . '</p>' : '';
+        if (isset($texts[$product_id])) {
+            continue;
         }
+
+        if ($cancelled || $waits) {
+            $sentence = $text;
+        } elseif (isset($ended[$folder_id])) {
+            $sentence = lang(array('string' => 'Your access to what you bought ended on {var:1}.', 'vars' => array(prepare_form_data_for_output($ended[$folder_id], 'date', false))));
+        } else {
+            continue;
+        }
+
+        $html = '<p>' . h($sentence) . '</p>';
+        $texts[$product_id] = in_array($html, $texts, true) ? '' : $html;
     }
 
     return $texts;
@@ -606,7 +682,25 @@ function pg_order_access_notify($order_id, $order_number)
  */
 function pg_order_access_ended_message($folder_id, $user_id)
 {
-    // The folder and those above it: a row on any of them opened the page.
+    $folders = pg_order_access_folder_line($folder_id);
+
+    if ($folders === array()) {
+        return pg_order_access_ended_html('', '', '');
+    }
+
+    return pg_order_access_ended_html(pg_order_access_ended_until($folder_id, $user_id), ...pg_order_access_last_order(
+        $user_id,
+        "(products.grant_private_access = '1') AND (products.private_folder IN (" . implode(', ', $folders) . "))"));
+}
+
+/**
+ * A folder and those above it: a row on any of them opens what is in it.
+ *
+ * @param int $folder_id
+ * @return int[]
+ */
+function pg_order_access_folder_line($folder_id)
+{
     $folders = array();
 
     for ($id = (int) $folder_id; ($id > 0) && !isset($folders[$id]);) {
@@ -614,21 +708,27 @@ function pg_order_access_ended_message($folder_id, $user_id)
         $id = (int) db_value("SELECT folder_parent FROM folder WHERE folder_id = '" . $id . "'");
     }
 
-    if ($folders === array()) {
-        return pg_order_access_ended_html('', '', '');
-    }
+    return $folders;
+}
 
-    $until = db_value(
+/**
+ * The last day an account's rows on a folder and those above it gave.
+ *
+ * @param int $folder_id
+ * @param int $user_id
+ * @return string Y-m-d, '' for no row
+ */
+function pg_order_access_ended_until($folder_id, $user_id)
+{
+    $folders = pg_order_access_folder_line($folder_id);
+
+    return ($folders === array()) ? '' : (string) db_value(
         "SELECT MAX(expiration_date)
         FROM aclfolder
         WHERE
             (aclfolder_user = '" . (int) $user_id . "')
             AND (aclfolder_folder IN (" . implode(', ', $folders) . "))
             AND (aclfolder_rights = 1)");
-
-    return pg_order_access_ended_html($until, ...pg_order_access_last_order(
-        $user_id,
-        "(products.grant_private_access = '1') AND (products.private_folder IN (" . implode(', ', $folders) . "))"));
 }
 
 /**

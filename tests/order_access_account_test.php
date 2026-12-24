@@ -285,6 +285,38 @@ function test_order_access_receipt_texts()
 	pg_assert_same(array(3 => '<p>This order was cancelled.</p>', 5 => '', 6 => '', 8 => '', 4 => ''), pg_order_access_receipt_texts($lines, $nothing, true), 'cancelled');
 }
 
+// Access that has ended: its last day in place of "Download now", once a day.
+function test_order_access_receipt_texts_ended()
+{
+	$line = function ($product_id, $folder) {
+		return array('product_id' => $product_id, 'grant_private_access' => '1', 'private_folder' => $folder, 'membership_renewal' => '0');
+	};
+
+	$lines = array($line('3', '7'), $line('4', '7'), $line('5', '8'), $line('6', '9'));
+	$nothing = array('folders' => array(), 'membership' => false, 'reason' => '', 'user_id' => 0);
+	$sentence = function ($day) {
+		return '<p>' . h(lang(array('string' => 'Your access to what you bought ended on {var:1}.', 'vars' => array(prepare_form_data_for_output($day, 'date', false))))) . '</p>';
+	};
+
+	pg_assert_same(
+		array(3 => $sentence('2026-12-20'), 4 => '', 5 => $sentence('2026-11-02')),
+		pg_order_access_receipt_texts($lines, $nothing, false, array(7 => '2026-12-20', 8 => '2026-11-02')));
+	pg_assert_same('<p>This order was cancelled.</p>', pg_order_access_receipt_texts($lines, $nothing, true, array(7 => '2026-12-20'))[3], 'cancelled comes first');
+}
+
+// The receipt e-mail is made before the order gives its access: a row that
+// ended before the order's own day is an earlier purchase's.
+function test_order_access_receipt_ended_day()
+{
+	$order = strtotime('2026-06-10 12:00:00');
+
+	pg_assert_same(true, pg_order_access_ended_since('2026-06-10', $order), 'the day of the order');
+	pg_assert_same(true, pg_order_access_ended_since('2027-06-10', $order));
+	pg_assert_same(false, pg_order_access_ended_since('2026-06-09', $order), 'bought again after it ended');
+	pg_assert_same(false, pg_order_access_ended_since('0000-00-00', $order));
+	pg_assert_same(false, pg_order_access_ended_since(null, $order));
+}
+
 // All the places a buyer reads the messages ask the same function.
 function test_order_access_receipt_places()
 {
