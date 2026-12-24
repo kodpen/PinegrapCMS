@@ -173,7 +173,8 @@ function test_lbs_theme_font_unbalanced_quote()
 function test_lbs_theme_name()
 {
 	pg_assert_same('home-1 seti', pg_lbs_theme_name('home-1 seti', 12));
-	pg_assert_same('Legacy 12', pg_lbs_theme_name('Дизайн', 12), 'no Latin letter: a file name from the id');
+	pg_assert_same('Дизайн', pg_lbs_theme_name('Дизайн', 12), 'its file is spelled in Latin letters');
+	pg_assert_same('Legacy 12', pg_lbs_theme_name('设计', 12), 'no letter a file name keeps: a file name from the id');
 	pg_assert_same('Legacy 12', pg_lbs_theme_name('   ', 12));
 	pg_assert_same(60, mb_strlen(pg_lbs_theme_name(str_repeat('ş', 80), 3)));
 }

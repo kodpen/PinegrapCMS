@@ -1,11 +1,11 @@
 ---
 name: install-region-files
-description: The region a new site takes by its country: the files under includes/install/regions/ (tr, default) and their loader install_region.php, what a file holds, the 20 % VAT rate and its GİB source
+description: The region a new site takes by its country: the files in includes/install/regions/ (default, tr, de, es, fr), their loader install_region.php, what a file holds, tr's 20 % VAT and its source
 module: install_region
 ---
 
 ## Which region does a new site take?
-- The country's: `pg_install_region_for_country($country, $timezone)` returns the country's own file when `regions/` holds one (`default.php` is US, `tr.php` TR, any other is named by its country's code), else a region built for it (`install-region-built.md`).
+- The country's: `pg_install_region_for_country($country, $timezone)` returns the country's own file when `regions/` holds one (`default.php` is US; `tr.php`; `de.php`, `es.php`, `fr.php`: `install-region-euro-countries.md`), else a region built for it (`install-region-built.md`).
 - No country given: the language's home country (tr TR, de DE, es ES, fr FR, any other US).
 
 ## What does a region file hold?

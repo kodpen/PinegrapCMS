@@ -42,9 +42,10 @@ function pg_order_discount_amounts($lines)
  *
  * @param int   $discount  minor units
  * @param array $lines     key => ['amount' => int minor units, 'donation' => bool]
+ * @param int   $step      the currency's smallest unit in hundredths (pg_tax_spread())
  * @return array  key => int, every line in the order given
  */
-function pg_order_discount_shares($discount, $lines)
+function pg_order_discount_shares($discount, $lines, $step = 1)
 {
     $shares = array_fill_keys(array_keys((array) $lines), 0);
     $amounts = pg_order_discount_amounts($lines);
@@ -54,7 +55,7 @@ function pg_order_discount_shares($discount, $lines)
         return $shares;
     }
 
-    return array_replace($shares, pg_tax_spread($discount, $amounts));
+    return array_replace($shares, pg_tax_spread($discount, $amounts, $step));
 }
 
 /**

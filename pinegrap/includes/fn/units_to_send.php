@@ -19,13 +19,78 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * Whether a parcel says that its address's goods have left the shop. A
+ * number staff typed, or one that came by a file, the API, a marketplace or
+ * ShipWorks, does at once. A label's own number (source 'carrier') is there
+ * from the moment the label is bought, before the box is packed: it says so
+ * only once the parcel has moved, by a status past created or a delivery.
+ *
+ * shipped_at is no proof: pg_shipment_record() fills it with the moment the
+ * label is bought. Pure.
+ *
+ * @param array $parcel shipping_tracking_numbers row: number, source, status,
+ *                      delivered_at (before those columns, number alone)
+ * @return bool
+ */
+function pg_shipment_left_shop(array $parcel)
+{
+    if (trim((string) ($parcel['number'] ?? '')) === '') {
+        return false;
+    }
+
+    $status = (string) ($parcel['status'] ?? '');
+
+    return ((string) ($parcel['source'] ?? '') !== 'carrier')
+        || ((int) ($parcel['delivered_at'] ?? 0) > 0)
+        || (($status !== 'created') && in_array($status, pg_shipment_statuses(), true));
+}
+
+/**
+ * pg_shipment_left_shop() in SQL, for MySQL and SQLite both.
+ *
+ * @param string    $alias the shipping_tracking_numbers row of the query
+ * @param bool|null $ready the parcel columns exist; null asks
+ *                         pg_shipment_rows_ready()
+ * @return string
+ */
+function pg_shipment_left_shop_sql($alias, $ready = null)
+{
+    $number = "TRIM(" . $alias . ".number) <> ''";
+
+    if (!(($ready === null) ? pg_shipment_rows_ready() : $ready)) {
+        return "(" . $number . ")";
+    }
+
+    return "(" . $number . " AND (" . $alias . ".source <> 'carrier' OR " . $alias . ".delivered_at > 0 OR "
+        . $alias . ".status IN ('" . implode("', '", array_diff(pg_shipment_statuses(), array('created'))) . "')))";
+}
+
+/**
+ * The word the Shipped pill (pg_order_view_address_shipping()) reads for a
+ * parcel: its status, or 'label' for one that has not left the shop. Pure.
+ *
+ * @param array $parcel as pg_shipment_left_shop() takes it
+ * @return string
+ */
+function pg_shipment_pill_word(array $parcel)
+{
+    $status = (string) ($parcel['status'] ?? '');
+
+    if (!pg_shipment_left_shop($parcel)) {
+        return 'label';
+    }
+
+    return in_array($status, pg_shipment_statuses(), true) ? $status : 'created';
+}
+
+/**
  * The units of an order's lines: sent, given back before they were sent, and
  * still to send. Pure.
  *
  * - A counter sale was handed over as it was paid.
  * - Where a shipped quantity was typed, that many left, 0 too; where none
- *   was, all of the line left once its address has a tracking number, and
- *   none before. The orders' Shipped pill reads the same.
+ *   was, all of the line left once its address has a parcel that left
+ *   (pg_shipment_left_shop()), and none before. The orders' Shipped pill reads the same.
  * - Nothing recorded for the line: a new order's units are still here; of an
  *   order older than $waiting_days nobody knows.
  * - ship_date and delivery_date are not read: the checkout fills them in as
@@ -36,7 +101,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param array $order        type (orders.type), order_date (unix time)
  * @param array $lines        rows of id, quantity, shipped_quantity,
  *                            show_shipped_quantity (a quantity was typed),
- *                            tracked (its address has a tracking number),
+ *                            tracked (its address has a parcel that left),
  *                            refunded (units the order screen's refunds gave
  *                            back), returned (units of refunded returns)
  * @param int   $now          unix time
@@ -104,11 +169,11 @@ function pg_orders_units_to_send(array $order_ids, $now = null)
             $orders[(int) $order['id']] = $order;
         }
 
-        // An address with a tracking number; a number on no address speaks
+        // An address with a parcel that left; one on no address speaks
         // for the whole order.
         $tracked = array();
 
-        foreach ((array) db_items("SELECT DISTINCT order_id, ship_to_id FROM shipping_tracking_numbers WHERE (order_id IN (" . $in . ")) AND (TRIM(number) <> '')") as $parcel) {
+        foreach ((array) db_items("SELECT DISTINCT parcel.order_id, parcel.ship_to_id FROM shipping_tracking_numbers AS parcel WHERE (parcel.order_id IN (" . $in . ")) AND " . pg_shipment_left_shop_sql('parcel')) as $parcel) {
             $tracked[(int) $parcel['order_id']][(int) $parcel['ship_to_id']] = true;
         }
 

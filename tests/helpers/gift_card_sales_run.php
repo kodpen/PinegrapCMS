@@ -80,7 +80,7 @@ function db_values($sql) { return array_map(function ($row) { return reset($row)
 function db_value($sql) { $values = db_values($sql); return $values ? $values[0] : ''; }
 function e($value) { return str_replace("'", "''", (string) $value); }
 function escape($value) { return e($value); }
-function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function lang($text) { return is_array($text) ? ($text['string'] ?? 'en') : $text; }
 function pg_schema_has($table, $column = null)
 {
     global $tables;

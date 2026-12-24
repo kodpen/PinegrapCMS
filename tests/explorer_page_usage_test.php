@@ -19,7 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
-require_once(__DIR__ . '/helpers/php_run.php');
+require_once(__DIR__ . '/helpers/explorer_page_usage_run.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 // The handler is loaded with the explorer and called by its case, behind
@@ -46,7 +46,7 @@ function test_explorer_page_link_found()
 	pg_assert_true(pg_explorer_page_link_found("<a href='https://example.com/about?x=1'>", 'about'), 'full address with a query');
 	pg_assert_true(pg_explorer_page_link_found('{"href":"\\/about#team"}', 'about'), 'JSON-escaped path with a fragment');
 	pg_assert_true(pg_explorer_page_link_found('/About', 'about'), 'case does not count');
-	pg_assert_true(pg_explorer_page_link_found('/shop/about', 'about'), 'a site under a path');
+	pg_assert_true(pg_explorer_page_link_found('/shop/about', 'about', array('hosts' => array(), 'path' => '/shop/', 'languages' => array())), 'a site under a path');
 	pg_assert_true(pg_explorer_page_link_found('/about', 'about'), 'the whole text');
 	pg_assert_false(pg_explorer_page_link_found('<a href="/about-us">', 'about'), 'a longer name');
 	pg_assert_false(pg_explorer_page_link_found('<a href="/about/team">', 'about'), 'a deeper path');
@@ -67,8 +67,8 @@ function test_explorer_page_usage_old_menu_address()
 	pg_assert_false(pg_explorer_page_link_found(pg_menu_item_url_whole('about-us', '/'), 'about'), 'a longer name');
 
 	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_page_usage.php');
-	pg_assert_contains("OR menu_items.link_url LIKE '" . '" . e(escape_like($usage_name)) . "' . "%'", $handler, 'such rows are read');
-	pg_assert_contains("pg_explorer_page_link_found(pg_menu_item_url_whole(\$row['link_url'], PATH), \$usage_name)", $handler, 'and compared whole');
+	pg_assert_contains("menu_items.link_url LIKE '" . '" . e(escape_like($usage_name)) . "' . "%'", $handler, 'such rows are read');
+	pg_assert_contains("pg_explorer_page_link_found(pg_menu_item_url_whole(\$row['link_url'], PATH), \$usage_name, \$usage_site)", $handler, 'and compared whole');
 }
 
 // "<something>_page_id" and the products' two older columns choose a page;
@@ -118,11 +118,19 @@ function test_explorer_page_usage_take()
 // caption both, and linked only for a role that may open the ad.
 function test_explorer_page_usage_reads_ads()
 {
-	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_page_usage.php');
+	$rows = array('ads' => array(
+		array('id' => 1, 'name' => 'content', 'ad_region_id' => 4, 'content' => '<a href="{path}about">'),
+		array('id' => 2, 'name' => 'caption', 'ad_region_id' => 6, 'caption' => '<a href="{path}about">')));
 
-	pg_assert_contains("defined('ADS') && ADS === true", $handler, 'only while ads are on');
-	pg_assert_contains("\$usage_texts('ads')", $handler, 'content and caption');
-	pg_assert_contains("in_array((int) \$row['ad_region_id'], \$usage_ad_regions, true)) ? ('edit_ad.php?id='", $handler, 'the link follows the ad screen\'s rule');
+	foreach (array(1 => array('edit_ad.php?id=1', 'edit_ad.php?id=2'), 3 => array('edit_ad.php?id=1', '')) as $role => $links) {
+		$answer = explorer_page_usage_test_answer($role, false, $rows);
+
+		if ($answer === null) {
+			return;
+		}
+
+		pg_assert_same($links, array_column($answer['groups'][0]['items'] ?? array(), 'url'), 'role ' . $role . ' ' . ($answer['error'] ?? ''));
+	}
 }
 
 // Rows are read window by window: a link past the first window is found,
@@ -158,9 +166,8 @@ function test_explorer_page_usage_reads_its_sources()
 	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_page_usage.php');
 
 	pg_assert_contains("\$usage_name = pg_explorer_usage_search_name(\$usage_page['page_name'], \$usage_page_id);", $handler, 'the binned page\'s own name');
-	pg_assert_contains('ORDER BY " . $order . " LIMIT " . (int) $offset', $handler, 'ordered windows');
-	pg_assert_contains("ORDER BY menus.name, menu_items.sort_order, menu_items.id", $handler, 'menu items in a fixed order');
-	pg_assert_contains("array('calendar_events', 'name', lang('Calendar Events'), \$usage_event_item, ', published')", $handler, 'events chosen by id follow their screen\'s rule');
+	pg_assert_contains('ORDER BY " . $table . "." . $key . "', $handler, 'ordered windows');
+	pg_assert_contains('$table . "." . $key . " > \'" . (int) $last . "\')', $handler, 'each after the last row read');
 }
 
 // The editor stores a site link as "{path}<name>", and a typed one may be
@@ -193,29 +200,6 @@ function test_explorer_page_link_found_as_the_editor_stores_it()
 	pg_assert_true(pg_explorer_page_link_found('<a href="{path}my%20page">', 'my page'), 'a name written encoded');
 }
 
-// The columns of each table of the install schema.
-function explorer_page_usage_test_schema()
-{
-	static $schema = null;
-
-	if ($schema !== null) {
-		return $schema;
-	}
-
-	$schema = array();
-	$table = '';
-
-	foreach (file(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql') as $line) {
-		if (preg_match('/^CREATE TABLE (?:IF NOT EXISTS )?`(\w+)`/', $line, $match)) {
-			$table = $match[1];
-		} elseif (($table !== '') && preg_match('/^\s+`(\w+)` /', $line, $match)) {
-			$schema[$table][] = $match[1];
-		}
-	}
-
-	return $schema;
-}
-
 // A column the schema does not have is skipped without a word, so a wrong
 // name would leave its text or its setting unread.
 function test_explorer_page_usage_asks_for_columns_that_exist()
@@ -230,12 +214,10 @@ function test_explorer_page_usage_asks_for_columns_that_exist()
 		pg_assert_same(array(), array_values(array_diff($columns[1], $schema[$ask[1]] ?? array())), $ask[1]);
 	}
 
-	$texts = pg_explorer_file_usage_text_columns();
-
-	pg_assert_true(preg_match_all("/\\\$usage_texts\('(\w+)'\)/", $handler, $shared) > 0, 'the shared list is read');
-
-	foreach ($shared[1] as $table) {
-		pg_assert_true(isset($texts[$table]), $table . ' is in the shared list');
+	foreach (array(pg_explorer_page_usage_text_columns(), array_map('array_keys', pg_explorer_page_usage_json_columns()), pg_explorer_page_usage_id_columns()) as $list) {
+		foreach ($list as $table => $columns) {
+			pg_assert_same(array(), array_values(array_diff($columns, $schema[$table] ?? array())), $table);
+		}
 	}
 
 	preg_match('/\$usage_setting_labels = array\((.*?)\);\n/s', $handler, $labels);
@@ -243,102 +225,6 @@ function test_explorer_page_usage_asks_for_columns_that_exist()
 
 	pg_assert_same(4, count($settings[1]), 'the settings');
 	pg_assert_same(array(), array_values(array_diff($settings[1], $schema['config'])), 'config');
-}
-
-// Runs the handler for the page "about" (page 9) as a viewer of the role.
-// The stand-in database answers the rows ($rows: table => rows) whose
-// columns match the LIKEs and the ids a query asks for.
-function explorer_page_usage_test_answer($role, $commerce, $rows)
-{
-	return pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir);
-$schema = ' . var_export(explorer_page_usage_test_schema(), true) . ';
-$rows = ' . var_export($rows, true) . ';
-$user = array("id" => 5, "role" => ' . (int) $role . ');
-define("USER_MANAGE_ECOMMERCE", ' . var_export((bool) $commerce, true) . ');
-' . <<<'PHP'
-define('ECOMMERCE', true);
-define('PATH', '/');
-
-function lang($text) { return is_array($text) ? $text['string'] : $text; }
-function e($text) { return addslashes($text); }
-function escape_like($text) { return addcslashes($text, '\\%_'); }
-function respond($answer) { echo json_encode($answer); exit; }
-function log_activity($text, $name) {}
-function pg_explorer_folder_visible($folder, $folders) { return true; }
-function pg_explorer_page_type_name($type) { return $type; }
-function check_edit_access($folder) { return true; }
-function validate_calendars_access($user, $quiet) { return false; }
-function validate_calendar_event_access($id) { return false; }
-function get_items_user_can_edit($kind, $id) { return array(); }
-function pg_menu_item_url_whole($url, $path) { return $url; }
-function pg_geo_sort_by_label($rows, $key) { return array_values($rows); }
-
-function db_item($sql) {
-	if (strpos($sql, 'FROM page') !== false) {
-		return array('page_id' => 9, 'page_name' => 'about', 'page_folder' => 1);
-	}
-
-	return null;
-}
-
-function like_matches($pattern, $text) {
-	$pattern = stripslashes($pattern);
-	$regex = '';
-
-	for ($at = 0; $at < strlen($pattern); $at++) {
-		if ($pattern[$at] === '\\') {
-			$regex .= preg_quote($pattern[++$at], '~');
-		} else {
-			$regex .= ($pattern[$at] === '%') ? '.*' : (($pattern[$at] === '_') ? '.' : preg_quote($pattern[$at], '~'));
-		}
-	}
-
-	return (bool) preg_match('~^' . $regex . '$~is', $text);
-}
-
-function db_items($sql) {
-	if (preg_match('/^SHOW COLUMNS FROM (\w+)/', $sql, $match)) {
-		return array_map(function ($column) { return array('Field' => $column); }, $GLOBALS['schema'][$match[1]] ?? array());
-	}
-
-	if ($sql === 'SHOW TABLES') {
-		return array_map(function ($table) { return array($table); }, array_keys($GLOBALS['schema']));
-	}
-
-	if (!preg_match('/\sFROM\s+(\w+)/', $sql, $match) || preg_match('/LIMIT [1-9]\d*, /', $sql)) {
-		return array();
-	}
-
-	$out = array();
-
-	preg_match_all("/(\\w+) LIKE '((?:[^'\\\\]|\\\\.)*)'/", $sql, $likes, PREG_SET_ORDER);
-	preg_match_all("/(\\w+) = '9'/", $sql, $ids);
-
-	foreach ($GLOBALS['rows'][$match[1]] ?? array() as $row) {
-		foreach ($likes as $like) {
-			if (isset($row[$like[1]]) && like_matches($like[2], $row[$like[1]])) {
-				$out[] = $row;
-				continue 2;
-			}
-		}
-
-		foreach ($ids[1] as $column) {
-			if ((int) ($row[$column] ?? 0) === 9) {
-				$out[] = $row;
-				continue 2;
-			}
-		}
-	}
-
-	return $out;
-}
-
-require PG_FUNCTIONS_DIR . '/includes/explorer/handle_file_usage.php';
-require PG_FUNCTIONS_DIR . '/includes/explorer/handle_page_usage.php';
-
-pg_explorer_handle_page_usage('explorer_page_usage', array('page_id' => 9), $user, array());
-PHP
-	);
 }
 
 // Each text of a product and of a product group that can link to the page,
@@ -355,7 +241,7 @@ function test_explorer_page_usage_lists_every_product_text()
 		foreach (array_diff($texts[$table], array('image_name')) as $column) {
 			$id++;
 			$rows[$table][] = array('id' => $id, 'name' => $column, $column => $ways[$id % count($ways)]);
-			$expected[$kind[0]][] = array('name' => $column, 'note' => '', 'url' => $kind[1] . $id);
+			$expected[$kind[0]][] = array('name' => $column, 'note' => (($table === 'products') && ($column === 'short_description')) ? strip_tags($ways[$id % count($ways)]) : '', 'url' => $kind[1] . $id);
 		}
 
 		$rows[$table][] = array('id' => 90, 'name' => 'look-alike', 'full_description' => '<a href="{path}about-us"> <a href="/about/team">');

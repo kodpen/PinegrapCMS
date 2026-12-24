@@ -1993,6 +1993,7 @@ function pg_order_mark_paid(int $order_id, int $user_id = 0): bool
 function pg_order_paid_steps(int $order_id)
 {
     pg_erp_auto_invoice($order_id, 'order_paid');
+    pg_order_auto_receipt($order_id);
 
     // A designed form's record whose fee this order charged, or a booking
     // whose deposit it charged, is now paid.
@@ -4665,11 +4666,13 @@ function pg_tax_rate_for_buyer_address($country, $state, $date, &$list_country =
  * @param  mixed        $product_rate products.tax_rate (NULL = the zone's rate)
  * @param  float|false  $zone_rate    the shop country's zone rate, false in no zone
  * @param  bool         $tax_enabled  ECOMMERCE_TAX
+ * @param  int          $step         the price's currency's smallest unit in hundredths: the price
+ *                                    and its tax are whole units of a currency without decimals
  * @return int
  */
-function get_tax_inclusive_price($price, $taxable, $product_rate, $zone_rate, $tax_enabled)
+function get_tax_inclusive_price($price, $taxable, $product_rate, $zone_rate, $tax_enabled, $step = 1)
 {
-    $price = (int) $price;
+    $price = (int) pg_round_to_step((int) $price, $step);
 
     if (!$tax_enabled || !((int) $taxable) || $zone_rate === false || $zone_rate === null) {
         return $price;
@@ -4677,7 +4680,7 @@ function get_tax_inclusive_price($price, $taxable, $product_rate, $zone_rate, $t
 
     $rate = get_effective_tax_rate($product_rate, $zone_rate);
 
-    return $price + pg_tax_apply_rate($price, $rate);
+    return $price + pg_round_to_step(pg_tax_apply_rate($price, $rate), $step);
 }
 
 /**
@@ -5486,15 +5489,24 @@ function pg_tax_by_rate($lines, $step = 1)
  * Split an amount over weights: each its floor share, the minor units left
  * over to the largest remainders, the first of equal ones first. The shares
  * always add up to the amount. The same rule as the ERP's erp_allocate(), so
- * an order and its invoice share a group's tax out alike.
+ * an order and its invoice share a group's tax out alike. An amount that is
+ * whole units of $step is shared out in whole units.
  *
  * @param int   $total
  * @param array $weights  key => int, zero or more
+ * @param int   $step     the currency's smallest unit in hundredths
  * @return array  key => int
  */
-function pg_tax_spread($total, $weights)
+function pg_tax_spread($total, $weights, $step = 1)
 {
     $total = (int) $total;
+
+    if (((int) $step > 1) && (($total % (int) $step) === 0)) {
+        return array_map(function ($share) use ($step) {
+            return $share * (int) $step;
+        }, pg_tax_spread(intdiv($total, (int) $step), $weights));
+    }
+
     $shares = array();
     $sum = 0;
 
@@ -5638,10 +5650,14 @@ function pg_order_charged_tax($lines, $discount, $step = 1)
  *                             'donation' => bool]
  * @param int      $discount   the order discount, minor units
  * @param int|null $order_tax  orders.tax, minor units
+ * @param int      $step       the order currency's smallest unit in hundredths: whole units, as
+ *                             pg_order_charged_tax() charged them, unless the order was charged
+ *                             in hundredths (pg_money_step_kept())
  * @return array  key => int, in the order given
  */
-function pg_order_line_charged_taxes($lines, $discount, $order_tax = null)
+function pg_order_line_charged_taxes($lines, $discount, $order_tax = null, $step = 1)
 {
+    $step = pg_money_step_kept($step, array_merge(array((int) $order_tax), array_column((array) $lines, 'tax')));
     $taxes = array();
     $charged = array();
 
@@ -5679,11 +5695,11 @@ function pg_order_line_charged_taxes($lines, $discount, $order_tax = null)
             foreach ($charged as $key => $line) {
                 $taxed[$key] = array('amount' => $amounts[$key] - $shares[$key], 'rate' => (float) $line['rate']);
             }
-            foreach (pg_tax_by_rate($taxed) as $key => $tax) {
+            foreach (pg_tax_by_rate($taxed, $step) as $key => $tax) {
                 $taxes[$key] = $tax;
             }
         } else {
-            foreach (pg_tax_spread(pg_order_charged_tax($charged, $discount) - $donation_tax, $own) as $key => $tax) {
+            foreach (pg_tax_spread(pg_order_charged_tax($charged, $discount, $step) - $donation_tax, $own, $step) as $key => $tax) {
                 $taxes[$key] = $tax;
             }
         }
@@ -5697,8 +5713,8 @@ function pg_order_line_charged_taxes($lines, $discount, $order_tax = null)
             }
         }
         $residual = (int) $order_tax - array_sum($taxes);
-        if (($residual !== 0) && $holding && (abs($residual) <= count($holding) + 1)) {
-            foreach (pg_tax_spread($residual, $holding) as $key => $share) {
+        if (($residual !== 0) && $holding && (abs($residual) <= (count($holding) + 1) * $step)) {
+            foreach (pg_tax_spread($residual, $holding, $step) as $key => $share) {
                 $taxes[$key] += $share;
             }
         }
@@ -6140,9 +6156,11 @@ function pg_order_items_charges_reachable($item_ids, $discount, $charges)
  * @param int   $discount     the order discount charged today, minor units
  * @param array $charges      name => int minor units charged, tax inside: the shipping, the surcharge
  * @param int   $installment  the instalment charge the bank quoted, minor units
+ * @param int   $step         the order currency's smallest unit in hundredths; in whole units it is
+ *                            taken as quoted, like the other charges
  * @return int  the instalment charge to take
  */
-function pg_order_installment_charge($lines, $discount, $charges, $installment)
+function pg_order_installment_charge($lines, $discount, $charges, $installment, $step = 1)
 {
     $installment = (int) $installment;
 
@@ -6153,7 +6171,7 @@ function pg_order_installment_charge($lines, $discount, $charges, $installment)
     $charges = array_map('intval', (array) $charges);
     $charges['installment'] = $installment;
 
-    return (int) pg_order_charges_reachable($lines, $discount, $charges)['installment'];
+    return (int) pg_order_charges_reachable($lines, $discount, $charges, $step)['installment'];
 }
 
 /**
@@ -7745,11 +7763,12 @@ function pg_offers_any_running($offers, $today)
  * @param array $candidates
  * @param int   $list_cents
  * @param int   $own_cents
+ * @param int   $step  the prices' currency's smallest unit in hundredths, as the cart rounds them
  * @return array list of ['quantity' => int, 'price' => int]
  */
-function pg_offer_quantity_break_rows($candidates, $list_cents, $own_cents)
+function pg_offer_quantity_break_rows($candidates, $list_cents, $own_cents, $step = 1)
 {
-    $list_cents = (int) $list_cents;
+    $list_cents = (int) pg_round_to_step((int) $list_cents, $step);
     $best = array();
     if ($list_cents <= 0) {
         return array();
@@ -7764,7 +7783,7 @@ function pg_offer_quantity_break_rows($candidates, $list_cents, $own_cents)
         if (($quantity <= 0) || (($amount == 0) && ((float) $percentage == 0))) {
             continue;
         }
-        $price = ($amount != 0) ? ($list_cents - $amount) : (int) pg_percent_off($list_cents, $percentage);
+        $price = (int) pg_round_to_step(($amount != 0) ? ($list_cents - $amount) : (int) pg_percent_off($list_cents, $percentage), $step);
         $price = max(0, $price);
         if (!isset($best[$quantity]) || ($price < $best[$quantity])) {
             $best[$quantity] = $price;
@@ -7772,7 +7791,7 @@ function pg_offer_quantity_break_rows($candidates, $list_cents, $own_cents)
     }
     ksort($best);
     $out = array();
-    $ceiling = (int) $own_cents;
+    $ceiling = (int) pg_round_to_step((int) $own_cents, $step);
     foreach ($best as $quantity => $price) {
         if ($price < $ceiling) {
             $out[] = array('quantity' => (int) $quantity, 'price' => (int) $price);
@@ -7793,12 +7812,13 @@ function pg_offer_quantity_break_rows($candidates, $list_cents, $own_cents)
  * @param int   $list_cents
  * @param int   $own_cents
  * @param array $campaigns
+ * @param int   $step  as pg_offer_quantity_break_rows() takes it
  * @return int
  */
-function pg_offer_quantity_ceiling($list_cents, $own_cents, $campaigns)
+function pg_offer_quantity_ceiling($list_cents, $own_cents, $campaigns, $step = 1)
 {
-    $list_cents = (int) $list_cents;
-    $ceiling = (int) $own_cents;
+    $list_cents = (int) pg_round_to_step((int) $list_cents, $step);
+    $ceiling = (int) pg_round_to_step((int) $own_cents, $step);
     foreach ((array) $campaigns as $campaign) {
         if (!is_array($campaign)) {
             continue;
@@ -7808,7 +7828,7 @@ function pg_offer_quantity_ceiling($list_cents, $own_cents, $campaigns)
         if (($amount == 0) && ((float) $percentage == 0)) {
             continue;
         }
-        $price = ($amount != 0) ? ($list_cents - $amount) : (int) pg_percent_off($list_cents, $percentage);
+        $price = (int) pg_round_to_step(($amount != 0) ? ($list_cents - $amount) : (int) pg_percent_off($list_cents, $percentage), $step);
         $price = max(0, $price);
         if ($price < $ceiling) {
             $ceiling = $price;
@@ -7915,7 +7935,9 @@ function pg_offer_quantity_breaks($product_id, $list_cents, $own_cents)
         $candidates = pg_market_offers_for($market, $candidates, $list_cents);
         $campaigns = pg_market_offers_for($market, $campaigns, $list_cents);
     }
-    return pg_offer_quantity_break_rows($candidates, $list_cents, pg_offer_quantity_ceiling($list_cents, $own_cents, $campaigns));
+    $step = pg_market_cart_step_for($market);
+
+    return pg_offer_quantity_break_rows($candidates, $list_cents, pg_offer_quantity_ceiling($list_cents, $own_cents, $campaigns, $step), $step);
 }
 
 /**
@@ -10090,7 +10112,10 @@ function initialize_order()
     }
     pg_cart_saved_after_write();
 }
-function get_price_range($product_group_id, $discounted_product_prices)
+// $read: the groups and products of several groups read together
+// (_pg_sw_search_groups_read()), so that a list asks once for all of its groups;
+// null reads this group's own.
+function get_price_range($product_group_id, $discounted_product_prices, $read = null)
 {
     // in order to resolve an apparent bug in Zend Guard, we had to rename $largest_price to $large_price for some reason
     // assume that there are not any non-donation products, until we find out otherwise
@@ -10109,24 +10134,28 @@ function get_price_range($product_group_id, $discounted_product_prices)
     // (pg_price_range_shown()).
     $market_range = null;
     $product_groups = array();
-    // get all product groups in this product group
-    $query = "SELECT id
+    if ($read !== null) {
+        $product_groups = $read['groups'][$product_group_id] ?? array();
+    } else {
+        // get all product groups in this product group
+        $query = "SELECT id
 
-        FROM product_groups
+            FROM product_groups
 
-        WHERE
+            WHERE
 
-            (parent_id = ?)
+                (parent_id = ?)
 
-            AND (enabled = '1')";
-    $result = db_q($query, array((string) $product_group_id)) or output_error(lang('Query failed.'));
-    // loop through all product groups in order to add them to array
-    while ($row = mysqli_fetch_assoc($result)) {
-        $product_groups[] = $row;
+                AND (enabled = '1')";
+        $result = db_q($query, array((string) $product_group_id)) or output_error(lang('Query failed.'));
+        // loop through all product groups in order to add them to array
+        while ($row = mysqli_fetch_assoc($result)) {
+            $product_groups[] = $row;
+        }
     }
     // loop through all product groups in order to get price range
     foreach ($product_groups as $product_group) {
-        $price_range = get_price_range($product_group['id'], $discounted_product_prices);
+        $price_range = get_price_range($product_group['id'], $discounted_product_prices, $read);
         // if non donation products exist in this product, then store that and determine if the smallest and largest prices need to be updated
         if ($price_range['non_donation_products_exist'] == true) {
             $non_donation_products_exist = true;
@@ -10152,28 +10181,32 @@ function get_price_range($product_group_id, $discounted_product_prices)
         }
     }
     $products = array();
-    // get all non-donation products that are in this product group
-    $query = "SELECT
+    if ($read !== null) {
+        $products = $read['products'][$product_group_id] ?? array();
+    } else {
+        // get all non-donation products that are in this product group
+        $query = "SELECT
 
-            products.id,
+                products.id,
 
-            products.price
+                products.price
 
-        FROM products_groups_xref
+            FROM products_groups_xref
 
-        LEFT JOIN products ON products.id = products_groups_xref.product
+            LEFT JOIN products ON products.id = products_groups_xref.product
 
-        WHERE
+            WHERE
 
-            (products_groups_xref.product_group = ?)
+                (products_groups_xref.product_group = ?)
 
-            AND (products.enabled = '1')
+                AND (products.enabled = '1')
 
-            AND (products.selection_type != 'donation')";
-    $result = db_q($query, array((string) $product_group_id)) or output_error(lang('Query failed.'));
-    // loop through all products in order to add them to array
-    while ($row = mysqli_fetch_assoc($result)) {
-        $products[] = $row;
+                AND (products.selection_type != 'donation')";
+        $result = db_q($query, array((string) $product_group_id)) or output_error(lang('Query failed.'));
+        // loop through all products in order to add them to array
+        while ($row = mysqli_fetch_assoc($result)) {
+            $products[] = $row;
+        }
     }
     // update the number of products in this product group
     $number_of_products = $number_of_products + count($products);
@@ -10770,6 +10803,7 @@ function pg_currency_list_sort(array $rows, array $levels)
     $numeric = array(
         'base' => 'base',
         'exchange_rate' => 'exchange_rate',
+        'keep_rate' => 'keep_rate',
         'created' => 'created_timestamp',
         'last_modified' => 'last_modified_timestamp',
     );
@@ -13488,7 +13522,7 @@ function duplicate_product($id)
     // A bundle copy takes the same contents, then its stock and price are
     // derived from them like any bundle's instead of kept from the copied row.
     if ($is_bundle && pg_bundles_ready()) {
-        pg_bundle_items_save($new_product_id, pg_bundle_items($id));
+        pg_bundle_items_save($new_product_id, pg_bundle_items($id), $id);
         pg_bundle_refresh($new_product_id);
     }
 

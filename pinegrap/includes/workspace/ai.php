@@ -1958,7 +1958,9 @@ function ws_ai_step($row)
             return 'done';
         }
 
-        $result = ws_ai_tool_run($row, $state, $name, $call['args']);
+        // A stop for a permission of the application is kept for the card
+        // under the answer (assistant_permission_card.php).
+        $result = ws_ai_permission_stop($row, ws_ai_tool_run($row, $state, $name, $call['args']));
         $held = $held || ws_ai_holds_answer($name, $result);
 
         if (isset($result['error']) && in_array($name, array('propose_task', 'propose_change', 'propose_bulk_change'), true)) {
@@ -4334,6 +4336,14 @@ function ws_ai_changes_guide($asker, $channel_id)
                 return ' (the last part of its page\'s address, such as red-mug; no other product or product group may have it)';
             case 'zones':
                 return ' (a JSON list of shipping zone ids: the whole list, [] ships nowhere)';
+            case 'country':
+                return ' (2-letter country code, or "" for none)';
+            case 'stock_places':
+                return ' (a JSON object of stock location id => units there, only the locations to change)';
+            case 'shelves':
+                return ' (a JSON object of stock location id => shelf address, or one address for the default location; "" takes it off)';
+            case 'bundle_items':
+                return ' (a JSON list of {product_id, quantity}: the whole list, at most ' . (int) $field[1] . ')';
             case 'page_address':
                 return ' (the address after the site\'s root, such as about-us; the old one keeps sending visitors here)';
             default:
@@ -6475,6 +6485,11 @@ function ws_ai_record_present($asker, $type, $id)
                 $fields['quantity_in_stock'] = ws_change_current_value($types['stock']['fields']['quantity'], $record);
             }
 
+            // The names of the ids stock_by_location and shelf are given by.
+            if (($type === 'product') && pg_stock_has_locations()) {
+                $fields['stock_locations'] = array_column(pg_stock_locations(), 'name', 'id');
+            }
+
             if (($type === 'file') && isset($record['content']) && ($record['content'] !== '')) {
                 $fields['content'] = mb_substr((string) $record['content'], 0, 8000);
             }
@@ -7427,3 +7442,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
 
 // A message to Kodpen drafted in the asker's own talk (tools of ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
+
+// The card that asks for a permission the application lacks.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_permission_card.php');

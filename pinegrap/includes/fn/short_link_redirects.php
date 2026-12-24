@@ -10,7 +10,7 @@
  * an address off the site sent on by how the link opens), 301 and 302 send
  * the visitor to the destination's own address with that status, which is
  * what the old address of a moved page should do. router.php answers an exact
- * name itself (router_short_link_redirect(), with pg_short_link_location()
+ * name itself (router_short_link_answer(), with pg_short_link_location()
  * from here); the visitor's query string travels on, so campaign parameters
  * survive the move.
  *
@@ -39,6 +39,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/short_link_answer.php');
+
 /**
  * Links followed through other links when one is checked for a loop; a longer
  * chain is refused too, since every hop is a round trip for the visitor.
@@ -49,6 +51,12 @@ define('PG_SHORT_LINK_MAX_HOPS', 10);
  * Pattern links read on one request: they are tried one by one in PHP.
  */
 define('PG_SHORT_LINK_PATTERN_LIMIT', 5000);
+
+/**
+ * The query parameter that asks the router for a pattern link by its id, for
+ * an address the pattern stands for (pg_short_link_pattern_address()).
+ */
+define('PG_SHORT_LINK_PATTERN_PARAMETER', 'pg_link');
 
 /**
  * True when short links carry an answer and a pattern flag (2026.11.0,
@@ -1475,6 +1483,43 @@ function pg_short_link_request_query($request_url)
 }
 
 /**
+ * The address asked for again, with the pattern that stands for it: a page
+ * that is about to answer 404 cannot answer for another one, the router can
+ * (PG_SHORT_LINK_PATTERN_PARAMETER). Pure.
+ *
+ * @param string $request_url
+ * @param int    $id the pattern link
+ * @return string
+ */
+function pg_short_link_pattern_address($request_url, $id)
+{
+    $url = (string) $request_url;
+    $url = substr($url, 0, strcspn($url, '#'));
+
+    return $url . ((strpos($url, '?') === false) ? '?' : '&') . PG_SHORT_LINK_PATTERN_PARAMETER . '=' . (int) $id;
+}
+
+/**
+ * A query string without the parameter pg_short_link_pattern_address() adds.
+ * Pure.
+ *
+ * @param string $query without '?'
+ * @return string
+ */
+function pg_short_link_query_without_pattern($query)
+{
+    $kept = array();
+
+    foreach (explode('&', (string) $query) as $part) {
+        if (strpos($part, PG_SHORT_LINK_PATTERN_PARAMETER . '=') !== 0) {
+            $kept[] = $part;
+        }
+    }
+
+    return implode('&', $kept);
+}
+
+/**
  * Sends the visitor of a missing address on, when a pattern link stands for
  * it.
  *
@@ -1522,6 +1567,9 @@ function pg_short_link_not_found()
     if (($name === '') || (mb_strlen($name, 'UTF-8') > 2048)) {
         return false;
     }
+
+    // The exact old address of a record's file before a pattern.
+    pg_record_old_file_send($name);
 
     $live = pg_schema_has('short_links', 'recycled') ? " AND short_links.recycled = '0'" : '';
     $open = pg_short_link_modes_ready() ? " AND (short_links.expires_at = '0' OR short_links.expires_at > ?)" : '';
@@ -1579,11 +1627,16 @@ function pg_short_link_not_found()
         }
     }
 
+    // A link to an address that is itself missing: the pattern answers the
+    // address the link leads to.
+    $origin = (defined('URL_SCHEME') ? URL_SCHEME : 'https://') . $site_host;
+    $asked_for = pg_short_link_answer_waits() ? pg_short_link_answer()['location'] : $origin . (defined('REQUEST_URL') ? REQUEST_URL : $base);
+
     $location = pg_short_link_location(
         $link,
         $match['captures'],
-        defined('REQUEST_URL') ? pg_short_link_request_query(REQUEST_URL) : '',
-        (defined('URL_SCHEME') ? URL_SCHEME : 'https://') . $site_host,
+        pg_short_link_query_without_pattern(pg_short_link_request_query($asked_for)),
+        $origin,
         $base,
         defined('LANGUAGE_PATH') ? LANGUAGE_PATH : $base);
 
@@ -1595,6 +1648,21 @@ function pg_short_link_not_found()
 
     if ($code === 0) {
         $code = 301;
+    }
+
+    // A destination that is not open to everybody answers for itself. What
+    // follows an open page's name in a typed address is what the visitor
+    // asked for already.
+    $check = pg_short_link_destination_check($link, $location, $site_host, $base, pg_short_link_language_prefixes());
+
+    if (($check !== null) && !(((string) $link['destination_type'] === 'url') && $check['open'])) {
+        if (isset($_GET[PG_SHORT_LINK_PATTERN_PARAMETER])) {
+            return false;
+        }
+
+        header('Cache-Control: private, no-store');
+        header('Location: ' . pg_short_link_encode_url(pg_short_link_pattern_address($asked_for, (int) $link['id'])), true, 302);
+        exit();
     }
 
     $client = function_exists('waf_classify_bot') ? waf_classify_bot((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')) : array('class' => 'human');

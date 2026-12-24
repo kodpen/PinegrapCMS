@@ -538,10 +538,9 @@ function pg_sw_entity_order_read($id)
     $row = db_item("SELECT " . implode(', ', $select) . " FROM orders WHERE id = '" . $id . "' LIMIT 1");
     if (!is_array($row)) return null;
 
-    // Tax-exempt as the classic receipt reads it: the box, where the
-    // checkout offers it, or a reverse charge VIES confirmed.
-    $row['tax_exempt'] = pg_sw_entity_order_tax_exempt($row['tax_exempt'], pg_vat_order_columns($id),
-        defined('ECOMMERCE_TAX') && ECOMMERCE_TAX && defined('ECOMMERCE_TAX_EXEMPT') && ECOMMERCE_TAX_EXEMPT);
+    // Tax-exempt as the classic receipt reads it: the box, or a reverse
+    // charge VIES confirmed, as the order was sold.
+    $row['tax_exempt'] = pg_sw_entity_order_tax_exempt($row['tax_exempt'], pg_vat_order_columns($id), true);
 
     $row['custom_field_1_label'] = '';
     $row['custom_field_2_label'] = '';

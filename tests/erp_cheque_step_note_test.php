@@ -58,7 +58,7 @@ function test_erp_cheque_bounce_unsettles_the_receipt()
 	$cancel = substr($cash, (int) strpos($cash, 'function erp_receipt_cancel('));
 
 	pg_assert_contains("erp_receipt((int) \$cheque['open_cash_id'])", $step, 'the bounce reads the cheque\'s receipt');
-	pg_assert_contains("erp_txn_unsettle_all((int) \$opened['ledger_id'], (int) \$user_id)", $step, 'the bounce takes its allocations off');
+	pg_assert_contains("erp_txn_unsettle_all((int) \$opened['ledger_id'], (int) \$user_id, \$date)", $step, 'the bounce takes its allocations off');
 	pg_assert_true(strpos($step, 'erp_txn_unsettle_all(') < strpos($step, 'erp_tx_commit()'), 'before the step commits');
-	pg_assert_contains('erp_txn_unsettle_all($ledger_id, $created_by)', $cancel, 'a cancelled receipt goes the same way');
+	pg_assert_contains("erp_txn_unsettle_all(\$ledger_id, \$created_by, date('Y-m-d'))", $cancel, 'a cancelled receipt goes the same way');
 }

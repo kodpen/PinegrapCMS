@@ -52,7 +52,8 @@ if (!$_POST) {
                 base,
                 code,
                 symbol,
-                exchange_rate
+                exchange_rate" . (pg_store_currency_keep_rate_ready() ? ",
+                keep_rate" : '') . "
             FROM currencies
             WHERE id = ?";
         $result = db_q($query, array((string) $id)) or output_error('Query failed.');
@@ -64,6 +65,7 @@ if (!$_POST) {
         $liveform->assign_field_value('code', $row['code']);
         $liveform->assign_field_value('symbol', $row['symbol']);
         $liveform->assign_field_value('exchange_rate', pg_format_input_amount($row['exchange_rate'], PG_STORE_CURRENCY_RATE_DECIMALS));
+        $liveform->assign_field_value('keep_rate', $row['keep_rate'] ?? 0);
     }
 
     // A save that changes the base currency came back to be answered: the
@@ -99,7 +101,7 @@ if (!$_POST) {
                     ' . get_token_field() . '
                     <input type="hidden" name="id" value="' . h($id) . '" />
                     ' . pg_currency_form_layout(
-                        pg_currency_form_cards($liveform, $stored_base == 1),
+                        pg_currency_form_cards($liveform, $stored_base == 1, pg_store_currency_keep_rate_ready()),
                         '
                                 ' . pg_save_bar_return_button() . '
                                 ' . (($stored_base == 1) ? '' : '<button type="submit" name="submit_delete" value="Delete" formnovalidate class="btn my-1  btn-solid theme-danger " data-confirm-content="' . lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('currency')))) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label" >' . lang(array('string'=>'Delete') ) . '</span></button>') . '
@@ -240,6 +242,7 @@ if (!$_POST) {
             'code' => (string) $liveform->get_field_value('code'),
             'symbol' => (string) $liveform->get_field_value('symbol'),
             'exchange_rate' => (string) $exchange_rate,
+        'keep_rate' => (int) $liveform->get_field_value('keep_rate'),
         ), (int) $user['id'], array(), $answer['answer'], $answer['rate']);
 
         if ($saved['id'] <= 0) {

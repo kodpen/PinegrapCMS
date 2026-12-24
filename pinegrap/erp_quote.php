@@ -23,6 +23,7 @@
  */
 
 include('init.php');
+pg_guest_page_language();
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_landing.php');
 
 // Nothing of the quote is kept by a proxy, indexed, framed by another site
@@ -68,7 +69,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     }
 
     if ($result['success']) {
-        header('Location: ' . $self . '?t=' . rawurlencode($token), true, 303);
+        header('Location: ' . pg_tr_script_url($self . '?t=' . rawurlencode($token)), true, 303);
         exit;
     }
 
@@ -152,7 +153,7 @@ if ($state === 'open') {
         . ((trim((string) $quote['notes']) !== '') ? '<p class="pg-cart-quote-meta">' . nl2br(h((string) $quote['notes'])) . '</p>' : '');
 
     if (erp_signatures_ready()) {
-        $card .= '<form method="post" action="' . h($self) . '" autocomplete="off" class="mt-5">'
+        $card .= '<form method="post" action="' . h(pg_tr_script_url($self)) . '" autocomplete="off" class="mt-5">'
             . get_token_field()
             . '<input type="hidden" name="t" value="' . h($token) . '">'
             . '<input type="hidden" name="d" value="' . h(erp_quote_shown_hash($quote)) . '">'
@@ -182,7 +183,7 @@ if ($state === 'open') {
 $title = h(lang('Sales quote') . ((($quote !== null) && ($state !== 'revoked')) ? ' ' . $quote['full_number'] : '') . (($site !== '') ? ' · ' . $site : ''));
 
 echo '<!DOCTYPE html>
-<html lang="' . h(lang(array('info' => ''))) . '">
+<html' . pg_guest_page_html_attrs() . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

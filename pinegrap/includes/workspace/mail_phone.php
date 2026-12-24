@@ -344,8 +344,8 @@ function ws_mail_phone_ingest_place($conversation, $conversation_channel, $box_c
 /**
  * Brings a received WhatsApp message into the box's channel: it joins the
  * newest conversation of the number that is not closed, or opens one. The
- * whatsapp_inbox row stays as it is (the bell notice and the contact's
- * history); this adds the conversation.
+ * whatsapp_inbox row stays as it is (the contact's history); this adds the
+ * conversation, whose people are told by it (mail_notice.php).
  *
  * status answers what happened: stored, duplicate (the wamid is in the box
  * already), held (WS_MAIL_SENDER_HOURLY from one number this hour), refused
@@ -353,15 +353,14 @@ function ws_mail_phone_ingest_place($conversation, $conversation_channel, $box_c
  *
  * @param array $box     ws_mail_phone_box(): whatsapp or sms
  * @param array $message wamid, from (E.164 digits), name, text, kind,
- *                       contact_id, at
+ *                       contact_id, at; stop: the provider took it as an
+ *                       unsubscribe
  * @param int   $now
- * @return array status, reason, item_id, conversation_id, message_id, told
- *               (whoever holds the conversation hears of the customer: by a
- *               line about this message, or, held, by those before it)
+ * @return array status, reason, item_id, conversation_id, message_id
  */
 function ws_mail_phone_ingest($box, $message, $now)
 {
-    $result = array('status' => 'refused', 'reason' => '', 'item_id' => 0, 'conversation_id' => 0, 'message_id' => 0, 'told' => false);
+    $result = array('status' => 'refused', 'reason' => '', 'item_id' => 0, 'conversation_id' => 0, 'message_id' => 0);
 
     if (!is_array($box) || empty($box['enabled']) || ((int) $box['channel_id'] <= 0)) {
         return array_merge($result, array('reason' => 'no_box'));
@@ -387,11 +386,7 @@ function ws_mail_phone_ingest($box, $message, $now)
 
     if ((int) db_value("SELECT COUNT(*) FROM ws_mail_items
         WHERE box_id = '" . $box_id . "' AND from_email = '" . e($number) . "' AND created_at > '" . ((int) $now - 3600) . "'") >= WS_MAIL_SENDER_HOURLY) {
-        $holder = (int) db_value("SELECT assignee_id FROM ws_mail_conversations
-            WHERE box_id = '" . $box_id . "' AND customer_phone = '" . e($digits) . "' AND status <> 'closed'
-            ORDER BY id DESC LIMIT 1");
-
-        return array_merge($result, array('status' => 'held', 'told' => ($holder > 0) && ws_user_in_team_now($holder)));
+        return array_merge($result, array('status' => 'held'));
     }
 
     $conversation = db_item("SELECT * FROM ws_mail_conversations
@@ -488,20 +483,9 @@ function ws_mail_phone_ingest($box, $message, $now)
         $conversation = ws_gone_mail_take_back($conversation, $box, $channel, $now);
     }
 
-    // Whoever holds an ongoing conversation hears the customer wrote again.
-    // A holder who can no longer open the channel hears nothing by it.
-    $told = false;
-
-    if (!$opened && ((int) $conversation['assignee_id'] > 0)) {
-        $holder = (int) $conversation['assignee_id'];
-        $line_id = ws_notify($holder, 'mail_customer', array('channel_id' => (int) $channel['id'], 'message_id' => (int) $message_id, 'actor_id' => 0));
-        $told = ($line_id > 0) && ws_inbox_row_visible(ws_rights_for_id($holder), array(
-            'kind'       => 'mail_customer',
-            'channel_id' => (int) $channel['id'],
-            'message_id' => (int) $message_id,
-            'task_id'    => 0,
-        ));
-    }
+    // Whoever holds the conversation hears the customer wrote, or the people
+    // of the box while nobody does (mail_notice.php).
+    ws_mail_notice_tell($conversation_id, $channel, (int) $message_id, $opened, ws_mail_notice_phone_facts($message));
 
     ws_mail_phone_received_event($box, $conversation_id, (int) $channel['id'], (int) $message_id, $opened, ($name !== '') ? $name : $number, $number);
 
@@ -510,7 +494,6 @@ function ws_mail_phone_ingest($box, $message, $now)
         'item_id'         => $item_id,
         'conversation_id' => $conversation_id,
         'message_id'      => (int) $message_id,
-        'told'            => $told,
     ));
 }
 
@@ -1060,6 +1043,7 @@ function ws_mail_phone_reply_send($viewer, $conversation_id, $request, $files = 
     db("UPDATE ws_mail_conversations SET last_out_at = '" . (int) $now . "', status = 'waiting', closed_at = 0,
             first_reply_at = IF(first_reply_at = 0, '" . (int) $now . "', first_reply_at), updated_at = '" . (int) $now . "'
         WHERE id = '" . (int) $conversation['id'] . "'");
+    ws_mail_notice_answered($conversation);
 
     $state = ws_mail_phone_dispatch(array('id' => $item_id, 'send_state' => 'queued', 'outbox_id' => 0, 'body_text' => $text), $conversation, 0, $now, $send);
 

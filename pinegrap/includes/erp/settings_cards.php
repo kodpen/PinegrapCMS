@@ -5,8 +5,8 @@
  * ERP - the settings cards drawn in two places: the Accounting pane of Site
  * Settings (role < 3) and the ERP Settings screen (also a role-3 user with
  * the ERP settings right, who has no Site Settings). The accounting rules,
- * the late payment fee and the e-Fatura thresholds are drawn and saved here
- * once, so both places show the same fields and write them the same way.
+ * the fiscal year, the late payment fee and the e-Fatura thresholds are drawn
+ * and saved here once, so both places show the same fields and write them the same way.
  * The printed document templates keep their editor on the screen; the pane
  * shows their state and links there.
  *
@@ -22,6 +22,7 @@ if (!defined('PG_ERP_ENTRY')) {
 
 // The cards' one-line help and their "How does this work?" drawers.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_settings_fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
 
 /**
  * The printed documents and where each one's template lives. The invoice has
@@ -189,6 +190,7 @@ function erp_settings_cards_guide()
 
     $ready = array(
         'erp-rules' => erp_settings_rules_editable(),
+        'fiscal-year' => erp_fiscal_year_ready(),
         'late-fee' => erp_late_fee_ready(),
         'remainder' => erp_remainder_ready(),
         'efatura-threshold' => erp_efatura_threshold_ready() && erp_settings_efatura_threshold_shown(),
@@ -250,6 +252,67 @@ function erp_settings_rules_fields()
                             <a class="pg-button pg-button-ghost pg-button-sm" href="erp_expense_categories.php">' . lang('Expense categories') . '</a></p>';
 
     return $output;
+}
+
+/**
+ * The fiscal year card's field: the day and the month it starts on
+ * (includes/erp/fiscal_year.php). Empty before the upgrade added config_text.
+ *
+ * @return string
+ */
+function erp_settings_fiscal_year_fields()
+{
+    if (!erp_fiscal_year_ready()) {
+        return '';
+    }
+
+    return erp_settings_card_intro('fiscal-year') . erp_settings_fiscal_year_fields_html(erp_fiscal_year_start());
+}
+
+/**
+ * The two lists of the field, in the order the site writes a date. Pure but
+ * for the language.
+ *
+ * @param int         $start       month times 100 plus day
+ * @param string|null $date_format 'day_month' or 'month_day'; DATE_FORMAT when null
+ * @return string
+ */
+function erp_settings_fiscal_year_fields_html($start, $date_format = null)
+{
+    if ($date_format === null) {
+        $date_format = defined('DATE_FORMAT') ? DATE_FORMAT : 'month_day';
+    }
+
+    $days = '';
+    $months = '';
+
+    for ($day = 1; $day <= 31; $day++) {
+        $days .= '<option value="' . $day . '"' . (((int) $start % 100 === $day) ? ' selected' : '') . '>' . $day . '</option>';
+    }
+
+    for ($month = 1; $month <= 12; $month++) {
+        $months .= '<option value="' . $month . '"' . ((intdiv((int) $start, 100) === $month) ? ' selected' : '') . '>' . h(get_month_name_from_number(sprintf('%02d', $month))) . '</option>';
+    }
+
+    $lists = array(
+        'day' => '
+                                <div class="col-5 sm:col-3">
+                                    <label class="form-label" for="erp_fiscal_year_day">' . lang('Day') . '</label>
+                                    <select class="form-control" id="erp_fiscal_year_day" name="erp_fiscal_year_day">' . $days . '</select>
+                                </div>',
+        'month' => '
+                                <div class="col-7 sm:col-5">
+                                    <label class="form-label" for="erp_fiscal_year_month">' . lang('Month') . '</label>
+                                    <select class="form-control" id="erp_fiscal_year_month" name="erp_fiscal_year_month">' . $months . '</select>
+                                </div>',
+    );
+
+    return '
+                        <fieldset>
+                            <legend class="form-label pg-field-label">' . h(lang('Fiscal year starts on')) . '</legend>
+                            <div class="row g-5">' . (($date_format === 'month_day') ? $lists['month'] . $lists['day'] : $lists['day'] . $lists['month']) . '
+                            </div>
+                        </fieldset>';
 }
 
 /**
@@ -382,11 +445,11 @@ function erp_settings_stock_plan_fields()
 /**
  * What a save of the cards would refuse, checked before anything is written,
  * so the Accounting pane can refuse its one Save as a whole. The checks are
- * those of erp_rules_save(), erp_late_fee_settings_save(),
+ * those of erp_rules_save(), erp_fiscal_year_start_save(), erp_late_fee_settings_save(),
  * erp_remainder_limit_save() and erp_efatura_threshold_save(), which still make them on writing.
  *
  * @param array $post   the posted fields
- * @param array $cards  'rules', 'late_fee', 'remainder', 'efatura_threshold', 'stock_plan': the cards posted
+ * @param array $cards  'rules', 'fiscal_year', 'late_fee', 'remainder', 'efatura_threshold', 'stock_plan': the cards posted
  * @return array field => sentence
  */
 function erp_settings_cards_refusals($post, $cards)
@@ -399,6 +462,14 @@ function erp_settings_cards_refusals($post, $cards)
     if (in_array('rules', $cards, true) && isset($post['vat_exemption_code'])
         && !erp_vat_exemption_code_valid(trim($text('vat_exemption_code')))) {
         $refusals['vat_exemption_code'] = lang('The exemption code is three digits, as the tax authority lists it (for example 351).');
+    }
+
+    if (in_array('fiscal_year', $cards, true)) {
+        $check = erp_fiscal_year_start_check($text('erp_fiscal_year_day'), $text('erp_fiscal_year_month'));
+
+        if ($check['error'] !== '') {
+            $refusals[$check['field']] = $check['error'];
+        }
     }
 
     if (in_array('late_fee', $cards, true)) {
@@ -444,7 +515,7 @@ function erp_settings_cards_refusals($post, $cards)
  * is refused.
  *
  * @param array $post   the posted fields
- * @param array $cards  'rules', 'late_fee', 'remainder', 'efatura_threshold', 'stock_plan': the cards posted
+ * @param array $cards  'rules', 'fiscal_year', 'late_fee', 'remainder', 'efatura_threshold', 'stock_plan': the cards posted
  * @return array ['success' => bool, 'field' => string, 'error' => string] of the first refusal
  */
 function erp_settings_cards_save($post, $cards)
@@ -467,6 +538,15 @@ function erp_settings_cards_save($post, $cards)
 
         // The rules log their own change.
         $saved = erp_rules_save($input);
+
+        if (!$saved['success']) {
+            return $saved;
+        }
+    }
+
+    if (in_array('fiscal_year', $cards, true)) {
+        // The day logs its own change.
+        $saved = erp_fiscal_year_start_save($text('erp_fiscal_year_day'), $text('erp_fiscal_year_month'));
 
         if (!$saved['success']) {
             return $saved;

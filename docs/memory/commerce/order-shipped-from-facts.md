@@ -5,8 +5,8 @@ module: order_view, order_list
 ---
 
 ## When does an address read Shipped, Partially shipped or Delivered?
-- Shipped: it has a numbered parcel, or every line's shipped quantity is full. Nothing typed is not full, so without a parcel such an address stays under "To ship".
-- Partially shipped: no parcel, and a shipped quantity above zero; still under "To ship".
+- Shipped: it has a numbered parcel that left (a bought label only once it moved, `units-to-send.md`), or every line's shipped quantity is full. Nothing typed is not full, so without one such an address stays under "To ship".
+- Partially shipped: no such parcel, and a shipped quantity above zero; still under "To ship".
 - Delivered: every parcel is delivered and no quantity is left to ship. A line with nothing typed went with its address's parcel, as on the customer's timeline (#3574); a typed 0 is left to ship.
 - Returned to sender: every parcel came back (#19390).
 - Architect (2026-12-24): a date alone makes nothing. `ship_tos.ship_date` and `delivery_date` start as checkout's estimates, staff type real days into the same columns, and nothing tells the two apart.
@@ -20,7 +20,7 @@ module: order_view, order_list
 
 ## What of an order where staff typed only a date?
 - It is under "To ship". A delivery date saved on an address with a parcel reaches the parcel (`order-changed-by-shop-hunt.md`), which makes it Delivered. Checkout's estimate saved unchanged is no arrival (`pg_shipment_delivery_entered()`).
-- An address with no parcel has no way to read Delivered.
+- An address with no parcel that left has no way to read Delivered.
 
 ## Where is the rule?
 - One address: `pg_order_view_address_shipping()` (`includes/fn/order_view.php`). It works out no units of its own: `sent` and `refunded` come from `pg_units_to_send()` (#19567). Its `to_send` and `known` are not read: they give 0 for an order older than 90 days with nothing recorded, which "To ship" keeps.

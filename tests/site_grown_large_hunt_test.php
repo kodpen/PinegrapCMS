@@ -32,17 +32,14 @@ function test_grown_large_product_export_reads_a_batch_at_a_time()
 		// The database gives them in its own order, and 3 was deleted.
 		foreach (array_reverse($batch) as $id) {
 			if ($id !== 3) {
-				$products[] = array('id' => (string) $id, 'name' => 'p' . $id);
+				$products[$id] = array('p' . $id);
 			}
 		}
 
 		return $products;
 	};
-	$row_of = function ($product) {
-		return array($product['name']);
-	};
 
-	$rows = pg_products_export_rows(array(5, 1, 3, 2, 4), $read, $row_of, 2);
+	$rows = pg_export_rows(array(5, 1, 3, 2, 4), $read, 2);
 	$rows->rewind();
 
 	pg_assert_same(array(array(5, 1)), $asked, 'only the first batch is read before the first row');

@@ -31,10 +31,13 @@ $pg_unasked_db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pg_unasked_db->sqliteCreateFunction('UNIX_TIMESTAMP', function () { return 500; }, 0);
 $pg_unasked_db->sqliteCreateFunction('IF', function ($is, $then, $else) { return $is ? $then : $else; }, 3);
 $pg_unasked_db->exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, email_address TEXT, opt_in INT NOT NULL DEFAULT 1, user INT DEFAULT 0, timestamp INT DEFAULT 0'
+	. ', ' . implode(' TEXT, ', array('first_name', 'last_name', 'company', 'business_address_1', 'business_address_2', 'business_city', 'business_state', 'business_country', 'business_zip_code', 'business_phone', 'mobile_phone', 'description')) . ' TEXT'
 	. ($pg_unasked_input['ready'] ? ', opt_in_unasked INT NOT NULL DEFAULT 0' : '') . ')');
 $pg_unasked_db->exec('CREATE TABLE user (user_id INT, user_contact INT, user_email TEXT)');
 $pg_unasked_db->exec('CREATE TABLE contact_groups (id INT, email_subscription INT)');
 $pg_unasked_db->exec('INSERT INTO contact_groups VALUES (5, 0), (6, 1)');
+$pg_unasked_db->exec('CREATE TABLE contacts_contact_groups_xref (contact_id INT, contact_group_id INT)');
+$pg_unasked_db->exec('CREATE TABLE opt_in (contact_id INT, contact_group_id INT, opt_in INT)');
 
 // SQLite has no INSERT ... SET: the same row as columns and values. The
 // values written here hold no comma.
@@ -76,6 +79,25 @@ function pg_contact_of_address($address) { return 0; }
 function api_exec($sql) { return db($sql); }
 function escape($value) { return e($value); }
 
+// What POST /customers and the shop import call around their writes. The
+// consent log's rows and the API's answer are kept for the test.
+function api_insert_id() { return insert_id(); }
+function api_row($sql) { return db_item($sql); }
+function api_current_app() { return array('name' => 'App', 'api_key' => 'k', 'owner' => array('id' => 1, 'role' => 0, 'username' => 'admin')); }
+function api_customer_create_group_or_fail($owner, $sent) { return ((int) $sent > 0) ? db_item("SELECT id, 'List' AS name, email_subscription FROM contact_groups WHERE id = " . (int) $sent) : null; }
+function api_customer_select() { return "SELECT * FROM contacts"; }
+function api_customer_present($row) { return $row; }
+function api_dry_run_stop($verb, $object, $detail) { }
+function api_ok($data, $status = 200) { global $pg_unasked_answer; $pg_unasked_answer = $data; }
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function log_activity($text, $user = '') { }
+function pg_announce($event, $data, $options = array()) { }
+function pg_announce_contact_group_members($group_id, $added, $removed, $name = '') { }
+function pg_audit_created_rows($ids) { return array(); }
+function pg_consent_log_record($event) { global $pg_unasked_log; $pg_unasked_log[] = $event['status'] . ' ' . $event['email']; return 1; }
+function pg_import_contact_lengths() { return array(); }
+function pg_import_contact_joins_hold($contact_id, array $group_ids) { }
+
 require(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
@@ -87,7 +109,9 @@ foreach (array(
 	'includes/fn/mailchimp_opt_out.php' => array('pg_mailchimp_opt_out_query'),
 	'includes/fn/custom_form.php' => array('pg_cf_group_is_list', 'pg_cf_new_contact_opt_in_sql', 'pg_cf_new_contact_keeps_opt_out', 'pg_cf_new_contact_keep_opt_out'),
 	'includes/forms/contact_form.php' => array('pg_contact_form_sync_opt_in'),
-	'includes/api/resources/customers.php' => array('api_customer_sync_opt_in'),
+	'includes/api/resources/customers.php' => array('api_customer_sync_opt_in', 'api_customer_opt_in_sent', 'api_customer_writable', 'api_customer_set_clauses', 'api_customers_create'),
+	'includes/fn/contacts.php' => array('pg_contact_import_list_opt_outs', 'pg_contact_import_keep_list_opt_outs'),
+	'includes/import/write_contact.php' => array('pg_import_contact_columns', 'pg_import_contact_values', 'pg_import_contact_pairs', 'pg_import_contact_from_columns', 'pg_import_contact_subscribed', 'pg_import_contact_unsubscribed', 'pg_import_precheck_contact', 'pg_import_write_contact'),
 	'includes/fn/email_campaign_create.php' => array('pg_email_campaign_find_recipients', 'pg_email_campaign_pick_recipients'),
 	'includes/workspace/changes.php' => array('ws_change_contact_address_kept'),
 	'includes/workspace/contact_opt_in_undo.php' => array('ws_contact_opt_in_set_sql', 'ws_contact_opt_in_others_back'),
@@ -100,6 +124,11 @@ foreach (array(
 	}
 }
 
+require(PG_FUNCTIONS_DIR . '/includes/import/shopify.php');
+require(PG_FUNCTIONS_DIR . '/includes/import/squarespace.php');
+require(PG_FUNCTIONS_DIR . '/includes/import/wix.php');
+
+function validate_email_address($email) { return (bool) filter_var($email, FILTER_VALIDATE_EMAIL); }
 function pg_mail_bounce_spellings($key) { return array($key); }
 function pg_mail_bounce_in_list($addresses) { return "'" . implode("', '", array_map('e', $addresses)) . "'"; }
 
@@ -126,6 +155,35 @@ function form_contact($id, $email, $group_id, $fields = '', $asked = false)
 	db("UPDATE contacts SET " . $fields . "email_address = '" . e($email) . "' WHERE id = " . (int) $id);
 
 	return pg_cf_new_contact_keep_opt_out($id, $asked, $group_id);
+}
+
+// POST /customers: the opt-in it answers with, and the new contact's own
+// rows for the groups' lists.
+function api_create($params)
+{
+	global $pg_unasked_answer;
+
+	api_customers_create($params);
+
+	return array((int) $pg_unasked_answer['opt_in'], array_map('strval', array_column(db_items("SELECT opt_in FROM opt_in WHERE contact_id = " . (int) $pg_unasked_answer['id']), 'opt_in')));
+}
+
+function leave_list($contact_id, $group_id)
+{
+	db("INSERT INTO opt_in (contact_id, contact_group_id, opt_in) VALUES (" . (int) $contact_id . ", " . (int) $group_id . ", 0)");
+}
+
+// A row of a shop's customers file, by its headings, through the shop's
+// reader and the contact writer; the consent log rows it wrote.
+function import_row($shop, $row, $mapping = array())
+{
+	global $pg_unasked_log;
+
+	$pg_unasked_log = array();
+	$item = ($shop === 'wix') ? pg_import_wix_contact(array_keys($row), array_values($row), 2) : call_user_func('pg_import_' . $shop . '_customer', $row, 2);
+	pg_import_write_contact($item, array('user_id' => 1, 'mapping' => $mapping));
+
+	return $pg_unasked_log;
 }
 
 function undo($plan, $id)

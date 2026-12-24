@@ -127,9 +127,16 @@ foreach ($comments as $comment) {
     // them; a comment that is not about a form record runs no query.
     pg_comment_refresh_record_info($comment['page_id'], $comment['item_type'], $comment['item_id']);
 
-    send_comment_email_to_administrators($comment['id']);
+    // The administrators heard of the comment, and of its schedule, when it
+    // was written; one that told nobody (an imported comment) tells them now.
+    $told = pg_comment_admin_told($comment['id']);
 
-    pg_comment_announce($comment['id']);
+    if (!$told) {
+        send_comment_email_to_administrators($comment['id']);
+        $told = pg_comment_admin_list($comment['id']);
+    }
+
+    pg_comment_announce($comment['id'], array('told' => $told));
 
     // A question with a published answer, or the answer to a published
     // question, mails the asker, as the comment screen does when it
@@ -311,6 +318,18 @@ if (ECOMMERCE && function_exists('pg_eu_vat_rate_notice_run')) {
     pg_eu_vat_rate_notice_run();
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('automatic_mail_wait');
+try {
+// Automatic e-mails that wait for a campaign job switched off or not running:
+// one bell line for the managers (includes/fn/automatic_mail_wait.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/automatic_mail_wait.php');
+
+pg_automatic_mail_bell_run(time());
+
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }

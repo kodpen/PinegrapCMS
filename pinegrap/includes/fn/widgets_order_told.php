@@ -4,8 +4,8 @@
  *
  * What the Order View widget and the order e-mail drawn from it tell the
  * buyer beside the lines, as the classic receipt does: the account the order
- * opened, access that waits, the membership's line, a subscription that will
- * not renew, and the page the buyer came for. As tokens and flags, and as
+ * opened, access that waits, the membership's line, what a bundle held, a
+ * subscription that will not renew, and the page the buyer came for. As tokens and flags, and as
  * one block above the order for a layout that places none of them.
  *
  * Loaded where it is needed (require_once), not by functions.php.
@@ -30,12 +30,13 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
  * @param bool  $just_completed this session has just placed the order
  * @param bool  $is_mail        the order's own receipt e-mail is drawn
  * @return array account_email, account_url, account_mine (bool), waiting,
- *               no_renewal, members (order item id => HTML), return_url
+ *               no_renewal, members (order item id => HTML), contents
+ *               (pg_bundle_order_contents()), return_url
  */
 function pg_order_view_told(array $order, $just_completed, $is_mail)
 {
     $order_id = (int) $order['id'];
-    $told = array('account_email' => '', 'account_url' => '', 'account_mine' => false, 'waiting' => '', 'no_renewal' => '', 'members' => array(), 'return_url' => '');
+    $told = array('account_email' => '', 'account_url' => '', 'account_mine' => false, 'waiting' => '', 'no_renewal' => '', 'members' => array(), 'contents' => array(), 'return_url' => '');
 
     // The account is told on the receipt alone, and only for the order that
     // opened it: the session keeps the account of its last order.
@@ -59,6 +60,7 @@ function pg_order_view_told(array $order, $just_completed, $is_mail)
 
     $notes = pg_order_receipt_notes($order_id);
     $told['no_renewal'] = pg_order_receipt_no_renewal_text($notes);
+    $told['contents'] = $notes['contents'];
 
     foreach (array_keys($notes['members']) as $order_item_id) {
         $told['members'][(int) $order_item_id] = pg_order_receipt_member_words($notes['members'][$order_item_id]);
@@ -137,6 +139,10 @@ function pg_order_view_told_html(array $told, $tree_json)
 
     if (($told['account_email'] !== '') && !$placed(array('__new_account_email', '__new_account_set_password_url', 'has_new_account', 'has_set_password_link'))) {
         $lines[] = pg_order_view_told_account_html($told);
+    }
+
+    if (!empty($told['contents']) && !$placed(array('__item_contents'))) {
+        $lines[] = implode('<br>', pg_bundle_contents_named($told['contents']));
     }
 
     if (($told['members'] !== array()) && !$placed(array('__item_member_line'))) {

@@ -380,6 +380,26 @@ if (pg_edoc_settings_shown()) {
     $accounting_hidden .= $accounting_invoice_card;
 }
 
+// ── Automatic Receipts ──
+// The hidden field tells the save that the card came with the post: the
+// switch says nothing while it is off.
+if (erp_auto_receipts_ready()) {
+    $accounting_receipts = erp_auto_receipts_settings();
+    $accounting_receipts_count = erp_auto_receipts_count($accounting_receipts['tills'], erp_auto_receipt_tills(), erp_base_currency());
+    $accounting_parts['auto-receipts'] = array('html' => '
+    <div id="pgset-auto-receipts" class="pg-set-card">
+        <div class="card">
+            <div class="card-header bg-reset border-0 pg-title-section">
+                ' . lang('Automatic receipts') . '
+            </div>
+            <div class="card-body">
+                        <input type="hidden" name="auto_receipts" value="1">' . erp_auto_receipts_fields() . '
+            </div>
+        </div>
+    </div>') + pg_accounting_fold_auto_receipts($accounting_receipts['on'], $accounting_receipts_count['named'], $accounting_receipts_count['broken']);
+    $accounting_guide['auto-receipts'] = erp_auto_receipts_guide();
+}
+
 // ── Accounting Rules ──
 $accounting_rules = erp_rules();
 $accounting_parts['erp-rules'] = array('html' => '
@@ -394,6 +414,22 @@ $accounting_parts['erp-rules'] = array('html' => '
             </div>
         </div>
     </div>') + pg_accounting_fold_rules(erp_settings_rules_editable(), $accounting_rules['vat_net_withholding'], $accounting_rules['vat_exemption_code']);
+
+// ── Fiscal Year ──
+// Drawn once config_text is there; the save writes it only then.
+if (erp_fiscal_year_ready()) {
+    $accounting_parts['fiscal-year'] = array('html' => '
+    <div id="pgset-fiscal-year" class="pg-set-card">
+        <div class="card">
+            <div class="card-header bg-reset border-0 pg-title-section">
+                ' . lang('Fiscal year') . '
+            </div>
+            <div class="card-body">
+                        ' . erp_settings_fiscal_year_fields() . '
+            </div>
+        </div>
+    </div>') + pg_accounting_fold_fiscal_year(erp_fiscal_year_start_text(erp_fiscal_year_start()));
+}
 
 // ── Late Payment Fee ──
 // Drawn once the upgrade added its columns; the save writes it only then.

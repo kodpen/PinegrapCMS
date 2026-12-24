@@ -23,7 +23,7 @@ description: Bug hunt of the product export (export_products_f.php, 2026-12-06):
 ## What was left alone and why?
 - No shelf column: "No export column yet" in `commerce/pick-pack-shelf-address.md`, a feature not a fault.
 - `submit_form_update_where_value` is written without the formula guard: typed by a panel user only, and the import unguards every cell; noted, not changed.
-- Rows are read 200 products at a time (`pg_products_export_rows()`), never the whole catalog: docs/memory/ui/site-grown-large-hunt.md.
+- Rows are read 200 products at a time (`pg_export_rows()`), never the whole catalog: docs/memory/ui/site-grown-large-hunt.md.
 
 ## What was not run?
 - No database or Excel here: `tests/product_export_hunt_test.php` covers the XML text, a sheet parsed by SimpleXML, the submit form reading, and source checks of the workbook failures.

@@ -136,7 +136,7 @@ function test_import_wix_contact_from_columns()
 	$left = pg_import_contact_from_columns($columns, array('first_name' => 'col_0'));
 
 	pg_assert_same('', $left['email_address'], 'a part left out stays empty');
-	pg_assert_false($left['opt_in'], 'no status, no consent');
+	pg_assert_same(null, $left['opt_in'], 'no status, no answer');
 	pg_assert_same(array(), $left['tags'], 'no labels');
 
 	pg_assert_same(
