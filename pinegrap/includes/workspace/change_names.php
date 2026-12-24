@@ -152,31 +152,130 @@ function ws_change_reader_shown($type, $items)
  */
 function ws_change_record_gated()
 {
-    return array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file', 'plan_item', 'task_restore',
+    return array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file', 'task_restore',
         'menu_item', 'short_link', 'folder', 'glossary_term');
 }
 
 /**
+ * The kinds without a right whose card is read by whoever reaches the place
+ * the change is made in (ws_change_place_reached()): an e-mail conversation,
+ * a channel, a task, the folder of a page or a file, the team's plan.
+ *
+ * @return string[]
+ */
+function ws_change_place_gated()
+{
+    return array(
+        'mail_reply', 'channel', 'channel_file', 'channel_note', 'memory', 'note_word',
+        'task', 'task_note', 'task_file', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_timer',
+        'page', 'page_text', 'page_publish', 'page_new', 'form_new', 'file', 'translation', 'comment', 'plan_item',
+    );
+}
+
+/**
+ * Whether a reader reaches the place a change of ws_change_place_gated() is
+ * made in: its record, else the place its fields name. A new task that names
+ * no channel, a record that is gone and a field that names nothing are
+ * reached by nobody here; the person who asked is let in before.
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @param array  $row    ws_ai_changes
+ * @return bool
+ */
+function ws_change_place_reached($viewer, $type, $row)
+{
+    $id = (int) $row['record_id'];
+    $values = array_column((array) json_decode((string) ($row['fields'] ?? ''), true), 'to', 'name');
+    $named = function ($name) use ($values) {
+        $value = $values[$name] ?? 0;
+        $value = is_array($value) ? reset($value) : $value;
+
+        return is_scalar($value) ? (int) $value : 0;
+    };
+    $channel = function ($channel_id) use ($viewer) {
+        $channel = ($channel_id > 0) ? ws_channel($channel_id) : null;
+
+        return is_array($channel) && ws_can_read_channel($viewer, $channel);
+    };
+    $task = function ($task_id) use ($viewer) {
+        $task = ($task_id > 0) ? ws_task($task_id) : null;
+        $task = (!$task && ($task_id > 0) && ws_task_bin_ready()) ? ws_task_binned($task_id) : $task;
+
+        return is_array($task) && ws_can_see_task($viewer, $task);
+    };
+
+    switch ((string) $type) {
+        case 'mail_reply':
+            return ($named('conversation_id') > 0) && ws_ai_mk_sees($viewer, $named('conversation_id'));
+
+        case 'channel':
+            return $channel($id);
+
+        case 'channel_file':
+        case 'channel_note':
+        case 'memory':
+        case 'note_word':
+            return $channel($named('channel_id'));
+
+        case 'task':
+            return ($id > 0) ? $task($id) : $channel($named('channel_id'));
+
+        // Their record is the note, the task or the copy they made.
+        case 'task_note':
+        case 'task_file':
+        case 'task_copy':
+            return $task($named('task_id'));
+
+        case 'task_item':
+        case 'task_repeat':
+        case 'task_handover':
+        case 'task_timer':
+            return $task($id);
+
+        case 'page':
+        case 'page_text':
+        case 'page_publish':
+        case 'translation':
+            return ($id > 0) && ws_change_allowed($viewer, 'page', $id);
+
+        case 'page_new':
+        case 'form_new':
+            return ($id > 0) ? ws_change_allowed($viewer, 'page', $id) : ws_change_allowed($viewer, $type, 0);
+
+        case 'file':
+            return ($id > 0)
+                ? ws_change_allowed($viewer, 'file', $id)
+                : (($named('folder_id') > 0) && pg_folder_edit_access($named('folder_id'), $viewer['id'], $viewer['role']));
+
+        case 'comment':
+            return ($id > 0) && ws_change_allowed($viewer, 'comment', $id);
+
+        // Every member of the team sees every item, as on the calendar.
+        case 'plan_item':
+            return !empty($viewer['member']);
+    }
+
+    return false;
+}
+
+/**
  * The kinds without a right whose card is read by whoever reads the channel
- * it stands in. A kind without a right that is neither here nor in
- * ws_change_record_gated(), nor has a gate of its own in ws_change_sees(),
- * is read by the person who asked alone.
+ * it stands in. A kind without a right that stands in none of these lists,
+ * nor has a gate of its own in ws_change_sees(), is read by the person who
+ * asked alone.
  *
  * @return string[]
  */
 function ws_change_channel_read()
 {
-    return array(
-        'channel', 'channel_file', 'channel_note', 'memory', 'note_copy', 'note_word', 'mail_reply',
-        'task', 'task_note', 'task_file', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_timer',
-        'page', 'page_new', 'page_publish', 'page_text', 'form_new', 'file', 'review_date', 'translation', 'translation_update',
-        'comment', 'redirect', 'setting', 'own_status', 'own_quiet_hours',
-    );
+    return array('note_copy', 'review_date', 'translation_update', 'redirect', 'setting', 'own_status', 'own_quiet_hours');
 }
 
 /**
  * Whether a reader sees a proposed change's values: they hold the kind's
- * right, or, for a kind that has none, may open the record the change is on.
+ * right, or, for a kind that has none, may open the record the change is on
+ * or reach the place it is made in.
  * A record not made yet is seen by the person who asked; a booking also by
  * whoever reaches every booking, a table row by whoever reaches its table.
  *
@@ -216,6 +315,10 @@ function ws_change_sees($viewer, $type, $right, $row)
 
     if (((string) $right !== '') || $asker || in_array((string) $type, ws_change_channel_read(), true)) {
         return true;
+    }
+
+    if (in_array((string) $type, ws_change_place_gated(), true)) {
+        return ws_change_place_reached($viewer, $type, $row);
     }
 
     if (!in_array((string) $type, ws_change_record_gated(), true)) {

@@ -117,7 +117,7 @@ function test_workspace_change_readers_every_kind_has_a_gate()
 {
 	$kinds = workspace_change_readers_test_kinds();
 	$own = array('booking', 'mail_state', 'task_note_edit', 'task_time', 'board_column', 'board_statuses', 'board_field', 'board_import');
-	$listed = array_merge($own, ws_change_record_gated(), ws_change_channel_read());
+	$listed = array_merge($own, ws_change_record_gated(), ws_change_place_gated(), ws_change_channel_read());
 
 	pg_assert_true(count($kinds) > 35, 'the kinds were found');
 	pg_assert_same(array(), array_values(array_diff($kinds, $listed)), 'a kind without a right and without a gate: only the person who asked reads its card');
@@ -131,5 +131,35 @@ function test_workspace_change_readers_one_gate()
 {
 	pg_assert_contains('ws_change_reader_record($viewer, $type, ', pg_test_function_source('ws_change_sees'));
 	pg_assert_contains('ws_change_reader_record($viewer, $type, $id)', pg_test_function_source('ws_change_reader_name'));
-	pg_assert_contains('if (!$sees && (ws_change_decision_private($type) || in_array($type, ws_change_record_gated(), true))) {', pg_test_function_source('ws_changes_map'));
+	pg_assert_contains('if (!$sees && (ws_change_decision_private($type) || ($right === \'\'))) {', pg_test_function_source('ws_changes_map'));
+}
+
+// A change on a task, in another channel, on an e-mail conversation or on a
+// record of a folder is read by whoever reaches that place.
+function test_workspace_change_readers_place_of_the_record()
+{
+	foreach (array('mail_reply', 'channel', 'channel_file', 'channel_note', 'memory', 'note_word', 'task', 'task_note', 'task_file', 'task_copy',
+		'task_item', 'task_repeat', 'task_handover', 'task_timer') as $type) {
+		pg_assert_false(workspace_change_readers_test_sees($type, 6), $type . ' that names no place');
+		pg_assert_true(workspace_change_readers_test_sees($type, 5), $type . ' for the person who asked');
+	}
+
+	foreach (array('page', 'page_text', 'page_publish', 'page_new', 'form_new', 'file', 'translation', 'comment') as $type) {
+		pg_assert_true(in_array($type, ws_change_place_gated(), true), $type);
+	}
+
+	$source = pg_test_function_source('ws_change_place_reached');
+
+	foreach (array('ws_ai_mk_sees($viewer, ', 'ws_can_read_channel($viewer, ', 'ws_can_see_task($viewer, ', "ws_change_allowed(\$viewer, 'page', \$id)", 'pg_folder_edit_access(') as $gate) {
+		pg_assert_contains($gate, $source, $gate);
+	}
+}
+
+// A plan item is seen by the whole team, as on the calendar.
+function test_workspace_change_readers_plan_item_is_the_teams()
+{
+	$row = array('record_id' => 0, 'requested_by' => 6, 'fields' => '[]');
+
+	pg_assert_true(ws_change_sees(array('id' => 5, 'role' => 3, 'member' => true), 'plan_item', '', $row));
+	pg_assert_false(ws_change_sees(array('id' => 5, 'role' => 3, 'member' => false), 'plan_item', '', $row));
 }
