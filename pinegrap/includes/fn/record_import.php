@@ -664,7 +664,7 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
     $key_field = $by_code ? null : ($fields[(int) ($options['key'] ?? 0)] ?? null);
 
     if (!$by_code && (($key_field === null) || !pg_record_import_key_ok($key_field))) {
-        return lang('Please choose what names a record in the file.');
+        return lang('Choose what names a record in the file.');
     }
 
     $handle = pg_csv_open($path, $open_error);
