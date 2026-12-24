@@ -924,17 +924,17 @@ function erp_stock_apply_pending($limit = 200)
         $written = pg_stock_total_write((int) $move['product_id'], 'adjust', $delta, 0, 'erp', 'erp:' . (int) $move['id']);
         $changed = !empty($written['ok']) ? (int) $written['delta'] : 0;
 
+        // Without locations the count is written against the quantity that was
+        // read, so what the move changed is known beside a checkout that sells
+        // the same product; the last try writes whatever the quantity is by
+        // then. out_of_stock first: MySQL applies the assignments left to
+        // right, and the flag has to read the quantity as it stands.
         if ($written === null) {
             $quantity_sql = "GREATEST(0, CAST(inventory_quantity AS SIGNED) + (" . $delta . "))";
 
-            // Written against the quantity that was read, so what the move
-            // changed is known beside a checkout that sells the same product;
-            // the last try writes whatever the quantity is by then.
             for ($attempt = 1; $attempt <= 3; $attempt++) {
                 $before = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $move['product_id'] . "' LIMIT 1");
 
-                // out_of_stock first: MySQL applies the assignments left to right, and
-                // the flag has to read the quantity as it stands.
                 $ok = erp_query("UPDATE products
                     SET " . pg_stock_out_flag_sql($quantity_sql) . ",
                         inventory_quantity = " . $quantity_sql . ",
