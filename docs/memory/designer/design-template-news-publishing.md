@@ -14,11 +14,11 @@ description: News template publishing: who may submit, the three-row live rule, 
 - Renaming a status option in the panel breaks the filters; change both.
 
 ## How does scheduling work?
-- A future publish_date holds the piece back ("Scheduled to go live"). Lists, feeds and the sitemap compare with now per request (kept copies: `platform/record-live-time.md`); site search adds it only at the next index run (daily, or Update Search Index).
+- A future publish_date holds the piece back ("Scheduled to go live"). Lists, feeds and the sitemap compare with now per request (kept copies: `platform/record-live-time.md`); site search adds it at the next hourly index run (#19344).
 
 ## Where could a draft leak?
 - Closed: lists, ticker and feeds by the live rule (feeds and the sitemap merge the detail view's filters); the article page by its record filters (404 + noindex); desk, My Articles and `submission` by private folders plus `submitter_only` / viewer filter; mail pages by `submitter_only`.
-- Residual: a piece taken off the site stays in search, linking to a 404, until the next index run.
+- A piece taken off the site leaves the search at once (`pg_search_items_open()`); pages that listed its headline match it until indexed again.
 - Uploaded photos (cover, byline; folder `public`) open for readers once the piece is live ([[designer-form-uploads-for-readers]]); before that only the newsroom opens them, as the staff note says. Staff photos and tip files (`private`) stay closed.
 - Search noise: the index takes each page's whole text with its widgets, so a headline in the strip or most read matches every page that showed it (follow-up: index no list output).
 
