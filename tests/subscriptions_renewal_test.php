@@ -136,7 +136,7 @@ function test_subscription_renewal_outcome()
 	pg_assert_same('confirm', pg_subscription_renewal_outcome(array('success' => true, 'status' => 'redirect', 'redirect_url' => 'https://hooks.stripe.com/x')));
 	pg_assert_same('unclear', pg_subscription_renewal_outcome(array('success' => true, 'status' => 'redirect', 'redirect_url' => '')));
 	pg_assert_same('unclear', pg_subscription_renewal_outcome(array('success' => false, 'unclear' => true)));
-	pg_assert_same('failed', pg_subscription_renewal_outcome(array('success' => false, 'error' => 'Declined')));
+	pg_assert_same('failed', pg_subscription_renewal_outcome(array('success' => false, 'charge' => 'refused', 'error' => 'Declined')));
 	pg_assert_same('unclear', pg_subscription_renewal_outcome(null));
 }
 
@@ -334,10 +334,11 @@ function test_subscription_renewal_missing_first_order_is_not_charged()
 		return null;
 	};
 
-	pg_assert_same('refused', pg_subscription_renewal_run_row(7, $now, $io));
+	$before = $store;
+
+	pg_assert_same('waiting', pg_subscription_renewal_run_row(7, $now, $io), 'the store\'s own lack is not the customer\'s failure');
 	pg_assert_same(0, subscriptions_renewal_test_charges($calls));
-	pg_assert_same('past_due', $store['status']);
-	pg_assert_same('1', (string) $store['retry_count']);
+	pg_assert_same($before, $store, 'no try, no move');
 }
 
 function test_subscription_renewal_confirmed_takes_only_a_held_row()
@@ -483,9 +484,9 @@ function test_subscription_renewal_mails_once_per_event()
 	$now = mktime(10, 0, 0, 4, 1, 2027);
 	$cases = array(
 		array(array('success' => true, 'status' => 'paid', 'transaction_id' => 'pi_1'), array(), 'subscription_renewed', 880),
-		array(array('success' => false, 'error' => 'Declined'), array(), 'subscription_failed', 0),
+		array(array('success' => false, 'charge' => 'refused', 'error' => 'Declined'), array(), 'subscription_failed', 0),
 		array(array('success' => true, 'status' => 'redirect', 'redirect_url' => 'https://hooks.stripe.com/c'), array(), 'subscription_failed', 0),
-		array(array('success' => false, 'error' => 'Declined'), array('status' => 'past_due', 'retry_count' => '3'), 'subscription_cancelled', 0),
+		array(array('success' => false, 'charge' => 'refused', 'error' => 'Declined'), array('status' => 'past_due', 'retry_count' => '3'), 'subscription_cancelled', 0),
 		array(array('success' => true, 'status' => 'pending'), array(), '', 0),
 	);
 
@@ -1109,7 +1110,7 @@ function test_subscription_renewal_commission_per_paid_renewal()
 function test_subscription_renewal_commission_stops_with_the_subscription()
 {
 	$paid = array('success' => true, 'status' => 'paid', 'transaction_id' => 'pi_9');
-	$failed = array('success' => false, 'error' => 'Your card was declined.');
+	$failed = array('success' => false, 'charge' => 'refused', 'error' => 'Your card was declined.');
 	$GLOBALS['subscriptions_renewal_test_mails'] = array();
 
 	foreach (array('cancelled', 'ended') as $status) {
@@ -1339,6 +1340,6 @@ function test_subscription_renewal_moves_the_other_subscription_of_a_replaced_ca
 	pg_assert_same(array($moved, array('u|old', 'u|else')), $run($paid + array('raw' => array('stored_card' => 'gone')), array()), 'the old card is gone');
 	pg_assert_same(array($moved, array('u|else')), $run($paid, array(7, 8)), 'both card pages were opened: the old card is held back by nobody');
 	pg_assert_same(array(array(), array('u|old', 'u|else')), $run($paid, array(7)), 'the old card is there and only this one was changed');
-	pg_assert_same(array(), $run(array('success' => false, 'error' => 'Declined', 'raw' => array('stored_card' => 'gone')), array(7, 8))[0], 'not paid: nothing moves');
+	pg_assert_same(array(), $run(array('success' => false, 'charge' => 'refused', 'error' => 'Declined', 'raw' => array('stored_card' => 'gone')), array(7, 8))[0], 'not paid: nothing moves');
 	pg_assert_same(array(), $run(array('success' => true, 'status' => 'paid', 'transaction_id' => '1'), array(8))[0], 'the same card was charged');
 }
