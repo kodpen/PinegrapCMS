@@ -10392,8 +10392,8 @@
     }
 
     // The departments in use. stored, what the record edited holds ({ id,
-    // name }), is added when it is in the archive: a form that left it out
-    // would save another in its place.
+    // name }), is added and marked when it is in the archive: a form that
+    // left it out would save another in its place.
     function departmentOptions(emptyLabel, stored) {
         var options = [[0, emptyLabel || t('no_department')]];
 
@@ -10402,7 +10402,7 @@
         });
 
         if (stored && +stored.id && !options.some(function (option) { return +option[0] === +stored.id; })) {
-            options.push([+stored.id, stored.name || t('department')]);
+            options.push([+stored.id, (stored.name || t('department')) + ' ' + t('dept_archived')]);
         }
 
         return options;
