@@ -14,7 +14,7 @@ module: lang, mail
 - The same, where the request may be the reader's own (a queue number just taken): `pg_site_lang($build, true)` keeps the language of the translated page they are on.
 - The customer of a placed order: `pg_order_mail_lang($order, $build)` (`includes/fn/mail.php`), the checkout's language from `orders.legal_acceptance`, else the source language. The cancellation and return e-mails: [[order-mails-language]].
 - The names of months and days are worded with the text: build a date inside the holder, not before it.
-- A page drawn for an e-mail goes through `pg_staff_lang()`: a page in the source language takes its software words from the panel's language, as on the site.
+- A comment's e-mail page is drawn in `pg_staff_lang()`, an order's or a form's customer's in `pg_site_lang()` ([[order-completion-mails-language]]).
 
 ## Who reads an application programme's e-mails and "New Account"?
 - An outside juror's link (`pg_application_juror_send()`) and an entry's correction link with its last day (`pg_application_fix_send()`): `pg_site_lang()`. What stopped a correction link is answered to the member of staff, in the panel's language.
