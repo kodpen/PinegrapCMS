@@ -1,10 +1,34 @@
 ---
 name: four-tax-countries-hunt
-description: Bug hunt (2026-12-24) of a small shop in Canada, India, Australia and Switzerland from an empty installation: tax names, rates, number formats, cash, invoice and report
+description: Bug hunt (2026-12-24, PR #20023) of a small shop in Canada, India, Australia and Switzerland: words that follow the store's country, what read clean, what waits
+module: country_words
 ---
 
 ## What did the hunt follow?
-- Four shops on a sandbox, each from an empty installation: Canada (GST and a provincial tax), India (CGST and SGST, or IGST), Australia (10 % GST inside the price), Switzerland (8.1 and 2.6 %).
-- For each the country choice, tax zones, cart, counter sale, mails, invoice and PDF, return and credit note, the tax report, the accountant's export and the API.
+- Four shops on a sandbox, each installed empty with the Store template: Canada (Quebec, 14.975 %), India (18 %), Australia (10 % beside goods without tax), Switzerland in German (8.1 and 2.6 %).
+- For each: a web order, its receipt page, the ERP invoice and PDF, a counter sale in cash, a part return, the tax report. Figures added up everywhere, three-decimal rate included.
 
-Related: docs/memory/commerce/tax-zones-hunt.md, docs/memory/erp/erp-tax-names-zones-and-second-tax.md
+## Which words follow the store's country now? (`includes/fn/country_words.php`)
+- The tax's name: `pg_country_tax_name()` (US "Sales tax", CA "Tax", AU, IN, NZ, SG "GST", JP "Consumption tax"; VAT elsewhere). A NEW site gets it in `config.erp_tax_name`; a running site's empty box still means VAT in the ERP.
+- `pg_store_tax_word()`: the name in the settings, else the country's, else VAT. Shipped templates write it over their "VAT" when opened, and their sample number +90 555 ... takes the country's calling code (`pg_design_template_for_store()`).
+- The installer builds the checkout and order pages in the browser without the store's data: `pg_design_starter_for_store()` puts the words in when the layouts are handed in. The editor's own starters read `regionData.country_words` (`_sdTaxWord()`, `_sdTaxOfficeAsked()`).
+- The Tax Office box is written into a new design only where `pg_vat_tax_boxes_offered()` (Turkey, EU); a design that has the box keeps it. Outside them the hint under the tax number no longer speaks of an EU VAT id.
+- The invoice's title: AU, IN, SG, ZA print "TAX INVOICE", a return "ADJUSTMENT NOTE" (AU) or "CREDIT NOTE", when the document carries tax and the seller has a tax number (`pg_country_invoice_title()`).
+- The place line of an address in the order widgets and their e-mails: "Montréal, QC H2X 1Y4", "London SW1A 1AA" (`pg_country_place_line()`); before, every country's postcode came first, unlike the panel and the classic receipts.
+
+## What trap did the sandbox show?
+- The installer reads the chosen template before a database is connected, and a query there ends the installation ("The installation was stopped"). `pg_design_template_for_store()` asks for the connection first.
+
+## What else was fixed?
+- The return form promised a sum exact "to the kurus" in every country and language; the Accountant screen's heading said VAT whatever the tax's name.
+
+## What read clean?
+- The checkout's live totals by province, the split of shipping over two rates, paper size (Letter in Canada, A4 elsewhere), currency signs, the by-rate table of the tax report.
+
+## What waits for a decision?
+- Two named taxes on an order, cash rounding, HSN and place of supply, 1,23,456.00, the Swiss QR bill, states and zones of a new site, the date order of an English site, a running site without a tax name: sent as proposals, none built.
+- Not walked: the French pages of the Canadian shop, a paid mail server, the accountant's ZIP, the API by calls.
+
+Tests: `tests/country_words_test.php`.
+
+Related: docs/memory/commerce/tax-zones-hunt.md, docs/memory/erp/erp-tax-names-zones-and-second-tax.md, docs/memory/platform/install-region-built.md
