@@ -12,7 +12,7 @@ module: whatsapp_webhook
 - By `wamid` to the `whatsapp_outbox` row; `pg_whatsapp_delivery_change()` (pure) only goes forward: sent < failed < delivered < read. `played` counts as read; a read message gets `delivered_at` too. A failure after delivered is ignored; a failure writes `error_code` and `last_error`, the row's `status` stays the queue's (`sent`).
 
 ## What does a template change do?
-- `message_template_status_update` sets `status` (Meta's event) by `meta_id`; REINSTATED is written as APPROVED (`whatsapp-hunt.md`); the reason (with `other_info`'s description) is kept for REJECTED, PAUSED, DISABLED, FLAGGED, else cleared. DELETED removes the row. `template_category_update` sets `category`.
+- `message_template_status_update` sets `status` (Meta's event) by `meta_id`; REINSTATED is written as APPROVED (`whatsapp-hunt.md`); the reason (with `other_info`'s description) is kept for REJECTED, PAUSED, DISABLED, FLAGGED, else cleared. DELETED removes the row. `template_category_update` sets `category`. Between refreshes only.
 
 ## What happens to a customer's message?
 - `whatsapp_inbox` (step 11.0.198, approved in #9085): one row per wamid (`INSERT IGNORE` on the UNIQUE key, so Meta's second delivery is neither kept nor announced again). Kept only while the card's switch is on.
@@ -28,6 +28,6 @@ module: whatsapp_webhook
 - A new wamid's message is announced as `whatsapp.received` after the bell notice (WA7, #9372): flows start on "A WhatsApp message arrived" and the API's webhooks get it (`workspace/workspace-flows-whatsapp-box.md`).
 
 ## How was it verified?
-- `tests/whatsapp_webhook_test.php` (events, states, template changes, notice, bell, history, wiring), `privacy_erase_test.php`, `contact_holders_test.php`. Sandbox posts ran; no Meta account.
+- `tests/whatsapp_webhook_test.php`, `privacy_erase_test.php`, `contact_holders_test.php`. Sandbox posts ran; no Meta account.
 
 Related: docs/memory/platform/whatsapp-connection.md, docs/memory/platform/whatsapp-outbox-queue.md, docs/memory/platform/whatsapp-cloud-api-webhooks.md
