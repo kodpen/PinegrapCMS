@@ -136,7 +136,15 @@ function test_sign_in_return_needs_a_refusal()
 function test_sign_in_return_is_wired()
 {
 	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
-	pg_assert_same(3, substr_count($widgets, "pg_order_sign_in_return(_pg_member_query_path('send_to'), \$send_to)"), 'sign-in, registration, membership');
+	pg_assert_same(2, substr_count($widgets, "pg_order_sign_in_return(_pg_member_query_path('send_to'), \$send_to)"), 'registration, membership');
+
+	// The widget's own page is noted before a refused page takes its place.
+	$login = substr($widgets, (int) strpos($widgets, 'function _render_system_widget_login_form('), 3500);
+	pg_assert_contains('pg_order_sign_in_return($asked, $send_to)', $login, 'sign-in');
+	pg_assert_true(strpos($login, 'pg_sign_in_site_page_note(') < strpos($login, 'pg_order_sign_in_return($asked'), 'the note first');
+
+	$home = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
+	pg_assert_true(strpos($home, 'pg_sign_in_landing(') < strpos($home, 'pg_sign_in_site_page_closed('), 'the landing, then the closed check');
 
 	foreach (array('includes/fn/content.php', 'registration_entrance.php') as $file) {
 		pg_assert_contains('pg_sign_in_landing(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);

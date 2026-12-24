@@ -4841,6 +4841,12 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     if ($logged_in && $viewer['id'] > 0) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
         pg_acct_place_bought_access($tree_decoded, pg_acct_bought_access_html(pg_order_access_bought($viewer['id'], date('Y-m-d'))));
+        // Only on an account page, as the bought access: not in a greeting
+        // of a page header.
+        $account_page = $tree_decoded;
+        if (pg_acct_place_bought_access($account_page, '-')) {
+            _pg_inject_html_after_messages($tree_decoded, pg_membership_account_note($viewer['id']));
+        }
     }
     pg_cf_apply_section_bindings($tree_decoded, $extras['sections']);
     _eo_apply_visibility_bindings($tree_decoded, $extras['flags']);
@@ -5713,9 +5719,16 @@ function _render_system_widget_login_form($tree_json, $widget_id, $cfg = array()
     if (!empty($cfg['redirect_page_id']) && (int)$cfg['redirect_page_id'] > 0) {
         $send_to = _pg_member_page_url($cfg['redirect_page_id']);
     }
+    $asked = _pg_member_query_path('send_to');
+    // That page is the site's own choice, passed over while it is closed to
+    // the account; noted before a refused page takes its place, as the sign-in
+    // falls back to it.
+    if ($mode !== 'edit' && !pg_preview_as_viewer()['preview']) {
+        pg_sign_in_site_page_note($cfg['redirect_page_id'] ?? 0, $send_to, ($asked !== '') ? $asked : _pg_member_query_path('redirect'));
+    }
     // A page that refused this visitor, an order's too, goes before that page.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
-    $refused_return = pg_order_sign_in_return(_pg_member_query_path('send_to'), $send_to);
+    $refused_return = pg_order_sign_in_return($asked, $send_to);
     if ($refused_return !== '') $send_to = $refused_return;
     if ($send_to === '') $send_to = _pg_member_query_path('send_to');
     if ($send_to === '') $send_to = _pg_member_query_path('redirect');

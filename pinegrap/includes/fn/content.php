@@ -2802,12 +2802,16 @@ function send_user_to_login_home()
     $user = validate_user();
     // get home page name, '' for one this user cannot open now
     $home_page_name = pg_user_start_page_name($user['id'], $user['role'], $user['home']);
-    // if there is a send to, then forward user to the send to
+    // if there is a send to, then forward user to the send to; a page that
+    // refused the visitor only when this account may open it, and the site's
+    // own page after the sign-in only while it is not closed to this user
+    $send_to = '';
     if ((isset($_REQUEST['send_to']) == true) && ($_REQUEST['send_to'] != '')) {
-        // A page that refused the visitor is followed only by an account that
-        // may open it.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
-        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(pg_sign_in_landing($_REQUEST['send_to'], $user['id'])));
+        $send_to = pg_sign_in_landing($_REQUEST['send_to'], $user['id']);
+    }
+    if (($send_to != '') && !pg_sign_in_site_page_closed($user['id'], $user['role'], $send_to)) {
+        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to));
         exit();
         // else if user has a home page, then forward user to that page; not
         // when the country restriction keeps the user to the control panel,

@@ -160,5 +160,5 @@ function test_order_mail_button_is_wired()
 
 	pg_assert_contains('pg_order_mail_button_fitted($body, $order_id)', $completion, 'the receipt');
 	pg_assert_contains('pg_order_sign_in_first($order_id)', $widgets, 'the order view');
-	pg_assert_contains("pg_order_sign_in_return(_pg_member_query_path('send_to'), \$send_to)", $widgets, 'the sign-in widget');
+	pg_assert_contains('pg_order_sign_in_return($asked, $send_to)', $widgets, 'the sign-in widget');
 }
