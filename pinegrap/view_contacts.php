@@ -393,6 +393,9 @@ if (pg_contact_list_reads_period($filter)) {
 
 // if user requested to export contacts, export contacts
 if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_rows.php');
+
     $output_affiliate_headings = '';
     $output_affiliate_values = '';
 
@@ -403,7 +406,25 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
 
     $number_of_contacts = 0;
 
-    $query = "SELECT
+    // Nothing is sent before the last contact was read (export_hold.php).
+    pg_list_excel_capture(array('expiration_date' => 'date', 'affiliate_commission_rate' => 'number'), lang('Contacts'));
+    pg_export_hold_start();
+
+    // Every contact as it was at one moment, though the rows are read a
+    // portion at a time.
+    db('START TRANSACTION WITH CONSISTENT SNAPSHOT');
+
+    $contact_ids = pg_export_ids("SELECT contacts.id
+             " . $list_filter['from'] . "
+             " . $list_filter['where'] . "
+             GROUP BY contacts.id
+             ORDER BY contacts.last_name, contacts.first_name, contacts.id", $list_filter['params']);
+
+    $mail_status_sql = pg_mail_bounces_ready() ? "COALESCE(" . pg_mail_bounce_status_sql('contacts.email_address', pg_mail_bounce_idn_aliases()) . ", '')" : "''";
+
+    $contacts = pg_export_rows($contact_ids, function ($ids) use ($mail_status_sql) {
+        return db_items("SELECT
+                contacts.id,
                 contacts.image,
                 contacts.file_id,
                 contacts.first_name,
@@ -443,21 +464,12 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
                 contacts.affiliate_commission_rate,
                 contacts.salutation,
                 contacts.suffix,
-                " . (pg_mail_bounces_ready() ? "COALESCE(" . pg_mail_bounce_status_sql('contacts.email_address', pg_mail_bounce_idn_aliases()) . ", '')" : "''") . " AS mail_status
-             " . $list_filter['from'] . "
-             " . $list_filter['where'] . "
-             GROUP BY contacts.id
-             ORDER BY contacts.last_name, contacts.first_name";
+                " . $mail_status_sql . " AS mail_status
+            FROM contacts
+            WHERE contacts.id IN (" . implode(',', $ids) . ")", 'id');
+    });
 
-    // Export to Excel holds the file back from here; an error screen still
-    // passes through as it is.
-    pg_list_excel_capture(array('expiration_date' => 'date', 'affiliate_commission_rate' => 'number'), lang('Contacts'));
-
-    // The query runs before the download starts, so a failure shows the
-    // error screen instead of writing its HTML into the file.
-    $result = db_q($query, $list_filter['params']) or output_error('Query failed.');
-
-    pg_csv_download_start('contacts.csv');
+    echo "\xEF\xBB\xBF";
     print 'first_name,last_name,nickname,company,title,department,office_location,business_address_1,business_address_2,business_city,business_state,business_country,business_zip_code,business_phone,business_fax,home_address_1,home_address_2,home_city,home_state,home_country,home_zip_code,home_phone,home_fax,mobile_phone,email_address,website,lead_source,opt_in,description,member_id,expiration_date' . $output_affiliate_headings . ',salutation,suffix,mail_status' . "\n";
 
     // Contact text often comes from visitors (forms, sign-ups, orders), so a
@@ -467,7 +479,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
     // complaint, manual), empty while it is mailed.
     $export_plain_columns = array('mail_status', 'opt_in', 'expiration_date', 'affiliate_approved', 'affiliate_commission_rate');
 
-    while($row = mysqli_fetch_assoc($result)) {
+    foreach ($contacts as $row) {
         foreach ($row as $key => $value) {
             $row[$key] = '"' . (in_array($key, $export_plain_columns, true) ? escape_csv($value) : csv_cell($value)) . '"';
         }
@@ -481,7 +493,12 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
         $number_of_contacts++;
     }
 
+    db('COMMIT');
+    pg_export_hold_ready();
+
     log_activity(lang(array('string'=>'{var:1} contacts were exported','vars'=>$number_of_contacts)), $_SESSION['sessionusername']);
+
+    pg_export_hold_send(pg_csv_download_headers('contacts.csv'));
      
 // if mass deletion is allowed and user requested to delete contacts, delete contacts
 } elseif ((MASS_DELETION == true) && (($_GET['submit_data'] ?? '') == 'Delete Contacts')) {
