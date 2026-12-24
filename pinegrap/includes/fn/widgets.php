@@ -8250,6 +8250,7 @@ function _pg_sw_search_catalog_details($rows, $detail_name)
     $discounted = get_discounted_product_prices();
     pg_market_prices_read($ids['product']);
     $groups     = $ids['product group'] ? _pg_sw_search_groups_read($ids['product group']) : null;
+    $preorders  = pg_preorder_labels($ids['product']);
 
     foreach ($rows as $i => $r) {
         if (!isset($r['item_id'])) continue;
@@ -8260,7 +8261,10 @@ function _pg_sw_search_catalog_details($rows, $detail_name)
         $rows[$i]['full_url'] = $host . $url;
         if ($r['type'] === 'product group') {
             $rows[$i]['price'] = _pg_sw_search_group_price(get_price_range($id, $discounted, $groups));
-        } elseif ($r['item_price'] !== null) {
+        } else {
+            $rows[$i]['preorder_label'] = (string)($preorders[$id] ?? '');
+        }
+        if ($r['type'] !== 'product group' && $r['item_price'] !== null) {
             $is_discounted = isset($discounted[$id]);
             $rows[$i]['price'] = pg_product_price_output($id, $r['item_price'], $is_discounted, $is_discounted ? $discounted[$id] : '', 'html');
         }
@@ -8807,7 +8811,8 @@ function pg_sw_search_index_save_item($item, $timestamp)
 //   ^^__result_excerpt^^, ^^__result_type^^ (page | product | product group),
 //   ^^__result_type_label^^, ^^__result_image^^, ^^__result_price^^ (HTML),
 //   ^^__result_is_featured^^ ('1' or ''), ^^__result_number^^,
-//   ^^__result_section^^ (the search section the result links to, or '').
+//   ^^__result_section^^ (the search section the result links to, or ''),
+//   ^^__result_preorder_label^^ ("Pre-order, ships from <date>", or '').
 // Bindings: form action search_form, input value search_query, button action
 //   submit_search, section pagination; visibility (eo_visible_if) has_query,
 //   has_results, no_results, has_prev_page, has_next_page, has_more_pages;
@@ -8941,6 +8946,7 @@ function _render_system_widget_search_results($tree_json, $widget_id, $cfg = arr
                 '__result_is_featured'  => $r['featured'],
                 '__result_number'       => (string)($offset + $i + 1),
                 '__result_section'      => isset($r['section']) ? (string)$r['section'] : '',
+                '__result_preorder_label' => (string)($r['preorder_label'] ?? ''),
             ), array('__result_price')) + $paging['tokens'];
             $row_flags = pg_sr_row_flags($r) + $flags;
             $row_html = pg_sw_sweep_tokens(_pg_sw_fill_tokens(pg_sr_row_template($loop_nodes, $row_flags, $pagination_html), $values));

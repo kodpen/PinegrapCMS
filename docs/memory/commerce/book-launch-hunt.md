@@ -16,7 +16,7 @@ module: preorder
 - Content planned ahead (`page_schedule`), a purchase on account, ordering again and a copied product's pre-order: read in code only, no fault seen.
 
 ## What was left?
-- The dashboard's "To ship" count (#19374). The page's structured data and Edit Product's pill: fixed, `preorder-said-everywhere.md`.
+- Nothing open: the dashboard's "To ship" (#19374), the page's structured data and Edit Product's pill are fixed (`preorder-said-everywhere.md`).
 - Not walked on the sandbox: the reader's checkout and mails, the newsletter's sending, the reading with places, the gift, reviews, the English translation and a shop selling the book for the writer.
 
 Related: docs/memory/commerce/product-preorder.md, docs/memory/commerce/shipment-label-auto.md, docs/memory/commerce/pick-pack-waves.md, docs/memory/commerce/product-feeds.md

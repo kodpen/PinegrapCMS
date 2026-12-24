@@ -107,7 +107,7 @@
                             <div class="mb16 text-center"><?=$item['price_info']?></div>
                         <?php endif ?>
                         <?php if ($item['preorder_label']): ?>
-                        <div class="preorder_label mb16 text-center" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+                        <div class="preorder_label text-center" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
                         <?php endif ?>
 
                         <?=$item['edit_end'] // Close the edit grid ?>

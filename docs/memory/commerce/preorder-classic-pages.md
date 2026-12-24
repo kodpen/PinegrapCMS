@@ -22,6 +22,7 @@ module: preorder
 
 ## What does the converter make of it?
 - The widget's own value: `__preorder_label` (catalog, catalog detail, order form) or `__item_preorder_label` (cart, express order, order view); its condition is kept, an empty text shows nothing.
+- The Search Results widget: `__result_preorder_label` (its default layout places it; the shipped templates' search cards show no price and no note).
 - The Order Form, Express Order and Order Preview widgets got the value with #20020 (Order Preview: in its recipients section, `__line_preorder_label` once opened into elements). The editor's default layouts of the order form, express order, cart, order page and product page place it on a new page.
 
 ## Which mails say it?

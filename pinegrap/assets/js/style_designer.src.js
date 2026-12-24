@@ -19621,6 +19621,7 @@ const StyleDesigner = (function () {
         '__result_type': 'page',
         '__result_type_label': _sdT('Page'),
         '__result_section': _sdT('Shipping and returns'),
+        '__result_preorder_label': '',
         // Calendar and calendar event
         '__period_label': _sdT('September 2026'),
         '__event_title': _sdT('Sample Event'),
@@ -54115,6 +54116,7 @@ const StyleDesigner = (function () {
             ['__result_type_label',  _sdT('Type label (translated)')],
             ['__result_image',       _sdT('Image (products; empty for pages)')],
             ['__result_price',       _sdT('Price (products; HTML)')],
+            ['__result_preorder_label', _sdT('Pre-order note')],
             ['__result_is_featured', _sdT('Featured result (1 or empty)')],
             ['__result_number',      _sdT('Result number')],
             ['__result_section',     _sdT('Section the result links to (search section; empty without one)')]
@@ -81652,7 +81654,9 @@ const StyleDesigner = (function () {
                         // Empty for pages, so the bound element hides itself.
                         createNode('content', { contentType: 'paragraph',
                             text: _sdT('Price'), cssClass: 'fw-semibold mt-1 mb-0',
-                            _bindings: { text: '__result_price' } })
+                            _bindings: { text: '__result_price' } }),
+                        createNode('content', { contentType: 'paragraph', text: _sdT('Pre-order'), cssClass: 'pg-hide-if-empty small text-info-emphasis mb-0',
+                            _bindings: { text: '__result_preorder_label' } })
                     ])
                 ]);
                 return createNode('root', {}, [

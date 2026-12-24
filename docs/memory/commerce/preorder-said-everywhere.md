@@ -1,7 +1,7 @@
 ---
 name: preorder-said-everywhere
-description: Where a sold-out product and a running pre-order are said besides the shop widgets: the shipped product cards' stock note, the page's Product block and feed, Edit Product's head
-module: preorder, seo, product_insights, widgets_starters
+description: Where sold out and a running pre-order are said besides the shop widgets: the shipped cards' stock note, the page's Product block and feed, Edit Product's head, the dashboard's To ship
+module: preorder, seo, product_insights, widgets_starters, order_list
 ---
 
 ## What does a shipped product card say of the stock?
@@ -19,5 +19,10 @@ module: preorder, seo, product_insights, widgets_starters
 
 ## What does Edit Product's head say?
 - "Pre-order" (blue) while one runs, tracked or not, before "Backorder" (#19375, `pg_product_insights_stock_pill()`).
+
+## What does the dashboard say of an advance order?
+- An address with only running pre-orders is not to ship: `pg_order_list_quick_sql('to_ship')` leaves it out by the pick waves' condition (`pg_preorder_address_waits_sql()`), so the lane, Next up, the greeting, the pipeline flag, the menu count, the digest and the list the count opens agree (#19374). One line that ships now, or another address, keeps the order in, and only the addresses to send are its packages.
+- Late counts from the day the first address could be sent, not from the order's date (`pg_preorder_order_waiting_since_sql()`).
+- All Orders without a filter and the advanced filter "Shipping Status: Unshipped" still list it. An order placed more than 30 days before its day stands in the lane's quiet line of older orders once the product is out.
 
 Related: docs/memory/commerce/product-preorder.md, docs/memory/commerce/sold-out-product-page.md, docs/memory/commerce/book-launch-hunt.md
