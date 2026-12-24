@@ -376,6 +376,32 @@ function pg_sw_part_order_return_moves($cfg = array())
     );
 }
 
+// The ticks of a delivery line's pieces (__return_item_pieces_html,
+// pg_return_pieces_form_html()). They are the system's, as the form's hidden
+// fields are, so a design saved before has them too.
+function pg_sw_part_order_return_pieces()
+{
+    return pg_sw_part_el('div', '', 'Pieces', array('_bindings' => array('text' => '__return_item_pieces_html')));
+}
+
+// Puts them under the line's name, in the first element bound to it. False
+// when a design binds the name nowhere.
+function pg_sw_order_return_pieces_wire(&$node)
+{
+    if (isset($node['props']['_bindings']['text']) && $node['props']['_bindings']['text'] === '__return_item_name') {
+        unset($node['props']['_bindings']['text'], $node['props']['text']);
+        $node['children'] = array(pg_sw_part_el('span', '', 'Name', array('_bindings' => array('text' => '__return_item_name'))), pg_sw_part_order_return_pieces());
+        return true;
+    }
+    if (isset($node['children']) && is_array($node['children'])) {
+        foreach ($node['children'] as &$child) {
+            if (is_array($child) && pg_sw_order_return_pieces_wire($child)) return true;
+        }
+        unset($child);
+    }
+    return false;
+}
+
 // Wires the return request forms under $node: a form bound to
 // order_return_form posts a request to order_return.php with the CSRF
 // token, the order, its delivery (the order.return_deliveries row) and the
@@ -418,6 +444,16 @@ function pg_sw_order_return_form_wire(&$node, $ctx)
             array('type' => 'text', 'name' => 'tracking_number', 'maxlength' => '100', 'autocomplete' => 'off'));
         $node['props']['id'] = 'pg-ov-return-tracking-^^__return_id^^';
     } elseif (pg_sw_list_is_sourced($node) && $node['props']['source'] === 'order.return_delivery_lines') {
+        if (!pg_sw_form_has_binding($node, 'text', '__return_item_pieces_html') && !pg_sw_order_return_pieces_wire($node) && isset($node['children'][0]['type']) && $node['children'][0]['type'] === 'semantic') {
+            // No name to stand under: the row's last cell, or a row that is
+            // no table's.
+            $row = &$node['children'][0];
+            if (!isset($row['children']) || !is_array($row['children'])) $row['children'] = array();
+            $last = count($row['children']) - 1;
+            if ($last >= 0 && isset($row['children'][$last]['props']['tag']) && $row['children'][$last]['props']['tag'] === 'td') $row = &$row['children'][$last];
+            $row['children'][] = pg_sw_part_order_return_pieces();
+            unset($row);
+        }
         if (!pg_sw_form_has_binding($node, 'value', 'return_qty') && isset($node['children'][0]['type']) && $node['children'][0]['type'] === 'semantic') {
             if (!isset($node['children'][0]['children']) || !is_array($node['children'][0]['children'])) $node['children'][0]['children'] = array();
             // Only the box deleted: it goes back into its cell, so the row

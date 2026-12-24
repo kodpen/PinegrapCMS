@@ -366,6 +366,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_subscription_address();   // 11.0.377
 	upgrade_2026_11_0_attribute_several();      // 11.0.378
 	upgrade_2026_11_0_order_item_access_gap();  // 11.0.379
+	upgrade_2026_11_0_returns_choices();        // 11.0.381
 
 }
 
@@ -875,7 +876,8 @@ function upgrade_2026_11_0_order_returns() {
 
 	// fit_quantity: the units found fit for sale when the goods came back, NULL
 	// while nobody has said; fit_location_id: the stock location that took them,
-	// 0 none.
+	// 0 none. pieces: which pieces of a line with a form a piece come back, as
+	// their numbers ("1,3"), NULL while it was not said.
 	install_create_table('order_return_items', "CREATE TABLE order_return_items (
 		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		return_id       INT UNSIGNED NOT NULL DEFAULT 0,
@@ -883,6 +885,7 @@ function upgrade_2026_11_0_order_returns() {
 		quantity        INT UNSIGNED NOT NULL DEFAULT 0,
 		fit_quantity    INT(10) UNSIGNED NULL DEFAULT NULL,
 		fit_location_id INT(10) UNSIGNED NOT NULL DEFAULT 0,
+		pieces          TEXT NULL,
 		PRIMARY KEY (id),
 		UNIQUE KEY uq_return_item (return_id, order_item_id),
 		KEY idx_order_item (order_item_id)
@@ -13047,5 +13050,36 @@ function upgrade_2026_11_0_order_item_access_gap() {
 	}
 
 	install_note(lang('Commerce: the files already open on a pre-order have their day'));
+
+}
+
+// 11.0.381 - Two choices about returns.
+// order_return_items.pieces: which of several personalised pieces come back
+// (includes/fn/return_pieces.php); every return already there stays NULL, not
+// said. TEXT: a hundred pieces take 291 characters, and a line from before
+// that limit may hold more.
+// The config_text rows customer_returns and customer_order_cancel take over
+// from two constants of data/config.php, which nothing else reads any more. A
+// constant that is true now is copied once; a row already there is the shop's
+// own choice ('0' when switched off) and stays, so a rerun changes nothing.
+function upgrade_2026_11_0_returns_choices() {
+
+	install_add_column('order_return_items', 'pieces', "TEXT NULL");
+
+	if (install_table_exists('config_text')) {
+
+		foreach (array('customer_returns' => 'ECOMMERCE_ORDER_RETURNS_ALLOWED', 'customer_order_cancel' => 'ECOMMERCE_ORDER_CANCEL_ALLOWED') as $name => $constant) {
+
+			if (defined($constant) && (constant($constant) === true)) {
+
+				db_q("INSERT IGNORE INTO config_text (name, value) VALUES (?, '1')", array($name));
+
+			}
+
+		}
+
+	}
+
+	install_note(lang('Returns: whether customers can ask for a return or cancel an order is now set on Site Settings, E-Commerce, as it was until now. A return can name which personalised pieces come back.'));
 
 }

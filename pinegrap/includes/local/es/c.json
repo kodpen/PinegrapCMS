@@ -5450,7 +5450,6 @@
     "Customers across the country": "Clientes en todo el país",
     "Customers and suppliers, their balances and their statements.": "Clientes y proveedores, sus saldos y sus extractos.",
     "Customers are waiting on {var:1}, and it is worth settling before anything new.": "Hay clientes esperando por {var:1}, y conviene resolverlo antes de empezar algo nuevo.",
-    "Customers cannot ask for returns from their account yet. The switch is ECOMMERCE_ORDER_RETURNS_ALLOWED in the site's configuration file.": "Los clientes todavía no pueden pedir devoluciones desde su cuenta. El interruptor es ECOMMERCE_ORDER_RETURNS_ALLOWED en el archivo de configuración del sitio.",
     "Customers cannot complete an order without them; add the sections back or click \"Load the Default Layout\" in the widget's properties panel.": "Los clientes no pueden completar un pedido sin ellas; vuelva a añadir las secciones o haga clic en \"Cargar la disposición predeterminada\" en el panel de propiedades del widget.",
     "Customers line up before the doors open. Some come for a loaf; some come to watch the last trays leave the oven through the window, the steam rising off them like breath.": "Los clientes hacen fila antes de que abran las puertas. Unos vienen por un pan; otros vienen a ver por la ventana cómo salen del horno las últimas bandejas, con el vapor subiendo como un aliento.",
     "Customers of the last 12 months, how many came back, first orders month by month": "Clientes de los últimos 12 meses, cuántos volvieron, primeros pedidos mes a mes",

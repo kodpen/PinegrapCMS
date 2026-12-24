@@ -52148,7 +52148,7 @@ const StyleDesigner = (function () {
         '__field_value_html', '__field_info_html', '__gift_card_message_html',
         '__return_customer_note_html', '__return_decision_note_html', '__return_actions_html',
         '__subscription_actions_html', '__schedule_period_options_html', '__field_options_html', '__return_reason_options_html',
-        '__ship_to_cost_html', '__ship_to_form_html', '__line_title_html', '__line_price_html', '__line_amount_html',
+        '__return_item_pieces_html', '__ship_to_cost_html', '__ship_to_form_html', '__line_title_html', '__line_price_html', '__line_amount_html',
         '__line_stock_html', '__line_forms_html',
         '__ad_content_html', '__ad_caption_html', '__series_mark_html'
     ];
@@ -77598,7 +77598,8 @@ const StyleDesigner = (function () {
                 ['__return_item_left',      _sdT('How many may go back')],
                 ['__return_item_gift_card', _sdT('Gift card (1 or empty)')],
                 ['__return_item_qty_label', _sdT('Label of the quantity box')],
-                ['__return_item_qty',       _sdT('Quantity entered')]
+                ['__return_item_qty',       _sdT('Quantity entered')],
+                ['__return_item_pieces_html', _sdT('Pieces that carry their own details, to tick (HTML)')]
             ]
         },
         'account.orders': {
@@ -82252,7 +82253,7 @@ const StyleDesigner = (function () {
                                 // ── Returns — the order's requests and the request
                                 // form. show_returns keeps the card off orders with
                                 // nothing to follow and nothing to ask for; the
-                                // form part needs ECOMMERCE_ORDER_RETURNS_ALLOWED,
+                                // form part needs the switch of Site Settings,
                                 // goods that left and an open withdrawal window.
                                 // Both slots are <div>s: the tokens expand to
                                 // forms, tables and lists.
@@ -82510,7 +82511,7 @@ const StyleDesigner = (function () {
 
                                 // ── Cancel Order card — only when policy allows ───────
                                 // Card is wrapped in eo_visible_if='can_cancel': site
-                                // must have ECOMMERCE_ORDER_CANCEL_ALLOWED=true AND the
+                                // must let customers cancel (Site Settings) AND the
                                 // order must not be already cancelled or shipped.
                                 // The form (reason, destructive submit, refund
                                 // warning on a gateway payment) is the cancel

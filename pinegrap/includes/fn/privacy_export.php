@@ -1029,7 +1029,11 @@ function pg_privacy_export_collect(array $found)
         if ($return_ids && pg_schema_has('order_return_items', 'return_id')) {
             $lines = array();
 
-            foreach (db_items("SELECT * FROM order_return_items WHERE " . _pg_privacy_export_in('return_id', $return_ids) . " ORDER BY id") as $row) {
+            // Beside the numbers, what the person wrote on the pieces that
+            // came back (includes/fn/return_pieces.php).
+            foreach (pg_return_pieces_lines((array) db_items("SELECT * FROM order_return_items WHERE " . _pg_privacy_export_in('return_id', $return_ids) . " ORDER BY id")) as $row) {
+                $row['piece_answers'] = pg_return_pieces_told($row);
+                unset($row['forms'], $row['texts'], $row['pieces_held']);
                 $lines[(int) $row['return_id']][] = $row;
             }
 
