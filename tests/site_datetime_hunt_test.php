@@ -225,3 +225,12 @@ function test_site_datetime_booking_week_start()
 
 	pg_assert_same(array(0, 1, 1, 6, 0), json_decode(implode("\n", $out), true), 'the picker options\' day; without options Turkish alone is Monday');
 }
+
+// The posted field keeps the page's .form-control class, whose 100 % width
+// comes later in the page and made a phone scroll sideways.
+function test_site_datetime_hidden_store_keeps_its_one_pixel()
+{
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_datetime_site.css');
+
+	pg_assert_contains(".pg-field-native.pg-field-native {\n  position: absolute;\n  width: 1px;", $css, 'the rule beats .form-control');
+}

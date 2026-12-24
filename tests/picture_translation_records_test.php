@@ -74,7 +74,7 @@ function answer($sql)
 		return $setup['shown'] ? array(array('used' => 1, 'data' => $setup['text'])) : array();
 	}
 	if (preg_match('/^SELECT .*full_description.* FROM (products|product_groups)/', $sql)) {
-		return array(array('id' => 5, 'full_description' => $setup['text'], 'details' => '') + array_fill_keys(array('short_description', 'keywords', 'title', 'meta_description'), ''));
+		return array(array('id' => 5, 'full_description' => $setup['text'], 'details' => '') + array_fill_keys(array('short_description', 'keywords', 'title', 'meta_description', 'out_of_stock_message'), ''));
 	}
 	if (strpos($sql, 'FROM files f') !== false) {
 		return (strpos($sql, 'banner.png') !== false) ? array(array('id' => 7, 'folder' => 3)) : array();

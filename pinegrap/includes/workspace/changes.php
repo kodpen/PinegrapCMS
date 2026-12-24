@@ -7097,6 +7097,7 @@ function ws_change_write_file($viewer, $action, $record, $values)
             return array('ok' => false, 'error' => lang('This site has no recycle bin, so a file is not deleted from here.'), 'id' => $id);
         }
 
+        pg_cloudflare_note_files(array($id));
         db("UPDATE files SET folder = '" . $bin_id . "' WHERE id = '" . $id . "' LIMIT 1");
 
         // The name goes out of circulation with the row, so the same file can
@@ -7139,6 +7140,7 @@ function ws_change_write_file($viewer, $action, $record, $values)
         $parts[] = "size = '" . (int) @filesize($path) . "'";
     }
 
+    pg_cloudflare_note_files(array($id));
     db("UPDATE files SET " . implode(', ', $parts) . ", timestamp = UNIX_TIMESTAMP(), user = '" . (int) $viewer['id'] . "'
         WHERE id = '" . $id . "' LIMIT 1");
 

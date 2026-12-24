@@ -25,6 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/drawer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/list_export.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_search.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_invoices');
 
@@ -54,7 +55,7 @@ $edoc_bulk = ($edoc_provider !== '') && !$readonly;
 // The address this screen was opened at, rebuilt from the values it knows,
 // so a bulk action comes back to the same view.
 $self_query = array();
-foreach (array('filter', 'direction', 'account_id', 'bucket', 'as_of', 'edoc', 'closed') as $self_key) {
+foreach (array('filter', 'direction', 'account_id', 'bucket', 'as_of', 'edoc', 'closed', 'search') as $self_key) {
     if (isset($_GET[$self_key]) && is_string($_GET[$self_key]) && ($_GET[$self_key] !== '')) {
         $self_query[$self_key] = (string) $_GET[$self_key];
     }
@@ -271,6 +272,27 @@ if (!empty($same_figure['ids'])) {
             </div>';
 }
 
+// The search box asks for every invoice, not only the rows printed below,
+// and reads what a row does not show: the note, the lines, the account's
+// phone number. The assistant is told the view without the searched text.
+$view_parts = $parts;
+$search = erp_invoice_search_text($_GET['search'] ?? '');
+$search_labels = array(
+    array('expr' => 'i.status', 'labels' => erp_invoice_status_labels()),
+    array('expr' => 'i.direction', 'labels' => array('sales' => lang('Sales'), 'purchase' => lang('Purchase'))),
+);
+
+if (!empty($edoc_filters)) {
+    $search_labels[] = array('expr' => 'i.edoc_status', 'labels' => array_map('reset', erp_edoc_status_labels()));
+}
+
+$search_where = erp_invoice_search_where($search, $search_labels);
+
+if ($search_where['sql'] !== '') {
+    $conditions[] = pg_db_bind($search_where['sql'], $search_where['params'], 'escape');
+    $parts[] = '"' . $search . '"';
+}
+
 $where = !empty($conditions) ? (' WHERE ' . implode(' AND ', $conditions)) : '';
 
 // The register reads at most $invoice_limit rows, newest first. A list that
@@ -343,8 +365,8 @@ $direction_labels = array(
     'purchase' => lang('Purchase'),
 );
 
-// The invoices read are printed: the list table driver sorts and searches
-// them in the browser (browser mode) and keeps a heading's sort.
+// The invoices read are printed: the list table driver sorts them in the
+// browser (browser mode) and keeps a heading's sort.
 $list_rows = array();
 
 // The file adds up the amount columns only while every document is in the
@@ -535,18 +557,35 @@ $output_tools_menu = '
                     </ul>
                 </div>';
 
+// The box keeps the view it searches in.
+$output_search_keep = '';
+
+foreach ($self_query as $keep_key => $keep_value) {
+    if ($keep_key !== 'search') {
+        $output_search_keep .= '<input type="hidden" name="' . h($keep_key) . '" value="' . h($keep_value) . '">';
+    }
+}
+
+$output_search = '
+                <form method="get" action="erp_invoices.php" class="pg-toolbar-search disable_shortcut" role="search">' . $output_search_keep . '
+                    <label class="form-control form-control-sm form-adorn rounded-pill">
+                        <span class="form-adorn-text" aria-hidden="true"><i class="bi bi-search"></i></span>
+                        <input type="search" class="form-ghost" name="search" value="' . h($search) . '" maxlength="200" placeholder="' . h(lang('Search')) . '" aria-label="' . h(lang('Search')) . '" title="' . h(lang('Number, account, phone, note or line')) . '" autocomplete="off">
+                    </label>
+                </form>';
+
 $output_toolbar = pg_screen_toolbar(array(
     'primary' => $readonly ? '' : array('label' => lang('New Invoice'), 'url' => 'add_erp_manual_invoice.php', 'icon' => 'bi-plus-lg'),
     'secondary' => array($output_tools_menu),
     // A kept bucket would force the due-date view back to "Open", so "All"
     // could never be picked; every other part of the view is kept.
-    'search' => array(pg_list_table_search_box('erp_invoices'), pg_list_sort_menu('erp_invoices.php', $sort_columns, $list_state['sorts'], $sort_default, $self_query), $output_edoc_menu, pg_filter_select('filter', array('' => lang('All')) + $filter_names, $filter, array('label' => lang('Due date'), 'icon' => 'calendar-week', 'action' => 'erp_invoices.php', 'keep' => array('edoc', 'direction', 'account_id', 'as_of', 'closed')))),
+    'search' => array($output_search, pg_list_sort_menu('erp_invoices.php', $sort_columns, $list_state['sorts'], $sort_default, $self_query), $output_edoc_menu, pg_filter_select('filter', array('' => lang('All')) + $filter_names, $filter, array('label' => lang('Due date'), 'icon' => 'calendar-week', 'action' => 'erp_invoices.php', 'keep' => array('edoc', 'direction', 'account_id', 'as_of', 'closed', 'search')))),
 ));
 
 // The list named to the assistant: what the filter note shows; the search
 // box's text stays on the screen.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
-pg_assistant_panel_view(lang('Invoices'), array(lang('Showing') => implode(', ', $parts)));
+pg_assistant_panel_view(lang('Invoices'), array(lang('Showing') => implode(', ', $view_parts)));
 
 echo
 pg_page_shell([

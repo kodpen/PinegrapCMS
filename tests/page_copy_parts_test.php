@@ -76,3 +76,57 @@ function test_page_copy_parts_go_with_a_page_and_with_a_design()
 		pg_assert_true(strpos($source, 'pg_page_copy_designed_form(') < strpos($source, 'pg_page_copy_type_settings('), $file . ': a designed form writes its fields first');
 	}
 }
+
+// Pages copied together (a folder, a paste, a design) lead to one another,
+// not to the originals: a copied form's confirmation page and the list of its
+// records are the copies.
+function test_page_copy_links_follow_the_pages_copied_together()
+{
+	$map = array(290 => 1084, 289 => 1083);
+	$row = array('page_id' => '1083', 'custom_form_page_id' => '290', 'form_item_view_page_id' => '354');
+
+	pg_assert_same(array('custom_form_page_id' => 1084), pg_page_copy_moved_links($row, array('custom_form_page_id', 'form_item_view_page_id', 'no_such_column'), $map), 'a page left behind is still named');
+	pg_assert_same(array(), pg_page_copy_moved_links($row, array('custom_form_page_id'), array()), 'nothing copied beside it');
+	pg_assert_same(array(), pg_page_copy_moved_links(array('custom_form_page_id' => '0'), array('custom_form_page_id'), array(0 => 5)), 'no page chosen');
+}
+
+function test_page_copy_links_know_the_settings_that_name_a_page_or_a_folder()
+{
+	$pages = pg_page_copy_link_columns('page');
+
+	pg_assert_true(in_array('confirmation_page_id', $pages['custom_form_pages'], true), 'confirmation page');
+	pg_assert_true(in_array('custom_form_page_id', $pages['form_list_view_pages'], true), 'a list\'s form');
+	pg_assert_true(in_array('calendar_event_view_page_id', $pages['calendar_view_pages'], true), 'a calendar\'s event page');
+	pg_assert_false(in_array('page_id', $pages['custom_form_pages'], true), 'the row\'s own page is no link');
+
+	$folders = pg_page_copy_link_columns('folder');
+
+	pg_assert_same(array('private_folder_id'), $folders['custom_form_pages'], 'the folder a form opens');
+	pg_assert_same(array('upload_folder_id'), $folders['form_fields'], 'the folder an answer\'s file goes to');
+
+	$fields = pg_page_copy_link_columns('field');
+
+	pg_assert_true(in_array('order_by_1_form_field_id', $fields['form_list_view_pages'], true), 'a list\'s order');
+	pg_assert_same(array('form_field_id'), $fields['form_list_view_filters'], 'a list\'s filter');
+}
+
+// A visual design page keeps a link by page id in its tree and, drawn, in
+// data-pg-page-link. An empty object stays one, or the editor reads a list.
+function test_page_copy_links_in_a_designed_page()
+{
+	$map = array(12 => 40, 1 => 7);
+	$tree = '{"props":{"_attrs":[],"empty":{},"text":"page_id 12","_bindParams":{"href":{"page_id":12,"params":[]}}},"children":[{"props":{"_bindParams":{"href":{"page_id":"1"}}}},{"props":{"_bindParams":{"href":{"page_id":13}}}}]}';
+
+	pg_assert_same('{"props":{"_attrs":[],"empty":{},"text":"page_id 12","_bindParams":{"href":{"page_id":40,"params":[]}}},"children":[{"props":{"_bindParams":{"href":{"page_id":7}}}},{"props":{"_bindParams":{"href":{"page_id":13}}}}]}', pg_page_copy_tree_links($tree, $map));
+	pg_assert_same('not json', pg_page_copy_tree_links('not json', $map), 'an unreadable tree stays');
+	pg_assert_same('{"a": 1}', pg_page_copy_tree_links('{"a": 1}', $map), 'a tree with no such link is not written again');
+
+	pg_assert_same('<a data-pg-page-link="40">12</a><a data-pg-page-link="121">', pg_page_copy_code_links('<a data-pg-page-link="12">12</a><a data-pg-page-link="121">', $map));
+}
+
+function test_page_copy_links_are_moved_by_every_copy_of_several_pages()
+{
+	foreach (array('duplicate_folder_f.php', 'includes/explorer/handle_files.php', 'duplicate_style.php') as $file) {
+		pg_assert_contains('pg_page_copy_relink(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}

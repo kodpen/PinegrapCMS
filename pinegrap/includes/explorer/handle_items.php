@@ -849,6 +849,7 @@ function pg_explorer_handle_move($type, $request, $user)
                 if ((int) $file['folder'] != $target_id) {
 
                     $from_bin = pg_recycle_is_inside($file['folder']);
+                    pg_cloudflare_note_files(array($item_id));
                     $audit_before = pg_audit_fetch('files', $item_id);
                     db(
                         "UPDATE files SET
@@ -954,6 +955,8 @@ function pg_explorer_handle_move($type, $request, $user)
 
                     $from_bin = pg_recycle_is_inside($folder['folder_parent']);
                     $target_level = (int) db_value("SELECT folder_level FROM folder WHERE folder_id = '" . e($target_id) . "'");
+
+                    pg_cloudflare_note_files(array(), array($item_id));
 
                     db(
                         "UPDATE folder SET
