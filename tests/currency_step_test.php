@@ -972,7 +972,7 @@ function test_currency_step_typed_refund()
 	pg_assert_same(120050, $checked['options']['amount'] ?? null, 'dollars keep their cents');
 
 	$callers = array(
-		'view_order.php'                      => 'pg_money_fraction_refusal(lang(\'Refund Amount\'), $refund_cents, pg_order_amount_currency($order_row, BASE_CURRENCY_CODE), $remaining_cents)',
+		'includes/fn/order_refund.php'        => 'pg_money_fraction_refusal(lang(\'Refund Amount\'), $plan[\'cents\'], pg_order_amount_currency($order, BASE_CURRENCY_CODE), $plan[\'remaining\'])',
 		'includes/fn/returns.php'             => 'pg_order_refund_amount_refusal($plan[\'order\'], $amount, array($plan[\'remaining\'], $plan[\'gift_card_owed\']))',
 		'includes/workspace/ai_store_kinds.php' => 'pg_order_refund_amount_refusal($plan[\'order\'], (int) round((float) $values[\'amount\']), array($plan[\'remaining\'], $plan[\'gift_card_owed\']))',
 	);
