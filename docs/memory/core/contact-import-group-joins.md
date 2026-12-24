@@ -5,7 +5,7 @@ module: contacts
 ---
 
 ## What does an import announce now?
-- Import Contacts (`import_contacts.php`) and Import Users (`import_users.php`, "Select Contact Groups to Import into") gather each new contact's written group rows (`pg_contact_import_joins_add()`, pure, `includes/fn/contacts.php`) and, after the whole file, call `pg_contact_import_announce_joins()`: one `pg_announce_contact_group_members()` a group.
+- Import Contacts (`import_contacts.php`) and Import Users (`import_users.php`, "Select Contact Groups to Import into") gather the group rows written for each new contact, and in Import Contacts for a known one that joins (`contact-import-member-update.md`), (`pg_contact_import_joins_add()`, pure, `includes/fn/contacts.php`) and, after the whole file, call `pg_contact_import_announce_joins()`: one `pg_announce_contact_group_members()` a group.
 - The platform importers' contact writer (`includes/import/write_contact.php`, Shopify, Squarespace and Wix contact files) holds each new contact's tag group rows (`pg_import_contact_joins_hold()`, a dynamic group is still skipped); `pg_import_run()` (`includes/fn/importers.php`) calls `pg_import_contact_joins_announce()` after its loop, before the lock is let go: `pg_contact_import_announce_joins()` on the held joins, which empties the hold.
 - That seam gives one `contact_group.members_changed` webhook a group, one `contact_group.joined` flow event a contact, and the "joined a group" campaign profiles (`pg_contact_group_joined_heard()`).
 - Architect (2026-12-13): an import announces the joins it writes, as `contact_group.joined`, so "joined a group" campaign profiles and flows start for imported contacts; the import screen says so.

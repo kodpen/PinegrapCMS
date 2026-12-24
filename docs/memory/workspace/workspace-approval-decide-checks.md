@@ -44,8 +44,9 @@ open-items line already left such requests out.
 
 It is kept as it was asked but waits for nobody (PR #19507, #19429): before,
 it stayed under Waiting for you for good and nobody could answer it.
-`ws_approvals_live_join_sql()` joins the channel and asks for a message past
-`ws_channels.era_floor` (nothing while `ws_eras_ready()` is false). The shared
+`ws_approvals_live_join_sql()` is `ws_live_messages_join_sql()` (eras.php, read
+receipts take it too): a message past `ws_channels.era_floor` (nothing while
+`ws_eras_ready()` is false). The shared
 list, the calendar feed's deadlines and the dashboard's Flows card take the
 same join, and `ws_approvals_run()` sends no reminder for such a request.
 

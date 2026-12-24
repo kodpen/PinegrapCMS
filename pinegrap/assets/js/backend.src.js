@@ -4829,14 +4829,21 @@ function check_unread_notifications(refresh_type) {
 
     if ($('#notifications').length > 0) {
         $unreads = 0;
+        var asking = {
+            action: 'check_unread_notifications',
+            token: software_token // token is important.
+        };
+        // The Assistant column of the tab in front, while it watches the
+        // screen: a look at it, or values for it, may wait (pg_assistant_panel.js).
+        var screenAsks = window.pgAssistantScreen ? window.pgAssistantScreen.asks() : null;
+        if (screenAsks) {
+            asking.assistant_screen = screenAsks;
+        }
         // we check unread notifications from api.php with ajax.
         $.ajax({
             contentType: 'application/json',
             url: 'api.php',
-            data: JSON.stringify({
-                action: 'check_unread_notifications',
-                token: software_token // token is important.
-            }),
+            data: JSON.stringify(asking),
             type: 'POST',
             success: function (response) {
 
@@ -4898,6 +4905,9 @@ function check_unread_notifications(refresh_type) {
                     // screen (assets/js/pg_call_ring.js).
                     if (window.PGCallRing) {
                         window.PGCallRing.frame(response.calls || null);
+                    }
+                    if (window.pgAssistantScreen) {
+                        window.pgAssistantScreen.frame(response.assistant_screen || null);
                     }
                 } else {
                     // there is a error from api.php so we log in console user may check. this notification check is not done.
