@@ -74,7 +74,7 @@
     "Failed: {var:1} being retried, {var:2} left where they are after three attempts (named in the Site Log).": "Fehlgeschlagen: {var:1} werden erneut versucht, {var:2} bleiben nach drei Versuchen, wo sie sind (im Website-Protokoll genannt).",
     "Failing": "Fehlerhaft",
     "Fails when fewer days are left than": "Schlägt fehl, wenn weniger Tage übrig sind als",
-    "Failures first, then the newest 50. A delivery is tried six times over about a day; sent and failed rows are removed after 30 days.": "Fehler zuerst, dann die neuesten 50. Eine Zustellung wird über etwa einen Tag sechsmal versucht; gesendete und fehlgeschlagene Zeilen werden nach 30 Tagen entfernt.",
+    "Failures first, then the newest 50. A delivery is tried six times over about eight and a half hours; sent and failed rows are removed after 30 days.": "Fehler zuerst, dann die neuesten 50. Eine Zustellung wird über etwa achteinhalb Stunden sechsmal versucht; gesendete und fehlgeschlagene Zeilen werden nach 30 Tagen entfernt.",
     "Fair": "Mittel",
     "Fairy Tales": "Märchen",
     "Fairy chimneys, cave hotels and balloons over the valleys at sunrise.": "Feenkamine, Höhlenhotels und Ballons über den Tälern bei Sonnenaufgang.",

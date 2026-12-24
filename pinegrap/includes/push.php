@@ -1204,10 +1204,12 @@ function pg_push_queue_run($budget_seconds = 10)
 
 		} else {
 
-			// The push service is having a moment. Six tries over about a day,
-			// the same shape the webhook queue backs off with, then the row is
-			// given up: a banner nobody could be shown for a day is not news
-			// any more. A service that answered 429 is not asked again before
+			// The push service is having a moment. Six tries over about
+			// fourteen and a half hours, then the row is given up: a banner
+			// nobody could be shown for that long is not news any more. MySQL
+			// sets the columns from left to right, so the CASE reads the
+			// raised count: the waits are 5 and 30 minutes, 2, 6 and 6 hours,
+			// and the minute is not used. A service that answered 429 is not asked again before
 			// its Retry-After.
 			db("UPDATE push_queue
 				SET attempts = attempts + 1,
