@@ -91,7 +91,7 @@ function test_cart_action_takes_the_code_with_checkout()
 
 	$take   = strpos($source, "((isset(\$_POST['submit_update_cart']) || \$checkout) && !pg_offer_codes_same(\$code, trim(\$stored_code)))");
 	$offers = strpos($source, "if (\$did_mutate) {\n    update_order_item_prices();");
-	$quiet  = strpos($source, "if (!\$checkout) {\n                \$lf->add_notice(lang(array(\n                    'string' => 'Coupon \"{var:1}\" applied.'");
+	$quiet  = strpos($source, "} elseif (!\$checkout) {\n        // This notice would hold the visitor on the cart for nothing.\n        \$lf->add_notice(lang(array(\n            'string' => 'Coupon \"{var:1}\" applied.'");
 
 	pg_assert_true($take !== false, 'a changed code is taken');
 	pg_assert_true(($offers !== false) && ($take < $offers), 'before the offers are refreshed');

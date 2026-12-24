@@ -16,7 +16,7 @@ module: prototype_verdicts
 - `pg_designer_save_page()`, beside the experiment's hold: a stored draft saved as not a draft, and a save naming `publish_from_draft` (a writer copying a draft into a live page); both are read (`pg_proto_approval_hold_ids()`), so a named draft never stands in for the saved one. Refused with `pg_proto_approval_hold_text()` in the dry run too.
 - `pg_page_draft_move($id, false)` returns false for a held draft.
 - Writers through them: the Publish sheet and every editor save; the API's `POST /design/pages/{id}` times and its MCP tool (the save, then the job); the scheduled job (`pg_page_schedule_run()`: stays a draft, time cleared, own Site Log line; a draft held by an expired link too); content proposals' approval (`_pg_cp_write()`, the save).
-- A release bundle's publish (`pg_page_bundle_check_item()`, `pg_page_bundle_write_item()`) and an experiment's winner (`pg_experiment_sheet_publish_winner()`) name the draft as `publish_from_draft`; the designs list's "publish every page" (`pg_designer_design_set_draft()`) counts `held` and its message says how many wait.
+- A release bundle's publish (`pg_page_bundle_check_item()`, `pg_page_bundle_write_item()`) and an experiment's winner (`pg_experiment_sheet_publish_winner()`) name the draft as `publish_from_draft`; the designs list's "Put on the site": `designs-list-held-drafts.md`.
 - `tests/prototype_approval_hold_test.php` lists them and fails for a new `pg_page_draft_move(…, false)` or `DELETE FROM page_drafts` outside the list.
 
 ## Who may publish anyway?
@@ -25,4 +25,4 @@ module: prototype_verdicts
 ## What is left open?
 - The hold reads the stored draft: a draft approved, then changed in the editor and published in the same save, is not caught by the server; the sheet reads the hold at load. The editor shows a verdict given meanwhile at the next load.
 
-Related: docs/memory/designer/prototype-approval-store.md, docs/memory/designer/designer-publish-sheet-held-row.md, docs/memory/designer/prototype-approval-fingerprints.md
+Related: docs/memory/designer/designs-list-held-drafts.md, docs/memory/designer/prototype-approval-store.md, docs/memory/designer/designer-publish-sheet-held-row.md, docs/memory/designer/prototype-approval-fingerprints.md

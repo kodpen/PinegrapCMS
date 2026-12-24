@@ -24,7 +24,7 @@ description: Sales quote guest link (#3761, 2026.11.0 step 11.0.64): erp_quote_l
 - The panel's signature card says "through the guest link" for `user_id` 0.
 
 ## What does the page show on each line?
-- Description, quantity, unit price, discount, VAT % and line total (after discount, with VAT) from `erp_quote_line_amounts()`, as the panel's read-only quote.
+- Description, quantity, unit price, discount, VAT % and line total (with taxes) from `erp_quote_line_amounts()`. A second tax has its own total (`erp_quote_tax_split()`).
 - The signing note reads "adi elektronik imza".
 
 ## What protects the page?
@@ -36,4 +36,4 @@ description: Sales quote guest link (#3761, 2026.11.0 step 11.0.64): erp_quote_l
 - The new link replaces the old one only after a successful send (then the Site Log line); a failed send drops the new link and the earlier one still works (#3939, PR #4068).
 
 ## Not built
-- No API route for links; no list of past links.
+- An API route for links; a list of past links.

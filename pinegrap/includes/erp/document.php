@@ -394,6 +394,22 @@ function erp_invoice_document_labels()
 }
 
 /**
+ * Whether a document prints its exchange rate, the day of the rate and its
+ * total in the home currency: one in another currency whose rate is known.
+ * A quote may be saved before any rate is recorded; it printed a rate of 0
+ * and a total of 0. Pure.
+ *
+ * @param string $currency  The document's currency
+ * @param mixed  $rate      Its stored rate, 0 when none is known
+ * @param string $base      The store currency
+ * @return bool
+ */
+function erp_document_rate_shown($currency, $rate, $base)
+{
+    return ((string) $currency !== (string) $base) && ((float) $rate > 0);
+}
+
+/**
  * Everything the printed invoice says, as one nested array for the template.
  *
  * The figures are formatted here with the same helpers the invoice screen
@@ -543,7 +559,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
     // A document in another currency states its rate, the day it was fixed
     // and the base-currency total; a base-currency document shows none of it.
     $currency = strtoupper(trim((string) $invoice['currency']));
-    $is_foreign = ($currency !== erp_base_currency());
+    $is_foreign = erp_document_rate_shown($currency, $invoice['exchange_rate'], erp_base_currency());
 
     $money = function ($kurus) use ($currency) {
         return erp_money_out_currency((int) $kurus, $currency);

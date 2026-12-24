@@ -10,6 +10,7 @@
 - address-written-differently-hunt.md: Bug hunt (#18513): one e-mail address or phone number written in other ways (pasted marks, İ, a + in a link, 0532 / +90 / 0090): what reads it, what was clean, what is left
 - admin-new-account-email-link.md: Account e-mails an administrator triggers (add, import, reset) carry a set password link, never a password; with Notify User off the Create User notice shows the link [decision: decisions-made-product-134.md]
 - affiliate-provider-text-lengths.md: An e-mail address or name longer than its column on the affiliate sign-up form and on a sign-up through Google, Microsoft or Apple: what is refused and what is shortened
+- agency-hands-site-over-hunt.md: Bug hunt of an agency handing a site to its customer (PR #19023): its address among the mail recipients, bell lines meant for a gone account; what read clean, what was left
 - ai-prompt-data-blocks.md: Untrusted text set apart in AI prompts, tool answers and the designer's page brief (pg_ai_data_block(), PR #1854, #1953): the marks, forged marks, what is framed
 - ai-prompt-rules.md: The rules block every language-model prompt ends with (pg_ai_prompt_rules(), PR #1124) writer and assistant profiles, the builders, the test that fails for a prompt without it
 - ai-prompt-version.md: pg_ai_prompt_version() (r + 8 hex of the rules' SHA-1), ws_ai_requests.prompt_version (11.0.112, #2829), the insert helper and its scan test, where the version is shown
@@ -78,6 +79,7 @@
 - campaign-profile-screens-left.md: Profile screens after the switch to flows (MA9f): only profiles left, converted ones lead to their flow, screens leave with none, the report and who reads what of it, reasons as specs [decision: here]
 - campaign-profile-switch-hunt.md: Bug hunt of switching e-mail campaign profiles to flows (campaign_profile_switch.php, job tick, followers, bell, 2026-12-18, #16313): four faults fixed, what read clean, what was left
 - campaign-profile-switch-writer.md: The code that switches e-mail campaign profiles to their flows (MA9e2): update step marks due, general job converts, the file in data/, the window on events, the report notice and bell, a second run [decision: here]
+- checkout-billing-email-opt-out.md: Checkout writes the billing e-mail to the buyer's contact: an address that had unsubscribed stays unsubscribed when the e-mail box was not drawn, and waiting campaign e-mails follow (#18244)
 - code-comment-rules.md: Mandatory prohibitions for in-code comments: English only, no AI/session/process traces, classic what-and-why style, retroactive conversion.
 - code-editor-completion.md: Code editor completion (pg_code_editor.js): css/js sources inside an HTML editor, addCompletionRanker, colour swatches, the slot sources and the lezer lookup-cache reset
 - code-editor-emmet.md: The code editor's Emmet: the MIT emmet core in the lazy bundle, ed.expandAbbreviation() on Mod+E (why not Tab), the context from the syntax tree, tab-stops, locks, the `emmet` option (PR #2909)
@@ -109,6 +111,7 @@
 - contact-merge-refused.md: Which groups of duplicate contacts a merge leaves (two ERP accounts, two affiliate codes that earn), why, and the one notice of both merge screens
 - contact-merge-role.md: Who may merge duplicate contacts: a role above user (3) on both merge paths; view_contacts.php checks it itself (#5124)
 - contact-of-address.md: pg_contact_of_address(): the contact an e-mail address belongs to, the oldest when several share it; who asks it, which queries of their own are left and why Mailchimp keeps the newest
+- contact-of-person.md: pg_contact_of_person(): which contact a person is when several share an e-mail address, by the name and account a booking or form holds; who goes along when one of them changes the address (#19070)
 - contact-one-name.md: How a contact is named on panel screens, searches and notices: full name, else company, else e-mail (pg_contact_heading_name()); who leaves the address out, who names somebody else
 - content-translation-booking-texts.md: The site's own booking texts (message after booking, time just taken) in the site translation: listed under Bookable services, where they are translated, which save opens a job
 - content-translation-calendar-events.md: Calendar events in the site translation: the Calendar Events group, which events enter and when they leave, their texts, where they are drawn, which saves open a job [decision: decisions-made-product-284.md]
@@ -116,9 +119,10 @@
 - content-translation-google-lasting-error.md: A Google Cloud Translation error that trying again cannot mend (bad key, refused pair, 400/401/403 but no rate or quota limit) ends the update at once and hands it to the fallback engine (#14818) [decision: decisions-made-product-204.md]
 - content-translation-html-pieces.md: Translating stored HTML (custom HTML block, product description, form message): how a block is cut into texts so images, form controls, buttons and data-* attributes stay on the translated page
 - content-translation-jobs-duplicates.md: Translation jobs (includes/translate/jobs.php): no second translate-on-save job while one is open, texts translated meanwhile skipped, one run at a time per server job
+- content-translation-menu-items.md: A saved menu item opens a "Translate on save" update for its menu: scope menu:<menu id>, only a menu a translatable page shows, which saves call it, which do not (#18883)
 - content-translation-named-rows.md: Bookable services, shipping methods and mailing lists in the site translation: their groups on the Translations screen, which rows enter, where they are drawn, which saves open a job [decision: decisions-made-product-284.md]
 - content-translation-overview.md: Start file of the site translation's store and updates: what it is, the decisions that bind it, which memory file holds which part, how a new kind of record text is added
-- content-translation-owner-save-jobs.md: Translate on save for one record (product, group, offer, form, service, shipping method, mailing list, calendar event): its scope, one item read again, which saves open a job
+- content-translation-owner-save-jobs.md: Translate on save for one record (product, group, offer, form, service, shipping method, mailing list, calendar event, menu): its scope, one item read again, which saves open a job
 - content-translation-passing-error.md: A time-out or rate limit midway in an update (Google, Pinegrap AI): the texts not reached stay waiting; the scheduled Translations job skips only the failed engine's updates
 - content-translation-product-answers.md: How a product's texts reach a page drawn in another language after it is drawn: variant data in the page, get_product refreshes with pg_lang, pg_tr_product_fields()
 - content-translation-record-save-jobs.md: Translate on save for form records: who opens a translation job by saving a record (never a visitor), the records scope, and the save paths that are not hooked [decision: decisions-made-product-284.md, decisions-made-product-38.md]
@@ -174,6 +178,7 @@
 - explorer-restore-notes.md: What a File Manager restore says about items that came back changed (root folder, new name, page without its style) and what the bin badge names as the origin [decision: decisions-made-product-292.md]
 - explorer-subaction-registration.md: Adding an explorer_* sub-action: it must be registered in the file_explorer allowlist as well as pg_explorer_handle(); symptoms and the catalog gate.
 - export-import-columns.md: Contacts and Products exports write every column their importer reads, and Import Products reads every heading its export writes (tests/export_import_columns_test.php); new columns at the end
+- family-shares-address-hunt.md: Bug hunt of a family of four who share one e-mail address and one phone (2026-12-23, #19070): whose contact, booking and message each thing becomes, what read clean, what was left
 - file-header-and-embedded-libraries.md: The Pinegrap file header every new PHP/JS file must carry, which files it applies to, the PHP 7.1 base rule when embedding a third-party library, and the libraries with a local change.
 - file-integrity-cacert-refresh.md: Before a release both cacert.pem copies (data/ and includes/iyzipay-php/) are replaced with the current Mozilla bundle, byte for byte identical.
 - file-integrity-check.md: The hourly file-integrity check: which reference counts (dev machine's own or the GitHub tag), scope and ignored names, line-ending-proof digests, state file, what cleanup keeps, result codes.
@@ -198,6 +203,7 @@
 - import-contacts-hunt.md: Bug hunt of Import Contacts (2026-12-22, #17739): double sending, opt-out lost on an exported or spaced address, backslash cells, rates, empty rows, headings-only file; what read clean
 - import-date-order-line.md: The line on Import Contacts, Import Users and Import Key Codes that names the date order before the import: when it shows, the shared parts behind it, why key codes can have two lines
 - import-users-hunt.md: Bug hunt of Import Users (2026-12-11): long e-mail addresses, contact cells changed without a word, a file without rows, what read clean; a refused file keeps the role, rights and groups
+- import-users-new-account-mail.md: Import Users sends its "New Account" e-mail through pg_user_new_account_mail(), as Create User does: the reader's language, the sign-in address, an unsent one named on the result page
 - import-users-opt-in.md: The opt-in status of the contact Import Users makes: the rule, switch, consent record and result of Import Contacts, from the same functions; the contact's audit line (#17935) [decision: decisions-made-product-287.md]
 - import-users-shortened-numbers.md: Import Users leaves a number the spreadsheet shortened to 9,05321E+11 empty and names it, with Import Contacts' reader; what else that brought, which other imports lack it
 - important-files-and-js-twins.md: Key product files and their roles; which scripts have a .src/.min twin chosen by ENVIRONMENT_SUFFIX (edit both) and which are served as written; where front-end JS lives. [decision: decisions-made-files.md, decisions-made-workspace-6.md]
@@ -266,9 +272,9 @@
 - names-in-order-second-round.md: Which lists of names were moved from byte order (strcmp, asort, natcasesort) to the language's order in the second round, and which byte orders were looked at and stay
 - names-in-order-third-round.md: Names in the language's order: Entries tab categories, Save to Files folders, pick lists, price rule categories, default sharing image forms; sender name of application programme e-mails
 - new-colleague-hunt.md: Bug hunt of a new colleague's first day on a running site: who lands in the panel, a right with nothing chosen, a raised member's bell, score links, what was read clean and what is left
-- new-contact-keeps-opt-out.md: Every place that adds a contact and the opt-in it starts with: 0 where nobody was asked (Create Contact on Edit User, name form, E-mail Preferences), else the opt-out of the address kept
+- new-contact-keeps-opt-out.md: Every place that adds a contact and the opt-in it starts with: 0 where nobody was asked (Create Contact on Edit User, name form, E-mail Preferences), else the opt-out of the address kept [decision: decisions-made-product-321.md, decisions-made-product-324.md, decisions-made-schema-91.md]
 - newsletter-hunt.md: Bug hunt of newsletter sign-up and list subscriptions (2026-12-02): two consent faults fixed (a form's new contact, the contact import), what read clean, the screens, what was left open [decision: here]
-- opt-in-not-asked.md: What is written to contacts.opt_in where the e-mail box was not shown: an existing contact keeps its value, a new one starts at 0 (pg_consent_contact_opt_in()) [decision: decisions-made-product-281.md]
+- opt-in-not-asked.md: What is written to contacts.opt_in where the e-mail box was not shown: an existing contact keeps its value, a new one starts at 0 (pg_consent_contact_opt_in()) [decision: decisions-made-product-281.md, decisions-made-product-321.md]
 - output-escaping.md: Escaping output: h() for every value in HTML, liveform values raw, lang() in handlers via json_encode(), raw & in query strings, lang() {var:N} values, form labels as text, _sdT(), PHP tags [decision: decisions-made-product-39.md]
 - page-by-type-recycle-bin.md: A link whose page is found by its type (shop, product, calendar event, import redirect, Mailchimp product address) skips a page in the Recycle Bin: which lookups, which helper, what is left
 - page-messages-defuse.md: Liveform messages (errors, notices, warnings) are HTML printed into the page before the page eval and marker expansion; pg_defuse_page_message() on store and on print, and the escaped upload refusal
@@ -287,7 +293,7 @@
 - passkey-second-factor.md: A passkey alone is a second factor (PR #1862): pg_mfa_has_passkey/has_factor/gate_mode, the passkey-only verify screen, what still looks at TOTP only [decision: decisions-made-product-232.md]
 - passkey-sessions.md: Sessions opened with a passkey (PR #2250): auth_tokens.passkey_id (11.0.46), the sign-in mark, the session row on the account page, removing a passkey ends its sessions [decision: here]
 - passkey-without-totp.md: An account without TOTP (PR #2226): the e-mailed code (passkey.php email_code) and its purposes, recovery codes from the first passkey and new ones later, removing the last one [decision: here]
-- password-min-length.md: A chosen password needs 8 characters while Require Strong Password is off: pg_password_refusal() on sign-up, Set/Change Password, the installer
+- password-min-length.md: A chosen password needs 8 characters while Require Strong Password is off: pg_password_refusal() on sign-up, Set/Change Password [decision: decisions-made-product-320.md]
 - password-pages-hunt.md: Bug hunt of the visitor password pages (2026-12-06, #13906): forgot, reset, set and change password; four fixes, what read clean, what is left
 - permission-columns.md: Adding a user right: column type and naming, the role-3 ladder files that must learn it, column probes, drawing it on the user screens, exact stored values, separate gates for a card and its links. [decision: decisions-made-product-211.md, decisions-made-product-74.md, decisions-made-schema-41.md]
 - person-records-merge-census-links.md: MC5 census (2026-12-22), part 2: which fields repeat across contact, user, ERP account and guest, how one finds the others (id, e-mail, phone, tax number, not at all), which copy wins

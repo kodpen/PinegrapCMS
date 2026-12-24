@@ -27,7 +27,9 @@ module: duplicate_once, form_saved_once, order_sent_again
 - Driven: Add Product (name taken), Add Contact Group, a key code, an offline order (stock taken once), a removed cart line, and two runs at once of `job.php`, the overdue, recurring payment and mail jobs.
 - Read: quote to invoice (`FOR UPDATE`), reorder, newsletter confirmation, shipment import, late fee, the jobs under `pg_cron_claim()`.
 
+## What of a site form and a comment sent again after Back?
+- Both are stored once: a site form by `pg_form_drawing` (`designer/custom-form-sent-once.md`, #18144), a comment by its text (`form-saved-again-after-back.md`).
+
 ## What was left?
-- `bug` issue #18144: a site form sent again after Back. Comments: `form-saved-again-after-back.md`.
 - Check then insert without a lock, not seen to fail: `pg_member_register()`, `pg_volunteer_application_record()`, `pg_feedback_queue()`.
 - Not tried: a real card payment, a booking, an event ticket, a quiz, an import started twice, a flow run by hand.

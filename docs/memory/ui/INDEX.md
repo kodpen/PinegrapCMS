@@ -31,11 +31,13 @@
 - assistant-panel-cards-all-count.md: What "Apply all" under an Assistant answer counts as applied: read from each change's card after the press, never "0 applied.", and the cards it keeps (#17367)
 - assistant-panel-cards-all.md: Under an answer in the Assistant, "Apply all (9)" and "Dismiss all" decide its waiting cards in one request; the line a card decision writes is not drawn in the talk [decision: here]
 - assistant-panel-cards-bulk-mcp.md: A bulk change's and an MCP call's card in a talk with an assistant (panel column, Workspace talk): Apply asked first with the number of records, the slices carried on, the account line
-- assistant-panel-cards.md: Under an answer in the panel's Assistant: the request's work list ("3 steps"), a proposal's card (Apply, Compare, Dismiss, Undo), the link buttons; the writing box's assistant picker
+- assistant-panel-cards-rows.md: "Compare" on a proposal's card that holds a list (variant set, bulk change, a new record's lines): the window "All rows", its 50 row limit, where the rows are kept and who gets them
+- assistant-panel-cards.md: Under an answer in the panel's Assistant: the request's work list ("3 steps"), a proposal's card (Apply, Compare, Dismiss, Undo), the link buttons
 - assistant-panel-context.md: The panel Assistant's Context row, the ring's popover, the More menu, the commands typed with / (assistant_talk_command) and New conversation's mark row with "Previous conversation" folded above it
 - assistant-panel-flow-draft-card.md: A flow draft's card under an answer of the panel's Assistant and the Workspace talk: Open as a flow, Dismiss, the opened line with Open the flow (#17206)
 - assistant-panel-hunt.md: Bug hunt of the panel's Assistant column (2026-12-18): phone width keeps Tab in the column, the about line wraps whole, a new answer is announced as words; what read clean
 - assistant-panel-over-window.md: The Assistant column while Site Settings or another modal panel dialog is open: it moves into the dialog, stays reachable, Escape and focus, Watch my screen, the docked width (#17366)
+- assistant-panel-picker.md: The writing box's assistant picker of the Assistant column: the listbox, its keys, "Last line", how the chosen assistant is kept
 - assistant-panel-screen.md: The top bar's Ask the assistant button and its phone item, and what a panel screen names to the Assistant column: its record or its list or report line
 - assistant-panel-talk.md: The panel Assistant column's states and words, the api.php actions assistant_talk_open/_send/_sync/_stop and assistant_panel_state, what they read, polling, focus and Escape
 - assistant-panel-task-card.md: A task an assistant proposes in a talk (propose_task): its card under the answer, Open the task and Dismiss through the channel's own actions (#17246, #17290)
@@ -193,6 +195,7 @@
 - connections-shipping-services-page.md: The shipping services on Connections (CX11g3): the label services' keys and UPS's, FedEx's, USPS's client ID and secret on their pages; the Shipping card keeps switches, choices, environment
 - connections-sms-providers-page.md: Netgsm's, İleti Merkezi's and Twilio's pages on Connections (CX11d2): each account typed there under the Communication gate; the SMS card keeps the switch, the Provider select and the connection [decision: here]
 - connections-stripe-page.md: Stripe's page on Connections (#13058): fields in the Dashboard's order, Stripe's own labels, the four webhook events, API keys and Webhooks links for the keys' mode [decision: here]
+- contact-call-number.md: Calling a contact from the panel: "Call this number" in the phone boxes of Edit Contact, linked numbers in the Contacts list, pg_phone_call_address() and what it dials
 - contact-campaign-hunt.md: Bug hunt of Create/Edit Contact, the user rights rows on a phone and Create/Edit Campaign (PR #15301): what was fixed, what read clean, what was left
 - contact-delete-notice-groups.md: The contact list's Delete All Contacts notice names the groups through pg_contact_list_deleted_groups_label(): escaped, only the user's groups.
 - contact-ease-round.md: The Contact screen's ease rounds (ER3 #15037, ES2 second round, Create and Edit Contact): what stopped adding a customer, how the form is laid out now, the posted names pinned, what is left [decision: here]
@@ -235,7 +238,7 @@
 - dark-theme-text-colour.md: Panel text on the page background is fg-body, never fg-black (black in both themes); a menu inside a scrolling table gets data-bs-strategy="fixed"
 - dashboard-activity-card-counts.md: Dashboard Activity card (widget_7.php): each tile's "N today" count and bars read the same condition as its list; a contributor's Forms and Contacts scope, Recycle Bin comments left out
 - dashboard-activity-card-hunt.md: Bug hunt of the dashboard Activity card (widget_7.php, v2 cards/activity.php): comment replies and campaign dates counted unlike the list, binned content under its pgbin_ name; what read clean
-- dashboard-brief-health-advice.md: The brief's low system health advice (score under 70) names and links the worst System Status check the reader may open, or is not offered (#13622) [decision: here]
+- dashboard-brief-health-advice.md: The dashboard brief beside System Status: the low health advice names and links the worst check the reader may open (#13622), and no line says all is well beside a low score or a failed check (#18981) [decision: here]
 - dashboard-brief-hunt.md: Bug hunt of the dashboard brief (the greeting sentence, 2026-12-05, PR #13616): three faults fixed, one issue, what read clean
 - dashboard-card-drag.md: Dashboard card drag: the grip pinned to the right of the header is the only handle, mouse drags at once, touch keeps a short hold, keyboard unchanged
 - dashboard-card-figures.md: Dashboard card figures: rows counted like their lists, the brief's "this week", visitor "Last 12 Months", open-ended offers, currency rates, Activity job rows, job summaries kept out of the site log
@@ -588,6 +591,7 @@
 - image-editor-layers.md: The Artifact Canvas's layers and the Select tool: the layer box model, selection and handles, snapping, align, distribute, order, the layers list, keys, pasting a picture, and the overlay a save draws [decision: decisions-made-product-30.md]
 - image-editor-layouts-relaid.md: Artifact Canvas layout grids laid again after a turn, in a small group or with a locked frame: layoutInner() un-turns, layoutHeld() holds Gap and Margin, layoutPicked() refuses a locked frame
 - image-editor-layouts.md: Artifact Canvas layout grids (ML13): the Layouts chip, the grids file, a laid group of photo frames, its layout field, Gap, Corners, Margin, Change layout, resize
+- image-editor-looks-canvas-colour.md: A Look on an Artifact Canvas whose ground is see-through: the canvas's own colour takes the look's ground colour, lookShine(), a text's contrast on the mixed ground
 - image-editor-looks.md: The Artifact Canvas's Looks part (ML16): tiles of a palette and a font pair in the Canvas tool's panel, M.lookApply() mapping colours by area and role, the 4.5:1 fallback, fonts, Shuffle
 - image-editor-menu.md: The Artifact Canvas's context menu: where it opens (right click, long press, Shift+F10, menu key), which items M.menuList() gives, the keys and focus, the long-press traps it fixes [decision: here]
 - image-editor-mix.md: An animation's sound in its MP4 or WebM (V7, #8484): the mix plan, OfflineAudioContext, AAC or Opus via AudioEncoder, the muxers' second track, the dialog's note, Sound field and steps
@@ -633,6 +637,7 @@
 - image-editor-sound.md: Music and sounds on an animation (V4): doc.sounds on the whole timeline, sounds from Files, the rows under the tracks, the Sound panel, Web Audio in step with the play bar, the sound_files action [decision: decisions-made-product-31.md]
 - image-editor-starts-designs-list.md: The forty-four designs of the Artifact Canvas's "Start from a design": the AC7 and AC8 set, the seven of ML18 and the seven of ML19, each with its purpose, size and the looks it shows
 - image-editor-starts-designs.md: The Artifact Canvas's ready designs for "Start from a design": the index and design files, what a design may hold (looks, devices, layouts, highlights, word-by-word entrances), their licence and test
+- image-editor-starts-tint-locked.md: Why a ready design's tint over a whole "Your picture" box opens locked in the Artifact Canvas, so a click picks the box under it; the check that walks every shipped design
 - image-editor-starts.md: The Artifact Canvas's "Start from a design" (AC7): the New image dialog's row, purpose chips, tiles, the designs files, the "Your picture" box filled from Files
 - image-editor-sticker.md: The Artifact Canvas's Sticker and Frame tools: the sticker layer, its label, a picture from Files, the four frames on the saved picture's edge, an artboard's background fill, how a save draws them
 - image-editor-style-copy.md: Artifact Canvas copy and paste style (ML15): Ctrl+Alt+C/V and the menu's Copy style and Paste style, M.styleOf()/M.styleOnto(), the two families and the shared fields
@@ -641,6 +646,7 @@
 - image-editor-svg-fonts.md: Words left in a drawing (an svg layer of the Artifact Canvas) are painted in the site's font (#18879): the face a word names, its file in the picture and on the stage
 - image-editor-svg-motion.md: Motion in a saved SVG (AN10): layer groups pgm-n, the numbers M.svgMotion() sends, the @keyframes style the server writes, reduced motion, what reopening keeps [decision: decisions-made-product-15.md]
 - image-editor-svg-picture-frame.md: How large the picture of an svg layer is in a save, in the editor and on the server: the box grown by strokes, line ends, markers, filters and letters; an imported SVG clipped to its own frame
+- image-editor-svg-pictures.md: Import of an SVG with pictures written inside it, Artifact Canvas: each becomes a picture layer, the art cut around it; what stays, what is left out, what the person is told
 - image-editor-svg-rule-ranks.md: How a cleaned SVG keeps the order of its style rules (element < class < id): a class or id rule is written twice, bare for use copies and under the root's id; why not :where(); old files (#18804)
 - image-editor-svg-sanitize.md: What pg_svg_sanitize() keeps of an SVG, why its style rules are scoped to the root and prefixed to reach use copies, what it refuses
 - image-editor-svg-words.md: "Take the words out" in the Artifact Canvas: the texts of an imported SVG become text layers through the action svg_words, the art stays in one piece; Break apart by the same rule, what stays and why
@@ -924,6 +930,7 @@
 - min-w-0-class.md: A flex column that must shrink takes Bootstrap 6's min-w-0; min-width-0 is defined nowhere and let long row titles widen a phone screen (PR #11382)
 - money-box-focus.md: A money box that opens focused is focused on document ready after the Inputmask binding, never by an inline script while the page parses (gift card Amount, #9047)
 - money-field-input-mask.md: Panel money boxes with the currency input mask: panel-language separators (pg_money_mask_attributes()), filled with pg_format_input_amount(), read with pg_normalize_amount() (#728, #986)
+- money-field-phone-decimal-key.md: A price typed with the phone's own decimal key into a panel money box: 24,90 on an English panel is 24.90, not 2,490.00; pgMoneySeparator in backend.src.js, when it settles, what stays grouped
 - name-length-refusal.md: File and Catalog Manager and Pages Find & Replace refuse a name longer than its varchar column instead of letting the non-strict session cut it
 - narrow-column-status-dot-and-table-bar.md: In a narrow column a System Status detail row keeps its dot beside the label's first line (grid), and a message table's frame always draws a thin sideways bar (panel and guest page)
 - new-site-empty-screens-hunt.md: Bug hunt of a new site with no records of its own (2026-12-22, #18227): the panel's lists, reports, dashboard, ERP and Workspace screens empty, then the first record of each kind
@@ -1299,6 +1306,7 @@
 - site-page-toolbar-open-state.md: When the editor toolbar over a site page opens by itself: the session flag toolbar_enabled, who sets it, and why a panel page ends it (the bar that came up open on every visit, #15371)
 - site-page-toolbar-theme.md: The editor toolbar over a site page (toolbar.php in #software_toolbar): why its root stays light and its body takes the theme under Bootstrap 6, the unreadable dark toolbar it fixed (PR #2448)
 - site-picture-rename.md: A picture renamed in the File Manager or its file window keeps Site Icon, Default Share Image, Organization Logo, Application Icon and catalog photos naming it (pg_file_rename_follow_settings())
+- site-run-from-a-phone-hunt.md: Bug hunt of a shop run from a phone for a week (2026-12-23): orders, products, content, answers, Workspace, booking hours, campaign test, dropped connection; what was fixed, read clean and left
 - sms-campaign-screen-layout.md: The SMS campaign screen (edit_sms_campaign.php) on the wide edit layout: what sits in the form column, the status column and the save bar
 - smtp-settings-keyboards.md: Phone keyboards of the E-mail sending boxes (formerly SMTP Settings): URL keyboard on hosts and the DKIM domain, no auto-capitalisation on user names and the DKIM selector
 - sortable-init-pitfall.md: Drag-to-reorder in the panel: SortableJS set up per screen (welcome, product builder, menu tree), the arrow-key grips, no shared or jQuery UI sortable, the global-sortable trap
@@ -1318,6 +1326,7 @@
 - submitted-form-layout.md: The submitted form create and edit screens on the wide edit layout: Form Data, a sticky Summary/Form Editor/Details column, the offline payment button's own form
 - submitted-form-opened-earlier.md: Edit Submitted Form saved from a screen opened earlier keeps every field nobody touched as a colleague left it: the "_was" values, rich text, rows fields, Form Editor (#18892)
 - submitted-form-overview.md: Start file of the submitted form screen notes (Forms list, Add and Edit Submitted Form, import and export, the Reply card): which note holds what
+- submitted-form-page-edit-was.md: A form item view page's edit form posts "_was" values and keeps a colleague's change, hook code still writes; a pick list with several choices can be emptied (#18914, #18913)
 - submitted-form-reply-card.md: Edit Submitted Form's "Reply" card: who sees it, its three states, the plain text e-mail at once, the row written after the mailer took it, a refusal kept in the box [decision: decisions-made-product-123.md]
 - submitted-form-shared-form.md: The submitted form create and edit screens share includes/forms/submitted_form_form.php
 - submitted-form-writes-hunt.md: Bug hunt of Add and Edit Submitted Form, Delete Selected and their write path (includes/fn/submitted_form_writes.php), 2026-12-19: what was fixed, what read clean, what was left

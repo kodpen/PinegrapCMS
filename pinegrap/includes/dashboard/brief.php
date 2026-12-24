@@ -351,6 +351,8 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
     // worth paying for it. So the briefing weighs health when the widget has
     // already been to look, and leaves it out when it has not. After the first load
     // of the dashboard it always has.
+    $greeting_health = null;
+
     if ($user['role'] < 3) {
 
         $greeting_health_file = PG_FUNCTIONS_DIR . '/data/temp/system_status_cache.json';
@@ -1209,32 +1211,18 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
             . $greeting_ask('workspace_tasks.php', lang('Want to look at yours?'));
     }
 
-    // Two kinds of closing word, and the difference matters. The first three are
-    // claims about the state of the site and are only true when nothing is open --
-    // "nothing needs you right now" printed under a line that just said two
-    // products are out of stock is the briefing contradicting itself in the space
-    // of one breath. The rest are civil words, true on any day.
-    $greeting_closers = array_map('h', array(
-        lang('Take it easy.'),
-        lang('Enjoy the work.'),
-        lang('The panel is all yours.'),
-    ));
+    // Whether a line may say that all is well: the gauge beside the brief must
+    // not say otherwise.
+    $greeting_all_well = pg_dashboard_brief_all_well($user['role'], $greeting_health);
 
-    if (empty($greeting_advice_pool)) {
-        $greeting_closers = array_merge($greeting_closers, array_map('h', array(
-            lang('Nothing needs you right now.'),
-            lang('Everything here looks in good order.'),
-            lang('All quiet on this side, so the day is yours.'),
-        )));
-
-        // A claim like the three above, and true on the same terms: nothing on
-        // the list, nothing handed over unread, nobody waiting on an answer.
-        if (($sig['ws'] !== null) && ($sig['ws']['open'] === 0) && ($sig['ws']['new_tasks'] === 0)
+    $greeting_closers = array_map('h', pg_dashboard_brief_closers(
+        $greeting_all_well,
+        empty($greeting_advice_pool),
+        // Nothing on the list, nothing handed over unread, nobody waiting on
+        // an answer.
+        ($sig['ws'] !== null) && ($sig['ws']['open'] === 0) && ($sig['ws']['new_tasks'] === 0)
             && ($sig['ws']['mentions'] === 0)
-        ) {
-            $greeting_closers[] = h(lang('Your task list is clear.'));
-        }
-    }
+    ));
 
     // Something about the web itself, which is neither advice nor a manual.
     //
@@ -1268,13 +1256,7 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
     // teach -- just the thing a person says when they have nothing to say. One load
     // in twenty, because the whole worth of it is that it is not expected, and a
     // surprise on a schedule is a feature.
-    $greeting_rare = array_map('h', array(
-        lang('Nothing comes to mind to report, but I hope you are keeping well. 🙂'),
-        lang('Let the numbers rest a minute. How are you doing?'),
-        lang('From where I am sitting everything looks fine. ☕'),
-        lang('The panel is working, you are working. Good partnership. 🤝'),
-        lang('Today I will just wish you an easy one. ✨'),
-    ));
+    $greeting_rare = array_map('h', pg_dashboard_brief_rare($greeting_all_well));
 
     // The weighting, written as a bag because five entries in a bag is easier to
     // read and to change than a chain of thresholds.
@@ -1496,17 +1478,9 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
             'vars' => pg_format_number($sig['perf_today'], 0))));
     }
 
-    if (($sig['health'] !== null) && ($sig['health'] >= 90)) {
+    if ($sig['health'] !== null) {
         $greeting_plain[] = array('topic' => 'health',
-            'text' => lang('System health is high and the infrastructure side is clear.'));
-    } elseif (($sig['health'] !== null) && ($sig['health'] >= 70)) {
-        $greeting_plain[] = array('topic' => 'health', 'text' => lang(array(
-            'string' => 'System health is sitting at a reasonable {var:1}%.',
-            'vars' => $sig['health'])));
-    } elseif ($sig['health'] !== null) {
-        $greeting_plain[] = array('topic' => 'health', 'text' => lang(array(
-            'string' => 'Everything is running, though system health has slipped to {var:1}%.',
-            'vars' => $sig['health'])));
+            'text' => pg_dashboard_brief_health_read($sig['health'], $greeting_all_well));
     }
 
     if (((int) $sig['visitors_now']) > 0) {
@@ -1684,7 +1658,9 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
 
     // A floor under the floor, for an install where every gate is shut.
     if (empty($greeting_read_pool)) {
-        $greeting_read_pool[] = lang('Everything here looks in good order.');
+        $greeting_read_pool[] = $greeting_all_well
+            ? lang('Everything here looks in good order.')
+            : lang('Today I will just wish you an easy one. ✨');
     }
 
     // Two back, not one. Excluding only the last leaves an A B A B flap when there
@@ -2086,6 +2062,123 @@ function pg_dashboard_brief_backup_advice($state, $copy_failed, $href)
             'string' => 'Nothing here has been backed up for over a month; {var:1} is where to fix that.',
             'vars' => $link($href, lang('the backup screen')))),
     );
+}
+
+/**
+ * Whether the brief may say that all is well: the last System Status scored 70
+ * or more and holds no failed check. Its age does not matter here: a gauge
+ * whose answer is stale is filled after the page, and the last known fault is
+ * the better guess until then. With no answer yet nothing is known to be well,
+ * so nothing says it. A User has no System Status on the screen for the brief
+ * to contradict. Pure.
+ *
+ * @param int|string $role   the reader's role
+ * @param mixed      $cached the decoded System Status cache; null for none
+ * @return bool
+ */
+function pg_dashboard_brief_all_well($role, $cached)
+{
+    if ((int) $role >= 3) {
+        return true;
+    }
+
+    if (!is_array($cached) || !isset($cached['score']) || ((int) $cached['score'] < 70)) {
+        return false;
+    }
+
+    // An older cache shape has no checks: its score decides alone.
+    $checks = (isset($cached['checks']) && is_array($cached['checks'])) ? $cached['checks'] : array();
+
+    foreach ($checks as $check) {
+        if ((string) ($check['state'] ?? '') === 'fail') {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * The closing words, of two kinds. The first three are civil words, true on
+ * any day. The rest are claims about the state of the site and are only true
+ * when nothing is open -- "nothing needs you right now" printed under a line
+ * that just said two products are out of stock, or beside a red gauge, is the
+ * briefing contradicting itself. Pure but for lang().
+ *
+ * @param bool $all_well    pg_dashboard_brief_all_well()
+ * @param bool $nothing_due whether the brief has nothing to advise
+ * @param bool $tasks_clear whether the reader's Workspace tasks are clear
+ * @return array plain sentences
+ */
+function pg_dashboard_brief_closers($all_well, $nothing_due, $tasks_clear)
+{
+    $closers = array(
+        lang('Take it easy.'),
+        lang('Enjoy the work.'),
+        lang('The panel is all yours.'),
+    );
+
+    if ($nothing_due && $all_well) {
+        $closers[] = lang('Nothing needs you right now.');
+        $closers[] = lang('Everything here looks in good order.');
+        $closers[] = lang('All quiet on this side, so the day is yours.');
+    }
+
+    // About the reader's own list, whatever the site's health is.
+    if ($nothing_due && $tasks_clear) {
+        $closers[] = lang('Your task list is clear.');
+    }
+
+    return $closers;
+}
+
+/**
+ * The rare greetings. The ones that say all is well are left out when it is
+ * not. Pure but for lang().
+ *
+ * @param bool $all_well pg_dashboard_brief_all_well()
+ * @return array plain sentences
+ */
+function pg_dashboard_brief_rare($all_well)
+{
+    $rare = array(
+        lang('Let the numbers rest a minute. How are you doing?'),
+        lang('The panel is working, you are working. Good partnership. 🤝'),
+        lang('Today I will just wish you an easy one. ✨'),
+    );
+
+    if ($all_well) {
+        $rare[] = lang('Nothing comes to mind to report, but I hope you are keeping well. 🙂');
+        $rare[] = lang('From where I am sitting everything looks fine. ☕');
+    }
+
+    return $rare;
+}
+
+/**
+ * The reading of the System Status score. It names no direction: the brief
+ * holds one score and no earlier one to compare it with. A high score with a
+ * failed check is stated as a figure, not as "clear". Pure but for lang().
+ *
+ * @param int  $score    0 to 100
+ * @param bool $all_well pg_dashboard_brief_all_well()
+ * @return string a plain sentence
+ */
+function pg_dashboard_brief_health_read($score, $all_well)
+{
+    if (($score >= 90) && $all_well) {
+        return lang('System health is high and the infrastructure side is clear.');
+    }
+
+    if ($score >= 70) {
+        return lang(array(
+            'string' => 'System health is sitting at a reasonable {var:1}%.',
+            'vars' => $score));
+    }
+
+    return lang(array(
+        'string' => 'Everything is running, though system health is at {var:1}%.',
+        'vars' => $score));
 }
 
 /**

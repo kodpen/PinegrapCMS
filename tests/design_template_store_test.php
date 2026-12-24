@@ -132,7 +132,7 @@ function test_design_template_store_pages_on_the_store_blocks()
 	// The widgets stay on their pages: the shop, the product, its reviews
 	// and questions, cart, checkout and the order.
 	$want = array(
-		'home'     => array('home_electronics', 'home_fashion', 'home_sports', 'home_posts', 'google_reviews'),
+		'home'     => array('home_look_pins', 'home_look', 'home_electronics', 'home_fashion', 'home_sports', 'home_posts', 'google_reviews'),
 		'shop'     => array('shop_catalog'),
 		'product'  => array('product_detail', 'product_reviews', 'product_questions'),
 		'cart'     => array('cart'),
@@ -143,7 +143,6 @@ function test_design_template_store_pages_on_the_store_blocks()
 		$order = _tpl_threads_order(_tpl_threads_page($tpl, $key)['tree']);
 		foreach ($widgets as $w) pg_assert_true(in_array($w, $order, true), "$key places $w");
 	}
-	pg_assert_false(isset($tpl['widgets']['home_living']), 'Home & Living is the look, not a listing');
 	$checkout = _tpl_threads_page($tpl, 'checkout');
 	foreach (_tpl_threads_nodes($checkout['tree']) as $n) {
 		pg_assert_false(isset($n['props']['_fx']), 'the checkout stays still');
@@ -154,8 +153,7 @@ function test_design_template_store_pages_on_the_store_blocks()
 	$home = _tpl_threads_page($tpl, 'home');
 	$json = json_encode($home['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 	pg_assert_true(strpos($json, '"text":"' . lang('Shop Now') . '","href":"{{page:shop}}"') !== false, 'Shop Now opens the shop');
-	$offers = $pics = $pins = $nums = 0;
-	$prices = array();
+	$offers = $pics = 0;
 	foreach (_tpl_threads_nodes($home['tree']) as $n) {
 		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
 		if (strpos($cls, ' pg-store-offer-pic ') !== false) {
@@ -166,28 +164,57 @@ function test_design_template_store_pages_on_the_store_blocks()
 			$offers++;
 			pg_assert_contains('{{product_group_path:', $n['props']['href'], 'an offer opens its category');
 		}
-		if (strpos($cls, ' pg-store-pin ') !== false) {
-			$pins++;
-			pg_assert_same(array(array('name' => 'aria-hidden', 'value' => 'true')), $n['props']['_attrs'], 'a pin is hidden from a screen reader');
-		}
-		if (strpos($cls, ' pg-store-num ') !== false) $nums++;
-		if (strpos($cls, ' pg-store-price ') !== false) $prices[] = $n['props']['text'];
 	}
 	pg_assert_same(2, $offers, 'two offers');
 	pg_assert_same(2, $pics, 'each with its picture');
-	pg_assert_same(3, $pins, 'a pin on the lamp, the mug and the clock');
-	pg_assert_same($pins, $nums, 'one numbered line a pin');
-	for ($i = 1; $i <= $pins; $i++) pg_assert_contains('.ps-look .pg-store-pin-' . $i . '{', $css, "pin $i is placed on its piece");
 
-	// The look's prices are the catalog's dollar prices, and its total is
-	// their sum.
-	$catalog = array();
-	foreach ($tpl['catalog']['groups']['home']['products'] as $p) $catalog[$p['title']] = $p['price']['USD'];
-	$sum = 0;
-	foreach (array('Desk Lamp' => '$49.00', 'Ceramic Mug' => '$19.00', 'Wall Clock' => '$39.00') as $title => $price) {
-		pg_assert_same((float)substr($price, 1), (float)$catalog[lang($title)], "$title is priced as in the catalog");
-		pg_assert_true(in_array(lang($price), $prices, true), "$title shows its price");
-		$sum += (float)substr($price, 1);
+	// The pinned look: two listings of the first three Home & Living
+	// products, the pins and the lines beside the picture. A pin and its
+	// number belong to the same product, by SKU; the lines show the shop's
+	// own names, pictures, prices and addresses, and no total is written.
+	$living = array();
+	foreach (array_slice($tpl['catalog']['groups']['home']['products'], 0, 3) as $p) $living[] = $p['sku'];
+	$marks = array('home_look_pins' => array(), 'home_look' => array());
+	$bound = array();
+	$lines = array();
+	$classes = '';
+	foreach (array('home_look_pins' => ' pg-store-pin ', 'home_look' => ' pg-store-num ') as $key => $mark) {
+		$w = $tpl['widgets'][$key];
+		pg_assert_same('{{product_group:home}}', $w['config']['product_group_id'], "$key lists Home & Living");
+		pg_assert_true($w['config']['max_results'] > count($tpl['catalog']['groups']['home']['products']), "$key reads the whole category, so a piece moved down keeps its mark");
+		foreach (_tpl_threads_nodes($w['tree']) as $n) {
+			$props = $n['props'];
+			$cls = ' ' . ($props['cssClass'] ?? '') . ' ';
+			$classes .= $cls;
+			$b = $props['_bindings'] ?? array();
+			foreach (array('text', 'href', 'src') as $k) {
+				if ($key === 'home_look' && isset($b[$k])) $bound[] = $b[$k];
+			}
+			if ($key === 'home_look' && ($props['tag'] ?? '') === 'li') {
+				$asked = array();
+				foreach (pg_sw_cond_names() as $name) {
+					pg_assert_same('__name', $b[$name] ?? '', 'a line asks for the SKU');
+					$asked[] = $props['_bindParams'][$name]['value'];
+				}
+				pg_assert_same('any', $props['_bindParams']['show_if']['join'], 'one of the pieces is enough');
+				$lines[] = $asked;
+			}
+			if (strpos($cls, $mark) === false) continue;
+			pg_assert_same('__name', $b['show_if'], "$key: a mark is tied to its product");
+			$marks[$key][$props['_bindParams']['show_if']['value']] = $props['text'];
+			if ($key === 'home_look_pins') {
+				pg_assert_true(in_array(array('name' => 'aria-hidden', 'value' => 'true'), $props['_attrs'], true), 'a pin is hidden from a screen reader');
+				pg_assert_contains('.ps-look .pg-store-pin-' . $props['text'] . '{', $css, 'pin ' . $props['text'] . ' is placed on its piece');
+			}
+		}
 	}
-	pg_assert_same(lang('$' . number_format($sum, 2)), end($prices), 'the whole look adds up');
+	pg_assert_same($living, array_keys($marks['home_look_pins']), 'a pin for each piece');
+	pg_assert_same($marks['home_look_pins'], $marks['home_look'], 'a line has the number of its pin');
+	pg_assert_same(array($living), $lines, 'only the pieces in the picture are listed: another product of the category has no number');
+	foreach (array('__short_description', '__image_url', '__price_formatted', '__reference_price', '__detail_url') as $token) {
+		pg_assert_true(in_array($token, $bound, true), "a line shows $token");
+	}
+	preg_match_all('/(?<![\w-])pg-store-[a-z0-9-]+(?![\w-])/', $classes, $m);
+	foreach (array_unique($m[0]) as $c) pg_assert_contains('.' . $c, $css, "the look: the rule of $c ships");
+	pg_assert_same(0, preg_match('/"cssClass":"[^"]*\bpg-store-(price|sum)\b/', $json), 'no price or total is written on the page');
 }

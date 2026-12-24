@@ -20,13 +20,14 @@ module: ecommerce, commission_list
 - `edit_commission.php` saves only `pending`, `payable`, `ineligible` or `paid` (`pg_commission_posted_status()`, `includes/fn/commission_list.php`); anything else goes back to the screen with an error. Before #5113 an unknown value was stored as `''` (enum column, non-strict sql_mode) and the commission left every status total.
 
 ## What does the Commissions screen show?
-- `pg_commission_list_cancelled_badge(orders.status)`: a "Cancelled order" badge beside the status on the commissions list and beside the order number on the recurring profiles list, for every status (a paid one is seen for clawback). Totals stay by status; no separate total.
-- An order refunded without a cancel: "Refunded order" or "Partly refunded order" beside the status and in Edit Commission's Summary (`pg_commission_list_refunded_badge()`, PR #18823); the commission itself does not move.
+- `pg_commission_list_cancelled_badge(orders.status)`: a "Cancelled order" badge beside the status on the commissions list and beside the order number on the recurring profiles list, for every status. Totals stay by status; no separate total.
+- An order refunded without a cancel: "Refunded order" or "Partly refunded order" beside the status and in Edit Commission's Summary (`pg_commission_list_refunded_badge()`, PR #18823). A partial refund moves no commission; the refund that gives back the last of the money through Returns voids it (`order-returns-full-commission.md`).
 - View Order and its print name the commission's status beside its amount (`pg_commission_order_status_label()`): before, a voided one read as owed.
 - It reads `orders.status`, so commissions of orders cancelled before the upgrade are marked although their status did not move (no backfill).
 
 ## Which schema and edges?
 - Columns: 2026.11.0 step 11.0.139 (`upgrade_2026_11_0_commission_cancel_marker()`). Every reader and writer probes `pg_schema_has()`; before the upgrade runs, the cancel changes nothing (a void that could not be restored would lose the status).
-- No fifth status (the enum, API filter and My Account labels stay). A partial refund moves nothing; a full refund on the order screen cancels the order and so voids the commission (`order-status-moves.md`, PR #1500). An unpaid order cancelled by the job has no commission (written at completion). The voiding and the restore announce no webhook event; a hand edit or `POST /commissions/{id}` announces `commission.status_changed` (`api/api-commission-writes.md`).
+- No fifth status (the enum, API filter and My Account labels stay). A partial refund moves nothing; a full refund on the order screen cancels the order and so voids the commission (`order-status-moves.md`, PR #1500), as the last refund of a full return does.
+- An unpaid order cancelled by the job has no commission (written at completion). The voiding and the restore announce no webhook event; a hand edit or `POST /commissions/{id}` announces `commission.status_changed` (`api/api-commission-writes.md`).
 
 Related: docs/memory/commerce/order-cancellation-flow.md, docs/memory/commerce/order-cancel-gift-cards.md

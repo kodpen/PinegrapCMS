@@ -156,6 +156,7 @@ function db_items($sql)
 }
 
 function db_item($sql) { return null; }
+function pg_market_visitor_state() { return null; }
 function db($sql) { return true; }
 
 require PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php';

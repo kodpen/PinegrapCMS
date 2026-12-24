@@ -13,6 +13,7 @@
  *   pg_panel_assistant_talk_stop    the talk's open requests stopped
  *   pg_panel_assistant_talk_command a command typed with "/", run for the talk
  *   pg_panel_assistant_talk_decide  Apply, Dismiss or Undo on a proposal's card
+ *   pg_panel_assistant_talk_filled  what the column wrote of an answer's fill
  *   pg_panel_assistant_talk_leave   a button of a job's leave card
  *   pg_panel_assistant_talk_piece   a piece drawn in the background by this tab
  *   pg_panel_assistant_talk_download a design's, a presentation's or a document's download
@@ -111,18 +112,45 @@ function pg_panel_assistant_talk_open($request, $action)
     respond(pg_assistant_talk_open(pg_panel_assistant_gate(), $request));
 }
 
+/**
+ * A line just sent from the column keeps the open form's fields it was sent
+ * with, for fill_screen (ai_screen_fill.php).
+ *
+ * @param array $answer  pg_assistant_talk_send()'s or _attach()'s
+ * @param array $request
+ * @return array the answer
+ */
+function pg_panel_assistant_line_fields($answer, $request)
+{
+    global $user;
+
+    if ((($answer['status'] ?? '') === 'success') && function_exists('ws_ai_fill_line_keep')) {
+        ws_ai_fill_line_keep((int) ($answer['data']['message_id'] ?? 0), (int) ($user['id'] ?? 0), $request);
+    }
+
+    return $answer;
+}
+
+function pg_panel_assistant_talk_filled($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    $user = pg_panel_assistant_gate();
+    respond(ws_ai_fill_report(ws_viewer($user), $request));
+}
+
 function pg_panel_assistant_talk_send($request, $action)
 {
     pg_panel_assistant_session();
     validate_token();
-    respond(pg_assistant_talk_send(pg_panel_assistant_gate(), $request));
+    respond(pg_panel_assistant_line_fields(pg_assistant_talk_send(pg_panel_assistant_gate(), $request), $request));
 }
 
 function pg_panel_assistant_talk_attach($request, $action)
 {
     pg_panel_assistant_session();
     validate_token();
-    respond(pg_assistant_talk_attach(pg_panel_assistant_gate(), $request));
+    respond(pg_panel_assistant_line_fields(pg_assistant_talk_attach(pg_panel_assistant_gate(), $request), $request));
 }
 
 function pg_panel_assistant_talk_sync($request, $action)

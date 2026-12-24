@@ -10,7 +10,7 @@ description: Edit Submitted Form saved from a screen opened earlier keeps every 
 - Each field drawn carries a hidden `<field id>_was`: the answer the screen opened with, a JSON list (`pg_submitted_form_was_value()`, `includes/forms/submitted_form_form.php`). `form_editor_username_was` is the same for the Form Editor.
 - Before the checks, `pg_submitted_form_keep_stored()` puts what is stored now into each field whose posted value equals its `_was` while the stored one differs, and the save leaves its rows alone. The required check and the address name read the kept value.
 - A field changed on the screen is written as posted, an emptied one too, and also over a colleague's change: no conflict message, as on Edit Page (`edit-page-opened-earlier.md`) and Edit Contact.
-- A post without `_was` (opened before the update, a site's form item view page) saves as before.
+- A post without `_was` (opened before the update, a design's own form) saves as before. A site's form item view page posts them too: [[submitted-form-page-edit-was]].
 
 ## How are two answers compared?
 - `pg_submitted_form_comparable_answer()`: CRLF is LF, outer space and empty values do not count, choices in no order, a valid date or time by the value it is stored as. `0` is an answer, not an empty box.

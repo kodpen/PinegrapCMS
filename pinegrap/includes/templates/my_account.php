@@ -181,13 +181,18 @@ if (!defined('PG_INIT_LOADED')) {
 </div>
 <?php if ($affiliate): ?>
 <h2><?=h(lang('Affiliate'))?></h2>
+<?php if ($affiliate_note !== ''): ?>
+<p><?=h($affiliate_note)?></p>
+<?php endif ?>
 <dl class="dl-horizontal">
 	<dt><?=h(lang('Affiliate Name'))?></dt>
 	<dd><?=h($affiliate_name)?></dd>
 	<dt><?=h(lang('Affiliate Code'))?></dt>
 	<dd><?=h($affiliate_code)?></dd>
+	<?php if ($affiliate_url !== ''): ?>
 	<dt><?=h(lang('Affiliate Link'))?></dt>
 	<dd><a href="<?=h($affiliate_url)?>" target="_blank"><?=h($affiliate_url)?></a></dd>
+	<?php endif ?>
 	<dt><?=h(lang('Commission Rate'))?></dt>
 	<dd><?=h($affiliate_commission_rate)?>%</dd>
 	<dt><?=h(lang('Pending Total'))?></dt>

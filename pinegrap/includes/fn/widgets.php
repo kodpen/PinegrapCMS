@@ -1910,7 +1910,9 @@ function pg_sw_form_list_filter_sql($custom_form_page_id, $filters, $request = n
                 if ($url_param !== '') $exact_sql = $operand_1;
                 $value     = '1';
                 $dynamic   = '';
-            } elseif ($type === 'file upload') {
+            } elseif ($type === 'file upload' || $type === 'signature') {
+                // The answer is a file (a signature's drawing too, whose
+                // form_data.data is always empty): compared by its name.
                 $operand_1 = "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '$field_id') LIMIT 1)";
             } else {
                 $operand_1 = "(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '$field_id') LIMIT 1)";
@@ -2910,6 +2912,35 @@ function pg_sw_form_widget_public($cfg)
     return empty($cfg['viewer_filter']);
 }
 
+// Whether a record view shows Complete records only: every visitor reads the
+// same records there. A view for the submitter or signed-in visitors, or one
+// with a filter on the viewer, is where people read their own records, the
+// unfinished ones too. An access setting the renderer does not know is drawn
+// as public, so it counts as public here. Pure.
+function pg_sw_record_view_complete_only($cfg)
+{
+    if (!is_array($cfg)) return true;
+    $access = isset($cfg['access_control']) ? $cfg['access_control'] : 'public';
+    if ($access === 'submitter_only' || $access === 'logged_in') return false;
+    return !pg_sw_filters_compare_viewer(pg_sw_record_view_filters($cfg));
+}
+
+// The same for the record being drawn now: a widget drawn in the Preview takes
+// its record from pg_preview_as_record_target(), which picks a Complete one
+// unless the operator chose another they may edit.
+function pg_sw_record_draw_complete_only($cfg)
+{
+    return !pg_preview_as_current() && pg_sw_record_view_complete_only($cfg);
+}
+
+// The condition that holds a query over `forms` to the records a record view
+// shows by their status (pg_sw_record_view_complete_only()), '' for none.
+// Pure.
+function pg_sw_record_view_complete_sql($cfg)
+{
+    return pg_sw_record_view_complete_only($cfg) ? ' AND (forms.complete = 1)' : '';
+}
+
 // Whether a record view shows its record without its filters: only on an
 // e-mail drawn for a record the server named (a form's confirmation or
 // notification, $form_id passed with the call). An address's ?r= on a page
@@ -2972,7 +3003,8 @@ function pg_sw_list_record_filter_clause($custom_form_page_id, $list_cfg, $view_
 
 // How one record of a form stands against a record view's filters: 'pass',
 // 'rows' (the filters apply and the record's rows fail them: a draft, a
-// future date), 'closed' (a filter names a field the form lacks, an unknown
+// future date; or the record is not Complete and $complete_only, the view's
+// pg_sw_record_view_complete_only(), is on), 'closed' (a filter names a field the form lacks, an unknown
 // operator or a value from the address), 'error' (a failed query) or 'none'
 // (no form or record named). A query of its own: the standard fields' joins
 // use fixed aliases (submitter, submitted_form_info, ...) that the record
@@ -2980,16 +3012,18 @@ function pg_sw_list_record_filter_clause($custom_form_page_id, $list_cfg, $view_
 //
 // One request asks the same question up to three times (the pretty address,
 // the head context, the widget), so the answer is kept for the request.
-function pg_sw_record_filter_state($custom_form_page_id, $filters, $form_id, $detail_page_id = 0)
+function pg_sw_record_filter_state($custom_form_page_id, $filters, $form_id, $detail_page_id = 0, $complete_only = false)
 {
     static $cache = array();
     $custom_form_page_id = (int)$custom_form_page_id;
     $form_id             = (int)$form_id;
     if ($custom_form_page_id <= 0 || $form_id <= 0) return 'none';
-    if (!is_array($filters) || !$filters) return 'pass';
-    $key = $custom_form_page_id . '|' . $form_id . '|' . (int)$detail_page_id . '|' . md5(serialize($filters));
+    if (!is_array($filters)) $filters = array();
+    if (!$filters && !$complete_only) return 'pass';
+    $key = $custom_form_page_id . '|' . $form_id . '|' . (int)$detail_page_id . '|' . ($complete_only ? '1' : '0') . '|' . md5(serialize($filters));
     if (isset($cache[$key])) return $cache[$key];
     $clause = pg_sw_record_filter_clause($custom_form_page_id, $filters, $detail_page_id, true);
+    if ($complete_only && !$clause['closed']) $clause['where'] .= ' AND (forms.complete = 1)';
     $count  = null;
     if (!$clause['closed'] && $clause['where'] !== '') {
         $count = db_value(
@@ -3019,9 +3053,9 @@ function pg_sw_record_filter_state_of($clause, $count)
 // Whether one record of a form passes a record view's filters
 // (pg_sw_record_filter_state()). A failed query, or a filter naming a field
 // the form no longer has or an unknown operator, counts as not passing.
-function pg_sw_record_passes_filters($custom_form_page_id, $filters, $form_id, $detail_page_id = 0)
+function pg_sw_record_passes_filters($custom_form_page_id, $filters, $form_id, $detail_page_id = 0, $complete_only = false)
 {
-    return pg_sw_record_filter_state($custom_form_page_id, $filters, $form_id, $detail_page_id) === 'pass';
+    return pg_sw_record_filter_state($custom_form_page_id, $filters, $form_id, $detail_page_id, $complete_only) === 'pass';
 }
 
 // Whether a record that is not live is drawn on its designed page for the
@@ -3149,7 +3183,7 @@ function pg_sw_record_staff_preview_page_url($row)
     if (!function_exists('pg_ap_record_page')) return '';
     $page = pg_ap_record_page($form_page_id);
     if ($page === null) return '';
-    $state = pg_sw_record_filter_state($form_page_id, pg_sw_record_view_filters($page['cfg']), (int)$row['id'], (int)$page['page_id']);
+    $state = pg_sw_record_filter_state($form_page_id, pg_sw_record_view_filters($page['cfg']), (int)$row['id'], (int)$page['page_id'], pg_sw_record_view_complete_only($page['cfg']));
     if (!pg_sw_record_staff_preview($state, true, function () use ($form_page_id) {
         return pg_sw_can_edit_submitted_forms($form_page_id);
     })) return '';
@@ -3175,7 +3209,8 @@ function pg_sw_record_staff_preview_panel_button($url)
  * ?r= - taken from the widget's own custom form only, and whether the
  * visitor may see it under the widget's access setting.
  *
- * A record outside the widget's filters (pg_sw_record_view_filters()) is
+ * A record outside the widget's filters (pg_sw_record_view_filters()), or
+ * one not Complete on a public view (pg_sw_record_view_complete_only()), is
  * not visible either, except on an e-mail drawn for a record the server
  * named ($email with $form_id, pg_sw_record_filter_bypass()): a form's
  * confirmation or notification shows the record just submitted, whatever
@@ -3236,7 +3271,7 @@ function pg_sw_record_comment_context($page_id, $form_id = 0, $email = false)
         $found,
         $found && pg_sw_submitted_form_visible($form, $access, $page_id),
         $email,
-        $found ? pg_sw_record_filter_state($custom_form_page_id, pg_sw_record_view_filters($cfg), $form['id'], $page_id) : 'none',
+        $found ? pg_sw_record_filter_state($custom_form_page_id, pg_sw_record_view_filters($cfg), $form['id'], $page_id, pg_sw_record_draw_complete_only($cfg)) : 'none',
         pg_sw_edit_chips_on(),
         function () use ($custom_form_page_id) {
             return pg_sw_can_edit_submitted_forms($custom_form_page_id);
@@ -3895,7 +3930,7 @@ function pg_sw_route_record_address($page_id, $segment)
             // who may edit it (pg_sw_record_staff_preview()); for everyone
             // else the name answers like an unknown one.
             if ($record && !pg_sw_record_route_keeps(
-                pg_sw_record_filter_state($form_page_id, pg_sw_record_view_filters($item_view['cfg']), $record['id'], $page_id),
+                pg_sw_record_filter_state($form_page_id, pg_sw_record_view_filters($item_view['cfg']), $record['id'], $page_id, pg_sw_record_view_complete_only($item_view['cfg'])),
                 pg_sw_edit_chips_on(),
                 function () use ($form_page_id) {
                     return pg_sw_can_edit_submitted_forms($form_page_id);
@@ -3946,7 +3981,7 @@ function pg_sw_route_record_address($page_id, $segment)
         if (!$record) continue;
         // A record the detail page's filters keep out gets no redirect: the
         // answer would tell which names exist.
-        if (!pg_sw_record_passes_filters($form_page_id, pg_sw_record_view_filters($detail_view['cfg']), $record['id'], $detail_page_id)) continue;
+        if (!pg_sw_record_passes_filters($form_page_id, pg_sw_record_view_filters($detail_view['cfg']), $record['id'], $detail_page_id, pg_sw_record_view_complete_only($detail_view['cfg']))) continue;
         // Under the language directory the visitor came in with (/en/...).
         return pg_sw_record_url($detail_page_name, $record['reference_code'], $record['address_name'],
             pg_sw_record_named_on_page($detail_page_id, $form_page_id), defined('LANGUAGE_PATH') ? LANGUAGE_PATH : null);
@@ -3977,7 +4012,7 @@ function pg_sw_route_old_record_address($page_id, $cfg, $form_page_id, $segment)
     $page = db_item("SELECT page_name, page_folder FROM page WHERE page_id = '" . (int)$page_id . "' LIMIT 1");
     $page_name = is_array($page) ? (string)$page['page_name'] : '';
     if ($page_name === '' || !pg_preview_as_view_access($page['page_folder'], true)) return '';
-    if (!pg_sw_record_passes_filters($form_page_id, pg_sw_record_view_filters($cfg), $record['id'], $page_id)) return '';
+    if (!pg_sw_record_passes_filters($form_page_id, pg_sw_record_view_filters($cfg), $record['id'], $page_id, pg_sw_record_view_complete_only($cfg))) return '';
     return pg_sw_record_url($page_name, $record['reference_code'], $record['address_name'], true, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : null);
 }
 
@@ -4229,7 +4264,7 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
             true,
             pg_sw_submitted_form_visible($form_row, $access_control, _pg_sw_current_page_id()),
             false,
-            pg_sw_record_filter_state($custom_form_page_id, pg_sw_record_view_filters($cfg), $form_row['id'], _pg_sw_current_page_id()),
+            pg_sw_record_filter_state($custom_form_page_id, pg_sw_record_view_filters($cfg), $form_row['id'], _pg_sw_current_page_id(), pg_sw_record_draw_complete_only($cfg)),
             pg_sw_edit_chips_on(),
             function () use ($custom_form_page_id) {
                 return pg_sw_can_edit_submitted_forms($custom_form_page_id);
@@ -6575,10 +6610,12 @@ function pg_sw_feed_category_xml($form_page_id, $field_id, $values)
 // The records a form feed lists, as rows, picked as the feed picks them:
 // the record page's own filters, or the list's together with its detail
 // page's, complete records only, the newest first by the moment each was
-// made, 50 at most. The feed and the flows' list box (flow_records.php) read
-// through it; $extra widens the pick for the box alone: `select` columns,
-// a `join`, a `where` condition and a `limit`, each SQL its caller built,
-// or a function given the filters and the form that answers them.
+// made, or first shown where the filters hold one date field to now
+// (`feed_timestamp`, ws_flow_records_date()), 50 at most. The feed and the
+// flows' list box (flow_records.php) read through it; $extra widens the
+// pick for the box alone: `select` columns, a `join`, a `where` condition
+// and a `limit`, each SQL its caller built, or a function given the filters
+// and the form that answers them.
 // Returns records, cfg, form_page_id, detail_page_name, detail_page_id
 // (0 without a detail page), detail_pretty,
 // filter_clause and filters (the filters applied).
@@ -6625,8 +6662,35 @@ function pg_sw_form_feed_pick($page_id, $page_name, $feed, $extra = array())
 
     if (is_callable($extra)) $extra = (array)$extra($filters, $form_page_id);
 
+    // The date field that holds a post planned ahead back, and its rules:
+    // the flows' reading of the filters, so that a feed, a flow and a
+    // Fediverse post date one record alike.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_records.php');
+    $live_name     = ws_flow_records_live_field($filters);
+    $live_field_id = ws_flow_records_live_field_id($form_page_id, $live_name);
+    $live_rules    = ($live_field_id > 0) ? ws_flow_records_live_rules($filters, $live_name) : array();
+    $limit         = pg_sw_form_feed_limit($extra);
+    if ($live_field_id > 0) {
+        $extra['select'] = (isset($extra['select']) ? (string)$extra['select'] : '') . pg_sw_form_feed_live_select($live_field_id);
+    }
+
+    $records = pg_sw_form_feed_newest(db_items(pg_sw_form_feed_pick_sql($form_page_id, $filter_clause, $extra)), $live_rules, $limit);
+
+    // Every record of the right 50 is among the 50 sent last or, of those
+    // sent before them, the 50 that went live last: the second lot is asked
+    // only when the first is full.
+    $planned_from = ($live_field_id > 0) ? pg_sw_form_feed_planned_from($records, $limit) : '';
+    if ($planned_from !== '') {
+        $sent    = min(array_map('intval', array_column($records, 'submitted_timestamp')));
+        $planned = array_column((array)db_items(pg_sw_form_feed_planned_sql($live_field_id, $planned_from, $sent)), 'id');
+        if ($planned) {
+            $planned = db_items(pg_sw_form_feed_pick_sql($form_page_id, $filter_clause, pg_sw_form_feed_planned_extra($extra, $planned)));
+            $records = pg_sw_form_feed_newest(array_merge($records, (array)$planned), $live_rules, $limit);
+        }
+    }
+
     return array(
-        'records'          => (array)db_items(pg_sw_form_feed_pick_sql($form_page_id, $filter_clause, $extra)),
+        'records'          => $records,
         'cfg'              => $cfg,
         'form_page_id'     => $form_page_id,
         'detail_page_name' => $detail_page_name,
@@ -6637,18 +6701,92 @@ function pg_sw_form_feed_pick($page_id, $page_name, $feed, $extra = array())
     );
 }
 
+// How many records a feed's pick gives: 50, or the `limit` of $extra. Pure.
+function pg_sw_form_feed_limit($extra)
+{
+    return isset($extra['limit']) ? max(1, (int)$extra['limit']) : 50;
+}
+
+// The column of a record's date field $field_id, read as the filters read
+// it (pg_sw_form_list_filter_sql()). Pure.
+function pg_sw_form_feed_live_select($field_id)
+{
+    return ", (SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . (int)$field_id . "') LIMIT 1) AS pg_feed_live_value";
+}
+
+// The rows of a pick with their `feed_timestamp` (ws_flow_records_date() by
+// $rules, the list's rules on its date field), each record once, the newest
+// $limit first. Without rules the rows stay as the query gave them. Pure.
+function pg_sw_form_feed_newest($rows, $rules, $limit)
+{
+    if (!$rules) {
+        return array_map(function ($row) {
+            return $row + array('feed_timestamp' => (int)$row['submitted_timestamp']);
+        }, array_values((array)$rows));
+    }
+    $dated = array();
+    foreach ((array)$rows as $row) {
+        $id = (int)$row['id'];
+        if (isset($dated[$id])) continue;
+        $sent = (int)$row['submitted_timestamp'];
+        $row['feed_timestamp'] = ws_flow_records_date($sent, (string)($row['pg_feed_live_value'] ?? ''), $rules);
+        $dated[$id] = array('at' => $row['feed_timestamp'], 'sent' => $sent, 'place' => count($dated), 'row' => $row);
+    }
+    // By place last: PHP 7 does not keep the order of equal rows.
+    usort($dated, function ($a, $b) {
+        return ($b['at'] <=> $a['at']) ?: (($b['sent'] <=> $a['sent']) ?: ($a['place'] <=> $b['place']));
+    });
+    return array_slice(array_column($dated, 'row'), 0, (int)$limit);
+}
+
+// The day from which a value of the date field can belong to a record that
+// is newer than the oldest of $records (pg_sw_form_feed_newest()); '' when
+// they are fewer than $limit, every record then being there. Two days
+// earlier than that oldest date: a value can show its record only from the
+// next midnight, after a day of 25 hours. Pure.
+function pg_sw_form_feed_planned_from($records, $limit)
+{
+    if (!$records || count($records) < (int)$limit) return '';
+    $oldest = end($records);
+    return date('Y-m-d', strtotime('-2 days', (int)$oldest['feed_timestamp']));
+}
+
+// The query of the records planned ahead that a pick can miss: sent no later
+// than $sent, their date field $field_id holding $from or later. It asks for
+// ids alone, before the list's filters: joined to them, the database tried
+// the filters on every record of the form. Pure.
+function pg_sw_form_feed_planned_sql($field_id, $from, $sent)
+{
+    return "SELECT DISTINCT forms.id
+         FROM form_data
+         INNER JOIN forms ON forms.id = form_data.form_id
+         WHERE form_data.form_field_id = '" . (int)$field_id . "'
+           AND form_data.data >= '" . e($from) . "'
+           AND forms.submitted_timestamp <= '" . (int)$sent . "'";
+}
+
+// The $extra of a pick's second query: only the records $ids, the latest
+// value of the date field first. Pure.
+function pg_sw_form_feed_planned_extra($extra, $ids)
+{
+    $extra['where'] = (isset($extra['where']) ? (string)$extra['where'] : '')
+        . ' AND forms.id IN (' . implode(', ', array_map('intval', (array)$ids)) . ')';
+    $extra['order'] = 'pg_feed_live_value DESC';
+    return $extra;
+}
+
 // The query of pg_sw_form_feed_pick(): the feed's own without $extra.
 // Pure.
 function pg_sw_form_feed_pick_sql($form_page_id, $filter_clause, $extra)
 {
-    $limit = isset($extra['limit']) ? max(1, (int)$extra['limit']) : 50;
+    $limit = pg_sw_form_feed_limit($extra);
     return "SELECT forms.id, forms.reference_code, forms.address_name, forms.submitted_timestamp" . (isset($extra['select']) ? (string)$extra['select'] : '') . "
          FROM forms
          " . $filter_clause['join'] . (isset($extra['join']) ? (string)$extra['join'] : '') . "
          WHERE forms.page_id = '" . (int)$form_page_id . "'
            AND forms.complete = 1
            " . $filter_clause['where'] . (isset($extra['where']) ? (string)$extra['where'] : '') . "
-         ORDER BY forms.submitted_timestamp DESC
+         ORDER BY " . (isset($extra['order']) ? (string)$extra['order'] : 'forms.submitted_timestamp DESC') . "
          LIMIT " . $limit;
 }
 
@@ -7036,7 +7174,7 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
             'link'        => $link,
             'guid'        => $guid,
             'description' => $text['description'] !== '' ? $text['description'] : lang('There is not an RSS description specified in the form.'),
-            'pubDate'     => date('r', (int)$record['submitted_timestamp']),
+            'pubDate'     => date('r', (int)$record['feed_timestamp']),
             'categories'  => $categories,
             'enclosure'   => $enclosure,
             'creator'     => pg_feed_item_author($form_id, $teaser),
@@ -7944,28 +8082,31 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
         $back_query    = '?previous_url_id=' . urlencode(generate_url_id());
         $discounted    = get_discounted_product_prices();
 
-        foreach ((array)get_catalog_search_results($catalog_query, $group_id) as $item) {
+        $catalog_found = (array)get_catalog_search_results($catalog_query, $group_id);
+        pg_market_prices_read($catalog_found);
+
+        foreach ($catalog_found as $item) {
             $price = '';
             if ($item['type'] === 'product group') {
-                $range = get_price_range($item['id'], $discounted);
+                $range = pg_price_range_shown(get_price_range($item['id'], $discounted));
                 if (!empty($range['non_donation_products_exist'])) {
                     if ($range['smallest_price'] == $range['largest_price']) {
                         if (($range['number_of_products'] == 1) && !empty($range['discounted_products_exist'])) {
-                            $price = prepare_price_for_output($range['original_price'], true, $range['smallest_price'], 'html');
+                            $price = pg_shown_price_output($range['original_price'], true, $range['smallest_price'], 'html');
                         } elseif (!empty($range['discounted_products_exist'])) {
-                            $price = '<span class="software_discounted_price">' . prepare_price_for_output($range['smallest_price'], false, '', 'html') . '</span>';
+                            $price = '<span class="software_discounted_price">' . pg_shown_price_output($range['smallest_price'], false, '', 'html') . '</span>';
                         } else {
-                            $price = prepare_price_for_output($range['smallest_price'], false, '', 'html');
+                            $price = pg_shown_price_output($range['smallest_price'], false, '', 'html');
                         }
                     } else {
-                        $price = prepare_price_for_output($range['smallest_price'], false, '', 'html', false) . ' - '
-                               . prepare_price_for_output($range['largest_price'], false, '', 'html');
+                        $price = pg_shown_price_output($range['smallest_price'], false, '', 'html', false) . ' - '
+                               . pg_shown_price_output($range['largest_price'], false, '', 'html');
                         if (!empty($range['discounted_products_exist'])) $price = '<span class="software_discounted_price">' . $price . '</span>';
                     }
                 }
             } elseif (!isset($item['selection_type']) || $item['selection_type'] !== 'donation') {
                 $is_discounted = isset($discounted[$item['id']]);
-                $price = prepare_price_for_output($item['price'], $is_discounted, $is_discounted ? $discounted[$item['id']] : '', 'html');
+                $price = pg_product_price_output($item['id'], $item['price'], $is_discounted, $is_discounted ? $discounted[$item['id']] : '', 'html');
             }
             $url   = $path . encode_url_path($detail_name) . '/'
                    . encode_url_path(get_catalog_item_address_name_from_id($item['id'], $item['type'])) . $back_query;

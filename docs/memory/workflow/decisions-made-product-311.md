@@ -11,5 +11,6 @@ description: Decisions made, product part 311 (2026-12-23): a "Packing only" use
 - Why inside the owner's words: the right is "no prices and no customer e-mail" (owner, poll 193, `decisions-made-schema-41.md`). The note and the text to put on a product are what the person packing acts on, and that person already reads the name and address on the label of a pack they checked (`commerce/pick-pack-pack.md`).
 - Limit 1: the right's line in the permission list says that the buyer's notes for the parcel are shown.
 - Limit 2: the answer of a field whose type is e-mail is not drawn for a user with that right alone; a user with the orders right reads it.
+  - Architect (2026-12-23): so is an answer that as a whole is an e-mail address, whatever its field's type, a deleted field's too. A note that names an address inside a sentence stays.
 - Limit 3: no new door. A file the buyer uploaded is named; it is a link only where that user may already open it.
 - The Site API's pack routes stay as they are: no name, address or answer on them (`api/api-pick-pack-routes.md`).

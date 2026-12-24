@@ -153,7 +153,10 @@ if ($order_awaiting_payment) {
     } elseif ($order_payment_pending) {
         $output_status_note = ' (' . pg_order_payment_pending_label($row) . ')';
     } else {
-        $output_status_note = ' (' . pg_order_offline_unpaid_label($row) . ')';
+        $part_payment = pg_order_part_payment_of($row);
+        $output_status_note = ' (' . (is_array($part_payment)
+            ? lang('Partially paid') . '; ' . lang('Still to be paid') . ': ' . h(pg_order_money($row, $part_payment['left']))
+            : pg_order_offline_unpaid_label($row)) . ')';
     }
 }
 if (($status == 'cancelled') && (($order_cancellation_reason !== '') || ($order_cancelled_at > 0))) {
@@ -1711,6 +1714,13 @@ td, th { text-align: left; vertical-align: top; }
 .mb-1, .mb-2, .mb-3 { margin-bottom: 4px !important; }
 .pt-1, .pt-2, .pt-4 { padding-top: 0 !important; }
 table.order_details { width: 100%; }
+/* On a phone the figures and the payment columns are wider than the screen: the
+   items scroll in their own box, and paper shows them whole. */
+@media screen { .print-order-items { overflow-x: auto; } }
+/* The address, shipping and customer columns stand under each other there. */
+@media screen and (max-width: 600px) {
+    .print-order-info > tbody > tr > td { display: block; width: auto !important; padding: 0 0 1em !important; overflow-wrap: anywhere; }
+}
 /* A SKU or a name without a space breaks inside its cell: at its full length it
    pushed the quantity, the prices and the name of the recipient off the paper. The
    figures keep their own width. */
@@ -1783,7 +1793,7 @@ legend { font-size: .9em; font-weight: bold; }
 
     <!-- PRODUCTS -->
     <div class="ord-section-title" style="margin-bottom:.3em">' . lang('Products') . '</div>
-    <table cellpadding="4" class="order_details' . ($ship_to_exists ? ' print-order-shipments' : '') . '" style="width:100%">' . ($output_order_details_heading != '' ? '<thead>' . $output_order_details_heading . '</thead>' : '') . '<tbody>' . $output_order_details . '</tbody></table>
+    <div class="print-order-items" role="region" tabindex="0" aria-label="' . h(lang('Products')) . '"><table cellpadding="4" class="order_details' . ($ship_to_exists ? ' print-order-shipments' : '') . '" style="width:100%">' . ($output_order_details_heading != '' ? '<thead>' . $output_order_details_heading . '</thead>' : '') . '<tbody>' . $output_order_details . '</tbody></table></div>
 
     <!-- TOTALS -->
     <table class="print-order-totals" style="margin-left:auto;margin-top:.5em;border-collapse:collapse">

@@ -1413,7 +1413,12 @@ function pg_panel_designer($request, $action)
             if (!$dp['ok']) {
                 respond(array('status' => 'error', 'message' => $dp['error']));
             }
-            if ($dp['changed'] === 0) {
+            // The drafts something else holds, and what holds them. When it
+            // held every draft, that is the whole answer.
+            $dp_held = pg_designer_held_note($dp['held'], $dp['reasons']);
+            if ($dp['changed'] === 0 && $dp_held !== '') {
+                $dp_message = '';
+            } elseif ($dp['changed'] === 0) {
                 $dp_message = $dp_off ? lang('Nothing to take off the site.') : lang('Nothing to publish.');
             } elseif ($dp_off) {
                 $dp_message = ($dp['changed'] > 1) ? str_replace('{var}', $dp['changed'], lang('{var} pages are kept as drafts, off the site.')) : lang('The page is kept as a draft, off the site.');
@@ -1423,7 +1428,7 @@ function pg_panel_designer($request, $action)
             // Named, so the operator knows which address the site root
             // still answers with after the design came off.
             if ($dp['home'] > 0) $dp_message .= ' ' . pg_designer_home_stays_note($dp['home_names']);
-            if (!empty($dp['held'])) $dp_message .= ' ' . str_replace('{var}', (int)$dp['held'], lang('{var} drafts wait for approval on a prototype link and stay off the site.'));
+            if ($dp_held !== '') $dp_message = trim($dp_message . ' ' . $dp_held);
             require_once(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
             $dp_counts = pg_designer_design_draft_counts(array($dp_style_id));
             $dp_row = array(
@@ -1448,9 +1453,9 @@ function pg_panel_designer($request, $action)
                         : lang(array('string' => 'Comes off the site {var:1}', 'vars' => array(pg_page_schedule_label($dp_t['unpublish_at']))));
                 }
             }
-            // The pages still drafts after the move, for the chips: a draft a
-            // prototype link holds stays one, and so does a page the move
-            // could not take.
+            // The pages still drafts after the move, for the chips: a draft
+            // something holds stays one, and so does a page the move could
+            // not take.
             $dp_draft_ids = array();
             foreach ((array)db_items("SELECT page_id, page_folder FROM page WHERE page_style = '$dp_style_id' AND " . pg_page_visual_design_sql() . pg_designer_not_binned_sql()) as $dp_p) {
                 if (pg_page_is_draft($dp_p['page_folder'])) $dp_draft_ids[] = (int)$dp_p['page_id'];
@@ -1459,6 +1464,7 @@ function pg_panel_designer($request, $action)
                 'status'    => 'success',
                 'message'   => $dp_message,
                 'changed'   => $dp['changed'],
+                'held'      => $dp['held'],
                 'drafts'    => $dp_row['draft_count'],
                 'draft_ids' => $dp_draft_ids,
                 'cell'      => pg_designer_list_status_cell($dp_row),

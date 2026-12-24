@@ -24,7 +24,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 function bs6_designer_toast_source()
 {
 	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/style_designer.src.js');
-	$start = strpos($source, 'function sdToast(msg, type, duration)');
+	$start = strpos($source, 'function sdToast(msg, type, duration, apart)');
 	pg_assert_true($start !== false, 'sdToast() keeps its signature');
 	$end = strpos($source, '// =========================', (int) $start);
 	return (string) substr($source, (int) $start, $end === false ? 4000 : $end - $start);

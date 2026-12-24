@@ -75,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     }
 
     $content = pg_approve_affiliate_form_layout(
-        pg_approve_affiliate_form_card($row, $already_approved)
+        pg_approve_affiliate_form_card($row, $already_approved, $already_approved ? 0 : pg_affiliate_commission_count($row['affiliate_code']))
         . pg_approve_affiliate_form_status($row, $already_approved, $last_modified, $contact_url),
         $buttons
     );

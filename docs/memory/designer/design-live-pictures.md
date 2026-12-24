@@ -21,7 +21,7 @@ module: design_previews
 - `PGLivePicture.set(el, src)` swaps a box to another page (another look or palette); `scan(scope)` for markup added later; `fit(el)`.
 
 ## How is a template still cached?
-- `design_preview.php?template=&still=1`: `Cache-Control: private, max-age=86400` (`PG_DESIGN_TEMPLATE_STILL_MAX_AGE`) and an ETag (`pg_design_template_still_etag()`): template, its edition (file mtime, or a custom template's pages), page, look, palette, theme links, language, site name and e-mail, year, shop, the drawing code's edition (`pg_design_template_still_code()`, `designer.php`'s time), `VERSION`. A match: 304 before drawing (#14771).
+- `design_preview.php?template=&still=1`: `Cache-Control: private, max-age=86400` (`PG_DESIGN_TEMPLATE_STILL_MAX_AGE`) and an ETag (`pg_design_template_still_etag()`): template, its edition (file mtime, or a custom template's pages), page, look, palette, theme links, language, site name and e-mail, year, shop, the drawing code's edition (`pg_design_template_still_code()`, its files' times), `VERSION`. A match: 304 before drawing (#14771).
 - The card's address carries `&v=<stamp>` (`pg_design_template_still_stamp()`, the ETag's parts the address lacks), so a change is a new address.
 - The sandboxed page has an opaque origin: fonts served from the site without CORS would not load; the templates' icons come from jsDelivr (`pg_design_icons_url()`), which sends CORS.
 

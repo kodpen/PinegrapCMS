@@ -90,17 +90,22 @@ function pg_waiting_booking_matches($booking, $phone, $email)
 /**
  * The booking a person arrives with among the day's matching ones: a live
  * one (confirmed or requested) not already in the queue, the nearest to
- * now. Pure.
+ * now. People who share a phone or an address are told apart by the name
+ * typed: a booking in that name goes before a nearer one in another. Pure.
  *
- * @param array $bookings rows with id, start_at, status
- * @param int[] $in_queue booking ids that already have a number
- * @param int   $now
+ * @param array  $bookings rows with id, start_at, status, name
+ * @param int[]  $in_queue booking ids that already have a number
+ * @param int    $now
+ * @param string $name     '' for none
  * @return array|null
  */
-function pg_waiting_booking_pick($bookings, $in_queue, $now)
+function pg_waiting_booking_pick($bookings, $in_queue, $now, $name = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
     $in_queue = array_map('intval', (array) $in_queue);
     $best = null;
+    $words = pg_person_name_words($name);
 
     foreach ((array) $bookings as $booking) {
 
@@ -109,10 +114,14 @@ function pg_waiting_booking_pick($bookings, $in_queue, $now)
             continue;
         }
 
-        $distance = abs((int) $booking['start_at'] - (int) $now);
+        // Compared in this order: the name, how near, the lower id. A first
+        // name alone is enough among the bookings of one phone.
+        $booked = pg_person_name_words($booking['name'] ?? '');
+        $named = pg_person_name_same($name, $booking['name'] ?? '') || ((count($words) === 1) && $booked && ($booked[0] === $words[0]));
+        $rank = array($named ? 0 : 1, abs((int) $booking['start_at'] - (int) $now), (int) $booking['id']);
 
-        if (($best === null) || ($distance < $best[0]) || (($distance === $best[0]) && ((int) $booking['id'] < (int) $best[1]['id']))) {
-            $best = array($distance, $booking);
+        if (($best === null) || ($rank < $best[0])) {
+            $best = array($rank, $booking);
         }
 
     }
@@ -167,9 +176,10 @@ function pg_waiting_bookings_in_queue($tickets)
  * @param string   $phone as pg_sms_number() gives it
  * @param string   $email
  * @param int|null $now
+ * @param string   $name  the name typed, '' for none
  * @return array|null id, start_at, status
  */
-function pg_waiting_booking_find($place, $phone, $email, $now = null)
+function pg_waiting_booking_find($place, $phone, $email, $now = null, $name = '')
 {
     $now = ($now === null) ? time() : (int) $now;
 
@@ -179,7 +189,7 @@ function pg_waiting_booking_find($place, $phone, $email, $now = null)
 
     list($start, $end) = pg_waiting_day_bounds($now);
     $staff = implode(',', array_map('intval', $place['settings']['booking_staff']));
-    $rows = (array) db_items("SELECT id, start_at, status, phone, email FROM bookings WHERE staff_id IN (" . $staff . ") AND start_at >= '" . $start . "' AND start_at < '" . $end . "' AND status IN ('confirmed', 'requested')");
+    $rows = (array) db_items("SELECT id, start_at, status, phone, email, name FROM bookings WHERE staff_id IN (" . $staff . ") AND start_at >= '" . $start . "' AND start_at < '" . $end . "' AND status IN ('confirmed', 'requested')");
     $rows = array_values(array_filter($rows, function ($row) use ($phone, $email) {
         return pg_waiting_booking_matches($row, $phone, $email);
     }));
@@ -190,7 +200,7 @@ function pg_waiting_booking_find($place, $phone, $email, $now = null)
 
     $in_queue = pg_waiting_bookings_in_queue((array) db_items("SELECT booking_id, state FROM waiting_tickets WHERE booking_id IN (" . implode(',', array_map('intval', array_column($rows, 'id'))) . ")"));
 
-    return pg_waiting_booking_pick($rows, $in_queue, $now);
+    return pg_waiting_booking_pick($rows, $in_queue, $now, $name);
 }
 
 /**

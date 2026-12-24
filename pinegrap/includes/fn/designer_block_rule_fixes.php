@@ -120,6 +120,10 @@ function pg_designer_block_rule_fixes()
         array('selector' => '.pg-courses-play', 'old' => array(
             '.pg-courses-play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; } .pg-courses-play span { display: inline-flex; align-items: center; justify-content: center; width: 4.5rem; height: 4.5rem; border-radius: 50%; font-size: 2rem; background: var(--bs-primary); color: var(--pg-on-primary, var(--bs-body-bg)); box-shadow: var(--bs-box-shadow); }',
         )),
+        // A place card is never wider than its list: a narrow phone with a large text size.
+        array('selector' => '.pg-map-list', 'old' => array(
+            '.pg-map-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; padding: 0; margin: 0; list-style: none; } .pg-map-list .pg-map-card { padding: 1rem; border: var(--bs-border-width) solid var(--bs-border-color); border-radius: var(--bs-border-radius-lg); background: var(--bs-body-bg); }',
+        )),
     );
 }
 

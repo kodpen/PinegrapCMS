@@ -184,6 +184,9 @@ if (!defined('PG_INIT_LOADED')) {
 <div class="affiliate">
 	<div class="heading"><?=h(lang('Affiliate'))?></div>
 	<div class="data" style="margin-bottom: 2em">
+		<?php if ($affiliate_note !== ''): ?>
+		<p><?=h($affiliate_note)?></p>
+		<?php endif ?>
 		<table>
 			<tr>
 				<td><?=h(lang('Affiliate Name'))?>:</td>
@@ -193,10 +196,12 @@ if (!defined('PG_INIT_LOADED')) {
 				<td><?=h(lang('Affiliate Code'))?>:</td>
 				<td><?=h($affiliate_code)?></td>
 			</tr>
+			<?php if ($affiliate_url !== ''): ?>
 			<tr>
 				<td><?=h(lang('Affiliate Link'))?>:</td>
 				<td><a href="<?=h($affiliate_url)?>" target="_blank"><?=h($affiliate_url)?></a></td>
 			</tr>
+			<?php endif ?>
 			<tr>
 				<td><?=h(lang('Commission Rate'))?>:&nbsp;</td>
 				<td><?=h($affiliate_commission_rate)?>%</td>

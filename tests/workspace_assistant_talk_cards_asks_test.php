@@ -69,8 +69,8 @@ function test_talk_cards_asks_one_source()
 	// same helper, so the line cannot drift between them.
 	pg_assert_contains('ws_talk_cards_asks(', pg_test_function_source('ws_talk_extras'));
 	pg_assert_contains('ws_talk_cards_asks(', pg_test_function_source('ws_talk_answer_cards'));
-	pg_assert_contains('ws_talk_answer_asks(', pg_test_function_source('ws_talk_answer_cards'));
+	pg_assert_contains('ws_talk_answer_leave(', pg_test_function_source('ws_talk_answer_cards'));
 	pg_assert_contains('ws_talk_answer_cards(', pg_test_function_source('ws_talk_decide'));
 	pg_assert_contains('ws_talk_answer_cards(', pg_test_function_source('ws_talk_decide_all'));
-	pg_assert_contains("ws_talk_leave_lines(", pg_test_function_source('ws_talk_answer_asks'));
+	pg_assert_contains("ws_talk_leave_lines(", pg_test_function_source('ws_talk_answer_leave'));
 }

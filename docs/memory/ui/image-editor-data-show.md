@@ -12,7 +12,7 @@ module: image_editor_data
 ## What does an entry do?
 - Opens the Design Canvas on a blank 1920×1080 white board, no New image dialog, with `dataShow {table, show}`: the Data picker opens at step 2 ("Pick a view") on that table, no Back and no list of tables (`openDataPicker(null, start)`, `pg_image_editor_data.js`). The layer is made by DV2's own code (`dataPlace()`).
 - Cards: `M.dataShowKinds()`. As a table: Table alone. As a chart: the chart kinds the columns fit; none fits: Table alone and the line "Only a table fits: this table has no number column."
-- "Send the canvas" posts it to the table's channel (`workspace_file_save.php?table=<id>&channel=<home>`); the screen then opens the channel on the new message.
+- "Send the canvas" posts it to the table's channel (`workspace_file_save.php?table=<id>&channel=<home>`); the screen then opens the channel on the new message; when its layers were not kept it stays, with the reason and "Open the channel" (`workspace/canvas-sent-layers-word.md`).
 
 ## And a table of no channel?
 - `pg_image_editor_data_show_config()` hands `channel: 0` and `channels` (`ws_library_channels()`: id and name of the channels the person may post in); the editor opens with `save {mode: 'url', ask: true}` and `send {channels, url}`.

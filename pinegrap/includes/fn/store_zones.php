@@ -117,20 +117,42 @@ function pg_store_zone_save_links($kind, $zone_id, $country_ids, $state_ids)
 }
 
 /**
+ * The statement that gives a zone to every shipped product that has none. A
+ * product made while the store had no zone was offered no choice of zones,
+ * and a product without a zone ships nowhere: the checkout would refuse it
+ * for ever. Pure.
+ *
+ * @param int $zone_id
+ * @return string
+ */
+function pg_store_zone_first_products_sql($zone_id)
+{
+    return "INSERT INTO products_zones_xref (product_id, zone_id)
+        SELECT products.id, " . (int) $zone_id . " FROM products
+        WHERE products.shippable = 1
+            AND products.id NOT IN (SELECT product_id FROM products_zones_xref)";
+}
+
+/**
  * Creates or updates a shipping zone and its countries and states, and
- * announces zone.created or zone.updated.
+ * announces zone.created or zone.updated. The store's first zone is given to
+ * the shipped products made before it (pg_store_zone_first_products_sql()).
  *
  * @param int    $zone_id      0 creates one
  * @param array  $values       'name' and the four rates in minor units
  * @param array  $country_ids
  * @param array  $state_ids
  * @param int    $user_id      Who made the change
+ * @param int    $products_given Set to the number of products the first zone
+ *                             was given to, 0 for any other save
  * @return int  The zone's id, 0 when a query failed
  */
-function pg_store_zone_save($zone_id, $values, $country_ids, $state_ids, $user_id)
+function pg_store_zone_save($zone_id, $values, $country_ids, $state_ids, $user_id, &$products_given = 0)
 {
     $zone_id = (int) $zone_id;
     $created = ($zone_id < 1);
+    $first = $created && !db_value("SELECT 1 FROM zones LIMIT 1");
+    $products_given = 0;
 
     $parameters = array((string) $values['name']);
 
@@ -158,6 +180,18 @@ function pg_store_zone_save($zone_id, $values, $country_ids, $state_ids, $user_i
 
     if (!$saved || ($zone_id < 1) || !pg_store_zone_save_links('zone', $zone_id, $country_ids, $state_ids)) {
         return 0;
+    }
+
+    if ($first) {
+        if (!db_q(pg_store_zone_first_products_sql($zone_id))) {
+            return 0;
+        }
+
+        $products_given = max(0, (int) mysqli_affected_rows(db::$con));
+
+        if ($products_given > 0) {
+            log_activity(lang(array('string' => 'The first shipping zone ({var:1}) was given to the products made before it: {var:2}.', 'vars' => array((string) $values['name'], $products_given))));
+        }
     }
 
     pg_announce($created ? 'zone.created' : 'zone.updated', array('id' => $zone_id, 'name' => (string) $values['name']));

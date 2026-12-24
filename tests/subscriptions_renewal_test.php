@@ -1246,7 +1246,8 @@ function test_subscription_renewal_line_keeps_the_payment_schedule()
 }
 
 // The driver is told when the customer opened the service's card page since
-// the last renewal, with the cards of their other subscriptions.
+// the last renewal, and on every renewal the cards of their other running
+// subscriptions.
 function test_subscription_renewal_tells_the_driver_of_a_changed_card()
 {
 	foreach (array(true, false) as $opened) {
@@ -1257,7 +1258,7 @@ function test_subscription_renewal_tells_the_driver_of_a_changed_card()
 			return $opened;
 		};
 		$io['cards_elsewhere'] = function ($row) {
-			return array('u|other');
+			return array(array('id' => 8, 'order_id' => 502, 'card_ref' => 'u|other'), array('id' => 9, 'order_id' => 503, 'card_ref' => ''));
 		};
 		pg_subscription_renewal_run_row(7, mktime(10, 0, 0, 4, 1, 2027), $io);
 		$charge = array_values(array_filter($calls, function ($call) {
@@ -1265,8 +1266,65 @@ function test_subscription_renewal_tells_the_driver_of_a_changed_card()
 		}))[0][2];
 
 		pg_assert_same($opened, !empty($charge['card_page_opened']));
-		pg_assert_same($opened ? array('u|other') : array(), $charge['cards_elsewhere'] ?? array());
+		pg_assert_same(array('u|other', ''), $charge['cards_elsewhere'], 'an unreadable card is handed in too');
 	}
 
 	pg_assert_contains("'card_update_opened'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/subscription_card.php'), 'the page of the mail link writes the event as My Account does');
+}
+
+// Which of the others go to the new card with this one.
+function test_subscription_renewal_card_followers()
+{
+	$others = array(
+		array('id' => 8, 'order_id' => 501, 'card_ref' => 'u|old'),
+		array('id' => 9, 'order_id' => 502, 'card_ref' => 'u|old'),
+		array('id' => 10, 'order_id' => 503, 'card_ref' => 'u|else'),
+		array('id' => 11, 'order_id' => 504, 'card_ref' => ''),
+	);
+	$opened = function ($id) {
+		return in_array($id, array(9, 10, 11), true);
+	};
+
+	pg_assert_same(array(9), pg_subscription_renewal_card_followers($others, 'u|old', false, $opened), 'the old card is still there: only the one whose card page was opened');
+	pg_assert_same(array(8, 9), pg_subscription_renewal_card_followers($others, 'u|old', true, $opened), 'the old card is gone: every one charged to it');
+	pg_assert_same(array(), pg_subscription_renewal_card_followers($others, '', true, $opened), 'no card, no follower: an unreadable one is not the same card');
+}
+
+// Two subscriptions on one card: the first renewal paid with the new card
+// takes the other one with it, and only a paid one does.
+function test_subscription_renewal_moves_the_other_subscription_of_a_replaced_card()
+{
+	$run = function ($answer, $opened) {
+		$store = subscriptions_renewal_test_row(array('driver' => 'iyzico', 'card_ref' => 'u|old'));
+		$calls = array();
+		$io = subscriptions_renewal_test_io($store, $calls, $answer);
+		$io['open'] = function ($stored) {
+			return $stored;
+		};
+		$io['card_page_opened'] = function ($id) use ($opened) {
+			return in_array($id, $opened, true);
+		};
+		$io['cards_elsewhere'] = function ($row) {
+			return array(array('id' => 8, 'order_id' => 501, 'card_ref' => 'u|old'), array('id' => 9, 'order_id' => 502, 'card_ref' => 'u|else'));
+		};
+		$io['card_follow'] = function ($id, $from, $fields) use (&$calls) {
+			$calls[] = array('follow', $id, $from, $fields);
+		};
+		pg_subscription_renewal_run_row(7, mktime(10, 0, 0, 4, 1, 2027), $io);
+		$pick = function ($name) use ($calls) {
+			return array_values(array_filter($calls, function ($call) use ($name) {
+				return is_array($call) && ($call[0] === $name);
+			}));
+		};
+
+		return array($pick('follow'), $pick('charge')[0][2]['cards_elsewhere']);
+	};
+	$paid = array('success' => true, 'status' => 'paid', 'transaction_id' => '1', 'card_ref' => 'u|new', 'card_last4' => '4242');
+	$moved = array(array('follow', 8, 'u|old', array('card_ref' => 'sealed:u|new', 'card_last4' => '4242')));
+
+	pg_assert_same(array($moved, array('u|old', 'u|else')), $run($paid + array('raw' => array('stored_card' => 'gone')), array()), 'the old card is gone');
+	pg_assert_same(array($moved, array('u|else')), $run($paid, array(7, 8)), 'both card pages were opened: the old card is held back by nobody');
+	pg_assert_same(array(array(), array('u|old', 'u|else')), $run($paid, array(7)), 'the old card is there and only this one was changed');
+	pg_assert_same(array(), $run(array('success' => false, 'error' => 'Declined', 'raw' => array('stored_card' => 'gone')), array(7, 8))[0], 'not paid: nothing moves');
+	pg_assert_same(array(), $run(array('success' => true, 'status' => 'paid', 'transaction_id' => '1'), array(8))[0], 'the same card was charged');
 }

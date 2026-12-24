@@ -1121,11 +1121,62 @@
             all[next].focus();
         });
 
+        // The answer a card stands under, by the card's id.
+        function answerOf(cardId) {
+            var found = lines.filter(function (item) {
+                return (item.cards || []).some(function (one) {
+                    return one.id === cardId;
+                });
+            })[0];
+
+            return found ? found.id : 0;
+        }
+
+        // What a decision left of its job: each answer's leave card and "Go
+        // on" drawn again; the other tabs are told. True when the job goes
+        // on by itself, its line sent now.
+        function jobMarks(marks) {
+            var next = 0;
+
+            (marks || []).forEach(function (one) {
+                lines.forEach(function (item) {
+                    if (item.id !== one.id) {
+                        return;
+                    }
+                    item.leave = one.leave;
+                    item.go_on = one.go_on;
+                    item.stopped = one.stopped;
+                    var node = log.querySelector('[data-id="' + one.id + '"]');
+                    if (node && cards) {
+                        cards.marks(node, item, words, {leave: leave, goOn: goOn});
+                    }
+                });
+                next = one.on || next;
+            });
+            tellTabs();
+
+            return goesOn(next);
+        }
+
+        // The job goes on by itself under its leave: the line "Go on" sends,
+        // once the decision that led here is drawn. The server takes the
+        // answer up once, whichever tab asks first.
+        function goesOn(request) {
+            if (!request || running) {
+                return false;
+            }
+            window.setTimeout(function () {
+                goOn(request);
+            }, 0);
+
+            return true;
+        }
+
         // Apply, Dismiss, Undo or Open as a flow on a card: the card as it stands after
         // is kept on its line, so a redraw shows it decided.
         function decide(id, decision) {
             return new Promise(function (resolve, reject) {
-                send({action: "assistant_talk_decide", assistant: assistant.key, change_id: id, decision: decision}).done(function (answer) {
+                send({action: "assistant_talk_decide", assistant: assistant.key, change_id: id, message_id: answerOf(id), decision: decision}).done(function (answer) {
                     var after = (answer && answer.status === "success" && answer.data) ? answer.data.card : null;
 
                     if (!after) {
@@ -1152,6 +1203,7 @@
                         });
                     });
                     resolve(after);
+                    jobMarks(answer.data.job);
                 }).fail(function () {
                     reject("");
                 });
@@ -1173,6 +1225,8 @@
                     lines = merge(got.lines || [], lines);
                     draw(false);
                     resolve();
+                    tellTabs();
+                    goesOn(goingOn(got.lines));
                 }).fail(function () {
                     reject("");
                 });
@@ -1198,6 +1252,7 @@
                             item.bulk = data.bulk || null;
                         }
                     });
+                    data.goes = jobMarks(data.job);
                     resolve(data);
                 }).fail(function () {
                     reject("");
@@ -1227,6 +1282,13 @@
                     reject("");
                 });
             });
+        }
+
+        // The request that goes on by itself among some lines, 0 for none.
+        function goingOn(items) {
+            return (items || []).reduce(function (found, item) {
+                return item.on || found;
+            }, 0);
         }
 
         // "Go on" under an answer: a line that carries on its job.
@@ -1863,10 +1925,112 @@
                     say.textContent = plainText(fresh[fresh.length - 1]).replace(/\s+/g, " ");
                 }
                 draw(false);
+
+                // An answer whose changes were applied under the leave as
+                // it came goes on by itself. Otherwise the job's card stands
+                // on the new answer, so the ones before are read again.
+                if (!running && fresh.length && !goesOn(goingOn(fresh))) {
+                    refresh();
+                }
             }).always(function () {
                 // The look waits: its text goes at once.
                 later(lookWanted);
             });
+        }
+
+        // The answers with something left to decide, read again: another tab
+        // may have decided them, or carried the job on. Nothing is started
+        // here. always: also with nothing open, for the lines another tab
+        // brought.
+        var refreshing = false;
+        var refreshNext = "";
+
+        function refresh(always) {
+            var open = lines.filter(function (item) {
+                return item.go_on || (item.leave && item.leave.state !== "back") || (item.cards || []).some(function (one) {
+                    return one.status === "pending" || one.status === "applying";
+                });
+            }).map(function (item) {
+                return item.id;
+            }).slice(-20);
+
+            // Asked for while one is under way: once more after it.
+            if (refreshing) {
+                refreshNext = always ? "always" : (refreshNext || "open");
+                return;
+            }
+            if (!live || !holder.isConnected || running || (!open.length && !always) || !cards) {
+                return;
+            }
+
+            refreshing = true;
+            var before = JSON.stringify(lines);
+            send({action: "assistant_talk_sync", assistant: assistant.key, after_id: newest(), again: open.join(",")}).done(function (answer) {
+                var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
+
+                // A line was sent, or a card decided, while this was read.
+                if (!got || running || (JSON.stringify(lines) !== before)) {
+                    return;
+                }
+
+                var after = merge((got.again || []).concat(got.lines || []), lines);
+                running = !!got.running;
+                work = got.work || [];
+                held = got.held || "";
+
+                // Nothing new: the drawn cards keep the lines they hold.
+                if (running || (JSON.stringify(after) !== before)) {
+                    lines = after;
+                    draw(false);
+                }
+                later();
+            }).always(function () {
+                refreshing = false;
+                if (refreshNext) {
+                    var next = refreshNext;
+                    refreshNext = "";
+                    refresh(next === "always");
+                }
+            });
+        }
+
+        // The tabs of one browser tell each other of a decision; a tab
+        // entered again looks for itself (another browser, a phone).
+        var tabs = (!opts.send && window.BroadcastChannel) ? new window.BroadcastChannel("pg_assistant_talk") : null;
+
+        function tellTabs() {
+            if (tabs) {
+                tabs.postMessage(assistant.key);
+            }
+        }
+
+        if (tabs) {
+            tabs.onmessage = function (event) {
+                if (!holder.isConnected) {
+                    tabs.close();
+                    tabs = null;
+                    return;
+                }
+                if (event.data === assistant.key) {
+                    refresh();
+                }
+            };
+        }
+
+        function seenAgain() {
+            if (!holder.isConnected) {
+                document.removeEventListener("visibilitychange", seenAgain);
+                window.removeEventListener("focus", seenAgain);
+                return;
+            }
+            if (!document.hidden) {
+                refresh();
+            }
+        }
+
+        if (!opts.send) {
+            document.addEventListener("visibilitychange", seenAgain);
+            window.addEventListener("focus", seenAgain);
         }
 
         function showEarlier() {
@@ -1946,6 +2110,17 @@
                 request.place_id = about.id;
             }
 
+            // Taken up now: the answer offers "Go on" and its leave no more.
+            if (continues) {
+                lines.forEach(function (item) {
+                    if (item.go_on === continues) {
+                        item.go_on = 0;
+                        item.stopped = "";
+                        item.leave = (item.leave && item.leave.state === "ask") ? null : item.leave;
+                    }
+                });
+            }
+
             running = true;
             askedAt = Date.now();
             go.disabled = true;
@@ -1954,6 +2129,15 @@
 
             ((file && !file.library) ? sendFile(request, file) : send(request)).done(function (answer) {
                 var sent = (answer && answer.status === "success" && answer.data) ? answer.data : null;
+
+                // Taken up already, by another press or tab: the talk is
+                // read again, and nothing failed.
+                if (continues && answer && answer.taken) {
+                    running = false;
+                    draw(false);
+                    refresh(true);
+                    return;
+                }
 
                 if (!sent || !sent.message_id) {
                     running = false;
@@ -1976,6 +2160,10 @@
                 if (replying && (replyTo === replying)) {
                     replyTo = null;
                     drawReply();
+                }
+                // The job went on: a tab that still offers it reads it.
+                if (continues) {
+                    tellTabs();
                 }
                 if (sent.claude) {
                     send({action: "ws_claude_kick"});
@@ -2090,6 +2278,8 @@
                 fold();
                 if (running) {
                     read();
+                } else {
+                    refresh();
                 }
             }
         };

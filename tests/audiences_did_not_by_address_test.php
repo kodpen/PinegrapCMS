@@ -27,10 +27,12 @@ function _audiences_did_not_ids(array $condition)
 	$db->exec('CREATE TABLE forms (id INTEGER PRIMARY KEY, contact_id INT, complete INT, page_id INT)');
 	$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, contact_id INT, status TEXT, order_date INT)');
 	$db->exec('CREATE TABLE order_items (order_id INT, product_id INT)');
+	$db->exec('CREATE TABLE order_item_components (order_id INT, product_id INT)');
 	$db->exec("INSERT INTO contacts VALUES (1, 'ayse@firma.test'), (2, 'Ayse@Firma.test'), (3, 'can@firma.test'), (4, ''), (5, NULL), (6, 'deniz@firma.test'), (7, 'deniz@firma.test')");
 	$db->exec('INSERT INTO forms VALUES (1, 2, 1, 44), (2, 5, 1, 44), (3, 3, 0, 44), (4, 3, 1, 45)');
 	$db->exec("INSERT INTO orders VALUES (1, 7, 'complete', 1799999000)");
 	$db->exec('INSERT INTO order_items VALUES (1, 12)');
+	$db->exec('INSERT INTO order_item_components VALUES (1, 13)');
 
 	$query = pg_audience_sql(array('conditions' => array($condition)), 1800000000);
 	$result = $db->query(pg_db_bind($query['sql'], $query['params'], 'addslashes') . ' ORDER BY contacts.id');
@@ -52,5 +54,6 @@ function test_audiences_bought_nothing_leaves_out_every_contact_of_the_address()
 	pg_assert_same($rest, _audiences_did_not_ids(array('key' => 'customer', 'op' => 'no')), 'has bought: no');
 	pg_assert_same($rest, _audiences_did_not_ids(array('key' => 'last_order', 'op' => 'not_within', 'value' => 30)), 'no order within the days');
 	pg_assert_same($rest, _audiences_did_not_ids(array('key' => 'bought_product', 'op' => 'no', 'value' => 12)), 'did not buy the product');
+	pg_assert_same($rest, _audiences_did_not_ids(array('key' => 'bought_product', 'op' => 'no', 'value' => 13)), 'nor inside a bundle');
 	pg_assert_same(array(7), _audiences_did_not_ids(array('key' => 'customer', 'op' => 'yes')), 'has bought: the contact of the order');
 }
