@@ -31,6 +31,7 @@
 - application-review-overview.md: Start file of the application review desk (Forms › Application programmes): which application-review-* file holds the store, set-up, reviewers, scoring, jurors, ranking, decisions, report and API
 - application-review-programme.md: Application programme settings (AR2): the Forms screens, the period check in the submit path, the entry row with eligibility, the override, criteria templates
 - application-review-ranking.md: A programme's Entries tab (AR5): combined scores of the current round, the consensus flag and Settle, ranking per category, the shortlist cut
+- application-review-repeats.md: A person who applied twice to one programme: the mark on the Entries and Decisions tabs, who counts as the same person, the notice before both decision e-mails go
 - application-review-report.md: A programme's Report tab and Excel (AR7, #11222); GET /application-programs and its entries (API, MCP); events application.scored and application.decided in the webhook and flow catalogues
 - application-review-reviewers.md: A programme's Reviewers tab (AR3a): panel users and outside jurors, category pools, Remove, "Give out entries" per category, conflicts listed
 - application-review-rules.md: Pure rules of application review: eligibility codes, weighted sums, leniency correction, spread flag, balanced assignment, shortlist tie rule

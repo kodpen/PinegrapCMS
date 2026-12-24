@@ -691,7 +691,7 @@
 - payment-unclear-alert.md: The checkout's operations alert for a payment the service never answered: which answers raise it, its line, once per order a day, and how it meets the payment callback's alert (#18238)
 - payment-unclear-answers.md: The 'unclear' flag of a payment driver's answer, how the iyzico refund sets it, why a return's refund stays refunded on it and who honours it (#970, PR #1260)
 - paypal-driver-hunt.md: Bug hunt of the PayPal Checkout driver (2026-12-05): two faults fixed (refund answer read as unclear, ORDER_ALREADY_CAPTURED), one issue (#13660), what read clean
-- paypal-express-return-query.md: How the classic PayPal Express Checkout return in submit_order.php reads token and PayerID: one string each, an array or a missing one empty (#5270)
+- paypal-express-return-query.md: The classic PayPal Express Checkout return in submit_order.php: the token the session kept for the order, an amount due today, how token and PayerID are read (#5270, #19518)
 - paytr-driver-hunt.md: Bug hunt of the PayTR payment driver: the buyer's name, address and phone cut between letters at PayTR's limits; what read clean
 - pdf-merge-hunt.md: Bug hunt of the PDF merger behind Print Labels (2026-12-06): three faults fixed (nested keys read as a dictionary's own, /Kids as a reference, tree nodes without /Type), what read clean, what was left
 - pdf-merge.md: The PDF merger behind Print Labels (pg_pdf_merge): how it reads objects, object streams and the page tree, what it copies onto each page, what it leaves out
@@ -1036,6 +1036,7 @@
 - walk-in-queue-lobby-kiosk.md: Walk-in queue lobby screen (queue_lobby.php) and kiosk (queue_kiosk.php), WQ6: signed display links, the board, the chime, the kiosk's cards, the Screens card on the Desks tab
 - walk-in-queue-notices.md: A walk-in queue number's notices (WQ3): taken and ahead once, one called message for each call; the bits, the reference, WhatsApp, SMS or e-mail; kind queue as a service message; the texts [decision: decisions-made-product-169.md]
 - walk-in-queue-number-page.md: The walk-in queue's public queue.php (WQ3): taking a number, the person's page and its 15-second read, Leave the queue, staff's Add a number, the limit, the firewall entry
+- walk-in-queue-page-offline.md: The walk-in queue visitor's page (queue.php, queue_page.js) says when its place may be out of date: two failed reads, the time limit, reading at once on online, late answers
 - walk-in-queue-places.md: Calendars › Queue (WQ2): the places list, a place's Set-up (six folded rows) and Desks tabs, the place's JSON keys and bounds, Open the queue's checks, Delete and Remove, the QR poster
 - walk-in-queue-report.md: Walk-in queue Report tab (WQ7, queue_report.php): waits and handling, left and not here by desk, staff and service, arrivals by hour, Desks needed (Erlang C), Excel
 - walk-in-queue-rules.md: The walk-in queue's pure rules in includes/fn/walk_in_queue.php: the order, the number A-012, cap and closing, the estimate, Not here, the signed link token

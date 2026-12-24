@@ -1407,6 +1407,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-91.md: How many fields does a card show, and where? (owner, 2026-12-23, agent channel message 6411)
 - decisions-made-workspace-91.md: How many fields may a channel keep? (owner, 2026-12-23, agent channel poll 403, message 6414)
 - decisions-made-workspace-92.md: What does an archived department give its lead? (architect, 2026-12-24; rule only)
+- decisions-made-workspace-93.md: How do the agent questions that wait for a person show? (owner, 2026-12-24, to the architect)
+- decisions-made-workspace-93.md: How did the architect settle it? (architect, 2026-12-24)
+- decisions-made-workspace-94.md: How does a channel show what is above its conversation? (owner, 2026-12-24, to the architect)
+- decisions-made-workspace-94.md: How did the architect settle it? (architect, 2026-12-24)
 - decisions-made-workspace.md: Does a typed @name in /task assign?
 - decisions-made-workspace.md: Whose rights does a flow's change box write with?
 - decisions-made-workspace.md: How big is a bulk product card, and what does it announce?
