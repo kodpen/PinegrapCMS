@@ -1154,6 +1154,7 @@ function api_openapi_objects()
         'CartQuote'    => 'api_cart_quote_schema',
         'CartQuoteLine' => 'api_cart_quote_line_schema',
         'Customer'     => 'api_customer_schema',
+        'CustomerAffiliate' => 'api_customer_affiliate_schema',
         'Page'         => 'api_page_schema',
         'Folder'       => 'api_folder_schema',
         'Menu'         => 'api_menu_schema',

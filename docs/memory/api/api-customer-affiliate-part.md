@@ -29,6 +29,6 @@ description: Customer.affiliate and GET /customers?affiliate=: how an applicatio
 - No. `affiliate.approved` is the only event; an automatic approval of the sign-up form is not announced either.
 
 ## Tested?
-- `tests/api_customer_affiliate_test.php`.
+- `tests/api_customer_affiliate_test.php`. The select and the filter ran on MariaDB with the installer's contacts table: each value lists the contacts whose part says the same.
 
 Related: docs/memory/api/api-affiliate-approve.md, docs/memory/api/api-user-role-rows.md
