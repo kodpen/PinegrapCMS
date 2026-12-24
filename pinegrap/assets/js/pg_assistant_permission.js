@@ -25,6 +25,12 @@
 (function () {
     "use strict";
 
+    // Two bundles carry this file, the panel's assistant and the Studio's:
+    // a page with both keeps the first, and the presses under way in it.
+    if (window.pgAssistantPermission) {
+        return;
+    }
+
     // The classes of the panel's and the Workspace's cards; the Studio, with
     // a stylesheet of its own, brings its own.
     var LOOK = {

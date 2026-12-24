@@ -15,7 +15,7 @@ module: assistant_permission
 
 ## Where is it kept and drawn?
 - Key `permission` of `data/assistant_talk/request-<id>.json`, for a Studio request too (not `data/design_ai/`): scopes, app_id, by, state, at; once given also given_by, given_at, again. No table or column.
-- One builder, `ws_ai_permission_card()` in `includes/workspace/assistant_permission_card.php`, and one card, `assets/js/pg_assistant_permission.js`, in the panel's Assistant column, a talk, a channel's answer and the Studio's Assistant. The Studio passes its own classes (`look`).
+- One builder, `ws_ai_permission_card()` in `includes/workspace/assistant_permission_card.php`, and one card, `assets/js/pg_assistant_permission.js`, in the panel's Assistant column, a talk, a channel's answer and the Studio's Assistant. The Studio passes its own classes (`look`). The script sits in two bundles, `pg_assistant` and `style_designer_ai` (the shared list of `tests/js_bundles_test.php`); a second load returns at once.
 
 ## Who sees the button, and what does the yes write?
 - Who may open Application Access, hold the permission themselves and is not outranked by the application's owner (`pg_assistant_permission_can()`). Others read "An administrator gives this permission in Application Access."
