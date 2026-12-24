@@ -76,3 +76,26 @@ function test_paid_at_the_door_returns_are_read_from_the_orders_invoice()
 	pg_assert_same(0, (int) $db->query(pg_order_erp_returned_sql(8))->fetchColumn(), 'an order without an invoice has none');
 	pg_assert_contains("'returned' => pg_order_erp_returned(", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_part_payment.php'));
 }
+
+// The carrier brings the parcel back: neither the checkout's estimate nor the
+// ship date makes it a delivery.
+function test_paid_at_the_door_a_returned_parcel_is_not_delivered()
+{
+	$address = array('ship_date' => '2026-12-18', 'delivery_date' => '2026-12-20', 'lines' => array(), 'parcels' => array('returned'));
+
+	pg_assert_same('returned', pg_order_view_address_shipping($address, '2026-12-24'));
+	pg_assert_same('returned', pg_order_view_address_shipping($address, '2026-12-19'));
+	pg_assert_same('delivered', pg_order_view_address_shipping(array('parcels' => array('returned', 'in_transit')) + $address, '2026-12-24'), 'another parcel is on its way: the dates speak');
+	pg_assert_same('delivered', pg_order_view_address_shipping(array('parcels' => array()) + $address, '2026-12-24'), 'no parcel: the dates speak');
+
+	$delivered = array('parcels' => array('delivered')) + $address;
+	$to_send = array('ship_date' => '', 'delivery_date' => '', 'lines' => array(), 'parcels' => array());
+	$order = paid_at_the_door_order();
+
+	$states = pg_order_view_states($order, array(5 => $address), '2026-12-24');
+	pg_assert_same(array(lang('Returned to sender'), 'amber'), $states['shipping']);
+	pg_assert_same(array(lang('Returned to sender'), 'amber'), $states['addresses'][5]);
+	pg_assert_same(array(lang('Shipped'), 'blue'), pg_order_view_states($order, array(5 => $address, 6 => $delivered), '2026-12-24')['shipping'], 'one of two came back');
+	pg_assert_same(array(lang('Partially shipped'), 'amber'), pg_order_view_states($order, array(5 => $address, 6 => $to_send), '2026-12-24')['shipping']);
+	pg_assert_same(array(lang('Returned to sender'), 'amber'), pg_order_view_states(array('status' => 'cancelled') + $order, array(5 => $address), '2026-12-24')['shipping'], 'also on the cancelled order');
+}

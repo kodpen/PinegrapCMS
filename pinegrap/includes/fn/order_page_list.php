@@ -572,7 +572,7 @@ function pg_order_page_list_pill_search(array $filter)
     $lines = 'EXISTS (SELECT 1 FROM order_items AS sent LEFT JOIN ship_tos AS ship_to ON ship_to.id = sent.ship_to_id'
         . " LEFT JOIN shipping_tracking_numbers AS parcel ON parcel.order_id = sent.order_id AND parcel.ship_to_id = sent.ship_to_id AND TRIM(parcel.number) <> ''"
         . ' WHERE sent.order_id = orders.id AND sent.ship_to_id > 0';
-    $shipping = 'CASE WHEN ' . $quick('delivered') . " THEN 'delivered' WHEN " . $quick('shipped') . " THEN 'shipped'"
+    $shipping = 'CASE WHEN ' . $quick('returned') . " THEN 'returned' WHEN " . $quick('delivered') . " THEN 'delivered' WHEN " . $quick('shipped') . " THEN 'shipped'"
         . ' WHEN ' . $lines . ' AND (parcel.id IS NOT NULL OR ' . $due('ship_date') . ' OR ' . $due('delivery_date')
         . " OR (sent.show_shipped_quantity <> 0 AND sent.shipped_quantity > 0))) THEN 'partial'"
         . " WHEN orders.status <> 'cancelled' AND " . $lines . ") THEN 'none' ELSE '' END";
@@ -591,6 +591,7 @@ function pg_order_page_list_pill_search(array $filter)
             'paid' => lang('Paid'),
         )),
         array('expr' => $shipping, 'labels' => array(
+            'returned' => lang('Returned to sender'),
             'delivered' => lang('Delivered'),
             'shipped' => lang('Shipped'),
             'partial' => lang('Partially shipped'),
