@@ -270,8 +270,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
             <div class="col-12">
                 ' . $liveform->output_errors() . '
                 ' . $liveform->get_warnings() . '
-                ' . $liveform->output_notices() . '
                 ' . pg_product_pictures_fetch_notice() . '
+                ' . $liveform->output_notices() . '
             </div>
         </div>' . $output . $barcode_print_js . ($view['show_image'] ? _pg_lightbox_assets_once() : '') . '</main>
     <script>
