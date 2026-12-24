@@ -9,7 +9,7 @@ description: Ease round ES4 of New Campaign and Edit Campaign: groups table stac
 ## What changed?
 - Groups table (`.pg-campaign-groups`): under 576 px a group is a block, its name the whole width (312 px, 3 lines) and Ignore / Include / Exclude on one line under it, each radio with its column's name (`data-label`) after it. The header stays for screen readers (the radios' `aria-labelledby`).
 - Tab order: `pg_campaign_content_script()` leads Subject → the chosen body kind → that kind's first field (Page, HTML or Body) and back with Shift+Tab. The kind radios stay before the grid, as the CSS showing the chosen kind needs.
-- New Campaign's send time says "Nothing goes out before Status is set to Ready to Send on the next screen." (`pg_email_campaign_schedule_card()`'s `$waits`); Edit Campaign does not.
+- New Campaign's send time says "Nothing goes out before Status is set to Scheduled on the next screen." (`pg_email_campaign_schedule_card()`'s `$waits`); Edit Campaign does not.
 - Edit Campaign's Recipients: the three coloured boxes gave way to one look alert (the recipients were picked at create, so a contact added to an included or excluded group since then changes nothing, #18817) and value rows Include, Exclude and the extra address (`pg_email_campaign_value_row()`, Design examples › Value rows). An automatic campaign's "E-Mail Message To" card: To as a value row, BCC a labelled field.
 - Posted names of both screens pinned by `tests/campaign_ease_round_test.php`.
 

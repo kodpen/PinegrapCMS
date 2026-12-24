@@ -564,7 +564,7 @@ if ($move_step) {
         'target'     => $move_target,
         'day'        => $move_day,
         'starts'     => ($move_target > 0) ? pg_booking_move_slots($booking, $move_service, $move_targets[$move_target], $move_day, $booking_now) : null,
-        'length'     => (int) $move_service['length_minutes'] * 60,
+        'minutes'    => (int) $move_service['length_minutes'],
         'start'      => is_scalar($_GET['start_at'] ?? null) ? (int) $_GET['start_at'] : 0,
         'tell'       => empty($_GET['quiet']),
         'token'      => get_token_field(),

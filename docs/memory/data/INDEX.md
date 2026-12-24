@@ -60,7 +60,7 @@
 - menu-tree-queries.md: Classic menus (get_menu_content(), get_menu_sequence()) read a menu once per request through pg_menu_tree(): two queries, printing order, children counted across menus, what the output must keep
 - orders-table-write-traps.md: Traps when INSERTing into orders, the next_order_number lock and where it is taken, when the Commerce settings save writes the next number, and the orders.type values.
 - personal-data-hunt.md: Bug hunt of the personal data export and erasure (2026-12-17): store subscriptions were neither erased nor exported; what read clean, what was left
-- product-code-spelling-search.md: A product code is found however its dashes, slashes, dots and blanks are typed ("AB12003" finds AB-1200/3): which columns, which words count as a code, which searches have it and which not yet
+- product-code-spelling-search.md: The one product search every box asks (pg_product_search_columns()): ID / SKU, name, MPN, GTIN, barcode, however the code's dashes and blanks are typed; what a visitor finds, UPC, cost [decision: here]
 - products-images-xref-columns.md: products_images_xref has only product and file_name; how a product's further pictures are read, in which order, and the ORDER BY id failure it caused
 - screen-read-indexes.md: Indexes added for screen reads: step 11.0.342 (ws_mail_items, aclfolder) and 11.0.344 (idx_parent_invoice on erp_invoices): what each serves, figures before and after, write cost [decision: decisions-made-schema-79.md, decisions-made-schema-81.md]
 - site-other-time-zone-hunt.md: Bug hunt of a site in another time zone than the server, read by a person in a third (2026-12-22, PR #17906): the eight faults, the rules they broke, what read clean, what was left

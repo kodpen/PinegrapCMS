@@ -22,6 +22,6 @@ description: Order profit: a donation line without a cost adds no cost row and d
 - The recheck comes round to every order in one hourly run while the 60 s budget lasts, else goes on a minute later. On a sandbox 20,000 old orders, 2,000 with a donation, took 3.4 s.
 
 ## What of other products without a cost by nature?
-- A gift card, a membership, a service, a deposit's product still make their order Incomplete (#19318 changed the donation only).
+- A membership, a service, a deposit's product still make their order Incomplete (#19318 changed the donation only). A gift card's line is no profit line at all: docs/memory/erp/erp-profit-gift-card.md.
 
 Related: docs/memory/erp/erp-order-profit-record.md, docs/memory/erp/erp-order-profit-screens.md

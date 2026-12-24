@@ -525,8 +525,11 @@ function pg_tr_store_segments($owner_type, $owner_id, $segments, $kind = 'conten
     $uses = array();
     $ids = array();
     $by_hash = array();
+    $strings = array();
 
     foreach ($segments as $segment) {
+        $strings[$segment['hash']] = array($segment['text'], $segment['format']);
+
         if (!isset($by_hash[$segment['hash']])) {
             $by_hash[$segment['hash']] = pg_tr_string_upsert($segment['text'], $segment['format'], $kind);
         }
@@ -542,6 +545,7 @@ function pg_tr_store_segments($owner_type, $owner_id, $segments, $kind = 'conten
     }
 
     pg_tr_uses_rewrite($owner_type, $owner_id, $uses);
+    pg_tr_addresses_hand_over($strings, $by_hash);
 
     return array_values(array_unique($ids));
 }

@@ -277,39 +277,21 @@ if (!$_POST) {
         $kvkk = pg_legal_kvkk_settings();
         $activate_opts['kvkk_consent'] = pg_legal_kvkk_consent_given($_POST['legal_kvkk'] ?? null, $kvkk['consent']);
 
+        // Where the page the form stood on leads, for the confirmation page too.
+        $activate_opts['send_to'] = (string) ($_POST['send_to'] ?? '');
+        $activate_opts['return_to'] = $return_to;
+        $activate_opts['widget_id'] = ($return_to !== '') ? (int) ($_POST['pg_widget_id'] ?? 0) : 0;
+
         $activated = pg_member_activate($liveform, $activate_opts);
 
-        // if an error does not exist
+        // Active at once: a sign-in provider vouched for the address on file.
         if ($activated['ok']) {
 
-            // The welcome e-mail, when the membership widget names a page
-            // for it (the posted widget, else the site's live one).
-            pg_account_email_send_welcome($activated['user_id'], 'membership', ($return_to !== '') ? (int) ($_POST['pg_widget_id'] ?? 0) : 0);
+            header('Location: ' . URL_SCHEME . HOSTNAME . pg_membership_activation_done($activated, $liveform, $activate_opts));
+            exit();
 
-            // The designed page: a send_to it chose (its next page), else
-            // back to itself with the notice its Messages block prints: the
-            // widget's confirmation message or the default sentence, and
-            // that the membership has ended when it has. The legacy screen:
-            // the membership confirmation page.
-            if ($return_to !== '') {
-                $done_url = pg_safe_redirect_path(($_POST['send_to'] ?? ''), '/__none__');
-                if ($done_url === '/__none__') {
-                    $contact = db_item("SELECT member_id, expiration_date FROM contacts WHERE id = '" . (int) $activated['contact_id'] . "'");
-                    $liveform->add_notice(pg_membership_activated_notice(
-                        pg_member_widget_cfg($_POST['pg_widget_id'] ?? 0, 'membership'),
-                        $contact['member_id'] ?? '',
-                        $contact['expiration_date'] ?? '',
-                        date('Y-m-d')));
-                    $done_url = $return_to;
-                }
-                header('Location: ' . URL_SCHEME . HOSTNAME . $done_url);
-                exit();
-            }
-
-            // send user to membership confirmation page
-            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/membership_confirmation.php' . $query_string);
-
-        // else an error does exist
+        // Else the form again, with its errors or the sentence about the
+        // e-mail, which is the same whatever the request led to.
         } else {
             if ($return_to !== '') {
                 header('Location: ' . URL_SCHEME . HOSTNAME . $return_to);

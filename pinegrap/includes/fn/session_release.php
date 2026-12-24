@@ -208,7 +208,7 @@ function pg_session_settle($written, $skip = array())
         return 0;
     }
 
-    if (!@session_start()) {
+    if (!@pg_session_install_open()) {
         $_SESSION = $memory;
 
         return 0;

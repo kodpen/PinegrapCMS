@@ -88,36 +88,6 @@ function pg_product_form_pieces_csv(array $rows, $indent)
 }
 
 /**
- * pg_product_form_pieces_csv() of a stored order line, its fields in the
- * order of the product's form.
- *
- * @param int|string $order_item_id
- * @param string     $indent
- * @return string
- */
-function pg_product_form_pieces_export($order_item_id, $indent)
-{
-    if ((int) $order_item_id <= 0) {
-        return '';
-    }
-
-    $rows = db_items(
-        "SELECT
-            form_data.quantity_number,
-            form_data.form_field_id,
-            " . pg_form_data_name_sql() . " AS name,
-            form_data.data,
-            files.name AS file_name
-        FROM form_data
-        LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
-        LEFT JOIN files ON (files.id = form_data.file_id) AND (form_data.file_id > 0)
-        WHERE form_data.order_item_id = '" . (int) $order_item_id . "'
-        ORDER BY form_data.quantity_number, (form_fields.id IS NULL), form_fields.sort_order, form_data.id");
-
-    return pg_product_form_pieces_csv((array) $rows, $indent);
-}
-
-/**
  * Which options of a pick list, a radio button or a check box group the
  * stored answer chose. A field with several choices is stored one row a
  * value (the classic cart, the express order) or as one row with the values

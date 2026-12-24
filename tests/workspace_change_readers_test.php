@@ -116,7 +116,7 @@ function test_workspace_change_readers_unknown_kind_is_closed()
 function test_workspace_change_readers_every_kind_has_a_gate()
 {
 	$kinds = workspace_change_readers_test_kinds();
-	$own = array('booking', 'mail_state', 'task_note_edit', 'task_time', 'board_column', 'board_statuses', 'board_field', 'board_import');
+	$own = array('booking', 'mail_state', 'task_note_edit', 'task_time', 'board_column', 'board_statuses', 'board_field', 'board_import', 'own_plan');
 	$listed = array_merge($own, ws_change_record_gated(), ws_change_place_gated(), ws_change_channel_read());
 
 	pg_assert_true(count($kinds) > 35, 'the kinds were found');

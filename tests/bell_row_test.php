@@ -94,7 +94,10 @@ function test_bell_row_module_of_every_known_action()
 		'base_currency_moved' => 'system',
 		'bundle_held'      => 'content',
 		'campaign_held'    => 'system',
+		'event_waits'      => 'content',
 		'connection_stopped' => 'system',
+		'membership_waits' => 'system',
+		'membership_refused' => 'system',
 		'transfer_cancel_wait' => 'shop',
 		'transfer_cancel_old' => 'shop',
 	);

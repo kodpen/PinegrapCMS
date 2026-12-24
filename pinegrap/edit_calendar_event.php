@@ -20,6 +20,8 @@ include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_notice.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_back.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_waits.php');
 $user = validate_user();
 validate_calendars_access($user);
 
@@ -342,6 +344,10 @@ if (!$_POST) {
         // The event's waiting list goes with it.
         pg_stock_notify_forget_event($liveform->get_field_value('id'));
 
+        // So do the people kept of its cancelled dates and its line in the bell.
+        pg_calendar_event_back_forget($liveform->get_field_value('id'));
+        pg_calendar_event_waits_saved($liveform->get_field_value('id'), $user);
+
         log_activity(lang(array('string'=>'{var:1} ({var:2}) was deleted','vars'=>array(lang('event'), $calendar_event_name) )), $_SESSION['sessionusername']);
         $reserved_words = pg_calendar_event_notice_words(0, true, true, pg_calendar_event_notice_send($reserved_before, $_SESSION['sessionusername']));
         $liveform->remove_form();
@@ -421,6 +427,7 @@ if (!$_POST) {
             // delete calendar event exceptions (if any)
             $query = "DELETE FROM calendar_event_exceptions WHERE calendar_event_id = ?";
             $result = db_q($query, array((string) $liveform->get_field_value('id'))) or output_error('Query failed.');
+            pg_calendar_event_back_forget($liveform->get_field_value('id'));
         }
 
         // If recurrence was disabled then set recurrence number to 0,
@@ -642,6 +649,9 @@ if (!$_POST) {
                 return array((int) $liveform->get_field_value('id'), $date);
             }, $spots_gained));
         }
+
+        // Those who may publish read in the bell that it waits, or no longer.
+        pg_calendar_event_waits_saved($liveform->get_field_value('id'), $user);
 
         // Translate on save: the event's texts go to the engine.
         pg_tr_owner_auto_saved('calendar_event', (int) $liveform->get_field_value('id'), (int) $user['id']);

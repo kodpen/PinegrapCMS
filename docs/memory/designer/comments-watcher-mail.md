@@ -4,7 +4,7 @@ description: Who gets the watcher e-mail about a new comment: only watchers who 
 ---
 
 ## When is the watcher e-mail sent?
-- `send_comment_email_to_watchers()` (`includes/fn/mail.php`) mails the thread's watchers (`page_id`, `item_type`, `item_id`) when the page has a watcher e-mail page and the comment is published: `add_comment.php` on a post that publishes at once, `edit_comment.php` when a moderator publishes, `job.php` on a scheduled publish, the API and `submit_order.php`.
+- `send_comment_email_to_watchers()` (`includes/fn/mail.php`) mails the thread's watchers (`page_id`, `item_type`, `item_id`) when the page has a watcher e-mail page, once, when the comment is first published. Only `pg_comment_announce()` calls it, which every publishing path calls ([[comment-announced-once]]).
 - `add_comment.php` adds the writer as a watcher only after it sends, so a first post never reached them; later posts and a moderator's publish did.
 
 ## Who gets it?
@@ -12,7 +12,7 @@ description: Who gets the watcher e-mail about a new comment: only watchers who 
 - The writer is `comments.created_user_id`, joined to `user` for their e-mail. Their user's watcher row is left out, and so is any row carrying their address. A guest's comment (0) has no user, so every watcher gets it.
 - A form record's record view also decides: a 404 record mails nobody, a `logged_in` view needs an active user ([[comments-watcher-mail-record-view]]).
 - Only a watcher who may open the page as a visitor right now gets it: `pg_comment_watchers_with_access($watchers, $page_public, $can_view)` (`includes/fn/comments.php`, pure but for the callable) runs before the address list.
-- On a public page every watcher gets it; on a page whose folder needs a login, guest choice, membership or private access only a watcher tied to a user who holds that access now; a bare address (no user) gets nothing there. Page threads, form record comments and product reviews all pass through it.
+- On a public page every watcher but one whose account is disabled gets it ([[comment-mail-disabled-account]]); on a page whose folder needs a login, guest choice, membership or private access only a watcher tied to a user who holds that access now; a bare address (no user) gets nothing there. Page threads, form record comments and product reviews all pass through it.
 - `pg_comment_watcher_can_view($folder_id, $user_id)` asks `pg_folder_view_access()` (`includes/authentication.php`), the rule `check_view_access()` applies to the request's visitor, for the watcher's user: a disabled account opens nothing, membership counts until its expiry date.
 - The watch row is never deleted and nothing is logged or told for a skipped watcher: when access comes back, the mails go again.
 - Architect (2026-12-13): a watcher who lost access getting the comment's text by mail is an access leak, not a product choice; the mail follows the page's own view access.

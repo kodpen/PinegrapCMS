@@ -2118,6 +2118,27 @@ $widgets = array(
             'not_found_message'       => lang('Product not found.'),
         ),
         'tree'     => 'starter',
+        // Two parts with nearly the same name are told apart by the code
+        // under the name; the attributes (model, size) stand under the text,
+        // and their box goes for a product without any.
+        'starter_add' => array(
+            array('after' => '__short_description', 'nodes' => array(
+                $el('div', 'pg-hide-if-empty small text-body-secondary mb-2', lang('Product ID / SKU'), array(
+                    $span(lang('Product ID / SKU') . ':', 'me-1', lang('Label')),
+                    $span('PRD-1001', 'pg-field-value text-break', lang('Value'), array_merge($bind('__name'), array('_attrs' => array(array('name' => 'dir', 'value' => 'ltr'))))),
+                )),
+            )),
+            array('after' => '__description', 'nodes' => array(
+                $el('div', 'pg-hide-if-empty mb-4', lang('Attributes'), array(
+                    $el('dl', 'pg-field-value row small mb-0', lang('Attributes'), array(
+                        array('type' => 'loop_area', 'props' => array('source' => 'product.attributes'), 'children' => array(
+                            $el('dt', 'col-5 fw-semibold text-break', lang('Attribute'), array(), array_merge(array('text' => lang('Attribute')), $bind('__attr_name'))),
+                            $el('dd', 'col-7 text-break mb-1', lang('Attribute value'), array(), array_merge(array('text' => lang('Attribute value')), $bind('__attr_value'))),
+                        )),
+                    )),
+                )),
+            )),
+        ),
     ),
     // The product's reviews (the comments widget reads the product in the
     // address): newest first, never pinned; a store reply shows under its
@@ -3285,7 +3306,7 @@ $store_css = implode("\n", array(
 
 return array(
     'name'        => lang('Online Store'),
-    'version'     => '1.6.1',
+    'version'     => '1.6.2',
     // Switched on at the first Publish where they are off: the shop, and
     // the forms the newsletter, the contact page and the blog's staff form
     // are.

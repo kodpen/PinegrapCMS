@@ -19,7 +19,9 @@
 // options, a "Ranking" one field drawn as a pick list a place whose
 // answer is its options in order, a "Picture choice" a radio or check box
 // group whose options carry a picture. A radio group, check boxes or a
-// picture choice may also end with an "Other" option (`rules.other`). The
+// picture choice may also end with an "Other" option (`rules.other`). A text
+// box may be the address of a video and a date and time the moment the record
+// was updated (record_video_update.php). The
 // kind is a key of form_fields.rules, so no column or type value is added,
 // and a field without one is exactly what its control says.
 if (!defined('PG_FUNCTIONS_DIR')) {
@@ -53,6 +55,11 @@ function pg_cf_rating_shapes()
  *         most pg_cf_ranking_max() (pg_cf_ranking_options_clean()).
  * picture: array('is' => 'picture'), on a radio group or check boxes; the
  *         pictures are the options' markup, the answer the option's text.
+ * video:  array('is' => 'video'), on a text box: the address of a YouTube or
+ *         Vimeo video (record_video_update.php).
+ * updated: array('is' => 'updated', 'after' => field name), on a date and
+ *         time: when the record was updated; it counts when it is later than
+ *         the field named, '' for none (record_video_update.php).
  *
  * @param mixed  $kind the stored or posted `kind` value
  * @param string $type form_fields.type; '' when not known
@@ -94,6 +101,14 @@ function pg_cf_kind_clean($kind, $type = '')
     if ($kind['is'] === 'picture') {
         if ($type !== '' && $type !== 'radio button' && $type !== 'check box') return null;
         return array('is' => 'picture');
+    }
+    if ($kind['is'] === 'video') {
+        return ($type === '' || $type === 'text box') ? array('is' => 'video') : null;
+    }
+    if ($kind['is'] === 'updated') {
+        if ($type !== '' && $type !== 'date and time') return null;
+        return array('is' => 'updated',
+            'after' => pg_cf_clean_field_name((isset($kind['after']) && is_string($kind['after'])) ? $kind['after'] : ''));
     }
     return null;
 }

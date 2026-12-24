@@ -707,9 +707,7 @@ function erp_mail_defer($mail_id)
                 fastcgi_finish_request();
             }
 
-            foreach ($ids as $id) {
-                erp_mail_send_queued($id);
-            }
+            erp_mail_send_queue($ids);
         });
     }
 
@@ -735,4 +733,41 @@ function erp_mail_send_queued($mail_id)
         (int) $row['created_by'], (string) $row['mode'], (int) $row['id']);
 
     return !empty($result['success']);
+}
+
+/**
+ * Send the queued e-mails of one run and tell the bell, once for the run, of
+ * the ones that did not leave. One dropped because its invoice is gone or is
+ * no longer mailable tells nobody: there is nothing to send again.
+ *
+ * @param array $mail_ids
+ * @return int[]  The invoices whose e-mail did not leave
+ */
+function erp_mail_send_queue($mail_ids)
+{
+    $unsent = array();
+
+    foreach ((array) $mail_ids as $mail_id) {
+        if (erp_mail_send_queued($mail_id)) {
+            continue;
+        }
+
+        $row = db_item("SELECT doc_type, doc_id, status FROM erp_document_mails WHERE id = '" . (int) $mail_id . "' LIMIT 1");
+
+        if (!is_array($row) || ((string) $row['doc_type'] !== 'invoice') || ((string) $row['status'] !== 'failed')) {
+            continue;
+        }
+
+        $invoice = erp_mail_invoice((int) $row['doc_id']);
+
+        if (($invoice !== null) && (erp_mail_invoice_refusal($invoice) === '')) {
+            $unsent[] = (int) $row['doc_id'];
+        }
+    }
+
+    if (!empty($unsent) && function_exists('erp_alert_invoice_mail_failed')) {
+        erp_alert_invoice_mail_failed($unsent);
+    }
+
+    return $unsent;
 }

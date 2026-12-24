@@ -129,8 +129,8 @@ function baseline_clean()
             db("DELETE FROM `$table`");
         }
     }
-    // The installer writes these itself.
-    db("DELETE FROM config_text WHERE name IN ('new_installation', 'zones_whole_country_told', 'ecommerce_kvkk_enabled')");
+    // The installer writes these itself; the last one is an update's alone.
+    db("DELETE FROM config_text WHERE name IN ('new_installation', 'zones_whole_country_told', 'ecommerce_kvkk_enabled', 'session_install_since')");
     // The highest account number is the starter's; a new site counts its own.
     db("DELETE FROM config_text WHERE name = 'user_number_highest'");
 

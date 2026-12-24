@@ -360,6 +360,7 @@ function erp_invoice_document_labels()
         'tax_office' => lang('Tax Office'),
         'bill_to' => lang('BILL TO'),
         'description' => lang('Description'),
+        'product_code' => lang('Product ID / SKU'),
         'quantity' => lang('Quantity'),
         'unit_price' => lang('Unit Price'),
         'discount' => lang('Discount'),
@@ -407,6 +408,75 @@ function erp_invoice_document_labels()
 function erp_document_rate_shown($currency, $rate, $base)
 {
     return ((string) $currency !== (string) $base) && ((float) $rate > 0);
+}
+
+/**
+ * The code (products.name, the panel's Product ID / SKU) of the products a
+ * document's lines are made from, read as it is today: a line keeps the
+ * product, not its code. A product deleted since has none.
+ *
+ * @param array $rows  Lines with product_id
+ * @return array  product_id => code
+ */
+function erp_line_product_codes($rows)
+{
+    $ids = array();
+
+    foreach ((array) $rows as $row) {
+        if ((int) ($row['product_id'] ?? 0) > 0) {
+            $ids[(int) $row['product_id']] = true;
+        }
+    }
+
+    $codes = array();
+
+    foreach ((count($ids) > 0) ? (array) db_items("SELECT id, name FROM products WHERE id IN (" . implode(', ', array_keys($ids)) . ")") : array() as $product) {
+        $codes[(int) $product['id']] = (string) $product['name'];
+    }
+
+    return $codes;
+}
+
+/**
+ * The code a line shows under its description, '' when the description
+ * already says it: a product without a name is described by its code, and a
+ * code may be typed into the text. A code of digits alone counts only as the
+ * whole description, since a number in a name is a size or a count. Pure.
+ *
+ * @param mixed $code         products.name
+ * @param mixed $description  The line's description
+ * @return string
+ */
+function erp_line_code_shown($code, $description)
+{
+    $code = trim((string) $code);
+    $description = trim((string) $description);
+
+    if (($code === '') || (mb_strtolower($code, 'UTF-8') === mb_strtolower($description, 'UTF-8'))) {
+        return '';
+    }
+
+    if (!ctype_digit($code) && (preg_match('/(?<![\p{L}\p{N}])' . preg_quote($code, '/') . '(?![\p{L}\p{N}])/u', $description) === 1)) {
+        return '';
+    }
+
+    return $code;
+}
+
+/**
+ * The code under a line's description on a screen, '' for none. A code is
+ * read left to right in a right-to-left language too.
+ *
+ * @param mixed  $code
+ * @param mixed  $description
+ * @param string $class  Classes of the small line
+ * @return string  HTML
+ */
+function erp_line_code_html($code, $description, $class = 'small fg-secondary text-break')
+{
+    $code = erp_line_code_shown($code, $description);
+
+    return ($code === '') ? '' : '<div class="' . h($class) . '" title="' . h(lang('Product ID / SKU')) . '"><span dir="ltr">' . h($code) . '</span></div>';
 }
 
 /**
@@ -604,6 +674,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
         WHERE invoice_id = '" . $invoice_id . "' ORDER BY line_no ASC, id ASC");
 
     $lines = array();
+    $codes = erp_line_product_codes($rows);
     $tax2_name = (erp_tax2_name() !== '') ? erp_tax2_name() : lang('Second tax');
 
     foreach ($rows as $row) {
@@ -620,6 +691,8 @@ function erp_invoice_document_data($invoice_id, $source = null)
         $lines[] = array(
             'no' => (int) $row['line_no'],
             'description' => (string) $row['description'],
+            // Empty when the line has no product or its description says it.
+            'product_code' => erp_line_code_shown($codes[(int) ($row['product_id'] ?? 0)] ?? '', $row['description']),
             'withholding' => ($withholding_code !== '')
                 ? lang(array('string' => 'VAT withholding {var:1}: {var:2}', 'vars' => array(
                     erp_withholding_label($withholding_code, (float) $row['withholding_rate'], false),

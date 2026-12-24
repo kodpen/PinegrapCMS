@@ -10,6 +10,7 @@ description: External API POST /users, POST /users/{id}, DELETE and POST /users/
 ## Which bounds does the handler hold itself?
 - `api_user_writer_or_fail()`: the owner's role is 0, checked again in the handler, not in the ceiling alone.
 - `api_user_write_role()`: the role written is strictly below the owner's, so `administrator` is 422 on create and update (the enum lists it so the handler's bound answers).
+- A delete names the running subscriptions and may cancel them: `core/user-delete-question.md`.
 - `api_user_row_writable()`: an administrator's row and the owner's own row are 403 on update and delete.
 - `permissions` only for the role `user` (422 otherwise: the screen shows "every right" for the roles above), and only the rights the screen offers on this site (`api_user_permissions_offered()`, by the modules on); `page_types` replaces the stored list. Enum rights are stored `yes`/`no`, TINYINT ones `1`/`0`.
 - When the names and the start page are checked: `api/api-users-write-checks.md`. `pg_user_write_problem()`: 422 for a blank username or bad address, 409 `username_taken` / `email_taken`.
