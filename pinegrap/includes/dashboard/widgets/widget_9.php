@@ -156,20 +156,30 @@ function pg_dashboard_ops_shipping_summary()
 {
     $scope = pg_dashboard_ops_shipping_scope();
 
-    // Each total is read in base (pg_order_base_sql()): a market's order
-    // keeps it in the currency it was charged in.
-    $rows = (array) db_items(
-        "SELECT orders.id, orders.order_date, " . pg_order_base_sql('orders.total') . " AS order_total
-        FROM orders
-        WHERE (1 = 1)" . $scope['sql']);
+    // One row an order, so its total is counted once however many addresses
+    // it has. Each total is read in base (pg_order_base_sql()): a market's
+    // order keeps it in the currency it was charged in.
+    $summary = db_item(
+        "SELECT
+            COUNT(*) AS order_count,
+            COALESCE(SUM(pending.units), 0) AS package_count,
+            COALESCE(SUM(pending.order_total), 0) AS pending_value,
+            MIN(pending.order_date) AS oldest
+        FROM (
+            SELECT orders.order_date, " . pg_order_base_sql('orders.total') . " AS order_total,
+                (SELECT SUM(" . pg_order_line_units_to_send_sql() . ") FROM order_items AS l
+                    WHERE l.order_id = orders.id AND l.ship_to_id > 0) AS units
+            FROM orders
+            WHERE (1 = 1)" . $scope['sql'] . "
+        ) AS pending");
 
-    $orders = count($rows);
-    $oldest = $rows ? (int) min(array_column($rows, 'order_date')) : 0;
+    $orders = (int) ($summary['order_count'] ?? 0);
+    $oldest = (int) ($summary['oldest'] ?? 0);
 
     return array(
         'orders'      => $orders,
-        'packages'    => array_sum(pg_dashboard_ops_units_to_send(array_map('intval', array_column($rows, 'id')))),
-        'value'       => (int) round(array_sum(array_column($rows, 'order_total'))),
+        'packages'    => (int) ($summary['package_count'] ?? 0),
+        'value'       => (int) ($summary['pending_value'] ?? 0),
         'oldest'      => $oldest,
         // Two days is where a parcel stops being today's packing and starts
         // being one that was left behind.

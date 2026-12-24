@@ -762,3 +762,57 @@ function test_order_list_quick_never_loses_an_order()
 		}
 	}
 }
+
+// The dashboard's packages: the units still to send of each line in SQL are
+// the reader's.
+function test_order_line_units_to_send_agree_with_the_reader()
+{
+	foreach (array(_order_list_quick_samples(), _order_list_quick_states()[0]) as $orders) {
+		$db = _order_list_quick_db($orders);
+
+		if ($db === null) {
+			pg_assert_true(true, 'no pdo_sqlite on this runner');
+			return;
+		}
+
+		$units = array();
+
+		foreach ($db->query('SELECT l.id, ' . pg_order_line_units_to_send_sql(true, true) . ' AS units FROM order_items AS l WHERE l.ship_to_id > 0')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+			$units[(int) $row['id']] = (int) $row['units'];
+		}
+
+		foreach ($orders as $order) {
+			$refunded = _order_list_quick_refunded($order);
+
+			foreach ($order['addresses'] as $ship_to_id => $address) {
+				$tracked = (bool) array_diff(_order_list_quick_words($address['parcels']), array('label'));
+
+				foreach ($address['lines'] as $index => $line) {
+					$id = _order_list_quick_line_id($ship_to_id, $index);
+					$read = pg_units_to_send(array('order_date' => 1), array(array('id' => $id, 'tracked' => $tracked) + $line + ($refunded[$id] ?? array())), 1, 90);
+					pg_assert_same($read[$id]['to_send'], $units[$id], 'line ' . $id);
+				}
+			}
+		}
+	}
+}
+
+// An unpaid cash-on-delivery order is to ship only with a line to ship.
+function test_order_list_cod_needs_a_line_to_ship()
+{
+	$orders = array(1 => _order_list_quick_samples()[1], 2 => array('addresses' => array()) + _order_list_quick_samples()[1]);
+	$db = _order_list_quick_db($orders);
+
+	if ($db === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$db->exec('ALTER TABLE orders ADD COLUMN erp_on_account INT DEFAULT 0');
+	$ids = function ($cod_on) use ($db) {
+		return array_map('intval', $db->query('SELECT orders.id FROM orders WHERE ' . pg_order_list_quick_sql('to_ship', '2026-11-22', true, true, false, $cod_on, true, true))->fetchAll(PDO::FETCH_COLUMN));
+	};
+
+	pg_assert_same(array(1), $ids(true), 'goods paid at the door; a download is not');
+	pg_assert_same(array(), $ids(false), 'the event off: both wait for their money');
+}

@@ -115,8 +115,10 @@ function test_dashboard_counts_the_orders_to_ship_as_the_list()
 		$body = substr($body, 0, strpos($body, "\n}\n"));
 		pg_assert_contains('$scope = pg_dashboard_ops_shipping_scope();', $body, $function);
 		pg_assert_contains("\$scope['sql']", $body, $function);
-		pg_assert_contains('pg_dashboard_ops_units_to_send(', $body, $function);
 	}
+
+	pg_assert_contains('pg_order_line_units_to_send_sql()', $widget, 'the packages');
+	pg_assert_contains('pg_dashboard_ops_units_to_send($orders)', $widget, 'the units of a row');
 
 	foreach (array('includes/dashboard/brief.php', 'includes/dashboard/v2/cards/pipeline.php') as $file) {
 		$source = dashboard_operations_desk_hunt_test_source($file);
