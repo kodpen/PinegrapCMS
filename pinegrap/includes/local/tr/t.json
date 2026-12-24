@@ -9531,6 +9531,7 @@
     "The submission could not be deleted.": "Gönderim silinemedi.",
     "The submission could not be found.": "Gönderim bulunamadı.",
     "The submission could not be saved.": "Gönderim kaydedilemedi.",
+    "The submission was saved, but its fee could not be recorded.": "Gönderim kaydedildi, ancak ücreti kaydedilemedi.",
     "The submitted data for the Custom Form will be displayed here when this page is linked from a Custom Form Page Type.": "Bu sayfa bir Özel Form sayfa türünden bağlandığında gönderilen form verileri burada görüntülenir.",
     "The submitted form ({var:1}) was changed in the Workspace, on Claude's proposal.": "Gönderilmiş form ({var:1}) Çalışma Alanında, Claude'un önerisiyle değiştirildi.",
     "The submitted form ({var:1}) was changed through the API by the application {var:2} (key {var:3}).": "Gönderilen form ({var:1}), {var:2} uygulaması tarafından API üzerinden değiştirildi (anahtar {var:3}).",
