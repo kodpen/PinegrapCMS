@@ -1522,12 +1522,12 @@ function pg_submitted_form_list_columns($payment = false, $edit = false, $page =
 {
     $columns = array(
         'custom_form' => array('heading' => lang('Custom Form'), 'width' => '16rem', 'kind' => 'link', 'sort' => 'custom_form_pages.form_name'),
-        'reference_code' => array('heading' => lang('Reference Code'), 'width' => '10rem', 'sort' => 'forms.reference_code'),
-        'status' => array('heading' => lang('Status'), 'width' => '8rem', 'kind' => 'badge', 'sort' => 'forms.complete', 'editable' => 'select'),
-        'contact' => array('heading' => lang('Contact'), 'width' => '12rem', 'sort' => "CONCAT(contacts.last_name, ' ', contacts.first_name)"),
+        'reference_code' => array('heading' => lang('Reference Code'), 'width' => '10rem', 'sort' => 'forms.reference_code', 'card' => true),
+        'status' => array('heading' => lang('Status'), 'width' => '8rem', 'kind' => 'badge', 'sort' => 'forms.complete', 'editable' => 'select', 'card' => true),
+        'contact' => array('heading' => lang('Contact'), 'width' => '12rem', 'sort' => "CONCAT(contacts.last_name, ' ', contacts.first_name)", 'card' => true),
         'user' => array('heading' => lang('User'), 'width' => '10rem', 'sort' => 'submitted_user.user_username'),
         'form_editor' => array('heading' => lang('Form Editor'), 'width' => '10rem', 'sort' => 'form_editor_user.user_username', 'editable' => 'text'),
-        'submitted' => array('heading' => lang('Submitted'), 'width' => '12rem', 'kind' => 'date', 'sort' => 'forms.submitted_timestamp'),
+        'submitted' => array('heading' => lang('Submitted'), 'width' => '12rem', 'kind' => 'date', 'sort' => 'forms.submitted_timestamp', 'card' => true),
         'last_modified' => array('heading' => lang('Last Modified'), 'width' => '12rem', 'kind' => 'date', 'sort' => 'forms.last_modified_timestamp'),
         'actions' => array('heading' => lang('Action'), 'width' => '5.5rem', 'kind' => 'actions'),
     );

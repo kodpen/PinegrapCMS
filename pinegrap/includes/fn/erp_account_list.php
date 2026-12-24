@@ -88,13 +88,13 @@ function pg_erp_account_list_columns($credit_ready, $tax_label)
 
     return array(
         'name' => array('heading' => lang('Name'), 'kind' => 'link', 'sort' => 'erp_accounts.title'),
-        'kind' => array('heading' => lang('Type'), 'sort' => pg_list_label_order('erp_accounts.kind', pg_erp_account_list_kinds())),
+        'kind' => array('heading' => lang('Type'), 'sort' => pg_list_label_order('erp_accounts.kind', pg_erp_account_list_kinds()), 'card' => true),
         'contact' => array('heading' => lang('Contact'), 'kind' => 'check', 'sort' => 'IF(contacts.id IS NULL, 0, 1)'),
         'tax_number' => array('heading' => $tax_label, 'sort' => 'erp_accounts.tax_number'),
-        'city' => array('heading' => lang('City'), 'sort' => 'erp_accounts.city'),
-        'balance' => array('heading' => lang('Balance'), 'kind' => 'money', 'sort' => 'erp_accounts.balance'),
+        'city' => array('heading' => lang('City'), 'sort' => 'erp_accounts.city', 'card' => true),
+        'balance' => array('heading' => lang('Balance'), 'kind' => 'money', 'sort' => 'erp_accounts.balance', 'card' => true),
         // Within a side the accounts over their limit stand together.
-        'direction' => array('heading' => lang('Direction'), 'sort' => '(' . $side . ' * 2 + IF(' . pg_erp_account_list_over_sql($credit_ready) . ', 1, 0))'),
+        'direction' => array('heading' => lang('Direction'), 'sort' => '(' . $side . ' * 2 + IF(' . pg_erp_account_list_over_sql($credit_ready) . ', 1, 0))', 'card' => true),
         'actions' => array('heading' => lang('Action'), 'kind' => 'actions'),
     );
 }
