@@ -846,6 +846,7 @@ function pg_shipment_delivered($ship_to_id, $time, $opts = array())
 
         create_auto_email_campaigns(array(
             'action'        => 'order_delivered',
+            'order_id'      => (int) $recipient['order_id'],
             'contact_id'    => $recipient['contact_id'],
             'email_address' => $recipient['billing_email_address'],
             'fields'        => array_merge(

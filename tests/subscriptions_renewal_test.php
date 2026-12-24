@@ -405,6 +405,20 @@ function test_subscription_mail_action()
 	}
 }
 
+// The mails name the product as the receipt does; the webhook keeps the code.
+function test_subscription_mail_reads_the_shown_product_name()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php');
+	$send = substr($source, strpos($source, 'function pg_subscription_mail_send('));
+	$send = substr($send, 0, strpos($send, "\n}\n"));
+
+	pg_assert_contains('db_value("SELECT " . pg_subscription_product_name_sql() . "', $send, 'the shared reading');
+	pg_assert_contains('LEFT JOIN order_items AS oi ON oi.id = s.order_item_id', $send);
+	pg_assert_contains('LEFT JOIN products AS p ON p.id = s.product_id', $send);
+	pg_assert_false(strpos($send, "['item']['product_name']") !== false, 'not the line\'s code');
+	pg_assert_contains("COALESCE(p.name, '') AS product_name", $source, 'the webhook\'s value stays the code');
+}
+
 // The tokens a profile's subject and body can hold, always all of them.
 function test_subscription_mail_fields()
 {
