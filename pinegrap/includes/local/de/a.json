@@ -2567,6 +2567,7 @@
     "A permanent link has no expiry; leave the expiry empty or write timed as the mode.": "Ein dauerhafter Link hat kein Ablaufdatum; lassen Sie das Ablaufdatum leer oder schreiben Sie timed als Modus.",
     "A person": "Eine Person",
     "A person brings OneNote pages in as Workspace notes": "Eine Person übernimmt OneNote-Seiten als Arbeitsbereich-Notizen",
+    "A person can store a hint with their password. Only staff can read it, on Edit User.": "Eine Person kann einen Hinweis zu ihrem Passwort speichern. Nur Mitarbeitende können ihn lesen, unter „Benutzer bearbeiten“.",
     "A person connects an outside application, such as an MCP client, after signing in on the site and agreeing to what it may do. There is no secret; the permissions below are the most any connection may reach.": "Eine Person verbindet eine externe Anwendung, etwa einen MCP-Client, nachdem sie sich auf der Website angemeldet und zugestimmt hat, was diese darf. Es gibt kein Secret; die Berechtigungen unten sind das Höchste, was eine Verbindung erreichen kann.",
     "A person gets at most what their own panel account may do, and never more than the permissions chosen here.": "Eine Person erhält höchstens, was ihr eigenes Panel-Konto darf, und nie mehr als die hier gewählten Berechtigungen.",
     "A person in one goes first; the desk sees the group.": "Eine Person in einer kommt zuerst; der Schalter sieht die Gruppe.",
