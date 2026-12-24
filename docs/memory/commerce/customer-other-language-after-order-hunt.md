@@ -23,7 +23,6 @@ module: sms_messages, whatsapp_messages, order_completion, form_mails
 - The cancellation and return e-mails, a support answer, a form reply, the password request on the site, form subscriptions.
 
 ## What was left?
-- The answer to a personal data request and its "Send a new link" are in the panel's language: the request keeps no language, and staff write the answer.
 - A stored custom template (SMS, invoice covering text) is one text for every language.
 - An ERP quote's e-mail is in the request's language: an account keeps none.
 

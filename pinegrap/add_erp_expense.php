@@ -527,7 +527,9 @@ if (!$_POST) {
         return parseFloat(whole + "." + fraction);
     }
     function money(value) {
-        return (value / 100).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        // A whole amount of a currency without a smaller unit prints none.
+        var decimals = (' . pg_currency_decimals(BASE_CURRENCY_CODE) . ' === 0 && value % 100 === 0) ? 0 : 2;
+        return (value / 100).toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
     }
     // Half away from zero, as round() does on the server.
     function round(value) {

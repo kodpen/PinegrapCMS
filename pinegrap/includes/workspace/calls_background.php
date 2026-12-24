@@ -289,7 +289,7 @@ function ws_call_background_serve($name)
     }
 
     if (!hash_equals($file['sha256'], (string) @hash_file('sha256', $path))) {
-        log_activity('Workspace call background file ' . $file['file'] . ' no longer matches its pinned digest and was not served.');
+        log_activity(pg_log_lang(array('string' => 'Workspace call background file {var:1} no longer matches its pinned digest and was not served.', 'vars' => array($file['file']))));
         http_response_code(404);
         header('Cache-Control: no-store');
         exit;

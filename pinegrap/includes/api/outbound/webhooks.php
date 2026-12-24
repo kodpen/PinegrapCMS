@@ -102,8 +102,8 @@ function api_webhook_core_events() {
 		// product_id, status, previous_status, kind (the history event),
 		// order_id (the renewal order), amount, currency, next_charge_at,
 		// retry_count, product_name, order_number (the renewal order's),
-		// new_amount and new_amount_date (a price change told but not charged
-		// yet) follow, never the card or its links. next_charge_at is null for a
+		// new_amount, new_amount_date and new_amount_reason (a price change told
+		// but not charged yet) follow, never the card or its links. next_charge_at is null for a
 		// subscription cancelled with a payment due (it ends at the renewal
 		// job's next run) or while a renewal payment is being settled; a paused
 		// one keeps its date, and a resume after it moves to the next of the
@@ -166,11 +166,12 @@ function api_webhook_core_events() {
 		// the order's completion; a restore giving it again is credit.issued.
 		'referral.rewarded' => 'A friend\'s completed order earned its referrer the referral reward as store credit (once per reward: a reward taken back by a cancel or a refund, and one given again when the order is restored, are not announced; credit.issued is)',
 		'commission.status_changed' => 'A commission was moved to another status on the commissions screen or through the API (not the voiding by an order\'s cancellation or its restore; a new commission is not announced)',
-		// An affiliate approved (includes/fn/contacts.php, pg_affiliate_approve()
-		// and the contact form's tick): id is the contact's; affiliate_code and
-		// affiliate_name follow. An automatic approval on the sign-up form is
-		// not announced; customer.created is.
-		'affiliate.approved'        => 'A contact was approved as an affiliate from the approval link, on the contact form or through the API (not the sign-up form\'s automatic approval)',
+		// An application or an approval for the affiliate program
+		// (includes/fn/contacts.php): id is the contact's; affiliate_code and
+		// affiliate_name follow. A send of the sign-up form gives one of the
+		// two at most (pg_affiliate_sign_up_event()).
+		'affiliate.applied'         => 'An application for the affiliate program was sent on the sign-up form, or a waiting one was changed, and it waits for approval (not one the program approves by itself, which is affiliate.approved, nor one sent again unchanged)',
+		'affiliate.approved'        => 'A contact was approved as an affiliate: from the approval link, on the contact form, through the API, by an import that updates the contact, or by the sign-up form\'s automatic approval (not a contact created already approved)',
 		'product.created'      => 'A new product was added',
 		'product.updated'      => 'A product was changed',
 		// Moving a product to the Recycle Bin through the API announces this
@@ -194,8 +195,9 @@ function api_webhook_core_events() {
 		// On a site with stock locations the payload adds location_id,
 		// location_name and location_quantity (pg_stock_event_location_fields());
 		// quantity stays the total. A transfer between locations leaves the
-		// total as it was and is not announced (GET /inventory reads it).
-		'inventory.changed'    => 'A product stock level changed: a sale, a scan, a screen, the API, the Workspace or an ERP document (not product imports, marketplace order imports or a stock count; those products are listed by GET /products?updated_since=). quantity is the total; on a site with stock locations location_id, location_name and location_quantity name the location that changed. A transfer between locations is not announced: the total stays the same',
+		// total as it was and is not announced (GET /inventory reads it),
+		// unless one of the two is closed to sale.
+		'inventory.changed'    => 'A product stock level changed: a sale, a scan, a screen, the API, the Workspace or an ERP document (not product imports, marketplace order imports or a stock count; those products are listed by GET /products?updated_since=). quantity is the total; on a site with stock locations location_id, location_name and location_quantity name the location that changed. Units at a location closed to sale are not in quantity. A transfer between locations is announced only when one of the two is closed to sale: otherwise the total stays the same',
 		// Only where the site has set ECOMMERCE_LOW_STOCK_THRESHOLD by hand: it
 		// has no settings screen yet, and without a threshold there is no low to
 		// cross. The cart widget reads the same constant for its own warning.
@@ -415,6 +417,7 @@ function api_webhook_core_event_scopes() {
 		'subscription.cancelled'         => 'customers:read',
 		'subscription.paused'            => 'customers:read',
 		'subscription.resumed'           => 'customers:read',
+		'affiliate.applied'              => 'customers:read',
 		'affiliate.approved'             => 'customers:read',
 		'mail.bounced'                   => 'customers:read',
 		'mail.complained'                => 'customers:read',
@@ -868,7 +871,7 @@ function api_webhook_sample_refusal($event, $listened, $payloads) {
 // Whether an event for a subscription in this status is queued on hold rather
 // than for sending: attempts 0 and next_attempt_at 0, which the dispatcher
 // does not pick up. A failing subscription's address stopped answering; trying
-// every new event against it would only add six failures each, and dropping
+// every new event against it would only add failures, and dropping
 // them is how an integration is found broken a week later. Held rows go out
 // only when somebody retries (Send again on the Events tab, POST
 // /webhooks/{id}/retry): not on a successful delivery, a resume or PATCH
@@ -979,9 +982,10 @@ function api_webhook_signature($secret, $timestamp, $body) {
 
 }
 
-// How long to wait before trying again. Six attempts over about a day and a
-// half: long enough to ride out a receiver's maintenance window, short enough
-// that a dead address stops being retried.
+// How long to wait before trying again. Seven attempts over about a day and
+// nine hours (the waits add up to 32 hours 36 minutes): a receiver that is
+// down over a night still gets its events, and a dead address stops being
+// retried on the second day.
 function api_webhook_backoff($attempts) {
 
 	$schedule = array(60, 300, 1800, 7200, 21600, 86400);
@@ -1000,7 +1004,17 @@ function api_webhook_backoff($attempts) {
 
 }
 
+// The first attempt and one after each wait of api_webhook_backoff().
 function api_webhook_max_attempts() {
+
+	return 7;
+
+}
+
+// The failed attempts of one delivery after which its subscription is marked
+// failing: new events are then held and the operator is told. It comes before
+// the last attempt, so nobody learns a day later that an address is silent.
+function api_webhook_failing_after() {
 
 	return 6;
 
@@ -1036,7 +1050,7 @@ function api_webhook_given_up_note($url, $attempts, $error) {
 }
 
 // The write a delivery's outcome makes to its subscription: 'active' with the
-// time of the success, or 'failing' after the last attempt. A subscription
+// time of the success, or 'failing' after api_webhook_failing_after() attempts. A subscription
 // switched off while the delivery was on its way (Stop on the Events tab, a
 // channel group taken away) keeps 'disabled': the answer of a delivery
 // already sent does not switch it back on. Pure.
@@ -1053,7 +1067,10 @@ function api_webhook_status_after_delivery_sql($id, $status) {
 
 // The next due row for the dispatcher, leaving out the subscriptions in
 // $skipped (their delivery failed earlier in this run), and the chat
-// notifications (webhook_id 0) once one of them failed in this run. Pure.
+// notifications (webhook_id 0) once one of them failed in this run. A
+// subscription whose last delivery failed comes after all the others: two
+// receivers that time out would otherwise spend every run on their overdue
+// rows, for as long as those are tried. Pure.
 function api_webhook_due_row_sql($skipped, $skip_chat = false) {
 
 	$ids = array();
@@ -1076,7 +1093,7 @@ function api_webhook_due_row_sql($skipped, $skip_chat = false) {
 		  AND webhook_id NOT IN (" . implode(', ', $ids) . ")")
 		. ($skip_chat ? "
 		  AND webhook_id <> '0'" : "") . "
-		ORDER BY next_attempt_at ASC, id ASC
+		ORDER BY webhook_id IN (SELECT id FROM api_webhooks WHERE last_failure > last_success) ASC, next_attempt_at ASC, id ASC
 		LIMIT 1";
 
 }
@@ -1182,12 +1199,16 @@ function api_webhook_deliver($row, &$reached = null) {
 	db("UPDATE api_webhooks SET last_failure = UNIX_TIMESTAMP()
 		WHERE id = '" . (int)$hook['id'] . "'");
 
-	if ($exhausted) {
+	// The subscription is marked, not deleted: the operator has to see that
+	// their address stopped answering, and silently dropping events is how
+	// an integration is discovered to be broken a week later.
+	if ($exhausted || ($attempts >= api_webhook_failing_after())) {
 
-		// The subscription is marked, not deleted: the operator has to see that
-		// their address stopped answering, and silently dropping events is how
-		// an integration is discovered to be broken a week later.
 		db(api_webhook_status_after_delivery_sql($hook['id'], 'failing'));
+
+	}
+
+	if ($exhausted) {
 
 		log_activity(api_webhook_given_up_note($hook['url'], $attempts, $error), 'SYSTEM');
 

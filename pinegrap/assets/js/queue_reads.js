@@ -38,21 +38,18 @@
         return Math.max(0, Math.min(Math.pow(2, Math.min(failed - PATIENT, 10)), Math.floor(LONGEST / seconds)) - 1);
     }
 
-    // A time as the page's language writes it, with the day when it was not
-    // today: a screen may have been cut off overnight. Pure.
-    function moment(time, now, language) {
-        var parts = {hour: 'numeric', minute: '2-digit'};
+    // A time on the site's clock, with the day in the page's language before
+    // it when it was not today: a screen may have been cut off overnight.
+    function moment(time, now) {
+        var dates = window.PGWsDates;
+        var at = time.getTime() / 1000;
+        var clock = dates.text(at, 'time');
 
-        if (time.toDateString() !== now.toDateString()) {
-            parts.day = 'numeric';
-            parts.month = 'long';
+        if (dates.text(at, 'iso') === dates.text(now.getTime() / 1000, 'iso')) {
+            return clock;
         }
 
-        try {
-            return new Intl.DateTimeFormat(language || undefined, parts).format(time);
-        } catch (error) {
-            return time.toLocaleString();
-        }
+        return dates.words(at, {day: 'numeric', month: 'long'}) + ', ' + clock;
     }
 
     /**
@@ -100,7 +97,7 @@
             if (stale && stale.hidden && (failed > 1)) {
                 if (since) {
                     since.textContent = since.getAttribute('data-pg-queue-since')
-                        .replace('{time}', moment(drawn, new Date(), document.documentElement.lang));
+                        .replace('{time}', moment(drawn, new Date()));
                 }
 
                 stale.hidden = false;

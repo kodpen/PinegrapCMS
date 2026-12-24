@@ -356,3 +356,104 @@ function pg_shipping_report_line_product(array $line)
 
     return array('key' => (int) ($line['product_id'] ?? 0) . ':' . $name, 'id' => 0, 'name' => $name, 'short_description' => '');
 }
+
+/**
+ * The column of the Shipping Report a line's units stand in. An address
+ * without a ship date (its shipping method gives none, or nobody typed one)
+ * is "no_date", never "before". Pure.
+ *
+ * @param string|null $ship_date  the address's ship date, YYYY-MM-DD
+ * @param string      $start_date the period's first day, YYYY-MM-DD
+ * @param string      $end_date   the period's last day, YYYY-MM-DD
+ * @return string 'no_date', 'before', the day itself or 'after'
+ */
+function pg_shipping_report_column($ship_date, $start_date, $end_date)
+{
+    $ship_date = (string) $ship_date;
+
+    if (($ship_date === '') || ($ship_date === '0000-00-00')) {
+        return 'no_date';
+    }
+
+    if ($ship_date < $start_date) {
+        return 'before';
+    }
+
+    return ($ship_date > $end_date) ? 'after' : $ship_date;
+}
+
+/**
+ * The first and last order date of the lines the Shipping Report counts under
+ * "No date": the period its heading opens All Orders with.
+ *
+ * @param array $order_items rows with order_date (Unix time) and ship_date
+ * @return string[]|null array(first, last), YYYY-MM-DD; null without one
+ */
+function pg_shipping_report_no_date_bounds(array $order_items)
+{
+    $times = array();
+
+    foreach ($order_items as $order_item) {
+        if (pg_shipping_report_column($order_item['ship_date'] ?? '', '', '') === 'no_date') {
+            $times[] = (int) $order_item['order_date'];
+        }
+    }
+
+    return $times ? array(date('Y-m-d', min($times)), date('Y-m-d', max($times))) : null;
+}
+
+/**
+ * The Shipping Report's rows and its Grand Total row: the units of each
+ * product by column (pg_shipping_report_column()) and in all. Each line
+ * counts once, so the columns always add up to the total. Pure.
+ *
+ * @param array  $order_items rows with quantity, shipped_quantity, ship_date
+ *                            and what pg_shipping_report_line_product() reads
+ * @param array  $dates       the period's dates (YYYY-MM-DD), in order
+ * @param string $status      'unshipped' (units still to send), 'shipped'
+ *                            (units sent) or 'any' (the larger of ordered
+ *                            and sent)
+ * @return array array(products by key, totals); no line gives two empty arrays
+ */
+function pg_shipping_report_count(array $order_items, array $dates, $status)
+{
+    if (count($order_items) == 0) {
+        return array(array(), array());
+    }
+
+    $columns = array_merge(array('no_date', 'before'), array_values($dates), array('after', 'total'));
+    $totals = array_fill_keys($columns, 0);
+    $products = array();
+
+    foreach ($order_items as $order_item) {
+        // A deleted product's lines are counted under the name the order kept.
+        $line_product = pg_shipping_report_line_product($order_item);
+        $key = $line_product['key'];
+
+        if (!isset($products[$key])) {
+            $products[$key] = array(
+                'name' => $line_product['name'],
+                'id' => $line_product['id'],
+                'short_description' => $line_product['short_description'],
+            ) + array_fill_keys($columns, 0);
+        }
+
+        $ordered = $order_item['quantity'];
+        $shipped = $order_item['shipped_quantity'];
+
+        if ($status === 'unshipped') {
+            $quantity = $ordered - $shipped;
+        } else if ($status === 'shipped') {
+            $quantity = $shipped;
+        } else {
+            $quantity = max($ordered, $shipped);
+        }
+
+        foreach (array(pg_shipping_report_column($order_item['ship_date'] ?? '', reset($dates), end($dates)), 'total') as $column) {
+            $products[$key][$column] += $quantity;
+            $totals[$column] += $quantity;
+        }
+    }
+
+    return array($products, $totals);
+}

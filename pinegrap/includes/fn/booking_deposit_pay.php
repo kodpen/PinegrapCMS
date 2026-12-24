@@ -292,7 +292,7 @@ function pg_booking_pay_start($booking_id, $customer, $page, $now)
     $order_id = pg_booking_deposit_order_write($booking_id);
 
     if ($order_id <= 0) {
-        log_activity('The deposit order of booking #' . (int) $booking_id . ' could not be written.');
+        log_activity(pg_log_lang(array('string' => 'The deposit order of booking #{var:1} could not be written.', 'vars' => array((int) $booking_id))));
         return $failed;
     }
 
@@ -433,19 +433,25 @@ function pg_booking_pay_charge($method, $token, $now)
         return array('outcome' => 'expired', 'error' => lang('The time we kept for you ran out and is no longer free. Please pick another one.'));
     }
 
+    $key = ($method === 'Offline Payment') ? '' : pg_payment_order_driver((string) $method, (string) ECOMMERCE_PAYMENT_GATEWAY);
+    $earlier = pg_form_payment_earlier($order, $key, $pending);
+
+    if ($earlier !== null) {
+        return $earlier;
+    }
+
     if ($method === 'Offline Payment') {
         $outcome = pg_form_payment_finish($order, $method, '', 'paid', array(), '');
         $booking = db_item("SELECT * FROM bookings WHERE id = '" . (int) $pending['booking_id'] . "' LIMIT 1");
         $done = is_array($booking) ? pg_booking_confirm($booking, 'requested', $now) : array('answer' => 'expired');
 
         if ($done['answer'] !== 'ok') {
-            log_activity('Booking #' . (int) $pending['booking_id'] . ' to be paid on arrival was no longer held; its order ' . (int) $order['id'] . ' was completed.', 'SYSTEM');
+            log_activity(pg_log_lang(array('string' => 'Booking #{var:1} to be paid on arrival was no longer held; its order {var:2} was completed.', 'vars' => array((int) $pending['booking_id'], (int) $order['id']))), 'SYSTEM');
         }
 
         return $outcome;
     }
 
-    $key = pg_payment_order_driver((string) $method, (string) ECOMMERCE_PAYMENT_GATEWAY);
     $return_mode = pg_payment_return_mode($key);
     $result = db_q(pg_order_lines_sql(), array((string) $order['id'])) or output_error('Query failed.');
     $lines = array();

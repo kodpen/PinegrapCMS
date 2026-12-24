@@ -178,7 +178,7 @@ function get_form_item_view($properties) {
 
             // If user does not have view access, then output error.
             if ($view_access == FALSE) {
-                log_activity(lang(array('string'=>'access denied to view submitted form ({var:1}) on form item view because submitter security is enabled and visitor does not have access','vars'=>$submitted_form['reference_code'])), $_SESSION['sessionusername']);
+                log_activity(pg_log_lang(array('string'=>'access denied to view submitted form ({var:1}) on form item view because submitter security is enabled and visitor does not have access','vars'=>$submitted_form['reference_code'])), $_SESSION['sessionusername']);
                 output_error(lang('Sorry, you do not have access to view this submitted form.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
             }
         }

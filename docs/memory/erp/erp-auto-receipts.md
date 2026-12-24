@@ -5,7 +5,7 @@ description: Automatic receipts by payment method, off by default: the switch an
 
 ## What is it?
 - Owner (2026-12-24): a paid order's money goes into a till by payment method, by itself; off until somebody turns it on. Issue #19218.
-- The receipt itself: [[erp-auto-receipt-on-payment]]. Taking it back on a refund or cancel is not built ([[erp-auto-receipts-writer]]).
+- The receipt itself: [[erp-auto-receipt-on-payment]]. Taking it back on a refund or cancel: [[erp-auto-receipt-taken-back]].
 
 ## Where is the card?
 - Site Settings › Accounting, the "Automatic receipts" row (`#pgset-auto-receipts`), and ERP Settings for a role 3 user with that right (`erp-settings-cards.md`). Both call the same `erp_auto_receipts_fields()`, `_refusals()`, `_save()` and `_guide()`; `erp_auto_receipts_settings_url()` names the one the user may open.
@@ -40,4 +40,4 @@ description: Automatic receipts by payment method, off by default: the switch an
 
 Tests: `tests/erp_auto_receipts_test.php`.
 
-Related: docs/memory/erp/erp-auto-receipt-on-payment.md, docs/memory/erp/erp-auto-receipts-writer.md, docs/memory/erp/erp-settings-cards.md, docs/memory/erp/erp-awaiting-transfer-orders.md, docs/memory/erp/erp-till-inactive-payments.md
+Related: docs/memory/erp/erp-auto-receipt-on-payment.md, docs/memory/erp/erp-auto-receipt-taken-back.md, docs/memory/erp/erp-settings-cards.md, docs/memory/erp/erp-awaiting-transfer-orders.md, docs/memory/erp/erp-till-inactive-payments.md

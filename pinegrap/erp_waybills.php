@@ -143,14 +143,14 @@ foreach ($waybills as $waybill) {
 $columns = array(
     'number' => array('heading' => lang('Document Number'), 'kind' => 'link'),
     'date' => array('heading' => lang('Date'), 'kind' => 'date'),
-    'ship_date' => array('heading' => lang('Shipment Date'), 'kind' => 'date'),
-    'account' => array('heading' => lang('Account')),
-    'ship_to' => array('heading' => lang('Delivered to')),
+    'ship_date' => array('heading' => lang('Shipment Date'), 'kind' => 'date', 'card' => true),
+    'account' => array('heading' => lang('Account'), 'card' => true),
+    'ship_to' => array('heading' => lang('Delivered to'), 'card' => true),
     'carrier' => array('heading' => lang('Carrier')),
     'lines' => array('heading' => lang('Lines'), 'kind' => 'number'),
     'order' => array('heading' => lang('Order')),
     'invoice' => array('heading' => lang('Invoice')),
-    'status' => array('heading' => lang('Status'), 'kind' => 'badge'),
+    'status' => array('heading' => lang('Status'), 'kind' => 'badge', 'card' => true),
     'actions' => array('heading' => lang('Action'), 'kind' => 'actions'),
 );
 $sort_columns = pg_list_table_printed_sort_columns($columns);

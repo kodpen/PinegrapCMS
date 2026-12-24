@@ -14,6 +14,7 @@ module: subscription_renewal
 - The Stripe webhook endpoint must send `payment_intent.payment_failed` too; one that does not still ends by the 7-day rule.
 
 ## What if no outcome ever comes?
+- The daily run asks the service about a pending or unclear charge first (`subscriptions-renewal-not-sent.md`); what follows is for one it gives no answer about.
 - `pg_subscription_renewals_run()` calls `pg_subscription_renewal_holds_run()` after the due rows: held rows whose latest hold event (`confirm_needed`, `renewal_pending`, `renewal_unclear` in `subscription_events.created_at`) is `pg_subscription_renewal_hold_days()` (7) days old or more (`pg_subscription_renewal_held_sql()`; no column, no schema change).
 - `pg_subscription_renewal_hold_end_row()` under the renewal lock: `ended`, `next_charge_at` 0, event `renewal_failed` ("No outcome of the renewal payment came within 7 days."), so the cancelled mail and the `subscription.failed` webhook go out as at the ladder's last step. Held rows with no hold event are not touched.
 - Running sites: rows held over 7 days end on the first run after the update.

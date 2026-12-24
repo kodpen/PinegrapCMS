@@ -1251,6 +1251,7 @@ function ws_screen_config($viewer, $mode, $extra = array())
     // The open items line over the conversation (open_items.php,
     // assets/js/workspace.js, drawOpenItems()).
     $strings = array_merge($strings, ws_open_items_js_strings());
+    $strings = array_merge($strings, ws_question_stack_js_strings());
     // A task handed to an assistant (delegation.php,
     // assets/js/workspace_task_delegate.js).
     $strings = array_merge($strings, ws_delegation_js_strings());

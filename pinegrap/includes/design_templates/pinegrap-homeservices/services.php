@@ -169,7 +169,7 @@ $service_pages[] = array(
     'meta_description' => lang('A service of the company: what it includes, how long it takes, its starting price and customer reviews.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new review of a service'),
+                                'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new review of a service'), 'name'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('service_detail'),

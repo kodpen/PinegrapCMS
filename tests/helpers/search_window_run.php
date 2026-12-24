@@ -43,6 +43,7 @@ function search_window_run($body, $before = '', $sources = array())
 	}
 
 	$script = file_get_contents(dirname(__DIR__) . '/js/search_window_page.js') . "\n" . $helpers . $before . "\n"
+		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_typing.js') . "\n"
 		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_search_window.js') . "\n"
 		. "var W = window.pgSearchWindow;\n";
 

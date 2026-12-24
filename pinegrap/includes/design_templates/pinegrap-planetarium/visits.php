@@ -315,7 +315,7 @@ $visit_pages[] = array(
 
 // One visit request: the request, its status and the messages.
 $visit_pages[] = $request_view('visit_view', lang('visit-request'), lang('Visit Request'),
-    'visit_detail', 'visit_messages', lang('There is a new message about your visit'));
+    'visit_detail', 'visit_messages', pg_comment_mail_subject(lang('There is a new message about your visit'), 'visit'));
 
 // My Visits: the teacher's own requests (for the staff, everybody's).
 $visit_pages[] = array(

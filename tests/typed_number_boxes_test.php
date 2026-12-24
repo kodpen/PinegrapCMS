@@ -200,7 +200,13 @@ function test_container_boxes_keep_the_comma_typed()
 	}
 
 	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_container.php');
-	pg_assert_same(2, substr_count($edit, "str_replace('.', \$decimal, (string)"), 'the stored figures show the panel\'s decimal mark');
+	pg_assert_same(1, substr_count($edit, "str_replace('.', \$decimal, (string)"), 'the stored cost shows the panel\'s decimal mark');
+	pg_assert_contains('pg_container_box_value($container[$field], $field, pg_site_metric_units())', $edit, 'the sizes and the weight are written by the shared function');
+
+	$decimal = pg_number_separators()['decimal'];
+	pg_assert_same('20' . $decimal . '4117', pg_container_box_value('45.0000', 'weight', true), 'with the panel\'s decimal mark');
+	pg_assert_same('45', pg_container_box_value('45.0000', 'length', false), 'without extra zeros');
+	pg_assert_same('', pg_container_box_value('0.0000', 'weight', true), 'a zero weight is left blank');
 }
 
 // "2,5" key codes were joined into 25, and a Turkish "1.500" was refused.

@@ -41,7 +41,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 //                ^^__out_of_stock_label^^, ^^__out_of_stock_message^^
 //   Identity:    ^^__sku^^ (=mpn), ^^__mpn^^, ^^__gtin^^, ^^__brand^^,
 //                ^^__manufacturer^^ (alias of brand)
-//   Physical:    ^^__weight^^, ^^__shippable^^, ^^__taxable^^
+//   Physical:    ^^__weight^^ (the site's unit, bare), ^^__weight_with_unit^^,
+//                ^^__shippable^^, ^^__taxable^^
 //   Group:       ^^__category_id^^, ^^__category_name^^, ^^__featured^^, ^^__is_new^^
 //   Custom:      ^^__custom_field_1^^ … ^^__custom_field_4^^
 //   Reward/SEO:  ^^__reward_points^^, ^^__seo_score^^
@@ -1972,6 +1973,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             }
         }
         if ($asked) pg_sw_item_missing(true);
+        else pg_sw_catalog_left('catalog_listing');
         return '<div class="pg-sw-cl-not-found">'
              . _pg_sw_render_message_only(json_decode($tree_json, true), 'catalog_listing', h($empty_message), 'warning')
              . '</div>';
@@ -2722,7 +2724,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             '__manufacturer'        => isset($p['brand']) ? (string)$p['brand'] : '',  // alias
 
             // Physical
-            '__weight'              => isset($p['weight']) ? (string)$p['weight'] : '',
+            '__weight'              => pg_sw_entity_measure($p['weight'] ?? '', 'weight'),
+            '__weight_with_unit'    => pg_sw_entity_measure($p['weight'] ?? '', 'weight', true),
             '__shippable'           => !empty($p['shippable']) ? '1' : '0',
             '__taxable'             => !empty($p['taxable'])  ? '1' : '0',
 
@@ -3726,7 +3729,9 @@ function _pg_catalog_fill_page_tokens($html, $page_tokens)
 //           submits the form (_pg_catalog_wishlist_heart()).
 //   - On a semantic <input> node:
 //       _bindings.value === 'quantity'
-//         → renders as <input type="number" name="quantity" min="1" …>
+//         → renders as <input type="text" inputmode="numeric" name="quantity"
+//           min="1" …>; the page's scripts read min and max, and
+//           catalog_detail.php holds them again
 //         → max attribute is set when stock tracking is on AND backorder is off
 //           (matches the Pinegrap rule: inventory=1 && backorder=0 ⇒ cap at
 //           inventory_quantity; otherwise no max).
@@ -5607,14 +5612,17 @@ function _apply_catalog_item_view_bindings(&$node, $context)
         && isset($bindings['value']) && $bindings['value'] === 'quantity') {
         $existing = (isset($node['props']['_attrs']) && is_array($node['props']['_attrs']))
                         ? $node['props']['_attrs'] : array();
-        $managed  = array('type' => 1, 'name' => 1, 'min' => 1, 'max' => 1, 'value' => 1);
+        $managed  = array('type' => 1, 'name' => 1, 'min' => 1, 'max' => 1, 'value' => 1, 'step' => 1, 'inputmode' => 1, 'autocomplete' => 1);
         $kept     = array();
         foreach ($existing as $a) {
             if (is_array($a) && isset($a['name']) && !isset($managed[$a['name']])) {
                 $kept[] = $a;
             }
         }
-        $kept[] = array('name' => 'type',  'value' => 'number');
+        // A number box loses a comma typed in it ("1,5" is sent as 15).
+        $kept[] = array('name' => 'type',  'value' => 'text');
+        $kept[] = array('name' => 'inputmode', 'value' => 'numeric');
+        $kept[] = array('name' => 'autocomplete', 'value' => 'off');
         $kept[] = array('name' => 'name',  'value' => 'quantity');
         $min_qty = isset($context['min_quantity']) ? (int)$context['min_quantity'] : 1;
         if ($min_qty < 1) $min_qty = 1;
@@ -5624,7 +5632,7 @@ function _apply_catalog_item_view_bindings(&$node, $context)
         $kept[] = array('name' => 'value', 'value' => (string)$default_qty);
         $max_qty = isset($context['max_quantity']) ? (int)$context['max_quantity'] : 0;
         if ($max_qty > 0) {
-            // Sanity: max must be >= min, otherwise the browser will reject input.
+            // Sanity: max must be >= min, otherwise no quantity fits.
             if ($max_qty < $min_qty) $max_qty = $min_qty;
             $kept[] = array('name' => 'max', 'value' => (string)$max_qty);
         }
@@ -6116,6 +6124,28 @@ function _civ_quantity_limit($configured, $min, $product)
     return $limit > 0 ? max($limit, (int)$min) : 0;
 }
 
+/**
+ * Why a quantity posted from a designed product page does not fit the least
+ * and the most the widget is set to; '' when it does. The box is a text box,
+ * so the browser holds neither. The stock is checked by the caller. Pure.
+ *
+ * @param int        $quantity
+ * @param array|null $cfg the widget's config: quantity_min, quantity_max (0 = not set)
+ * @return string
+ */
+function pg_civ_quantity_refusal($quantity, $cfg)
+{
+    $min = max(1, (int)($cfg['quantity_min'] ?? 0));
+    $max = _civ_quantity_limit($cfg['quantity_max'] ?? 0, $min, null);
+    if ((int)$quantity < $min) {
+        return lang(array('string' => 'The smallest quantity you can order is {var:1}.', 'vars' => array($min)));
+    }
+    if (($max > 0) && ((int)$quantity > $max)) {
+        return lang(array('string' => 'The largest quantity you can order is {var:1}.', 'vars' => array($max)));
+    }
+    return '';
+}
+
 // ============================================================================
 // Render a catalog_item_view system widget — single product detail.
 //
@@ -6578,6 +6608,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             }
         }
         if ($asked) pg_sw_item_missing(true);
+        elseif ($product_address_name !== '') pg_sw_catalog_left('catalog_item_view');
     }
     // The bare product page asked for none: noindex (pg_sw_item_view_bare()).
     if (!$p && $product_address_name === '' && $product_id_direct === 0 && pg_sw_request_segment() === '') {
@@ -6737,7 +6768,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'mpn'             => (string)$_vr['product_mpn'],
                         'gtin'            => (string)$_vr['product_gtin'],
                         'brand'           => (string)$_vr['product_brand'],
-                        'weight'          => (string)$_vr['product_weight'],
+                        'weight'          => pg_sw_entity_measure($_vr['product_weight'], 'weight'),
+                        'weight_with_unit' => pg_sw_entity_measure($_vr['product_weight'], 'weight', true),
                         'shippable'       => !empty($_vr['product_shippable']) ? '1' : '0',
                         'custom_field_1'  => (string)$_vr['product_cf1'],
                         'custom_field_2'  => (string)$_vr['product_cf2'],
@@ -7078,6 +7110,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             '__brand'                => '',
             '__manufacturer'         => '',
             '__weight'               => '',
+            '__weight_with_unit'     => '',
             '__shippable'            => '0',
             '__taxable'              => '0',
             '__category_id'          => '0',
@@ -7399,7 +7432,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             '__manufacturer'         => isset($p['brand']) ? (string)$p['brand'] : '',  // alias
 
             // Physical
-            '__weight'               => isset($p['weight']) ? (string)$p['weight'] : '',
+            '__weight'               => pg_sw_entity_measure($p['weight'] ?? '', 'weight'),
+            '__weight_with_unit'     => pg_sw_entity_measure($p['weight'] ?? '', 'weight', true),
             '__shippable'            => !empty($p['shippable']) ? '1' : '0',
             '__taxable'              => !empty($p['taxable'])   ? '1' : '0',
 
@@ -7699,6 +7733,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     $_civ_pid_for_form = ($p && isset($p['id'])) ? (int)$p['id'] : 0;
     $_civ_hidden = get_token_field()
         . '<input type="hidden" name="product_id" value="' . $_civ_pid_for_form . '">'
+        // Whose quantity limits catalog_detail.php holds.
+        . '<input type="hidden" name="pg_widget_id" value="' . (int)$widget_id . '">'
         . '<input type="hidden" name="current_url" value="' . h($_civ_current_url) . '">'
         // next_page_id: the "Sonraki Sayfa" widget config. catalog_detail.php
         // honors this on the SUCCESS path (preferred over the legacy
@@ -7733,7 +7769,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_v_base = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
                      . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software')
                      . '/assets/js/';
-        $_civ_v_v   = '20';  // bump on pg_civ_variants.js source changes
+        $_civ_v_v   = '21';  // bump on pg_civ_variants.js source changes
         $_civ_variant_script = pg_civ_variants_script($variant_data)
             . '<script src="' . h($_civ_v_base) . 'pg_civ_variants.js?v=' . $_civ_v_v . '" defer></script>';
     }
@@ -7774,6 +7810,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
          . $_civ_hidden
          . $_civ_html
          . $_civ_variant_script
+         . _pg_qty_stepper_inline_js()
          . '</form>'
          . $_civ_notify_html
          // A classic layout's search and currency forms, which its
@@ -7922,6 +7959,29 @@ function _pg_find_system_widget_on_page($page_id, $region_type)
 function _pg_find_drawn_system_widget_in_list($widgets, $region_type, $features = null)
 {
     return (pg_sw_feature_off($region_type, $features) === '') ? _pg_find_system_widget_in_list($widgets, $region_type) : null;
+}
+
+/**
+ * An address a catalog widget found nothing for and left to the other catalog
+ * widget of the page: the list to the product detail, the detail to the list.
+ * When both left it, the address names nothing (pg_sw_item_missing()).
+ *
+ * @param string|false|null $mark the widget's region type; false to clear
+ *                                (get_page_content() before its widget pass);
+ *                                nothing to ask whether both left it
+ * @return bool
+ */
+function pg_sw_catalog_left($mark = null)
+{
+    static $left = array();
+
+    if ($mark === false) {
+        $left = array();
+    } elseif ($mark !== null) {
+        $left[(string) $mark] = true;
+    }
+
+    return isset($left['catalog_listing'], $left['catalog_item_view']);
 }
 
 // The widget of $region_type with the lowest id among $widgets (as

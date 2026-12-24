@@ -45,10 +45,11 @@ function api_meta_read($params) {
 			// connector reads product.tax_rate and falls back to this when it
 			// is null; without the figure here that fallback is a guess.
 			//
-			// Null when the site's country sits in no tax zone, which is the
-			// same as saying no tax is charged there.
-			'default_tax_rate' => (function_exists('get_default_tax_rate') && get_default_tax_rate() !== false)
-				? (float)get_default_tax_rate()
+			// Null when the site's country sits in no tax zone and is not on
+			// the EU list in use, which is the same as saying no tax is
+			// charged there.
+			'default_tax_rate' => (pg_shop_own_rate() !== false)
+				? (float)pg_shop_own_rate()
 				: null,
 			// What the shop's own screens show and take a weight and a size in
 			// (Units of measure). A product is written and read in pounds and

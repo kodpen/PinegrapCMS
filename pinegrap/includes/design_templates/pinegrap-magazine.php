@@ -1766,7 +1766,7 @@ $letter_comments = array(
     'show_date'     => true,
     'login'         => true,
     'email_page'    => '{{tab:email_reply}}',
-    'email_subject' => lang('There is a new letter on a story you follow'),
+    'email_subject' => pg_comment_mail_subject(lang('There is a new letter on a story you follow'), 'title'),
     'notify_email'  => '{{site_email}}',
 );
 // The messages between an author and the editors under a sent story, and
@@ -1778,7 +1778,7 @@ $desk_comments = array(
     'show_date'     => true,
     'login'         => true,
     'email_page'    => '{{tab:email_desk_message}}',
-    'email_subject' => lang('New message about a story sent to the magazine'),
+    'email_subject' => pg_comment_mail_subject(lang('New message about a story sent to the magazine'), 'title'),
     'notify_email'  => '{{site_email}}',
 );
 $conversation_comments = array(
@@ -1788,7 +1788,7 @@ $conversation_comments = array(
     'show_date'     => true,
     'login'         => true,
     'email_page'    => '{{tab:email_reply}}',
-    'email_subject' => lang('There is a new reply to your conversation'),
+    'email_subject' => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'topic'),
     'notify_email'  => '{{site_email}}',
 );
 
@@ -3089,6 +3089,7 @@ foreach ($mail_pages as $m) {
 // inside var().
 $mail_comment_tree = $widget_root(array(
     $el('div', '', lang('Comment List'), array(
+        pg_sw_part_comment_mail_about(),
         $loop(array(
             $mail_box(array(
                 $el('p', 'mb-1', lang('Name Line'), array(
@@ -4884,7 +4885,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Long-Read Magazine'),
-    'version'     => '1.6.2',
+    'version'     => '1.6.3',
     'framework'   => 'bootstrap5',
     'order'       => 80,
     'icon'        => 'bi-journal-richtext',

@@ -202,7 +202,7 @@ function test_assistant_cards_decided_through_the_workspace_card()
 	// Only a change of the person's own talk, and only through the
 	// Workspace card's actions: no second road writes a change.
 	pg_assert_contains("(int) \$row['channel_id'] !== (int) \$talk['id']", $decide, 'a change of another channel is refused');
-	pg_assert_same(array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step', 'take_out' => 'ws_assist_change_edit'), ws_talk_decide_actions());
+	pg_assert_same(array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step', 'take_out' => 'ws_assist_change_edit', 'apply_row' => 'ws_assist_change_edit'), ws_talk_decide_actions());
 	pg_assert_contains('$actions = ws_talk_decide_actions();', $decide);
 	pg_assert_contains('ws_handle_action($actions[$decision]', $decide);
 	// Opened as a flow: the editor's address of the flow the Workspace's

@@ -159,14 +159,30 @@
             card.appendChild(h.pictureLine(change.picture));
         }
 
+        if (change.off_sale) {
+            card.appendChild(h.pictureLine(change.off_sale));
+        }
+
         var actions = h.el('div', 'ws-draft-actions');
         var buttons = [];
 
         function decide(action) {
             buttons.forEach(function (other) { other.disabled = true; });
 
-            h.api(action, { change_id: change.id }).then(function () {
-                if (action === 'ws_ai_change_apply') {
+            h.api(action, { change_id: change.id }).then(function (answer) {
+                var warnings = (answer && answer.warnings) || [];
+
+                // A task has no decision message to say them in, so they stay
+                // on the screen until they are read.
+                if (warnings.length) {
+                    var said = h.el('ul', 'small mb-0');
+
+                    warnings.forEach(function (line) {
+                        said.appendChild(h.el('li', '', line));
+                    });
+
+                    h.ask(h.t('dg_change_done'), '', false, said, { info: true });
+                } else if (action === 'ws_ai_change_apply') {
                     h.toast(h.t(change.agent ? 'mcp_agent_sent' : 'dg_change_done'), 'success');
                 }
 

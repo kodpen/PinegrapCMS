@@ -1146,7 +1146,7 @@ function pg_connect_mark_reauth($row, $reason)
     }
 
     if (function_exists('log_activity')) {
-        log_activity(lang(array(
+        log_activity(pg_log_lang(array(
             'string' => 'the connected account {var:1} ({var:2}) stopped working and has to be connected again: {var:3}',
             'vars'   => array((string) $row['label'], (string) $row['provider'], pg_connect_clip($reason)))), '');
     }
@@ -1526,7 +1526,11 @@ function pg_connect_access_token($connection_id, $scopes = array(), $force = fal
         // connection stays as it is and the next call tries again.
         $result = $fail(lang('The account is being renewed by another request. Please try again in a moment.'));
     } else {
-        $result = pg_connect_refresh($row, $provider, $secret, $scopes, $key);
+        // What it says is kept on the account and read by staff, also when a
+        // visitor's request that sends mail is the one that asks.
+        $result = pg_staff_lang(function () use ($row, $provider, $secret, $scopes, $key) {
+            return pg_connect_refresh($row, $provider, $secret, $scopes, $key);
+        });
     }
 
     if ($locked) {

@@ -311,7 +311,8 @@ function erp_cash_forecast_items($today, $horizon)
 
             $items[] = array(
                 'kind' => $kind,
-                'date' => (string) $row['effective_due'],
+                // Paid at the door and still on its way: its money is not late.
+                'date' => !empty($row['on_road']) ? max((string) $row['effective_due'], (string) $today) : (string) $row['effective_due'],
                 'amount' => (int) $row['open_base'],
                 'title' => (string) $row['full_number'],
                 'party' => (string) $row['title'],

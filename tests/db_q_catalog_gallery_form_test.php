@@ -134,7 +134,7 @@ function db_q_catalog_gallery_form_test_built($text)
 // querying the user and contact rows, so it keeps 6 db_q() calls.
 function db_q_catalog_gallery_form_test_files()
 {
-	return array('get_catalog.php' => 15, 'get_photo_gallery.php' => 6, 'custom_form.php' => 18);
+	return array('get_catalog.php' => 11, 'get_photo_gallery.php' => 6, 'custom_form.php' => 18);
 }
 
 function test_db_q_catalog_gallery_form_value_queries_use_db_q()

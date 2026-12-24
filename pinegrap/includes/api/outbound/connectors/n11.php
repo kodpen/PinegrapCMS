@@ -1736,7 +1736,7 @@ function mp_n11_create_listings($account, $items) {
 // in no tax zone, because n11 works the VAT back out of the sale price and a
 // rate the price does not carry would come out of the seller's net. Without
 // one (tax off: the stored price is final, VAT inside) the product's own
-// rate, else the zone's.
+// rate, else the shop's (pg_shop_own_rate()).
 function mp_n11_vat_rate($item) {
 
 	if (isset($item['vat_rate']) && $item['vat_rate'] !== null) {
@@ -1747,7 +1747,7 @@ function mp_n11_vat_rate($item) {
 
 		$rate = isset($item['tax_rate']) && $item['tax_rate'] !== null
 			? (float) $item['tax_rate']
-			: (function_exists('get_default_tax_rate') ? (float) get_default_tax_rate() : 20.0);
+			: (function_exists('pg_shop_own_rate') ? (float) pg_shop_own_rate((string) ($item['tax_class'] ?? 'standard')) : 20.0);
 
 	}
 

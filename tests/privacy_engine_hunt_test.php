@@ -232,6 +232,7 @@ function test_privacy_erasure_answer_is_kept_without_the_person()
 
 	$send = pg_test_function_source('pg_privacy_request_send');
 
-	pg_assert_contains("pg_privacy_request_answer_kept(\$text, array_merge(array(\$request), \$siblings), lang('Deleted customer'))", $send, 'the copy kept, in the sibling requests too');
+	pg_assert_contains("pg_privacy_request_answer_kept(\$text, array_merge(array(\$request), \$siblings), \$erased_word)", $send, 'the copy kept, in the sibling requests too');
+	pg_assert_contains("lang('Deleted customer')", $send, 'its word in the language of the answer');
 	pg_assert_true(strpos($send, 'pg_privacy_request_answer_kept(') > strpos($send, 'email(array('), 'the e-mail goes as written');
 }

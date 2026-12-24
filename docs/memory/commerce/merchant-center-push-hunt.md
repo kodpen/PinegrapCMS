@@ -9,7 +9,7 @@ module: merchant_center_push
 - A 403 or 404 from `productInputs:insert` (access lost, update source deleted in Merchant Center) was `refused` per product: every queued product failed with the same error on its mapping row, and each batch spent the time budget on calls. Now verdict `account`: a batch error, not retried, with a line telling to register the feed again (`merchant-center-push.md`).
 
 ## What read clean?
-- Prices: minor units to `amountMicros` by appending four zeros (`pg_merchant_amount()`), the same two-decimal rule as the feed's `pg_product_feed_money()`; offer price only when lower; market prices through `pg_product_feed_market_prices()`.
+- Prices: minor units to `amountMicros` by appending four zeros (`pg_merchant_amount()`), the same two-decimal rule as the feed's `pg_product_feed_money()`; offer price only when lower; market prices through `pg_product_feed_priced()`.
 - An ended offer: the daily requeue pushes without `salePrice`, and an insert replaces the product's input in the source.
 - Token renewal (`pg_connect_api()`; 401 is retried), 429 waits 60 s, the 15 s budget defers the rest.
 - A deleted product is refused on its own; a product leaving the feed loses its mapping at the daily refresh; unlinking removes the source, row, mapping and queue.

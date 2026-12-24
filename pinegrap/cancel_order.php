@@ -103,7 +103,10 @@ $reason = isset($_POST['cancellation_reason']) ? (string) $_POST['cancellation_r
 // screen and the API record theirs.
 $audit_before = pg_audit_fetch('orders', $order_id);
 
-$result = process_order_cancellation($order_id, $reason, $is_admin, $current_user_id);
+// An operator is told when part of the payment pays another invoice, and
+// confirms on the order's own screen; a customer's cancel goes through and
+// leaves the payment to the operator.
+$result = process_order_cancellation($order_id, $reason, $is_admin, $current_user_id, null, null, null, $is_admin ? false : null);
 
 if ($result['status'] === 'success') {
     pg_audit_record('cancel', 'orders', $order_id, $audit_before);
@@ -181,6 +184,10 @@ if (isset($_POST['admin_context']) && $_POST['admin_context'] === 'view_orders')
 
         case 'busy':
             $liveform_view_orders->mark_error('_error', h($result['message']));
+            break;
+
+        case 'money_elsewhere':
+            $liveform_view_orders->mark_error('_error', h($result['message'] . ' ' . lang('The order was not cancelled. Cancel it on its own screen, which asks you to confirm.')));
             break;
 
         default:

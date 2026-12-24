@@ -114,16 +114,16 @@ function test_erp_next_number_typed_follows_a_series_or_style_changed_in_the_sam
 
 function test_erp_number_years_are_one_rule_for_the_count_and_the_setting()
 {
-	pg_assert_same(array('shown' => 2025, 'row' => 2025), erp_number_years('gib', 2025), 'yearly');
-	pg_assert_same(array('shown' => 2025, 'row' => 2025), erp_number_years('year', 2025), 'yearly, short form');
-	pg_assert_same(array('shown' => 2025, 'row' => 0), erp_number_years('continuous', 2025), 'one counter for all years');
+	pg_assert_same(array('shown' => 2025, 'row' => 2025), erp_number_years('gib', '2025-06-30', 101), 'yearly');
+	pg_assert_same(array('shown' => 2025, 'row' => 2025), erp_number_years('year', '2025-06-30', 101), 'yearly, short form');
+	pg_assert_same(array('shown' => 2025, 'row' => 0), erp_number_years('continuous', '2025-06-30', 101), 'one counter for all years');
 
 	$numbering = erp_next_number_test_source('includes/erp/numbering.php');
 	$start = erp_next_number_test_source('includes/erp/numbering_start.php');
 	$body = substr($numbering, (int) strpos($numbering, 'function erp_next_number('));
 
-	pg_assert_contains('erp_number_years($style, $issue_year)', $body, 'the count asks it');
-	pg_assert_contains('erp_number_years($style)', $start, 'the setting asks it');
+	pg_assert_contains('erp_number_years($style, $issue_date)', $body, 'the count asks it');
+	pg_assert_contains('erp_number_years($style, \'\', $start)', $start, 'the setting asks it');
 	pg_assert_same(0, preg_match('/date\(|01-01/', $start), 'the setting works out no year of its own');
 }
 

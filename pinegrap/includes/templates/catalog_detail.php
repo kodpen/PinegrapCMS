@@ -177,7 +177,7 @@ if (!defined('PG_INIT_LOADED')) {
 					<?php if ($quantity): ?>
 					<div class="form-group">
 						<label for="quantity"><?=h(lang('Qty'))?></label>
-						<input type="number" name="quantity" id="quantity" value="1" min="1" class="form-control">
+						<input type="text" inputmode="numeric" autocomplete="off" name="quantity" id="quantity" value="1" class="form-control">
 					</div>
 					<?php endif ?>
 					<div class="form-group">

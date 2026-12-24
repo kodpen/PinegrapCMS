@@ -21,7 +21,7 @@ module: lang, mail
 - The reminder before a round's end (`pg_application_reminders_run()`): `pg_staff_lang()` for a reviewer who is a panel user, `pg_site_lang()` for an outside juror.
 - "New Account" (`pg_user_new_account_mail()`): `pg_staff_lang()` when the account reaches the panel (the same test that puts the panel's address in the e-mail), else `pg_site_lang()`.
 - The decision e-mails (`pg_application_mail_render()`) are the owner's own text and stay as written.
-- Only the text is built inside the holder; `email()` runs after it, so a failed delivery is logged in the request's own language.
+- Only the text is built inside the holder; `email()` runs after it and words why a message did not go in the panel's language by itself ([[log-line-language]]).
 
 ## What did the hunt fix (2026-12-23)?
 - On a sandbox with a Turkish panel, a German site and a visitor on the English pages, these came in the sender's language:

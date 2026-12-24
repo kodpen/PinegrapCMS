@@ -110,12 +110,11 @@ function pg_sm_row_flags($sm_flags, $method)
     return $sm_row_flags + (array)$sm_flags;
 }
 
-// The recipient's items, as the classic page lists them: name, quantity
-// and amount, a product that cannot go to this address marked, with the
-// link that takes it out of the cart.
-function _pg_sm_items_html($ship_to_id, $order_id, $country, $state)
+// The recipient's items as the widget shows them (pg_sm_items_shown()): one
+// read for the section and for the list. A line saved for later is left out.
+function _pg_sm_items($ship_to_id, $order_id, $country, $state)
 {
-    $items = (array)db_items(
+    $lines = (array)db_items(
         "SELECT order_items.id, order_items.product_id, order_items.product_name, order_items.quantity,
             order_items.price, products.short_description
         FROM order_items
@@ -123,26 +122,111 @@ function _pg_sm_items_html($ship_to_id, $order_id, $country, $state)
         WHERE (order_items.order_id = '" . (int)$order_id . "')" . pg_order_item_active_sql() . "
             AND (order_items.ship_to_id = '" . (int)$ship_to_id . "')
         ORDER BY order_items.id");
+    foreach ($lines as $i => $line) {
+        $lines[$i]['restricted'] = !validate_product_for_destination($line['product_id'], $country, $state);
+    }
+    return pg_sm_items_shown($lines,
+        (defined('ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE') && ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE)
+            ? (string)ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE
+            : lang('This item cannot be delivered to the specified shipping address. Please remove it from your order to continue.'),
+        PATH . SOFTWARE_DIRECTORY . '/remove_item_from_cart.php', REQUEST_URL,
+        isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '');
+}
+
+/**
+ * Order lines as the Shipping Method widget shows them, for the section
+ * (pg_sm_items_html()) and the list (pg_sm_list_rows()) alike. Pure.
+ *
+ * @param array  $lines       order_items rows with the product's
+ *                            short_description and restricted (true for a
+ *                            product that cannot go to the address)
+ * @param string $restriction the words a restricted item carries, plain text
+ * @param string $remove_path the address that takes an item out of the cart
+ * @param string $send_to     where the visitor returns to after it
+ * @param string $token       the visitor's form token
+ * @return array each: name, quantity, total (HTML, as
+ *               prepare_price_for_output() writes it), restriction and
+ *               remove_url ('' for an item that may go there)
+ */
+function pg_sm_items_shown($lines, $restriction, $remove_path, $send_to, $token)
+{
+    $out = array();
+    foreach ((array)$lines as $line) {
+        $restricted = !empty($line['restricted']);
+        $out[] = array(
+            'name'        => pg_product_store_name($line['short_description'], $line['product_name']),
+            'quantity'    => (int)$line['quantity'],
+            'total'       => prepare_price_for_output((int)$line['price'] * (int)$line['quantity'], false, '', 'html'),
+            'restriction' => $restricted ? (string)$restriction : '',
+            'remove_url'  => $restricted
+                ? $remove_path . '?order_item_id=' . (int)$line['id'] . '&screen=shipping_method&send_to=' . urlencode($send_to) . '&token=' . urlencode($token)
+                : '',
+        );
+    }
+    return $out;
+}
+
+// The section recipient_items, as the classic page lists the items: name,
+// quantity and amount, a product that cannot go to this address marked,
+// with the link that takes it out of the cart. $items: pg_sm_items_shown().
+// Its twin on the designer canvas: _sdShippingMethodItemsHtml().
+function pg_sm_items_html($items)
+{
     if (!$items) return '';
-    $restriction = (defined('ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE') && ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE)
-        ? (string)ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE
-        : lang('This item cannot be delivered to the specified shipping address. Please remove it from your order to continue.');
-    $token = isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '';
     $html = '<ul class="list-group pg-sm-items">';
     foreach ($items as $item) {
-        $name = (string)$item['short_description'] !== '' ? (string)$item['short_description'] : (string)$item['product_name'];
         $html .= '<li class="list-group-item d-flex flex-wrap justify-content-between gap-2">'
-            . '<span>' . h($name) . ' <span class="text-muted">&times; ' . (int)$item['quantity'] . '</span></span>'
-            . '<span class="fw-semibold">' . prepare_price_for_output((int)$item['price'] * (int)$item['quantity'], false, '', 'html') . '</span>';
-        if (!validate_product_for_destination($item['product_id'], $country, $state)) {
-            $remove = PATH . SOFTWARE_DIRECTORY . '/remove_item_from_cart.php?order_item_id=' . (int)$item['id']
-                . '&screen=shipping_method&send_to=' . urlencode(REQUEST_URL) . '&token=' . urlencode($token);
-            $html .= '<span class="w-100 small text-danger">' . h($restriction)
-                . ' <a href="' . h($remove) . '" class="link-danger">' . h(lang('Remove')) . '</a></span>';
+            . '<span>' . h($item['name']) . ' <span class="text-muted">&times; ' . (int)$item['quantity'] . '</span></span>'
+            . '<span class="fw-semibold">' . $item['total'] . '</span>';
+        if ($item['restriction'] !== '') {
+            $html .= '<span class="w-100 small text-danger">' . h($item['restriction'])
+                . ' <a href="' . h($item['remove_url']) . '" class="link-danger">' . h(lang('Remove')) . '</a></span>';
         }
         $html .= '</li>';
     }
     return $html . '</ul>';
+}
+
+/**
+ * The elements that take the section's place when the designer opens it
+ * ("Convert to design elements"), the twin of _sdShippingMethodPart(): the
+ * list group of pg_sm_items_html() around the list shipping.items. The
+ * Remove link is one element; its address, which carries the visitor's
+ * token, is the server's. Empty for any other section.
+ *
+ * @param string $section
+ * @return array tree nodes
+ */
+function pg_sm_part($section)
+{
+    if ($section !== 'recipient_items') return array();
+    $bound = function ($tag, $class, $name, $token) {
+        return pg_sw_part_el($tag, $class, $name, array('_bindings' => array('text' => $token)));
+    };
+    return array(pg_sw_part_el('ul', 'list-group pg-sm-items', lang('Items of the recipient'),
+        pg_sw_part_when('__recipient_items_count', 'gt', '0'), array(
+            array('type' => 'loop_area', 'props' => array('source' => 'shipping.items'), 'children' => array(
+                pg_sw_part_el('li', 'list-group-item d-flex flex-wrap justify-content-between gap-2', lang('Item'), array(), array(
+                    pg_sw_part_el('span', '', lang('Product'), array(), array(
+                        $bound('span', '', lang('Name'), '__item_short_description'),
+                        pg_sw_part_sentence('span', 'text-muted', lang('Quantity'), '× {var:1}', '__item_qty'),
+                    )),
+                    $bound('span', 'fw-semibold text-nowrap', lang('Amount'), '__item_total'),
+                    pg_sw_part_el('span', 'w-100 small text-danger', lang('Restriction'), pg_sw_part_when('__item_restriction', 'not_empty'), array(
+                        $bound('span', '', lang('Text'), '__item_restriction'),
+                        pg_sw_part_el('a', 'link-danger', lang('Remove'), array('text' => lang('Remove'), 'href' => '#',
+                            '_bindings' => array('href' => '__item_remove_url'))),
+                    )),
+                )),
+            )),
+        )));
+}
+
+// The values the list and its box stand on: the list's key and the number
+// of items.
+function pg_sm_items_tokens($items)
+{
+    return array('__ship_to_key' => '0', '__recipient_items_count' => (string)count((array)$items));
 }
 
 // ============================================================================
@@ -162,9 +246,10 @@ function _pg_sm_items_html($ship_to_id, $order_id, $country, $state)
 // ^^__recipient_salutation^^ ... ^^__recipient_country^^ (the address's
 // parts), ^^__requested_arrival_date^^, ^^__change_address_url^^ (the shipping
 // address step for this recipient), ^^__no_shipping_methods_message^^,
-// ^^__cart_url^^.
-// Section: recipient_items (the recipient's items; a product that cannot go
-// to the address carries the link that removes it).
+// ^^__cart_url^^, ^^__recipient_items_count^^.
+// The recipient's items: the list shipping.items (pg_sm_list_rows()), or the
+// section recipient_items on a page that keeps it; a product that cannot go
+// to the address carries the link that removes it.
 // Currency picker: the currency_id select and the currency_update button
 // (pg_sw_currency_picker()), shown by has_currency_choice.
 // Flags: pg_sm_flags(). Errors: liveform 'shipping_method'.
@@ -225,7 +310,7 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
     $none_message = '';
     $arrival = '';
     $country_name = '';
-    $items_html = '';
+    $items = array();
     if ($has_recipient) {
         $resp = get_shipping_methods(array(
             'ship_to_id'      => $ship_to_id,
@@ -256,7 +341,7 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
         // The site language's name ("Türkiye"), as the order summary and
         // the legal documents print it.
         $country_name = (string)pg_geo_country_label_site((string)$recipient['country']);
-        $items_html = _pg_sm_items_html($ship_to_id, $recipient['order_id'], (string)$recipient['country'], (string)$recipient['state']);
+        $items = _pg_sm_items($ship_to_id, $recipient['order_id'], (string)$recipient['country'], (string)$recipient['state']);
     }
 
     $change_url = '';
@@ -273,7 +358,7 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
     $sm_flags = pg_sm_flags($has_recipient, $multi, count($methods), $arrival !== '', $currencies, $has_recipient ? $recipient : array());
     _eo_apply_visibility_bindings($tree, $sm_flags + array('shipping_method_discounted' => true));
     pg_sw_currency_picker($tree, $widget_id, $currencies, defined('VISITOR_CURRENCY_ID') ? (int)VISITOR_CURRENCY_ID : 0);
-    pg_cf_apply_section_bindings($tree, array('recipient_items' => $items_html));
+    pg_cf_apply_section_bindings($tree, array('recipient_items' => pg_sm_items_html($items)));
     pg_cf_link_labels($tree);
     _pg_inject_messages_node($tree, 'shipping_method');
 
@@ -302,11 +387,12 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
                 '__shipping_method_name'        => h((string)$m['name']),
                 '__shipping_method_description' => h((string)$m['description']),
                 '__shipping_method_cost'        => (string)$m['cost_info'],
-            ));
+            ) + pg_sm_items_tokens($items));
             $rows .= pg_sw_uniquify_row_ids(pg_sw_sweep_tokens($html), $widget_id, $mid);
         }
     }
     $rendered = str_replace('<!--pg-loop-slot-->', $rows, trim(_render_tree_node($split['static_tree'], 0, 0)));
+    pg_sw_list_publish('shipping', pg_sm_list_rows($items));
     $lf->remove();
 
     $full_name = $has_recipient ? trim(implode(' ', array_filter(array((string)$recipient['salutation'],
@@ -332,7 +418,7 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
         '__change_address_url'         => h($change_url),
         '__no_shipping_methods_message' => h($none_message),
         '__cart_url'                   => h($cart_url),
-    );
+    ) + pg_sm_items_tokens($items);
     // The picker's own form follows the widget's: forms cannot nest.
     $currency_form = pg_sw_currency_form_html($widget_id, $currencies, get_request_uri());
     if (!$has_recipient || !$methods) return _pg_member_apply_tokens($rendered, $tokens) . $currency_form;

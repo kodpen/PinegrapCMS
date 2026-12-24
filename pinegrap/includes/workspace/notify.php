@@ -1849,7 +1849,11 @@ function ws_bell_add($user_id, $inbox_id)
         return;
     }
 
-    $described = ws_inbox_describe(ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false), $row);
+    // Kept as text: worded for the person who reads it, not for a guest or a
+    // customer whose request writes it.
+    $described = pg_staff_lang(function () use ($user_id, $row) {
+        return ws_inbox_describe(ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false), $row);
+    });
 
     $by = ws_bell_user($_SESSION['sessionusername'] ?? '', function_exists('api_current_app') ? api_current_app() : null);
 
@@ -1878,7 +1882,9 @@ function ws_bell_renew($user_id, $inbox_id, $row = null)
         return;
     }
 
-    $described = ws_inbox_describe(ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false), $row);
+    $described = pg_staff_lang(function () use ($user_id, $row) {
+        return ws_inbox_describe(ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false), $row);
+    });
 
     db("UPDATE notifications SET title = '" . e(mb_substr($described['title'], 0, 250)) . "', timestamp = UNIX_TIMESTAMP()
         WHERE action = 'workspace' AND target_user_id = '" . (int) $user_id . "' AND reference_id = '" . (int) $inbox_id . "'");

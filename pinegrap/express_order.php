@@ -193,7 +193,7 @@ $query =
     WHERE page_id = ?";
 $result = db_q($query, array((string) ($_POST['page_id'] ?? ''))) or output_error('Query failed.');
 // No row when the id names no express order page: no custom forms then.
-$row = mysqli_fetch_assoc($result) ?: array();
+$row = pg_express_order_labels(mysqli_fetch_assoc($result) ?: array());
 
 $shopping_cart_label = $row['shopping_cart_label'] ?? '';
 $custom_shipping_form = $row['shipping_form'] ?? '';
@@ -1174,7 +1174,7 @@ if ($order_submitted == false) {
             // holds it, here where the contact takes it: the order may never
             // be submitted, and the contact keeps the answer then too.
             pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, $liveform->get_field_value('opt_in_displayed'), $ghost, $opt_in,
-                pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms')));
+                pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms'), $liveform->get_field_value('billing_country')));
         } else {
             if ($liveform->field_in_session('tax_number')) {
                 // The card is not updated from the billing block, but a card with no

@@ -225,7 +225,7 @@
                                 <label for="product_<?=$product['id']?>" class="visible-xs-inline-block">
                                     Qty
                                 </label>
-                                <input type="number" name="product_<?=$product['id']?>" id="product_<?=$product['id']?>" class="form-control" style="min-width: 5em">
+                                <input type="text" inputmode="numeric" autocomplete="off" name="product_<?=$product['id']?>" id="product_<?=$product['id']?>" class="form-control" style="min-width: 5em">
                             </div>
                 		</td>
 
@@ -282,7 +282,7 @@
 <?php if ($quantity): ?>
     <div class="form-group">
         <label for="quantity">Qty</label>
-        <input type="number" name="quantity" id="quantity" value="1" min="1" class="form-control">
+        <input type="text" inputmode="numeric" autocomplete="off" name="quantity" id="quantity" value="1" class="form-control">
     </div>
 <?php endif ?>
 
