@@ -3687,6 +3687,7 @@
     "Publishing day": "Veröffentlichungstag",
     "Publishing failed.": "Veröffentlichung fehlgeschlagen.",
     "Publishing options": "Veröffentlichungsoptionen",
+    "Publishing puts the draft in its place. Make the same changes in the draft first, then say so here.": "Beim Veröffentlichen tritt der Entwurf an ihre Stelle. Nehmen Sie zuerst dieselben Änderungen im Entwurf vor und bestätigen Sie es dann hier.",
     "Publishing the flow sets it to start on its own then, as its owner.": "Durch das Veröffentlichen startet der Ablauf dann von selbst, im Namen seines Eigentümers.",
     "Publishing {var:1}…": "{var:1} wird veröffentlicht…",
     "Publishing:": "Veröffentlichung:",

@@ -1053,7 +1053,7 @@
 - panel-tab-rows.md: Panel tab rows say which tab is open (role=tab + aria-selected, named tabpanel) and move with the arrow keys; a hidden Bootstrap tab is also disabled
 - panel-text-size.md: Panel text in rem so it follows the browser's text size: the screens and dashboard cards converted, the boxes that grow with their text, what stays px on purpose
 - panel-times-user-time-zone.md: Which time zone get_relative_time() and get_absolute_time() draw in (the person's or the site's, pg_time_in_user_zone()), and how stored zone names are read (pg_timezone_canonical(), old IANA links)
-- panel-toast-timing.md: pgToast() timing: danger and warning toasts stay until closed and are not stacked twice; success and info keep their timer
+- panel-toast-timing.md: pgToast() timing: danger and warning toasts stay until closed, success and info keep their timer; an equal toast of any kind still shown is renewed, not stacked; one with an action or a link never is
 - panel-toasts.md: Every panel toast comes from pgToast() with one look (Look A: toasts), Close at the end edge and centred; why it drifted, the options, the screens that call it [decision: here]
 - panel-top-bar-phone.md: Panel top bar on a phone: the mascot alone down to 320px, the account button the initials alone, no quick note below 576px, Ask the assistant from 360px, why, the test [decision: decisions-made-panel-27.md, decisions-made-product-145.md]
 - panel-touch-fields-and-hover-controls.md: Panel on a touch screen: native fields 16px in an unchanged box, hover controls drawn at rest; when the Planning Board bar and a Board card last line wrap

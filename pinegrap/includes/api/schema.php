@@ -205,7 +205,7 @@ function api_schema() {
 				'custom_field_4' => '',
 				'tax_class' => '',
 				'vat_exemption_code' => '',
-				'market_prices' => 'Market id to minor units of its currency; null removes.',
+				'market_prices' => 'store_markets id to minor units of its currency; null removes.',
 				'weight_unit' => '',
 				'dimension_unit' => ''
 			),
@@ -272,7 +272,7 @@ function api_schema() {
 				array('name' => 'custom_field_4',    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Needs its label in Site Settings.'),
 				array('name' => 'tax_class',         'in' => 'body', 'type' => 'enum', 'values' => array('standard', 'reduced', 'zero'), 'description' => 'VAT rate class. Needs Rates by the buyer\'s country on.'),
 				array('name' => 'vat_exemption_code','in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 10, 'description' => 'Why it is sold without VAT, for e-documents; null or empty: none.'),
-				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
+				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id (GET /store/markets) to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
 			)
 		),
 
@@ -321,7 +321,7 @@ function api_schema() {
 				'custom_field_4' => '',
 				'tax_class' => '',
 				'vat_exemption_code' => '',
-				'market_prices' => 'Market id to minor units; null removes.',
+				'market_prices' => 'store_markets id to minor units; null removes.',
 				'weight_unit' => '',
 				'dimension_unit' => ''
 			),
@@ -391,7 +391,7 @@ function api_schema() {
 				array('name' => 'custom_field_4',    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Needs its label in Site Settings.'),
 				array('name' => 'tax_class',         'in' => 'body', 'type' => 'enum', 'values' => array('standard', 'reduced', 'zero'), 'description' => 'VAT rate class. Needs Rates by the buyer\'s country on.'),
 				array('name' => 'vat_exemption_code','in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 10, 'description' => 'Why it is sold without VAT, for e-documents; null or empty: none.'),
-				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
+				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id (GET /store/markets) to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
 			)
 		),
 
@@ -2081,6 +2081,18 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'store.markets',
+			'method'  => 'GET',
+			'path'    => '/store/markets',
+			'scope'   => 'orders:read',
+			'handler' => 'api_store_markets_list',
+			'returns' => array('list' => 'StoreMarket'),
+			'summary' => 'Markets with their currency and countries',
+			'description' => 'The shop\'s markets, in the order of the Markets screen: the countries that share a currency and prices of their own. id is the market id market_prices on a product takes. rounding (none, whole or end99) is how a converted price ends. A market that is off (enabled false) is listed too: its countries buy at the shop\'s own prices. Empty when the shop has no market. One page. Markets are made and changed in the panel.',
+			'params'  => array()
+		),
+
+		array(
 			'id'      => 'store.states.get',
 			'method'  => 'GET',
 			'path'    => '/store/states/{id}',
@@ -3004,7 +3016,7 @@ function api_schema() {
 			'handler' => 'api_contact_groups_list',
 			'returns' => array('list' => 'ContactGroup'),
 			'summary' => 'Contact groups',
-			'description' => 'The lists campaigns are sent to, by id, cursor paged, each with how many contacts it holds. email_subscription says whether campaigns may go to it. by_rule says its rules alone fill it, so its members cannot be changed by hand (POST /contact-groups/{id}/refresh runs the rules now). A user-role account sees only the groups given to it.',
+			'description' => 'The lists campaigns are sent to, by id, cursor paged, each with how many contacts it holds. email_subscription says whether campaigns may go to it. by_rule says its rules alone fill it, so its members cannot be changed by hand (POST /contact-groups/{id}/refresh runs the rules now); rules are its conditions, null for an account with the user role. A user-role account sees only the groups given to it.',
 			'details' => 'With email_subscription its members also choose whether they get campaigns. subscription_type open offers the group to every contact on the e-mail preferences page, closed only to its members. computed_at is when the rules last ran to the end. The user-role limit applies to an account with the contacts right, as on the contact screens.',
 			'params'  => array(
 				array('name' => 'email_subscription', 'in' => 'query', 'type' => 'bool', 'description' => 'Only the groups that take e-mail subscriptions, or only the ones that do not.'),
@@ -3038,12 +3050,15 @@ function api_schema() {
 			'returns' => 'ContactGroup',
 			'status'  => 201,
 			'summary' => 'Create a contact group',
-			'description' => 'An empty group, as the contact group screen makes it. The name has to be free, whatever its case (409 name_taken names the group that has it). Only an account from the manager role up may create one (403 forbidden otherwise), as on the contact group screens. Put contacts in with POST /contact-groups/{id}/members.',
+			'description' => 'An empty group, as the contact group screen makes it. The name has to be free, whatever its case (409 name_taken names the group that has it). Only an account from the manager role up may create one (403 forbidden otherwise). Put contacts in with POST /contact-groups/{id}/members, or send by_rule true with rules: they fill it within about an hour, at once with POST /contact-groups/{id}/refresh. A dry run answers matching_contacts, how many contacts the rules select now.',
+			'details' => 'The rules are checked as the contact group screen checks them: at least one condition while by_rule is true, no condition that needs the shop while the shop is off, else 422. A condition that cannot be read is 422 with its place, never left out.',
 			'params'  => array(
 				array('name' => 'name',               'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true),
 				array('name' => 'description',        'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Shown with the group on the e-mail preferences page when it takes subscriptions.'),
 				array('name' => 'email_subscription', 'in' => 'body', 'type' => 'bool', 'description' => 'Campaigns may be sent to it, and its members choose whether they get them. Off when left out.'),
-				array('name' => 'subscription_type',  'in' => 'body', 'type' => 'enum', 'values' => array('open', 'closed'), 'description' => 'open offers the group to every contact on the e-mail preferences page, closed only to its members. open when left out.')
+				array('name' => 'subscription_type',  'in' => 'body', 'type' => 'enum', 'values' => array('open', 'closed'), 'description' => 'open offers the group to every contact on the e-mail preferences page, closed only to its members. open when left out.'),
+				array('name' => 'by_rule',            'in' => 'body', 'type' => 'bool', 'description' => 'Filled by its rules instead of by hand. Off when left out, also with rules sent.'),
+				array('name' => 'rules',              'in' => 'body', 'type' => 'object', 'description' => 'Which contacts the group is filled with: {match: all or any, conditions: [{key, op, value}]}; a condition may itself be one {match, conditions}. key (op): country, city (eq, neq); lead_source, field with field a contact column (eq, neq, contains, empty, not_empty); email_opt_in (yes, no); consent (granted, not_granted), value such as email:marketing; membership (member, active, expired, expiring with days, not_member); customer (yes, no); order_count (gte, lte, eq); order_total in minor units (gte, lte); last_order, returned, visited, feedback_answered in days (within, not_within); left_cart in days (within); bought_product, bought_product_group, submitted_form, interest_folder, interest_product_group by id (yes, no); rhythm_stage, subscription, feedback_band (eq, neq); form_field with field its id (eq, contains); landing_page, utm_source, utm_campaign with days (eq); interest_score (gte, lte); group by id (in, not_in). At most 20 a level.')
 			)
 		),
 
@@ -3057,13 +3072,17 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'ContactGroup',
 			'summary' => 'Rename or change a contact group',
-			'description' => 'Only what is sent is changed. A new name has to be free (409 name_taken). Switching email_subscription off keeps the members\' choices for the group\'s e-mail, so switching it back on finds them again; subscription_type is kept while it is off. An account with the user role may change the groups given to it, as on the group screen. PATCH is accepted as well, but do not send it to an IIS server. Use POST.',
+			'description' => 'Only what is sent is changed; rules replace all the group\'s rules. A new name has to be free (409 name_taken). Switching email_subscription off keeps the members\' choices for the group\'s e-mail; subscription_type is kept while it is off. A dry run with by_rule or rules answers matching_contacts, how many contacts the rules select now. An account with the user role may change the groups given to it, but not their rules (403). Use POST, not PATCH, on IIS.',
+			'details' => 'The rules are checked as the contact group screen checks them: at least one condition while by_rule is true, no rule that reaches the group itself (directly or through another group filled by rules), no added condition that needs the shop while the shop is off, else 422. A condition that cannot be read is 422 with its place, never left out. New rules run within about an hour, or at once with POST /contact-groups/{id}/refresh. by_rule false keeps the rules and the members they put in, who can then be changed by hand. PATCH is accepted as well, but not on an IIS server.',
 			'params'  => array(
 				array('name' => 'id',                 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',               'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'description',        'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'email_subscription', 'in' => 'body', 'type' => 'bool'),
-				array('name' => 'subscription_type',  'in' => 'body', 'type' => 'enum', 'values' => array('open', 'closed'))
+				array('name' => 'subscription_type',  'in' => 'body', 'type' => 'enum', 'values' => array('open', 'closed')),
+				array('name' => 'by_rule',            'in' => 'body', 'type' => 'bool', 'description' => 'Filled by its rules instead of by hand; false keeps the rules for later.'),
+				array('name' => 'rules',              'in' => 'body', 'type' => 'object', 'description' => 'Which contacts the group is filled with: {match: all or any, conditions: [{key, op, value}]}; a condition may itself be one {match, conditions}. key (op): country, city (eq, neq); lead_source, field with field a contact column (eq, neq, contains, empty, not_empty); email_opt_in (yes, no); consent (granted, not_granted), value such as email:marketing; membership (member, active, expired, expiring with days, not_member); customer (yes, no); order_count (gte, lte, eq); order_total in minor units (gte, lte); last_order, returned, visited, feedback_answered in days (within, not_within); left_cart in days (within); bought_product, bought_product_group, submitted_form, interest_folder, interest_product_group by id (yes, no); rhythm_stage, subscription, feedback_band (eq, neq); form_field with field its id (eq, contains); landing_page, utm_source, utm_campaign with days (eq); interest_score (gte, lte); group by id (in, not_in). At most 20 a level.'),
+				array('name' => 'existing_members',   'in' => 'body', 'type' => 'enum', 'values' => array('keep', 'remove', 'to_rule'), 'description' => 'Only when by_rule turns on: the members put in before stay for good (keep, the default), leave now, or stay only while the rules select them (to_rule).')
 			)
 		),
 
@@ -6413,7 +6432,8 @@ function api_schema() {
 			'handler' => 'api_design_bundles_get',
 			'returns' => 'DesignBundle',
 			'summary' => 'One release bundle with its pages',
-			'description' => 'As in the list, with pages: each page\'s id (the item id the publish and take-back lists take), kind new (a draft that becomes a page of its own) or replacement (a copy of the live page live_page_id, whose design, title and description are written onto that page), and status waiting, written (on the site by this bundle), left_out (left out of the publish) or kept (not taken back). changed_since is true for a waiting replacement whose live page was published by hand since it was copied, null for the others.',
+			'description' => 'As in the list, with pages: each page\'s id (the item id the publish and take-back lists take), kind new (a draft that becomes a page of its own) or replacement (a copy of the live page live_page_id, whose design, title and description are written onto that page), and status waiting, written (on the site by this bundle), left_out (left out of the publish) or kept (not taken back). changed_since is true for a waiting replacement whose live page was changed since it was copied, null for the others; changes then names who changed what.',
+			'details' => 'changes, for a page whose changed_since is true, newest first: user, changed_at, parts (layout, page_title, page_meta_description or another page setting) and the revision, null for a change made without one. compare_revision is the revision the copy was made from. live_state is the page\'s state now: send it to the carried-over route. tried_again_in names the bundle one taken back was tried again in. notes is null here.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -6497,11 +6517,46 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'DesignBundle',
 			'summary' => 'Take a release bundle back',
-			'description' => 'As the Bundles screen\'s Take back: a replaced page returns to its earlier revision (a new publish, source restore) and a new page goes back to Drafts. A page published since, gone, made the home page or with a trimmed revision stays, and its id must be sent in kept (else 409 bundle_pages_kept, listed in error.errors). 409 bundle_state unless published or partial; also 409 page_open_in_editor, bundle_busy, or bundle_take_back_failed (it stays published; try again). The dry run answers detail.can and detail.kept.',
-			'details' => 'A page comes back only while it is as the bundle wrote it, so nothing is kept silently. bundle_pages_kept gives each page\'s reason as code: gone, home, unfinished, changed, swept. page_open_in_editor: somebody has one of the pages to take back open in the editor. bundle_busy: the bundle is being published. bundle_take_back_failed: a page could not be written back; the bundle stays published, to be tried again. detail.can lists the bundle page ids that come back. 422 for an id in kept that is not a published page of this bundle. When a page changes or the bundle is taken back by somebody else while the request waits, 409 bundle_pages_kept or bundle_state as above.',
+			'description' => 'As the Bundles screen\'s Take back: a replaced page returns to its earlier revision (a new publish, source restore) and a new page goes back to Drafts, where the used drafts return too. A page published since, gone, made the home page or with a trimmed revision stays, and its id must be sent in kept (else 409 bundle_pages_kept, listed in error.errors). 409 bundle_state unless published or partial; also 409 page_open_in_editor, bundle_busy, or bundle_take_back_failed (it stays published; try again). The dry run answers detail.can and detail.kept.',
+			'details' => 'A page comes back only while it is as the bundle wrote it, so nothing is kept silently. bundle_pages_kept gives each page\'s reason as code: gone, home, unfinished, changed, swept. page_open_in_editor: somebody has one of the pages to take back open in the editor. bundle_busy: the bundle is being published. bundle_take_back_failed: a page could not be written back; the bundle stays published, to be tried again. detail.can lists the bundle page ids that come back. 422 for an id in kept that is not a published page of this bundle. When a page changes or the bundle is taken back by somebody else while the request waits, 409 bundle_pages_kept or bundle_state as above. notes in the answer: a draft that is no longer in the recycle bin, or came back under another name.',
 			'params'  => array(
 				array('name' => 'id',   'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'kept', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 250, 'description' => 'The bundle page ids that cannot be taken back, acknowledged.')
+			)
+		),
+
+		array(
+			'id'      => 'design.bundles.try_again',
+			'method'  => 'POST',
+			'path'    => '/design/bundles/{id}/try-again',
+			'scope'   => 'design:write',
+			'handler' => 'api_design_bundles_try_again',
+			'dry_run' => true,
+			'status'  => 201,
+			'returns' => 'DesignBundle',
+			'summary' => 'Try a bundle that was taken back again',
+			'description' => 'As the Bundles screen\'s Try again: a new open bundle with the same pages. A replacement stands for the same live page, and what changed there after the take-back is changed_since; a new page keeps its address. Answers the new bundle; its notes name each page left behind and why. A second call answers 200 with the bundle the first one made. 409 bundle_state unless reverted, bundle_empty when no page can be tried again, bundle_busy.',
+			'details' => 'A page is left behind when its draft was deleted for good or published by itself, its live page is no longer on the site, one of them is in an open experiment, or an open bundle holds it. A draft whose name was taken while it was in the recycle bin gets another one, said in notes. The dry run answers detail.pages (the ids of this bundle\'s pages that go along) and detail.notes.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'design.bundles.pages.carried_over',
+			'method'  => 'POST',
+			'path'    => '/design/bundles/{id}/pages/{page_id}/carried-over',
+			'scope'   => 'design:write',
+			'handler' => 'api_design_bundles_pages_carried_over',
+			'dry_run' => true,
+			'returns' => 'DesignBundle',
+			'summary' => 'Say that a page\'s changes are in its draft',
+			'description' => 'As the Bundles screen\'s "I have carried the changes over", for a page whose changed_since is true: the page as it is now no longer holds the bundle, so a planned release goes out. Call it only once the changes (pages[].changes) are in the draft: publishing replaces them. live_state is pages[].live_state as read; when the page changed again since, 409 bundle_changed_since and nothing is saved. A later change holds the bundle again. Answers the bundle.',
+			'details' => 'page_id is the bundle page\'s id. 404 for a page that is not a waiting replacement of this bundle; 409 bundle_page_refused when its live page is no longer on the site, bundle_state unless the bundle is open, scheduled or partial, bundle_busy while it is being published. A page with nothing left to answer is answered as it is. A publish time that has passed is not given back: set a new one on the Bundles screen.',
+			'params'  => array(
+				array('name' => 'id',         'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'page_id',    'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The bundle page\'s id.'),
+				array('name' => 'live_state', 'in' => 'body', 'type' => 'string', 'max_length' => 40, 'required' => true, 'description' => 'pages[].live_state as read with the changes.')
 			)
 		),
 
