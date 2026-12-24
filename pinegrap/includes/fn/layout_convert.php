@@ -823,7 +823,8 @@ function pg_layout_convert_types()
  */
 function pg_layout_piece_map($type)
 {
-    $none = array('$messages' => 'none', '$system' => 'none', '$attributes' => 'none');
+    // The tax number box is named alike on every layout that draws one.
+    $none = array('$messages' => 'none', '$system' => 'none', '$attributes' => 'none', 'h(pg_vat_tax_number_label())' => 'text:Tax number');
     switch ((string)$type) {
         case 'form list view':
             return array(
@@ -1323,7 +1324,6 @@ function _pg_lc_express_order_map($none)
         'h($custom_field_2_label)' => 'state:custom_field_2_label',
         'h($opt_in_label)' => 'token:__opt_in_label',
         'h($tax_exempt_label)' => 'token:__tax_exempt_label',
-        'h(pg_vat_tax_number_label())' => 'text:Tax number',
         "h(\$gift_card['protected_code'])" => 'token:__gift_card_code',
         "\$gift_card['remaining_balance_info']" => 'token:__gift_card_balance',
         "h(\$gift_card['remove_url'])" => 'token:__gift_card_remove_url',
@@ -1423,7 +1423,6 @@ function _pg_lc_billing_map($none)
             'h($custom_field_2_label)' => 'token:__custom_field_2_label',
             'h($opt_in_label)' => 'token:__opt_in_label',
             'h($tax_exempt_label)' => 'token:__tax_exempt_label',
-            'h(pg_vat_tax_number_label())' => 'text:Tax number',
             'h($submit_button_label)' => 'state:submit_button_label',
         ),
         'if' => array(

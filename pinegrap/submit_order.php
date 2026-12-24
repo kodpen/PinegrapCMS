@@ -838,21 +838,21 @@ function submit_order($type) {
     $order_affiliate_code = (string) $row['affiliate_code'];
     $special_offer_code = $row['special_offer_code'];
     
+    // A VAT id confirmed on an earlier day is asked about again before the
+    // payment; when the order is taxed now, the notice sends the customer
+    // back to the new total. A payment's return is not asked again: the
+    // payment may already be taken.
+    if ((ECOMMERCE_TAX == true) && !pg_payment_is_return_mode($_GET['mode'] ?? '')) {
+        $vat_notice = pg_vat_order_recheck($_SESSION['ecommerce']['order_id'] ?? 0);
+
+        if ($vat_notice !== '') {
+            $liveform->add_notice(h($vat_notice));
+            $tax_exempt = 0;
+        }
+    }
+
     // if tax is on, apply taxes to order
     if (ECOMMERCE_TAX == true) {
-        // A VAT id confirmed on an earlier day is asked about again before the
-        // payment; when the order is taxed now, the notice sends the customer
-        // back to the new total. A payment's return is not asked again: the
-        // payment may already be taken.
-        if (!pg_payment_is_return_mode($_GET['mode'] ?? '')) {
-            $vat_notice = pg_vat_order_recheck($_SESSION['ecommerce']['order_id'] ?? 0);
-
-            if ($vat_notice !== '') {
-                $liveform->add_notice(h($vat_notice));
-                $tax_exempt = 0;
-            }
-        }
-
         update_order_item_taxes();
     }
     
