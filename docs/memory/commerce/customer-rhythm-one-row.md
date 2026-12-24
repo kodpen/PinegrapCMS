@@ -20,6 +20,7 @@ module: customer_rhythm_pass, customer_rhythm_report, customer_values
 ## Who finds the joined row, and how?
 - Audiences, group rules, the tell step and erase go by `contact_id`: the row names the contact of the latest order that names one.
 - The contact's card and the API: `pg_customer_rhythm_contact_row()` goes by address, then `c<contact>`, then `contact_id`, and last by the address the contact's own latest order joined (a contact without an address whose orders joined a shared one).
+- `pg_customer_rhythm_pass_gone()`: an order without an address never proves that an address is still there, so an address erased during a pass stays erased.
 - The products due: `pg_customer_rhythm_customer_orders()` reads the orders with the address, and by contact only when the row counts more orders than carry the address.
 
 ## What does it cost?
