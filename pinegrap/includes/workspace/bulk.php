@@ -841,7 +841,9 @@ function ws_bulk_new_value($spec, $field, $record)
             $number = ($spec['operation'] === 'percent') ? $number * (1 + $spec['value'] / 100) : $number + $spec['value'];
 
             if ($field[0] === 'money') {
-                $number = ($spec['round'] === 'whole') ? round($number / 100) * 100 : round($number);
+                // Never finer than the shop's currency goes.
+                $step = ($spec['round'] === 'whole') ? 100 : pg_shop_money_step();
+                $number = round($number / $step) * $step;
 
                 // A lowered amount of money that would end at or below zero
                 // keeps its value, as the panel's bulk price changes do
