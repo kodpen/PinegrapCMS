@@ -183,6 +183,109 @@ function test_cart_auto_boxes_express_order()
 	pg_assert_true(strpos($html, 'Nearly free') < strpos($html, 'Words'), 'the offers applied do not stand for the suggested ones');
 }
 
+function _auto_box_lacks($needle, $html, $label = '')
+{
+	pg_assert_same(false, strpos($html, $needle), $label);
+}
+
+// A box bound to a section keeps its own classes, attributes, "Hide on" and
+// conditions; the section fills its inside, whatever stood there.
+function _auto_box_section($section, $props = array(), $values = array())
+{
+	$box = _auto_box_node($props['tag'] ?? 'div', array(_auto_box_node('p', array(), array('text' => 'Sample'))),
+		array_replace_recursive($props, array('_bindings' => array('section' => $section))));
+	$tree  = _auto_box_node('div', array($box));
+	$scope = pg_sw_finish_open(array('sid' => 93, 'kind' => 'shopping_cart', 'email' => false));
+	try {
+		_apply_shopping_cart_bindings($tree, array());
+		_pg_sw_mark_visibility($tree);
+		$html = pg_sw_fill_longest(_render_tree_node($tree, 0, 0), $values + array('__cart_count' => '3'));
+
+		return pg_sw_finish_widget_html(_pg_sw_resolve_visibility($html, array('has_items' => true)), $scope);
+	} finally {
+		pg_sw_finish_close();
+	}
+}
+
+function test_cart_auto_boxes_a_bound_box_keeps_its_own()
+{
+	foreach (array('applied_offers', 'pending_offers', 'quick_add', 'payment_periods') as $section) {
+		$token = pg_cart_section_token($section);
+		$part  = array($token => '<form>Part</form>');
+
+		$html = _auto_box_section($section, array('cssClass' => 'mb-4 d-none d-md-block', 'id' => 'offers', 'text' => 'Old words', '_attrs' => array(array('name' => 'data-x', 'value' => '1'))), $part);
+		pg_assert_same(1, preg_match('/<div id="offers" class="mb-4 d-none d-md-block[^"]*" data-x="1">\s*<form>Part<\/form>\s*<\/div>/', $html), $section . ': ' . $html);
+		pg_assert_same(0, substr_count($html, 'Sample') + substr_count($html, 'Old words'), $section . ': the section alone inside');
+
+		pg_assert_same(0, substr_count(_auto_box_section($section, pg_sw_part_when('__cart_count', 'gt', '99') + array('cssClass' => 'card'), $part), 'Part'), $section . ': a condition that does not hold');
+		_auto_box_lacks('card', _auto_box_section($section, pg_sw_part_when('__cart_count', 'gt', '99') + array('cssClass' => 'card'), $part), $section . ': nor its box');
+		pg_assert_contains('Part', _auto_box_section($section, pg_sw_part_when('__cart_count', 'gt', '1'), $part), $section . ': one that holds');
+		_auto_box_lacks('Part', _auto_box_section($section, array('_bindings' => array('eo_visible_if' => 'has_discount')), $part), $section . ': a flag that is off');
+		pg_assert_contains('Part', _auto_box_section($section, array('_bindings' => array('eo_visible_if' => 'has_items')), $part), $section . ': one that is on');
+
+		_auto_box_lacks('card', _auto_box_section($section, array('cssClass' => 'card mb-3'), array($token => '')), $section . ': no empty card without content');
+		pg_assert_contains('<div class="lead', _auto_box_section($section, array('tag' => 'p', 'cssClass' => 'lead'), $part), $section . ': a paragraph cannot hold a form');
+	}
+	pg_assert_same('', pg_cart_section_token('other'));
+	pg_assert_same('', pg_cart_section_token(array('quick_add')));
+}
+
+// The offers box hidden by itself leaves the widget's own, as one hidden by
+// what stands around it.
+function test_cart_auto_boxes_offers_hidden_by_their_own_box()
+{
+	$bound = function ($props) {
+		return _auto_box_cart(_auto_box_node('div', array(_auto_box_node('div', array(),
+			array_replace_recursive($props, array('_bindings' => array('section' => 'applied_offers')))))));
+	};
+	$html = $bound(pg_sw_part_when('__cart_count', 'gt', '99') + array('cssClass' => 'mine'));
+	pg_assert_same(1, substr_count($html, 'Ten off'));
+	_auto_box_lacks('mine', $html);
+	$html = $bound(array('cssClass' => 'd-none d-md-block'));
+	pg_assert_same(0, strpos($html, '<div class="d-md-none"><div class="pg-cart-applied-offers'));
+	pg_assert_same(2, substr_count($html, 'Ten off'));
+}
+
+// A part that costs queries is built for a box the visitor gets, once.
+function test_cart_auto_boxes_a_section_out_of_sight_is_not_read()
+{
+	$draw = function ($tree, $text = 'Part') {
+		$built = 0;
+		$scope = pg_sw_finish_open(array('sid' => 94, 'kind' => 'shopping_cart', 'email' => false));
+		try {
+			_apply_shopping_cart_bindings($tree, array());
+			$html = pg_sw_fill_longest(_render_tree_node($tree, 0, 0), array('__cart_count' => '3', '__quick_add_form' => pg_sw_late(function () use (&$built, $text) {
+				$built++;
+				return $text;
+			})));
+			$html = pg_sw_finish_widget_html(pg_sw_sweep_tokens($html), $scope);
+		} finally {
+			pg_sw_finish_close();
+		}
+		_auto_box_lacks('pg-late', $html);
+
+		return array($built, $html);
+	};
+	$box = function ($props = array()) {
+		return _auto_box_node('div', array(), array_replace_recursive($props, array('_bindings' => array('section' => 'quick_add'))));
+	};
+	pg_assert_same(0, $draw(_auto_box_node('div', array()))[0], 'no place for it');
+	pg_assert_same(0, $draw(_auto_box_node('div', array($box(pg_sw_part_when('__cart_count', 'gt', '99')))))[0], 'its own condition');
+	pg_assert_same(0, $draw(_auto_box_node('div', array(_auto_box_node('div', array($box()), pg_sw_part_when('__cart_count', 'gt', '99')))))[0], 'one around it');
+	list($built, $html) = $draw(_auto_box_node('div', array($box(), $box())));
+	pg_assert_same(array(1, 2), array($built, substr_count($html, 'Part')), 'two places, read once');
+
+	$heading = _auto_box_node('h2', array(), pg_sw_part_when('__quick_add_form', 'not_empty', '') + array('text' => 'Add more'));
+	list($built, $html) = $draw(_auto_box_node('div', array($heading, $box())));
+	pg_assert_same(array(1, 1), array($built, substr_count($html, 'Add more')), 'a condition on the part itself reads it');
+	pg_assert_same(0, substr_count($draw(_auto_box_node('div', array($heading, $box())), '')[1], 'Add more'));
+
+	pg_assert_same('Now', pg_sw_late(function () { return 'Now'; }), 'outside a widget at once');
+	$cart = pg_test_function_source('_render_system_widget_shopping_cart');
+	pg_assert_contains("'__quick_add_form'             => pg_sw_late(", $cart);
+	pg_assert_contains("'__pending_offers'             => pg_sw_late(", $cart);
+}
+
 // The renderers hand their boxes to the pass and decide nothing themselves.
 function test_cart_auto_boxes_wiring()
 {

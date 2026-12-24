@@ -11,7 +11,7 @@ module: form_summary
 - No entry: an `information` row, an `office_use_only` (staff only) field. A hidden input still gets one.
 
 ## How is a field's shape chosen?
-- `pg_form_summary_shape(pg_cf_field_kind($field))`: rating and scale `number` (a value per number of `pg_cf_kind_numbers()`); pick list, radio group, check boxes, picture `choice`; `table`; `ranking`; text box, text area, e-mail `text`; the rest (date, time, file, signature) `count`.
+- `pg_form_summary_shape(pg_cf_field_kind($field))`: rating and scale `number` (a value per number); pick list, radio group, check boxes, picture `choice`; `table`; `ranking`; text box, text area, e-mail `text`; the rest (date, time, file, signature) `count`.
 - A choice's bars: most first, the form's option order on a tie, a stored value that is no option (removed later) as its own bar after the options with the same count. With `rules.other` every "<label>" and "<label>: <text>" answer is one bar (`custom-form-other-reworded.md`).
 - A Reference, product or page answer is named by title (`pg_form_summary_reference_labels()`); `value` stays the code, behind a shared title.
 - A table's rows (kind `table`, one field each) are folded into one entry at the first row's place (`pg_form_summary_tables()`): title from "Table · Row" (`pg_form_summary_table_title()`, also from a label cut at 255), cut at 120, columns in the form's order, answers the submissions that answered any row.
@@ -23,7 +23,7 @@ module: form_summary
 
 ## Which rows are counted?
 - The list's FROM and WHERE (`pg_submitted_form_list_filter()`): period, filters, search, and the folder rule of a role-3 viewer, plus `forms.complete = '1'` and the pages. A status filter "Incomplete" gives an empty summary.
-- Values and rankings group by exact text (`CAST(… AS BINARY)`): a renamed option's old spelling is its own bar (#14056).
+- Values and rankings group by exact text (`CAST(… AS BINARY)`): a renamed option's earlier answers are in its bar (`form-option-renamed.md`).
 - An answer is a `form_data` row with `data <> ''` or a `file_id`. A count is `COUNT(DISTINCT forms.id)`: check boxes count a submission once.
 - A number outside its rating or scale (9 on 1..5) is in no bar and not in `answers`.
 

@@ -582,8 +582,10 @@ function pg_install_region_write($language, $country = '', $timezone = '')
 
 // The detail of the installer's "Words and region" line: the language's own
 // name and the site's country in that language ("Türkçe · Türkiye"), the
-// country pg_install_region_write() takes. Pure but for lang().
-function pg_install_words_region_detail($language, $country = '')
+// country pg_install_region_write() takes. With a time zone, which may be
+// empty, the currency and the time zone that were written follow, as that
+// function chose them. Pure but for lang().
+function pg_install_words_region_detail($language, $country = '', $timezone = null)
 {
     $catalog = function_exists('pg_software_language_catalog') ? pg_software_language_catalog() : array();
 
@@ -595,5 +597,21 @@ function pg_install_words_region_detail($language, $country = '')
 
     $countries = pg_install_seed_country_names();
 
-    return $name . ' · ' . lang($countries[$country] + array('language' => $language));
+    $detail = $name . ' · ' . lang($countries[$country] + array('language' => $language));
+
+    if ($timezone === null) {
+        return $detail;
+    }
+
+    $region = pg_install_region_for_country($country, $timezone);
+
+    foreach ($region['currencies'] as $currency) {
+        if (!empty($currency['base'])) {
+            $detail .= ' · ' . lang($currency['name'] + array('language' => $language));
+        }
+    }
+
+    require_once PG_FUNCTIONS_DIR . '/includes/fn/install_country.php';
+
+    return $detail . ' · ' . pg_install_timezone_name($region['config']['timezone'], $language);
 }

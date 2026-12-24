@@ -266,7 +266,8 @@ function pg_privacy_kept_changes($form_id, array $gone = array())
         "SELECT
             form_data.id, form_data.data, form_data.file_id, form_data.form_field_id,
             form_fields.name, form_fields.type AS field_type, form_fields.contact_field, form_fields.rss_field, form_fields.wysiwyg,
-            " . (pg_coll_ready() ? 'form_fields.collection_kind' : "''") . " AS kind
+            " . (pg_coll_ready() ? 'form_fields.collection_kind' : "''") . " AS kind,
+            " . (pg_schema_has('form_fields', 'rules') ? 'form_fields.rules' : "''") . " AS rules
         FROM form_data
         LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
         WHERE form_data.form_id = '" . $form_id . "'
@@ -278,7 +279,8 @@ function pg_privacy_kept_changes($form_id, array $gone = array())
 
         if (!isset($options[$field_id])) {
             $options[$field_id] = in_array($row['field_type'], array('pick list', 'radio button', 'check box'), true)
-                ? (array) db_values("SELECT value FROM form_field_options WHERE form_field_id = '" . $field_id . "'") : array();
+                ? array_merge((array) db_values("SELECT value FROM form_field_options WHERE form_field_id = '" . $field_id . "'"),
+                    array_map('strval', array_keys(pg_cf_option_earlier(array('type' => $row['field_type'], 'rules' => (string) $row['rules']))))) : array();
         }
 
         $rows[$key]['options'] = $options[$field_id];

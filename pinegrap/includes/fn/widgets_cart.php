@@ -358,6 +358,46 @@ function _pg_cart_has_apply_button($node)
 }
 
 /**
+ * The token a shopping cart section's box is filled with, '' for a section
+ * the cart does not build. Pure.
+ *
+ * @param mixed $section the box's _bindings.section
+ * @return string
+ */
+function pg_cart_section_token($section)
+{
+    $tokens = array(
+        'applied_offers'  => '__applied_offers',
+        'pending_offers'  => '__pending_offers',
+        'quick_add'       => '__quick_add_form',
+        'payment_periods' => '__cart_payment_periods_html',
+    );
+
+    return (is_string($section) && isset($tokens[$section])) ? $tokens[$section] : '';
+}
+
+/**
+ * A box bound to a section, holding the section alone: what stood in it was
+ * the designer's sample. An empty section takes its box along
+ * (pg-hide-if-empty), so no empty card or margin is left. Pure.
+ *
+ * @param array  $node
+ * @param string $token pg_cart_section_token()
+ * @return void
+ */
+function pg_cart_fill_section_box(&$node, $token)
+{
+    // A section is a box, a form or a table, which none of these may hold.
+    if (preg_match('/^(p|h[1-6]|span|a|button|label|ul|ol|dl|table)$/i', (string)($node['props']['tag'] ?? ''))) {
+        $node['props']['tag'] = 'div';
+    }
+    unset($node['props']['text'], $node['props']['_sentence'], $node['props']['_bindings']['text']);
+    $node['props']['cssClass'] = trim((string)($node['props']['cssClass'] ?? '') . ' pg-hide-if-empty');
+    $node['children'] = array(array('type' => 'content',
+        'props' => array('contentType' => 'custom_html', 'html' => '^^' . $token . '^^'), 'children' => array()));
+}
+
+/**
  * Walk the cart tree and apply per-node bindings the designer set on btn /
  * input nodes. Recognized bindings:
  *   • component btn _bindings.action='cart_checkout'
@@ -679,60 +719,15 @@ function _apply_shopping_cart_bindings(&$node, $context)
         }
     }
 
-    // ── Semantic div: applied_offers ─────────────────────────────────────
-    // Designer drops a real <div> with `_bindings.section='applied_offers'`
-    // — backend mutates it into a custom_html block carrying the live
-    // alert HTML at render time. The designer canvas sees a real div with
-    // a friendly label, not a `^^__applied_offers^^` token text.
-    if (isset($node['type']) && $node['type'] === 'semantic'
-        && isset($bindings['section']) && $bindings['section'] === 'applied_offers') {
-        // Use a token marker — the static_values substitution downstream
-        // replaces it with the actual offers HTML. This keeps the section's
-        // contents in sync with the freshly-computed $applied_offers_html
-        // (which depends on the mutated cart state and runs AFTER bindings).
-        $node['type']     = 'content';
-        $node['props']    = array(
-            'contentType' => 'custom_html',
-            'html'        => '^^__applied_offers^^',
-        );
-        $node['children'] = array();
-    }
-
-    // ── Semantic div: pending_offers ─────────────────────────────────────
-    // "Gift with purchase" claims — the visitor has qualified but must press
-    // Ekle. Same marker-token treatment as applied_offers above: the block is
-    // built AFTER apply_offers_to_cart() has run, so we can only leave a
-    // placeholder here.
-    if (isset($node['type']) && $node['type'] === 'semantic'
-        && isset($bindings['section']) && $bindings['section'] === 'pending_offers') {
-        $node['type']     = 'content';
-        $node['props']    = array(
-            'contentType' => 'custom_html',
-            'html'        => '^^__pending_offers^^',
-        );
-        $node['children'] = array();
-    }
-
-    // ── Semantic div: quick_add ──────────────────────────────────────────
-    // Same marker treatment as pending_offers: the box carries its own form
-    // and is built after the cart totals, so only a placeholder fits here.
-    if (isset($node['type']) && $node['type'] === 'semantic'
-        && isset($bindings['section']) && $bindings['section'] === 'quick_add') {
-        $node['type']     = 'content';
-        $node['props']    = array(
-            'contentType' => 'custom_html',
-            'html'        => '^^__quick_add_form^^',
-        );
-        $node['children'] = array();
-    }
-
-    // ── Semantic div: payment_periods ────────────────────────────────────
-    // A classic layout's recurring totals, one line per payment period.
-    if (isset($node['type']) && $node['type'] === 'semantic'
-        && isset($bindings['section']) && $bindings['section'] === 'payment_periods') {
-        $node['type']     = 'content';
-        $node['props']    = array('contentType' => 'custom_html', 'html' => '^^__cart_payment_periods_html^^');
-        $node['children'] = array();
+    // ── A box bound to a section ─────────────────────────────────────────
+    // The box stays as the designer made it, with its classes, "Hide on"
+    // and conditions, and what the widget builds stands in place of its
+    // content (as _eo_apply_section_bindings() fills Express Order's). The
+    // content is known only after the cart is read, so its token waits here.
+    if (isset($node['type'], $bindings['section']) && $node['type'] === 'semantic'
+        && pg_cart_section_token($bindings['section']) !== '') {
+        pg_cart_fill_section_box($node, pg_cart_section_token($bindings['section']));
+        return;
     }
 
     // ── Component btn: apply_coupon ──────────────────────────────────────
@@ -2345,9 +2340,10 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         // without leaving the cart. Own <form>, so it goes OUTSIDE the
         // cart-update form (the designer drops it above or beside the table).
         // Empty when no group is set or nothing in it can be bought now.
-        '__quick_add_form'             => _pg_render_quick_add(
-            $quick_add_group_id, $quick_add_label, $cart_action_url, $request_uri
-        ),
+        // Read only where the design shows it (pg_sw_late()).
+        '__quick_add_form'             => pg_sw_late(function () use ($quick_add_group_id, $quick_add_label, $cart_action_url, $request_uri) {
+            return _pg_render_quick_add($quick_add_group_id, $quick_add_label, $cart_action_url, $request_uri);
+        }),
         '__special_offer_code_label'   => h($special_offer_lbl),
         '__special_offer_code_message' => h($special_offer_msg),
         '__update_button_label'        => h($update_button_label),
@@ -2376,11 +2372,13 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         // (posts add_pending_offer_… to cart_action.php), so it must not be
         // nested inside the cart-update form — the designer places it in the
         // sidebar or above the item list. Empty when nothing is claimable.
-        '__pending_offers'             => _pg_render_pending_offers(
-            isset($_pg_cart_offers['pending_offers']) ? $_pg_cart_offers['pending_offers'] : array(),
-            $cart_action_url,
-            $request_uri
-        ),
+        '__pending_offers'             => pg_sw_late(function () use ($_pg_cart_offers, $cart_action_url, $request_uri) {
+            return _pg_render_pending_offers(
+                isset($_pg_cart_offers['pending_offers']) ? $_pg_cart_offers['pending_offers'] : array(),
+                $cart_action_url,
+                $request_uri
+            );
+        }),
 
         // Tax / shipping disclaimer — legacy prints this under the cart
         // totals so a visitor doesn't read the subtotal as the final price.
@@ -4194,7 +4192,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // A classic layout's own lines: its tables, totals, payment part and
         // the billing extras the classic page offered.
         $_eo_page_row = $_eo_page_id > 0 ? db_item("SELECT shopping_cart_label, special_offer_code_label, special_offer_code_message, update_button_label, purchase_now_button_label FROM express_order_pages WHERE page_id = '" . (int)$_eo_page_id . "' LIMIT 1") : array();
-        if (!is_array($_eo_page_row)) $_eo_page_row = array();
+        $_eo_page_row = is_array($_eo_page_row) ? pg_express_order_labels($_eo_page_row) : array();
         $_eo_word = function ($cfg_key, $row_key, $default) use ($cfg, $_eo_page_row) {
             if (isset($cfg[$cfg_key]) && (string)$cfg[$cfg_key] !== '') return (string)$cfg[$cfg_key];
             return (string)($_eo_page_row[$row_key] ?? '') !== '' ? (string)$_eo_page_row[$row_key] : (string)$default;
