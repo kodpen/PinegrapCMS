@@ -7,7 +7,7 @@ module: ops_alerts
 ## Who sees an alert's bell row?
 - Manager and above (role < 3), as System Status. An alert of the `sales` or `shipping` group (sales watch, delivery tower, `pack_short`) only while commerce is on: the pick wave and returns screens refuse then, as the bell's order and stock lines are hidden. The row stays in the table and on System Status (`pg_ops_alert_visible()`, #11358).
 - Through the API's notifications only with `orders:read` for an alert of those groups: it names orders, as the `oversold` line does (`pg_ops_alert_about_shop()`, #11358).
-- The device banner asks the same rule: `pg_ops_alert()` queues it with the code (`order_total`).
+- The device banner asks the same rule: `pg_ops_alert()` queues it with the code (`order_total`). With the device notice off, another notice's wake-up does not draw it either (`ui/device-notifications.md`).
 
 ## Which columns does the rule read?
 - `order_total` (the code): the bell's badge rows and the ladder columns (`pg_notification_unread_rows()`, `pg_notification_ladder_columns()`) carry it, so the badge counts what the list shows.
