@@ -45793,6 +45793,16 @@ textarea.pg-campaign-text {
 .pg-messages-note {
   margin-bottom: 16px;
 }
+/* On a phone the note's button goes under its sentence, which it would press
+   into a narrow column. */
+@media (max-width: 575.98px) {
+  .pg-messages-note .pg-card-inner-row {
+    flex-wrap: wrap;
+  }
+  .pg-messages-note .pg-text-2 {
+    flex-basis: calc(100% - 60px);
+  }
+}
 /* Channels: inner cards two to a row, every row as high as the highest;
    the whole card is the link to its settings. */
 .pg-messages-channels {
