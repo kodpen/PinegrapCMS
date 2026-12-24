@@ -17,6 +17,7 @@
     "DKIM test failed. DNS record not matching or not found.": "DKIM testi başarısız oldu. DNS kaydı eşleşmiyor veya bulunamadı.",
     "DKIM test successful.": "DKIM testi başarılı.",
     "DKIM test successful. DNS record matches generated key.": "DKIM testi başarılı. DNS kaydı oluşturulan anahtarla eşleşiyor.",
+    "DKIM: signed for {var:1}, not for this domain. Change the domain in the DKIM row.": "DKIM: bu alan adı için değil, {var:1} için imzalanıyor. DKIM satırındaki alan adını değiştirin.",
     "DNS Records": "DNS Kayıtları",
     "DNS records request failed: {var:1}": "DNS kayıtları isteği başarısız oldu: {var:1}",
     "Dahlias": "Yıldız çiçekleri",
