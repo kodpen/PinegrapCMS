@@ -8291,7 +8291,7 @@ const StyleDesigner = (function () {
                         '" aria-label="' + esc(_sdT('Close')) + '"></button>';
                 }
                 d.innerHTML = close + '<h5 class="alert-heading description">' + esc(_sdT('An error occurred')) + ':</h5>' +
-                    '<p class="error">' + esc(_sdT('Sample error: please fill in the required fields.')) + '</p>';
+                    '<p class="error mb-0">' + esc(_sdT('Sample error: please fill in the required fields.')) + '</p>';
                 return d;
             },
             toHTML: function (p, pad) {
