@@ -2339,6 +2339,7 @@
     "Send either svg or layers, not both and not neither.": "svg ya da layers gönderin; ikisini birden göndermeyin, ikisini de boş bırakmayın.",
     "Send events without the person": "Etkinlikleri kişi olmadan gönder",
     "Send feedback": "Geri bildirimi gönder",
+    "Send field with field_value: the id of the field the value is of.": "field_value ile birlikte field değerini de gönderin: değerin ait olduğu alanın kimliği.",
     "Send file_id or note_id, one of them.": "file_id veya note_id gönderin, ikisinden birini.",
     "Send flowers": "Çiçek gönder",
     "Send for approval": "Onaya gönder",

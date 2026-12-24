@@ -1780,6 +1780,11 @@ function ws_tasks_filters_sql($filters)
         $where[] = ws_labels_ready() ? ws_tasks_label_sql($label) : (($label > 0) ? '0 = 1' : '1 = 1');
     }
 
+    // Holding a value of one of the channel's own fields (task_fields.php).
+    if (!empty($filters['field'])) {
+        $where[] = ws_tasks_field_sql($filters['field']);
+    }
+
     // Given to each of these people (-1: to nobody; 0 is no condition).
     foreach (array_filter(array_map('intval', (array) ($filters['people'] ?? array()))) as $person) {
         $where[] = ws_tasks_person_sql($person);
@@ -1845,7 +1850,8 @@ function ws_tasks_filters_sql($filters)
  *                       nobody is, 0 no condition), stage (a
  *                       column row with its board's stages: ws_tasks_stage_sql()),
  *                       parent (the task whose item it was made of),
- *                       after (a place in the list: ws_tasks_after_sql())
+ *                       after (a place in the list: ws_tasks_after_sql()),
+ *                       field (ws_task_field_filter_check()'s filter)
  * @param array|null $more set to the place of the last row read when more
  *                         rows may follow it (ws_tasks_place()), else null
  * @return array[] briefs
