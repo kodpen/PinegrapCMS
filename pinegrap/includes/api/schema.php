@@ -3869,7 +3869,7 @@ function api_schema() {
 			'returns' => 'Webhook',
 			'summary' => 'Change a subscription',
 			'description' => 'Move the address, change the events, or switch deliveries off (disabled) and on again (active) without losing the signing secret. A subscription the site marked failing is switched back on with status=active; what still waits is sent again by POST /webhooks/{id}/retry, not by this call. A disabled subscription receives nothing and its queued events are dropped. A plain POST to /webhooks/{id} removes the subscription: without PATCH, or on IIS, use POST /webhooks/{id}/update.',
-			'details' => 'A plain POST to /webhooks/{id} has removed the subscription since the first release. New events are refused with 403 insufficient_scope when the application lacks the read scope of their data, as on POST /webhooks.',
+			'details' => 'A plain POST to /webhooks/{id} has removed the subscription since the first release. New events are refused with 403 insufficient_scope when the application lacks the read scope of their data, as on POST /webhooks. A change that would make the subscription the same as another active one of the application (url, events, channel_group_id), switching a disabled one on included, is refused with 409 webhook_exists, whose error.id is that one; two that are alike already can both still be changed.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'url',    'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'https address to call. It is checked now, not at delivery time.'),
@@ -3907,7 +3907,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'Webhook',
 			'summary' => 'Send again what is waiting',
-			'description' => 'For a receiver that is answering again: the subscription goes back to active and every queued event, including the ones that ran out of attempts, gets its full set of attempts back. The scheduled task sends them on its next run. requeued says how many.',
+			'description' => 'For a receiver that is answering again: the subscription goes back to active and every queued event, including the ones that ran out of attempts, gets its full set of attempts back. The scheduled task sends them on its next run. requeued says how many. A disabled one that another active subscription already matches is refused with 409 webhook_exists, as on PATCH /webhooks/{id}.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)

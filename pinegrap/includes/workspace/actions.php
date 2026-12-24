@@ -6949,6 +6949,9 @@ function ws_handle_action($action, $request)
             $event['contact'] = ws_event_contacts_ready() ? ws_event_contact_of($viewer, $event) : null;
             unset($event['contact_id']);
 
+            // Why the kind and the people are closed to them; '' where they are not.
+            $event['kept_reason'] = (ws_event_edit_right_of($viewer, $event) === 'leave') ? ws_leave_kept_reason() : '';
+
             return ws_action_ok(array('event' => $event));
 
         case 'ws_event_delete':
