@@ -11,7 +11,7 @@
  * 2026-05-15 (testdata/countryinfo.txt: "require", "sub_keys", "sub_names",
  * "sub_lnames"). Copyright Google, licensed under CC-BY 4.0
  * (creativecommons.org/licenses/by/4.0). Changed here: only the countries
- * whose "require" holds S are kept, Taiwan, Hong Kong and Macau are left out
+ * whose "require" holds S are kept, and Mexico, Taiwan, Hong Kong and Macau are left out
  * of China's list as countries of their own, the Latin form stands in brackets after
  * the name, and a name written in capitals alone is written in small letters.
  *
@@ -427,6 +427,40 @@ return array(
         'CAYMAN BRAC' => 'Cayman Brac',
         'GRAND CAYMAN' => 'Grand Cayman',
         'LITTLE CAYMAN' => 'Little Cayman',
+    ),
+    'MX' => array(
+        'AGS' => 'Aguascalientes',
+        'BC' => 'Baja California',
+        'BCS' => 'Baja California Sur',
+        'CAMP' => 'Campeche',
+        'CHIS' => 'Chiapas',
+        'CHIH' => 'Chihuahua',
+        'COAH' => 'Coahuila',
+        'COL' => 'Colima',
+        'D.F.' => 'Distrito Federal',
+        'DGO' => 'Durango',
+        'MEX' => 'Estado de México',
+        'GTO' => 'Guanajuato',
+        'GRO' => 'Guerrero',
+        'HGO' => 'Hidalgo',
+        'JAL' => 'Jalisco',
+        'MICH' => 'Michoacán',
+        'MOR' => 'Morelos',
+        'NAY' => 'Nayarit',
+        'NL' => 'Nuevo León',
+        'OAX' => 'Oaxaca',
+        'PUE' => 'Puebla',
+        'QRO' => 'Querétaro',
+        'QROO' => 'Quintana Roo',
+        'SLP' => 'San Luís Potosí',
+        'SIN' => 'Sinalóa',
+        'SON' => 'Sonora',
+        'TAB' => 'Tabasco',
+        'TAMPS' => 'Tamaulipas',
+        'TLAX' => 'Tlaxcala',
+        'VER' => 'Veracruz',
+        'YUC' => 'Yucatán',
+        'ZAC' => 'Zacatecas',
     ),
     'NR' => array(
         'AIWO DISTRICT' => 'Aiwo District',

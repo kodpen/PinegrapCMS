@@ -31,7 +31,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_shipping_address.php');
 function country_states_test_counts()
 {
 	return array('AD' => 7, 'AU' => 8, 'BR' => 27, 'CA' => 13, 'CN' => 31, 'ES' => 52, 'HK' => 3, 'IN' => 35, 'IT' => 113,
-		'JM' => 14, 'JP' => 47, 'KN' => 2, 'KR' => 17, 'KY' => 3, 'NR' => 14, 'SO' => 18, 'SV' => 14, 'TW' => 22, 'US' => 62, 'VE' => 25);
+		'JM' => 14, 'JP' => 47, 'KN' => 2, 'KR' => 17, 'KY' => 3, 'MX' => 32, 'NR' => 14, 'SO' => 18, 'SV' => 14, 'TW' => 22, 'US' => 62, 'VE' => 25);
 }
 
 // The country's own states of a region: code => name.
@@ -127,7 +127,7 @@ function test_country_states_a_new_site_lists_its_own()
 
 function test_country_states_a_country_that_requires_none_lists_none()
 {
-	foreach (array('MX', 'RO', 'AE', 'DE', 'FR', 'CH', 'PL', 'SA', 'GB', 'HN', 'IQ') as $country) {
+	foreach (array('RO', 'AE', 'DE', 'FR', 'CH', 'PL', 'SA', 'GB', 'HN', 'IQ') as $country) {
 		pg_assert_same(array(), pg_country_states($country), $country);
 		pg_assert_same(array(), country_states_test_own($country), $country);
 	}

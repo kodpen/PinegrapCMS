@@ -7,7 +7,7 @@ module: country_states, install_region
 ## Which countries' states does a new site list?
 - Its own country's, and the United States' as every site before. Its own when Google's address data (chromium-i18n) names the state (`S`) in the country's `require` and lists them: AD, AU, BR, CA, CN, ES, HK, IN, IT, JM, JP, KN, KR, KY, NR, SO, SV, TW, US, VE.
 - AS, FM, GU, HN, IQ, MH, MP, PF, PG, PW, UM and VI require a state too, but the data has no list: their site's state stays a text box.
-- Mexico has 32 states in the data but does not require one; Romania and the Emirates have neither. None of the three lists a state. Türkiye keeps its 81 provinces (`regions/tr.php`).
+- Mexico's 32 are listed too, although the data does not require one (`PG_COUNTRY_STATES_ADDED`). Romania and the Emirates have no list. Türkiye keeps its 81 provinces (`regions/tr.php`).
 - `pg_install_region_filled()` adds them where the region file lists none of its country's. A file's own list wins: IN (Telangana, Ladakh) and ES (Bizkaia, Gipuzkoa) are newer than the data; AU, CA and US hold the same codes.
 
 ## Where does the list come from?

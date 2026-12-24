@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The region of a new site in Mexico: the peso, Mexico City time, the standard
- * VAT rate of 16 % and one shipping zone with one sample method. No state is
- * listed.
+ * VAT rate of 16 % and one shipping zone with one sample method. Its states
+ * are the shipped ones (includes/geo/country_states.php).
  *
  * The rate: tax office SAT, sat.gob.mx, "Anexo 3 de la Resolución Miscelánea
  * Fiscal para 2026" (published 2026-01-09: "la tasa del 16%"), and article 1

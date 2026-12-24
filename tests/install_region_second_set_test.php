@@ -54,7 +54,8 @@ function test_install_region_second_set_each_country_has_its_file()
 		pg_assert_same(array(array('code' => $row[0], 'name' => $currency['name'], 'symbol' => $currency['symbol'], 'exchange_rate' => '1.00000', 'base' => 1)), $data['currencies'], $country);
 		pg_assert_same($row[1], $data['config']['timezone'], $country);
 		pg_assert_same($row[3], isset($data['config']['erp_tax_name']) ? $data['config']['erp_tax_name'] : '', $country);
-		pg_assert_same($default, $data['states'], $country . ' lists no state of its own');
+		pg_assert_same(array_merge($default, pg_country_states($country)), $data['states'], $country);
+		pg_assert_same(($country === 'MX') ? 32 : 0, count(pg_country_states($country)), $country . ' states');
 
 		pg_assert_same(1, count($data['tax_zones']), $country);
 		pg_assert_same($row[2], $data['tax_zones'][0]['tax_rate'], $country);
