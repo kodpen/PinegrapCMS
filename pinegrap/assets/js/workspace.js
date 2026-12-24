@@ -4614,6 +4614,8 @@
     // The channel's tabs drawn in the rounder look (.pg-round on the pane):
     // the Files, Summary and Decisions tabs. The Board tab sets it itself
     // (workspace_board_channel.js).
+    // How many task cards a look asks for (WS_SYNC_CARDS_MAX of the server).
+    var CARDS_ASKED_MAX = 200;
     var ROUND_PANES = { files: true, summary: true, decisions: true };
 
     function draftHelper() {
@@ -13933,6 +13935,10 @@
                 panelLooks(self).forEach(function (view) { view.sync(); });
             });
 
+            if (window.PGWsTaskFields) {
+                window.PGWsTaskFields.follow(self.root, function (channels) { return self.followFields(channels); });
+            }
+
             document.addEventListener('click', function (event) {
                 var statusButton = event.target.closest('[data-ws-task-status]');
                 var openButton = event.target.closest('[data-ws-task-open]');
@@ -18408,7 +18414,7 @@
                 self.boardView = '';
                 window.PGWsChannelBoard.mount(pane, channel, {
                     view: view,
-                    listInto: function (body, filters) { self.taskListInto(body, filters); },
+                    listInto: function (body, filters) { return self.taskListInto(body, filters); },
                     viewChanged: function () { self.syncAddress(); },
                     openMessage: function (messageId) { self.open(channel.id, messageId); },
                     openSummary: function () {
@@ -26017,8 +26023,16 @@
             });
         },
 
+        // The messages held take the markup too: the conversation is drawn
+        // from them when another tab was open meanwhile.
         replaceTaskCard: function (taskId, markup) {
             var self = this;
+
+            this.messages.forEach(function (message) {
+                if ((message.task_id === taskId) && message.task_html) {
+                    message.task_html = markup;
+                }
+            });
 
             Array.prototype.forEach.call(this.root.querySelectorAll('[data-ws-task-card="' + taskId + '"]'), function (card) {
                 var holder = document.createElement('div');
@@ -26026,8 +26040,15 @@
 
                 if (holder.firstElementChild) {
                     var fresh = holder.firstElementChild;
+                    // The button that has the focus keeps it.
+                    var at = Array.prototype.indexOf.call(card.querySelectorAll('button, a'), document.activeElement);
+
                     card.parentNode.replaceChild(fresh, card);
                     self.bindCard(fresh, !!card.wsCanDelete);
+
+                    if ((at >= 0) && fresh.querySelectorAll('button, a')[at]) {
+                        fresh.querySelectorAll('button, a')[at].focus({ preventScroll: true });
+                    }
                 }
             });
         },
@@ -31969,7 +31990,37 @@
             }
 
             pane.appendChild(bar);
-            self.taskListInto(pane, { status: self.taskStatus || 'open' });
+            self.tasksTab = self.taskListInto(pane, { status: self.taskStatus || 'open', stamped: true });
+            self.tasksTab.channelId = self.channel.id;
+        },
+
+        // The regular look brings the stamp of the channel's tasks and
+        // fields (ws_channel_board_stamp()) while the Tasks tab is open: the
+        // list is read anew when it is not the one it was read with.
+        tasksStamp: function (value) {
+            var shown = this.tasksTab;
+
+            if (shown && shown.stamp && shown.node.isConnected && (value !== shown.stamp)) {
+                shown.stamp = value;
+                shown.again();
+            }
+        },
+
+        // A channel's task fields changed in this browser: the Tasks tab
+        // reads its rows anew, and the task cards of the conversation and of
+        // the discussion beside it are asked for with a look now.
+        followFields: function (channels) {
+            var self = this;
+            var shown = self.tasksTab;
+
+            [self].concat(panelLooks(self)).forEach(function (view) {
+                if (view.channel && view.messages.some(function (message) { return !!message.task_html; })) {
+                    view.cardsAsked = true;
+                    view.sync(false, true);
+                }
+            });
+
+            return (shown && shown.node.isConnected && (channels.indexOf(Number(shown.channelId)) !== -1)) ? shown.again() : null;
         },
 
         // The channel's tasks as cards in a grid (CSS on .ws-task-grid), into
@@ -31978,8 +32029,11 @@
         // status (open, closed, all), and from the board's toolbar q, priority, person, mine,
         // label, field and fieldValue (a task field and the value asked of it),
         // figure (one of the board's figures: its tasks, open or closed),
+        // stamped (the Tasks tab, which tasksStamp() keeps current),
         // onChange (a task changed: the view is drawn again), onClear (the
         // list is narrowed: takes the filters off, offered when none is left).
+        // Answers { node, again() }: again() reads the list anew and puts its
+        // rows in the place of these once they are here.
         taskListInto: function (body, filters) {
             var self = this;
             var list = el('div', 'ws-task-grid');
@@ -31992,7 +32046,7 @@
             if (filters.status === 'deleted') {
                 list.className = 'ws-bin-list';
                 taskBinRows(list, channel.id, redraw, function () { return list.isConnected; });
-                return;
+                return { node: list, again: function () { return Promise.resolve(); } };
             }
 
             var query = {
@@ -32005,7 +32059,8 @@
                 figure: filters.figure || '',
                 label: filters.label || 0,
                 field: filters.field || 0,
-                field_value: filters.fieldValue || ''
+                field_value: filters.fieldValue || '',
+                stamp: filters.stamped ? 1 : 0
             };
             // A long list comes in batches. As many as "Show more" opened are
             // read again when the same list is drawn anew, a task changed.
@@ -32015,6 +32070,10 @@
             var known = {};
             var read = 0;
             var foot = null;
+            // The reading under way: a later one leaves its answer unused.
+            // was: what is drawn while again() reads, for a failed reading.
+            var serial = 0;
+            var was = null;
 
             self.taskListOpen = opened;
 
@@ -32066,11 +32125,17 @@
 
             function next(after, pressed) {
                 var before = tasks.length;
+                var mine = serial;
 
                 query.after = after;
-                api('ws_channel_tasks', query).then(function (data) {
-                    if ((self.channel !== channel) || (before && !list.isConnected)) {
+
+                return api('ws_channel_tasks', query).then(function (data) {
+                    if ((mine !== serial) || (self.channel !== channel) || (before && !list.isConnected)) {
                         return;
+                    }
+
+                    if (data.stamp && !after) {
+                        shown.stamp = data.stamp;
                     }
 
                     // A task moved between two batches stands once.
@@ -32083,12 +32148,27 @@
                     read++;
 
                     if (data.after && (read < opened.batches)) {
-                        next(data.after, false);
+                        return next(data.after, false);
+                    }
+
+                    if (was) {
+                        was = null;
+                        window.PGWsMyTasks.parts.keepRow(list, function () { draw(data, 0); });
+                    } else {
+                        draw(data, pressed ? (tasks.length - before) : 0);
+                    }
+                }).catch(function (error) {
+                    if (mine !== serial) {
                         return;
                     }
 
-                    draw(data, pressed ? (tasks.length - before) : 0);
-                }).catch(function (error) {
+                    if (was) {
+                        tasks = was.tasks;
+                        known = was.known;
+                        read = was.read;
+                        was = null;
+                    }
+
                     fail(error);
 
                     if (foot) {
@@ -32097,7 +32177,28 @@
                 });
             }
 
+            var shown = {
+                node: list,
+                stamp: '',
+                again: function () {
+                    was = was || { tasks: tasks, known: known, read: read };
+
+                    if (foot) {
+                        foot.querySelector('button').disabled = true;
+                    }
+
+                    serial++;
+                    tasks = [];
+                    known = {};
+                    read = 0;
+
+                    return next('', false);
+                }
+            };
+
             next('', false);
+
+            return shown;
         },
 
         drawSummary: function () {
@@ -32439,7 +32540,8 @@
                 counts: (counts && !self.isThread) ? 1 : 0,
                 // The count on My Tasks in the list, read with the counts.
                 due: (counts && !self.isThread) ? 1 : 0,
-                board: ((self.tab === 'board') && !self.isThread) ? 1 : 0,
+                board: (((self.tab === 'board') || (self.tab === 'tasks')) && !self.isThread) ? 1 : 0,
+                cards: self.cardsAsked ? self.cardsToAsk() : undefined,
                 panel: self.isThread ? 1 : 0,
                 // The discussion's follow as its head shows it: a follow
                 // that started or ended since brings the head again.
@@ -32598,6 +32700,13 @@
                 });
 
                 (data.tasks || []).forEach(function (task) {
+                    // Drawn above with its message, or as it stood.
+                    var same = self.messages.filter(function (message) { return message.task_id === task.id; });
+
+                    if (same.length && same.every(function (message) { return message.task_html === task.html; })) {
+                        return;
+                    }
+
                     self.replaceTaskCard(task.id, task.html);
                     grew = true;
                 });
@@ -32633,6 +32742,11 @@
                 // cards changed (workspace_board_channel.js).
                 if (data.board_stamp && (self.tab === 'board') && window.PGWsChannelBoard) {
                     window.PGWsChannelBoard.stamp(data.board_stamp);
+                }
+
+                // So is the Tasks tab, of a room without a board.
+                if (data.board_stamp && (self.tab === 'tasks')) {
+                    self.tasksStamp(data.board_stamp);
                 }
 
                 // A discussion's follow that started or ended: its line
@@ -32752,6 +32866,14 @@
                 self.syncing = false;
                 self.afterSync();
             });
+        },
+
+        // The tasks whose cards this look brings whatever their last change:
+        // the newest of the conversation's, once after followFields().
+        cardsToAsk: function () {
+            this.cardsAsked = false;
+
+            return this.messages.filter(function (message) { return !!message.task_html && !message.deleted; }).slice(-CARDS_ASKED_MAX).map(function (message) { return message.task_id; });
         },
 
         // The next look: at once when one was asked for meanwhile, otherwise
@@ -34612,6 +34734,7 @@
 
         tasks.forEach(function (task) {
             var row = el('div', 'ws-list-row ws-row-task' + (task.open ? '' : ' ws-row-done'));
+            row.setAttribute('data-ws-task', String(task.id));
             row.appendChild(el('span', 'ws-status-dot ws-s-' + task.status));
 
             var main = el('div', 'ws-grow');
@@ -35154,7 +35277,7 @@
                 countLine.textContent = '';
                 tellMade();
                 window.PGWsTaskTime.myTime(listBody, partHelpers());
-                return;
+                return null;
             }
 
             if (state.scope === 'deleted') {
@@ -35165,15 +35288,24 @@
                     load();
                     binCounts();
                 }, function () { return mine === serial; });
-                return;
+                return null;
             }
 
             if (onBoard) {
                 drawTaskBoard(mine);
-                return;
+                return null;
             }
 
-            readTaskList(mine, fresh);
+            return readTaskList(mine, fresh);
+        }
+
+        // A channel's task fields changed: the List is read again with its
+        // rows standing meanwhile. The Board follows on its own
+        // (workspace_board_channel.js); the other views show no field.
+        if (window.PGWsTaskFields) {
+            window.PGWsTaskFields.follow(root, function () {
+                return (list.hidden || ownView(state.scope)) ? null : load();
+            });
         }
 
         // How far "Show more" opened the List (batches) and each column of
@@ -35194,7 +35326,7 @@
             }
 
             function next(after, more) {
-                api('ws_tasks', Object.assign({}, state, { after: after })).then(function (data) {
+                return api('ws_tasks', Object.assign({}, state, { after: after })).then(function (data) {
                     if (mine !== serial) {
                         return;
                     }
@@ -35212,8 +35344,7 @@
                     read++;
 
                     if (data.after && (read < listOpen.batches)) {
-                        next(data.after, more);
-                        return;
+                        return next(data.after, more);
                     }
 
                     var total = Math.max(data.total || 0, tasks.length);
@@ -35289,7 +35420,7 @@
                 }
             }
 
-            next('', null);
+            return next('', null);
         }
 
         // How many tasks a filter or a search left, for a screen reader; the
@@ -35463,7 +35594,9 @@
         // a search stand under their date groups, which fold; closed tasks,
         // all of them or a search keep one list.
         function drawMyTasks(tasks, fresh, counts) {
-            window.PGWsMyTasks.list(listBody, tasks, (state.status === 'open') && !state.search, rowHelpers(), load, fresh, counts);
+            window.PGWsMyTasks.parts.keepRow(listBody, function () {
+                window.PGWsMyTasks.list(listBody, tasks, (state.status === 'open') && !state.search, rowHelpers(), load, fresh, counts);
+            });
         }
 
         // Nothing in the list: narrowed by a filter or the search, it says
@@ -37566,6 +37699,16 @@
 
             if (data.tasks.length) {
                 taskRows(taskList, data.tasks, reopen);
+
+                // Its rows alone are read again when a channel's task fields
+                // changed: the fields being edited above them stay.
+                if (window.PGWsTaskFields) {
+                    window.PGWsTaskFields.follow(taskList, function () {
+                        return api('ws_record_refs', { type: type, id: id }).then(function (now) {
+                            window.PGWsMyTasks.parts.keepRow(taskList, function () { taskRows(taskList, now.tasks, reopen); });
+                        });
+                    });
+                }
             } else {
                 taskList.appendChild(el('div', 'small fg-secondary', t('no_tasks')));
             }
