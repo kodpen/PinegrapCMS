@@ -223,3 +223,13 @@ function test_export_rows_screens_read_by_portion()
 		}
 	}
 }
+
+function test_export_rows_products_are_logged_after_the_file()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/export_products.php');
+
+	foreach (array('pg_products_export_xlsx($table', 'pg_products_export_csv($table') as $call) {
+		$at = strpos($source, $call);
+		pg_assert_true(($at !== false) && ($at < strpos($source, 'log_activity(')), $call . ' comes before the log line');
+	}
+}

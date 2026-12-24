@@ -7,7 +7,7 @@ module: export_rows
 ## How does a large export stay inside the memory limit?
 - The ids of the filtered rows are read first, in the order of the file; the rows are then read by id, one portion at a time, and written before the next portion is read. The file is the same byte for byte as one written from a single read (#19641, PR #19790).
 - `pg_export_ids($sql, $params)` and `pg_export_rows($ids, $read, $at_once)` (`includes/fn/export_rows.php`) are the one reader: Contacts, Gift Cards and Key Codes 500 rows at a time, Products 200. A new list export uses them, with `export_hold.php` around it (`export-file-whole.md`).
-- The list is read inside `START TRANSACTION WITH CONSISTENT SNAPSHOT`, so an edit made meanwhile does not mix two states. A row without its portion's answer is left out by the reader.
+- Contacts, Gift Cards and Key Codes read inside `START TRANSACTION WITH CONSISTENT SNAPSHOT`, so an edit made meanwhile does not mix two states; Products and ERP do not. A row without its portion's answer is left out by the reader.
 - The Orders export keeps its own portions, which are bounded by order lines too (`commerce/orders-export-portions.md`).
 
 ## Why does the order end in the id?
