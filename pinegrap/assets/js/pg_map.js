@@ -113,6 +113,30 @@
         return s.replace(/\s+/g, ' ').trim();
     }
 
+    // A phone field as it is shown, in parts: {text} alone, or with {tel} for
+    // the part a tap calls. A field may hold two numbers ("0232 555 20 20 /
+    // 0532 555 30 30"), an extension after a word, or the trunk zero of an
+    // international number in brackets ("+90 (0) 232 ..."), which is not
+    // dialled after the country code.
+    function phoneParts(text) {
+        return String(text || '').split(/(\s*[\/;,|\n]\s*)/).filter(Boolean).map(function (part) {
+            var number = (part.match(/[+(]*\d[^A-Za-z\u00C0-\uFFFF]*/) || [''])[0];
+            var digits = number.replace(/^(\D*(?:\+|00)[\d\s.-]*)\(0\)/, '$1').replace(/[^0-9+]/g, '');
+
+            // A short piece is the last digits of another line, no number.
+            return (digits.replace(/\D/g, '').length >= 5) ? { text: part, tel: digits } : { text: part };
+        });
+    }
+
+    // What the map shows once a point to measure from is set: that point
+    // and the nearest place the list shows, as two corners; null when no
+    // shown place has coordinates.
+    function nearBounds(rows, from) {
+        var first = rows[0];
+
+        return (first && typeof first.km === 'number') ? [[from.lat, from.lng], [first.place.lat, first.place.lng]] : null;
+    }
+
     // Whether a place holds every word of what was typed.
     function matches(place, query) {
         var words = fold(query).split(' ').filter(Boolean);
@@ -249,7 +273,7 @@
         };
     }
 
-    var api = { distance: distance, order: order, formatKm: formatKm, nearOffered: nearOffered, arrange: arrange, fold: fold, matches: matches, marketingAllowed: marketingAllowed, gate: gate, whenAllowed: whenAllowed, pictureFolder: pictureFolder, libraryLoader: libraryLoader };
+    var api = { distance: distance, order: order, formatKm: formatKm, nearOffered: nearOffered, arrange: arrange, fold: fold, matches: matches, phoneParts: phoneParts, nearBounds: nearBounds, marketingAllowed: marketingAllowed, gate: gate, whenAllowed: whenAllowed, pictureFolder: pictureFolder, libraryLoader: libraryLoader };
 
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = api;
@@ -305,12 +329,23 @@
         }
 
         if (place.hours) {
-            item.appendChild(el('p', 'mb-1 text-body-secondary small', place.hours));
+            var hours = el('p', 'mb-1 text-body-secondary small', place.hours);
+            // A text area keeps a line per day.
+            hours.style.whiteSpace = 'pre-line';
+            item.appendChild(hours);
         }
 
         if (place.phone) {
-            var phone = el('a', 'd-inline-block mb-2', place.phone);
-            phone.href = 'tel:' + place.phone.replace(/[^0-9+]/g, '');
+            var phone = el('p', 'mb-2');
+            phoneParts(place.phone).forEach(function (part) {
+                var piece = el(part.tel ? 'a' : 'span', '', part.text);
+
+                if (part.tel) {
+                    piece.href = 'tel:' + part.tel;
+                }
+
+                phone.appendChild(piece);
+            });
             item.appendChild(phone);
         }
 
@@ -420,7 +455,13 @@
             view.show();
 
             if (view.leaflet) {
-                view.leaflet.setView([lat, lng], Math.max(view.leaflet.getZoom(), 11));
+                var bounds = nearBounds(arrange(view.places, search ? search.value : '', view.from), view.from);
+
+                if (bounds) {
+                    view.leaflet.fitBounds(bounds, { padding: [32, 32], maxZoom: 15 });
+                } else {
+                    view.leaflet.setView([lat, lng], Math.max(view.leaflet.getZoom(), 11));
+                }
             }
         }
 
@@ -678,8 +719,13 @@
                 return response.json();
             })
             .then(function (answer) {
+                // A refusal (too many requests) is no empty list.
+                if (!answer || !answer.ok) {
+                    throw new Error('places');
+                }
+
                 Array.prototype.forEach.call(blocks, function (block) {
-                    draw(block, (answer && answer.ok && answer.places) || [], (answer && answer.note) || '', !!(answer && answer.cut));
+                    draw(block, answer.places || [], answer.note || '', !!answer.cut);
                 });
             })
             .catch(function () {

@@ -19,7 +19,7 @@ module: bookings
 - Pure; all input comes in (`$busy`, `$now`, `$policy`: zone, lead_minutes, horizon_days, step_minutes, holidays). Returns unix starts.
 - The day's exception wins over the weekly hours; a holiday closes the day unless an exception sets hours for it (`pg_booking_ws_ranges()`).
 - Ranges are walked in real time: a DST spring day offers an hour less, an autumn day an hour more; its repeated hour's times carry the zone's name (`pg_booking_time_labels()`: 1:00 AM EDT, 1:00 AM EST).
-- The service length must fit in the hours; buffers only keep the slot apart from busy ranges (half-open), never shortening the hours.
+- The service length must fit in the hours ([[booking-past-midnight]]); buffers only keep the slot apart from busy ranges (half-open), never shortening the hours.
 - Busy from bookings: `pg_booking_busy_from_rows()` skips cancelled rows and holds past `hold_until`; the caller adds Workspace busy times. A yearly event counts in every later year (`pg_booking_ws_yearly()`) in the site's `pg_booking_busy_between()` and New booking's `pg_booking_agenda_ws_busy()`.
 - `"24:00"` is the next date's midnight, read from that date: where spring skips midnight (Chile, Egypt) the day starts at 01:00; adding a day ran an hour late and offered a slot past the hours (#10799).
 
@@ -27,7 +27,7 @@ module: bookings
 - The larger one counts, never the sum: [[booking-buffers]].
 
 ## How are hold and confirm written?
-- `pg_booking_insert()` runs under `GET_LOCK` per staff member (name carries the database): deletes an expired hold on the same start, refuses a live booking overlapping the slot by the larger buffer of the two, then one INSERT writing `slot_at` = `start_at`; error 1062 on the unique key is `'taken'` ("just taken"), never `ON DUPLICATE KEY` or a second row.
+- `pg_booking_insert()` runs under `GET_LOCK` per staff member (name carries the database): deletes an expired hold on the same start, refuses a live booking overlapping the slot by the larger buffer of the two, then one INSERT writing `slot_at` = `start_at`; error 1062 on the unique key is `'taken'` ("just taken"), never `ON DUPLICATE KEY`.
 - `pg_booking_hold()` writes a `held` row until now + hold minutes. `pg_booking_confirm()` with an id turns a live hold into requested/confirmed (`'expired'` when it ran out); without an id it books at once (staff-made). It stores the token hash and returns the raw token.
 - Status moves: `pg_booking_can_move()`; cancelled, no_show, done are final; nothing goes back to `held`.
 
