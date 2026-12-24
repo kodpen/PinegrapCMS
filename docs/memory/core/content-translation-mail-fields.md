@@ -9,7 +9,7 @@ module: translate
 
 ## Which addresses does the language pass leave as written?
 - One that starts with a field: `^^key_code^^`, `^^link^^?x=1`, and the percent-encoded form the editor may store (`%5E%5Ename%5E%5E`, any hex case).
-- One that starts with a condition: `[[^^key_code^^||shop]]`.
+- One that starts with a condition: `[[^^key_code^^||shop]]`. A page named inside such a condition opens in the site's own language.
 - The rule stands in `pg_tr_rewrite_url()`, so links, form actions, pictures, feeds and redirects share it. `pg_mail_page_absolute_links()` ([[mail-page-addresses]]) has the same rule for the `^^` form.
 
 ## What about a page address with a field in it?
