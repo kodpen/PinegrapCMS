@@ -82,12 +82,13 @@ function test_ready_reports_levels_exist_on_the_screen()
 		}
 	}
 
-	pg_assert_same(array('sales_by_region', 'sales_over_time', 'sales_by_payment_method', 'sales_by_source'), array_keys(array_filter(pg_ready_reports(), function ($report) {
+	pg_assert_same(array('sales_by_region', 'sales_over_time', 'sales_by_payment_method', 'sales_by_source', 'sales_by_offer'), array_keys(array_filter(pg_ready_reports(), function ($report) {
 		return $report['screen'] === 'order_report';
 	})));
 	pg_assert_same(array('year', 'month', 'day'), array_column(pg_ready_reports()['sales_over_time']['levels'], 'by'));
 	pg_assert_same(array('payment_method'), array_column(pg_ready_reports()['sales_by_payment_method']['levels'], 'by'));
 	pg_assert_same(array('utm_source'), array_column(pg_ready_reports()['sales_by_source']['levels'], 'by'));
+	pg_assert_same(array('offer'), array_column(pg_ready_reports()['sales_by_offer']['levels'], 'by'));
 }
 
 // A period from the address: digits only, 1 to 366; anything else is the

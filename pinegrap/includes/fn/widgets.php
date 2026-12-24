@@ -4889,6 +4889,12 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     if ($logged_in && $viewer['id'] > 0) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
         pg_acct_place_bought_access($tree_decoded, pg_acct_bought_access_html(pg_order_access_bought($viewer['id'], date('Y-m-d'))));
+        // Only on an account page, as the bought access: not in a greeting
+        // of a page header.
+        $account_page = $tree_decoded;
+        if (pg_acct_place_bought_access($account_page, '-')) {
+            _pg_inject_html_after_messages($tree_decoded, pg_membership_account_note($viewer['id']));
+        }
     }
     pg_cf_apply_section_bindings($tree_decoded, $extras['sections']);
     _eo_apply_visibility_bindings($tree_decoded, $extras['flags']);
@@ -5765,6 +5771,12 @@ function _render_system_widget_login_form($tree_json, $widget_id, $cfg = array()
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
     $order_return = pg_order_sign_in_return(_pg_member_query_path('send_to'));
     if ($order_return !== '') $send_to = $order_return;
+    // Whether that is the site's own choice or what the visitor asked for:
+    // only the first is passed over while it is closed to the account.
+    if ($mode !== 'edit' && !pg_preview_as_viewer()['preview']) {
+        $asked = _pg_member_query_path('send_to');
+        pg_sign_in_site_page_note(($send_to !== '') ? ($cfg['redirect_page_id'] ?? 0) : 0, $send_to, ($asked !== '') ? $asked : _pg_member_query_path('redirect'));
+    }
     if ($send_to === '') $send_to = _pg_member_query_path('send_to');
     if ($send_to === '') $send_to = _pg_member_query_path('redirect');
 
