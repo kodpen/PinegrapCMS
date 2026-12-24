@@ -270,6 +270,8 @@ function pg_privacy_inventory()
             'purpose' => 'SEO scores and findings of records shown as pages', 'ground' => 'legitimate_interest', 'retention' => 'form_submissions'),
         'application_entries' => array('categories' => array('identity'), 'subjects' => array('applicant'),
             'purpose' => 'Applications and their decisions', 'ground' => 'legitimate_interest', 'retention' => 'form_submissions'),
+        'membership_activations' => array('categories' => array('identity', 'contact'), 'subjects' => array('customer'),
+            'purpose' => 'Requests to open an account for a membership', 'ground' => 'contract', 'retention' => 'until_erased'),
         'application_reviews' => array('categories' => array('messages'), 'subjects' => array('applicant', 'staff'),
             'purpose' => 'Reviewers\' scores and notes on applications', 'ground' => 'legitimate_interest', 'retention' => 'form_submissions'),
         'application_reviewers' => array('categories' => array('identity', 'contact'), 'subjects' => array('staff'),

@@ -143,7 +143,6 @@ $catalog = array(
     'details' => array(
         lang('Read the leaflet before use, and ask a pharmacist if you take other medicines, are pregnant or are buying for a child.'),
         lang('Packed the same day and sent tracked, or ready to collect at the counter.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => $catalog_groups,
 );

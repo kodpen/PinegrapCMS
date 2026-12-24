@@ -75,6 +75,13 @@
                <?php endif ?>
             </p>
             <?php endif ?>
+            <?php if (!empty($bought_access)): ?>
+            <p class="mb16"><?=h(lang('Purchased Access'))?>
+               <?php foreach ($bought_access as $access): ?>
+               <br><?=h($access['name'])?>: <?=h(pg_order_access_bought_until($access))?>
+               <?php endforeach ?>
+            </p>
+            <?php endif ?>
             <?php if ($reward_points): ?>
             <p class="mb16">Reward Points<br><?=h(number_format($reward_points))?></p>
             <?php endif ?>

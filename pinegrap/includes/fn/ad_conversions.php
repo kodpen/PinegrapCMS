@@ -53,6 +53,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
+
 // Rows older than this are swept, whatever their status.
 define('PG_AD_CONVERSION_KEEP_DAYS', 30);
 
@@ -224,7 +226,7 @@ function pg_ad_conversion_consent_by($notice_on, array $choices, $box)
  */
 function pg_ad_conversion_order_sendable($type)
 {
-    return !in_array((string) $type, array('marketplace', 'local'), true);
+    return ((string) $type !== 'marketplace') && !pg_order_is_counter_sale(array('type' => $type));
 }
 
 /**

@@ -239,6 +239,8 @@
     "Quote approval": "Approbation de devis",
     "Quote cancelled": "Devis annulé",
     "Quote card": "Carte de citation",
+    "Quote changed": "Devis modifié",
+    "Quote changed, total was {var:1}": "Devis modifié, le total était de {var:1}",
     "Quote number": "Numéro de devis",
     "Quote of the comment it answers (start of its text)": "Citation du commentaire auquel il répond (début de son texte)",
     "Quote on request": "Prix sur demande",

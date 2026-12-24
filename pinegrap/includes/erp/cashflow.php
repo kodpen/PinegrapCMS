@@ -12,7 +12,10 @@
  *
  * Across all tills a transfer between two of the store's own tills is not a
  * flow: the money went from one drawer to another. Those rows are left out of
- * the all-tills figures and shown per till, where they are real.
+ * the all-tills figures and shown per till, where they are real. Between two
+ * currencies the two rows do not net to nothing: what the rate did is the
+ * exchange difference, a figure of its own beside the money in and out, so
+ * the tills' closings still add up to the period's.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -181,11 +184,13 @@ function erp_cashflow_opening($options)
         }
     }
 
-    // Before the period, transfers net to nothing across all tills and are
-    // real for one till; the scope clause handles both.
+    // Before the period every movement counts, transfers too: across all
+    // tills a pair leaves only its exchange difference, for one till its row
+    // is real.
     $opening += (int) db_value("SELECT COALESCE(SUM(CASE WHEN c.direction = 'in' THEN c.amount_base ELSE -c.amount_base END), 0)
         FROM erp_cash_transactions c
-        WHERE c.doc_date < '" . escape($options['from']) . "'" . erp_cashflow_scope_sql($options));
+        WHERE c.doc_date < '" . escape($options['from']) . "'"
+        . (((int) $options['till'] > 0) ? erp_cashflow_scope_sql($options) : ''));
 
     return array('opening' => $opening, 'foreign_tills' => $foreign);
 }
@@ -255,11 +260,13 @@ function erp_cashflow_bucket_span($key, $group, $options)
 
 /**
  * The report: every bucket in the period, empty ones included, with the
- * money in, the money out, the net and the running position.
+ * money in, the money out, the net, the exchange difference of the transfers
+ * between two currencies and the running position.
  *
  * @param array $options  From erp_cashflow_options()
- * @return array  opening, closing, in, out, net, count, foreign_tills,
- *                rows => [[key, label, start, end, in, out, net, count, balance], ...]
+ * @return array  opening, closing, in, out, net, difference, has_difference,
+ *                count, foreign_tills, rows => [[key, label, start, end, in,
+ *                out, net, difference, count, balance], ...]
  */
 function erp_cashflow_report($options)
 {
@@ -281,6 +288,32 @@ function erp_cashflow_report($options)
         WHERE c.doc_date BETWEEN '" . escape($options['from']) . "' AND '" . escape($options['to']) . "'" . erp_cashflow_scope_sql($options) . "
         GROUP BY bucket, c.direction");
 
+    // For one till a transfer is its money in or out already.
+    $differences = ((int) $options['till'] > 0) ? array() : (array) db_items("SELECT " . $key_sql . " AS bucket,
+            SUM(CASE WHEN c.direction = 'in' THEN c.amount_base ELSE -c.amount_base END) AS total
+        FROM erp_cash_transactions c
+        WHERE c.doc_date BETWEEN '" . escape($options['from']) . "' AND '" . escape($options['to']) . "' AND c.doc_type = 'transfer'
+        GROUP BY bucket
+        HAVING total <> 0");
+
+    return erp_cashflow_build($options, erp_cashflow_opening($options), $sums, $differences);
+}
+
+/**
+ * The report's rows and totals from its sums. Pure but for the date format.
+ *
+ * net is the money in less the money out; the exchange difference is in
+ * neither and moves the balance beside them.
+ *
+ * @param array $options      From erp_cashflow_options()
+ * @param array $opening      erp_cashflow_opening()
+ * @param array $sums         Rows: bucket, direction, total, movements
+ * @param array $differences  Rows: bucket, total (below 0 a loss)
+ * @return array  erp_cashflow_report()'s
+ */
+function erp_cashflow_build($options, $opening, $sums, $differences)
+{
+    $group = $options['group'];
     $by_key = array();
     foreach ($sums as $sum) {
         $key = (string) $sum['bucket'];
@@ -291,6 +324,11 @@ function erp_cashflow_report($options)
         $by_key[$key]['count'] += (int) $sum['movements'];
     }
 
+    $difference_by_key = array();
+    foreach ($differences as $sum) {
+        $difference_by_key[(string) $sum['bucket']] = (int) $sum['total'];
+    }
+
     // Walk the period so a quiet week still has its row: a gap in a cash
     // flow is information.
     $keys = array();
@@ -298,18 +336,20 @@ function erp_cashflow_report($options)
         $keys[erp_cashflow_bucket_key(date('Y-m-d', $time), $group)] = true;
     }
 
-    $opening = erp_cashflow_opening($options);
     $running = $opening['opening'];
     $rows = array();
     $total_in = 0;
     $total_out = 0;
+    $total_difference = 0;
     $count = 0;
 
     foreach (array_keys($keys) as $key) {
         $in = isset($by_key[$key]) ? (int) $by_key[$key]['in'] : 0;
         $out = isset($by_key[$key]) ? (int) $by_key[$key]['out'] : 0;
         $movements = isset($by_key[$key]) ? (int) $by_key[$key]['count'] : 0;
-        $running += $in - $out;
+        $difference = $difference_by_key[$key] ?? 0;
+        $running += $in - $out + $difference;
+        $total_difference += $difference;
         $total_in += $in;
         $total_out += $out;
         $count += $movements;
@@ -324,6 +364,7 @@ function erp_cashflow_report($options)
             'in' => $in,
             'out' => $out,
             'net' => $in - $out,
+            'difference' => $difference,
             'count' => $movements,
             'balance' => $running,
         );
@@ -335,6 +376,8 @@ function erp_cashflow_report($options)
         'in' => $total_in,
         'out' => $total_out,
         'net' => $total_in - $total_out,
+        'difference' => $total_difference,
+        'has_difference' => !empty($difference_by_key),
         'count' => $count,
         'foreign_tills' => $opening['foreign_tills'],
         'rows' => $rows,
@@ -474,7 +517,8 @@ function erp_cashflow_by_method($options)
 
 /**
  * The period table as CSV columns and rows, amounts written the way the
- * invoice export writes them.
+ * invoice export writes them. The exchange difference has its column only in
+ * a period that has one (erp_cashflow_csv_types() goes with it).
  *
  * @param array $report  From erp_cashflow_report()
  * @param array $options
@@ -504,5 +548,28 @@ function erp_cashflow_csv($report, $options)
 
     $rows[] = array(lang('Total'), $options['from'], $options['to'], erp_export_amount($report['in'], $profile), erp_export_amount($report['out'], $profile), erp_export_amount($report['net'], $profile), (int) $report['count'], erp_export_amount($report['closing'], $profile));
 
+    if (!empty($report['has_difference'])) {
+        // After Net change; the opening row has none.
+        array_splice($columns, 6, 0, array(lang('Exchange difference')));
+
+        foreach ($rows as $index => $row) {
+            $source = ($index === 0) ? null : ($report['rows'][$index - 1] ?? $report);
+            array_splice($rows[$index], 6, 0, array(($source === null) ? '' : erp_export_amount($source['difference'], $profile)));
+        }
+    }
+
     return array('columns' => $columns, 'rows' => $rows);
+}
+
+/**
+ * What each column of erp_cashflow_csv() holds, for the Excel file.
+ *
+ * @param array $report  From erp_cashflow_report()
+ * @return array  column index => type
+ */
+function erp_cashflow_csv_types($report)
+{
+    return !empty($report['has_difference'])
+        ? array(1 => 'date', 2 => 'date', 3 => 'money', 4 => 'money', 5 => 'money', 6 => 'money', 7 => 'number', 8 => 'money')
+        : array(1 => 'date', 2 => 'date', 3 => 'money', 4 => 'money', 5 => 'money', 6 => 'number', 7 => 'money');
 }

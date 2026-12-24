@@ -60,7 +60,7 @@ function test_bikeshop_shop_catalog_follows_the_data()
 	pg_assert_same($d['before'], $d['after'], 'shop.php leaves the data as it is');
 	$catalog = $d['part']['catalog'];
 	pg_assert_same('pinegrap_bikeshop_catalog', $catalog['folder']);
-	pg_assert_same(3, count($catalog['details']), 'the Details tab');
+	pg_assert_same(2, count($catalog['details']), 'the Details tab');
 	pg_assert_same(array('bikes', 'parts', 'accessories', 'vouchers'), array_keys($catalog['groups']), 'the four groups');
 	$skus = array();
 	foreach ($catalog['groups'] as $g => $group) {

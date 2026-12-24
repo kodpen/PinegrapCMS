@@ -62,6 +62,7 @@ function test_bell_row_module_of_every_known_action()
 		'access_waits'     => 'shop',
 		'subscription_no_card' => 'shop',
 		'booking_refused'  => 'shop',
+		'booking_customer' => 'shop',
 		'whatsapp_message' => 'shop',
 		'erp_overdue'      => 'erp',
 		'erp_money'        => 'erp',
@@ -94,6 +95,8 @@ function test_bell_row_module_of_every_known_action()
 		'bundle_held'      => 'content',
 		'campaign_held'    => 'system',
 		'connection_stopped' => 'system',
+		'membership_waits' => 'system',
+		'membership_refused' => 'system',
 		'transfer_cancel_wait' => 'shop',
 		'transfer_cancel_old' => 'shop',
 	);

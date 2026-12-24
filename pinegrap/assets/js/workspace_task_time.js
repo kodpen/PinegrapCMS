@@ -88,6 +88,14 @@
         return bar;
     }
 
+    // What the time offered for a forgotten timer stands on: the moment the
+    // person was last seen at work, else the hours of their day.
+    function offered(h, item) {
+        var text = item.seen_at ? h.t('tt_seen', window.PGWsDates.text(item.seen_at, 'date_and_time')) : h.t('tt_day_hours');
+
+        return h.el('div', 'small fg-secondary mt-1', item.suggest ? text : '');
+    }
+
     // ── The drawer ─────────────────────────────────────────────────────
 
     function drawer(task, h, onChange) {
@@ -138,6 +146,109 @@
             wrap.appendChild(entryList(time));
         }
 
+        // A start stopped a timer forgotten on another task: says so, with
+        // the way to correct it, and answers whether it did.
+        function toldKept(time, number) {
+            var kept = (time.kept || []).filter(function (item) { return item.number === number; })[0];
+
+            if (kept) {
+                h.toast(kept.line, 'warning', { delay: 20000, label: h.t('tt_correct'), onClick: function () { h.openTask(kept.task_id); } });
+            }
+
+            return !!kept;
+        }
+
+        // A forgotten timer (ws_task_time_question()): its row asks how
+        // long the person worked. Cancel leaves it running.
+        function questionForm(time, ask) {
+            var form = h.el('div', 'ws-task-time-add row g-3 align-items-end mb-5');
+            var box = h.el('div', 'col-12');
+            var caption = h.el('label', 'pg-field-label', ask.text);
+            var amount = h.el('input', 'pg-input pg-input-sm');
+
+            amount.type = 'text';
+            amount.placeholder = h.t('tt_placeholder');
+            amount.maxLength = 20;
+            amount.value = ask.suggest;
+            amount.id = h.nextId('ws-task-time-');
+            caption.htmlFor = amount.id;
+            box.appendChild(caption);
+            box.appendChild(amount);
+            box.appendChild(offered(h, ask));
+            form.appendChild(box);
+
+            var foot = h.el('div', 'col-12 d-flex flex-wrap align-items-center gap-3');
+            var away = lookButton(h, 'pg-button pg-button-ghost pg-button-sm', h.t('tt_throw_away'), 'bi-trash');
+            // Cancel and Save stay side by side where the line is too short.
+            var pair = h.el('div', 'd-flex gap-3 ms-auto');
+            var cancel = h.button('pg-button pg-button-ghost pg-button-sm', h.t('cancel'));
+            var save = lookButton(h, 'pg-button pg-button-fill pg-button-sm', h.t('save'), 'bi-check-lg');
+
+            function send(action, data, said) {
+                away.disabled = save.disabled = true;
+
+                h.api(action, data).then(function (answer) {
+                    if (said) {
+                        h.toast(said, 'success');
+                    }
+
+                    changed(answer.time);
+                }).catch(function (error) {
+                    away.disabled = save.disabled = false;
+                    h.fail(error);
+                    amount.focus();
+                });
+            }
+
+            function submit() {
+                if (amount.value.trim() === '') {
+                    amount.focus();
+                    return;
+                }
+
+                send('ws_task_time_stop', { task_id: task.id, ask: 1, text: amount.value.trim() }, h.t('tt_saved'));
+            }
+
+            function close() {
+                var row = timerRow(time);
+
+                form.parentNode.replaceChild(row, form);
+                row.querySelector('button').focus();
+            }
+
+            save.addEventListener('click', submit);
+            cancel.addEventListener('click', close);
+            away.addEventListener('click', function () {
+                h.ask(h.t('tt_delete_confirm'), h.t('delete'), true).then(function (yes) {
+                    if (yes) {
+                        send('ws_task_time_delete', { entry_id: ask.entry_id }, '');
+                    }
+                });
+            });
+            form.addEventListener('keydown', function (event) {
+                if (event.isComposing) {
+                    return;
+                }
+
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    close();
+                } else if ((event.key === 'Enter') && (event.target === amount)) {
+                    event.preventDefault();
+                    submit();
+                }
+            });
+
+            foot.appendChild(away);
+            pair.appendChild(cancel);
+            pair.appendChild(save);
+            foot.appendChild(pair);
+            form.appendChild(foot);
+
+            return { node: form, input: amount };
+        }
+
         function timerRow(time) {
             var row = h.el('div', 'ws-task-time-timer');
             var timer = time.timer;
@@ -152,7 +263,16 @@
                 var stop = lookButton(h, 'pg-button pg-button-danger pg-button-sm ms-auto', h.t('tt_stop'), 'bi-stop-circle');
                 stop.addEventListener('click', function () {
                     stop.disabled = true;
-                    h.api('ws_task_time_stop', { task_id: task.id }).then(function (data) {
+                    h.api('ws_task_time_stop', { task_id: task.id, ask: 1 }).then(function (data) {
+                        if (data.ask) {
+                            var form = questionForm(time, data.ask);
+
+                            row.parentNode.replaceChild(form.node, row);
+                            form.input.focus();
+                            form.input.select();
+                            return;
+                        }
+
                         h.toast(h.t('tt_saved'), 'success');
                         changed(data.time);
                     }).catch(function (error) {
@@ -173,7 +293,7 @@
             start.addEventListener('click', function () {
                 start.disabled = true;
                 h.api('ws_task_time_start', { task_id: task.id }).then(function (data) {
-                    if (data.stopped) {
+                    if (data.stopped && !toldKept(data.time, data.stopped)) {
                         h.toast(h.t('tt_stopped_other', data.stopped), 'info');
                     }
 
@@ -334,11 +454,19 @@
                 return control;
             }
 
+            // Above the fields: under one of them it would lift it off the line.
+            if (entry.kept) {
+                var hint = h.el('div', 'col-12');
+
+                hint.appendChild(offered(h, entry));
+                form.appendChild(hint);
+            }
+
             var amount = h.el('input', 'pg-input pg-input-sm');
             amount.type = 'text';
             amount.placeholder = h.t('tt_placeholder');
             amount.maxLength = 20;
-            amount.value = String(entry.minutes);
+            amount.value = entry.kept ? entry.suggest : String(entry.minutes);
             cell('col-6 md:col-4', h.t('tt_time'), amount);
 
             var day = h.el('input', 'pg-input pg-input-sm');
@@ -359,7 +487,7 @@
             var billableLabel = h.el('label', 'small', h.t('tt_billable'));
 
             billable.type = 'checkbox';
-            billable.checked = !!entry.billable;
+            billable.checked = !!(entry.billable || entry.kept);
             billable.id = h.nextId('ws-task-time-bill-');
             billableLabel.htmlFor = billable.id;
             check.appendChild(billable);
@@ -460,6 +588,16 @@
 
                 if (entry.note) {
                     main.appendChild(h.el('div', 'small', entry.note));
+                }
+
+                if (entry.kept && entry.can_edit) {
+                    main.appendChild(h.el('div', 'small fg-secondary', h.t('tt_kept')));
+
+                    var correct = h.button('pg-button pg-button-quiet pg-button-sm mt-2', h.t('tt_correct'));
+                    correct.addEventListener('click', function () {
+                        editForm(time, entry, row, correct);
+                    });
+                    main.appendChild(correct);
                 }
 
                 row.appendChild(main);
@@ -715,6 +853,18 @@
                 h.pressKeys(running, openRunning);
                 box.appendChild(running);
             }
+
+            // Forgotten timers whose time waits for a correction.
+            (mine.kept || []).forEach(function (item) {
+                var row = h.el('div', 'ws-list-row');
+                var openKept = function () { h.openTask(item.task_id); };
+
+                row.appendChild(h.icon('bi-exclamation-triangle', 'fg-warning'));
+                row.appendChild(h.el('span', 'ws-grow', item.line));
+                row.addEventListener('click', openKept);
+                h.pressKeys(row, openKept);
+                box.appendChild(row);
+            });
 
             if (!mine.weeks.length) {
                 var empty = h.el('div', 'ws-empty');

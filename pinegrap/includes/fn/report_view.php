@@ -769,7 +769,7 @@ function pg_report_view_profit_chart($months, $names, $money)
 
     foreach ($months as $month => $figures) {
         $revenue = (int) ($figures['revenue'] ?? 0);
-        $costs = (int) ($figures['cogs'] ?? 0) + (int) ($figures['purchase_costs'] ?? 0) + (int) ($figures['expenses'] ?? 0);
+        $costs = (int) ($figures['cogs'] ?? 0) + (int) ($figures['purchase_costs'] ?? 0) + (int) ($figures['expenses'] ?? 0) + (int) ($figures['given_up'] ?? 0);
         $net = (int) ($figures['net'] ?? 0);
         $name = (string) ($names[$month] ?? $month);
         $any = $any || ($revenue !== 0) || ($costs !== 0);

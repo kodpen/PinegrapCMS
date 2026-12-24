@@ -174,7 +174,7 @@ function test_launch_assembly_comment_threads()
 {
 	$tpl = _tpl_threads_tpl('pinegrap-launch');
 	_tpl_threads_check_no_fixed_block('pinegrap-launch', array(
-		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'post_comments' => 'comments',
+		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'email_post_comment' => 'comments', 'post_comments' => 'comments',
 		'tradein_messages' => 'comments', 'support_messages' => 'comments', 'product_reviews' => 'comments', 'product_questions' => 'comments',
 	));
 	$labels = array('product' => lang('Review'), 'blog_post' => lang('Comment'), 'tradein_view' => lang('Message'), 'support_view' => lang('Message'), 'conversation' => lang('reply'));
@@ -190,7 +190,8 @@ function test_launch_assembly_comment_threads()
 	foreach (array('tradein_detail', 'support_detail', 'conversation') as $view) {
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the customer\'s own');
 	}
-	_tpl_threads_check_email_card('pinegrap-launch', 'email_comment', 'email_reply', array('blog_post', 'tradein_view', 'support_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-launch', 'email_comment', 'email_reply', array('tradein_view', 'support_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-launch', 'email_post_comment', 'email_comment', array('blog_post'));
 }
 
 // Every "From" price of the public pages is the model's listing, on the

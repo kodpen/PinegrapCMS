@@ -71,7 +71,7 @@ function test_campsite_stays_pages_and_widgets()
 	$d = _test_cps_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
 	pg_assert_same(array('book', 'request_view', 'my_requests', 'staff_requests', 'privacy',
-		'email_request_new', 'email_request_received', 'email_reply',
+		'email_request_new', 'email_request_received', 'email_reply', 'email_comment',
 		'groups', 'group_enquiry', 'enquiry_view', 'my_enquiries', 'staff_enquiries',
 		'email_enquiry_new', 'email_enquiry_received'), array_keys($d['pages']));
 	$folders = array('book' => 'public', 'privacy' => 'public', 'groups' => 'public', 'group_enquiry' => 'public',

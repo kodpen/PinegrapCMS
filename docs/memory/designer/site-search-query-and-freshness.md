@@ -16,7 +16,7 @@ module: site_search
 
 ## Why is a binned page no longer found?
 - Fixed (#3551): a page binned, archived or deleted after the daily run kept its rows; its link answered 404.
-- `pg_search_items_live_sql(pg_recycle_bin_folder_ids())` in both queries: a row with a page needs the page to exist, still in the site search, in an existing, not archived, not binned folder; any row's `folder_id` must not be binned (a file has `page_id = 0`). Records carry their detail page's id, so they leave with it.
+- `pg_search_items_live_sql(pg_recycle_bin_folder_ids())` in both queries: a row with a page needs the page to exist, still in the site search, in an existing, not archived, not binned folder; any row's `folder_id` must not be binned; a file's row (`page_id = 0`): [[site-search-document-text]]. Records carry their detail page's id, so they leave with it.
 - Read live: the site search switch (the hourly delta reads only searchable pages; a page switched off stayed until the full pass) and the Drafts folder (a page taken off the site kept its public-folder row until the delta; it now counts only if indexed in Drafts).
 
 ## Does the simple search skip gone pages too?
@@ -32,4 +32,4 @@ Yes. The legacy page's simple search (`SEARCH_TYPE = simple`, `get_search_result
 Items 1 ("Guide" Kılavuz/Rehber), 2 (`sifre-…` addresses against "Parola" titles) and 4 (`lang` of untranslated design text) need a terminology or product decision; not done.
 
 ## Tests?
-`tests/site_search_query_test.php`: the term helper (operators, phrases, Turkish letters, empty), mode and score, the live SQL builder, item type, source checks of both call sites and the template install. Nothing here ran against MySQL in CI.
+`tests/site_search_query_test.php`: the term helper (operators, phrases, Turkish letters, empty), mode and score, the live SQL builder, item type, source checks of both call sites and the template install.

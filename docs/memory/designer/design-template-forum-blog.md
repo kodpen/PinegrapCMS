@@ -14,7 +14,7 @@ description: Forum template 1.3.0: the standard blog pages in the forum's look (
 - `$post_pub` holds the shared list settings; `$post_cards` draws `ul.row > li.col` cards (`$post_card`: cover, relative date, a stretched title link, the summary). A `div.row` grid would take the search box and page links in as half-width columns (`_split_widget_tree`).
 
 ## How do the comments work?
-- `post_comments`: `$reply_thread($post_words)`, oldest, featured first, threaded, max_depth 2, 20 a page, like a topic's replies. Label `Comment`, published at once, e-mailed to followers (`{{tab:email_reply}}`) and to the site's address (moderators follow no other list of them).
+- `post_comments`: `$reply_thread($post_words)`, oldest, featured first, threaded, max_depth 2, 20 a page, like a topic's replies. Label `Comment`, published at once, e-mailed to followers (`{{tab:email_comment}}`) and to the site's address (moderators follow no other list of them).
 - Following is "Follow this post", not the store's "Notify me": its Turkish has "haber ver", which `test_forum_turkish` keeps out.
 - The new-reply e-mail's paragraph names a comment under a blog post too.
 

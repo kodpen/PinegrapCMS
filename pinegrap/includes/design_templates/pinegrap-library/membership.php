@@ -489,7 +489,6 @@ $catalog = array(
     'details' => array(
         lang('Your year as a Friend starts as soon as the order is paid; the receipt comes by e-mail.'),
         lang('Borrowing stays free: a Friend\'s membership is a gift to the library, not a library card.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'friends' => array(

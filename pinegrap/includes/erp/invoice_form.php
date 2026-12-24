@@ -64,6 +64,8 @@ function erp_invoice_form_line($source, $stored = false)
     };
 
     if ($stored) {
+        $tie = erp_source_line_read($source['source_line'] ?? '');
+
         return array(
             'product_id' => (int) ($source['product_id'] ?? 0),
             'product_name' => (string) ($source['product_name'] ?? ''),
@@ -78,7 +80,8 @@ function erp_invoice_form_line($source, $stored = false)
             'tax2_rate' => ((float) ($source['tax2_rate'] ?? 0) > 0) ? $trim_number($source['tax2_rate'], 3) : '',
             'withholding_code' => (string) ($source['withholding_code'] ?? ''),
             'withholding_rate' => ((float) ($source['withholding_rate'] ?? 0) > 0) ? $trim_number($source['withholding_rate'], 3) : '',
-            'source_line' => (string) ($source['source_line'] ?? ''),
+            'source_line' => $tie['key'],
+            'replacement' => $tie['answer'],
         );
     }
 
@@ -97,7 +100,104 @@ function erp_invoice_form_line($source, $stored = false)
         'withholding_code' => trim((string) ($source['withholding_code'] ?? '')),
         'withholding_rate' => trim((string) ($source['withholding_rate'] ?? '')),
         'source_line' => trim((string) ($source['source_line'] ?? '')),
+        'replacement' => trim((string) ($source['replacement'] ?? '')),
     );
+}
+
+/**
+ * What the purchase order a draft was made from asks for, by the key of its
+ * lines, so the form can tell another product on a line. Empty for any other
+ * document.
+ *
+ * @param array|null $stored  The stored document
+ * @return array  key => ['product_id' => int, 'label' => string]
+ */
+function erp_invoice_form_ordered($stored)
+{
+    $order_id = is_array($stored) ? (int) ($stored['purchase_order_id'] ?? 0) : 0;
+    $order = (($order_id > 0) && function_exists('erp_purchase_order')) ? erp_purchase_order($order_id) : null;
+
+    if ($order === null) {
+        return array();
+    }
+
+    $ids = erp_purchase_order_ordered_ids(erp_purchase_order_lines($order));
+    $labels = erp_purchase_order_product_labels($ids);
+    $ordered = array();
+
+    foreach ($ids as $key => $product_id) {
+        // A product deleted since is named as the order's line reads.
+        $label = $labels[$product_id] ?? '';
+
+        foreach (($label === '') ? erp_purchase_order_lines($order) : array() as $line) {
+            if (strtolower((string) ($line['source_line'] ?? '')) === (string) $key) {
+                $label = (string) ($line['description'] ?? '');
+            }
+        }
+
+        $ordered[$key] = array('product_id' => $product_id, 'label' => $label);
+    }
+
+    return $ordered;
+}
+
+/**
+ * Whether a posted line is asked about (another product than its purchase
+ * order's line) and the source_line it is stored with, answer included. An
+ * answer left on a line that is not asked about is dropped. Pure.
+ *
+ * @param array $line     source_line, product_id, replacement
+ * @param array $ordered  erp_invoice_form_ordered()
+ * @return array ['asked' => bool, 'source_line' => string]
+ */
+function erp_invoice_form_line_tie($line, $ordered)
+{
+    $key = erp_source_line_read($line['source_line'] ?? '')['key'];
+    $asked = erp_source_line_other_product($ordered[strtolower($key)]['product_id'] ?? 0, (int) ($line['product_id'] ?? 0));
+
+    return array('asked' => $asked, 'source_line' => erp_source_line_write($key, $asked ? (string) ($line['replacement'] ?? '') : ''));
+}
+
+/**
+ * The question under a line made from a purchase order: hidden while the
+ * line holds the ordered product, shown by erp_invoice_editor.js when
+ * another one is picked. Nothing for a line the order asked no product for.
+ *
+ * @param liveform   $liveform
+ * @param int|string $index
+ * @param array      $line  Display row, with 'ordered' from erp_invoice_form_ordered()
+ * @return string  HTML
+ */
+function erp_invoice_form_line_question($liveform, $index, $line)
+{
+    if (empty($line['ordered'])) {
+        return '';
+    }
+
+    $name = 'lines[' . $index . '][replacement]';
+    $id = 'line_replacement_' . $index;
+    $asked = erp_source_line_other_product($line['ordered']['product_id'], (int) $line['product_id']);
+    $answer = (string) ($line['replacement'] ?? '');
+    $error = $asked && $liveform->check_field_error($name);
+    $options = '';
+
+    foreach (array(
+        'replacement' => lang('A replacement: the order counts it as received'),
+        'wrong' => lang('A wrong delivery: the order goes on waiting'),
+    ) as $value => $label) {
+        $options .= '
+                            <div class="form-field">
+                                <input class="radio' . ($error ? ' is-invalid' : '') . '" type="radio" name="' . h($name) . '" id="' . h($id . '_' . $value) . '" value="' . $value . '"'
+            . (($answer === $value) ? ' checked' : '') . ($error ? ' aria-invalid="true"' : '') . ' data-pg-feedback-in="' . h($id . '_message') . '" />
+                                <label for="' . h($id . '_' . $value) . '">' . h($label) . '</label>
+                            </div>';
+    }
+
+    return '
+                    <fieldset class="mt-3 small' . ($asked ? '' : ' d-none') . '" data-erp-ordered-product="' . (int) $line['ordered']['product_id'] . '">
+                        <legend class="small fw-semibold mb-1">' . h(lang(array('string' => 'The order asked for {var:1}. What is this product?', 'vars' => (string) $line['ordered']['label']))) . '</legend>' . $options . '
+                        <div id="' . h($id . '_message') . '"></div>
+                    </fieldset>';
 }
 
 /**
@@ -286,6 +386,13 @@ function erp_invoice_form_line_row($liveform, $index, $line, $withholding_shown 
         }
     }
 
+    // Lines made from task time read alike, as their text is the customer's:
+    // the task is named to the person at the form alone.
+    $task_id = erp_source_line_task($line['source_line'] ?? '');
+    $task_hint = ($task_id > 0)
+        ? '<div class="form-text small">' . h(lang(array('string' => 'Task {var:1} (not printed)', 'vars' => lang('T') . '-' . $task_id))) . '</div>'
+        : '';
+
     $unit_codes = erp_invoice_form_unit_codes();
     $unit_options = array();
     foreach ($unit_codes as $code => $label) {
@@ -331,7 +438,7 @@ function erp_invoice_form_line_row($liveform, $index, $line, $withholding_shown 
                     'type' => 'text', 'id' => $id('description'), 'name' => $name('description'),
                     'value' => $line['description'],
                     'class' => 'form-control form-control-sm', 'maxlength' => '255', 'autocomplete' => 'off',
-                    'aria-label' => lang('Description'))) . '</td>
+                    'aria-label' => lang('Description'))) . $task_hint . erp_invoice_form_line_question($liveform, $index, $line) . '</td>
                 <td>' . $liveform->output_field(array(
                     'type' => 'text', 'id' => $id('quantity'), 'name' => $name('quantity'),
                     'value' => $line['quantity'],
@@ -572,8 +679,10 @@ function erp_invoice_form_cards($liveform, $options = array())
     // A sale's line whose discount is the account terms' for its product is
     // marked as such, as a pick in the open page marks it.
     $terms_account_id = $is_purchase || $is_order ? 0 : (int) $liveform->get_field_value('account_id');
+    $ordered = erp_invoice_form_ordered($options['stored'] ?? null);
     $output_rows = '';
     foreach (array_values($lines) as $index => $line) {
+        $line['ordered'] = $ordered[strtolower((string) ($line['source_line'] ?? ''))] ?? array();
         if (($terms_account_id > 0) && ((int) ($line['product_id'] ?? 0) > 0) && (trim((string) ($line['discount_rate'] ?? '')) !== '')) {
             $line['terms_discount'] = erp_invoice_form_terms_discount($line['discount_rate'], erp_account_price_terms($terms_account_id, (int) $line['product_id']));
         }
@@ -945,7 +1054,7 @@ function erp_invoice_form_rate_auto($box, $stored, $currency)
  */
 function erp_invoice_form_single_fields()
 {
-    return array('direction', 'account_id', 'currency', 'exchange_rate', 'issue_date', 'due_date', 'supplier_invoice_no', 'supplier_invoice_date', 'notes', 'lines_packed');
+    return array('direction', 'account_id', 'currency', 'exchange_rate', 'issue_date', 'due_date', 'supplier_invoice_no', 'supplier_invoice_date', 'notes', 'lines_packed', 'erp_action');
 }
 
 /**
@@ -1061,6 +1170,9 @@ function erp_invoice_form_read($liveform, $user, $stored = null)
             return erp_typed_number_ok($value) ? $reader($value) : -1.0;
         };
 
+        $ordered = erp_invoice_form_ordered($stored);
+        $issuing = ((string) $liveform->get_field_value('erp_action') === 'issue');
+
         foreach (array_values($posted_lines) as $index => $line) {
             // One value per field: one posted as an array is not given,
             // rather than a line described as "Array".
@@ -1068,6 +1180,12 @@ function erp_invoice_form_read($liveform, $user, $stored = null)
             // erp_kurus() drops letters, so 'abc' would save as a price of 0.
             if (!erp_typed_price_ok($line['unit_price'] ?? '')) {
                 return $fail('lines[' . $index . '][unit_price]', lang(array('string' => 'Line {var:1}: enter the unit price as a number.', 'vars' => $index + 1)));
+            }
+            // Another product than the order's: a draft may wait for the
+            // answer, an issue may not.
+            $tie = erp_invoice_form_line_tie($line, $ordered);
+            if ($issuing && $tie['asked'] && (erp_source_line_read($tie['source_line'])['answer'] === '')) {
+                return $fail('lines[' . $index . '][replacement]', lang(array('string' => 'Line {var:1}: say whether the other product is a replacement or a wrong delivery.', 'vars' => $index + 1)));
             }
             $lines[] = array(
                 'product_id' => (int) ($line['product_id'] ?? 0),
@@ -1082,7 +1200,7 @@ function erp_invoice_form_read($liveform, $user, $stored = null)
                 'tax2_rate' => $number($line['tax2_rate'] ?? '', 'erp_fx_rate_in'),
                 'withholding_code' => trim((string) ($line['withholding_code'] ?? '')),
                 'withholding_rate' => $number($line['withholding_rate'] ?? '', 'erp_fx_rate_in'),
-                'source_line' => (string) ($line['source_line'] ?? ''),
+                'source_line' => $tie['source_line'],
             );
         }
     }

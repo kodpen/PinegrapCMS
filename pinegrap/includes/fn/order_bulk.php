@@ -22,17 +22,29 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
  * Deletes the selected orders one by one. An order somebody else deleted
  * meanwhile is counted and passed over; the ones after it are still deleted.
  *
- * @param array    $order_ids
- * @param callable $delete function ($request): array status (delete_order())
- * @return array deleted, gone
+ * One being cancelled or restored at this moment is left as it is.
+ *
+ * @param array     $order_ids
+ * @param callable  $delete function ($request): array status (delete_order())
+ * @param bool|null $put_stock_back false puts no order's stock back, null
+ *                                  takes each order's default
+ * @return array deleted, gone, busy, units (put back in stock), notes (of
+ *               every order, pg_stock_put_back_notes())
  */
-function pg_order_bulk_delete(array $order_ids, $delete)
+function pg_order_bulk_delete(array $order_ids, $delete, $put_stock_back = null)
 {
-    $out = array('deleted' => 0, 'gone' => 0);
+    $out = array('deleted' => 0, 'gone' => 0, 'busy' => 0, 'units' => 0, 'notes' => array());
 
     foreach ($order_ids as $order_id) {
-        $response = $delete(array('order' => array('id' => (int) $order_id)));
-        $out[(($response['status'] ?? '') === 'success') ? 'deleted' : 'gone']++;
+        $response = $delete(array('order' => array('id' => (int) $order_id, 'put_stock_back' => $put_stock_back)));
+
+        if (($response['status'] ?? '') === 'success') {
+            $out['deleted']++;
+            $out['units'] += (int) ($response['stock_put_back'] ?? 0);
+            $out['notes'] = array_merge($out['notes'], (array) ($response['stock_put_back_notes'] ?? array()));
+        } else {
+            $out[!empty($response['busy']) ? 'busy' : 'gone']++;
+        }
     }
 
     return $out;

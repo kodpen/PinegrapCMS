@@ -104,14 +104,14 @@ function test_recruitment_applications_pages_and_widgets()
 	$d = _test_rca_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
 	pg_assert_same(array('apply', 'application_view', 'my_applications', 'staff_applications', 'privacy',
-		'email_application_new', 'email_application_received', 'email_reply'), array_keys($d['pages']));
+		'email_application_new', 'email_application_received', 'email_reply', 'email_comment'), array_keys($d['pages']));
 	pg_assert_same(array('application_form', 'application_detail', 'application_messages', 'my_applications_list', 'staff_applications_list',
-		'email_application_admin', 'email_application_client', 'email_comment'), array_keys($d['widgets']));
+		'email_application_admin', 'email_application_client', 'email_comment', 'email_post_comment'), array_keys($d['widgets']));
 	foreach (array('apply', 'privacy') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
 	foreach (array('application_view', 'my_applications') as $key) {
 		pg_assert_same('registration', $d['pages'][$key]['folder'], "$key is read signed in");
 	}
-	foreach (array('staff_applications', 'email_application_new', 'email_application_received', 'email_reply') as $key) {
+	foreach (array('staff_applications', 'email_application_new', 'email_application_received', 'email_reply', 'email_comment') as $key) {
 		pg_assert_same('private', $d['pages'][$key]['folder'], "$key is private");
 		pg_assert_true($d['pages'][$key]['search'] === false, "$key is out of the search");
 		pg_assert_true($d['pages'][$key]['sitemap'] === false, "$key is out of the sitemap");
@@ -125,7 +125,7 @@ function test_recruitment_applications_pages_and_widgets()
 		pg_assert_true(isset($d['pages'][$w['page']]), "$key sits on a page of this part");
 		pg_assert_contains('"templateWidget":"' . $key . '"', json_encode($d['pages'][$w['page']]['tree']), "$key is placed on its page");
 	}
-	foreach (array('email_application_new', 'email_application_received', 'email_reply') as $key) {
+	foreach (array('email_application_new', 'email_application_received', 'email_reply', 'email_comment') as $key) {
 		$json = json_encode($d['pages'][$key]['tree']);
 		pg_assert_contains('"templateShared":"email_header"', $json, "$key: the e-mail header");
 		pg_assert_contains('"templateShared":"email_footer"', $json, "$key: the e-mail footer");

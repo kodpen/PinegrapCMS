@@ -1303,6 +1303,7 @@ function ws_model_kick($budget = WS_AI_BUDGET)
     }
 
     ws_model_watchdog();
+    ws_agent_waiting_hand_over();
 
     $waiting = (array) db_values("SELECT DISTINCT agent FROM ws_ai_requests WHERE agent LIKE 'model:%' AND status IN ('queued', 'sent', 'running') LIMIT 20");
 
@@ -1424,7 +1425,7 @@ function ws_model_agent_steps($agent, $budget)
 
         // The answers of this step add their tokens to the request.
         ws_ai_usage_request((int) $row['id']);
-        $step = ws_ai_step($row);
+        $step = ws_ai_step(ws_agent_waited_start($row));
         ws_ai_usage_request(0);
 
         if ($step === 'held') {

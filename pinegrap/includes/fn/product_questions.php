@@ -757,8 +757,8 @@ function pg_product_question_answer_save($question_id, $text, $user_id, $name)
         "INSERT INTO comments (
             page_id, item_id, item_type, name, message, published,
             created_user_id, created_timestamp, last_modified_user_id, last_modified_timestamp,
-            kind, answer_of" . (pg_comment_replies_ready() ? ", parent_id" : "") . ")
-        VALUES (?, ?, ?, ?, ?, '1', ?, UNIX_TIMESTAMP(), ?, UNIX_TIMESTAMP(), 'answer', ?" . (pg_comment_replies_ready() ? ", ?" : "") . ")",
+            kind, answer_of" . (pg_comment_announce_ready() ? ", announced_timestamp" : "") . (pg_comment_replies_ready() ? ", parent_id" : "") . ")
+        VALUES (?, ?, ?, ?, ?, '1', ?, UNIX_TIMESTAMP(), ?, UNIX_TIMESTAMP(), 'answer', ?" . (pg_comment_announce_ready() ? ", UNIX_TIMESTAMP()" : "") . (pg_comment_replies_ready() ? ", ?" : "") . ")",
         array_merge(
             array((string) $question['page_id'], (string) $question['item_id'], (string) $question['item_type'], (string) $name, $text,
                 (string) (int) $user_id, (string) (int) $user_id, (string) $id),

@@ -360,6 +360,14 @@ function pg_dashboard_ops_shipping()
         $output_rows .= '<a class="pg-filter-more" href="' . h(pg_dashboard_ops_shipping_list_url($window_days, time())) . '">' . lang('All Orders') . ' <i class="bi bi-arrow-right-short"></i></a>';
     }
 
+    // What waits from before the window: a quiet line, in no count.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/older_waiting.php');
+    $older = pg_older_orders_line($scope['since']);
+
+    if ($older !== null) {
+        $output_rows .= '<a class="pg-filter-more fg-2" href="' . h($older['url']) . '">' . h($older['text']) . ' <i class="bi bi-arrow-right-short" aria-hidden="true"></i></a>';
+    }
+
     // Twelve slots is a readable meter at the narrowest column; past that the
     // count carries the magnitude and the meter just reads as full.
     $meter = '';

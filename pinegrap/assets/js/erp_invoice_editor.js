@@ -490,6 +490,7 @@
             if (code) {
                 code.value = '';
             }
+            askReplacement(row, false);
         } else {
             // Focus goes to the next line's product name, else the previous
             // line's, so it does not fall to the page top with the row.
@@ -899,8 +900,40 @@
         row.dataset.erpAvgCost = (product.cost && product.cost.avg > 0) ? product.cost.avg_text : '';
         row.dataset.erpZoneRate = (product.tax_rate_source === 'zone') ? '1' : '0';
 
+        askReplacement(row, true);
         updateHint(row);
         recalc();
+    }
+
+    // A line made from a purchase order that holds another product than the
+    // order asked for: is it a replacement or a wrong delivery? The question
+    // is drawn hidden on such lines (erp_invoice_form_line_question()). The
+    // ordered product, or none, takes it away; a new pick is a new question.
+    function askReplacement(row, picked) {
+        var question = row.querySelector('[data-erp-ordered-product]');
+        var idInput = row.querySelector('[data-erp-product-id]');
+        if (!question || !idInput) {
+            return;
+        }
+        var tie = field(row, 'source_line');
+        var productId = parseInt(idInput.value, 10) || 0;
+        var tied = !!tie && !/^0*$/.test(tie.value);
+        var asked = tied && productId > 0 && productId !== parseInt(question.getAttribute('data-erp-ordered-product'), 10);
+        if (picked) {
+            Array.prototype.forEach.call(question.querySelectorAll('input[type="radio"]'), function (radio) {
+                radio.checked = false;
+                radio.classList.remove('is-invalid');
+                radio.removeAttribute('aria-invalid');
+            });
+            var message = question.querySelector('.invalid-feedback');
+            if (message) {
+                message.parentNode.removeChild(message);
+            }
+        }
+        question.classList.toggle('d-none', !asked);
+        if (picked && asked) {
+            announce(question.querySelector('legend').textContent);
+        }
     }
 
     // The price part of a pick: the unit price, the account's terms, the
@@ -1532,6 +1565,7 @@
         }
         if (target.classList.contains('erp-product-search')) {
             lookup(row, target);
+            askReplacement(row, false);
             updateHint(row);
             return;
         }

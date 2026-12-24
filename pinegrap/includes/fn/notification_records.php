@@ -43,12 +43,13 @@ function pg_notification_record_kinds()
         'order_id'          => array('table' => 'orders', 'actions' => array('new_order', 'oversold', 'order_return', 'access_waits', 'subscription_no_card', 'erp_auto_invoice')),
         'comment_id'        => array('table' => 'comments', 'actions' => array('new_comment')),
         'product_id'        => array('table' => 'products', 'actions' => array('out_stock')),
-        'booking'           => array('column' => 'reference_id', 'table' => 'bookings', 'actions' => array('booking_refused')),
+        'booking'           => array('column' => 'reference_id', 'table' => 'bookings', 'actions' => array('booking_refused', 'booking_customer')),
         'bundle'            => array('column' => 'reference_id', 'table' => 'page_bundle', 'actions' => array('bundle_held')),
         'page'              => array('column' => 'reference_id', 'table' => 'page', 'key' => 'page_id', 'actions' => array('content_change')),
         'prototype_comment' => array('column' => 'reference_id', 'table' => 'prototype_comments', 'actions' => array('prototype_comment')),
         'prototype_verdict' => array('column' => 'reference_id', 'table' => 'prototype_verdicts', 'actions' => array('prototype_verdict')),
         'connection'        => array('column' => 'reference_id', 'table' => 'connect_accounts', 'actions' => array('connection_stopped')),
+        'membership'        => array('column' => 'reference_id', 'table' => 'contacts', 'actions' => array('membership_waits', 'membership_refused')),
         'launch_line'       => array('column' => 'reference_id', 'table' => 'launch_summary_lines', 'actions' => array('launch_answer')),
     );
 

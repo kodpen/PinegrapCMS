@@ -87,7 +87,8 @@ function test_rich_text_profiles_staff_still_filters()
 }
 
 // Panel screens and the API description pass the staff profile; the
-// submitted form editor filters the stored value before it loads.
+// submitted form editor filters the stored value before it loads, with the
+// profile that keeps the marks as typed.
 function test_rich_text_profiles_staff_callers()
 {
 	foreach (array('edit_field.php', 'includes/fn/field_list.php', 'includes/api/resources/calendars.php') as $file) {
@@ -97,5 +98,5 @@ function test_rich_text_profiles_staff_callers()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
 	pg_assert_contains("pg_submitted_form_shown_answer(\$field, \$field['data'])", $source);
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
-	pg_assert_contains("prepare_rich_text_editor_content_for_output(pg_sanitize_rich_text(\$data, 'staff'))", $source);
+	pg_assert_contains("prepare_rich_text_editor_content_for_output(pg_sanitize_rich_text(\$data, 'editor'))", $source);
 }

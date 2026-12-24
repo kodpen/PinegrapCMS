@@ -451,7 +451,7 @@ echo
                                         role="combobox" aria-expanded="false" aria-controls="pg_sale_results" aria-autocomplete="list"
                                         aria-describedby="pg_sale_product_foot"
                                         placeholder="' . h(lang('Barcode or product')) . '">
-                                    <label class="pg-sale-mult" title="' . h(lang('Quantity for the next product')) . '"><span aria-hidden="true">×</span><input type="number" id="pg_sale_qty" min="1" max="9999" value="1" aria-label="' . h(lang('Quantity for the next product')) . '"></label>
+                                    <label class="pg-sale-mult" title="' . h(lang('Quantity for the next product')) . '"><span aria-hidden="true">×</span><input type="text" inputmode="numeric" autocomplete="off" id="pg_sale_qty" value="1" aria-label="' . h(lang('Quantity for the next product')) . '"></label>
                                     <button type="button" class="btn btn-solid theme-primary no-submit" id="pg_sale_add">' . lang('Add') . '</button>
                                 </div>
                                 <div class="pg-sale-foot" id="pg_sale_product_foot"></div>

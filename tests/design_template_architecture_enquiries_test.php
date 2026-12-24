@@ -103,10 +103,10 @@ function test_architecture_enquiries_pages_and_widgets()
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
 	pg_assert_same(array('enquiry', 'enquiry_view', 'my_enquiries', 'staff_enquiries', 'consultation', 'book_online', 'consultation_view', 'my_consultations',
 		'staff_consultations', 'privacy', 'email_enquiry_new', 'email_enquiry_received', 'email_consultation_new', 'email_consultation_received',
-		'email_reply'), array_keys($d['pages']));
+		'email_reply', 'email_comment'), array_keys($d['pages']));
 	pg_assert_same(array('booking_slots', 'enquiry_form', 'enquiry_detail', 'enquiry_messages', 'my_enquiries_list', 'staff_enquiries_list',
 		'consultation_form', 'consultation_detail', 'consultation_messages', 'my_consultations_list', 'staff_consultations_list',
-		'email_enquiry_admin', 'email_enquiry_client', 'email_consultation_admin', 'email_consultation_client', 'email_comment'), array_keys($d['widgets']));
+		'email_enquiry_admin', 'email_enquiry_client', 'email_consultation_admin', 'email_consultation_client', 'email_comment', 'email_post_comment'), array_keys($d['widgets']));
 	pg_assert_same('public', $d['pages']['privacy']['folder']);
 	foreach (_test_aie_forms() as $form => $f) {
 		pg_assert_same('public', $d['pages'][$form]['folder'], "$form is public");
@@ -117,7 +117,7 @@ function test_architecture_enquiries_pages_and_widgets()
 		pg_assert_true(!empty($d['widgets'][$f['my_list']]['config']['viewer_filter_submitter']), "{$f['my_list']} lists the own requests");
 		pg_assert_true(!empty($d['widgets'][$f['staff_list']]['config']['search_enabled']), "{$f['staff_list']}: the staff search");
 	}
-	foreach (array('email_enquiry_new', 'email_enquiry_received', 'email_consultation_new', 'email_consultation_received', 'email_reply') as $key) {
+	foreach (array('email_enquiry_new', 'email_enquiry_received', 'email_consultation_new', 'email_consultation_received', 'email_reply', 'email_comment') as $key) {
 		pg_assert_same('private', $d['pages'][$key]['folder'], "$key is private");
 		pg_assert_true(!empty($d['pages'][$key]['noindex']) && $d['pages'][$key]['search'] === false, "$key is out of the search");
 	}

@@ -43,6 +43,24 @@ if ((string) $liveform->get_field_value('product_id') === '') {
     if ($chosen_product_id > 0) {
         $liveform->assign_field_value('product_id', $chosen_product_id);
     }
+
+// A designed product page, which posts no page_id as the classic page does: its product_id is the
+// variant drawn first until a script changes it, so the options seen chosen decide.
+} elseif ((string) $liveform->get_field_value('page_id') === '') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+    list($chosen_product_id, $chosen_error) = pg_catalog_designed_options_product($_POST, (int) $liveform->get_field_value('product_id'), (string) $liveform->get_field_value('current_url'));
+
+    if ($chosen_error !== '') {
+        $liveform->mark_error('product_id', ($chosen_error === 'none')
+            ? lang('No products match this selection.')
+            : lang('Sorry, we could not determine which item you wanted to add. Please make sure you complete the selections.'));
+        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
+        exit();
+    }
+
+    if ($chosen_product_id !== (int) $liveform->get_field_value('product_id')) {
+        $liveform->assign_field_value('product_id', $chosen_product_id);
+    }
 }
 
 // get information about product
@@ -100,25 +118,9 @@ if (
         && ($backorder == 0)
     )
 ) {
-    // prepare product description for error
-    $product_description = '';
-    
-    // if there is a name, then add it to the description
-    if ($name != '') {
-        $product_description .= $name;
-    }
-    
-    // if there is a short description, then add it to the description
-    if ($short_description != '') {
-        // if the description is not blank, then add separator
-        if ($product_description != '') {
-            $product_description .= ' - ';
-        }
-        
-        $product_description .= $short_description;
-    }
-    
-    $liveform->mark_error('product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => array(h($product_description)))));
+    // The store name, as the page shows it, in one plain sentence: nothing
+    // went wrong, so the box has no "An error occurred:" above it.
+    $liveform->mark_error('product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => array(h(pg_product_store_name($short_description, $name))))), false);
     header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
     exit();
 }

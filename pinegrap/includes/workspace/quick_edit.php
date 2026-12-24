@@ -271,9 +271,10 @@ function ws_quick_edit_fields($viewer, $type, $id)
     $fields = array();
 
     foreach (ws_change_fields_for($types[$type], 'update') as $name => $field) {
-        // A product's pictures, options and prices by market are lists the
-        // drawer has no input for: the product screen and a change set them.
-        if (in_array((string) $field[0], array('images', 'options', 'market_prices'), true)) {
+        // A product's pictures, options, prices by market and zones are lists
+        // the drawer has no input for: the product screen and a change set
+        // them.
+        if (in_array((string) $field[0], array('images', 'options', 'market_prices', 'zones'), true)) {
             continue;
         }
 
@@ -295,7 +296,23 @@ function ws_quick_edit_fields($viewer, $type, $id)
         'stock'  => null,
         // On sale without a picture: said over the fields.
         'picture' => ($type === 'product') ? ws_picture_line_product($record) : null,
+        'notices' => array(),
     );
+
+    // Units of the order that went back to a stock location where they are
+    // not for sale: read here, so the drawer says it when it opens again
+    // after a cancel as well as later.
+    if ($type === 'order') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
+
+        foreach (pg_stock_put_back_notes((int) $id) as $note) {
+            $out['notices'][] = array(
+                'text' => pg_stock_put_back_note_text($note),
+                'url'  => PATH . SOFTWARE_DIRECTORY . '/' . pg_stock_put_back_note_address($note),
+                'link' => lang('Transfer its units'),
+            );
+        }
+    }
 
     // The product's stock, one more field the drawer draws after the others.
     if (($type === 'product') && isset($types['stock']) && ws_change_allowed($viewer, 'stock', (int) $id)) {

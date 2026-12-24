@@ -339,7 +339,7 @@ function ws_note_lock_touch($user_id, $note_id = 0)
     $reopened = false;
 
     if ((session_status() !== PHP_SESSION_ACTIVE) && (session_id() !== '') && !headers_sent()) {
-        $reopened = @session_start();
+        $reopened = @pg_session_install_open();
     }
 
     $open = &ws_note_lock_session();

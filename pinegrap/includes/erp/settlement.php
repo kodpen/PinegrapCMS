@@ -1361,6 +1361,11 @@ function erp_settlement_remove($settlement_id, $created_by = 0, $owner = array()
         return $fail(lang('A gift card allocation is removed with its invoice.'));
     }
 
+    // A closed remainder is no money: its entry goes with the allocation.
+    if ((string) $settlement['source_type'] === 'remainder') {
+        return erp_remainder_take_back($settlement_id, $created_by);
+    }
+
     if ((string) $settlement['status'] === 'cancelled') {
         return $fail(lang('That invoice has been cancelled.'));
     }

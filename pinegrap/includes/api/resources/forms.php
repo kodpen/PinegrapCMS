@@ -726,7 +726,10 @@ function api_form_submission_present($row, $values) {
 		// The fee of a designed form (includes/fn/form_payments.php): null
 		// for a record without one; the number once the order is completed.
 		'order_number'      => api_form_submission_order_number($row),
+		// False again once the whole amount went back or the order was
+		// cancelled; fee_ended tells that from a fee still waited for.
 		'paid'              => ($state === 'none') ? null : ($state === 'paid'),
+		'fee_ended'         => in_array($state, array('refunded', 'cancelled'), true) ? $state : null,
 		// Where the record is read on the site (api_form_submission_url()),
 		// set by the handler beside the row; null when no page shows it.
 		'url'               => isset($row['record_url']) ? (string)$row['record_url'] : null,
@@ -1592,6 +1595,7 @@ function api_form_submission_select() {
 				forms.contact_id, forms.quiz_score, forms.submitted_timestamp, forms.last_modified_timestamp,
 				" . api_form_submission_quiz_sql() . " AS quiz,
 				forms.order_id, forms.paid_at, orders.order_number,
+				" . pg_form_payment_ended_sql('forms') . " AS fee_ended,
 				" . pg_form_answered_sql('forms') . " AS answered
 			FROM forms
 			LEFT JOIN orders ON orders.id = forms.order_id";
@@ -2749,8 +2753,9 @@ function api_form_answer_check($field, $value, $choices, $site = null, &$removed
 }
 
 // The refusal of a filled answer that is not what its field's type takes:
-// an e-mail address, a date, a time, a date and time; '' when it is, or
-// when the type takes any text. Pure.
+// an e-mail address, a date, a time, a date and time, the video of a video
+// field; '' when it is, or when the type takes any text. Reads the rules of
+// a text box whose row does not carry them.
 function api_form_answer_format_refusal($field, $value) {
 
 	$name = (string)$field['name'];
@@ -2772,6 +2777,10 @@ function api_form_answer_format_refusal($field, $value) {
 		case 'date and time':
 
 			return validate_date_and_time($value) ? '' : lang(array('string' => 'The answer to {var:1} is not a date and time: send it as YYYY-MM-DD HH:MM.', 'vars' => $name));
+
+		case 'text box':
+
+			return pg_cf_video_refused($field, $value) ? lang(array('string' => 'The answer to {var:1} is not the address of a video of these services: {var:2}.', 'vars' => array($name, implode(', ', array_keys(pg_video_services()))))) : '';
 
 	}
 
@@ -3569,6 +3578,7 @@ function api_form_submission_schema() {
 		'updated_at'        => 'datetime?',
 		'order_number'      => 'string?',
 		'paid'              => 'boolean?',
+		'fee_ended'         => 'string?',
 		'url'               => 'string?',
 		'visible'           => 'boolean',
 		'preview_url'       => 'string',
