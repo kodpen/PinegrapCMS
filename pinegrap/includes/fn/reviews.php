@@ -730,13 +730,19 @@ function pg_review_photo_ok($file_name, $tmp_path)
 }
 
 /**
- * A review photo as a thumbnail that opens the full image, for the classic
- * comments block and Comment Moderation. '' for a file that is no image.
+ * A comment's photo as a thumbnail that opens the photo as it was sent, for
+ * the classic comments block and Comment Moderation. The picture is the
+ * photo's smaller copy, twice as wide as it is drawn at most (get_file.php
+ * ?w=, behind the photo's own access check). '' for a file that is no image.
  *
- * @param mixed $file_name files.name
+ * @param mixed  $file_name files.name
+ * @param int    $size      the most pixels it is drawn wide and high
+ * @param string $link      classes of the link
+ * @param string $style     style of the picture
+ * @param int    $copy      the copy's width, one of pg_image_derivative_widths()
  * @return string
  */
-function pg_comment_image_thumbnail_html($file_name)
+function pg_comment_image_thumbnail_html($file_name, $size = 160, $link = 'software_attachment_image d-inline-block', $style = '', $copy = 480)
 {
     if (!pg_comment_file_is_image($file_name)) {
         return '';
@@ -744,8 +750,9 @@ function pg_comment_image_thumbnail_html($file_name)
 
     $url = h(OUTPUT_PATH . encode_url_path((string) $file_name));
 
-    return '<a class="software_attachment_image d-inline-block" href="' . $url . '" target="_blank" rel="noopener">'
-        . '<img src="' . $url . '" alt="' . h(lang('Photo')) . '" loading="lazy" class="img-thumbnail" style="max-width: 160px; max-height: 160px">'
+    return '<a class="' . h($link) . '" href="' . $url . '" target="_blank" rel="noopener">'
+        . '<img src="' . $url . '?w=' . (int) $copy . '" alt="' . h(lang('Photo')) . '" loading="lazy" class="img-thumbnail" style="'
+        . h(($style !== '') ? $style : 'max-width: ' . (int) $size . 'px; max-height: ' . (int) $size . 'px') . '">'
         . '</a>';
 }
 
