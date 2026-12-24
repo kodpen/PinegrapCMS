@@ -7338,11 +7338,11 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             // Gated on $oos_notice, NOT $out_of_stock: a back-orderable item is
             // still off the shelf, so the notice belongs there too — only the
             // add-to-cart block is lifted. products.out_of_stock_message is
-            // always populated (it's the operator's default copy), so it must
-            // never be returned unconditionally. Empty string collapses the
-            // bound element via the standard token cleanup.
-            '__out_of_stock_message' => ($oos_notice && !empty($p['out_of_stock_message']))
-                                            ? _pg_rich_text_to_inline($p['out_of_stock_message']) : '',
+            // usually populated (add_product.php writes a default), so it must
+            // never be returned unconditionally; a product without one is
+            // noted by the label. Empty string collapses the bound element
+            // via the standard token cleanup.
+            '__out_of_stock_message' => pg_civ_stock_note($oos_notice, $p['out_of_stock_message'], $oos_label),
             // __preorder, __preorder_date, __preorder_label (includes/fn/preorder.php).
         ) + pg_preorder_tokens($p, pg_preorder_today()) + array(
 
@@ -7611,6 +7611,12 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
              . '</div>';
     }
 
+    // A sold-out product with nothing else to pick: Add to Cart is drawn
+    // disabled. While a variant can be bought the variant script switches it.
+    if (pg_civ_sold_out($p, $_civ_products, $_civ_variants_scripted || strpos($_civ_html, '<select name="product_id"') !== false)) {
+        $_civ_html = pg_civ_submits_disabled($_civ_html);
+    }
+
     // ── Auto-wrap in <form> targeting catalog_detail.php ──────────────────
     // Every catalog_item_view widget is wrapped — designer doesn't need to
     // place a form node. The wrapper carries the hidden fields catalog_detail
@@ -7676,7 +7682,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_v_base = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
                      . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software')
                      . '/assets/js/';
-        $_civ_v_v   = '18';  // bump on pg_civ_variants.js source changes
+        $_civ_v_v   = '19';  // bump on pg_civ_variants.js source changes
         $_civ_variant_script = pg_civ_variants_script($variant_data)
             . '<script src="' . h($_civ_v_base) . 'pg_civ_variants.js?v=' . $_civ_v_v . '" defer></script>';
     }
@@ -7724,6 +7730,65 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
          . ($_civ_search_form !== '' ? '<form id="' . h($_civ_search_form) . '" action="' . h($_civ_catalog['url']) . '" method="get" class="d-none"></form>' : '')
          . (count($_civ_currencies) > 1 ? pg_sw_currency_form_html($widget_id, $_civ_currencies, $_civ_current_url) : '')
          . $_civ_toast;
+}
+
+/**
+ * Whether a product's page has nothing to add to the cart: the product shown
+ * is out of stock (tracked, none left, no back order) and no other product
+ * the page lets the visitor pick can be bought. Pure.
+ *
+ * @param array|null $product  row with inventory, inventory_quantity, backorder
+ * @param array      $variants the group's products, each with out_of_stock '1' or '0'
+ * @param bool       $choice   the page draws a choice between them
+ * @return bool
+ */
+function pg_civ_sold_out($product, $variants = array(), $choice = false)
+{
+    if (!$product || !_pg_product_is_out_of_stock($product)) return false;
+    foreach ($choice ? $variants : array() as $variant) {
+        if ((string)$variant['out_of_stock'] !== '1') return false;
+    }
+    return true;
+}
+
+/**
+ * Markup with `disabled` on every button that submits the form around it. A
+ * button naming another form (form="…": "Notify me", the search) and one
+ * already disabled stay as they are. Pure.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_civ_submits_disabled($html)
+{
+    $done = preg_replace_callback('/<(button|input)\b((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>/i', function ($m) {
+        // The attributes without their values, but for the type's.
+        $names = ' ' . strtolower(preg_replace('/=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'>]+)/', '', $m[2])) . ' ';
+        if (!preg_match('/\stype\s*=\s*["\']?submit\b/i', $m[2]) || preg_match('/\s(?:form|disabled)[\s\/]/', $names)) {
+            return $m[0];
+        }
+        return '<' . $m[1] . ' disabled' . $m[2] . '>';
+    }, (string)$html);
+    return ($done === null) ? (string)$html : $done;
+}
+
+/**
+ * The stock note of a product's page (^^__out_of_stock_message^^): the
+ * product's own message as inline markup, else the "Out of stock" label
+ * ('' for a product with back order on). Empty while the product is on the
+ * shelf. Pure.
+ *
+ * @param bool   $off_shelf stock is tracked and none is left
+ * @param string $message   products.out_of_stock_message, rich text
+ * @param string $label     __out_of_stock_label, plain text
+ * @return string markup
+ */
+function pg_civ_stock_note($off_shelf, $message, $label)
+{
+    if (!$off_shelf) return '';
+    $note  = _pg_rich_text_to_inline((string)$message);
+    $words = str_replace("\xC2\xA0", ' ', html_entity_decode(strip_tags($note), ENT_QUOTES, 'UTF-8'));
+    return (trim($words) !== '') ? $note : h((string)$label);
 }
 
 /**

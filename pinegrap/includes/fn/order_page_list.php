@@ -172,6 +172,21 @@ function pg_order_page_list_status_sql($status, $refund_known, $paid_known, $sho
 }
 
 /**
+ * The Status filter's name for the unpaid offline payments: while the
+ * cod_code event is on they are orders paid on delivery, not bank
+ * transfers (pg_order_is_cod()).
+ *
+ * @param bool|null $cod_on pg_cod_event_on(), read when null
+ * @return string
+ */
+function pg_order_page_list_awaiting_label($cod_on = null)
+{
+    $cod_on = ($cod_on === null) ? pg_cod_event_on() : (bool) $cod_on;
+
+    return $cod_on ? lang('Awaiting payment') : lang('Awaiting Bank Transfer');
+}
+
+/**
  * The Type filter's condition, '' for every type. "Online" means the order
  * came from outside rather than being typed in here, so a marketplace order
  * belongs inside it.
@@ -575,7 +590,7 @@ function pg_order_page_list_pill_search(array $filter)
     $lines = 'EXISTS (SELECT 1 FROM order_items AS sent LEFT JOIN ship_tos AS ship_to ON ship_to.id = sent.ship_to_id'
         . " LEFT JOIN shipping_tracking_numbers AS parcel ON parcel.order_id = sent.order_id AND parcel.ship_to_id = sent.ship_to_id AND TRIM(parcel.number) <> ''"
         . ' WHERE sent.order_id = orders.id AND sent.ship_to_id > 0';
-    $shipping = 'CASE WHEN ' . $quick('delivered') . " THEN 'delivered' WHEN " . $quick('shipped') . " THEN 'shipped'"
+    $shipping = 'CASE WHEN ' . $quick('returned') . " THEN 'returned' WHEN " . $quick('delivered') . " THEN 'delivered' WHEN " . $quick('shipped') . " THEN 'shipped'"
         . ' WHEN ' . $lines . ' AND (parcel.id IS NOT NULL OR ' . $due('ship_date') . ' OR ' . $due('delivery_date')
         . " OR (sent.show_shipped_quantity <> 0 AND sent.shipped_quantity > 0))) THEN 'partial'"
         . " WHEN orders.status <> 'cancelled' AND " . $lines . ") THEN 'none' ELSE '' END";
@@ -594,6 +609,7 @@ function pg_order_page_list_pill_search(array $filter)
             'paid' => lang('Paid'),
         )),
         array('expr' => $shipping, 'labels' => array(
+            'returned' => lang('Returned to sender'),
             'delivered' => lang('Delivered'),
             'shipped' => lang('Shipped'),
             'partial' => lang('Partially shipped'),
@@ -648,6 +664,9 @@ function pg_order_page_list_search(array $filter)
             . ' WHERE line.order_id = orders.id' . pg_order_item_active_sql('line') . ' ORDER BY line.id LIMIT 1)',
         'user.user_username',
         'orders.tracking_code',
+        // The parcels' numbers, which a carrier's list and a customer's call
+        // name; the Action cell opens them.
+        '(SELECT GROUP_CONCAT(sent_parcel.number) FROM shipping_tracking_numbers AS sent_parcel WHERE sent_parcel.order_id = orders.id)',
         'contacts.member_id',
         pg_order_page_list_date_sql($filter['start'], $filter['stop']),
         array(

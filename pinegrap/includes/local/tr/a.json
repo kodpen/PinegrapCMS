@@ -7127,6 +7127,7 @@
     "Amount refunded": "İade edilen tutar",
     "Amount spent": "Harcanan tutar",
     "Amount taken from the card": "Karttan düşülen tutar",
+    "Amount to pay": "Ödenecek tutar",
     "Amount to refund": "İade edilecek tutar",
     "Amount: {var:1}": "Tutar: {var:1}",
     "Amounts": "Tutarlar",

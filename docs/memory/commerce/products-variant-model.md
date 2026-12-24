@@ -12,7 +12,7 @@ description: products/product_groups access and price units, the no-separate-var
 - `products_attributes_xref` (product_id, attribute_id, option_id, sort_order): which choices the row corresponds to.
 - `products_groups_xref` (product, product_group, sort_order): which groups the row is in.
 - `product_groups_attributes_xref` (product_group_id, attribute_id, default_option_id, sort_order): the group's axis order. It has NO unique key: the same attribute can be linked to a group twice (it is in the sample catalogue). Read each attribute once per group.
-- `products_images_xref` (product, file_name): NO `id` and no sort column, so `ORDER BY id` is a fatal error. The main photo is `products.image_name`; the gallery has no order of its own (most readers take table order, the product feed sorts by `file_name`).
+- `products_images_xref` (product, file_name): NO `id` and no sort column, so `ORDER BY id` is a fatal error. The main photo is `products.image_name`; the gallery has no order of its own (the order saved is the table order most readers take; some sort by `file_name`, issue #19338).
 - `product_attributes` (`name` = internal, `label` = shown to customer) / `product_attribute_options` (`no_value` = the "nothing selected" row, NOT a variant).
 
 ## Which title is an attribute shown by?
