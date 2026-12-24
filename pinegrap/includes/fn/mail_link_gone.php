@@ -72,3 +72,58 @@ function pg_catalog_item_gone_link_html($shop_url)
 
     return '<p class="mt-4 mb-4"><a href="' . h($url) . '">' . h($label) . '</a></p>';
 }
+
+/**
+ * The refusal Add to Cart left for the product page it sends the buyer back
+ * to (catalog_detail.php, liveform::mark_error() with $heading false), '' for
+ * none. Reads only: the caller takes the form's messages out of the session.
+ * Pure.
+ *
+ * @param array|null $form_data the catalog_detail form as the session keeps it
+ * @return string HTML, as stored
+ */
+function pg_catalog_refusal_pending($form_data)
+{
+    foreach (is_array($form_data) ? $form_data : array() as $field) {
+        if (is_array($field) && !empty($field['error']) && isset($field['error_heading'])
+            && is_string($field['error_message'] ?? null) && ($field['error_message'] !== '')) {
+            return $field['error_message'];
+        }
+    }
+
+    return '';
+}
+
+/**
+ * What the classic product page says for a product that is gone or off sale.
+ * A buyer whose Add to Cart was refused because of
+ * it is sent back to this page: they read that refusal in place of the
+ * page's own sentence. The form's messages leave the session here, or they
+ * would be printed on the next product opened: a notice is still read, an
+ * error of a field this page does not offer is not.
+ *
+ * @param liveform $form   the catalog_detail form
+ * @param string   $answer the page's own message, error()'s HTML: its status
+ *                         holds whichever text is read
+ * @return string HTML
+ */
+function pg_catalog_gone_answer_html($form, $answer)
+{
+    $data = $_SESSION['software']['liveforms'][$form->form][$form->index] ?? null;
+
+    if (!is_array($data) || pg_sw_messages_held_back()) {
+        return $answer;
+    }
+
+    $refusal = pg_catalog_refusal_pending($data);
+    $notices = pg_messages_form_alerts(array_intersect_key($data, array('notices' => 1, 'warnings' => 1)));
+
+    $form->remove_form();
+    pg_page_cache_personal('message');
+
+    if ($refusal !== '') {
+        $answer = pg_messages_alert_html('error', '<p class="error mb-0">' . pg_defuse_page_message($refusal) . '</p>', array(), '', false);
+    }
+
+    return implode('', $notices) . $answer;
+}

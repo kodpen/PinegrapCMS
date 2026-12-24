@@ -1986,6 +1986,12 @@ function pg_order_complete_receipt($order_id, $order_number, array $receipt, $cu
         $footer = pg_tr_text($footer);
     }
 
+    // So does the subject. The space it may end with, before the order
+    // number, is no part of a stored translation.
+    if (function_exists('pg_tr_text') && ($subject !== '')) {
+        $subject = rtrim((string) pg_tr_text($subject)) . substr($subject, strlen(rtrim($subject)));
+    }
+
     $product_addresses = array();
     $result = db_q(
         "SELECT products.order_receipt_bcc_email_address
@@ -2055,7 +2061,7 @@ function pg_order_complete_receipt($order_id, $order_number, array $receipt, $cu
             'bcc' => $receipt_copy['bcc'],
             'from_name' => ORGANIZATION_NAME,
             'from_email_address' => EMAIL_ADDRESS,
-            'subject' => (function_exists('pg_tr_text') ? pg_tr_text($subject) : $subject) . $order_number,
+            'subject' => $subject . $order_number,
             'format' => $format,
             'body' => $body,
             // The customer's copy may carry the set password link, which
@@ -4196,7 +4202,7 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
 
             if ($submitter_email_format == 'plain_text') {
                 // An empty body becomes the list of the form's fields (pg_cf_email_body_or_default()).
-                $body = get_variable_submitted_form_data_for_content($page_id, $submitted_form_id, pg_cf_fill_mail_links(pg_cf_email_body_or_default($page_id, $custom_form_page['submitter_email_body'], true), $mail_link_values, 'plain_text'), false);
+                $body = get_variable_submitted_form_data_for_content($page_id, $submitted_form_id, pg_cf_fill_mail_links(pg_cf_email_body_or_default($page_id, (string) pg_tr_text((string) $custom_form_page['submitter_email_body']), true), $mail_link_values, 'plain_text'), false);
             } else {
                 require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 

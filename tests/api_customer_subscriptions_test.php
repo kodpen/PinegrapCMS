@@ -79,6 +79,99 @@ function test_api_customer_subscription_present()
 	pg_assert_same(array(), api_subscription_present(api_customer_subscriptions_test_row(array('status' => 'cancelled')))['actions'], 'cancelled');
 }
 
+// A price change told but not charged yet stands beside the amount, under the
+// names and in the shape the webhook sends it.
+function test_api_customer_subscription_present_names_an_announced_price_change()
+{
+	$pending = array('amount' => 5200, 'date' => '2097-03-31');
+
+	foreach (array('active', 'past_due', 'paused', 'cancelled', 'ended') as $status) {
+		foreach (array($pending, null) as $told) {
+			$row = api_customer_subscriptions_test_row(array('status' => $status, 'price_pending' => $told));
+			$out = api_subscription_present($row, false);
+			$sent = pg_subscription_webhook_data($row, 12, 'renewed', 'active', 0);
+			$named = ($told !== null) && in_array($status, array('active', 'past_due', 'paused'), true);
+
+			pg_assert_same($named ? array(17688, 5200, '2097-03-31') : array(17688, null, null), array($out['amount'], $out['new_amount'] ?? null, $out['new_amount_date'] ?? null), $status);
+			pg_assert_same(array($sent['new_amount'], $sent['new_amount_date']), array($out['new_amount'] ?? null, $out['new_amount_date'] ?? null), $status . ': as the webhook');
+		}
+	}
+
+	pg_assert_same('integer?', api_subscription_schema()['new_amount'] ?? null);
+	pg_assert_same('date?', api_subscription_schema()['new_amount_date'] ?? null);
+}
+
+// Every reader of the presenter attaches the announced change first, a list in
+// one query.
+function test_api_subscription_readers_attach_the_announced_change()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/subscriptions.php');
+
+	foreach (array('api_customers_subscriptions', 'api_customer_subscription_move', 'api_subscriptions_list') as $name) {
+		pg_assert_contains('pg_subscription_rows_price_pending(', api_customer_subscriptions_test_source($name), $name);
+	}
+
+	pg_assert_contains('pg_subscription_price_pending(', api_customer_subscriptions_test_source('api_subscriptions_get'));
+	pg_assert_contains('pg_subscription_rows_price_pending(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/record_ai_site.php'), 'the Assistant');
+}
+
+// The notices of a page of subscriptions, on a real SQL engine.
+function test_subscription_price_pending_of_several_rows()
+{
+	$pdo = new PDO('sqlite::memory:');
+	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$pdo->exec("CREATE TABLE subscriptions (id INT, order_id INT, order_item_id INT, product_id INT, created_at INT, period TEXT, next_charge_at INT)");
+	$pdo->exec("CREATE TABLE subscription_events (id INTEGER PRIMARY KEY, subscription_id INT, kind TEXT, amount INT, detail TEXT)");
+	$pdo->exec("CREATE TABLE order_items (id INT, order_id INT, recurring_start_date TEXT, recurring_number_of_payments INT)");
+	$pdo->exec("CREATE TABLE products (id INT, selection_type TEXT)");
+	$pdo->exec("INSERT INTO products VALUES (1, 'checkbox'), (2, 'donation')");
+
+	$created = mktime(10, 0, 0, 1, 31, 2027);
+	$next = mktime(10, 0, 0, 3, 31, 2027);
+
+	// id => product, number of payments; one renewal was charged of each.
+	foreach (array(1 => array(1, 0), 2 => array(1, 3), 3 => array(1, 3), 4 => array(2, 0), 5 => array(1, 0), 6 => array(1, 0), 7 => array(9, 0)) as $id => $line) {
+		$pdo->exec("INSERT INTO subscriptions VALUES ($id, $id, $id, $line[0], $created, 'monthly', $next)");
+		$pdo->exec("INSERT INTO order_items VALUES ($id, $id, '', $line[1])");
+		$pdo->exec("INSERT INTO subscription_events (subscription_id, kind, amount, detail) VALUES ($id, 'renewed', 4500, '')");
+	}
+
+	foreach (array(
+		array(1, 5200, '2027-03-31'),
+		array(2, 5200, '2027-03-31'),
+		// Told for the last payment, then replaced by a later one.
+		array(3, 5200, '2027-03-31'),
+		array(3, 5500, '2027-04-30'),
+		array(4, 5200, '2027-03-31'),
+		// The price went back before the date.
+		array(5, 5200, '2027-03-31'),
+		array(5, 4500, '2027-03-31'),
+		array(7, 5200, '2027-03-31'),
+	) as $notice) {
+		$pdo->exec("INSERT INTO subscription_events (subscription_id, kind, amount, detail) VALUES ($notice[0], 'price_notice', $notice[1], '$notice[2]')");
+	}
+
+	$told = array();
+
+	foreach ($pdo->query(pg_subscription_price_pending_sql(range(1, 7)))->fetchAll(PDO::FETCH_ASSOC) as $notice) {
+		$told[(int) $notice['id']][] = $notice;
+	}
+
+	$pending = function ($id, $amount = '4500', $today = '2027-03-10') use ($told) {
+		return pg_subscription_price_pending_of(array('id' => $id, 'amount' => $amount), $told[$id] ?? array(), $today);
+	};
+
+	$change = array('amount' => 5200, 'date' => '2027-03-31');
+	pg_assert_same($change, $pending(1), 'announced');
+	pg_assert_same($change, $pending(2), 'the last payment itself');
+	pg_assert_same(null, $pending(3), 'the last payment comes before the date');
+	pg_assert_same(null, $pending(4), 'a donation');
+	pg_assert_same(null, $pending(5), 'withdrawn');
+	pg_assert_same(null, $pending(6), 'nothing told');
+	pg_assert_same($change, $pending(7), 'a product that is gone');
+	pg_assert_same(null, $pending(1, '5200', '2027-03-31'), 'charged');
+}
+
 // The history names the application that made the move, within the column.
 function test_api_subscription_move_detail_names_the_application()
 {

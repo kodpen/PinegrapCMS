@@ -6,7 +6,7 @@
  * includes/workspace/briefing.php): shown only when something came or a task
  * is late, its counts as words, and the message it opens; what the screen
  * still shows of it once a mention was gone to or the line closed
- * (catchupShown() of workspace.js, run under node), and where it stands.
+ * (catchupShown() of workspace.js, run under node).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -98,33 +98,20 @@ function test_workspace_channel_task_counts_leave_an_empty_due_date_out()
 	pg_assert_same(2, $counts['mine']);
 }
 
-// The line's look: a quiet pill in the rounder scope that never scrolls; only
-// its summary does, and on a phone nothing in it is taller than its row.
-function test_workspace_channel_catchup_is_a_quiet_pill_that_never_scrolls()
+// In the channel bar's panel only the summary scrolls, and the line, its
+// place in the tabs row and its strip are gone (tests/workspace_channel_bar_test.php).
+function test_workspace_channel_catchup_stands_in_the_bar_and_only_its_summary_scrolls()
 {
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
-
-	pg_assert_contains("var box = el('div', 'ws-catchup pg-round');", $js, 'the line is the rounder scope');
-	pg_assert_contains("var close = button('pg-icon-button ws-catchup-close', '', 'bi-x-lg', t('close'));", $js, 'Close is the look\'s icon button');
-	pg_assert_false(strpos($js, 'btn-close ws-catchup-close') !== false, 'not Bootstrap\'s close mark');
-
 	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
-	preg_match('/\n\.ws-catchup \{([^}]*)\}/', $css, $box);
-	pg_assert_contains('background: var(--pg-quiet);', $box[1] ?? '', 'a quiet fill');
-	pg_assert_contains('border-radius: var(--pg-radius-round);', $box[1] ?? '', 'a pill');
-	pg_assert_false(strpos($box[1] ?? '', 'ws-accent') !== false, 'no violet');
+	pg_assert_false(strpos($js, 'ws-catchup-row') !== false, 'no line of its own');
+	pg_assert_false(strpos($js, "'ws-brief-closed'") !== false, 'not closed for the day');
+	pg_assert_false(strpos($css, '.ws-catchup') !== false, 'nor its rules');
 
-	preg_match('/\n\.ws-strip > \.ws-catchup \{([^}]*)\}/', $css, $strip);
-	pg_assert_false(strpos($strip[1] ?? '', 'overflow') !== false, 'the line itself never scrolls');
-
-	preg_match('/\n\.ws-catchup-recap \{([^}]*)\}/', $css, $recap);
-	pg_assert_contains('overflow-y: auto;', $recap[1] ?? '', 'only the summary scrolls');
+	preg_match('/\n\.ws-chbar-recap \{([^}]*)\}/', $css, $recap);
+	pg_assert_contains('overflow-y: auto;', $recap[1] ?? '', 'a long summary scrolls');
 	pg_assert_contains('max-height: 40vh;', $recap[1] ?? '');
-
-	preg_match_all('/\n  \.ws-catchup-(?:action|close|row) \{([^}]*)\}/', $css, $phone);
-	pg_assert_false(strpos(implode('', $phone[1]), 'margin-block: -') !== false, 'no negative margin lets a button stand taller than the row');
-	pg_assert_false(strpos(implode('', $phone[1]), 'min-height: 2.5rem') !== false, 'no touch minimum past the look\'s button');
 }
 
 // Runs catchupShown() and catchupSeenAfterGo() of workspace.js under node
@@ -207,22 +194,4 @@ function test_workspace_channel_catchup_goes_away_once_used_and_comes_back_with_
 	pg_assert_same(array('go' => 75, 'mention' => true, 'mentions' => 1, 'tasks' => false), $result[7], 'a later mention brings the line back, the old ones left out');
 	pg_assert_same(null, $result[8], 'late tasks alone, closed today');
 	pg_assert_same(array('go' => 0, 'mention' => false, 'mentions' => 0, 'tasks' => true), $result[9], 'closed yesterday: shown again');
-}
-
-// On a wide screen the line stands in the tabs row when it fits whole;
-// the conversation keeps the strip for the rest.
-function test_workspace_channel_catchup_stands_in_the_tabs_row_when_it_fits()
-{
-	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
-
-	pg_assert_contains("window.matchMedia('(min-width: 768px)')", $js, 'only from 768 px');
-	pg_assert_contains('tabs.parentNode.insertBefore(box, tabs.nextSibling);', $js, 'beside the tabs');
-	pg_assert_contains('strip.insertBefore(box, strip.firstChild);', $js, 'back over the conversation when it does not fit');
-	pg_assert_false(strpos($js, "'ws-brief-closed'") !== false, 'no longer closed for the day');
-
-	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
-
-	preg_match('/\n\.ws-channel-card > \.ws-catchup \{([^}]*)\}/', $css, $row);
-	pg_assert_contains('grid-column: 2;', $row[1] ?? '', 'the free column right of the tabs');
-	pg_assert_contains('justify-self: end;', $row[1] ?? '', 'as wide as its words, at the row\'s end');
 }

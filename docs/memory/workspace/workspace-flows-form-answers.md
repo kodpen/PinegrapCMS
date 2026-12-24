@@ -5,6 +5,7 @@ description: Read a record with a form picked gives each answer as a value of it
 
 ## What does "Read a record" give for a form?
 - Kind "Submitted form" takes a form (setting `page_id`, the form's page; 0 for none). Picked, the box gives one value an answer, `form_answer_<field id>`, under the field's label, every type but file upload, signature and information. With none it gives what it gave before.
+- An answer that points at a record, a product or a page gives its code or id, and its title as `form_answer_<field id>_title`. The flow details of POST /workspace/flows (`api.php`) and the hint an assistant reads (`flow_draft.php`) name both.
 - By the field's id: a renamed field keeps its value, two fields of one name are two values, an added field is offered at once. A removed field's value is empty in a live flow, and the draft names it as a problem.
 - A date is `Y-m-d`, a date and time `Y-m-d H:i`, a time `H:i`; several choices are one text, "A, B"; a formatted text area is plain text.
 - A submission of another form is read as not there (`found` 0). A form the flow's owner may not edit is not offered, and refused at publish and at each run.

@@ -10,7 +10,7 @@ description: The note on an open ERP invoice naming the account's receipts no in
 
 ## How much does the account hold?
 - `erp_open_deposit_credit()`: what is open on its sales invoices, less what is open on its purchase invoices, less the ledger position (debit less credit). The balance alone does not say it: an invoice open at 4,260 beside a deposit of 1,000 is a balance of 3,260, a debt.
-- That credit is the total, also where no receipt has money left: an invoice paid and then returned in full, or an opening balance in the customer's favour, beside an open invoice. The receipts name a part of it; the rest is one line, "From a return, an opening balance or another entry", with no word of allocating: there is no way to allocate it yet (#19117).
+- That credit is the total, also where no receipt has money left: an invoice paid and then returned in full, or an opening balance in the customer's favour, beside an open invoice. The receipts name a part of it; the rest is one line, "From a return, an opening balance or another entry", with no word of allocating. The part a return left on another invoice names that invoice, where it is freed (`erp-free-over-allocated.md`).
 - A deposit paid back by a payment still reads as unallocated on its own screen, but the credit is gone; a debt without an invoice (an opening balance) takes from it too.
 - `fx_diff` rows are left out: they square the base value of a document in another currency.
 
