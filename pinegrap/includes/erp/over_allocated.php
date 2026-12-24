@@ -434,8 +434,7 @@ function erp_over_allocated_free($invoice_id, $seen, $created_by = 0, $txn_id = 
 
 /**
  * Lower one allocation by its surplus, or take it off when nothing is left
- * of it. The base value is the rest at the receipt's own rate, as an
- * allocation of that amount would have been given.
+ * of it.
  *
  * @param array $invoice
  * @param array $row        one of erp_over_allocated()'s rows
@@ -457,7 +456,27 @@ function erp_over_allocated_lower($invoice, $row, $created_by)
                 WHERE c.id = '" . (int) $row['cash_id'] . "' AND COALESCE(c.order_id, 0) = 0 AND c.amount = '" . (int) $row['amount'] . "'") === false)) {
             return false;
         }
+    }
 
+    return erp_allocation_lower($invoice, $row, $created_by);
+}
+
+/**
+ * Take 'over' off one allocation, or the whole of it when nothing is left.
+ * The base value is the rest at the receipt's own rate, as an allocation of
+ * that amount would have been given. Runs inside the caller's transaction.
+ *
+ * @param array $invoice    id, account_id
+ * @param array $row        id, account_txn_id, amount, over, doc_date,
+ *                          currency and exchange_rate (the receipt's)
+ * @param int   $created_by
+ * @return bool
+ */
+function erp_allocation_lower($invoice, $row, $created_by)
+{
+    $left = (int) $row['amount'] - (int) $row['over'];
+
+    if ($left <= 0) {
         return erp_unsettle((int) $row['id']);
     }
 

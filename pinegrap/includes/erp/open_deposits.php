@@ -165,12 +165,18 @@ function erp_open_deposits_answer($credit, array $named)
  * @param array $invoice id, account_id, direction, doc_type, status, currency,
  *                       exchange_rate, grand_total, paid_total
  * @return array  erp_account_open_deposits(), with invoices, those some of it
- *                stands on (erp_over_allocated_invoices())
+ *                stands on (erp_over_allocated_invoices()), and refunded,
+ *                the refunds whose money still pays this invoice, a paid one
+ *                included (erp_refund_elsewhere_notes())
  */
 function erp_open_deposits($invoice)
 {
+    require_once(__DIR__ . '/refund_elsewhere.php');
+
+    $refunded = ((string) $invoice['direction'] === 'sales') ? erp_refund_elsewhere_notes((int) ($invoice['account_id'] ?? 0), (int) $invoice['id']) : array();
+
     if (erp_invoice_open_amount($invoice) <= 0) {
-        return erp_open_deposits_answer(0, array());
+        return erp_open_deposits_answer(0, array()) + array('refunded' => $refunded);
     }
 
     $currency = erp_fx_money_currency($invoice);
@@ -179,7 +185,7 @@ function erp_open_deposits($invoice)
 
     // Some of it may stand on another invoice that asks for less after a
     // return, where it can be freed (over_allocated.php).
-    return $held + array('invoices' => erp_over_allocated_invoices((int) ($invoice['account_id'] ?? 0), $currency, $is_sales, $held['total'] - $held['named']));
+    return $held + array('refunded' => $refunded, 'invoices' => erp_over_allocated_invoices((int) ($invoice['account_id'] ?? 0), $currency, $is_sales, $held['total'] - $held['named']));
 }
 
 /**
@@ -298,7 +304,8 @@ function erp_account_open_deposits($account_id, $currency, $is_sales)
 
 /**
  * The note under the figures of an open invoice: how much the account holds,
- * the receipts it is on, and the part that has none. A receipt is a link for a viewer who may open
+ * the receipts it is on, and the part that has none; before it, the refunds
+ * whose money still pays the invoice. A receipt is a link for a viewer who may open
  * it, otherwise its number alone (erp_receipt_link_html()).
  *
  * @param array     $held        erp_open_deposits()
@@ -306,12 +313,24 @@ function erp_account_open_deposits($account_id, $currency, $is_sales)
  * @param string    $currency    the invoice's currency
  * @param bool|null $can_open    may open a receipt; null reads the viewer's right
  * @param bool|null $can_record  may allocate; null reads the viewer's right
- * @return string  HTML, '' when nothing is held
+ * @return string  HTML, '' when nothing is held and no refund is named
  */
 function erp_open_deposits_html(array $held, $invoice, $currency, $can_open = null, $can_record = null)
 {
+    $output_refunded = '';
+
+    if (!empty($held['refunded'])) {
+        $may_free = ($can_record === null) ? erp_can_record_receipt() : $can_record;
+        $output_refunded = '
+                    <div class="alert theme-warning d-flex align-items-start gap-3 mt-3 mb-0" id="erp_refund_elsewhere">
+                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                        <div class="flex-grow-1 min-w-0 d-flex flex-column gap-5">' . erp_refund_elsewhere_html($held['refunded'], false, $may_free) . '
+                        </div>
+                    </div>' . ($may_free ? erp_refund_elsewhere_form((int) $invoice['account_id'], 'invoice') : '');
+    }
+
     if ((int) $held['total'] <= 0) {
-        return '';
+        return $output_refunded;
     }
 
     $is_sales = ((string) $invoice['direction'] === 'sales');
@@ -353,7 +372,7 @@ function erp_open_deposits_html(array $held, $invoice, $currency, $can_open = nu
             . '<div class="small">' . h(lang('From a return, an opening balance or another entry on the account, without a receipt or payment to allocate')) . '</div></div>'
         : '');
 
-    return '
+    return $output_refunded . '
                     <div class="alert theme-primary d-flex align-items-start gap-3 mt-3 mb-0" id="erp_open_deposits">
                         <i class="bi bi-info-circle" aria-hidden="true"></i>
                         <div class="flex-grow-1">
