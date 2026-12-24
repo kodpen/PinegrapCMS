@@ -111,7 +111,6 @@ $catalog = array(
         lang('A plan starts as soon as the order is paid; sign in with the address you bought it with to open the members\' pages.'),
         lang('A plan runs for a month: buy it again before it ends to keep training without a gap. Unlimited, Renewed Monthly carries on by itself until you cancel it.'),
         lang('A gift card starts no membership: whoever gets it enters its code at the checkout, for any plan.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'memberships' => array(

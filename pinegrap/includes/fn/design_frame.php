@@ -13,7 +13,8 @@
  */
 
 // A module of functions.php. Read by the design chooser (the choice under the
-// design), the editor's start action and the API's page create. It only
+// design), the editor's start action, the API's page create, the Workspace
+// assistant's new form and the page an import writes. It only
 // reads: no page a site holds is changed.
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
@@ -212,4 +213,81 @@ function pg_design_frame_tree($frame)
 {
     if (empty($frame['before']) && empty($frame['after'])) return null;
     return pg_feature_pages_framed_tree($frame, array());
+}
+
+/**
+ * The shared components a tree places anywhere, id => true. Pure.
+ *
+ * @param array $nodes
+ * @return array
+ */
+function _pg_design_frame_placed($nodes)
+{
+    $ids = array();
+    foreach ((array)$nodes as $node) {
+        if (!is_array($node)) continue;
+        if (isset($node['type'], $node['props']['sharedId']) && $node['type'] === 'shared_ref') $ids[(int)$node['props']['sharedId']] = true;
+        if (!empty($node['children']) && is_array($node['children'])) $ids += _pg_design_frame_placed($node['children']);
+    }
+    return $ids;
+}
+
+/**
+ * Whether a container stands anywhere in the nodes. Pure.
+ *
+ * @param array $nodes
+ * @return bool
+ */
+function _pg_design_frame_contained($nodes)
+{
+    foreach ((array)$nodes as $node) {
+        if (!is_array($node)) continue;
+        if (isset($node['type']) && $node['type'] === 'container') return true;
+        if (!empty($node['children']) && _pg_design_frame_contained($node['children'])) return true;
+    }
+    return false;
+}
+
+/**
+ * A page made with content of its own, in the design's frame: the frame's
+ * components before and after that content. Pure.
+ *
+ * Content with no main element goes into one, as on a page "Add Page" makes,
+ * and into a container unless it brings its own: it would stand at the
+ * screen's edge under a header that does not.
+ * A component the page places already is not placed a second time. Without a
+ * frame the page stays as it was made. _sdFramePut() (style_designer.src.js)
+ * is the twin for a page that has its main: a rule changed in one is changed
+ * in both.
+ *
+ * @param array $frame pg_design_frame()
+ * @param array $tree  the page's tree
+ * @return array
+ */
+function pg_design_frame_around($frame, $tree)
+{
+    if (empty($frame['before']) && empty($frame['after'])) return $tree;
+    $children = (isset($tree['children']) && is_array($tree['children'])) ? array_values($tree['children']) : array();
+    $placed = _pg_design_frame_placed($children);
+    foreach (array('before', 'after') as $side) {
+        $frame[$side] = array_values(array_filter($frame[$side], function ($node) use ($placed) {
+            return !isset($placed[(int)$node['props']['sharedId']]);
+        }));
+    }
+    $has_main = false;
+    foreach ($children as $node) {
+        if (isset($node['type'], $node['props']['tag']) && $node['type'] === 'semantic' && $node['props']['tag'] === 'main') $has_main = true;
+    }
+    if ($has_main) {
+        $tree['children'] = array_merge($frame['before'], $children, $frame['after']);
+    } else {
+        if ($children && !_pg_design_frame_contained($children)) {
+            $children = array(array('type' => 'container', 'props' => array('fluid' => false, 'cssClass' => 'py-5'), 'children' => $children));
+        }
+        $framed = pg_feature_pages_framed_tree($frame, $children);
+        $tree['children'] = $framed['children'];
+    }
+    if (!isset($tree['props']) || !is_array($tree['props'])) $tree['props'] = array();
+    if (empty($tree['props']['cssClass']) && isset($frame['props']['cssClass'])) $tree['props']['cssClass'] = $frame['props']['cssClass'];
+    return $tree;
 }

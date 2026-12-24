@@ -1724,7 +1724,11 @@ function pg_sw_filter_form_fields($custom_form_page_id)
 // byte (" AND (...)"): the caller looks for one record that passes them
 // before it prints a value (pg_sw_url_filter_value()). Compared by size, a
 // value PHP reads as a number but that is not a plain decimal (1e400, .5)
-// matches nothing rather than reaching the SQL unquoted.
+// matches nothing rather than reaching the SQL unquoted. On a collection's
+// number field such a value is read with the site's marks first ("400.000"
+// is 400000 where the decimal mark is a comma) and one that is no number
+// matches nothing; `params` keep it as it was asked. "Is equal to" compares
+// the stored text and reads no marks.
 //
 // A collection's reference field compared with "is (not) equal to" takes
 // the record the value names by address name or code
@@ -1845,6 +1849,7 @@ function pg_sw_form_list_filter_sql($custom_form_page_id, $filters, $request = n
             }
         }
         $dynamic_attribute = isset($filter['dynamic_value_attribute']) ? (int)$filter['dynamic_value_attribute'] : 0;
+        $number_field = false;
         // The byte-for-byte twin of an address value's "is equal to", for
         // the `exact` condition.
         $exact_sql = '';
@@ -1871,6 +1876,7 @@ function pg_sw_form_list_filter_sql($custom_form_page_id, $filters, $request = n
 
             $field_id = (int)$custom[$key]['id'];
             $type     = (string)$custom[$key]['type'];
+            $number_field = pg_coll_field_kind(isset($custom[$key]['collection_kind']) ? $custom[$key]['collection_kind'] : '', $type) === 'number';
 
             $reference = null;
             if (($operator === 'is equal to' || $operator === 'is not equal to') && $value !== ''
@@ -1956,6 +1962,16 @@ function pg_sw_form_list_filter_sql($custom_form_page_id, $filters, $request = n
             // Checked on the operand it receives: a date-and-time value has
             // had its T replaced by then ('1e400T' became '1e400 ').
             $operand_2 = (string)$operand_2;
+            if ($number_field && in_array($asked_operator, $size_operators, true)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
+                $separators = pg_number_separators();
+                $number     = pg_import_cell_number($operand_2, ($separators['decimal'] === ',') ? '.' : ',');
+                $operand_2  = ($number === null) ? '' : (string)pg_coll_number_value($number);
+                if ($operand_2 === '') {
+                    $out['where'] .= ' AND (TRUE = FALSE)';
+                    continue;
+                }
+            }
             if (in_array($asked_operator, $size_operators, true) && is_numeric($operand_2)
                 && !preg_match('/^-?\d{1,15}(\.\d{1,6})?$/', $operand_2)) {
                 $out['where'] .= ' AND (TRUE = FALSE)';
@@ -6403,9 +6419,10 @@ function pg_sw_submitted_form_rss_text($form_id)
 // The RSS categories of one record's category field: $values are its stored
 // rows, each split at "||" (a multiple choice the legacy feed joined). A
 // reference, product or page field ($kind) holds codes or ids, split as
-// pg_coll_ref_codes() does, and prints what $label_of() returns for each
-// (null: the code itself, for a record gone since); any other field prints
-// its text. Each category once, in order.
+// pg_coll_ref_codes() does, and prints what $label_of() returns for each.
+// A code without a label (a record deleted or made incomplete since, or one
+// with no title) is left out: a code tells a reader nothing. Any other field
+// prints its text. Each category once, in order.
 function pg_sw_feed_categories($values, $kind, $label_of)
 {
     $by_reference = in_array((string)$kind, array('reference', 'product', 'page'), true);
@@ -6420,7 +6437,7 @@ function pg_sw_feed_categories($values, $kind, $label_of)
                 foreach (pg_coll_ref_codes($part) as $code) {
                     $label = $label_of($code);
                     $label = ($label === null) ? '' : trim((string)$label);
-                    $labels[] = ($label !== '') ? $label : $code;
+                    if ($label !== '' && $label !== (string)$code) $labels[] = $label;
                 }
             }
             foreach ($labels as $label) {
@@ -9658,13 +9675,11 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // itself stays what it is.
     // The customer reads the status in the site's language, never the
     // stored key; the colour comes from the key.
-    $status_text  = pg_order_log_status((string)$order['status']);
-    $status_stage = _pg_order_status_stage((string)$order['status']);
-    $order_awaiting_payment = $_order_view_has_paid_at_col && pg_order_awaiting_payment($order);
-    if ($order_awaiting_payment) {
-        $status_text  = lang('Awaiting Payment');
-        $status_stage = 'pending';
-    }
+    // The printed order summary asks the same function
+    // (includes/fn/order_summary_sheet.php).
+    $_ov_state    = pg_order_customer_state($order, $_order_view_has_paid_at_col);
+    $status_text  = $_ov_state['text'];
+    $status_stage = $_ov_state['stage'];
 
     // Fetch order items — much richer column set. address_name lets designers
     // link to the product detail page; short/full description give them a
@@ -10008,8 +10023,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         if (!empty($_ov_ev['ts'])) { $has_timeline = true; break; }
     }
 
-    // ── Invoice print URL ─────────────────────────────────────────────
-    // Customer-facing printable invoice endpoint. URL is built only once
+    // ── Order summary URL ─────────────────────────────────────────────
+    // The buyer's printable order summary. URL is built only once
     // here so the property panel doesn't need to know the file name. The
     // visitor must already be logged in as the order owner (the endpoint
     // re-checks ownership server-side). For guest orders the URL still
@@ -10195,6 +10210,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             && (int)db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '" . (int)$order['id'] . "' AND show_shipped_quantity = '1'") > 0;
         $_ov_vis_ctx = array_merge($_ov_vis_ctx, pg_ov_layout_flags(array_merge($order, is_array($_ov_more) ? $_ov_more : array()), $_ov_shipped));
     }
+    // The button says which document it opens: the order's ERP invoice where
+    // the buyer can open one, else the summary.
+    pg_order_summary_button_stamp($tree_decoded, $can_print_invoice ? pg_order_customer_invoice_url((int)$order['id']) : '');
     pg_ov_stamp_payment_card($tree_decoded);
     pg_ov_stamp_surcharge_row($tree_decoded);
     if (function_exists('_eo_apply_visibility_bindings')) {

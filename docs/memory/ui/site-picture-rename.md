@@ -11,7 +11,7 @@ module: files
 - Then the catalog: `products` / `product_groups.image_name` and `file_name` of both gallery tables (`pg_file_rename_catalog_statements()`), compared byte for byte, since the collation finds "kase.jpg" for "kaşe.jpg". Before, a renamed photo left its products with a broken picture.
 
 ## What does it leave?
-- The Fediverse Avatar (its icon inside the `ap_settings` JSON) and names typed into page content are not followed.
+- The Fediverse Avatar (its icon inside the `ap_settings` JSON) and names typed into page content are not followed; the old address can be kept (`platform/file-rename-redirect.md`).
 - A move to another folder keeps the name, so nothing changes; a file moved to the Recycle Bin is parked under `pgbin_<id>_…` and shows as missing in the field (`settings-public-image-pickers.md`).
 
 ## How is it tested?

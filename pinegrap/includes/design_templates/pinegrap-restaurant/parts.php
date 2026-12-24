@@ -180,6 +180,17 @@ foreach ($sittings as $s) {
 // The answer of a guest who comes for an event: the event says the hour.
 $event_time_choice = lang('When the event starts');
 
+// What the booking page books: the chef's table alone, one sitting on every
+// evening the restaurant serves dinner. The hours hold the service once, so
+// a day offers one time; an ordinary table is asked for with the form.
+$chefs_table_booking = array(
+    'services' => array(array('name' => lang('The Chef\'s Table'), 'minutes' => 180, 'price' => 0)),
+    'staff'    => array('hours' => array()),
+);
+foreach (array_values($days) as $n => $day) {
+    if ($day['dinner']) $chefs_table_booking['staff']['hours'][$n + 1] = array(array('19:00', '22:00'));
+}
+
 // The courses of the menu, in the order of the menu page's tabs: each tab
 // lists the dishes of its course (a list filtered by its words, the Menu
 // form's Course answer).

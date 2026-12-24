@@ -20,7 +20,7 @@ module: design_frame
 - The editor's address then carries `frame=1`; `pg_designer_start_action()` hands the tree over and `_pgStartAction()` opens the new page with it.
 - The API's `design.pages.create` takes `frame` (default false: blank as before; refused together with `copy_from`; a dry run lists the components). The agent guide tells an assistant to send it unless the person wants a blank page.
 - In the editor, "New Page" of the page strip's "+" and "Add Page" of the Pages window start with the frame without asking (`_sdDesignFrame()`), counted from the pages as they stand there, unsaved ones too; a new page nothing was put on yet does not count. `_sdFrameOf()` is the JavaScript twin of `pg_design_frame_of()`: change both, `tests/design_frame_test.php` compares them.
-- Not yet: a plain page made by Pinegrap AI (`pg_design_ai_site_template()`) starts blank.
+- The other doors that make a page: `designer-page-doors-frame.md`.
 
 ## How do the empty page's starts work with a frame?
 - A page of shared components around an empty `main` counts as empty. The question and the three cards show, and "Add a section" and "From a document" fill the `main`. A page built from "Sketch it" takes the frame of the page it was started from, so a drawn header is not built a second time.

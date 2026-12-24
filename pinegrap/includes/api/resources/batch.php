@@ -577,6 +577,9 @@ function api_batch_run($params) {
 
 	}
 
+	// An entry with a field it does not take is refused in its own row.
+	api_unread_take();
+
 	api_ok(array('responses' => api_batch_answers($entries, api_all_routes(), 'api_batch_count_hit', 'api_require_scope')));
 
 }

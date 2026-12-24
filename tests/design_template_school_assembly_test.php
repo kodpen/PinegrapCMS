@@ -176,7 +176,7 @@ function test_school_assembly_comment_threads()
 {
 	$tpl = _tpl_threads_tpl('pinegrap-school');
 	_tpl_threads_check_no_fixed_block('pinegrap-school', array(
-		'application_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments',
+		'application_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments', 'email_post_comment' => 'comments',
 		'post_comments' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'application_view' => lang('Message'),
@@ -194,7 +194,8 @@ function test_school_assembly_comment_threads()
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the parent\'s own');
 	}
 	_tpl_threads_check_email_card('pinegrap-school', 'email_comment', 'email_reply',
-		array('blog_post', 'application_view', 'conversation'));
+		array('application_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-school', 'email_post_comment', 'email_comment', array('blog_post'));
 }
 
 // The samples are parts.php's $events; the assembly keeps every part's

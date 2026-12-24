@@ -9159,6 +9159,9 @@ function pg_design_templates_light()
         $tpl = _pg_tpl_builtin_load($file);
         if ($tpl) $light[$tpl['id']] = pg_design_template_thin($tpl);
         unset($tpl);
+        // A template read whole leaves circular references behind (some 4 MB
+        // each), which an older PHP keeps past its memory_limit.
+        gc_collect_cycles();
     }
     $custom = array();
     _pg_tpl_add_custom($custom);

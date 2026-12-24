@@ -169,7 +169,6 @@ $catalog = array(
         lang('A bouquet is the regular size; for a deluxe or grand one, or a card message, send an order request.'),
         lang('A renewing subscription is charged again each week, two weeks or month until you stop it under My Account.'),
         lang('A gift card is sent by e-mail within one working day of the order, with its code.'),
-        lang('A sample product of the template: change its name, price and pictures in the catalog, or remove it.'),
     ),
     'groups'  => $shop_groups,
 );

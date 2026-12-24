@@ -903,6 +903,10 @@
             enableDateToggle: false,
             disableAllDates: true,
             enableDates: o.days || [],
+            // Without it the library takes the first and last day that can be
+            // picked as the calendar's ends and hides the arrows, so a month
+            // given its free days one at a time could never be left.
+            displayDisabledDates: true,
             onInit: function (self) {
                 syncTheme(el, self.context.mainElement);
             },

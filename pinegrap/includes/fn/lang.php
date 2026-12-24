@@ -521,6 +521,65 @@ function pg_staff_lang(callable $build)
     }
 }
 
+// One key's wording in a shard's text, null when the shard does not know it.
+// A shard keeps a key and its value on one line (pg_lang_file_encode()), so
+// one word of a language is read without decoding the file or its language.
+function pg_lang_shard_wording($text, $key)
+{
+    $text = (string) $text;
+    $start = strpos($text, "\n    " . json_encode((string) $key, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS) . ': ');
+
+    if ($start === false) {
+        return null;
+    }
+
+    $end = strpos($text, "\n", $start + 1);
+    $line = ($end === false) ? substr($text, $start) : substr($text, $start, $end - $start);
+    $pair = json_decode('{' . rtrim(trim($line), ',') . '}', true);
+
+    return (is_array($pair) && isset($pair[$key]) && is_string($pair[$key])) ? $pair[$key] : null;
+}
+
+/**
+ * A built-in text as it may have been stored: the English text, then its
+ * wording in every offered language, each once. The panel's language can be
+ * switched, so a stored word is recognised by all of them, never by lang()
+ * of the request alone. Only the word's own line of each language is read:
+ * the maps of all languages together take tens of megabytes.
+ *
+ * @param string $string the English text, a literal lang() is called with too
+ * @return string[]
+ */
+function pg_lang_wordings($string)
+{
+    static $cache = array();
+
+    $string = (string) $string;
+
+    if (isset($cache[$string])) {
+        return $cache[$string];
+    }
+
+    $words = array($string);
+
+    foreach (array_keys(pg_software_languages()) as $code) {
+        $source = pg_lang_source($code);
+
+        // A language kept in one file (English, its few changed texts) is small.
+        $word = (($source !== null) && is_dir($source))
+            ? pg_lang_shard_wording((string) @file_get_contents($source . '/' . pg_lang_shard_of($string) . '.json'), $string)
+            : lang(array('string' => $string, 'language' => (string) $code, 'if_known' => true));
+
+        if (is_string($word) && (trim($word) !== '')) {
+            $words[] = $word;
+        }
+    }
+
+    $cache[$string] = array_values(array_unique($words));
+
+    return $cache[$string];
+}
+
 /**
  * Runs a builder of text for somebody outside the panel (a customer, a
  * volunteer, a comment's watcher) whose own language is not known, in the

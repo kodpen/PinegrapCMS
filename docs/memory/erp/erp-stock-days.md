@@ -9,6 +9,7 @@ description: Daily stock record behind Stock Planning (erp_stock_days, 11.0.249)
 - Also a product's first night (sold 0, stock above 0) once the plan is built, for dead stock: `erp-stock-plan-dead-stock.md`.
 - Units: `orders` at `status IN ('complete','exported')` of every `type` by `order_date`, and sales invoices (`direction = 'sales'`, `doc_type = 'invoice'`, issued/partially paid/paid) with `order_id = 0` by `issue_date`. An order's own invoice is the order. Carts, cancelled orders, drafts and cancelled invoices never count; a return is not taken off (`erp-stock-plan-returns.md`).
 - A bundle line counts as its components: the snapshot in `order_item_components` / `erp_invoice_item_components` (units per bundle), else the bundle's contents today. The bundle has no row. The order and invoice snapshots are read apart (`erp_stock_plan_part_ids()`): their line ids come from two tables and can be equal.
+- `sold` is a whole number, a line's quantity need not be (0.4 kg): the day's quantities are added as they are and the day's sum is rounded once (PR #19507, Refs #19489). Before, each line was rounded: ten sales of 0.4 kg read 0. A day under half a unit reads 0; a decimal column is an open question.
 - The day is the site's (PHP's zone, set by `init.php`); `erp_stock_plan_day_bounds()` takes a 23- or 25-hour day across a clock change.
 
 ## What does the night pass do?

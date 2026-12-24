@@ -54166,7 +54166,7 @@ const StyleDesigner = (function () {
             ['__tracking_company_name', _sdT('Carrier name')]
         ]},
         { label: _sdT('Order history / document'), tokens: [
-            ['__order_invoice_pdf_url', _sdT('Printable invoice URL')],
+            ['__order_invoice_pdf_url', _sdT('Order summary URL')],
             ['__reorder_url',           _sdT('Reorder link')],
             ['__my_account_url',        _sdT('My Account')],
             ['__legal_preinfo_url',     _sdT('Pre-Information Form copy URL (kept with the order)')],
@@ -55254,7 +55254,7 @@ const StyleDesigner = (function () {
             var group = ' role="radiogroup" aria-labelledby="' + name + '_label" data-pg-civ-attr-control="' + aid + '">';
             var options = a.options || [];
             var mirror = function (cls, id) {
-                var s = '<select class="' + cls + '"' + (id ? ' id="' + id + '"' : '') + ' data-pg-civ-attr="' + aid + '">'
+                var s = '<select class="' + cls + '"' + (id ? ' name="attribute_' + aid + '" id="' + id + '"' : '') + ' data-pg-civ-attr="' + aid + '">'
                     + '<option value="">' + esc(_sdT('Select...')) + '</option>';
                 options.forEach(function (o) {
                     var oid = parseInt(o[0], 10) || 0;
@@ -55269,7 +55269,7 @@ const StyleDesigner = (function () {
                 options.forEach(function (o) {
                     var oid = parseInt(o[0], 10) || 0, rid = name + '_' + oid;
                     out += '<div class="form-check ' + esc(itmCls) + '">'
-                        + '<input class="form-check-input pg-civ-variant-attr-radio" type="radio" name="' + esc(name) + '" id="' + esc(rid) + '"'
+                        + '<input class="form-check-input pg-civ-variant-attr-radio" type="radio" name="attribute_' + aid + '" id="' + esc(rid) + '"'
                         + ' value="' + oid + '" data-pg-civ-attr-mirror="' + aid + '"' + (oid === sel ? ' checked' : '') + '>'
                         + '<label class="form-check-label" for="' + esc(rid) + '">' + esc(String(o[1])) + '</label></div>';
                 });
@@ -55279,7 +55279,7 @@ const StyleDesigner = (function () {
                     + '<div class="' + (style === 'button_list' ? 'btn-group-vertical w-100' : 'btn-group') + ' ' + esc(ctlCls) + '"' + group;
                 options.forEach(function (o) {
                     var oid = parseInt(o[0], 10) || 0, rid = name + '_' + oid;
-                    out += '<input type="radio" class="btn-check pg-civ-variant-attr-radio" name="' + esc(name) + '" id="' + esc(rid) + '"'
+                    out += '<input type="radio" class="btn-check pg-civ-variant-attr-radio" name="attribute_' + aid + '" id="' + esc(rid) + '"'
                         + ' value="' + oid + '" data-pg-civ-attr-mirror="' + aid + '" autocomplete="off"' + (oid === sel ? ' checked' : '') + '>'
                         + '<label class="btn btn-outline-primary' + (oid === sel ? ' active' : '') + ' ' + esc(itmCls) + '" for="' + esc(rid) + '">' + esc(String(o[1])) + '</label>';
                 });
@@ -58210,7 +58210,7 @@ const StyleDesigner = (function () {
             ['has_shipping_cost',       _sdT('There is a shipping cost')],
             ['has_surcharge',           _sdT('There is a card surcharge')],
             ['has_timeline',            _sdT('The order has a history')],
-            ['can_print_invoice',       _sdT('The invoice can be printed')],
+            ['can_print_invoice',       _sdT('The order summary can be printed')],
             ['has_legal_documents',     _sdT('Legal documents are kept with the order')],
             ['has_legal_preinfo',       _sdT('The pre-information form is kept with the order')],
             ['has_legal_contract',      _sdT('The distance sales contract is kept with the order')],
@@ -81996,17 +81996,17 @@ const StyleDesigner = (function () {
                                     ])
                                 ]),
 
-                                // ── Print Invoice — logged-in owner only ────
+                                // ── Order summary — logged-in owner only ────
                                 // The endpoint re-checks ownership server-side;
                                 // can_print_invoice keeps the button off guest
                                 // views instead of offering a link that 403s.
                                 createNode('semantic', { tag: 'div',
-                                    cssClass: 'd-grid mb-3', customName: _sdT('Print Invoice'),
+                                    cssClass: 'd-grid mb-3', customName: _sdT('Order summary'),
                                     _bindings: { eo_visible_if: 'can_print_invoice' } }, [
                                     createNode('content', { contentType: 'link',
-                                        text: _sdT('Print Invoice'), href: '#', target: '_blank',
+                                        text: _sdT('Order summary'), href: '#', target: '_blank',
                                         cssClass: 'btn btn-outline-secondary',
-                                        customName: _sdT('Print Invoice Link'),
+                                        customName: _sdT('Order summary link'),
                                         _attrs: [{ name: 'rel', value: 'noopener' }],
                                         _bindings: { href: '__order_invoice_pdf_url' } })
                                 ]),
@@ -101909,20 +101909,14 @@ const StyleDesigner = (function () {
     // 'site', pg_design_ai_site_op()): each opened by the server the way a
     // template opens (designer/ai_site_add) and added as draft tabs after
     // the design's, one after another so a folder is made once and a part
-    // another one needs is not added twice. A page is
-    // framed in the shared components the open page starts and ends with
-    // (its header and footer); an e-mail page keeps its mail frame.
+    // another one needs is not added twice. A page starts with the design's
+    // frame, as one the "+" adds does (_sdDesignFrame()), whichever page is
+    // open; an e-mail page keeps its mail frame.
     // Answers how many could not be added.
     function _sdAiSiteAll(items) {
         if (!items.length) return Promise.resolve(0);
-        var active = _pgActivePage();
-        var top = (active && tree && Array.isArray(tree.children)) ? tree.children : [];
-        var isRef = function (n) { return !!(n && n.type === 'shared_ref' && n.props && n.props.sharedId); };
-        var head = [];
-        var foot = [];
-        for (var i = 0; i < top.length && isRef(top[i]); i++) head.push(top[i]);
-        for (var j = top.length - 1; j >= head.length && isRef(top[j]); j--) foot.unshift(top[j]);
-        var ref = function (n) { return _sdSketchRef(n.props.sharedId, n.props.sharedName || ''); };
+        var frame = null;
+        var read = new Promise(function (done) { _sdDesignFrame(done); }).then(function (f) { frame = f; return 0; });
         return items.reduce(function (chain, it) {
             return chain.then(function (missed) {
                 // The kit pages the design has open already: not added
@@ -101943,14 +101937,38 @@ const StyleDesigner = (function () {
                     });
                     var mail = Array.isArray(res.email_pages) ? res.email_pages : [];
                     _pgTemplateApply(res, { kit: true, frame: function (pt, sp) {
-                        if (mail.indexOf(sp.key) !== -1 || !pt || !Array.isArray(pt.children)) return pt;
-                        pt.children = head.map(ref).concat(pt.children, foot.map(ref));
-                        return pt;
+                        return mail.indexOf(sp.key) !== -1 ? pt : _sdFramePut(frame, pt);
                     } });
                     return missed;
                 }, function () { return missed + 1; });
             });
-        }, Promise.resolve(0));
+        }, read);
+    }
+
+    // The page tree `pt` with the frame's shared components before and after
+    // its content, copies with ids of their own; one the page places already
+    // is not placed a second time. The twin of pg_design_frame_around()
+    // (includes/fn/design_frame.php) for a page that has its main element.
+    // No frame, no change.
+    function _sdFramePut(frame, pt) {
+        var parts = _sdFrameTree(frame);
+        if (!parts || !pt || !Array.isArray(pt.children)) return pt;
+        var placed = {};
+        pt.children.forEach(function walk(n) {
+            if (!n) return;
+            if (n.type === 'shared_ref') placed[_sdRefId(n)] = true;
+            (n.children || []).forEach(walk);
+        });
+        var head = [];
+        var foot = [];
+        var side = head;
+        parts.children.forEach(function (n) {
+            if (n.type !== 'shared_ref') side = foot;
+            else if (!placed[_sdRefId(n)]) side.push(n);
+        });
+        pt.children = head.concat(pt.children, foot);
+        if (parts.props.cssClass && !(pt.props || {}).cssClass) pt.props = Object.assign({}, pt.props, { cssClass: parts.props.cssClass });
+        return pt;
     }
 
     // A kept photo or drawing ({url, alt}) in an image of the page. Its size

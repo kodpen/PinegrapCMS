@@ -992,6 +992,36 @@ function pg_legal_document_default_template($type, $language)
 }
 
 /**
+ * A template as Settings posted it, as it is stored: '' for the built-in one,
+ * so a later improvement to it reaches a store that never changed it and it
+ * goes on following the language. Built-in is the text of the language the
+ * form was drawn in, too: the panel's language may have changed while the
+ * form was open. Another language's built-in text was put there by hand and
+ * is kept.
+ *
+ * @param string $type     preinfo or contract
+ * @param string $posted   browsers post line breaks as CRLF
+ * @param string $drawn    the language the form was drawn in, '' when unknown
+ * @param string $language the language of the request that saves
+ * @return string
+ */
+function pg_legal_document_template_posted($type, $posted, $drawn, $language)
+{
+    $clean = function ($text) {
+        return trim(str_replace("\r\n", "\n", (string) $text));
+    };
+    $value = $clean($posted);
+
+    foreach (array((string) $drawn, (string) $language) as $code) {
+        if (($code !== '') && ($value === $clean(pg_legal_document_default_template($type, $code)))) {
+            return '';
+        }
+    }
+
+    return $value;
+}
+
+/**
  * Whether checkout documents are switched on and the schema has their place.
  *
  * @return bool
@@ -1053,14 +1083,16 @@ function pg_legal_document_seller()
 
     $email = $constant('ECOMMERCE_EMAIL_ADDRESS');
 
+    $address = pg_legal_document_address(array(
+        $constant('ORGANIZATION_ADDRESS_1'),
+        $constant('ORGANIZATION_ADDRESS_2'),
+        array($constant('ORGANIZATION_ZIP_CODE'), $constant('ORGANIZATION_CITY'), $constant('ORGANIZATION_STATE')),
+    ));
+
     return array(
         'name'       => $constant('ORGANIZATION_NAME'),
-        'address'    => pg_legal_document_address(array(
-            $constant('ORGANIZATION_ADDRESS_1'),
-            $constant('ORGANIZATION_ADDRESS_2'),
-            array($constant('ORGANIZATION_ZIP_CODE'), $constant('ORGANIZATION_CITY'), $constant('ORGANIZATION_STATE')),
-            $constant('ORGANIZATION_COUNTRY'),
-        )),
+        // The country alone is no address.
+        'address'    => ($address !== '') ? pg_legal_document_address(array($address, $constant('ORGANIZATION_COUNTRY'))) : '',
         'email'      => ($email !== '') ? $email : $constant('EMAIL_ADDRESS'),
         'tax_office' => $constant('ERP_SELLER_TAX_OFFICE'),
         'tax_number' => $constant('ERP_SELLER_VKN'),
