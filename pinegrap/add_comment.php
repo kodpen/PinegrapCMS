@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 validate_token_field();
 
@@ -87,11 +88,16 @@ $query =
 $result = db_q($query, array((string) $page_id)) or output_error('Query failed.');
 $row = mysqli_fetch_assoc($result);
 
-// A page deleted while its form was open takes no comment; without this every
-// read below would run against null.
-if (!$row) {
+// A page deleted while its form was open takes no comment, and one the visitor
+// may not open is answered the same. One that opens to whoever signs in, or
+// goes on as a guest, is asked for below.
+if (!$row || (pg_page_for_visitor($page_id, '', true) === null)) {
+    if ($row) {
+        log_activity(pg_log_lang(array('string'=>'access denied to submit a comment to page ({var:1}) because visitor does not have view access to page','vars'=>$row['page_name'])), $_SESSION['sessionusername'] ?? '');
+    }
+
     $liveform->remove_form();
-    output_error(lang('Sorry, the item could not be found.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.', 400);
+    pg_page_not_found();
 }
 
 $page_name = $row['page_name'];
@@ -158,6 +164,14 @@ $comment_label = get_comment_label(array('label' => $question_post
 $output_comment_label = h($comment_label);
 $comment_label_lowercase = mb_strtolower($comment_label);
 $output_comment_label_lowercase = h($comment_label_lowercase);
+
+// Asked before anything the page itself says (its fields' errors, the text it
+// shows when it takes no comments).
+// if user does not have access to view page, log and output error
+if (check_view_access($folder_id) == false) {
+    log_activity(pg_log_lang(array('string'=>'access denied to submit a comment to page ({var:1}) because visitor does not have view access to page','vars'=>$page_name)), $_SESSION['sessionusername'] ?? '');
+    output_error(lang(array('string'=>'You do not have access to submit a {var:1} to that page.','vars'=>$output_comment_label_lowercase)) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+}
 
 // validate fields that need to be validated
 $liveform->validate_required_field('message', lang(array('string'=>'A {var:1} is required.','vars'=>$output_comment_label_lowercase)));
@@ -293,12 +307,6 @@ $row = mysqli_fetch_assoc($result);
 // A visitor who is not signed in has no row: no user, no role.
 $user_id = $row['user_id'] ?? null;
 $user_role = $row['user_role'] ?? null;
-
-// if user does not have access to view page, log and output error
-if (check_view_access($folder_id) == false) {
-    log_activity(pg_log_lang(array('string'=>'access denied to submit a comment to page ({var:1}) because visitor does not have view access to page','vars'=>$page_name)), $_SESSION['sessionusername'] ?? '');
-    output_error(lang(array('string'=>'You do not have access to submit a {var:1} to that page.','vars'=>$output_comment_label_lowercase)) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
-}
 
 $user['id'] = $user_id;
 $user['role'] = $user_role;

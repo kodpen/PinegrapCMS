@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 // Nothing is sold while the shop is switched off.
 pg_shop_off_refuse();
@@ -48,11 +49,17 @@ $query =
     WHERE order_form_pages.page_id = ?";
 $result = db_q($query, array((int) $liveform->get_field_value('page_id'))) or output_error('Query failed.');
 
-if (mysqli_num_rows($result) == 0) {
-    output_error(lang('The page, for the order form you submitted, can no longer be found.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
-}
-
 $row = mysqli_fetch_assoc($result);
+
+// A page the visitor may not open is answered as one that does not exist. One
+// that opens to whoever signs in, or goes on as a guest, is asked for below.
+if (!$row || (pg_page_for_visitor($liveform->get_field_value('page_id'), 'order form', true) === null)) {
+    if ($row) {
+        log_activity(pg_log_lang(array('string' => 'access denied to submit order form ({var:1}) because visitor does not have access to view order form', 'vars' => array($row['page_name']))), $_SESSION['sessionusername'] ?? '');
+    }
+
+    pg_page_not_found();
+}
 
 $product_group_id = $row['product_group_id'];
 $product_layout = $row['product_layout'];
