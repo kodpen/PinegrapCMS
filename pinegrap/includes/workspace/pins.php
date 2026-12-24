@@ -276,7 +276,7 @@ function ws_channel_pin_present($viewer, $channel, $membership)
 }
 
 /**
- * The words the screen needs for pinned messages.
+ * The words the screen needs for pinned messages and the channel bar.
  *
  * @return array
  */
@@ -289,7 +289,18 @@ function ws_pins_js_strings()
         'pin_title'     => lang('Pinned to the top'),
         'pin_card'      => lang('Pinned message'),
         'pin_go'        => lang('Go to the message'),
-        'pin_close'     => lang('Close'),
+        'pin_hide'      => lang('Hide for me'),
         'pin_by'        => ws_js_template('pinned by {var:1}', 1),
+        // The channel bar the pin stands in: its chips and their panel
+        // (barChips(), drawBar() in workspace.js).
+        'bar_shared'    => lang('Shared outside'),
+        'bar_new'       => lang('new'),
+        'bar_wait_one'  => lang('waits for you'),
+        'bar_wait'      => lang('wait for you'),
+        'bar_open_one'  => lang('an open item'),
+        'bar_open'      => ws_js_template('{var:1} open items', 1),
+        'bar_mine_one'  => lang('one waits for you'),
+        'bar_mine'      => ws_js_template('{var:1} wait for you', 1),
+        'bar_done'      => lang('Done'),
     );
 }

@@ -65,7 +65,7 @@ if ($_POST) {
     // not given: (int) read an array allocation or repeat as record 1 and
     // took that one off or stopped it, (string) wrote "Array" into the note,
     // the buyer's card and the e-mail.
-    pg_request_single_values(array('erp_action', 'notes', 'snooze_until', 'settlement_id', 'remainder', 'fix_title', 'fix_tax_number', 'fix_tax_office', 'fix_address', 'fix_postcode',
+    pg_request_single_values(array('erp_action', 'notes', 'snooze_until', 'settlement_id', 'remainder', 'over_allocated', 'fix_title', 'fix_tax_number', 'fix_tax_office', 'fix_address', 'fix_postcode',
         'fix_city', 'fix_district', 'fix_carrier_title', 'fix_carrier_vkn', 'recur_every', 'recur_first', 'recur_end', 'recur_mode', 'recurrence_id',
         'mail_to', 'mail_subject', 'mail_message'));
 
@@ -168,6 +168,27 @@ if ($_POST) {
 
         if ($result['success']) {
             $liveform->add_notice(h(lang(array('string' => 'The remainder of {var:1} has been closed. It can be taken back in the Settlement table.', 'vars' => erp_money_out_currency($result['amount'], (string) $invoice['currency'])))));
+        } else {
+            $liveform->mark_error('_error', h($result['error']));
+        }
+
+        go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
+    }
+
+    // What a return left on the invoice, more than it asks for, taken off its
+    // receipts' allocations (includes/erp/over_allocated.php). The amount the
+    // question named comes with the press.
+    if (($_POST['erp_action'] ?? '') === 'free') {
+
+        if (!erp_can_record_receipt()) {
+            $liveform->mark_error('_error', lang('Access denied'));
+            go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
+        }
+
+        $result = erp_over_allocated_free($invoice_id, (int) ($_POST['over_allocated'] ?? 0), (int) $user['id']);
+
+        if ($result['success']) {
+            $liveform->add_notice(h(erp_over_allocated_done($result, (string) $invoice['currency'])));
         } else {
             $liveform->mark_error('_error', h($result['error']));
         }
@@ -699,6 +720,25 @@ if (!empty($settlements)) {
 // Money the account already holds and no invoice has taken: asked for again
 // here unless the reader sees it.
 $output_open_deposits = erp_open_deposits_html(erp_open_deposits($invoice), $invoice, $currency);
+
+// What a return left here, more than the invoice asks for now, and the
+// receipts it stands on.
+$over_allocated = erp_over_allocated($invoice);
+$output_over_allocated = '';
+
+if ($over_allocated['over'] > 0) {
+    foreach ($over_allocated['rows'] as $over_row) {
+        $output_over_allocated .= '
+                                <li class="mt-3">' . erp_receipt_link_html((int) $over_row['cash_id'], erp_over_allocated_receipt_name($over_row), 'pg-link-body-emphasis')
+            . ' &middot; ' . h(prepare_form_data_for_output((string) $over_row['doc_date'], 'date', false)) . ' &middot; <b class="text-nowrap">' . $money($over_row['over']) . '</b></li>';
+    }
+
+    $output_over_allocated = erp_over_allocated_html($over_allocated, $invoice, '<ul class="list-unstyled mb-0">' . $output_over_allocated . '
+                            </ul>', $can_record_receipt ? '<form method="post" action="' . $self_action . '" class="mt-3">
+                                ' . get_token_field() . '
+                                <input type="hidden" name="id" value="' . $invoice_id . '" />
+                                <input type="hidden" name="erp_action" value="free" />' : '');
+}
 
 // The returns, listed on the document they were raised against, because that is
 // where somebody looking at a total that no longer matches will look first.
@@ -1784,6 +1824,7 @@ pg_page_shell([
                         </div>
                     </div>
                     ' . $output_open_deposits . '
+                    ' . $output_over_allocated . '
                     ' . $output_settlements . '
                     ' . $output_returns . '
                 </div>

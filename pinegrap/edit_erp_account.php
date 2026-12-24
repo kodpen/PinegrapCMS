@@ -153,6 +153,10 @@ if (!$_POST) {
     // the sign convention off.
     $balance_side = ($balance > 0) ? lang('owes you') : (($balance < 0) ? lang('you owe') : '');
 
+    // Money no invoice has taken, which the balance does not tell apart, and
+    // the invoices some of it still stands on after a return.
+    $output_held = erp_over_allocated_account_html(erp_over_allocated_account($account_id));
+
     // The credit limit beside the balance: what is left of it, or by how
     // much the account is over.
     $output_credit = '';
@@ -315,6 +319,7 @@ if (!$_POST) {
                         ' . (($output_balance_fc !== '') ? '<div>' . $output_balance_fc . '</div>' : '') . '
                         ' . $output_credit . '
                     </div>
+                    ' . (($output_held !== '') ? '<div class="card-footer bg-reset" id="erp_account_held">' . $output_held . '</div>' : '') . '
                     ' . (($output_fx_square !== '') ? '<div class="card-footer bg-reset">' . $output_fx_square . '</div>' : '') . '
                     ' . (($output_late_fee !== '') ? '<div class="card-footer bg-reset">' . $output_late_fee . '</div>' : '') . '
                 </div>

@@ -65,6 +65,27 @@ function test_form_sync_keeps_answers_nobody_let_go()
 	}
 }
 
+// Without its kind a kept scale would be read as plain text in Excel, and
+// each text typed beside "Other" as a bar of its own.
+function test_form_sync_kept_question_keeps_what_it_is()
+{
+	$row = array('id' => 1, 'name' => 'heard', 'label' => 'Heard', 'type' => 'radio button', 'wysiwyg' => 0, 'rss_field' => '');
+	$shown = array('shown_when' => array('field' => 'age', 'answers' => array('Yes')));
+
+	foreach (array('{"other":{"label":"Something else","earlier":["Other"]}}', '{"kind":{"is":"scale","from":0,"to":10}}', null) as $kept) {
+		$rules = json_encode($shown + (array) json_decode((string) $kept, true));
+		$input = array('rows' => array(array('rules' => $rules) + $row), 'answers' => array('1' => 5), 'fields' => array());
+		$out = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/form_answers_run.php') . ' ' . escapeshellarg(json_encode($input))), true);
+		$write = implode("\n", preg_grep('/SET required = 0/', $out['writes'] ?? array()));
+
+		pg_assert_same(false, strpos($write, 'shown_when'), 'the visitor rules go');
+
+		foreach (($kept === null) ? array('rules = NULL') : array_keys((array) json_decode($kept, true)) as $part) {
+			pg_assert_contains($part, $write);
+		}
+	}
+}
+
 function test_form_sync_deletes_what_the_word_names()
 {
 	$ran = form_answers_test_sync(array(1));

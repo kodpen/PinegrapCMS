@@ -206,3 +206,49 @@ function test_ws_api_tasks_update_calls_recurrence_moved()
 	pg_assert_same(array('this', 'following'), $series['values']);
 	pg_assert_same('this', $series['default']);
 }
+
+// Runs one of the API's approval reads in a PHP process of its own, on a fake
+// db layer that gives back the query it was asked.
+function ws_api_task_work_test_approval_sql($function, $call)
+{
+	require_once(__DIR__ . '/helpers/php_run.php');
+
+	$result = pg_test_php_run(<<<'PHP'
+$asked = array();
+function ws_approvals_ready() { return true; }
+function ws_approvals_live_join_sql() { return ' LIVE'; }
+function ws_approvals_autoclose($id) {}
+function ws_approval_answers_asked($ids) { return array(); }
+function ws_api_approval_open_ids($rows) { return array(); }
+function ws_api_viewer() { return array('id' => 1); }
+function ws_api_channel_or_404($viewer, $id) { return array('id' => (int) $id); }
+function api_ok_list($rows, $limit) {}
+function db_items($sql) { $GLOBALS['asked'][] = preg_replace('/\s+/', ' ', $sql); return array(); }
+PHP
+	. "\n" . ws_api_task_work_test_body($function) . "\n}\n" . $call . ' echo json_encode(array("sql" => $asked[0]));');
+
+	pg_assert_false(isset($result['error']), (string) ($result['error'] ?? ''));
+
+	return (string) ($result['sql'] ?? '');
+}
+
+// A request asked for before the conversation was cleared takes no answer any
+// more: it is not among the open ones, and is listed with all of them.
+function test_ws_api_approvals_open_leaves_out_a_cleared_conversation()
+{
+	$list = function ($state) {
+		return ws_api_task_work_test_approval_sql('ws_api_approvals_list', 'ws_api_approvals_list(array("id" => 3, "state" => "' . $state . '"));');
+	};
+
+	pg_assert_contains('m.id = a.message_id LIVE WHERE', $list('open'), 'open');
+	pg_assert_true(strpos($list('all'), 'LIVE') === false, 'all lists everything');
+	pg_assert_true(strpos($list('closed'), 'LIVE') === false, 'closed too');
+	pg_assert_contains('before the conversation was cleared', ws_api_task_work_test_routes()['workspace.approvals.list']['details']);
+}
+
+function test_ws_api_task_waiting_approval_leaves_out_a_cleared_conversation()
+{
+	$sql = ws_api_task_work_test_approval_sql('ws_api_task_waiting_approval', 'ws_api_task_waiting_approval(array("id" => 1), array("id" => 5));');
+
+	pg_assert_contains('m.deleted_at = 0 LIVE WHERE', $sql);
+}

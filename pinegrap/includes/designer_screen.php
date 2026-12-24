@@ -4437,6 +4437,12 @@ function pg_designer_screen_post($ctx)
         $cf_set['__delete_answers'] = $form_answers;
         pg_cf_reconcile_page_form($cf_page_id, $user['id'], $cf_set);
     }
+    if ($cf_refused = pg_cf_choice_mail_refused()) {
+        $warnings[] = lang(array(
+            'string' => 'These addresses for the choices of a form were not saved: {var:1}. Each has to be an e-mail address, and the addresses of one choice take at most 100 characters.',
+            'vars'   => array(strip_tags(implode(', ', $cf_refused))),
+        ));
+    }
     foreach (pg_cf_quiz_refused() as $cf_label) {
         $warnings[] = lang(array(
             'string' => 'The right answers of the field "{var:1}" do not fit in 255 characters and were not saved. The answer it had stays; a field that had none is not scored.',

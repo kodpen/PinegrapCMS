@@ -340,7 +340,7 @@
 - decisions-made-product-326.md: Decisions made, product part 326 (2026-12-24), architect: a product in no group, how a new page of a design starts, transit days, a typed number, access rules of the night's hunts
 - decisions-made-product-327.md: Decisions made, product part 327 (2026-12-23/24): owner polls 406 (the installer asks the country) and 407 (bank details from the ERP's bank account); architect: a site never installed
 - decisions-made-product-328.md: Decisions made, product part 328 (2026-12-24): global first; an assistant asks for a permission it lacks in every window; a gift card counts when spent (poll 437); no item condition (poll 440)
-- decisions-made-product-329.md: Decisions made, product part 329 (2026-12-24): owner polls 430 (next invoice number), 443 (trial box), 447 (24-hour queue), 461 (search order), 462 (password hint), 463 (list tick is consent)
+- decisions-made-product-329.md: Decisions, product part 329 (2026-12-24): polls 430 (invoice number), 443 (trial box), 447 (24-hour queue), 461 (search order), 462 (password hint), 463 (list consent), 470 (answer by choice)
 - decisions-made-product-33.md: Decisions list, product part 33 (2026-11-05 night on): the new flow boxes and starts (AI box, wait until a date, web address start, e-mail to the record's person, channel mention) and #7015
 - decisions-made-product-330.md: Decisions made, product part 330 (2026-12-24), owner: a tick on a mailing list counts as consent to marketing e-mail, on E-mail Preferences and at the newsletter form
 - decisions-made-product-34.md: Decisions list, product part 34 (2026-11-05 night on): a review hides while its order is cancelled or its item refunded; folder access taken back on cancel; no private access in a bundle
