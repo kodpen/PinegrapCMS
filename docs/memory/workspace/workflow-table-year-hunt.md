@@ -8,7 +8,7 @@ description: Bug hunt of a Data table in use for a year (#18896): choices merged
 - There is no "duplicate table": next year's table is a download imported as a new one (`workflow-table-round-trip.md`).
 
 ## What was fixed?
-- A status choice taken off the list while rows held it (two choices made one): the rows showed no choice, the next save of a row dropped it, and the same label typed again got another key. Refused now: 409 `choices_held`, the choices with their rows ("Finished (1225)"). To merge: give the rows the other choice first (a filtered download, changed and imported by the key, for many).
+- A status choice taken off the list while rows held it (two choices made one): the rows showed no choice, the next save of a row dropped it, and the same label typed again got another key. Now the save asks which choice the rows take: `workflow-tables-choice-removal.md`.
 - A new choice could take the key of a choice only deleted rows held; a restored row then came back with the new choice. `ws_wtable_column_held_values()` reads the bin too.
 - Text into Number turned 05321234567 into 5321234567. `digits_lost` lists such cells (`ws_wtable_import_code_like()`), in a list of numbers too.
 - Text into Money, and the file import, took "100 USD" as 100 of the column's currency: `currency_other` now. A column without a currency counts as the site's (`BASE_CURRENCY_CODE`). A type change given no currency takes the one every filled cell names. A file column of two currencies is offered as text.
@@ -24,7 +24,6 @@ description: Bug hunt of a Data table in use for a year (#18896): choices merged
 
 ## What was left?
 - #18899: Number into Money changes what a flow's or a Data widget's condition, and the amounts a flow writes, mean. #18900: the Board's heads count 100 rows at most.
-- A deleted row whose choice was taken off comes back without one.
 - Money into Text writes the figure without the column's currency (`workflow-tables-column-type.md`).
 
 ## Tests

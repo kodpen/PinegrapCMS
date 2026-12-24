@@ -145,8 +145,25 @@ console.log(JSON.stringify([departmentOptions("", { id: "1", name: "Old" }), dep
 	$result = json_decode(implode('', $out), true);
 	$in_use = array(array(0, 'no_department'), array(2, 'Sales'));
 
-	pg_assert_same(array_merge($in_use, array(array(1, 'Old'))), $result[0] ?? null, 'the stored one in the archive is added');
+	pg_assert_same(array_merge($in_use, array(array(1, 'Old dept_archived'))), $result[0] ?? null, 'the stored one in the archive is added, marked');
 	pg_assert_same($in_use, $result[1] ?? null, 'one in use stands once');
 	pg_assert_same($in_use, $result[2] ?? null, 'a new record is offered those in use');
 	pg_assert_same($in_use, $result[3] ?? null, 'none stored adds none');
+}
+
+// The name of an item's department goes with the item: one in use to anybody
+// on the team, who reads them all; an archived one only to whoever may change
+// the item, and none to a new or a people's item.
+function test_workspace_department_split_plan_item_names_its_department()
+{
+	$row = array('id' => '4', 'name' => 'Sales and support', 'archived' => '1');
+
+	pg_assert_same(array('id' => 4, 'name' => 'Sales and support'), ws_event_department_of('department', $row, true));
+	pg_assert_same(null, ws_event_department_of('department', $row, false), 'the archive is not read out');
+	pg_assert_same(array('id' => 4, 'name' => 'Sales'), ws_event_department_of('department', array('name' => 'Sales', 'archived' => '0') + $row, false));
+	pg_assert_same(null, ws_event_department_of('people', $row, true));
+	pg_assert_same(null, ws_event_department_of('department', null, true));
+
+	$source = pg_test_function_source('ws_handle_action');
+	pg_assert_contains('$event[\'department\'] = ws_event_department_of(', $source, 'ws_event_get answers it');
 }

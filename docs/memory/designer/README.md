@@ -38,7 +38,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `comments-widget-*`: 32 files; start at `comments-widget.md`.
 - `component-overrides-*`: 8 files; start at `component-overrides-overview.md`.
 - `content-proposals-*`: 11 files; start at `content-proposals.md`.
-- `custom-form-*`: 47 files; start at `custom-form-overview.md`.
+- `custom-form-*`: 49 files; start at `custom-form-overview.md`.
 - `data-view-*`: 14 files; start at `data-view-overview.md`.
 - `design-template-*`: 326 files; start at `design-template-overview.md`.
 - `design-theme-*`: 12 files; start at `design-theme-overview.md`.
@@ -66,7 +66,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `designer-start-*`: 8 files.
 - `designer-theme-*`: 6 files.
 - `email-designs-*`: 8 files; start at `email-designs.md`.
-- `form-list-*`: 8 files.
+- `form-list-*`: 9 files.
 - `layout-type-*`: 17 files; start at `layout-type-overview.md`.
 - `legacy-bootstrap-*`: 14 files; start at `legacy-bootstrap-overview.md`.
 - `legacy-layouts-*`: 8 files.

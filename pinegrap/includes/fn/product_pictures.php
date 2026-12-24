@@ -18,6 +18,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(__DIR__ . '/asset_version.php');
+
 /**
  * Whether a file with a picture's extension is no whole picture: its bytes
  * are no picture at all, or a JPEG or PNG stops before its end (a copy or a
@@ -138,14 +140,15 @@ function pg_picture_broken_split($files)
 
 /**
  * Is a product's picture given as an address on another site? No file of the
- * File Manager stands behind it. Pure.
+ * File Manager stands behind it; pg_product_picture_url() gives the address
+ * it is reached by. Pure.
  *
  * @param mixed $name products.image_name or a products_images_xref name
  * @return bool
  */
 function pg_product_picture_is_address($name)
 {
-    return (bool) preg_match('#^https?://#i', trim((string) $name));
+    return (bool) preg_match('#^(?:https?:)?//#i', trim((string) $name));
 }
 
 /**
@@ -156,7 +159,7 @@ function pg_product_picture_is_address($name)
  */
 function pg_product_picture_address_sql($column)
 {
-    return '((' . $column . " LIKE 'http://%') OR (" . $column . " LIKE 'https://%'))";
+    return '((' . $column . " LIKE 'http://%') OR (" . $column . " LIKE 'https://%') OR (" . $column . " LIKE '//%'))";
 }
 
 /**
@@ -225,7 +228,9 @@ function pg_product_pictures_open($names)
 }
 
 /**
- * The names among $names that are in $open, in their order, each once. Pure.
+ * The names among $names that are in $open, in their order, each once. A
+ * picture on another site goes through: its address is public and is not
+ * opened to be checked. Pure.
  *
  * @param string[] $names
  * @param array    $open pg_product_pictures_open()
@@ -237,9 +242,10 @@ function pg_product_pictures_keep_open($names, $open)
 
     foreach ((array) $names as $name) {
         $name = trim((string) $name);
-        $key = mb_strtolower($name, 'UTF-8');
+        $outside = pg_product_picture_outside($name);
+        $key = ($outside !== '') ? $outside : mb_strtolower($name, 'UTF-8');
 
-        if (($name !== '') && isset($open[$key]) && !isset($kept[$key])) {
+        if (($name !== '') && (($outside !== '') || isset($open[$key])) && !isset($kept[$key])) {
             $kept[$key] = $name;
         }
     }

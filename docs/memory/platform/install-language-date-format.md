@@ -7,7 +7,7 @@ module: install_region
 ## Which date order and clock does a new site start with?
 - Its language's: `date_format` and `time_format` of the language's entry in `pg_software_language_catalog()`. `en` is `month_day` and `twelve_hours`; `tr`, `de`, `es` and `fr` are `day_month` and `twenty_four_hours`.
 - `pg_install_region_config()` lays the two over the region file's `config` when `pg_install_region_statements()` writes it. The region file's own two values are used only for a language outside the catalogue.
-- Time zone, country, currency, tax and shipping stay the region's: German, Spanish and French take `default.php`.
+- Time zone, country, currency, tax and shipping are the country's (`install-region-files.md`): an English site in Britain starts with `month_day` and `twelve_hours`, the values of `en`.
 - Before (PR #18417), a German, Spanish or French site started with "12/23/2026" and "3:05 PM".
 
 ## Where do the values come from?

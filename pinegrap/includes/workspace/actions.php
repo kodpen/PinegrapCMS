@@ -6802,6 +6802,8 @@ function ws_handle_action($action, $request)
                 'agent_names'    => (object) $agent_names,
                 'view_counts'    => (object) $counts['views'],
                 'agent_tasks'    => $counts['agents'],
+                // The finished tasks a search of the open ones leaves out.
+                'finished'       => ws_my_tasks_finished_found($viewer, $filters),
                 // The "Made by agents" filter shows once tasks carry the mark.
                 'made_by_ready'  => ws_task_app_ready(),
                 // The Workspace list's count of tasks due today or before
@@ -6943,6 +6945,7 @@ function ws_handle_action($action, $request)
             $event['start_time'] = date('H:i', (int) $event['starts_at']);
             $event['end_time'] = date('H:i', (int) $event['ends_at']);
             $event['can_edit'] = ws_can_edit_event($viewer, $event);
+            $event['department'] = ws_event_department_of($event['scope'], ws_department((int) $event['department_id']), $event['can_edit']);
             $event['contact'] = ws_event_contacts_ready() ? ws_event_contact_of($viewer, $event) : null;
             unset($event['contact_id']);
 

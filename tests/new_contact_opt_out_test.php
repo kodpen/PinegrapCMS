@@ -53,7 +53,7 @@ function test_email_preferences_new_contact_starts_off()
 
 	$part = _new_contact_part('email_preferences.php', 'if a contact was not found, create contact', '$address_opted_out = false;');
 	$made = strpos($part, 'INSERT INTO contacts');
-	$answer = strpos($part, '($opt_in_posted ? "opt_in = ?" . pg_contact_answered_sql()');
+	$answer = strpos($part, '(($opt_in_saved !== null) ? "opt_in = ?" . pg_contact_answered_sql()');
 
 	pg_assert_true(($made !== false) && ($answer !== false) && ($made < $answer), 'the answer comes after the row');
 }

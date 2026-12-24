@@ -90,6 +90,24 @@ function pg_privacy_cookie_consent_help($ga_cookieless, $ga_url)
 }
 
 /**
+ * The help under "Hold video players until consent": what the switch does,
+ * and while it is off beside the notice, that players do not wait. HTML;
+ * pure but for lang().
+ *
+ * @param bool $consent the cookie notice is on
+ * @param bool $on      the switch
+ * @return string
+ */
+function pg_privacy_cookie_players_help($consent, $on)
+{
+    $help = h(lang('Until the visitor allows its category, a YouTube or Vimeo player shows a box with "Play the video" in its place. Works while the cookie notice is on.'));
+
+    return ($consent && !$on)
+        ? $help . ' ' . h(lang('It is off now: players load, and set their cookies, before the visitor answers.'))
+        : $help;
+}
+
+/**
  * Visitor tracking's line: whether visits are recorded, and Google
  * Analytics when it is connected.
  *

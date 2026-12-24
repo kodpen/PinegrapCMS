@@ -4,7 +4,8 @@
  *
  * Tests for a Trello board export read as a new channel's board
  * (includes/workspace/board_import_trello.php) and the preview's rows
- * (includes/workspace/board_import.php), on tests/fixtures/trello/board.json.
+ * (includes/workspace/board_import.php), on tests/fixtures/trello/board.json, and its
+ * custom fields on fields.json beside it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -181,9 +182,189 @@ function test_workspace_board_import_trello_warnings_and_counts()
 	$board = ws_board_import_test_fixture()['board'];
 
 	pg_assert_same(1, $board['warnings']['covers'], 'covers');
-	pg_assert_same(1, $board['warnings']['custom_fields'], 'custom fields');
+	pg_assert_true(!isset($board['warnings']['custom_fields']), 'custom fields are kept, not warned of');
 	pg_assert_same(1, $board['warnings']['votes'], 'votes');
-	pg_assert_same(array('lists' => 3, 'cards' => 3, 'archived' => 1, 'labels' => 4, 'members' => 2, 'checklists' => 3, 'comments' => 2, 'attachments' => 2), $board['counts'], 'the counts');
+	pg_assert_same(array('lists' => 3, 'cards' => 3, 'archived' => 1, 'labels' => 4, 'members' => 2, 'fields' => 1, 'checklists' => 3, 'comments' => 2, 'attachments' => 2), $board['counts'], 'the counts');
+}
+
+/**
+ * The fixture board with custom fields, read with the site clock in Istanbul.
+ *
+ * @return array
+ */
+function ws_board_import_test_fields_board()
+{
+	return ws_board_import_trello_read((string) file_get_contents(dirname(__FILE__) . '/fixtures/trello/fields.json'), array(), 'Europe/Istanbul')['board'];
+}
+
+/**
+ * A board of one list, its custom fields and cards.
+ *
+ * @param array   $custom
+ * @param array[] $items  a card's customFieldItems each
+ * @param string  $zone
+ * @return array the reader's board
+ */
+function ws_board_import_test_with_fields($custom, $items, $zone = 'UTC')
+{
+	$cards = array();
+
+	foreach ($items as $index => $card_items) {
+		$cards[] = array('id' => 'c' . $index, 'name' => 'Card ' . $index, 'idList' => 'li1', 'pos' => $index, 'customFieldItems' => $card_items);
+	}
+
+	$read = ws_board_import_trello_read(json_encode(array('name' => 'x', 'lists' => array(array('id' => 'li1', 'name' => 'Inbox')), 'cards' => $cards, 'customFields' => $custom)), array(), $zone);
+
+	return $read['board'];
+}
+
+function test_workspace_board_import_trello_custom_fields()
+{
+	$board = ws_board_import_test_fields_board();
+	$fields = array_column($board['fields'], null, 'key');
+
+	pg_assert_same(array('f1', 'f2', 'f3', 'f4', 'f5'), array_column($board['fields'], 'key'), 'in the board\'s order; an unknown type and a list without choices left out');
+	pg_assert_same(array('status', 'number', 'text', 'date', 'checkbox'), array_column($board['fields'], 'type'), 'a list is a status, the rest keep their type');
+	pg_assert_same('Stage one', $fields['f1']['name'], 'a name on one line');
+	pg_assert_same('BUDGET (2)', $fields['f3']['name'], 'a second field of one name keeps its values under a number');
+	pg_assert_same(ws_task_field_types()['date'], $fields['f4']['name'], 'a field without a name is called by its type');
+	pg_assert_same(array(true, false, true, false, true), array_column($board['fields'], 'on_card'), 'on the card as on Trello\'s front; a file that does not say it, as a new field');
+	pg_assert_same(5, $board['counts']['fields'], 'counted for the preview');
+	pg_assert_same(2, $board['warnings']['fields_unusable'], 'the ones left out are said');
+	pg_assert_same(array(
+		array('key' => 's1', 'label' => 'Draft', 'color' => ''),
+		array('key' => 's2', 'label' => 'Review', 'color' => ws_label_tone_colour('rose')),
+		array('key' => 's3', 'label' => '—', 'color' => ws_label_tone_colour('teal')),
+	), $fields['f1']['options']['choices'], 'the choices in order, one a name, their colour the nearest tone');
+}
+
+function test_workspace_board_import_trello_custom_field_values()
+{
+	$board = ws_board_import_test_fields_board();
+
+	pg_assert_same(array('f1' => 's2', 'f2' => -1250.75, 'f3' => 'Ask @user:12', 'f4' => '2026-03-11 00:30', 'f5' => true), ws_board_import_test_card($board, 'First')['fields'], 'each value as its field keeps it: the second "Review" is the first, a date on the site\'s clock');
+	pg_assert_same(array(), ws_board_import_test_card($board, 'Second')['fields'], 'nothing that cannot be kept; an unticked box and an emptied field hold nothing');
+	pg_assert_same(4, $board['warnings']['field_values_left'], 'a choice and a field not in the file, a number too large and a date not understood are said');
+	pg_assert_same(array('f2' => 0.0), ws_board_import_test_card($board, 'Archived')['fields'], 'an archived card keeps its values, a nought among them');
+	pg_assert_same(array(), ws_board_import_test_card($board, 'Half')['fields'], 'a broken part costs nothing else');
+	pg_assert_true(!isset($board['warnings']['field_values_cut']), 'none was shortened');
+}
+
+function test_workspace_board_import_trello_custom_fields_missing_or_broken()
+{
+	foreach (array(null, 'x', array(), array(5, null, array('id' => 'f'))) as $custom) {
+		$board = ws_board_import_test_with_fields($custom, array(array(array('idCustomField' => 'f', 'value' => array('text' => 'kept nowhere')))));
+
+		pg_assert_same(array(), $board['fields'], 'no field');
+		pg_assert_same(1, $board['warnings']['field_values_left'], 'its value is said');
+		pg_assert_same(1, count($board['cards']), 'the card comes');
+	}
+}
+
+function test_workspace_board_import_trello_custom_fields_past_the_limit()
+{
+	$custom = array();
+
+	for ($i = 1; $i <= WS_TASK_FIELDS_MAX + 2; $i++) {
+		$custom[] = array('id' => 'f' . $i, 'name' => 'Field ' . $i, 'type' => 'text', 'pos' => $i);
+	}
+
+	$last = WS_TASK_FIELDS_MAX + 2;
+	$board = ws_board_import_test_with_fields($custom, array(array(array('idCustomField' => 'f' . $last, 'value' => array('text' => 'used')))));
+	$keys = array_column($board['fields'], 'key');
+
+	pg_assert_same(WS_TASK_FIELDS_MAX, count($keys), 'a channel\'s limit');
+	pg_assert_same('f' . $last, end($keys), 'a field a card uses comes before one none does');
+	pg_assert_same('f' . ($last - 3), $keys[count($keys) - 2], 'the rest in the board\'s order');
+	pg_assert_same(2, $board['warnings']['fields_over'], 'the ones left out are said');
+	pg_assert_same(array('f' . $last => 'used'), $board['cards'][0]['fields'], 'its value is kept');
+
+	// Every field in use: the last ones and their values stay out.
+	$items = array();
+
+	foreach ($custom as $field) {
+		$items[] = array('idCustomField' => $field['id'], 'value' => array('text' => 'v'));
+	}
+
+	$board = ws_board_import_test_with_fields($custom, array($items));
+
+	pg_assert_same('f' . WS_TASK_FIELDS_MAX, array_column($board['fields'], 'key')[WS_TASK_FIELDS_MAX - 1], 'the first ones');
+	pg_assert_same(2, $board['warnings']['field_values_left'], 'the values of the others are said');
+}
+
+function test_workspace_board_import_trello_choices_past_the_limit()
+{
+	$most = ws_wtable_limits()['statuses'];
+	$options = array();
+
+	for ($i = 1; $i <= $most + 3; $i++) {
+		$options[] = array('id' => 'o' . $i, 'value' => array('text' => 'Choice ' . $i), 'pos' => $i);
+	}
+
+	$board = ws_board_import_test_with_fields(array(array('id' => 'f', 'name' => 'Stage', 'type' => 'list', 'options' => $options)), array(array(array('idCustomField' => 'f', 'idValue' => 'o' . ($most + 3)))));
+	$choices = $board['fields'][0]['options']['choices'];
+
+	pg_assert_same($most, count($choices), 'as many as a status takes');
+	pg_assert_same('Choice ' . ($most + 3), $choices[$most - 1]['label'], 'a choice a card holds comes before one none does');
+	pg_assert_same(array('f' => 's' . $most), $board['cards'][0]['fields'], 'its value is kept');
+	pg_assert_same(3, $board['warnings']['field_choices_over'], 'the ones left out are said');
+
+	// Two long options that differ only past a choice's length stay two.
+	$long = str_repeat('ü', 70);
+	$board = ws_board_import_test_with_fields(array(array('id' => 'f', 'name' => 'Stage', 'type' => 'list', 'options' => array(
+		array('id' => 'a', 'value' => array('text' => $long . 'a')), array('id' => 'b', 'value' => array('text' => $long . 'b')),
+	))), array(array(array('idCustomField' => 'f', 'idValue' => 'b'))));
+
+	pg_assert_same(array(str_repeat('ü', 60), str_repeat('ü', 56) . ' (2)'), array_column($board['fields'][0]['options']['choices'], 'label'), 'cut and told apart');
+	pg_assert_same(array('f' => 's2'), $board['cards'][0]['fields'], 'the card keeps its own');
+}
+
+function test_workspace_board_import_trello_field_figures()
+{
+	$value = function ($number) {
+		$board = ws_board_import_test_with_fields(array(array('id' => 'f', 'name' => 'N', 'type' => 'number')), array(array(array('idCustomField' => 'f', 'value' => array('number' => $number)))));
+
+		return array($board['cards'][0]['fields']['f'] ?? null, $board['warnings']['field_values_left'] ?? 0, $board['warnings']['field_values_cut'] ?? 0);
+	};
+
+	pg_assert_same(array(12.5, 0, 0), $value('12.5'), 'a point');
+	pg_assert_same(array(-0.000001, 0, 0), $value('-0.000001'), 'six places');
+	pg_assert_same(array(0.333333, 0, 1), $value('0.3333333333'), 'more places are rounded, and said');
+	pg_assert_same(array(12.5, 0, 0), $value('12.50000000000'), 'noughts at the end are no places');
+	pg_assert_same(array(1500.0, 0, 0), $value('1.5e3'), 'an exponent');
+	pg_assert_same(array(999999999999999.0, 0, 0), $value('999999999999999'), 'the largest');
+	pg_assert_same(array(0, 1), array_slice($value('123456789012.345678'), 1), 'more digits than a number holds are kept as near as it does, and said');
+	pg_assert_same(array(null, 1, 0), $value('1000000000000000'), 'too large is left out, and said');
+	pg_assert_same(array(null, 1, 0), $value('-1e300'), 'as is a negative one');
+	pg_assert_same(array(null, 1, 0), $value('12,5'), 'no figure');
+	pg_assert_same(array(null, 1, 0), $value(array('x')), 'nor a list');
+	pg_assert_same(array(7.25, 0, 0), $value(7.25), 'a number not written as text');
+}
+
+function test_workspace_board_import_trello_field_dates_and_texts()
+{
+	$date = array('id' => 'd', 'name' => 'When', 'type' => 'date');
+	$items = array(array(array('idCustomField' => 'd', 'value' => array('date' => '2026-06-30T22:00:00.000Z'))));
+
+	$board = ws_board_import_test_with_fields(array($date), $items, 'Europe/Berlin');
+	pg_assert_same(array(false, '2026-07-01'), array($board['fields'][0]['options']['time'], $board['cards'][0]['fields']['d']), 'midnight on the site\'s clock is a day');
+
+	$board = ws_board_import_test_with_fields(array($date), $items, 'America/New_York');
+	pg_assert_same(array(true, '2026-06-30 18:00'), array($board['fields'][0]['options']['time'], $board['cards'][0]['fields']['d']), 'another hour keeps the time');
+
+	$most = ws_wtable_limits()['text'];
+	$board = ws_board_import_test_with_fields(array(array('id' => 't', 'name' => 'T', 'type' => 'text')), array(array(array('idCustomField' => 't', 'value' => array('text' => str_repeat('字', $most + 5))))));
+	$kept = $board['cards'][0]['fields']['t'];
+
+	pg_assert_same(array($most, '…'), array(mb_strlen($kept, 'UTF-8'), mb_substr($kept, -1, 1, 'UTF-8')), 'a longer text is cut to fit and ends with "…"');
+	pg_assert_same(1, $board['warnings']['field_values_cut'], 'and is said');
+}
+
+function test_workspace_board_import_warning_lines_name_every_code()
+{
+	$codes = array('fields_over', 'fields_unusable', 'field_choices_over', 'field_values_left', 'field_values_cut');
+
+	pg_assert_same(5, count(array_unique(ws_board_import_warning_lines(array_fill_keys($codes, 2)))), 'a sentence of its own each');
 }
 
 function test_workspace_board_import_trello_refusals()
