@@ -225,3 +225,38 @@ function test_image_editor_group_record_box_follows()
 	pg_assert_same(array('15px', '20px', '40px', '10px', true), $r['at'], 'the box on the stage follows, its handles away');
 	pg_assert_same(array('0px', '10px', '40px', '10px', false), $r['rest'], 'at rest the group\'s box again');
 }
+
+// The Path tab's one choice for the ease of every key: a layer's or a
+// picked group's keys at once, one undo step, places kept; the shared ease
+// is chosen, none while they differ, and one key alone offers nothing.
+function test_image_editor_group_record_ease_of_every_key()
+{
+	$r = image_editor_groups_fx_node(
+		image_editor_group_record_dom()
+		. 'var P = window.PgImageEditor.parts, all, out = {}, ks = function () { return [{ t: 0, x: 0, ease: "in-out" }, { t: 1000, x: 10, ease: "in-out" }, { t: 2000, x: 40, ease: "in-out" }]; };' . "\n"
+		. 'var c = L("c", null, 8), one = L("d", null, 9); c.anim = { keys: ks() }; c.anim.keys[2].ease = "back"; one.anim = { keys: [{ t: 0, x: 3 }] };' . "\n"
+		. 'var e = anim(fake(M.groupFxSet([L("a", ["g1"], 0), L("b", ["g1"], 3), c, one], "g1", { keys: ks() }))); e.time = null;' . "\n"
+		. 'var choice = P.choice; P.choice = function (label, items, now, fn) { if (label === P.t("keysEaseAll")) { all = { now: now, fn: fn, n: items.length }; } return choice.apply(P, arguments); };' . "\n"
+		. 'function panel(sel) { all = null; e.sel = sel; e.keysPanel(N("div"), e.selected()); return all && [all.now, all.n]; }' . "\n"
+		. 'function seen(keys) { return keys.map(function (k) { return [k.t, k.x, k.ease]; }); }' . "\n"
+		. 'out.group = panel(["a", "b"]); e.steps = []; all.fn("linear"); out.steps = e.steps.length; out.keys = seen(M.groupFx(e.doc.layers, "g1").keys); out.after = panel(["a", "b"]);' . "\n"
+		. 'out.same = JSON.stringify(e.doc.layers[0].gfx) === JSON.stringify(e.doc.layers[1].gfx);' . "\n"
+		. 'out.mixed = panel(["c"]); all.fn("out"); out.layer = seen(M.keyList(e.doc.layers[2])); out.one = panel(["d"]);' . "\n"
+		. 'console.log(JSON.stringify(out));',
+		true
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('in-out', 6), $r['group'], 'a group whose keys share an ease has it chosen');
+	pg_assert_same(1, $r['steps'], 'one undo step');
+	pg_assert_same(array(array(0, 0, 'linear'), array(1000, 10, 'linear'), array(2000, 40, 'linear')), $r['keys'], 'every key of the group, its places kept');
+	pg_assert_true($r['same'], 'on every member');
+	pg_assert_same(array('linear', 6), $r['after'], 'the new one is chosen');
+	pg_assert_same(array('', 6), $r['mixed'], 'none chosen while they differ');
+	pg_assert_same(array(array(0, 0, 'out'), array(1000, 10, 'out'), array(2000, 40, 'out')), $r['layer'], 'a layer\'s keys');
+	pg_assert_same(null, $r['one'], 'one key alone has no span to ease');
+}

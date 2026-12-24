@@ -9,7 +9,7 @@ module: image_editor
 - Now a key that names no ease is linear, as a recorded move's keys are: half the time is half the way. One default, read by all: `M.KEY_EASE` in the model (`keyRest()`, `keyList()`, `keySet()`), `pg_picture_motion_lists()['key_ease']` in the server's twin, which `ws_canvas_key_ease()` reads for an agent's keys. `tests/image_editor_keyframes_test.php` holds them equal.
 
 ## What does a canvas saved before play?
-- As it did. The old default was written into every key (`M.keySet()` ends in `M.keyList()`, which fills `ease`), so such keys store "in-out" and nothing tells them from a chosen ease. No saved document is rewritten: the Path tab's "Easing into this keyframe" set to Linear makes a span even.
+- As it did. The old default was written into every key (`M.keySet()` ends in `M.keyList()`, which fills `ease`), so such keys store "in-out" and nothing tells them from a chosen ease. No saved document is rewritten: "Easing of every keyframe" on the Path tab (`keysEaseAll()`, from two keys on, a layer's or a picked group's, also on a phone) set to Linear makes the whole path even in one undo step; "Easing into this keyframe" sets one span.
 
 ## What does not read this default?
 - In, Loop and Out (`newMotion()` picks theirs), a recorded move and Follow (they write "linear" themselves), a scene's transition and a clip's transition (always in-out). Attach to has no ease of its own: it carries its target's motion.

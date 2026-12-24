@@ -167,6 +167,10 @@
             links.push(this.keyFields(body, l, keys[i]));
         }
 
+        if (keys.length > 1) {
+            this.keysEaseAll(body, l, keys);
+        }
+
         if (keys.length) {
             links.push(el('button', { type: 'button', class: 'pgie-link', text: t('keysClear'), onclick: function () {
                 self.editKeys(l.id, function () { return []; });
@@ -177,6 +181,19 @@
         if (links.length) {
             body.appendChild(X.part(null, [el('div', { class: 'pgie-actions pgie-mstart' }, links)]));
         }
+    };
+
+    // One ease for every key of l (a layer or a picked group), one undo
+    // step; the one they share is chosen, none while they differ. The first
+    // key has nothing before it to ease from: it does not count there.
+    Editor.prototype.keysEaseAll = function (body, l, keys) {
+        var self = this, now = keys.slice(1).reduce(function (e, k) { return (e === k.ease) ? e : ''; }, keys[1].ease);
+
+        body.appendChild(X.part(t('keysEaseAll'), [X.choice(t('keysEaseAll'), M.MOTION_EASES.map(function (ease) { return [ease, t('motionEase_' + ease)]; }), now, function (ease) {
+            self.editKeys(l.id, function (list) {
+                return list.map(function (k) { return Object.assign({}, k, { ease: ease }); });
+            });
+        })]));
     };
 
     // A picked group whose members move on keys of their own: one line
