@@ -14,6 +14,7 @@ module: stock_locations
 - A location closed to sale: `stock-locations-closed.md`. A location turned off: `stock-locations-switch-off.md`.
 - Settings card, history, transfers: `stock-locations-moves.md`. Product screens, bulk edits, import and export: `stock-locations-screens.md`.
 - Sales, scans, the API's `location`, event keys: `stock-locations-completion.md`. Writers that know only the total: `stock-locations-total-writers.md`.
+- A bundle's stock, what one location can give: `product-bundles-one-location.md`.
 - Pickup at a location: `stock-locations-pickup.md`, `stock-pickup-cart-count.md`.
 - Bug hunts: `stock-locations-hunt.md`, `stock-moves-hunt.md`, `stock-two-places-hunt.md`, `stock-pickup-hunt.md`.
 

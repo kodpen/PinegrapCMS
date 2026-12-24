@@ -572,6 +572,27 @@ function pg_tr_visitor_scripts()
 }
 
 /**
+ * The scripts that answer a visitor: the pages themselves (router.php), the
+ * ones a visitor is sent on to (pg_tr_visitor_scripts()) and the ones the
+ * forms and scripts of a page post to. What they write and read is in the
+ * page's language (pg_visitor_request()). api.php is not here: the panel
+ * calls it too, and its table of actions says which are the visitors'.
+ *
+ * @return array file names
+ */
+function pg_tr_request_scripts()
+{
+    return array_merge(pg_tr_visitor_scripts(), array(
+        'router.php', 'add_comment.php', 'add_or_remove_watcher.php', 'add_to_cart.php', 'affiliate_sign_up_form.php',
+        'affiliate_sign_up_confirmation.php', 'billing_information.php', 'booking_slots.php', 'cart_action.php', 'catalog_detail.php',
+        'convert_reward_points.php', 'course_action.php', 'custom_form.php', 'data_rows.php', 'email_a_friend.php', 'express_order.php',
+        'order_form.php', 'order_history_view_order.php', 'order_preview.php', 'order_return.php', 'reorder.php', 'reserve_calendar_event.php',
+        'retrieve_order.php', 'shipping_address_and_arrival.php', 'shipping_method.php', 'shopping_cart.php', 'stock_notify.php',
+        'submit_order.php', 'subscription_action.php', 'volunteer_certificate.php', 'wishlist.php',
+    ));
+}
+
+/**
  * The name of the software script an address of this site points to
  * ("tickets.php"), '' for a page, a file or another site.
  *
@@ -1226,6 +1247,21 @@ function pg_tr_locale($what)
     pg_tr_load();
 
     return pg_tr_locale_value($what);
+}
+
+/**
+ * How a language writes the figure 1234.56 ("1.234,56"): the site's own
+ * setting for it, else the list of known languages; '' for a language
+ * neither knows.
+ *
+ * @param string $code
+ * @return string
+ */
+function pg_tr_number_sample($code)
+{
+    pg_tr_load();
+
+    return pg_tr_locale_value('number', $code);
 }
 
 /**

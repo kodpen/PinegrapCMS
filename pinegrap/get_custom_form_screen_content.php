@@ -63,9 +63,9 @@ function get_custom_form_screen_content($properties) {
     // as well when the next page was never chosen or no longer exists.
     } else if (
         (($_GET[$current_page_id . '_confirmation'] ?? '') == 'true')
-        && pg_cf_confirmation_shows_message($confirmation_type, $confirmation_page_id)
+        && (pg_cf_confirmation_shows_message($confirmation_type, $confirmation_page_id) || pg_form_account_page_shut((int) $confirmation_page_id))
     ) {
-        $output = '<div class="confirmation_message">' . pg_cf_confirmation_message_or_default($confirmation_message) . '</div>';
+        $output = '<div class="confirmation_message">' . pg_cf_confirmation_message_or_default($confirmation_message) . pg_form_account_message_html() . '</div>';
 
     // Otherwise the confirmation message should not be shown, so determine what should be shown.
     } else {

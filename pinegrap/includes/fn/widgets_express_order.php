@@ -3783,7 +3783,7 @@ function _eo_render_saved_address_select($target = 'billing', $rid = 0)
             'country'      => (string)$r['country'],
             'phone_number' => (string)$r['phone_number'],
         );
-        $who = trim((string)$r['first_name'] . ' ' . (string)$r['last_name']);
+        $who = pg_person_name($r['first_name'], $r['last_name'], $r['country']);
         $label = $line(array((string)$r['ship_to_name'] !== '' ? (string)$r['ship_to_name'] . ':' : '', $who, (string)$r['address_1'], (string)$r['city']));
         $add(str_replace(':,', ':', $label), $payload);
     }
@@ -3820,7 +3820,7 @@ function _eo_render_saved_address_select($target = 'billing', $rid = 0)
                 'phone_number'  => (string)$r['billing_phone_number'],
                 'email_address' => (string)$r['billing_email_address'],
             );
-            $add($line(array(trim($payload['first_name'] . ' ' . $payload['last_name']), $payload['address_1'], $payload['city'])), $payload);
+            $add($line(array(pg_person_name($payload['first_name'], $payload['last_name'], $payload['country']), $payload['address_1'], $payload['city'])), $payload);
         }
     }
 

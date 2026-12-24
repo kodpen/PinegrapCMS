@@ -27,7 +27,8 @@ description: Decisions made, product part 295 (2026-12-23, architect): a filter'
 
 ## In which date order does a new site start? (architect, 2026-12-23)
 - Follows the owner's words of 2026-12-11 (`decisions-made-product-203.md`): everything in the chosen language. German, Spanish and French installs took `default.php`'s month-first date and 12-hour clock.
-- Date order and clock belong to the language: de, es and fr start day first and 24-hour. The values stand in the language's catalogue entry beside the week's first day (`core/language-first-day.md`), read from CLDR.
-- No new region file: a region is a country. Timezone, country, currency, tax and shipping stay the region's. Only a new install on the baseline path; no migration step.
+- Date order and clock belong to the language: de, es and fr start day first and 24-hour. The values stand in the language's catalogue entry, read from CLDR.
+- Architect (2026-12-24): English takes its date order from the country chosen: day first, but month first in the US with its territories, Canada and the Philippines (`install-language-date-format.md`).
+- Timezone, country, currency, tax and shipping stay the region's. Only a new install on the baseline path; no migration step.
 
 Related: docs/memory/workflow/decisions-made-product-291.md, docs/memory/core/submitter-email-access.md, docs/memory/workflow/decisions-made-product-287.md, docs/memory/platform/install-region-files.md, docs/memory/core/language-first-day.md

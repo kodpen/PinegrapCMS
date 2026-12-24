@@ -1257,7 +1257,7 @@ function pg_customer_value_order_names_from_rows($rows)
             continue;
         }
 
-        $name = trim($row['billing_first_name'] . ' ' . $row['billing_last_name']);
+        $name = pg_person_name($row['billing_first_name'], $row['billing_last_name'], $row['billing_country'] ?? '');
         $names[$number] = array('id' => (int) $row['id'], 'name' => ($name !== '') ? $name : trim((string) $row['billing_company']));
     }
 

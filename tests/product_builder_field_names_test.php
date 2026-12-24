@@ -133,6 +133,7 @@ function test_product_builder_field_names_unchanged()
 		'pg_pb_upload_folder',
 		'preorder',
 		'preorder_date',
+		'preorder_limit',
 		'preparation_time',
 		'price',
 		'price_was',
