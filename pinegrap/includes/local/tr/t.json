@@ -5170,6 +5170,7 @@
     "The file may be at most {var:1} MB.": "Dosya en çok {var:1} MB olabilir.",
     "The file must be a CSS file.": "Dosya bir CSS dosyası olmalıdır.",
     "The file must be a CSV file.": "Dosya bir CSV dosyası olmalıdır.",
+    "The file names a unit that is not known here: {var:1}. Choose the unit its figures are in.": "Dosyada burada bilinmeyen bir birim yazıyor: {var:1}. Değerlerin hangi birimde olduğunu seçin.",
     "The file names another currency; the order is in {var:1}.": "Dosyada başka bir para birimi yazıyor; siparişin para birimi {var:1}.",
     "The file of the product image was deleted": "Ürün görselinin dosyası silinmiş",
     "The file says no to marketing e-mail, so the contact was opted out.": "Dosyada pazarlama e-postasına hayır denmiş, bu yüzden kişinin izni kapatıldı.",
