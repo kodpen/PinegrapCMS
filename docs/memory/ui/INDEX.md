@@ -1308,6 +1308,7 @@
 - short-link-shared-form.md: The short link create and edit screens share includes/forms/short_link_form.php: what it holds, what stays in the screens
 - single-email-address-boxes.md: Panel boxes that hold one e-mail address refuse a broken one before the save writes anything, through pg_email_field_errors()
 - single-home-page.md: The site keeps one home page: Edit Page and the visual designer take the flag from every other page when they set it (pg_page_home_claim), page_home is written 'yes' or 'no', never ''
+- site-bottom-corner.md: What stands at the bottom of a site page (cookie window, round chat button, a kiosk's Exit button, short notices) and which gives way, so that each button can be tapped (#20024)
 - site-button-box-without-storage.md: The page editing box over a site page (get_page.php) where the browser refuses sessionStorage: the arrow holds its answer for the open page (#18045); how unguarded storage uses are searched
 - site-button-box.md: Editing buttons over a site page (get_page.php): top-right corner box in the page's colours (#3316), collapse arrow, open by default at every width (#11187), SEO panel and save pair under it [decision: decisions-made-panel.md]
 - site-by-touch.md: The public site under a finger (#18388): a classic Pop-up menu's first tap opens the sub-items, fields an iPhone does not zoom in on, a pop-up's close button, pinch zoom on sign-in screens
