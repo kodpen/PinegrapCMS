@@ -265,3 +265,27 @@ function test_erp_remainder_refuses_before_it_writes()
 	$changed = erp_remainder_test_run(array(), '$answers[] = erp_remainder_close(5, 1, 7);');
 	pg_assert_same(array(), $changed['ledger'], 'the question named another amount');
 }
+
+function test_erp_remainder_is_a_cost_of_the_profit_report()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit.php');
+
+	$figures = erp_profit_finish(array('sales' => 1000, 'purchase_costs' => 100, 'expenses' => 50, 'given_up' => 3) + erp_profit_blank());
+	pg_assert_same(847, $figures['net'], 'what was given up comes off the profit');
+	pg_assert_same(1000, $figures['revenue'], 'and not off the sales');
+	pg_assert_same(853, erp_profit_finish(array('sales' => 1000, 'purchase_costs' => 100, 'expenses' => 50, 'given_up' => -3) + erp_profit_blank())['net'], 'a supplier\'s is income');
+
+	$report = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/profit.php');
+	pg_assert_contains('erp_remainder_profit($totals, $months, $from, $to);', $report, 'the report reads them');
+	pg_assert_same(2, substr_count($report, "lang('Small remainders given up')"), 'the workbook\'s summary and its months');
+}
+
+function test_erp_remainder_is_taken_back_with_its_allocation()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');
+	$at = strpos($source, 'function erp_settlement_remove(');
+	$body = substr($source, $at, strpos($source, 'erp_tx_begin()', $at) - $at);
+	pg_assert_contains('return erp_remainder_take_back($settlement_id, $created_by);', $body, 'before the plain removal, which would leave the credit on the account');
+
+	pg_assert_contains('erp_remainder_after_return($parent_id, $created_by)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/returns.php'), 'a return asks');
+}

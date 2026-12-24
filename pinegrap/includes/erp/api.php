@@ -648,6 +648,39 @@ function erp_api_routes()
         ),
 
         array(
+            'id' => 'erp.invoices.close_remainder',
+            'method' => 'POST',
+            'path' => '/erp/invoices/{id}/close-remainder',
+            'scope' => 'erp_cash:write',
+            'moves_money' => true,
+            'handler' => 'erp_api_invoices_close_remainder',
+            'dry_run' => true,
+            'returns' => 'ErpInvoice',
+            'summary' => 'Close the small remainder of an invoice',
+            'description' => 'Gives up what is still open on an issued invoice, up to the largest remainder the store set in its accounting settings: one entry on the account dated today, allocated to the invoice, which then reads as paid. It counts as given up in profit and loss, or as income on a purchase invoice. The invoice and its tax do not change and no till moves. Refused with 422 validation_failed when nothing is open, when the store closes no remainders or when the amount is above its limit (an invoice in another currency is compared at its own rate), and with 422 period_locked while today is in a locked period. The application owner must hold the ERP cash right.',
+            'details' => 'A dry run answers with the amount that would be given up. It is taken back with reopen-remainder.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+
+        array(
+            'id' => 'erp.invoices.reopen_remainder',
+            'method' => 'POST',
+            'path' => '/erp/invoices/{id}/reopen-remainder',
+            'scope' => 'erp_cash:write',
+            'moves_money' => true,
+            'handler' => 'erp_api_invoices_reopen_remainder',
+            'dry_run' => true,
+            'returns' => 'ErpInvoice',
+            'summary' => 'Take a closed remainder of an invoice back',
+            'description' => 'Turns the entry of a closed remainder round with an opposite one dated today and takes its allocation off, so the invoice is open again by that amount. Refused with 422 validation_failed when no closed remainder stands on the invoice, and with 422 period_locked when it was closed in a period that is locked now. The application owner must hold the ERP cash right.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+
+        array(
             'id' => 'erp.invoices.return',
             'method' => 'POST',
             'path' => '/erp/invoices/{id}/returns',

@@ -754,7 +754,7 @@ function pg_accounting_cards_help($card)
             return array(
                 'intro' => array(
                     'title' => lang('Small remainders'),
-                    'line' => lang('A few cents left on an invoice that nobody will collect can be closed by hand, up to the amount set here.'),
+                    'line' => lang('A small amount left on an invoice that nobody will collect can be closed by hand, up to the amount set here.'),
                     'more' => lang('An invoice whose open remainder is at or under this amount shows the button Close the remainder. It writes one entry on the account, so the balance, the overdue list, the reminders and the late payment fee no longer count the remainder. Profit and loss shows it as given up, or as income when a supplier lets it go. The invoice and its tax do not change, and the entry can be taken back on the invoice. An invoice in another currency is compared at the rate it was booked at. Nothing is closed by itself.'),
                 ),
             );
