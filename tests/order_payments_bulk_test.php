@@ -269,6 +269,7 @@ function order_payments_bulk_test_fee($steps)
 		function erp_expense_number_typed($v, $signed) { return ($v === "") || is_numeric($v); }
 		function erp_kurus($v) { return (int) round((float) $v * 100); }
 		function erp_quantity_in($v) { return (float) $v; }
+		function pg_money_fraction_refusal($label, $minor, $code) { return (($code === "JPY") && ($minor % 100)) ? "fraction" : ""; }
 		function erp_expenses_ready() { return true; }
 		function erp_expense_category_deductible($id) { return true; }
 		function erp_expense_save_check($d) { return array("error" => $d["pay"] ? "paid too early" : (($d["category_id"] > 0) ? "" : "category")); }

@@ -30,6 +30,13 @@ function test_practice_form_for_a_second_child_is_someone_else()
 	pg_assert_false(pg_cf_first_name_is_someone_else('parent@example.com', '', 'Elif'), 'a form without a first name');
 	pg_assert_false(pg_cf_first_name_is_someone_else('parent@example.com', 'Can', ''), 'a contact without one is filled in');
 	pg_assert_false(pg_cf_first_name_is_someone_else('', 'Can', 'Elif'), 'a form that asks for no address');
+	pg_assert_true(pg_cf_first_name_is_someone_else('', 'Can', 'Elif', true), 'a form whose address box was left empty');
+	pg_assert_false(pg_cf_first_name_is_someone_else('', 'Elif', 'Elif', true), 'the same person leaving it empty');
+	pg_assert_contains("pg_cf_form_asks_contact_email(\$fields, \$shown_when_hidden)", file_get_contents(PG_FUNCTIONS_DIR . '/custom_form.php'), 'custom_form.php says whether the form asks');
+	pg_assert_true(pg_cf_form_asks_contact_email(array(array('id' => 4, 'contact_field' => 'email_address', 'office_use_only' => 0)), array()), 'an address box');
+	pg_assert_false(pg_cf_form_asks_contact_email(array(array('id' => 4, 'contact_field' => 'email_address', 'office_use_only' => 0)), array(4 => true)), 'one a rule hid');
+	pg_assert_false(pg_cf_form_asks_contact_email(array(array('id' => 4, 'contact_field' => 'email_address', 'office_use_only' => 1)), array()), 'one only staff see');
+	pg_assert_false(pg_cf_form_asks_contact_email(array(array('id' => 4, 'contact_field' => 'first_name', 'office_use_only' => 0)), array()), 'none');
 }
 
 function test_practice_form_hands_the_first_name_over()

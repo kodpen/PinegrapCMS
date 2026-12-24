@@ -410,10 +410,7 @@ if (!$_POST) {
     }
     
     // create array with column field names
-    $column_names = array();
-    foreach ($columns as $key => $value) {
-        $column_names[] = convert_column_name($value);
-    }
+    $column_names = pg_contact_import_columns($columns, 'convert_column_name');
 
     // The email_address and username columns are optional; their key stays null
     // when the CSV does not contain them.
@@ -1211,6 +1208,7 @@ if (!$_POST) {
 
 function convert_column_name($column_name)
 {
+    $heading = $column_name;
     // convert column name to lowercase
     $column_name = mb_strtolower($column_name);
     // remove spaces from column name
@@ -1439,5 +1437,5 @@ function convert_column_name($column_name)
             break;
     }
 
-    return FALSE;
+    return pg_contact_import_heading($heading);
 }

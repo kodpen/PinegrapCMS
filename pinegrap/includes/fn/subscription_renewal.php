@@ -3099,9 +3099,10 @@ function pg_subscription_price_notices($id)
  * Placeholders: the last id seen and how many rows; with $one, the id only.
  *
  * @param bool $one
+ * @param bool $stopped a paused row and one without a next charge too
  * @return string
  */
-function pg_subscription_price_notice_sql($one = false)
+function pg_subscription_price_notice_sql($one = false, $stopped = false)
 {
     return "SELECT s.id, s.status, s.period, s.amount, s.currency, s.next_charge_at, s.created_at, s.card_ref, s.driver,
             oi.price, oi.quantity, oi.tax_total, " . (pg_schema_has('order_items', 'tax_rate') ? 'oi.tax_rate, ' : '') . "oi.recurring_start_date, oi.recurring_number_of_payments, p.price AS product_price,
@@ -3113,7 +3114,7 @@ function pg_subscription_price_notice_sql($one = false)
         FROM subscriptions AS s
         INNER JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
         INNER JOIN products AS p ON p.id = s.product_id
-        WHERE s.status IN ('active', 'past_due') AND (s.next_charge_at > 0) AND (p.selection_type <> 'donation') AND "
+        WHERE " . ($stopped ? "s.status IN ('active', 'past_due', 'paused')" : "s.status IN ('active', 'past_due') AND (s.next_charge_at > 0)") . " AND (p.selection_type <> 'donation') AND "
         . ($one ? '(s.id = ?)' : '(s.id > ?) ORDER BY s.id ASC LIMIT ?');
 }
 

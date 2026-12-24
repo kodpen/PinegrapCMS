@@ -109,8 +109,9 @@
     // The largest amount (minor units) or count a field takes; edit_offer_f.php
     // holds the same bound (PG_OFFER_MAX_NUMBER).
     var MAX_NUMBER = 2147483647;
-    // An empty amount box shows zero in the site's own decimal separator.
-    function decimalPlaceholder() { return '0' + (C.money_separators || { decimal: '.' }).decimal + '00'; }
+    // An empty amount box shows zero in the site's own decimal separator, a
+    // bare one in a currency without a smaller unit.
+    function decimalPlaceholder() { return (C.money_decimals === 0) ? '0' : '0' + (C.money_separators || { decimal: '.' }).decimal + '00'; }
     function amountMax() { return fmt(L.amountMax, [money(MAX_NUMBER)]); }
     function numberMax() { return fmt(L.numberMax, [MAX_NUMBER]); }
     function productLabel(id) {

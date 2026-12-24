@@ -153,7 +153,7 @@ function test_gift_card_form_screens_use_shared_form()
 
 		pg_assert_contains('includes/forms/gift_card_form.php', $source, $file . ' loads the form');
 		pg_assert_contains('pg_gift_card_form_card($liveform, ' . $mode, $source, $file . ' prints the shared card');
-		pg_assert_contains('pg_gift_card_form_check($liveform, ' . $mode . ')', $source, $file . ' checks the posted values the shared way');
+		pg_assert_contains('pg_gift_card_form_check($liveform, ' . $mode, $source, $file . ' checks the posted values the shared way');
 		pg_assert_contains('validate_token_field()', $source, $file . ' checks the token');
 		pg_assert_contains('validate_ecommerce_access($user)', $source, $file . ' keeps the commerce gate');
 		pg_assert_false(strpos($source, "'class' => 'form-ghost text-end'") !== false, $file . ' keeps no copy of the card');

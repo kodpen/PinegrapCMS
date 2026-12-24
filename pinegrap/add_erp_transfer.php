@@ -272,6 +272,16 @@ if (!$_POST) {
         go($back);
     }
 
+    // What left is in the currency of the From till, what arrived in that of
+    // the To till.
+    foreach (array('amount' => array('from_id', lang('Amount')), 'amount_received' => array('to_id', lang('Amount that arrived'))) as $field => $side) {
+        $side_currency = (string) db_value("SELECT currency FROM erp_cash_accounts WHERE id = '" . (int) $liveform->get_field_value($side[0]) . "' LIMIT 1");
+        if (($refusal = pg_money_fraction_refusal($side[1], erp_kurus($liveform->get_field_value($field)), $side_currency)) !== '') {
+            $liveform->mark_error($field, h($refusal));
+            go($back);
+        }
+    }
+
     $result = erp_post_transfer(array(
         'from_id' => (int) $liveform->get_field_value('from_id'),
         'to_id' => (int) $liveform->get_field_value('to_id'),

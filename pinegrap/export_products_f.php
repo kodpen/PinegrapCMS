@@ -161,6 +161,12 @@ function pg_products_export_columns()
     $columns[] = array('heading' => 'minimum_quantity', 'column' => 'minimum_quantity', 'kind' => 'raw');
     $columns[] = array('heading' => 'maximum_quantity', 'column' => 'maximum_quantity', 'kind' => 'raw');
 
+    // Whether the access a product sells opens when the order is paid, after
+    // the others for the same reason; only where the table has the column.
+    if (pg_schema_has('products', 'access_when_paid')) {
+        $columns[] = array('heading' => 'access_when_paid', 'column' => 'access_when_paid', 'kind' => 'raw');
+    }
+
     $labels = array(
         1 => ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL,
         2 => ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL,

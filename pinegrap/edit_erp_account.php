@@ -474,7 +474,7 @@ if (!$_POST) {
 
     $liveform->validate_required_field('title', lang(array('string' => '{var:1} is required', 'vars' => lang('Name'))));
     $country_code = erp_account_form_country($liveform);
-    erp_account_form_check_formats($liveform, $country_code);
+    erp_account_form_check_formats($liveform, $country_code, $account['credit_limit'] ?? null);
     // Before the contact relink below, which writes.
     erp_account_form_check_tax_number_taken($liveform, $country_code, $account_id, (string) $account['tax_number']);
     $vat_said = erp_account_form_check_vat($liveform, $country_code, (string) $account['tax_number']);

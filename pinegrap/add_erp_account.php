@@ -209,6 +209,10 @@ if (!$_POST) {
         $liveform->mark_error('opening_amount', $refusal);
     }
 
+    if (!$liveform->check_field_error('opening_amount') && (($refusal = pg_money_fraction_refusal(lang('Opening Balance'), $opening, $currency)) !== '')) {
+        $liveform->mark_error('opening_amount', h($refusal));
+    }
+
     // The opening entry is refused in a locked period. Asked before the card
     // is saved: refused after it, the account stayed without its opening
     // balance, which only the Opening balances screen could then enter.
