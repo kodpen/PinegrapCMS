@@ -525,6 +525,8 @@ function pg_sw_entity_field_values($data_rows, $custom, $date_format = 'pg_sw_de
         if ($text !== '' && ($type === 'date' || $type === 'date and time' || $type === 'time')) {
             $format = ($type === 'time') ? '' : (string)call_user_func($date_format, $type);
             $text = prepare_form_data_for_output($text, $type, false, $format);
+        } elseif (!empty($custom[$key]['duration'])) {
+            $text = pg_duration_shown($text, $custom[$key]['duration']);
         }
         $out['__field_' . $name] = $text;
     }

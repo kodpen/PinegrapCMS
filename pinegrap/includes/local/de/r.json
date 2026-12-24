@@ -735,7 +735,7 @@
     "Record deleted successfully.": "Datensatz erfolgreich gelöscht.",
     "Record details": "Datensatzdetails",
     "Record does not match its seal": "Datensatz stimmt nicht mit seinem Siegel überein",
-    "Record events": "Ereignisse erfassen",
+    "Record events": "Datensatz-Ereignisse",
     "Record exported": "Exportiert",
     "Record field: {var:1}": "Datensatzfeld: {var:1}",
     "Record filters": "Datensatzfilter",

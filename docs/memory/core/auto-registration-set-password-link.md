@@ -4,19 +4,19 @@ description: Accounts a form auto-registers or an administrator creates (add use
 ---
 
 ## Why is the password no longer written anywhere?
-- `custom_form.php` (auto_registration = 1) used to keep the random password in the session and print it in every e-mail copy, the confirmation page and old layouts. Fixed in PR #1172.
-- The account is created without a password (`create_member_user()` without `'password'`: algo 3, empty hash, rejected by `pg_password_verify()`). Change password then asks for no current password. `set_password.php` writes algo 2. The session entry holds only `email_address` and `user_id`.
+- `custom_form.php` (auto_registration = 1) kept the random password in the session and printed it in every e-mail copy, the confirmation page and old layouts. Fixed: #1172.
+- The account has no password (`create_member_user()` without `'password'`: algo 3, empty hash, rejected by `pg_password_verify()`). Change password then asks for no current password. `set_password.php` writes algo 2. The session entry holds only `email_address` and `user_id`.
 
 ## How is the link made and checked?
 - `includes/fn/auth.php`: `pg_set_password_link_issue($user_id)` writes `user.token = sha256(T)` and `user.token_timestamp` (as `forgot_password.php`), so `set_password.php` and its widget accept it. No schema change.
 - `T = pg_set_password_link_token()` = HMAC-SHA256 of `set-password:<user_id>:<issued_at>` under `ENCRYPTION_KEY`. Derived, so a later request redraws the same link; `T` is not stored. No key: no link.
-- `pg_set_password_link($user_id)` shows the link only while `hash_equals(user.token, sha256(T))` and `pg_set_password_link_live()` (the same 24 hours as `set_password.php`). Setting the password clears the token and a forgot password request replaces it, so each link works once.
+- `pg_set_password_link($user_id)` shows the link only while `hash_equals(user.token, sha256(T))` and `pg_set_password_link_live()` (the same 24 hours as `set_password.php`). It works once: setting the password or a forgot password request ends it.
 - Address: `pg_sign_in_screen_url('set password', 'set_password.php')`, else the panel's; language via `pg_tr_rewrite_url()`; host `URL_SCHEME . HOSTNAME_SETTING` (`platform/hostname-in-mail-links.md`).
 
 ## Who sees the link?
-- Only the form's sender: their plain-text copy (`pg_cf_new_account_plain_text(…, true)`), HTML copy and confirmation page.
+- Kiosk mode: the e-mail alone (`form-account-shared-device.md`). Else the form's sender: their plain-text copy (`pg_cf_new_account_plain_text(…, true)`), HTML copy, confirmation page.
 - The sender's copy is sent with `'secret' => true` while an account was opened, so a failed delivery keeps the link out of the activity log and the failure notice (`pg_mail_failure_body_shown()`).
-- `pg_cf_new_account_for_submitter()` is false while `pg_tr_suspend()` holds the request (the administrator's HTML copy; keep that wrapper in `pg_cf_form_mails_send()`) and while `pg_cf_new_account_recipient(false)` marks a watcher's HTML copy. The administrator's plain text says only "A new account was created with this submission: <email>".
+- `pg_cf_new_account_for_submitter()` is false while `pg_tr_suspend()` holds the request (the administrator's HTML copy; keep that wrapper in `pg_cf_form_mails_send()`) and while `pg_cf_new_account_recipient(false)` marks a watcher's HTML copy. The administrator's says only "A new account was created with this submission: <email>".
 - Helpers in `includes/fn/custom_form.php`: `pg_cf_new_account_email()`, `_link()`, `_plain_text()`, `_html()` (system layouts of the form item view and the confirmation screen), `_password_note()`.
 - Orders: the same; the customer's receipt copy is secret, the store gets its own copy without the link (`commerce/order-auto-registration-set-password-link.md`, #1220).
 
