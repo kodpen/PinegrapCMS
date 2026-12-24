@@ -303,7 +303,7 @@ function ws_mail_rule_input($input, $team_ids)
 function ws_mail_rule_match($rules, $from_email, $subject)
 {
     $address = ws_mail_rule_address_fold(ws_mail_block_value($from_email, 'address'));
-    $domains = ($address !== '') ? ws_mail_block_domains($address) : array();
+    $domains = ($address !== '') ? array_map('ws_mail_rule_address_fold', ws_mail_block_domains($address)) : array();
     // The four Turkish i letters are one letter here, as in every Workspace
     // search (ws_fold()): "ışık" fits "IŞIK", "AYDIN" fits "Aydın".
     $subject = ws_fold(ws_mail_rule_fold((string) $subject));

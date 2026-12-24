@@ -1136,7 +1136,9 @@ function pg_product_group_form_variant_set_refusal($type_before, $type_after, $i
     $problems = pg_variant_set_switch_problems($set_attributes, $members);
 
     if (!$problems) {
-        return '';
+        $refusal = ((string) $type_before !== 'select') ? pg_product_attribute_several_switch_refusal($members, $read) : '';
+
+        return ($refusal !== '') ? lang('This product group cannot be a variant set while its products do not fit together.') . ' ' . $refusal : '';
     }
 
     // A set that stays a set says its attributes changed; the members named

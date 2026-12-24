@@ -1666,7 +1666,7 @@ function ws_lead_email_pick($rows)
     $found = '';
 
     foreach ((array) $rows as $row) {
-        $address = strtolower(trim((string) ($row['data'] ?? '')));
+        $address = strtolower(pg_email_one_spelling(trim((string) ($row['data'] ?? ''))));
 
         if (($address === '') || (filter_var($address, FILTER_VALIDATE_EMAIL) === false)) {
             continue;

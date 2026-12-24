@@ -5839,7 +5839,7 @@
     "changes names at least one change.": "changes nennt mindestens eine Änderung.",
     "changes, revisions, feedback, amendments": "Änderungen, Überarbeitungen, Feedback, Korrekturen",
     "changes, updates, notice": "Änderungen, Aktualisierungen, Hinweis",
-    "channel must be web, pos or marketplace:<code>.": "channel muss web, pos oder marketplace:<code> sein.",
+    "channel must be web, pos, marketplace:<code> or market:<market id>.": "channel muss web, pos, marketplace:<code> oder market:<market id> sein.",
     "channel_id is a discussion: send it as thread_id.": "channel_id ist eine Diskussion: Senden Sie sie als thread_id.",
     "channel_id is the id of the channel the flow lives in.": "channel_id ist die ID des Kanals, in dem der Ablauf lebt.",
     "channels opened": "Kanäle geöffnet",

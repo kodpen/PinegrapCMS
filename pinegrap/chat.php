@@ -3386,7 +3386,7 @@ function pg_chat_handle_site_action($action, $request)
             }
 
             $name = mb_substr(trim((string) (isset($request['name']) ? $request['name'] : '')), 0, 100);
-            $email_address = trim((string) (isset($request['email']) ? $request['email'] : ''));
+            $email_address = pg_email_address_pasted(trim((string) (isset($request['email']) ? $request['email'] : '')));
 
             if ($email_address != '' && !filter_var($email_address, FILTER_VALIDATE_EMAIL)) {
                 $email_address = '';

@@ -48,6 +48,64 @@ function pg_pdf_drawable_text($html)
 }
 
 /**
+ * Whether the font of the PDFs (DejaVu Sans, the one that comes with dompdf)
+ * has a character, read from its list of characters. True when the list
+ * cannot be read: nothing is replaced on a guess.
+ *
+ * @param string $character
+ * @return bool
+ */
+function pg_pdf_font_draws($character)
+{
+    static $list = null;
+
+    if ($list === null) {
+        $list = (string) @file_get_contents(PG_FUNCTIONS_DIR . '/includes/dompdf/vendor/dompdf/dompdf/lib/fonts/DejaVuSans.ufm');
+    }
+
+    // mb_ord() is PHP 7.2's.
+    $code = unpack('N', (string) mb_convert_encoding((string) $character, 'UCS-4BE', 'UTF-8'));
+
+    return ($list === '') || !is_array($code) || (strpos($list, "\nU " . $code[1] . ' ;') !== false);
+}
+
+/**
+ * A document's amounts with the currency's code in place of a sign the PDF's
+ * font does not have (the Saudi riyal's of 2025, the manat, the lari), which
+ * is drawn as an empty box: "\u{20C1} 129.00" becomes "SAR 129.00". Every other
+ * sign stays.
+ *
+ * @param string   $html
+ * @param array    $currencies rows with code and symbol (as text or entity)
+ * @param callable $draws      whether the font has a character
+ * @return string
+ */
+function pg_pdf_currency_signs($html, array $currencies, $draws = 'pg_pdf_font_draws')
+{
+    $html = (string) $html;
+
+    foreach ($currencies as $currency) {
+        $symbol = html_entity_decode((string) ($currency['symbol'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $symbol = (string) preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', $symbol);
+        $code = strtoupper(trim((string) ($currency['code'] ?? '')));
+
+        if (!preg_match('/^[A-Z]{3}$/D', $code) || !preg_match_all('/[^\x00-\x7F]/u', $symbol, $characters)) {
+            continue;
+        }
+
+        foreach ($characters[0] as $character) {
+            if (!call_user_func($draws, $character)) {
+                $text = preg_replace('/' . preg_quote($symbol, '/') . '(?:[\s\x{00A0}]|&nbsp;)?/u', $code . "\u{00A0}", $html);
+                $html = ($text === null) ? $html : $text;
+                break;
+            }
+        }
+    }
+
+    return $html;
+}
+
+/**
  * The objects of a PDF and its catalog. Pure.
  *
  * @param string $pdf

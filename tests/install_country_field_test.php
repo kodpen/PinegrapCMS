@@ -163,7 +163,7 @@ function test_install_country_field_line_follows_the_region_files()
 		pg_assert_same(pg_timezone_canonical($region['config']['timezone']), $row[1], basename($file) . ': its time zone');
 	}
 
-	pg_assert_same(array('CHF', 'Europe/Zurich', 0), $starts['countries']['CH'], 'a country without a file: no tax, no shipping');
+	pg_assert_same(array('NOK', 'Europe/Oslo', 0), $starts['countries']['NO'], 'a country without a file: no tax, no shipping');
 }
 
 // The line names the time zone the installation writes: the browser's when

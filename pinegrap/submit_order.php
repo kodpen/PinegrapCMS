@@ -768,7 +768,7 @@ function submit_order($type) {
                     // The card is not updated from the billing block, but a card with no
                     // tax number still takes the one typed here: the order keeps none of
                     // its own, and the account its invoice goes to is opened from the card.
-                    pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (int) $user_id);
+                    pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (string) $liveform->get_field_value('billing_country'), (int) $user_id);
                 }
 
                 // So does a card without a phone, when the form had no "Update my
@@ -3805,24 +3805,14 @@ function submit_order($type) {
     
     // if Credit/Debit Card payment method was selected, then prepare to update fields in order table for Credit/Debit Card
     if ($liveform->get_field_value('payment_method') == 'Credit/Debit Card') {
-        // A gateway took the payment, or saved the card for the subscription's
-        // renewals: only the masked number is kept. Otherwise
-        // the number is kept encrypted for manual processing, cleared once the
-        // order is processed (pg_order_card_data_clear()), never in clear. The
-        // security code is never stored.
-        if (($transaction_id != '') || ($payment_status === 'saved')) {
-            $processed_card_number = protect_credit_card_number($card_number);
-        } elseif (credit_card_encryption_is_available()) {
-            $processed_card_number = encrypt_credit_card_number($card_number, ENCRYPTION_KEY);
-        } else {
-            $processed_card_number = '';
-        }
-        
+        // The card's type, expiry and what pg_card_number_kept() keeps of its
+        // number. The security code is never stored. An order with nothing to
+        // pay and no subscription asked for no card.
         $card_values = array(
-            'card_type' => $card_type,
-            'card_number' => $processed_card_number,
-            'expiration_month' => $expiration_month,
-            'expiration_year' => $expiration_year,
+            'card_type' => $card_type ?? '',
+            'card_number' => pg_card_number_kept($card_number ?? '', ((string) ECOMMERCE_PAYMENT_GATEWAY !== '') || ($payment_driver !== '') || ($transaction_id != '')),
+            'expiration_month' => $expiration_month ?? '',
+            'expiration_year' => $expiration_year ?? '',
             'cardholder' => $liveform->get('cardholder') ?? '',
             'card_verification_number' => '',
         );
@@ -5299,6 +5289,7 @@ function submit_order($type) {
                     
                     // if there was an error creating recurring profile with Sage, then log activity and e-mail administrator
                     if ($payment_gateway_error_message != '') {
+                        $payment_gateway_error_message .= ' ' . pg_log_lang(array('string' => 'The order keeps only the last four digits of the card, so please ask the customer for the card.'));
 
                         log_activity($payment_gateway_error_message, $_SESSION['sessionusername'] ?? '');
 
