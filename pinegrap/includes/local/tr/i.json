@@ -1721,6 +1721,8 @@
     "It could not be sent to Pinegrap AI within a day.": "Bir gün içinde Pinegrap AI'a iletilemedi.",
     "It could not be sent to the transcription service within a day.": "Bir gün içinde yazıya dökme hizmetine gönderilemedi.",
     "It could not be sent within a day.": "Bir gün içinde gönderilemedi.",
+    "It counts as a failed payment. It was the last try, so the subscription ends.": "Başarısız ödeme sayılır. Bu son denemeydi, abonelik sona erer.",
+    "It counts as a failed payment: the card is charged again on {var:1}.": "Başarısız ödeme sayılır: karttan {var:1} tarihinde yeniden tahsilat yapılır.",
     "It depends on the class and is shown on the car's page. With Full Cover the deposit is smaller; it is released when the car comes back.": "Sınıfa göre değişir ve aracın sayfasında yazar. Tam Güvence ile depozito daha düşüktür; araç döndüğünde serbest bırakılır.",
     "It depends on the days of shooting, the crew, the cast and the places. After the first call we send a treatment with a first budget, so you know before you commit.": "Çekim günlerine, ekip büyüklüğüne, oyunculara ve mekânlara bağlıdır. İlk görüşmeden sonra ilk bütçeyle birlikte bir film önerisi göndeririz; böylece karar vermeden önce bilirsiniz.",
     "It depends on the job. After the first call you get a plan with the steps, the dates and the price before any work starts.": "İşe göre değişir. İlk görüşmeden sonra, çalışma başlamadan önce adımları, tarihleri ve fiyatı içeren bir plan alırsınız.",

@@ -92,6 +92,18 @@
  *                                               charge_renewal(), or none when the
  *                                               service has no such charge or it can
  *                                               no longer be taken
+ *   pg_payment_<key>_renewal_payment($subscription, $number)
+ *                                               the payment with that number at the
+ *                                               service, when it paid a renewal of
+ *                                               this subscription: paid with the
+ *                                               number as notify() names it. Asks
+ *                                               only. A failure says in raw.misfit
+ *                                               what does not fit (unknown, customer,
+ *                                               currency, amount, status, refunded),
+ *                                               with raw.found and raw.expected
+ *                                               (hundredths, currency) for a money
+ *                                               misfit; without raw.misfit the
+ *                                               service did not answer
  *   pg_payment_<key>_update_card($subscription) the service's hosted page where the
  *                                               customer replaces the stored card
  *   pg_payment_<key>_subscription_cancel($subscription)
@@ -227,6 +239,7 @@ function pg_payment_operations()
         // Store-run subscriptions (recurring mode 'store').
         'charge_renewal'      => 1,
         'renewal_result'      => 2,
+        'renewal_payment'     => 2,
         'update_card'         => 1,
         'subscription_cancel' => 1,
         'save_card'           => 2,
@@ -310,6 +323,9 @@ function pg_payment_operation_statuses($operation)
 
         case 'renewal_result':
             return array('paid', 'pending', 'redirect', 'none');
+
+        case 'renewal_payment':
+            return array('paid');
 
         case 'update_card':
             return array('redirect');
@@ -828,6 +844,19 @@ function pg_payment_answer_charge($operation, $answer, $shape)
     $shape['unclear'] = ($shape['charge'] === 'unclear');
 
     return $shape;
+}
+
+/**
+ * A payment that does not pay the renewal it was named for (renewal_payment()).
+ *
+ * @param string $misfit   unknown, customer, currency, amount, status, refunded
+ * @param array  $found    hundredths, currency of the payment; empty for none
+ * @param array  $expected the same of the renewal
+ * @return array
+ */
+function pg_payment_renewal_misfit($misfit, $found = array(), $expected = array())
+{
+    return pg_payment_failure(lang('The payment was not accepted.'), array('misfit' => (string) $misfit, 'found' => $found, 'expected' => $expected));
 }
 
 /**

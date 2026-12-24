@@ -539,6 +539,10 @@ function pg_subscription_operator_event_label($kind)
         'renewal_sent'    => lang('Payment asked for, no result yet'),
         'renewal_unsent'  => lang('Payment not sent: the renewal waits'),
         'renewal_unclear' => lang('No answer from the payment service'),
+        'staff_check'         => lang('Payment service asked by the staff'),
+        'staff_check_unclear' => lang('Payment service asked by the staff: no clear answer'),
+        'staff_paid'          => lang('Recorded by the staff: the money arrived'),
+        'staff_unpaid'        => lang('Recorded by the staff: no money was taken'),
     );
 
     if (isset($labels[(string) $kind])) {
@@ -569,8 +573,9 @@ function pg_subscription_operator_event_detail($kind, $detail, $date = null)
         return lang('Customer');
     }
 
-    if (preg_match('/^operator: (.*) \(#\d+\)$/su', $detail, $match) === 1) {
-        return lang(array('string' => 'Staff: {var:1}', 'vars' => array($match[1])));
+    if (preg_match('/^operator: (.*) \(#\d+\)(?:; (\S+))?$/su', $detail, $match) === 1) {
+        return lang(array('string' => 'Staff: {var:1}', 'vars' => array($match[1])))
+            . (isset($match[2]) ? '. ' . lang(array('string' => 'Payment: {var:1}', 'vars' => array($match[2]))) : '');
     }
 
     if ($date === null) {
