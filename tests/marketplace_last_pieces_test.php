@@ -131,3 +131,91 @@ function test_marketplace_last_pieces_an_account_switched_on_again_gets_the_stoc
 	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
 	pg_assert_contains('mp_matches_send_again($account, ', $save, 'saving the account asks for it');
 }
+
+function marketplace_last_pieces_untouched_match()
+{
+	return array('remote_id' => 'L1', 'status' => 'error', 'last_pushed' => '5', 'last_error' => 'price limit');
+}
+
+// A refused price stopped the stock with it, and the product was sold on over
+// there after its last piece had gone.
+function test_marketplace_last_pieces_a_sold_out_product_stops_selling_while_its_match_is_in_error()
+{
+	$out = marketplace_last_pieces_run('error_sold_out');
+
+	pg_assert_same(array('n11 1=0'), $out['told'], 'the stock once, without a price');
+	pg_assert_same('done', $out['queue'][0]['status']);
+	pg_assert_same(marketplace_last_pieces_untouched_match(), array_map('strval', $out['match']), 'the error stays');
+
+	$out = marketplace_last_pieces_run('error_sold_out_where_ids_are_not_read');
+
+	pg_assert_same(array('n11 1=0'), $out['told'], 'a listing known by a line it accepted');
+}
+
+function test_marketplace_last_pieces_nothing_else_goes_out_while_a_match_is_in_error()
+{
+	foreach (array('error_stock_rises', 'error_price_change', 'error_sold_out_then_back') as $scenario) {
+		$out = marketplace_last_pieces_run($scenario);
+
+		pg_assert_same(array(), $out['told'], $scenario);
+		pg_assert_same(array(), array_diff(array_column($out['queue'], 'status'), array('done')), $scenario . ': no row waits or fails');
+		pg_assert_same(marketplace_last_pieces_untouched_match(), array_map('strval', $out['match']), $scenario);
+	}
+}
+
+function test_marketplace_last_pieces_a_match_without_an_approved_listing_is_left_alone()
+{
+	$out = marketplace_last_pieces_run('error_left_alone');
+
+	pg_assert_same(5, count($out['cases']));
+
+	foreach ($out['cases'] as $name => $case) {
+		pg_assert_same(array(array(), true, 0), $case, $name);
+	}
+}
+
+function test_marketplace_last_pieces_refused_falling_stock_is_not_sent_for_ever()
+{
+	$out = marketplace_last_pieces_run('error_refused_again');
+
+	pg_assert_same(array('n11 1=0'), $out['told'], 'once in thirty hours');
+	pg_assert_same('closed listing', $out['queue'][0]['last_error'], 'its own reason is on its row');
+	pg_assert_same(marketplace_last_pieces_untouched_match(), array_map('strval', $out['match']), 'the first reason stays');
+}
+
+function test_marketplace_last_pieces_falling_stock_survives_a_long_silence()
+{
+	$out = marketplace_last_pieces_run('error_silent');
+
+	pg_assert_same(array('n11 1=0'), $out['told'], 'told once, when it answers again');
+	pg_assert_same(marketplace_last_pieces_untouched_match(), array_map('strval', $out['match']));
+}
+
+// The marketplace refused the whole line for its price, so it never heard
+// that the last piece was gone.
+function test_marketplace_last_pieces_the_refused_line_itself_carried_the_last_sale()
+{
+	$out = marketplace_last_pieces_run('refused_line_was_the_sold_out_one');
+
+	pg_assert_same(array('n11 1=0 and price', 'trendyol 1=0 and price', 'n11 1=0'), $out['told'],
+		'the stock alone once more, and only to the one that refused');
+	pg_assert_same(marketplace_last_pieces_untouched_match(), array_map('strval', $out['match']));
+}
+
+function test_marketplace_last_pieces_other_products_of_the_account_keep_their_price()
+{
+	$out = marketplace_last_pieces_run('error_beside_an_active_match');
+
+	sort($out['told']);
+	pg_assert_same(array('n11 1=0', 'n11 2=8 and price'), $out['told']);
+	pg_assert_same(marketplace_last_pieces_untouched_match(), array_map('strval', $out['match']));
+}
+
+function test_marketplace_last_pieces_sold_out_while_the_account_was_paused()
+{
+	$out = marketplace_last_pieces_run('error_account_switched_on_again');
+
+	pg_assert_same(1, $out['queued'], 'not the one still in stock');
+	pg_assert_same(array('n11 1=0'), $out['told']);
+	pg_assert_same(marketplace_last_pieces_untouched_match(), array_map('strval', $out['match']));
+}

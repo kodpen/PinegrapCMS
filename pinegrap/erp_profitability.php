@@ -317,8 +317,8 @@ if ($ready) {
         }
 
         $output_settings .= '
-            <h4 class="pg-report-frame-title mt-5">' . h($texts[0]) . '</h4>
-            <p class="pg-text-meta fg-secondary mb-3">' . h($texts[1]) . '</p>
+            <h4 class="pg-report-frame-title px-5 mt-5">' . h($texts[0]) . '</h4>
+            <p class="pg-text-meta fg-secondary px-5 mb-3">' . h($texts[1]) . '</p>
             <table class="pg-report-table">
                 <thead>
                     <tr>
@@ -340,12 +340,12 @@ if ($ready) {
                 <form method="post" action="' . h($period_url) . '">
                     ' . get_token_field() . '
                     <input type="hidden" name="erp_profitability_settings" value="1" />
-                    <p class="pg-text-meta fg-secondary">' . lang('A rate is a percent plus a fixed amount, used only where the service gave no real figure; such a cost is marked as an estimate. Leave both empty for no rate.') . '</p>
+                    <p class="pg-text-meta fg-secondary px-5 pt-5">' . lang('A rate is a percent plus a fixed amount, used only where the service gave no real figure; such a cost is marked as an estimate. Leave both empty for no rate.') . '</p>
                     ' . $output_settings . '
-                    <h4 class="pg-report-frame-title mt-5"><label for="target_margin">' . lang('Target margin') . ' (%)</label></h4>
-                    <p class="pg-text-meta fg-secondary mb-3">' . lang('Net profit as a percent of revenue without tax. Margins below it are marked; leave it empty for none.') . '</p>
-                    <input type="text" inputmode="decimal" class="form-control" id="target_margin" name="target_margin" value="' . h($target_text) . '" maxlength="5" style="max-width:8rem"' . $disabled . ' />
-                    ' . ($readonly ? '' : '<div class="mt-5"><button type="submit" class="pg-button pg-button-fill">' . lang('Save') . '</button></div>') . '
+                    <h4 class="pg-report-frame-title px-5 mt-5"><label for="target_margin">' . lang('Target margin') . ' (%)</label></h4>
+                    <p class="pg-text-meta fg-secondary px-5 mb-3">' . lang('Net profit as a percent of revenue without tax. Margins below it are marked; leave it empty for none.') . '</p>
+                    <div class="px-5"><input type="text" inputmode="decimal" class="form-control" id="target_margin" name="target_margin" value="' . h($target_text) . '" maxlength="5" style="max-width:8rem"' . $disabled . ' /></div>
+                    ' . ($readonly ? '' : '<div class="px-5 py-5"><button type="submit" class="pg-button pg-button-fill">' . lang('Save') . '</button></div>') . '
                 </form>
             </div>
         </section>';

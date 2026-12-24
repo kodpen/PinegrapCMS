@@ -1088,6 +1088,12 @@ function ws_mail_box_save_check($viewer, $box, $post)
     $values['auth_server'] = ws_mail_box_auth_server_kept($settings, $values['host'], $values['auth_server'],
         (string) (ws_mail_providers()[$values['provider']]['auth_server'] ?? ''));
     $settings['routes'] = $routes['routes'];
+
+    // An address the box leaves stays its own (ws_mail_box_former()).
+    if ($box) {
+        $settings['former_addresses'] = ws_mail_box_former_after(ws_mail_box_former($box), (string) $box['address'], $values['address']);
+    }
+
     $settings['support'] = $support;
     $settings['first_reply_hours'] = $first['hours'];
     $settings['resolve_hours'] = $resolve['hours'];
@@ -1467,7 +1473,7 @@ function ws_mail_box_remove_confirm($box, $kept = null)
     return lang(array(
         'string' => 'Remove the mailbox {var:1}? Reading stops, the stored password is deleted and its incoming mail rules go. The conversations stay where they are.',
         'vars'   => (string) $box['name'],
-    )) . (($kept !== '') ? ' ' . $kept : '');
+    )) . ' ' . lang('If it only moves to another provider or address, change it in its own row instead.') . (($kept !== '') ? ' ' . $kept : '');
 }
 
 /**
@@ -1713,7 +1719,8 @@ function ws_mail_box_tabs($prefix, $panes)
 
 /**
  * The foot of a box's drawer, as the Design examples' Drawer draws it:
- * "Remove mailbox" in danger at the left (a kept box only; it asks
+ * "Remove mailbox" in danger at the left ("Remove" on a phone, so the
+ * three stay on one row; a kept box only; it asks
  * ws_mail_box_remove_confirm() first), then Cancel quiet and Save filled.
  * Save and Remove are the settings form's named buttons (ws_mail_box_save
  * and ws_mail_remove, value the box's id). Pure but for the words.
@@ -1729,7 +1736,7 @@ function ws_mail_box_drawer_foot($box, $form, $in_dialog)
     $id = $box ? (int) $box['id'] : 0;
     $f = ' form="' . h($form) . '"';
 
-    return ($box ? '<button type="submit" name="ws_mail_remove" value="' . $id . '"' . $f . ' class="pg-button pg-button-danger" data-ws-mail-confirm="' . h(ws_mail_box_remove_confirm($box)) . '"><i class="bi bi-trash" aria-hidden="true"></i>' . h(lang('Remove mailbox')) . '</button>' : '')
+    return ($box ? '<button type="submit" name="ws_mail_remove" value="' . $id . '"' . $f . ' class="pg-button pg-button-danger" data-ws-mail-confirm="' . h(ws_mail_box_remove_confirm($box)) . '"><i class="bi bi-trash" aria-hidden="true"></i><span class="d-none sm:d-inline">' . h(lang('Remove mailbox')) . '</span><span class="sm:d-none">' . h(lang('Remove')) . '</span></button>' : '')
         . '<span class="flex-grow-1"></span>'
         . '<button type="button" class="pg-button pg-button-quiet"' . ($in_dialog ? ' data-pgdrawer-close' : ' data-bs-dismiss="drawer"') . '>' . h(lang('Cancel')) . '</button>'
         . '<button type="submit" name="ws_mail_box_save" value="' . $id . '"' . $f . ' class="pg-button pg-button-fill">' . h(lang('Save')) . '</button>';

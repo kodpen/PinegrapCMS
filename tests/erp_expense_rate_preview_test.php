@@ -77,7 +77,7 @@ function test_erp_expense_rate_preview_function_exists()
 function test_erp_expense_rate_preview_reads_as_the_save_does()
 {
 	// Texts every store reads the same way, whatever its decimal mark.
-	$cases = array('20' => 20.0, '8.5' => 8.5, '18,5' => 18.5, '1,5' => 1.5, '%20' => 20.0, '20 %' => 20.0, '0' => 0.0, '0,25' => 0.25);
+	$cases = array('20' => 20.0, '8.5' => 8.5, '18,5' => 18.5, '1,5' => 1.5, '%20' => 20.0, '20 %' => 20.0, '0' => 0.0, '0,25' => 0.25, '0,385' => 0.385, '1234,385' => 1234.385);
 
 	foreach ($cases as $text => $expected) {
 		pg_assert_same($expected, erp_quantity_in((string) $text), 'the save reads ' . $text);

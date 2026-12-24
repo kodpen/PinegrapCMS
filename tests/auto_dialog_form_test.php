@@ -273,6 +273,38 @@ function test_auto_dialog_page_rows_are_the_same_for_every_visitor()
 	$_COOKIE = $saved;
 }
 
+// A page taken off the site (at its scheduled time, by hand, into the bin) takes the pop-ups that show it along.
+function test_auto_dialog_of_a_page_off_the_site_is_not_printed()
+{
+	$rows = array(
+		array('id' => '1', 'url' => '/Snow-Day'),
+		array('id' => '2', 'url' => 'https://town.example/tr/snow-day?from=bar#now'),
+		array('id' => '3', 'url' => '/notice/schools-closed'),
+		array('id' => '4', 'url' => 'https://other.example/snow-day'),
+		array('id' => '5', 'url' => '/price-list.pdf'),
+		array('id' => '6', 'url' => '/'),
+		array('id' => '7', 'url' => '/snow-day', 'content' => 'component', 'component_id' => '9'),
+		array('id' => '8', 'url' => '/snow-day/news'),
+	);
+	$env = array('host' => 'town.example', 'path' => '/', 'software_directory' => 'pinegrap');
+	$names = pg_auto_dialog_page_names($rows, $env, array('tr' => 'tr'));
+
+	pg_assert_same(array(
+		1 => array('snow-day'),
+		2 => array('snow-day'),
+		3 => array('notice/schools-closed', 'notice'),
+		5 => array('price-list.pdf'),
+		8 => array('snow-day/news', 'snow-day'),
+	), $names);
+	pg_assert_same(array(1, 2), pg_auto_dialog_rows_gone($names, array('snow-day' => true, 'notice' => false, 'snow-day/news' => false)), 'the page named by the whole address decides');
+	pg_assert_same(array(3), pg_auto_dialog_rows_gone($names, array('snow-day' => false, 'notice' => true)), 'a record of a page that is off');
+	pg_assert_same(array(), pg_auto_dialog_rows_gone($names, array()), 'an address that is no page is left alone');
+
+	pg_assert_same(array(3, 4, 5, 6, 7, 8), array_column(pg_auto_dialogs_on_page($rows, 'home', false, array(1, 2)), 'id'));
+	pg_assert_true(in_array(7, array_column(pg_auto_dialogs_on_page($rows, 'home', false, array(7)), 'id'), true), 'a designed pop-up opens no address');
+	pg_assert_same(8, count(pg_auto_dialogs_on_page($rows, 'home')), 'nothing read, nothing left out');
+}
+
 function test_auto_dialog_page_keeps_nothing_in_the_session()
 {
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');

@@ -1,27 +1,27 @@
 ---
 name: opt-in-not-asked
-description: What is written to contacts.opt_in where the e-mail box was not shown: an existing contact keeps its value, a new one starts at 0 (pg_consent_contact_opt_in())
-module: privacy
+description: What is written to contacts.opt_in where the e-mail box was not shown: an existing contact keeps its value, a new one starts at 0 with the mark opt_in_unasked (pg_contact_opt_in_columns())
+module: privacy, contact_unasked
 ---
 
 ## What is written to contacts.opt_in when the e-mail box was not asked?
-- An existing contact: nothing; it keeps the value it holds. A contact made by that sign-up or checkout: `0`, written by the code, never the column's default 1.
+- An existing contact: nothing; it keeps the value it holds. A contact made by that sign-up or checkout: `0`, written by the code, never the column's default 1, with `opt_in_unasked` = 1: that 0 is no refusal of the address (`new-contact-keeps-opt-out.md`).
 - No consent_log row, as before: nothing was answered.
-- Where the box was asked, the answer is written as before ('1' only for a 1).
+- Where the box was asked, the answer is written as before ('1' only for a 1) and the mark goes.
 - Owner (2026-12-15): `workflow/decisions-made-product-239.md`.
 
 ## Which function decides, and who calls it?
-- `pg_consent_contact_opt_in($asked, $new_contact, $answer)` in `includes/fn/privacy.php`, pure: '1', '0', or null (write nothing).
-- `pg_member_register()`: the new contact's INSERT takes it with `$opts['opt_in_asked']`; the other contacts with the same address are updated only when it is not null.
-- `pg_member_activate()`: the matched member contact and the same-address contacts take `opt_in` only when it is not null.
-- `pg_signin_create_member()` (provider sign-up, `includes/fn/signin.php`): the new contact takes `pg_consent_contact_opt_in(false, true, 0)`; no other contact is written.
+- `pg_consent_contact_opt_in($asked, $new_contact, $answer)` in `includes/fn/privacy.php`, pure: '1', '0', or null (write nothing). `pg_contact_opt_in_columns()` and `pg_contact_opt_in_sql()` (`includes/fn/contact_unasked.php`) take the same three and give both columns; the writers call these.
+- `pg_member_register()`: the new contact's INSERT takes it with `$opts['opt_in_asked']`; the other contacts with the same address are updated only when something is written.
+- `pg_member_activate()`: the matched member contact and the same-address contacts take `opt_in` only when something is written.
+- `pg_signin_create_member()` (provider sign-up, `includes/fn/signin.php`): the new contact takes `pg_contact_opt_in_sql(false, true, 0)`; no other contact is written.
 - Checkout: billing_information.php, express_order.php (update-cart post), submit_order.php (express block) build `$sql_opt_in` from it, asked when the post carries `opt_in_displayed === 'true'`; the new contact is `$new_contact_id` / `$contact_made_here`.
-- The INSERT of billing_information.php, express_order.php and submit_order.php takes `pg_consent_contact_opt_in(false, true, 0)` too, so a buyer who leaves "update my contact" off gets a contact at 0; the UPDATE writes an asked answer after it.
+- The INSERT of billing_information.php, express_order.php and submit_order.php takes `pg_contact_opt_in_sql(false, true, 0)` too, so a buyer who leaves "update my contact" off gets a contact at 0; the UPDATE writes an asked answer after it.
 - Create Contact on Edit User, `pg_contact_quick_save()` and E-mail Preferences: the new contact's INSERT takes the same call (`new-contact-keeps-opt-out.md`).
 
 ## What stays as it was?
 - `orders.opt_in` still follows the old rule (no box with 'false' is 1, a designed order without the box is 0).
-- The legacy entrance screens count every post as asked; a custom layout that leaves the box out still counts as asked (`consent-log-writer-gaps.md`).
+- The legacy entrance screens count every post as asked, a custom layout that leaves the box out too (`consent-log-writer-gaps.md`). At the checkout such a layout counts as not asked (`pg_checkout_opt_in_marker()`).
 - A signed-in buyer whose card is not updated: the contact found is not written at all.
 
 ## Why?

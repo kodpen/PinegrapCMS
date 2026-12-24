@@ -137,7 +137,7 @@ foreach ($members as $member_key => $m) $pub_topic_members[$m['topic']][] = $mem
 // search and the two ways in rise on load, beside four members' faces;
 // the mosaic holds the first post of six members, each opening its first
 // tag, and one more post is pinned over its corner.
-$social_hero = function () use ($el, $heading, $para, $link, $span, $image, $icon, $container, $row, $col, $fx, $photo, $avatar,
+$social_hero = function () use ($el, $heading, $para, $link, $span, $image, $container, $row, $col, $fx, $photo, $avatar,
     $members, $topics, $social_posts, $member_url, $tag_url, $search_box) {
     $faces = array();
     foreach (array('ayla', 'tom', 'mira', 'sofia') as $member_key) {
@@ -162,11 +162,7 @@ $social_hero = function () use ($el, $heading, $para, $link, $span, $image, $ico
             )),
             $span($topics[$m['topic']]['title'], 'badge bg-primary-subtle text-primary-emphasis', lang('Topic')),
         )),
-        $heading('h2', $p['caption'], 'h6 fw-semibold mb-2'),
-        $el('div', 'd-flex align-items-center gap-1 small text-body-secondary', lang('Comments'), array(
-            $icon('bi-chat'),
-            $span(sprintf(lang('%d comments'), (int)$p['comments']), '', lang('Value')),
-        )),
+        $heading('h2', $p['caption'], 'h6 fw-semibold mb-0'),
     )), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 600, 'delay' => 400));
 
     return $el('section', 'py-5 overflow-hidden', lang('Community Hero'), array(
