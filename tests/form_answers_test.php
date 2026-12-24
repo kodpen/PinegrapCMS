@@ -149,7 +149,27 @@ function test_page_copy_form_widget_is_the_page_s_own()
 	pg_assert_true(!isset($config['form_name']), 'the name shared by the original\'s pages does not');
 }
 
-// The widget's write asks before anything is stored.
+// A new version and an experiment's variant are written back onto the page
+// they were copied from: with a form of their own they would bring that
+// page a form that is not the one its answers belong to.
+function test_page_copy_written_back_keeps_the_form()
+{
+	foreach (array('page_bundles.php', 'experiments_sheet.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/' . $file);
+		pg_assert_same(1, preg_match_all('/\bduplicate_page\(array\(/', $source, $calls), $file . ': one copy');
+		pg_assert_contains("'write_back' => true", $source, $file);
+	}
+
+	pg_assert_contains("empty(\$request['write_back'])", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/duplicate_page_f.php'), 'every other copy gets its own');
+
+	foreach (array('duplicate_page_f.php', 'duplicate_style.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		$own = strpos($source, 'pg_page_copy_own_form_widgets(');
+		pg_assert_true(($own !== false) && ($own < strpos($source, 'pg_page_copy_designed_form(')), $file . ': the widget first, then its fields');
+	}
+}
+
+// Both writes of the editor ask before anything is stored.
 function test_form_answers_are_asked_before_the_write()
 {
 	$widget = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/shared_component.php');
@@ -157,6 +177,56 @@ function test_form_answers_are_asked_before_the_write()
 	$update = substr($widget, $from, (int) strpos($widget, "case 'content_update':") - $from);
 	$asked = strpos($update, 'pg_form_answers_refusal(');
 	pg_assert_true(($asked !== false) && ($asked < strpos($update, 'UPDATE shared_components')), 'the widget');
+
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$asked = strpos($screen, 'pg_form_answers_refusal(');
+	pg_assert_true(($asked !== false) && ($asked < strpos($screen, 'save_system_style($style_data)')), 'the page');
+	pg_assert_same(substr_count($screen, 'pg_cf_reconcile_page_form($cf_page_id'), substr_count($screen, "\$cf_set['__delete_answers'] = \$form_answers;"), 'the word is the checked one, never the posted settings\'');
+}
+
+// The editor's half: a refused widget is asked about, sent again with the
+// ids after a yes, and stops the page's save after a no.
+function test_designer_asks_before_it_sends_the_word()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$from = (int) strpos($source, '    var _sdFormAnswersWord = [];');
+	$flush = (int) strpos($source, "\n    function _flushDirtyShared() {");
+	$code_js = substr($source, $from, (int) strpos($source, "\n    }\n", $flush) + 7 - $from);
+	$script = tempnam(sys_get_temp_dir(), 'pgfa');
+	file_put_contents($script, 'const sent = [], asked = []; let answer;
+		const esc = String, _sdT = String, sdToast = () => {}, _sdCoVarFinish = () => {}, _sdIsContentLevel = () => false, _sdEditableInvalidate = () => {}, render = () => {};
+		const _sdSharedTreeJSON = JSON.stringify, _sharedSnapshots = {}, _pgActivePage = () => ({ page_id: 8 });
+		let _sharedDirty, _sharedCache = { 5: { tree: { type: "root" } } };
+		const sdChoose = o => { asked.push(o.html); return Promise.resolve(answer); };
+		const fetch = (u, r) => { const b = JSON.parse(r.body); sent.push(b.form_answers);
+			return Promise.resolve({ json: () => Promise.resolve(b.form_answers.includes(31) ? { status: "success" } : { status: "error", code: "form_answers", message: "501", form_answers: [31], page_ids: [7] }) }); };
+		' . $code_js . '
+		(async () => {
+			const out = {};
+			for (const a of ["cancel", null, "delete"]) {
+				answer = a; sent.length = 0; asked.length = 0; _sdFormAnswersWord = []; _sharedDirty = { 5: true };
+				let stopped = false;
+				await _flushDirtyShared().catch(e => { stopped = e === _sdFormAnswersStop; });
+				out[a] = { sent: sent.slice(), asked: asked.length, stopped, dirty: !!_sharedDirty[5], tip: asked[0].includes("Make a copy") };
+			}
+			console.log(JSON.stringify(out));
+		})();');
+	$ran = json_decode((string) shell_exec('node ' . escapeshellarg($script) . ' 2>&1'), true);
+	unlink($script);
+
+	foreach (array('cancel', 'null') as $no) {
+		pg_assert_same(array('sent' => array(array()), 'asked' => 1, 'stopped' => true, 'dirty' => true, 'tip' => true), $ran[$no] ?? null, 'no (' . $no . '): sent once, the save stops, the change stays unsaved');
+	}
+
+	pg_assert_same(array('sent' => array(array(), array(31)), 'asked' => 1, 'stopped' => false, 'dirty' => false, 'tip' => true), $ran['delete'] ?? null, 'yes: sent again with the ids');
 }
 
 // A new caller of the writer has to decide what it does about answers.

@@ -772,7 +772,7 @@ function pg_page_bundle_add_copy_locked($bundle, $live_page_id, $user)
 
     require_once(PG_FUNCTIONS_DIR . '/duplicate_page_f.php');
 
-    $copy = duplicate_page(array('page' => array('id' => $live_id), 'folder' => array('id' => $folder)));
+    $copy = duplicate_page(array('page' => array('id' => $live_id), 'folder' => array('id' => $folder), 'write_back' => true));
 
     if (!isset($copy['status']) || ($copy['status'] !== 'success') || empty($copy['page']['id'])) {
         return $fail(isset($copy['message']) ? $copy['message'] : lang('The copy of the page could not be made.'));
