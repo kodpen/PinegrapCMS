@@ -78,7 +78,9 @@ register_shutdown_function(function () use ($dir) {
 $outbound = PG_FUNCTIONS_DIR . '/includes/api/outbound/';
 $replaced = '/^function (mp_product_row|mp_log|mp_sync_send_listing_updates|mp_sync_approve_pending|mp_sync_ship_pending)\(/m';
 foreach (array('sync.php', 'orders.php', 'listings.php', 'product_matches.php', 'remote_products.php', 'matching.php', 'http.php', 'webhooks.php', 'connectors/base.php') as $file) {
-	file_put_contents($dir . '/' . $file, preg_replace($replaced, 'function _real_$1(', (string) file_get_contents($outbound . $file)));
+	// webhooks.php loads app_access.php from the folder above its own.
+	$code = str_replace("dirname(__FILE__) . '/../app_access.php'", "PG_FUNCTIONS_DIR . '/includes/api/app_access.php'", (string) file_get_contents($outbound . $file));
+	file_put_contents($dir . '/' . $file, preg_replace($replaced, 'function _real_$1(', $code));
 }
 foreach (array('n11', 'trendyol', 'etsy') as $provider) {
 	file_put_contents($dir . '/connectors/' . $provider . '.php', "<?php\nfunction mp_" . $provider . "_connector() { return array("
