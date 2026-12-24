@@ -117,11 +117,14 @@ define('BASE_CURRENCY_CODE', $extra['base']);
 define('BASE_CURRENCY_SYMBOL', '¤');
 define('ERP_FX_ENABLED', 1);
 define('ERP_FX_CURRENCIES', 'CHF');
-$pdo = new PDO('sqlite::memory:');
+// PHP 8.4 gives SQLite a class of its own, and 8.5 warns of the old method.
+$driver = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
+$add_function = ($driver === 'PDO') ? 'sqliteCreateFunction' : 'createFunction';
+$pdo = new $driver('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $GLOBALS['pdo'] = $pdo;
-foreach (array('IF' => function ($a, $b, $c) { return $a ? $b : $c; }, 'GREATEST' => function ($a, $b) { return max($a, $b); }) as $name => $does) { $pdo->sqliteCreateFunction($name, $does); }
-$pdo->sqliteCreateFunction('DATE_FORMAT', function ($day, $format) { return substr((string) $day, 0, 7); });
+foreach (array('IF' => function ($a, $b, $c) { return $a ? $b : $c; }, 'GREATEST' => function ($a, $b) { return max($a, $b); }) as $name => $does) { $pdo->$add_function($name, $does); }
+$pdo->$add_function('DATE_FORMAT', function ($day, $format) { return substr((string) $day, 0, 7); });
 $pdo->exec("CREATE TABLE erp_accounts (id INTEGER PRIMARY KEY, title, balance INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_cash_accounts (id INTEGER PRIMARY KEY, name, currency, is_active DEFAULT 1, kind DEFAULT 'cash', balance INTEGER DEFAULT 0, opening_balance INTEGER DEFAULT 0, updated_at)");
 $pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER PRIMARY KEY, cash_account_id INTEGER, doc_date, direction, amount INTEGER, currency, exchange_rate, exchange_rate_date, exchange_rate_source, amount_base INTEGER, account_id INTEGER, doc_type, doc_id INTEGER, payment_method, transfer_pair_id, description, created_by, created_at, order_id INTEGER DEFAULT 0)");
