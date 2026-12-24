@@ -19,7 +19,7 @@ description: field_line, the parts of a task's fields "On the card" on every rea
 - A page of messages does not hand it in: each card reads its own, from the request's cached fields and people.
 
 ## Why?
-- Owner (2026-12-23, `workflow/decisions-made-workspace-91.md`): every marked field shows wherever the task is a card or a row. Before, only the channel's Board had the parts, two at most, while the window offered "On the card" from My Tasks too (PR #PRNUM).
+- Owner (2026-12-23, `workflow/decisions-made-workspace-91.md`): every marked field shows wherever the task is a card or a row. Before, only the channel's Board had the parts, two at most, while the window offered "On the card" from My Tasks too (PR #19473).
 
 ## Where is it tested?
 - `tests/workspace_task_fields_test.php`: twelve parts, mixed channels with the reads counted, a deleted field, the shared board.
