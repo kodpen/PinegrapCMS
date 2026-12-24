@@ -1,8 +1,11 @@
 ---
 name: order-cancel-points
-description: Restore Order gives back the reward points the cancellation took, from the record it left on the order; a second cancellation takes them once (#18435)
+description: A cancellation takes the reward points of the units no refund or return counted yet, each unit once; Restore Order gives back what it took, from the record left on the order (#18435)
 module: store_credit_points
 ---
+
+## Which units' points does a cancellation take?
+- Per line, the units still with the customer: the line's quantity less `pg_credit_points_units_taken()`, the count a refund by lines and a return use too (`store-credit-points-take-back.md`), whichever way and in whichever order the others left.
 
 ## What does a restore do with reward points?
 - `process_order_cancellation()` takes the order's points (`store-credit-points-take-back.md`) and records what it took; `pg_order_restore_cancelled()` calls `pg_credit_points_order_restored()`, which gives the recorded figure (not today's) to the recorded account and closes the record.
