@@ -1884,7 +1884,11 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
         }
 
         $context = array(
-            'product_name' => (string) $first['item']['product_name'],
+            'product_name' => (string) db_value("SELECT " . pg_subscription_product_name_sql() . "
+                FROM subscriptions AS s
+                LEFT JOIN order_items AS oi ON oi.id = s.order_item_id
+                LEFT JOIN products AS p ON p.id = s.product_id
+                WHERE s.id = '" . e((int) $id) . "'"),
             'order_number' => ((int) $order_id > 0) ? (string) db_value("SELECT order_number FROM orders WHERE id = '" . e((int) $order_id) . "'") : '',
             'confirm_url'  => ((string) $event === 'confirm_needed') ? (string) $detail : '',
             'card_url'     => ($action === 'subscription_failed') ? pg_subscription_card_url((int) $id, time()) : '',
@@ -1959,11 +1963,13 @@ function pg_subscription_webhook_event($event, $status_before, $status_after)
 /**
  * The payload of a subscription.* event: the identifiers, the move and the
  * money, and the single values a subscription mail fills (product_name,
- * order_number of the renewal order); never the card token, the card or
+ * order_number of the renewal order), and a price change told but not charged
+ * yet (new_amount from new_amount_date on); never the card token, the card or
  * confirm links or the payment service's ids. Pure.
  *
  * @param array  $row           the subscriptions row after the event, with
- *                              product_name and order_number when read
+ *                              product_name, order_number and price_pending
+ *                              (pg_subscription_price_pending()) when read
  * @param int    $contact_id    the customer record of the row's account, 0
  *                              for none
  * @param string $event         subscription_events.kind
@@ -1977,6 +1983,8 @@ function pg_subscription_webhook_data($row, $contact_id, $event, $status_before,
     // The stored date outlives the last charge: a row cancelled with a payment
     // due is never charged on it.
     $next = pg_subscription_operator_next_charge($row, $now);
+    // A cancelled or ended row is never charged the new amount.
+    $pending = in_array((string) ($row['status'] ?? ''), array('active', 'past_due', 'paused'), true) ? ($row['price_pending'] ?? null) : null;
 
     return array(
         'id'              => (int) ($row['id'] ?? 0),
@@ -1992,6 +2000,8 @@ function pg_subscription_webhook_data($row, $contact_id, $event, $status_before,
         'retry_count'     => (int) ($row['retry_count'] ?? 0),
         'product_name'    => (string) ($row['product_name'] ?? ''),
         'order_number'    => (string) ($row['order_number'] ?? ''),
+        'new_amount'      => is_array($pending) ? (int) $pending['amount'] : null,
+        'new_amount_date' => is_array($pending) ? (string) $pending['date'] : null,
     );
 }
 
@@ -2028,6 +2038,7 @@ function pg_subscription_announce($id, $event, $status_before, $status_after, $o
         }
 
         $row['order_number'] = ((int) $order_id > 0) ? (string) db_value("SELECT order_number FROM orders WHERE id = '" . e((int) $order_id) . "'") : '';
+        $row['price_pending'] = pg_subscription_price_pending($row);
 
         pg_announce($name, pg_subscription_webhook_data($row, (int) $row['contact_id'], $event, $status_before, $order_id));
     } catch (\Throwable $exception) {
