@@ -415,7 +415,7 @@ function pg_install_order_shipped_choice($profiles)
 // tracking lines drop out when the shipment has none. Pure but for lang().
 function pg_install_order_shipped_profile($language, $from_name, $email_address)
 {
-    $language = in_array($language, array('en', 'tr'), true) ? $language : 'en';
+    $language = pg_software_language_offered($language) ? $language : 'en';
 
     $t = function ($string, $vars = array()) use ($language) {
         return lang(array('string' => $string, 'vars' => $vars, 'language' => $language));

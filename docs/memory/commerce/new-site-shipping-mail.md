@@ -17,6 +17,7 @@ module: install_first_day
 ## Which languages is it written in?
 - Every offered language (`pg_software_language_offered()`: in the shipped list, its pack on disk); any other code gives English. The profile's name, subject and body all come from the pack.
 - A language that joins the shipped list needs these seven sentences in its pack; `tests/install_first_day_test.php` reads the mail in every offered language, with and without a tracking number.
+- The classic sample site and the command line pass their folder's language (`en`), so their mail is English like their pages, whatever language was chosen (`platform/install-baseline-path.md`).
 - Until issue #19448 was fixed only `en` and `tr` were taken: a shop installed in German, Spanish or French got an English shipping mail beside a receipt in its own language. A site installed before keeps its profile (it is the shop's own text); it is edited under My Campaign Profiles.
 
 ## When is it written?
