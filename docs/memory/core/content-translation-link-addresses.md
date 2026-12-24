@@ -5,11 +5,21 @@ module: translate
 ---
 
 ## Why was a paragraph with a link to a page of the site never drawn translated?
-- The editor stores such a link as `href="{path}page"`. Extraction cut the paragraph out of a DOM tree and `saveHTML()` of an older libxml percent-encodes the braces, a space and a non-ASCII letter of an address (`%7Bpath%7Dpage`); the page pass cuts the same paragraph out of the raw string. Two texts, two hashes, no translation found, while the Translations screen said 100 %.
-- A new libxml does not encode, so a test that only compares both sides passes there. A test of this needs a stand-in for the encoding serializer.
+- The editor stores such a link as `href="{path}page"`. Extraction cuts the paragraph out of a DOM tree, and libxml's HTML serializer percent-encodes an `href`, `src` and `action`: every version a space and a non-ASCII letter, before 2.11 also braces (`%7Bpath%7Dpage`). The page pass cuts the raw string: two texts, two hashes, no translation, while the Translations screen said 100 %.
+- A finished page and an e-mail body have the site's directory where the record has `{path}` (`get_page_content.php` replaces it before `pg_tr_finalize()` and `pg_tr_email()`), so there even an unencoded `{path}page` was not found.
+- Both fixed in PR #19677.
 
 ## What holds now?
-- Extraction stores an address as the record holds it, on every libxml: no serializer sees the address.
-- A text with an address that finds no translation is asked for once more in its encoded form, so a site draws its translations before the next scan.
-- The scan hands the translation of the encoded text, with its state and reviewer, to the new text; nothing goes to the engine again.
-- The drawn translation takes a link's address from the page's own tag, so `%7Bpath%7D` never reaches a visitor.
+- Code: `includes/translate/addresses.php`, loaded by `content.php`.
+- Extraction (`pg_tr_html_text_segments()`) puts a mark in place of each address before the serializer runs (`pg_tr_addresses_hold()`): the stored text has the address as the record holds it, on every libxml.
+- `pg_tr_find_inline()` asks for a text as printed; only when that finds nothing and an address has another spelling, for its twins (`pg_tr_address_twins()`): encoded in libxml's two ways, and with `{path}` for the site's directory. A text without such an address costs one question.
+- The drawn translation takes a link's address from the page's own tag (`pg_tr_addresses_from()`), before the tag's other attributes are put back. An address the translator chose stays; a `{path}` it starts with is resolved.
+- The three writers of uses (`pg_tr_store_segments()`, `pg_tr_store_owner_segments()`, `pg_tr_store_owner_type()`) end with `pg_tr_addresses_hand_over()`: the encoded text's translations go to the new text with engine, state, reviewer and dates, so nothing is sent to an engine again. A reviewed one replaces an engine's, never another reviewed one. The old row is deleted once nothing uses its text, or a cleared translation would come back with the next scan.
+
+## What to watch?
+- A new writer of `translation_uses` for stored HTML calls `pg_tr_addresses_hand_over()` after its uses.
+- `pg_dom_html()` still encodes: any code that compares its output with a stored string meets the same trap.
+- A text that mixes `{path}` links with a literal `/page` link is not found on a finished page: the twins change all addresses of the site alike.
+
+## Where is it tested?
+`tests/translate_link_address_test.php`, with a stand-in serializer that encodes on every libxml. Tried on a sandbox with libxml 2.9.14 (PHP 8.3), English to German and French.
