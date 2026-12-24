@@ -11604,6 +11604,10 @@ function check_inventory($liveform)
         return;
     }
 
+    // A pre-order with a limit first: its lines are on the back order path,
+    // so no stock check below reads them (includes/fn/preorder.php).
+    pg_preorder_cart_check($liveform);
+
     // A cart with a bundle is checked against one stock pool, so a component
     // in a bundle and bought alone counts once (includes/fn/bundles.php).
     if (pg_bundles_ready()) {

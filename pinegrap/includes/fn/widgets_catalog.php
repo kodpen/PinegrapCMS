@@ -6808,6 +6808,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'preorder'           => $_vr['preorder'],
                         'preorder_date'      => $_vr['preorder_date'],
                         'preorder_parts_date' => $_vr['preorder_parts_date'] ?? '',
+                        'preorder_limit'      => $_vr['preorder_limit'] ?? null,
+                        'preorder_product_id' => $_vr['preorder_product_id'] ?? 0,
                         'inventory'          => $_p_inv,
                         'inventory_quantity' => $_p_inv_qty,
                     ), $_civ_preorder_today);

@@ -2693,6 +2693,7 @@
     "Pre-order note": "Ön satış notu",
     "Pre-order ships from (date)": "Ön satışın gönderim başlangıcı (tarih)",
     "Pre-order, ships from {var:1}": "Ön satış, {var:1} tarihinden itibaren gönderilir",
+    "Pre-ordered so far: {var:1}.": "Şimdiye kadar ön satılan: {var:1}.",
     "Pre-production": "Ön prodüksiyon",
     "Pre-upgrade preparation completed and verified": "Yükseltme öncesi hazırlık tamamlandı ve doğrulandı",
     "Pre-upgrade preparation failed: {var:1}": "Yükseltme öncesi hazırlık başarısız oldu: {var:1}",
