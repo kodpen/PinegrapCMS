@@ -28,6 +28,8 @@ description: Bug hunt of a Workspace mailbox that moves to another provider and 
 - Said where the person decides, one line each: the Choose step of Add a mailbox (only when a mailbox is there already) and Remove's confirm.
 
 ## What was left?
+- Two places read the present address alone: what no block may hold (`ws_mail_box_addresses()`) and a "+tag" route (`ws_mail_route_pick()`).
+- A former address that a second mailbox uses now stays the first one's own, so its Reply to all leaves the second out.
 - A box reads only with a site account (`user_id` 0), so a colleague's own connected account is not touched by the move (read in the code).
 - Not tried: a real provider, Google and Microsoft accounts.
 
