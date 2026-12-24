@@ -2356,6 +2356,7 @@
     "No new guest link was made; the earlier guest link, if any, still works.": "Yeni misafir bağlantısı oluşturulmadı; varsa önceki misafir bağlantısı çalışmaya devam ediyor.",
     "No new numbers are given. People already waiting are still called.": "Yeni numara verilmez. Bekleyen kişiler yine çağrılır.",
     "No new orders have been placed last 1 year.": "Son 1 yıldır yeni sipariş verilmedi.",
+    "No new record before this change is named {var:1}: propose the new record first, then name it.": "Bu değişiklikten önce {var:1} adında yeni bir kayıt yok: önce yeni kaydı önerin, sonra adını verin.",
     "No new subscription is taken": "Yeni abonelik alınmıyor",
     "No note has been added yet.": "Henüz not eklenmedi.",
     "No note has that in its title.": "Başlığında bu geçen not yok.",

@@ -1680,6 +1680,7 @@
     "{var:1} is a gift card and cannot be returned.": "{var:1} bir hediye kartıdır ve iade edilemez.",
     "{var:1} is a list of variant objects.": "{var:1} bir varyant nesneleri listesidir.",
     "{var:1} is a list.": "{var:1} bir listedir.",
+    "{var:1} is a new record of another kind than this field takes.": "{var:1}, bu alanın aldığından başka türde bir yeni kayıt.",
     "{var:1} is a number of digits, as Meta shows it.": "{var:1}, Meta'nın gösterdiği gibi yalnızca rakamlardan oluşur.",
     "{var:1} is a shortcut in Google Drive. Pick the file it points to instead.": "{var:1}, Google Drive'da bir kısayol. Bunun yerine gösterdiği dosyayı seçin.",
     "{var:1} is a time as HH:MM.": "{var:1}, SS:DD biçiminde bir saat olmalı.",
