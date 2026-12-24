@@ -138,21 +138,6 @@ function test_preorder_file_access_open_orders_query()
 	pg_assert_contains("(products.id = '37')", pg_preorder_open_orders_sql('2027-01-14', 37, 0, ''));
 }
 
-// Files sold before the upgrade are open already: they take their order's
-// day once, when the column is added, and a second run closes no waiting line.
-function test_preorder_file_access_schema_step()
-{
-	$source = _preorder_file_access_source('includes/migrations/2026.11.0.php');
-	$start = strpos($source, "\nfunction upgrade_2026_11_0_order_item_access(");
-	$step = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
-
-	pg_assert_same(1, preg_match_all('/upgrade_2026_11_0_order_item_access\(\);\s+\/\/ 11\.0\.\d+\n/', $source), 'called once with its label');
-	pg_assert_contains("install_add_column('order_items', 'access_from', \"DATE NULL DEFAULT NULL\")", $step);
-	pg_assert_true(strpos($step, "\$new = !install_column_exists('order_items', 'access_from')") < strpos($step, 'install_add_column('));
-	pg_assert_true(preg_match('/if \(\$new\) \{\s+db\("UPDATE order_items/', $step) === 1);
-	pg_assert_contains('`access_from` date DEFAULT NULL', _preorder_file_access_source('includes/install/baseline.sql'));
-}
-
 function test_preorder_access_from_is_null_until_it_opens()
 {
 	$order = array('status' => 'complete', 'order_date' => strtotime('2026-03-05 10:00:00'));

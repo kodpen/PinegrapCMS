@@ -124,7 +124,7 @@ if (!$_POST) {
                 <td class="align-middle fg-secondary d-none sm:d-table-cell">' . (int) $line['line_no'] . '</td>
                 <td class="align-middle">' . h($line['description'])
                     . (($returned > 0) ? '<div class="small fg-warning sm:d-none">' . lang('Already Returned') . ': ' . h(erp_quantity_text($returned)) . '</div>' : '') . '</td>
-                <td class="align-middle text-end text-nowrap">' . h(erp_quantity_text($line['quantity'])) . '</td>
+                <td class="align-middle text-end text-nowrap">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
                 <td class="align-middle text-end text-nowrap d-none sm:d-table-cell ' . (($returned > 0) ? 'fg-warning' : 'fg-secondary') . '">' . h(erp_quantity_text($returned)) . '</td>
                 <td class="align-middle text-end text-nowrap d-none sm:d-table-cell">' . h(erp_money_out_currency((int) $line['unit_price'], (string) $invoice['currency'])) . '</td>
                 <td class="align-middle" style="width:7rem;min-width:6rem">'
@@ -315,7 +315,7 @@ if (!$_POST) {
     $liveform_document = new liveform('edit_erp_invoice');
     $liveform_document->add_notice(lang(array('string' => 'Return {var:1} created.', 'vars' => h($result['full_number']))));
 
-    foreach (erp_stock_shortage_warnings((int) $result['invoice_id']) as $stock_warning) {
+    foreach (array_merge(erp_stock_shortage_warnings((int) $result['invoice_id']), erp_stock_fraction_warnings((int) $result['invoice_id'])) as $stock_warning) {
         $liveform_document->add_warning($stock_warning);
     }
 

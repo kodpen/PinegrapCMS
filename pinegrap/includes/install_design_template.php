@@ -78,6 +78,8 @@ function pg_idt_session_name($on, $name = '')
 
 // The starter site's removal (pg_idt_remove_starter() and its leftovers).
 require_once(dirname(__FILE__) . '/install_starter_removal.php');
+// The upload folders of the template's forms (pg_idt_set_upload_folders()).
+require_once(dirname(__FILE__) . '/install_upload_folders.php');
 
 // ── The request ─────────────────────────────────────────────────────────────
 
@@ -173,6 +175,9 @@ if (empty($idt_result['ok'])) {
 }
 $idt_state['done'] = true;
 $idt_state['parked'] = array();
+
+// The forms' upload fields: with nobody signed in, their save kept no folder.
+pg_idt_set_upload_folders(array_values($idt_result['pages']));
 
 // The template was the last thing the installation owed: its state (kept while
 // the note waited, so a cut request could still be posted again) ends here.

@@ -96,9 +96,11 @@ function pg_email_campaign_recipient_query($purpose, $subscription_group)
 }
 
 /**
- * The query counting one group's contacts with an address (total) and those
- * of them the commercial rule takes (opted_in); its one placeholder is the
- * contact group id.
+ * The query counting one group's addresses (total) and those of them the
+ * commercial rule takes (opted_in); its one placeholder is the contact group
+ * id. An address held by several contacts counts once, in any letter case, as
+ * a campaign has one recipient per address
+ * (pg_email_campaign_find_recipients()).
  *
  * @param bool $subscription_group the group's email_subscription is on
  * @return string
@@ -108,8 +110,8 @@ function pg_email_campaign_group_count_query($subscription_group)
     $subscription_group = (bool) $subscription_group;
 
     return 'SELECT
-            COUNT(contacts.id) AS total,
-            SUM(CASE WHEN ' . pg_email_campaign_opt_in_condition($subscription_group) . ' THEN 1 ELSE 0 END) AS opted_in
+            COUNT(DISTINCT LOWER(contacts.email_address)) AS total,
+            COUNT(DISTINCT CASE WHEN ' . pg_email_campaign_opt_in_condition($subscription_group) . ' THEN LOWER(contacts.email_address) END) AS opted_in
         ' . pg_email_campaign_recipient_from($subscription_group) . "
         WHERE (contacts_contact_groups_xref.contact_group_id = ?) AND (contacts.email_address != '')";
 }

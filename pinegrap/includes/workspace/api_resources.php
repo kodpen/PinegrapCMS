@@ -5880,8 +5880,9 @@ function ws_api_approvals_agent_decide($viewer, $agent, $approval, $params)
  * @param string[]   $warnings
  * @param array|null $known what a list read for all its tasks at once: links
  *                          (ws_task_links_map()), time (ws_task_time_totals()),
- *                          waiting (ws_task_delegation_waiting_map()) and
- *                          working (ws_task_delegation_open_map()); null reads
+ *                          waiting (ws_task_delegation_waiting_map()),
+ *                          working (ws_task_delegation_open_map()) and
+ *                          field_lines (ws_task_field_lines()); null reads
  *                          them for this task
  * @return array
  */
@@ -5961,6 +5962,8 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         'labels'            => isset($known['labels'][$id]) ? $known['labels'][$id] : (ws_task_labels_map(array($id))[$id] ?? array()),
         // Its values of its channel's own fields, by field id (task_fields.php).
         'fields'            => (object) ws_task_field_values($task),
+        // The ones "On the card", as the board read's cards have them.
+        'field_line'        => ws_api_task_field_line(isset($known['field_lines']) ? ($known['field_lines'][$id] ?? array()) : (ws_task_field_lines(array($task))[$id] ?? array())),
         // The column of its channel's board it stands in, null when the
         // channel made no column of its own (channel_stages.php).
         'stage'             => ws_api_task_stage_present(ws_task_stage($task)),
@@ -6014,6 +6017,7 @@ function ws_api_task_schema()
         'waiting_changes'   => 'integer',
         'labels'            => array(array('id' => 'integer', 'name' => 'string', 'tone' => 'string', 'scope' => 'string', 'channel_id' => 'integer?', 'archived' => 'boolean')),
         'fields'            => 'object',
+        'field_line'        => array(ws_api_task_field_line_schema()),
         'stage'             => 'object?',
         'parent'            => 'integer?',
         'created_at'        => 'datetime',
@@ -6049,6 +6053,7 @@ function ws_api_tasks_known($ids)
         'waiting' => ws_task_delegation_waiting_map($ids),
         'working' => ws_task_delegation_open_map($ids),
         'labels'  => ws_task_labels_map($ids),
+        'field_lines' => empty($ids) ? array() : ws_task_field_lines((array) db_items("SELECT id, channel_id, fields FROM ws_tasks WHERE fields IS NOT NULL AND id IN (" . implode(',', array_map('intval', $ids)) . ")")),
     );
 }
 

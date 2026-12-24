@@ -189,11 +189,56 @@ function pg_rec_site_open_record_read($user, $page_id, $param)
 }
 
 /**
+ * Whether the designer can open a record (pg_rec_site_open_record_read()):
+ * an item of a collection outside the Recycle Bin. A submission of a plain
+ * form (a request, an application) is not opened there. Pure.
+ *
+ * @param array|null $form   the record's custom_form_pages row: collection
+ * @param bool       $binned the form's page is in the Recycle Bin
+ * @return bool
+ */
+function pg_rec_site_record_opens($form, $binned)
+{
+    return is_array($form) && ((string) ($form['collection'] ?? '') === '1') && !$binned;
+}
+
+/**
+ * pg_rec_site_record_opens() of a stored record. Each form is read once.
+ *
+ * @param int $record_id the forms row
+ * @return bool
+ */
+function pg_rec_site_record_opens_read($record_id)
+{
+    static $forms = array();
+
+    if (((int) $record_id <= 0) || !pg_coll_ready()) {
+        return false;
+    }
+
+    $form_page_id = (int) db_value("SELECT page_id FROM forms WHERE id = '" . (int) $record_id . "' LIMIT 1");
+
+    if (!isset($forms[$form_page_id])) {
+        $form = db_item(
+            "SELECT custom_form_pages.collection, page.page_folder AS folder_id
+            FROM custom_form_pages
+            INNER JOIN page ON page.page_id = custom_form_pages.page_id
+            WHERE custom_form_pages.page_id = '" . $form_page_id . "'
+            LIMIT 1");
+        $forms[$form_page_id] = is_array($form)
+            && pg_rec_site_record_opens($form, pg_folder_binned((int) $form['folder_id']));
+    }
+
+    return $forms[$form_page_id];
+}
+
+/**
  * The designer link of a record drawn on the page a visitor's request
  * shows (pg_rendered_page()), for the signed-in person: the record page's
  * "Edit record" in the "not live" strip and on its edit chip. '' in the
- * designer's own Preview, which registers no page, and for anyone the
- * designer does not let change the page.
+ * designer's own Preview, which registers no page, for anyone the designer
+ * does not let change the page, and for a record the designer does not open
+ * (pg_rec_site_record_opens()): its link is the panel's screen.
  *
  * @param int $record_id the forms row
  * @return string unescaped
@@ -203,6 +248,10 @@ function pg_rec_site_record_link($record_id)
     $page_id = function_exists('pg_rendered_page') ? (int) pg_rendered_page() : 0;
 
     if (($page_id <= 0) || !defined('USER_LOGGED_IN') || (USER_LOGGED_IN !== true) || !defined('USER_ID') || ((int) USER_ID <= 0)) {
+        return '';
+    }
+
+    if (!pg_rec_site_record_opens_read($record_id)) {
         return '';
     }
 

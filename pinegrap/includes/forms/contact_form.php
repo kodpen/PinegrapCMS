@@ -1558,7 +1558,7 @@ function pg_contact_form_sync_opt_in($contact_id, $email_address, $opt_in)
     $audit_address = pg_audit_fetch_by('contacts', 'email_address', $email_address);
     unset($audit_address[(int) $contact_id]);
 
-    db_q("UPDATE contacts SET opt_in = ? WHERE email_address = ?", array((string) $opt_in, (string) $email_address));
+    db_q("UPDATE contacts SET opt_in = ?" . pg_contact_answered_sql() . " WHERE email_address = ?", array((string) $opt_in, (string) $email_address));
 
     pg_audit_record_many('update', 'contacts', $audit_address);
 }
@@ -1655,7 +1655,7 @@ function pg_contact_bulk_set_opt_in($user, $contact_ids, $opt_in)
 
         // Stamped also when the status stands: Undo in the Workspace reads
         // from it that the status was given again.
-        db_q("UPDATE contacts SET opt_in = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?", array((string) $opt_in, (string) $contact['id'])) or output_error('Query failed.');
+        db_q("UPDATE contacts SET opt_in = ?" . pg_contact_answered_sql() . ", timestamp = UNIX_TIMESTAMP() WHERE id = ?", array((string) $opt_in, (string) $contact['id'])) or output_error('Query failed.');
 
         pg_audit_record_many('update', 'contacts', $audit_before);
 

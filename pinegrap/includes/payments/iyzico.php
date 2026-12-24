@@ -1801,6 +1801,20 @@ function pg_payment_iyzico_refund_with($order, $amount, $settings)
 }
 
 /**
+ * Whether a payment id is another service's: iyzico's are digits only. An
+ * empty one names no payment at all and is not another's. Pure.
+ *
+ * @param mixed $payment_id orders.transaction_id
+ * @return bool
+ */
+function pg_payment_iyzico_foreign_payment($payment_id)
+{
+    $payment_id = trim((string) $payment_id);
+
+    return ($payment_id !== '') && (preg_match('/^[0-9]+$/', $payment_id) !== 1);
+}
+
+/**
  * The card driver's refund, sent only when iyzico says the payment was taken
  * in the currency the order's amounts are in. iyzico's amount-based refund
  * names no currency: it reads its price in the payment's own, so 20.00 TRY
@@ -1828,6 +1842,12 @@ function pg_payment_iyzico_refund_with($order, $amount, $settings)
  */
 function pg_payment_iyzico_card_refund_with($order, $amount, $settings)
 {
+    $payment_id = trim((string) pg_payment_iyzico_order_value($order, 'transaction_id'));
+
+    if (pg_payment_iyzico_foreign_payment($payment_id)) {
+        return pg_payment_not_own_failure('iyzico', $payment_id);
+    }
+
     // The order's own currency: its amounts are kept in it (order_currency.php).
     $currency = pg_order_amount_currency(is_array($order) ? $order : array(), isset($settings['currency']) ? $settings['currency'] : '');
     $taken = pg_payment_iyzico_payment_currency(pg_payment_iyzico_order_value($order, 'transaction_id'), $settings);
@@ -1987,6 +2007,10 @@ function pg_payment_iyzico_refund_answer($amount, $readable, $status, $error_cod
  */
 function pg_payment_iyzico_cancel_with($order, $transaction_id, $settings)
 {
+    if (pg_payment_iyzico_foreign_payment($transaction_id)) {
+        return pg_payment_not_own_failure('iyzico', trim((string) $transaction_id));
+    }
+
     pg_payment_iyzico_sdk();
 
     $reason = trim((string) pg_payment_iyzico_order_value($order, 'cancellation_reason'));

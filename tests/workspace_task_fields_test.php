@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for a channel's own task fields (includes/workspace/task_fields.php)
- * that need no database: the ten-field limit, the third "On the card", the
- * fixed type, each type's value check (the workflow tables' own), a deleted
+ * that need no database: the limit of fields, a new field starting on the
+ * card, the card parts of tasks of mixed channels, the fixed type, each type's value check (the workflow tables' own), a deleted
  * field's and a moved task's values, the order, the template rows, the
  * export line and the routes.
  *
@@ -41,17 +41,16 @@ function ws_task_fields_test_fields()
 function test_workspace_task_fields_types_and_limits()
 {
 	pg_assert_same(array('text', 'number', 'money', 'date', 'person', 'status', 'checkbox'), array_keys(ws_task_field_types()), 'the simple types of the workflow tables');
-	pg_assert_same(10, WS_TASK_FIELDS_MAX, 'ten fields a channel');
-	pg_assert_same(2, WS_TASK_FIELDS_ON_CARD_MAX, 'two on the card');
+	pg_assert_same(50, WS_TASK_FIELDS_MAX, 'fifty fields a channel');
 
 	$fields = array();
 
-	for ($id = 1; $id <= 10; $id++) {
-		$fields[] = array('id' => $id, 'name' => 'Field ' . $id, 'type' => 'text', 'options' => array());
+	for ($id = 1; $id <= 50; $id++) {
+		$fields[] = array('id' => $id, 'name' => 'Field ' . $id, 'type' => 'text', 'options' => array('card' => true));
 	}
 
-	pg_assert_same('limit_reached', ws_task_field_rules($fields, array('name' => 'Eleventh', 'type' => 'text'))['error'], 'the eleventh field is refused');
-	pg_assert_true(ws_task_field_rules(array_slice($fields, 0, 9), array('name' => 'Tenth', 'type' => 'text'))['ok'], 'the tenth fits');
+	pg_assert_same('limit_reached', ws_task_field_rules($fields, array('name' => 'One more', 'type' => 'text'))['error'], 'the 51st field is refused');
+	pg_assert_true(ws_task_field_rules(array_slice($fields, 0, 49), array('name' => 'Fiftieth', 'type' => 'text'))['ok'], 'the fiftieth fits');
 	pg_assert_true(ws_task_field_rules($fields, array('name' => 'Renamed'), $fields[0])['ok'], 'a full channel still renames a field');
 }
 
@@ -83,7 +82,7 @@ function test_workspace_task_fields_add_rules()
 	$new = ws_task_field_rules($fields, array('name' => ' Client ', 'type' => 'text', 'options' => array('key' => true)));
 
 	pg_assert_true($new['ok'], 'a text field');
-	pg_assert_same(array('name' => 'Client', 'type' => 'text', 'options' => array()), $new['sets'], 'trimmed, no table key');
+	pg_assert_same(array('name' => 'Client', 'type' => 'text', 'options' => array('card' => true)), $new['sets'], 'trimmed, no table key, on the card');
 
 	pg_assert_same('name_taken', ws_task_field_rules($fields, array('name' => 'budget', 'type' => 'text'))['error'], 'a name is unique, case not counted');
 	pg_assert_same('name_empty', ws_task_field_rules($fields, array('name' => ' ', 'type' => 'text'))['error'], 'a name is needed');
@@ -91,21 +90,27 @@ function test_workspace_task_fields_add_rules()
 	pg_assert_same('type_unknown', ws_task_field_rules($fields, array('name' => 'Rows', 'type' => 'row'))['error'], 'a row link stays with the tables');
 	pg_assert_same('choices_empty', ws_task_field_rules($fields, array('name' => 'Phase', 'type' => 'status'))['error'], 'a status needs choices, as a column');
 	pg_assert_same('currency_invalid', ws_task_field_rules($fields, array('name' => 'Cost', 'type' => 'money', 'options' => array('currency' => 'lira')))['error'], 'the column\'s option check');
-	pg_assert_same(array('decimals' => 2, 'currency' => ''), ws_task_field_rules($fields, array('name' => 'Cost', 'type' => 'money'))['sets']['options'], 'money takes the column\'s defaults');
+	pg_assert_same(array('decimals' => 2, 'currency' => '', 'card' => true), ws_task_field_rules($fields, array('name' => 'Cost', 'type' => 'money'))['sets']['options'], 'money takes the column\'s defaults');
 }
 
 function test_workspace_task_fields_on_the_card()
 {
 	$fields = ws_task_fields_test_fields();
-	$second = ws_task_field_rules($fields, array('name' => 'Client', 'type' => 'text', 'on_card' => true));
+	$new = function ($data) use ($fields) {
+		return ws_task_field_rules($fields, $data + array('name' => 'Client', 'type' => 'text'))['sets']['options'];
+	};
 
-	pg_assert_true($second['ok'], 'a second field on the card');
-	pg_assert_same(array('card' => true), $second['sets']['options'], 'kept in the options');
+	pg_assert_same(array('card' => true), $new(array()), 'a new field starts on the card');
+	pg_assert_same(array('card' => true), $new(array('on_card' => true)), 'kept in the options');
+	pg_assert_same(array(), $new(array('on_card' => false)), 'made off the card when asked');
+	pg_assert_same(array(), ws_task_field_rules($fields, array('name' => 'Remark'), $fields[0])['sets']['options'], 'a field that is there keeps its switch');
 
-	$fields[] = array('id' => 8, 'name' => 'Client', 'type' => 'text', 'options' => array('card' => true));
+	foreach ($fields as $index => $field) {
+		$fields[$index]['options']['card'] = true;
+	}
 
-	pg_assert_same('card_full', ws_task_field_rules($fields, array('name' => 'Third', 'type' => 'text', 'on_card' => true))['error'], 'a third on the card is refused');
-	pg_assert_same('card_full', ws_task_field_rules($fields, array('on_card' => true), $fields[0])['error'], 'turning a third on is refused');
+	unset($fields[0]['options']['card']);
+	pg_assert_same(array('card' => true), ws_task_field_rules($fields, array('on_card' => true), $fields[0])['sets']['options'], 'one more goes on the card beside six');
 	pg_assert_true(ws_task_field_rules($fields, array('name' => 'Budget (TRY)'), $fields[2])['ok'], 'a field already on the card keeps its place');
 	pg_assert_same(array('decimals' => 2, 'currency' => 'TRY'), ws_task_field_rules($fields, array('on_card' => false), $fields[2])['sets']['options'], 'taken off the card');
 	pg_assert_true(ws_task_field_on_card(array('options' => array('card' => true))), 'on the card');
@@ -194,7 +199,9 @@ function test_workspace_task_fields_template_rows()
 	$rows[] = array('name' => 'Third', 'type' => 'text', 'on_card' => true);
 	$clean = ws_task_fields_template_clean($rows);
 
-	pg_assert_same(array('Note', 'Pages', 'Budget', 'Ends', 'Owner', 'Stage', 'Signed', 'Client'), array_column($clean, 'name'), 'a field that breaks a rule is left out');
+	pg_assert_same(array('Note', 'Pages', 'Budget', 'Ends', 'Owner', 'Stage', 'Signed', 'Client', 'Third'), array_column($clean, 'name'), 'a field that breaks a rule is left out');
+	pg_assert_same(array(false, true), array($clean[0]['on_card'], $clean[8]['on_card']), 'each keeps its switch');
+	pg_assert_same(true, ws_task_fields_template_clean(array(array('name' => 'Client', 'type' => 'text')))[0]['on_card'], 'one that does not say starts on the card');
 	pg_assert_same(array(), ws_task_fields_template_clean('x'), 'no fields');
 }
 
@@ -212,8 +219,8 @@ function test_workspace_task_fields_value_text()
 
 function test_workspace_task_fields_window_count()
 {
-	pg_assert_same('4 of 10', ws_task_fields_count_text(4), 'the window\'s head');
-	pg_assert_same('0 of 10', ws_task_fields_count_text(-2), 'never below none');
+	pg_assert_same('4 of 50', ws_task_fields_count_text(4), 'the window\'s head');
+	pg_assert_same('0 of 50', ws_task_fields_count_text(-2), 'never below none');
 }
 
 function test_workspace_task_fields_which_reach_the_card()
@@ -222,7 +229,7 @@ function test_workspace_task_fields_which_reach_the_card()
 	$fields[5]['options']['card'] = true;
 	$fields[6]['options']['card'] = true;
 
-	pg_assert_same(array(3, 6), array_map(function ($f) { return (int) $f['id']; }, ws_task_fields_for_card(array_reverse($fields))), 'marked ones in the channel\'s order, two at most');
+	pg_assert_same(array(3, 6, 7), array_map(function ($f) { return (int) $f['id']; }, ws_task_fields_for_card(array_reverse($fields))), 'every marked one, in the channel\'s order');
 	pg_assert_same(array(), ws_task_fields_for_card(array($fields[0], $fields[1])), 'none marked, no line');
 }
 
@@ -236,12 +243,101 @@ function test_workspace_task_fields_card_line_parts()
 
 	$parts = ws_task_field_card_parts($fields, array('6' => 'review', '7' => true));
 	pg_assert_same(array(
-		array('name' => 'Stage', 'text' => 'Review', 'tone' => 'amber', 'status' => true, 'tick' => false),
-		array('name' => 'Signed', 'text' => '', 'tone' => '', 'status' => false, 'tick' => true),
+		array('name' => 'Stage', 'text' => 'Review', 'tone' => 'amber', 'status' => true, 'tick' => false, 'type' => 'status', 'user_id' => 0, 'person' => null),
+		array('name' => 'Signed', 'text' => '', 'tone' => '', 'status' => false, 'tick' => true, 'type' => 'checkbox', 'user_id' => 0, 'person' => null),
 	), $parts, 'a status with its tone, a ticked checkbox as its name');
 
 	pg_assert_same(array(), ws_task_field_card_parts($fields, array('6' => 'gone', '7' => false)), 'an empty value is not drawn');
 	pg_assert_same(array(), ws_task_field_card_parts($fields, array('1' => 'Not on the card')), 'a field not marked is not drawn');
+}
+
+// Twelve fields marked "On the card" give twelve parts, each with its type;
+// a person's part carries who it is and the face the card draws.
+function test_workspace_task_fields_card_line_has_no_limit()
+{
+	$fields = array();
+	$values = array();
+
+	for ($id = 1; $id <= 12; $id++) {
+		$fields[] = array('id' => $id, 'channel_id' => 5, 'name' => 'Field ' . $id, 'type' => 'text', 'options' => array('card' => true), 'position' => $id);
+		$values[(string) $id] = 'Value ' . $id;
+	}
+
+	pg_assert_same(12, count(ws_task_field_card_parts($fields, $values)), 'none is left out');
+
+	$owner = array('id' => 5, 'channel_id' => 5, 'name' => 'Owner', 'type' => 'person', 'options' => array('card' => true), 'position' => 5);
+	$ayse = array('id' => 12, 'name' => 'Ayşe Kaya', 'avatar' => '/a.png', 'avatar_kind' => 'photo', 'username' => 'ayse');
+	$parts = ws_task_field_card_parts(array($owner), array('5' => 12), array(12 => $ayse));
+
+	pg_assert_same(array(array('name' => 'Owner', 'text' => 'Ayşe Kaya', 'tone' => '', 'status' => false, 'tick' => false, 'type' => 'person', 'user_id' => 12,
+		'person' => array('id' => 12, 'name' => 'Ayşe Kaya', 'avatar' => '/a.png', 'avatar_kind' => 'photo', 'gone' => false))), $parts, 'a person with the id and the face');
+	pg_assert_same(true, ws_task_field_card_parts(array($owner), array('5' => 13), array(13 => array('id' => 13, 'name' => 'Former member', 'avatar' => '', 'gone' => true)))[0]['person']['gone'], 'a person who left is said so');
+}
+
+// Tasks of mixed channels in one read: each channel's fields and all the
+// people are read once, a task shows its own channel's fields alone and a
+// deleted field's value is left out.
+function test_workspace_task_fields_lines_of_mixed_channels()
+{
+	$text = function ($id, $channel, $name) {
+		return array('id' => $id, 'channel_id' => $channel, 'name' => $name, 'type' => 'text', 'options' => array('card' => true), 'position' => $id);
+	};
+	$owner = array('type' => 'person') + $text(3, 6, 'Owner');
+	$channels = array(5 => array($text(1, 5, 'Client')), 6 => array($text(2, 6, 'Shelf'), $owner), 7 => array());
+	$read = array('fields' => array(), 'people' => array());
+	$tasks = array(
+		array('id' => 10, 'channel_id' => 5, 'fields' => '{"1":"Acme","9":"A deleted field"}'),
+		array('id' => 11, 'channel_id' => 6, 'fields' => (object) array('1' => 'Another channel', '2' => 'B4', '3' => 12)),
+		array('id' => 12, 'channel_id' => 5, 'fields' => array('1' => 'Beta')),
+		array('id' => 13, 'channel_id' => 6, 'fields' => '{"3":14}'),
+		array('id' => 14, 'channel_id' => 6, 'fields' => null),
+		array('id' => 15, 'channel_id' => 0, 'fields' => '{"1":"No channel"}'),
+		array('id' => 16, 'channel_id' => 7, 'fields' => '{"1":"No field"}'),
+		array('id' => 17, 'channel_id' => 5, 'fields' => '{"9":"A deleted field"}'),
+	);
+	$lines = ws_task_field_lines($tasks, function ($channel_id) use ($channels, &$read) {
+		$read['fields'][] = $channel_id;
+
+		return $channels[$channel_id];
+	}, function ($ids) use (&$read) {
+		$read['people'][] = $ids;
+		$people = array();
+
+		foreach ($ids as $id) {
+			$people[$id] = array('id' => $id, 'name' => 'Person ' . $id, 'avatar' => '');
+		}
+
+		return $people;
+	});
+	$short = array_map(function ($parts) {
+		return array_map(function ($part) { return $part['name'] . ': ' . $part['text']; }, $parts);
+	}, $lines);
+
+	pg_assert_same(array(10 => array('Client: Acme'), 11 => array('Shelf: B4', 'Owner: Person 12'), 12 => array('Client: Beta'), 13 => array('Owner: Person 14')), $short, 'each task its own channel\'s fields');
+	pg_assert_same(array(5, 6, 7), $read['fields'], 'a channel\'s fields are read once');
+	pg_assert_same(array(array(12, 14)), $read['people'], 'the people are read once');
+
+	$rows = ws_tasks_with_field_lines(array(array('id' => 14, 'channel_id' => 0, 'fields' => null)));
+	pg_assert_same(array(), $rows[0]['_ws_field_line'], 'a task without one is handed an empty line, so it is not read again');
+}
+
+// Every read of a task carries the parts: the brief of the lists, the boards
+// and the message card, and the API's task object. The shared board's card
+// has none.
+function test_workspace_task_fields_line_on_every_read()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+	$brief = pg_test_function_source('ws_task_brief');
+	pg_assert_true(strpos($brief, "'field_line'") !== false, 'the brief');
+	pg_assert_true(strpos(pg_test_function_source('ws_tasks_list'), 'ws_tasks_with_field_lines($rows)') !== false, 'a list reads them for all its rows at once');
+
+	$part = array('name' => 'Client', 'text' => 'Secret client', 'tone' => '', 'status' => false, 'tick' => false, 'type' => 'text', 'user_id' => 0, 'person' => null);
+	$card = array('kind' => 'task', 'number' => 'T-1', 'title' => 'Write', 'open' => true, 'field_line' => array($part), 'fields' => array('1' => 'Secret client'));
+	$shared = ws_share_link_board_card($card, true);
+
+	pg_assert_true(!isset($shared['field_line']), 'the shared board\'s card has none');
+	pg_assert_true(strpos(ws_share_link_board_card_html($shared), 'Secret client') === false, 'nor its page');
 }
 
 function test_workspace_task_fields_drawer_rows()
@@ -264,18 +360,20 @@ function test_workspace_task_fields_window_rows()
 	$fields[5]['options']['choices'][] = array('key' => 'done', 'label' => 'Approved', 'color' => '');
 	$window = ws_task_field_window($fields);
 
-	pg_assert_same(array(7, '7 of 10', true, false), array($window['count'], $window['count_text'], $window['can_add'], $window['card_full']), 'the head\'s count, room for more');
+	pg_assert_same(array(7, '7 of 50', true), array($window['count'], $window['count_text'], $window['can_add']), 'the head\'s count, room for more');
 	pg_assert_same("Review\nApproved", $window['fields'][5]['choices_text'], 'a status\'s choices one a line');
 	pg_assert_true($window['fields'][2]['on_card'], 'the switch');
 
-	$ten = array();
+	pg_assert_true(!isset($window['card_full']), 'no limit of the card is told');
 
-	for ($i = 1; $i <= 10; $i++) {
-		$ten[] = array('id' => $i, 'channel_id' => 5, 'name' => 'F' . $i, 'type' => 'text', 'options' => ($i <= 2) ? array('card' => true) : array(), 'position' => $i);
+	$full = array();
+
+	for ($i = 1; $i <= 50; $i++) {
+		$full[] = array('id' => $i, 'channel_id' => 5, 'name' => 'F' . $i, 'type' => 'text', 'options' => array('card' => true), 'position' => $i);
 	}
 
-	$full = ws_task_field_window($ten);
-	pg_assert_same(array(false, true), array($full['can_add'], $full['card_full']), 'no "Add a field" at ten; a third on the card refused');
+	pg_assert_same(false, ws_task_field_window($full)['can_add'], 'no "Add a field" at fifty');
+	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js'), 'tf_card_') === false, 'the window\'s foot says nothing of a limit on the card');
 }
 
 function test_workspace_task_fields_window_request()

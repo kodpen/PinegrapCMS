@@ -83,12 +83,13 @@ if (!$is_admin) {
     }
 }
 
-// Ownership lookup — required for the customer path. Operators skip.
+// Ownership lookup — required for the customer path. Operators skip. The
+// order is its buyer's (pg_order_rights_user_id()).
 if (!$is_admin) {
     $owner = db_item(
         "SELECT id, user_id, order_number FROM orders WHERE id = '" . e($order_id) . "' LIMIT 1"
     );
-    $owner_id = is_array($owner) ? (int) $owner['user_id'] : 0;
+    $owner_id = is_array($owner) ? pg_order_rights_user_id($owner) : 0;
     if ($current_user_id <= 0 || $owner_id !== $current_user_id) {
         // The order by its number, as every other cancellation line names it.
         log_activity(pg_log_lang(array('string' => 'Access denied — non-owner attempted to cancel order #{var:1}', 'vars' => array(pg_order_log_number(is_array($owner) ? $owner : array('id' => $order_id))))));
