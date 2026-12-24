@@ -214,7 +214,7 @@ $ferry_css = implode("\n", array(
 
 return array(
     'name'        => lang('Ferry'),
-    'version'     => '2.1.4',
+    'version'     => '2.1.5',
     'framework'   => 'bootstrap5',
     // What Publish offers to switch on: the request forms, and the ports
     // page's map (its keyless layer).

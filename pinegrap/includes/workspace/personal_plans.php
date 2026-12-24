@@ -307,7 +307,7 @@ function ws_personal_plan_clean($data)
 
         $end_time = $time($text($data['end_time'] ?? ''));
         $starts_at = strtotime($start . ' ' . $start_time . ':00');
-        $ends_at = ($end_time === '') ? $starts_at + 3600 : strtotime($end . ' ' . $end_time . ':00');
+        $ends_at = ($end_time === '') ? $starts_at + 3600 : strtotime(ws_plan_end_day($start, $end, $start_time, $end_time) . ' ' . $end_time . ':00');
 
         if ($ends_at <= $starts_at) {
             return array('error' => lang('The plan has to end after it starts.'));

@@ -106,22 +106,24 @@ foreach (array('any' => lang('Any'), 'unshipped' => lang('Unshipped'), 'shipped'
     $output_status_items .= '<a class="pg-seg-item' . ($status_current ? ' is-active" aria-current="true"' : '"') . ' href="view_shipping_report.php?status=' . $status_value . '">' . h($status_label) . '</a>';
 }
 
+// What has left of a line, by the rule of the order's shipping pill.
+$sql_shipped_units = pg_order_line_shipped_units_sql();
 $sql_status_filter = "";
 
 switch (($_SESSION['software']['ecommerce']['view_shipping_report']['status'] ?? '')) {
     case 'unshipped':
-        $sql_status_filter = "AND (order_items.quantity > order_items.shipped_quantity)";
+        $sql_status_filter = "AND (order_items.quantity > $sql_shipped_units)";
         break;
     
     case 'shipped':
-        $sql_status_filter = "AND (order_items.shipped_quantity > 0)";
+        $sql_status_filter = "AND ($sql_shipped_units > 0)";
         break;
 }
 
 $order_items = db_items(
     "SELECT
         order_items.quantity,
-        order_items.shipped_quantity,
+        $sql_shipped_units AS shipped_quantity,
         order_items.product_id,
         order_items.product_name,
         products.id AS live_product_id,

@@ -352,6 +352,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_stats.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/auto_dialog_counts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_visibility.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_tuning.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_order.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_vitals.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_clicks.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/content_review.php');

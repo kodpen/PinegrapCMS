@@ -150,6 +150,9 @@ if (isset($_POST['admin_context']) && $_POST['admin_context'] === 'view_orders')
                 && ($cancelled_owed['payment'] > 0 || $cancelled_owed['gift_card'] <= 0)) {
                 $liveform_view_orders->add_notice(pg_order_refund_instruction($cancelled_order['payment_method'] ?? ''));
             }
+            foreach (pg_order_subscriptions_cancel_notices($result['subscriptions'] ?? array()) as $subscription_notice) {
+                $liveform_view_orders->{$subscription_notice['warning'] ? 'add_warning' : 'add_notice'}($subscription_notice['html']);
+            }
             if ($cancelled_owed['gift_card'] > 0) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_parts.php');
                 $cancelled_money = function ($cents) use ($cancelled_order) {

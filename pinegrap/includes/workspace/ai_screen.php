@@ -33,6 +33,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // Filling the open form's fields: the tool beside the look.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill_claude.php');
+// The same from outside a talk: a person's own connection over MCP.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_outside.php');
 
 // How long a look waits for the column's fresh text, seconds; how long an
 // ask stays wanted, and how long the switch's stamp holds without a sync.
@@ -98,6 +100,8 @@ function ws_ai_screen_watch_mark($user_id, $on)
                 @unlink($old);
             }
         }
+
+        ws_ai_outside_forget($user_id);
     }
 
     clearstatcache(true, $file);
