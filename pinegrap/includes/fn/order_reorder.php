@@ -33,7 +33,7 @@ function pg_order_reorder_lines($order_id)
             products.selection_type,
             products.short_description,
             products.inventory,
-            products.inventory_quantity,
+            " . pg_stock_web_sql('products') . " AS inventory_quantity,
             products.backorder,
             order_items.product_name,
             order_items.quantity,

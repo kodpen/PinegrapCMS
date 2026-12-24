@@ -130,7 +130,7 @@ function api_schema() {
 			'handler' => 'api_products_list',
 			'returns' => array('list' => 'Product'),
 			'summary' => 'List products',
-			'description' => 'Cursor paged. Pass updated_since to fetch only what changed, which is how a marketplace keeps itself in step without reading the whole catalogue every time. A product moved to the Recycle Bin leaves this list, and GET /changes/deleted does not name it, as it can come back: the webhook product.deleted tells you, with recycled true. weight is in weight_unit, null for none.',
+			'description' => 'Cursor paged. Pass updated_since to fetch only what changed, which is how a marketplace keeps itself in step without reading the whole catalogue every time. A product moved to the Recycle Bin leaves this list, and GET /changes/deleted does not name it, as it can come back: the webhook product.deleted tells you, with recycled true. inventory.web_order_quantity is what one order of the web shop can take, the figure to offer: with several stock locations it is the most one of them holds, inventory.quantity their total. weight is in weight_unit, null for none.',
 			'params'  => array(
 				array('name' => 'updated_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only products changed at or after this moment.'),
 				array('name' => 'sku',           'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'The product\'s id: in this API sku is the numeric id. The shop\'s own article code is name, found with search.'),
@@ -154,7 +154,7 @@ function api_schema() {
 			'handler' => 'api_products_get',
 			'returns' => 'Product',
 			'summary' => 'One product',
-			'description' => 'weight is in weight_unit, null for none.',
+			'description' => 'weight is in weight_unit, null for none. inventory.web_order_quantity is what one order of the web shop can take, inventory.quantity the total of every stock location.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'units', 'in' => 'query', 'type' => 'enum', 'values' => array('stored', 'site'), 'default' => 'stored', 'description' => 'stored: weight in pounds; site: in the unit the site\'s screens show (Units of measure). weight_unit and dimension_unit name the one answered.')
@@ -524,7 +524,7 @@ function api_schema() {
 			'handler' => 'api_inventory_list',
 			'returns' => array('list' => 'StockLevel'),
 			'summary' => 'Stock levels per location',
-			'description' => 'The products that track stock, by id, cursor paged, left out while in the Recycle Bin as GET /products leaves them out, with quantity (the total, the figure GET /products shows and marketplaces receive) and locations: the units at each location, 0 where the product holds none. A product that has not been changed since the first location was added holds its whole quantity at the default location. On a site without locations, locations is empty.',
+			'description' => 'The products that track stock, by id, cursor paged, left out while in the Recycle Bin as GET /products leaves them out, with quantity (the total, inventory.quantity in GET /products; a marketplace is sent the units at the default location, where its orders are taken from) and locations: the units at each location, 0 where the product holds none. A product that has not been changed since the first location was added holds its whole quantity at the default location. On a site without locations, locations is empty.',
 			'params'  => array(
 				array('name' => 'location',      'in' => 'query', 'type' => 'int', 'min' => 0, 'description' => 'Only this location\'s units in locations (0 or left out: every location). An id that is not a location is refused with 422 location.'),
 				array('name' => 'product_id',    'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only this product.'),

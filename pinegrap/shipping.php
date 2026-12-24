@@ -1703,7 +1703,7 @@ function get_shipping_methods($properties) {
             products.full_description,
             products.selection_type,
             products.inventory,
-            products.inventory_quantity,
+            " . pg_stock_web_sql('products') . " AS inventory_quantity,
             products.out_of_stock_message,
             products.price / 100 AS product_price,
             products.weight,

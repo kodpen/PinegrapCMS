@@ -74,7 +74,7 @@ $query =
         price,
         default_quantity,
         inventory,
-        inventory_quantity,
+        " . pg_stock_web_sql('products') . " AS inventory_quantity,
         backorder,
         shippable
     FROM products

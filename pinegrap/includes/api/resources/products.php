@@ -103,6 +103,9 @@ function api_product_present($row, $extras = array(), $with_issues = false, $met
 		'inventory' => array(
 			'tracked'      => ((int)$row['inventory'] === 1),
 			'quantity'     => (int)$row['inventory_quantity'],
+			// The most one order of the web shop can take: with several stock
+			// locations, what one place of it holds (includes/fn/stock_web.php).
+			'web_order_quantity' => max(0, (int)(isset($row['web_order_quantity']) ? $row['web_order_quantity'] : $row['inventory_quantity'])),
 			'out_of_stock' => ((int)$row['out_of_stock'] === 1)
 		),
 		// What a bundle holds, null on a plain product. A bundle's inventory
@@ -350,7 +353,7 @@ function api_product_select() {
 			products.title, products.short_description, products.brand,
 			products.gtin, products.mpn, products.image_name, products.taxable,
 			products.shippable, products.free_shipping, products.weight,
-			products.inventory, products.inventory_quantity, products.out_of_stock,
+			products.inventory, products.inventory_quantity, " . pg_stock_web_sql('products', 'public') . " AS web_order_quantity, products.out_of_stock,
 			products.tax_rate,
 			" . api_product_fields_select() . "
 			" . (pg_event_tickets_product_mark_ready() ? "products.gives_tickets," : "0 AS gives_tickets,") . "
@@ -2915,6 +2918,7 @@ function api_product_schema() {
 		'inventory'         => array(
 			'tracked'      => 'boolean',
 			'quantity'     => 'integer',
+			'web_order_quantity' => 'integer',
 			'out_of_stock' => 'boolean'
 		),
 		'bundle'            => 'ProductBundle?',

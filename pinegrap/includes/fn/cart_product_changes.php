@@ -126,7 +126,7 @@ function pg_required_product_add($product_id)
         return false;
     }
 
-    $product = db_item("SELECT enabled, selection_type, inventory, inventory_quantity, backorder FROM products WHERE id = '" . (int) $product_id . "'");
+    $product = db_item("SELECT enabled, selection_type, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder FROM products WHERE id = '" . (int) $product_id . "'");
 
     return pg_required_product_sold($product ? $product : null) && (add_order_item($product_id, 1, 0, '', '') !== false);
 }

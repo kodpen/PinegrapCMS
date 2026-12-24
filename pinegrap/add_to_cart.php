@@ -75,7 +75,7 @@ function add_to_cart($request) {
     // its stock, is refused here rather than written as a line the cart then
     // takes out again.
     $stock_row = ($product_id !== '') ? db_item(
-        "SELECT name, short_description, selection_type, price, inventory, inventory_quantity, backorder
+        "SELECT name, short_description, selection_type, price, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder
         FROM products
         WHERE (id = '" . e($product_id) . "') AND (enabled = '1')") : null;
 

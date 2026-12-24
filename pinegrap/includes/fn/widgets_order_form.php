@@ -247,7 +247,7 @@ function _pg_of_products($group_id)
             products.full_description, products.price, products.selection_type, products.default_quantity,
             products.shippable, products.recurring, products.recurring_schedule_editable_by_customer,
             products.start, products.number_of_payments, products.payment_period, products.inventory,
-            products.inventory_quantity, products.backorder, products.out_of_stock_message
+            " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder, products.out_of_stock_message
         FROM products_groups_xref
         LEFT JOIN products ON products.id = products_groups_xref.product
         WHERE (products_groups_xref.product_group = '" . $group_id . "') AND (products.enabled = '1')

@@ -286,6 +286,10 @@ function test_stock_closed_source_pin_of_every_row_reader()
 		'includes/fn/stock_location_screens.php' => true,
 		// Whether units put back are still at the location.
 		'includes/fn/stock_put_back_note.php'    => true,
+		// What one order can take, at the open places alone; the products kept
+		// at a location, for the marketplaces' queue.
+		'includes/fn/stock_web.php'              => true,
+		'includes/api/outbound/connectors/base.php' => true,
 		// GET /inventory, units by location beside the total.
 		'includes/api/resources/inventory.php'   => true,
 		// A deleted product's rows; the import's before and after picture.

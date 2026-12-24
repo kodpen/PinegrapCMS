@@ -648,7 +648,7 @@ function pg_cart_quote_products(array $lines)
 
     $products = array();
 
-    foreach ((array) db_items("SELECT id, name, short_description, enabled, selection_type, gift_card, inventory, inventory_quantity, backorder, minimum_quantity, maximum_quantity
+    foreach ((array) db_items("SELECT id, name, short_description, enabled, selection_type, gift_card, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder, minimum_quantity, maximum_quantity
         FROM products WHERE id IN (" . implode(',', $ids) . ")") as $row) {
         $products[(int) $row['id']] = $row;
     }

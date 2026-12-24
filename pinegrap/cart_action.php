@@ -640,7 +640,7 @@ if (!$add_held && !empty($_POST['quick_add']) && $oid > 0 && function_exists('ad
 
     $qa_product = $qa_pid > 0 ? db_item(
         "SELECT name, enabled, short_description, price, shippable, selection_type,
-                default_quantity, inventory, inventory_quantity, backorder
+                default_quantity, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder
          FROM products WHERE id = '" . e($qa_pid) . "' LIMIT 1") : null;
 
     if (!$qa_product) {

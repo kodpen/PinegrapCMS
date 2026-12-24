@@ -225,6 +225,9 @@ function pg_stock_location_set_closed($location_id, $closed, $source = 'panel')
         return array('error' => 'write') + $answer;
     }
 
+    // What an order can take is asked again below, with the location as it is now.
+    pg_stock_web_asked('', true);
+
     if ($held) {
         if (function_exists('pg_page_cache_mark_dirty')) {
             pg_page_cache_mark_dirty();

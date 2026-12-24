@@ -1425,6 +1425,8 @@ function pg_bundle_check_inventory($liveform, $order_id, $bundle_ids)
 
     $allowance = pg_bundle_cart_allowance($lines, $stock);
     $line_products = array();
+    // Read at the first line cut, while the cart is still whole.
+    $later = null;
 
     foreach ($lines as $line) {
         $line_products[$line['id']] = isset($line['components']) ? array_column($line['components'], 'product_id') : array($line['product_id']);
@@ -1443,12 +1445,15 @@ function pg_bundle_check_inventory($liveform, $order_id, $bundle_ids)
             $description = lang('an item');
         }
 
+        $later = ($later === null) ? pg_stock_pickup_later($order_id) : $later;
         $held_words = pg_stock_hold_notice_words(pg_stock_hold_line_held($line_products[(int) $row['id']], $stock_before_holds, $held));
 
         if ($answer['allowed'] === 0) {
             remove_order_item($row['id']);
 
-            if ($answer['unavailable']) {
+            if ($later) {
+                $liveform->add_notice(pg_stock_pickup_later_notice($later, h($description), true));
+            } elseif ($answer['unavailable']) {
                 $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is not currently available.', 'vars' => h($description))) . $row['out_of_stock_message'] . $held_words);
             } else {
                 $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because the availabilty of the item is currently limited.', 'vars' => h($description))) . $held_words);
@@ -1466,7 +1471,8 @@ function pg_bundle_check_inventory($liveform, $order_id, $bundle_ids)
             update_shipping_cost_for_ship_to($row['ship_to_id']);
         }
 
-        $liveform->add_notice(lang(array('string' => 'We\'re sorry, the quantity you entered for {var:1} has been reduced because the availabilty of the item is currently limited.', 'vars' => h($description))) . $held_words);
+        $liveform->add_notice($later ? pg_stock_pickup_later_notice($later, h($description), false)
+            : lang(array('string' => 'We\'re sorry, the quantity you entered for {var:1} has been reduced because the availabilty of the item is currently limited.', 'vars' => h($description))) . $held_words);
     }
 }
 

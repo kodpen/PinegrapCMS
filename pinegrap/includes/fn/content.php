@@ -3504,7 +3504,7 @@ function get_catalog_search_results_for_condition($group_condition, $product_con
             
             products.inventory as product_inventory,
 
-            products.inventory_quantity as product_inventory_quantity,
+            " . pg_stock_web_sql('products') . " AS product_inventory_quantity,
 
             product_groups.id as product_group_id,
 
@@ -3965,7 +3965,7 @@ function get_catalog_item_from_url($forget = false)
                 products.mpn as mpn,
                 products.gtin as gtin,
                 inventory,
-                inventory_quantity,
+                " . pg_stock_web_sql('products') . " AS inventory_quantity,
                 backorder
             FROM products
 

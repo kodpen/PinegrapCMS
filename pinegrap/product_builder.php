@@ -3943,7 +3943,9 @@ function pg_pb_render_stock_quantity($mode, $product_id, $total)
                 : '');
     }
 
-    $quantities = pg_stock_screen_quantities(pg_stock_locations(), pg_stock_rows($product_id), (int) $total);
+    $rows = pg_stock_rows($product_id);
+    $quantities = pg_stock_screen_quantities(pg_stock_locations(), $rows, (int) $total);
+    $unsold = pg_stock_web_unsold_note($rows);
 
     return '<div class="col-12"><div class="form-label mb-0">' . lang('Stock by location') . '</div>' . $bin_help . '</div>'
         . pg_bin_location_rows_html($locations, $quantities, $with_bins ? pg_bins_screen_values($locations, $bins) : null) . '
@@ -3952,7 +3954,8 @@ function pg_pb_render_stock_quantity($mode, $product_id, $total)
             <input type="number" id="inventory_quantity_total" class="form-control" value="' . h((int) $total) . '" readonly />
             ' . $held_line . '
             ' . (pg_stock_closed_ids($locations) ? '<div class="form-text">' . lang('What is for sale: units at a location closed to sale are not counted.') . '</div>' : '') . '
-        </div>';
+        </div>'
+        . (($unsold !== '') ? '<div class="col-12">' . $unsold . '</div>' : '');
 }
 
 /**
