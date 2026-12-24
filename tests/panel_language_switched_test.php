@@ -59,3 +59,19 @@ function test_panel_language_switched_approval_guest_mail()
 	pg_assert_contains('https://example.com/a', $expected['body'], 'the link');
 	pg_assert_contains('ws_approval_guest_mail_words(', pg_test_function_source('ws_approval_guest_mail'), 'the mail takes them');
 }
+
+// The approver of a prototype is outside the panel too; a designer or the
+// general job sends the mail.
+function test_panel_language_switched_prototype_mails()
+{
+	$site = pg_tr_source_language();
+	$panel = ($site === 'tr') ? 'de' : 'tr';
+	$mails = array(
+		'the answer'   => function () { return pg_proto_answer_mail_words('Ayşe', 'Acme', 2, 'https://example.com/p'); },
+		'the reminder' => function () { return pg_proto_reminder_mail_words('Ayşe', 'Acme', '2026-12-30', 2, 'https://example.com/p'); },
+	);
+
+	foreach ($mails as $name => $words) {
+		pg_assert_same(pg_tr_hold_language($site, $words), pg_tr_hold_language($panel, $words), $name);
+	}
+}
