@@ -419,11 +419,11 @@ function get_shipping_address_and_arrival($properties) {
                 </tr>
                 <tr>
                     <td>' . h(lang('Address 1')) . '*</td>
-                    <td>' . $form->output_field(array('type'=>'text', 'id'=>'address_1', 'name'=>'address_1', 'size'=>'40', 'maxlength'=>'50', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                    <td>' . $form->output_field(array('type'=>'text', 'id'=>'address_1', 'name'=>'address_1', 'size'=>'40', 'maxlength'=>pg_address_line_length(), 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                 </tr>
                 <tr>
                     <td>' . h(lang('Address 2')) . '</td>
-                    <td>' . $form->output_field(array('type'=>'text', 'id'=>'address_2', 'name'=>'address_2', 'size'=>'40', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                    <td>' . $form->output_field(array('type'=>'text', 'id'=>'address_2', 'name'=>'address_2', 'size'=>'40', 'maxlength'=>pg_address_line_length(), 'class'=>'software_input_text')) . '</td>
                 </tr>
                 <tr>
                     <td><label for="city">' . h(lang('City')) . '*</label></td>
@@ -792,10 +792,10 @@ function get_shipping_address_and_arrival($properties) {
 
         $form->set('company', 'maxlength', 50);
         
-        $form->set('address_1', 'maxlength', 50);
+        $form->set('address_1', 'maxlength', pg_address_line_length());
         $form->set('address_1', 'required', true);
 
-        $form->set('address_2', 'maxlength', 50);
+        $form->set('address_2', 'maxlength', pg_address_line_length());
 
         $form->set('city', 'maxlength', 50);
         $form->set('city', 'required', true);
