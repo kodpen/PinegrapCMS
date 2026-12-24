@@ -105,7 +105,7 @@
 - booking-meeting-link.md: Start file of the meeting link: a staff member's "Book a time with <name>" page book_with.php and Workspace screen My meeting link; decisions, PRs, files, left out [decision: decisions-made-product-25.md, decisions-made-product-64.md, decisions-made-schema-26.md]
 - booking-messages-links-hunt.md: The bug hunt of booking messages, meeting links and bookings on the Workspace calendar (2026-12-12): what it fixed, what became an issue, what read clean
 - booking-messages.md: Booking mails, SMS, .ics and reminders: booking.* events, four campaign profile actions (11.0.161), the .ics attachment, SMS kind booking, reminders by the general job without a column [decision: decisions-made-product-19.md, decisions-made-product-284.md, decisions-made-product-286.md]
-- booking-move.md: The shop moves one booking in time or hands it to another staff member on Edit Booking ("Move or hand over"): who may, which times, the one UPDATE under both locks, the customer's mail tick
+- booking-move.md: The shop moves one booking in time or hands it to another staff member on Edit Booking ("Move or hand over"): who may, which times, the one UPDATE under both locks, the customer's mail tick [decision: decisions-made-product-323.md]
 - booking-past-midnight.md: Booking hours past midnight: typed as two ranges, a service may run into the next day, which day a start belongs to; how staff read an end on another day
 - booking-retention.md: How long bookings are kept (cancelled rows pruned after 400 days by the general job) and what the personal data export and erasure do with a person's bookings (#5032) [decision: decisions-made-product-19.md]
 - booking-staff-leaves-hunt.md: Bug hunt of a business that takes bookings and loses one of its staff (2026-12-23): leave, taking over, the manage page, messages, reports; what it fixed, read clean and left
@@ -117,7 +117,7 @@
 - bought-not-shipped-hunt.md: Bug hunt (2026-12-23, PR #18612): a download, days of access and a membership bought from the product page to a year later; what was fixed, what read clean, what is left
 - bulk-stock-relative-write.md: Edit Selected and the Catalog Manager bulk edit write a stock increase or decrease inside the UPDATE (pg_explorer_bulk_quantity_sql()); the lost update it fixed.
 - buyer-on-a-train-hunt.md: Bug hunt of a buyer whose connection comes and goes (PR #19458): passkey sign-in, survey score, wishlist heart and cookie answer on a lost line, what was driven clean, what is left
-- buyer-pays-no-tax-hunt.md: Bug hunt of a buyer who pays no tax (2026-12-24, PR #19854): express orders with a VAT id were never placed, an old VIES answer is asked again, the reason on receipts, invoice and credit note [decision: decisions-made-schema-102.md]
+- buyer-pays-no-tax-hunt.md: Bug hunt of a buyer who pays no tax (2026-12-24, PR #19854): express orders with a VAT id were never placed, an old VIES answer is asked again, the reason on receipts, invoice and credit note [decision: decisions-made-product-333.md, decisions-made-schema-102.md]
 - cake-shop-new-year-hunt.md: Bug hunt of a cake shop in the week before New Year's Eve (2026-12-23, PR #19282): cakes for a chosen day, three pickup places, own delivery, closed on 1 January; fixed, read clean, left
 - calendar-event-ics.md: The .ics file a calendar event view page answers with ?icalendar=true: escaping, folding, all-day dates, the zone of the times, the UID and SEQUENCE a moved event keeps.
 - calendar-reserve-occurrence.md: Which occurrence of a calendar event a visitor may reserve through reserve_calendar_event.php, why a posted number is checked, and when a series with shared places leaves the cart
@@ -125,6 +125,7 @@
 - card-brand-switches.md: How the checkout reads the accepted card brand switches (Visa, MasterCard, American Express, ...) and why American Express was never counted
 - card-data-manual-processing.md: Card data with no payment gateway (manual processing): the security code never stored, the number encrypted only, masked once the order is processed; refusal without openssl; hourly sweep [decision: decisions-made-product-39.md]
 - card-expiration-split.md: How submit_order.php splits the card's single Expiration field into month and year (pg_card_expiration_split()), and the "Undefined array key 1" fault it fixed (#13038)
+- card-orders-without-payment.md: System Status and the daily maintenance scan name placed card orders that carry neither a card nor a payment: which orders count, what the line says, its cost
 - card-surcharge-rounding.md: Card surcharge (ECOMMERCE_SURCHARGE_PERCENTAGE) as a figure: pg_percent_of() in minor units, the same on every PHP version; the classic pages post what submit_order() charges (PR #1388)
 - card-to-be-charged.md: An order whose card no gateway charged reads "Card to be charged", waits like an unpaid bank transfer until Payment Received; how older orders are told apart [decision: decisions-made-product-320.md]
 - carrier-api-hunt.md: The third carrier API bug hunt (2026-12-08): UPS, FedEx and USPS tokens and requests in carrier_api.php; one fault fixed (the UPS shipper ZIP+4), what read clean and what was left
@@ -150,6 +151,7 @@
 - carrier-label-shippo.md: Shippo label driver (2026.11.0, #3192), the first international one: rates then purchase, sender address in the account, PDF or ZPL II, refund as cancel, tracking status, European carriers [decision: decisions-made-product-3.md]
 - carrier-label-text-cuts.md: Carrier label drivers cut a carrier's message, error text and the Sendcloud name with mb_substr(), never byte substr(): a split letter empties the order screen notice or the request body
 - carrier-label-track-not-scanned.md: Label drivers' track() for a shipment the carrier has not scanned yet: success with status created via pg_label_track_not_scanned(), never a failure that stops the tracking job's driver (#10660)
+- carrier-lists-and-reports.md: The delivery problems list, its filter, the API's shipment list, the carrier scorecard and the measured times read the carrier View Order names: a PHP walk or one SQL expression
 - carrier-webhook-basitkargo.md: Basit Kargo's side of the carrier webhook (#3645): added by hand in its panel, two unsigned messages (status change, movement), latest trace by time
 - carrier-webhook-drivers.md: The carrier webhook's Shippo (#3407), Sendcloud (#3431) and Kargonomi (#3633) sides: what each reader takes, the signature checks, how each registers and removes its webhook
 - carrier-webhook-geliver.md: Geliver's side of the carrier webhook (#3245): the TRACK_UPDATED message read, registration and removal, no signature, what is unverified
@@ -358,6 +360,7 @@
 - express-order-code-with-purchase.md: Express Order and order preview: an offer, affiliate or gift card code typed and sent with the purchase button is taken first and the page shown again (#18837, #18855); which pages have the boxes
 - express-order-field-labels.md: Express order widget's accessible names: labels follow the walker's shipping_<rid>_ renames, fallback aria-labels for the quantity, offer code and custom arrival date boxes (#4799)
 - express-order-hunt.md: Express order widget bug hunt (#15958): pick lists kept on redraw, quantity side effects; what read clean (prices, recipients, totals, escaping, script text) and what was left
+- express-order-labels-language.md: The cart label and the special offer code label of an Express Order page: which language a built-in text stored by the page's first view is read in, what an own and an empty label keep (#19900)
 - express-order-method-and-quantities.md: Express order: the surcharged total shown only while the card pays; a quantity changed before Complete Order taken as an update (#12844)
 - express-order-methods-lost-connection.md: Classic Express Order page, shipping methods after a failed request (#19481): the same address is asked for again, the page says so, an answer for an older address is not drawn
 - express-order-notes-address-book.md: Express order (EO) widget bindings for order note (eo_field notes) and address book section, plus the checkout cart table's stacked layout below lg, its header row and the three places to update.
@@ -411,6 +414,7 @@
 - import-products-hunt.md: Import Products bug hunt (2026-12-06, PR #14076): long rows, backslash cells, contact group access, spaced codes, rows without a code, .xlsx without cell references
 - installment-boxes-custom-layout.md: The instalment boxes (.installment_box, Iyzipay) of old custom checkout layouts: script in frontend.src.js, works where the browser refuses storage (#18039), how to try it on a sandbox
 - installment-options-answer.md: get_installment_options (api.php, the installment boxes of custom checkout layouts, Iyzipay): the checked iyzico reply, no warnings when it fails, amounts by installment count
+- item-gone-page-head.md: The page of a product or product group that is gone or switched off (404 or 410): its head is the page's own and says nothing of the item, on classic and designed pages, in every language
 - iyzico-driver-hunt.md: Bug hunt of the iyzico payment drivers (2026-12-05): Pay With Iyzico completing unpaid orders, nameless basket items, a protected currency without a rate; what read clean
 - iyzipay-sdk-php71-patch.md: includes/iyzipay-php (iyzico SDK 2.0.59, asks for PHP 7.4) patched for 7.1: typed properties dropped, \stdClass in the refund mapper; why, what is left, what an SDK update re-applies
 - iyzipay-sdk-php85-patch.md: includes/iyzipay-php 2.0.59 kept quiet on PHP 8.4/8.5: nullable parameters marked, curl_close() guarded; why no update, what an update re-applies (#9485)
@@ -691,6 +695,7 @@
 - own-currency-whole-units.md: A shop whose own currency has no decimals (JPY, KRW, ISK, CLP, VND) rounds prices, tax, discounts and totals to whole units in a cart that is in no market, or in a market of that currency (#19727)
 - paid-order-stock-gone.md: Stock or an event's last place gone while the shopper pays (#18222): the paid order is placed as submitted, the oversold bell says the places asked and left, a cart page opened meanwhile cuts nothing [decision: decisions-made-product-292.md]
 - parse-amount-thousands-group.md: How pg_parse_amount() reads one mark with three digits after it: a thousands group only after 1–3 digits with no leading zero, so 0,025 and 1234.567 are decimals (#15144)
+- payment-asked-before-close.md: A payment that was started is always asked about before its order is closed: which doors ask (checkout, form fee, deposit, deletion), PayTR's status inquiry, what staff read when nobody knows
 - payment-callback-known-refund.md: A refund message for no more than orders.refunded_amount, or the total of an order the cancellation voided, raises no payment_notice alert (owner 2026-12-03, #13057, #13059) [decision: here]
 - payment-callback.md: payment_callback.php?driver=<key> (PR #2143): what reaches notify(), how the order is found, what each answer does (alerts; records a pending payment), status codes, firewall entry
 - payment-driver-iyzico.md: iyzico drivers (Iyzipay card, Pay With Iyzico redirect), their submit_order.php branch, the 3-D Secure return in the card's complete() (PR #1710), tests
@@ -698,7 +703,7 @@
 - payment-driver-layer-decisions.md: Decisions of the finished payment driver layer plan (2026-10-19 to #3070): drivers vs the frozen legacy six, ENUM appends, completion from a message, PayTR installments, next [decision: decisions-made-product-2.md]
 - payment-driver-paypal-webhook.md: PayPal Checkout's notify(): webhook_id, PayPal's verify-webhook-signature check, CAPTURE.COMPLETED records an order awaiting payment or completes one left incomplete (#13660), DENIED alerts
 - payment-driver-paypal.md: PayPal Checkout on Orders v2 (method 'PayPal Checkout', 11.0.50): redirect, capture in complete(), a PENDING capture placed awaiting payment, refund and cancel by capture id
-- payment-driver-paytr-attempts.md: PayTR payment made in an earlier attempt of the same order (two frames opened): found by the PG<id>T prefix, completes the incomplete order only for its total in its currency [decision: decisions-made-product-234.md]
+- payment-driver-paytr-attempts.md: PayTR payment made in an earlier attempt of the same order (two frames opened): found by the PG<id>T prefix, completes the incomplete order for its total, is told to the store otherwise [decision: decisions-made-product-234.md]
 - payment-driver-paytr-installments.md: PayTR installments (decision #3057, PR #3070): the Most Installments setting, get-token fields, installment_count, the match rule and what the completion writes for a customer-paid difference [decision: decisions-made-product-2.md]
 - payment-driver-paytr-refund.md: PayTR refund API (PR #3055): the order screen's refund through /odeme/iade, the hash, decimal return_amount, our reference_no, refusal vs unclear answers
 - payment-driver-paytr.md: PayTR iFrame driver (method 'PayTR', 11.0.122, PR #3036): get-token hash, framed page, the server callback with OK completes the incomplete order; CSP; limits [decision: decisions-made-product-2.md]
@@ -716,6 +721,7 @@
 - payment-local-methods-hunt.md: Bug hunt of the Stripe local payment methods (LP1 to LP3, 2026-11-29, PR #12364): two refusal sentences fixed, one issue opened, what was read clean
 - payment-lost-answers.md: A payment service's answer lost or given twice: the earlier payment asked about first, a charge repeated under its key, "do not pay again", the second payment alert
 - payment-method-lists.md: One list of checkout payment methods (pg_payment_checkout_methods(), PR #1743): screens that read it, what a redirect driver still needs by hand, the Pay With Iyzico gaps kept [decision: decisions-made-product.md]
+- payment-no-payment-unheard.md: A second payment of an order (Stripe, PayTR, PayPal, iyzico) is told to the store: which driver says what, how another store on the same account is told apart, one alert a payment [decision: here]
 - payment-pay-with-iyzico-return.md: What the Pay With Iyzico return checks before the order is paid: token and order, iyzico's paymentStatus and fraudStatus, the amount; the unpaid order it once completed (iyzico bug hunt)
 - payment-provider-changed-hunt.md: Bug hunt of a shop that changes its card provider (2026-12-24, #19394): refunds and voids of the old provider's payments, Disconnect and running subscriptions, what read clean, what was left
 - payment-provider-of-order.md: Which provider took an order's payment (orders.payment_driver, "Payment Provider" on View Order): what refund, cancel and a return ask, older orders, a provider without keys, no answer at a return
@@ -862,6 +868,7 @@
 - products-list-bulk-writes.md: Products list and Catalog Manager bulk writes: bundle component refusal, restore limited to the bin, SEO stale mark, marketplace send
 - products-quick-edit-hunt.md: Bug hunt of the Products list quick edit (2026-12-18): the stale stock overwrite and the wrapped price fixed, what read clean, what was left
 - products-quick-edit-stock-retry.md: Products list quick edit: after a stock "changed" refusal the cell opens with the stored count the answer reports, so a retry is saved without reloading the list
+- products-sheet-units.md: Products export and import: the weight, length, width and height headings name their unit ("Weight (kg)"), a bare heading means pounds and inches (#19892)
 - products-variant-model.md: products/product_groups access and price units, the no-separate-variant-table model and its xref tables, external API field source, and the no per-row queries list rule. [decision: decisions-made-product-26.md]
 - queue-places-hunt.md: Bug hunt of Calendars › Queue places and desks (2026-12-08, #14341): one fault fixed (removed keys given again), one bug issue (#14342), what read clean
 - rate-jumps-overnight-hunt.md: Bug hunt of a night in which the exchange rate jumps (2026-12-24): the rates job, a rate set by hand, open carts, orders and the ERP; what was fixed, what read clean, what is left
@@ -881,6 +888,7 @@
 - referral-settings-card.md: Referral programme settings card (RF2): Settings › Ecommerce › Referral programme, its six config_text rows, what the save refuses, the referrer's reward mail and its texts
 - referral-sources-hunt.md: Bug hunt of referral sources on the panel and at checkout (2026-12-18): the double-escaped code on the billing and express order pages, drawn and designed, what read clean, what was left
 - refund-amounts-base-currency.md: Refund and cancel amounts on the dashboard 'To refund' lane, the order screen and returns: never in orders.currency_code; a market order's rows in its charged currency, the lane's sum in base
+- refund-money-used-elsewhere.md: A refund of an order's money that already pays another ERP invoice asks once more: every door, API 409 refund_money_elsewhere and confirm_money_elsewhere, what counts as elsewhere (#19908) [decision: here]
 - rental-shop-hunt.md: Bug hunt of a shop that lends things out for days and takes them back (2026-12-23): which ways Pinegrap offers for it, what was fixed, what read clean, what was left
 - reservation-spots-write.md: The one write path of a calendar event date's remaining places (pg_reservation_spots_write()): take, give, retake, set, the named lock, several rows reduced to one, the errors it fixed [decision: decisions-made-product-292.md, decisions-made-schema-83.md]
 - reward-points-store-credit-hunt.md: Bug hunt of reward points and store credit (2026-12-11): what the screen hunt fixed on My Account's classic template, what read clean, what was left
@@ -929,6 +937,7 @@
 - shipping-rate-paths.md: Where a recipient's shipping cost is worked out (five copies of one formula), which one charges, how the cart's Checkout button re-checks a chosen method, and how a zone matches a state by id [decision: here]
 - shipping-rates-hunt.md: Bug hunt of the checkout shipping rate (2026-12-17, #15944): an empty recipient kept its base rates, a failed live rate or order preview let an incomplete recipient through
 - shipping-report-hunt.md: Bug hunt of the Shipping Report and the Carrier Scorecard (2026-12-18, PR #16422): row order and day headings fixed, what read clean, what was left
+- shipping-report-no-date.md: Shipping report: units of an address without a ship date are counted in a "No date" column between the product and "Before", with a figure and a line under the table; none, no column
 - shipping-report.md: Shipping report (view_shipping_report.php): which orders it counts, how its period is read and kept, the longest period, the figures and line over its table
 - shipping-today.md: How shipping works today (checked 2026-10-20): tracking tables and write paths, the meanings of "shipped", estimated dates, known gaps and reusable Turkish validation helpers [decision: decisions-made-product-12.md, decisions-made-product-123.md, decisions-made-product-164.md, decisions-made-product-325.md, decisions-made-product-7.md]
 - shippo-driver-hunt.md: Bug hunt of the Shippo label driver (2026-12-05, #13665): four faults fixed (rate currency, asked service, ZPL reprint, refusal lists), what was read clean, what was left

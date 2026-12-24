@@ -308,10 +308,15 @@ function test_api_returns_refund_checks()
 
 	$checked = api_return_action_check($row, array('action' => 'refund', 'amount' => 0, 'method' => 'manual', 'reference' => 'EFT-1'), array('plan' => $plan));
 	pg_assert_true($checked['ok'], 'a manual 0 marks it refunded');
-	pg_assert_same(array('amount' => 0, 'method' => 'manual', 'reference' => 'EFT-1'), $checked['options']);
+	pg_assert_same(array('amount' => 0, 'method' => 'manual', 'reference' => 'EFT-1', 'money_elsewhere' => false), $checked['options']);
 
 	$checked = api_return_action_check($row, array('action' => 'refund', 'amount' => 5000, 'method' => 'driver', 'reference' => 'X'), array('plan' => $plan));
 	pg_assert_same('', $checked['options']['reference'], 'a driver refund keeps the service\'s own id');
+
+	$checked = api_return_action_check($row, array('action' => 'refund', 'amount' => 5000, 'method' => 'driver', 'confirm_money_elsewhere' => true), array('plan' => $plan));
+	pg_assert_same(true, $checked['options']['money_elsewhere'], 'the yes to money that pays another invoice');
+	$refused = api_return_action_check($row, array('action' => 'close', 'confirm_money_elsewhere' => true), array());
+	pg_assert_same('confirm_money_elsewhere', $refused['field'], 'only a refund reads it');
 	pg_assert_false(array_key_exists('status_was', $checked['options']), 'the refund re-reads under its lock itself');
 }
 
@@ -376,7 +381,7 @@ function test_api_returns_write_functions_answer_a_code()
 	}
 
 	pg_assert_same(6, substr_count($move, ', $log_user);'), 'each log line of a move');
-	pg_assert_same(6, substr_count($refund, ', $log_user);'), 'each log line of a refund');
+	pg_assert_same(7, substr_count($refund, ', $log_user);'), 'each log line of a refund');
 }
 
 function test_api_returns_write_refusals_map_to_codes()

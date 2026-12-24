@@ -321,8 +321,9 @@ function test_account_address_change_takes_its_coming_bookings()
 function test_waiting_mail_follows_the_contact_to_the_new_address()
 {
 	$seen = _email_moved_run('pg_email_move_waiting_mail', array('old@example.com', "n'ew@example.com"));
-	pg_assert_same(1, count($seen['writes']), 'one write');
-	$sql = (string) ($seen['writes'][0] ?? '');
+	pg_assert_same(2, count($seen['writes']), 'the others of the address, then the row itself');
+	pg_assert_contains("INSERT INTO email_recipients", (string) ($seen['writes'][0] ?? ''), 'who else the campaign was for');
+	$sql = (string) ($seen['writes'][1] ?? '');
 	pg_assert_contains('INNER JOIN contacts ON contacts.id = email_recipients.contact_id', $sql, 'only a recipient picked from the contacts');
 	pg_assert_contains("(email_recipients.email_address = 'old@example.com') AND (contacts.email_address = 'n\\'ew@example.com')", $sql, 'whose contact moved');
 	pg_assert_contains("(email_recipients.complete = '0') AND (email_recipients.claimed_at = 0)", $sql, 'not sent and not being sent');
@@ -354,7 +355,7 @@ function test_workspace_contact_change_keeps_the_address_opted_out()
 	$seen = _email_moved_run('ws_change_contact_address_kept', array(4, $stored, array('email' => 'new@example.com')), array(1), array(), $no_mark);
 	pg_assert_same($opt_out, $seen['writes'][0] ?? null, 'the opt-out holds');
 	pg_assert_same(array(array('panel', array(9))), $seen['audit'], 'staff\'s change, the contact\'s own line left to the caller');
-	pg_assert_contains("SET email_recipients.email_address = 'new@example.com'", (string) ($seen['writes'][1] ?? ''), 'the waiting e-mails follow');
+	pg_assert_contains("SET email_recipients.email_address = 'new@example.com'", (string) ($seen['writes'][2] ?? ''), 'the waiting e-mails follow');
 
 	$seen = _email_moved_run('ws_change_contact_address_kept', array(4, $stored, array('email' => 'new@example.com', 'opt_in' => true)), array(1), array(), $no_mark);
 	pg_assert_same($opt_out, $seen['writes'][0] ?? null, 'a switch proposed as it stood is no answer');

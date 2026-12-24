@@ -865,7 +865,7 @@ function pg_cf_kind_takes_other($kind_is)
  * A field's `other` rule in its one shape: array('label' => the option's
  * text, plain, one line, at most 200 characters, "Other" when empty); null
  * when the type or the kind takes none. `earlier` holds the texts the option
- * had before, the latest first, at most pg_cf_other_earlier_max(); it is
+ * had before, the latest first, at most pg_cf_earlier_max(); it is
  * there only when there is one. Pure.
  *
  * @param mixed  $other   the stored or derived `other` value
@@ -880,28 +880,18 @@ function pg_cf_other_clean($other, $type = '', $kind_is = '')
     if ($kind_is !== '' && $kind_is !== 'picture') return null;
     $label = (is_array($other) && isset($other['label'])) ? pg_cf_picture_text_clean($other['label']) : '';
     $out = array('label' => ($label === '') ? 'Other' : $label);
-    $earlier = array();
-    foreach ((is_array($other) && isset($other['earlier']) && is_array($other['earlier'])) ? $other['earlier'] : array() as $text) {
-        $text = pg_cf_picture_text_clean($text);
-        if ($text === '' || $text === $out['label'] || in_array($text, $earlier, true)) continue;
-        if (count($earlier) >= pg_cf_other_earlier_max()) break;
-        $earlier[] = $text;
-    }
+    $earlier = pg_cf_earlier_texts((is_array($other) && isset($other['earlier'])) ? $other['earlier'] : array(), $out['label'], 'pg_cf_picture_text_clean');
     if ($earlier) $out['earlier'] = $earlier;
     return $out;
-}
-
-// How many earlier texts of an "Other" option are kept.
-function pg_cf_other_earlier_max()
-{
-    return 20;
 }
 
 /**
  * A field's rules as the design save writes them: the markup says the
  * "Other" option's text of today, the stored row the texts it had. An answer
  * is stored behind the text of its day, so a reworded option keeps those,
- * or its earlier answers would belong to no option. Pure.
+ * or its earlier answers would belong to no option. The values the other
+ * options had are the stored row's too, whatever the design says: the save
+ * of the options brings them up to date (pg_cf_save_option_names()). Pure.
  *
  * @param mixed      $rules  the rules read from the markup
  * @param string     $type   form_fields.type to be written
@@ -911,7 +901,9 @@ function pg_cf_other_earlier_max()
  */
 function pg_cf_other_keep_earlier($rules, $type, $stored)
 {
-    $rules = pg_cf_rules_clean($rules, $type);
+    $names = array('earlier' => true, 'option_keys' => true);
+    $rules = array_diff_key(pg_cf_rules_clean($rules, $type), $names)
+           + array_intersect_key(pg_cf_rules_clean($stored && isset($stored['rules']) ? $stored['rules'] : '', $type), $names);
     $was = $stored ? pg_cf_field_other($stored) : null;
     if ($was === null || !isset($rules['other'])) return $rules;
     $rules['other']['earlier'] = array_merge(pg_cf_other_labels($was),

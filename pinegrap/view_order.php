@@ -2320,6 +2320,11 @@ if (!$_POST) {
     $output_cancel_button = '';
     $output_cancel_modal  = '';
 
+    // A refund or a cancel refused because part of its money pays another
+    // invoice is asked about once more.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+    $output_refund_question = pg_refund_elsewhere_markup(pg_refund_elsewhere_take('view_order.php', $id), get_token_field());
+
     // Bank transfer that has not arrived yet, or a PayPal payment still
     // pending: the operator records the money when they see it on the
     // statement or PayPal completes it. The button carries its own form,
@@ -3188,6 +3193,7 @@ if (!$_POST) {
         (!empty($shipment_label_chooser_shown) ? pg_shipment_label_chooser_dialog() : '') .
         // Create Label refused for a carrier that does not collect cash on
         // delivery: asked again here, sent with the confirmation on a yes.
+        $output_refund_question .
         (pg_shipment_labels_ready() ? pg_shipment_label_confirm_markup(pg_shipment_label_confirm_take($id), get_token_field(), pg_send_to_url('')) : '') .
         '<form method="post" action="shipment_label.php" id="shipment-label-form" class="d-none">
             ' . get_token_field() . '
@@ -3216,6 +3222,8 @@ if (!$_POST) {
         // units to put back) the cancel's default.
         $cancel_put_stock_back = pg_order_cancel_stock_asked($liveform->get_field_value('put_stock_back_shown'), $liveform->get_field_value('put_stock_back'));
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+
         // One shared implementation for every cancel entry point (customer
         // self-service, admin per-row, admin bulk, this screen). Passing
         // attempt_refund=true forces the iyzico void the operator just
@@ -3229,8 +3237,21 @@ if (!$_POST) {
             true,                                   // attempt the gateway void
             $cancel_put_stock_back,                 // the box's switch, null when it drew none
             // "Also cancel the subscription", read the same way.
-            pg_order_cancel_stock_asked($liveform->get_field_value('cancel_subscriptions_shown'), $liveform->get_field_value('cancel_subscriptions'))
+            pg_order_cancel_stock_asked($liveform->get_field_value('cancel_subscriptions_shown'), $liveform->get_field_value('cancel_subscriptions')),
+            // The yes to the question below; false: ask before anything is written.
+            pg_refund_elsewhere_posted($_POST) ?? false
         );
+
+        // Part of the payment pays another invoice by now: nothing was
+        // cancelled, and the screen asks once more.
+        if ($response['status'] == 'money_elsewhere') {
+            pg_refund_elsewhere_keep('view_order.php', $order_id, $_POST, $response['elsewhere'], array(
+                'title'  => lang('Cancel the order and refund it all the same?'),
+                'button' => lang('Cancel Order'),
+            ));
+            $liveform->add_warning(h($response['message']) . ' ' . h(lang('The order has not been cancelled yet.')));
+            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+        }
 
         if ($response['status'] == 'already') {
             $liveform->mark_error('_error', lang('Order is already cancelled.'));
@@ -3385,6 +3406,20 @@ if (!$_POST) {
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
         }
 
+        // Money a return freed can pay a later invoice by now: nothing is
+        // refunded until the screen has asked once more.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+        $refund_elsewhere = pg_refund_elsewhere($order_id, $refund_cents);
+
+        if (pg_refund_elsewhere_asks($refund_elsewhere, pg_refund_elsewhere_posted($_POST))) {
+            pg_refund_elsewhere_keep('view_order.php', $order_id, $_POST, $refund_elsewhere, array(
+                'title'  => lang('Refund it all the same?'),
+                'button' => lang('Confirm Refund'),
+            ));
+            $liveform->add_warning(h(pg_refund_elsewhere_text($refund_elsewhere)) . ' ' . h(lang('Nothing has been refunded yet.')));
+            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+        }
+
         // The order's lines, for a service that refunds per line; a line saved
         // for later was not bought.
         $refund_order_lines = db_items(
@@ -3448,6 +3483,7 @@ if (!$_POST) {
         db_value("SELECT RELEASE_LOCK('" . e($refund_lock) . "')");
 
         log_activity(lang(array('string' => 'Refunded {var:1} {var:2} for order #{var:3}.', 'vars' => array(pg_format_number($refund_cents / 100, 2), pg_order_amount_currency($order_row, BASE_CURRENCY_CODE), pg_order_log_number($order_row)))));
+        pg_refund_elsewhere_log(pg_order_log_number($order_row), $refund_elsewhere);
 
         // The full amount back cancels the order through the store's one
         // cancellation: the canceller, date and reason are recorded, a waiting
@@ -3639,10 +3675,26 @@ if (!$_POST) {
         $refund_shown = $liveform->get_field_value('refund_owed_was');
         $refund_shown = is_numeric($refund_shown) ? (int) $refund_shown : -1;
 
+        // Part of the money pays another invoice by now: nothing was given or
+        // recorded, and the screen asks once more.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+        $refund_ask = function ($refused) use ($liveform, $order_id) {
+            pg_refund_elsewhere_keep('view_order.php', $order_id, $_POST, $refused['elsewhere'], array(
+                'title'  => lang('Record the refund all the same?'),
+                'button' => lang('Record the refund'),
+            ));
+            $liveform->add_warning(h($refused['error']) . ' ' . h(lang('Nothing has been recorded yet.')));
+            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+        };
+
         // What the order owes given as store credit: the card, the refund
         // record and the customer's mail (pg_credit_refund_cancelled_order()).
         if ($liveform->get_field_value('refund_as') == 'credit') {
-            $refund_credit = pg_credit_refund_cancelled_order($order_id, (int) (isset($user['id']) ? $user['id'] : 0), $refund_shown);
+            $refund_credit = pg_credit_refund_cancelled_order($order_id, (int) (isset($user['id']) ? $user['id'] : 0), $refund_shown, pg_refund_elsewhere_posted($_POST));
+
+            if (($refund_credit['code'] ?? '') === 'money_elsewhere') {
+                $refund_ask($refund_credit);
+            }
 
             if (!$refund_credit['ok']) {
                 $liveform->mark_error('_error', h($refund_credit['error']));
@@ -3672,7 +3724,11 @@ if (!$_POST) {
 
         // The one writer of the record, the Site API's too.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_processed.php');
-        $refund_marked = pg_order_refund_mark_processed($order_id, $liveform->get_field_value('refund_reference'), $refund_shown);
+        $refund_marked = pg_order_refund_mark_processed($order_id, $liveform->get_field_value('refund_reference'), $refund_shown, pg_refund_elsewhere_posted($_POST));
+
+        if ($refund_marked['code'] === 'money_elsewhere') {
+            $refund_ask($refund_marked);
+        }
 
         if (!$refund_marked['ok']) {
             $liveform->mark_error('_error', h($refund_marked['error']));
@@ -3818,6 +3874,9 @@ if (!$_POST) {
             $liveform_view_orders->add_notice(lang('The order has been deleted.'));
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_delete_stock.php');
             $delete_stock = pg_order_delete_stock_texts($response['stock_put_back'], $response['stock_put_back_notes']);
+            if ($response['payment_note'] !== '') {
+                $liveform_view_orders->add_warning(h($response['payment_note']));
+            }
             if ($delete_stock['notice'] !== '') {
                 $liveform_view_orders->add_notice(h($delete_stock['notice']));
             }

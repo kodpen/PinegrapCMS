@@ -165,6 +165,20 @@ function test_order_note_on_the_buyers_own_pages()
 	pg_assert_false(strpos(order_note_test_source('track_shipment.php'), 'pg_order_note') !== false, 'the parcel page is no owner\'s page');
 }
 
+// A classic order page made a designed one keeps the note: the converter
+// reads the stock template's block as the widget's flag and token.
+function test_order_note_survives_a_layout_conversion()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/layout_convert.php');
+
+	$code = '<h2>Order</h2><?php if (!empty($order_note)): ?><h2><?=h(lang(\'Your note\'))?></h2><div><?=pg_order_note_html($order_note)?></div><?php endif ?>';
+	$converted = pg_layout_convert('view order', $code, array('state' => pg_layout_convert_state('view order', array())));
+
+	pg_assert_same(array(), $converted['dropped']);
+	pg_assert_contains('__order_notes', json_encode($converted['tree']));
+	pg_assert_contains('has_notes', json_encode($converted['tree']));
+}
+
 function test_order_note_belongs_to_its_order_alone()
 {
 	pg_assert_false(strpos(pg_test_lf(order_note_test_source('includes/fn/subscription_renewal.php')), "'notes'") !== false, 'a renewal does not repeat it');

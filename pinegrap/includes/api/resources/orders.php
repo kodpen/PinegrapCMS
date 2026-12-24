@@ -1075,6 +1075,22 @@ function api_orders_update($params) {
 	// the order started are cancelled with it.
 	$cancel_subscriptions = isset($params['cancel_subscriptions']) ? (bool)$params['cancel_subscriptions'] : null;
 
+	// A rehearsal hears that the payment a cancel would refund pays another
+	// invoice, too; the cancel itself asks again under its lock.
+	if ($cancelling && api_dry_run_requested()) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+
+		$elsewhere = pg_refund_elsewhere_cancel($id);
+
+		if (pg_refund_elsewhere_asks($elsewhere, !empty($params['confirm_money_elsewhere']))) {
+
+			api_fail(409, 'refund_money_elsewhere', pg_refund_elsewhere_text($elsewhere), 'confirm_money_elsewhere');
+
+		}
+
+	}
+
 	api_dry_run_stop('updated', 'order', array(
 		'id'        => $id,
 		'status'    => isset($params['status']) ? $params['status'] : null,
@@ -1107,7 +1123,14 @@ function api_orders_update($params) {
 		// a tracking number (pg_order_cancel_puts_stock_back()).
 		$put_stock_back = isset($params['put_stock_back']) ? (bool)$params['put_stock_back'] : null;
 
-		$outcome = process_order_cancellation($id, $reason, true, (int)$app['owner']['id'], null, $put_stock_back, $cancel_subscriptions);
+		$outcome = process_order_cancellation($id, $reason, true, (int)$app['owner']['id'], null, $put_stock_back, $cancel_subscriptions, !empty($params['confirm_money_elsewhere']));
+
+		// Part of the payment the cancel would refund pays another invoice.
+		if ($outcome['status'] === 'money_elsewhere') {
+
+			api_fail(409, 'refund_money_elsewhere', $outcome['message'], 'confirm_money_elsewhere');
+
+		}
 
 		if ($outcome['status'] === 'not_found') {
 

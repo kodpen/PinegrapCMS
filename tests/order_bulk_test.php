@@ -30,7 +30,7 @@ function test_order_bulk_delete_goes_on_past_an_order_already_deleted()
 	});
 
 	pg_assert_same(array(1, 2, 3), $asked, 'the orders after it are reached');
-	pg_assert_same(array('deleted' => 2, 'gone' => 1, 'busy' => 0, 'units' => 0, 'notes' => array()), $result);
+	pg_assert_same(array('deleted' => 2, 'gone' => 1, 'busy' => 0, 'units' => 0, 'notes' => array(), 'payments' => array()), $result);
 	pg_assert_same('', pg_order_bulk_gone_text(0));
 	pg_assert_contains('1', pg_order_bulk_gone_text(1));
 

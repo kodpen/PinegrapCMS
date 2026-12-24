@@ -201,7 +201,7 @@ function ws_ai_person_id($value)
         $value = $match[1];
     }
 
-    return (int) pg_whole_number_digits($value);
+    return (pg_is_whole_number($value) && ((int) $value > 0)) ? (int) $value : 0;
 }
 
 /**
