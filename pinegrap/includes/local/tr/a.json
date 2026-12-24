@@ -1433,6 +1433,7 @@
     "A gift card can be applied": "Hediye kartı uygulanabilir",
     "A gift card cannot be part of a bundle.": "Hediye kartı bir paketin parçası olamaz.",
     "A gift card comes by e-mail with its code as soon as the order completes.": "Hediye kartı, sipariş tamamlanır tamamlanmaz koduyla birlikte e-postayla gelir.",
+    "A gift card counts as a sale when it is spent. The Order Report shows the same amount; its net sales leave out the shipping charged, which is in the net sales here.": "Hediye kartı harcandığında satış sayılır. Sipariş Raporu aynı tutarı gösterir; oradaki net satışta alınan kargo ücreti yoktur, buradakinde vardır.",
     "A gift card for a catalogue or a small piece from the shop. Its code comes by e-mail.": "Mağazadan bir katalog ya da küçük bir parça için hediye kartı. Kodu e-postayla gelir.",
     "A gift card for a day on the mountain: a pass, a rental set or both. Its code comes by e-mail.": "Dağda bir gün için hediye kartı: skipass, kiralık takım ya da ikisi birden. Kodu e-postayla gelir.",
     "A gift card for a pamper day or a package, sent by e-mail with its code.": "Bakım günü ya da bir paket için hediye kartı; kodu e-postayla gönderilir.",
