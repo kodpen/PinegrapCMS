@@ -23,7 +23,7 @@ module: submitted_form_writes
 - `api_dry_run_stop()` comes after these checks. A complete record announces `form.submitted` (the payload of `custom_form.php`, `contact_id` null). `send_notifications` sends the visitor e-mails, as the screen's switch. Answers 201.
 
 ## What does a write answer?
-- The FormSubmission with `removed` (cut by the rich text filter); the rehearsal gives `removed` in its `detail`. Every FormSubmission carries `url`, `visible`, `preview_url` and `preview_kind` (`api-form-record-view.md`), `answered` (`api-form-reply.md`), and per upload value `file_id` and `url`. `replaced`: [[submitted-form-replaced-change]].
+- The FormSubmission with `removed` (cut by the rich text filter); a rehearsal gives it in its `detail`. Every FormSubmission carries `url`, `visible`, `preview_url` and `preview_kind` (`api-form-record-view.md`), `answered` (`api-form-reply.md`), and per upload value `file_id` and `url`. `replaced`: [[submitted-form-replaced-change]].
 
 ## Where is the rest of the form API?
 - Before writing: `api-form-facts.md` (form, rich text), `api-form-field-facts.md` (format, role, upload, writable), `api-form-record-view.md` (the frame, `live_when`). `GET /forms/{id}/fields` is the FormField list of `GET /forms/{id}` (`api_form_fields_present()`) as one page.
