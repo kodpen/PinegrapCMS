@@ -36,6 +36,7 @@ function workspace_lead_departments_readers_test_listed()
 			'includes/dashboard/widgets/widget_30.php' => 1,
 			'includes/workspace/access.php'        => 2, // giving work, the board
 			'includes/workspace/recurrence.php'    => 2, // who a repeat may still be given to
+			'includes/workspace/schedule.php'      => 1, // whose leave a lead may correct
 			'welcome.php'                          => 1,
 		),
 		// The department's own tasks: archived ones too.
