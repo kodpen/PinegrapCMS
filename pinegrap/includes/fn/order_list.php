@@ -1185,21 +1185,25 @@ function pg_order_list_delivered_sql($start, $stop)
  * units the Shipping Report counts under "No date". The shipping status is
  * asked of those goods alone, unit by unit as the report counts them: an
  * order whose dated address waits and whose undated one is sent is no
- * unshipped one here. Pure.
+ * unshipped one here, nor is one refunded before it was sent. Pure.
  *
  * @param string    $shipping_status unshipped (some still to send), shipped
  *                                   (some sent); anything else is either
  * @param bool|null $status_ready    as for pg_order_line_shipped_units_sql()
+ * @param bool|null $refunds_known   as for pg_order_line_units_to_send_sql()
  * @return string
  */
-function pg_order_list_no_ship_date_sql($shipping_status, $status_ready = null)
+function pg_order_list_no_ship_date_sql($shipping_status, $status_ready = null, $refunds_known = null)
 {
-    $units = '';
+    $sent = '(' . pg_order_line_shipped_units_sql($status_ready) . ' > 0)';
+    $waits = '(' . pg_order_item_units_to_send_sql($status_ready, $refunds_known) . ' > 0)';
 
     if ($shipping_status === 'unshipped') {
-        $units = ' AND (order_items.quantity > ' . pg_order_line_shipped_units_sql($status_ready) . ')';
+        $units = ' AND ' . $waits;
     } elseif ($shipping_status === 'shipped') {
-        $units = ' AND (' . pg_order_line_shipped_units_sql($status_ready) . ' > 0)';
+        $units = ' AND ' . $sent;
+    } else {
+        $units = ' AND (' . $sent . ' OR ' . $waits . ')';
     }
 
     return "(orders.id IN (SELECT order_items.order_id FROM order_items INNER JOIN ship_tos ON ship_tos.id = order_items.ship_to_id"
@@ -1436,6 +1440,19 @@ function pg_order_line_units_to_send_sql($status_ready = null, $refunds_known = 
         . " WHEN " . $refunded . " <= " . $returned . " THEN l.quantity - " . $sent
         . " WHEN l.quantity + " . $returned . " <= " . $sent . " + " . $refunded . " THEN 0"
         . " ELSE l.quantity + " . $returned . " - " . $sent . " - " . $refunded . " END)";
+}
+
+/**
+ * pg_order_line_units_to_send_sql() over the order_items row of the query,
+ * for a query that names the table itself.
+ *
+ * @param bool|null $status_ready as for pg_order_line_units_to_send_sql()
+ * @param bool|null $refunds_known
+ * @return string
+ */
+function pg_order_item_units_to_send_sql($status_ready = null, $refunds_known = null)
+{
+    return "(SELECT " . pg_order_line_units_to_send_sql($status_ready, $refunds_known) . " FROM order_items AS l WHERE l.id = order_items.id)";
 }
 
 /**
