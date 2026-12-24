@@ -11441,6 +11441,8 @@
     "This baking class could not be found. It may have ended, or the page was renamed.": "Bu fırın atölyesi bulunamadı. Sona ermiş ya da sayfanın adı değişmiş olabilir.",
     "This barcode is already assigned to another product.": "Bu barkod başka bir ürüne atanmış.",
     "This beer could not be found. It may have been renamed or taken off the list.": "Bu bira bulunamadı. Adı değişmiş ya da listeden çıkarılmış olabilir.",
+    "This belongs to the new record “{var:1}”. Apply that card first, then this one.": "Bu, yeni “{var:1}” kaydına ait. Önce o kartı, sonra bunu uygulayın.",
+    "This belongs to the proposed task “{var:1}”. Open that task first, then apply this.": "Bu, önerilen “{var:1}” görevine ait. Önce o görevi açın, sonra bunu uygulayın.",
     "This berth request could not be found, or it is not yours to see.": "Bu bağlama talebi bulunamadı ya da görme yetkiniz yok.",
     "This beta sign-up could not be found, or it is not yours to see.": "Bu beta kaydı bulunamadı ya da onu görme yetkiniz yok.",
     "This binding was undone already.": "Bu bağlama zaten geri alındı.",

@@ -3737,6 +3737,7 @@
     "“{var:1}” was made by a newer Pinegrap. Update this site, then import it.": "“{var:1}” daha yeni bir Pinegrap ile hazırlanmış. Önce bu siteyi güncelleyin, sonra içe aktarın.",
     "“{var:1}” was not added: {var:2}": "“{var:1}” eklenmedi: {var:2}",
     "“{var:1}” {var:2}%": "“{var:1}” %{var:2}",
+    "“{var:1}”, which this belongs to, was not made, so this cannot be applied.": "Bunun ait olduğu “{var:1}” oluşturulmadı, bu yüzden uygulanamaz.",
     "“{var}” has not been saved yet. Save it and it joins the phone's page list.": "“{var}” henüz kaydedilmedi. Kaydettiğinizde telefonun sayfa listesine eklenir.",
     "“{var}” is closed. Places show the component's icon again.": "“{var}” kapatıldı. Yerler yeniden bileşenin simgesini gösteriyor.",
     "“{var}” is closed. Places show the component's link again.": "“{var}” kapatıldı. Yerler yeniden bileşenin bağlantısını gösteriyor.",
