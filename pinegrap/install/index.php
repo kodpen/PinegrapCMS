@@ -83,7 +83,7 @@ $automated_upgrade_requested = false;
 // screen starts by itself and applies one version per request.
 $install_autostart = false;
 
-// php install/index.php install: a starter site installed without the screen, from the
+// php install/index.php install: a site installed without the screen, from the
 // PG_INSTALL_* environment variables (includes/install_cli.php). The fields the screen would
 // post are filled in before anything reads them, the installation below runs as the screen's
 // does, and its steps are printed as lines of text.
@@ -4995,7 +4995,7 @@ else {
 		// The language of the new site's content, '' for a backup. A new site with a design
 		// template or "later" starts from the baseline, its words and region written in the
 		// chosen language (pg_install_from_baseline()); the classic sample site loads the English
-		// starter folder whatever the language; the command line loads the folder it posts.
+		// starter folder whatever the language; so does the command line without PG_INSTALL_DESIGN.
 		$install_new_site_language = get_starter_site_language($liveform->get_field_value('install_from_folder'));
 
 		$install_baseline = pg_install_from_baseline($install_new_site_language, (string) $liveform->get_field_value('design_template'), is_file(pg_restore_dump_path(pg_restore_baseline_name())));
@@ -6310,7 +6310,7 @@ else {
 		$install_restore['owed']['chosen_language'] = pg_install_owed_chosen_language($install_new_site_language, (string) $liveform->get_field_value('default_software_language'));
 
 		// A site from the baseline (a template or "later") is owed the "Sample pictures"
-		// folder; the classic sample site, a backup and the command line are not.
+		// folder; the classic sample site and a backup are not.
 		$install_restore['owed']['baseline'] = ($install_baseline == true);
 
 		// The address the backup was taken at, when this is another one: the last steps and
@@ -6522,7 +6522,7 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 		// The command line has printed the steps; its last line says what is where.
 		if ($install_cli == true) {
 
-			$install_cli_summary = 'installed ' . $install_directory_path . ' ' . $software_version .
+			$install_cli_summary = 'installed ' . install_cli_installed_name($install_directory_path, $software_version, $install_baseline) .
 				' into ' . $liveform->get_field_value('db_database') . '@' . $liveform->get_field_value('db_host') .
 				'; administrator ' . $liveform->get_field_value('admin_username') . ' (' . $liveform->get_field_value('admin_email_address') . ')' .
 				'; control panel ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
