@@ -14,5 +14,6 @@ module: output
 ## Why light and not a dark theme from CSS?
 - The dark tokens and the `html[data-bs-theme="dark"]` rules of `backend.src.css` hang on the attribute. A `prefers-color-scheme` theme needs a second copy of all of them, kept equal by hand, for the few visitors without scripts.
 - A page needs no `<noscript>` rule of its own for this.
+- A screen's own dark fill follows `html[data-bs-theme="dark"]`, never `@media (prefers-color-scheme: dark)`: the media query puts a dark card under dark text without scripts, and where a visitor chose light in a dark system (`pg_error_page_html()` did).
 
 Related: docs/memory/ui/panel-colour-scheme-without-storage.md, docs/memory/ui/print-views-light-paper.md

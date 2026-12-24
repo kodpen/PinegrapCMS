@@ -2767,8 +2767,11 @@ function output_header_secure($properties = false)
     $output_title = pg_panel_secure_title(is_array($properties) && isset($properties['title']) ? $properties['title'] : '', $output_visitor, $output_organization, $output_host, $software_title);
     $output_application = $output_visitor ? pg_panel_secure_site_name($output_organization, $output_host) : pg_panel_application_name($private_label, $output_organization, $output_host);
 
+    // Light until the head's script sets the visitor's theme: without scripts
+    // the page stays light in a dark system too, because the panel's dark
+    // colours hang on this attribute while light-dark() follows the system.
     $output = '<!DOCTYPE html>
-<html lang="' . h(lang(array('info' => ''))) . '">
+<html lang="' . h(lang(array('info' => ''))) . '" data-bs-theme="light">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,minimum-scale=1">
