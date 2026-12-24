@@ -3506,6 +3506,7 @@
     "The card is worth the price paid for it.": "Kartın değeri, ödenen fiyat kadardır.",
     "The card is worth the product's unit price.": "Kartın değeri ürünün birim fiyatı kadardır.",
     "The card of this order has not been charged yet; the invoice has no payment date yet.": "Bu siparişin kartından henüz tahsilat yapılmadı; faturanın ödeme tarihi henüz yok.",
+    "The card of this subscription cannot be changed online at the moment. Please contact us.": "Bu aboneliğin kartı şu anda çevrim içi değiştirilemiyor. Lütfen bizimle iletişime geçiniz.",
     "The card payment has already been refunded through the payment provider.": "Kart ödemesi ödeme sağlayıcısı üzerinden zaten iade edildi.",
     "The card refund of {var:1} has been processed. Issue the return invoice for the same lines to finish.": "{var:1} tutarındaki kart iadesi yapıldı. Bitirmek için aynı kalemlerin iade faturasını kesin.",
     "The card surcharge is added only when you pay by card.": "Kart ek ücreti yalnızca kartla ödediğinizde eklenir.",

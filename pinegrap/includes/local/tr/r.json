@@ -2993,7 +2993,7 @@
     "Running low": "Azalıyor",
     "Running low: {{record}}": "Azalıyor: {{record}}",
     "Running out": "Süresi doluyor",
-    "Running subscriptions charged through it: {var:1}. Their next payments will fail, and the customers will be told so.": "Ödemesi buradan alınan, süren abonelik: {var:1}. Sonraki ödemeleri başarısız olur ve müşterilere bu bildirilir.",
+    "Running subscriptions charged through it: {var:1}. Their next payments wait until the keys are entered again; the customers are not told.": "Ödemesi buradan alınan, süren abonelik: {var:1}. Sonraki ödemeleri anahtarlar yeniden girilene kadar bekler; müşterilere bildirilmez.",
     "Running subscriptions whose account was deleted: {var:1}. They go on being charged until they are cancelled here.": "Hesabı silinmiş süren abonelik: {var:1}. Buradan iptal edilene kadar ücretleri çekilmeye devam eder.",
     "Running subscriptions whose cards it keeps and charges: {var:1}.": "Kartını saklayıp ödemesini aldığı, süren abonelik: {var:1}.",
     "Running the charity": "Derneğin işleyişi",
