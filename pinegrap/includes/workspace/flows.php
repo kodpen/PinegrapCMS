@@ -3576,6 +3576,9 @@ function ws_flow_detail($viewer, $flow)
         // The runs that left the flow in the last 30 days, for whoever may
         // change it (the name's window).
         'left_30'  => $edit ? ws_flow_left_count($flow['id'], 30) : null,
+        // The joins that wait for their turn to start it, for whoever may
+        // change it (the runs list); null where it starts on no join.
+        'starts_waiting' => $edit ? ws_flow_starts_waiting($flow['id']) : null,
         // The values of the live version's variables now, with who changed
         // each last (the name's window, flow_set_variable.php).
         'variables' => function_exists('ws_flow_variables_shown') ? ws_flow_variables_shown($flow['id']) : array(),
@@ -4685,6 +4688,8 @@ function ws_flow_js_strings()
         'fl_runs'             => lang('Flow runs'),
         'fl_runs_title'       => lang('Runs of this flow'),
         'fl_runs_none'        => lang('This flow has not run yet.'),
+        'fl_runs_waiting'     => ws_js_template('Waiting to start: {var:1}. They start in the next hours, in the order they joined, at most {var:2} an hour.', 2),
+        'fl_runs_waiting_paused' => ws_js_template('Waiting to start: {var:1}. They start once the flow is resumed, in the order they joined, at most {var:2} an hour.', 2),
         'fl_runs_more'        => lang('Show older runs'),
         'fl_runs_failed'      => lang('The runs could not be loaded.'),
         'fl_runs_filter'      => lang('Which runs are listed'),

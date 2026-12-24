@@ -18273,9 +18273,34 @@
             state.runs = list = { flow: flow.id, items: [], next: null, loading: false, error: '' };
         }
 
+        if (!more && !list.filter) {
+            loadStartsWaiting(flow);
+        }
+
         loadRunList(list, Object.assign({ flow_id: flow.id }, list.filter ? { node: list.filter.node, state: list.filter.state, days: list.filter.days } : { status: list.status || '' }), more, function () {
             return (state.runs === list) && (state.panel === 'runs') && !state.run && (!state.selected || state.outline);
         });
+    }
+
+    // How many joins wait to start the flow, read again as its list of runs
+    // is: the flow may have been open for hours. Only a flow that starts on a
+    // join says a number. A read that failed leaves the one read last.
+    function loadStartsWaiting(flow) {
+        if (!flow.starts_waiting) {
+            return;
+        }
+
+        K.api('ws_flow_get', { flow_id: flow.id }).then(function (data) {
+            if ((state.flow !== flow) || !data.flow) {
+                return;
+            }
+
+            flow.starts_waiting = data.flow.starts_waiting;
+
+            if ((state.panel === 'runs') && !state.run && (!state.selected || state.outline)) {
+                keepFocus(function () { drawSettings(true); });
+            }
+        }).catch(function () {});
     }
 
     // A page of runs read into its list, the flow's (loadRuns()) or a
@@ -18375,17 +18400,15 @@
         return line;
     }
 
-    // Which runs the list shows: all, those still going, or the failed ones.
-    var RUN_FILTERS = [['', 'fl_list_all_runs'], ['open', 'fl_runs_open'], ['failed', 'fl_run_failed']];
-
-    // The filters over the list; one pressed reads the list again.
+    // The filters over the list, which runs it shows: all, those still going,
+    // or the failed ones; one pressed reads the list again.
     function runsStatusLine(list) {
         var line = el('div', 'pg-seg wsf-runs-filter');
 
         line.setAttribute('role', 'group');
         line.setAttribute('aria-label', t('fl_runs_filter'));
 
-        RUN_FILTERS.forEach(function (filter) {
+        [['', 'fl_list_all_runs'], ['open', 'fl_runs_open'], ['failed', 'fl_run_failed']].forEach(function (filter) {
             var button = K.lookButton('pg-seg-item', t(filter[1]), '');
 
             button.setAttribute('aria-pressed', ((list.status || '') === filter[0]) ? 'true' : 'false');
@@ -18554,6 +18577,10 @@
             ui.side.appendChild(runsFilterLine(list));
         } else {
             ui.side.appendChild(runsStatusLine(list));
+        }
+
+        if (!list.filter && state.flow.starts_waiting && (state.flow.starts_waiting.count > 0)) {
+            ui.side.appendChild(el('p', 'small fg-secondary', t((state.flow.status === 'paused') ? 'fl_runs_waiting_paused' : 'fl_runs_waiting', state.flow.starts_waiting.count, state.flow.starts_waiting.hourly)));
         }
 
         if (state.flow.manage && list.items.length && (list.filter ? (list.filter.state === 'failed') : (list.status === 'failed'))) {

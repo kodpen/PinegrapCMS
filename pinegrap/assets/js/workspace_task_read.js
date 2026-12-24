@@ -1650,7 +1650,7 @@
 
     // The part "Fields" under the chips, when the channel has a field.
     function fieldsPart(ctx) {
-        var out = fieldCells(ctx.task, { editable: ctx.editable, max: Number(ctx.h.t('tf_max')) || 10 });
+        var out = fieldCells(ctx.task, { editable: ctx.editable, max: Number(ctx.h.t('tf_max')) || 50 });
 
         if (!window.PGWsTaskFields || !out.cells.length) {
             return null;

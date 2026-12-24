@@ -25,9 +25,10 @@ const PG_MAILCHIMP_OPT_OUT_BATCH = 1000;
 const PG_MAILCHIMP_OPT_OUT_ROW = 'mailchimp_opt_out_sent_';
 
 /**
- * The addresses whose contacts are all opted out, the reading the campaign
- * send uses for an address (pg_email_campaign_address_refused()): some
- * contact has the address and none of its contacts is opted in. Pure.
+ * The addresses that refused: one of their contacts did
+ * (pg_contact_refused_sql()) and none is opted in. The campaign send leaves
+ * out an address nobody asked as well (pg_email_campaign_address_refused());
+ * MailChimp is not told to unsubscribe that one.
  *
  * @return string
  */
@@ -36,7 +37,7 @@ function pg_mailchimp_opt_out_query()
     return "SELECT DISTINCT out_contact.email_address AS address
         FROM contacts AS out_contact
         WHERE
-            (out_contact.opt_in = '0')
+            " . pg_contact_refused_sql('out_contact') . "
             AND (out_contact.email_address <> '')
             AND NOT EXISTS (
                 SELECT 1 FROM contacts AS in_contact

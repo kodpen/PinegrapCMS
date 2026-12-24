@@ -23,7 +23,7 @@ module: walk_in_queue_places
 
 ## When does a place open?
 - "Open the queue" refuses with "Set these first: …" while `pg_waiting_place_missing()` lists `services`, `hours` (no range in the week), `ways` (none on) or `desks` (no desk serves a present service). "Close the queue" sets `closed`; nothing in WQ2 sets `paused`.
-- Delete removes the place and its desks, only while no number was taken there today (`day` = `pg_waiting_today()`); older numbers stay for the report until the keep period clears them.
+- Delete removes the place and its desks, only while no number was taken there today (`walk-in-queue-day.md`); older numbers stay for the report until the keep period clears them.
 
 ## Where does the QR poster lead?
 - `queue_poster.php?id=<place>`: a printable A4 page: name, address, "Scan to take a number", the QR of `pg_waiting_place_url($id, 'qr')`, the services. The link is `queue.php?place=<id>&from=qr`, the public number page (`walk-in-queue-number-page.md`).

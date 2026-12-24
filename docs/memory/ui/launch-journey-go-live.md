@@ -14,6 +14,7 @@ module: launch_journey_site
 ## What does "Go live" do? (owner, poll 209, `workflow/decisions-made-product-94.md`)
 - Panel action `launch_journey_save` with `go_live` (role 0), `pg_launch_journey_go_live()`: the check is read again on the server; a blocker left without `anyway` is refused.
 - Turns `config.maintenance_mode` off and takes the catch-all "Disallow: /" out of `config.additional_robots_content` (`pg_launch_journey_robots_opened()`: other groups and rules stay; an emptied `*` group loses its User-agent lines). Never a payment mode, never the home page's noindex (that stays a blocker left).
+- A new site starts with that catch-all, so its first "Go live" opens it to search engines (#19437, `platform/new-site-closed-to-search.md`).
 - Site Log: one line per change ("Go live: …"), then "The site went live." or "The site went live with these left to fix: …" naming each blocker and its line. System Status cache is forgotten after a change.
 - `live_at` is stored once: a later "Go live" keeps the first time, so the first week counts from it.
 - Since #11807 both changes are one UPDATE guarded by the values read (`pg_launch_journey_golive_query()`): both land or neither, and a second press changes no row and writes no Site Log line (`pg_launch_journey_golive_log()`). `live_at` and the summary link are written through `pg_launch_journey_row_change()`, which claims the row and retries, so two writers do not drop each other's keys.

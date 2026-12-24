@@ -889,8 +889,8 @@
             }).catch(k.fail);
         }
 
-        // The foot: "Add a field" and the card's limit, or the form in its
-        // place; at ten fields a quiet line says so.
+        // The foot: "Add a field", or the form in its place; at the most
+        // fields a channel keeps a quiet line says so.
         function foot() {
             var box = k.el('div', 'ws-tf-foot');
 
@@ -907,7 +907,6 @@
 
             add.addEventListener('click', function () { addForm(box); });
             box.appendChild(add);
-            box.appendChild(k.el('span', 'pg-text-meta ws-tf-hint', t('tf_card_hint', t('tf_card_max'))));
 
             return box;
         }

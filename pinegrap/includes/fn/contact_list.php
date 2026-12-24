@@ -1249,7 +1249,9 @@ function pg_contact_list_hot_row($contact, $filter, $picture, $group_names, $rem
     $actions .= ' ' . pg_list_row_ask_menu();
 
     return array('id' => (string) $id, 'class' => '', 'cells' => pg_list_cells_export(array(
-        'picture' => pg_list_cell(pg_contact_list_edit_link($id, $name, $list_url, $picture), 'align-middle text-start'),
+        // The Contact column says the name; the card needs a heading only
+        // where that column is empty.
+        'picture' => pg_list_cell(pg_contact_list_edit_link($id, pg_contact_list_card_name($contact), $list_url, $picture, $name === ''), 'align-middle text-start'),
         'contact' => pg_list_cell('<a class="pg-link-secondary" href="' . $edit_url . '">' . h($name) . '</a>'
             . (($company !== '') ? '<div class="fg-secondary small">' . h($company) . '</div>' : ''), 'align-middle'),
         'score' => pg_list_cell(pg_lead_score_list_cell($contact['lead_interest'] ?? null, $settings['threshold']), 'align-middle text-end'),
@@ -1680,14 +1682,20 @@ function pg_contact_list_selected_ids($user, $selection, $list_params)
  * The editor returns to the list's view.
  *
  * @param int    $id
- * @param string $name     the contact's name (pg_contact_list_row_name()), unescaped
+ * @param string $name     the contact's name (pg_contact_list_card_name()), unescaped
  * @param string $list_url the list's address with its view
  * @param string $picture  the picture's markup
+ * @param bool   $heading  whether the name stands beside the picture below
+ *                         768 px, where a card may show no other word of it
  * @return string
  */
-function pg_contact_list_edit_link($id, $name, $list_url, $picture)
+function pg_contact_list_edit_link($id, $name, $list_url, $picture, $heading = false)
 {
-    return '<a class="d-inline-block text-decoration-none" data-pg-open href="' . h('edit_contact.php?id=' . (int) $id . '&send_to=' . urlencode($list_url)) . '"'
+    if ($heading) {
+        $picture = '<span class="flex-shrink-0">' . $picture . '</span><span class="md:d-none">' . h($name) . '</span>';
+    }
+
+    return '<a class="' . ($heading ? 'd-inline-flex align-items-center gap-2' : 'd-inline-block') . ' text-decoration-none" data-pg-open href="' . h('edit_contact.php?id=' . (int) $id . '&send_to=' . urlencode($list_url)) . '"'
         . ' aria-label="' . h(lang(array('string' => 'Edit {var:1}', 'vars' => (string) $name))) . '">' . $picture . '</a>';
 }
 
@@ -1832,6 +1840,27 @@ function pg_contact_list_row_name($contact)
 }
 
 /**
+ * What a contact is called on its phone card and in its editor link: its
+ * name (pg_contact_list_row_name()), else its first phone number, else
+ * "No name", so it is never empty.
+ *
+ * @param array $contact a row of pg_contact_list_select()
+ * @return string unescaped
+ */
+function pg_contact_list_card_name($contact)
+{
+    foreach (array(pg_contact_list_row_name($contact), $contact['business_phone'] ?? '', $contact['home_phone'] ?? '', $contact['mobile_phone'] ?? '') as $name) {
+        $name = trim((string) $name);
+
+        if ($name !== '') {
+            return $name;
+        }
+    }
+
+    return lang('No name');
+}
+
+/**
  * One row of the contacts list.
  *
  * @param array  $contact     a row of pg_contact_list_select()
@@ -1861,8 +1890,9 @@ function pg_contact_list_row($contact, $user, $filter, $group_names, $file_name,
     } elseif (((int) $contact['file_id'] == 0) && $contact['image']) {
         $picture = $lazy . h(pg_contact_image_address($contact['image'])) . '" />';
     } else {
-        // No picture: the letters of the name (includes/fn/contacts.php).
-        $picture = pg_avatar_markup_for($contact['first_name'] ?? '', $contact['last_name'] ?? '', $contact['company'] ?? '', $contact['id'] ?? '', 'pg-avatar-50');
+        // No picture: the letters of the name, else of the company or the
+        // e-mail address (includes/fn/contacts.php).
+        $picture = pg_avatar_markup_for($contact['first_name'] ?? '', $contact['last_name'] ?? '', pg_contact_list_row_name($contact), $contact['id'] ?? '', 'pg-avatar-50');
     }
 
     if ($filter == 'hot_contacts') {
@@ -1870,7 +1900,7 @@ function pg_contact_list_row($contact, $user, $filter, $group_names, $file_name,
     }
 
     $cells = array(
-        'picture' => pg_list_cell(pg_contact_list_edit_link($id, pg_contact_list_row_name($contact), OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_contacts.php?filter=' . $filter, $picture), 'align-middle text-start'),
+        'picture' => pg_list_cell(pg_contact_list_edit_link($id, pg_contact_list_card_name($contact), OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_contacts.php?filter=' . $filter, $picture, true), 'align-middle text-start'),
         'first_name' => pg_list_cell(h($contact['first_name'])),
         'last_name' => pg_list_cell(h($contact['last_name'])),
         'company' => pg_list_cell(h($contact['company'])),
@@ -1944,7 +1974,7 @@ function pg_contact_list_row($contact, $user, $filter, $group_names, $file_name,
 
     // The row drags into the Assistant column's field as the contact's tag.
     return array('id' => (string) $id, 'class' => '', 'cells' => pg_list_cells_export($cells, pg_contact_list_export_figures($contact)),
-        'ref' => pg_list_table_ref('contact', $id, pg_contact_list_row_name($contact), 'bi-person-vcard'));
+        'ref' => pg_list_table_ref('contact', $id, pg_contact_list_card_name($contact), 'bi-person-vcard'));
 }
 
 /**

@@ -974,7 +974,7 @@ function api_customer_set_clauses($params, $lead_source_current = '') {
 
 	if ($opt_in !== null) {
 
-		$set[] = "opt_in = '" . $opt_in . "'";
+		$set[] = "opt_in = '" . $opt_in . "'" . pg_contact_answered_sql();
 
 	}
 
@@ -1021,7 +1021,7 @@ function api_customer_sync_opt_in($contact_id, $email, $opt_in) {
 
 	}
 
-	api_exec("UPDATE contacts SET opt_in = '" . (($opt_in === '1') ? '1' : '0') . "'
+	api_exec("UPDATE contacts SET opt_in = '" . (($opt_in === '1') ? '1' : '0') . "'" . pg_contact_answered_sql() . "
 		WHERE (email_address = '" . escape($email) . "') AND (id <> '" . (int)$contact_id . "')");
 
 	pg_audit_record_many('update', 'contacts', $audit_before);

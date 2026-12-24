@@ -2981,7 +2981,7 @@ function ws_handle_action($action, $request)
 
                         $assignees = ws_task_assignees_map($ids);
 
-                        foreach ($changed as $task) {
+                        foreach (ws_tasks_with_field_lines($changed) as $task) {
                             $out['tasks'][] = array('id' => (int) $task['id'], 'html' => ws_task_card_html($viewer, $task, $assignees[(int) $task['id']] ?? array()));
                         }
                     }
