@@ -692,19 +692,22 @@ if (!empty($settlements)) {
             ? lang('Take the closed remainder back? The invoice asks for it again and the account carries it again from today.')
             : lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.');
 
-        $settlement_locked = ($can_unsettle && ((string) $settlement['source_type'] !== 'gift_card')) ? erp_lock_refusal((string) $settlement['doc_date']) : '';
-
-        if ($settlement_locked !== '') {
+        if ($can_unsettle && ((string) $settlement['source_type'] !== 'gift_card')) {
+            $settlement_locked = erp_lock_refusal((string) $settlement['doc_date']);
             $locked_id = 'erp_unsettle_locked_' . str_replace('-', '', (string) $settlement['doc_date']);
-            $unsettle_locked[$locked_id] = $settlement_locked;
-            $output_actions .= '<button type="button" class="btn btn-sm btn-outline theme-warning" disabled aria-label="' . h($unsettle_label) . '" aria-describedby="' . h($locked_id) . '"><i class="bi bi-x-circle" aria-hidden="true"></i></button>';
-        } elseif ($can_unsettle && ((string) $settlement['source_type'] !== 'gift_card')) {
+
+            if ($settlement_locked !== '') {
+                $unsettle_locked[$locked_id] = $settlement_locked;
+            }
+
             $output_actions .= '<form method="post" action="' . $self_action . '" class="d-inline">
                                         ' . get_token_field() . '
                                         <input type="hidden" name="id" value="' . $invoice_id . '" />
                                         <input type="hidden" name="erp_action" value="unsettle" />
                                         <input type="hidden" name="settlement_id" value="' . (int) $settlement['id'] . '" />
-                                        <button type="submit" class="btn btn-sm btn-outline theme-warning" title="' . h($unsettle_label) . '" aria-label="' . h($unsettle_label) . '" data-confirm-content="' . h($unsettle_question) . '"><i class="bi bi-x-circle" aria-hidden="true"></i></button>
+                                        <button type="submit" class="btn btn-sm btn-outline theme-warning" title="' . h($unsettle_label) . '" aria-label="' . h($unsettle_label) . '"' . (($settlement_locked !== '')
+                                            ? ' disabled aria-describedby="' . h($locked_id) . '"'
+                                            : ' data-confirm-content="' . h($unsettle_question) . '"') . '><i class="bi bi-x-circle" aria-hidden="true"></i></button>
                                     </form>';
         }
 
