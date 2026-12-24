@@ -7286,7 +7286,7 @@ function api_schema() {
 			'handler' => 'api_queue_places',
 			'returns' => array('list' => 'QueuePlace'),
 			'summary' => 'Walk-in queue places',
-			'description' => 'The places of Calendars > Queue by name, in one page: status open, paused or closed, the services with their key, name and letter, the desks with their services, state closed, open or paused and the user who has one open, and the numbers waiting and taken today (the evening before, while a place is open past midnight). An owner with the user role reaches only the places whose staff list names them.',
+			'description' => 'The places of Calendars > Queue by name, in one page: status open, paused or closed, the services with their key, name and letter, the desks with their services, state closed, open or paused and the user who has one open, and the numbers waiting and taken today (a place open past midnight stays on that evening until its next opening). An owner with the user role reaches only the places whose staff list names them.',
 			'details' => 'address is null when none is given. A desk\'s user_id is null while it is closed. 503 service_unavailable until the database update that adds the queue has run.',
 			'params'  => array()
 		),

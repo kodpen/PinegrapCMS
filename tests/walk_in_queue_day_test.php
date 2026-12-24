@@ -4,7 +4,7 @@
  *
  * Tests for the day a walk-in queue place is on (pg_waiting_day() in
  * includes/fn/walk_in_queue.php): the day its opening began, so a place open
- * past midnight stays on the evening before until it closes, and the closing
+ * past midnight stays on that evening until its next opening, and the closing
  * time that goes with it.
  *
  * @author      Erdal Güral (Kodpen)
@@ -43,10 +43,19 @@ function test_walk_in_queue_day_past_midnight_is_the_evening_it_opened()
 	pg_assert_same(20261127, _walk_in_queue_day($night, array(), '2026-11-28 00:00'), 'the moment of midnight');
 	pg_assert_same(20261127, _walk_in_queue_day($night, array(), '2026-11-28 00:30'), 'still Friday');
 	pg_assert_same(20261127, _walk_in_queue_day($night, array(), '2026-11-28 01:59:59'), 'the last second');
-	pg_assert_same(20261128, _walk_in_queue_day($night, array(), '2026-11-28 02:00'), 'closed: Saturday');
-	pg_assert_same(20261128, _walk_in_queue_day($night, array(), '2026-11-28 02:01'));
-	pg_assert_same(20261128, _walk_in_queue_day($night, array(), '2026-11-28 12:00'), 'noon on Saturday');
-	pg_assert_same(20261127, _walk_in_queue_day($night, array(), '2026-11-27 00:30'), 'Thursday has no evening: Friday');
+	pg_assert_same(20261127, _walk_in_queue_day($night, array(), '2026-11-28 02:01'), 'closed: the last people are still called');
+	pg_assert_same(20261127, _walk_in_queue_day($night, array(), '2026-11-28 12:00'), 'noon on Saturday, shut');
+	pg_assert_same(20261127, _walk_in_queue_day($night, array(), '2026-12-04 17:59'), 'until the next opening');
+	pg_assert_same(20261204, _walk_in_queue_day($night, array(), '2026-12-04 18:00'), 'which begins the next day');
+
+	// Open every night: the next opening is on the same Saturday.
+	$nights = '{"5":[["18:00","24:00"]],"6":[["00:00","02:00"],["18:00","24:00"]],"7":[["00:00","02:00"],["10:00","16:00"]]}';
+	pg_assert_same(20261127, _walk_in_queue_day($nights, array(), '2026-11-28 17:59'));
+	pg_assert_same(20261128, _walk_in_queue_day($nights, array(), '2026-11-28 18:00'), 'the next opening');
+	pg_assert_same(20261128, _walk_in_queue_day($nights, array(), '2026-11-29 09:59'));
+	pg_assert_same(20261129, _walk_in_queue_day($nights, array(), '2026-11-29 10:00'));
+	pg_assert_same(20261129, _walk_in_queue_day($nights, array(), '2026-11-29 20:00'), 'a day opening, over');
+	pg_assert_same(20261130, _walk_in_queue_day($nights, array(), '2026-11-30 09:00'), 'did not run on: the calendar day');
 }
 
 function test_walk_in_queue_day_past_midnight_closes_when_the_night_ends()
@@ -102,7 +111,7 @@ function test_walk_in_queue_day_open_around_the_clock_is_the_calendar_day()
 	$weekend = array(5 => array(array('18:00', '24:00')), 6 => array(array('00:00', '24:00')), 7 => array(array('00:00', '02:00')));
 	pg_assert_same(20261128, _walk_in_queue_day($weekend, array(), '2026-11-28 00:30'), 'Saturday is its own opening');
 	pg_assert_same(20261128, _walk_in_queue_day($weekend, array(), '2026-11-29 01:00'), 'and runs on into Sunday');
-	pg_assert_same(20261129, _walk_in_queue_day($weekend, array(), '2026-11-29 02:01'));
+	pg_assert_same(20261128, _walk_in_queue_day($weekend, array(), '2026-11-29 02:01'), 'shut, until Friday');
 	pg_assert_same('2026-11-29 02:00', _walk_in_queue_day_closes($weekend, array(), '2026-11-28 12:00'));
 }
 
@@ -122,7 +131,8 @@ function test_walk_in_queue_day_with_days_off_and_special_hours()
 	$special = array('2026-12-31' => array(array('20:00', '24:00')), '2027-01-01' => array(array('00:00', '04:00'), array('18:00', '24:00')));
 	pg_assert_same(20261231, _walk_in_queue_day($night, $special, '2027-01-01 03:00'), 'special hours, over the year');
 	pg_assert_same('2027-01-01 04:00', _walk_in_queue_day_closes($night, $special, '2026-12-31 23:00'));
-	pg_assert_same(20270101, _walk_in_queue_day($night, $special, '2027-01-01 04:00'));
+	pg_assert_same(20261231, _walk_in_queue_day($night, $special, '2027-01-01 17:59'));
+	pg_assert_same(20270101, _walk_in_queue_day($night, $special, '2027-01-01 18:00'));
 	pg_assert_same(20270101, _walk_in_queue_day($night, $special, '2027-01-02 01:00'), 'special evening, weekly morning');
 }
 
@@ -134,14 +144,12 @@ function test_walk_in_queue_day_over_the_clock_change()
 	$opens = (new DateTime('2026-10-24 18:00', $zone))->getTimestamp();
 
 	pg_assert_same($opens + 11 * 3600, pg_waiting_closes_at($night, array(), $opens + 60, $zone), 'the night has an hour more');
-	pg_assert_same(20261024, pg_waiting_day($night, array(), $opens + 11 * 3600 - 1, $zone));
-	pg_assert_same(20261025, pg_waiting_day($night, array(), $opens + 11 * 3600, $zone));
+	pg_assert_same(20261024, pg_waiting_day($night, array(), $opens + 11 * 3600, $zone));
 
 	// Berlin, Sunday 2026-03-29: 02:00 goes forward to 03:00.
 	$opens = (new DateTime('2026-03-28 18:00', $zone))->getTimestamp();
 	pg_assert_same($opens + 9 * 3600, pg_waiting_closes_at($night, array(), $opens + 60, $zone), 'and an hour less');
-	pg_assert_same(20260328, pg_waiting_day($night, array(), $opens + 9 * 3600 - 1, $zone));
-	pg_assert_same(20260329, pg_waiting_day($night, array(), $opens + 9 * 3600, $zone));
+	pg_assert_same(20260328, pg_waiting_day($night, array(), $opens + 9 * 3600, $zone));
 
 	// Beirut, Sunday 2026-03-29: midnight itself is skipped.
 	$zone = new DateTimeZone('Asia/Beirut');
@@ -185,10 +193,16 @@ function test_walk_in_queue_day_is_asked_by_every_reader()
 	$night = mktime(0, 0, 20, 11, 28, 2026);
 
 	pg_assert_same(20261127, pg_waiting_place_day($place, $night));
+
+	// A second press 40 seconds later, over midnight, takes no second number.
+	$kept = array('service' => 's1', 'state' => 'waiting', 'day' => 20261127, 'joined_at' => $night - 40);
+	pg_assert_true(pg_waiting_take_repeated($kept, 's1', $place, $night));
 	date_default_timezone_set($zone);
 
+	pg_assert_false(function_exists('pg_waiting_today'), 'no day without a place');
+
 	foreach (array('queue.php', 'queue_kiosk.php', 'queue_report.php', 'includes/api/resources/queue.php', 'includes/fn/walk_in_queue_desk.php',
-		'includes/fn/walk_in_queue_places.php', 'includes/fn/walk_in_queue_screens.php') as $file) {
+		'includes/fn/walk_in_queue_places.php', 'includes/fn/walk_in_queue_screens.php', 'includes/fn/walk_in_queue_tickets.php') as $file) {
 		pg_assert_contains('pg_waiting_place_day($', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
 }

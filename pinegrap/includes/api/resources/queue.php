@@ -161,8 +161,8 @@ function api_queue_ticket_joined_schema() {
 }
 
 // A day of GET /queue/tickets: Y-m-d to YYYYMMDD, the place's day now when
-// empty (the evening before while it is open past midnight), null when it
-// cannot be read. Pure but for the zone.
+// empty (pg_waiting_day(): a place open past midnight stays on that evening
+// until its next opening), null when it cannot be read. Pure but for the zone.
 function api_queue_day($value, $place, $now) {
 
 	$value = trim((string)$value);

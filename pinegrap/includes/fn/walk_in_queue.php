@@ -266,29 +266,28 @@ function pg_waiting_join_refusal($taken_today, $cap, $estimate_seconds, $now, $c
     return '';
 }
 
+/** Days back pg_waiting_day() looks for the last opening: a row of days off covers a year at most. */
+const PG_WAITING_DAY_BACK = 400;
+
 /**
  * The open ranges of a calendar day: its dated exception when there is one
- * (an empty one is a day off), else its weekday's hours. Hours and dated
- * exceptions are in the bookings' shapes (pg_booking_hours_clean(),
- * pg_booking_exceptions_clean()).
+ * (an empty one is a day off), else its weekday's hours. Both are cleaned
+ * already (pg_booking_hours_clean(), pg_booking_exceptions_clean()).
  *
- * @param mixed  $hours      JSON text or array
- * @param mixed  $exceptions JSON text or array
+ * @param array  $hours
+ * @param array  $exceptions
  * @param string $date       'YYYY-MM-DD'
  * @return array list of array('HH:MM', 'HH:MM')
  */
 function pg_waiting_day_ranges($hours, $exceptions, $date)
 {
-    $dated = pg_booking_exceptions_clean($exceptions);
-
-    if (array_key_exists($date, $dated)) {
-        return $dated[$date];
+    if (array_key_exists($date, $exceptions)) {
+        return $exceptions[$date];
     }
 
-    $weekly = pg_booking_hours_clean($hours);
     $weekday = (int) (new DateTime($date . ' 12:00:00', new DateTimeZone('UTC')))->format('N');
 
-    return isset($weekly[$weekday]) ? $weekly[$weekday] : array();
+    return isset($hours[$weekday]) ? $hours[$weekday] : array();
 }
 
 /**
@@ -299,8 +298,8 @@ function pg_waiting_day_ranges($hours, $exceptions, $date)
  * never closes would stay on one day for ever, and its count and its daily
  * cap would never start again.
  *
- * @param mixed        $hours      JSON text or array
- * @param mixed        $exceptions JSON text or array
+ * @param array        $hours      cleaned
+ * @param array        $exceptions cleaned
  * @param string       $date       'YYYY-MM-DD', the day of the evening
  * @param DateTimeZone $zone       the site's zone
  * @return int
@@ -332,30 +331,51 @@ function pg_waiting_date_shift($date, $days)
 }
 
 /**
- * Which day it is for a place at a moment: the day its opening began. While
- * the hours that run on from midnight last, a place open past midnight is
- * still on the evening before, so its numbers, its waiting people, its count
- * and its daily cap go on until it closes. Any other place, and one closed
- * at that moment, is on the calendar day in the site's zone.
+ * Which day it is for a place at a moment: the day its opening began. A
+ * place open past midnight stays on that evening until its next opening
+ * begins: its numbers, its count and its daily cap go on over midnight, and
+ * the people still waiting when it closes can be called. Any other place is
+ * on the calendar day in the site's zone.
  *
  * Every reader of a number's day asks this (pg_waiting_place_day()).
  *
- * @param mixed        $hours      JSON text or array
- * @param mixed        $exceptions JSON text or array
+ * @param mixed        $hours      JSON text or array, in the bookings' shape
+ * @param mixed        $exceptions JSON text or array, in the bookings' shape
  * @param int          $now
  * @param DateTimeZone $zone       the site's zone
  * @return int YYYYMMDD
  */
 function pg_waiting_day($hours, $exceptions, $now, $zone)
 {
-    $date = (new DateTime('@' . (int) $now))->setTimezone($zone)->format('Y-m-d');
-    $before = pg_waiting_date_shift($date, -1);
+    $hours = pg_booking_hours_clean($hours);
+    $exceptions = pg_booking_exceptions_clean($exceptions);
+    $today = (new DateTime('@' . (int) $now))->setTimezone($zone)->format('Y-m-d');
+    $day = $today;
 
-    if ((int) $now < pg_waiting_night_ends_at($hours, $exceptions, $before, $zone)) {
-        $date = $before;
+    for ($back = 0; ($back < PG_WAITING_DAY_BACK) && ($hours || $exceptions); $back++) {
+
+        $before = pg_waiting_date_shift($day, -1);
+        $ranges = pg_waiting_day_ranges($hours, $exceptions, $day);
+
+        // The hours that end the night before are no opening of this day.
+        if (pg_waiting_night_ends_at($hours, $exceptions, $before, $zone) > 0) {
+            array_shift($ranges);
+        }
+
+        if ($ranges && (($back > 0) || ((int) $now >= pg_booking_wall_time($day, $ranges[0][0], $zone)))) {
+            // The last opening: only one that ran on past midnight holds its day.
+            if (pg_waiting_night_ends_at($hours, $exceptions, $day, $zone) === 0) {
+                $day = $today;
+            }
+
+            return (int) str_replace('-', '', $day);
+        }
+
+        $day = $before;
+
     }
 
-    return (int) str_replace('-', '', $date);
+    return (int) str_replace('-', '', $today);
 }
 
 /**
@@ -371,6 +391,8 @@ function pg_waiting_day($hours, $exceptions, $now, $zone)
  */
 function pg_waiting_closes_at($hours, $exceptions, $now, $zone)
 {
+    $hours = pg_booking_hours_clean($hours);
+    $exceptions = pg_booking_exceptions_clean($exceptions);
     $day = (new DateTime('@' . (int) $now))->setTimezone($zone)->format('Y-m-d');
 
     foreach (pg_waiting_day_ranges($hours, $exceptions, $day) as $range) {

@@ -87,7 +87,7 @@ if ($qk_post && (($_POST['action'] ?? '') === 'take')) {
 
     // A second tap before the number was shown gets the number just taken.
     if (($qk_join['error'] === '') && is_array($qk_shown) && (count($qk_shown) === 2)
-        && pg_waiting_take_repeated(pg_waiting_ticket_find($qk_shown[0], $qk_shown[1]), $qk_join['values']['service'], time())) {
+        && pg_waiting_take_repeated(pg_waiting_ticket_find($qk_shown[0], $qk_shown[1]), $qk_join['values']['service'], $qk_place, time())) {
         go($qk_self . '&done=1');
     }
 

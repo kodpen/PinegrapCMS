@@ -106,7 +106,7 @@ function test_api_queue_day()
 	$now = mktime(12, 0, 0, 11, 20, 2026);
 	$place = array('hours' => array(5 => array(array('18:00', '24:00')), 6 => array(array('00:00', '02:00'))), 'exceptions' => array());
 
-	pg_assert_same(20261120, api_queue_day('', $place, $now), 'today');
+	pg_assert_same(20261120, api_queue_day('', array('hours' => array(), 'exceptions' => array()), $now), 'today');
 	pg_assert_same(20261120, api_queue_day('', $place, mktime(1, 0, 0, 11, 21, 2026)), 'open past midnight: still the evening before');
 	pg_assert_same(20261121, api_queue_day('2026-11-21', $place, mktime(1, 0, 0, 11, 21, 2026)), 'a day asked for is that day');
 	pg_assert_same(20261031, api_queue_day('2026-10-31', $place, $now));
