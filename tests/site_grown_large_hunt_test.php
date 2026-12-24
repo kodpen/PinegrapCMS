@@ -94,3 +94,14 @@ function test_grown_large_oss_report_reads_the_lines_of_many_orders_at_once()
 	pg_assert_contains('WHERE order_items.order_id IN (', $body);
 	pg_assert_same(false, strpos($body, "WHERE order_items.order_id = '"), 'no query an order');
 }
+
+function test_grown_large_refused_selection_says_how_many_rows_one_action_takes()
+{
+	foreach (array('edit_products.php', 'edit_contacts.php', 'edit_pages.php', 'delete_submitted_forms.php') as $file) {
+		$source = site_grown_large_hunt_source($file);
+		$at = strpos($source, "output_error(lang('Too many ");
+
+		pg_assert_true($at !== false, $file);
+		pg_assert_contains('pg_bulk_result_limit_text()', substr($source, $at, 200), $file);
+	}
+}
