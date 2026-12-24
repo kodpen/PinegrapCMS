@@ -2376,7 +2376,8 @@ function pg_payment_order_ship_to($order_id)
  */
 function pg_payment_unclear_line($key, $order_id, $answer)
 {
-    if (!empty($answer['success']) || empty($answer['unclear'])) {
+    // raw.alert was told by whoever asked (pg_payment_earlier()).
+    if (!empty($answer['success']) || empty($answer['unclear']) || !empty($answer['raw']['alert'])) {
         return '';
     }
 
