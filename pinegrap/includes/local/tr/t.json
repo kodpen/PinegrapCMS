@@ -8004,7 +8004,6 @@
     "The price is agreed before any work starts; the status shows Confirmed once the visit is set.": "Fiyat, iş başlamadan önce kararlaştırılır; ziyaret belirlendiğinde durum Onaylandı olarak görünür.",
     "The price is multiplied by this number.": "Fiyat bu sayıyla çarpılır.",
     "The price is too large.": "Fiyat çok büyük.",
-    "The price list of ERP account #{var:1} ({var:2}) was changed through the API: {var:3} product(s).": "#{var:1} numaralı ERP carisinin ({var:2}) fiyat listesi API üzerinden değiştirildi: {var:3} ürün.",
     "The price of a place, with the currency.": "Bir kişilik yerin fiyatı, para birimiyle.",
     "The price of this product": "Bu ürünün fiyatı",
     "The price of {var:1} has changed from {var:2} to {var:3}. Please check the total before you continue.": "{var:1} ürününün fiyatı {var:2} iken {var:3} oldu. Devam etmeden önce lütfen toplamı kontrol edin.",

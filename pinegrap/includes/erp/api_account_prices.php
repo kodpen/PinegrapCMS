@@ -234,7 +234,10 @@ function erp_api_account_prices_read(array $items)
 }
 
 /**
- * The line in the log of a price list changed through the API.
+ * The line in the log of a price list changed through the API: the sentence
+ * an account's change is logged under, with the number of products, so that
+ * the privacy erase finds the account's title in it
+ * (erp_audit_numbered_account_sentence_keys()).
  *
  * @param array $account
  * @param int   $changed  products
@@ -246,8 +249,8 @@ function erp_api_account_prices_log($account, $changed)
     }
 
     erp_api_log(lang(array(
-        'string' => 'The price list of ERP account #{var:1} ({var:2}) was changed through the API: {var:3} product(s).',
-        'vars' => array((int) $account['id'], (string) $account['title'], (int) $changed),
+        'string' => 'ERP account #{var:1} ({var:2}) was changed through the API: {var:3}.',
+        'vars' => array((int) $account['id'], (string) $account['title'], 'prices (' . (int) $changed . ')'),
     )));
 }
 
