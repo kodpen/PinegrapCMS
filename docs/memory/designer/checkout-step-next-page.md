@@ -17,6 +17,7 @@ module: checkout_next_page
 - One function, `pg_checkout_next_page_id($step, $page_id, $next_page_id)` in `includes/fn/checkout_next_page.php` (pure parts: `pg_checkout_next_page_missing()`, `pg_checkout_next_page_pick()`).
 - The widgets call it when drawn: shipping method and billing information post the found id as `next_page_id` (shipping method also stores it as the session's billing information page). The shipping address widget posts none; it only warns.
 - The handlers `shipping_address_and_arrival.php`, `shipping_method.php` (billing not complete yet) and `billing_information.php` call it again, so a posted 0 or a page binned since the draw is found too. Nothing joins the next page's name in SQL any more.
+- The next page is the one the step's own page has set. A posted `next_page_id` counts only when it is that page, or another page of the checkout the visitor may open; a step posted from a page the visitor may not open is answered "not found", as a number of no page is.
 
 ## What if nothing is found?
 - No redirect to the site root. What the step saved stays; the liveform gets `pg_checkout_next_page_missing_message()` (shopper's words, names no setting) and the visitor comes back to the step's own page. Unknown own page: `output_error()` with the same words.
