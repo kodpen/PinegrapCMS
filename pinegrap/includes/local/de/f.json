@@ -1819,6 +1819,7 @@
     "Forecast Row": "Vorhersage-Zeile",
     "Foreign currency": "Fremdwährung",
     "Foreign-currency documents are counted at the rate they were booked at.": "Belege in Fremdwährung werden zum Kurs gezählt, zu dem sie gebucht wurden.",
+    "Foreign-currency invoices and accounts were switched on in the Accounting settings, with {var:1} allowed on documents, because the older records are in {var:1}.": "Fremdwährungsrechnungen und -konten wurden in den Buchhaltungseinstellungen eingeschaltet, mit {var:1} als zulässiger Belegwährung, weil die älteren Datensätze in {var:1} sind.",
     "Forest": "Wald",
     "Forest Chair": "Waldsessellift",
     "Forest gate": "Waldtor",
