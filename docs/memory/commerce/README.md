@@ -30,6 +30,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `cart-recovery-*`: 6 files.
 - `counter-sale-*`: 11 files; start at `counter-sale-overview.md`.
 - `customer-rhythm-*`: 10 files; start at `customer-rhythm.md`.
+- `customer-value-*`: 6 files.
 - `delivery-tower-*`: 9 files; start at `delivery-tower.md`.
 - `event-tickets-*`: 12 files; start at `event-tickets.md`.
 - `express-order-*`: 17 files; start at `express-order-overview.md`.

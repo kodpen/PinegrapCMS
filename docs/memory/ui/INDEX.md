@@ -485,7 +485,7 @@
 - form-summary-drawing.md: Drawing of a form's answers summary in words, board S1: the "Summary" tab of Submitted Forms narrowed to a form, one card per question by the field's kind [decision: decisions-made-product-161.md]
 - form-summary-hunt.md: Bug hunt of Submitted Forms' Summary tab (2026-12-18): the Incomplete status message fixed; counts, filters, folder rule, escaping, language, phone and dark read clean
 - form-summary-tab.md: The "Summary" tab of Submitted Forms (Forms list narrowed to one form): when the tabs show, ?view=summary, the cards loaded on their own request, each card by field kind, the empty period
-- form-survey-life-hunt.md: Bug hunt of one survey through its life (2026-12-23, #19109): twenty questions in three steps, 500 answers, changed after 200, summary, filters, export, copy, one person's answers deleted
+- form-survey-life-hunt.md: Bug hunt of one survey through its life (2026-12-23, #19109): twenty questions in three steps, 500 answers, changed after 200, summary, filters, export, copy, one person's answers deleted [decision: decisions-made-product-326.md]
 - form-time-24-hour.md: Form time values: validate_time() and prepare_form_data_for_input() read 12- and 24-hour time (PR #1698); prepare_form_data_for_output() and the time help follow the site clock
 - form-unread-hunt.md: Bug hunt of the unread form submissions (2026-12-18): the menu's Unread entry clears Not answered / Last 24 hours, the bell and deletes drop the kept count; what read clean and what was left
 - form-view-newest-comment-cut.md: ^^newest_comment^^ in classic form item / list views and content variables is cut to 100 characters before escaping, never after
@@ -692,7 +692,7 @@
 - launch-journey-catalogue.md: The launch journey's pure catalogue (SJ1a, PR #11160): purposes, steps per purpose, each step's rule over a facts array, blocker or warning, payment live per driver, the first week
 - launch-journey-describe-line.md: The set-up card's line "Make your site from a description" (SB6): when it is shown, where "Start" leads, why it is not a step, how the brief gets the purpose
 - launch-journey-first-week-path.md: After the set-up (SJ4): the First week card, a new team member's Start here card, the hint lines under catalogue screens and their hint:<screen> keys in user.tours_seen
-- launch-journey-go-live.md: The go-live check: "Ready to go live?", its dialog, "Go live" turning maintenance mode off and removing the robots catch-all, the confirmation, Site Log lines, the go-live time
+- launch-journey-go-live.md: The go-live check: "Ready to go live?", its dialog, "Go live" turning maintenance mode off and removing the robots catch-all, the confirmation, Site Log lines, the go-live time [decision: decisions-made-product-324.md]
 - launch-journey-hunt.md: Bug hunt of the launch journey screens (2026-12-11, PR #15010): what was fixed on the go-live check, First week, Start here and hint lines, what read clean, what was left [decision: here]
 - launch-journey-mail-line.md: The set-up card's mail line "SPF record found, DKIM record missing, DMARC record needs a look": its four keys of its own and why it does not use "{var:1} found" (#13080)
 - launch-journey-purpose-dialog.md: The dialog "What is this site for?" of the set-up card: its choice cards, how long "Later" keeps it away, "Choose" with nothing picked, a failed save, and the card head's own "steps done" key [decision: here]
@@ -1337,7 +1337,7 @@
 - submitted-form-reply-card.md: Edit Submitted Form's "Reply" card: who sees it, its three states, the plain text e-mail at once, the row written after the mailer took it, a refusal kept in the box [decision: decisions-made-product-123.md]
 - submitted-form-shared-form.md: The submitted form create and edit screens share includes/forms/submitted_form_form.php
 - submitted-form-writes-hunt.md: Bug hunt of Add and Edit Submitted Form, Delete Selected and their write path (includes/fn/submitted_form_writes.php), 2026-12-19: what was fixed, what read clean, what was left
-- submitted-forms-answer-columns.md: Submitted Forms narrowed to one form offers its answers in the Columns menu, hidden at first: which fields, headings, how a value is shown, who sees it, the queries it costs
+- submitted-forms-answer-columns.md: Submitted Forms narrowed to one form offers its answers in the Columns menu, hidden at first: which fields, headings, how a value is shown, who sees it, the queries it costs [decision: decisions-made-product-326.md]
 - submitted-forms-answered-filter.md: Submitted Forms' pill "Answered", the quiet toggle "Not answered" (never on a content form or a form that waits for no reply), the chip "Last 24 hours", the content form rule, a pressed quiet toggle [decision: here]
 - submitted-forms-export-columns.md: The Forms screen's CSV and Excel export prints each record's field values against one heading list, sort order then id (#11453)
 - submitted-forms-import-date-order.md: The line on Import Submitted Forms that names the date order before the import: when it shows, how the screen asks about the chosen file, why its condition is narrower than the Data tables' one
@@ -1392,7 +1392,7 @@
 - translations-screen-text-language.md: Translations screen (translations.php): which elements carry lang and dir="rtl" so screen readers and right-to-left translators get the text's own language
 - translations-screen-today.md: Census of the Translations screen before its redraw (2026-11-27): its views, every control, a text's states, what runs by itself, what the API reaches, and the faults the redraw answers
 - translations-screen-unsaved-rows.md: Translations screen (translations.js): a row with typed, unsaved text, its Save highlight, the review (eye) button on it and the leave question
-- two-people-one-record-hunt.md: Bug hunt of two people on one panel record at once (2026-12-22): old forms giving back an unsubscribe, a right, an offer, an event; what read clean, what was left
+- two-people-one-record-hunt.md: Bug hunt of two people on one panel record at once (2026-12-22): old forms giving back an unsubscribe, a right, an offer, an event; what read clean, what was left [decision: decisions-made-product-325.md]
 - unsaved-changes-guard.md: Which panel screens ask before being left with unsaved changes (every posted form; own guards of code fields, product, offer, layout, Translations), how each knows, submit traps
 - update-screens-finish.md: End of the Software Updater and Repair Software: the replace step writes the Site Log line, notice and flag, then the upgrade opens; why mode=autoupgrade / mode=done went
 - update-screens-steps.md: Software Updater, Repair Software and Backup Manager: the step loop with an error path, the status line, Return in Backup Name, labels kept while they work, a failed file copy removes the backup

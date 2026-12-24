@@ -708,6 +708,24 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-324.md: What tells a shop that a product ships nowhere? (architect, 2026-12-23)
 - decisions-made-product-324.md: Who reads a record's name and values on a change card? (architect, 2026-12-23)
 - decisions-made-product-324.md: Which fields does a visitor's save on a form item view page write? (architect, 2026-12-23)
+- decisions-made-product-324.md: When is a new site opened to search engines? (owner, 2026-12-23, poll 409, #19437)
+- decisions-made-product-325.md: When do an order's pills and filters say Shipped or Delivered? (architect, 2026-12-23, #19046)
+- decisions-made-product-325.md: Does a donation enter a delivery note? (architect, 2026-12-24, #19133)
+- decisions-made-product-325.md: What does a purchase order do with a save from an old screen? (architect, 2026-12-23, #19045)
+- decisions-made-product-325.md: What happens to people who join a group faster than a flow may start? (architect, 2026-12-24, #19150)
+- decisions-made-product-325.md: What does Import Contacts do with a person who is already a contact? (architect, 2026-12-24, #19151)
+- decisions-made-product-325.md: What does Merge do when both contacts carry a note? (architect, 2026-12-24, #19148)
+- decisions-made-product-325.md: What is the buyer's printed sheet called? (architect, 2026-12-24)
+- decisions-made-product-326.md: What does Create Product tell about a product in no group? (architect, 2026-12-24)
+- decisions-made-product-326.md: How does a page added to a design start? (architect, 2026-12-24)
+- decisions-made-product-326.md: Which transit days does a new installation start with? (architect, 2026-12-24)
+- decisions-made-product-326.md: How is "250.000" read in a number field where the decimal mark is a comma? (architect, 2026-12-24, #19067)
+- decisions-made-product-326.md: Smaller calls of the night (architect, 2026-12-24)
+- decisions-made-product-326.md: Which access rules came from the night's hunts? (architect, 2026-12-24; rule only)
+- decisions-made-product-327.md: Does the installer ask in which country the shop sells? (owner, 2026-12-23, agent channel poll 406, message 6593)
+- decisions-made-product-327.md: Where do a buyer's bank transfer details come from? (owner, 2026-12-23, agent channel poll 407, message 6594)
+- decisions-made-product-327.md: What does a site that was never installed answer? (architect, 2026-12-24)
+- decisions-made-product-327.md: Which note leaves the shipped templates' sample products? (architect, 2026-12-24)
 - decisions-made-product-33.md: The new flow boxes and starts (#7110, owner 2026-11-05, all as recommended)
 - decisions-made-product-33.md: Does a flow get a typed answer from the people an approval box asks? (#7015)
 - decisions-made-product-34.md: Does a review stay verified and counted after its order is cancelled? (#7202)
@@ -1388,6 +1406,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-90.md: What does My Tasks show of cards, counts and agent channels? (owner, 2026-12-21, to the architect)
 - decisions-made-workspace-91.md: How many fields does a card show, and where? (owner, 2026-12-23, agent channel message 6411)
 - decisions-made-workspace-91.md: How many fields may a channel keep? (owner, 2026-12-23, agent channel poll 403, message 6414)
+- decisions-made-workspace-92.md: What does an archived department give its lead? (architect, 2026-12-24; rule only)
 - decisions-made-workspace.md: Does a typed @name in /task assign?
 - decisions-made-workspace.md: Whose rights does a flow's change box write with?
 - decisions-made-workspace.md: How big is a bulk product card, and what does it announce?
@@ -1504,6 +1523,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/currency-rate-eight-decimals.md: currencies.exchange_rate is DECIMAL(18,8) from 2026.11.0 (#16195): eight-decimal rounders, the largest rate 9,999,999,999, how the list shows a rate; stored rates are not rewritten
 - commerce/customer-rhythm-curve-change.md: A stage the store's curve alone changed (architect, 2026-12-18, #16219): the stored stage follows the same night with no event, stage_at kept; why no event, what that leaves out
 - commerce/customer-rhythm.md: Customer rhythm overview (reorder time per product, own rhythm per customer, stages, reorder reminder): what binds it, the map of its files, each feature's PR, what is left out
+- commerce/customer-value-one-customer.md: Customers Report: a customer who orders without an e-mail address and gives one later is counted once; which address such an order joins, two addresses, merged contacts
 - commerce/customer-value-report.md: Customers Report (customer value: repeat purchase, value per customer, cohorts, customer groups) as built: its parts, the decisions that bind it, what was left out, each feature U1-U15 with its PR
 - commerce/delivered-date-orders-filter.md: All Orders advanced filters' Date Type "Delivered Date" (orders with a parcel delivered in the period) and the dashboard Pipeline card's Delivered box that opens it with the same count
 - commerce/delivery-tower-rules.md: Delivery tower pure rules: province key, median and p90, working days, on time, the 20-parcel minimum, the four problem kinds, one open row per kind and its closing
@@ -2073,6 +2093,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/messages-area-sends-run-now.md: Run now on Communication › Sends works the e-mail, SMS and WhatsApp queues (#13748): bounds per queue, the 90-second time limit, the answer's counts
 - platform/messages-area-sends-speed.md: How fast Communication › Sends reads 500,000 rows a queue and automatic messages by send time (#18850): the 300 ms limit, keyset bounds per branch, measured batches, what is still slow
 - platform/messages-area-sends.md: Communication › Sends (MA2 #9252, MA2b #9275, WA2b #9409): the list of six branches, row ids, filters, buttons, e-mail sources, measured batch times, what the old queue screen left to it
+- platform/new-site-closed-to-search.md: A new site starts open to visitors and closed to search engines (robots.txt "Disallow: /") until "Go live"; the installer's last step search_closed, which starts get it, who never does
 - platform/not-found-log-slash-variants.md: 404 log and a trailing or doubled slash: slash variants of live addresses stay out; an old address under a live page is recorded when no item has its name (#15094)
 - platform/notification-channels.md: Chat notification channels (includes/fn/notify_channels.php): Slack, Teams and Telegram targets, the pure builders, the settings card and the Test button
 - platform/office-direction.md: Where Office files stand in the product (owner 2026-11-28): the own types (note, table, canvas) are the centre, Office files the way in and out; in-place editing is not grown further
@@ -2508,7 +2529,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/plan-priority.md: Every plan carries a priority from 1 to 10 (owner 2026-11-15, agent channel message 5159): the scale, where the number is written, how a free place picks its next step
 - workflow/plan-step-state.md: Where a plan step's state is kept: the PR titled for the plan, never a done mark a worker writes into the plan file; the plan file is the architect's alone; a coordinator writes the channel tasks
 - workflow/pr-text-generated-footer.md: A cloud session's GitHub path appends a generated-by footer to a PR text on every REST write; one update through the GitHub MCP tool stores the text clean; the label is never held for it
-- workflow/queue-limit.md: The queue limit: no new task while more than 80 PRs are open, on condition that the coordinators agree who gives out which area; plan steps first; where the number is written
+- workflow/queue-limit.md: The queue limit: no new task while more than 80 PRs carry the ready label, on condition that the coordinators agree who gives out which area; plan steps first; where the number is written
 - workflow/quota-use-measured.md: Where the quota goes (2026-11-19): a fixed start of 80-92k tokens, every call reading the whole context again, the time after the ready label; changes of 2026-11-19 and 11-23, what is open
 - workflow/ready-pr-stuck-on-conflict.md: A finished PR that conflicts with development gets no CI run and no ready label; a worker of its coordinator, or of the one that took its queue, continues the branch (architect 2026-12-08)
 - workflow/ready-pr-waits-merger.md: A ready, green PR that waits unmerged: its coordinator names the merging session in the agent channel after 30 minutes, takes over an hour later; the architect looks in turns it already has
