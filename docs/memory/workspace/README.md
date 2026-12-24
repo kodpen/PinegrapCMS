@@ -30,7 +30,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 
 ## Clusters
 
-- `agent-canvas-*`: 28 files; start at `agent-canvas-overview.md`.
+- `agent-canvas-*`: 29 files; start at `agent-canvas-overview.md`.
 - `assistant-reach-*`: 6 files.
 - `assistant-screen-*`: 12 files; start at `assistant-screen-overview.md`.
 - `assistant-talk-*`: 27 files; start at `assistant-talk-overview.md`.
