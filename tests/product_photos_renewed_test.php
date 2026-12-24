@@ -20,6 +20,81 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
 require_once(PG_FUNCTIONS_DIR . '/import_products_f.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
+// A small whole picture's bytes, as jpeg or png.
+function product_photos_renewed_bytes($kind)
+{
+	$image = imagecreatetruecolor(60, 40);
+	imagefilledellipse($image, 30, 20, 30, 20, imagecolorallocate($image, 200, 60, 40));
+
+	ob_start();
+
+	if ($kind === 'png') {
+		imagepng($image);
+	} else {
+		imagejpeg($image);
+	}
+
+	return ob_get_clean();
+}
+
+function test_product_photos_renewed_broken_uploads()
+{
+	if (!function_exists('imagecreatetruecolor')) {
+		return;
+	}
+
+	$jpeg = product_photos_renewed_bytes('jpeg');
+	$png = product_photos_renewed_bytes('png');
+
+	// A camera's file: a preview with an end mark of its own in the data
+	// before the picture.
+	$camera = substr($jpeg, 0, 2) . "\xFF\xE1" . pack('n', strlen($jpeg) + 2) . $jpeg . substr($jpeg, 2);
+
+	$cases = array(
+		array('whole.jpg', $jpeg, false),
+		array('trailing.jpg', $jpeg . "\0\0\0\0", false),
+		array('camera.jpg', $camera, false),
+		array('camera-cut.jpg', substr($camera, 0, -100), true),
+		array('cut.JPG', substr($jpeg, 0, (int) (strlen($jpeg) * 0.8)), true),
+		array('text.jpg', 'this is no picture', true),
+		array('whole.png', $png, false),
+		array('cut.png', substr($png, 0, -20), true),
+		array('manual.pdf', '%PDF-1.4 no picture', false),
+		array('drawing.svg', '<svg></svg>', false),
+	);
+
+	$files = array('name' => array(), 'tmp_name' => array(), 'size' => array(), 'error' => array());
+	$refused = array();
+
+	foreach ($cases as $index => $case) {
+		$path = tempnam(sys_get_temp_dir(), 'pgp');
+		file_put_contents($path, $case[1]);
+		pg_assert_same($case[2], pg_picture_file_broken($path, $case[0]), $case[0]);
+
+		$files['name'][$index] = $case[0];
+		$files['tmp_name'][$index] = $path;
+		$files['size'][$index] = strlen($case[1]);
+		$files['error'][$index] = 0;
+
+		if ($case[2]) {
+			$refused[] = $case[0];
+		}
+	}
+
+	$split = pg_picture_broken_split($files);
+
+	foreach ($files['tmp_name'] as $path) {
+		unlink($path);
+	}
+
+	pg_assert_same($refused, array_column($split['failed'], 'name'), 'each broken one is named');
+	pg_assert_same(true, $split['failed'][0]['final'], 'sending it again cannot help');
+	pg_assert_same(count($cases) - count($refused), count($split['files']['name']), 'the rest of the batch goes on');
+	pg_assert_same(array_keys($split['files']['name']), array_keys($split['files']['tmp_name']), 'the lists stay in step');
+
+	pg_assert_contains("pg_picture_broken_split(\$sent['files'])", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/content.php'), 'the product screen\'s upload asks');
+}
+
 function test_product_photos_renewed_open_pictures()
 {
 	$open = array('front.jpg' => true, 'side.jpg' => true);

@@ -1704,6 +1704,7 @@
     "{var:1} is connected; sending is off": "{var:1} bağlı; gönderim kapalı",
     "{var:1} is covered by the tax zone {var:2} too: this zone is charged there, as the older zone.": "{var:1}, {var:2} vergi bölgesinin de kapsamında: orada daha eski bölge olan bu bölge uygulanır.",
     "{var:1} is covered by the tax zone {var:2} too: {var:2} is charged there, as the older zone.": "{var:1}, {var:2} vergi bölgesinin de kapsamında: orada daha eski bölge olan {var:2} uygulanır.",
+    "{var:1} is damaged or incomplete, so it cannot be shown as a picture. Copy it again from where it came from and add it again.": "{var:1} bozuk ya da yarım kalmış, bu yüzden resim olarak gösterilemez. Dosyayı aslından yeniden kopyalayıp tekrar ekleyin.",
     "{var:1} is deleted": "{var:1} silinir",
     "{var:1} is deleted with the 1 file it holds": "{var:1}, içindeki 1 dosyayla birlikte silinir",
     "{var:1} is deleted with the {var:2} files it holds": "{var:1}, içindeki {var:2} dosyayla birlikte silinir",
