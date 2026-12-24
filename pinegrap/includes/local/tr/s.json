@@ -4976,6 +4976,7 @@
     "Sold Out": "Tükendi",
     "Sold as one item made of other products. Its stock follows the products in it.": "Başka ürünlerden oluşan tek bir ürün olarak satılır. Stoğu içindeki ürünlere göre belirlenir.",
     "Sold at a loss": "Zararına satılan",
+    "Sold at the counter": "Kasada satıldı",
     "Sold beyond places #{var:1}": "Kalan yerden fazla satıldı #{var:1}",
     "Sold beyond stock #{var:1}": "Stoktan fazla satıldı #{var:1}",
     "Sold by": "Satışı yapan",
