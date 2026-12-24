@@ -1,12 +1,16 @@
 ---
 name: design-template-card-payment-words
-description: What a shop template's page may say about paying by card: the checkout lists the ways to pay, never where card details are kept or who processes them; the shared "Ways to pay" sentence, its test
+description: What a design template's page may say about paying: no method by name or icon (footer, FAQ, product texts), the checkout lists them; nothing about where card details are kept; tests
 ---
 
 ## What may a template's page say about card payments?
 - Only what is true with and without a connected payment provider: where the buyer reads the ways to pay. A template's text is written once, when the site opens it; the shop's payment settings change later and the text does not follow.
 - No list of methods in this sentence: a shop switches each one on or off in the Commerce settings (a new shop starts with cards and offline payments on, PayPal off), so "Pay by card or bank transfer" is not always true either.
 - Nothing about where card details are kept or encrypted, or who processes the card. Nothing about a secure connection either, unless the text is drawn from the site's own setting.
+
+## What does a template's footer show of the payment methods?
+- Nothing: no icon, no words, no text for screen readers. The Boutique, Bookshop and Store footers showed card, PayPal, Apple Pay, Google Pay and bank marks whatever the Commerce settings said (#19285); a new shop starts with PayPal off.
+- No function draws the marks of the offered methods for a footer. The nearest is the Payment Methods table of the Catalog Item View widget (`pg_civ_payment_method_rows()`), which reads the settings but only on a product page.
 
 ## Which sentence do Store and Boutique use?
 - "The checkout lists every way you can pay before you place your order.", under "Ways to pay" (Store's Benefits, Boutique's Service Notes) and under "Payment" on Store's Shipping & Returns page.
