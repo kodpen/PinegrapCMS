@@ -5,7 +5,7 @@ description: The Workspace channel screen as redrawn (C1–C8) and its card look
 
 ## Where is each part described?
 - Header in one line (C1, #3843): `workspace-channel-head.md`.
-- Catch-up line in place of the greeting card, pinned line (C2, C3, #3873): `workspace-channel-catchup.md`.
+- Catch-up in place of the greeting card, the pinned message (C2, C3, #3873), now chips beside the tabs: `workspace-channel-bar.md`.
 - Messages, hover bar, decision tag, discussion line (C4, #4125): `workspace-channel-messages.md`; the Decisions tab: `workspace-channel-decisions-tab.md`.
 - Writing box (C5, #3898): `workspace-channel-composer.md`.
 - Channel info and discussion panels beside the conversation (C6, #4143): `workspace-channel-panels.md`.
@@ -22,7 +22,7 @@ description: The Workspace channel screen as redrawn (C1–C8) and its card look
 
 ## What must hold on a phone?
 - The writing box rides on the keyboard: it moves up with it and the message list shrinks above it; 16 px text, the send button and drafts unchanged.
-- The header is one short line (back, name, ⋯); tabs, members, search and info are in ⋯ or a scroll row; the catch-up and pinned lines fold into one thin line, and they and the tabs hide while the keyboard is up.
+- The header is one short line (back, name, ⋯); tabs, members, search and info are in ⋯ or a scroll row; the chips keep icon and count, and they and the tabs hide while the keyboard is up.
 - At 390 × 844 with the keyboard closed the message list keeps about 70 % of the height. The first drawing failed both (the box stayed under the keyboard, the list had a third of the screen); measure at 390 px with the keyboard open before anything else (the local sandbox, `tools/setup_sandbox.sh`).
 
 ## Who changes the design?

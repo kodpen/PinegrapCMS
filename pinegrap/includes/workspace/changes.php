@@ -4597,6 +4597,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $warning = lang('Cancelling tries to refund the payment and e-mails the customer.');
         } elseif ($sees && ($type === 'order') && ($action === 'ship') && function_exists('ws_order_ship_mail_warning')) {
             $warning = ws_order_ship_mail_warning((int) $row['record_id']);
+        } elseif ($sees && ($type === 'calendar_event') && ($action === 'update') && ($row['status'] === 'pending')) {
+            $warning = ws_change_calendar_event_dates_warning((int) $row['record_id'], $values);
         } elseif ($sees && ($board['warning'] !== '')) {
             $warning = $board['warning'];
         } elseif ($sees && ($action === 'delete')) {
@@ -7393,6 +7395,53 @@ function ws_change_calendar_event_room_refusal($record, $values)
 }
 
 /**
+ * Whether a change moves a stored calendar event to another first day, so
+ * that its cancelled dates, stored by their number in the series, would
+ * stand on other days (pg_calendar_event_exceptions_moved()). The repeat
+ * pattern is not written from here; a new clock time or end keeps them. Pure.
+ *
+ * @param array|null $record calendar_events row
+ * @param array      $values field => new value
+ * @return bool
+ */
+function ws_change_calendar_event_clears_dates($record, $values)
+{
+    $move = ws_change_calendar_event_move($record, $values);
+
+    return ($move !== null) && pg_calendar_event_exceptions_moved(array('start_time' => (string) $record['start_time']), array('start_time' => $move[0]));
+}
+
+/**
+ * What the card of a waiting change says of the cancelled dates it clears.
+ *
+ * @param int   $event_id
+ * @param array $values field => new value
+ * @return string '' when it clears none
+ */
+function ws_change_calendar_event_dates_warning($event_id, $values)
+{
+    if (!isset($values['start_time'])) {
+        return '';
+    }
+
+    $record = db_item("SELECT id, start_time, end_time FROM calendar_events WHERE id = '" . (int) $event_id . "' AND recurrence = 1");
+
+    if (!is_array($record) || !ws_change_calendar_event_clears_dates($record, $values)) {
+        return '';
+    }
+
+    $dates = (int) db_value("SELECT COUNT(DISTINCT recurrence_number) FROM calendar_event_exceptions WHERE calendar_event_id = '" . (int) $event_id . "'");
+
+    if ($dates === 0) {
+        return '';
+    }
+
+    return ($dates === 1)
+        ? lang('This moves a repeating event to another day. Its one cancelled date is no longer cancelled: every date takes place.')
+        : lang(array('string' => 'This moves a repeating event to another day. Its {var:1} cancelled dates are no longer cancelled: every date takes place.', 'vars' => $dates));
+}
+
+/**
  * A calendar event: a new one on the calendars named, a change to one, or
  * one deleted with what goes with it, as the event screens do.
  *
@@ -7474,8 +7523,8 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
     $id = (int) $record['id'];
     $parts = array();
 
-    foreach ($set as $column => $value) {
-        $parts[] = $column . " = '" . e($value) . "'";
+    foreach (array_keys($set) as $column) {
+        $parts[] = $column . ' = ?';
     }
 
     // The reminders that wait for the event go with it to its new time.
@@ -7483,8 +7532,27 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
 
     $waiting_messages = isset($set['start_time']) ? pg_calendar_event_messages_waiting($id) : array();
 
-    db("UPDATE calendar_events SET " . implode(', ', $parts) . ", last_modified_user_id = '" . (int) $viewer['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
-        WHERE id = '" . $id . "' LIMIT 1");
+    // The new times and the cancelled dates they clear are written together.
+    $clears = ws_change_calendar_event_clears_dates($record, $values);
+
+    if ($clears) {
+        db_q("START TRANSACTION");
+    }
+
+    $saved = db_q("UPDATE calendar_events SET " . implode(', ', $parts) . ", last_modified_user_id = '" . (int) $viewer['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
+        WHERE id = '" . $id . "' LIMIT 1", array_values($set));
+
+    if ($saved && $clears) {
+        $saved = db_q("DELETE FROM calendar_event_exceptions WHERE calendar_event_id = '" . $id . "'");
+    }
+
+    if ($clears) {
+        $saved = db_q($saved ? "COMMIT" : "ROLLBACK") && $saved;
+    }
+
+    if (!$saved) {
+        return array('ok' => false, 'error' => lang('The event could not be saved.'), 'id' => $id);
+    }
 
     pg_calendar_event_messages_follow($id, $waiting_messages);
 
