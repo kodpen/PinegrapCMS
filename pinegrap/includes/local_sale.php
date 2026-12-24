@@ -372,7 +372,7 @@ function local_sale_lines($order_id, $account_id = 0, $exempt = false)
     $rows = db_items(
         "SELECT oi.id, oi.product_id, oi.product_name, oi.quantity, oi.price, oi.added_by_offer,
                 p.name, p.short_description, p.image_name, p.enabled,
-                p.inventory, p.inventory_quantity, p.backorder, p.taxable, p.tax_rate, p.gift_card, p.selection_type, p.price AS list_price
+                p.inventory, p.inventory_quantity, p.backorder, p.taxable, p.tax_rate, p.gift_card, p.selection_type, p.price AS list_price" . (pg_bundles_ready() ? ', p.bundle' : '') . "
          FROM order_items oi
          LEFT JOIN products p ON p.id = oi.product_id
          WHERE oi.order_id = '" . $order_id . "' AND oi.saved_for_later = '0'
@@ -538,7 +538,11 @@ function local_sale_product_stock($product)
     $at_location = null;
 
     if (($product_id > 0) && function_exists('pg_stock_quantity_at')) {
-        $at_location = pg_stock_quantity_at($product_id, pg_stock_default_location(), $total);
+        // A bundle has what its parts there allow; a row read without the
+        // bundle column is looked up.
+        $location_id = pg_stock_default_location();
+        $at_location = ((int) ($product['bundle'] ?? 1) === 1) ? pg_bundle_quantity_at($product_id, $location_id) : null;
+        $at_location = $at_location ?? pg_stock_quantity_at($product_id, $location_id, $total);
     }
 
     return local_sale_stock_units($total, $at_location);

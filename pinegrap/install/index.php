@@ -5814,9 +5814,9 @@ else {
 			"SELECT user_id, user_username, user_email, user_role
 			FROM user
 			WHERE
-				(user_email = '" . escape($liveform->get_field_value('admin_email_address')) . "')
-				OR (user_username = '" . escape($liveform->get_field_value('admin_username')) . "')
-			ORDER BY (user_email = '" . escape($liveform->get_field_value('admin_email_address')) . "') DESC, user_id
+				(" . pg_email_address_sql('user_email', $liveform->get_field_value('admin_email_address')) . ")
+				OR (" . pg_email_address_sql('user_username', $liveform->get_field_value('admin_username')) . ")
+			ORDER BY (" . pg_email_address_sql('user_email', $liveform->get_field_value('admin_email_address')) . ") DESC, user_id
 			LIMIT 1");
 
 		$install_admin_message = '';
@@ -7971,8 +7971,8 @@ function output_install_lock_screen() {
 							(user_role = 0)
 							AND
 							(
-								(user_username = '" . escape($unlock_username) . "')
-								OR (user_email = '" . escape($unlock_username) . "')
+								(" . pg_email_address_sql('user_username', $unlock_username) . ")
+								OR (" . pg_email_address_sql('user_email', $unlock_username) . ")
 							)
 						LIMIT 1");
 

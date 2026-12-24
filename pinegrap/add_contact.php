@@ -126,6 +126,7 @@ if (!$_POST) {
     if ((AFFILIATE_PROGRAM == TRUE) && (($_POST['affiliate_approved'] ?? '') == 1)) {
         pg_contact_form_affiliate_key_code($affiliate_code, $user['id']);
         pg_affiliate_codes_switch($affiliate_code, true, $user['id']);
+        pg_announce('affiliate.approved', pg_affiliate_approved_event($contact_id, $affiliate_code, $columns['affiliate_name']));
     }
 
     log_activity(lang(array('string' => '{var:1} ({var:2}) was created', 'vars' => array(lang('contact'), $columns['first_name'] . ' ' . $columns['last_name']))), $_SESSION['sessionusername']);

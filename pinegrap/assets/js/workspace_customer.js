@@ -222,7 +222,7 @@
             var row = h.el('div', 'pg-list-row is-read');
             var tile = h.el('span', 'pg-icon-tile pg-tone-' + item.tone);
             var main = h.el('div', 'pg-list-row-main');
-            var head = h.el('div', 'pg-list-row-head');
+            var head = h.el('div', 'pg-list-row-head pg-list-row-head-wrap');
 
             tile.setAttribute('aria-hidden', 'true');
             tile.appendChild(h.icon(item.icon, ''));

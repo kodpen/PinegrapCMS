@@ -1782,7 +1782,8 @@ function pg_signin_finish($params)
         return $fail(lang(array('string' => 'Sorry, {var:1} did not return the information we needed to sign you in. Please try again.', 'vars' => $provider['label'])));
     }
 
-    $email = isset($claims['email']) ? trim((string) $claims['email']) : '';
+    // A provider may report a domain like 例え.jp in letters or in its xn-- form.
+    $email = isset($claims['email']) ? pg_email_one_spelling(trim((string) $claims['email'])) : '';
 
     $user_field = '';
 
@@ -1834,7 +1835,7 @@ function pg_signin_address_user($identity)
         LEFT JOIN user_identities
             ON user_identities.user_id = user.user_id
             AND user_identities.provider = '" . e($identity['provider']) . "'
-        WHERE user.user_email = '" . e($identity['email']) . "' AND user_identities.id IS NULL" . $legacy_google . pg_user_enabled_sql('user') . "
+        WHERE " . pg_email_address_sql('user.user_email', $identity['email']) . " AND user_identities.id IS NULL" . $legacy_google . pg_user_enabled_sql('user') . "
         ORDER BY user.user_id
         LIMIT 20"), $identity['email']);
 }
@@ -2491,7 +2492,7 @@ function pg_signin_address_accounts($email)
         return array();
     }
 
-    return db_items("SELECT user_id, user_email FROM user WHERE user_email = '" . e($email) . "' ORDER BY user_id LIMIT 20");
+    return db_items("SELECT user_id, user_email FROM user WHERE " . pg_email_address_sql('user_email', $email) . " ORDER BY user_id LIMIT 20");
 }
 
 /**

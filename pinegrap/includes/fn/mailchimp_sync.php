@@ -132,6 +132,68 @@ function pg_mailchimp_customer_sendable($email_address)
 }
 
 /**
+ * A counter sale as its buyer's order: the order itself keeps a name and a
+ * phone alone, so the e-mail address and the place are the contact's (the
+ * business address, else the home one). Without a contact or its address
+ * there is nobody to name and the order is not posted. Nobody was asked at
+ * the till whether they want e-mails, and orders.opt_in starts at 1, so the
+ * sale never subscribes. Pure.
+ *
+ * @param array $order   the orders row the sync reads
+ * @param mixed $contact the order's contacts row, null for a walk-in sale
+ * @return array the row with billing_* and opt_in of the buyer
+ */
+function pg_mailchimp_counter_sale_buyer(array $order, $contact)
+{
+    $contact = is_array($contact) ? $contact : array();
+    $text = function ($name) use ($contact) {
+        return trim((string) ($contact[$name] ?? ''));
+    };
+    $order['opt_in'] = 0;
+    $order['billing_email_address'] = $text('email_address');
+
+    foreach (array('first_name', 'last_name') as $name) {
+        if (trim((string) ($order['billing_' . $name] ?? '')) === '') {
+            $order['billing_' . $name] = $text($name);
+        }
+    }
+
+    // One whole address, never a city of one and a country of the other.
+    $place = 'home_';
+
+    foreach (array('city', 'state', 'zip_code', 'country') as $name) {
+        if ($text('business_' . $name) !== '') {
+            $place = 'business_';
+        }
+    }
+
+    foreach (array('city', 'state', 'zip_code', 'country') as $name) {
+        $order['billing_' . $name] = $text($place . $name);
+    }
+
+    return $order;
+}
+
+/**
+ * The country of an address the countries table does not know: a code
+ * goes as the code, a name (a contact's address may keep one) as the name, and
+ * nothing when it is empty. Pure.
+ *
+ * @param mixed $country
+ * @return array country_code or country, or empty
+ */
+function pg_mailchimp_country_unknown($country)
+{
+    $country = trim((string) $country);
+
+    if ($country === '') {
+        return array();
+    }
+
+    return array((strlen($country) <= 3) ? 'country_code' : 'country' => $country);
+}
+
+/**
  * Whether MailChimp refused one product, group or variant (400): the row is
  * passed over and the run goes on. A refused key, a server error or a
  * timeout is no answer about the row and stops the run. Pure.

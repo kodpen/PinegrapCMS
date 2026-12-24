@@ -63,6 +63,7 @@ function pg_import_contact_values($data, $lengths)
 
     foreach (pg_import_contact_columns() as $column) {
         $value = trim((string) ($data[$column] ?? ''));
+        $value = ($column === 'email_address') ? pg_email_one_spelling($value) : $value;
         $values[$column] = isset($lengths[$column]) ? mb_substr($value, 0, $lengths[$column]) : $value;
     }
 
@@ -117,7 +118,7 @@ function pg_import_contact_from_columns($columns, $pairs)
         $data[$column] = $cell($column);
     }
 
-    $data['email_address'] = mb_strtolower($data['email_address']);
+    $data['email_address'] = mb_strtolower(pg_email_address_pasted($data['email_address']));
     $data['opt_in'] = isset($pairs['opt_in']) ? pg_import_contact_subscribed($cell('opt_in')) : null;
     $data['opt_out'] = pg_import_contact_unsubscribed($cell('opt_in'));
     $labels = $cell('tags');

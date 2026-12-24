@@ -5420,13 +5420,15 @@ function ws_command_row($viewer, $channel, $text, $options)
 
 /**
  * What follows /create contact, read into the contact's first fields: an
- * e-mail address anywhere, then the parts between commas - the person's
+ * e-mail address anywhere, a phone number as a part of its own between the
+ * commas, then the other parts - the person's
  * name (its first word the first name, the rest the last name), then the
  * company. "Ada Lovelace, Acme Ltd, ada@example.com" and
- * "ada@example.com Ada Lovelace, Acme Ltd" read alike. Pure.
+ * "ada@example.com Ada Lovelace, Acme Ltd" read alike; a number alone is a
+ * contact's phone, not its name. Pure.
  *
  * @param string $text
- * @return array first_name, last_name, company, email (each '' when not written)
+ * @return array first_name, last_name, company, email, phone (each '' when not written)
  */
 function ws_command_parse_contact($text)
 {
@@ -5438,7 +5440,17 @@ function ws_command_parse_contact($text)
         $text = str_replace($match[0], '', $text);
     }
 
-    $parts = array_values(array_filter(array_map('trim', explode(',', $text)), 'strlen'));
+    $phone = '';
+    $parts = array();
+
+    foreach (array_filter(array_map('trim', explode(',', $text)), 'strlen') as $part) {
+        if (($phone === '') && (pg_phone_search_digits($part) !== '')) {
+            $phone = $part;
+        } else {
+            $parts[] = $part;
+        }
+    }
+
     $name = preg_split('/ /u', (string) ($parts[0] ?? ''), 2);
 
     return array(
@@ -5446,14 +5458,15 @@ function ws_command_parse_contact($text)
         'last_name'  => trim((string) ($name[1] ?? '')),
         'company'    => trim(implode(', ', array_slice($parts, 1))),
         'email'      => $email,
+        'phone'      => $phone,
     );
 }
 
 /**
  * /create contact: a new contact through the contacts catalogue
  * (ws_command_create_card()): its card shows the first name, last name,
- * company and e-mail it was given, and nothing is written before Create.
- * One of the four is enough, as on the contact screen; a line with none
+ * company, e-mail and phone it was given, and nothing is written before
+ * Create. One of them is enough, as on the contact screen; a line with none
  * answers with what is missing, and the composer opens the drawer's new
  * contact.
  *

@@ -20,7 +20,12 @@ description: SEO detail panel and SEO card: Refresh score / Analyze HTML run the
 - The band's `ink` from `pg_seo_score_color()`, as in `pg_seo_render_bar()`; the fill `#fd7e14` read 2.36:1 on the light ground (#5848).
 
 ## How does the live character counter measure?
-- `pgSeoMeasuredLength()` (`backend.src.js`): PHP's `trim()` set removed from both ends, a surrogate pair counted once, like `pg_seo_normalize_entity()` + `mb_strlen()`. The raw UTF-16 length showed 150 ✓ while the checklist scored 149 (#5847).
+- `pgSeoMeasuredLength()` (`backend.src.js`): PHP's `trim()` set removed from both ends, a letter outside the BMP counted once, like `pg_seo_normalize_entity()` + `pg_seo_text_length()` (`includes/fn/seo.php`). The raw UTF-16 length showed 150 ✓ while the checklist scored 149 (#5847).
+
+## Why does a Japanese title count double?
+- Architect (2026-12-24): a wide letter (East Asian Width W or F, Unicode 17.0.0's EastAsianWidth.txt) takes the room of two in a search result, so it counts as two in a title and a description; 50-60 and 150-160 stay. A line under the counter and in the checklist says so when the text holds one.
+- One list in PHP (`pg_seo_wide_letters()`) and script (`PG_SEO_WIDE`), held together by `tests/seo_wide_letters_test.php`. Half-width katakana, Thai, a combining accent count once; most emoji two, one joined of several more.
+- Stored scores follow at the next full refresh (7 days).
 
 ## What does the panel say for a page id that does not exist?
 - "Sorry, we could not find that record." without a log line, like products. The access-denied log line is written only for an existing page the user cannot edit (#5850).

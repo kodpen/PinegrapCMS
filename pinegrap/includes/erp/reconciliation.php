@@ -648,7 +648,7 @@ function erp_reconciliation_mail_html($data)
  */
 function erp_reconciliation_send($account_id, $options, $to, $created_by = 0)
 {
-    $to = trim((string) $to);
+    $to = pg_email_address_pasted(trim((string) $to));
 
     if (($to === '') || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
         return array('success' => false, 'error' => lang('Please enter a valid e-mail address to send the letter to.'), 'field' => 'to');
