@@ -525,7 +525,7 @@ function pg_dashboard_ops_refunds()
         $late = ($waited >= 172800);
         $urgent = $urgent || $late;
 
-        $who = trim((string) $row['billing_first_name'] . ' ' . (string) $row['billing_last_name']);
+        $who = pg_person_name($row['billing_first_name'], $row['billing_last_name'], $row['billing_country'] ?? '');
         $number = ((string) $row['order_number'] !== '') ? (string) $row['order_number'] : (string) (int) $row['id'];
 
         $output_rows .= pg_widget_row(array(

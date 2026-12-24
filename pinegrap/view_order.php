@@ -957,46 +957,6 @@ if (!$_POST) {
                     $ship_tos[$key]['country'] = mb_strtoupper($ship_tos[$key]['country']);
                 }
                 
-                if ($ship_tos[$key]['salutation']) {
-                    $name = $ship_tos[$key]['salutation'] . ' ' . $ship_tos[$key]['first_name'] . ' ' . $ship_tos[$key]['last_name'];
-                } else {
-                    $name = $ship_tos[$key]['first_name'] . ' ' . $ship_tos[$key]['last_name'];
-                }
-                
-                $address = '';
-                
-                if ($ship_tos[$key]['address_1']) {
-                    $address .= $ship_tos[$key]['address_1'] . ', ';
-                }
-
-                if ($ship_tos[$key]['address_2']) {
-                    $address .= $ship_tos[$key]['address_2'] . ', ';
-                }
-                
-                // The district, when it differs from the city, before the city.
-                $district = pg_order_view_district(isset($ship_tos[$key]['district']) ? $ship_tos[$key]['district'] : '', $ship_tos[$key]['city']);
-
-                if ($district !== '') {
-                    $address .= $district . ', ';
-                }
-
-                if ($ship_tos[$key]['city']) {
-                    $address .= $ship_tos[$key]['city'] . ', ';
-                }
-                
-                if ($ship_tos[$key]['state']) {
-                    $address .= $ship_tos[$key]['state'] . ', ';
-                }
-                
-                if ($ship_tos[$key]['zip_code']) {
-                    $address .= $ship_tos[$key]['zip_code'] . ', ';
-                }
-                
-                // The country's name, not its code, ends the address line.
-                if ($ship_tos[$key]['country']) {
-                    $address .= pg_order_view_country($ship_tos[$key]['country']);
-                }
-
                 // A postcode of another province is only noted, never blocked.
                 $output_postcode_province = '';
                 $postcode_province = pg_shipping_postcode_province($ship_tos[$key]['country'], $ship_tos[$key]['state'], $ship_tos[$key]['zip_code']);
@@ -1379,7 +1339,6 @@ if (!$_POST) {
                 // before the name; phone and address type in grey under it,
                 // then the postcode and district notes and Address verified.
                 $shipping_address = $ship_tos[$key];
-                $shipping_address['first_name'] = trim($ship_tos[$key]['salutation'] . ' ' . $ship_tos[$key]['first_name']);
                 $shipping_address_id = 'pg_ship_address_' . (int) $ship_tos[$key]['ship_to_id'];
                 $shipping_address_meta = implode(' · ', array_filter(array(
                     pg_phone_call_link($ship_tos[$key]['phone_number']),

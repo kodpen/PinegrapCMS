@@ -215,7 +215,7 @@ function pg_person_name_same($one, $other)
  */
 function pg_contact_of_person_name($row)
 {
-    $name = trim(($row['first_name'] ?? '') . ' ' . ($row['last_name'] ?? ''));
+    $name = pg_person_name($row['first_name'] ?? '', $row['last_name'] ?? '', $row['business_country'] ?? '');
 
     return ($name !== '') ? $name : trim((string) ($row['company'] ?? ''));
 }

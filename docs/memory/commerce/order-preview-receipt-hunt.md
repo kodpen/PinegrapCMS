@@ -9,7 +9,7 @@ description: Bug hunt of the customer's order preview and receipt after the reve
 
 ## What did PR #13585 fix?
 - An empty cart on a custom layout or the designer Order Preview widget logged an undefined `$vat_note` warning on every visit: only a cart with recipients set it. It starts empty beside `$tax_exempt`.
-- The classic Order Preview wrote "Istanbul,  34000" for an address without a state and an empty line without a country; it uses `pg_order_receipt_city_line()` as the receipts do.
+- The classic Order Preview wrote "Istanbul,  34000" for an address without a state and an empty line without a country; it asks `pg_address_html()` as the receipts do.
 - The classic preview and receipt wrote "Remaining Balance" and the remove link's "Remove" in English and headed one card "Applied Gift Cards"; now `lang()` and a count, as the plain-text receipt.
 - The HTML receipt of a Stripe method that is not a card printed "Card Type: iDEAL" over an empty "Card Number:"; it says "Paid with" now, layouts get `$paid_with` (`commerce/payment-stripe-method-named.md`).
 - Tests: `tests/order_preview_receipt_hunt_test.php`.

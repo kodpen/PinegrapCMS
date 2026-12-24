@@ -762,11 +762,12 @@ function pg_order_list_summary_html(array $top, array $payments)
  * @param mixed $company            orders.billing_company
  * @param mixed $contact_first_name contacts.first_name of orders.contact_id
  * @param mixed $contact_last_name  contacts.last_name of orders.contact_id
+ * @param mixed $country            orders.billing_country
  * @return string
  */
-function pg_order_list_customer_text($first_name, $last_name, $company, $contact_first_name = '', $contact_last_name = '')
+function pg_order_list_customer_text($first_name, $last_name, $company, $contact_first_name = '', $contact_last_name = '', $country = '')
 {
-    $name = trim(trim((string) $first_name) . ' ' . trim((string) $last_name));
+    $name = pg_person_name($first_name, $last_name, $country);
 
     if ($name !== '') {
         return $name;
@@ -776,7 +777,7 @@ function pg_order_list_customer_text($first_name, $last_name, $company, $contact
         return trim((string) $company);
     }
 
-    return trim(trim((string) $contact_first_name) . ' ' . trim((string) $contact_last_name));
+    return pg_person_name($contact_first_name, $contact_last_name, $country);
 }
 
 /**

@@ -1169,7 +1169,7 @@ function pg_address_book_label($row)
     $v = function ($k) use ($row) {
         return (is_array($row) && isset($row[$k])) ? trim((string)$row[$k]) : '';
     };
-    foreach (array($v('ship_to_name'), trim($v('first_name') . ' ' . $v('last_name')), $v('company'), $v('address_1'), $v('city')) as $label) {
+    foreach (array($v('ship_to_name'), pg_person_name($v('first_name'), $v('last_name'), $v('country')), $v('company'), $v('address_1'), $v('city')) as $label) {
         if ($label !== '') return $label;
     }
     return lang('Address');
@@ -1355,16 +1355,10 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
         $template = trim($template);
         foreach ($recipients as $r) {
             $rid  = (int)$r['id'];
-            $name = trim(implode(' ', array_filter(array((string)$r['salutation'], (string)$r['first_name'], (string)$r['last_name']), 'strlen')));
+            $name = pg_person_name($r['first_name'], $r['last_name'], $r['country'], $r['salutation']);
             // The country in the site language, as the address forms list it.
             $country = isset($countries[(string)$r['country']]) ? pg_geo_country_label($countries[(string)$r['country']], (string)$r['country']) : (string)$r['country'];
-            $lines = array_values(array_filter(array(
-                (string)$r['address_1'],
-                (string)$r['address_2'],
-                trim(implode(' ', array_filter(array((string)$r['zip_code'], (string)$r['city'],
-                    ((string)$r['state'] !== (string)$r['city']) ? (string)$r['state'] : ''), 'strlen'))),
-                $country,
-            ), 'strlen'));
+            $lines = pg_address_lines(array('name' => '', 'company' => '', 'country_label' => $country) + $r);
             // Then the recipient's allow-listed values (pg_sw_entity_fields(
             // 'address_book')); its type only where the form asks for it.
             $html = _pg_sw_fill_tokens($template, array(

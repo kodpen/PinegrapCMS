@@ -1063,13 +1063,11 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
     if (pg_sw_list_wanted('checkout')) pg_sw_list_publish('checkout', pg_op_list_rows($d));
     if ($kept_form !== null) $_SESSION['software']['liveforms']['order_preview'] = $kept_form;
 
-    $billing_name = trim(implode(' ', array_filter(array((string)$d['billing_salutation'],
-        (string)$d['billing_first_name'], (string)$d['billing_last_name']), 'strlen')));
-    $billing_lines = array_values(array_filter(array(
-        (string)$d['billing_address_1'], (string)$d['billing_address_2'],
-        trim(implode(' ', array_filter(array((string)$d['billing_zip_code'], (string)$d['billing_city'], (string)$d['billing_state']), 'strlen'))),
-        (string)$d['billing_country'],
-    ), 'strlen'));
+    $billing_country = (string)($d['billing_country_code'] ?? $d['billing_country']);
+    $billing_name = pg_person_name($d['billing_first_name'], $d['billing_last_name'], $billing_country, $d['billing_salutation']);
+    $billing_lines = pg_address_lines(array(
+        'name' => '', 'company' => '', 'country' => $billing_country, 'country_label' => (string)$d['billing_country'],
+    ) + pg_address_of($d, 'billing_'), 'plain');
     $tokens = array(
         '__cart_subtotal'           => (string)$d['subtotal_info'],
         '__cart_discount'           => (string)$d['discount_info'],

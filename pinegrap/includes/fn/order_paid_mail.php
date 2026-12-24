@@ -163,7 +163,7 @@ function pg_order_paid_mail_send($order_id, $short = 0)
             return false;
         }
 
-        $customer = trim(trim((string) ($order['billing_first_name'] ?? '')) . ' ' . trim((string) ($order['billing_last_name'] ?? '')));
+        $customer = pg_person_name($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '', $order['billing_country'] ?? '');
         $from_name = (defined('ORGANIZATION_NAME') && (ORGANIZATION_NAME !== ''))
             ? ORGANIZATION_NAME
             : (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : 'Pinegrap');

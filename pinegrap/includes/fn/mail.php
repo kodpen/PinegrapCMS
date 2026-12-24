@@ -1519,9 +1519,8 @@ function pg_mail_merge_contact_fields($contact)
         return trim((string) $contact[$key]);
     };
 
-    $name = ($part('nickname') !== '') ? $part('nickname') : trim($part('salutation')
-        . (($part('first_name') !== '') ? ' ' . $part('first_name') : '')
-        . (($part('last_name') !== '') ? ' ' . $part('last_name') : '')
+    $name = ($part('nickname') !== '') ? $part('nickname') : trim(pg_person_name($contact['first_name'], $contact['last_name'],
+        $contact['business_country'] ?? '', $contact['salutation'])
         . (($part('suffix') !== '') ? ', ' . $part('suffix') : ''));
 
     return array(

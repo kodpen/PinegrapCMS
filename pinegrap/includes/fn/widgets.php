@@ -9823,30 +9823,12 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
 
     // Build addresses — full one-line (legacy) AND per-line variants
     // (each on its own paragraph for cleaner designer composition).
-    $billing_name_parts = array_filter(array(
-        trim((string)$order['billing_first_name']),
-        trim((string)$order['billing_last_name']),
-    ));
-    $billing_name = implode(' ', $billing_name_parts);
-    // A province named like its city (İzmir / IZMIR) is written once, as
-    // the address book widget does.
-    $billing_city_line_parts = array_filter(array(
-        trim((string)$order['billing_zip_code']),
-        trim((string)$order['billing_city']),
-        pg_order_view_same_place($order['billing_state'], $order['billing_city'])
-            ? '' : trim((string)$order['billing_state']),
-    ));
-    $billing_city_line = implode(' ', $billing_city_line_parts);
-    $billing_full_parts = array_filter(array(
-        $billing_name,
-        (string)$order['billing_company'],
-        (string)$order['billing_address_1'],
-        (string)$order['billing_address_2'],
-        $billing_city_line,
-        // The address names the country in the site language; the
-        // __billing_country token keeps the stored code.
-        pg_geo_country_label_site($order['billing_country']),
-    ));
+    $billing_name = pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country']);
+    // The address names the country in the site language; the
+    // __billing_country token keeps the stored code.
+    $billing_full_parts = pg_address_lines(array(
+        'name' => $billing_name, 'country_label' => pg_geo_country_label_site($order['billing_country']),
+    ) + pg_address_of($order, 'billing_'));
     $billing_full_address = implode(', ', $billing_full_parts);
 
     // Multi-line variant — designer can drop ^^__billing_address_html^^ to get
@@ -9871,26 +9853,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
          LIMIT 1"
     );
     if (!is_array($ship_to)) $ship_to = array();
-    $shipping_name_parts = array_filter(array(
-        trim((string)($ship_to['first_name'] ?? '')),
-        trim((string)($ship_to['last_name']  ?? '')),
-    ));
-    $shipping_name = implode(' ', $shipping_name_parts);
-    // "zip district city state", the district only when it differs from the city.
-    $shipping_city_line = _pg_sw_list_order_city_line(
-        (string)($ship_to['zip_code'] ?? ''),
-        (string)($ship_to['city'] ?? ''),
-        (string)($ship_to['state'] ?? ''),
-        (string)($ship_to['district'] ?? '')
-    );
-    $shipping_full_parts = array_filter(array(
-        $shipping_name,
-        (string)($ship_to['company']   ?? ''),
-        (string)($ship_to['address_1'] ?? ''),
-        (string)($ship_to['address_2'] ?? ''),
-        $shipping_city_line,
-        pg_geo_country_label_site($ship_to['country'] ?? ''),
-    ));
+    $shipping_name = pg_person_name($ship_to['first_name'] ?? '', $ship_to['last_name'] ?? '', $ship_to['country'] ?? '');
+    $shipping_full_parts = pg_address_lines(array(
+        'name' => $shipping_name, 'country_label' => pg_geo_country_label_site($ship_to['country'] ?? ''),
+    ) + $ship_to);
     $shipping_full_address = implode(', ', $shipping_full_parts);
     $shipping_address_html = implode('<br>', array_map('h', $shipping_full_parts));
     $has_shipping = !empty($ship_to);

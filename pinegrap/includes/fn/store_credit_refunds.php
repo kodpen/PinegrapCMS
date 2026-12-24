@@ -549,7 +549,7 @@ function pg_credit_refund_cancel_mail(array $order, $amount, $credit)
         return false;
     }
 
-    $customer = trim(trim((string) $order['billing_first_name']) . ' ' . trim((string) $order['billing_last_name']));
+    $customer = pg_person_name($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '', $order['billing_country'] ?? '');
     $from_name = (defined('ORGANIZATION_NAME') && (ORGANIZATION_NAME !== ''))
         ? ORGANIZATION_NAME
         : (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : 'Pinegrap');

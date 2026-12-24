@@ -370,13 +370,13 @@ function pg_customer_rhythm_may_read($user)
  */
 function pg_customer_rhythm_name($record)
 {
-    $contact = trim((string) ($record['contact_first_name'] ?? '') . ' ' . (string) ($record['contact_last_name'] ?? ''));
+    $contact = pg_person_name($record['contact_first_name'] ?? '', $record['contact_last_name'] ?? '');
 
     if ($contact !== '') {
         return $contact;
     }
 
-    $billing = trim((string) ($record['billing_first_name'] ?? '') . ' ' . (string) ($record['billing_last_name'] ?? ''));
+    $billing = pg_person_name($record['billing_first_name'] ?? '', $record['billing_last_name'] ?? '');
 
     return ($billing !== '') ? $billing : trim((string) ($record['billing_company'] ?? ''));
 }

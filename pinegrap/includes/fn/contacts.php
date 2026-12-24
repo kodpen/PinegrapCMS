@@ -2723,9 +2723,7 @@ function pg_checkout_fill_contact_phone(int $contact_id, string $phone, $box, in
  */
 function pg_contact_display_name($first_name, $last_name, $nickname = '')
 {
-    $first = is_scalar($first_name) ? trim((string) $first_name) : '';
-    $last = is_scalar($last_name) ? trim((string) $last_name) : '';
-    $name = trim($first . ' ' . $last);
+    $name = pg_person_name($first_name, $last_name);
 
     if ($name === '') {
         $name = is_scalar($nickname) ? trim((string) $nickname) : '';
@@ -2748,7 +2746,7 @@ function pg_contact_display_name($first_name, $last_name, $nickname = '')
  */
 function pg_contact_heading_name($contact)
 {
-    $full = trim((string) ($contact['first_name'] ?? '')) . ' ' . trim((string) ($contact['last_name'] ?? ''));
+    $full = pg_person_name($contact['first_name'] ?? '', $contact['last_name'] ?? '', $contact['business_country'] ?? '');
 
     foreach (array($full, $contact['company'] ?? '', $contact['email_address'] ?? '') as $name) {
         $name = trim((string) $name);

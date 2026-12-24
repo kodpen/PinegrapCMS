@@ -143,6 +143,7 @@ function get_my_account($properties) {
 
     // The stored code (or an older row's name) named in the site language,
     // as the address book widget names it.
+    $business_country_code = $business_country;
     $business_country = pg_geo_country_label_site($business_country);
 
     $timezone = '';
@@ -420,6 +421,7 @@ function get_my_account($properties) {
                 foreach ($recipients as $key => $recipient) {
 
                     // The stored code named in the site language.
+                    $recipient['country_code'] = $recipient['country'];
                     $recipient['country'] = pg_geo_country_label_site($recipient['country']);
 
                     if ($update_url) {
@@ -463,6 +465,7 @@ function get_my_account($properties) {
         'business_state' => $business_state,
         'business_zip_code' => $business_zip_code,
         'business_country' => $business_country,
+        'business_country_code' => $business_country_code,
         'business_phone' => $business_phone,
         'mobile_phone' => $mobile_phone,
         'home_phone' => $home_phone,
