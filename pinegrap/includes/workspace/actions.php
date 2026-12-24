@@ -2818,6 +2818,9 @@ function ws_handle_action($action, $request)
                 // Polls, agent questions, the check-in and approval requests
                 // still open, over the conversation (open_items.php).
                 'open_items' => ws_channel_open_items($viewer, $channel),
+                // The agent questions waiting for the reader here and in the
+                // channel's discussions (agent_question_stack.php).
+                'question_stack' => ws_question_stack($viewer, $channel),
                 // Add › Start a flow is offered only where it lists a flow;
                 // the same flows, read once here, are the "/" list's and
                 // /flow's (ws_flows_here()).
@@ -2949,6 +2952,17 @@ function ws_handle_action($action, $request)
                     // new or changed message, and the look every so often.
                     if (!empty($rows) || !empty($news['changed']) || !empty($request['counts'])) {
                         $out['open_items'] = ws_channel_open_items($viewer, $channel);
+                    }
+
+                    // The stack of agent questions, given the mark of the one
+                    // the screen holds: only when it moved. Asked on every
+                    // look, as a discussion's question changes no message here.
+                    if (isset($request['question_stack']) && ((int) ($request['era_id'] ?? 0) <= 0)) {
+                        $stack = ws_question_stack($viewer, $channel, (string) $request['question_stack']);
+
+                        if ($stack !== null) {
+                            $out['question_stack'] = $stack;
+                        }
                     }
 
                     if (!empty($rows) && !empty($request['read'])) {
