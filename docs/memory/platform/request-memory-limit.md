@@ -30,7 +30,7 @@ module: memory_limit, lang_files
 | Orders, products, contacts | 103 to 109 | 86 to 90 |
 | A visitor's page | 103 | 84 |
 
-- PHP 8.3, before: a Site API or MCP call 170 to 174, the general job 158, other jobs 98 to 106. Over 128 it needs the raise, or OPcache.
+- PHP 8.3: a Site API or MCP call 172 → 154, the general job 158 → 137, most jobs 98 → 79. Over 128 it needs the raise, or OPcache.
 
 ## What does the host's owner read?
 - System Status, "PHP Memory" (grey, not scored; yellow when the server refuses the raise), and the installer's server checks: one text, `pg_memory_limit_advice()`: OPcache on (recommended), or `memory_limit` 256M. A command-line run says nothing: it has another PHP's settings.
