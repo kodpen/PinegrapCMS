@@ -1017,6 +1017,7 @@
     "Refund marked as processed by operator for order #{var:1}. Reference: {var:2}": "#{var:1} numaralı sipariş için iade operatör tarafından işlendi olarak işaretlendi. Referans: {var:2}",
     "Refund method": "İade yolu",
     "Refund not settled": "Sonuçlanmamış para iadesi",
+    "Refund of order #{var:1}: its money could not be taken off invoice {var:2}: {var:3}": "#{var:1} numaralı siparişin iadesi: parası {var:2} faturasından düşülemedi: {var:3}",
     "Refund of order #{var:1}: {var:2} of it already pays invoice {var:3}; confirmed and refunded all the same.": "#{var:1} numaralı siparişin para iadesi: {var:2} tutarındaki kısmı şu faturayı ödüyordu: {var:3}; onaylandı ve yine de iade edildi.",
     "Refund of order {var:1}": "{var:1} numaralı siparişin iadesi",
     "Refund of the money": "Paranın iadesi",

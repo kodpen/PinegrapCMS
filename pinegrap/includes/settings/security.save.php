@@ -106,8 +106,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     }
 
     // A key reset loses what the re-seal registry cannot carry over (the
-    // card's second list): it waits for the box saying those will be set up
-    // again.
+    // card's second list) and stops the links already sent: it waits for the
+    // box under them.
     if ((post_value('ecommerce_reset_encryption_key') == 1)
         && (post_value('ecommerce_reset_encryption_key_confirm') != 1)) {
         $reset_split = pg_encryption_key_reset_split(
@@ -115,7 +115,9 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             pg_encryption_key_reset_carried_areas(pg_reseal_registry())
         );
 
-        if ($reset_split['lost']) {
+        if (pg_encryption_key_link_counts(time())) {
+            $liveform->mark_error('ecommerce_reset_encryption_key_confirm', lang('Tick the box saying you understand what will stop working, or turn Reset Encryption Key off.'));
+        } elseif ($reset_split['lost']) {
             $liveform->mark_error('ecommerce_reset_encryption_key_confirm', lang('Tick the box saying the listed items will have to be set up again, or turn Reset Encryption Key off.'));
         }
     }
@@ -417,20 +419,40 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         }
 
         // A first key: the job seals once more what a request stores that began
-        // without it (pg_encryption_key_first_daily()), and the links kept as
-        // a hash are made with it, before the file: a save that ends here
-        // leaves none of the earlier ones open.
+        // without it (pg_encryption_key_first_daily()).
         if (!pg_encryption_key_is_own((string) $old_encryption_key)) {
             pg_encryption_key_first_mark('written');
-            pg_encryption_key_links_remake((string) $old_encryption_key, (string) $new_encryption_key);
         }
 
-        // Write the new content before any card number is re-encrypted; a key
-        // that is not on disk must not be used on the stored data.
-        if (!pg_write_config_file($config_content)) {
+        // The key and the links kept as a hash of it, before any stored value
+        // is sealed again; a key that is not on disk must not be used on the
+        // stored data.
+        $reset_written = pg_encryption_key_reset_write(pg_encryption_key_is_own((string) $old_encryption_key), array(
+            'begin'    => function () {
+                return @mysqli_begin_transaction(db::$con);
+            },
+            'remake'   => function () use ($old_encryption_key, $new_encryption_key) {
+                return pg_encryption_key_links_remake((string) $old_encryption_key, (string) $new_encryption_key);
+            },
+            'write'    => function () use ($config_content) {
+                return pg_write_config_file($config_content);
+            },
+            'commit'   => function () {
+                return @mysqli_commit(db::$con);
+            },
+            'rollback' => function () {
+                return @mysqli_rollback(db::$con);
+            },
+        ));
+
+        if ($reset_written === 'failed') {
+            output_error(lang('The encryption key could not be reset, because the links already sent could not be renewed in the database. The key is unchanged. Please try again.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        }
+
+        if ($reset_written !== 'written') {
             output_error(lang(array('string'=>'The encryption key could not be reset, because the config.php file ({var:1}) is not writable. Please configure the config.php file so it can be written to and then try again. For Unix, set the permissions for the file to 777. For Windows, give the anonymous web user rights to write to and delete the file.','vars'=>array(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/data/config.php') )) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
-        
+
         // Every value sealed with the old key follows the new one
         // (pg_reseal_registry()); one that does not open with the old key is
         // left as it is.

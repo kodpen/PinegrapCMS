@@ -331,6 +331,8 @@ function pg_curl_run_take(&$taken, $chunk)
  * other side. content_length is the Content-Length the server announced (-1
  * when it sent none), against which a caller can tell a body cut short.
  * content_type is the answer's Content-Type as sent ('' when it had none).
+ * redirect is the full address a 3xx answer sends to when it was not followed
+ * ('' for none).
  * With 'response_headers' the answer also has 'headers', the raw header block
  * ('' when no answer came), and 'body' holds only the body. With 'cap' or
  * 'sink' the body is read through a write callback (pg_curl_run_take()) and
@@ -341,7 +343,7 @@ function pg_curl_run_take(&$taken, $chunk)
  */
 function pg_curl_run($method, $url, $options = array())
 {
-    $result = array('ok' => false, 'status' => 0, 'body' => '', 'errno' => 0, 'error' => '', 'connect' => 0, 'request_size' => 0, 'content_length' => -1, 'content_type' => '');
+    $result = array('ok' => false, 'status' => 0, 'body' => '', 'errno' => 0, 'error' => '', 'connect' => 0, 'request_size' => 0, 'content_length' => -1, 'content_type' => '', 'redirect' => '');
 
     if (!empty($options['response_headers'])) {
         $result['headers'] = '';
@@ -451,6 +453,7 @@ function pg_curl_run($method, $url, $options = array())
     } else {
         $result['status'] = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $result['body'] = (string) $body;
+        $result['redirect'] = (string) curl_getinfo($ch, CURLINFO_REDIRECT_URL);
 
         if (!empty($options['response_headers']) && !$take) {
             list($result['headers'], $result['body']) = pg_curl_run_split($body, curl_getinfo($ch, CURLINFO_HEADER_SIZE));

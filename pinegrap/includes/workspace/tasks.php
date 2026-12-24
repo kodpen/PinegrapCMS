@@ -882,6 +882,7 @@ function ws_task_create($viewer, $data)
 
     $tokens = array_merge(ws_tokens($clean['description'] ?? ''), ws_task_ref_tokens($data['refs'] ?? array()));
     ws_refs_store('task', $task_id, (int) ($clean['channel_id'] ?? 0), $tokens);
+    ws_task_sources_touch($task_id);
 
     if ($list_message_id > 0) {
         db("UPDATE ws_tasks SET checklist_message_id = '" . $list_message_id . "' WHERE id = '" . $task_id . "'");
@@ -1141,6 +1142,8 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
     }
 
     if (array_key_exists('description', $clean) || array_key_exists('refs', $data)) {
+        // The messages it leaves are drawn without it.
+        ws_task_sources_touch($task['id']);
         $tokens = ws_tokens($clean['description'] ?? $task['description']);
 
         if (array_key_exists('refs', $data)) {
@@ -1154,6 +1157,11 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
         }
 
         ws_refs_store('task', $task['id'], (int) ($clean['channel_id'] ?? $task['channel_id']), $tokens);
+    }
+
+    // The messages it was made from show its title.
+    if (array_key_exists('title', $clean) || array_key_exists('description', $clean) || array_key_exists('refs', $data)) {
+        ws_task_sources_touch($task['id']);
     }
 
     if (array_key_exists('status', $clean) && ($clean['status'] !== $task['status'])) {
@@ -1325,6 +1333,9 @@ function ws_task_set_status($viewer, $task, $status, $stage_id = 0)
     if ((int) ($task['checklist_message_id'] ?? 0) > 0) {
         ws_message_touch($task['checklist_message_id']);
     }
+
+    // So do the messages it was made from (talk_work.php).
+    ws_task_sources_touch($task['id']);
 
     pg_announce('workspace.task.status_changed', ws_task_event_payload($updated, $assignees) + array('previous_status' => $task['status']));
 

@@ -67,7 +67,7 @@ function test_products_import_weekly_pictures()
 	pg_assert_same(array('cell' => '', 'problem' => ''), $read('', 'own.jpg'), 'an empty cell says nothing');
 
 	$source = import_products_weekly_test_source();
-	pg_assert_same(2, substr_count($source, 'pg_products_import_picture_cell($row[$picture_position],'), 'read on the update and on a new product');
+	pg_assert_same(2, substr_count($source, 'pg_products_import_picture_row($row[$picture_position],'), 'read on the update and on a new product');
 }
 
 // A cell of blanks is an empty cell: it leaves the column as it is.

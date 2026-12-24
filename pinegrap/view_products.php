@@ -59,6 +59,15 @@ $user = validate_user();
 validate_ecommerce_access($user);
 
 include_once('product_builder.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_picture_fetch.php');
+
+// The pictures that could not be fetched: asked again, or no longer named.
+if (isset($_POST['failed_pictures'])) {
+    validate_token_field();
+    pg_product_pictures_failed_answer($_POST['failed_pictures'] === 'again');
+    header('Location: view_products.php');
+    exit;
+}
 
 // Two views of the same catalog: every product, or the variant sets that group
 // them. Remembered per session like the filter below it, so returning from an
@@ -265,6 +274,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
             <div class="col-12">
                 ' . $liveform->output_errors() . '
                 ' . $liveform->get_warnings() . '
+                ' . pg_product_pictures_fetch_notice() . '
                 ' . $liveform->output_notices() . '
                 ' . pg_product_list_store_no_zone_notice() . '
             </div>

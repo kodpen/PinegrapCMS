@@ -126,6 +126,9 @@ function ws_ai_parity_kinds()
     return array(
         'channel_file'         => 'workspace.files.create',
         'message_file'         => 'workspace.messages.file.replace',
+        'message_mark'         => 'workspace.messages.mark',
+        'message_task'         => 'workspace.messages.item_task',
+        'approval'             => 'workspace.approvals.create',
         'task'                 => 'workspace.tasks.update',
         'task_note_edit'       => 'workspace.tasks.notes.update',
         'task_restore'         => 'workspace.tasks.restore',
