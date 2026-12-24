@@ -125,6 +125,7 @@
 - api-inbox-direct-reach.md: The API inbox's read mark and unread counts per caller: a key or an OAuth connection neither marks nor counts a direct message's lines; the person's own team devices session does both (#14479)
 - api-inbox-hunt.md: Bug hunt of the Workspace inbox in the external API (GET /workspace/inbox, its line, POST /workspace/inbox/read, 2026-12-05): what was fixed for Claude's application, what read clean, what was left
 - api-inventory-locations.md: Stock per location in the external API and MCP: GET /inventory/locations, /inventory, /inventory/moves, POST /inventory/transfer; scopes, refusals, dry run, inventory.changed
+- api-item-ids-whole.md: An id inside a batch item or a list of the site API is read whole or refused, never by the digits at its front ("500-BLK" is not product 500): the shared helper, the router's rule, what is left
 - api-launch-journey.md: GET /launch (launch.read, MCP launch_read): the launch journey's steps, blockers and warnings as data, scope system:read, the LaunchJourney object, the start topic's line
 - api-lead-journey.md: The visitor journey's API (LJ6): GET /customers/hot (the MCP read tool, followed_by), /customers/{id}/journey, /customers/{id}/score, /reports/lead-sources, interest_score and topics on Customer
 - api-list-newest-device-lists.md: Which cursor-paged lists a team device reads take sort=newest (M8a), which are newest first already, and which cannot take it
