@@ -282,9 +282,13 @@ function test_feedback_sends_check_in_undo_cancels()
 {
 	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/event_check_in.php');
 	$undo = strpos($page, '$undone = pg_check_in_undo(');
-	$cancel = strpos($page, "pg_feedback_cancel_record('ticket', \$ticket_id);");
+	$cancel = strpos($page, 'pg_check_in_survey_after_undo($ticket);');
 	pg_assert_true(($undo !== false) && ($cancel !== false) && ($cancel > $undo), 'cancelled after the undo');
-	pg_assert_contains("if (\$undone && function_exists('pg_feedback_cancel_record')", $page, 'only when the undo changed the ticket');
+	pg_assert_contains('if ($undone && pg_check_in_undo_cancels_survey(', $page, 'only when the undo changed the ticket');
+
+	$door = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
+	$after = substr($door, (int) strpos($door, 'function pg_check_in_survey_after_undo('), 1400);
+	pg_assert_contains("pg_feedback_cancel_record('ticket', \$id);", $after, 'the waiting survey is cancelled there');
 }
 
 // A WhatsApp survey's reminder waits, as its send does, while its template

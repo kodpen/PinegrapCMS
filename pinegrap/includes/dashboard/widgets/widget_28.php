@@ -29,9 +29,10 @@ function pg_dashboard_widget_28($request, $user)
 
     // The same three readers the workspace overview uses, so the card and
     // that screen never disagree about what is waiting. Each one already
-    // drops what sits in a channel the reader can no longer open.
-    $approvals = function_exists('ws_approvals_waiting') ? ws_approvals_waiting($rights, 8) : array();
-    $acks = function_exists('ws_acks_waiting') ? ws_acks_waiting($rights, 8) : array();
+    // drops what sits in a channel the reader can no longer open. As many are
+    // asked for as there, so a lane's figure counts them all; eight are listed.
+    $approvals = function_exists('ws_approvals_waiting') ? ws_approvals_waiting($rights, 50) : array();
+    $acks = function_exists('ws_acks_waiting') ? ws_acks_waiting($rights, 20) : array();
     $talk = ws_home_talk($rights, 8);
 
     $channel = function ($item) {
@@ -40,7 +41,7 @@ function pg_dashboard_widget_28($request, $user)
 
     $output_approvals = '';
 
-    foreach ($approvals as $item) {
+    foreach (array_slice($approvals, 0, 8) as $item) {
         $output_approvals .= pg_widget_row(array(
             'href'  => h($item['url']),
             'badge' => '<i class="bi bi-patch-question"></i>',
@@ -53,7 +54,7 @@ function pg_dashboard_widget_28($request, $user)
 
     $output_acks = '';
 
-    foreach ($acks as $item) {
+    foreach (array_slice($acks, 0, 8) as $item) {
         $output_acks .= pg_widget_row(array(
             'href'  => h($item['url']),
             'badge' => '<i class="bi bi-check2-all"></i>',

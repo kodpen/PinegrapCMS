@@ -654,8 +654,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     if (strpos($content, '<!--pg-pf:') !== false || strpos($content, '{pg-r') !== false) {
         $content = pg_page_facts_apply($content, $email);
     }
-    // Every page drawn for a visit tells the browser it was here, so its
-    // next visit reads as returning (page_audience.php).
+    // Where content is shown to returning visitors, a page drawn for a visit
+    // tells the browser it was here, once analytics is allowed, so its next
+    // visit reads as returning (page_audience.php).
     if (!pg_page_fact_background($email)) {
         pg_audience_returning_touch();
     }
@@ -2854,13 +2855,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             $jsonld_offer_ends = array();
                             $jsonld_offer_prices = get_discounted_product_prices(false, $jsonld_offer_ends);
                             $jsonld_offer_price = (is_array($jsonld_offer_prices) && isset($jsonld_offer_prices[$item['id']])) ? $jsonld_offer_prices[$item['id']] : null;
-                            $jsonld_price_cents = pg_product_jsonld_price_cents((int) str_replace(',', '', $item['price']), $jsonld_offer_price);
+                            $jsonld_price = pg_product_jsonld_price($item['id'], (int) str_replace(',', '', $item['price']), $jsonld_offer_price,
+                                $jsonld_offer_ends[$item['id']] ?? null, date('Y-m-d'));
 
                             $jsonld['offers'] = array(
                                 '@type'           => 'Offer',
                                 'url'             => $canonical_url,
-                                'priceCurrency'   => BASE_CURRENCY_CODE,
-                                'price'           => sprintf('%01.2f', $jsonld_price_cents / 100),
+                                'priceCurrency'   => $jsonld_price['currency'],
+                                'price'           => sprintf('%01.2f', $jsonld_price['cents'] / 100),
                                 'itemCondition'   => 'https://schema.org/NewCondition',
                                 'availability'    => $availability,
                             );
@@ -2898,8 +2900,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 $jsonld = pg_product_jsonld_apply_parts($jsonld, array(
                                     'image'             => pg_product_jsonld_images($item['id'], $item['image_name']),
                                     'category'          => pg_product_jsonld_category($item['id'], $jsonld_list_page ? $jsonld_list_page['root'] : 0),
-                                    'price_valid_until' => pg_product_jsonld_price_valid_until((int) str_replace(',', '', $item['price']), $jsonld_offer_price,
-                                        $jsonld_offer_ends[$item['id']] ?? null, date('Y-m-d')),
+                                    'price_valid_until' => $jsonld_price['valid_until'],
                                 ));
 
                                 $jsonld_breadcrumb = pg_product_breadcrumb_jsonld($jsonld_list_page, $jsonld['name'], $canonical_url);
@@ -4824,8 +4825,21 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 $liveform->assign_field_value('name', pg_contact_display_name($contact['first_name'], $contact['last_name'], $contact['nickname']));
                             }
                             
+                            // Staff's answer in a customer's conversation is signed with the site's
+                            // name when the name is left empty (add_comment.php); the field says so.
+                            $comment_name_hint = '';
+
+                            if ($comment_form_signed_in && ($item_type == 'submitted_form')) {
+                                $comment_conversation = pg_comment_is_conversation($item_type, $comments_record, ($comments_record !== null) ? 0
+                                    : db_value("SELECT submitter_security FROM form_item_view_pages WHERE (page_id = '" . (int) $system_region_properties['page_id'] . "') AND (collection = 'a')"));
+
+                                if (pg_comment_signed_by_site($comment_conversation, 'typed', $user['id'], $form_submitter_user_id)) {
+                                    $comment_name_hint = pg_comment_name_hint();
+                                }
+                            }
+
                             // output the name input field
-                            $output_comment_name_field = $liveform->output_field(array('type'=>'text', 'name'=>'name', 'id'=>'comment_name', 'maxlength'=>'50', 'size'=>'32', 'class'=>$cm_text));
+                            $output_comment_name_field = $liveform->output_field(array('type'=>'text', 'name'=>'name', 'id'=>'comment_name', 'maxlength'=>'50', 'size'=>'32', 'placeholder'=>$comment_name_hint, 'class'=>$cm_text));
                         
                         // Else the user is signed in and may not type a name: the name comes from
                         // pg_comment_member_name(), which add_comment.php asks too. On a page of a

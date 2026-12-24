@@ -23,7 +23,7 @@ module: audiences
 - Contact: country and city match the business or home column; lead source and the listed fields take is, is not, contains (`pg_list_like_pattern()`), empty.
 - Consent: `email_opt_in` is `contacts.opt_in = 1` with an address; `consent` (`email|sms|call:marketing`, `contract:kvkk|preinfo|contract`) is the latest non-pending `consent_log` row of the contact being `granted`. A rule only selects; sends still check consent and İYS per contact (`platform/sms-and-iys-rules.md`).
 - Membership: `member_id` set; active, expired and "ends within n days" read `expiration_date` against the site-zone day of `$now`, n in calendar days.
-- Orders count only `status IN ('complete', 'exported')` (#11789). "At most n" and "exactly 0" are NOT IN the contacts above n, so a contact with no order counts; "at least 0" is everybody; total is `SUM(orders.total)` in minor units. "Left a cart": an incomplete order with lines changed within the days. Product and product group through `order_items` and `products_groups_xref`.
+- Orders count only `status IN ('complete', 'exported')` (#11789). "At most n" and "exactly 0" are NOT IN the contacts above n, so a contact with no order counts; "at least 0" is everybody; total is `SUM(orders.total)` in minor units. "Left a cart": an incomplete order with lines changed within the days. Product or group by `order_items` or, in a bundle, `order_item_components`.
 - Returns: `order_returns.requested_at` through the order. Subscriptions: `subscriptions.status` through `user.user_contact`.
 - Forms: `forms.complete = 1` by page; a form answer is `form_data` of one field, equal or containing.
 - Visits: only through the order a visit made (`visitors.order_id`), always within a window on the indexed `start_timestamp` (landing page and UTM take a required `days`), never a per-contact scan (`visitors/high-volume-counter-rules.md`).
@@ -33,4 +33,4 @@ module: audiences
 ## Tests?
 - `tests/audiences_rules_test.php`: every key and operator compiles, nesting, nobody for no condition, hostile text in parameters only, bounds.
 
-Related: docs/memory/core/contact-holders.md, docs/memory/core/consent-log-writers.md
+Related: [[audiences-did-not]], docs/memory/core/contact-holders.md

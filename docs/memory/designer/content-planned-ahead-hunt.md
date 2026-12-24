@@ -20,8 +20,8 @@ module: page_schedule, record_live_time
 - Read only: moves out of Drafts by the Pages list, File Manager, API and proposals (none publishes a draft); copies start without times; the flow box "Read the records of a list" dates a post by its live moment; summer time (`page-revisions-schedule-hunt.md`).
 
 ## What was left?
-- #18886: "Put on the site" on the designs list still publishes a held draft.
-- #18887: a feed item is dated and ordered by the day the post was written.
+- #18887: "Put on the site" on the designs list still publishes a held draft.
+- A feed item is dated and ordered by the day its post went live (#18886, `form-feed-item-dates.md`); it was the day it was written.
 - #18892: on Edit Submitted Form a second save puts back an older publication date or status.
 - Not walked: two languages planned for two days (a page's languages share its times), the calendar's drag (no planned content on it).
 

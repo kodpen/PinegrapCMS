@@ -30,6 +30,7 @@ if (!validate_erp_access($user)
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/invoice_order_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
 include_once('liveform.class.php');
 $liveform = new liveform('add_erp_invoice');
 
@@ -56,6 +57,7 @@ if (!$_POST) {
     $open_orders = (array) db_items("SELECT orders.id, orders.order_number, orders.total, orders.order_date,
             orders.billing_first_name, orders.billing_last_name, orders.billing_company, orders.billing_email_address,
             orders.status, orders.payment_method, orders.transaction_id, orders.paid_at, orders.type,
+            orders.erp_account_id, orders.contact_id,
             " . pg_order_gift_card_short_select_sql('orders', pg_order_gift_card_short_ready()) . ",
             " . (pg_order_charged_ready() ? 'orders.charged_currency, orders.charged_rate,' : '') . "
             TRIM(CONCAT(COALESCE(contacts.first_name, ''), ' ', COALESCE(contacts.last_name, ''))) AS contact_name,
@@ -75,7 +77,7 @@ if (!$_POST) {
     $unknown_transfer = pg_transfer_payment_unknown_sql();
     if (count($open_orders) >= $limit) {
         $all_counts = db_item("SELECT COUNT(*) AS orders,
-                SUM(CASE WHEN (((orders.payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . ")
+                SUM(CASE WHEN (((orders.payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . " OR " . pg_order_card_uncharged_sql() . ")
                     AND COALESCE(orders.paid_at, 0) = 0 AND orders.total > 0" . (($unknown_transfer !== '') ? ' AND NOT ' . $unknown_transfer : '') . ")" . (pg_order_gift_card_short_ready() ? " OR (orders.gift_card_short > 0)" : '') . " THEN 1 ELSE 0 END) AS awaiting
             FROM orders
             LEFT JOIN contacts ON contacts.id = orders.contact_id
@@ -85,6 +87,7 @@ if (!$_POST) {
     // An empty first choice: the list opened on the newest order, and one
     // click on Create the Invoice numbered an invoice for it.
     $order_options = array(lang('Choose an order') => '');
+    $openings = erp_openings_dates();
 
     foreach ($open_orders as $order) {
         $name = erp_order_picker_label($order);
@@ -97,6 +100,10 @@ if (!$_POST) {
 
         if (pg_order_awaiting_payment($order)) {
             $label .= h(' — ' . lang('awaiting payment'));
+        }
+
+        if (erp_opening_covers_order($order, $openings) !== '') {
+            $label .= h(' — ' . lang('older than the opening balance'));
         }
 
         $order_options[$label] = (string) (int) $order['id'];
@@ -191,11 +198,26 @@ if (!$_POST) {
     // operator should hear that now rather than find it on the document.
     // The whole row: the notice reads the transaction id and erp_on_account,
     // a column of a later version.
-    $created_notice = pg_invoice_order_form_created_notice(
-        db_item("SELECT * FROM orders WHERE id = '" . $order_id . "' LIMIT 1"));
+    $order = (array) db_item("SELECT * FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
+    $created_notice = pg_invoice_order_form_created_notice($order);
 
     if ($created_notice !== '') {
         $liveform_document->add_notice(h($created_notice));
+    }
+
+    // Sold before the customer's opening balance was struck: the sale is
+    // counted twice when that balance already holds it.
+    $order_account_id = (int) ($order['erp_account_id'] ?? 0);
+    $order_contact_id = (int) ($order['contact_id'] ?? 0);
+    $opened = (($order_account_id > 0) || ($order_contact_id > 0))
+        ? erp_opening_covers_order($order, erp_openings_dates($order_account_id, $order_contact_id))
+        : '';
+
+    if ($opened !== '') {
+        $liveform_document->add_warning(h(lang(array(
+            'string' => 'This order is older than the account\'s opening balance of {var:1}. If that balance already holds what was owed for it, the sale is now counted twice: cancel this invoice.',
+            'vars' => prepare_form_data_for_output($opened, 'date', false),
+        ))));
     }
 
     go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . (int) $result['invoice_id']);

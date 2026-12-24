@@ -69,51 +69,24 @@ function get_custom_form_screen_content($properties) {
 
     // Otherwise the confirmation message should not be shown, so determine what should be shown.
     } else {
-        // If the return type is "message" and the visitor is logged in and the visitor has submitted this form in the past,
-        // and the visitor did not come from the control panel, then show return message.
-        if (
-            ($return_type == 'message')
-            && (USER_LOGGED_IN == true)
-            && (db_value("SELECT COUNT(*) FROM forms WHERE (page_id = '$current_page_id') AND (user_id = '" . USER_ID . "')") > 0)
-            && (($_GET['from'] ?? '') != 'control_panel')
-        ) {
+        // What a signed-in visitor who already submitted this form gets, unless the
+        // visitor came from the control panel. A draft opens the return page as well,
+        // where a form item view continues it.
+        $answered = pg_cf_answered_screen($current_page_id, array(
+            'return_type' => $return_type,
+            'return_message' => $return_message,
+            'return_page_id' => $return_page_id,
+            'return_alternative_page' => $return_alternative_page,
+            'return_alternative_page_contact_group_id' => $return_alternative_page_contact_group_id,
+            'return_alternative_page_id' => $return_alternative_page_id,
+        ), ($_GET['from'] ?? '') == 'control_panel', true);
+
+        if ($answered['show'] == 'message') {
             $output = '<div class="return_message">' . $return_message . '</div>';
 
-        // Otherwise if the return type is "page" and the visitor is logged in and the visitor has submitted this form in the past,
-        // and the visitor did not come from the control panel, then send user to return page.
-        } else if (
-            ($return_type == 'page')
-            && (USER_LOGGED_IN == true)
-            && (db_value("SELECT COUNT(*) FROM forms WHERE (page_id = '$current_page_id') AND (user_id = '" . USER_ID . "')") > 0)
-            && (($_GET['from'] ?? '') != 'control_panel')
-        ) {
-            // If an alternative return page is enabled,
-            // and the user is in the alternative page contact group,
-            // then set return page to alternative page.
-            if (
-                ($return_alternative_page == 1)
-                && ($return_alternative_page_contact_group_id != 0)
-                && ($return_alternative_page_id != 0)
-                && (db_value("SELECT COUNT(*) FROM contact_groups WHERE id = '$return_alternative_page_contact_group_id'") > 0)
-                && (db_value("SELECT COUNT(*) FROM page WHERE page_id = '$return_alternative_page_id'") > 0)
-                && (db_value("SELECT COUNT(*) FROM contacts_contact_groups_xref WHERE (contact_id = '" . USER_CONTACT_ID . "') AND (contact_group_id = '$return_alternative_page_contact_group_id')") > 0)
-            ) {
-                $return_page_id = $return_alternative_page_id;
-            }
-
-            $page = db_item("SELECT page_name AS name, page_type AS type FROM page WHERE page_id = '$return_page_id'");
-            
-            $submitted_form_reference_code = '';
-            
-            // if the page type is a form item view, then pass the submitted form's reference code to the form item view
-            if ($page['type'] == 'form item view') {
-                $reference_code = db_value("SELECT reference_code FROM forms WHERE (page_id = '$current_page_id') AND (user_id = '" . USER_ID . "') ORDER BY submitted_timestamp DESC");
-
-                $submitted_form_reference_code = '?r=' . urlencode($reference_code);
-            }
-            
-            // Send user to return page.
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path($page['name']) . $submitted_form_reference_code);
+        // Send user to return page.
+        } else if ($answered['show'] == 'page') {
+            header('Location: ' . $answered['url']);
             exit();
 
         // Otherwise the return type is "custom_form" or the user is not logged or the user has not submitted this form in the past,

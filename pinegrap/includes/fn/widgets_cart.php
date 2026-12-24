@@ -1043,6 +1043,11 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     // marked here and resolved once the totals are known.
     _pg_sw_mark_visibility($tree_decoded);
 
+    // The Total holds the stored shipping cost: a saved layout that names it
+    // nowhere gets a row for it.
+    pg_cart_add_shipping_row($tree_decoded);
+    $_pg_cart_names_shipping = pg_sw_placed($tree_decoded, '__cart_shipping');
+
     // A classic layout lists the rows in two tables: the second place is
     // drawn row by row with the first.
     $_cart_extra_tpl = array();
@@ -1177,9 +1182,8 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
             $discount_cents = (int)($_SESSION['ecommerce']['order_discount'] ?? 0);
         }
         // Shipping — sum across recipients' chosen methods (only meaningful
-        // after the visitor has completed the shipping step). The starter
-        // tree no longer includes a Nakliye row in the cart summary, but we
-        // still expose the token for designers who want to surface it.
+        // after the visitor has completed the shipping step). The summary
+        // names it while it is above zero (has_shipping_charge).
         $_pg_ship_sum = (int)db_value(
             "SELECT COALESCE(SUM(shipping_cost), 0) FROM ship_tos WHERE order_id = '$oid_esc'"
         );
@@ -2239,7 +2243,10 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     // Currency-bearing tokens are NOT h()'d (entity preservation, see note
     // above). Plain text fields are h()'d as usual.
     // What a classic layout's tables and totals are shown by.
-    $_cart_layout_flags = array('has_recurring_items' => $_recurring_cents > 0, 'has_items' => $cart_count > 0)
+    $_cart_layout_flags = array('has_recurring_items' => $_recurring_cents > 0, 'has_items' => $cart_count > 0,
+        // The Total holds a shipping cost. Not has_shipping_cost, which on the
+        // express order says that the cart needs shipping.
+        'has_shipping_charge' => $shipping_cents > 0)
         + pg_cart_layout_flags($items, $discount_cents,
             $special_offer_lbl !== '' || $special_offer_msg !== '' || $special_offer_code_value !== '', $_cart_currency_code);
     $_cart_periods = array();
@@ -2311,7 +2318,8 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         // applies (all-digital cart on a tax-free site) — no filler sentence.
         // A tax figure already on screen is the default-rate estimate, so
         // the sentence says so rather than that tax is yet to come.
-        '__tax_shipping_notice'        => _pg_cart_tax_shipping_notice($has_shippable_item, $tax_cents > 0),
+        '__tax_shipping_notice'        => _pg_cart_tax_shipping_notice($has_shippable_item, $tax_cents > 0,
+            $_pg_cart_names_shipping && $shipping_cents > 0),
 
         // Offline-payment toggle. NOT a customer control — legacy gates it on
         // ECOMMERCE_OFFLINE_PAYMENT plus a logged-in user who is either staff
@@ -3228,6 +3236,46 @@ function pg_express_order_empty_html($messages_html)
         . '</div>';
 }
 
+/**
+ * Whether the express order draws its own terms row (the agree_terms box).
+ * With the legal documents on, the pre-information form and the distance
+ * sales contract are the terms; a page that names a terms page keeps its
+ * box, which submit_order.php then asks for. Pure.
+ *
+ * @param bool   $documents_on    pg_legal_documents_enabled()
+ * @param string $terms_page_name the page's terms page, '' for none
+ * @return bool
+ */
+function pg_eo_draws_terms_row($documents_on, $terms_page_name)
+{
+    return !$documents_on || ((string)$terms_page_name !== '');
+}
+
+/**
+ * Take the terms row out of the tree about to be drawn: a label written
+ * around the agree_terms box goes whole, otherwise the box, the label that
+ * names it and a block they leave empty. Runs after the field bindings,
+ * which name the box. Pure.
+ *
+ * @param array $tree the copy being drawn, never the saved one
+ */
+function pg_eo_leave_out_terms_row(&$tree)
+{
+    $drop_labels = function (&$node) use (&$drop_labels) {
+        if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return;
+        $kept = array();
+        foreach ($node['children'] as $child) {
+            if (is_array($child) && strtolower((string)($child['props']['tag'] ?? '')) === 'label'
+                && _eo_tree_asks_opt_in($child, 'agree_terms')) continue;
+            $drop_labels($child);
+            $kept[] = $child;
+        }
+        $node['children'] = $kept;
+    };
+    $drop_labels($tree);
+    _pg_member_drop_control($tree, 'agree_terms');
+}
+
 // ========================== EXPRESS ORDER (Phase 1) ==========================
 // Single-page checkout: cart + billing + (shipping when needed) + payment.
 // Submits to the legacy `express_order.php` action handler so all order /
@@ -3755,6 +3803,15 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         )
     );
 
+    // ── Terms row ────────────────────────────────────────────────────────────
+    // The terms page is read as submit_order.php reads it.
+    $_eo_draws_terms = true;
+    if (pg_legal_documents_enabled()) {
+        $_eo_terms_row = $_eo_page_id > 0 ? db_q(pg_order_checkout_page_sql('express_order'), array((string)$_eo_page_id)) : false;
+        $_eo_terms_row = $_eo_terms_row ? mysqli_fetch_assoc($_eo_terms_row) : null;
+        $_eo_draws_terms = pg_eo_draws_terms_row(true, (string)($_eo_terms_row['page_name'] ?? ''));
+    }
+
     // ── Designer bindings dispatch ───────────────────────────────────────────
     // If the saved tree contains nodes flagged with `_bindings.eo_section='X'`
     // we hand control to the designer-bindings render path: walk the tree,
@@ -3773,7 +3830,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         'payment'                => $payment_html,            // legacy full block
         'payment_methods'        => _eo_render_payment_methods_only($_eo_lf, $_eo_hosted_card_html) . $_eo_cod_html,
         'installment'            => _eo_render_installment_box($_eo_lf),
-        'terms'                  => _eo_render_terms_section($_eo_lf),
+        'terms'                  => $_eo_draws_terms ? _eo_render_terms_section($_eo_lf) : '',
         'totals'                 => $totals_html,
         'saved_cart_link'        => _eo_render_saved_cart_link(),
         // Address-book select — surfaces distinct billing addresses the
@@ -3998,7 +4055,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
                 && (isset($_eo_multi_recipient) && $_eo_multi_recipient),
             'has_offers'         => !empty($_eo_offers['upsell_offers']) || !empty($_eo_offers['pending_offers']),
             'has_upsell'         => !empty($_eo_offers['upsell_offers']),
-            'has_terms'          => true,  // terms section is always available
+            'has_terms'          => $_eo_draws_terms,
             // The pre-information form and the distance sales contract are
             // switched on: their required acceptance boxes show. Off, the
             // boxes would block a checkout the server does not ask them for.
@@ -4106,6 +4163,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         if ($_eo_lf) _eo_fit_district_field($tree_decoded_for_eo, $_eo_ship_rid);
         if ($_eo_lf) _eo_fit_tax_number_field($tree_decoded_for_eo);
         if ($_eo_lf) _eo_apply_field_bindings($tree_decoded_for_eo, $_eo_lf, $_eo_ship_rid);
+        if (!$_eo_draws_terms) pg_eo_leave_out_terms_row($tree_decoded_for_eo);
         if ($_eo_lf) _eo_prefill_input_values_in_tree($tree_decoded_for_eo, $_eo_lf);
         // The shipping and billing state as a text box and a pick list, the
         // country deciding which posts (_eo_state_list_scripts() below).
@@ -4714,6 +4772,242 @@ function _pg_render_cart_item_recurring_schedule($row, $lf, $form_attr)
     return $html;
 }
 
+// A saved cart layout whose Total holds a shipping cost no row of it names:
+// $tree gets one row right before the row of the Total, shown by
+// has_shipping_charge (a stored cost above zero). The row is a copy of the
+// layout's Subtotal row, else the starter's summary row. A layout that places
+// __cart_shipping, or no __cart_total, is left as it is. Runs after
+// _pg_sw_mark_visibility(), so a Total that stands under a condition of its
+// own takes the row with it. Pure.
+function pg_cart_add_shipping_row(&$tree)
+{
+    if (!is_array($tree) || pg_sw_placed($tree, '__cart_shipping')) return;
+
+    $found = array('__cart_subtotal' => array(), '__cart_total' => array());
+    _pg_cart_amount_paths($tree, array(), $found);
+    if (!$found['__cart_total']) return;
+
+    // Of several Totals, the first one a Subtotal stands before (a total in
+    // the page's head is not the summary's); of several Subtotals, the
+    // nearest one before it.
+    $total = $found['__cart_total'][0];
+    $subtotal = $found['__cart_subtotal'] ? $found['__cart_subtotal'][0] : null;
+    foreach ($found['__cart_total'] as $path) {
+        $before = null;
+        foreach ($found['__cart_subtotal'] as $sub) {
+            if (_pg_cart_path_before($sub, $path)) $before = $sub;
+        }
+        if ($before === null) continue;
+        $total = $path;
+        $subtotal = $before;
+        break;
+    }
+
+    list($parent, $from) = _pg_cart_amount_row($tree, $total);
+    $first = _pg_cart_node_at($tree, array_merge($parent, array($from)));
+    $rows = null;
+
+    if ($subtotal !== null) {
+        list($sub_parent, $sub_from, $sub_to) = _pg_cart_amount_row($tree, $subtotal);
+        $holder = _pg_cart_node_at($tree, $sub_parent);
+        $rows = _pg_cart_shipping_copy(array_slice($holder['children'], $sub_from, $sub_to - $sub_from + 1));
+        // A table row, a list item or a column stands only beside its kind.
+        if ($rows !== null && _pg_cart_row_kind($rows[0]) !== _pg_cart_row_kind($first)) $rows = null;
+    }
+    if ($rows === null) $rows = array(_pg_cart_shipping_starter_row(_pg_cart_row_kind($first)));
+
+    // Value conditions of the Total's row hold for the row it needs.
+    foreach ($rows as &$row) {
+        foreach (pg_sw_cond_names() as $name) {
+            if (!isset($first['props']['_bindings'][$name])) continue;
+            $row['props']['_bindings'][$name] = $first['props']['_bindings'][$name];
+            if (isset($first['props']['_bindParams'][$name])) {
+                $row['props']['_bindParams'][$name] = $first['props']['_bindParams'][$name];
+            }
+        }
+        $row['props']['_bindings']['eo_visible_if'] = 'has_shipping_charge';
+    }
+    unset($row);
+
+    $marked = array('type' => 'root', 'props' => array(), 'children' => $rows);
+    _pg_sw_mark_visibility($marked, array('has_shipping_charge'));
+
+    $node = &$tree;
+    foreach ($parent as $i) $node = &$node['children'][$i];
+    array_splice($node['children'], $from, 0, $marked['children']);
+}
+
+// The paths (child indexes from the root) of the nodes that print each token
+// of $found, in document order. A loop's rows are not the summary's.
+function _pg_cart_amount_paths($node, $path, &$found)
+{
+    foreach (array_keys($found) as $token) {
+        if ($path && _pg_cart_node_prints($node, $token)) $found[$token][] = $path;
+    }
+    if (empty($node['children']) || !is_array($node['children'])) return;
+    foreach (array_values($node['children']) as $i => $child) {
+        if (!is_array($child) || (isset($child['type']) && $child['type'] === 'loop_area')) continue;
+        _pg_cart_amount_paths($child, array_merge($path, array($i)), $found);
+    }
+}
+
+// Whether $node itself, not a node under it, prints $token.
+function _pg_cart_node_prints($node, $token)
+{
+    return pg_sw_placed(array('props' => isset($node['props']) ? $node['props'] : array()), $token);
+}
+
+function _pg_cart_node_at($node, $path)
+{
+    foreach ($path as $i) $node = $node['children'][$i];
+    return $node;
+}
+
+function _pg_cart_path_before($a, $b)
+{
+    foreach ($a as $at => $i) {
+        if (!isset($b[$at])) return false;
+        if ($i !== $b[$at]) return $i < $b[$at];
+    }
+    return false;
+}
+
+// The words $node prints itself: its text, unless a value is bound to it. A
+// sign alone (a currency's, a minus) is no words.
+function _pg_cart_own_words($node)
+{
+    if (isset($node['props']['_bindings']['text']) || !isset($node['props']['text'])) return '';
+    $text = trim(preg_replace('/\^\^[A-Za-z0-9_]+\^\^/', '', (string)$node['props']['text']));
+    return preg_match('/\pL/u', $text) ? $text : '';
+}
+
+function _pg_cart_has_words($node)
+{
+    if (_pg_cart_own_words($node) !== '') return true;
+    foreach (isset($node['children']) && is_array($node['children']) ? $node['children'] : array() as $child) {
+        if (is_array($child) && _pg_cart_has_words($child)) return true;
+    }
+    return false;
+}
+
+// The row of the amount at $path, as array(path of its parent, first child,
+// last child): the smallest element that holds the amount and the words
+// before it, and no other amount of the cart, no rows and no button. An amount whose label is the
+// element beside it (<dt>, <dd>) is a row of the two.
+function _pg_cart_amount_row($tree, $path)
+{
+    $words_before = _pg_cart_own_words(_pg_cart_node_at($tree, $path)) !== '';
+    while (!$words_before && count($path) > 1) {
+        $at     = end($path);
+        $parent = array_slice($path, 0, -1);
+        $holder = _pg_cart_node_at($tree, $parent);
+        $others = $holder;
+        array_splice($others['children'], $at, 1);
+        if (preg_match('/__cart_(?:subtotal|discount|tax|surcharge|total|gift_card_discount|today_total|recurring_total)|"loop_area"|"action":/', pg_sw_cond_tree_json($others))) {
+            $label = $at > 0 ? $holder['children'][$at - 1] : null;
+            $beside = $label !== null && _pg_cart_has_words($label)
+                && !preg_match('/\^\^__|"text":"__/', pg_sw_cond_tree_json($label))
+                && !(isset($label['props']['contentType']) && $label['props']['contentType'] === 'heading')
+                && !(isset($label['props']['tag']) && preg_match('/^h[1-6]$/i', (string)$label['props']['tag']));
+            return array($parent, $beside ? $at - 1 : $at, $at);
+        }
+        $words_before = _pg_cart_own_words($holder) !== '';
+        foreach (array_slice($holder['children'], 0, $at) as $child) {
+            if (is_array($child) && _pg_cart_has_words($child)) $words_before = true;
+        }
+        $path = $parent;
+    }
+    return array(array_slice($path, 0, -1), end($path), end($path));
+}
+
+// 'tr', 'li', 'dt'…: the elements that stand only in a parent of their own;
+// '' for any other.
+function _pg_cart_row_kind($node)
+{
+    $type = isset($node['type']) ? (string)$node['type'] : '';
+    if ($type === 'col') return 'col';
+    $tag = strtolower(isset($node['props']['tag']) ? (string)$node['props']['tag'] : '');
+    return in_array($tag, array('tr', 'td', 'th', 'li', 'dt', 'dd', 'tbody', 'tfoot'), true) ? $tag : '';
+}
+
+// The Subtotal row's nodes naming the shipping cost: the first words become
+// "Shipping", other words go, the amount is the cost. null when the row
+// cannot be read so (no words of its own, a sentence, another value in it).
+function _pg_cart_shipping_copy($nodes)
+{
+    $labelled = false;
+    $amounts  = 0;
+    foreach ($nodes as &$node) {
+        if (!_pg_cart_shipping_relabel($node, $labelled, $amounts)) return null;
+        unset($node['props']['_bindings']['eo_visible_if']);
+        foreach (pg_sw_cond_names() as $name) {
+            unset($node['props']['_bindings'][$name], $node['props']['_bindParams'][$name]);
+        }
+    }
+    unset($node);
+    return ($labelled && $amounts === 1) ? $nodes : null;
+}
+
+function _pg_cart_shipping_relabel(&$node, &$labelled, &$amounts)
+{
+    if (!is_array($node)) return false;
+    if (!empty($node['props']['_sentence'])) return false;
+    // An id stands once on a page.
+    unset($node['_id'], $node['props']['id']);
+    if (isset($node['props']['_attrs']) && is_array($node['props']['_attrs'])) {
+        $node['props']['_attrs'] = array_values(array_filter($node['props']['_attrs'], function ($attr) {
+            return !isset($attr['name']) || strtolower((string)$attr['name']) !== 'id';
+        }));
+    }
+    $currency = array('__currency_code', '__currency_symbol');
+    $bound = isset($node['props']['_bindings']['text']) ? (string)$node['props']['_bindings']['text'] : '';
+    if ($bound === '__cart_subtotal') {
+        $node['props']['_bindings']['text'] = '__cart_shipping';
+        $amounts++;
+    } elseif ($bound !== '') {
+        if (!in_array($bound, $currency, true)) return false;
+    } elseif (isset($node['props']['text'])) {
+        $text = (string)$node['props']['text'];
+        preg_match_all('/\^\^([A-Za-z0-9_]+)\^\^/', $text, $tokens);
+        if (array_diff($tokens[1], array_merge($currency, array('__cart_subtotal')))) return false;
+        $at   = strpos($text, '^^');
+        $head = $at === false ? $text : substr($text, 0, $at);
+        $tail = $at === false ? '' : substr($text, $at);
+        if (preg_match('/\pL/u', preg_replace('/\^\^[A-Za-z0-9_]+\^\^/', '', $tail))) return false;
+        $amounts += substr_count($tail, '^^__cart_subtotal^^');
+        if (preg_match('/\pL/u', $head)) {
+            // The colon and the space after the label stay.
+            preg_match('/\s*:?\s*$/', $head, $m);
+            $head = $labelled ? '' : lang('Shipping') . $m[0];
+            $labelled = true;
+        }
+        $node['props']['text'] = $head . str_replace('^^__cart_subtotal^^', '^^__cart_shipping^^', $tail);
+    }
+    // Words inside written markup are not read.
+    if (isset($node['props']['html']) && preg_match('/\pL/u', strip_tags((string)$node['props']['html']))) return false;
+    if (isset($node['children']) && is_array($node['children'])) {
+        foreach ($node['children'] as &$child) {
+            if (!_pg_cart_shipping_relabel($child, $labelled, $amounts)) return false;
+        }
+        unset($child);
+    }
+    return !_pg_cart_node_prints($node, '__cart_subtotal');
+}
+
+// The starter's summary row, as a row of the table or list it stands in.
+function _pg_cart_shipping_starter_row($kind)
+{
+    if ($kind !== 'tr') {
+        $row = _pg_st_cart_sum_row(lang('Shipping'), '__cart_shipping');
+        if ($kind === 'li') $row['props']['tag'] = 'li';
+        return $row;
+    }
+    return _pg_st_el('tr', '', lang('Shipping'), array(
+        _pg_st_text('td', '', lang('Label'), lang('Shipping')),
+        _pg_st_value('td', 'text-end', lang('Shipping'), lang('Amount'), '__cart_shipping'),
+    ));
+}
+
 // ── Tax / shipping disclaimer for the cart totals ────────────────────────
 //
 // The cart shows a subtotal, but on most sites neither tax nor shipping can
@@ -4730,17 +5024,24 @@ function _pg_render_cart_item_recurring_schedule($row, $lf, $form_attr)
 //
 // When the totals already show a tax amount (the estimate at the site's
 // default rate), "tax will be calculated at checkout" contradicts the row
-// above it; the sentence then calls that figure an estimate instead.
+// above it; the sentence then calls that figure an estimate instead. The
+// same for a stored shipping cost: it is the chosen method's.
 //
 // @param bool $has_shippable_item Cart contains at least one shippable item
 // @param bool $tax_shown          The totals show a tax amount
+// @param bool $shipping_shown     The totals show a shipping cost
 // @return string                  Plain sentence (already lang()'d), or ''
-function _pg_cart_tax_shipping_notice($has_shippable_item, $tax_shown = false)
+function _pg_cart_tax_shipping_notice($has_shippable_item, $tax_shown = false, $shipping_shown = false)
 {
     $tax_applies = (!defined('ECOMMERCE_TAX') || ECOMMERCE_TAX == true);
     $ship_applies = $has_shippable_item
                  && (!defined('ECOMMERCE_SHIPPING') || ECOMMERCE_SHIPPING == true);
 
+    if ($shipping_shown) {
+        if ($tax_applies && $tax_shown) return (string)lang('The tax shown is an estimate and the shipping shown is that of the chosen method; both are finalised at checkout.');
+        if ($tax_applies)               return (string)lang('The shipping shown is that of the chosen method; tax and shipping are finalised at checkout.');
+        return (string)lang('The shipping shown is that of the chosen method; it is finalised at checkout.');
+    }
     if ($tax_applies && $tax_shown) {
         return $ship_applies
             ? (string)lang('The tax shown is an estimate; tax and shipping are finalised at checkout.')
@@ -5192,6 +5493,7 @@ function _pg_render_quick_add($group_id, $label, $post_url, $send_to)
     if (!is_array($rows) || empty($rows)) return '';
 
     $discounted = function_exists('get_discounted_product_prices') ? get_discounted_product_prices() : array();
+    pg_market_prices_read($rows);
     $multi_recipient = (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING == true)
                     && (defined('ECOMMERCE_RECIPIENT_MODE') && ECOMMERCE_RECIPIENT_MODE == 'multi-recipient');
 
@@ -5219,7 +5521,7 @@ function _pg_render_quick_add($group_id, $label, $post_url, $send_to)
         $text = ((string)$r['name'] !== '' ? (string)$r['name'] . ' - ' : '') . (string)$r['short_description'];
         if ($selection_type != 'donation' && function_exists('prepare_price_for_output')) {
             $has_disc = isset($discounted[$id]);
-            $text .= ' (' . prepare_price_for_output($r['price'], $has_disc, $has_disc ? $discounted[$id] : '', 'plain_text') . ')';
+            $text .= ' (' . pg_product_price_output($id, $r['price'], $has_disc, $has_disc ? $discounted[$id] : '', 'plain_text') . ')';
         }
         if (($r['inventory'] == 1) && ($r['inventory_quantity'] == 0)
             && ((string)$r['out_of_stock_message'] !== '') && ((string)$r['out_of_stock_message'] !== '<p></p>')) {

@@ -29,6 +29,10 @@ also announces `form.submission.deleted`. The import undo
 (`pg_import_unwrite_record()`) keeps its own delete, without the files.
 `tests/submitted_form_delete_comments_test.php` checks the screens.
 
+The erasure of a person and the retention rule for form submissions delete
+the row through the privacy engine; `_pg_privacy_erase_apply_forms()`
+(`includes/fn/privacy.php`) takes the thread, bell and view rows first.
+
 ## Why?
 
 No foreign key ties these tables to `forms`. Before #4803 the comments of a

@@ -71,12 +71,12 @@ function test_task_time_elapsed_is_a_minute_at_least()
 	pg_assert_same(60, ws_task_time_elapsed(1000, 4600));
 }
 
-function test_task_time_hours_round_to_two_decimals()
+function test_task_time_hours_round_to_four_decimals()
 {
 	pg_assert_same(9.5, ws_task_time_hours(570));
-	pg_assert_same(1.27, ws_task_time_hours(76));
-	pg_assert_same(0.02, ws_task_time_hours(1));
-	pg_assert_same(0.33, ws_task_time_hours(20));
+	pg_assert_same(1.2667, ws_task_time_hours(76));
+	pg_assert_same(0.0167, ws_task_time_hours(1));
+	pg_assert_same(0.3333, ws_task_time_hours(20));
 	pg_assert_same(0.0, ws_task_time_hours(0));
 }
 
@@ -84,8 +84,8 @@ function test_task_time_hours_round_to_two_decimals()
 function test_task_time_invoice_line_is_rounded_kurus()
 {
 	pg_assert_same(237500, erp_line_total(25000, ws_task_time_hours(570)));
-	pg_assert_same(31750, erp_line_total(25000, ws_task_time_hours(76)));
-	pg_assert_same(4125, erp_line_total(12500, ws_task_time_hours(20)), '0.33 x 125.00');
+	pg_assert_same(31668, erp_line_total(25000, ws_task_time_hours(76)));
+	pg_assert_same(4166, erp_line_total(12500, ws_task_time_hours(20)), '0.3333 x 125.00');
 }
 
 function test_task_time_share_against_estimate()

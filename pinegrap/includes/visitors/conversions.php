@@ -153,7 +153,9 @@ function pg_visitors_conversions_tiles(array $now, $before, $commerce)
             'value'  => isset($now[$key]) ? (int) $now[$key] : 0,
             'before' => is_array($before) ? (isset($before[$key]) ? (int) $before[$key] : 0) : null,
             'format' => ($key === 'order_total') ? 'money' : 'count',
-            'note'   => '',
+            // One visit counts once however many forms it sent; Submitted
+            // Forms and the dashboard count the entries.
+            'note'   => ($key === 'forms_submitted') ? lang('Visits in which a form was sent') : '',
         );
     }
 

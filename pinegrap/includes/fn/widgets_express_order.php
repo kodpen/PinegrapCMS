@@ -4224,7 +4224,9 @@ function _eo_prefill_billing_boxes($lf, $order)
 //   2. address_book row matching (user_id, ship_to_name)  ← PREFERRED, except
 //      over an address typed before the sign-in (pg_checkout_saved_address())
 //   3. ship_tos columns from this order
-//   4. countries.default_selected for country fallback
+//   4. the name of the account's contact, while both name fields are empty
+//      (pg_checkout_account_name_read())
+//   5. countries.default_selected for country fallback
 function _eo_prefill_shipping_fields($lf, $recipient, $ghost)
 {
     if (!$lf || !is_array($recipient) || empty($recipient['id'])) return;
@@ -4244,6 +4246,12 @@ function _eo_prefill_shipping_fields($lf, $recipient, $ghost)
     }
 
     $source = $address_book ? $address_book : $recipient;
+
+    if ($viewer['signed_in'] && !$ghost && $viewer['contact_id'] > 0
+        && !$lf->field_in_session($prefix . 'first_name') && !$lf->field_in_session($prefix . 'last_name')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+        $source = pg_checkout_account_name_read($source, $rid, (string)($recipient['ship_to_name'] ?? ''), (int)$viewer['contact_id']);
+    }
 
     $fields = array(
         'salutation', 'first_name', 'last_name', 'company',

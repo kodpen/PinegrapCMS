@@ -47,9 +47,15 @@
     var reading = false;
     var busy = false;
     var lastCode = '';
-    var lastCodeAt = 0;
+    var lastSeenAt = 0;
+    var readAgainAt = 0;
     var lastTicketId = 0;
     var searchTimer = 0;
+    var countsDrawn = 0;
+
+    // How long a request may go without an answer: a dropped connection
+    // leaves it hanging for minutes, and the queue at the door with it.
+    var ANSWER_LIMIT = 10000;
 
     // A QR code may carry the code alone or inside a longer text: the first
     // group of twelve code letters, with or without its dashes, is the code.
@@ -61,6 +67,8 @@
 
     function post(request, values) {
         var body = new URLSearchParams();
+        var stop = new AbortController();
+        var limit = 0;
 
         body.append('request', request);
         body.append('pick', pick.value);
@@ -71,26 +79,61 @@
 
         // Read as it leaves: the page's keeper (pg_token_retry.js) renews a
         // token that ran out while the screen was left open and sends again.
-        return window.pgPanelToken.ask(function () {
+        var asked = window.pgPanelToken.ask(function () {
             body.set('token', window.software_token);
 
             return fetch(window.location.pathname, {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                body: body
+                body: body,
+                signal: stop.signal
             }).then(function (response) {
                 return response.json().catch(function () {
                     return { ok: false, message: texts.failed };
                 });
             });
         });
+        var late = new Promise(function (resolve, reject) {
+            limit = window.setTimeout(function () {
+                stop.abort();
+                reject(new Error('late'));
+            }, ANSWER_LIMIT);
+        });
+
+        return Promise.race([asked, late]).then(function (data) {
+            window.clearTimeout(limit);
+
+            return data;
+        }, function (error) {
+            window.clearTimeout(limit);
+
+            throw error;
+        });
     }
 
     function showCounts(data) {
         if (data && data.counts && counts) {
             counts.textContent = data.counts.text;
+            countsDrawn++;
         }
+    }
+
+    // The numbers move with the other telephones too. An answer that was
+    // overtaken by a later one (a scan's) or by a new pick is dropped.
+    function readCounts() {
+        var asked = pick.value;
+        var drawn = countsDrawn;
+
+        if ((asked === '') || document.hidden) {
+            return;
+        }
+
+        post('counts', {}).then(function (data) {
+            if ((pick.value === asked) && (countsDrawn === drawn)) {
+                showCounts(data);
+            }
+        }, function () {});
     }
 
     function showHint(text) {
@@ -99,25 +142,60 @@
         }
     }
 
-    function showAnswer(data) {
+    // The answer card: the whole of it in the answer's tone, read at arm's
+    // length in the sun, and in view wherever the page was scrolled to.
+    function drawCard(state, title, detail, tone) {
         var pill = document.getElementById('check_in_answer_pill');
-        var title = document.getElementById('check_in_answer_title');
-        var detail = document.getElementById('check_in_answer_detail');
+
+        ['gray', 'teal', 'amber', 'rose'].forEach(function (name) {
+            answer.classList.toggle('pg-tone-' + name, name === tone);
+        });
+        pill.className = 'pg-pill pg-tone-' + tone;
+        pill.textContent = state;
+        document.getElementById('check_in_answer_title').textContent = title;
+        document.getElementById('check_in_answer_detail').textContent = detail;
+        answer.classList.remove('d-none');
+        answer.scrollIntoView({ block: 'nearest' });
+    }
+
+    // Typing goes on in the code field, but on a touch screen the focus
+    // would open the keyboard over the answer.
+    function focusCode() {
+        if (window.matchMedia('(pointer: coarse)').matches) {
+            codeInput.blur();
+        } else {
+            codeInput.focus();
+        }
+    }
+
+    // The last guest's answer goes the moment the next ticket is sent: left
+    // on a slow connection it lets the next guest in as "Valid ticket".
+    function showNote(state, title, detail, tone) {
+        // Said once, not on every frame of the camera.
+        if (!answer.classList.contains('d-none') && (document.getElementById('check_in_answer_title').textContent === title)) {
+            return;
+        }
+
+        drawCard(state, title, detail, tone);
+        lastTicketId = 0;
+
+        if (undoButton) {
+            undoButton.classList.add('d-none');
+        }
+    }
+
+    function showAnswer(data) {
         var text = data.text || { pill: '!', title: data.message || texts.failed, detail: '', tone: 'rose' };
 
-        pill.className = 'pg-pill pg-tone-' + (text.tone || 'gray');
-        pill.textContent = text.pill || '';
-        title.textContent = text.title || '';
-        detail.textContent = text.detail || '';
-        answer.classList.remove('d-none');
+        drawCard(text.pill || '', text.title || '', text.detail || '', text.tone || 'gray');
 
         lastTicketId = (data.ticket && data.ticket.state === 'used') ? data.ticket.id : 0;
 
         // No answer, or a write that failed, asks for the ticket again: the
-        // camera reads it again after one second, not four, and not every
-        // frame while the connection is down.
+        // camera reads it after one second though it never left the view,
+        // and not every frame while the connection is down.
         if (!data.text || (data.answer === 'failed')) {
-            lastCodeAt = Date.now() - 3000;
+            readAgainAt = Date.now() + 1000;
         }
 
         if (undoButton) {
@@ -148,6 +226,7 @@
         }
 
         busy = true;
+        showNote('…', texts.checking, '', 'gray');
 
         // An answer that comes after the pick changed belongs to the old
         // pick: it and its counts are not drawn under the new one.
@@ -187,23 +266,84 @@
         showHint('');
     }
 
+    // The different ticket codes the helper sees: the camera's picture is cut
+    // to a square on the screen, and a code outside it is not shown.
+    function codesInView(found) {
+        var width = video.videoWidth || 0;
+        var height = video.videoHeight || 0;
+        var side = Math.min(width, height);
+        var seen = [];
+
+        found.forEach(function (one) {
+            var box = one.boundingBox;
+
+            if (box && side && ((Math.abs(box.x + box.width / 2 - width / 2) > side / 2) || (Math.abs(box.y + box.height / 2 - height / 2) > side / 2))) {
+                return;
+            }
+
+            var code = codeFrom(one.rawValue);
+
+            if (seen.indexOf(code) === -1) {
+                seen.push(code);
+            }
+        });
+
+        return seen;
+    }
+
+    // The tickets page shows every code of an order: which of them this
+    // guest came with is theirs to show. The answer of a ticket read just
+    // now stays while the next one slides into view.
+    function showSeveral(codes, now) {
+        if (hint.textContent !== texts.several) {
+            showHint(texts.several);
+        }
+
+        if (busy || ((codes.indexOf(lastCode) !== -1) && (now - lastSeenAt <= 2000))) {
+            lastSeenAt = now;
+
+            return;
+        }
+
+        showNote(texts.undone, texts.several, texts.several_help, 'amber');
+    }
+
     function readFrame() {
         if (!reading) {
             return;
         }
 
-        detector.detect(video).then(function (codes) {
+        detector.detect(video).then(function (found) {
             var now = Date.now();
+            var codes = codesInView(found);
 
-            if (codes.length && !busy) {
-                var code = codeFrom(codes[0].rawValue);
+            if (!codes.length) {
+                return;
+            }
 
-                // The same ticket held in front of the camera is read once.
-                if ((code !== lastCode) || (now - lastCodeAt > 4000)) {
-                    lastCode = code;
-                    lastCodeAt = now;
-                    check('scan', { code: code });
-                }
+            if (codes.length > 1) {
+                showSeveral(codes, now);
+
+                return;
+            }
+
+            if (hint.textContent === texts.several) {
+                showHint(texts.aim);
+            }
+
+            var code = codes[0];
+
+            // One showing of a ticket is read once, however long it is held;
+            // out of view for two seconds, it is shown again.
+            var held = (code === lastCode) && (now - lastSeenAt <= 2000) && !(readAgainAt && (now >= readAgainAt));
+
+            if (held) {
+                lastSeenAt = now;
+            } else if (!busy) {
+                lastCode = code;
+                lastSeenAt = now;
+                readAgainAt = 0;
+                check('scan', { code: code });
             }
         }).catch(function () {
             // A frame the reader cannot take yet (the video still starting) is skipped.
@@ -234,6 +374,7 @@
             video.classList.remove('d-none');
             cameraButton.querySelector('.pg-btn-label').textContent = texts.stop;
             showHint(texts.aim);
+            work.scrollIntoView({ block: 'start' });
 
             return video.play();
         }).then(function () {
@@ -245,7 +386,24 @@
         });
     }
 
-    function drawResults(list) {
+    // Takes a check-in back; the button that asked waits for the answer.
+    function undo(ticketId, whose, button) {
+        button.disabled = true;
+        post('undo', { ticket_id: String(ticketId) }).then(function (data) {
+            // The pill said "Checked in" or "Used" over "Check-in undone.".
+            drawCard((data && data.undone) ? texts.undone : '!', data.message || texts.failed, whose, 'gray');
+            undoButton.classList.add('d-none');
+            lastTicketId = 0;
+            showCounts(data);
+            refreshSearch();
+        }, function () {
+            showHint(texts.failed);
+        }).then(function () {
+            button.disabled = false;
+        });
+    }
+
+    function drawResults(list, more) {
         results.textContent = '';
 
         if (!list.length) {
@@ -280,6 +438,20 @@
                 pill.className = 'pg-pill pg-tone-amber';
                 pill.textContent = texts.checked_in;
                 head.appendChild(pill);
+
+                // A wrong check-in is found out later, when the right guest
+                // comes: its row takes it back too.
+                if (undoButton) {
+                    var back = document.createElement('button');
+
+                    back.type = 'button';
+                    back.className = 'pg-button pg-button-ghost pg-button-sm';
+                    back.textContent = texts.undo;
+                    back.addEventListener('click', function () {
+                        undo(ticket.id, ticket.name + ' · ' + ticket.of, back);
+                    });
+                    head.appendChild(back);
+                }
             } else {
                 var button = document.createElement('button');
 
@@ -300,6 +472,14 @@
             row.appendChild(main);
             results.appendChild(row);
         });
+
+        if (more) {
+            var rest = document.createElement('p');
+
+            rest.className = 'pg-text-2 mt-3 mb-0';
+            rest.textContent = texts.more;
+            results.appendChild(rest);
+        }
     }
 
     function runSearch() {
@@ -319,7 +499,7 @@
             }
 
             if (data && data.ok) {
-                drawResults(data.results || []);
+                drawResults(data.results || [], data.more === true);
             }
         }, function () {
             showHint(texts.failed);
@@ -350,15 +530,7 @@
             // The address keeps its old pick.
         }
 
-        var asked = pick.value;
-
-        post('counts', {}).then(function (data) {
-            if (pick.value !== asked) {
-                return;
-            }
-
-            showCounts(data);
-        }, function () {});
+        readCounts();
     }
 
     pick.addEventListener('change', choose);
@@ -388,7 +560,7 @@
                 codeInput.value = '';
             }
 
-            codeInput.focus();
+            focusCode();
         });
     });
 
@@ -398,28 +570,7 @@
                 return;
             }
 
-            undoButton.disabled = true;
-            post('undo', { ticket_id: String(lastTicketId) }).then(function (data) {
-                // The pill said "Checked in" or "Used" over "Check-in undone.".
-                if (data && data.undone) {
-                    var pill = document.getElementById('check_in_answer_pill');
-
-                    pill.className = 'pg-pill pg-tone-gray';
-                    pill.textContent = texts.undone;
-                }
-
-                document.getElementById('check_in_answer_title').textContent = data.message || texts.failed;
-                document.getElementById('check_in_answer_detail').textContent = '';
-                undoButton.classList.add('d-none');
-                lastTicketId = 0;
-                lastCode = '';
-                showCounts(data);
-                refreshSearch();
-            }, function () {
-                showHint(texts.failed);
-            }).then(function () {
-                undoButton.disabled = false;
-            });
+            undo(lastTicketId, '', undoButton);
         });
     }
 
@@ -432,7 +583,11 @@
         if (document.hidden && stream) {
             stopCamera();
         }
+
+        readCounts();
     });
+
+    window.setInterval(readCounts, 15000);
 
     if (pick.value !== '') {
         choose();

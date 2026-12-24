@@ -15,7 +15,7 @@ description: Bug hunt of "I am away" (mail_away.php): what was fixed (stand-in c
 ## What read clean?
 - Days: first after last, a past range, the last day inclusive in the person's zone, a person with no zone (the site's), an old zone name, 2026-02-30, the 366-day limit.
 - The answer: once per sender (`from_email` is lowercased at ingest and kept as `to_list`), never to a forged sender; lists, automatic mail, no-reply and bounce addresses stop at the loop gate or `ws_mail_auto_reply_allowed()`; a mail of another of the site's boxes carries the site mark and `Auto-Submitted`. The memory resets at the new range's first day; the text goes through `ws_mail_reply_body()` and is threaded with `ws_mail_reply_headers()`.
-- Save: `_save_check` refusals are `lang()`; clearing deletes a running range's plan; the person edits only their own range (drawer and team devices API session).
+- Save: `_save_check` refusals are `lang()`; clearing ends a running range's plan yesterday (`mail-away-stand-in-told.md`); the person edits only their own range (drawer and team devices API session).
 
 ## What is left open?
 - A plain sender address with İ/ı is refused by `FILTER_VALIDATE_EMAIL` and gets no answer at all (no wrong answer).

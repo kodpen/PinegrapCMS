@@ -2725,7 +2725,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	}
 
-	$install_design_templates = pg_design_templates();
+	$install_design_templates = pg_install_ui_design_templates();
 
 	$install_design_selected = (string) $liveform->get_field_value('design_template');
 
@@ -2784,7 +2784,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		$install_design_purposes[$design_template['id']] = pg_launch_journey_template_purpose($design_template['id']);
 
 		$output_design_choices .= '
-			<div class="pg-source pg-design pg-design-template pg-design-tile mb-0' . ($design_template_selected ? ' selected' : '') . '" data-design="' . h($design_template['id']) . '" data-purpose="' . h($install_design_purposes[$design_template['id']]) . '" data-kinds="' . h(json_encode(pg_design_template_starter_kinds($design_template, true))) . '" data-home="' . h($design_template_home) . '" data-look="' . h($design_template_look) . '" data-palette="' . h($design_template_palette) . '" data-pairs="' . h(json_encode($design_template_pairs)) . '" data-cards="' . h(json_encode($design_template_cards)) . '" data-icon="' . h($design_template_summary['icon']) . '" data-pages="' . h(lang(array('string' => '{var:1} pages', 'vars' => count($design_template_summary['pages'])))) . '" data-description="' . h($design_template_summary['description']) . '" data-highlights="' . h(json_encode($design_template_summary['highlights'])) . '">
+			<div class="pg-source pg-design pg-design-template pg-design-tile mb-0' . ($design_template_selected ? ' selected' : '') . '" data-design="' . h($design_template['id']) . '" data-purpose="' . h($install_design_purposes[$design_template['id']]) . '" data-kinds="' . h(json_encode($design_template['starter_kinds'])) . '" data-home="' . h($design_template_home) . '" data-look="' . h($design_template_look) . '" data-palette="' . h($design_template_palette) . '" data-pairs="' . h(json_encode($design_template_pairs)) . '" data-cards="' . h(json_encode($design_template_cards)) . '" data-icon="' . h($design_template_summary['icon']) . '" data-pages="' . h(lang(array('string' => '{var:1} pages', 'vars' => count($design_template_summary['pages'])))) . '" data-description="' . h($design_template_summary['description']) . '" data-highlights="' . h(json_encode($design_template_summary['highlights'])) . '">
 				<input type="radio" class="visually-hidden pg-choice-input" name="pg_design_choice" value="' . h($design_template['id']) . '" aria-labelledby="pg_design_name_' . $design_template_number . '"' . ($design_template_selected ? ' checked' : '') . '>
 				<div class="pg-design-tile-picture">
 					' . pg_design_live_picture($design_template_picture, array(
@@ -3699,7 +3699,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 			if (step === 2) {
 				required({
-					db_host: "' . escape_javascript(lang('Database Hostname is required.')) . '",
+					db_host: "' . escape_javascript(lang('Database server is required.')) . '",
 					db_database: "' . escape_javascript(lang('Database Name is required.')) . '",
 					db_username: "' . escape_javascript(lang('Database Username is required.')) . '"
 				});
@@ -3719,9 +3719,9 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					admin_username: "' . escape_javascript(lang('Username is required.')) . '",
 					admin_password: "' . escape_javascript(lang('Password is required.')) . '"
 				});
-				// The server counts characters (mb_strlen()), so an emoji is one.
-				if ($("#admin_password").val() && (Array.from($("#admin_password").val()).length < ' . (int) pg_password_min_length() . ')) {
-					problems.push({ field: "admin_password", message: "' . escape_javascript(pg_password_refusal('', false, '')) . '" });
+				// The rule the server asks (validate_password_strength()), as the meter reads it.
+				if ($("#admin_password").val() && window.pgPasswordStrength && !window.pgPasswordStrength.isStrong($("#admin_password").val())) {
+					problems.push({ field: "admin_password", message: "' . escape_javascript(pg_install_admin_password_refusal('')) . '" });
 				}
 			}
 
@@ -4822,7 +4822,7 @@ else {
 		
 		$liveform->validate_required_field('default_software_language', lang('Default Language is required.'));
 	
-		$liveform->validate_required_field('db_host', lang('Database Hostname is required.'));
+		$liveform->validate_required_field('db_host', lang('Database server is required.'));
 
 		$liveform->validate_required_field('db_username', lang('Database Username is required.'));
 
@@ -5077,11 +5077,11 @@ else {
 
 		}
 
-		// The administrator's password has the site's minimum length: a new
-		// site starts with Require Strong Password off (pg_password_refusal()).
+		// The administrator's password is asked by the strong password rule, which a
+		// new site starts with (pg_install_secure_settings()).
 		if (($liveform->check_field_error('admin_password') == false) && ($liveform->check_field_error('admin_confirm_password') == false)) {
 
-			$admin_password_refusal = pg_password_refusal($liveform->get_field_value('admin_password'), false, '');
+			$admin_password_refusal = pg_install_admin_password_refusal($liveform->get_field_value('admin_password'));
 
 			if ($admin_password_refusal !== '') {
 

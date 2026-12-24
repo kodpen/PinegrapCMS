@@ -90,12 +90,18 @@ function rows() { return (int) S::$pdo->query('SELECT COUNT(*) FROM auth_tokens'
 
 $out = array();
 
-fresh();
-$one = api_storefront_session_open(S::$app, 2);
+// A session whose secret begins with 0, as the columns that hold 0 do: the
+// check below compares whole secrets, not how they begin.
+do {
+	fresh();
+	$one = api_storefront_session_open(S::$app, 2);
+} while (substr($one['refresh_token'], 25, 1) !== '0');
+
 $row = api_row('SELECT * FROM auth_tokens');
 $out['row'] = array('kind' => $row['kind'], 'user_id' => (int) $row['user_id'], 'user_agent' => $row['user_agent']);
-$out['clear_in_row'] = array_values(array_filter($row, function ($value) use ($one) {
-	return ($value === $one['access_token']) || (strpos($one['refresh_token'], ':' . $value) !== false) || ($value === hash('sha256', substr($one['refresh_token'], 25)));
+$secret = substr($one['refresh_token'], 25);
+$out['clear_in_row'] = array_keys(array_filter($row, function ($value) use ($one, $secret) {
+	return (strpos((string) $value, $one['access_token']) !== false) || (strpos((string) $value, $secret) !== false) || ((string) $value === hash('sha256', $secret));
 }));
 $out['lifetimes'] = array($one['access_expires'] - time(), $one['refresh_expires'] - time());
 $out['shopper'] = shopper($one['access_token']);

@@ -34,6 +34,7 @@
 - assistant-page-conversation.md: The Studio's Assistant tab shows the person's one talk with the chosen assistant: a request is its line, place lines, folded rows, one New conversation [decision: decisions-made-product-215.md, decisions-made-product-233.md]
 - assistant-page-photo-new-place.md: The Studio Assistant adds a picture where the page has none: where on place_photo and draw_illustration, new_pictures, a sample picture alone refused, an image not asked for (#18937)
 - assistant-page-photo.md: The Studio Assistant's pictures for a page (SC8b, #17420): find_photos and place_photo (free photos), draw_illustration (an SVG Pinegrap AI draws), kept in the Photos folder only at Apply
+- assistant-photo-shape.md: A photo or drawing the Studio Assistant puts into an image keeps its shape (#18985): no width and height are written, an unsized image gets img-fluid; what the author gave stays
 - assistant-recipes.md: The recipes (SA12, #15257): six sub-topics of the guide's designer topic, read over guide_read and by the Assistant's read_recipe; the start's link lists them
 - assistant-replace-place-hunt.md: Bug hunt of replace_text_many and place_component (2026-12-18): empty matches, pairs undoing each other, a search giving up, an escaped ~, a place inside a kept part
 - assistant-site-add-hunt.md: Bug hunt of what the Studio Assistant adds to the site (#17612): a second plain page, a folder of a taken name, the kit's folders, addresses from accented titles, notes, place_component in capitals
@@ -94,6 +95,7 @@
 - canvas-sample-product.md: The sample product the designer canvas draws in the catalog listing, product page, wishlist, order form and search results (CS4a, #9253); the tag cloud's samples; catalog block previews
 - canvas-text-painter-fit.md: Why a text drawn by a painter with no stage (background PNG, download, PDF) is placed at its box fitted to the measured layout, not at the stored x [decision: here]
 - cart-open-blocks.md: Shopping cart blocks opened (CB6c, #9901): applied offers, campaign gifts and the quick add box drawn on the canvas from twins of pure PHP builders, settings only
+- cart-starter-quantity-width.md: The cart widget's "Product cards" starter on a phone: why the quantity box pushed Remove out of the card, the grid row that holds both, long names, how a page made earlier is repaired (#19026)
 - cart-widget-row-link.md: Where the Shopping Cart widget's own rows link the product name (__item_url): the product under the detail page, '#' without one or for a switched-off product (#17043)
 - catalog-binding-disabled-no-output.md: A switched-off feature emits no output: catalog bindings, whole calendar, catalog and Favourites widgets, the calendar event view page (pg_sw_feature_off()), canvas twins
 - catalog-detail-open-blocks.md: Catalog detail closed blocks opened (CB6a1, #9849): the Breadcrumb node drawn as its crumbs part and converted into it, the product carousel and the Checkout Options rows drawn true on the canvas
@@ -111,6 +113,7 @@
 - checkout-open-blocks.md: Order preview blocks opened (CB6d1): applied offers, gift cards and recurring payments as checkout lists (converter, starter), the installment choice and table drawn true; what stays closed [decision: here]
 - checkout-open-recipients.md: Order preview recipients opened (CB6d2): three checkout lists, one row builder for the section and the lists, raw values and their flags, what stays the form's
 - checkout-step-next-page.md: A classic checkout step with Next page 0, deleted or binned finds the next step's page; none found: shopper error, staff warning (#12882, PR #12916). [decision: here]
+- chosen-picture-shape.md: A picture chosen for an Image element, or a photo "Describe it" puts in, keeps its shape (#19006, #19007): no size written, the last file's size goes, img-fluid for an unsized one
 - classic-form-list-filters-closed.md: A classic Form List View whose filter cannot be applied shows no record (page, directory, feed, sitemap, search index); its edit screen names the row and keeps the stored filter [decision: here]
 - classic-regions-in-designer.md: Where each classic region type goes in the visual designer (common, designer, dynamic, page, data-driven regions), the owner's decisions behind it, and what is still open [decision: decisions-made-product-3.md]
 - classic-style-design-files.md: A classic style converted to a visual design: its own linked CSS/JS files become managed file entries, editable in the designer (P7, #2484, #2532)
@@ -125,7 +128,7 @@
 - collection-history.md: History section of a collection item (C7b, #3099): list, compare with the current values, Load, the save with source restore, what happens to files and signatures
 - collection-inputs.md: Inputs of a collection's fields by kind (C3, C3b, C3c): number, image, reference, product and page controls on the site form and the panel, radios and boxes, image preview, server checks
 - collection-lists.md: Collection fields in lists and feeds (C4a, C4b2, C5a): numeric sort, reference filters printing the label, records referencing the shown record, feed categories by label, images
-- collection-number-as-typed.md: Data table number field (site form, Add / Edit Submitted Form, New record window): a text box, how a typed comma, point or thousands mark is read, drawn min and max held by pg_form_rules.js
+- collection-number-as-typed.md: Data table number field (site form, Add / Edit Submitted Form, New record window): a text box, how a typed comma, point or thousands mark is read, drawn min and max held by pg_form_rules.js [decision: here]
 - collection-pages-hunt.md: Bug hunt of "New collection with pages" (designer, DO23), 2026-12-18: what was fixed, what read clean, what was left
 - collection-pages-made.md: What "Create" of "New collection with pages" (DO23) makes: one call per thing, the collections' folder closed to visitors, drafts, upload folder, tabs, a stop half way, the closing line
 - collection-pages.md: "New collection with pages" (DO23): the Pages window's last row and palette row, the part 'collection', the two steps, how a field is stored, tests and sizes
@@ -221,7 +224,9 @@
 - content-proposals-overview.md: Start file of waiting content changes (publish approval, card "Content Approval"): what it is, the owner's and architect's decisions that bind it, what is left out, which file holds each part [decision: here]
 - content-proposals-workspace.md: Waiting content changes asked in the Workspace: when and as whom, who is asked, what a yes or no does, a withdrawn or replaced change taking its request back [decision: here]
 - content-proposals.md: Content changes that wait for approval: the switch, which content-level saves are held, the operations kept in design_proposals, the assistant's readers skipping editor rows [decision: here]
+- copied-pages-links.md: Pages copied together (Duplicate Folder, a File Manager paste, a design's Duplicate) lead to one another: which settings move to the copies, what still names the original, the record comments left out
 - course-progress.md: Start file of courses: ordered and timed lessons on a private folder's pages, progress, quiz lessons, the learner's blocks, the certificate, the Courses screen; decisions, PRs, files, left out [decision: decisions-made-product-34.md]
+- custom-form-answered-once.md: "If User has already submitted form in the past, then show" (custom_form_pages.return_type) on the classic page, a designed form and the post: when it counts, drafts, staff, what the second post gets
 - custom-form-awaits-reply.md: custom_form_pages.awaits_reply (11.0.312): 1 waits for a reply, 0 does not, 2 not chosen (a text area decides); carried by a copied or template form; the rule pg_form_awaits_reply() [decision: decisions-made-product-160.md]
 - custom-form-condition-rows.md: The condition rows of a designed form field in the Form Field panel ("Show this field if", "Require this field if", board C1): what they write, an old rule kept until changed, renames that move a rule
 - custom-form-confirm-preview-hunt.md: Bug hunt of a classic custom form's confirmation screen, the field list for the product submit form and the product Preview Form screen (2026-12-08): three faults fixed, what read clean
@@ -277,7 +282,7 @@
 - data-view-widget-binding-list.md: The Data widget's designed rows bound to columns: Bind Data's column groups, the panel's Columns binding list with "Add to the row", Sort by and Direction, the amber band for a closed column
 - data-view-widget-canvas-rows.md: Designed Data rows on the canvas: the card holds the first row read for the person designing, hatched copies the next ones, samples by column type before the answer
 - data-view-widget-canvas.md: The Data widget on the canvas: drawn for the person designing when they read the table, the line saying who sees it on the site, the sample, when the answer is asked again [decision: here]
-- data-view-widget-hunt.md: The Data widget bug hunt (2026-12-18): a chart's deleted label or value column, date labels by page language, the empty donut, the all-zero axis, what read clean
+- data-view-widget-hunt.md: The Data widget bug hunt (2026-12-18): a chart's deleted label or value column, date labels by page language, the empty donut, the all-zero axis, what read clean [decision: decisions-made-product-324.md]
 - data-view-widget-json.md: The Data widget's JSON output: "Show as" › "Only JSON" and the "Also add as JSON" switch, the script element tools read, its shape, who gets it, money in minor units [decision: here]
 - data-view-widget-look.md: The Data widget's chart colours taken from the design's Bootstrap tokens (dark page, dark section, dark mode), what "Colours" keeps, and the number and date form taken from the page's language
 - data-view-widget-panel.md: The Data widget's panel (#16003): the tables it offers (those the person reads, closed ones shown closed), its controls, how each write is held to the table's open columns
@@ -300,6 +305,7 @@
 - design-live-pictures.md: Live pictures of templates and designs (the real page in a scaled, script-free frame): the box, the frame queue (two at a time), the template still's browser cache, the preview address [decision: decisions-made-product-198.md, decisions-made-product-35.md]
 - design-preview-address.md: design_preview.php, the panel's preview address: a template page, its tour, or a visual design page as a first-time visitor sees it; who may open it, what is left out, caching [decision: decisions-made-product-35.md]
 - design-style-guide-model.md: The style guide sheet's model (SG1, 2026.11.0): variables, the stylesheet's text styles and shared components in, the six blocks out; the contrast pairs; what it leaves to the drawing
+- design-template-account-words.md: Shipped design templates name signing in and signing up with the account widgets' own words (Log In, Sign Up) in the account bar and the page titles; the test over all templates
 - design-template-ads-and-queue.md: A design template's sample ad region with its ads (ad_regions) and closed walk-in queue place (queue_places): keys, placeholders, who gets them, a queue link left out
 - design-template-appstudio-support-email.md: Mobile App Developer template 1.2.0 (TR20): Support by E-mail page, My Account's e-mail requests, features forms and workspace
 - design-template-appstudio-theme.md: App Studio template 1.2.2: fonts only under its own look (glass) and with no look, no pill buttons or badges, card edges from the look, neutral icons; what keeps a fixed colour, what was opened
@@ -346,6 +352,7 @@
 - design-template-campsite-pages.md: Campsite template 2.0.0: home, places to stay and the tent pitches page on the Campsite blocks: the builders, each page's composition, motion, the test
 - design-template-campsite-theme.md: Campsite template 2.1.2: its fonts only under its own look (elegant) and with no look, no pill buttons or badges; what keeps a fixed colour
 - design-template-campsite.md: Campsite template (pinegrap-campsite): kinds of stay, Pitches and Cabins collection, prices as words, stay requests and group enquiries, no shop, pcp- look, tests.
+- design-template-card-payment-words.md: What a shop template's page may say about paying by card: the checkout lists the ways to pay, never where card details are kept or who processes them; the shared "Ways to pay" sentence, its test
 - design-template-carrental-desks-map.md: Car Rental template 2.1.0 (TR25): the Map of places block over the Rental Desks list on the locations page, the Add a Desk form seeded with the three desks, its links, the features forms and maps
 - design-template-carrental-pages.md: Car Rental template 2.0.0: home and extras on the Car Rental blocks, motion on the other public pages: the builders, each page's composition, the cover data, what could not be done, the test
 - design-template-carrental-theme.md: Car Rental template 2.1.2: fonts and title weights only under its own look (modern-soft), corners, card lines and shadows from the look, the header on one row; what keeps a fixed colour
@@ -409,6 +416,7 @@
 - design-template-florist-shop.md: Florist template's shop: bouquets listed on public pages, renewing subscriptions and My Subscriptions, the gift card product, product reviews, Favourites and Track Your Shipment links, features
 - design-template-florist-theme.md: Florist template 2.1.1: its fonts only under its own look (organic) and with no look, no pill buttons or badges; what keeps a fixed colour and why
 - design-template-florist.md: Florist template (pinegrap-florist): bouquets, occasions, subscriptions, event flowers, delivery, Our Work collection, order requests from the account, consultations, shop catalog, pfl- look, tests.
+- design-template-footer-account-links.md: A design template's footer offers Log In and Sign Up only to a signed-out visitor, and My Account, My Orders and Log out to a signed-in one; the page condition it uses and the test over all templates
 - design-template-form-fees.md: Fees and branches of the template forms (FL7): hidden fee products in the catalog, {{product:<key>}}, the Events optional fee, Cafe deposit, Courses enrolment fee, Cafe and Clinic shown_when
 - design-template-forum-blog.md: Forum template 1.3.0: the standard blog pages in the forum's look (blog, blog_post, blog_new, home_posts), the Blog Posts form and its samples, the post comments thread [decision: here]
 - design-template-forum-decisions.md: Owner decisions behind the forum template (2026-10-23): general features only, replies as comments, what is not built, and the general features it was built on, with their PRs
@@ -433,6 +441,7 @@
 - design-template-gym.md: Gym template (pinegrap-gym): classes and a timetable, trainers, plans, class booking and join requests, memberships in the shop with a members' area, pgy- look, tests.
 - design-template-hello-motion.md: Hello 2.7.0 polish: home feature tiles on the Bento: Features structure, quiet motion on home, about and services, colours fixed for dark mode
 - design-template-hello.md: Hello template 2.7.0: Comments widget threads, product reviews, Favourites page with shop-only links, Google Reviews beside the testimonials [decision: decisions-made-product-16.md]
+- design-template-home-own-prices.md: Boutique's edit index, Store's look and Bookshop's staff picks on the home page are product listings; what tells a pin, a number or "Picked by" which product it belongs to; why no total is written
 - design-template-homeservices-booking.md: Home Services 2.1.0 (TR31): a visit booked at a free time on book_online beside the visit request, features, sample visits and hours
 - design-template-homeservices-fit.md: Home Services browser fixes: the header opens out at 1200 px, price tables' scroll boxes, the text colour of dark tertiary bands, the Google reviews' place on Customer Reviews
 - design-template-homeservices-pages.md: Home Services 2.0.0: home on the Home Services blocks and Arrival Windows, service areas on the Zones block, motion elsewhere; builders, data, limits, test
@@ -499,6 +508,7 @@
 - design-template-news-theme.md: News Portal template 1.4.1: its fonts only under modern-sharp and no look, no pill buttons, badges or chips, section colours turned from the palette, what was opened
 - design-template-news.md: News Portal template (pinegrap-news): what it ships, the Articles form contract, the look, ?r= addresses, sample dates, preview, platform limits.
 - design-template-newsroom-comments.md: News and magazine templates (1.1.0) on the Comments widget: post_comments, conversation_replies, desk_messages, the e-mail card on both comment e-mails, why explicit trees, older sites [decision: here]
+- design-template-over-events.md: A record that is over is not offered on its own page - the record view carries the list's date filter, or, where a past list links it, only the ticket button goes
 - design-template-overview.md: Start file for the design-template(s)-* files: the Choose a Template catalog, Use This Template, a template file, its own look rule, rows and standard pages, and each template's file [decision: here]
 - design-template-own-look.md: Rule (owner, 2026-11-07): sector sections first as palette blocks, reused not duplicated, general ones in general groups; own composition and motion on home and signature pages [decision: decisions-made-product-264.md, decisions-made-product-37.md]
 - design-template-page-fit.md: Ferry to photo templates in a browser: header at 1200 px, brand ellipsis, notice line, image size props, tinted-band text colours for every palette, positioned scroll boxes
@@ -906,6 +916,7 @@
 - designer-my-library-overview.md: My library in the designer: a section saved as the site's own start, inserted as a copy, managed, exported and imported as a file; what binds it and which file holds which part [decision: decisions-made-product-106.md]
 - designer-my-library-save-and-group.md: "Save to my library" (element menu, command palette) and its window, the "My library" group atop the Blocks list with search and hover card, adding a copy, the amber mark of a cleared binding (ML2)
 - designer-narrow-screen-bars.md: Designer toolbars hide labels, never controls: the page bar at 1024px and on a phone, the canvas bar by its own width in fold levels (DP22), how to measure off-screen controls
+- designer-new-page-frame.md: What a new page of a design starts with - the shared components more than half of the design's pages carry, before and after an empty main; the "Add Page" window's choice; the API's parameter
 - designer-new-rule-at-rule-start.md: Where the Options panel's pure writers put a new rule before the class's @media rules: the outermost at-rule's real start, found by a scan that skips strings and comments (#12468)
 - designer-new-version-phone-compare.md: A live page's new version with "Preview on a phone" and "Compare with the live page" (NV4): the phone's line on a live tab with changes, its button, Compare against the replaced page
 - designer-new-version-publish.md: Publishing a live page's new version from the Publish sheet (NV3): its row, the save then the bundle's publish, "Replace anyway" or "Cancel", the tab moves
@@ -1151,6 +1162,7 @@
 - form-awaits-reply-switch.md: The "Waits for a reply" switch of a form, in the designer's form settings and on the panel's custom form settings; shows the rule's answer until changed; not on a content form; what a save stores [decision: decisions-made-product-160.md]
 - form-conditions-drawing.md: Drawing of a designed form's wider conditions in words, boards C1 to C3: the condition rows of the Form Field panel, the rule on a field group and a step, the canvas switch "Try the form" [decision: decisions-made-product-161.md]
 - form-feed-detail-access.md: A form list's ?rss=true item whose detail page is not public is a teaser (title, link, guid, pubDate, category; no description, no media), whoever asks; both feeds (#11462, bug #11440) [decision: decisions-made-product-109.md]
+- form-feed-item-dates.md: The date and order of a designed form list's RSS items: the moment the list first shows a post planned ahead, else the day it was sent; how the 50 are picked and what it costs
 - form-feed-item-guid-enclosure.md: A form feed item's guid is unique per record (permalink with a detail page, page#code without one); a typed media address gets length 0 and a type from its extension, or no enclosure [decision: decisions-made-schema-61.md]
 - form-field-errors-before-sending.md: A designed form field the browser refuses says what is wrong in text beside it, linked by aria-describedby: pg_cf_validation_script() (#9054)
 - form-field-errors.md: Which controls a refused server submission marks (is-invalid, aria-invalid, linked invalid-feedback) on designed forms, member widgets and classic liveform fields (#4458).
@@ -1277,8 +1289,12 @@
 - list-paging-hunt.md: Bug hunt of list widget paging and page scheduling (2026-12-15): the add-to-cart notice parameter left out of list links, an empty catalog listing clamped to page 1; what read clean
 - list-search-sort-price-forms.md: List widget search, sort and price forms (server box, catalog's bound form) and page links: accessible names, translated words, no router page name in hidden inputs or links (#4457, #4538).
 - listen-script.md: The "Listen" block's script pg_listen.js and its two doors: what it reads, in which language, when the button shows, the markup it expects
+- listing-until-sold-hunt.md: Bug hunt of a property listing kept as a collection record from its first day to sold (2026-12-23, #19067): what was fixed, what held, the issues, what the software does not do
+- live-home-page-redesigned-hunt.md: Bug hunt of the live home page's redesign (draft beside the live page, new version, experiment, night release, take-back): a draft's form and files on the live page, what was fixed, read clean, left
 - look-dark-card-edge.md: The thin light edge of a card, list and menu on a dark page in the six looks without a card border (Pill, Layered, Display, Glass, Organic, Playful); why the light block is last
 - loop-band-canvas.md: The loop band and the element chips on the canvas: band height and tooltips, the chip row (Only when, Off, Shown when) in the flow, see-through wrappers, the Turkish band terms (#2523) [decision: decisions-made-product-48.md]
+- magazine-for-subscribers-hunt.md: Bug hunt of a magazine that sells its articles to subscribers (2026-12-24, #19396): what a visitor, a reader and an editor meet around a paid article; what was fixed, what read clean, what was left
+- magazine-month-hunt.md: Bug hunt that follows a small magazine's month (2026-12-23), from a draft to an old article put back live; what was fixed, what held, what was left
 - markdown-component.md: The Markdown palette component (DO26): the reader pg_markdown_html() and its twin PGMarkdown, what it draws, the safe addresses, the part 'markdown', where the text is edited and translated
 - markdown-tree-search-hunt.md: Bug hunt of the designer Markdown reader and its twin, and of the search over designer trees (2026-12-18, PR #16221): seven faults fixed, what read clean, what was left
 - member-email-asked-once.md: Registration and membership activation ask for the email once: email_verify optional, a typed copy must match; starter layouts, templates, classic screens and the starter site changed
@@ -1286,6 +1302,7 @@
 - member-widgets-open-slots.md: Sign-in and sign-up widgets' slots opened (CB7, #9895): password rules and the three links as elements, the sign-in buttons drawn true (settings only)
 - member-widgets-rendering.md: Membership widget render rules: closed feature = no output, canvas twin _sdMemberBindingOff, Messages node stamping, always render own tree, signed-in state.
 - member-widgets-tokens-and-fields.md: Membership widget tokens/sections, Google rules, core vs contacts-column fields, login-screen redirect, register-link tri-state, reset screens, page-name box. [decision: decisions-made-product-13.md]
+- members-forum-year-hunt.md: Bug hunt of a members' forum's first year (Forum and Social templates): topics, long threads, reports, a blocked and a leaving member, search, mails, counts; what was opened, read clean
 - membership-designed-sign-in.md: A signed-out visitor of a members' page or a closed classic gallery album goes to the designed sign-in page (pg_sw_sign_in_url()), else to the classic screen; no membership means the refusal (#17784)
 - membership-entrance-hunt.md: Bug hunt of the classic membership entrance (get_membership_entrance.php, membership_entrance.php): the Google prefill and sign-in buttons fixed, what read clean, what was left
 - menu-scroll-rows.md: A menu's "Mark the section in view" (Bootstrap scrollspy) and "After scrolling" rows (DO22): the attributes they write, what pg_page_scroll.js does with them, defaults, lists, bytes
@@ -1386,6 +1403,7 @@
 - product-option-names.md: Product page options for a screen reader (#18300): names of the attribute controls and the recipient list, the variant picked said in a status region, the no-match notice
 - product-page-empty-tabs.md: Designed product page: tabs without content are not shown (pages saved earlier, a variant without details, a tab set with nothing left); the link to the shop when the product is gone
 - product-page-jsonld.md: What a product page writes in its JSON-LD (2026.11.0): picture and gallery, category, priceValidUntil, BreadcrumbList, Product beside a catalog list, og:type product
+- product-question-shop-answer.md: The shop's answer to a product question: signed with the site's name from every door, marked "Answer from the shop", the page's answer form, the moderators' e-mail about a question, the JSON-LD author [decision: here]
 - product-questions-hunt.md: Bug hunt of product questions and answers (2026-12-12, #15169): the questions widget's count and paging, the asker's mail on a later publish, what read clean, what was left
 - product-questions-output.md: Product questions outside the widget: the asker's mail when answered, API kind and answer_of, the Question/Answer JSON-LD on the Product, the templates' questions widget
 - product-questions.md: Product questions on the comments system: kind question/answer and answer_of, the widget Shows choice and its own claim, the answer box, the unanswered filter [decision: decisions-made-product-19.md]
@@ -1498,8 +1516,10 @@
 - responsive-images-hunt.md: Bug hunt of responsive images on published pages (2026-12-13, PR #15343): four faults fixed, the replaced-file issue, what read clean on the sandbox
 - responsive-images-replaced-file.md: A replaced file in a stored srcset: the version stamp, and a narrower file's widths fitted at output by pg_img_fit_tags() (#15347); why output time and not a page rebuild
 - responsive-images.md: Designer and widget images with srcset/sizes, AVIF/WebP <picture> on the Image element: which images, sizes rule, widget pass, variant swap, version stamp, e-mail strip (loading order: image-loading)
+- restaurant-season-hunt.md: Bug hunt of a restaurant's site over one season (menu, sold out, QR menu in two languages, tables, an event, closing), 2026-12-23, #19085: fixed, read clean, left
 - rich-text-profiles.md: pg_sanitize_rich_text() profiles: visitor (default, site output) drops class, layout styles and outside images and marks links ugc; staff keeps the shared allow-list; which callers pass staff. [decision: decisions-made-product-39.md]
 - rss-feeds-hunt.md: Bug hunt of the site's RSS feeds (2026-12-19): a catalog list feed with the shop off, a product page feed link escaped twice; what read clean, what was left
+- school-trip-form-hunt.md: Bug hunt of a school trip (a designed form with a signature and a fee, from the parents' phones to the refund): what was fixed, what read clean, what was left
 - search-index-item-parts.md: Parts inside a search index item (page render, events, classic records, a host's records): budget after each part, pause and resume, the part marker, what a tick that died keeps
 - search-index-panel-request.md: How update_search_index.php tells a background run from a web request, guards a web request (POST with the form token, #5819) and closes the session before drawing pages (#5817)
 - search-index-resumable-pass.md: update_search_index.php as a resumable pass (stages, cursor file, skip rule, run budgets, panel window requests, sweep against the pass start) and the hourly delta run between full passes
@@ -1528,7 +1548,7 @@
 - signature-field-evidence.md: Signature form field (form_fields.type 'signature'): legal status, seal vs document hash, and the immutable capture and storage rules. [decision: decisions-made-product-289.md]
 - signature-fields-hunt.md: The bug hunt in signature fields (signature-fields, 2026-12-01, #12726): five faults fixed, one issue (#12728), what was read clean, what is left
 - signature-in-record-widget.md: A signature field bound in a form list view or form item view widget prints the picture in text, the file's address in an attribute or condition; missing, double and filtered signatures
-- signature-list-filter.md: A widget list filter on a signature field asks whether the record is signed, by its file's name as for a file upload; deleted files, older records, other operators, search and sort
+- signature-list-filter.md: A list filter on a signature field asks whether the record is signed, by its file's name, in the designed widget and the classic Form List View; where each keeps the rule, search, sort
 - signature-receipt-and-output.md: Signature evidence receipt, the ^^field^^ token output, the h() ampersand pitfall, and why 'signature' was added to the form_fields.type enum.
 - signature-record-outside-text.md: A sealed signature record cleans its outside text (browser string, authority) before the seal; stamp nonce is minimal DER; stamp time read only from a real GeneralizedTime
 - signature-timestamp-rfc3161.md: RFC 3161 timestamping of signatures: what is stamped, storage, network call policy, config columns, settings-test pitfall, auth list, hand-written ASN.1.
@@ -1577,6 +1597,7 @@
 - sketch-read-picture.md: "Read the picture" of the Sketch tool (SK7b): the reference picture read into proposed boxes by the browser's model, nothing sent; row, first use, busy, Keep, Discard [decision: here]
 - sketch-reader.md: The Prototype view's sketch reader (assets/js/pg_sketch_reader.js, window.PGSketchReader): boxes drawn in a frame in, sections with kinds and unsure marks out; its input, rules, output and test
 - sketch-texts-brief.md: The brief a "Describe it" run sends with each section's "Write the texts" request: what it carries, how the server checks it, what the prompt does with it, and why (#17153)
+- staff-answer-site-name.md: Staff's answer in a customer's form conversation, name left empty: signed with the site's name what a conversation is, the field's hint, the reply e-mail's opening, no mail to the writer [decision: here]
 - start-abandoned-cleanup.md: What an abandoned Figma or Canva start deletes (#11705): the stop step, the window's close, a failed finish, the Cleanup tool's work files, the Canva drop by session ids [decision: here]
 - store-template-front-end.md: Store template front-end fixes (#3621): footer contact column, no card hint at checkout, product tabs on one line, the product page's edit pencil on the widget and clear of headings.
 - stored-picture-stamp-output.md: A ?v= stamp stored in a region is written afresh at output by pg_version_assets(), so a picture changed by any door (Rotate, Optimize, delete and upload again, FTP) shows at once

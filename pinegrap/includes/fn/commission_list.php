@@ -378,8 +378,7 @@ function pg_commission_edit_summary($record)
     $rows[lang('Order')] = $order . pg_commission_list_cancelled_badge($record['order_status'] ?? null) . pg_commission_list_refunded_badge($record);
 
     if (array_key_exists('product_name', $record)) {
-        $rows[lang('Product')] = h((string) $record['product_name']
-            . (((string) ($record['product_short_description'] ?? '') !== '') ? ' - ' . $record['product_short_description'] : ''));
+        $rows[lang('Product')] = h(pg_product_pair_name($record['product_name'], $record['product_short_description'] ?? ''));
         $rows[lang('Start Date')] = prepare_form_data_for_output($record['start_date'] ?? '', 'date');
         $rows[lang('Frequency')] = h(pg_commission_list_periods()[(string) ($record['period'] ?? '')] ?? lang(ucwords((string) ($record['period'] ?? ''))));
         $rows[lang('Commissions')] = h(pg_commission_profile_count_label($record));
@@ -493,8 +492,7 @@ function pg_commission_list_row($commission)
         'paid' => 'bg-success fg-white fw-light',
     );
     $status = (string) $commission['status'];
-    $product = (string) $commission['product_name']
-        . (((string) $commission['product_short_description'] !== '') ? ' - ' . $commission['product_short_description'] : '');
+    $product = pg_product_pair_name($commission['product_name'], $commission['product_short_description']);
 
     $cells = pg_commission_list_edit_cells('edit_commission.php?id=' . (int) $commission['id'], $commission['affiliate_name']) + array(
         'affiliate_code' => pg_list_cell(h($commission['affiliate_code']) . pg_commission_list_referral_badge($commission['affiliate_code'])),
@@ -656,8 +654,7 @@ function pg_commission_profile_count_label($profile)
  */
 function pg_commission_profile_list_row($profile)
 {
-    $product = (string) $profile['product_name']
-        . (((string) $profile['product_short_description'] !== '') ? ' - ' . $profile['product_short_description'] : '');
+    $product = pg_product_pair_name($profile['product_name'], $profile['product_short_description']);
     $commissions = pg_commission_profile_count_label($profile);
 
     $cells = pg_commission_list_edit_cells('edit_recurring_commission_profile.php?id=' . (int) $profile['id'], $profile['affiliate_name']) + array(

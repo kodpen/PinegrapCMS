@@ -1774,7 +1774,7 @@ $pages[] = array_merge($mail_settings, array(
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
         $mail_heading(lang('There is a new reply')),
-        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $mail_para(lang('Your message has an answer. You can read it below and write back on the page.')),
         $widget('email_reply_card'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
     )),
@@ -2684,7 +2684,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Playground'),
-    'version'     => '1.2.3',
+    'version'     => '1.2.4',
     'framework'   => 'bootstrap5',
     'order'       => 15,
     'icon'        => 'bi-emoji-smile',

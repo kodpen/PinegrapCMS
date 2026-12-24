@@ -26,6 +26,9 @@ function _test_tpl_large_classes($tpl)
 	$trees = array();
 	foreach ($tpl['pages'] as $page) $trees[] = $page['tree'];
 	foreach (isset($tpl['shared']) ? $tpl['shared'] : array() as $part) $trees[] = $part['tree'];
+	foreach (isset($tpl['widgets']) ? $tpl['widgets'] : array() as $widget) {
+		if (!empty($widget['tree'])) $trees[] = $widget['tree'];
+	}
 	$out = array();
 	foreach ($trees as $tree) {
 		foreach (_tpl_threads_nodes($tree) as $node) {

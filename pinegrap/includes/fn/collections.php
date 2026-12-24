@@ -322,7 +322,7 @@ function pg_coll_ref_load($page_id, $codes)
  * none: no link), its price as the visitor reads it (plain text, the
  * product's own price before offers) and the address of its image.
  *
- * @param array  $row           products row: name, short_description, address_name, price, image_name
+ * @param array  $row           products row: id, name, short_description, address_name, price, image_name
  * @param string $detail_prefix the detail page's address with a trailing '/', or ''
  * @param string $base_path     the site's output path
  * @return array show => text
@@ -332,10 +332,12 @@ function pg_coll_ref_product_fields($row, $detail_prefix, $base_path)
     $title = trim((string)(isset($row['short_description']) ? $row['short_description'] : ''));
     $address = (string)(isset($row['address_name']) ? $row['address_name'] : '');
     $image = (string)(isset($row['image_name']) ? $row['image_name'] : '');
+    $price = round((float)(isset($row['price']) ? $row['price'] : 0));
+    $market = pg_market_visitor_list_price(isset($row['id']) ? $row['id'] : 0, $price);
     return array(
         'name'  => ($title !== '') ? $title : (string)(isset($row['name']) ? $row['name'] : ''),
         'url'   => ($detail_prefix !== '' && $address !== '') ? $detail_prefix . encode_url_path($address) : '',
-        'price' => pg_money_text(pg_visitor_price(round((float)(isset($row['price']) ? $row['price'] : 0)) / 100), null,
+        'price' => ($market !== null) ? pg_shown_money_text($market) : pg_money_text(pg_visitor_price($price / 100), null,
             defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? VISITOR_CURRENCY_CODE_FOR_OUTPUT : ''),
         'image' => ($image !== '') ? $base_path . encode_url_path($image) : '',
     );
@@ -372,6 +374,7 @@ function pg_coll_ref_load_products($ids)
     $detail = pg_sw_catalog_detail_page_name(0);
     $prefix = ($detail !== '') ? $base . encode_url_path($detail) . '/' : '';
     $binned = pg_schema_has('products', 'recycled') ? "AND recycled = '0'" : '';
+    pg_market_prices_read($ids);
     foreach ((array)db_items(
         "SELECT id, name, short_description, address_name, price, image_name
          FROM products
@@ -870,13 +873,19 @@ function pg_coll_field_kinds($page_id)
  * not have, a product or a page the visitor may not pick
  * (pg_coll_kind_options()), a rows field naming what is not a record of its
  * child collection (pg_coll_rows_value_ok()). Run after the field's own checks; a field
- * already marked is left alone.
+ * already marked is left alone. A newly typed number that can be read two
+ * ways (pg_submitted_form_number_ways()) is refused: the value the screen
+ * opened with ("<field id>_was") and the form's own default pass.
  *
- * @param liveform $liveform
- * @param array    $field  form_fields row: id, label, type
- * @param array    $kinds  pg_coll_field_kinds()
+ * @param liveform  $liveform
+ * @param array     $field  form_fields row: id, label, type, default_value;
+ *                          'number_read' => true for a number the caller has
+ *                          read already (the API, an assistant)
+ * @param array     $kinds  pg_coll_field_kinds()
+ * @param bool|null $comma  whether the page's decimal mark is a comma, null
+ *                          to read it
  */
-function pg_coll_check_field($liveform, $field, $kinds)
+function pg_coll_check_field($liveform, $field, $kinds, $comma = null)
 {
     $id = (int)$field['id'];
     if (!isset($kinds[$id]) || $liveform->check_field_error($field['id'])) return;
@@ -907,8 +916,14 @@ function pg_coll_check_field($liveform, $field, $kinds)
         // The browser hands the number over as it was typed, so its marks are
         // read by the site's language, as an imported cell's are.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
-        $number = pg_submitted_form_import_number(is_array($value) ? '' : (string)$value);
-        if ($number === null) {
+        $typed  = is_array($value) ? '' : (string)$value;
+        $number = pg_submitted_form_import_number($typed, $comma);
+        $was    = json_decode((string)$liveform->get_field_value($field['id'] . '_was'), true);
+        $given  = array_merge(is_array($was) ? array_filter($was, 'is_string') : array(), array((string)(isset($field['default_value']) ? $field['default_value'] : '')));
+        $ways   = (!empty($field['number_read']) || in_array(trim($typed), $given, true)) ? '' : pg_submitted_form_number_ways_message($label, $typed, $comma);
+        if ($ways !== '') {
+            $liveform->mark_error($field['id'], $ways);
+        } elseif ($number === null) {
             $liveform->mark_error($field['id'], lang(array('string' => 'Please enter a number for {var:1}', 'vars' => $label)));
         } elseif ($number !== (string)$value) {
             $liveform->assign_field_value($field['id'], $number);

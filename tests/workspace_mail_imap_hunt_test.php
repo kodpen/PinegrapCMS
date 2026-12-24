@@ -94,9 +94,9 @@ function test_workspace_mail_imap_hunt_held_sender_is_not_downloaded_again()
 	pg_assert_same('large', ws_mail_fetch_step(array('UID' => 7, 'RFC822.SIZE' => WS_MAIL_FETCH_MAX_BYTES + 1), false, '', array(), 0), 'over the limit');
 	pg_assert_same('gone', ws_mail_fetch_step(null, false, '', array(), 0), 'gone between the search and the fetch');
 
-	pg_assert_same(array('message_id' => 'a.1@example.com', 'from' => 'flood@example.com'),
+	pg_assert_same(array('message_id' => 'a.1@example.com', 'from' => 'flood@example.com', 'date' => 0),
 		ws_mail_fetch_head("Message-ID: <a.1@example.com>\r\nFrom: \"Flood\" <Flood@Example.com>\r\n"), 'the sender as the ingest counts it');
-	pg_assert_same(array('message_id' => '', 'from' => ''), ws_mail_fetch_head("\r\n"), 'none');
+	pg_assert_same(array('message_id' => '', 'from' => '', 'date' => 0), ws_mail_fetch_head("\r\n"), 'none');
 }
 
 // A box whose server, account or folder changed reads by date from the day

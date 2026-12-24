@@ -164,7 +164,7 @@ function pg_user_rights_warnings($user_id)
 
     if (($page_name !== '') && !pg_user_opens_page($user_id, (int) $row['user_home'])) {
         $warnings[] = lang(array(
-            'string' => 'The start page {var:1} is in a private folder this user cannot view: signing in would end on a refusal. Give access to its folder or choose another start page.',
+            'string' => 'The start page {var:1} is in a private folder this user cannot view, so signing in passes it over. Give access to its folder or choose another start page.',
             'vars' => array($page_name),
         ));
     }
@@ -192,4 +192,28 @@ function pg_user_opens_page($user_id, $page_id)
     $access = pg_folder_private_access($folder_id, (int) $user_id, 3);
 
     return ($access['access'] == true);
+}
+
+/**
+ * The name of the page an account starts on, for the address a sign-in goes
+ * to and every link to it: '' when none is set, it was deleted, it lies in
+ * the Recycle Bin, or it is in a private folder a User-role person cannot
+ * open now. The stored start page is not touched, so access given again
+ * brings it back.
+ *
+ * @param int $user_id
+ * @param int $user_role
+ * @param mixed $page_id the stored start page
+ * @return string
+ */
+function pg_user_start_page_name($user_id, $user_role, $page_id)
+{
+    $page_name = pg_live_page_name($page_id);
+
+    // The role of a manager or above opens every folder.
+    if (($page_name === '') || ((int) $user_role < 3)) {
+        return $page_name;
+    }
+
+    return pg_user_opens_page($user_id, $page_id) ? $page_name : '';
 }

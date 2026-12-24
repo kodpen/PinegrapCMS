@@ -1686,18 +1686,23 @@ function ws_flow_run_steps($run_id)
 }
 
 /**
- * The graph a run follows: the version it started on, which never changes.
+ * The graph a run follows: the version it started on, read once a request.
+ * A version changes only as a table column it names changes its type
+ * (ws_wtable_retype_flows_write()), so a box about to run reads it again: a
+ * request that carries boxes out for a while would compare the converted
+ * cells with the condition as it was.
  *
  * @param array $run
+ * @param bool  $fresh read it again
  * @return array
  */
-function ws_flow_run_graph($run)
+function ws_flow_run_graph($run, $fresh = false)
 {
     static $graphs = array();
 
     $version_id = (int) $run['version_id'];
 
-    if (!isset($graphs[$version_id])) {
+    if ($fresh || !isset($graphs[$version_id])) {
         $version = ws_flow_version($version_id);
         $graphs[$version_id] = is_array($version) ? ws_flow_graph_of($version) : ws_flow_graph_empty();
     }
@@ -2971,7 +2976,7 @@ function ws_flow_step_run($step)
     }
 
     $flow = ws_flow($run['flow_id']);
-    $node = ws_flow_graph_node(ws_flow_run_graph($run), $step['node_id']);
+    $node = ws_flow_graph_node(ws_flow_run_graph($run, true), $step['node_id']);
 
     if ($flow && ((string) $flow['status'] === 'binned')) {
         ws_flow_runs_cancel_ids(array((int) $run['id']), lang('Cancelled: the flow was deleted.'));

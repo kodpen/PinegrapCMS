@@ -267,9 +267,10 @@ function pg_privacy_rules_catalogue()
     return array(
         'contacts' => array('unit' => 'years', 'default' => 3, 'min' => 1, 'max' => 20, 'table' => 'contacts', 'entries' => null),
         // A submission goes with its answers, files, revisions and the SEO
-        // audit of its record page, as when it is deleted, and with the Data
+        // audit of its record page, as when it is deleted, with its entry in
+        // an application programme and the reviews on it, and with the Data
         // table rows a flow added for it.
-        'forms'    => array('unit' => 'years', 'default' => 2, 'min' => 1, 'max' => 20, 'table' => 'forms', 'entries' => array('ws_wtable_added', 'ws_wtable_bin_added', 'record_revisions', 'files', 'form_data', 'form_signatures', 'form_old_address', 'seo_record', 'forms')),
+        'forms'    => array('unit' => 'years', 'default' => 2, 'min' => 1, 'max' => 20, 'table' => 'forms', 'entries' => array('ws_wtable_added', 'ws_wtable_bin_added', 'record_revisions', 'files', 'form_data', 'form_signatures', 'form_old_address', 'seo_record', 'application_reviews', 'application_entries', 'forms')),
         // The cart row stays: cart recovery counts open carts from orders.
         'carts'    => array('unit' => 'days', 'default' => 90, 'min' => 31, 'max' => 3650, 'table' => 'orders', 'entries' => array('ship_tos', 'orders')),
         'orders'   => array('unit' => 'years', 'default' => null, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'orders')),
@@ -1407,7 +1408,7 @@ function _pg_privacy_rule_scope(array $lists)
 {
     $scope = array();
 
-    foreach (array('user_ids', 'contact_ids', 'emails', 'actors', 'tokens', 'phones', 'order_ids', 'form_ids', 'account_ids', 'conversation_ids', 'file_ids', 'return_ids', 'audit_ids', 'cell_ids', 'revision_form_ids', 'wtable_row_ids', 'wtable_bin_ids', 'wtable_added_ids', 'wtable_bin_added_ids', 'wtable_form_rows', 'request_ids', 'volunteer_ids') as $key) {
+    foreach (array('user_ids', 'contact_ids', 'emails', 'actors', 'tokens', 'phones', 'order_ids', 'form_ids', 'account_ids', 'conversation_ids', 'file_ids', 'return_ids', 'audit_ids', 'cell_ids', 'revision_form_ids', 'wtable_row_ids', 'wtable_bin_ids', 'wtable_added_ids', 'wtable_bin_added_ids', 'wtable_form_rows', 'request_ids', 'volunteer_ids', 'application_entry_ids') as $key) {
         $scope[$key] = isset($lists[$key]) ? (($key === 'wtable_form_rows') ? $lists[$key] : array_values($lists[$key])) : array();
     }
 
@@ -1509,7 +1510,8 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply)
             $files = array_merge($files, db_values("SELECT file_id FROM form_signatures WHERE (file_id > 0) AND (form_id = '" . $id . "')"));
         }
 
-        $lists = array('form_ids' => array($id), 'file_ids' => _pg_privacy_export_ids($files), 'revision_form_ids' => $revision_form_ids) + pg_privacy_wtable_form_scope(array($id));
+        $entries = pg_schema_has('application_entries', 'form_id') ? db_values("SELECT id FROM application_entries WHERE form_id = '" . $id . "'") : array();
+        $lists = array('form_ids' => array($id), 'application_entry_ids' => _pg_privacy_export_ids($entries), 'file_ids' => _pg_privacy_export_ids($files), 'revision_form_ids' => $revision_form_ids) + pg_privacy_wtable_form_scope(array($id));
     } else {
         $row = db_item("SELECT user_id, contact_id, billing_email_address" . (pg_schema_has('orders', 'type') ? ", type" : "") . " FROM orders WHERE id = '" . $id . "'");
         $row = is_array($row) ? $row : array();

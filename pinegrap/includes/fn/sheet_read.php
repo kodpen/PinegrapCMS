@@ -170,11 +170,15 @@ function pg_sheet_file_kind($path, $kind)
  *                      make it html, pg_sheet_file_kind())
  * @param string $error see above
  * @param int    $sheet which sheet, 0 for the first
+ * @param array  $hidden set before the first row to the rows (row number =>
+ *                      true) and columns (0-based => true) the sheet hides;
+ *                      only an .xls tells them, and every row is given
  * @return Generator
  */
-function pg_sheet_rows($path, $kind, &$error, $sheet = 0)
+function pg_sheet_rows($path, $kind, &$error, $sheet = 0, &$hidden = null)
 {
     $error = '';
+    $hidden = array('rows' => array(), 'columns' => array());
     $sheet = max(0, (int) $sheet);
 
     switch (pg_sheet_file_kind((string) $path, (string) $kind)) {
@@ -188,7 +192,7 @@ function pg_sheet_rows($path, $kind, &$error, $sheet = 0)
             break;
 
         case 'xls':
-            yield from pg_sheet_xls_rows((string) $path, $sheet, $error);
+            yield from pg_sheet_xls_rows((string) $path, $sheet, $error, $hidden);
             break;
 
         case 'html':
@@ -1235,9 +1239,10 @@ function pg_sheet_ods_time_serial($text)
  * @param string $path
  * @param int    $sheet
  * @param string $error
+ * @param array  $hidden see pg_sheet_rows()
  * @return Generator
  */
-function pg_sheet_xls_rows($path, $sheet, &$error)
+function pg_sheet_xls_rows($path, $sheet, &$error, &$hidden = null)
 {
     $reader = pg_sheet_xls_load($path, $sheet);
 
@@ -1245,6 +1250,8 @@ function pg_sheet_xls_rows($path, $sheet, &$error)
         $error = ($reader === 'sheet') ? 'sheet' : 'read';
         return;
     }
+
+    $hidden = $reader->pg_hidden;
 
     yield from $reader->pg_each_row();
 }

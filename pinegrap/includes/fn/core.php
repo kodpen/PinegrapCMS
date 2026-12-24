@@ -2120,6 +2120,18 @@ function pg_error_throws($set = null)
 }
 
 
+/**
+ * The line an error page shows beside its "Go back" link to a browser that
+ * runs no scripts. Pure.
+ *
+ * @param string $text plain text
+ * @return string a <noscript> element
+ */
+function pg_error_no_script_back_html($text)
+{
+    return ' <noscript>' . htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8') . '</noscript>';
+}
+
 function output_error($error_message, $response_code = 0)
 {
     // Not an error screen when the SEO pass is rendering: that pass runs
@@ -2144,6 +2156,12 @@ function output_error($error_message, $response_code = 0)
     if (((int) $response_code === 404) && function_exists('pg_short_link_not_found')) {
         pg_short_link_not_found();
         pg_not_found_log_mark();
+    }
+
+    // The way back is a script: without one the link does nothing, and what was
+    // typed is lost only when the visitor opens the form again instead.
+    if (stripos((string) $error_message, 'javascript:history') !== false) {
+        $error_message .= pg_error_no_script_back_html(lang('JavaScript is switched off in your browser. Go back with the browser\'s own Back button: what you typed is still there.'));
     }
 
     set_response_code($response_code);
@@ -3906,6 +3924,57 @@ function pg_short_time_text($timestamp, $parts = 'date_and_time', $date_format =
     );
 
     return date($patterns[$parts] ?? $patterns['date_and_time'], (int) $timestamp);
+}
+/**
+ * The date order and clock the installer writes: the site's own two settings
+ * where it has them, else those a new site in this language starts with. Pure.
+ *
+ * @param array|null $config   date_format, time_format of the config row; null for no site
+ * @param string     $language the installer's language
+ * @return array date format, time format
+ */
+function pg_install_time_formats($config, $language)
+{
+    $catalog = pg_software_language_catalog();
+    $own = $catalog[$language] ?? $catalog['en'];
+    $date_format = (string) ($config['date_format'] ?? '');
+    $time_format = (string) ($config['time_format'] ?? '');
+
+    return array(
+        in_array($date_format, array('day_month', 'month_day'), true) ? $date_format : $own['date_format'],
+        in_array($time_format, array('twenty_four_hours', 'twelve_hours'), true) ? $time_format : $own['time_format'],
+    );
+}
+/**
+ * pg_short_time_text() for the installer and the upgrade screen, which run
+ * without init.php: DATE_FORMAT and TIME_FORMAT are not defined there, and a
+ * new server has no config table or no database connection yet.
+ *
+ * @param int    $timestamp
+ * @param string $parts     as pg_short_time_text()
+ * @return string
+ */
+function pg_install_short_time_text($timestamp, $parts = 'date_and_time')
+{
+    static $config = null;
+
+    if (defined('DATE_FORMAT') && defined('TIME_FORMAT')) {
+        return pg_short_time_text($timestamp, $parts);
+    }
+
+    // db() ends the request on a failed query, and a missing table is normal here.
+    if (($config === null) && class_exists('db', false) && (db::$con instanceof mysqli)) {
+        try {
+            $result = @mysqli_query(db::$con, "SELECT date_format, time_format FROM config LIMIT 1");
+            $config = ($result instanceof mysqli_result) ? mysqli_fetch_assoc($result) : null;
+        } catch (Throwable $e) {
+            $config = null;
+        }
+    }
+
+    list($date_format, $time_format) = pg_install_time_formats($config, defined('SOFTWARE_LANGUAGE') ? SOFTWARE_LANGUAGE : 'en');
+
+    return pg_short_time_text($timestamp, $parts, $date_format, $time_format);
 }
 // The help text that shows how a time is typed on the site's clock:
 // 'HH:mm' with the 24-hour clock, 'h:mm AM/PM' otherwise.

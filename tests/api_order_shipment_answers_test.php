@@ -105,3 +105,21 @@ function test_api_order_shipments_ask_for_the_answers_of_their_own_address()
 
 	pg_assert_contains('api_order_shipment_answers($key)', $source);
 }
+
+// Whoever packs from GET /orders/{id} is given a bundle's products, counted
+// for the whole line.
+function test_api_order_item_components_of_a_bundle()
+{
+	pg_assert_same(array(), api_order_item_components_present(array(), 2));
+	pg_assert_same(array(
+		array('product_id' => 7, 'name' => 'MUG', 'description' => 'Blue mug', 'quantity' => 2),
+		array('product_id' => 8, 'name' => null, 'description' => null, 'quantity' => 6),
+	), api_order_item_components_present(array(
+		array('product_id' => '7', 'quantity' => '1', 'code' => 'MUG', 'short_description' => 'Blue mug'),
+		array('product_id' => '8', 'quantity' => '3', 'code' => null, 'short_description' => null),
+	), '2'));
+
+	$schema = api_order_schema();
+
+	pg_assert_same(array('product_id', 'name', 'description', 'quantity'), array_keys($schema['items'][0]['components'][0]));
+}

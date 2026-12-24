@@ -65,6 +65,26 @@ $readonly = !in_array($campaign['status'], array('draft', 'ready', 'paused'), tr
 $body_limit = pg_sms_campaign_body_limit(pg_sms_marketing_settings());
 $groups = pg_sms_campaign_groups($user);
 $errors = array();
+
+// "Stop Sending" on a campaign whose texts are going out. The button's screen
+// has no other form.
+if (isset($_POST['submit_stop']) && $id) {
+    validate_token_field();
+
+    $stopped = pg_sms_campaign_stop($id, $user['id']);
+    $liveform = new liveform('view_email_campaigns');
+
+    if ($stopped > 0) {
+        log_activity(lang(array('string' => 'SMS campaign stopped: {var:1} ({var:2} waiting messages were not sent)', 'vars' => array($campaign['name'], pg_format_number($stopped, 0)))), $_SESSION['sessionusername']);
+        $liveform->add_notice(lang(array('string' => 'The SMS campaign was stopped: {var:1} waiting messages will not be sent.', 'vars' => array(pg_format_number($stopped, 0)))));
+    } else {
+        $liveform->add_error(lang('Nothing was stopped: no message of the SMS campaign waits any more.'));
+    }
+
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_email_campaigns.php?channel=sms&state=finished');
+    exit;
+}
+
 $send = in_array($campaign['status'], array('ready', 'paused'), true) ? 'at' : 'draft';
 $start_text = ((int) $campaign['start_at'] > 0) ? prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $campaign['start_at']), 'date and time') : '';
 
@@ -250,6 +270,8 @@ if ($output_group_rows === '') {
 }
 
 // The delivery card.
+$waiting = 0;
+
 if ($readonly) {
     $output_delivery =
         pg_sms_campaign_status_row(lang('Status'), h($statuses[$campaign['status']] ?? $campaign['status']));
@@ -264,11 +286,12 @@ if ($readonly) {
             pg_sms_campaign_status_row(lang('Queued for sending'), get_relative_time(array('timestamp' => (int) $campaign['queued_at'])));
     }
 
-    if ($campaign['status'] === 'queued') {
+    if (pg_sms_campaign_has_result($campaign)) {
         $outbox = pg_sms_campaign_outbox_counts($campaign['id']);
 
         // A message that expired unsent is not counted as queued.
         $counts = pg_sms_campaign_result_counts($campaign['queued_count'], $outbox);
+        $waiting = ($campaign['status'] === 'queued') ? (int) ($outbox['queued'] ?? 0) : 0;
 
         $output_delivery .=
             '<div class="col-12 my-3"><div class="form-label">' . lang('Result') . '</div><p class="mb-0">'
@@ -347,6 +370,13 @@ if (!$readonly) {
                     pg_save_bar_return_button()
                     . (($campaign['status'] === 'ready') ? '<button type="submit" name="submit_cancel" value="Cancel" class="btn my-1 btn-solid theme-danger" data-confirm-content="' . h(lang('This campaign will be cancelled. A cancelled campaign cannot be scheduled again.')) . '"><span class="bi bi-x-circle me-3" aria-hidden="true"></span>' . lang('Cancel Campaign') . '</button>' : '') . '
                     <button type="submit" name="submit_save" value="Save" class="btn my-1 btn-solid theme-success"><span class="bi bi-check-circle me-3" aria-hidden="true"></span>' . lang('Save') . '</button>';
+}
+
+if ($waiting > 0) {
+    $output_buttons =
+                    '<form action="edit_sms_campaign.php?id=' . $id . '" method="post">' . get_token_field() . '
+                        <button type="submit" name="submit_stop" value="Stop" class="btn my-1 btn-solid theme-danger" data-confirm-content="' . h(lang(array('string' => 'The {var:1} messages that still wait will not be sent, and the campaign cannot be started again. What was sent already cannot be called back.', 'vars' => array(pg_format_number($waiting, 0))))) . '"><span class="bi bi-stop-circle me-3" aria-hidden="true"></span>' . lang('Stop Sending') . '</button>
+                    </form>';
 }
 
 $heading = $id ? lang('Edit SMS Campaign') : lang('Create SMS Campaign');

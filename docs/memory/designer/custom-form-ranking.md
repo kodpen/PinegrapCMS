@@ -24,5 +24,6 @@ module: custom_form_kind
 - Without script (`pg_cf_ranking_css()`, the same text in `IFRAME_CSS`; a test compares them): each row the place number and its pick list, 44 px high.
 - With script (`pg_cf_ranking_assets()`, once a page when the output has `data-pg-ranking`): the pick lists are hidden but sent; each row shows a grip, the place number, the option's text and "Move up" / "Move down" (44 px). A move or a drag by the grip swaps two pick lists' choices; focus stays on the moved row's button.
 - The binder: `pg_cf_ranking_mark()` numbers the list's pick lists; `pg_cf_apply_field_bindings()` names each `<id>[]` and shows that place's line of the answer sent back (`pg_cf_ranking_pick()`), the design's choice otherwise.
+- A kept draft and "Start over" set the pick lists and tell the form: the rows' texts follow (#19109). The draft keeps each place apart, as the lists share one name.
 
 Related: docs/memory/designer/custom-form-kind.md, docs/memory/designer/custom-form-table.md, docs/memory/designer/form-new-fields-drawing.md, docs/memory/designer/custom-form-surveys.md

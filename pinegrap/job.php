@@ -1522,6 +1522,22 @@ if (pg_booking_retention_due()) {
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('offer_prices_look');
+try {
+// An offer switched on or off since the last tick, or one whose uses ran
+// out (includes/fn/offer_prices_look.php): the price history, Google Merchant
+// Center, the product feeds and the stored pages are told now, not at their
+// own hourly or daily turn. Before the history's pass, which then runs in
+// this same tick.
+if (ECOMMERCE) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/offer_prices_look.php');
+
+    pg_offer_prices_look_run(time());
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('price_history_offers');
 try {
 // The price visitors are shown under the offers, into the product price

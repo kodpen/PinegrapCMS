@@ -61,7 +61,9 @@ function test_order_receipt_plain_text_language_no_english_literals()
 // Each label goes through lang(), with a key the Turkish shards know.
 function test_order_receipt_plain_text_language_labels_through_lang()
 {
-	$code = order_receipt_plain_text_language_code('get_order_receipt_in_plain_text.php');
+	// The arrival's label is written by pg_order_arrival_line().
+	$code = order_receipt_plain_text_language_code('get_order_receipt_in_plain_text.php')
+		. order_receipt_plain_text_language_code('includes/fn/order_completion.php');
 	$map = pg_test_language_map('tr');
 
 	$keys = array(

@@ -173,6 +173,10 @@ function test_designer_ai_site_add_card_lines()
 	pg_assert_same(4, count($lines));
 	pg_assert_same('Pages the site needs to work', $lines[0]['line']);
 	pg_assert_same('Sign-in and account, Search', $lines[0]['values'][0]['value']);
+	$turkish = pg_tr_hold_language('tr', function () {
+		return pg_design_ai_site_present(array(array('kind' => 'part', 'parts' => array('search'))));
+	});
+	pg_assert_same('Arama', $turkish[0]['values'][0]['value'], 'the search page by its name, not the button\'s verb');
 	pg_assert_same((string) count(pg_site_kit_page_keys(array('account', 'search'))), $lines[0]['values'][1]['value'], 'the pages counted');
 	pg_assert_same('Folder “Members”', $lines[1]['line']);
 	pg_assert_same('Members', $lines[1]['values'][0]['value']);

@@ -1123,25 +1123,36 @@ function ws_flow_anchor_start_key($row, $kind, $fill, $now)
  */
 function ws_flow_anchor_start($viewer, $row, $fill)
 {
-    $fail = function ($text) {
+    $refuse = function ($text) {
         return array('ok' => false, 'text' => $text, 'message_id' => 0, 'run_id' => 0);
     };
 
     $flow = ws_flow((int) ($row['flow_id'] ?? 0));
 
     if (!is_array($flow) || ((string) $flow['status'] !== 'live') || ((int) $flow['owner_id'] !== (int) $viewer['id'])) {
-        return $fail(lang('Only a published flow that is live can be run.'));
+        return $refuse(lang('Only a published flow that is live can be run.'));
     }
 
     // A disabled owner's flow starts on no box of its own; the anchor stays
     // active, so enabling the account starts it again.
     if (ws_flow_owner_disabled($flow['owner_id'])) {
-        return $fail(lang('The owner of this flow is no longer on the staff, so it cannot run.'));
+        return $refuse(lang('The owner of this flow is no longer on the staff, so it cannot run.'));
     }
 
     $version = ws_flow_version($flow['version_id']);
     $graph = is_array($version) ? ws_flow_graph_of($version) : null;
     $trigger = $graph ? ws_flow_trigger_node($graph) : null;
+
+    // Nobody waits for the answer of a start on its own: the owner hears
+    // that it did not happen. Who pressed Run now reads it on the screen,
+    // and a converted action gives its own news (ws_scheduled_report()).
+    $fail = function ($text) use ($refuse, $row, $fill, $flow, $graph) {
+        if (empty($fill['by_hand']) && !ws_scheduled_anchor_converted($row)) {
+            ws_flow_start_missed($flow, $graph, lang(array('string' => 'Flow “{var:1}” did not start on its own: {var:2}', 'vars' => array($flow['name'], $text))));
+        }
+
+        return $refuse($text);
+    };
 
     $converted = ws_scheduled_anchor_converted($row);
 
@@ -1202,7 +1213,9 @@ function ws_flow_anchor_start($viewer, $row, $fill)
     // A box on customers who stopped ordering starts one run per customer
     // whose threshold passed, each under a key of its own.
     if ((string) $trigger['kind'] === 'no_order') {
-        return ws_flow_no_order_scan($viewer, $flow, $version, $trigger, $fill);
+        $scan = ws_flow_no_order_scan($viewer, $flow, $version, $trigger, $fill);
+
+        return $scan['ok'] ? $scan : $fail($scan['text']);
     }
 
     $flow_id = (int) $flow['id'];
@@ -1267,6 +1280,71 @@ function ws_flow_anchor_start($viewer, $row, $fill)
     }
 
     return array('ok' => true, 'text' => $text, 'message_id' => 0, 'run_id' => $run_id);
+}
+
+/**
+ * Sweeps the starts that ended more than WS_FLOW_RUNS_KEEP ago (carried out,
+ * or let go), a batch at a time (the Workspace's scheduled job). A start
+ * carries what started it, a guest's message or an e-mail's sender included,
+ * so it is kept no longer than the run it began (ws_flow_runs_sweep()). One
+ * that still waits stays; the hour's limit counts the last hour alone.
+ *
+ * @param int $limit
+ * @return int how many went
+ */
+function ws_flow_starts_sweep($limit = 1000)
+{
+    if (!ws_scheduled_chains_ready()) {
+        return 0;
+    }
+
+    db("DELETE FROM ws_scheduled_queue
+        WHERE status IN ('done', 'dropped') AND due_at < '" . (time() - WS_FLOW_RUNS_KEEP) . "'
+        LIMIT " . max(1, (int) $limit));
+
+    return (int) mysqli_affected_rows(db::$con);
+}
+
+/** How long the same sentence about a missed start is not told again, in seconds. */
+define('WS_FLOW_MISSED_QUIET', 86400);
+
+/**
+ * Tells a flow's owner that a start of it did not happen: no run was
+ * written, so neither the runs nor the notice of a run's end say it. One
+ * line a day for the same sentence, kept beside the line
+ * (ws_scheduled_notices), which is also what finds it again: a form that is
+ * sent in a hundred times over the limit is told once. An owner who chose to
+ * be told nothing (ws_flow_tell_choices()) is told nothing.
+ *
+ * @param array      $flow  ws_flows row
+ * @param array|null $graph its live version's graph
+ * @param string     $text  the sentence, naming the flow
+ * @return int the inbox line, 0 when none was written
+ */
+function ws_flow_start_missed($flow, $graph, $text)
+{
+    $owner_id = (int) ($flow['owner_id'] ?? 0);
+
+    if (($owner_id <= 0) || (is_array($graph) && (ws_flow_tell_of($graph) === 'never')) || !ws_scheduled_chains_ready() || !ws_is_team_member($owner_id)) {
+        return 0;
+    }
+
+    $text = mb_substr((string) $text, 0, 1000);
+
+    if (db_value("SELECT i.id FROM ws_inbox i INNER JOIN ws_scheduled_notices n ON n.inbox_id = i.id
+        WHERE i.user_id = '" . $owner_id . "' AND i.kind = 'flow_finished' AND i.created_at > '" . (time() - WS_FLOW_MISSED_QUIET) . "'
+        AND n.action_id = 0 AND n.text = '" . e($text) . "' LIMIT 1")) {
+        return 0;
+    }
+
+    $inbox_id = ws_notify($owner_id, 'flow_finished', array('channel_id' => 0, 'message_id' => 0, 'actor_id' => 0, 'separate' => true));
+
+    if ($inbox_id > 0) {
+        db("REPLACE INTO ws_scheduled_notices (inbox_id, action_id, text, created_at)
+            VALUES ('" . (int) $inbox_id . "', 0, '" . e($text) . "', '" . time() . "')");
+    }
+
+    return $inbox_id;
 }
 
 /**

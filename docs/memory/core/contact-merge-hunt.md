@@ -20,8 +20,8 @@ module: contacts
 
 ## What is left?
 - The member ID of the shorter membership goes: a member without an account can no longer activate one with that number, only with the one that stays.
-- A link to a merged contact answers 404, though the Audit Trail's merge line holds `merged_ids`.
-- A second phone, note or address the kept contact has its own of stays only in the Audit Trail's delete line.
+- A link to a merged contact answers 404, and a Workspace text that tags it reads "Deleted record" (#19145); `contact-merged-into.md` finds the contact that stayed.
+- A second phone, note or address the kept contact has its own of stays only in the Audit Trail's delete line (the note: #19148).
 - Contact ids inside the JSON settings of scheduled Workspace actions were not checked.
 
 Related: docs/memory/core/contact-merge-columns.md, docs/memory/core/contact-holders.md, docs/memory/core/contact-merge-refused.md

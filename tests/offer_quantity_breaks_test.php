@@ -133,9 +133,6 @@ function db_values($sql)
 	if (preg_match("/FROM contacts_contact_groups_xref\s+WHERE contact_id = '(\d+)'/", $sql, $m)) {
 		return isset($GLOBALS['xref'][(int) $m[1]]) ? $GLOBALS['xref'][(int) $m[1]] : array();
 	}
-	if (preg_match("/FROM products_groups_xref\s+WHERE product_group = '(\d+)'/", $sql, $m)) {
-		return ((int) $m[1] === 2) ? array(11, 12) : array();
-	}
 	return array();
 }
 
@@ -152,10 +149,18 @@ function db_items($sql)
 		$GLOBALS['sql'][] = preg_replace('/\s+/', ' ', trim($sql));
 		return $GLOBALS['offers'];
 	}
+	// Products 11 and 12 stand in group 7, under group 2.
+	if (strpos($sql, 'FROM product_groups') !== false) {
+		return array(array('id' => 2, 'parent_id' => 0, 'recycled' => 0), array('id' => 7, 'parent_id' => 2, 'recycled' => 0));
+	}
+	if (preg_match('/FROM products_groups_xref.*product_group IN \(([\d,]+)\)/s', $sql, $m)) {
+		return in_array('7', explode(',', $m[1]), true) ? array(array('product_group' => 7, 'product' => 11), array('product_group' => 7, 'product' => 12)) : array();
+	}
 	return array();
 }
 
 function db_item($sql) { return null; }
+function pg_market_visitor_state() { return null; }
 function db($sql) { return true; }
 
 require PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php';

@@ -16,7 +16,8 @@ module: site_push_panel
 - Errors are sentences from `pg_site_push_send_error()`; the form keeps what was typed (liveform).
 
 ## Where does Pick a page or record read?
-- `?pick=<term>` (JSON, read only) searches `search_items` by title or address, live rows only (`pg_search_items_live_sql()`), at most 10. `pg_site_push_pick_items()` drops files and other hosts and puts `OUTPUT_PATH` before the index's relative address. A site whose search index never ran finds nothing.
+- `?pick=<term>` (JSON, read only) searches `search_items` by title or address, live rows only (`pg_search_items_live_sql()`), at most 10. `pg_site_push_pick_items()` drops files and other hosts and puts `OUTPUT_PATH` before the index's relative address. A site whose search index never ran finds no pages.
+- Records of a visual design are read as they stand now (`pg_site_push_pick_records()`, #19344), newest first, by title, code or address name; their index rows are left out. Before, a story published since the last index run was missing, a corrected one filled the form with its old title, one taken off the site was still offered.
 - The index keeps pages of every folder, private ones included; the picker leaves out an item whose folder site search hides from a visitor (`get_access_control_type()` of `search_items.folder_id`, `pg_sw_search_index_folder_open()`: public, registration, guest are offered). Before #13752 a private page's title and text could fill the form for every subscriber.
 
 ## How does Send a test to this device work?

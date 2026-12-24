@@ -118,3 +118,17 @@ function test_erp_quote_wording_turkish_terms()
 		pg_assert_false(strpos($value, 'basit') !== false, $key . ': ' . $value);
 	}
 }
+
+// On a phone each figure of a line stands under the line's name with its own
+// label: the table was cut before the line total, beside the signature.
+function test_erp_quote_guest_lines_stack_on_a_phone()
+{
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_quote.php');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/cart_quote.css');
+
+	pg_assert_same(5, substr_count($page, 'data-label="'), 'every figure is named');
+	pg_assert_contains('pg-cart-quote-stack', $page, 'the page stacks its lines');
+	pg_assert_contains('.pg-cart-quote-stack td[data-label]::before', $css, 'the label is drawn');
+	pg_assert_contains('@media screen and (max-width: 575.98px)', $css, 'on a narrow screen, never on paper');
+	pg_assert_false(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/cart_quote.php'), 'pg-cart-quote-stack') !== false, 'the cart quote keeps its two columns');
+}

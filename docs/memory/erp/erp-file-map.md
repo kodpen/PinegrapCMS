@@ -19,6 +19,7 @@ description: Where ERP work lives, part 1: the core (entry, money, ledger, accou
 | Order documents card, cancel and refund steps | `order_flow.php`, `erp_order_flow.php` |
 | Card refund by line and quantity | `order_refund.php` |
 | Returns, cancellation | `returns.php` |
+| What an invoice line was made from (`source_line`): an order line's key or a task | `source_line.php` |
 | Typed invoice logic; form and POST reading; line editor | `invoice_manual.php`; `invoice_form.php`; `assets/js/erp_invoice_editor.js` |
 | Catalogue, campaign, barcode for lines | `products.php`, `get_erp_products.php` |
 | VAT withholding | `withholding.php` |

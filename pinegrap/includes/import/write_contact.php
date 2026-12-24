@@ -6,7 +6,8 @@
  * importers.php), used by the Shopify, Squarespace and Wix contacts files.
  *
  * - An address an existing contact holds is not written again: the item is
- *   skipped and named, the existing contact is left as it is.
+ *   skipped and named, the existing contact is left as it is but for a no
+ *   to marketing e-mail in the row (pg_import_skipped_contact()).
  * - opt_in is what the export says the person accepted, and a consent log
  *   line (source "import") records it, granted or refused, as exported.
  * - Each tag is a contact group, found by name or made; a group filled by
@@ -16,8 +17,9 @@
  * - An item carrying its row's cells (data.columns, Wix's contacts file,
  *   whose headings no page lists) is read with the pairs of the import's
  *   plan step (contact_<part> => col_<n>).
- * - Undo deletes the contact as the contact list does, unless a user account
- *   or an order points at it since: then it stays and the report names it.
+ * - Undo deletes the contact as the contact list does, unless a record points
+ *   at it or another contact was merged into it since: then it stays and the
+ *   report names it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -114,6 +116,7 @@ function pg_import_contact_from_columns($columns, $pairs)
 
     $data['email_address'] = mb_strtolower($data['email_address']);
     $data['opt_in'] = pg_import_contact_subscribed($cell('opt_in'));
+    $data['opt_out'] = pg_import_contact_unsubscribed($cell('opt_in'));
     $labels = $cell('tags');
     $data['tags'] = array_values(array_unique(array_filter(array_map('trim', explode((strpos($labels, ';') !== false) ? ';' : ',', $labels)), 'strlen')));
 
@@ -131,6 +134,18 @@ function pg_import_contact_from_columns($columns, $pairs)
 function pg_import_contact_subscribed($cell)
 {
     return in_array(mb_strtolower(trim((string) $cell)), array('subscribed', 'yes', 'true', '1'), true);
+}
+
+/**
+ * Whether a subscription cell says no: "Unsubscribed", no, false or 0. An
+ * empty cell, never subscribed, not set and pending are no answer. Pure.
+ *
+ * @param string $cell
+ * @return bool
+ */
+function pg_import_contact_unsubscribed($cell)
+{
+    return in_array(mb_strtolower(trim((string) $cell)), array('unsubscribed', 'no', 'false', '0'), true);
 }
 
 /**
@@ -272,6 +287,64 @@ function pg_import_write_contact($item, $import)
 }
 
 /**
+ * What a skipped row still says: its no to marketing e-mail opts out the
+ * contacts of the address, as Import Contacts and Import Users do, since the
+ * site would go on mailing somebody who refused. It counts once: a no an
+ * import has recorded for the address already is not news, so the same file
+ * uploaded again takes nobody off who has subscribed since.
+ *
+ * @param array $item
+ * @param array $import
+ * @return string the sentence for the report, '' when nobody was opted out
+ */
+function pg_import_skipped_contact($item, $import)
+{
+    $data = (array) ($item['data'] ?? array());
+
+    if (isset($data['columns']) && is_array($data['columns'])) {
+        $data = pg_import_contact_from_columns($data['columns'], pg_import_contact_pairs((array) ($import['mapping'] ?? array())));
+    }
+
+    $address = pg_import_contact_values($data, pg_import_contact_lengths())['email_address'];
+
+    if (empty($data['opt_out']) || ($address === '')) {
+        return '';
+    }
+
+    $token = pg_privacy_person_token($address);
+
+    if (($token !== '') && pg_consent_log_ready() && ((int) db_value("SELECT COUNT(*) FROM consent_log
+        WHERE person_token = '" . e($token) . "' AND channel = 'email' AND purpose = 'marketing' AND status = 'refused' AND source = 'import'") > 0)) {
+        return '';
+    }
+
+    $contact_id = pg_contact_of_address($address);
+
+    if ($contact_id <= 0) {
+        return '';
+    }
+
+    if (!function_exists('pg_contact_import_refuse_address')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
+    }
+
+    $changed = pg_contact_import_refuse_address($address, 0, array());
+
+    pg_consent_log_record(array(
+        'channel'    => 'email',
+        'purpose'    => 'marketing',
+        'status'     => 'refused',
+        'source'     => 'import',
+        'email'      => $address,
+        'contact_id' => $contact_id,
+        'ip'         => '',
+        'user_agent' => '',
+    ));
+
+    return $changed ? lang('The file says no to marketing e-mail, so the contact was opted out.') : '';
+}
+
+/**
  * The joins the writer wrote and the run has not announced yet: group id =>
  * contact ids, kept for the request.
  *
@@ -326,8 +399,44 @@ function pg_import_contact_joins_announce()
 }
 
 /**
- * Deletes an imported contact as the contact list does, unless an account or
- * an order points at it now.
+ * Whether a contact is somebody's by now: a record of what they did or of
+ * what staff keeps on them points at it (pg_contact_holders()), or another
+ * contact was merged into it and lives on in it alone. What the software
+ * writes about any contact by itself (mailings, flow runs, visits, scores)
+ * does not count, or a file mailed once could never be taken back.
+ *
+ * @param int $contact_id
+ * @return bool
+ */
+function pg_import_contact_in_use($contact_id)
+{
+    $by_itself = array('email_recipients', 'ws_flow_runs', 'whatsapp_outbox', 'lead_browsers', 'lead_visits', 'contact_journey', 'customer_rhythm');
+
+    foreach (pg_contact_holders() as $key => $holder) {
+        $table = $holder['table'] ?? $key;
+
+        if (in_array($table, $by_itself, true) || !in_array($holder['merge'], array('move', 'one', 'survivor'), true) || !pg_schema_has($table)) {
+            continue;
+        }
+
+        $where = $holder['column'] . " = '" . (int) $contact_id . "'";
+
+        foreach ((array) ($holder['type'] ?? array()) as $column => $value) {
+            $where .= " AND " . $column . " = '" . e($value) . "'";
+        }
+
+        if ((int) db_value("SELECT COUNT(*) FROM " . $table . " WHERE " . $where) > 0) {
+            return true;
+        }
+    }
+
+    return pg_audit_ready() && ((int) db_value("SELECT COUNT(*) FROM audit_log
+        WHERE entity_type = 'contact' AND entity_id = '" . (int) $contact_id . "' AND action = 'merge'") > 0);
+}
+
+/**
+ * Deletes an imported contact as the contact list does, unless it is in use
+ * (pg_import_contact_in_use()).
  *
  * @param int $contact_id
  * @return true|array{kept:string}
@@ -341,10 +450,7 @@ function pg_import_unwrite_contact($contact_id)
         return true;
     }
 
-    $held = (int) db_value("SELECT COUNT(*) FROM user WHERE user_contact = '" . $contact_id . "'")
-        + (int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "'");
-
-    if ($held > 0) {
+    if (pg_import_contact_in_use($contact_id)) {
         return array('kept' => pg_contact_heading_name($row));
     }
 

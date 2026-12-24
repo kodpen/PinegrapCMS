@@ -11,9 +11,10 @@ module: order_access_account
 - Two products with the same receipt message (the editions of one program) print it once.
 
 ## What does a page closed after the bought time say?
-- A private folder's page: `pg_order_access_ended_message()`, called by `get_page.php`: the day it ended and a link to the last order that sold it, from which it is bought again.
+- A private folder's page: `pg_order_access_ended_message()`, called by `get_page.php`: the day it ended and a link to where it is bought again (`pg_order_access_last_order()`).
+- That link is the last order that sold it, "See order #…, where you can buy it again", only where the order page has a reorder link: the classic page, or a designed one whose order widget places `__reorder_url`. The shipped designs do not, so there it is "Buy it again" to the page of the newest bought product still on sale; no such product, no detail page or the shop off: no link (#19396).
 - A members' page: `pg_membership_page_ended_message()` (`membership-one-year-hunt.md`) with the same link after the account page's. The link (`pg_order_access_order_link_html()`) carries the class `pg-error-link`: a designed error page drops every other link (`designer/error-page-widget.md`).
-- A private file's 403 says the same (`get_file_ended_message()` in `get_file.php`, #18620).
+- A private file says the same (`bought-access-shown.md`).
 
 ## Where does the buyer see the last day?
 - My Account, "Purchased Access" (`pg_order_access_bought()`, variable `bought_access` of the page's layout): each product with "Open until", "Ended on" or "No end date". The starter site's layout (`layouts/971.php`) prints it too; a site's own saved layout only when it uses the variable. The Account widget prints it by itself (`pg_acct_place_bought_access()`, #18621).

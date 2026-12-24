@@ -16,7 +16,6 @@ Not asked yet; none is work. Each is asked as a poll of its own once he opens th
 - One screen with the runs of every flow.
 
 ## What is owed after the polls of 2026-12-23?
-- Base currency (`plans/base-currency-move.md`): once BC1's count has landed, one poll whether the move converts the catalogue's and the settings' amounts; then BC5's rules are written into the plan.
 - Public texts (`access-findings-off-github.md`): when the three fix PRs' bodies are cut, the owner is told which revisions to remove from their edit histories. Two replaced issues still wait to be deleted, which needs his yes on the machine that deletes.
 
 ## Which plan close-outs are still to write?

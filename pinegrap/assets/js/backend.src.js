@@ -1039,8 +1039,121 @@ $(function () {
     var numericMask = numeric.mask;
     var numericBeforeMask = numeric.onBeforeMask;
 
+    // "24,90" typed on an English panel, or "24.90" on a Turkish one: a phone
+    // offers the one decimal key of its own region, whatever the panel's
+    // language is. The mask passes over it as a thousands separator, so the
+    // price became 2,490.00. What is typed after such a separator is noted,
+    // and once the person leaves the box or sends its form the figure is
+    // read as pg_parse_amount() reads it: a single separator is the decimal
+    // point unless three digits make it a thousands group.
+    var numericPreValidation = numeric.preValidation;
+
+    var bare = function (digits) {
+        return digits.replace(/^0+/, '');
+    };
+
+    // The digits before the decimal point, '' for the zero of an empty box.
+    var whole = function (text, opts) {
+        return bare(text.split(opts.radixPoint)[0].replace(/[^0-9]/g, ''));
+    };
+
+    // The note as the box stands now: the last digits may have been deleted
+    // since. null when the box no longer holds what was typed.
+    var kept = function (note, now) {
+        var gone = bare(note.before + note.after).length - now.length;
+
+        if ((gone > 0) && (gone <= note.after.length)) {
+            note = { before: note.before, after: note.after.slice(0, note.after.length - gone) };
+        }
+
+        return (bare(note.before + note.after) === now) ? note : null;
+    };
+
+    // Follows one typed character; text is the box before it. The note is
+    // { before, after }, the digits on both sides of the separator; null
+    // without one; false once a decimal point or a second separator says
+    // that the mask reads the figure as it was meant.
+    var follow = function (note, character, text, opts) {
+        var now = whole(text, opts);
+
+        if (character === opts.radixPoint) {
+            return false;
+        }
+
+        if ((note === false) && (now !== '')) {
+            return false;
+        }
+
+        if (character === opts.groupSeparator) {
+            return (note && note.after) ? false : { before: now, after: '' };
+        }
+
+        note = note ? kept(note, now) : null;
+
+        return (note && /^[0-9]$/.test(character)) ? { before: note.before, after: note.after + character } : null;
+    };
+
+    // The figure that was meant, or '' when the box shows it already.
+    var meant = function (note, text, opts) {
+        var digits = parseInt(opts.digits, 10) || 0;
+
+        note = note ? kept(note, whole(text, opts)) : null;
+
+        if (!note || !note.after || (note.after.length > digits)
+            || /[1-9]/.test(text.split(opts.radixPoint)[1] || '')
+            || ((note.after.length === 3) && /^[1-9][0-9]{0,2}$/.test(note.before))) {
+            return '';
+        }
+
+        return (/^\s*-/.test(text) ? '-' : '') + (note.before || '0') + opts.radixPoint + note.after;
+    };
+
+    window.pgMoneySeparator = { follow: follow, meant: meant };
+
+    var settle = function (box) {
+        var mask = box && box.inputmask;
+        var value = (mask && mask.pgSeparator) ? meant(mask.pgSeparator, box.value, mask.opts) : '';
+
+        if (mask) {
+            mask.pgSeparator = null;
+        }
+
+        if (value !== '') {
+            box.value = value;
+            mask.pgSeparator = null;
+            box.dispatchEvent(new Event('input', { bubbles: true }));
+            box.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+    };
+
+    // An iPhone leaves the focus in the box when a button is tapped, and
+    // Return sends the form from it, so leaving the box is not enough.
+    window.addEventListener('focusout', function (event) {
+        settle(event.target);
+    }, true);
+    window.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+            settle(event.target);
+        }
+    }, true);
+    ['pointerdown', 'submit'].forEach(function (type) {
+        window.addEventListener(type, function (event) {
+            if (document.activeElement !== event.target) {
+                settle(document.activeElement);
+            }
+        }, true);
+    });
+
     Inputmask.extendAliases({
         currency: {
+            preValidation: function (buffer, position, character, selection, opts, maskset, caret, strict) {
+                if (!strict && (typeof character === 'string') && (opts.groupSeparator !== '')) {
+                    // The buffer runs from the last digit to the first.
+                    this.pgSeparator = selection ? null : follow(this.pgSeparator, character, buffer.slice().reverse().join(''), opts);
+                }
+
+                return numericPreValidation.apply(this, arguments);
+            },
             mask: function (opts) {
                 var mask = numericMask.call(this, opts);
 
@@ -19060,7 +19173,9 @@ window.pgSubmitConfirmed = function (form, submitter) {
     // Clean Up in place (includes/fn/clean_up_tool.php): two doors, the Tools
     // row's line and the Problems row's line, open the same list in the box
     // under them. The list is read on the click, never with the pane; a
-    // failed read says so and the door offers "Try again".
+    // failed read says so and the door offers "Try again". Another list opens
+    // and runs the same way with its own actions (data-pg-list-action on the
+    // door, data-pg-run-action on the button) and its name on its boxes.
     function cleanUpLabel(door, name) {
         door.querySelector('.pg-btn-label').textContent = door.getAttribute(name) || '';
     }
@@ -19082,7 +19197,7 @@ window.pgSubmitConfirmed = function (form, submitter) {
         door.disabled = true;
         cleanUpLabel(door, 'data-pg-reading');
 
-        api({ action: 'clean_up_list' }).then(function (answer) {
+        api({ action: door.getAttribute('data-pg-list-action') || 'clean_up_list' }).then(function (answer) {
             if (!answer || (answer.status !== 'success') || (typeof answer.html !== 'string')) {
                 throw new Error('clean_up_list');
             }
@@ -19135,12 +19250,13 @@ window.pgSubmitConfirmed = function (form, submitter) {
     function cleanUpRun(button) {
         var from = button.closest('[data-pg-clean-up-box]');
         var fromId = from ? from.id : '';
+        var list = from ? from.getAttribute('data-pg-clean-up-box') : '';
 
         button.disabled = true;
 
         // The key of the list shown: the server deletes nothing when the list
         // changed since and answers the new one.
-        api({ action: 'clean_up_run', key: button.getAttribute('data-pg-clean-up-key') || '' }).then(function (answer) {
+        api({ action: button.getAttribute('data-pg-run-action') || 'clean_up_run', key: button.getAttribute('data-pg-clean-up-key') || '' }).then(function (answer) {
             if (!answer || (answer.status !== 'success')) {
                 throw new Error('clean_up_run');
             }
@@ -19158,7 +19274,7 @@ window.pgSubmitConfirmed = function (form, submitter) {
             Array.prototype.forEach.call(document.querySelectorAll('[data-pg-clean-up-box]'), function (box) {
                 var door = document.querySelector('[data-pg-clean-up-open="' + CSS.escape(box.id) + '"]');
 
-                if ((box.id !== fromId) && box.hidden) {
+                if ((box.getAttribute('data-pg-clean-up-box') !== list) || ((box.id !== fromId) && box.hidden)) {
                     return;
                 }
 

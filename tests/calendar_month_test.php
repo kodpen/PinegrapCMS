@@ -169,13 +169,43 @@ function test_calendar_month_marks_removed_and_unpublished()
 	pg_assert_contains('action=delete&amp;calendar_event_id=9', $html);
 }
 
+// The dashboard's small table: a star on each day of the month an event
+// stands on, none for a removed repeat.
+function test_calendar_small_month_marks_each_day_of_an_event()
+{
+	$row = function ($id, $first, $last, $removed = '0') {
+		return array('id' => $id, 'event_start_date' => $first, 'event_end_date' => $last, 'hidden_exception' => $removed);
+	};
+	$days = pg_calendar_small_month_days(array(
+		$row(1, '2027-01-29', '2027-02-02'),
+		$row(2, '2027-02-02', '2027-02-02'),
+		$row(3, '2027-02-27', '2027-03-04'),
+		$row(4, '2027-02-10', '2027-02-11', '1'),
+	), '2027', '02');
+	$ids = array_map(function ($on_day) {
+		return array_column($on_day, 'id');
+	}, $days);
+
+	pg_assert_same(array(1 => array(1), 2 => array(1, 2), 27 => array(3), 28 => array(3)), $ids);
+	pg_assert_same(array(), pg_calendar_small_month_days(array(), 2028, 2), 'no event');
+	pg_assert_same(array(29), array_keys(pg_calendar_small_month_days(array($row(5, '2028-02-29', '2028-03-01')), 2028, 2)), 'a leap day');
+}
+
+function test_calendar_small_month_is_what_the_dashboard_card_draws()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
+
+	pg_assert_contains('$days = pg_calendar_small_month_days($events, $start_year, $start_month);', $source);
+	pg_assert_contains('$event_end_date = ($by_day || $output_minimal_calendar) ?', $source, 'the card knows the last day');
+}
+
 function test_calendar_month_is_only_the_panel_screens()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
 
-	// The site's pages, its calendar widget (no user is handed in) and the
-	// dashboard's small table keep an event on its first day; a panel user's
-	// rows carry the event's last day, as the screen's.
+	// The site's pages and its calendar widget (no user is handed in) keep an
+	// event on its first day, the dashboard's small table its own markup; a
+	// panel user's rows carry the event's last day, as the screen's.
 	pg_assert_contains("\$by_day = \$user && !\$output_minimal_calendar && (\$view != 'upcoming');", $source);
 	$widget = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_contains("get_calendar(\$calendar_id ?: '', \$calendars, 'upcoming', 'published', '',", $widget);

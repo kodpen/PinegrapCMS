@@ -34,6 +34,17 @@ $liveform->add_fields_to_session();
 // no product, an invalid quantity or the default recipient, as for an empty field.
 pg_liveform_single_values($liveform, array('product_id', 'quantity', 'ship_to', 'add_name', 'page_id', 'current_url', 'next_url', 'next_page_id'));
 
+// A browser without scripts posts the chosen options alone: the page's script fills product_id
+// from them.
+if ((string) $liveform->get_field_value('product_id') === '') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+    $chosen_product_id = pg_catalog_posted_options_product_id($_POST, (string) $liveform->get_field_value('current_url'));
+
+    if ($chosen_product_id > 0) {
+        $liveform->assign_field_value('product_id', $chosen_product_id);
+    }
+}
+
 // get information about product
 $query =
     "SELECT

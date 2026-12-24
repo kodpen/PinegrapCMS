@@ -573,9 +573,10 @@ function pg_comments_recent_direct_sql($page_id, $form_id, $gate, $access, $audi
  *
  * @param mixed  $ids
  * @param string $audience
+ * @param bool   $kinds    comments.kind is there (pg_product_questions_ready())
  * @return string
  */
-function pg_comments_recent_rows_sql($ids, $audience)
+function pg_comments_recent_rows_sql($ids, $audience, $kinds = false)
 {
     $ids = _pg_comments_recent_ids($ids);
 
@@ -600,7 +601,8 @@ function pg_comments_recent_rows_sql($ids, $audience)
             user.user_username AS username,
             user.user_id,
             user.user_badge,
-            user.user_badge_label
+            user.user_badge_label" . ($kinds ? ",
+            comments.kind" : "") . "
         FROM comments
         LEFT JOIN user ON comments.created_user_id = user.user_id
         WHERE (comments.id IN (" . implode(',', $ids) . "))" . (string) $audience;
@@ -1347,7 +1349,7 @@ function pg_comments_recent_account_since($user_id)
  */
 function pg_comments_recent_rows($ids, $audience, $fetch = 'db_items')
 {
-    $sql = pg_comments_recent_rows_sql($ids, $audience);
+    $sql = pg_comments_recent_rows_sql($ids, $audience, pg_product_questions_ready());
 
     if ($sql === '') {
         return array();
@@ -1587,7 +1589,8 @@ function _render_system_widget_comments_recent($tree, $widget_id, $cfg, $mode = 
             + pg_comments_widget_row_values($row, $flags, $env);
         $writer = _pg_comments_row_int($row, 'user_id');
 
-        if (isset($photos[$writer])) {
+        // The shop's answer shows no photo of the person who wrote it.
+        if (isset($photos[$writer]) && (_pg_comments_row_text($row, 'kind') !== 'answer')) {
             $values['__comment_avatar_url'] = $photos[$writer];
         }
 

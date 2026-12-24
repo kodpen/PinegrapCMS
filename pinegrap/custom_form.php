@@ -80,7 +80,13 @@ $query =
         custom_form_pages.confirmation_page_id,
         custom_form_pages.confirmation_alternative_page,
         custom_form_pages.confirmation_alternative_page_contact_group_id,
-        custom_form_pages.confirmation_alternative_page_id
+        custom_form_pages.confirmation_alternative_page_id,
+        custom_form_pages.return_type,
+        custom_form_pages.return_message,
+        custom_form_pages.return_page_id,
+        custom_form_pages.return_alternative_page,
+        custom_form_pages.return_alternative_page_contact_group_id,
+        custom_form_pages.return_alternative_page_id
         " . (pg_fs_ready() ? ", custom_form_pages.double_opt_in" : '') . "
     FROM page
     LEFT JOIN custom_form_pages ON page.page_id = custom_form_pages.page_id
@@ -132,6 +138,7 @@ $confirmation_page_id = $row['confirmation_page_id'];
 $confirmation_alternative_page = $row['confirmation_alternative_page'];
 $confirmation_alternative_page_contact_group_id = $row['confirmation_alternative_page_contact_group_id'];
 $confirmation_alternative_page_id = $row['confirmation_alternative_page_id'];
+$return_settings = $row;
 // Read only once the 11.0.27 column is there; off until then.
 $double_opt_in = isset($row['double_opt_in']) ? (int) $row['double_opt_in'] : 0;
 
@@ -202,6 +209,18 @@ if (check_view_access($folder_id) == false) {
 // if form is disabled, output error
 if (!$enabled) {
     output_error(lang('The form is disabled.'));
+}
+
+// A signed-in visitor who already sent the form is not shown it again ("If User
+// has already submitted form in the past, then show"), so a second answer is not
+// stored either: the visitor goes to the page or the message the form shows. Staff
+// who opened the form from the panel or in edit mode may send it.
+$drawn_on = pg_safe_redirect_path($_POST['send_to'] ?? '', PATH . encode_url_path(get_page_name((int) $_POST['page_id'])));
+$answered = pg_cf_answered_screen((int) $_POST['page_id'], $return_settings,
+    check_edit_access($folder_id) && ((($_POST['office_use_only'] ?? '') === 'true') || pg_cf_answered_from_panel($drawn_on)));
+
+if ($answered['show'] != '') {
+    go(($answered['show'] == 'page') ? $answered['url'] : URL_SCHEME . HOSTNAME . pg_cf_answered_address($drawn_on));
 }
 
 // An application programme's period (includes/fn/application_programs.php):

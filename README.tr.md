@@ -238,7 +238,7 @@ git clone https://github.com/kodpen/PinegrapCMS.git
 ### 2. Kurulum sihirbazını çalıştırın
 
 1. Boş bir MySQL / MariaDB veritabanı ve üzerinde tam yetkili bir kullanıcı oluşturun.
-2. `https://alan-adiniz.com/pinegrap/install/` adresini açın ve altı adımı izleyin: kaynak (başlangıç sitesi ya da sunucudaki bir yedekten veya zip dosyasından geri yükleme), yönetim paneli dili, site tasarımı (başlangıç sitesi ya da bir tasarım şablonu), veritabanı, ilk yönetici hesabı ve kurulum.
+2. `https://alan-adiniz.com/pinegrap/install/` adresini açın ve beş adımı izleyin: **Dil** (yönetim panelinin dili ve yeni bir site ya da sunucudaki bir yedek veya zip dosyası), **Veritabanı**, **Yönetici** (ilk hesap), **Tasarım** (başlangıç sitesi ya da bir tasarım şablonu; yedekten kurarken atlanır) ve kurulumu başlatan **Özet**.
 3. Kurulum tabloları oluşturur, üretilen şifreleme anahtarıyla `pinegrap/data/config.php` dosyasını yazar ve web sunucusu kurallarını yazar: Apache'de `.htaccess`, IIS'te `web.config`; nginx'te ise sunucu bloğunuza kopyalamanız için `nginx.conf.sample`.
 
 ### 3. Genel görevi zamanlayın (önerilir)
@@ -261,16 +261,18 @@ cd PinegrapCMS
 docker compose -f docker/docker-compose.yml up -d
 ```
 
-`http://localhost:8080/pinegrap/install/` adresini açın ve kurulum sihirbazını çalıştırın. Veritabanı adımında **Veritabanı Sunucusu** alanına `db` yazın; veritabanı adı, kullanıcı adı ve parola `pinegrap` (ya da `PG_DB_NAME`, `PG_DB_USER` ve `PG_DB_PASSWORD` ile verdikleriniz).
+`http://localhost:8080/pinegrap/install/` adresini açın ve kurulum sihirbazını çalıştırın. Veritabanı adımında **Veritabanı sunucusu** alanına `db` yazın; veritabanı adı, kullanıcı adı ve parola `pinegrap` (ya da `PG_DB_NAME`, `PG_DB_USER` ve `PG_DB_PASSWORD` ile verdikleriniz).
 
 **Sihirbazsız:** ilk yöneticiyi ilk başlatmadan önce verin, başlangıç sitesi sizin yerinize kurulsun:
 
 ```bash
-PG_INSTALL_ADMIN_EMAIL=siz@example.com PG_INSTALL_ADMIN_PASSWORD='uzun bir parola seçin' \
+PG_INSTALL_ADMIN_EMAIL=siz@example.com PG_INSTALL_ADMIN_PASSWORD='<parolanız>' \
 PG_INSTALL_STARTER=turkish_default \
   docker compose -f docker/docker-compose.yml up -d
 docker compose -f docker/docker-compose.yml logs install
 ```
+
+Parola en az 10 karakter olmalı, bir büyük harf, iki rakam ve bir simge içermelidir; daha zayıf bir parolayla hiçbir şey kurulmaz ve günlük bunu yazar.
 
 Site bundan sonra `http://localhost:8080/` adresinde, yönetim paneli `http://localhost:8080/pinegrap/` adresindedir.
 

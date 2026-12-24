@@ -546,7 +546,9 @@ function pg_merchant_product_key($language, $country, $offer_id)
 
 // The body of productInputs.insert for one feed item into the supplemental
 // data source: only the values that change between two daily fetches (price,
-// sale price, availability). The rest stays the feed's.
+// sale price, availability). The rest stays the feed's, and so does the
+// availability of a product on pre-order (preorder_date): the feed gives its
+// day, and a pushed value would outlive it.
 function pg_merchant_product_input($item, $language, $country)
 {
     $attributes = array(
@@ -566,7 +568,9 @@ function pg_merchant_product_input($item, $language, $country)
         }
     }
 
-    $attributes['availability'] = pg_merchant_availability($item['availability']);
+    if (empty($item['preorder_date']) || ($item['availability'] === 'out_of_stock')) {
+        $attributes['availability'] = pg_merchant_availability($item['availability']);
+    }
 
     return array(
         'offerId'           => (string) $item['id'],

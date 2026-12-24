@@ -367,6 +367,12 @@ function pg_record_revision_before($form_id)
  */
 function pg_record_revision_after($form_id, $before, $source, $user_id)
 {
+    // Every save that changes a record's answers ends here, also for a form
+    // that keeps no revisions: its application entry follows the answers.
+    if (function_exists('pg_application_entry_recheck')) {
+        pg_application_entry_recheck($form_id);
+    }
+
     if (!is_array($before)) {
         return 0;
     }

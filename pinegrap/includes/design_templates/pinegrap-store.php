@@ -315,9 +315,19 @@ $track_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOF
 
 // The footer: about the store, the categories, help and the account.
 $footer = function () use ($el, $para, $link, $icon, $heading, $categories, $category_url, $attr, $track_url) {
+    // A list link only a signed-in or only a signed-out visitor gets.
+    $signed_in = function ($l) { return array('show_if' => 'not_empty', 'link' => $l); };
+    $signed_out = function ($l) { return array('show_if' => 'empty', 'link' => $l); };
     $list = function ($title, $links) use ($el, $heading) {
         $items = array();
-        foreach ($links as $l) $items[] = $el('li', 'mb-2', lang('List Item'), array($l));
+        foreach ($links as $l) {
+            $items[] = isset($l['show_if'])
+                ? $el('li', 'mb-2', lang('List Item'), array($l['link']), array(
+                    '_bindings'   => array('show_if' => '__visit_signed_in'),
+                    '_bindParams' => array('show_if' => array('op' => $l['show_if'])),
+                ))
+                : $el('li', 'mb-2', lang('List Item'), array($l));
+        }
         return $el('div', 'col-6 col-lg-2', $title, array(
             $heading('h2', $title, 'h6 text-uppercase small fw-bold mb-3'),
             $el('ul', 'list-unstyled small mb-0', lang('Links'), $items),
@@ -355,13 +365,15 @@ $footer = function () use ($el, $para, $link, $icon, $heading, $categories, $cat
                     $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
                 )),
                 $list(lang('My Account'), array(
-                    $link(lang('My Account'), '{{page:my_account}}', $plain),
+                    $signed_out($link(lang('Log In'), '{{page:login}}', $plain)),
+                    $signed_out($link(lang('Sign Up'), '{{page:register}}', $plain)),
+                    $signed_in($link(lang('My Account'), '{{page:my_account}}', $plain)),
+                    $signed_in($link(lang('My Orders'), '{{page:my_account}}', $plain)),
                     $link(lang('Inbox'), '{{page:inbox}}', $plain),
-                    $link(lang('Log In'), '{{page:login}}', $plain),
-                    $link(lang('Sign Up'), '{{page:register}}', $plain),
                     $link(lang('Shopping Cart'), '{{page:cart}}', $plain),
                     $link(lang('Favourites'), '{{page:favourites}}', $plain),
                     $link(lang('Affiliate Program'), '{{page:affiliate}}', $plain),
+                    $signed_in($link(lang('Log out'), '{{page:logout}}', $plain)),
                 )),
                 $el('div', 'col-6 col-lg-3', lang('Contact Details'), array(
                     $heading('h2', lang('Get in Touch'), 'h6 text-uppercase small fw-bold mb-3'),
@@ -474,7 +486,7 @@ $benefits = function ($class = 'py-5 border-top') use ($el, $icon, $para, $conta
             $rise($row(array(
                 $item('bi-truck', lang('Free shipping'), lang('On every order over $50, sent the same working day.')),
                 $item('bi-arrow-repeat', lang('Easy returns'), lang('Changed your mind? Send it back within 14 days.')),
-                $item('bi-shield-check', lang('Secure payment'), lang('Card details are encrypted and never stored by us.')),
+                $item('bi-credit-card', lang('Ways to pay'), lang('The checkout lists every way you can pay before you place your order.')),
                 $item('bi-headset', lang('Friendly support'), lang('A real person answers, on weekdays from 9 to 6.')),
             ), '4')),
         )),
@@ -563,7 +575,7 @@ $card_strip = function () use ($el, $col, $product_title, $product_picture, $pri
 
 // A home page listing: the products of one category, in one of the layouts
 // above, four at most, without the search, the sorting or the pages.
-$home_listing = function ($group, $card, $row_class = '', $gutter = '4') use ($widget_root, $row, $loop) {
+$home_listing = function ($group, $card = null, $row_class = '', $gutter = '4') use ($widget_root, $row, $loop) {
     return array(
         'page'     => 'home',
         'requires' => 'ecommerce',
@@ -583,10 +595,65 @@ $home_listing = function ($group, $card, $row_class = '', $gutter = '4') use ($w
             'add_to_cart_next_page_id' => '{{tab:cart}}',
             'empty_message'            => lang('Product not found.'),
         ),
-        'tree'     => $widget_root(array(
+        'tree'     => $widget_root($card ? array(
             $row(array($loop(array($card()))), $gutter, '', $row_class),
-        )),
+        ) : array()),
     );
+};
+
+// The pieces of the pinned look, three products of Home & Living: a pin on
+// each in the picture and a line beside it. A pin, its number and its line
+// are tied to their product by its SKU, never by its place in the list, so a
+// product that is gone takes its pin with it, the others keep theirs, and a
+// product that is not in the picture is not listed beside it.
+$look_pieces = array(1 => 'PGS-2001', 2 => 'PGS-2002', 3 => 'PGS-2003');
+$look_listing = function ($slug, $children) use ($home_listing) {
+    $widget = $home_listing('home');
+    $widget['slug'] = $slug;
+    $widget['config']['items_per_page'] = $widget['config']['max_results'] = 24;
+    $widget['config']['empty_message'] = ' ';
+    $widget['tree']['children'] = $children;
+    return $widget;
+};
+$look_when = function ($sku) {
+    return array('show_if' => array('op' => 'eq', 'value' => $sku));
+};
+// The pins, drawn in the picture's frame: links for the mouse only, a screen
+// reader and the keyboard have the same products in the list.
+$look_pins = function () use ($link, $loop, $attr, $look_pieces, $look_when, $look_listing) {
+    $pins = array();
+    foreach ($look_pieces as $n => $sku) {
+        $pins[] = $link((string)$n, '#', 'pg-store-pin pg-store-pin-' . $n . ' text-bg-primary text-decoration-none',
+            array($attr('aria-hidden', 'true'), $attr('tabindex', '-1')),
+            array('_label' => lang('Pin'), '_bindings' => array('href' => '__detail_url', 'show_if' => '__name'), '_bindParams' => $look_when($sku)));
+    }
+    return $look_listing(lang('home-look-pins'), array($loop($pins)));
+};
+$look_lines = function () use ($el, $span, $image, $loop, $rise, $attr, $bind, $product_title, $price, $sample_product, $look_pieces, $look_when, $look_listing) {
+    $numbers = array();
+    $asked = array('_bindings' => array(), '_bindParams' => array());
+    foreach ($look_pieces as $n => $sku) {
+        $numbers[] = $span((string)$n, 'pg-store-num text-bg-primary', lang('Number'),
+            array('_bindings' => array('show_if' => '__name'), '_bindParams' => $look_when($sku)));
+        $name = $n === 1 ? 'show_if' : 'show_if_' . $n;
+        $asked['_bindings'][$name] = '__name';
+        $asked['_bindParams'][$name] = array('op' => 'eq', 'value' => $sku);
+    }
+    $asked['_bindParams']['show_if']['join'] = 'any';
+    $line = $el('li', 'position-relative d-flex align-items-center gap-3 tpl-large-wrap', lang('Piece'), array_merge($numbers, array(
+        $image($sample_product, '', 'pg-store-thumb', array(
+            '_attrs'    => array($attr('loading', 'lazy')),
+            '_bindings' => array('src' => '__image_url'),
+        )),
+        $el('div', 'flex-grow-1 min-w-0', lang('Text'), array(
+            $product_title('h3', 'h6 fw-semibold mb-0'),
+            $el('p', 'small text-body-secondary mb-0', lang('Category'), array(), array_merge(array('text' => lang('Home & Living')), $bind('__category_name'))),
+        )),
+        $price('fw-semibold text-end'),
+    )), $asked);
+    return $look_listing(lang('home-look'), array(
+        $rise($el('ol', 'list-unstyled d-grid gap-3 mb-4', lang('Pieces'), array($loop(array($line)))), 100),
+    ));
 };
 
 // ── Form fields ─────────────────────────────────────────────────────────
@@ -932,28 +999,6 @@ $campaign_offer = function ($surface, $kicker, $kicker_class, $title, $more, $ca
     ), array('href' => $category_url($category)));
 };
 
-// Online Store: Shop the Look (store-look), filled from the Home & Living
-// category: its picture with a numbered pin on each piece in it (hidden
-// from a screen reader, which reads the list), beside the same pieces with
-// their prices and the total. The catalog's product pictures have no
-// address a page can name, so each piece shows its category icon.
-$look_pin = function ($n) use ($span, $attr) {
-    return $span((string)$n, 'pg-store-pin pg-store-pin-' . $n . ' text-bg-primary', lang('Pin'), array('_attrs' => array($attr('aria-hidden', 'true'))));
-};
-$look_piece = function ($n, $icon_name, $title, $kind, $price) use ($el, $span, $icon, $heading, $para, $attr) {
-    return $el('li', 'd-flex align-items-center gap-3 tpl-large-wrap', $title, array(
-        $span((string)$n, 'pg-store-num text-bg-primary', lang('Number')),
-        $el('span', 'pg-store-thumb d-flex align-items-center justify-content-center fs-4 text-body-secondary', lang('Thumbnail'), array(
-            $icon($icon_name, ''),
-        ), array('_attrs' => array($attr('aria-hidden', 'true')))),
-        $el('div', 'flex-grow-1 min-w-0', lang('Text'), array(
-            $heading('h3', $title, 'h6 fw-semibold mb-0'),
-            $para($kind, 'small text-body-secondary mb-0'),
-        )),
-        $span($price, 'pg-store-price fw-semibold', lang('Price')),
-    ));
-};
-
 $pages[] = array(
     'key'              => 'home',
     'name'             => lang('home'),
@@ -1011,30 +1056,23 @@ $pages[] = array(
             )),
         )),
 
-        // Home & Living as a look: the category's picture pinned, its
-        // pieces listed beside it. The photo fades in, the list rises.
+        // Online Store: Shop the Look (store-look): the Home & Living
+        // category's picture pinned, its pieces listed beside it (both are
+        // listings of the category). The photo fades in, the list rises.
         $el('section', 'py-5', lang('Store (Shop the Look)'), array(
             $container(array(
                 $row(array(
                     $col(array(
                         $fx($el('figure', 'pg-store-look ps-look', lang('Look Photo'), array(
                             $image('{{product_group_image:home}}', lang('Home & Living'), '', array('_attrs' => array($attr('loading', 'lazy')))),
-                            $look_pin(1), $look_pin(2), $look_pin(3),
+                            $widget('home_look_pins'),
                         )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700)),
                     ), '', '7'),
                     $col(array(
                         $para(lang('Home & Living'), 'small text-uppercase fw-semibold mb-2 text-primary'),
                         $heading('h2', lang('Small things that make a home'), 'h2 fw-bold mb-3'),
                         $para(lang('Everything in the picture is in the store today: find its number below.'), 'text-body-secondary mb-4'),
-                        $rise($el('ol', 'list-unstyled d-grid gap-3 mb-4', lang('Pieces'), array(
-                            $look_piece(1, 'bi-lamp', lang('Desk Lamp'), lang('Home & Living'), lang('$49.00')),
-                            $look_piece(2, 'bi-cup-hot', lang('Ceramic Mug'), lang('Home & Living'), lang('$19.00')),
-                            $look_piece(3, 'bi-clock', lang('Wall Clock'), lang('Home & Living'), lang('$39.00')),
-                        )), 100),
-                        $el('dl', 'pg-store-sum mb-4', lang('Summary'), array(
-                            $el('dt', 'pg-store-total fw-bold text-body-emphasis', lang('Term'), array($span(lang('The whole look'), ''))),
-                            $el('dd', 'pg-store-total fw-bold text-body-emphasis', lang('Value'), array($span(lang('$107.00'), 'pg-store-price'))),
-                        )),
+                        $widget('home_look'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
                             $link(lang('Shop home & living'), $category_url('home'), 'btn btn-primary px-4'),
                             $link(lang('All Products'), '{{page:shop}}', 'btn btn-secondary px-4'),
@@ -1348,7 +1386,7 @@ $pages[] = array(
                 $row(array(
                     $help_card('bi-truck', lang('Shipping'), lang('Orders placed by 3 pm on a working day leave the same day and arrive in 1–3 working days. Shipping is free over $50.')),
                     $help_card('bi-arrow-repeat', lang('Returns'), lang('Send a product back unused within 14 days of delivery. The money is refunded to the card you paid with within a week.')),
-                    $help_card('bi-credit-card', lang('Payment'), lang('Pay by card or bank transfer. Card payments are processed by the payment provider; we never see or keep your card details.')),
+                    $help_card('bi-credit-card', lang('Payment'), lang('The checkout lists every way you can pay before you place your order.')),
                 ), '4'),
             )),
         )),
@@ -2039,6 +2077,8 @@ $widgets = array(
     // pinned look, drawn on the page itself).
     'home_electronics' => $home_listing('electronics', $card_grid),
     'home_fashion'     => $home_listing('fashion', $card_lookbook, '', '3'),
+    'home_look_pins'   => $look_pins(),
+    'home_look'        => $look_lines(),
     'home_sports'      => $home_listing('sports', $card_strip, 'flex-nowrap overflow-x-auto pb-2'),
 
     // The shop: the store's categories open in place; the filters (price,
@@ -3246,7 +3286,7 @@ $store_css = implode("\n", array(
 
 return array(
     'name'        => lang('Online Store'),
-    'version'     => '1.5.2',
+    'version'     => '1.6.1',
     // Switched on at the first Publish where they are off: the shop, and
     // the forms the newsletter, the contact page and the blog's staff form
     // are.

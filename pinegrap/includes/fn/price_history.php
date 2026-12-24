@@ -1785,11 +1785,53 @@ function pg_price_history_page_since_sql($ids, $channel, $now)
  * oldest current price began, then the window rows of every product, which
  * are grouped by product here.
  *
- * @param array    $items product id => array('price' => minor units shown, 'reduced' => bool)
+ * For a visitor in a market an item's 'list' (products.price) tells what the
+ * page shows there, and pg_market_reference_for() settles the figure.
+ *
+ * @param array    $items product id => array('price' => minor units shown, 'reduced' => bool, 'list' => minor units before the offer)
  * @param int|null $now   unix time; null for the request's time
  * @return array
  */
 function pg_price_reference_page($items, $now = null)
+{
+    if (!is_array($items) || !$items || !pg_market_pricing()) {
+        return pg_price_reference_page_base($items, $now);
+    }
+
+    $market = array();
+
+    pg_market_prices_read(array_keys($items));
+
+    foreach ($items as $id => $item) {
+        if (isset($item['list'])) {
+            $market[$id] = pg_product_price_shown($id, $item['list']);
+            $items[$id]['reduced'] = $market[$id]['price'] < $market[$id]['list'];
+        }
+    }
+
+    $out = array();
+
+    foreach (pg_price_reference_page_base($items, $now) as $id => $reference) {
+        if (isset($market[$id])) {
+            $reference = pg_market_reference_for($reference, $market[$id]['price'], pg_market_fixed_price(VISITOR_MARKET_ID, $id) !== null);
+        }
+
+        if ($reference !== null) {
+            $out[$id] = $reference;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * pg_price_reference_page() in the base currency.
+ *
+ * @param array    $items
+ * @param int|null $now
+ * @return array
+ */
+function pg_price_reference_page_base($items, $now = null)
 {
     $now = ($now === null) ? time() : (int) $now;
     $rule = pg_price_reference_rule();
@@ -1906,7 +1948,7 @@ function pg_price_reference_tokens($reference, $symbol)
     }
 
     return array(
-        '__reference_price' => pg_visitor_money_text($reference['price'] / 100, $symbol),
+        '__reference_price' => empty($reference['market']) ? pg_visitor_money_text($reference['price'] / 100, $symbol) : pg_shown_money_text($reference['price'], $symbol),
         '__reference_label' => $label,
     );
 }
@@ -1927,7 +1969,28 @@ function pg_price_reference_html($reference)
     }
 
     return '<div class="reference_price"><span class="reference_price_label">' . h($label) . ':</span> '
-        . '<span class="reference_price_amount">' . prepare_price_for_output($reference['price'], false, '', 'html') . '</span></div>';
+        . '<span class="reference_price_amount">' . pg_price_reference_amount($reference, 'html') . '</span></div>';
+}
+
+/**
+ * The amount of a reference price with the visitor's currency, '' when there
+ * is nothing to show.
+ *
+ * @param array|null $reference a pg_price_reference_page() entry
+ * @param string     $format    html, or plain_text with the symbol as it is stored
+ * @return string
+ */
+function pg_price_reference_amount($reference, $format = 'plain_text')
+{
+    if (pg_price_reference_label($reference) === '') {
+        return '';
+    }
+
+    $entity = ($format === 'html');
+
+    return empty($reference['market'])
+        ? prepare_price_for_output($reference['price'], false, '', $format, true, $entity)
+        : pg_shown_price_output($reference['price'], false, '', $format, true, $entity);
 }
 
 /**
@@ -1946,7 +2009,8 @@ function pg_price_reference_catalog_items($items, $discounted_product_prices)
 
 /**
  * The pg_price_reference_page() items of a list of product rows: id =>
- * array('price' => minor units shown, 'reduced' => bool). A row of another
+ * array('price' => minor units shown, 'reduced' => bool, 'list' => minor units).
+ * A row of another
  * type (a product group) and a donation are left out; a row with no type
  * is a product (an order form's products).
  *
@@ -1968,7 +2032,7 @@ function pg_price_reference_page_items($items, $discounted_product_prices)
         $id = (int) $item['id'];
         $price = (int) round((float) $item['price']);
         $shown = isset($discounted_product_prices[$id]) ? (int) round((float) $discounted_product_prices[$id]) : $price;
-        $page[$id] = array('price' => $shown, 'reduced' => $shown < $price);
+        $page[$id] = array('price' => $shown, 'reduced' => $shown < $price, 'list' => $price);
     }
 
     return $page;

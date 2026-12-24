@@ -1721,6 +1721,10 @@ function pg_page_bundle_write_item($item, $bundle, $user)
             return function_exists('pg_page_revision_seed') ? (int) pg_page_revision_seed($live_id) : 0;
         });
 
+        // The files and the form the design has beside its layout.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_copy_parts.php');
+        pg_page_copy_onto_live($draft_id, $live_id, (int) $user['id']);
+
         $state = pg_page_bundle_live_state($live_id);
         db_q("UPDATE page_bundle_item SET revision_before = ?, written_state = ? WHERE id = ?", array($before, $state, $id));
         pg_page_bundle_log('page ({var:1}) was replaced by the release bundle ({var:2})', $item['live_name'], $bundle, $user);
@@ -1938,6 +1942,11 @@ function pg_page_bundle_undo_item($item, $bundle, $user, $to)
         if (empty($saved['ok'])) {
             return false;
         }
+
+        // The page's own form asks for its fields again; what was sent in the
+        // replacement's form stays.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_copy_parts.php');
+        pg_page_copy_form_onto($live_id, $live_id, (int) $user['id']);
 
         $name = $item['live_name'];
     }
@@ -2863,7 +2872,8 @@ function pg_page_bundle_time_reopens($outcome)
 }
 
 /**
- * A bell line about a bundle to each of its people. The row keeps the
+ * A bell line about a bundle to each of its people, or to the designers and
+ * administrators when none of them can sign in any more. The row keeps the
  * bundle's name and id; the words are made when it is read.
  *
  * @param array $bundle
@@ -2876,12 +2886,11 @@ function pg_page_bundle_bell($bundle)
         return;
     }
 
-    $people = pg_page_bundle_time_people($bundle);
+    // With both accounts deleted or switched off, whoever may publish a
+    // bundle is told: it waits for a person again.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bell_readers.php');
 
-    // A person deleted since gets no row.
-    $known = $people ? array_map('intval', (array) db_values("SELECT user_id FROM user WHERE user_id IN (" . implode(',', $people) . ")")) : array();
-
-    foreach (array_values(array_intersect($people, $known)) as $user_id) {
+    foreach (pg_bell_readers(pg_page_bundle_time_people($bundle), 1) as $user_id) {
         db_q("INSERT INTO notifications (action, type, title, target_user_id, reference_id, user, readed, timestamp)
             VALUES ('bundle_held', 'info', ?, ?, ?, '', '0', UNIX_TIMESTAMP())",
             array(mb_substr((string) $bundle['name'], 0, 250), $user_id, (int) $bundle['id']));

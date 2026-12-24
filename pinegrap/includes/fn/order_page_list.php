@@ -41,7 +41,7 @@ function pg_order_page_list_allowed($user)
 function pg_order_page_list_state($state)
 {
     $state = is_array($state) ? $state : array();
-    $names = array('start_month', 'start_day', 'start_year', 'stop_month', 'stop_day', 'stop_year', 'status', 'type', 'profit', 'quick', 'product_id');
+    $names = array('start_month', 'start_day', 'start_year', 'stop_month', 'stop_day', 'stop_year', 'status', 'type', 'profit', 'quick', 'product_id', 'product_bundles');
 
     if (!empty($state['advanced_filters'])) {
         $names = array_merge($names, array('advanced_filters', 'billing_country_code'), array_keys(pg_order_advanced_filters_empty(true, true, true)));
@@ -172,6 +172,21 @@ function pg_order_page_list_status_sql($status, $refund_known, $paid_known, $sho
 }
 
 /**
+ * The Status filter's name for the unpaid offline payments: while the
+ * cod_code event is on they are orders paid on delivery, not bank
+ * transfers (pg_order_is_cod()).
+ *
+ * @param bool|null $cod_on pg_cod_event_on(), read when null
+ * @return string
+ */
+function pg_order_page_list_awaiting_label($cod_on = null)
+{
+    $cod_on = ($cod_on === null) ? pg_cod_event_on() : (bool) $cod_on;
+
+    return $cod_on ? lang('Awaiting payment') : lang('Awaiting Bank Transfer');
+}
+
+/**
  * The Type filter's condition, '' for every type. "Online" means the order
  * came from outside rather than being typed in here, so a marketplace order
  * belongs inside it.
@@ -249,7 +264,8 @@ function pg_order_page_list_advanced(array $state, $order_date_type)
     // directly, without the order_items join.
     if ($value('product_name')) {
         $where .= ' AND (' . $like('order_items.product_name', $value('product_name'))
-            . ' OR (order_items.product_id IN (SELECT products.id FROM products WHERE ' . $like('products.short_description', $value('product_name')) . ')))';
+            . ' OR (order_items.product_id IN (SELECT products.id FROM products WHERE ' . $like('products.short_description', $value('product_name')) . '))'
+            . pg_order_list_bundle_name_sql("'" . escape(pg_list_like_pattern($value('product_name'))) . "'", pg_schema_has('order_item_components')) . ')';
         $joins['order_items'] = ' LEFT JOIN order_items ON orders.id = order_items.order_id';
     }
 
@@ -406,8 +422,10 @@ function pg_order_page_list_filter(array $state, $user)
     // One product by its id (product_id=), as Edit Product's Performance card
     // links to it: its orders and carts only. Not an advanced filter, so it
     // applies with the panel closed; the Product Name search stays a search.
+    // The orders of a bundle it was sold in come with product_bundles=1.
     $filter['product_id'] = pg_order_list_product_id($state['product_id'] ?? '');
-    $filter['where'] = $filter['where_period'] . pg_order_list_product_sql($filter['product_id'], pg_order_item_active_sql('order_items'));
+    $filter['product_bundles'] = (($state['product_bundles'] ?? '') === '1') && pg_schema_has('order_item_components');
+    $filter['where'] = $filter['where_period'] . pg_order_list_product_sql($filter['product_id'], pg_order_item_active_sql('order_items'), $filter['product_bundles']);
 
     $advanced = $advanced_on
         ? pg_order_page_list_advanced($state, $date_type)
@@ -540,11 +558,11 @@ function pg_order_page_list_payment_word_sql($paid_known, $on_account, $refunded
 
     return 'CASE WHEN ' . $short . " THEN 'short'"
         . " WHEN orders.status = 'incomplete' OR orders.total <= 0 THEN ''"
-        . ' WHEN ' . $awaiting . ' THEN CASE WHEN ' . $on_account . " <> 0 THEN 'account_waits' WHEN orders.payment_method = 'Credit/Debit Card' THEN 'stripe'"
+        . ' WHEN ' . $awaiting . ' THEN CASE WHEN ' . $on_account . " <> 0 THEN 'account_waits' WHEN " . pg_order_card_uncharged_sql() . " THEN 'card' WHEN orders.payment_method = 'Credit/Debit Card' THEN 'stripe'"
         . " WHEN orders.payment_method = 'Offline Payment' THEN 'offline' ELSE 'paypal' END"
         . ' WHEN ' . $refunded . " >= orders.total THEN 'refunded' WHEN " . $refunded . " > 0 THEN 'partly' WHEN " . $on_account . " <> 0 THEN 'account'"
         . (($unknown !== '') ? ' WHEN ' . $unknown . " THEN ''" : '')
-        . ($paid_known ? " WHEN orders.status = 'cancelled' AND orders.paid_at = 0 AND ((orders.payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . ") THEN 'not_received'" : '')
+        . ($paid_known ? " WHEN orders.status = 'cancelled' AND orders.paid_at = 0 AND ((orders.payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . ' OR ' . pg_order_card_uncharged_sql() . ") THEN 'not_received'" : '')
         . " ELSE 'paid' END";
 }
 
@@ -572,7 +590,7 @@ function pg_order_page_list_pill_search(array $filter)
     $lines = 'EXISTS (SELECT 1 FROM order_items AS sent LEFT JOIN ship_tos AS ship_to ON ship_to.id = sent.ship_to_id'
         . " LEFT JOIN shipping_tracking_numbers AS parcel ON parcel.order_id = sent.order_id AND parcel.ship_to_id = sent.ship_to_id AND TRIM(parcel.number) <> ''"
         . ' WHERE sent.order_id = orders.id AND sent.ship_to_id > 0';
-    $shipping = 'CASE WHEN ' . $quick('delivered') . " THEN 'delivered' WHEN " . $quick('shipped') . " THEN 'shipped'"
+    $shipping = 'CASE WHEN ' . $quick('returned') . " THEN 'returned' WHEN " . $quick('delivered') . " THEN 'delivered' WHEN " . $quick('shipped') . " THEN 'shipped'"
         . ' WHEN ' . $lines . ' AND (parcel.id IS NOT NULL OR ' . $due('ship_date') . ' OR ' . $due('delivery_date')
         . " OR (sent.show_shipped_quantity <> 0 AND sent.shipped_quantity > 0))) THEN 'partial'"
         . " WHEN orders.status <> 'cancelled' AND " . $lines . ") THEN 'none' ELSE '' END";
@@ -581,6 +599,7 @@ function pg_order_page_list_pill_search(array $filter)
         array('expr' => $payment, 'labels' => array(
             'short' => lang(array('string' => 'Awaiting {var:1} (gift cards)', 'vars' => array(''))),
             'account_waits' => lang('On account'),
+            'card' => pg_order_card_uncharged_label(),
             'stripe' => lang('Payment pending on Stripe'),
             'paypal' => lang('Payment pending on PayPal'),
             'offline' => pg_order_offline_unpaid_label(array('payment_method' => 'Offline Payment')),
@@ -591,6 +610,7 @@ function pg_order_page_list_pill_search(array $filter)
             'paid' => lang('Paid'),
         )),
         array('expr' => $shipping, 'labels' => array(
+            'returned' => lang('Returned to sender'),
             'delivered' => lang('Delivered'),
             'shipped' => lang('Shipped'),
             'partial' => lang('Partially shipped'),
@@ -645,6 +665,9 @@ function pg_order_page_list_search(array $filter)
             . ' WHERE line.order_id = orders.id' . pg_order_item_active_sql('line') . ' ORDER BY line.id LIMIT 1)',
         'user.user_username',
         'orders.tracking_code',
+        // The parcels' numbers, which a carrier's list and a customer's call
+        // name; the Action cell opens them.
+        '(SELECT GROUP_CONCAT(sent_parcel.number) FROM shipping_tracking_numbers AS sent_parcel WHERE sent_parcel.order_id = orders.id)',
         'contacts.member_id',
         pg_order_page_list_date_sql($filter['start'], $filter['stop']),
         array(

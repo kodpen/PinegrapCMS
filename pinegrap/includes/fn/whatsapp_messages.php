@@ -1022,15 +1022,9 @@ function pg_whatsapp_order_shipped($order_id, $ship_to_id, $numbers)
         return false;
     }
 
-    $order = pg_sms_message_order($order_id);
+    $order = pg_sms_message_order($order_id, $ship_to_id, $numbers);
 
-    if (!$order) {
-        return false;
-    }
-
-    $values = $order['fields'] + pg_sms_order_shipped_fields($ship_to_id, $numbers);
-
-    return pg_whatsapp_message_queue('order_shipped', $order['phone'], $values, 'order:' . (int) $order_id . ':shipped:' . (int) $ship_to_id);
+    return $order && pg_whatsapp_message_queue('order_shipped', $order['phone'], $order['fields'], 'order:' . (int) $order_id . ':shipped:' . (int) $ship_to_id);
 }
 
 /**

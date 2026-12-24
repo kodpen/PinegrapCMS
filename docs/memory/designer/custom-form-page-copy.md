@@ -17,5 +17,8 @@ module: custom_form
 - Both steps are in `pg_page_copy_designed_form()` (`includes/fn/page_copy_parts.php`), shared by Duplicate Page and a design's copy (`record-copy-hunt.md`).
 - A widget set to "existing form" of another page owns no form on the copy: nothing is copied.
 
+## Does the copy share the form widget?
+- Yes: both pages place one shared component, so a question changed on the copy changes the first page, and the next save of the first page deletes a removed question's answers there. "Make a copy for this page" in the designer sets them apart. Open: #19170 (needs a decision).
+
 ## Tests?
 - `tests/custom_form_copy_test.php`, `tests/page_copy_parts_test.php`. No database here: the copy itself was not run.

@@ -7,7 +7,7 @@ description: Bug hunt of abandoned carts and orders (2026-12-02, #12950): the ab
 - "Abandoned carts and orders": the abandoned-order pass of `job.php` under its lock `job_order_abandoned` (`platform/job-abandoned-orders-lock.md`), the send-time cancel in `email_campaign_job.php`, the reminder e-mail with its unsubscribe and consent, the cart link `?r=`, and how carts show on the Orders list, View Order and the dashboard. PR #12950.
 
 ## What was fixed?
-- A cart whose lines were all saved for later got the abandoned-order mail, whose link restored an empty cart: the pass and the send-time cancel read active lines (`pg_abandoned_order_lines_sql()`).
+- A cart whose lines were all saved for later got the abandoned-order mail, whose link restored an empty cart: the pass and the send-time cancel read active lines that can still be ordered (`pg_abandoned_order_lines_sql()`).
 - The old dashboard's Orders card summed a saved line into a cart's total, one query per cart: it reads `pg_order_list_cart_totals()` like the Orders list.
 - The greeting's "N baskets" and the new dashboard's Carts box opened the Orders list's default month, not what they counted (`ui/dashboard-list-links.md`).
 - The Orders list showed no customer for a cart with a contact but no billing name; the row was named `#id` (`commerce/orders-list-columns.md`).

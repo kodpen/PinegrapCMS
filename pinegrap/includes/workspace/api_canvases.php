@@ -755,9 +755,11 @@ function ws_api_canvas_drawing_add($viewer, $message, $channel, $params)
         api_fail(503, 'service_unavailable', $stored['error']);
     }
 
-    if (!pg_image_editor_canvas_keep((int) $stored['file_id'], $doc, (int) $viewer['id'], 'agent')) {
+    $why = '';
+
+    if (!pg_image_editor_canvas_keep((int) $stored['file_id'], $doc, (int) $viewer['id'], 'agent', false, 0, $why)) {
         ws_upload_discard($stored['file_id']);
-        api_fail(503, 'service_unavailable', lang('The file could not be saved.'));
+        api_fail(503, 'service_unavailable', pg_image_editor_canvas_layers_why_text($why));
     }
 
     ws_api_canvas_part_keep($message, 'drawing', (int) $stored['file_id']);

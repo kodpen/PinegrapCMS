@@ -113,7 +113,7 @@ function ws_mail_status_html($conversation, $assignee, $hours = 0, $now = 0, $re
  * @param int        $offer  ws_mail_reply_offer() (0: not the card, or may not answer)
  * @param int        $viewer_id
  * @return array|null status, mine (bool), taken (bool), assignee (user id,
- *                    0 for nobody), me (the viewer's id); null for none
+ *                    0 for nobody), me (the viewer's id), last_in; null for none
  */
 function ws_mail_state_offer($item, $offer, $viewer_id)
 {
@@ -132,7 +132,40 @@ function ws_mail_state_offer($item, $offer, $viewer_id)
         'taken'    => $assignee > 0,
         'assignee' => $assignee,
         'me'       => (int) $viewer_id,
+        // The customer's newest mail on this screen (ws_mail_state_stale()).
+        'last_in'  => (int) ($conversation['last_in_at'] ?? 0),
     );
+}
+
+/**
+ * Whether a change was made on an old screen: closing, or waiting for the
+ * customer, while a mail of theirs came that the screen did not show would
+ * take that mail off the list of what is still to be answered; a holder
+ * chosen over one the screen did not show would take the conversation from
+ * a colleague without a word. A caller that names neither is not asked.
+ * Pure.
+ *
+ * @param array $conversation the row as it is now
+ * @param array $changes      status, assign; seen_in (the last_in the screen
+ *                            showed), holder_was (the holder it showed)
+ * @return string '' | moved | holder_moved
+ */
+function ws_mail_state_stale($conversation, $changes)
+{
+    if (isset($changes['seen_in']) && ctype_digit((string) $changes['seen_in']) && in_array((string) ($changes['status'] ?? ''), array('waiting', 'closed'), true)
+        && ((int) $conversation['last_in_at'] > (int) $changes['seen_in'])) {
+        return 'moved';
+    }
+
+    $assign = (string) ($changes['assign'] ?? '');
+    $holder = (int) $conversation['assignee_id'];
+
+    if (($assign !== '') && ($assign !== (string) $holder) && isset($changes['holder_was']) && ctype_digit((string) $changes['holder_was'])
+        && ($holder !== (int) $changes['holder_was'])) {
+        return 'holder_moved';
+    }
+
+    return '';
 }
 
 /**
@@ -144,7 +177,7 @@ function ws_mail_state_offer($item, $offer, $viewer_id)
  * @param array $viewer
  * @param int   $conversation_id
  * @param array $changes status, assign (each optional)
- * @return array ok, error (no_access | status | assignee | nothing)
+ * @return array ok, error (no_access | status | assignee | nothing | moved | holder_moved)
  */
 function ws_mail_conversation_set($viewer, $conversation_id, $changes)
 {
@@ -162,7 +195,13 @@ function ws_mail_conversation_set($viewer, $conversation_id, $changes)
         $set[] = $column . " = '" . e((string) $value) . "'";
     }
 
-    db("UPDATE ws_mail_conversations SET " . implode(', ', $set) . " WHERE id = '" . (int) $conversation['id'] . "'");
+    // Two people who take it at the same moment: the second is told.
+    db("UPDATE ws_mail_conversations SET " . implode(', ', $set) . " WHERE id = '" . (int) $conversation['id'] . "'"
+        . (isset($checked['fields']['assignee_id']) ? " AND assignee_id = '" . (int) $conversation['assignee_id'] . "'" : ''));
+
+    if (isset($checked['fields']['assignee_id']) && (mysqli_affected_rows(db::$con) < 1)) {
+        return array('ok' => false, 'error' => 'holder_moved');
+    }
 
     $card = ws_message((int) $conversation['message_id']);
 
@@ -176,6 +215,11 @@ function ws_mail_conversation_set($viewer, $conversation_id, $changes)
 
     if (($holder > 0) && ($holder !== (int) $viewer['id'])) {
         ws_notify($holder, 'mail_assigned', array('channel_id' => (int) $channel['id'], 'message_id' => (int) $conversation['message_id'], 'actor_id' => (int) $viewer['id']));
+    }
+
+    // It went to a stand-in: its channel says for whom.
+    if (function_exists('ws_mail_away_given_line')) {
+        ws_mail_away_given_line($conversation, $channel, (int) ($checked['meant_for'] ?? 0), $holder);
     }
 
     // Closed: subscribers and the satisfaction surveys that follow a mail
@@ -225,8 +269,10 @@ function ws_mail_conversation_closed_event($conversation, $fields, $viewer_id)
  * @param int   $conversation_id
  * @param array $changes status, assign, priority (each optional); as_it_was
  *                       true when an Undo gives the holder back, who then
- *                       holds it again even while away
- * @return array ok, error (no_access | status | assignee | priority | nothing), conversation, channel, fields
+ *                       holds it again even while away; seen_in and
+ *                       holder_was, what the person's screen showed
+ *                       (ws_mail_state_stale())
+ * @return array ok, error (no_access | status | assignee | priority | nothing | moved | holder_moved), conversation, channel, fields
  */
 function ws_mail_conversation_check($viewer, $conversation_id, $changes)
 {
@@ -239,6 +285,9 @@ function ws_mail_conversation_check($viewer, $conversation_id, $changes)
     }
 
     $assign = (string) ($changes['assign'] ?? '');
+    // Who it is given to when a stand-in may hold it for them; answered as
+    // meant_for beside the fields.
+    $meant_for = 0;
 
     // Somebody else holds it only where they may answer it, and only with
     // an account that can still sign in. The current holder sent back is no
@@ -256,7 +305,8 @@ function ws_mail_conversation_check($viewer, $conversation_id, $changes)
     // Given to somebody who is away: their stand-in holds it, where the
     // stand-in may answer (mail_away.php). Taking it oneself stays.
     if (ctype_digit($assign) && ((int) $assign > 0) && ((int) $assign !== (int) $viewer['id']) && empty($changes['as_it_was']) && function_exists('ws_mail_away_stand_in')) {
-        $changes['assign'] = (string) ws_mail_away_stand_in((int) $assign, $channel);
+        $meant_for = (int) $assign;
+        $changes['assign'] = (string) ws_mail_away_stand_in($meant_for, $channel);
     }
 
     // The priority is kept only once its column is there (mail_priority.php).
@@ -270,12 +320,18 @@ function ws_mail_conversation_check($viewer, $conversation_id, $changes)
         return array_merge($out, array('error' => $changed['error']));
     }
 
+    $stale = ws_mail_state_stale($conversation, $changes);
+
+    if ($stale !== '') {
+        return array_merge($out, array('error' => $stale));
+    }
+
     // Opened again, it is not left with somebody who is gone (gone_work.php).
     if (ws_mail_reopen_asks_holder($conversation, $changed['fields']) && !ws_user_in_team_now((int) $conversation['assignee_id'])) {
         $changed['fields']['assignee_id'] = 0;
     }
 
-    return array('ok' => true, 'error' => '', 'conversation' => $conversation, 'channel' => $channel, 'fields' => $changed['fields']);
+    return array('ok' => true, 'error' => '', 'conversation' => $conversation, 'channel' => $channel, 'fields' => $changed['fields'], 'meant_for' => $meant_for);
 }
 
 /**
@@ -415,6 +471,8 @@ function ws_mail_conversation_error_text($error)
         'assignee'  => lang('That person cannot write in this conversation\'s channel.'),
         'assignee_disabled' => lang('That person\'s account is disabled.'),
         'priority'  => lang('That priority is not known.'),
+        'moved'     => lang('The customer wrote again meanwhile. Read their e-mail first; the status was not changed.'),
+        'holder_moved' => lang('A colleague changed who holds this conversation meanwhile. Your change was not made.'),
         'nothing'   => lang('Nothing was changed.'),
     );
 

@@ -1250,6 +1250,55 @@ function pg_booking_settings_time_off_conflicts($rows, $before, $after, $zone)
 }
 
 /**
+ * The times of a staff member's bookings still ahead, first to last, without
+ * the visitors' holds.
+ *
+ * @param int $staff_id
+ * @param int $now
+ * @return array rows with start_at, end_at
+ */
+function pg_booking_settings_ahead_rows($staff_id, $now)
+{
+    return (array) db_items("SELECT start_at, end_at FROM bookings
+        WHERE bookings.status <> 'held' AND " . pg_booking_settings_ahead_where($staff_id, $now) . "
+        ORDER BY start_at");
+}
+
+/**
+ * How many of a staff member's bookings a leave or a holiday of the Workspace
+ * calendar falls on: its days are laid over them as days off. On a holiday a
+ * day the member has special hours for is worked and leaves its bookings out
+ * (pg_booking_ws_ranges()). Pure.
+ *
+ * @param array        $rows       pg_booking_settings_ahead_rows()
+ * @param mixed        $exceptions the member's stored exceptions
+ * @param string       $kind       leave or holiday
+ * @param string       $from       first day, 'YYYY-MM-DD'
+ * @param string       $to         last day
+ * @param DateTimeZone $zone
+ * @return array count, first (the earliest one's start, 0 without any)
+ */
+function pg_booking_settings_leave_bookings($rows, $exceptions, $kind, $from, $to, $zone)
+{
+    $worked = ($kind === 'holiday') ? array_filter(pg_booking_exceptions_clean($exceptions)) : array();
+    $found = array('count' => 0, 'first' => 0);
+
+    foreach ((array) $rows as $row) {
+        $day = (new DateTime('@' . (int) $row['start_at']))->setTimezone($zone)->format('Y-m-d');
+
+        if (($day < $from) || ($day > $to) || isset($worked[$day])
+            || (pg_booking_settings_time_off_conflicts(array($row), array(), array($day => array()), $zone) === 0)) {
+            continue;
+        }
+
+        $found['count']++;
+        $found['first'] = $found['first'] ? min($found['first'], (int) $row['start_at']) : (int) $row['start_at'];
+    }
+
+    return $found;
+}
+
+/**
  * What a save's new days off leave standing, one sentence per staff member
  * whose bookings fall on them; plain text.
  *
@@ -1270,8 +1319,7 @@ function pg_booking_settings_time_off_warnings($staff, $saved, $now)
             continue;
         }
 
-        $rows = (array) db_items("SELECT start_at, end_at FROM bookings
-            WHERE bookings.status <> 'held' AND " . pg_booking_settings_ahead_where((int) $member['id'], $now));
+        $rows = pg_booking_settings_ahead_rows((int) $member['id'], $now);
         $count = pg_booking_settings_time_off_conflicts($rows, $member['exceptions'], $values['exceptions'], $zone);
 
         if ($count > 0) {

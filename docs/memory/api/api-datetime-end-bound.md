@@ -8,7 +8,7 @@ description: External API datetime parameters: which forms are read (no relative
 - Start bounds (`from`, `*_since`) read a bare day as its 00:00; exclusive bounds (`*_before`) are not end bounds and stay that moment.
 
 ## Which values does a datetime parameter take?
-- `api_time_split()` (`includes/api/time.php`) reads only: a unix integer; a day `YYYY-MM-DD` or basic `YYYYMMDD`; a day with a time (`T` or space, seconds and fraction optional) and an optional zone (`Z`, `+hh:mm`, `+hhmm`, `+hh`). No zone means the site's zone. Anything else is 422.
+- `api_time_split()` (`includes/api/time.php`) reads only: a unix integer; a day `YYYY-MM-DD` or basic `YYYYMMDD`; a day with a time (`T` or space, seconds and fraction optional) and an optional zone (`Z`, `+hh:mm`, `+hhmm`, `+hh`). A space before `hh:mm` or `hhmm` after a time is the `+` of a zone that was not escaped in the address (PR #19110). No zone means the site's zone. Anything else is 422.
 - Eight digits are a basic ISO day, never a 1970 unix stamp. A day the calendar lacks (`2026-02-30`), an hour over 23 and relative words (`next monday`) are refused. Before, `strtotime()` took them in silence and filters returned the wrong rows (issue #5986).
 - A moment past 9999-12-31 23:59:59 in the site's zone is refused (`api_time_split_unix()`), so a timestamp in milliseconds (`Date.now()`, 13 digits) is 422 on every `datetime` parameter. Before, it was read as seconds, year 58967: a gift card's `expires_on` was stored as 0000-00-00 (never expires), an order's `ship_date` / `delivery_date` likewise, and `updated_since` answered an empty list (issue #17692).
 

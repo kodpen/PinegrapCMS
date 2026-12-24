@@ -61,7 +61,7 @@ function pg_site_kit_parts()
         ),
         // The posts are written on a staff page (blog_new, private folder).
         'blog' => array(
-            'pages'  => array('blog', 'blog_post', 'blog_new', 'blog_category_new', 'email_reply'),
+            'pages'  => array('blog', 'blog_post', 'blog_new', 'blog_category_new', 'email_comment'),
             'header' => array(),
             'needs'  => array('staff'),
         ),
@@ -127,7 +127,7 @@ function pg_site_kit_own_tree_kinds()
 function pg_site_kit_email_pages()
 {
     return array('email_account_welcome', 'email_password_reset', 'email_new_message', 'email_message_received',
-        'email_reply', 'email_order');
+        'email_reply', 'email_comment', 'email_order');
 }
 
 // The pages whose template content beside the widget is about the

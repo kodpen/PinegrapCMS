@@ -227,6 +227,24 @@ function test_order_access_held()
 	pg_assert_contains('A &lt;b&gt;, B', pg_order_access_checkout_line_html(false, false, '', array('A <b>', 'B')));
 }
 
+// Access to a folder without an end opens every folder in it, so a product
+// that grants one of those gives nothing new either.
+function test_order_access_held_through_a_folder_above()
+{
+	$run = function ($held) {
+		$output = array();
+		exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/order_access_held_run.php') . ' ' . (int) $held . ' 2>&1', $output);
+
+		return implode("\n", $output);
+	};
+
+	pg_assert_same('["Issue 12"]', $run(7), 'the folder itself');
+	pg_assert_same('["Issue 12"]', $run(5), 'the folder above it');
+	pg_assert_same('["Issue 12"]', $run(1), 'the top folder');
+	pg_assert_same('[]', $run(8), 'a folder beside it');
+	pg_assert_same('[]', $run(0), 'nothing without an end');
+}
+
 // A closed page says since when, and leads to the order that sold it.
 function test_order_access_ended_html()
 {

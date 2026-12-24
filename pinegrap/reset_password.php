@@ -132,8 +132,9 @@ $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
 // so a lost or shared "remember me" cookie cannot outlive the reset.
 pg_auth_token_revoke_user((int) ($_POST['user_id'] ?? 0));
 
-$login = '';
-    
+$login_url = '';
+$panel = false;
+
 // if user's role is administrator, designer, or manager
 // or user has edit rights
 // or user has access to control panel
@@ -154,15 +155,12 @@ if (
     || pg_waiting_user_is_staff(array('id' => $_POST['user_id'] ?? 0, 'role' => $user_role))
     || (count(get_items_user_can_edit('ad_regions', $_POST['user_id'])) > 0)
 ) {
-    $login = 
-        lang('Login') . ':' . "\n" .
-        URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/' . "\n";
+    $panel = true;
+    $login_url = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/';
 
 // else if there was a send to page selected for this user        
 } elseif ($user_home) {
-    $login =
-        lang('Login') . ':' . "\n" .
-        URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path(pg_live_page_name($user_home)) . "\n";
+    $login_url = URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path(pg_live_page_name($user_home));
 }
 
 // Issued after the password update, which leaves the token columns alone.
@@ -171,12 +169,22 @@ if (
 // notice.
 $set_password_url = pg_set_password_link_issue((int) ($_POST['user_id'] ?? 0)) ? pg_set_password_link((int) ($_POST['user_id'] ?? 0)) : '';
 
+// Read by the account's owner: in the panel's language when the account
+// reaches the panel, else in the site's, as "New Account" is
+// (pg_user_new_account_mail()).
+$build = function () use ($user_email, $set_password_url, $login_url) {
+    $login = ($login_url !== '') ? lang('Login') . ':' . "\n" . $login_url . "\n" : '';
+
+    return array(lang('Password Reset'), pg_reset_password_email_body($user_email, $set_password_url, $login));
+};
+list($subject, $body) = $panel ? pg_staff_lang($build) : pg_site_lang($build);
+
 $sent = (bool) email(array(
     'to' => $user_email,
     'from_name' => ORGANIZATION_NAME,
     'from_email_address' => EMAIL_ADDRESS,
-    'subject' => lang('Password Reset'),
-    'body' => pg_reset_password_email_body($user_email, $set_password_url, $login),
+    'subject' => $subject,
+    'body' => $body,
     'secret' => true));
 
 log_activity(lang(array('string' => 'password was reset for user ({var:1})', 'vars' => array($user_username))), $_SESSION['sessionusername']);

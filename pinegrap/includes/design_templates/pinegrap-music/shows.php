@@ -41,8 +41,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 $show_pages = array();
 
 // The rows of a list, one show under the other.
-$show_list = function () use ($widget_root, $loop, $show_row) {
-    return $widget_root(array($loop(array($show_row()))));
+$show_list = function ($tickets = true) use ($widget_root, $loop, $show_row) {
+    return $widget_root(array($loop(array($show_row('istanbul', $tickets)))));
 };
 
 // ── Pages ───────────────────────────────────────────────────────────────
@@ -99,6 +99,7 @@ $show_pages[] = array(
     'sitemap'          => false,
     'tree'             => $page(array(
         $widget('show_detail'),
+        $widget('show_tickets'),
     )),
 );
 
@@ -248,7 +249,7 @@ $show_widgets = array(
             'items_per_page' => 20,
             'filters'        => array($mu_date_filter('show_date', 'is less than')),
         )),
-        'tree'   => $show_list(),
+        'tree'   => $show_list(false),
     ),
 
     // The home page's featured shows to come, nearest first, three at most.
@@ -276,8 +277,8 @@ $show_fact = function ($icon_name, $label, $token, $sample) use ($el, $icon, $sp
     ));
 };
 
-// One show: the date, the city and the country, the venue, the doors, the
-// support act, the ticket state and the ticket link.
+// One show: the date, the city and the country, the venue, the doors and
+// the support act.
 $show_sample_key = 'istanbul';
 $show_sample = $shows[$show_sample_key];
 $show_not_found = lang('This show could not be found. It may have been moved or called off.');
@@ -308,11 +309,9 @@ $show_widgets['show_detail'] = array(
                         $show_fact('bi-people', lang('Support act'), 'support', $show_sample['support']),
                     ), '', '7'),
                     $col(array(
-                        $el('aside', 'card shadow-sm rounded-4', lang('Tickets'), array(
+                        $el('aside', 'card shadow-sm rounded-4', lang('Mailing List'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
-                                $span($ticket_states[$show_sample['state']]['title'], 'badge ' . $ticket_states[$show_sample['state']]['badge'] . ' mb-3', lang('Ticket State'), $bind('ticket_state')),
-                                $para(lang('Tickets are sold by the venue or a ticket service; the button opens its page.'), 'small text-body-secondary mb-3', array('_bindings' => array('show_if' => 'ticket_url'))),
-                                $mu_record_link(lang('Tickets'), 'ticket_url', 'btn btn-primary w-100 mb-2'),
+                                $para(lang('New shows are added through the year. Join the mailing list and you hear about them before they go on sale.'), 'small text-body-secondary mb-3'),
                                 $link(lang('Join the Mailing List'), '{{page:newsletter}}', 'btn btn-outline-primary w-100'),
                             )),
                         )),
@@ -320,6 +319,40 @@ $show_widgets['show_detail'] = array(
                 ), '4', '', 'g-lg-5'),
             ), $show_when('record_found')),
         ), 'py-5'),
+    )),
+);
+
+// The tickets of the show the page shows, under it: a list of that one
+// record, from today on, so the button leaves when the day has passed and
+// the page stays to be read.
+$show_widgets['show_tickets'] = array(
+    'page'   => 'show',
+    'slug'   => lang('form-list'),
+    'config' => $mu_list_config('show_new', 'show', 'show_date', 'ASC', lang('No tickets are on sale for this date.'), array(
+        'items_per_page' => 1,
+        'max_results'    => 1,
+        'filters'        => array(
+            array('field' => 'reference_code', 'operator' => 'is equal to', 'value' => '', 'dynamic_value' => 'shown record'),
+            $mu_date_filter('show_date', 'is greater than or equal to'),
+        ),
+    )),
+    'tree'   => $widget_root(array(
+        $container(array($loop(array(
+            $el('section', 'card shadow-sm rounded-4', lang('Tickets'), array(
+                $el('div', 'card-body d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 p-4', lang('Card Body'), array(
+                    $el('div', '', lang('Text'), array(
+                        $span($ticket_states[$show_sample['state']]['title'], 'badge ' . $ticket_states[$show_sample['state']]['badge'] . ' mb-2', lang('Ticket State'), $bind('ticket_state')),
+                        $el('h2', 'pmu-display h5 mb-1', lang('Tickets'), array(
+                            $span(lang('Tickets'), '', lang('Label')),
+                            $span(': ', '', lang('Text')),
+                            $span($show_sample['city'], '', lang('City'), $bind('city')),
+                        )),
+                        $para(lang('Tickets on the seller\'s page'), 'small text-body-secondary mb-0', array('_bindings' => array('show_if' => 'ticket_url'))),
+                    )),
+                    $mu_record_link(lang('Tickets'), 'ticket_url', 'btn btn-primary px-4 flex-shrink-0'),
+                )),
+            )),
+        ))), 'pb-5'),
     )),
 );
 
