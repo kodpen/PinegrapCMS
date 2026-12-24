@@ -33,7 +33,8 @@ function pg_form_list_view_filter_operators()
 
 /**
  * Why one stored filter cannot be applied: 'field' for a field that is
- * neither a standard field nor in the view's custom form, 'operator' for an
+ * neither a standard field a view filters by
+ * (pg_form_list_view_field_values()) nor in the view's custom form, 'operator' for an
  * operator outside the list, '' when it can be applied. A row with no field
  * is blank and has no problem. Pure.
  *
@@ -55,7 +56,7 @@ function pg_form_list_view_filter_problem($filter, $custom_fields, $standard_fie
 
     if ($standard !== '') {
         foreach ($standard_fields as $standard_field) {
-            if ((string) $standard_field['value'] === $standard) {
+            if (((string) $standard_field['value'] === $standard) && in_array($standard, pg_form_list_view_field_values(), true)) {
                 $found = true;
                 break;
             }
