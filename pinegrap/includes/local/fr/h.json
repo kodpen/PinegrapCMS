@@ -502,7 +502,7 @@
     "Held by the bundle {var:1}": "Retenu par le lot {var:1}",
     "Held in checkouts: {var:1}": "Retenu dans des commandes en cours : {var:1}",
     "Held on your card at pick-up and released when the car is back.": "Bloqué sur votre carte à la prise en charge et libéré au retour de la voiture.",
-    "Held on {var:1}: {var:2}.": "Retenu sur {var:1} : {var:2}.",
+    "Held on {var:1}: {var:2}.": "Détenu au {var:1} : {var:2}.",
     "Held prices": "Prix retenus",
     "Held time": "Créneau retenu",
     "Held: the price stays": "Retenu : le prix reste",
