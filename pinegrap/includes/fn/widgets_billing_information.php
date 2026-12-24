@@ -388,6 +388,7 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
         'page_id'          => $page_id,
         'next_page_id'     => $next_page_id > 0 ? $next_page_id : '',
         'opt_in_displayed' => pg_bi_opt_in_displayed($bi_flags['shows_opt_in'], _eo_tree_asks_opt_in($split['static_tree'])),
+        'update_contact_displayed' => _eo_tree_asks_opt_in($split['static_tree'], 'update_contact') ? 'true' : 'false',
         'folder_id'        => $folder_id,
     );
     // The SMS answer counts only from a tree that still draws its box.

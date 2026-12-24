@@ -38,6 +38,7 @@ if (!defined('PG_ERP_ENTRY')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fx.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit.php');
 
 /** Orders computed per database read in the pass. */
 const ERP_ORDER_PROFIT_BATCH = 100;
@@ -150,9 +151,10 @@ function erp_order_profit_revenue($order)
  * The figures of an order the profit is built from, as one hash: the pass
  * computes an order again when it changes. Whether the order holds a donation
  * is one of them, as its line needs no cost; an order without one has the hash
- * of its orders row alone.
+ * of its orders row alone. A gift card is another, as its line is no sale.
  *
  * @param array $order  orders row, with has_donation (erp_order_profit_with_donations())
+ *                      and has_gift_card (erp_order_profit_with_gift_cards())
  * @return string  32 hex characters
  */
 function erp_order_profit_basis($order)
@@ -165,6 +167,10 @@ function erp_order_profit_basis($order)
 
     if (!empty($order['has_donation'])) {
         $parts[] = 'donation';
+    }
+
+    if (!empty($order['has_gift_card'])) {
+        $parts[] = 'gift card';
     }
 
     $rate = pg_order_card_rate($order, erp_base_currency());
@@ -266,13 +272,30 @@ function erp_order_profit_line_gross($item)
  * is now; one deleted since has none and stays goods of unknown cost. The
  * costs are read in the base currency and
  * each row is written in the order's own (rate); a kept row is in it already.
- * Without the order's rate no cost can be told.
+ * Without the order's rate no cost can be told. A gift card is no sale and is
+ * left out, with the cost its stock move may carry.
  *
  * @param array $input  see erp_order_profit_compute()
  * @return array ['rows' => array, 'incomplete' => bool]
  */
 function erp_order_profit_product_rows($input)
 {
+    $items = array();
+    $cards = array();
+
+    // A gift card is no sale, so it has no cost and makes nothing incomplete.
+    foreach ((array) $input['items'] as $item) {
+        if (!empty($item['gift_card'])) {
+            $cards[(int) $item['product_id']] = true;
+        } else {
+            $items[] = $item;
+        }
+    }
+
+    if (!empty($cards) && empty($items)) {
+        return array('rows' => array(), 'incomplete' => false);
+    }
+
     $rate = array_key_exists('rate', $input) ? $input['rate'] : 1.0;
 
     if ($rate === null) {
@@ -280,7 +303,13 @@ function erp_order_profit_product_rows($input)
     }
 
     $invoice_id = (int) ($input['order']['erp_invoice_id'] ?? 0);
-    $moves = (array) ($input['invoice_moves'] ?? array());
+    $moves = array();
+
+    foreach ((array) ($input['invoice_moves'] ?? array()) as $move) {
+        if (!isset($cards[(int) ($move['product_id'] ?? 0)])) {
+            $moves[] = $move;
+        }
+    }
 
     if (($invoice_id > 0) && !empty($moves)) {
         $total = 0;
@@ -312,7 +341,7 @@ function erp_order_profit_product_rows($input)
     $rows = array();
     $incomplete = false;
 
-    foreach ((array) $input['items'] as $item) {
+    foreach ($items as $item) {
         $product_id = (int) ($item['product_id'] ?? 0);
         $quantity = (float) ($item['quantity'] ?? 0);
         $ref = 'item:' . (int) $item['id'];
@@ -456,6 +485,8 @@ function erp_order_profit_break_even($group, $target = null)
  *                    shipping, payment_method, erp_invoice_id
  *   items            the charged order_items rows: id, product_id, quantity, price, tax_total,
  *                    and the product's selection_type
+ *                    and gift_card (erp_profit_mark_gift_cards())
+ *   gift_card_revenue what of the order's revenue its gift cards took, 0 when left out
  *   invoice_moves    the sale moves of the order's invoice: product_id, quantity, cost_total
  *   kept             product rows the pass wrote before from an average or a feed, ref => amount
  *   kept_sources     ref => the kept row's source (average, supplier)
@@ -608,7 +639,7 @@ function erp_order_profit_compute($input)
         $by_kind['marketplace'] = max(0, $by_kind['marketplace']);
     }
 
-    $revenue = erp_order_profit_revenue($order);
+    $revenue = erp_order_profit_revenue($order) - (int) ($input['gift_card_revenue'] ?? 0);
     $net = $revenue - array_sum($by_kind);
 
     if ($product['incomplete']) {
@@ -691,6 +722,17 @@ function erp_order_profit_input($order, $rates)
 
     if (function_exists('erp_order_charged_items')) {
         $items = erp_order_charged_items($order, $items);
+    }
+
+    // The part of the order's revenue its gift cards took, as the profit and
+    // loss report leaves it out.
+    $items = erp_profit_mark_gift_cards($items);
+    $gift_card_revenue = 0;
+
+    if (in_array(true, array_column($items, 'gift_card'), true)) {
+        foreach (erp_profit_order_lines('', '', array($order_id)) as $line) {
+            $gift_card_revenue += $line['gift_card'] ? $line['charged_net'] : 0;
+        }
     }
 
     $moves = array();
@@ -779,6 +821,7 @@ function erp_order_profit_input($order, $rates)
     return array(
         'order' => $order,
         'items' => $items,
+        'gift_card_revenue' => $gift_card_revenue,
         'invoice_moves' => $moves,
         'kept' => $kept,
         'kept_sources' => $kept_sources,
@@ -1025,6 +1068,39 @@ function erp_order_profit_with_donations($orders)
 }
 
 /**
+ * A batch of orders with has_gift_card on each: whether one of its lines is a
+ * gift card (erp_profit_gift_card_products()). One read of the lines for the
+ * whole batch, for the basis as erp_order_profit_with_donations().
+ *
+ * @param array $orders  orders rows
+ * @return array
+ */
+function erp_order_profit_with_gift_cards($orders)
+{
+    $orders = (array) $orders;
+    $ids = array_filter(array_map('intval', array_column($orders, 'id')));
+
+    if (empty($ids)) {
+        return $orders;
+    }
+
+    $with = array();
+
+    foreach (erp_profit_mark_gift_cards(db_items("SELECT DISTINCT order_id, product_id FROM order_items
+        WHERE order_id IN (" . implode(',', $ids) . ") AND saved_for_later = 0")) as $item) {
+        if ($item['gift_card']) {
+            $with[(int) $item['order_id']] = true;
+        }
+    }
+
+    foreach ($orders as $key => $order) {
+        $orders[$key]['has_gift_card'] = isset($with[(int) $order['id']]);
+    }
+
+    return $orders;
+}
+
+/**
  * The profit pass: orders marked to compute again, then finished orders with
  * no profit row yet, then a rolling recheck of the computed ones (a refund,
  * an invoice, a cancellation changes the basis). Resumable: each part stops
@@ -1074,7 +1150,7 @@ function erp_order_profit_run($time_left, $enabled = null)
 
     foreach ($parts as $sql) {
         while (true) {
-            $orders = erp_order_profit_with_donations(db_items($sql));
+            $orders = erp_order_profit_with_gift_cards(erp_order_profit_with_donations(db_items($sql)));
 
             if (empty($orders)) {
                 break;
@@ -1098,12 +1174,12 @@ function erp_order_profit_run($time_left, $enabled = null)
     $cursor = (int) pg_config_text(ERP_ORDER_PROFIT_CURSOR);
 
     while (true) {
-        $rows = erp_order_profit_with_donations(db_items("SELECT " . $columns . ", erp_order_profit.order_id AS profit_order_id,
+        $rows = erp_order_profit_with_gift_cards(erp_order_profit_with_donations(db_items("SELECT " . $columns . ", erp_order_profit.order_id AS profit_order_id,
                 erp_order_profit.basis AS profit_basis
             FROM erp_order_profit
             LEFT JOIN orders ON orders.id = erp_order_profit.order_id
             WHERE erp_order_profit.order_id > '" . $cursor . "'
-            ORDER BY erp_order_profit.order_id LIMIT " . ERP_ORDER_PROFIT_BATCH));
+            ORDER BY erp_order_profit.order_id LIMIT " . ERP_ORDER_PROFIT_BATCH)));
 
         if (empty($rows)) {
             pg_config_text_save(ERP_ORDER_PROFIT_CURSOR, '0');

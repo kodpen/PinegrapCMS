@@ -148,6 +148,7 @@ function ws_ai_parity_kinds()
         'plan_item'            => 'workspace.plan_items.create',
         'own_status'           => 'workspace.status.set',
         'own_quiet_hours'      => 'workspace.quiet_hours.set',
+        'own_plan'             => 'workspace.personal_plans.create',
         'page_times'           => 'design.pages.update',
         'page_restore'         => 'design.revisions.restore',
         'bundle_publish'       => 'design.bundles.publish',

@@ -80,7 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             log_activity('queue place "' . $qp_place['name'] . '" was deleted');
             $qp_list_form->add_notice(h(lang(array('string' => 'The place "{var:1}" was deleted.', 'vars' => array($qp_place['name'])))));
         } else {
-            $qp_list_form->add_error(h(lang('A place where a number was taken today cannot be deleted.')));
+            $qp_list_form->add_error(h(lang('A place where a number was taken today or somebody is still in the queue cannot be deleted.')));
         }
 
         go($qp_list);

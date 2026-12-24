@@ -114,7 +114,7 @@ function test_workspace_flow_mail_campaign_page_html()
 
 	$marketing = ws_flow_mail_page_html($page, true, 'https://example.com', 'Page_1', 'example.com', $organization, 'https://example.com/email_preferences.php?id=' . ws_flow_mail_preferences_placeholder());
 
-	pg_assert_true(strpos($marketing, 'href="https://example.com/shop?t=Page_1"') !== false, 'a code on a link to the site');
+	pg_assert_true(strpos($marketing, 'href="https://example.com/shop?t=Page_1&amp;utm_medium=email"') !== false, 'a code and the e-mail medium on a link to the site');
 	pg_assert_true(strpos($marketing, 'href="https://other.example/x"') !== false, 'none on another site\'s');
 	pg_assert_true(strpos($marketing, 'href="mailto:a@b.c"') !== false, 'nor on mailto');
 	pg_assert_true(strpos($marketing, 'Acme') !== false && strpos($marketing, 'Ankara') !== false, 'the organization');

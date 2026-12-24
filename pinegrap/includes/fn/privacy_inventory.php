@@ -270,6 +270,8 @@ function pg_privacy_inventory()
             'purpose' => 'SEO scores and findings of records shown as pages', 'ground' => 'legitimate_interest', 'retention' => 'form_submissions'),
         'application_entries' => array('categories' => array('identity'), 'subjects' => array('applicant'),
             'purpose' => 'Applications and their decisions', 'ground' => 'legitimate_interest', 'retention' => 'form_submissions'),
+        'membership_activations' => array('categories' => array('identity', 'contact'), 'subjects' => array('customer'),
+            'purpose' => 'Requests to open an account for a membership', 'ground' => 'contract', 'retention' => 'until_erased'),
         'application_reviews' => array('categories' => array('messages'), 'subjects' => array('applicant', 'staff'),
             'purpose' => 'Reviewers\' scores and notes on applications', 'ground' => 'legitimate_interest', 'retention' => 'form_submissions'),
         'application_reviewers' => array('categories' => array('identity', 'contact'), 'subjects' => array('staff'),
@@ -323,6 +325,13 @@ function pg_privacy_inventory()
             'purpose' => 'Customer visits on the Work Calendar', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $contact),
         'ws_personal_plans' => array('categories' => array('identity'), 'subjects' => array('customer'),
             'purpose' => 'Personal plans made for a customer', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $contact),
+        // A run goes 30 days after it ended; one that waits stays as long.
+        'ws_flow_runs' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer'),
+            'purpose' => 'Runs of automation flows about a person', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
+        'ws_scheduled_queue' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer'),
+            'purpose' => 'Queued starts of automation flows', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
+        'ws_events_in' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer'),
+            'purpose' => 'Events waiting for automation flows', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
         // A row a flow added for a form submission goes with it, by its rule;
         // the other rows stay until erased.
         'ws_wtable_rows' => array('categories' => array('identity', 'contact'), 'subjects' => array('customer'),

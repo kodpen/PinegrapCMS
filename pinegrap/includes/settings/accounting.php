@@ -169,6 +169,13 @@ $accounting_parts['erp-orders'] = array('html' => '
                         ? lang('Read from the account the invoice goes to, or from the contact while the order has no account. A VKN or a TCKN counts; the final consumer number 11111111111 does not. An order without one waits for Issue the Invoice on its screen.')
                         : lang('Read from the account the invoice goes to, or from the contact while the order has no account. An order without one waits for Issue the Invoice on its screen.'))) : '')
                     . ($erp_auto_invoice_marketplace_ready ? pg_accounting_settings_switch('erp_auto_invoice_marketplace', $erp_auto_invoice_marketplace_checked !== '', lang('Also invoice marketplace orders (Trendyol, n11)'), pg_accounting_help($accounting_guide, 'erp-orders', lang('Also invoice marketplace orders (Trendyol, n11)'), lang('Trendyol and n11 orders are invoiced at the same moment, with the same filters.'), lang('A marketplace order is paid when it is imported and shipped when its tracking number arrives; the same moment and filters apply. Leave it off if you invoice them elsewhere. The invoice link is still typed on the Imported orders card.'))) : '')
+                    . ($erp_books_start_ready ? '
+                    <div class="pg-f-md">
+                        <label class="form-label" for="erp_books_start_date">' . lang('The day the books start') . '</label>
+                        <input type="date" data-pg-date class="form-control" id="erp_books_start_date" name="erp_books_start_date" value="' . h($erp_books_start_date) . '" autocomplete="off" aria-describedby="erp_books_start_date_help" />
+                        <div class="form-text" id="erp_books_start_date_help">' . h(pg_accounting_help($accounting_guide, 'erp-orders', lang('The day the books start'), lang('Orders placed before this day do not wait for an invoice. Empty: every order does.'), lang('For a shop that sold before it started accounting here. Orders placed before this day are not offered in Invoice an Order, are not invoiced on their own and are not counted in Profit and loss. One of them can still be invoiced from its own screen. Empty, every completed order without an invoice waits for one.'))) . '</div>
+                        <div class="d-none">' . get_date_picker_format() . pg_fields_script() . '</div>
+                    </div>' : '')
                     . ($erp_invoice_mail_ready ? pg_accounting_settings_switch('erp_invoice_mail_auto', $erp_invoice_mail_auto_checked !== '', lang('E-mail each issued invoice to the customer'), pg_accounting_help($accounting_guide, 'erp-orders', lang('E-mail each issued invoice to the customer'), lang('Sent with its PDF to the account\'s invoice e-mail address once issued.'), lang('Sent with its PDF to the account\'s invoice e-mail address when it is issued, or once GİB has accepted it where e-documents are in use. Off for a single account on its card.'))) . '
                     <div class="col-12">
                         <label class="form-label" for="erp_invoice_mail_message">' . lang('Invoice e-mail message') . '</label>
@@ -187,7 +194,7 @@ $accounting_parts['erp-orders'] = array('html' => '
     'min' => ((int) $erp_auto_invoice_min_total > 0) ? number_format((int) $erp_auto_invoice_min_total, 0, '', erp_decimal_comma() ? '.' : ',') . ' ' . html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8') : '',
     'tax_number' => $erp_auto_invoice_tax_number_only_checked !== '',
     'marketplace' => $erp_auto_invoice_marketplace_ready && ($erp_auto_invoice_marketplace_checked !== ''),
-) : array());
+) : array(), ($erp_books_start_ready && ($erp_books_start_date !== '')) ? prepare_form_data_for_output($erp_books_start_date, 'date', false) : '');
 
 // ── Customer accounts ──
 // The credit limit, account prices and paying on account; drawn once the

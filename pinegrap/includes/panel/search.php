@@ -277,14 +277,17 @@ function pg_panel_backend_search($request, $action)
     if ($gate['ecommerce']) {
         // Products; not those in the Recycle Bin, which the catalogue lists
         // no longer show either.
-        $rows = $find('product', 'products.name, products.short_description, products.image_name');
+        // One found by the whole of another code stands with the exact names,
+        // one found only by its words last.
+        $rows = $find('product', 'products.name, products.short_description, products.image_name, ' . pg_product_search_rank_sql($words) . ' AS found', '', pg_product_search_order_sql($words) . 'products.id');
+        $found_scores = array(90, 0, 10, 0);
         foreach ($rows as $r) {
             $add(
                 'product',
                 $r['id'],
                 $r['name'],
                 $r['short_description'],
-                $score_fn($r['name'], $r['short_description']),
+                max($score_fn($r['name'], $r['short_description']), $found_scores[(int) $r['found']]),
                 array('image' => pg_panel_search_picture($r['image_name']))
             );
         }

@@ -19,8 +19,8 @@ description: Bug hunt of automation flows after a year in use (2026-12-23): star
 - One bell line per failed run, folded in the bell, is decided (`workflow/decisions-made-workspace-4.md`).
 
 ## What was left?
-- #19183 a monthly digest sends everything again, as its last run was swept; #19185 a Wait late by half an hour with 600 open tasks; #19186 "Not run yet" 30 days after a run.
-- Needs a decision: #19187 a live flow whose form is gone; #19188 hundreds of failed runs, and one customer's run; #19189 an erased person's name in a run that waits.
+- #19183 a monthly digest sends everything again, as its last run was swept.
+- Done since: #19185 (`workspace-flows-runner-rounds.md`), #19186 and #19188 (`workspace-flows-runs-again.md`), #19187 (`workspace-flows-start-gone.md`), #19189 (`core/contact-holders-flow-runs.md`).
 - `ws_scheduled_runs` (a row for each start, no customer data but a newcomer's name) is not swept: a digest's window and a converted action's history read it.
 
 ## How was it walked?

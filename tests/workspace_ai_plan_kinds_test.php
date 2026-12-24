@@ -4,8 +4,8 @@
  *
  * Tests for the plan and own-setting writes an assistant proposes
  * (includes/workspace/ai_plan_kinds.php): a plan item changed with what is
- * not named kept, its delete always asked, and the asker's own status and
- * quiet hours, proposed and written only in their own talk.
+ * not named kept, its delete always asked, and the asker's own status, quiet
+ * hours and plans, proposed and written only in their own talk.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -225,4 +225,154 @@ function test_ws_ai_pk_own_talk_only()
 
 	pg_assert_same('', ws_ai_pk_place_refusal(array('task_id' => 5), 'plan_item'), 'a plan item is proposed anywhere');
 	pg_assert_contains('ws_ai_pk_place_refusal($row, $type)', pg_test_function_source('ws_ai_propose_change'), 'asked when it is proposed');
+}
+
+// A person's own plan of 10:00-11:30 with two steps, as
+// ws_ai_pk_own_plan_record() gives it.
+function workspace_ai_plan_kinds_test_own($over = array())
+{
+	return $over + array(
+		'id' => 9, 'user_id' => 3, 'title' => 'Trip', 'note' => 'Tickets', 'all_day' => 0,
+		'__start_date' => '2026-12-28', '__end_date' => '2026-12-28', '__start_time' => '10:00', '__end_time' => '11:30',
+		'__repeat' => 'none', '__repeat_every' => 1, '__repeat_until' => '', '__repeat_count' => 0,
+		'__steps' => array(array('id' => 4, 'title' => 'Book', 'day' => '2026-12-26', 'done' => true), array('id' => 5, 'title' => 'Pack', 'day' => '', 'done' => false)),
+	);
+}
+
+// One field changed keeps the rest, the reminder and the readers among it.
+function test_ws_ai_pk_own_plan_keeps_the_rest()
+{
+	$current = array('remind' => '30', 'visibility' => 'people', 'people' => array('5'));
+	$data = ws_ai_pk_own_plan_data(workspace_ai_plan_kinds_test_own(), array('title' => 'Journey'), $current);
+
+	pg_assert_same(array('Journey', 'Tickets', '2026-12-28', '10:00', '2026-12-28', '11:30', ''), array($data['title'], $data['note'], $data['start'], $data['start_time'], $data['end'], $data['end_time'], $data['all_day']));
+	pg_assert_same(array('30', 'people', array(5)), array($data['remind'], $data['visibility'], $data['people']));
+	pg_assert_false(array_key_exists('repeat', $data), 'the rule is not sent, so the plan keeps it');
+}
+
+// A new plan is its owner's alone; a start with no end lasts an hour, and
+// neither a time nor all_day is asked for by the save.
+function test_ws_ai_pk_own_plan_new()
+{
+	$data = ws_ai_pk_own_plan_data(null, array('title' => 'Dentist', 'start_date' => '2026-12-28', 'start_time' => '14:00'));
+	$clean = ws_personal_plan_clean($data);
+
+	pg_assert_same(array('', 'me', array()), array($data['remind'], $data['visibility'], $data['people']));
+	pg_assert_false(isset($clean['error']), 'the save takes it');
+	pg_assert_same(3600, $clean['ends_at'] - $clean['starts_at']);
+
+	$day = ws_ai_pk_own_plan_data(null, array('title' => 'Rest', 'start_date' => '2026-12-28', 'all_day' => true));
+	pg_assert_same('1', $day['all_day']);
+	pg_assert_false(isset(ws_personal_plan_clean($day)['error']));
+
+	$none = ws_ai_pk_own_plan_data(null, array('title' => 'Rest', 'start_date' => '2026-12-28'));
+	pg_assert_true(isset($none['error']) || isset(ws_personal_plan_clean($none)['error']), 'when it is, is asked');
+	pg_assert_true(isset(ws_ai_pk_own_plan_data(null, array('title' => 'Rest', 'start_date' => '2026-12-28', 'end_date' => '2026-12-30', 'start_time' => '14:00'))['error']), 'a last day with no hour is not dropped in silence');
+}
+
+function test_ws_ai_pk_own_plan_repeat()
+{
+	$own = workspace_ai_plan_kinds_test_own();
+	$series = workspace_ai_plan_kinds_test_own(array('__repeat' => 'weekly', '__repeat_every' => 2, '__repeat_until' => '2027-02-01'));
+
+	pg_assert_same(array(), ws_ai_pk_own_plan_repeat($series, array('title' => 'A')));
+	pg_assert_same(array('repeat' => 'daily', 'repeat_every' => '1', 'repeat_end' => 'never', 'repeat_until' => '', 'repeat_count' => ''), ws_ai_pk_own_plan_repeat($own, array('repeat' => 'daily')));
+	pg_assert_same(array('repeat' => 'weekly', 'repeat_every' => '2', 'repeat_end' => 'count', 'repeat_until' => '', 'repeat_count' => '5'), ws_ai_pk_own_plan_repeat($series, array('repeat_count' => 5)), 'a number of times takes the last day\'s place');
+	pg_assert_same(array('repeat' => 'weekly', 'repeat_every' => '3', 'repeat_end' => 'until', 'repeat_until' => '2027-02-01', 'repeat_count' => ''), ws_ai_pk_own_plan_repeat($series, array('repeat_every' => 3)));
+	pg_assert_same('never', ws_ai_pk_own_plan_repeat($series, array('repeat_until' => ''))['repeat_end']);
+	pg_assert_same(array('repeat' => ''), ws_ai_pk_own_plan_repeat($series, array('repeat' => 'none')));
+	pg_assert_true(isset(ws_ai_pk_own_plan_repeat($own, array('repeat_count' => 4))['error']), 'how often is asked');
+	pg_assert_true(isset(ws_ai_pk_own_plan_repeat($own, array('repeat' => 'daily', 'repeat_count' => 4, 'repeat_until' => '2027-02-01'))['error']), 'one end');
+}
+
+// The record's columns for a plan that does not repeat, and for a count.
+function test_ws_ai_pk_own_plan_laid_columns()
+{
+	$plan = array('start' => '2026-12-28', 'end' => '2026-12-28', 'start_time' => '10:00', 'end_time' => '11:30', 'repeat' => '', 'repeat_every' => 1, 'repeat_end' => 'never', 'repeat_until' => '', 'repeat_count' => '');
+	$row = ws_ai_pk_own_plan_laid(array('id' => 9), $plan, array());
+
+	pg_assert_same(array('none', 1, '', 0), array($row['__repeat'], $row['__repeat_every'], $row['__repeat_until'], $row['__repeat_count']));
+
+	$row = ws_ai_pk_own_plan_laid(array('id' => 9), array('repeat' => 'daily', 'repeat_end' => 'count', 'repeat_until' => '2027-01-02', 'repeat_count' => '6') + $plan, array());
+	pg_assert_same(array('daily', '', 6), array($row['__repeat'], $row['__repeat_until'], $row['__repeat_count']), 'a count\'s last day is no end of its own');
+
+	foreach (ws_ai_pk_own_plan_fields() as $name => $field) {
+		pg_assert_true(array_key_exists($field[3], workspace_ai_plan_kinds_test_own()), $name . ' has a present value');
+	}
+}
+
+// Another assistant's talk is told nothing of a person's plans.
+function test_ws_ai_pk_own_plan_talk()
+{
+	$talk = array('id' => 8, 'kind' => 'assistant', 'assistant' => 'ai', 'created_by' => 3);
+
+	pg_assert_same('', ws_ai_pk_talk_refusal('own_plan', $talk, 3));
+	pg_assert_true(ws_ai_pk_talk_refusal('own_plan', array('assistant' => 'claude') + $talk, 3) !== '', 'Claude\'s talk');
+	pg_assert_same('', ws_ai_pk_talk_refusal('own_status', array('assistant' => 'claude') + $talk, 3), 'the status is as it was');
+	pg_assert_true(ws_ai_pk_talk_refusal('own_plan', $talk, 4) !== '', 'somebody else\'s talk');
+	pg_assert_true(ws_ai_pk_talk_refusal('own_plan', array('kind' => 'channel') + $talk, 3) !== '', 'a channel');
+	pg_assert_true(ws_ai_pk_talk_refusal('own_plan', null, 3) !== '', 'a task');
+	pg_assert_same('', ws_ai_pk_talk_refusal('plan_item', null, 3));
+	pg_assert_contains('ws_ai_own_plans_offered($row, ', pg_test_function_source('ws_ai_pk_place_refusal'), 'and only with the switch on');
+
+	$claude = pg_test_function_source('ws_api_claude_record');
+	pg_assert_contains("(\$type === 'own_plan')", $claude, 'an application reads no plan as a record');
+	pg_assert_contains("(\$key !== 'own_plan')", pg_test_function_source('ws_api_claude_change_types'));
+}
+
+// Who sees the change, whose plan it is, and that a new one can be undone.
+function test_ws_ai_pk_own_plan_is_the_askers()
+{
+	pg_assert_true(ws_change_sees(array('id' => 3), 'own_plan', '', array('requested_by' => 3)));
+	pg_assert_false(ws_change_sees(array('id' => 1, 'role' => 0), 'own_plan', '', array('requested_by' => 3)), 'nor an administrator');
+	pg_assert_contains('return ws_personal_plan_is_own($viewer, $record_id);', pg_test_function_source('ws_change_allowed'));
+	pg_assert_contains('ws_personal_plan_can_edit(', pg_test_function_source('ws_personal_plan_is_own'));
+	pg_assert_false(ws_personal_plan_is_own(array('id' => 3, 'member' => false), 0), 'off the team');
+
+	pg_assert_true(in_array('own_plan', ws_agent_undo_always(), true));
+	pg_assert_contains('ws_ai_pk_own_plan_back(', pg_test_function_source('ws_agent_change_undo'));
+
+	$types = array('own_plan' => array('actions' => array('create', 'update'), 'fields' => ws_ai_pk_own_plan_fields()));
+	$undo = ws_agent_undo_reverse(array('action' => 'create', 'record_type' => 'own_plan', 'record_id' => 9, 'fields' => json_encode(array(array('name' => 'title', 'from' => null, 'to' => 'Trip')))), $types);
+	pg_assert_same('delete', $undo['action'] ?? '', 'a plan added is taken back');
+}
+
+// The card: what stands, what changes, what is added and what goes.
+function test_ws_ai_pk_step_rows()
+{
+	$from = workspace_ai_plan_kinds_test_own()['__steps'];
+	$rows = ws_ai_pk_step_rows($from, array($from[0], array('id' => 0, 'title' => 'Fly', 'day' => '2026-12-28', 'done' => false)), 'update');
+	$book = 'Book · 26.12.2026 · ' . lang('Done');
+
+	pg_assert_same(array(
+		array('label' => lang(array('string' => 'Step {var:1}', 'vars' => 1)), 'from' => '', 'to' => $book, 'html' => '', 'stands' => true),
+		array('label' => lang('New step'), 'from' => '', 'to' => 'Fly · 28.12.2026', 'html' => ''),
+		array('label' => lang('Removed step'), 'from' => 'Pack', 'to' => '', 'html' => ''),
+	), $rows);
+
+	// "Compare" shows a step that stands on both sides, never "Empty" before it.
+	$card = ws_talk_change_card(array('id' => 1, 'type' => 'own_plan', 'action' => 'update', 'fields' => $rows), '');
+	pg_assert_same(array($book, '', 'Pack'), array_column($card['compare'], 'from'));
+	pg_assert_same(array($book, 'Fly · 28.12.2026', ''), array_column($card['compare'], 'to'));
+	pg_assert_same('', $card['rows'][0]['from'], 'the card itself strikes nothing through');
+
+	$changed = ws_ai_pk_step_rows($from, array(array('done' => false) + $from[0], $from[1]), 'update');
+	pg_assert_same(array($book, 'Book · 26.12.2026'), array($changed[0]['from'], $changed[0]['to']));
+	pg_assert_same(lang(array('string' => 'Step {var:1}', 'vars' => 1)), ws_ai_pk_step_rows(array(), array(array('id' => 0, 'title' => 'A')), 'create')[0]['label'], 'a new plan\'s steps are numbered');
+	pg_assert_same(lang('Every week'), ws_ai_pk_show('own_plan', 'repeat', 'weekly'));
+	pg_assert_same(lang('Does not repeat'), ws_ai_pk_show('own_plan', 'repeat', 'none'));
+	pg_assert_same($book . '; Pack', ws_ai_pk_show('own_plan', 'steps', $from));
+	pg_assert_same($from, ws_change_current_value(array('objects', array(50, 20000), 'Steps', '__steps'), array('__steps' => $from)), 'compared as it is');
+}
+
+// A list sent as JSON is laid like one sent as a list; what is no list is
+// left for the change's own reading to refuse.
+function test_ws_ai_pk_own_plan_sent()
+{
+	$whole = array(array('id' => 0, 'title' => 'A', 'day' => '', 'done' => false));
+
+	pg_assert_same(array('steps' => $whole), ws_ai_pk_own_plan_sent(array('steps' => '[{"title":"A"}]'), 0, 3));
+	pg_assert_same(array('steps' => $whole), ws_ai_pk_own_plan_sent(array('steps' => array(array('title' => 'A'))), 0, 3));
+	pg_assert_same(array('steps' => 'first A, then B'), ws_ai_pk_own_plan_sent(array('steps' => 'first A, then B'), 0, 3));
+	pg_assert_same(array('title' => 'A'), ws_ai_pk_own_plan_sent(array('title' => 'A'), 0, 3));
 }

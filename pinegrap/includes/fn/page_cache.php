@@ -157,6 +157,9 @@ function pg_page_cache_session_anonymous(array $session)
         'wishlist_cookie', 'visit_start_timestamp',
     );
 
+    // Every session says which install it belongs to.
+    unset($session[PG_SESSION_INSTALL_KEY]);
+
     foreach ($session as $key => $value) {
         if ($key !== 'software') {
             return false;

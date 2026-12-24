@@ -20,5 +20,5 @@ module: cart_recovery, cart_quotes
 
 ## What was left?
 - The shop list shows a sold piece in its place with no word that it is sold; only Add to Cart is missing.
-- The product feed calls every product "new" (`condition`); a product has no field for used goods.
+- The product feed calls every product "new" (`condition`); a product has no field for used goods. Owner (2026-12-24, agent channel poll 440): "Bugünkü gibi kalsın". It stays so: no field, no setting.
 - Not walked: a question asked on the piece's page, a newsletter's link after the sale, a counter sale, a return put back on sale, the ERP's year-end screens. Their own hunts cover them.

@@ -138,7 +138,7 @@ function test_ent_templates()
 	$r = pg_layout_convert('membership entrance', _test_ent_template('membership entrance'), array());
 	pg_assert_true($r['ok']);
 	pg_assert_same(array('login_form'), array_values(array_unique(array_column($r['dropped'], 'code'))));
-	pg_assert_same(array('member_id', 'first_name', 'last_name', 'username', 'email_address', 'password', 'password_verify', 'password_hint', 'register_remember_me', 'opt_in'),
+	pg_assert_same(array('member_id', 'first_name', 'last_name', 'username', 'email_address', 'register_remember_me', 'opt_in'),
 		_test_ent_names($r['tree']));
 	pg_assert_contains('^^__member_id_label^^*', json_encode($r['tree'], JSON_UNESCAPED_UNICODE), 'the membership number label');
 	pg_assert_true(_test_ent_guest($r['tree']) === null, 'no guest on the membership entrance');

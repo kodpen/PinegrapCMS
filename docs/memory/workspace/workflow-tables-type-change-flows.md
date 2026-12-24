@@ -28,7 +28,7 @@ description: A Data table column's type change carries what flows typed for it (
 - One Site Log line a flow, after the commit, beside those of its publishing.
 
 ## What about the Data widget?
-- Its Filter is not converted yet (issue #18899).
+- Its Filter goes with the column too: `workflow-tables-type-change-widgets.md`.
 
 Tests: `tests/workspace_wtable_retype_flows_test.php`.
 

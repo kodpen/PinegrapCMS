@@ -43,8 +43,9 @@ foreach (pg_waiting_place_list() as $place) {
     $services = implode(' · ', array_map(function ($service) {
         return $service['letter'] . ' ' . $service['name'];
     }, $place['services']));
-    // Delete only while no number was taken there today.
-    $delete = ($place['today'] === 0)
+    // Delete only while no number was taken there today and nobody waits
+    // there since the day before.
+    $delete = (($place['today'] === 0) && ($place['waiting'] === 0))
         ? '<li><button type="submit" form="queue_list_form" name="submit_delete" value="' . $id . '" formnovalidate class="menu-item fg-emphasis-danger" data-confirm-content="' . h(lang('The place and its desks are deleted. Its past numbers stay in the figures.')) . '"><i class="bi bi-trash me-3" aria-hidden="true"></i>' . h(lang('Delete')) . '</button></li>'
         : '';
 

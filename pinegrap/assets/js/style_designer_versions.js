@@ -189,7 +189,7 @@ StyleDesigner.definePart('versions', function (K) {
                 unwait();
                 K.sdToast(esc(res.existing
                     ? _sdT('This page already has a new version. It was opened; your changes stay on the page\'s own tab.')
-                    : _sdT('The new version was saved as a draft. The page on the site stays as it is.')), res.existing ? 'warning' : 'success', 6000);
+                    : _sdT('The new version was saved as a draft. The layout of the page on the site stays as it is; a change to the design\'s styles goes on the site as soon as it is saved.')), res.existing ? 'warning' : 'success', 6000);
                 (res.warnings || []).forEach(function (w) { K.sdToast(esc(String(w)), 'warning', 8000); });
                 return true;
             });

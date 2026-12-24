@@ -583,7 +583,7 @@ function pg_addr_session_settle($held)
     $before = $read($held);
     $after = $read($_SESSION);
 
-    if (($after === $before) || !@session_start()) {
+    if (($after === $before) || !@pg_session_install_open()) {
         return;
     }
 

@@ -408,7 +408,8 @@ function ws_ai_wk_plan_data($values)
 /**
  * What ws_change_record() adds to a record of these kinds: a table row's
  * cells by column name and its label, whether a flow is switched on, a plan
- * item's days, times and people, an e-mail conversation's holder and name.
+ * item's days, times and people, a person's own plan's with its roadmap, an
+ * e-mail conversation's holder and name.
  *
  * @param string $type
  * @param array  $row  as read from the kind's table
@@ -429,6 +430,10 @@ function ws_ai_wk_record_of($type, $row)
 
     if ($type === 'plan_item') {
         $row = ws_ai_pk_record_of($row);
+    }
+
+    if ($type === 'own_plan') {
+        $row = ws_ai_pk_own_plan_record($row);
     }
 
     if ($type === 'mail_state') {
