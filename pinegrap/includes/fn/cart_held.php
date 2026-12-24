@@ -290,7 +290,7 @@ function pg_cart_held_line($order_id)
     }
 
     return h(lang('Your account has a saved cart.'))
-        . ' <a href="' . h(pg_cart_held_sign_in_url('shopping_cart')) . '">' . h(lang('Sign in to open it')) . '</a>';
+        . ' <a href="' . h(pg_cart_held_sign_in_url('shopping_cart')) . '">' . h(lang('Sign in and open it')) . '</a>';
 }
 
 /**
