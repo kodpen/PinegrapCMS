@@ -684,6 +684,7 @@
 - task-run-read-scope.md: What an assistant's run on a task reads and may answer once the task's channel no longer lets it be asked (#12500): the task block stays empty, Claude's answer 403
 - task-start-question.md: Where "Start work" asks "Start anyway?" for a Workspace task that waits for an open task, how each menu gets the open blockers, and the places that ask nothing (#17650, #17868)
 - task-time-subtasks-hunt.md: Bug hunt of Workspace task time logs and sub-tasks (task_time.php, subtasks.php, workspace_task_time.js), 2026-12-13, PR #15338: three faults fixed, issue #15341 opened, what read clean
+- task-timer-forgotten.md: A task timer left running (#19143, PR #19552): when it counts as forgotten, the question Stop asks, the entry kept not billable (billable = 2), who is told, the correction, what is left out [decision: here]
 - task-work-hunt.md: Hunt of Workspace task checklist and notes (includes/workspace/task_work.php, PR #13640): what it fixed, what read clean
 - tasks-merge-census-2.md: MC6 census, second part: what the task rows, bars and reads build twice, what differs for no reason, the other places that draw a task, the proposal with sizes and what needs the owner's word [decision: here]
 - tasks-merge-census.md: MC6 census of the task screens (2026-12-22): My Tasks, a channel's Board tab, the task card, the task drawer: what each has, what is one already, which code builds it
@@ -1447,7 +1448,7 @@
 - workspace-task-read-saves.md: The task read page's saves (#12491): only the latest answer draws, on its own task; the due time waits for a day; words the task did not take stay in their box (#17591)
 - workspace-task-reminders.md: Task reminders, overdue and meeting notices (reminders.php): who is told, the per-recipient mail and its channel line, claims against double sending, time zone and DST
 - workspace-task-row-parts.md: The parts of a Workspace task's row are built once (PGWsMyTasks.parts): column chip, priority, clip, notes, progress, made by, Mark done, the menu with its people, and who places them
-- workspace-task-timer-guards.md: The task timer's guards (PR #11413): a drawer's Stop stops only its task's timer, one running timer per person, the drawer total over every entry, one repeat series per task
+- workspace-task-timer-guards.md: The task timer (PR #11413): Stop stops only its own task's timer, one running timer per person, the drawer total, one repeat series; a forgotten timer is in its own file
 - workspace-task-window-drawing.md: The task window's third look drawing (owner 2026-12-20): the checklist row, an item's menu on a phone, the writing box; built, its folder in git at 2e6f28b601 [decision: decisions-made-workspace-87.md]
 - workspace-task-zero-dates.md: A task's start or due date of 0000-00-00 is no date when the board or /postpone moves it and when the start-after-due check runs (ws_task_move_dates(), ws_task_starts_after_due())
 - workspace-tasks-view-counts.md: My Tasks' view counts (ws_tasks_view_counts(), one grouped query), the "Agent channels" switch with its count on four screens, and covers on My Tasks' Board (#17353)

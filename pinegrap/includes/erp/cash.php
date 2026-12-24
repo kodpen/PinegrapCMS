@@ -1032,18 +1032,206 @@ function erp_post_receipt($data)
 }
 
 /**
+ * Why the amount that arrived cannot be taken on a transfer between two
+ * tills in one currency, or '': there what arrives is what left, so another
+ * figure is refused rather than dropped without a word.
+ *
+ * @param string $currency  the currency both tills are kept in
+ * @param int    $amount    minor units that left
+ * @param int    $received  minor units said to have arrived, 0 for not said
+ * @return string
+ */
+function erp_transfer_received_refusal($currency, $amount, $received)
+{
+    if (((int) $received === 0) || ((int) $received === (int) $amount)) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'Both accounts are kept in {var:1}, so the amount that arrived has to be the amount that left.',
+        'vars' => array((string) $currency),
+    ));
+}
+
+/**
+ * The two rows of a transfer between tills of two currencies.
+ *
+ * Each row keeps its own till's currency and amount. A row in the store's
+ * currency is its own base figure; a foreign one is worth its amount at the
+ * rate recorded for the day, as every other movement of a foreign till is.
+ * The till's own average is not used: its opening figure has no base value,
+ * and a movement dated back later would change what was already written.
+ * A foreign row with no recorded rate takes the other row's base figure, so
+ * the two amounts make its rate and there is no difference.
+ *
+ * What the rate did between them is the arriving base figure less the
+ * leaving one; the pair holds it, nothing else is written.
+ *
+ * @param string      $from_currency
+ * @param string      $to_currency
+ * @param int         $amount      minor units that left, in $from_currency
+ * @param int         $received    minor units that arrived, in $to_currency
+ * @param string      $base        erp_base_currency()
+ * @param string      $date        Y-m-d, the transfer's date
+ * @param array|false $from_known  erp_fx_rate_for() of $from_currency
+ * @param array|false $to_known    erp_fx_rate_for() of $to_currency
+ * @return array  error ('' when fine), field (the box the error belongs on:
+ *                amount or amount_received), out, in (the rows' money, for
+ *                erp_cash_post()), difference (base minor units, below 0 a loss)
+ */
+function erp_transfer_sides($from_currency, $to_currency, $amount, $received, $base, $date, $from_known, $to_known)
+{
+    $fail = function ($message, $field) {
+        return array('error' => $message, 'field' => $field, 'out' => array(), 'in' => array(), 'difference' => 0);
+    };
+
+    if ((int) $received <= 0) {
+        return $fail(lang(array(
+            'string' => 'The two accounts are kept in different currencies ({var:1} and {var:2}): enter the amount that arrived too.',
+            'vars' => array($from_currency, $to_currency),
+        )), 'amount_received');
+    }
+
+    $given = array(
+        'amount' => array((int) $amount, (string) $from_currency, $from_known),
+        'amount_received' => array((int) $received, (string) $to_currency, $to_known),
+    );
+    $rows = array();
+
+    foreach ($given as $field => $side) {
+        list($minor, $currency, $known) = $side;
+
+        if ($currency === (string) $base) {
+            $rate = 1.0;
+            $rate_date = (string) $date;
+            $source = 'base';
+        } elseif (is_array($known) && ((float) ($known['rate'] ?? 0) > 0)) {
+            $rate = (float) $known['rate'];
+            $rate_date = (string) ($known['rate_date'] ?? $date);
+            $source = (string) ($known['source'] ?? '');
+        } else {
+            continue;
+        }
+
+        if (($refusal = erp_receipt_rate_refusal($minor, $rate)) !== '') {
+            return $fail($refusal, $field);
+        }
+
+        $rows[$field] = array('amount' => $minor, 'currency' => $currency, 'exchange_rate' => $rate,
+            'exchange_rate_date' => $rate_date, 'exchange_rate_source' => $source, 'amount_base' => erp_to_base($minor, $rate));
+    }
+
+    if (empty($rows)) {
+        return $fail(lang(array(
+            'string' => 'No exchange rate is recorded for {var:1} or {var:2} on {var:3}. Run Update Exchange Rates, then record the transfer.',
+            'vars' => array($from_currency, $to_currency, prepare_form_data_for_output((string) $date, 'date')),
+        )), 'amount');
+    }
+
+    foreach ($given as $field => $side) {
+        if (isset($rows[$field])) {
+            continue;
+        }
+
+        $other = reset($rows);
+        $rate = ($side[0] > 0) ? ($other['amount_base'] / $side[0]) : 0.0;
+
+        // Amounts so far apart that the rate column would keep nothing, or
+        // more than it can hold.
+        if (((float) erp_rate_text($rate) <= 0) || (erp_exchange_rate_refusal($rate) !== '')) {
+            return $fail(lang('The two amounts do not make a possible exchange rate. Check what left and what arrived.'), 'amount_received');
+        }
+
+        $rows[$field] = array('amount' => $side[0], 'currency' => $side[1], 'exchange_rate' => (float) erp_rate_text($rate),
+            'exchange_rate_date' => (string) $date, 'exchange_rate_source' => 'manual', 'amount_base' => $other['amount_base']);
+    }
+
+    return array('error' => '', 'field' => '', 'out' => $rows['amount'], 'in' => $rows['amount_received'],
+        'difference' => $rows['amount_received']['amount_base'] - $rows['amount']['amount_base']);
+}
+
+/**
+ * What both rows of a transfer are written with, or why it cannot be: the
+ * same answer for the screen, the API and its dry run.
+ *
+ * Two tills in one currency move one amount at one rate. Two currencies take
+ * both amounts (erp_transfer_sides()). With foreign currency off no till
+ * currency is read and everything is in the store's.
+ *
+ * @param string|null $from_stored  the From till's erp_cash_accounts.currency
+ * @param string|null $to_stored    the To till's
+ * @param int         $amount       minor units that left
+ * @param int         $received     minor units that arrived, 0 for not said
+ * @param string      $date         Y-m-d
+ * @param mixed       $sent_rate    a rate the caller was given, used in one
+ *                                  currency when none is recorded
+ * @return array  erp_transfer_sides()'s; field is exchange_rate when one
+ *                foreign currency has no rate, or one that cannot be stored
+ */
+function erp_transfer_money($from_stored, $to_stored, $amount, $received, $date, $sent_rate = 0)
+{
+    $base = erp_base_currency();
+    $fx_on = erp_fx_enabled();
+    $from_currency = $fx_on ? erp_transfer_till_currency($from_stored, $base) : $base;
+    $to_currency = $fx_on ? erp_transfer_till_currency($to_stored, $base) : $base;
+
+    if ($from_currency !== $to_currency) {
+        return erp_transfer_sides($from_currency, $to_currency, $amount, $received, $base, $date,
+            erp_fx_rate_for($from_currency, $date), erp_fx_rate_for($to_currency, $date));
+    }
+
+    $fail = function ($message, $field) {
+        return array('error' => $message, 'field' => $field, 'out' => array(), 'in' => array(), 'difference' => 0);
+    };
+
+    if (($refusal = erp_transfer_received_refusal($from_currency, $amount, $received)) !== '') {
+        return $fail($refusal, 'amount_received');
+    }
+
+    $rate = 1.0;
+
+    if ($from_currency !== $base) {
+        $rate = erp_transfer_rate_pick(erp_fx_rate_for($from_currency, $date), $sent_rate);
+
+        // Without a rate the base figures came out one to one: a transfer
+        // of 1,000 USD counted as 1,000 in the store's currency.
+        if ($rate <= 0) {
+            return $fail(lang(array(
+                'string' => 'No exchange rate is recorded for {var:1} on {var:2}. Run Update Exchange Rates, then record the transfer.',
+                'vars' => array($from_currency, prepare_form_data_for_output((string) $date, 'date')),
+            )), 'exchange_rate');
+        }
+
+        // A rate sent by the API stands in when none is recorded: one the
+        // rate column cannot store, or a base figure past the integer
+        // range, is refused before either row is written.
+        if (($refusal = erp_receipt_rate_refusal($amount, $rate)) !== '') {
+            return $fail($refusal, erp_receipt_rate_refusal_field($amount, $rate));
+        }
+    }
+
+    $row = array('amount' => (int) $amount, 'currency' => $from_currency, 'exchange_rate' => $rate);
+
+    return array('error' => '', 'field' => '', 'out' => $row, 'in' => $row, 'difference' => 0);
+}
+
+/**
  * Move money between two of the shop's own accounts.
  *
  * Two till movements and no ledger entry: nobody's debt changed, the money only
  * moved. They point at each other through transfer_pair_id so the pair reads as
- * one move and can be undone as one.
+ * one move. Between two currencies each row keeps its own till's, and the gap
+ * between their base figures is the exchange difference (erp_transfer_sides()).
  *
- * @param array $data  from_id, to_id, amount (kurus), doc_date, description,
- *                     created_by; allow_below_zero lets the transfer take a
+ * @param array $data  from_id, to_id, amount (kurus that left), amount_received
+ *                     (kurus that arrived, between two currencies), doc_date,
+ *                     description, created_by; allow_below_zero lets the transfer take a
  *                     cash till below zero, allow_inactive_till lets it
  *                     use a till taken off and allow_future_date lets it carry
  *                     a date after today, for the cheque module only
- * @return array ['success' => bool, 'out_id' => int, 'in_id' => int, 'error' => string]
+ * @return array ['success' => bool, 'out_id' => int, 'in_id' => int, 'error' => string,
+ *                'field' => string (the box a refused amount belongs on, else ''),
+ *                'difference' => int (base kurus, below 0 a loss)]
  */
 function erp_post_transfer($data)
 {
@@ -1051,8 +1239,8 @@ function erp_post_transfer($data)
     $to_id = (int) ($data['to_id'] ?? 0);
     $amount = (int) ($data['amount'] ?? 0);
 
-    $fail = function ($message) {
-        return array('success' => false, 'out_id' => 0, 'in_id' => 0, 'error' => $message);
+    $fail = function ($message, $field = '') {
+        return array('success' => false, 'out_id' => 0, 'in_id' => 0, 'error' => $message, 'field' => $field, 'difference' => 0);
     };
 
     if ($amount <= 0) {
@@ -1076,45 +1264,16 @@ function erp_post_transfer($data)
         }
     }
 
-    // Money moves between two tills in one currency: a transfer that changed
-    // currency would need a rate and a difference of its own, and this is
-    // not that. The rows carry the tills' currency so each till's balance
-    // stays a plain sum.
-    $currency = erp_base_currency();
-    $exchange_rate = 1.0;
+    // Each till's balance stays a plain sum: a row is written in the
+    // currency of the till it belongs to.
+    $money = erp_transfer_money(
+        db_value("SELECT currency FROM erp_cash_accounts WHERE id = '" . $from_id . "' LIMIT 1"),
+        db_value("SELECT currency FROM erp_cash_accounts WHERE id = '" . $to_id . "' LIMIT 1"),
+        $amount, (int) ($data['amount_received'] ?? 0), (string) ($data['doc_date'] ?? date('Y-m-d')), $data['exchange_rate'] ?? 0
+    );
 
-    if (erp_fx_enabled()) {
-        $from_currency = erp_transfer_till_currency(db_value("SELECT currency FROM erp_cash_accounts WHERE id = '" . $from_id . "' LIMIT 1"), $currency);
-        $to_currency = erp_transfer_till_currency(db_value("SELECT currency FROM erp_cash_accounts WHERE id = '" . $to_id . "' LIMIT 1"), $currency);
-
-        if ($from_currency !== $to_currency) {
-            return $fail(lang(array(
-                'string' => 'The two accounts are kept in different currencies ({var:1} and {var:2}); a transfer has to stay in one.',
-                'vars' => array($from_currency, $to_currency),
-            )));
-        }
-
-        $currency = $from_currency;
-
-        if ($currency !== erp_base_currency()) {
-            $exchange_rate = erp_transfer_rate_pick(erp_fx_rate_for($currency, (string) ($data['doc_date'] ?? date('Y-m-d'))), $data['exchange_rate'] ?? 0);
-
-            // Without a rate the base figures came out one to one: a transfer
-            // of 1,000 USD counted as 1,000 in the store's currency.
-            if ($exchange_rate <= 0) {
-                return $fail(lang(array(
-                    'string' => 'No exchange rate is recorded for {var:1} on {var:2}. Run Update Exchange Rates, then record the transfer.',
-                    'vars' => array($currency, prepare_form_data_for_output((string) ($data['doc_date'] ?? date('Y-m-d')), 'date')),
-                )));
-            }
-
-            // A rate sent by the API stands in when none is recorded: one the
-            // rate column cannot store, or a base figure past the integer
-            // range, is refused before either row is written.
-            if (($refusal = erp_receipt_rate_refusal($amount, $exchange_rate)) !== '') {
-                return $fail($refusal);
-            }
-        }
+    if ($money['error'] !== '') {
+        return $fail($money['error'], $money['field']);
     }
 
     if (!erp_tx_begin()) {
@@ -1139,16 +1298,13 @@ function erp_post_transfer($data)
 
     $shared = array(
         'doc_date' => $data['doc_date'] ?? date('Y-m-d'),
-        'amount' => $amount,
-        'currency' => $currency,
-        'exchange_rate' => $exchange_rate,
         'description' => $data['description'] ?? '',
         'created_by' => $data['created_by'] ?? 0,
         'doc_type' => 'transfer',
         'payment_method' => 'transfer',
     );
 
-    $out_id = erp_cash_post($shared + array('cash_account_id' => $from_id, 'direction' => 'out'));
+    $out_id = erp_cash_post($shared + array('cash_account_id' => $from_id, 'direction' => 'out') + $money['out']);
 
     if ($out_id === false) {
         $error = erp_db_error();
@@ -1156,7 +1312,7 @@ function erp_post_transfer($data)
         return $fail(lang('The transfer was not saved.') . ' ' . $error);
     }
 
-    $in_id = erp_cash_post($shared + array('cash_account_id' => $to_id, 'direction' => 'in'));
+    $in_id = erp_cash_post($shared + array('cash_account_id' => $to_id, 'direction' => 'in') + $money['in']);
 
     if ($in_id === false) {
         $error = erp_db_error();
@@ -1183,7 +1339,7 @@ function erp_post_transfer($data)
         return $fail(lang('The transfer was not saved.') . ' ' . $error);
     }
 
-    return array('success' => true, 'out_id' => $out_id, 'in_id' => $in_id, 'error' => '');
+    return array('success' => true, 'out_id' => $out_id, 'in_id' => $in_id, 'error' => '', 'field' => '', 'difference' => $money['difference']);
 }
 
 /**
