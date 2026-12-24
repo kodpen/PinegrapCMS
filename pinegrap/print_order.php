@@ -28,6 +28,7 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM orders WHERE id = '" . $i
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 $liveform = new liveform('view_order');
 
@@ -954,7 +955,7 @@ if ($ship_to_exists == true) {
             
             // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to short description
             if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-                $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
+                $calendar_event = pg_calendar_event_order_line($calendar_event_id, $recurrence_number);
                 
                 $short_description .=
                     '<p>
@@ -1348,7 +1349,7 @@ if ($ship_to_exists == true) {
         
         // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to short description
         if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-            $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
+            $calendar_event = pg_calendar_event_order_line($calendar_event_id, $recurrence_number);
             
             $short_description .=
                 '<p>

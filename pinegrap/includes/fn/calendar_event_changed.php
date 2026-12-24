@@ -74,6 +74,46 @@ function pg_calendar_event_date_gone_now($event_id, $number)
 }
 
 /**
+ * The event a placed order's line prints, as get_calendar_event() gives it.
+ * Once its date is no longer on the calendar the line says so: after the
+ * time of a date taken out of a series, in place of the name of a deleted
+ * event, of which the order keeps only the id. Pure but for lang().
+ *
+ * @param array|false $event get_calendar_event(), false for a deleted event
+ * @param bool        $gone  pg_calendar_event_date_gone_now()
+ * @return array name (plain text) and date_and_time_range (HTML) at least
+ */
+function pg_calendar_event_order_line_event($event, $gone)
+{
+    $text = lang('This event date is no longer on the calendar.');
+
+    if (!is_array($event)) {
+        return array('name' => $text, 'date_and_time_range' => '');
+    }
+
+    if ($gone) {
+        $event['date_and_time_range'] .= ' - ' . h($text);
+    }
+
+    return $event;
+}
+
+/**
+ * pg_calendar_event_order_line_event() of an order line's event and date.
+ *
+ * @param int $event_id
+ * @param int $number
+ * @return array
+ */
+function pg_calendar_event_order_line($event_id, $number)
+{
+    return pg_calendar_event_order_line_event(
+        get_calendar_event((int) $event_id, (int) $number),
+        pg_calendar_event_date_gone_now($event_id, $number)
+    );
+}
+
+/**
  * When a message set from an event's start goes, as
  * create_auto_email_campaigns() works it out: the length before or after the
  * start, then on to the profile's time of day in the same direction. Pure.
