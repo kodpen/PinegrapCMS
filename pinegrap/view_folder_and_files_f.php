@@ -404,7 +404,10 @@ function pg_explorer_can_copy_pages($user)
 // $depth stops a pathological tree (or a cycle introduced by hand-edited
 // data) from recursing forever; the caller has already refused the one
 // legitimate way to build one, pasting a folder into its own subtree.
-function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors, &$created, $depth = 0)
+//
+// $copies collects what was copied, 'page' and 'folder' each as original
+// id => copy's id, for pg_page_copy_relink() once everything is copied.
+function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors, &$created, $depth = 0, &$copies = array())
 {
     if ($depth > 20) {
         $errors[] = lang('Sorry, the folder structure is too deep to copy.');
@@ -467,6 +470,7 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
             UNIX_TIMESTAMP())");
 
     $new_folder_id = (int) mysqli_insert_id(db::$con);
+    $copies['folder'][(int) $source_id] = $new_folder_id;
 
     // Only the top-level copy is reported for undo: binning it takes the
     // whole subtree with it, which is exactly what undoing a paste means.
@@ -503,6 +507,7 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
 
             if (isset($response['status']) && ($response['status'] == 'success')) {
                 $copied++;
+                $copies['page'][(int) $page['id']] = (int) $response['page']['id'];
             } else {
                 $errors[] = isset($response['message']) ? $response['message'] : lang('Sorry, the page could not be found.');
             }
@@ -586,7 +591,7 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
     $children = db_items("SELECT folder_id FROM folder WHERE folder_parent = '" . e($source_id) . "' ORDER BY folder_order, folder_name");
 
     foreach (pg_explorer_copy_child_ids($children, pg_explorer_direct_folders_hidden()) as $child_id) {
-        $copied += pg_explorer_copy_folder($child_id, $new_folder_id, $user, $errors, $created, $depth + 1);
+        $copied += pg_explorer_copy_folder($child_id, $new_folder_id, $user, $errors, $created, $depth + 1, $copies);
     }
 
     return $copied;

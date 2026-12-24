@@ -43,6 +43,8 @@ function pg_explorer_handle_paste($type, $request, $user)
     $copied = 0;
     $errors = array();
     $created = array();
+    // What was copied: 'page' and 'folder', original id => copy's id.
+    $copies = array('page' => array(), 'folder' => array());
     // Items whose copy took another name than the original: [old, new].
     $renamed = array();
     // Other people's direct-message folders: not shown to this person, so
@@ -164,7 +166,7 @@ function pg_explorer_handle_paste($type, $request, $user)
                 }
 
                 $created_before = count($created);
-                $copied += pg_explorer_copy_folder($item_id, $target_id, $user, $errors, $created);
+                $copied += pg_explorer_copy_folder($item_id, $target_id, $user, $errors, $created, 0, $copies);
 
                 // The copied folder is the first row the copy added.
                 if (isset($created[$created_before]) && ($created[$created_before]['kind'] === 'folder')) {
@@ -220,6 +222,7 @@ function pg_explorer_handle_paste($type, $request, $user)
                     $copied++;
 
                     if (isset($response['page']['id'])) {
+                        $copies['page'][(int) $item_id] = (int) $response['page']['id'];
                         $new_page_name = (string) ($response['page']['name'] ?? '');
                         $created[] = array('kind' => 'page', 'id' => (int) $response['page']['id'], 'name' => $new_page_name);
                         if (($new_page_name !== '') && ($new_page_name !== $page['name'])) {
@@ -231,6 +234,10 @@ function pg_explorer_handle_paste($type, $request, $user)
                 }
                 break;
         }
+    }
+
+    if ($copies['page']) {
+        pg_page_copy_relink($copies['page'], $copies['folder']);
     }
 
     respond(array(

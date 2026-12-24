@@ -103,7 +103,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $ap_new_name = mb_substr(trim(is_string($_POST['name'] ?? null) ? $_POST['name'] : ''), 0, 150);
         $ap_new_page = (int) ($_POST['page_id'] ?? 0);
 
-        if (($ap_new_name === '') || !isset($ap_forms[$ap_new_page])) {
+        if (($ap_new_name === '') || !isset(pg_application_program_forms($user, true)[$ap_new_page])) {
             $ap_list_form = new liveform('view_application_programs');
             $ap_list_form->add_error(h(lang('Give the programme a name and choose its form.')));
             go($ap_list . '?add=1');
@@ -777,7 +777,7 @@ if ($ap_view === 'entries') {
     }
 
     if ($ap_rows === '') {
-        $ap_rows = '<tr><td colspan="8" class="text-center pg-text-meta py-7">' . h(lang('No entries in this round yet.')) . '</td></tr>';
+        $ap_rows = '<tr><td colspan="8" class="pg-text-meta px-5 py-7">' . h(lang('No entries in this round yet.')) . '</td></tr>';
     }
 
     $ap_category_tabs = '';
@@ -788,7 +788,7 @@ if ($ap_view === 'entries') {
             $ap_category_tabs .= '<a class="pg-seg-item' . (($ap_value === $ap_category) ? ' is-active" aria-current="page' : '') . '" href="edit_application_program.php?id=' . $ap_id . '&amp;view=entries&amp;category=' . h(rawurlencode($ap_value)) . '">' . h($ap_choices[$ap_value] ?? (($ap_value !== '') ? $ap_value : lang('No category'))) . '</a>';
         }
 
-        $ap_category_tabs = '<span class="pg-seg mb-5" role="group" aria-label="' . h(lang('Categories')) . '">' . $ap_category_tabs . '</span>';
+        $ap_category_tabs = '<span class="pg-seg pg-seg-wrap mb-5" role="group" aria-label="' . h(lang('Categories')) . '">' . $ap_category_tabs . '</span>';
     }
 
     $ap_note_drawer = function ($id, $title, $line, $button, $submit) use ($ap_id, $ap_category) {
@@ -911,7 +911,7 @@ if ($ap_view === 'decisions') {
     }
 
     if ($ap_rows === '') {
-        $ap_rows = '<tr><td colspan="7" class="text-center pg-text-meta py-7">' . h(($ap_filter === 'shortlist') ? lang('No shortlist yet: apply the cut on the Entries tab, or show the whole round.') : lang('No entries yet.')) . '</td></tr>';
+        $ap_rows = '<tr><td colspan="7" class="pg-text-meta px-5 py-7">' . h(($ap_filter === 'shortlist') ? lang('No shortlist yet: apply the cut on the Entries tab, or show the whole round.') : lang('No entries yet.')) . '</td></tr>';
     }
 
     $ap_filter_link = function ($filter, $label) use ($ap_id, $ap_filter) {
