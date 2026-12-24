@@ -21,8 +21,8 @@ description: Workspace dates a person reads follow the site's date order and clo
 
 ## Which patterns stay fixed, and why?
 - Told to a model, which does not know the site's order: the recap's lines (`briefing.php`), the status draft (`ws_status_ai_tasks()`; the form's own `due` follows the site, `due_date` beside it is `Y-m-d`), the waiting approvals (`runs_ai.php`, from `closes_at`).
-- `saved_full` of a note's version (`notes.php`): `ws_api_note_version_time()` (`api_threads.php`) parses it as `d.m.Y H:i`. Moving it needs a timestamp beside it first, or the API's `saved_at` turns null.
-- The channel export (`channel_export.php`, `workspace_channel_export.php`): the same Markdown is an API answer.
+- The day of a note version's `saved_full` (`notes.php`): `ws_api_note_version_time()` parses `d.m.Y` and the site's clock; both change together, or the API's `saved_at` turns null.
+- The channel export's Markdown (`channel_export.php`): it is an API answer. Its print page keeps the day's shape too.
 - `H:i` as a value: a time field, an API answer, a sort key, minutes; the text drawn from it is `pg_form_output_time()` (`core/times-on-the-site-clock.md`).
 - `flow_values.php`: the shapes a flow can write a date in.
 - `ws_written_day_pattern()`: the day's words, by language.

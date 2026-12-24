@@ -2599,7 +2599,7 @@ function pg_extract_archive_finished($run, $key, $parent = null)
  */
 function pg_extract_archive_note(array $claim, $log = null)
 {
-    $started = array(date('Y-m-d H:i', (int) $claim['started']));
+    $started = array(date('Y-m-d ' . pg_time_format_code(), (int) $claim['started']));
 
     if ($claim['phase'] === 'place') {
         $text = lang(array('string' => 'The replacement of the software files started at {var:1} never finished: it stopped while the files were being put in place, so old and new files may be mixed. Run Software Update or Repair Software to the end.', 'vars' => $started));

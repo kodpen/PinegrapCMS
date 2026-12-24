@@ -55,7 +55,9 @@ function test_workspace_calendar_later_days_lines()
 	}
 
 	$file = tempnam(sys_get_temp_dir(), 'pglater');
-	file_put_contents($file, 'var CFG = { event_kinds: { meeting: "Meeting" } };
+	file_put_contents($file, 'var window = { pgSiteDates: { timeFormat: "HH:mm" } };
+' . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_dates.js') . '
+var CFG = { event_kinds: { meeting: "Meeting" } };
 function t(key, from, to) { return from + ">" + to; }
 function dmy(day) { return day.slice(8); }
 function peopleNames(ids) { return (ids || []).join(", "); }

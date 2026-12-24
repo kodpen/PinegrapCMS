@@ -322,7 +322,7 @@ function test_a11y_measured_time_and_note()
 	pg_assert_same(0, pg_a11y_measured_time('document'));
 	pg_assert_same(0, pg_a11y_measured_time('editor:x'));
 	pg_assert_same('', pg_a11y_measured_note(''));
-	pg_assert_true(strpos(pg_a11y_measured_note('editor:1761600000'), date('Y-m-d H:i', 1761600000)) !== false);
+	pg_assert_true(strpos(pg_a11y_measured_note('editor:1761600000'), date('Y-m-d ' . pg_time_format_code(), 1761600000)) !== false);
 }
 
 // The PDF says where a finding measured in the editor came from.

@@ -17,6 +17,8 @@ description: PGWsDates.text() (workspace_dates.js) writes a moment in the site's
 
 - The time under a message (`clockText()`, `workspace.js`): it took the panel language's clock ("04:05 PM" on a 24-hour site with an English panel).
 
+- A clock the server hands over as `HH:MM` (a plan's or event's hours, the timeline, a person's local time, My Calendar's hour labels): `PGWsDates.clock()`; `24:00`, the day's end, is "12:00 AM" with 12 hours.
+
 ## What keeps the panel language's order?
 - A day written in words: the line over a day's messages (`dayLineText()`, "Thursday 31 December").
 

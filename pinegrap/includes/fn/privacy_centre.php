@@ -324,7 +324,7 @@ function pg_privacy_centre_pdf_html(array $rows, array $transfers, array $record
     $html .= '<p class="muted">' . h(call_user_func($translate, array(
         'string' => 'Prepared on {var:1} by {var:2} for {var:3}.',
         'vars'   => array(
-            date('Y-m-d H:i', (int) ($meta['generated_at'] ?? time())),
+            date('Y-m-d ' . pg_time_format_code(), (int) ($meta['generated_at'] ?? time())),
             (string) ($meta['prepared_by'] ?? ''),
             (string) ($meta['site'] ?? ''),
         ),
