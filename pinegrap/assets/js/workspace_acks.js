@@ -206,7 +206,7 @@
                 }
             }
 
-            view.drawPinBar();
+            view.drawBar();
         };
 
         if (pin.ack) {

@@ -97,6 +97,6 @@ function test_mail_link_gone_product_page()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_catalog_detail.php');
 
 	foreach (array('404', '410') as $code) {
-		pg_assert_same(1, preg_match('/return error\(.*, ' . $code . '\) \. pg_catalog_item_gone_link_html\(pg_wishlist_widget_shop_url\(0\)\);/', $source), 'the ' . $code . ' message leads on');
+		pg_assert_same(1, preg_match('/return pg_catalog_gone_answer_html\(\$form, error\(.*, ' . $code . '\)\) \. pg_catalog_item_gone_link_html\(pg_wishlist_widget_shop_url\(0\)\);/', $source), 'the ' . $code . ' message leads on');
 	}
 }

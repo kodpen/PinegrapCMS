@@ -37,7 +37,7 @@ if (!pg_booking_ready()) {
 $booking_scope = pg_booking_agenda_user_scope($user);
 
 if ($booking_scope === false) {
-    log_activity('access denied to bookings', 'ACCESS DENIED');
+    log_activity('access denied to bookings');
     output_error(lang('Access denied'), 403);
 }
 
@@ -140,7 +140,7 @@ if ($_POST) {
         }
 
         pg_booking_agenda_audit('create', $written['id'], array(), (array) db_item("SELECT * FROM bookings WHERE id = '" . (int) $written['id'] . "'"));
-        log_activity('booking #' . (int) $written['id'] . ' was created', 'ACTIVITY');
+        log_activity('booking #' . (int) $written['id'] . ' was created');
 
         $liveform->remove_form();
         $notice = new liveform('edit_booking');
@@ -234,7 +234,7 @@ if ($_POST) {
 
         $after = (array) db_item("SELECT * FROM bookings WHERE id = '" . $booking_id . "'");
         pg_booking_agenda_audit('update', $booking_id, $booking, $after);
-        log_activity('booking #' . $booking_id . ' was modified', 'ACTIVITY');
+        log_activity('booking #' . $booking_id . ' was modified');
 
         $liveform->remove_form();
         $notice = new liveform('edit_booking');
@@ -254,7 +254,7 @@ if ($_POST) {
 
     $after = (array) db_item("SELECT * FROM bookings WHERE id = '" . $booking_id . "'");
     pg_booking_agenda_audit($cancel ? 'cancel' : 'update', $booking_id, $booking, $after);
-    log_activity('booking #' . $booking_id . ' was ' . ($cancel ? 'cancelled' : 'modified'), 'ACTIVITY');
+    log_activity('booking #' . $booking_id . ' was ' . ($cancel ? 'cancelled' : 'modified'));
 
     // A request confirmed or a booking cancelled here tells the customer and
     // announces booking.confirmed / booking.cancelled; one marked done
@@ -436,8 +436,8 @@ if ($booking_id === 0) {
     } else {
         $slot_options = array(h(lang('Choose a time')) => '');
 
-        foreach ($slots as $slot) {
-            $slot_options[h(pg_booking_agenda_time($slot) . ' – ' . pg_booking_agenda_time($slot + ((int) $choice_staff_services[$choice_service]['length_minutes'] * 60)))] = (string) $slot;
+        foreach (pg_booking_agenda_slot_labels($slots, $choice_staff_services[$choice_service]['length_minutes']) as $slot => $slot_label) {
+            $slot_options[h($slot_label)] = (string) $slot;
         }
 
         $slot_field = $booking_field('start_at', lang('Time'), 'select', array('options' => $slot_options, 'required' => 'required'));
@@ -556,7 +556,7 @@ if ($move_step) {
         'updated_at' => (int) $booking['updated_at'],
         'service'    => (string) $move_service['name'],
         'customer'   => (string) $booking['name'],
-        'time'       => pg_booking_agenda_time($booking['start_at'], true) . ' – ' . pg_booking_agenda_time($booking['end_at']),
+        'time'       => pg_booking_agenda_range($booking['start_at'], $booking['end_at'], true),
         'staff'      => pg_booking_agenda_staff_label($booking_staff, (int) $booking['staff_id']),
         'present'    => (int) $booking['staff_id'],
         'scoped'     => ($booking_scope !== null),
@@ -620,7 +620,7 @@ if (((int) $user['role'] <= 2) || !empty($user['manage_contacts'])) {
 }
 
 $facts = array(
-    lang('Time')    => h(pg_booking_agenda_time($booking['start_at'], true)) . ' – ' . h(pg_booking_agenda_time($booking['end_at'])),
+    lang('Time')    => h(pg_booking_agenda_range($booking['start_at'], $booking['end_at'], true)),
     lang('Service') => h($service_name),
     lang('Staff')   => h($staff_name) . (($staff_state !== '') ? '<div class="small fg-secondary">' . h($staff_state) . '</div>' : ''),
     lang('Source')  => h(pg_booking_agenda_source_label($booking['source'])),

@@ -1179,6 +1179,36 @@ function pg_tr_field_segments($field, $html, &$position)
     return $segments;
 }
 
+/**
+ * The segment of a stored plain text that is sent as it is (the body of a
+ * plain-text e-mail), read whole by pg_tr_text(): never cut or cleaned as
+ * HTML, so an address in angle brackets or an "&amp;" somebody typed stays
+ * part of it. None for a text with nothing to translate.
+ *
+ * @param string $field
+ * @param string $text
+ * @param int    $position in the owner; moves on
+ * @param string $node_id
+ * @return array one segment, or none
+ */
+function pg_tr_plain_segments($field, $text, &$position, $node_id = 'field')
+{
+    $normalized = pg_tr_normalize((string) $text, 'text');
+
+    if (($normalized === '') || !pg_tr_translatable($normalized)) {
+        return array();
+    }
+
+    return array(array(
+        'hash'     => pg_tr_hash($normalized, 'text'),
+        'text'     => $normalized,
+        'format'   => 'text',
+        'node_id'  => $node_id,
+        'field'    => $field,
+        'position' => $position++,
+    ));
+}
+
 /* ---------------------------------------------------------------------------
    Extraction
    --------------------------------------------------------------------------- */
@@ -1698,8 +1728,59 @@ function pg_tr_offer_segments($row, $fields)
 }
 
 /**
+ * The body of a form's plain-text e-mail to its sender, while that e-mail is
+ * on. A body left empty is written from the fields' labels, which are texts
+ * of their own (pg_cf_email_body_or_default()). Pure.
+ *
+ * @param array $row      custom_form_pages: submitter_email,
+ *                        submitter_email_format, submitter_email_body
+ * @param int   $position
+ * @return array
+ */
+function pg_tr_form_mail_body_segments($row, &$position)
+{
+    if (empty($row['submitter_email']) || ((string) $row['submitter_email_format'] !== 'plain_text')) {
+        return array();
+    }
+
+    return pg_tr_plain_segments('submitter_email_body', (string) $row['submitter_email_body'], $position);
+}
+
+/**
+ * The texts of the order receipt a checkout page sends: its subject, and the
+ * header and footer of a plain-text one (an HTML receipt is a page of its
+ * own). None while the page sends no receipt. Pure.
+ *
+ * @param array|null $row      pg_order_checkout_page_row()
+ * @param int        $position
+ * @return array
+ */
+function pg_tr_receipt_segments($row, &$position)
+{
+    if (!is_array($row) || empty($row['order_receipt_email'])) {
+        return array();
+    }
+
+    $fields = array('order_receipt_email_subject');
+
+    if ((string) $row['order_receipt_email_format'] === 'plain_text') {
+        $fields[] = 'order_receipt_email_header';
+        $fields[] = 'order_receipt_email_footer';
+    }
+
+    $segments = array();
+
+    foreach ($fields as $field) {
+        $segments = array_merge($segments, pg_tr_plain_segments($field, (string) $row[$field], $position, 'page'));
+    }
+
+    return $segments;
+}
+
+/**
  * The texts of the custom forms, or of the one on page $page_id: the title,
- * the confirmation message, the subject of the e-mail sent to the sender,
+ * the confirmation message, the subject of the e-mail sent to the sender and
+ * its body when it goes as plain text (an HTML one is a page of its own),
  * and every field's label, help text and options.
  *
  * @param int $page_id 0 for every form
@@ -1711,15 +1792,16 @@ function pg_tr_form_owner_segments($page_id = 0)
     $only = ($page_id > 0) ? " WHERE page_id = '$page_id'" : '';
     $by_owner = array();
 
-    foreach ((array) db_items("SELECT page_id, form_name, confirmation_message, submitter_email_subject FROM custom_form_pages" . $only . " ORDER BY page_id") as $row) {
+    foreach ((array) db_items("SELECT page_id, form_name, confirmation_message, submitter_email, submitter_email_subject, submitter_email_format, submitter_email_body FROM custom_form_pages" . $only . " ORDER BY page_id") as $row) {
         $position = 0;
         $pid = (int) $row['page_id'];
         $by_owner[$pid] = array_merge(
             pg_tr_field_segments('form_name', (string) $row['form_name'], $position),
             pg_tr_field_segments('confirmation_message', (string) $row['confirmation_message'], $position),
-            // Read whole by pg_cf_submitter_subject() in the form's e-mails;
+            // Read whole by pg_cf_form_mails_send() in the form's e-mails;
             // its ^^field^^ tokens are kept by pg_tr_result_check().
-            pg_tr_field_segments('submitter_email_subject', (string) $row['submitter_email_subject'], $position)
+            pg_tr_field_segments('submitter_email_subject', (string) $row['submitter_email_subject'], $position),
+            pg_tr_form_mail_body_segments($row, $position)
         );
     }
 
