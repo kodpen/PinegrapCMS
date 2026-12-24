@@ -13,9 +13,10 @@
  * the visitor to afterwards confirm nothing, so the driver has no complete()
  * and no return mode.
  *
- * Every payment gets its own merchant_oid ("PG<order id>T<time>"), kept on
- * the incomplete order as its transaction id, so PayTR's message finds the
- * order and an earlier attempt's message does not complete it.
+ * Every payment gets its own merchant_oid ("PG<order id>T<time>K<mark>"),
+ * kept on the incomplete order as its transaction id, so PayTR's message
+ * finds the order. The mark is the store's own (pg_payment_paytr_oid_mark()):
+ * by it an earlier attempt of the order is known when it was the one paid.
  *
  * Every operation that calls PayTR is a thin wrapper around a *_with()
  * function that takes the settings and the HTTP caller, so the flow can run
@@ -130,7 +131,8 @@ function pg_payment_paytr_notify($headers, $body)
  *
  * @return array merchant_id, merchant_key, merchant_salt, test_mode ('1' or
  *               '0'), currency (uppercase ISO code), lang ('tr' or 'en'),
- *               max_installment (pg_payment_paytr_max_installment())
+ *               max_installment (pg_payment_paytr_max_installment()),
+ *               site_key (pg_payment_paytr_oid_mark())
  */
 function pg_payment_paytr_settings()
 {
@@ -144,6 +146,8 @@ function pg_payment_paytr_settings()
         'currency'        => strtoupper(defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : ''),
         'lang'            => ($locale === 'tr') ? 'tr' : 'en',
         'max_installment' => pg_payment_paytr_max_installment(pg_payment_setting('paytr', 'max_installment')),
+        // The site's own secret, for the mark in the numbers it makes.
+        'site_key'        => defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '',
     );
 }
 
@@ -266,15 +270,47 @@ function pg_payment_paytr_amount($hundredths)
 }
 
 /**
- * The payment's own id at PayTR: letters and digits only, at most 64.
+ * The payment's own id at PayTR: letters and digits only, at most 64 (50 in
+ * orders.transaction_id). It ends in the store's mark, by which PayTR's
+ * message is known to be about a payment this store started.
  *
- * @param int $order_id
- * @param int $time
+ * @param int    $order_id
+ * @param int    $time
+ * @param string $site_key '' leaves the mark out
  * @return string
  */
-function pg_payment_paytr_merchant_oid($order_id, $time)
+function pg_payment_paytr_merchant_oid($order_id, $time, $site_key = '')
 {
-    return 'PG' . (int) $order_id . 'T' . (int) $time;
+    $mark = pg_payment_paytr_oid_mark($order_id, $time, $site_key);
+
+    return 'PG' . (int) $order_id . 'T' . (int) $time . (($mark !== '') ? 'K' . $mark : '');
+}
+
+/**
+ * The store's mark of a payment number: 16 hexadecimal digits of an HMAC of
+ * the order and the time, keyed with the site's secret.
+ *
+ * @param int    $order_id
+ * @param int    $time
+ * @param string $site_key
+ * @return string '' without a secret
+ */
+function pg_payment_paytr_oid_mark($order_id, $time, $site_key)
+{
+    return ((string) $site_key === '') ? '' : substr(hash_hmac('sha256', 'paytr-attempt|' . (int) $order_id . '|' . (int) $time, (string) $site_key), 0, 16);
+}
+
+/**
+ * The parts of a merchant_oid.
+ *
+ * @param string $oid a valid one (pg_payment_paytr_oid_valid())
+ * @return array order_id, time (int), mark ('' for a number without one)
+ */
+function pg_payment_paytr_oid_parts($oid)
+{
+    preg_match('/^PG([0-9]+)T([0-9]+)(?:K([0-9a-f]+))?$/D', (string) $oid, $part);
+
+    return array('order_id' => (int) ($part[1] ?? 0), 'time' => (int) ($part[2] ?? 0), 'mark' => (string) ($part[3] ?? ''));
 }
 
 /**
@@ -285,7 +321,7 @@ function pg_payment_paytr_merchant_oid($order_id, $time)
  */
 function pg_payment_paytr_oid_valid($oid)
 {
-    return is_string($oid) && (preg_match('/^PG[1-9][0-9]{0,18}T[0-9]{1,12}$/', $oid) === 1);
+    return is_string($oid) && (preg_match('/^PG[1-9][0-9]{0,18}T[0-9]{1,12}(K[0-9a-f]{16})?$/D', $oid) === 1);
 }
 
 /**
@@ -556,7 +592,7 @@ function pg_payment_paytr_authorize_with($order, $amount, $payment, $settings, $
         return pg_payment_failure(lang(array('string' => 'The billing address is too long for this payment method: with the city, state and country it can be at most {var:1} characters long. Please shorten Address 1 or Address 2.', 'vars' => array(400))));
     }
 
-    $oid = pg_payment_paytr_merchant_oid($order_id, isset($settings['time']) ? (int) $settings['time'] : time());
+    $oid = pg_payment_paytr_merchant_oid($order_id, isset($settings['time']) ? (int) $settings['time'] : time(), $settings['site_key'] ?? '');
     $response = call_user_func($http, pg_payment_paytr_token_fields($order, $amount, $payment, $settings, $oid));
     $status = (is_array($response) && isset($response['status'])) ? (int) $response['status'] : 0;
     $body = (is_array($response) && isset($response['body']) && is_array($response['body'])) ? $response['body'] : array();
@@ -631,11 +667,13 @@ function pg_payment_paytr_notify_with($body, $settings)
     // Every attempt has its own merchant_oid and the order keeps only the
     // last one: the visitor who opened the frame twice may pay in the first.
     // The order the oid was made for lets the callback find it then.
-    // The moment it carries is the one the Site Log has the start of that
-    // payment under, which tells this store's attempts from another's
-    // (pg_payment_notify_attempt_started()).
-    $raw['attempt_order_id'] = (int) substr($oid, 2, strpos($oid, 'T') - 2);
-    $raw['attempt_at'] = (int) substr($oid, strpos($oid, 'T') + 1);
+    // Its mark says that this store started it; a number without one is told
+    // by the moment it carries (pg_payment_notify_attempt_started()).
+    $part = pg_payment_paytr_oid_parts($oid);
+    $raw['attempt_order_id'] = $part['order_id'];
+    $raw['attempt_at'] = $part['time'];
+    $raw['attempt_marked'] = ($part['mark'] !== '')
+        && hash_equals(pg_payment_paytr_oid_mark($part['order_id'], $part['time'], $settings['site_key'] ?? ''), $part['mark']);
 
     return array(
         'success'         => true,

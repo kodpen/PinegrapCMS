@@ -79,7 +79,80 @@ function test_payment_second_leaves_the_own_payment_alone()
 {
 	pg_assert_same('nothing', payment_second_test_outcome(array('transaction_id' => 'PG42T1761720000'))['status']);
 	pg_assert_same('complete', payment_second_test_outcome(array('status' => 'incomplete', 'paid_at' => 0))['status']);
-	pg_assert_same('complete', payment_second_test_outcome(array('status' => 'incomplete', 'paid_at' => 0), 'no')['status']);
+}
+
+/* ---------------------------------------------------------------------------
+   A message completes an order only for a payment this store started
+   --------------------------------------------------------------------------- */
+
+// Reads the message as the receiver does: the driver, then who started it.
+function payment_started_test_outcome($oid, $order = array(), $logged = false, $reaches = true)
+{
+	$post = array('merchant_oid' => $oid, 'status' => 'success', 'total_amount' => '12350', 'currency' => 'TL');
+	$post['hash'] = pg_payment_paytr_callback_hash($post, 'KEYkey', 'SALTsalt');
+	$answer = pg_payment_answer('notify', pg_payment_paytr_notify_with(http_build_query($post), array('merchant_id' => '1', 'merchant_key' => 'KEYkey', 'merchant_salt' => 'SALTsalt', 'site_key' => 'site')));
+	$answer['raw']['attempt_started'] = pg_payment_notify_attempt_started($answer, function () use ($logged) {
+		return $logged;
+	}, function () use ($reaches) {
+		return $reaches;
+	});
+
+	return pg_payment_notify_outcome('paytr', $answer, $order + array('id' => '42', 'status' => 'incomplete', 'transaction_id' => 'PG42T1761730000', 'payment_method' => 'PayTR', 'total' => '12350', 'paid_at' => 0, 'reference_code' => 'AB12CD34EF'), 'TRY');
+}
+
+function test_payment_started_here_earlier_attempt_completes_the_order()
+{
+	$oid = pg_payment_paytr_merchant_oid(42, 1761720000, 'site');
+
+	pg_assert_true(preg_match('/^[A-Za-z0-9]{1,50}$/', pg_payment_paytr_merchant_oid(4294967295, 99999999999, 'site')) === 1, 'letters and digits, and it fits the order');
+	pg_assert_true(pg_payment_paytr_oid_valid($oid));
+	pg_assert_same(array('order_id' => 42, 'time' => 1761720000, 'mark' => substr($oid, -16)), pg_payment_paytr_oid_parts($oid));
+	pg_assert_same('complete', payment_started_test_outcome($oid)['status'], 'whatever the Site Log holds');
+	pg_assert_same('PG42T1761720000', pg_payment_paytr_merchant_oid(42, 1761720000), 'no secret, no mark');
+}
+
+function test_payment_started_here_last_attempt_is_known_by_the_id_the_order_keeps()
+{
+	foreach (array('PG42T1761720000', pg_payment_paytr_merchant_oid(42, 1761720000, 'site'), pg_payment_paytr_merchant_oid(42, 1761720000, 'an earlier secret')) as $oid) {
+		pg_assert_same('complete', payment_started_test_outcome($oid, array('transaction_id' => $oid))['status'], $oid);
+	}
+}
+
+function test_payment_started_never_here_completes_nothing()
+{
+	$foreign = pg_payment_paytr_merchant_oid(42, 1761720000, 'another site');
+
+	foreach (array('no mark' => 'PG42T1761720000', 'another mark' => $foreign) as $label => $oid) {
+		foreach (array('waits for another attempt' => 'PG42T1761730000', 'keeps no payment' => '') as $waits => $kept) {
+			foreach (array('known' => true, 'log cleared' => false) as $log => $reaches) {
+				$outcome = payment_started_test_outcome($oid, array('transaction_id' => $kept), false, $reaches);
+
+				pg_assert_same('alerted', $outcome['status'], "$label, $waits, $log");
+				pg_assert_false($outcome['complete'], "$label, $waits, $log");
+
+				foreach (array('#42', '123.50 TRY', $oid) as $part) {
+					pg_assert_contains($part, $outcome['alert'], "$label, $waits, $log");
+				}
+			}
+		}
+	}
+}
+
+function test_payment_started_before_the_update_is_known_by_the_site_log()
+{
+	pg_assert_same('complete', payment_started_test_outcome('PG42T1761720000', array(), true)['status']);
+}
+
+// PayPal names the order by its number too: a pending order takes only the capture it keeps.
+function test_payment_started_pending_order_without_a_payment_id_is_not_marked_paid()
+{
+	$answer = pg_payment_answer('notify', array('success' => true, 'status' => 'paid', 'transaction_id' => '3C679366HH908993F', 'order_reference' => '42', 'amount' => 12350, 'log' => array('PayPal reports 3C679366HH908993F'), 'raw' => array('currency' => 'TRY')));
+	$order = array('id' => '42', 'status' => 'complete', 'transaction_id' => '3C679366HH908993F', 'payment_method' => 'PayPal Checkout', 'total' => '12350', 'paid_at' => 0, 'reference_code' => 'AB12CD34EF');
+
+	pg_assert_true(pg_payment_notify_outcome('paypal', $answer, $order, 'TRY')['mark_paid']);
+
+	$outcome = pg_payment_notify_outcome('paypal', $answer, array('transaction_id' => '') + $order, 'TRY');
+	pg_assert_same(array('alerted', false), array($outcome['status'], $outcome['mark_paid']));
 }
 
 function test_payment_second_of_another_store_stays_silent()
