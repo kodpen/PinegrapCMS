@@ -10250,6 +10250,7 @@
     "access denied to private folder ({var:1})": "özel klasöre ({var:1}) erişim reddedildi",
     "access denied to private page ({var:1})": "özel sayfaya erişim reddedildi ({var:1})",
     "access denied to private page ({var:1}) because user's access had expired": "kullanıcının erişiminin süresi dolduğundan özel sayfaya ({var:1}) erişim reddedildi",
+    "access denied to remove the other ways in of user ({var:1})": "kullanıcının ({var:1}) diğer giriş yollarını kaldırma erişimi reddedildi",
     "access denied to reserve calendar event ({var:1}) for page ({var:2}) because calendar event is not allowed in this calendar event view.": "({var:2}) sayfası için ({var:1}) takvim etkinliği rezervasyon erişimi reddedildi çünkü takvim etkinliğine bu takvim etkinliği görünümünde izin verilmiyor.",
     "access denied to reserve calendar event ({var:1}) for page ({var:2}) because calendar event is not published.": "({var:2}) sayfası için ({var:1}) takvim etkinliği rezervasyon erişimi reddedildi çünkü takvim etkinliği yayınlanmamış.",
     "access denied to reserve calendar event ({var:1}) for page ({var:2}) because product no longer exists for calendar event.": "({var:2}) sayfası için ({var:1}) takvim etkinliği rezervasyon erişimi reddedildi çünkü takvim etkinliğinin ürünü artık mevcut değil.",

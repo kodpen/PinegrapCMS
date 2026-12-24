@@ -2521,6 +2521,7 @@
     "{var:1} parcels": "{var:1} gönderi",
     "{var:1} passed": "{var:1} geçti",
     "{var:1} passed on": "{var:1} ciro edildi",
+    "{var:1} passkey{suffix:1}": "{var:1} geçiş anahtarı",
     "{var:1} past due": "{var:1} vadesi geçmiş",
     "{var:1} past due, the oldest by {var:2} day{suffix:1}": "{var:1} vadesi geçti, en eskisi {var:2} gün",
     "{var:1} past the expected day": "{var:1} tanesi beklenen günü geçti",
