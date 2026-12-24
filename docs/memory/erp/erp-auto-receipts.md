@@ -8,7 +8,7 @@ description: Automatic receipts by payment method, off by default: the switch an
 - Built: the setting. Not yet: the receipt when an order is paid, and taking it back on a refund or cancel.
 
 ## Where is the card, and why does nobody see it yet?
-- "Automatic receipts" on ERP Settings, for a role 3 user with that right (`erp-settings-cards.md`). Everybody else needs a row in Site Settings › Accounting, not built yet: it calls the same `erp_auto_receipts_fields()`, `_refusals()`, `_save()` and `_guide()`, and belongs to the step that writes the receipts.
+- "Automatic receipts" on ERP Settings, for a role 3 user with that right (`erp-settings-cards.md`). Everybody else needs a row in Site Settings › Accounting, not built yet ([[erp-auto-receipts-writer]]): it calls the same `erp_auto_receipts_fields()`, `_refusals()`, `_save()` and `_guide()`.
 - It is drawn and saved only while the constant `ERP_AUTO_RECEIPTS_WRITER` is defined (`erp_auto_receipts_ready()`). The file that writes the receipts defines it, so no shop can switch on something that does nothing.
 
 ## Where is it kept?
@@ -35,15 +35,9 @@ description: Automatic receipts by payment method, off by default: the switch an
 - With foreign currencies off a market's currency is still listed, as its orders are charged in it.
 - A currency without an active till has a line that says so instead of fields. A save keeps an entry that has no field on the screen (a market switched off).
 
-## Which rules bind the receipt itself?
-- Architect (2026-12-24): the guard is the payment, not the order's origin: a payment that already has a receipt gets none, and one reader answers that for all callers.
-- It is for what the provider took, on the account the invoice would open or find (`erp_order_invoice_account_id()`), in the order's currency.
-- A refund takes back its amount by a payment out of the same till; the receipt is never edited.
-- Known: a provider's commission and its payout to the bank stay a transfer by hand.
-
 ## Can an application read or write it?
 - No: the Site API has no route for them.
 
 Tests: `tests/erp_auto_receipts_test.php`.
 
-Related: docs/memory/erp/erp-settings-cards.md, docs/memory/erp/erp-awaiting-transfer-orders.md, docs/memory/erp/erp-till-inactive-payments.md
+Related: docs/memory/erp/erp-auto-receipts-writer.md, docs/memory/erp/erp-settings-cards.md, docs/memory/erp/erp-awaiting-transfer-orders.md, docs/memory/erp/erp-till-inactive-payments.md
