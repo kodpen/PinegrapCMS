@@ -65,6 +65,108 @@ function pg_page_copy_form_name($form_name, $taken = null)
 }
 
 /**
+ * A form widget's row as the copy of it for one page, what "Make a copy for
+ * this page" of the visual editor makes (_swForkForThisPage()): the same
+ * layout and settings under the page's name. The controls' row ids belong to
+ * the original's pages, and so does a form name kept on the widget for all
+ * its pages: the copy starts without either. Pure.
+ *
+ * @param array  $widget    _pg_cf_page_form_widgets() entry: tree, config
+ * @param string $page_name the copy's page
+ * @return array a row for pg_shared_component_insert()
+ */
+function pg_page_copy_form_widget_row($widget, $page_name)
+{
+    $strip = function ($node) use (&$strip) {
+        if (!is_array($node)) {
+            return $node;
+        }
+
+        if (isset($node['props']['_cf']) && is_array($node['props']['_cf'])) {
+            unset($node['props']['_cf']['ids']);
+
+            // An empty list would come back to the editor as a list, not as
+            // the record it keeps the field's settings in.
+            if (!$node['props']['_cf']) {
+                unset($node['props']['_cf']);
+            }
+        }
+
+        foreach ((isset($node['children']) && is_array($node['children'])) ? $node['children'] : array() as $i => $child) {
+            $node['children'][$i] = $strip($child);
+        }
+
+        return $node;
+    };
+
+    $config = (array) $widget['config'];
+    unset($config['form_name']);
+
+    $slug = strtr((string) $page_name, array('ı' => 'i', 'İ' => 'i', 'ş' => 's', 'Ş' => 's', 'ğ' => 'g', 'Ğ' => 'g',
+        'ü' => 'u', 'Ü' => 'u', 'ö' => 'o', 'Ö' => 'o', 'ç' => 'c', 'Ç' => 'c'));
+    $slug = substr(trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($slug)), '-'), 0, 40);
+
+    return array(
+        'name' => (($slug !== '') ? $slug : 'page') . '-form-widget',
+        'tree_json' => pg_designer_tree_encode($strip($widget['tree'])),
+        'system_region_config' => json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+    );
+}
+
+/**
+ * Gives a copied page form widgets of its own in place of the ones it was
+ * copied with, so a question changed on one page stays as it is on the
+ * other. Only the widgets that are the page's own form: every other widget,
+ * and one that shows another page's form, is meant to be shared and stays.
+ * Called before pg_page_copy_designed_form() writes the copy's fields; not
+ * for a draft that is written back onto the page it was copied from, which
+ * keeps that page's form.
+ *
+ * @param int   $to_page_id
+ * @param int   $user_id
+ * @param array $made original widget id => its copy's, for pages copied
+ *                    together (a design): pages that share a form go on
+ *                    sharing one
+ */
+function pg_page_copy_own_form_widgets($to_page_id, $user_id, &$made = array())
+{
+    $widgets = pg_multi_page_design_ready() ? _pg_cf_page_form_widgets($to_page_id) : array();
+
+    if (!$widgets) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_leftovers.php');
+
+    $page = db_item("SELECT page_name, page_tree_json, page_tree_code FROM page WHERE page_id = '" . (int) $to_page_id . "' LIMIT 1");
+    $map = array();
+
+    foreach ($widgets as $widget) {
+        $id = (int) $widget['id'];
+
+        if (!isset($made[$id])) {
+            $copy = pg_shared_component_insert(pg_page_copy_form_widget_row($widget, $page['page_name']), $user_id);
+
+            if ($copy === null) {
+                continue;
+            }
+
+            $made[$id] = (int) $copy['id'];
+            pg_audit_record('create', 'shared_components', $copy['id']);
+        }
+
+        $map[$id] = $made[$id];
+    }
+
+    if ($map) {
+        db_q("UPDATE page SET page_tree_json = ?, page_tree_code = ? WHERE page_id = ?", array(
+            pg_design_leftover_remap($page['page_tree_json'], $map),
+            pg_design_leftover_remap($page['page_tree_code'], $map),
+            (int) $to_page_id));
+    }
+}
+
+/**
  * The fields a form widget in the copied layout describes: they belong to
  * the page, not to the widget, so the copy gets rows of its own, as on a save
  * in the visual editor. A page of another type than custom form takes the

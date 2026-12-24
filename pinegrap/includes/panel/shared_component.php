@@ -201,6 +201,14 @@ function pg_panel_shared_component($request, $action)
             if ($sc_src_cfg !== false && $sc_src_cfg !== null && ($sc_src_cfg === '' || json_decode($sc_src_cfg) === null)) {
                 respond(array('status' => 'error', 'message' => lang('Invalid system region config.')));
             }
+            // A form widget: the questions with answers this takes off the
+            // pages it stands on go only when the request names them.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
+            $sc_refusal = pg_form_answers_refusal(pg_form_answers_widget_losses($sc_id, $sc_tree, $sc_src_cfg),
+                isset($request['form_answers']) ? $request['form_answers'] : null);
+            if ($sc_refusal !== null) {
+                respond($sc_refusal);
+            }
             $sc_cfg_clause = '';
             if ($sc_src_cfg !== false) {
                 $sc_cfg_clause = ($sc_src_cfg === null)
