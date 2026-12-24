@@ -210,3 +210,16 @@ function test_theme_subtree_tokens_copies_match_bootstrap()
 		pg_assert_same($bootstrap[$name], $panel[$name] ?? null, $name);
 	}
 }
+
+// Rules that ask for a dark element anywhere around them also match in a
+// light part of a dark page: a select's chevron, the Workspace menu's icons
+// and a flow box's colour read the nearest theme instead.
+function test_theme_subtree_tokens_rules_read_the_nearest_theme()
+{
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+
+	pg_assert_same(0, preg_match_all('~\[data-bs-theme="dark"\] (?:select\.pg-input|\.wsf-group-|\.ws-channel-link\[data-ws-nav)~', $css), 'no rule by a dark ancestor');
+	pg_assert_same(2, preg_match_all('~\n  --pg-select-chevron: url\(~', $css), 'one chevron a theme');
+	pg_assert_same(1, preg_match('~\nselect\.pg-input \{[^}]*\n  background-image: var\(--pg-select-chevron\);~', $css), 'the field reads it');
+	pg_assert_same(1, preg_match('~\n\.form-control \{\n  --bs-control-select-bg: var\(--pg-select-chevron\);\n  --bs-control-select-bg-dark: var\(--pg-select-chevron\);\n\}~', $css), "Bootstrap's own select too");
+}

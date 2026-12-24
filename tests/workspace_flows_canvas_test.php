@@ -3032,10 +3032,10 @@ function test_workspace_flows_canvas_group_colours()
 	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	foreach (ws_flows_canvas_test_groups() as $group => $entry) {
-		pg_assert_true((bool) preg_match('/\n\.wsf-group-' . $group . ' \{ --wsf-kind: (#[0-9a-f]{6}); \}/', $css, $light), $group . ' has a light colour');
-		pg_assert_same(1, preg_match_all('/\n\.wsf-group-' . $group . ' \{/', $css), $group . "'s light colour is set once");
-		pg_assert_true(ws_flows_canvas_test_contrast($light[1], '#ffffff') >= 4.5, $group . ' light ' . $light[1] . ' keeps 4.5:1 on white');
-		pg_assert_contains("\n" . '[data-bs-theme="dark"] .wsf-group-' . $group . ' { --wsf-kind: ' . $entry[0] . '; }', $css, $group . "'s dark colour is the spec's, in any dark subtree");
+		pg_assert_true((bool) preg_match('/\n\.wsf-group-' . $group . ' \{ --wsf-kind: light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\); \}/', $css, $tones), $group . ' has a colour for each theme');
+		pg_assert_same(1, preg_match_all('/\.wsf-group-' . $group . ' \{ --wsf-kind/', $css), $group . "'s colour is set once");
+		pg_assert_true(ws_flows_canvas_test_contrast($tones[1], '#ffffff') >= 4.5, $group . ' light ' . $tones[1] . ' keeps 4.5:1 on white');
+		pg_assert_same($entry[0], $tones[2], $group . "'s dark colour is the spec's");
 	}
 
 	pg_assert_false((bool) preg_match('/\.wsf-node-(manual|task|end|constants|value) \{ --wsf-kind/', $css), 'no colour per kind');
