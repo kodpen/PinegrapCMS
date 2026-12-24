@@ -96,6 +96,21 @@ function test_assistant_screen_fill_product_single()
 	pg_assert_false(assistant_screen_fill_product_test_value('{"rows": [{"options": ["Mavi"], "price": 1}]}', true)['ok']);
 }
 
+// The two ceilings are one, and a fill neither makes an option nor writes
+// the hidden list the save posts.
+function test_assistant_screen_fill_product_builder_side()
+{
+	$builder = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js');
+	pg_assert_contains('var FILL_COMBINATIONS = ' . WS_AI_FILL_VARIANTS . ';', $builder);
+
+	$from = strpos($builder, 'filled by an assistant */');
+	$part = substr($builder, (int) $from, (int) strpos($builder, 'unsaved changes */', (int) $from) - (int) $from);
+	pg_assert_contains('window.pgProductFill', $part);
+	pg_assert_contains('renderMatrix();', $part);
+	pg_assert_true(strpos($part, 'postAction(') === false);
+	pg_assert_true(strpos($part, 'variants_json') === false);
+}
+
 function test_assistant_screen_fill_product_text_under_node()
 {
 	$out = array();
