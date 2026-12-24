@@ -263,7 +263,7 @@ function erp_held_money_history($account_id, $as_of)
 
     $moves = (array) db_items("SELECT m.day, m.currency, m.at_par, SUM(m.position) AS position FROM (
             SELECT GREATEST(t.doc_date, " . $bounced . ", COALESCE((SELECT MAX(x.doc_date) FROM erp_cash_transactions x
-                    WHERE t.doc_type IN ('collection', 'payment') AND x.doc_type = 'cancel' AND x.doc_id = t.doc_id), t.doc_date), COALESCE((SELECT MAX(c.doc_date) FROM erp_account_transactions c
+                    WHERE t.doc_type IN ('collection', 'payment', 'cash_rounding') AND x.doc_type = 'cancel' AND x.doc_id = t.doc_id), t.doc_date), COALESCE((SELECT MAX(c.doc_date) FROM erp_account_transactions c
                     INNER JOIN erp_invoices v ON v.id = c.doc_id AND v.status = 'cancelled'
                     WHERE t.kind IN ('invoice', 'return') AND c.account_id = t.account_id AND c.doc_type = 'cancel' AND c.doc_id = t.doc_id
                       AND c.direction <> t.direction AND c.amount = t.amount), t.doc_date)) AS day,

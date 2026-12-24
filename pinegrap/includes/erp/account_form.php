@@ -903,9 +903,10 @@ function erp_account_form_single_fields()
  *
  * @param liveform $liveform
  * @param string   $country_code  The account's country; the store's when empty
+ * @param int|string|null $stored_credit_limit  the limit kept now, null for a new account
  * @return void
  */
-function erp_account_form_check_formats($liveform, $country_code = '')
+function erp_account_form_check_formats($liveform, $country_code = '', $stored_credit_limit = null)
 {
     $country = erp_account_country($country_code);
     $tax = erp_tax_number_check((string) $liveform->get_field_value('tax_number'), $country);
@@ -934,6 +935,8 @@ function erp_account_form_check_formats($liveform, $country_code = '')
         // Twenty digits read as a float, which the save cast to a random
         // integer (a warning from PHP 8.5).
         $liveform->mark_error('credit_limit', lang('The amount is too large.'));
+    } elseif (($refusal = pg_money_fraction_refusal(lang('Credit limit'), erp_kurus($credit_limit), erp_base_currency(), $stored_credit_limit)) !== '') {
+        $liveform->mark_error('credit_limit', h($refusal));
     }
 
     // Checked like the invoice address: the invoice mail falls back to it,

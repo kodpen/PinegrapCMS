@@ -239,7 +239,9 @@ function erp_credit_input_value($kurus)
 
     $separators = erp_number_separators();
 
-    return number_format((int) $kurus / 100, 2, $separators['decimal'], $separators['thousands']);
+    $amount = (int) $kurus / 100;
+
+    return number_format($amount, pg_money_decimals($amount, erp_base_currency()), $separators['decimal'], $separators['thousands']);
 }
 
 /**

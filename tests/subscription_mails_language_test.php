@@ -124,7 +124,7 @@ function pg_subscription_renewal_first_order($row) { return array('order' => arr
 function pg_subscription_announce() {}
 function pg_subscription_account_email($row) { return ''; }
 
-foreach (array('lang_files', 'language_redirect', 'lang', 'translate', 'core', 'ecommerce', 'order_currency', 'order_completion', 'forms', 'widgets', 'mail', 'subscriptions', 'subscriptions_operator', 'subscriptions_account', 'subscription_vat', 'subscription_renewal') as $module) {
+foreach (array('lang_files', 'language_redirect', 'lang', 'translate', 'core', 'ecommerce', 'order_currency', 'order_completion', 'forms', 'widgets', 'email_campaign_profiles', 'mail', 'subscriptions', 'subscriptions_operator', 'subscriptions_account', 'subscription_vat', 'subscription_renewal') as $module) {
 	$defined = array_flip(get_defined_functions()['user']);
 	eval('?>' . preg_replace_callback('/^function (\w+)\(/m', function ($found) use ($defined) {
 		return 'function ' . (isset($defined[strtolower($found[1])]) ? 'module_' : '') . $found[1] . '(';

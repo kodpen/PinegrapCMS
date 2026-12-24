@@ -193,7 +193,8 @@ function pg_tr_page_verdict_owners($page_id)
 /**
  * SQL condition on translation_uses u for the texts that keep pages out of
  * the search engines: a form's records only when a record view shows them
- * ($forms, pg_tr_record_view_forms()).
+ * ($forms, pg_tr_record_view_forms()), an automatic e-mail's words never, as
+ * they stand on no page.
  *
  * @param array $forms
  * @return string
@@ -208,7 +209,8 @@ function pg_tr_screen_blocking_records_sql($forms)
         }
     }
 
-    return $ids ? "(u.owner_type <> 'form_records' OR u.owner_id IN (" . implode(',', $ids) . '))' : "u.owner_type <> 'form_records'";
+    return ($ids ? "(u.owner_type <> 'form_records' OR u.owner_id IN (" . implode(',', $ids) . '))' : "u.owner_type <> 'form_records'")
+        . " AND u.owner_type <> 'campaign_profile'";
 }
 
 /**
@@ -816,7 +818,7 @@ function pg_tr_screen_suspicious_reason($source, $text)
 /**
  * An owner's stored name as plain text, unescaped. A product's or a group's
  * may carry an editor's markup, and any other "<" in it is part of the name
- * (pg_product_title_text()); an event's is plain text. Pure.
+ * (pg_product_title_text()); an event's and a campaign profile's are plain text. Pure.
  *
  * @param string $type owner type
  * @param string $name
@@ -824,7 +826,7 @@ function pg_tr_screen_suspicious_reason($source, $text)
  */
 function pg_tr_owner_name($type, $name)
 {
-    if ($type === 'calendar_event') {
+    if (in_array($type, array('calendar_event', 'campaign_profile'), true)) {
         return $name;
     }
 
@@ -835,8 +837,8 @@ function pg_tr_owner_name($type, $name)
  * The places a text is used, as a row's "Used in:" lists them: one line a
  * place, a page's title and description folded into the page, pages first,
  * then shared components, menus, the catalog, the services, calendar events,
- * shipping methods and mailing lists, the forms, the pictures and the cookie
- * window, each by name. A line's scope is the screen's query
+ * shipping methods, mailing lists and automatic e-mails, the forms, the
+ * pictures and the cookie window, each by name. A line's scope is the screen's query
  * that lists that place's texts: a page, or the group it belongs to; a
  * shared component and a menu have none.
  *
@@ -846,7 +848,7 @@ function pg_tr_owner_name($type, $name)
  */
 function pg_tr_screen_use_lines($uses, $names)
 {
-    $order = array('page', 'shared', 'menu', 'product', 'product_group', 'attribute', 'offer', 'booking_service', 'calendar_event', 'shipping_method', 'contact_group', 'form', 'form_records', 'file', 'ui');
+    $order = array('page', 'shared', 'menu', 'product', 'product_group', 'attribute', 'offer', 'booking_service', 'calendar_event', 'shipping_method', 'contact_group', 'campaign_profile', 'form', 'form_records', 'file', 'ui');
     $icons = array(
         'page'          => 'bi-file-earmark-text',
         'shared'        => 'bi-layers',
@@ -859,12 +861,13 @@ function pg_tr_screen_use_lines($uses, $names)
         'calendar_event' => 'bi-calendar-event',
         'shipping_method' => 'bi-truck',
         'contact_group' => 'bi-envelope',
+        'campaign_profile' => 'bi-envelope-at',
         'form'          => 'bi-ui-checks',
         'form_records'  => 'bi-ui-checks',
         'file'          => 'bi-image',
         'ui'            => 'bi-shield-check',
     );
-    $groups = array('product' => 'catalog', 'product_group' => 'catalog', 'attribute' => 'catalog', 'offer' => 'catalog', 'booking_service' => 'services', 'calendar_event' => 'events', 'shipping_method' => 'shipping', 'contact_group' => 'lists', 'form' => 'forms', 'form_records' => 'forms', 'file' => 'pictures', 'ui' => 'ui');
+    $groups = array('product' => 'catalog', 'product_group' => 'catalog', 'attribute' => 'catalog', 'offer' => 'catalog', 'booking_service' => 'services', 'calendar_event' => 'events', 'shipping_method' => 'shipping', 'contact_group' => 'lists', 'campaign_profile' => 'mails', 'form' => 'forms', 'form_records' => 'forms', 'file' => 'pictures', 'ui' => 'ui');
     $names = is_array($names) ? $names : array();
     $lines = array();
 
@@ -1039,6 +1042,7 @@ function pg_tr_screen_details($string_id, $language, $limit = 12)
         'calendar_event' => 'SELECT id, name FROM calendar_events WHERE id IN (%s)',
         'shipping_method' => 'SELECT id, name FROM shipping_methods WHERE id IN (%s)',
         'contact_group' => 'SELECT id, name FROM contact_groups WHERE id IN (%s)',
+        'campaign_profile' => 'SELECT id, name FROM email_campaign_profiles WHERE id IN (%s)',
         'form'          => 'SELECT page_id AS id, form_name AS name FROM custom_form_pages WHERE page_id IN (%s)',
         'form_records'  => 'SELECT page_id AS id, form_name AS name FROM custom_form_pages WHERE page_id IN (%s)',
         'file'          => 'SELECT id, name FROM files WHERE id IN (%s)',

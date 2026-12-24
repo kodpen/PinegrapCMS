@@ -121,6 +121,11 @@ function get_shipping_address_and_arrival($properties) {
             $row = mysqli_fetch_assoc($result);
         }
 
+        // The buyer's own recipient without a name starts with the account's.
+        if (USER_LOGGED_IN and !$ghost) {
+            $row = pg_checkout_account_name_read($row, (int) $_GET['ship_to_id'], (string) $ship_to_name, (int) USER_CONTACT_ID);
+        }
+
         // set field values
         $form->assign_field_value('salutation', $row['salutation']);
         $form->assign_field_value('first_name', $row['first_name']);

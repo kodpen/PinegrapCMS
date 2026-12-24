@@ -63,7 +63,11 @@ if (mysqli_num_rows($result) == 0) {
     output_error(lang('That address is not in your address book.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 403);
 }
 
-$pg_label = pg_address_book_label(mysqli_fetch_assoc($result));
+$pg_recipient = mysqli_fetch_assoc($result);
+$pg_label = pg_address_book_label($pg_recipient);
+
+// The subscriptions delivered there go back to their first order's address.
+$pg_left = pg_subscription_address_book_left_text(pg_subscription_address_book_uses(array($pg_recipient), $user_id)[0]);
 
 // The address book widget's remove link names the page it came from.
 $pg_send_to = pg_safe_redirect_path((string) (is_scalar($_GET['send_to'] ?? null) ? $_GET['send_to'] : ''), '/__none__');
@@ -73,7 +77,7 @@ if (!$pg_posted) {
     $pg_action = pg_address_book_remove_url(PATH . SOFTWARE_DIRECTORY, $id, ($pg_send_to !== '/__none__') ? $pg_send_to : '');
 
     print output_header_secure(array('title' => lang('Remove this address?')))
-        . pg_secure_card('bi-trash', lang('Remove this address?'), pg_address_book_remove_question($pg_action, $pg_label, $pg_back))
+        . pg_secure_card('bi-trash', lang('Remove this address?'), pg_address_book_remove_question($pg_action, $pg_label, $pg_back, $pg_left))
         . output_footer_secure();
     exit();
 }
@@ -85,6 +89,6 @@ $result = db_q($query, array((string) $_GET['id'])) or output_error('Query faile
 // The page the member goes back to says which address went: the address book
 // widget prints its own form's notice, My Account the other one.
 $pg_form = new liveform(($pg_send_to !== '/__none__') ? 'update_address_book' : 'my_account');
-$pg_form->add_notice(h(lang(array('string' => '{var:1} was removed from your address book.', 'vars' => array($pg_label)))));
+$pg_form->add_notice(h(lang(array('string' => '{var:1} was removed from your address book.', 'vars' => array($pg_label))) . $pg_left));
 
 go($pg_back);
