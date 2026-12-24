@@ -119,6 +119,7 @@ function _test_cf_choice_run($calls)
 		function db_values($sql) { return db($sql)->fetchAll(PDO::FETCH_COLUMN); }
 		function db_value($sql) { return db($sql)->fetchColumn(); }
 		function check_edit_access($folder) { return false; }
+		function validate_email_address($address) { return (bool) preg_match("/^[^@ ]+@[^@ ]+[.][a-z]+$/", $address); }
 		function test_insert_id() { global $pdo; return $pdo->lastInsertId(); }
 		eval("?>" . str_replace("mysqli_insert_id(db::\$con)", "test_insert_id()", file_get_contents($pg_dir . "/includes/fn/custom_form.php")));
 		function test_choices($field) {
@@ -206,4 +207,88 @@ function test_cf_page_copies_reach_the_choice_copier()
 		$body = substr($source, $start, (int) strpos($source, "\n}\n", $start) - $start);
 		pg_assert_contains('pg_cf_copy_choice_settings($field_map, ', $body, $name);
 	}
+}
+
+// ── "Send the answer by choice" ────────────────────────────────────────
+
+// An option as the save hands it to the writer.
+function _test_cf_choice_sent($value, $label, $from, $was, $mail)
+{
+	return array('value' => $value, 'label' => $label, 'choice' => array(
+		'from' => $from ? array('value' => $from[0], 'label' => $from[1]) : null, 'was' => $was, 'mail' => $mail));
+}
+
+function test_cf_choice_mail_apply_finds_the_choice()
+{
+	$wanted = array('branch' => array('name' => 'Branch', 'options' => _test_cf_choice_list(array(array('x', 'Paris'), array('x', 'Lyon'), array('y', 'Rome')))));
+	$got = pg_cf_choice_mail_apply($wanted, array(
+		array('field' => 'Branch', 'value' => 'x', 'label' => 'Lyon', 'from' => array('value' => 'x', 'label' => 'Lyon'), 'was' => '', 'mail' => 'l@example.test'),
+		array('field' => 'branch', 'value' => 'x', 'label' => 'Paris', 'from' => null, 'was' => '', 'mail' => ''),
+		array('field' => 'gone', 'value' => 'x', 'label' => 'Paris', 'mail' => 'p@example.test'),
+		'junk'));
+
+	pg_assert_same('l@example.test', $got['branch']['options'][1]['choice']['mail'], 'two choices of one value are told apart by the label');
+	pg_assert_same(null, $got['branch']['options'][0]['choice']['from'], 'a new choice');
+	pg_assert_true(!isset($got['branch']['options'][2]['choice']), 'a choice nothing was sent for');
+	pg_assert_same($wanted, pg_cf_choice_mail_apply($wanted, 'junk'));
+}
+
+function test_cf_choice_mail_merged_keeps_both_changes()
+{
+	$merged = function ($stored, $was, $mail) { return pg_cf_choice_mail_merged($stored, $was, $mail); };
+
+	pg_assert_same(array('mail' => 'a@example.test', 'refused' => array()), $merged('a@example.test', 'a@example.test', 'a@example.test'), 'nothing changed');
+	pg_assert_same('c@example.test', $merged('c@example.test', 'a@example.test', 'a@example.test')['mail'], 'changed elsewhere only: never the older one');
+	pg_assert_same('b@example.test', $merged('a@example.test', 'a@example.test', 'b@example.test')['mail'], 'changed here only');
+	pg_assert_same('c@example.test, b@example.test', $merged('c@example.test', 'a@example.test', 'b@example.test')['mail'], 'changed in both places: both stay');
+	pg_assert_same('', $merged('a@example.test', 'a@example.test', '')['mail'], 'taken out');
+	pg_assert_same('b@example.test', $merged('', '', 'b@example.test, B@example.test ,')['mail'], 'each address once');
+
+	pg_assert_same(array('mail' => 'a@example.test', 'refused' => array('nobody')), $merged('a@example.test', 'a@example.test', 'a@example.test, nobody'), 'no address');
+	$long = str_repeat('x', 60) . '@example.test';
+	pg_assert_same(array('mail' => $long, 'refused' => array('y' . $long)), $merged($long, $long, $long . ', y' . $long), 'more than the column holds');
+}
+
+function test_cf_save_writes_the_address_of_a_choice()
+{
+	$write = 'pg_cf_write_field_options';
+	$berlin = array('a', 'Berlin');
+	$paris = array('b', 'Paris');
+	$both = 'b@example.test, c@example.test';
+	$renamed = array(
+		_test_cf_choice_sent('q', 'Oslo', $berlin, 'a@example.test', 'a@example.test'),
+		_test_cf_choice_sent('b', 'Paris', $paris, $both, 'b@example.test'),
+		_test_cf_choice_sent('a', 'Rome', null, '', 'r@example.test'));
+
+	$answers = _test_cf_choice_run(array(
+		array($write, array(3, 1, 'pick list', $renamed), 1),
+		// The second write of one save, as the reconcile makes it.
+		array($write, array(3, 1, 'pick list', _test_cf_choice_list(array(array('q', 'Oslo'), array('b', 'Paris'), array('a', 'Rome')))), 1),
+		array($write, array(3, 1, 'pick list', array(_test_cf_choice_sent('q', 'Oslo', null, '', ''))), 1),
+	));
+
+	if ($answers === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($answers['error']), json_encode($answers));
+	$now = array('q' => 'a@example.test|7|0:', 'b' => 'b@example.test|0|2:Ada, Zoe;Max', 'a' => 'r@example.test|0|0:');
+	pg_assert_same($now, $answers[0], 'a choice renamed whole keeps its address and folder, a new one under its old value gets its own');
+	pg_assert_same($now, $answers[1], 'written twice in one save');
+	pg_assert_same(array('q' => '|0|0:'), $answers[2], 'a choice put in place of a removed one starts without an address');
+}
+
+function test_cf_choice_mail_stays_out_of_a_template()
+{
+	$portable = pg_dtc_tokenize_form(array('form_name' => 'Contact', 'choice_mail' => array(array('name' => 'branch'))), array());
+	pg_assert_same(array('form_name' => 'Contact'), $portable);
+}
+
+function test_cf_choice_mail_is_handed_over_once_a_save()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
+	$start = (int) strpos($source, 'function pg_cf_reconcile_page_form(');
+	$body = substr($source, $start, (int) strpos($source, "\n}\n", $start) - $start);
+	pg_assert_contains("isset(\$settings['choice_mail']) && !isset(\$mail_sent[\$page_id])", $body);
+	pg_assert_true(strpos($body, "unset(\$settings['choice_mail']);") < strpos($body, 'pg_cf_sync_page_form('), 'no form setting of its own');
 }

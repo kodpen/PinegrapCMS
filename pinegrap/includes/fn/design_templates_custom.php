@@ -498,12 +498,13 @@ function pg_dtc_tokenize_config($cfg, $ctx, $parent_key = '', $depth = 0)
  * the e-mail pages and the next page as {{tab:<key>}} when they are pages of
  * the design, the contact group as {{contact_group:<key>}}, the site's own
  * address as {{site_email}}. What the loader adds about the stored form
- * (exists, orphan) is not a setting and goes.
+ * (exists, orphan) is not a setting and goes, and so do the addresses of its
+ * choices: a template carries nobody's.
  */
 function pg_dtc_tokenize_form($settings, $ctx)
 {
     if (!is_array($settings)) return array();
-    unset($settings['exists'], $settings['orphan']);
+    unset($settings['exists'], $settings['orphan'], $settings['choice_mail']);
     foreach (array('notify_page_id', 'confirm_page_id', 'confirmation_page_id', 'return_page_id') as $k) {
         if (!isset($settings[$k])) continue;
         $id = _pg_dtc_id_value($settings[$k]);
