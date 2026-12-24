@@ -754,7 +754,7 @@ function api_schema() {
 			'handler' => 'api_product_attributes_list',
 			'returns' => array('list' => 'ProductAttribute'),
 			'summary' => 'Product attributes',
-			'description' => 'What variants are told apart by (Size, Colour), each with its options in the order the shop shows them, by id, cursor paged. name is the attribute\'s unique code, label what the shop shows. An option with no_value is the "no thanks" choice. products and product_groups count where it is used. These are the attribute_id and option_id values POST /products takes in attributes.',
+			'description' => 'What variants are told apart by (Size, Colour), each with its options in the order the shop shows them, by id, cursor paged. name is the attribute\'s unique code, label what the shop shows. An option with no_value is the "no thanks" choice. several marks a quality a product can have several of, which no variant is told apart by. products and product_groups count where it is used. These are the attribute_id and option_id values POST /products takes in attributes.',
 			'params'  => array(
 				array('name' => 'q',      'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'Matches the name or the label.'),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -791,6 +791,7 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'name',    'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'The attribute\'s unique code, such as size.'),
 				array('name' => 'label',   'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'What the shop shows above the options, such as Choose a size.'),
+				array('name' => 'several', 'in' => 'body', 'type' => 'bool', 'description' => 'true for a quality a product can have several of (fits these models), never a shopper\'s choice.'),
 				array('name' => 'options', 'in' => 'body', 'type' => 'list', 'of' => array('label' => 'string', 'no_value' => 'boolean'), 'max_items' => 100, 'required' => true, 'description' => 'Objects of {label, no_value}, in the order the shop shows them. Labels are distinct, case ignored the English and the Turkish way (KIRMIZI is Kırmızı); no_value marks the "no thanks" choice.')
 			)
 		),
@@ -811,6 +812,7 @@ function api_schema() {
 				array('name' => 'id',                'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',              'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'label',             'in' => 'body', 'type' => 'string', 'max_length' => 255),
+				array('name' => 'several',           'in' => 'body', 'type' => 'bool', 'description' => 'As on create. 409 attribute_in_use names the variant sets it tells apart, or, taken off, the products with two options of it.'),
 				array('name' => 'options',           'in' => 'body', 'type' => 'list', 'of' => array('id' => 'integer?', 'label' => 'string', 'no_value' => 'boolean'), 'max_items' => 100, 'description' => 'Objects of {id, label, no_value}, each with its label: with the id of one of its options to rename it or change no_value, without one to add an option.'),
 				array('name' => 'remove_option_ids', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 100, 'description' => 'Ids of its options to remove, together with every product\'s link to them.')
 			)

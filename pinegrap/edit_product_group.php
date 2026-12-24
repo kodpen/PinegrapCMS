@@ -267,14 +267,15 @@ if (!$_POST) {
                 $sql_products .= "(product_id = '$product_id')";
             }
 
-            // Get all attributes for products in this product group.
+            // Get the attributes the products in this product group are
+            // chosen by; one a product can have several of is no choice.
             $attributes_without_sort_order = db_items(
                 "SELECT
                     DISTINCT(attribute_id) AS id,
                     product_attributes.name
                 FROM products_attributes_xref
                 LEFT JOIN product_attributes ON products_attributes_xref.attribute_id = product_attributes.id
-                WHERE $sql_products");
+                WHERE ($sql_products)" . pg_product_attribute_several_sql('products_attributes_xref.attribute_id'));
 
             // If at least one attribute was found, then continue to prepare
             // attributes and order them.
@@ -764,6 +765,17 @@ if (!$_POST) {
             exit();
         }
         
+        // An attribute marked since the screen was opened is no choice of a
+        // group any more; drawn again, the form no longer lists it.
+        $several_refusal = pg_product_attribute_several_axis_refusal(pg_product_group_form_posted_attribute_ids($_POST['attributes'] ?? ''));
+
+        if ($several_refusal !== '') {
+            $liveform->mark_error('attributes', h($several_refusal));
+            $liveform->add_fields_to_session();
+            header('Location: ' . URL_SCHEME . HOSTNAME . $form_url);
+            exit();
+        }
+
         // A group made a variant set, or a set whose members or attributes
         // change, is held against its members' options before anything is
         // written: two members of one combination or a member short of an
@@ -992,6 +1004,11 @@ if (!$_POST) {
             update_tag_cloud_keywords_for_search_results_page_product_group($search_results_page['page_id'], $search_results_page['product_group_id']);
         }
 
+        // No attribute is marked while the list is written, and one marked
+        // since the check above is left out of it.
+        $several_locked = pg_product_attribute_several_ready() && pg_product_attribute_several_lock();
+        $several_ids = pg_product_attribute_several_ids(true);
+
         db("DELETE FROM product_groups_attributes_xref WHERE product_group_id = '" . $id . "'");
 
         // If there are attributes to save, then save them.
@@ -1001,6 +1018,10 @@ if (!$_POST) {
             $sort_order = 0;
 
             foreach ($attributes as $attribute) {
+                if (in_array((int) $attribute['id'], $several_ids, true)) {
+                    continue;
+                }
+
                 $sort_order++;
                 
                 db(
@@ -1015,6 +1036,10 @@ if (!$_POST) {
                         '" . e($attribute['default_option_id']) . "',
                         '$sort_order')");
             }
+        }
+
+        if ($several_locked) {
+            pg_product_attribute_several_unlock();
         }
 
         // If the status of the product group has changed, then update status

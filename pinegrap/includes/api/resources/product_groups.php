@@ -1006,6 +1006,16 @@ function api_product_groups_variant_sets_create($params) {
 
 	$app = api_current_app();
 
+	// Asked before the rows are held against each other: an attribute that is
+	// no choice of the shopper need not be on every row.
+	$refusal = pg_product_attribute_several_axis_refusal(pg_catalog_variant_set_attribute_ids(array('variants' => $params['variants'])), 'api_rows');
+
+	if ($refusal !== '') {
+
+		api_fail_validation($refusal, 'variants');
+
+	}
+
 	// Trimmed as pg_catalog_variant_set_name() names the group: an untrimmed
 	// " Tee" or a blank of spaces was checked under another name than the one
 	// written, so a taken name went through without the 409.

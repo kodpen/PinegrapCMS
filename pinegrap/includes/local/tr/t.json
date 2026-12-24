@@ -6411,6 +6411,8 @@
     "The margin must be a percent from 0 to 1000.": "Kâr marjı 0 ile 1000 arasında bir yüzde olmalı.",
     "The margin of the rule for {var:1} must be a percent from 0 to 1000.": "{var:1} kuralının kâr marjı 0 ile 1000 arasında bir yüzde olmalı.",
     "The marina's weekly get-together for berth holders and visiting crews: a drink, something to eat from the café and the latest news from the harbour master about the weather and the week ahead.": "Bağlama yeri sahipleri ve misafir ekipler için marinanın haftalık buluşması: bir içki, kafeden bir şeyler ve liman başkanından hava durumu ve önümüzdeki hafta hakkında son haberler.",
+    "The mark \"A product can have several of these\" cannot be given: shoppers choose between the products of these variant sets by this attribute. Give those products another attribute to be chosen by first:": "\"Bir ürün bunlardan birkaçına sahip olabilir\" işareti konamaz: müşteriler şu varyant setlerinin ürünleri arasında bu özelliğe göre seçim yapıyor. Önce o ürünlere seçim yapılacak başka bir özellik verin:",
+    "The mark \"A product can have several of these\" cannot be taken off: these products have more than one option of this attribute. Leave each of them one option first:": "\"Bir ürün bunlardan birkaçına sahip olabilir\" işareti kaldırılamaz: şu ürünlerde bu özelliğin birden çok seçeneği var. Önce her birinde tek seçenek bırakın:",
     "The mark is the budget: green under it, amber up to twice the budget, red above.": "İşaret bütçedir: altında yeşil, bütçenin iki katına kadar sarı, üstünde kırmızı.",
     "The mark was taken back from {var:1} order(s).": "{var:1} siparişin işareti geri alındı.",
     "The mark was taken back.": "İşaret geri alındı.",

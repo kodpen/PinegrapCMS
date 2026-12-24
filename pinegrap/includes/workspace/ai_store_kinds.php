@@ -207,11 +207,13 @@ function ws_ai_store_kinds()
                 // refused as one that changes nothing.
                 'options'        => array('lines', array(100, 270), lang('Options added or renamed'), '__options_sent'),
                 'remove_options' => array('lines', array(100, 270), lang('Options removed'), '__options_removed'),
-            ),
+            ) + (pg_product_attribute_several_ready() ? array(
+                'several'        => array('bool', 0, lang('A product can have several of these'), 'several'),
+            ) : array()),
             // An option removed or renamed leaves or changes every product
             // that comes in it; a delete takes the attribute off all of them.
             'tier3'    => array('options', 'remove_options'),
-            'guide'    => 'What variants are told apart by (Size) and the options they come in (S, M, L). name is its unique code, label what the shop shows. A new one names name and options (one label a line). An update adds an option by its label, renames one as "id: new label", and removes one in remove_options (its label, or "id: label"); options not named stay. Removing an option takes it off every product that came in it; delete takes the attribute off every product and group. Find the id with search_records (type product_attribute)',
+            'guide'    => 'What variants are told apart by (Size) and the options they come in (S, M, L). name is its unique code, label what the shop shows. A new one names name and options (one label a line). An update adds an option by its label, renames one as "id: new label", and removes one in remove_options (its label, or "id: label"); options not named stay. Removing an option takes it off every product that came in it; delete takes the attribute off every product and group. several is true for a quality a product can have several of (the models a part fits), which no shopper chooses by and no variant is told apart by. Find the id with search_records (type product_attribute)',
         );
     }
 
@@ -1088,13 +1090,14 @@ function ws_ai_store_attribute_removals($lines, $current)
  * @param array|null $record a product_attributes row
  * @param array      $values
  * @param array      $current its options now (an update)
- * @return array set, options (a create), plan (an update), error
+ * @return array set, several (the mark asked, null for none), options (a
+ *               create), plan (an update), error
  */
 function ws_ai_store_attribute_plan($action, $record, $values, $current)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_write.php');
 
-    $out = array('set' => array(), 'options' => array(), 'plan' => null, 'error' => '');
+    $out = array('set' => array(), 'several' => null, 'options' => array(), 'plan' => null, 'error' => '');
     $id = is_array($record) ? (int) $record['id'] : 0;
 
     if (isset($values['name'])) {
@@ -1114,6 +1117,16 @@ function ws_ai_store_attribute_plan($action, $record, $values, $current)
 
     if (isset($values['label'])) {
         $out['set']['label'] = (string) $values['label'];
+    }
+
+    if (isset($values['several'])) {
+        $out['several'] = (bool) $values['several'];
+        $refusal = (($action === 'update') && ($out['several'] !== in_array($id, pg_product_attribute_several_ids(), true)))
+            ? pg_product_attribute_several_refusal($id, $out['several']) : '';
+
+        if ($refusal !== '') {
+            return array('error' => $refusal) + $out;
+        }
     }
 
     $read = pg_product_attribute_options_from(ws_ai_store_attribute_options($values['options'] ?? array(), $action === 'update'), $action === 'update');
@@ -1210,7 +1223,7 @@ function ws_change_write_product_attribute($viewer, $action, $record, $values)
     }
 
     if ($action === 'create') {
-        $id = pg_product_attribute_create((string) $made['set']['name'], (string) ($made['set']['label'] ?? ''), $made['options'], (int) $viewer['id']);
+        $id = pg_product_attribute_create((string) $made['set']['name'], (string) ($made['set']['label'] ?? ''), $made['options'], (int) $viewer['id'], ($made['several'] === true));
 
         if ($id <= 0) {
             return array('ok' => false, 'error' => lang('The record could not be saved.'), 'id' => 0);
@@ -1223,6 +1236,14 @@ function ws_change_write_product_attribute($viewer, $action, $record, $values)
 
     if (($action !== 'update') || ($id <= 0)) {
         return array('ok' => false, 'error' => lang('That record could not be found.'), 'id' => $id);
+    }
+
+    // The mark first: refused here (another change was saved meanwhile),
+    // nothing else is written.
+    $refusal = ($made['several'] === null) ? '' : pg_product_attribute_several_save($id, $made['several']);
+
+    if ($refusal !== '') {
+        return array('ok' => false, 'error' => $refusal, 'id' => $id);
     }
 
     pg_product_attribute_update($id, $made['set'], $made['plan'], (int) $viewer['id']);
@@ -1420,6 +1441,7 @@ function ws_ai_store_read_line($kind, $row)
             'id'      => (int) $row['id'],
             'name'    => (string) $row['name'],
             'label'   => (string) $row['label'],
+            'several' => in_array((int) $row['id'], pg_product_attribute_several_ids(), true),
             'options' => array_map(function ($option) {
                 return (int) $option['id'] . ': ' . (string) $option['label'];
             }, (array) ($row['__options'] ?? array())),

@@ -10,8 +10,9 @@ module: variant_set_members
 - Added first, every member lacks Size: refused with "The attributes of this variant set cannot change while its products do not fit them." and the members named.
 
 ## How is an axis taken away?
-- Refused while two members then fall on one combination (Red-S and Red-M on Colour alone); the operator first takes the extra one out of the group, then removes Size.
-- The members keep their Size options; an option outside the set is no error.
+- Refused while two members then fall on one combination (Red-S and Red-M on Colour alone); the operator first takes the extra one out of the group.
+- The screen has no button that takes an attribute off: it lists and saves every attribute the ticked members have, in a plain category too, so Size leaves once no member has a Size option.
+- An option outside the set is no error, so a list saved without Size is taken while members keep their Size options.
 
 ## Why?
 - Architect (2026-12-20, agent channel message 4522): the attribute change is checked like a switch to `select`, and growing a set must stay possible in two steps.

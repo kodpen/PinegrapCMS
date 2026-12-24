@@ -3538,6 +3538,7 @@
     "Shop, Saturday": "Dükkân, cumartesi",
     "Shop, Tuesday to Friday": "Dükkân, salıdan cumaya",
     "Shopify products or customers (CSV)": "Shopify ürünleri veya müşterileri (CSV)",
+    "Shoppers do not choose by an attribute marked \"A product can have several of these\", so a product group or a variant set cannot use it. Leave it out here and give it to the products themselves:": "Müşteriler \"Bir ürün bunlardan birkaçına sahip olabilir\" işaretli bir özelliğe göre seçim yapmaz; bu yüzden bir ürün grubu veya varyant seti onu kullanamaz. Burada kullanmayın, ürünlerin kendisine verin:",
     "Shopping": "Alışveriş",
     "Shopping Cart": "Alışveriş Sepeti",
     "Shopping Cart Label": "Alışveriş Sepeti Etiketi",
