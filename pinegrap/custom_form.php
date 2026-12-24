@@ -26,6 +26,10 @@ if (isset($_GET['mode']) && is_string($_GET['mode']) && ($_GET['mode'] !== 'payp
     pg_form_payment_return((int) ($_GET['page_id'] ?? 0));
 }
 
+// A file over post_max_size arrives as an empty body, the token gone with it:
+// name the limit, not an expired session.
+pg_upload_refuse_discarded_body();
+
 validate_token_field();
 
 // The payment alone of a record saved unpaid: a retry, or a new submission.
