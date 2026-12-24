@@ -6321,7 +6321,8 @@ function api_schema() {
 			'handler' => 'api_design_bundles_get',
 			'returns' => 'DesignBundle',
 			'summary' => 'One release bundle with its pages',
-			'description' => 'As in the list, with pages: each page\'s id (the item id the publish and take-back lists take), kind new (a draft that becomes a page of its own) or replacement (a copy of the live page live_page_id, whose design, title and description are written onto that page), and status waiting, written (on the site by this bundle), left_out (left out of the publish) or kept (not taken back). changed_since is true for a waiting replacement whose live page was published by hand since it was copied, null for the others.',
+			'description' => 'As in the list, with pages: each page\'s id (the item id the publish and take-back lists take), kind new (a draft that becomes a page of its own) or replacement (a copy of the live page live_page_id, whose design, title and description are written onto that page), and status waiting, written (on the site by this bundle), left_out (left out of the publish) or kept (not taken back). changed_since is true for a waiting replacement whose live page was changed since it was copied, null for the others; changes then names who changed what.',
+			'details' => 'changes, for a page whose changed_since is true, newest first: user, changed_at, parts (layout, page_title, page_meta_description or another page setting) and the revision, null for a change made without one. compare_revision is the revision the copy was made from. live_state is the page\'s state now: send it to the carried-over route. tried_again_in names the bundle one taken back was tried again in. notes is null here.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -6405,11 +6406,46 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'DesignBundle',
 			'summary' => 'Take a release bundle back',
-			'description' => 'As the Bundles screen\'s Take back: a replaced page returns to its earlier revision (a new publish, source restore) and a new page goes back to Drafts. A page published since, gone, made the home page or with a trimmed revision stays, and its id must be sent in kept (else 409 bundle_pages_kept, listed in error.errors). 409 bundle_state unless published or partial; also 409 page_open_in_editor, bundle_busy, or bundle_take_back_failed (it stays published; try again). The dry run answers detail.can and detail.kept.',
-			'details' => 'A page comes back only while it is as the bundle wrote it, so nothing is kept silently. bundle_pages_kept gives each page\'s reason as code: gone, home, unfinished, changed, swept. page_open_in_editor: somebody has one of the pages to take back open in the editor. bundle_busy: the bundle is being published. bundle_take_back_failed: a page could not be written back; the bundle stays published, to be tried again. detail.can lists the bundle page ids that come back. 422 for an id in kept that is not a published page of this bundle. When a page changes or the bundle is taken back by somebody else while the request waits, 409 bundle_pages_kept or bundle_state as above.',
+			'description' => 'As the Bundles screen\'s Take back: a replaced page returns to its earlier revision (a new publish, source restore) and a new page goes back to Drafts, where the used drafts return too. A page published since, gone, made the home page or with a trimmed revision stays, and its id must be sent in kept (else 409 bundle_pages_kept, listed in error.errors). 409 bundle_state unless published or partial; also 409 page_open_in_editor, bundle_busy, or bundle_take_back_failed (it stays published; try again). The dry run answers detail.can and detail.kept.',
+			'details' => 'A page comes back only while it is as the bundle wrote it, so nothing is kept silently. bundle_pages_kept gives each page\'s reason as code: gone, home, unfinished, changed, swept. page_open_in_editor: somebody has one of the pages to take back open in the editor. bundle_busy: the bundle is being published. bundle_take_back_failed: a page could not be written back; the bundle stays published, to be tried again. detail.can lists the bundle page ids that come back. 422 for an id in kept that is not a published page of this bundle. When a page changes or the bundle is taken back by somebody else while the request waits, 409 bundle_pages_kept or bundle_state as above. notes in the answer: a draft that is no longer in the recycle bin, or came back under another name.',
 			'params'  => array(
 				array('name' => 'id',   'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'kept', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 250, 'description' => 'The bundle page ids that cannot be taken back, acknowledged.')
+			)
+		),
+
+		array(
+			'id'      => 'design.bundles.try_again',
+			'method'  => 'POST',
+			'path'    => '/design/bundles/{id}/try-again',
+			'scope'   => 'design:write',
+			'handler' => 'api_design_bundles_try_again',
+			'dry_run' => true,
+			'status'  => 201,
+			'returns' => 'DesignBundle',
+			'summary' => 'Try a bundle that was taken back again',
+			'description' => 'As the Bundles screen\'s Try again: a new open bundle with the same pages. A replacement stands for the same live page, and what changed there after the take-back is changed_since; a new page keeps its address. Answers the new bundle; its notes name each page left behind and why. A second call answers 200 with the bundle the first one made. 409 bundle_state unless reverted, bundle_empty when no page can be tried again, bundle_busy.',
+			'details' => 'A page is left behind when its draft was deleted for good or published by itself, its live page is no longer on the site, one of them is in an open experiment, or an open bundle holds it. A draft whose name was taken while it was in the recycle bin gets another one, said in notes. The dry run answers detail.pages (the ids of this bundle\'s pages that go along) and detail.notes.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'design.bundles.pages.carried_over',
+			'method'  => 'POST',
+			'path'    => '/design/bundles/{id}/pages/{page_id}/carried-over',
+			'scope'   => 'design:write',
+			'handler' => 'api_design_bundles_pages_carried_over',
+			'dry_run' => true,
+			'returns' => 'DesignBundle',
+			'summary' => 'Say that a page\'s changes are in its draft',
+			'description' => 'As the Bundles screen\'s "I have carried the changes over", for a page whose changed_since is true: the page as it is now no longer holds the bundle, so a planned release goes out. Call it only once the changes (pages[].changes) are in the draft: publishing replaces them. live_state is pages[].live_state as read; when the page changed again since, 409 bundle_changed_since and nothing is saved. A later change holds the bundle again. Answers the bundle.',
+			'details' => 'page_id is the bundle page\'s id. 404 for a page that is not a waiting replacement of this bundle; 409 bundle_page_refused when its live page is no longer on the site, bundle_state unless the bundle is open, scheduled or partial, bundle_busy while it is being published. A page with nothing left to answer is answered as it is. A publish time that has passed is not given back: set a new one on the Bundles screen.',
+			'params'  => array(
+				array('name' => 'id',         'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'page_id',    'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The bundle page\'s id.'),
+				array('name' => 'live_state', 'in' => 'body', 'type' => 'string', 'max_length' => 40, 'required' => true, 'description' => 'pages[].live_state as read with the changes.')
 			)
 		),
 

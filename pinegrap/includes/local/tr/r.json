@@ -3139,6 +3139,7 @@
     "release": "yayin",
     "release bundle \"{var:1}\" was made": "\"{var:1}\" yayın paketi oluşturuldu",
     "release bundle \"{var:1}\": {var:2}": "\"{var:1}\" yayın paketi: {var:2}",
+    "release bundle ({var:1}) is tried again in ({var:2})": "yayın paketi ({var:1}) yeniden deneniyor: ({var:2})",
     "release bundle ({var:1}) was not published at its scheduled time": "yayın paketi ({var:1}) zamanı gelince yayınlanamadı",
     "release bundle ({var:1}) was published": "yayın paketi ({var:1}) yayınlandı",
     "release bundle ({var:1}) was published at its scheduled time": "yayın paketi ({var:1}) zamanı gelince yayınlandı",

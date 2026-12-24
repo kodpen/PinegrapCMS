@@ -1310,6 +1310,7 @@ function api_openapi_objects()
         'DesignPrototypeLink' => 'api_design_prototype_link_schema',
         'DesignBundle'   => 'api_design_bundle_schema',
         'DesignBundlePage' => 'api_design_bundle_page_schema',
+        'DesignBundleChange' => 'api_design_bundle_change_schema',
         'DesignPrototypeLinkCreated' => 'api_design_prototype_link_created_schema',
         'DesignPrototypeVerdict' => 'api_design_prototype_verdict_schema',
         'DesignPrototypeComment' => 'api_design_prototype_comment_schema',

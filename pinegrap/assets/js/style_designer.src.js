@@ -96976,6 +96976,14 @@ const StyleDesigner = (function () {
         _sdCompareOpen({ pageId: pageId, left: 'rev:' + no, right: 'now', history: no, done: done });
     }
 
+    // The Bundles screen's "See the changes" opens the page with History's
+    // comparison from the revision a copy was made from (…&compare=<no>).
+    function _sdRevisionCompareAsked() {
+        var ask = /[?&]compare=(\d+)(?:&|$)/.exec(window.location.search);
+        var p = _pgActivePage();
+        if (ask && p && p.page_id > 0 && _sdPartUrls('compare')) _sdRevisionOpenCompare(p.page_id, parseInt(ask[1], 10));
+    }
+
     // ── Line diff ──
     // Myers' O(ND) difference of two arrays of lines, the way diff tools
     // compute it: the shortest edit script, returned as a list of
@@ -101040,6 +101048,7 @@ const StyleDesigner = (function () {
         if (!_collabStyleId()) return;
         _collabKey();
         _collabBeatNow().then(function () {
+            _sdRevisionCompareAsked();
             if (_collab.timer) clearInterval(_collab.timer);
             _collab.timer = setInterval(_collabBeatNow, Math.max(5, _collab.beat) * 1000);
         });

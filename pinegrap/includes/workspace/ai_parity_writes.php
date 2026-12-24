@@ -456,6 +456,8 @@ function ws_ai_parity_writes()
             'design.bundles.pages.add'      => 'owed:a page put into a release bundle or taken out of it',
             'design.bundles.pages.delete'   => 'owed:a page put into a release bundle or taken out of it',
             'design.bundles.take_back'      => 'owed:a published bundle taken back',
+            'design.bundles.try_again'      => 'owed:a published bundle taken back',
+            'design.bundles.pages.carried_over' => 'owed:the word that a page\'s changes are in its draft',
             'design.prototype_links.create' => 'left_out:api/api-mcp-no-tool-routes',
             'design.prototype_links.revoke' => 'left_out:api/api-mcp-no-tool-routes',
             'design.ads.create'             => 'propose_change:ad',

@@ -71,6 +71,7 @@
     "\"{1}\" is saved as a team template. The team can use it under New roadmap on a customer's card.": "„{1}“ ist als Teamvorlage gespeichert. Das Team kann sie unter Neue Roadmap auf der Karte eines Kunden verwenden.",
     "\"{var:1}\" and its notes are deleted. The pages stay.": "„{var:1}“ und die zugehörigen Notizen werden gelöscht. Die Seiten bleiben.",
     "\"{var:1}\" cannot be saved: {var:2}": "„{var:1}“ kann nicht gespeichert werden: {var:2}",
+    "\"{var:1}\" changed on the site again after you opened this screen, so your answer was not saved. The new change is in the list now: carry it over too, then press again.": "„{var:1}“ wurde auf der Website erneut geändert, nachdem Sie diesen Bildschirm geöffnet haben; Ihre Antwort wurde nicht gespeichert. Die neue Änderung steht jetzt in der Liste: Übernehmen Sie auch diese und drücken Sie dann erneut.",
     "\"{var:1}\" has no {var:2} widget for this yet. Add one to that page, or the links open a page that does not show the record.": "„{var:1}“ hat dafür noch kein {var:2}-Widget. Fügen Sie eines auf dieser Seite hinzu, sonst öffnen die Links eine Seite, die den Datensatz nicht zeigt.",
     "\"{var:1}\" in the report column is neither key_code nor offer_code.": "„{var:1}“ in der Spalte report ist weder key_code noch offer_code.",
     "\"{var:1}\" in the {var:2} column is neither yes nor no.": "„{var:1}“ in der Spalte {var:2} ist weder yes noch no.",

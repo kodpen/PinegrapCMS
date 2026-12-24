@@ -9,7 +9,9 @@
  * a new one; with one it shows a bundle's pages, adds a copy of a live page
  * or a draft, removes a page, sets the name and the publish time,
  * deletes the bundle, publishes it (or the rest of a partly published one)
- * and takes it back through the module's dialogs and locked runners, and
+ * and takes it back through the module's dialogs and locked runners, tries
+ * one taken back again, takes the answer that a page's changes on the site
+ * were carried over into its draft (page_bundles_again.php), and
  * shares its preview by a prototype link
  * (includes/fn/prototype_links.php). Designers and administrators.
  *
@@ -162,12 +164,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             go($self);
         }
 
-        $outcome = pg_page_bundle_screen_outcome('take_back',
-            pg_page_bundle_take_back($bundle, $user, pg_page_bundle_screen_kept(isset($_POST['kept']) ? $_POST['kept'] : array())));
+        $taken = pg_page_bundle_take_back($bundle, $user, pg_page_bundle_screen_kept(isset($_POST['kept']) ? $_POST['kept'] : array()));
+        $outcome = pg_page_bundle_screen_outcome('take_back', $taken);
         if ($outcome['ok']) {
             $liveform->add_notice($outcome['text']);
         } else {
             $liveform->add_error($outcome['text']);
+        }
+
+        foreach (isset($taken['notes']) ? $taken['notes'] : array() as $note) {
+            $liveform->add_warning(h($note));
+        }
+
+        go($self);
+    }
+
+    if ($action === 'try_again') {
+        $again = pg_page_bundle_try_again($bundle, $user);
+
+        if (!$again['ok']) {
+            $liveform->add_error(h($again['error']));
+            go($self);
+        }
+
+        $liveform->add_notice($again['existing']
+            ? lang('This bundle was tried again already: here is the bundle it was tried again in.')
+            : lang('Here are the same pages in a new bundle. Edit the drafts, then publish it.'));
+
+        foreach ($again['notes'] as $note) {
+            $liveform->add_warning(h($note));
+        }
+
+        go($list_url . '?id=' . (int) $again['id']);
+    }
+
+    if ($action === 'carried_over') {
+        $item_id = (int) $posted('item_id');
+        $seen = (isset($_POST['seen']) && is_array($_POST['seen']) && isset($_POST['seen'][$item_id]) && is_scalar($_POST['seen'][$item_id]))
+            ? (string) $_POST['seen'][$item_id] : '';
+        $carried = pg_page_bundle_carried_over($bundle, $item_id, $seen, $user);
+
+        if ($carried['ok']) {
+            $now = pg_page_bundle_get($bundle['id']);
+            $time = ((int) $now['publish_at'] > 0) ? prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $now['publish_at']), 'date and time') : '';
+            $liveform->add_notice(h(pg_page_bundle_carried_text($carried, $now, $time)));
+        } else {
+            $liveform->add_error(h($carried['error']));
         }
 
         go($self);
@@ -246,7 +288,7 @@ $dialog = function ($id, $icon, $title, $action, $body, $submit) {
         </div>
         <div class="dialog-body">' . $body . '</div>
         <div class="dialog-footer">
-            <button type="button" class="btn btn-solid theme-secondary" data-bs-dismiss="dialog">' . h(lang('Cancel')) . '</button>
+            <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog">' . h(lang('Cancel')) . '</button>
             ' . $submit . '
         </div>
     </form>
@@ -312,14 +354,14 @@ if (!$bundle) {
                 <input type="text" id="page_bundle_name" name="name" maxlength="100" class="form-control" required autofocus>
                 <div class="form-text">' . h(lang('For example, the spring campaign.')) . '</div>
             </div>',
-        '<button type="submit" class="btn btn-solid theme-primary"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>' . h(lang('Make the bundle')) . '</button>');
+        '<button type="submit" class="pg-button pg-button-fill"><i class="bi bi-plus-circle" aria-hidden="true"></i>' . h(lang('Make the bundle')) . '</button>');
 
     echo $shell() . '
 <main id="content" class="container-fluid">
     ' . $liveform->output_errors() . '
     ' . $liveform->output_notices() . '
     <nav id="button_bar" class="pg-toolbar my-3" aria-label="' . h(lang('Button Bar')) . '">
-        <button type="button" class="btn btn-sm btn-solid theme-primary" data-bs-toggle="dialog" data-bs-target="#page_bundle_new"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>' . h(lang('New bundle')) . '</button>
+        <button type="button" class="pg-button pg-button-fill pg-button-sm" data-bs-toggle="dialog" data-bs-target="#page_bundle_new"><i class="bi bi-plus-circle" aria-hidden="true"></i>' . h(lang('New bundle')) . '</button>
         <div class="pg-toolbar-grow"></div>
     </nav>
     <div class="card my-7">
@@ -349,6 +391,8 @@ $rows = '';
 $count_new = 0;
 $count_replacement = 0;
 $count_changed = 0;
+$history = pg_page_bundle_history($bundle);
+$carried_times = pg_page_bundle_carried_times($history);
 
 foreach ($items as $item) {
     if ($item['kind'] === 'new') {
@@ -374,21 +418,31 @@ foreach ($items as $item) {
     }
 
     $state = $item['changed']
-        ? '<span class="badge theme-warning" title="' . h(lang('The page on the site was published since the copy was made. When the bundle is published you choose for this page: Replace anyway or Leave out.')) . '"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>' . h(lang('Changed since')) . '</span>'
-        : '<span class="fg-secondary">' . h(($item['status'] === 'waiting') ? lang('Waiting') : lang('Written to the site')) . '</span>';
+        ? '<span class="badge theme-warning" title="' . h(lang('The page on the site was published since the copy was made. Carry the changes into the draft and say so, or choose Replace anyway or Leave out when the bundle is published.')) . '"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>' . h(lang('Changed since')) . '</span>'
+        : '<span class="fg-secondary">' . h(pg_page_bundle_item_status_label($item['status'], $bundle['status'])) . '</span>';
 
     // The Remove buttons reach the form below the table through their form
     // attribute: no form sits inside a table row.
     $remove = ($may_change && ($item['status'] === 'waiting'))
-        ? '<button type="submit" form="page_bundle_remove" name="item_id" value="' . (int) $item['id'] . '" class="btn btn-sm btn-text theme-danger" onclick="return confirm(' . h(json_encode(lang('Remove this page from the bundle? The draft stays in Drafts.'))) . ');"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . h(lang('Remove')) . '</button>'
+        ? '<button type="submit" form="page_bundle_remove" name="item_id" value="' . (int) $item['id'] . '" class="pg-button pg-button-danger pg-button-sm" onclick="return confirm(' . h(json_encode(lang('Remove this page from the bundle? The draft stays in Drafts.'))) . ');"><i class="bi bi-x-circle" aria-hidden="true"></i>' . h(lang('Remove')) . '</button>'
         : '';
 
+    // Who changed what stands in a row of its own under the page's.
+    $detail = '';
+
+    if ($item['changed'] && pg_page_bundle_holds($bundle['status'])) {
+        $changes = pg_page_bundle_changes($item, isset($carried_times[(int) $item['id']]) ? $carried_times[(int) $item['id']] : 0);
+        $detail = '<tr><td colspan="4" class="pt-0">' . pg_page_bundle_screen_changes($item, $changes, pg_page_edit_url_by_id($item['live_page_id'])) . '</td></tr>';
+    }
+
+    $cell = 'align-middle' . (($detail !== '') ? ' border-0' : '');
+
     $rows .= '<tr>
-        <td class="align-middle">' . $name . '<div class="small fg-secondary md:d-none">' . $kind . '</div><div class="mt-1 md:d-none">' . $state . (($remove !== '') ? ' <span class="ms-2">' . $remove . '</span>' : '') . '</div></td>
-        <td class="align-middle d-none md:d-table-cell">' . $kind . '</td>
-        <td class="align-middle d-none md:d-table-cell">' . $state . '</td>
-        <td class="align-middle text-end d-none md:d-table-cell">' . $remove . '</td>
-    </tr>';
+        <td class="' . $cell . '">' . $name . '<div class="small fg-secondary md:d-none">' . $kind . '</div><div class="mt-1 md:d-none">' . $state . (($remove !== '') ? ' <span class="ms-2">' . $remove . '</span>' : '') . '</div></td>
+        <td class="' . $cell . ' d-none md:d-table-cell">' . $kind . '</td>
+        <td class="' . $cell . ' d-none md:d-table-cell">' . $state . '</td>
+        <td class="' . $cell . ' text-end d-none md:d-table-cell">' . $remove . '</td>
+    </tr>' . $detail;
 }
 
 $output_items = $rows
@@ -398,7 +452,8 @@ $output_items = $rows
                 <tbody>' . $rows . '</tbody>
             </table>
         </div>
-        <form method="post" id="page_bundle_remove" class="d-none">' . get_token_field() . '<input type="hidden" name="action" value="remove"></form>'
+        <form method="post" id="page_bundle_remove" class="d-none">' . get_token_field() . '<input type="hidden" name="action" value="remove"></form>
+        <form method="post" id="page_bundle_carried" class="d-none">' . get_token_field() . '<input type="hidden" name="action" value="carried_over"></form>'
     : '<p class="fg-secondary mb-0 px-5 pb-5">' . h(lang('No page in this bundle yet. Add a copy of a page on the site to change it, or a draft to publish it as a new page.')) . '</p>';
 
 $output_dialogs = '';
@@ -522,10 +577,10 @@ if ($may_change) {
         pg_page_bundle_draft_choices(), lang('No draft can be added: drafts in an open bundle or in an open experiment are left out.'));
 
     $output_dialogs .= $dialog('page_bundle_add_copy', 'files', lang('Add a copy of a page'), 'add_copy', $copy_body,
-        $copy_ok ? '<button type="submit" class="btn btn-solid theme-primary"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>' . h(lang('Add the copy')) . '</button>' : '');
+        $copy_ok ? '<button type="submit" class="pg-button pg-button-fill"><i class="bi bi-plus-circle" aria-hidden="true"></i>' . h(lang('Add the copy')) . '</button>' : '');
 
     $output_dialogs .= $dialog('page_bundle_add_draft', 'file-earmark-plus', lang('Add a draft'), 'add_draft', $draft_body,
-        $draft_ok ? '<button type="submit" class="btn btn-solid theme-primary"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>' . h(lang('Add the draft')) . '</button>' : '');
+        $draft_ok ? '<button type="submit" class="pg-button pg-button-fill"><i class="bi bi-plus-circle" aria-hidden="true"></i>' . h(lang('Add the draft')) . '</button>' : '');
 
     $output_dialogs .= $dialog('page_bundle_settings', 'gear', lang('Bundle settings'), 'settings', '
             <div class="form-field mb-5">
@@ -537,12 +592,12 @@ if ($may_change) {
                 <input type="text" id="page_bundle_publish_at" name="publish_at" maxlength="19" class="form-control" data-pg-datetime data-pg-calendar-inline value="' . h($time_text($bundle['publish_at'])) . '" aria-describedby="page_bundle_publish_at_help">
                 <div id="page_bundle_publish_at_help" class="form-text">' . h(lang('Leave it empty to publish the bundle by hand. At the time every page goes on the site at once; a bundle that cannot go out whole stays open.')) . '</div>
             </div>',
-        '<button type="submit" class="btn btn-solid theme-primary"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>' . h(lang('Save')) . '</button>');
+        '<button type="submit" class="pg-button pg-button-fill"><i class="bi bi-check-lg" aria-hidden="true"></i>' . h(lang('Save')) . '</button>');
 
     $output_buttons = '
-        <button type="button" class="btn btn-sm btn-solid theme-primary" data-bs-toggle="dialog" data-bs-target="#page_bundle_add_copy"><i class="bi bi-files me-1" aria-hidden="true"></i>' . h(lang('Add a copy of a page')) . '</button>
-        <button type="button" class="btn btn-sm btn-outline theme-primary" data-bs-toggle="dialog" data-bs-target="#page_bundle_add_draft"><i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>' . h(lang('Add a draft')) . '</button>
-        <button type="button" class="btn btn-sm btn-text theme-secondary" data-bs-toggle="dialog" data-bs-target="#page_bundle_settings"><i class="bi bi-gear me-1" aria-hidden="true"></i>' . h(lang('Bundle settings')) . '</button>';
+        <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="dialog" data-bs-target="#page_bundle_add_copy"><i class="bi bi-files" aria-hidden="true"></i>' . h(lang('Add a copy of a page')) . '</button>
+        <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="dialog" data-bs-target="#page_bundle_add_draft"><i class="bi bi-file-earmark-plus" aria-hidden="true"></i>' . h(lang('Add a draft')) . '</button>
+        <button type="button" class="pg-button pg-button-sm" data-bs-toggle="dialog" data-bs-target="#page_bundle_settings"><i class="bi bi-gear" aria-hidden="true"></i>' . h(lang('Bundle settings')) . '</button>';
 }
 
 // Publish while the bundle holds drafts ("Publish the rest" once partly
@@ -578,17 +633,33 @@ document.addEventListener("click", function (event) {
 </script>';
 }
 
+// A bundle taken back is tried again once: afterwards the button's place
+// leads to the bundle that was made.
+$tried_again = pg_page_bundle_tried_again_in($bundle, $items);
+$may_try_again = ($bundle['status'] === 'reverted') && !$tried_again && pg_page_bundle_again_items($items);
+
+if ($may_try_again) {
+    $output_actions .= '
+        <form method="post" class="d-inline">
+            ' . get_token_field() . '<input type="hidden" name="action" value="try_again">
+            <button type="submit" class="pg-button pg-button-fill pg-button-sm"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . h(lang('Try again')) . '</button>
+        </form>';
+} elseif ($tried_again) {
+    $output_actions .= '
+        <a class="pg-button pg-button-sm" href="' . h($list_url . '?id=' . (int) $tried_again['id']) . '"><i class="bi bi-arrow-right" aria-hidden="true"></i>' . h(lang('Open the bundle it is tried again in')) . '</a>';
+}
+
 $output_buttons = $output_actions . $output_buttons . $output_preview;
 
 if (pg_page_bundle_may_delete($bundle['status'])) {
     $output_buttons .= '
         <form method="post" class="d-inline" onsubmit="return confirm(' . h(json_encode(lang('Delete this bundle? Its drafts stay in Drafts and nothing on the site changes.'))) . ');">
             ' . get_token_field() . '<input type="hidden" name="action" value="delete">
-            <button type="submit" class="btn btn-sm btn-text theme-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>' . h(lang('Delete')) . '</button>
+            <button type="submit" class="pg-button pg-button-danger pg-button-sm"><i class="bi bi-trash" aria-hidden="true"></i>' . h(lang('Delete')) . '</button>
         </form>';
 }
 
-$people = pg_page_bundle_people(array($bundle['created_by'], $bundle['scheduled_by'], $bundle['published_by']));
+$people = pg_page_bundle_people(array($bundle['created_by'], $bundle['scheduled_by'], $bundle['published_by'], $bundle['reverted_by']));
 $person = function ($id) use ($people) {
     return isset($people[(int) $id]) ? $people[(int) $id] : '';
 };
@@ -613,6 +684,31 @@ if ((int) $bundle['published_at'] > 0) {
                             <dd class="col-6 text-end mb-2">' . h($time_text($bundle['published_at'])) . (($person($bundle['published_by']) !== '') ? '<div class="small fg-secondary">' . h($person($bundle['published_by'])) . '</div>' : '') . '</dd>';
 }
 
+if ((int) $bundle['reverted_at'] > 0) {
+    $summary .= '
+                            <dt class="col-6 fw-normal fg-secondary">' . h(lang('Taken back')) . '</dt>
+                            <dd class="col-6 text-end mb-2">' . h($time_text($bundle['reverted_at'])) . (($person($bundle['reverted_by']) !== '') ? '<div class="small fg-secondary">' . h($person($bundle['reverted_by'])) . '</div>' : '') . '</dd>';
+}
+
+// What people did with the bundle beside publishing it, by name and time.
+$output_history = '';
+
+foreach ($history as $line) {
+    $text = pg_page_bundle_history_text($line);
+
+    if ($text !== '') {
+        $output_history .= '<li class="mb-3"><div class="text-break">' . h($text) . '</div><div class="small fg-secondary">' . h($line['user']) . ' &middot; ' . h($time_text($line['at'])) . '</div></li>';
+    }
+}
+
+if ($output_history !== '') {
+    $output_history = '
+            <div class="card my-7">
+                <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('History')) . '</h2>
+                <div class="card-body pt-0"><ul class="list-unstyled mb-0">' . $output_history . '</ul></div>
+            </div>';
+}
+
 // Why the last publish stopped (a timed publish held back, a failure taken
 // back or left partly written): the bell line opens this screen for it.
 $failure = pg_page_bundle_screen_failure($bundle);
@@ -623,9 +719,17 @@ $output_failure = $failure
     </div>'
     : '';
 
-$hint = $count_changed
-    ? lang('A page marked "Changed since" was published on the site after its copy was made. Look at the copy again; when the bundle is published you choose for it: Replace anyway or Leave out.')
-    : lang('The drafts of an open bundle stay drafts: they cannot be published alone, deleted or made a variant until the bundle is published or deleted, or the page is removed from it.');
+if ($count_changed) {
+    $hint = lang('A page marked "Changed since" holds the bundle, at its publish time too, until you say that its changes are in the draft. Publishing by hand, you can also choose Replace anyway or Leave out.');
+} elseif ($bundle['status'] === 'reverted') {
+    $hint = $tried_again
+        ? lang('This bundle was taken back and tried again in another bundle.')
+        : lang('This bundle was taken back. Try again puts its pages into a new bundle: a copy stands for the same page on the site again.');
+} elseif ($bundle['status'] === 'published') {
+    $hint = lang('Taking the bundle back puts its drafts in Drafts again, so that it can be tried again.');
+} else {
+    $hint = lang('The drafts of an open bundle stay drafts: they cannot be published alone, deleted or made a variant until the bundle is published or deleted, or the page is removed from it.');
+}
 
 echo $shell() . '
 <main id="content" class="container-fluid">
@@ -637,12 +741,12 @@ echo $shell() . '
             <nav id="button_bar" class="pg-toolbar my-3" aria-label="' . h(lang('Button Bar')) . '">
                 ' . $output_buttons . '
                 <div class="pg-toolbar-grow"></div>
-                <a class="btn btn-sm btn-text theme-secondary" href="' . h($list_url) . '"><i class="bi bi-collection me-1" aria-hidden="true"></i>' . h(lang('All bundles')) . '</a>
+                <a class="pg-button pg-button-sm" href="' . h($list_url) . '"><i class="bi bi-collection" aria-hidden="true"></i>' . h(lang('All bundles')) . '</a>
             </nav>
             <div class="card my-7">
                 <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('Pages')) . '</h2>
                 <div class="card-body p-0">' . $output_items . '</div>
-            </div>
+            </div>' . $output_history . '
         </div>
         <div class="col-12 lg:col-4 2xl:col-3 order-2">
             <div class="position-sticky my-7" style="top:3.3rem;">
