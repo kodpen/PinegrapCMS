@@ -4517,8 +4517,9 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
             if (isset($reference_kinds[(int) $field['form_field_id']])) {
                 $reference_values[(int) $field['form_field_id']] = (array) $field['data'];
             }
-            // if there is data for this field, remember that for conditionals later
-            if ($data != '') {
+            // if there is data for this field, remember that for conditionals later;
+            // an answer of blanks alone says nothing
+            if (trim((string) $data) !== '') {
                 $custom_fields_with_data[$field['name']] = true;
             }
         }
@@ -4600,9 +4601,15 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
         }
         // get all variables so they can be replaced with data
         preg_match_all('/\^\^(.*?)\^\^(%%(.*?)%%)?/i', $content, $variables, PREG_SET_ORDER);
+        // The variables are filled in the order they stand in, each search
+        // starting after the one before: a filled in answer that holds
+        // ^^name^^ itself is never read as a variable.
+        $filled_to = 0;
         // loop through the variables in order to replace them with data
         foreach ($variables as $variable) {
             $whole_string = $variable[0];
+            $variable_at = strpos($content, $whole_string, $filled_to);
+            $filled_to = $variable_at + strlen($whole_string);
             $field_name = $variable[1];
             $date_format = '';
             // if a date format was passed along with the variable, then store that
@@ -4764,10 +4771,9 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
                         $data = $output_comment_attachments;
                     }
                 }
-                // replace the variable with the data
-                // we can't use str_replace() for this because we need to limit the number of replacements to 1
-                // in order to prevent bugs where it will replace variables further below that might have date formats
-                $content = preg_replace('/' . preg_quote($whole_string, '/') . '/', addcslashes($data, '\\$'), $content, 1);
+                // replace this one variable with the data
+                $content = substr_replace($content, (string) $data, $variable_at, strlen($whole_string));
+                $filled_to = $variable_at + strlen((string) $data);
             }
         }
     }

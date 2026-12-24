@@ -205,7 +205,7 @@ $request_pages[] = array(
     'title'    => lang('Test Drive'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $request_comments(lang('There is a new message about your test drive')),
+    'comments' => $request_comments(pg_comment_mail_subject(lang('There is a new message about your test drive'), 'vehicle')),
     'tree'     => $page(array(
         $widget('test_drive_detail'),
         $comments_section(lang('Messages'), 'test_drive_messages'),
@@ -273,7 +273,7 @@ $request_pages[] = array(
     'title'    => lang('Trade-in'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $request_comments(lang('There is a new message about your trade-in')),
+    'comments' => $request_comments(pg_comment_mail_subject(lang('There is a new message about your trade-in'), 'model')),
     'tree'     => $page(array(
         $widget('tradein_detail'),
         $comments_section(lang('Messages'), 'tradein_messages'),

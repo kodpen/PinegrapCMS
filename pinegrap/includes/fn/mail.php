@@ -719,7 +719,7 @@ function send_comment_email_to_custom_form_submitter($comment_id)
         }
         // check the subject line for variable data and replace any variables with content from the submitted form
         $comments_submitter_email_subject = pg_site_lang(function () use ($page_id, $item_id, $comments_submitter_email_subject) {
-            return get_variable_submitted_form_data_for_content($page_id, $item_id, $comments_submitter_email_subject, $prepare_for_html = false);
+            return pg_comment_mail_subject_filled($page_id, $item_id, $comments_submitter_email_subject);
         });
         // The reader did not make this request: the comment's writer, on a page in
         // another site language, or the member of staff who publishes it did.
@@ -897,7 +897,7 @@ function send_comment_email_to_watchers($comment_id)
         // if the page that the comment was added to is a form item view, then check the subject line for variable data and replace any variables with content from the submitted form
         if ($page_type == 'form item view') {
             $comments_watcher_email_subject = pg_site_lang(function () use ($page_id, $item_id, $comments_watcher_email_subject) {
-                return get_variable_submitted_form_data_for_content($page_id, $item_id, $comments_watcher_email_subject, $prepare_for_html = false);
+                return pg_comment_mail_subject_filled($page_id, $item_id, $comments_watcher_email_subject);
             });
         }
         // Every comment shows and a comments widget opens the page of the

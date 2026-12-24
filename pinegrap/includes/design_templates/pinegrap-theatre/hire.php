@@ -483,7 +483,7 @@ $hire_pages[] = array(
 
 // One hire enquiry: the enquiry, its status and the messages.
 $hire_pages[] = $request_view('hire_view', lang('hire-enquiry'), lang('Hire Enquiry'),
-    'hire_detail', 'hire_messages', lang('There is a new message about your hire enquiry'));
+    'hire_detail', 'hire_messages', pg_comment_mail_subject(lang('There is a new message about your hire enquiry'), 'event_name'));
 
 // My Hire Enquiries: the hirer's own enquiries (for the staff, everybody's).
 $hire_pages[] = $my_requests_page('my_hire', lang('my-hire-enquiries'), lang('My Hire Enquiries'),

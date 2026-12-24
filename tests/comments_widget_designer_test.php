@@ -2608,7 +2608,7 @@ JS;
 	pg_assert_same('Summer Collection', $res['catalog']['names']['comments'][0], 'a group\'s name');
 	pg_assert_same('Spring Open Day', $res['calendar event view']['names']['member'][0], 'an event\'s name');
 	pg_assert_same('Spring Open Day', $res['calendar event view']['names']['email'][0], 'and in an e-mail about it');
-	pg_assert_same('', $res['standard']['names']['email'][0], 'none in an e-mail about a page\'s own thread');
+	pg_assert_same('How do I reset my password?', $res['standard']['names']['email'][0], 'an e-mail names a page\'s or record\'s thread too');
 
 	pg_assert_same('', $res['standard']['text'], 'no thread note on a page');
 	pg_assert_contains('product or product group in the address', $res['catalog detail']['text'], 'the product page says whose comments it shows');

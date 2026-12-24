@@ -4623,14 +4623,14 @@ function pg_comments_widget_reactions($page_id, $post_type, $post_id)
 
 /**
  * The thread tokens of a comment e-mail, raw: one comment, the thread
- * page's label, intro and closed message, the name of the product, group
- * or event the thread is about ('' for a page's or a record's); the
+ * page's label, intro and closed message, the name of the product, group,
+ * event, record or page the thread is about; the
  * visitor's (the featured and sign-in links, the name they post as, the
  * comment they answer, the watcher count) and the Fediverse likes and boosts
  * are ''. Pure but for the translation.
  *
  * @param mixed $settings  pg_comments_settings() of the thread page
- * @param mixed $item_name pg_comment_item_name() of the thread
+ * @param mixed $item_name pg_comment_mail_item_name() of the thread
  * @return array
  */
 function pg_comments_email_thread_values($settings, $item_name = '')
@@ -4913,7 +4913,7 @@ function _pg_comments_email_strip_walk(&$node, $depth)
  * (pg_comments_email_link_values()), site (the site's absolute address),
  * dates (pg_comments_email_row_values()), badge_label (the site's), item
  * (a product, group or event thread), review (a product's reviews: never
- * featured, as on the page) and item_name (pg_comment_item_name()).
+ * featured, as on the page) and item_name (pg_comment_mail_item_name()).
  * ^^__comment_datetime^^ is always given: the comment's time, which the
  * draw writes with pg_comments_email_fill_datetime() (flag is_email).
  *
@@ -5367,7 +5367,7 @@ function _pg_comments_widget_email($tree, $widget_id, $cfg, $ctx)
         'badge_label' => defined('BADGE_LABEL') ? (string) BADGE_LABEL : '',
         'item' => $is_item,
         'review' => $review,
-        'item_name' => $is_item ? pg_comment_item_name($type, $item) : '',
+        'item_name' => pg_comment_mail_item_name($thread_page, $type, $item),
     ));
 
     // As on the page, a node bound to a token only a list of recent

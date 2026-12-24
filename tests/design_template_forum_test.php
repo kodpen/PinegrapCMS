@@ -2222,7 +2222,7 @@ function test_forum_comments()
 	// and to the moderators, who see no list of them elsewhere.
 	$c = $pages['blog_post']['comments'];
 	pg_assert_same(array(true, '{{tab:email_comment}}', '{{site_email}}'), array($c['auto_publish'], $c['email_page'], $c['notify_email']), 'a post\'s comments');
-	pg_assert_same(lang('There is a new comment on a post you follow'), $c['email_subject'], 'the comment e-mail\'s subject');
+	pg_assert_same(pg_comment_mail_subject(lang('There is a new comment on a post you follow'), 'title'), $c['email_subject'], 'the comment e-mail\'s subject');
 	pg_assert_true(empty($c['rating']), 'comments take no rating');
 	pg_assert_same(lang('Your comment is signed with the name in your profile and appears at once.'), isset($c['message']) ? $c['message'] : null, 'the line over the comment form');
 	pg_assert_same(lang('This post takes no new comments.'), isset($c['closed_message']) ? $c['closed_message'] : null, 'a closed post says so');

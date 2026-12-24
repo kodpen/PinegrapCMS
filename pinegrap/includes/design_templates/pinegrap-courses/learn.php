@@ -259,7 +259,7 @@ foreach ($courses as $key => $c) {
             'search'           => $is_preview,
             'sitemap'          => $is_preview,
             'comments'         => array('label' => lang('Question'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new answer under a lesson'),
+                                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('There is a new answer under a lesson'), $l['title']))),
                                         'notify_email' => '{{site_email}}'),
             'tree'             => $page(array(
                 $el('section', 'py-4 py-lg-5', lang('Lesson'), array(
