@@ -129,7 +129,7 @@ function pg_volunteer_setup_html(array $values, array $forms, $cancel)
             . '<textarea class="pg-input" name="text[' . $kind . '][body]" rows="4" maxlength="2000" aria-label="' . h($label) . '" placeholder="' . h(pg_volunteer_message(array(), $kind, array('name' => '{name}', 'programme' => '{programme}'))['body']) . '">' . h($text['body']) . '</textarea></div>';
     }
 
-    $messages_html = '<span class="pg-seg mb-3" role="group" aria-label="' . h(lang('Message')) . '">' . $tabs . '</span>' . $panes
+    $messages_html = '<span class="pg-seg pg-seg-wrap mb-3" role="group" aria-label="' . h(lang('Message')) . '">' . $tabs . '</span>' . $panes
         . '<div class="pg-field-help mt-2">' . h(lang('Leave a text empty for the standard one. {name} and {programme} are filled in.')) . '</div>';
     $written = count(array_filter($values['texts'], function ($text) {
         return ($text['subject'] !== '') || ($text['body'] !== '');

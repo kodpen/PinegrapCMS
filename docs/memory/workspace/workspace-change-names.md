@@ -4,7 +4,7 @@ description: What a change card and its decision call their record: a booking's 
 ---
 
 ## Which decisions leave values out?
-- `ws_change_decision_private()`: contact, booking and current account (its tax number, phone and credit limit; PR #17623), an account being its tag. Every member of the channel reads the decision. A contact is its tag; a booking its number, service and time (`ws_assist_up_record_label()`), else "Booking #12", and its status (`ws_change_decision_open()`). Before PR #17566 the customer's e-mail address and phone were posted (#17543).
+- `ws_change_decision_private()`: contact, booking and current account (its tax number, phone and credit limit; PR #17623), an account being its tag. Every member of the channel reads the decision. A contact is its tag; a booking its number, service, time and staff member (`ws_assist_up_record_label()`), else "Booking #12", its status and what a move changed (`ws_change_decision_open()`). Before PR #17566 the customer's e-mail address and phone were posted (#17543).
 
 ## How is a record without a tag named in the decision?
 - By the name the change gives it, else the one it held (`ws_change_name_after()`), else `ws_assist_up_record_label()`, else kind and number ("Gift Card #4"). The person's own status and quiet hours have no number. Before, a change that left the name as it was read "“” (Tax Zone) was changed" (#17548).
