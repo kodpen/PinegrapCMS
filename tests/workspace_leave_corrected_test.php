@@ -147,3 +147,14 @@ function test_workspace_leave_days_in_a_row_read_as_a_range()
 	$check = pg_test_function_source('ws_assignment_check');
 	pg_assert_same(false, strpos($check, 'ws_day_label('), 'no list of single days in the warnings');
 }
+
+function test_workspace_leave_lines_are_drawn_and_counted()
+{
+	$describe = pg_test_function_source('ws_inbox_describe');
+	$places = ws_notice_tool_kinds();
+
+	foreach (ws_leave_kinds() as $kind) {
+		pg_assert_contains("case '" . $kind . "':", $describe, $kind . ' has its words');
+		pg_assert_same('calendar', $places[$kind] ?? null, $kind . ' counts on the Work Calendar');
+	}
+}

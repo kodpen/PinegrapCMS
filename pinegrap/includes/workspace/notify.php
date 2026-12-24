@@ -69,6 +69,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  *                           or a poll: interact.php)
  *                         | call (a call rings one in a conversation of two, or one
  *                           started in a group of one's: call_notice.php)
+ *                         | leave_entered, leave_changed, leave_removed (a leave on the plan, by
+ *                           somebody else than the one told: leave_told.php)
  * @param array  $data     channel_id, message_id, task_id, note_id, event_id, actor_id; quiet: no device banner;
  *                         batch: the device is queued but not woken here - the caller
  *                         tells many people in a row and calls ws_push_batch_done();
@@ -1078,6 +1080,12 @@ function ws_inbox_describe($viewer, $row)
         // The reminder of the person's own plan (personal_plans.php).
         case 'plan_reminder':
             return ws_personal_plan_inbox_describe($viewer, $row, $base);
+
+        // A leave of the person, or one they entered for somebody (leave_told.php).
+        case 'leave_entered':
+        case 'leave_changed':
+        case 'leave_removed':
+            return ws_leave_inbox_describe($row, $actor, $base);
     }
 
     return array('title' => lang('Workspace'), 'body' => '', 'url' => $base . 'workspace.php', 'icon' => 'bi-bell');
