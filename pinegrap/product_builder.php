@@ -5182,11 +5182,16 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     // file drew it.
     if ($pg_mode !== 'edit') {
         $new_defaults = pg_new_product_defaults(!empty($values['gift_card']));
+
+        if (!$new_defaults['shippable']) {
+            $values += array('shippable' => FALSE);
+        }
+
         $values = array_merge(array(
+            'commissionable' => $new_defaults['commissionable'],
             'enabled'   => TRUE,
             'taxable'   => $new_defaults['taxable'],
-            'shippable' => $new_defaults['shippable'] && defined('ECOMMERCE_SHIPPING') && (ECOMMERCE_SHIPPING == TRUE),
-            'commissionable' => $new_defaults['commissionable'],
+            'shippable' => (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING == TRUE),
         ), $values);
     }
 
