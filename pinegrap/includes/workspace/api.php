@@ -527,7 +527,7 @@ function ws_api_routes()
         array('name' => 'end_date', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD, for an item over several days; the start day when left out.'),
         array('name' => 'all_day', 'in' => 'body', 'type' => 'bool', 'description' => 'Always true for leave and holidays.'),
         array('name' => 'start_time', 'in' => 'body', 'type' => 'string', 'max_length' => 5, 'description' => 'HH:MM, when not all day; 09:00 when left out on a new item.'),
-        array('name' => 'end_time', 'in' => 'body', 'type' => 'string', 'max_length' => 5, 'description' => 'HH:MM on the end day, when not all day; 10:00 when left out on a new item.'),
+        array('name' => 'end_time', 'in' => 'body', 'type' => 'string', 'max_length' => 5, 'description' => 'HH:MM on the end day, when not all day; at or before start_time on the same day it is the next day\'s. An hour after the start when left out on a new item.'),
         array('name' => 'scope', 'in' => 'body', 'type' => 'enum', 'values' => array('people', 'department', 'company'), 'description' => 'Who the item is about; people when left out on a new item.'),
         array('name' => 'department_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'For scope department. See GET /workspace/departments.'),
         array('name' => 'people', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 50, 'description' => 'User ids, for scope people; ids of people outside the team are left out.'),
