@@ -21,9 +21,11 @@ description: The line "Exchange difference (realised)" of ERP Profit and loss: w
 
 ## In which month does a cancelled one count?
 - The row counts on its own date, and the row that takes it back on the date of the taking back, as with a closed small remainder (`erp-close-remainder.md`). Leaving both out would change a month already closed, and a difference taken back and written again would move to today.
+- An invoice's own difference is dated the day the receipt is entered, not the receipt's date (`erp_fx_post_difference()`): a receipt of November typed in December counts in December. One written when an account comes to zero has the movement's date.
 
 ## When is it shown?
 - The line in the statement and its column in By month, on the screen and in the Excel file, only when the period has such a row (`exchange_rows` of the report); a shop with one currency never sees it. Gains and losses that cancel out still show it, at 0.
+- With the column, By month stands under the statement at every width: beside it at 1600 px the table scrolled inside its card.
 - The Site API always answers it, as `exchange_difference` in `totals` and in each month.
 
 ## Which other figures carry it?
