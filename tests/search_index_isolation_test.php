@@ -152,7 +152,7 @@ function test_search_index_files_isolated()
 
 	pg_assert_same(substr_count($files, 'shell_exec('), substr_count($files, "function_exists('shell_exec')"));
 	pg_assert_contains('catch (Throwable $throwable)', $files);
-	pg_assert_contains('pg_search_index_keep_item(', $files);
+	pg_assert_contains('pg_search_index_keep_file(', $files);
 	pg_assert_contains('pg_search_index_failed(', $files);
 
 	$readers = substr($source, strpos($source, 'function convert_doc_to_text('));

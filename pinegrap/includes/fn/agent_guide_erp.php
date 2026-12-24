@@ -59,7 +59,7 @@ function pg_agent_guide_erp_sections() {
 				'Money is an integer in minor units; the ERP works out each line\'s discount, tax and withholding, so send quantities and unit prices, not totals.',
 				'An invoice total is subtotal - discount + tax - withholding.',
 				'Issuing, cancelling and returning take a number for good and cannot be undone: show the person the draft and wait for their yes.',
-				'These move money and run only under their own name, dry_run true first, then ask: {tool:erp.receipts.create}, {tool:erp.receipts.cancel}, {tool:erp.expenses.pay}, {tool:erp.cash_transfers.create}, {tool:erp.cheques.create}, {tool:erp.cheques.step}.',
+				'These move money and run only under their own name, dry_run true first, then ask: {tool:erp.receipts.create}, {tool:erp.receipts.cancel}, {tool:erp.invoices.close_remainder}, {tool:erp.invoices.reopen_remainder}, {tool:erp.expenses.pay}, {tool:erp.cash_transfers.create}, {tool:erp.cheques.create}, {tool:erp.cheques.step}.',
 				'A date in a closed period is refused with period_locked; tell the person, never move the date to get past it.'
 			)
 		),

@@ -34,6 +34,10 @@ if (erp_late_fee_ready() && isset($_POST['late_fee_rate'], $_POST['late_fee_tax_
     $erp_settings_cards[] = 'late_fee';
 }
 
+if (erp_remainder_ready() && isset($_POST['erp_remainder_limit'])) {
+    $erp_settings_cards[] = 'remainder';
+}
+
 if (erp_efatura_threshold_ready() && isset($_POST['erp_efatura_web_threshold'], $_POST['erp_efatura_general_threshold'])) {
     $erp_settings_cards[] = 'efatura_threshold';
 }
@@ -81,6 +85,10 @@ foreach (explode(',', (string) post_value('erp_overdue_notify_recipients')) as $
         break 2;
     }
 }
+
+// The typed next numbers: checked here, and written only when nothing above
+// is refused (includes/erp/numbering_start.php).
+erp_next_numbers_save($liveform, $_POST, $erp_default_series_value, (string) post_value('erp_number_style'));
 
 if ($liveform->check_form_errors()) {
     return;

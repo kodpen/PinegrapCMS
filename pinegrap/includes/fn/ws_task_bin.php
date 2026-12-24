@@ -408,10 +408,12 @@ function ws_task_delete($viewer, $task)
 
     $now = time();
 
-    // Timers first, while ws_task_time_close() still reads the task live.
+    // Timers first, while ws_task_time_close() still reads the task live. The
+    // person of a forgotten one is told when the task comes back: in the bin
+    // its time is neither billed nor open to a correction.
     if (function_exists('ws_task_time_ready') && ws_task_time_ready() && function_exists('ws_task_time_close')) {
         foreach ((array) db_items("SELECT * FROM ws_task_time WHERE task_id = '" . (int) $task['id'] . "' AND minutes = 0 AND started_at > 0") as $row) {
-            ws_task_time_close($row);
+            ws_task_time_close($row, null, false);
         }
     }
 
@@ -490,6 +492,11 @@ function ws_task_restore($viewer, $task)
     }
 
     ws_task_bin_settle($task, false);
+
+    if (function_exists('ws_task_time_tell_restored')) {
+        ws_task_time_tell_restored($task['id']);
+    }
+
     ws_task_bin_history($viewer, $task, 'restored');
 
     if (function_exists('pg_announce') && function_exists('ws_task_event_payload')) {

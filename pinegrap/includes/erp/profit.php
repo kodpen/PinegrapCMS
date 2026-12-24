@@ -288,6 +288,7 @@ function erp_profit_blank()
         'gross' => 0,
         'purchase_costs' => 0,
         'expenses' => 0,
+        'given_up' => 0,
         'net' => 0,
     );
 }
@@ -302,7 +303,7 @@ function erp_profit_finish($figures)
 {
     $figures['revenue'] = $figures['sales'] + $figures['order_sales'] - $figures['returns'];
     $figures['gross'] = $figures['revenue'] - $figures['cogs'];
-    $figures['net'] = $figures['gross'] - $figures['purchase_costs'] - $figures['expenses'];
+    $figures['net'] = $figures['gross'] - $figures['purchase_costs'] - $figures['expenses'] - $figures['given_up'];
 
     return $figures;
 }
@@ -901,6 +902,9 @@ function erp_profit_report($from, $to, $options = array())
         }
     }
 
+    // Small remainders closed on invoices (includes/erp/remainder.php).
+    erp_remainder_profit($totals, $months, $from, $to);
+
     foreach ($months as $key => $figures) {
         $months[$key] = erp_profit_finish($figures);
     }
@@ -1176,6 +1180,7 @@ function erp_profit_workbook($report, $path)
         array(lang('Gross profit'), $totals['gross']),
         array(lang('Costs from purchase invoices'), -$totals['purchase_costs']),
         array(lang('Expenses'), -$totals['expenses']),
+        array(lang('Small remainders given up'), -$totals['given_up']),
         array(lang('Net profit'), array('t' => 'money_bold', 'v' => $totals['net'])),
     );
 
@@ -1196,7 +1201,7 @@ function erp_profit_workbook($report, $path)
 
     $month_rows = array();
     foreach ($report['months'] as $month => $figures) {
-        $month_rows[] = array($month, $figures['revenue'], $figures['cogs'], $figures['gross'], $figures['purchase_costs'], $figures['expenses'], $figures['net']);
+        $month_rows[] = array($month, $figures['revenue'], $figures['cogs'], $figures['gross'], $figures['purchase_costs'], $figures['expenses'], $figures['given_up'], $figures['net']);
     }
 
     $sheets['months'] = array('title' => lang('By month'), 'columns' => array(
@@ -1206,6 +1211,7 @@ function erp_profit_workbook($report, $path)
         $money(lang('Gross profit')),
         $money(lang('Costs from purchase invoices')),
         $money(lang('Expenses')),
+        $money(lang('Small remainders given up')),
         $money(lang('Net profit')),
     ), 'rows' => $month_rows);
 

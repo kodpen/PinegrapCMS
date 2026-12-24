@@ -131,6 +131,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($refunded['amount'] === 0) {
             $done = lang('The return was marked as refunded.');
+        } elseif (!$refunded['mailed'] && empty($refunded['credit']) && (pg_return_mail_context($return_id) === null)) {
+            // A walk-in customer: there is no address to write to.
+            $done = lang(array('string' => 'The refund of {var:1} was recorded.', 'vars' => array($refunded['amount_text'])));
         } elseif (!empty($refunded['credit'])) {
             $done = $refunded['mailed']
                 ? lang(array('string' => 'The refund of {var:1} was given as store credit of {var:2}. The customer was told by e-mail.', 'vars' => array($refunded['amount_text'], pg_return_money_text($refunded['credit']))))
@@ -524,7 +527,7 @@ if ($refund_plan !== null) {
     };
 
     $by_driver = ($refund_plan['driver'] !== '');
-    $by_credit = pg_credit_refund_possible((int) db_value("SELECT user_id FROM orders WHERE id = '" . (int) $return['order_id'] . "'"));
+    $by_credit = pg_credit_refund_possible(pg_return_customer_id($return['order_id']));
     $method = $field_value('refund_method', $by_driver ? 'driver' : 'manual');
 
     if ((!$by_driver && ($method === 'driver')) || (!$by_credit && ($method === 'credit')) || !in_array($method, array('driver', 'manual', 'credit'), true)) {
@@ -558,9 +561,11 @@ if ($refund_plan !== null) {
     // Said only where there is payment money to give back another way.
     if (!$by_driver && !$refund_plan['payment_waiting']) {
         $output_methods .= '
-                        <p class="small fg-secondary">' . h(($refund_plan['elsewhere'] !== '')
-                            ? lang(array('string' => 'The keys of the provider that took this payment ({var:1}) are no longer stored on this site. Refund it on that provider\'s own screen, then record it here.', 'vars' => array($refund_plan['elsewhere'])))
-                            : lang('The payment of this order cannot be refunded from here. Give the money back another way (a bank transfer, for example), then record it here.')) . '</p>';
+                        <p class="small fg-secondary">' . h(!empty($state['counter'])
+                            ? lang('This order was paid at the counter. Give the money back there, from the till or on the card terminal, then record it here.')
+                            : (($refund_plan['elsewhere'] !== '')
+                                ? lang(array('string' => 'The keys of the provider that took this payment ({var:1}) are no longer stored on this site. Refund it on that provider\'s own screen, then record it here.', 'vars' => array($refund_plan['elsewhere'])))
+                                : lang('The payment of this order cannot be refunded from here. Give the money back another way (a bank transfer, for example), then record it here.'))) . '</p>';
     }
 
     // The return invoice opens after the refund only for whoever may use the
@@ -588,7 +593,7 @@ if ($refund_plan !== null) {
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Refunded on this order so far')) . ':</span> ' . $money($refund_plan['refunded']) . '</div>
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Left to refund on this order')) . ':</span> ' . $money($refund_plan['remaining']) . '</div>
                     </div>' . ($refund_plan['payment_waiting'] ? '
-                    <div class="alert theme-warning mb-5" role="status">' . h(pg_return_refund_waiting_text()) . '</div>' : '') . (((int) $refund_plan['gift_card_owed'] > 0) ? '
+                    <div class="alert theme-warning mb-5" role="status">' . h(pg_return_refund_waiting_text($refund_plan)) . '</div>' : '') . (((int) $refund_plan['gift_card_owed'] > 0) ? '
                     <p class="small fg-secondary">' . h(lang(array('string' => 'Gift cards or store credit paid {var:1} of this order. That part comes back only as store credit or a refund recorded here, never through the payment service.', 'vars' => array($money($refund_plan['gift_card_owed']))))) . '</p>' : '') . '
                     <form method="post" action="view_return.php">
                         ' . $form_keys . '
@@ -606,7 +611,9 @@ if ($refund_plan !== null) {
                         </div>
                         <div class="form-text">' . h(lang('Shipping is not included; add it when the whole order comes back. Enter 0 when the money already went back from the order screen. The reference is kept only with a refund made another way.')) . '</div>
                         ' . $output_erp_note . '
-                        <button type="submit" name="action" value="refund" class="btn btn-solid theme-primary mt-5" data-confirm-content="' . h(lang('The refund will be made and the return marked as refunded. The customer is told by e-mail.')) . '"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i>' . h(lang('Refund the Money')) . '</button>
+                        <button type="submit" name="action" value="refund" class="btn btn-solid theme-primary mt-5" data-confirm-content="' . h((pg_return_mail_context($return_id) === null)
+                            ? lang('The refund will be made and the return marked as refunded.')
+                            : lang('The refund will be made and the return marked as refunded. The customer is told by e-mail.')) . '"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i>' . h(lang('Refund the Money')) . '</button>
                     </form>
                 </div>
             </div>';
@@ -630,7 +637,13 @@ $requested_day = ((int) $return['requested_at'] > 0) ? date('Y-m-d', (int) $retu
 $timing = pg_return_timing($window, $requested_day);
 $output_window = '';
 
-if ($timing) {
+if (!empty($state['counter'])) {
+    $output_window = '
+                        <div class="row">
+                            <span class="col fg-secondary">' . h(lang('Handed over')) . ':</span>
+                            <span class="col text-end">' . h(pg_return_day_text($state['ship_to']['delivery_date'])) . '</span>
+                        </div>';
+} elseif ($timing) {
     $output_window = '
                         <div class="row">
                             <span class="col fg-secondary">' . h($timing['estimated'] ? lang('Delivered (estimated)') : lang('Delivered')) . ':</span>
@@ -753,6 +766,10 @@ $output_close = in_array('closed', $actions, true) ? '
 
 $customer = pg_return_customer_name($order);
 
+if (!empty($state['counter']) && ($customer === '')) {
+    $customer = lang('Walk-in customer');
+}
+
 $output_customer_note = ((string) $return['customer_note'] !== '') ? '
                     <div class="mt-5"><div class="small fg-secondary mb-1">' . h(lang('The customer\'s note')) . '</div><div class="border rounded-4 p-3 bg-1">' . nl2br(h((string) $return['customer_note'])) . '</div></div>' : '';
 
@@ -855,6 +872,7 @@ echo
                 <div class="card mb-7">
                     <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('Delivery')) . '</h2>
                     <div class="card-body small">
+                        ' . (!empty($state['counter']) ? '<div class="fw-semibold mb-3">' . h(lang('Sold at the counter')) . '</div>' : '') . '
                         ' . (($state && ($state['ship_to']['name'] !== '')) ? '<div class="fw-semibold mb-3">' . h(lang(array('string' => 'Sent to {var:1}', 'vars' => array($state['ship_to']['name'])))) . '</div>' : '') . '
                         ' . (($output_parcels !== '') ? '<ul class="ps-5 mb-3">' . $output_parcels . '</ul>' : '') . '
                         ' . $output_window . '

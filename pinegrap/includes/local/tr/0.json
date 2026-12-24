@@ -200,6 +200,7 @@
     "1 unit": "1 adet",
     "1 unit goes back to the stock.": "1 adet stoğa geri konur.",
     "1 unit is taken from the stock again, as far as it holds.": "1 adet, stok yettiği kadar yeniden stoktan düşülür.",
+    "1 unit went back to {var:1}, a stock location that is turned off, so it is not for sale there: {var:2}.": "1 adet {var:1} konumuna geri kondu. Bu stok konumu kapalı olduğu için ürün orada satılmaz: {var:2}.",
     "1 value": "1 değer",
     "1 value of this design changes": "Bu tasarımın 1 değeri değişir",
     "1 variable exported": "1 değişken dışa aktarıldı",

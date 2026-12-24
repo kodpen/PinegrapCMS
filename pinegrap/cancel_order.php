@@ -159,6 +159,13 @@ if (isset($_POST['admin_context']) && $_POST['admin_context'] === 'view_orders')
                     $liveform_view_orders->add_notice(lang($cancelled_line));
                 }
             }
+            // Units back at a location that is turned off.
+            if ((int) ($result['stock_put_back'] ?? 0) > 0) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
+                foreach (pg_stock_put_back_notices(array($order_id)) as $put_back_notice) {
+                    $liveform_view_orders->add_warning($put_back_notice);
+                }
+            }
             break;
 
         case 'already':

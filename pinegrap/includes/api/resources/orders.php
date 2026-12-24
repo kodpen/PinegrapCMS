@@ -729,7 +729,7 @@ function api_order_full($id) {
 
 	}
 
-	$order = api_order_present($row, $items, api_order_shipments($id));
+	$order = api_order_present($row, $items, api_order_shipments($id)) + api_order_stock_put_back_notes($id);
 
 	// A marketplace order carries its packages' notes, as View Order shows
 	// them; an empty list when none has one. The key is absent on every
@@ -741,6 +741,16 @@ function api_order_full($id) {
 	}
 
 	return $order;
+
+}
+
+// The units of the order that went back to a stock location where nobody can
+// buy them, as View Order says it; an empty list when there are none.
+function api_order_stock_put_back_notes($id) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
+
+	return array('stock_put_back_notes' => pg_stock_put_back_notes_present(pg_stock_put_back_notes((int)$id)));
 
 }
 
@@ -1148,7 +1158,7 @@ function api_orders_update($params) {
 
 	}
 
-	api_ok(api_order_present($row));
+	api_ok(api_order_present($row) + api_order_stock_put_back_notes($id));
 
 }
 
@@ -2338,7 +2348,8 @@ function api_order_shipment_schema() {
 
 // What api_order_present() returns, declared for the OpenAPI document. items
 // and shipments are carried by the single-order endpoint only, and
-// marketplace_notes by it only on a marketplace order.
+// marketplace_notes by it only on a marketplace order; stock_put_back_notes
+// by it and by the answer of a change.
 function api_order_schema() {
 
 	return array(
@@ -2454,6 +2465,19 @@ function api_order_schema() {
 			)),
 			'labels' => array(api_order_label_schema()),
 			'answers' => array(api_order_answer_schema())
+		)),
+		// GET and POST /orders/{id}.
+		'stock_put_back_notes' => array(array(
+			'reason'        => 'string',
+			'location_id'   => 'integer',
+			'location_name' => 'string',
+			'units'         => 'integer',
+			'products' => array(array(
+				'product_id' => 'integer',
+				'name'       => 'string',
+				'quantity'   => 'integer'
+			)),
+			'text' => 'string'
 		)),
 		// GET /orders/{id} of a marketplace order only.
 		'marketplace_notes' => array(array(
