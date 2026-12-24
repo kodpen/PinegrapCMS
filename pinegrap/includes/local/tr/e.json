@@ -204,6 +204,7 @@
     "ERP expense #{var:1} was changed through the API.": "ERP gideri #{var:1} API üzerinden değiştirildi.",
     "ERP expense #{var:1} was paid through the API.": "ERP gideri #{var:1} API üzerinden ödendi.",
     "ERP expense #{var:1} was recorded through the API.": "ERP gideri #{var:1} API üzerinden kaydedildi.",
+    "ERP fiscal year starts on {var:1} (was {var:2}).": "ERP mali yılının başlangıcı {var:1} oldu (önceki: {var:2}).",
     "ERP invoice draft #{var:1} was changed through the API.": "ERP fatura taslağı #{var:1} API üzerinden değiştirildi.",
     "ERP invoice draft #{var:1} was deleted through the API.": "ERP fatura taslağı #{var:1} API üzerinden silindi.",
     "ERP invoice draft #{var:1} was written through the API.": "ERP fatura taslağı #{var:1} API üzerinden yazıldı.",

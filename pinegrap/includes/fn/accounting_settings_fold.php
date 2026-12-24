@@ -29,7 +29,7 @@ function pg_accounting_fold_order()
 {
     return array(
         'erp', 'erp-sales', 'erp-orders', 'auto-receipts', 'erp-accounts', 'erp-currency', 'erp-notices',
-        'invoice', 'erp-rules', 'late-fee', 'remainder', 'efatura-threshold', 'stock-plan', 'erp-templates',
+        'invoice', 'erp-rules', 'fiscal-year', 'late-fee', 'remainder', 'efatura-threshold', 'stock-plan', 'erp-templates',
     );
 }
 
@@ -60,6 +60,8 @@ function pg_accounting_fold_face($key)
             return array('name' => lang('E-Invoice'), 'icon' => 'bi-send-check', 'tone' => 'pg-tone-blue');
         case 'erp-rules':
             return array('name' => lang('Accounting rules'), 'icon' => 'bi-journal-check', 'tone' => 'pg-tone-violet');
+        case 'fiscal-year':
+            return array('name' => lang('Fiscal year'), 'icon' => 'bi-calendar3', 'tone' => 'pg-tone-blue');
         case 'late-fee':
             return array('name' => lang('Late payment fee'), 'icon' => 'bi-hourglass-split', 'tone' => 'pg-tone-rose');
         case 'remainder':
@@ -440,6 +442,21 @@ function pg_accounting_fold_rules($editable, $net, $code)
 }
 
 /**
+ * The fiscal year's line: the day it starts on.
+ *
+ * @param string $start the day in words
+ * @return array line, pill, attention
+ */
+function pg_accounting_fold_fiscal_year($start)
+{
+    return array(
+        'line'      => lang(array('string' => 'Starts on {var:1}', 'vars' => array((string) $start))),
+        'pill'      => null,
+        'attention' => false,
+    );
+}
+
+/**
  * Small remainders' line: the largest one that may be closed, or that none
  * is.
  *
@@ -773,6 +790,15 @@ function pg_accounting_cards_help($card)
                     'title' => lang('Exemption code for zero-rated lines'),
                     'line' => lang('Written on a 0% e-document line whose product has no code; ask your accountant which fits.'),
                     'more' => lang('A 0% line on an e-document has to say why it carries no VAT. A line takes its product\'s code when the product has one, otherwise this one; empty leaves the line without a code. Which code fits your sales is for your accountant to say.'),
+                ),
+            );
+
+        case 'fiscal-year':
+            return array(
+                'intro' => array(
+                    'title' => lang('Fiscal year'),
+                    'line' => lang('Reports and document numbers still count the year from 1 January; changing this day renumbers nothing.'),
+                    'more' => lang('The day your firm\'s financial year begins, as your accountant has it. It is only kept here for now: the reports, the reconciliation letter, the late payment fee and the yearly document numbers still count the year from 1 January. Changing the day renumbers nothing and rewrites no document.'),
                 ),
             );
 

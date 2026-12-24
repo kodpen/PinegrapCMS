@@ -30,6 +30,10 @@ if (erp_settings_rules_editable() && isset($_POST['vat_exemption_code'])) {
     $erp_settings_cards[] = 'rules';
 }
 
+if (erp_fiscal_year_ready() && isset($_POST['erp_fiscal_year_day'], $_POST['erp_fiscal_year_month'])) {
+    $erp_settings_cards[] = 'fiscal_year';
+}
+
 if (erp_late_fee_ready() && isset($_POST['late_fee_rate'], $_POST['late_fee_tax_rate'])) {
     $erp_settings_cards[] = 'late_fee';
 }
