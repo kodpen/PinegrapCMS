@@ -16,7 +16,7 @@ module: short_link_redirects
 - The rename answers `notes` and `warnings` (`pg_short_link_file_renamed_messages()`), shown as toasts: a name no short link can have, or one taken by now, is a warning.
 
 ## What if the file is not open to everybody?
-- The link's answer is 0 instead of 301: `get_file.php` shows the file at the old address and asks there as at its own. The links earlier renames left are set to 0 by the same rename. An ERP document counts as not open.
+- The link's answer is 0 instead of 301: `get_file.php` shows the file at the old address and asks there as at its own. A 301 would tell a stranger the new name. The links earlier renames left are set to 0 by the same rename. An ERP document counts as not open.
 
 ## Which links give their name to a file?
 - `pg_short_link_yields_to_file()`: a marked link to any file, new ones included (upload, New File: `get_unique_name()`), and a 301/302 link to the file's own old address. Every door asks `pg_file_name_available()`. Any other link, a page or a file holds its name.
