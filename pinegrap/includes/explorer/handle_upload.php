@@ -212,6 +212,7 @@ function pg_explorer_upload_store($type, $request, $user)
     $optimize = (isset($request['optimize']) && ($request['optimize'] == true));
 
     $image_report = null;
+    $cap_answer = pg_image_upload_cap_answer(null, 0);
 
     // Without Optimize (which has the product ceiling), a picture is shrunk
     // only when its longest edge is above the site's upload cap, in its own
@@ -222,7 +223,9 @@ function pg_explorer_upload_store($type, $request, $user)
 
         $cap_report = pg_image_upload_cap_apply($file_path, $image_settings['upload_max_dimension'], $image_settings['resize_quality']);
 
-        if ($cap_report && ($cap_report['status'] === 'success') && $cap_report['resized']) {
+        $cap_answer = pg_image_upload_cap_answer($cap_report, $image_settings['upload_max_dimension']);
+
+        if ($cap_answer['shrunk']) {
             $image_report = $cap_report;
         }
     }
@@ -367,7 +370,7 @@ function pg_explorer_upload_store($type, $request, $user)
         'file' => array(
             'id' => (int) $file_id,
             'name' => $name,
-            'size_label' => convert_bytes_to_string(filesize($file_path), 'auto')),
+            'size_label' => convert_bytes_to_string(filesize($file_path), 'auto')) + $cap_answer,
         'message' => lang(array('string' => 'The file, {var:1}, has been uploaded.', 'vars' => $name)));
 
     if ($picture_warning !== '') {

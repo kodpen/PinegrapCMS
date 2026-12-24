@@ -920,7 +920,10 @@ function mp_feed_first_time(&$seen, $package_id, $moment) {
 // changes a second apart are one send - and a marketplace that is rate limited
 // per minute must not be told the same thing forty times because somebody held
 // down the arrow on a quantity field.
-function mp_enqueue($product_id, $operation = 'stock_price', $priority = 5) {
+//
+// A match in error is queued only for a product that sold out
+// (mp_falling_stock_sql()). $only_account keeps it to one account.
+function mp_enqueue($product_id, $operation = 'stock_price', $priority = 5, $only_account = 0) {
 
 	$product_id = (int) $product_id;
 
@@ -930,12 +933,14 @@ function mp_enqueue($product_id, $operation = 'stock_price', $priority = 5) {
 
 	}
 
-	$maps = (array) db_items("SELECT marketplace_product_map.account_id, marketplace_accounts.provider
+	$maps = (array) db_items("SELECT marketplace_product_map.account_id, marketplace_product_map.status,
+			marketplace_accounts.provider
 		FROM marketplace_product_map
 		INNER JOIN marketplace_accounts ON marketplace_accounts.id = marketplace_product_map.account_id
 		WHERE (marketplace_product_map.product_id = '" . e($product_id) . "')
-		  AND (marketplace_product_map.status = 'active')
-		  AND (marketplace_accounts.status = 'active')");
+		  AND (marketplace_product_map.status IN ('active'" . (($operation === 'stock_price') ? ", 'error'" : '') . "))
+		  AND (marketplace_accounts.status = 'active')"
+		. ((int)$only_account ? " AND (marketplace_accounts.id = '" . e((int)$only_account) . "')" : ''));
 
 	if (!$maps) {
 
@@ -953,6 +958,12 @@ function mp_enqueue($product_id, $operation = 'stock_price', $priority = 5) {
 		// row: the job would only fail it six times and leave it on the
 		// "did not go through" list for a reason nobody can act on.
 		if ($operation === 'stock_price' && !mp_can((string)$map['provider'], 'push_stock_price')) {
+
+			continue;
+
+		}
+
+		if (((string)$map['status'] === 'error') && !mp_falling_stock_waits(mp_account($account_id), $product_id)) {
 
 			continue;
 
@@ -1013,6 +1024,53 @@ function mp_enqueue($product_id, $operation = 'stock_price', $priority = 5) {
 	}
 
 	return $written;
+
+}
+
+// The WHERE fragment of an account's matches that are in error and still get
+// falling stock. A refused price or stock line stops a match, but its listing
+// stays on sale over there with the stock it had, so a product that sold out
+// is still sent, as a line without a price, and the match keeps its error.
+//
+// Only a match whose listing is known to be there: its id was read, or, on a
+// marketplace whose approvals are not read, it accepted a line before.
+function mp_falling_stock_sql($account) {
+
+	if (empty($account['push_stock'])) {
+
+		return '(1 = 0)';
+
+	}
+
+	return "((marketplace_product_map.status = 'error') AND ((marketplace_product_map.remote_id <> '')"
+		. (mp_can((string)$account['provider'], 'listing_status') ? '' : ' OR (marketplace_product_map.last_pushed > 0)') . '))';
+
+}
+
+// Whether a product's stock is one a match in error is still told. The stock
+// the marketplace has is not kept, so only 0 is certain to be no rise. Takes
+// mp_product_row()'s answer. Pure.
+function mp_stock_has_fallen($product) {
+
+	return is_array($product) && !empty($product['tracked']) && ((int)$product['quantity'] <= 0);
+
+}
+
+// Whether a product matched on the account, its match in error, has falling
+// stock to send.
+function mp_falling_stock_waits($account, $product_id) {
+
+	if (!$account) {
+
+		return false;
+
+	}
+
+	$map = db_item("SELECT product_id, remote_code, remote_id FROM marketplace_product_map
+		WHERE (account_id = '" . e((int)$account['id']) . "') AND (product_id = '" . e((int)$product_id) . "')
+		  AND " . mp_falling_stock_sql($account));
+
+	return $map && mp_stock_has_fallen(mp_product_row($account, $map));
 
 }
 

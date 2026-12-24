@@ -572,6 +572,22 @@ function pg_subscription_card_ref_open($stored)
 }
 
 /**
+ * How many running subscriptions are charged through a payment driver: it
+ * stays theirs when the store takes its cards with another gateway.
+ *
+ * @param string $driver driver key
+ * @return int
+ */
+function pg_subscription_driver_running($driver)
+{
+    if (((string) $driver === '') || !pg_subscriptions_ready()) {
+        return 0;
+    }
+
+    return (int) db_value("SELECT COUNT(*) FROM subscriptions WHERE (driver = '" . e((string) $driver) . "') AND status IN ('active', 'past_due', 'paused')");
+}
+
+/**
  * The row a driver's store-mode operation takes: card_ref opened. Kept in
  * memory for the one call, never written back.
  *

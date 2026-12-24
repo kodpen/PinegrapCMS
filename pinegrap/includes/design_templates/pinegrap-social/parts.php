@@ -189,7 +189,7 @@ $members = array(
 // The sample posts, two for each member, newest first. 'tags' are the
 // words of the post's tags field (the tag page reads ?tag= and lists the
 // posts whose tags contain it), 'alt' the picture described for a screen
-// reader, 'comments' the count the sample card shows.
+// reader, 'comments' the canvas sample of a list's bound comment count.
 $social_posts = array(
     'ayla' => array(
         array('caption' => lang('Fishermen mending nets before the sun was up.'), 'alt' => lang('Two fishermen mending a net on a quay at dawn'),
@@ -530,16 +530,15 @@ $tile_count = function ($count, $extra = array()) use ($el, $icon, $span) {
 };
 
 // A post as a square tile of a photo grid (the Social family's tile): the
-// photo, its comment count on a chip of the page's background in the
-// corner. The sample tile opens its first tag's page.
-$post_tile = function ($member_key, $n) use ($el, $image, $link, $col, $social_posts, $photo, $tag_url, $tile_count) {
+// photo, opening its first tag's page. A sample drawn into a page has no
+// comment count: a written figure would be false on a live site.
+$post_tile = function ($member_key, $n) use ($el, $image, $link, $col, $social_posts, $photo, $tag_url) {
     $p = $social_posts[$member_key][$n];
     return $col(array(
         $el('article', 'pg-social-tile', lang('Post Tile'), array(
             $el('div', 'ratio ratio-1x1', lang('Picture Frame'), array(
                 $image($photo('post-' . $member_key . '-' . ($n + 1), 600, 600), $p['alt'], 'object-fit-cover'),
             )),
-            $tile_count((string)$p['comments']),
             $link($p['caption'], $tag_url($p['tags'][0]), 'stretched-link visually-hidden-focusable'),
         )),
     ), '4', '3', '', '6');

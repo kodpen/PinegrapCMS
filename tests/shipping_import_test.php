@@ -356,15 +356,15 @@ function test_shipping_bulk_mark_request_leaves_shipped_address()
 	pg_assert_same(array(7, 8), array_column(pg_shipping_bulk_mark_request($recipients, $items, '2026-12-04'), 'id'));
 }
 
-// A row that adds a number ships every line of the address in full, as the
-// order screen's "Mark as shipped" and the bulk mark do, so the order leaves
-// the Unshipped filter. An address without a ship date gets today's, with its
+// A row that adds a number carries the lines the parcel counts as sent
+// (pg_shipping_sent_items()), so the order leaves the Unshipped filter. An
+// address without a ship date gets today's, with its
 // delivery date sent back unchanged; one with a ship date keeps it.
 function test_shipping_import_request()
 {
 	$items = array(
-		array('id' => '41', 'quantity' => '2', 'shipped_quantity' => '0'),
-		array('id' => '42', 'quantity' => '5', 'shipped_quantity' => '3'),
+		array('id' => 41, 'shipped_quantity' => 2),
+		array('id' => 42, 'shipped_quantity' => 5),
 	);
 
 	pg_assert_same(array(

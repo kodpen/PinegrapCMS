@@ -25,10 +25,14 @@
  * - kvkk_text        bool, a personal-data text is set (pg_legal_kvkk_settings())
  * - consent_enabled  bool, pg_consent_enabled()
  * - legal_documents  bool, a shop's legal documents (pg_legal_documents_enabled())
+ * - seller_address   the organization's address on those documents, the packing
+ *                    slip and the order print: empty, sample or typed
+ *                    (pg_organization_address_state())
  * - legal_later      list of names, the legal pages a "Describe it" plan left
  *                    for later that the site still lacks (pg_site_legal_later_left())
  * - collects_data    bool, a form or the shop collects personal data
  * - robots_text      string, the robots.txt text with its extras
+ * - live_at          int, the go-live time, 0 before the first "Go live"
  * - home_noindex     bool, the home page says noindex
  * - search_console, google_analytics
  *                    pg_connections_screen_state() of that connection
@@ -54,6 +58,8 @@
  *                    still waits for its first design (pg_design_later_settle())
  * - broken_links     int, the seo_issue rows of code link_broken_internal,
  *                    or 'never' when the SEO structure check has never run
+ * - sample_products  bool, a sample product of an opened design template is on
+ *                    sale unchanged (read while the shop is on)
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -64,6 +70,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
 
 /**
  * How long the first week lasts after going live, in seconds.
@@ -97,7 +105,8 @@ function pg_launch_journey_purpose($purpose)
  *
  * - card  shown on the set-up card; false for a check only the go-live
  *         screen asks (maintenance mode, which "Go live" turns off itself;
- *         broken internal links, found by the SEO check)
+ *         broken internal links, found by the SEO check; the design
+ *         template's sample products still on sale)
  *
  * @return array<string,array>
  */
@@ -117,6 +126,7 @@ function pg_launch_journey_catalogue()
         'team'          => array('card' => true),
         'maintenance'   => array('card' => false),
         'broken_links'  => array('card' => false),
+        'sample_products' => array('card' => false),
     );
 }
 
@@ -427,6 +437,16 @@ function pg_launch_journey_rule($key, $facts, $purpose)
                 return pg_launch_journey_answer('todo', $collects ? 'blocker' : 'warning', 'no_personal_data_text');
             }
 
+            // The contract, the packing slip and the order print name the
+            // seller's address: nobody typed one, or a sample is still there.
+            $is_shop = (pg_launch_journey_purpose($purpose) === 'shop') || ($has('shop') && $facts['shop']);
+
+            if ($is_shop && $has('seller_address') && ($facts['seller_address'] !== 'typed')) {
+                $on_contract = $has('legal_documents') && $facts['legal_documents'];
+
+                return pg_launch_journey_answer('todo', $on_contract ? 'blocker' : 'warning', ($facts['seller_address'] === 'sample') ? 'sample_address' : 'no_address');
+            }
+
             if ($has('consent_enabled') && !$facts['consent_enabled']) {
                 return pg_launch_journey_answer('todo', 'warning', 'no_consent');
             }
@@ -575,6 +595,13 @@ function pg_launch_journey_rule($key, $facts, $purpose)
             }
 
             return ((int) $facts['broken_links'] > 0) ? pg_launch_journey_answer('todo', 'warning', 'broken') : pg_launch_journey_answer('done');
+
+        case 'sample_products':
+            if (!$has('sample_products')) {
+                return $unknown;
+            }
+
+            return $facts['sample_products'] ? pg_launch_journey_answer('todo', 'warning', 'on_sale') : pg_launch_journey_answer('done');
     }
 
     return $unknown;
@@ -664,7 +691,7 @@ function pg_launch_journey_golive_check($purpose, $facts, $hidden)
     $hidden = pg_launch_journey_hidden_clean($hidden);
     $check = array('blockers' => array(), 'warnings' => array());
 
-    foreach (array_merge(array('maintenance'), pg_launch_journey_steps($purpose, $facts), array('broken_links')) as $key) {
+    foreach (array_merge(array('maintenance'), pg_launch_journey_steps($purpose, $facts), array('sample_products', 'broken_links')) as $key) {
         $row = array('key' => $key) + pg_launch_journey_rule($key, $facts, $purpose);
 
         if ($row['level'] === 'blocker') {
@@ -872,6 +899,8 @@ function pg_launch_journey_step_face($key)
             return $face(lang('Team'), 'bi-people', 'team', 'add_user.php');
         case 'broken_links':
             return $face(lang('Broken internal links'), 'bi-link-45deg', 'warning', 'view_pages.php?filter=seo_broken_links');
+        case 'sample_products':
+            return $face(lang('Sample products'), 'bi-box-seam', 'shop', 'view_products.php');
         default:
             return $face(lang('Maintenance mode'), 'bi-cone-striped', 'warning', '#settings/maintenance/pgset-maintenance');
     }
@@ -934,6 +963,10 @@ function pg_launch_journey_step_url($row)
         return '#settings/privacy/pgset-cookies';
     }
 
+    if (($row['key'] === 'legal') && in_array($reason, array('no_address', 'sample_address'), true)) {
+        return '#settings/general/pgset-organization';
+    }
+
     return pg_launch_journey_step_face($row['key'])['url'];
 }
 
@@ -977,6 +1010,11 @@ function pg_launch_journey_step_line($row, $facts)
         return implode(', ', $parts);
     }
 
+    // "Go live" opens it: before the first one the line says so.
+    if (($row['key'] === 'search_open') && ($row['reason'] === 'robots_closed') && isset($facts['live_at']) && ((int) $facts['live_at'] < 1)) {
+        return lang('Closed to search engines until "Go live"');
+    }
+
     if (($row['key'] === 'broken_links') && ($row['reason'] === 'broken')) {
         $count = isset($facts['broken_links']) ? (int) $facts['broken_links'] : 0;
 
@@ -1003,6 +1041,8 @@ function pg_launch_journey_step_line($row, $facts)
         'mail:not_sending'                 => lang('No way to send e-mail is set'),
         'legal:'                           => lang('The legal texts are in place'),
         'legal:no_personal_data_text'      => lang('No personal-data text is set'),
+        'legal:no_address'                 => pg_organization_address_line('empty'),
+        'legal:sample_address'             => pg_organization_address_line('sample'),
         'legal:no_consent'                 => lang('Cookie consent is off'),
         'legal:no_legal_documents'         => lang('Checkout documents are off'),
         'search_open:'                     => lang('Search engines may index the site'),
@@ -1023,6 +1063,8 @@ function pg_launch_journey_step_line($row, $facts)
         'maintenance:on'                   => lang('Maintenance mode is on'),
         'broken_links:'                    => lang('No internal link points nowhere'),
         'broken_links:never_checked'       => lang('The SEO check has never run on this site'),
+        'sample_products:'                 => lang('No sample product of the design template is on sale'),
+        'sample_products:on_sale'          => lang('Sample products of the design template are still on sale: change them or remove them'),
     );
 
     $code = $row['key'] . ':' . (($row['state'] === 'done') ? '' : $row['reason']);

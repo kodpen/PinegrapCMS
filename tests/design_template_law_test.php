@@ -70,7 +70,7 @@ function _test_law_page_keys()
 		'home', 'practice', 'lawyers', 'results', 'fees', 'about', 'faq', 'careers',
 		'consultation', 'book_online', 'consultation_view', 'my_consultations', 'staff_consultations', 'privacy',
 		'application', 'application_view', 'staff_applications',
-		'email_consultation_new', 'email_consultation_received', 'email_application_new', 'email_application_received', 'email_reply',
+		'email_consultation_new', 'email_consultation_received', 'email_application_new', 'email_application_received', 'email_reply', 'email_comment',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
 		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'place_entry', 'forgot_password',
@@ -286,7 +286,7 @@ function test_law_consultation_pages_and_widgets()
 	pg_assert_same(array(
 		'consultation', 'book_online', 'consultation_view', 'my_consultations', 'staff_consultations', 'privacy', 'careers', 'application',
 		'application_view', 'staff_applications', 'email_consultation_new', 'email_consultation_received',
-		'email_application_new', 'email_application_received', 'email_reply',
+		'email_application_new', 'email_application_received', 'email_reply', 'email_comment',
 	), $keys, 'the consultation and careers pages in order');
 
 	$known = array_flip(_test_law_page_keys());

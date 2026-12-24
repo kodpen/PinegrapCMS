@@ -203,15 +203,12 @@ function submit_order($type) {
         // The contact starts opted out: an answer of the e-mail box is
         // written below, and only when the buyer lets the contact be updated.
         $query =
-            "INSERT INTO contacts (
-                opt_in,
-                user,
-                timestamp)
-            VALUES (
-                ?,
-                ?,
-                UNIX_TIMESTAMP())";
-        $result = db_q($query, array(pg_consent_contact_opt_in(false, true, 0), (string) $user_id)) or output_error('Query failed.');
+            "INSERT INTO contacts
+            SET
+                " . pg_contact_opt_in_sql(false, true, 0) . ",
+                user = ?,
+                timestamp = UNIX_TIMESTAMP()";
+        $result = db_q($query, array((string) $user_id)) or output_error('Query failed.');
         $contact_id = mysqli_insert_id(db::$con);
         $contact_made_here = true;
         pg_audit_site_record('create', 'contacts', (int) $contact_id);
@@ -708,7 +705,7 @@ function submit_order($type) {
                 // The box's answer where the screen drew it; without the box a
                 // contact made above starts at 0 and one found keeps its own opt_in.
                 $contact_opt_in = pg_consent_contact_opt_in(($liveform->get_field_value('opt_in_displayed') === 'true'), $contact_made_here, $opt_in);
-                $sql_opt_in = ($contact_opt_in !== null) ? ("opt_in = '" . $contact_opt_in . "',") : '';
+                $sql_opt_in = ($contact_opt_in !== null) ? (pg_contact_opt_in_sql(($liveform->get_field_value('opt_in_displayed') === 'true'), $contact_made_here, $opt_in) . ', ') : '';
 
                 $contact_old_email = db_value("SELECT email_address FROM contacts WHERE id = '" . (int) $contact_id . "'");
 
@@ -745,6 +742,11 @@ function submit_order($type) {
 
                 if (($contact_opt_in === null) && pg_email_given($contact_old_email, $liveform->get_field_value('billing_email_address'))) {
                     pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('billing_email_address'), true, ((int) $user_id > 0));
+                }
+
+                // A no on the drawn box is the address's: its other contacts go off too.
+                if (($contact_opt_in === '0') && ($liveform->get_field_value('opt_in_displayed') === 'true')) {
+                    pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('billing_email_address'), true);
                 }
 
                 pg_email_move_waiting_mail($contact_old_email, $liveform->get_field_value('billing_email_address'));
@@ -1038,6 +1040,12 @@ function submit_order($type) {
     // else the total is not greater than 0, so a non-recurring transaction is not required
     } else {
         $nonrecurring_transaction = FALSE;
+    }
+
+    // PayPal is asked only about an amount due today: with nothing due there
+    // is no payment a PayPal Express return could belong to.
+    if (($_GET['mode'] ?? '') === 'paypal_express_checkout_return') {
+        pg_payment_return_gate($type_value, $_GET['mode'], $nonrecurring_transaction == TRUE);
     }
 
     // get various properties for previous express order or order preview page
@@ -3537,6 +3545,9 @@ function submit_order($type) {
                         $paypal_express_checkout_url = 'https://www.paypal.com/webscr&cmd=_express-checkout&useraction=commit&token=';
                     }
                     
+                    // The visitor's return is known by this token.
+                    $_SESSION['ecommerce']['paypal_express'] = pg_payment_express_kept($_SESSION['ecommerce']['paypal_express'] ?? null, (int) ($_SESSION['ecommerce']['order_id'] ?? 0), $response['TOKEN'] ?? '');
+
                     // send user to PayPal
                     header('Location: ' . $paypal_express_checkout_url . $response['TOKEN']);
                     exit();

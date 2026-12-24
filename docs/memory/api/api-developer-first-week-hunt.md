@@ -23,7 +23,7 @@ description: Bug hunt of a newcomer's first week with the site API (warehouse cl
 ## What was left?
 - #19202: fourteen sentences and examples of the reference (`schema.php`, `openapi.php`, `console_view.php`, held by other PRs).
 - #19203: `POST /products/prices` casts an id like the stock batch did (`products.php`, held).
-- #19204, #19205 (need a decision): an unknown field inside a list item is dropped; one subscription made twice delivers twice.
+- #19204 (an unknown field inside a list item) and #19205 (one subscription made twice): `api-unread-list-fields.md`, `api-webhook-subscription-limit.md`.
 - Not tried: a real webhook delivery to a receiver, the application's panel screens, IIS, a 500 after the order was written, marketplace orders (read in the code).
 
 Related: docs/memory/api/api-orders-create.md, docs/memory/api/api-idempotency-key.md, docs/memory/api/api-webhook-stock-events.md, docs/memory/api/webhook-delivery-hunt.md

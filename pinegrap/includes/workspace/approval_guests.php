@@ -478,6 +478,40 @@ function ws_approval_guest_resend($viewer, $approval, $guest_id)
 }
 
 /**
+ * The subject and plain-text body of the e-mail that carries a link, in the
+ * site's language: whoever asks lends an outsider neither the panel's
+ * language nor its date words.
+ *
+ * @param array  $guest   name
+ * @param string $asker   the name of the person asking
+ * @param string $site    the organization's name, '' for none
+ * @param string $title   what is to be approved
+ * @param string $details plain text, '' for none
+ * @param string $url
+ * @param int    $expires
+ * @return array subject, body
+ */
+function ws_approval_guest_mail_words($guest, $asker, $site, $title, $details, $url, $expires)
+{
+    return pg_site_lang(function () use ($guest, $asker, $site, $title, $details, $url, $expires) {
+        $lines = array(
+            lang(array('string' => 'Hello {var:1},', 'vars' => (string) $guest['name'])),
+            ((string) $site !== '')
+                ? lang(array('string' => '{var:1} of {var:2} asks you to approve:', 'vars' => array((string) $asker, (string) $site)))
+                : lang(array('string' => '{var:1} asks you to approve:', 'vars' => (string) $asker)),
+            (string) $title . (((string) $details !== '') ? "\n\n" . $details : ''),
+            lang('To approve or reject it, open this link:') . "\n" . $url,
+            lang(array('string' => 'The link is yours alone and takes one answer. It works until {var:1}; no account is needed.', 'vars' => pg_short_time_text($expires))),
+        );
+
+        return array(
+            'subject' => lang(array('string' => 'Approval requested: {var:1}', 'vars' => (string) $title)),
+            'body'    => implode("\n\n", $lines) . "\n",
+        );
+    });
+}
+
+/**
  * The e-mail that carries a link, in the site's name, through the outgoing
  * mail queue. An answer by e-mail goes to the person who asked.
  *
@@ -490,29 +524,22 @@ function ws_approval_guest_resend($viewer, $approval, $guest_id)
 function ws_approval_guest_mail($approval, $guest, $url, $expires)
 {
     $message = ws_message($approval['message_id']);
-    $details = $message ? ws_approval_guest_details_text($message['body']) : '';
     $site = defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '';
     $asker = (array) pg_load_user_row((int) $approval['created_by']);
-    $asker_name = ws_person_name($approval['created_by']);
-
-    $lines = array(
-        lang(array('string' => 'Hello {var:1},', 'vars' => (string) $guest['name'])),
-        ($site !== '')
-            ? lang(array('string' => '{var:1} of {var:2} asks you to approve:', 'vars' => array($asker_name, $site)))
-            : lang(array('string' => '{var:1} asks you to approve:', 'vars' => $asker_name)),
-        (string) $approval['title'] . (($details !== '') ? "\n\n" . $details : ''),
-        lang('To approve or reject it, open this link:') . "\n" . $url,
-        lang(array('string' => 'The link is yours alone and takes one answer. It works until {var:1}; no account is needed.', 'vars' => pg_short_time_text($expires))),
-    );
+    // What the details name by its kind is worded for the outsider too.
+    $details = $message ? pg_site_lang(function () use ($message) {
+        return ws_approval_guest_details_text($message['body']);
+    }) : '';
+    $words = ws_approval_guest_mail_words($guest, ws_person_name($approval['created_by']), $site, $approval['title'], $details, $url, $expires);
 
     $properties = array(
         'to'                 => (string) $guest['email'],
         'to_name'            => (string) $guest['name'],
         'from_name'          => $site,
         'from_email_address' => defined('EMAIL_ADDRESS') ? EMAIL_ADDRESS : '',
-        'subject'            => lang(array('string' => 'Approval requested: {var:1}', 'vars' => (string) $approval['title'])),
+        'subject'            => $words['subject'],
         'format'             => 'plain_text',
-        'body'               => implode("\n\n", $lines) . "\n",
+        'body'               => $words['body'],
         'queue'              => true,
         // The person who asks reads that it was not sent and sends a new
         // link, which ends this one.

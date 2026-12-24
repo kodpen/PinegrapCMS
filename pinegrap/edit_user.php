@@ -1479,17 +1479,13 @@ if (!$_POST) {
             // the other contacts of the address keep theirs.
             if (($contact_id < 1) || ($contact_found < 1)) {
                 $result = db_q(
-                    "INSERT INTO contacts (
-                        email_address,
-                        opt_in,
-                        user,
-                        timestamp)
-                    VALUES (
-                        ?,
-                        ?,
-                        ?,
-                        UNIX_TIMESTAMP())",
-                    array((string) ($saved_user['user_email'] ?? ''), pg_consent_contact_opt_in(false, true, 0), (string) $user['id'])) or output_error('Query failed.');
+                    "INSERT INTO contacts
+                    SET
+                        email_address = ?,
+                        " . pg_contact_opt_in_sql(false, true, 0) . ",
+                        user = ?,
+                        timestamp = UNIX_TIMESTAMP()",
+                    array((string) ($saved_user['user_email'] ?? ''), (string) $user['id'])) or output_error('Query failed.');
 
                 $contact_id = (int) mysqli_insert_id(db::$con);
 

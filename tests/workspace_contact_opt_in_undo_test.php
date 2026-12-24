@@ -132,5 +132,5 @@ function test_new_contact_keeps_the_opt_out_of_its_address()
 // The status given again to a contact that has it leaves a trace.
 function test_bulk_opt_in_stamps_the_contact()
 {
-	pg_assert_contains('UPDATE contacts SET opt_in = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?', _contact_opt_in_source('includes/forms/contact_form.php', 'pg_contact_bulk_set_opt_in'));
+	pg_assert_contains('UPDATE contacts SET opt_in = ?" . pg_contact_answered_sql() . ", timestamp = UNIX_TIMESTAMP() WHERE id = ?', _contact_opt_in_source('includes/forms/contact_form.php', 'pg_contact_bulk_set_opt_in'));
 }

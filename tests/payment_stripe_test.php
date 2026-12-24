@@ -701,7 +701,7 @@ function test_payment_stripe_cancel()
 
 	$outcome = pg_payment_cancel_outcome(438, 'pi_3Abc', pg_payment_call('stripe', 'cancel', array(payment_stripe_test_order(), 'not-a-stripe-id')), pg_payment_log_name('stripe'));
 	pg_assert_same('manual_required', $outcome['refund_status']);
-	pg_assert_same(array('Auto-refund FAILED via Stripe — order #438. MANUAL REFUND REQUIRED. Gateway message: not a Stripe payment id: not-a-stripe-id'), $outcome['log']);
+	pg_assert_same(array('Auto-refund FAILED via Stripe — order #438. MANUAL REFUND REQUIRED. Gateway message: Payment not-a-stripe-id was not taken by Stripe, so nothing was sent. Refund it on the screen of the provider that took it.'), $outcome['log']);
 }
 
 /* ---------------------------------------------------------------------------

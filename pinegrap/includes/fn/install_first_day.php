@@ -313,6 +313,31 @@ function pg_install_secure_settings()
     );
 }
 
+// The robots.txt text a new site starts with: the rule that Block All Search
+// Engines writes, pg_robots_catch_all_closed() reads and "Go live" takes away.
+// Pure.
+function pg_install_search_closed_text()
+{
+    return "User-agent: *\nDisallow: /";
+}
+
+// Close a new site to search engines until "Go live". A site that went live
+// before this step ran, or has a robots.txt text of its own, is left as it is.
+// Returns the result line or null when nothing was written.
+function pg_install_search_closed_write()
+{
+    if (!install_column_exists('config', 'additional_robots_content') || (pg_launch_journey_stored()['live_at'] > 0)
+        || ((string) db_value("SELECT additional_robots_content FROM config") !== '')) {
+        return null;
+    }
+
+    if (!db_q("UPDATE config SET additional_robots_content = ? WHERE additional_robots_content = ''", array(pg_install_search_closed_text()))) {
+        return array(lang('The site could not be closed to search engines. Check it in Site Settings.'), lang('Site Settings › SEO › Search engines'), 'warning');
+    }
+
+    return array(lang('Closed to search engines until "Go live"'), lang('Site Settings › SEO › Search engines'), 'ok');
+}
+
 // The refusal of the password typed for the administrator the installer
 // creates, '' when it is accepted: the strong password rule and its message,
 // for a new site and for a restored backup alike, whatever the backup's own
@@ -415,7 +440,7 @@ function pg_install_order_shipped_choice($profiles)
 // tracking lines drop out when the shipment has none. Pure but for lang().
 function pg_install_order_shipped_profile($language, $from_name, $email_address)
 {
-    $language = in_array($language, array('en', 'tr'), true) ? $language : 'en';
+    $language = pg_software_language_offered($language) ? $language : 'en';
 
     $t = function ($string, $vars = array()) use ($language) {
         return lang(array('string' => $string, 'vars' => $vars, 'language' => $language));

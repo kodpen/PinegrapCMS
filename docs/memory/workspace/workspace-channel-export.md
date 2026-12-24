@@ -12,7 +12,7 @@ description: A channel's conversation as a Markdown file or a print page (worksp
 - What the reader sees: payloads from `ws_message_payloads()` (messages they hid stay out), deleted ones out (`ws_channel_export_keep()`). An MCP agent's answer is its text without the stored "who answered" first line, under the agent's name, as the screen draws it (`ws_channel_export_row_body()`), in messages and decisions. Markdown text: tags through `ws_note_export_tokens()` with absolute links; the print page uses the payload `html` (`ws_render_body()`).
 - A poll is one line (`Poll: … — answer count · …`, `(closed)`, `(taken back)`; an agent question its answer: `poll-agent-question-reach.md`), an approval its outcome sentence (`ws_channel_export_approval_line()`), a file `[name](url)`.
 - A task message (kind `task`, empty body) is `Task: G-44 · title · status · Due: 15.11.2026 · names` (`ws_channel_export_task_line()`); the due date is a fixed day (`ws_channel_export_task_due()`), never "Today". `ws_channel_export_tasks()` reads the tasks once for the whole export, discussions included; a task the reader may not see (`ws_can_see_task()`) is `Task: G-44` only, as its card. The print page draws the payload's `task_html` card. Before, the Markdown left only the head line (#9043).
-- A discussion (`ws_threads` channel) goes quoted under its message only when the reader may read it; its messages count to the limit. Only the current conversation (after the last clear, `ws_messages_page()` floor).
+- A discussion (`ws_threads` channel) goes quoted under its message only when the reader may read it; its messages count to the limit. Only the current conversation: `workspace-channel-export-cleared.md`.
 
 ## What are the limits?
 - At most `WS_CHANNEL_EXPORT_MAX` (5,000) messages; more refuses with "Choose a shorter range." Rows are read 200 at a time from the range's end (`ws_channel_export_start()`: the last message written by `to`, else the newest), the files the same way; the route raises the time limit to 300 seconds.
@@ -20,4 +20,4 @@ description: A channel's conversation as a Markdown file or a print page (worksp
 
 ## Where are the tests?
 - `tests/workspace_channel_export_test.php`: range, keep, tags, discussion, poll, approval and task lines, empty range, file name. The pure builders are `ws_channel_export_markdown()` and its helpers; `ws_channel_export_collect()` reads the database.
-- Later (not built): a zip with the files themselves; an export route in the API.
+- The API's `GET /workspace/channels/{id}/export` gives the same Markdown (`api/workspace-channel-reads-api.md`). Not built: a zip with the files themselves.

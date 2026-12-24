@@ -619,7 +619,9 @@ function ws_change_write_form_new($viewer, $action, $record, $values)
         $_SESSION['sessionusername'] = (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'");
     }
 
-    $saved = pg_designer_save_page($style_id, pg_coll_pages_page_fields($address, $name, 0, pg_coll_pages_page_tree('collection', $sid, $sname, ''), true), $viewer);
+    // The design's own header and footer go round the form.
+    $page_tree = pg_design_frame_around(pg_design_frame($style_id), pg_coll_pages_page_tree('collection', $sid, $sname, ''));
+    $saved = pg_designer_save_page($style_id, pg_coll_pages_page_fields($address, $name, 0, $page_tree, true), $viewer);
 
     if (empty($saved['ok']) || ((int) $saved['page_id'] <= 0)) {
         if ($lent) {

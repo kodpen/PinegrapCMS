@@ -226,3 +226,41 @@ function test_pick_waves_units_count_a_bundle_as_its_products()
 	pg_assert_same('order_items.quantity', pg_pick_units_sql('order_items', false), 'without the components table a line counts as itself');
 	pg_assert_same('line.quantity', pg_pick_units_sql('line', false), 'the alias is the caller\'s');
 }
+
+// Thirty addresses of one order carry one order number: only the
+// recipient's name tells their boxes apart.
+function test_pick_waves_addresses_name_their_recipient()
+{
+	pg_assert_contains(' AS recipient', pg_test_function_source('pg_pick_wave_addresses'), 'read with the address');
+	pg_assert_contains("\$row['recipient']", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/pick_wave.php'), 'shown under the order number');
+	pg_assert_same(false, strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/pick_waves.php'), "address['recipient']"), 'the site API answers without a name');
+}
+
+function test_pick_waves_print_one_code_per_order()
+{
+	$codes = pg_pick_wave_order_codes(array(
+		array('order_number' => '1001', 'removed_at' => 0, 'recipient' => 'Ann Lee'),
+		array('order_number' => '1002', 'removed_at' => 0, 'recipient' => ''),
+		array('order_number' => '1001', 'removed_at' => 0, 'recipient' => 'Bob Ray'),
+		array('order_number' => '1003', 'removed_at' => 5, 'recipient' => 'Cem Ak'),
+		array('order_number' => '', 'removed_at' => 0, 'recipient' => 'Dora Fox'),
+	));
+
+	pg_assert_same(array(
+		array('order_number' => '1001', 'recipients' => array('Ann Lee', 'Bob Ray')),
+		array('order_number' => '1002', 'recipients' => array()),
+	), $codes, 'one code an order with its recipients; a cancelled or deleted order has none');
+}
+
+// The Pack screen opens one address of an order: its select, the choices
+// after a scan and the opened address name the recipient.
+function test_pick_waves_pack_screen_names_the_recipient()
+{
+	pg_assert_contains("'recipient' =>", pg_test_function_source('pg_pack_address'), 'the opened address');
+	pg_assert_contains("'recipient' =>", pg_test_function_source('pg_pack_choices'), 'the addresses to pick from');
+
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/pack.php');
+	pg_assert_contains("\$choice['recipient']", $screen, 'in the select');
+	pg_assert_contains("\$address['recipient']", $screen, 'above the opened address');
+	pg_assert_contains('pg_pick_recipients($ids)', $screen, 'on the choices after a scan');
+}

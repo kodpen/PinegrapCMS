@@ -31,6 +31,7 @@ function workspace_task_bin_census_allowed()
 		'includes/fn/ws_task_bin.php::ws_task_bin_mine_sql'              => 'which channels have a task in the bin, for the reads of the bin',
 		'includes/fn/ws_task_bin.php::ws_task_bin_count'                 => 'the count on "Deleted tasks" counts the bin itself',
 		'includes/workspace/api_task_bin.php::ws_api_tasks_binned_list'  => 'GET /workspace/tasks?deleted=1 lists the bin itself',
+		'includes/workspace/api_resources.php::ws_api_tasks_known'       => 'the field values of tasks a list has read already, the list of the bin among them',
 		'includes/workspace/claude.php::ws_claude_draft_orphan_task'     => 'finds the task a stuck draft already made, binned or not, so it is never made twice',
 		'includes/workspace/flow_runs.php::ws_flow_step_task_find'       => 'a retried flow step finds the task it made, binned or not, so it is never made twice',
 		'includes/workspace/guests.php::ws_guest_check'                  => 'a checklist made into a task stays the task\'s while it is in the bin, so a restore finds it as it was',

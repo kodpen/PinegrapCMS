@@ -732,7 +732,7 @@ function ws_calendar_feed_approval_items($viewer)
 
     $rows = (array) db_items("SELECT a.* FROM ws_approval_people p
         INNER JOIN ws_approvals a ON a.id = p.approval_id AND a.closed_at = 0 AND a.closes_at > 0
-        INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0
+        INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0" . ws_approvals_live_join_sql() . "
         WHERE p.user_id = '" . (int) $viewer['id'] . "' AND p.decision = 'pending'
         ORDER BY a.closes_at, a.id
         LIMIT 500");

@@ -11,7 +11,8 @@
  * (ws_wtable_column_options_check(), ws_wtable_cell_check()), called here.
  *
  * A field's type is chosen once. "On the card" is the key card of its
- * options, on two fields at most. Fields are made and changed by who may
+ * options: a new field starts with it, and every field that has it shows,
+ * with no limit (ws_task_field_lines()). Fields are made and changed by who may
  * change the channel's settings; values are written on the task's own write
  * path (ws_task_update()) by whoever may change the task. A deleted field's
  * values, and a moved task's values of its old channel, are left out on read
@@ -32,12 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/labels.php');
 
 /** The most fields one channel defines for its tasks. */
 if (!defined('WS_TASK_FIELDS_MAX')) {
-    define('WS_TASK_FIELDS_MAX', 10);
-}
-
-/** The most fields of a channel shown on the Board's card. */
-if (!defined('WS_TASK_FIELDS_ON_CARD_MAX')) {
-    define('WS_TASK_FIELDS_ON_CARD_MAX', 2);
+    define('WS_TASK_FIELDS_MAX', 50);
 }
 
 /**
@@ -91,7 +87,7 @@ function ws_task_field_column($field)
 }
 
 /**
- * Whether a field is shown on the Board's card. Pure.
+ * Whether a field is shown on the task's card. Pure.
  *
  * @param array $field
  * @return bool
@@ -103,8 +99,9 @@ function ws_task_field_on_card($field)
 
 /**
  * Checks a field to add or change against the channel's other fields,
- * without the database. A new field needs a name and a type; a field's type
- * never changes; the eleventh field and a third "On the card" are refused.
+ * without the database. A new field needs a name and a type and starts "On
+ * the card" unless on_card says otherwise; a field's type never changes; a
+ * field past WS_TASK_FIELDS_MAX is refused.
  * Options sent for a field that has some are laid over them, then checked
  * as a workflow table column of the type (ws_wtable_column_options_check()).
  *
@@ -161,7 +158,7 @@ function ws_task_field_rules($fields, $data, $field = null)
     }
 
     $kept = ($field !== null) ? ws_task_field_column($field)['options'] : array();
-    $card = ($field !== null) && ws_task_field_on_card($field);
+    $card = ($field === null) || ws_task_field_on_card($field);
 
     if (($field === null) || array_key_exists('options', $data)) {
         $sent = is_array($data['options'] ?? null) ? $data['options'] : array();
@@ -177,18 +174,6 @@ function ws_task_field_rules($fields, $data, $field = null)
 
     if (array_key_exists('on_card', $data)) {
         $card = !empty($data['on_card']) && ($data['on_card'] !== 'false');
-    }
-
-    if ($card && (($field === null) || !ws_task_field_on_card($field))) {
-        $shown = 0;
-
-        foreach ($others as $row) {
-            $shown += ws_task_field_on_card($row) ? 1 : 0;
-        }
-
-        if ($shown >= WS_TASK_FIELDS_ON_CARD_MAX) {
-            return $fail('card_full', 'on_card');
-        }
     }
 
     if ($card) {
@@ -368,7 +353,7 @@ function ws_task_field_value_text($field, $value, $people = array())
 }
 
 /**
- * The count in the "Task fields" window's head, "4 of 10". Pure but for
+ * The count in the "Task fields" window's head, "4 of 50". Pure but for
  * lang().
  *
  * @param int $count the channel's fields
@@ -380,8 +365,8 @@ function ws_task_fields_count_text($count)
 }
 
 /**
- * The fields a Board card shows, in the channel's order: those marked
- * "On the card", never more than WS_TASK_FIELDS_ON_CARD_MAX. Pure.
+ * The fields a task's card shows, in the channel's order: every one marked
+ * "On the card". Pure.
  *
  * @param array[] $fields the channel's fields (options decoded)
  * @return array[]
@@ -400,23 +385,26 @@ function ws_task_fields_for_card($fields)
         return array((int) ($a['position'] ?? 0), (int) ($a['id'] ?? 0)) <=> array((int) ($b['position'] ?? 0), (int) ($b['id'] ?? 0));
     });
 
-    return array_slice($out, 0, WS_TASK_FIELDS_ON_CARD_MAX);
+    return $out;
 }
 
 /**
- * The parts of a card's quiet fields line, "Budget 12.000 TRY · Stage
- * Review": the name in quiet text and the value in the card's ink, a
- * status with its tone; an empty value is left out and a ticked checkbox is
- * its name with a tick. Pure.
+ * The parts a task's card shows of its fields, "Budget 12.000 TRY", "Stage
+ * Review", one a field: a status with its tone, a person with the face; an
+ * empty value is left out and a ticked checkbox is its name with a tick.
+ * Pure.
  *
  * @param array[] $fields the channel's fields
  * @param array   $values field id => value (ws_task_field_values())
- * @param array   $people user id => name
- * @return array[] name, text, tone (a status choice's colour), status, tick
+ * @param array   $people user id => person (ws_people())
+ * @return array[] name, text, tone (a status choice's colour), status, tick,
+ *                 type, user_id (0 but for a person), person (their face and
+ *                 gone, whether they left; null but for a person)
  */
 function ws_task_field_card_parts($fields, $values, $people = array())
 {
     $parts = array();
+    $names = array_map(function ($person) { return (string) ($person['name'] ?? ''); }, (array) $people);
 
     foreach (ws_task_fields_for_card($fields) as $field) {
         $key = (string) (int) $field['id'];
@@ -429,13 +417,13 @@ function ws_task_field_card_parts($fields, $values, $people = array())
 
         if ((string) $field['type'] === 'checkbox') {
             if ($value === true) {
-                $parts[] = array('name' => (string) $field['name'], 'text' => '', 'tone' => '', 'status' => false, 'tick' => true);
+                $parts[] = array('name' => (string) $field['name'], 'text' => '', 'tone' => '', 'status' => false, 'tick' => true, 'type' => 'checkbox', 'user_id' => 0, 'person' => null);
             }
 
             continue;
         }
 
-        $text = ws_task_field_value_text($field, $value, $people);
+        $text = ws_task_field_value_text($field, $value, $names);
 
         if ($text === '') {
             continue;
@@ -451,7 +439,25 @@ function ws_task_field_card_parts($fields, $values, $people = array())
             }
         }
 
-        $parts[] = array('name' => (string) $field['name'], 'text' => $text, 'tone' => $tone, 'status' => ((string) $field['type'] === 'status'), 'tick' => false);
+        $user_id = ((string) $field['type'] === 'person') ? (int) $value : 0;
+        $person = ($user_id > 0) ? ($people[$user_id] ?? null) : null;
+
+        $parts[] = array(
+            'name'    => (string) $field['name'],
+            'text'    => $text,
+            'tone'    => $tone,
+            'status'  => ((string) $field['type'] === 'status'),
+            'tick'    => false,
+            'type'    => (string) $field['type'],
+            'user_id' => $user_id,
+            'person'  => is_array($person) ? array(
+                'id'          => $user_id,
+                'name'        => $names[$user_id],
+                'avatar'      => (string) ($person['avatar'] ?? ''),
+                'avatar_kind' => (string) ($person['avatar_kind'] ?? ''),
+                'gone'        => !empty($person['gone']),
+            ) : null,
+        );
     }
 
     return $parts;
@@ -476,8 +482,6 @@ function ws_task_field_error_text($error, $name = '')
             return lang('This channel has no such task field.');
         case 'limit_reached':
             return lang(array('string' => 'A channel has at most {var:1} task fields.', 'vars' => WS_TASK_FIELDS_MAX));
-        case 'card_full':
-            return lang(array('string' => 'At most {var:1} fields show on the card: take one off first.', 'vars' => WS_TASK_FIELDS_ON_CARD_MAX));
         case 'type_fixed':
             return lang('A field\'s type cannot change once it is made.');
         case 'type_unknown':
@@ -633,7 +637,7 @@ function ws_task_field_write_check($viewer, $channel, $action, $field = null, $d
     $rules = ws_task_field_rules($fields, $data, ($action === 'change') ? $field : null);
 
     if (!$rules['ok']) {
-        return $fail(in_array($rules['error'], array('limit_reached', 'name_taken', 'card_full'), true) ? 409 : 422, $rules['error'], $rules['param']);
+        return $fail(in_array($rules['error'], array('limit_reached', 'name_taken'), true) ? 409 : 422, $rules['error'], $rules['param']);
     }
 
     return array('ok' => true, 'status' => 200, 'error' => '', 'param' => '', 'sets' => $rules['sets'], 'order' => array());
@@ -906,7 +910,9 @@ function ws_task_fields_template_clean($rows)
     $kept = array();
 
     foreach (is_array($rows) ? array_values($rows) : array() as $index => $row) {
-        $rules = is_array($row) ? ws_task_field_rules($kept, array('name' => $row['name'] ?? '', 'type' => $row['type'] ?? '', 'options' => $row['options'] ?? array(), 'on_card' => !empty($row['on_card']))) : array('ok' => false);
+        // A row that does not say on_card is a new field like any other.
+        $rules = is_array($row) ? ws_task_field_rules($kept, array('name' => $row['name'] ?? '', 'type' => $row['type'] ?? '', 'options' => $row['options'] ?? array())
+            + (array_key_exists('on_card', $row) ? array('on_card' => !empty($row['on_card'])) : array())) : array('ok' => false);
 
         if ($rules['ok']) {
             $kept[] = array('id' => $index + 1, 'name' => $rules['sets']['name'], 'type' => $rules['sets']['type'], 'options' => $rules['sets']['options']);
@@ -948,7 +954,7 @@ function ws_task_fields_apply_template($viewer, $channel, $rows, $new_channel)
 }
 
 // ── The screens: the task drawer's rows, the "Task fields" window, the
-// Board card's line (assets/js/workspace_task_fields.js) ──
+// card's line (assets/js/workspace_task_fields.js) ──
 
 /**
  * The panel actions this file answers (includes/panel/workspace.php).
@@ -986,20 +992,17 @@ function ws_task_field_window_row($field)
 
 /**
  * The window "Task fields": the channel's fields in their order, the head's
- * count and whether another field or another "On the card" fits. Pure but
- * for lang().
+ * count and whether another field fits. Pure but for lang().
  *
  * @param array[] $fields the channel's fields
- * @return array fields, count, count_text, can_add, card_full
+ * @return array fields, count, count_text, can_add
  */
 function ws_task_field_window($fields)
 {
     $rows = array();
-    $on_card = 0;
 
     foreach ((array) $fields as $field) {
         $rows[] = ws_task_field_window_row($field);
-        $on_card += ws_task_field_on_card($field) ? 1 : 0;
     }
 
     return array(
@@ -1007,7 +1010,6 @@ function ws_task_field_window($fields)
         'count'      => count($rows),
         'count_text' => ws_task_fields_count_text(count($rows)),
         'can_add'    => count($rows) < WS_TASK_FIELDS_MAX,
-        'card_full'  => $on_card >= WS_TASK_FIELDS_ON_CARD_MAX,
     );
 }
 
@@ -1056,13 +1058,13 @@ function ws_task_field_rows($fields, $values, $people = array())
 }
 
 /**
- * The names of the people a set of values names, for their text.
+ * The people a set of values names. Pure.
  *
  * @param array[] $fields
  * @param array[] $value_sets lists of ws_task_field_values()
- * @return array user id => name
+ * @return int[] user id => user id
  */
-function ws_task_field_people($fields, $value_sets)
+function ws_task_field_people_ids($fields, $value_sets)
 {
     $ids = array();
 
@@ -1080,6 +1082,19 @@ function ws_task_field_people($fields, $value_sets)
         }
     }
 
+    return $ids;
+}
+
+/**
+ * The names of the people a set of values names, for their text.
+ *
+ * @param array[] $fields
+ * @param array[] $value_sets lists of ws_task_field_values()
+ * @return array user id => name
+ */
+function ws_task_field_people($fields, $value_sets)
+{
+    $ids = ws_task_field_people_ids($fields, $value_sets);
     $names = array();
 
     foreach (empty($ids) ? array() : (array) ws_people(array_values($ids)) as $id => $person) {
@@ -1116,36 +1131,50 @@ function ws_task_field_drawer($viewer, $task)
 }
 
 /**
- * The Board cards' quiet lines (ws_channel_board()): each task's card parts
- * keyed by task id, left out for a task with none.
+ * The card parts of tasks of any channels, each from the fields its own
+ * channel marks "On the card". A channel's fields and all the people named
+ * are read once, however many tasks. Pure but for the two readers.
  *
- * @param array   $channel
- * @param array[] $tasks the board's tasks, each with its id and fields
- * @return array task id => ws_task_field_card_parts()
+ * @param array[]  $tasks     each with id, channel_id and fields: the stored
+ *                            JSON (a ws_tasks row) or the values (a brief)
+ * @param callable $fields_of function ($channel_id): array[] its fields
+ * @param callable $people_of function ($user_ids): array user id => person
+ * @return array task id => ws_task_field_card_parts(); a task with none is
+ *               left out
  */
-function ws_task_field_board_lines($channel, $tasks)
+function ws_task_field_lines($tasks, $fields_of = 'ws_task_fields', $people_of = 'ws_people')
 {
-    $fields = ws_task_fields_for_card(ws_task_fields((int) $channel['id']));
-
-    if (empty($fields)) {
-        return array();
-    }
-
-    $sets = array();
+    $fields = array();
+    $held = array();
+    $ids = array();
 
     foreach ((array) $tasks as $task) {
-        $values = (array) ($task['fields'] ?? array());
+        $channel_id = (int) ($task['channel_id'] ?? 0);
+        $stored = $task['fields'] ?? '';
 
-        if (!empty($values)) {
-            $sets[(int) $task['id']] = $values;
+        if (($channel_id <= 0) || ($stored === '')) {
+            continue;
         }
+
+        if (!isset($fields[$channel_id])) {
+            $fields[$channel_id] = ws_task_fields_for_card($fields_of($channel_id));
+        }
+
+        $values = empty($fields[$channel_id]) ? array() : ws_task_field_values_kept($fields[$channel_id], is_string($stored) ? $stored : (array) $stored);
+
+        if (empty($values)) {
+            continue;
+        }
+
+        $held[(int) $task['id']] = array($channel_id, $values);
+        $ids += ws_task_field_people_ids($fields[$channel_id], array($values));
     }
 
-    $people = ws_task_field_people($fields, $sets);
+    $people = empty($ids) ? array() : (array) $people_of(array_values($ids));
     $lines = array();
 
-    foreach ($sets as $task_id => $values) {
-        $parts = ws_task_field_card_parts($fields, $values, $people);
+    foreach ($held as $task_id => $one) {
+        $parts = ws_task_field_card_parts($fields[$one[0]], $one[1], $people);
 
         if (!empty($parts)) {
             $lines[$task_id] = $parts;
@@ -1153,6 +1182,24 @@ function ws_task_field_board_lines($channel, $tasks)
     }
 
     return $lines;
+}
+
+/**
+ * Task rows with their card parts handed in (_ws_field_line), read for all
+ * of them at once, as ws_task_brief() takes them.
+ *
+ * @param array[] $rows ws_tasks rows
+ * @return array[]
+ */
+function ws_tasks_with_field_lines($rows)
+{
+    $lines = ws_task_field_lines($rows);
+
+    foreach ((array) $rows as $index => $row) {
+        $rows[$index]['_ws_field_line'] = $lines[(int) $row['id']] ?? array();
+    }
+
+    return $rows;
 }
 
 /**
@@ -1381,7 +1428,6 @@ function ws_task_field_js_strings()
         'tf_delete_one'    => lang('1 task holds a value; the value goes with it.'),
         'tf_add'           => lang('Add a field'),
         'tf_add_ok'        => lang('Add'),
-        'tf_card_hint'     => ws_js_template('{var:1} fields can be on the card.', 1),
         'tf_type_once'     => lang('The type is chosen once.'),
         'tf_name'          => lang('Name'),
         'tf_type'          => lang('Type'),
@@ -1401,7 +1447,6 @@ function ws_task_field_js_strings()
         'tf_no_date'       => lang('No date'),
         'tf_full'          => ws_js_template('A channel has at most {var:1} task fields.', 1),
         'tf_max'           => WS_TASK_FIELDS_MAX,
-        'tf_card_max'      => WS_TASK_FIELDS_ON_CARD_MAX,
         'tf_none_choice'   => lang('None'),
         'tf_clear'         => lang('Clear'),
         'tf_new_name'      => lang('New name'),

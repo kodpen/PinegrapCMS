@@ -409,7 +409,8 @@ $mail_resident = function ($words_label, $words, $words_field, $organisation = f
     $lines[] = $mail_line($words_label, array($span($words, '', $words_label, $bind($words_field))));
     return $mail_box($lines, lang('Resident'));
 };
-// A reference code line under a staff e-mail.
+// The reference code line under a request's e-mails: the number the resident
+// gives on the phone or at the desk, and the staff find the request by.
 $mail_reference = function () use ($el, $span, $bind, $mail_style) {
     return $el('p', 'small text-body-secondary mt-4 mb-0', lang('Reference'), array(
         $span(lang('Reference Code') . ': ', '', lang('Label')),
@@ -670,18 +671,30 @@ $request_pages[] = array_merge($mail_settings, array(
     'tree'  => $mail_page(array($widget('email_meeting_resident'))),
 ));
 // A new message or reply: sent to the resident of a request or a meeting
-// request, the sender of a conversation and the visitors watching a page.
-// Its Comments widget draws the comment in the card of mail.php; the
-// System region after it keeps the fixed comment for an e-mail the widget
-// does not draw.
+// request and the sender of a conversation. Its Comments widget draws the
+// comment in the card of mail.php; the System region after it keeps the
+// fixed comment for an e-mail the widget does not draw.
 $request_pages[] = array_merge($mail_settings, array(
     'key'   => 'email_reply',
     'name'  => lang('email-new-reply'),
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
         $mail_heading(lang('There is a new message')),
-        $mail_para(lang('Something new was written on a page you follow: your request, your meeting request, a conversation or a news article. You can read it below and answer it on the page.')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
+    )),
+));
+// A new comment on a page open to everybody: sent to the visitors who
+// follow it. Drawn as the reply e-mail above.
+$request_pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_comment',
+    'name'  => lang('email-new-comment'),
+    'title' => lang('New Comment E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('There is a new comment')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
     )),
 ));
@@ -873,6 +886,7 @@ $request_widgets = array(
             $mail_request(),
             $mail_para(lang('A photo or a question to add? Write to us on the request\'s page; everything about it stays there.')),
             $mail_button(lang('Open my request'), '{{page:request_view}}?r=^^reference_code^^'),
+            $mail_reference(),
             $mail_new_account(),
         )),
     ),
@@ -893,6 +907,7 @@ $request_widgets = array(
             $mail_para(lang('Thank you. Within a week the mayor\'s office proposes a day and a time on the request\'s page and by e-mail.')),
             $mail_meeting(),
             $mail_button(lang('Open my request'), '{{page:meeting_view}}?r=^^reference_code^^'),
+            $mail_reference(),
             $mail_new_account(),
         )),
     ),
@@ -901,6 +916,20 @@ $request_widgets = array(
     // about, flat and alone.
     'email_comment' => array(
         'page'   => 'email_reply',
+        'slug'   => lang('comments'),
+        'config' => array(
+            'regionType' => 'comments',
+            'order'      => 'oldest',
+            'featured'   => 'none',
+            'layout'     => 'flat',
+            'max_depth'  => 1,
+            'per_page'   => 0,
+        ),
+        'tree'   => $mail_comment_tree,
+    ),
+    // The comment of the comment e-mail, drawn the same way.
+    'email_post_comment' => array(
+        'page'   => 'email_comment',
         'slug'   => lang('comments'),
         'config' => array(
             'regionType' => 'comments',

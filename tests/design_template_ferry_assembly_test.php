@@ -194,7 +194,7 @@ function test_ferry_assembly_comment_threads()
 {
 	$tpl = _tpl_threads_tpl('pinegrap-ferry');
 	_tpl_threads_check_no_fixed_block('pinegrap-ferry', array(
-		'booking_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments',
+		'booking_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments', 'email_post_comment' => 'comments',
 		'group_messages' => 'comments', 'post_comments' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'booking_view' => lang('Message'), 'group_view' => lang('Message'),
@@ -212,7 +212,8 @@ function test_ferry_assembly_comment_threads()
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the traveller\'s own');
 	}
 	_tpl_threads_check_email_card('pinegrap-ferry', 'email_comment', 'email_reply',
-		array('blog_post', 'booking_view', 'group_view', 'conversation'));
+		array('booking_view', 'group_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-ferry', 'email_post_comment', 'email_comment', array('blog_post'));
 }
 
 // The samples are parts.php's $sample_notices and $routes; the assembly

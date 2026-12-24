@@ -6,6 +6,7 @@ description: The installer under the default memory_limit of 128 MB: how the Des
 ## How does the Design step read the templates?
 - From `pg_install_ui_design_templates()` (`includes/install/design.php`), never `pg_design_templates()`: whole, the shipped templates take some 250 MB. It reads one file at a time, keeps the thinned template (`designer/design-template-read-alone.md`) and its `starter_kinds`.
 - Symptom before (issue #19290, PR #19310): with `memory_limit = 128M` (PHP's default) `/pinegrap/install/` was a blank page with status 500, "Allowed memory size of 134217728 bytes exhausted" in a file of `includes/design_templates/`.
+- After each file `gc_collect_cycles()` frees the circular references a whole template leaves (some 4 MB); `pg_design_templates_light()` does the same. Measured on PHP 7.1 without OPcache: `functions.php` alone 72 MB, the step's peak 124 → 119 MB of 128.
 
 ## Why not `pg_design_templates_light()`?
 - A tile's starter kinds (`data-kinds`, `pg_design_template_starter_kinds()`) come from the template's `widgets`, which the light list drops. Read from it they are empty, and the installation stops with "The design template could not be prepared in this browser".

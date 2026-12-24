@@ -208,7 +208,7 @@ function ws_js_strings()
         // The channel's export (workspace_channel_export.php).
         'chx_menu'               => lang('Export'),
         'chx_title'              => lang('Export the channel'),
-        'chx_help'               => lang('What you see in the channel, oldest first, with its decisions and file list. Leave the dates empty for all messages.'),
+        'chx_help'               => lang('What you see in the channel, oldest first, with its decisions and file list. Leave the dates empty for the whole current conversation; earlier versions are not in it.'),
         'chx_from'               => lang('First day'),
         'chx_to'                 => lang('Last day'),
         'chx_format'             => lang('Format'),
