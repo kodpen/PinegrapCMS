@@ -122,6 +122,37 @@ function test_comment_announce_missed_sql()
 	pg_assert_contains('pg_comment_announce_missed();', comment_announce_test_source('job.php'), 'the general job calls it');
 }
 
+// The two e-mails are sent from the one function that asks the stamp.
+function test_comment_announce_is_the_only_sender()
+{
+	$senders = array();
+	$callers = array();
+	$dir = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS));
+
+	foreach ($dir as $file) {
+		$path = str_replace('\\', '/', substr((string) $file, strlen(PG_FUNCTIONS_DIR) + 1));
+
+		if ((substr($path, -4) !== '.php') || (strpos($path, 'data/') === 0)) {
+			continue;
+		}
+
+		$source = (string) file_get_contents((string) $file);
+
+		if (preg_match('/(?<!function )\bsend_comment_email_to_(?:custom_form_submitter|watchers)\(\$/', $source)) {
+			$senders[] = $path;
+		}
+
+		if (preg_match('/(?<!function )\bpg_comment_announce\(\$/', $source)) {
+			$callers[] = $path;
+		}
+	}
+
+	sort($callers);
+	pg_assert_same(array('includes/fn/comment_announce.php'), $senders, 'nothing else sends them');
+	pg_assert_same(array('add_comment.php', 'includes/api/resources/comments.php', 'includes/fn/activitypub_comments.php', 'includes/fn/comment_announce.php',
+		'includes/fn/order_completion.php', 'includes/forms/comment_form.php', 'includes/workspace/assist_upkeep.php', 'job.php'), $callers, 'the paths that announce');
+}
+
 // A path that publishes without a mail writes the stamp with the row.
 function test_comment_announce_silent_paths_stamp()
 {
