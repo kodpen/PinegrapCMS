@@ -2059,7 +2059,9 @@ function pg_sw_filter_sql_closed($filter_sql, $record_view = false)
 //   max_results         int (default 0 = no cap, max 100000): the records a
 //                       visitor can page through
 //   search_enabled      bool (default false)
-//   search_fields       array<string>  form_fields.name tokens to search on
+//   search_fields       array<string>  form_fields.name tokens to search on,
+//                                      and columns of the record itself, e.g.
+//                                      reference_code (pg_sw_list_search_columns())
 //   empty_message       string         shown when no records match (default: the
 //                                      translated "No records found."); a search
 //                                      that finds nothing says so instead
@@ -2373,6 +2375,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
 
     // ── Resolve search-field tokens to ids (whitelist) ────────────────────
     $search_field_ids = array();
+    $search_columns   = array();
     if ($search_enabled && $search_query !== '' && !empty($search_fields)) {
         $clean = array();
         foreach ($search_fields as $f) {
@@ -2382,16 +2385,24 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         if ($clean) {
             $clean_in = implode(',', $clean);
             $rows = db_items(
-                "SELECT id FROM form_fields
+                "SELECT id, name FROM form_fields
                  WHERE page_id = '$custom_form_page_id'
                    AND name IN ($clean_in)"
             );
+            $search_field_names = array();
             if (is_array($rows)) {
-                foreach ($rows as $r) { $search_field_ids[] = (int)$r['id']; }
+                foreach ($rows as $r) {
+                    $search_field_ids[]   = (int)$r['id'];
+                    $search_field_names[] = (string)$r['name'];
+                }
             }
+            // Names that are no field of the form may be columns of the
+            // record, its reference code first.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_list_search.php');
+            $search_columns = pg_sw_list_search_columns($search_fields, $search_field_names, pg_form_payment_ready());
         }
     }
-    $search_active = $search_enabled && $search_query !== '' && !empty($search_field_ids);
+    $search_active = $search_enabled && $search_query !== '' && (!empty($search_field_ids) || !empty($search_columns));
 
     // ── viewer_filter SQL (audience-based row visibility) ─────────────────
     // Ported from get_form_list_view.php's logic. Three audiences can be
@@ -2510,22 +2521,43 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     // ── Build the optional EXISTS clause for search filtering ─────────────
     $search_where = '';
     if ($search_active) {
-        $sf_in   = implode(',', $search_field_ids);
-        // A typed backslash, % or _ is a plain character, not a LIKE escape.
-        $q_like  = e(pg_list_like_pattern($search_query));
-        // On a page in another language, a list that includes its records in
-        // the translation also finds a record by its translated text; the
-        // count and the rows read this one condition.
-        $tr_ids  = !empty($cfg['translate_records'])
-            ? pg_tr_search_list_records($custom_form_page_id, $search_field_ids, $search_query)
-            : array();
-        $search_where =
-            " AND (EXISTS (SELECT 1 FROM form_data fd_q
+        $search_or = array();
+        if ($search_field_ids) {
+            $sf_in  = implode(',', $search_field_ids);
+            // A typed backslash, % or _ is a plain character, not a LIKE escape.
+            $q_like = e(pg_list_like_pattern($search_query));
+            $search_or[] = "EXISTS (SELECT 1 FROM form_data fd_q
                           WHERE fd_q.form_id = forms.id
                             AND fd_q.form_field_id IN ($sf_in)
-                            AND fd_q.data LIKE '$q_like')"
-            . ($tr_ids ? " OR forms.id IN (" . implode(',', array_map('intval', $tr_ids)) . ")" : '')
-            . ")";
+                            AND fd_q.data LIKE '$q_like')";
+            // On a page in another language, a list that includes its records in
+            // the translation also finds a record by its translated text; the
+            // count and the rows read this one condition.
+            $tr_ids = !empty($cfg['translate_records'])
+                ? pg_tr_search_list_records($custom_form_page_id, $search_field_ids, $search_query)
+                : array();
+            if ($tr_ids) $search_or[] = "forms.id IN (" . implode(',', array_map('intval', $tr_ids)) . ")";
+        }
+        $record_or = $search_columns ? pg_sw_list_search_record_sql($search_columns, $search_query) : array();
+        if ($record_or && $search_field_ids) {
+            // One set of ids: the server builds it once, while an OR beside
+            // the EXISTS reads the fields again for every record.
+            $record_or = array_merge($record_or, array_slice($search_or, 1));
+            $search_or = array(
+                "forms.id IN (SELECT found_q.id FROM (
+                     SELECT fd_q.form_id AS id FROM form_data fd_q
+                      WHERE fd_q.form_field_id IN ($sf_in)
+                        AND fd_q.data LIKE '$q_like'
+                     UNION
+                     SELECT forms.id FROM forms
+                      WHERE forms.page_id = '$custom_form_page_id'
+                        AND (" . implode(' OR ', $record_or) . ")
+                 ) found_q)");
+        } elseif ($record_or) {
+            $search_or = $record_or;
+        }
+        // Text that can be in none of the columns finds nothing, not every record.
+        $search_where = " AND (" . ($search_or ? implode(' OR ', $search_or) : '0 = 1') . ")";
     }
 
     // ── Build search box HTML (rendered above the loop output) ────────────
@@ -4038,7 +4070,8 @@ function pg_sw_route_record_address($page_id, $segment)
  * checks a list's redirect to it makes (a public record view, a folder the
  * visitor may open, the view's filters), so an old name tells no more than a
  * live one. '' when no record had the name or a check fails: the page then
- * answers as for an unknown name.
+ * answers as for an unknown name. A record without a name today (a title in
+ * Cyrillic) is sent on to its reference code.
  *
  * @param int    $page_id      the page asked for
  * @param array  $cfg          its Form Item View widget's settings
@@ -4050,7 +4083,7 @@ function pg_sw_route_old_record_address($page_id, $cfg, $form_page_id, $segment)
 {
     if (!function_exists('pg_record_old_address_record')) return '';
     $record = pg_record_old_address_record($form_page_id, $segment);
-    if (!$record || trim((string)$record['address_name']) === '') return '';
+    if (!$record) return '';
     if (!pg_sw_form_widget_public($cfg)) return '';
     $page = db_item("SELECT page_name, page_folder FROM page WHERE page_id = '" . (int)$page_id . "' LIMIT 1");
     $page_name = is_array($page) ? (string)$page['page_name'] : '';

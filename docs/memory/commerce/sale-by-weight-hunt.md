@@ -13,7 +13,7 @@ module: ecommerce
 - A typed `0,385` was 385 on a store whose country writes a decimal point (three digits behind one comma were always a group): 0.385 kg was invoiced as 385 kg. The comma groups only behind one to three digits that do not start with a zero, in `erp_quantity_in()`, `parseQuantity()` (`erp_invoice_editor.js`) and `rate()` (`add_erp_expense.php`), which stay alike.
 - A document with a part of a unit left the stock as it was and nobody was told why. The Stock card now gives the reason, and issuing an invoice or a return warns by product with the way to a stock count (`erp_stock_fraction_warnings()`). Not said for an order's documents (the order moved the stock) or a product without stock tracking.
 - The card refund by lines cut what was left on a line to whole pieces: after a return of 0.38 of 2, 1.62 could be refunded as 1 only, 0.62 not at all. Such a line gets a text box, its rest as the maximum and a price for it (`erp_order_refund_fraction()`); a line of whole pieces is as before.
-- The panel's quote, the invoice drawer and the return screen print the unit beside the quantity (`erp_quantity_unit_html()`).
+- The panel's quote, the invoice drawer and the return screen print the unit beside the quantity (`erp_quantity_unit_html()`); the invoice screen, the papers and the customer's quote page followed (#19488, `erp/erp-line-unit-shown.md`).
 
 ## What was read clean?
 - On a sandbox, Turkish and English: 24.35 kg bought, 1.62 kg and 0.385 kg sold with their line totals and VAT; a return of 0.38; Profit and loss by product adds the kilos up (3.24) with their net sales and cost.
@@ -21,7 +21,6 @@ module: ecommerce
 
 ## What was left?
 - The till's quantity box drops the comma, `0,385` asks for 385 (#19486); a designed cart drops 1.5 without a word (#19487).
-- The invoice screen, its PDF and the customer's quote page print no unit (#19488).
 - Stock Planning rounds each sale, so 0.385 kg counts as nothing (#19489).
 - Taking back a purchase of 24.35 kg leaves a wrong average cost (#19490, a decision).
 - A refund of a part of an order sends the buyer no e-mail (#19492, a decision).

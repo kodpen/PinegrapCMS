@@ -35,6 +35,8 @@
            .unit_price .discount
            .has_discount .base .tax_rate .tax .total .withholding
            .tax2_rate .tax2
+  unit_name is the unit as a person reads it (kilogram for KGM), printed
+  after the quantity; empty on a line without a unit.
   product_code is the product's code (Product ID / SKU) as it is today; empty
   on a line without a product and where the description already says it.
   The totals box adds up to the grand total: shipping and surcharge are
@@ -90,6 +92,7 @@
     .lines th { background: #efefef; border-bottom: 1px solid #999; padding: 6px 5px; font-size: 8.5pt; text-align: left; }
     .lines td { border-bottom: 1px solid #ddd; padding: 5px; font-size: 9pt; overflow-wrap: anywhere; }
     .lines .n { text-align: right; white-space: nowrap; }
+    .lines .unit { white-space: normal; overflow-wrap: normal; color: #666; font-size: 8pt; }
     .lines .c { text-align: center; }
     .lines td.no { overflow-wrap: normal; white-space: nowrap; }
     .lines .muted { color: #666; font-size: 8pt; margin-top: 1px; }
@@ -185,7 +188,7 @@
         <tr>
             <td class="c no">{{no}}</td>
             <td>{{description}}{{#product_code}}<div class="muted"><span dir="ltr">{{product_code}}</span></div>{{/product_code}}{{#withholding}}<div class="muted">{{withholding}}</div>{{/withholding}}</td>
-            <td class="n">{{quantity}}</td>
+            <td class="n">{{quantity}}{{#unit_name}} <span class="unit">{{unit_name}}</span>{{/unit_name}}</td>
             <td class="n">{{unit_price}}</td>
             <td class="n">{{#has_discount}}&minus;{{discount}}{{/has_discount}}</td>
             <td class="n">{{base}}</td>

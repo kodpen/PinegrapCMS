@@ -14,6 +14,7 @@
  */
 
 include('init.php');
+pg_guest_page_language();
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_landing.php');
 
@@ -60,7 +61,7 @@ $pg_ma_content = '';
 $pg_ma_hidden = '
     ' . get_token_field() . '
     <input type="hidden" name="t" value="' . h($pg_ma_token) . '">';
-$pg_ma_action = h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/confirm_membership.php');
+$pg_ma_action = h(pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/confirm_membership.php'));
 
 switch ($pg_ma_state) {
     case 'confirm':

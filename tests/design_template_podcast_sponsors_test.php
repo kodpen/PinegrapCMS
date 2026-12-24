@@ -307,7 +307,7 @@ function test_podcast_sponsors_lists()
 			pg_assert_false(isset($config['viewer_filter']), "$key is everybody's");
 			pg_assert_true(!empty($config['search_enabled']) && $config['search_label'] !== '', "$key: a search");
 			$fields = _test_ppds_controls($w[$l[0] . '_form']['tree']);
-			foreach ($config['search_fields'] as $f) pg_assert_true(isset($fields[$f]), "$key searches $f, a field");
+			foreach ($config['search_fields'] as $f) pg_assert_true($f === 'reference_code' || isset($fields[$f]), "$key searches $f, a field");
 			pg_assert_contains('"text":"phone"', json_encode($w[$key]['tree']), "$key: the staff's row adds the phone");
 		} else {
 			foreach (array('viewer_filter', 'viewer_filter_submitter', 'viewer_filter_watcher', 'viewer_filter_editor') as $f) {

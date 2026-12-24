@@ -512,7 +512,7 @@ $booking_widgets = array(
                 array('field' => 'preferred_date', 'operator' => 'is greater than or equal to', 'value' => '', 'dynamic_value' => 'current date'),
             ),
             'search_enabled'      => true,
-            'search_fields'       => array('first_name', 'last_name', 'service', 'stylist', 'status'),
+            'search_fields'       => array('first_name', 'last_name', 'service', 'stylist', 'status', 'reference_code'),
             'search_width'        => 'half',
             'search_label'        => lang('Search by client, service, stylist or status...'),
             'empty_message'       => lang('No appointments from today on.'),

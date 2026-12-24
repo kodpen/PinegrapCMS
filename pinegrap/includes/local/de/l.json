@@ -1383,7 +1383,6 @@
     "List all users or get a specific user (Manager+ only)": "Alle Benutzer auflisten oder einen bestimmten Benutzer abrufen (nur Manager+)",
     "List at most a year at a time.": "Listen Sie höchstens ein Jahr auf einmal auf.",
     "List bound to “{var:1}”": "Liste, gebunden an „{var:1}“",
-    "List description": "Listenbeschreibung",
     "List fields": "Listenfelder",
     "List form submissions (loop_area)": "Formulareinsendungen auflisten (loop_area)",
     "List item": "Listeneintrag",

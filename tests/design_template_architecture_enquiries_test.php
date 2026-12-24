@@ -216,7 +216,7 @@ function test_architecture_enquiries_bindings()
 			pg_assert_same('{{tab:' . $form . '}}', $d['widgets'][$key]['config']['custom_form_page_id'], "$key reads the $form form");
 		}
 		foreach ($d['widgets'][$f['staff_list']]['config']['search_fields'] as $name) {
-			pg_assert_true(in_array($name, $fields, true), "{$f['staff_list']} searches $name");
+			pg_assert_true($name === 'reference_code' || in_array($name, $fields, true), "{$f['staff_list']} searches $name");
 		}
 		$json = json_encode($d['widgets'][$f['detail']]['tree']);
 		pg_assert_contains('"eo_visible_if":"record_found"', $json, "{$f['detail']}: the record");

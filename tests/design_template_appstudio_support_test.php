@@ -153,7 +153,7 @@ function test_appstudio_support_pages_and_widgets()
 		}
 		if ($type === 'form_list_view') {
 			pg_assert_same('{{tab:support_view}}', $w['config']['detail_page_id'], "$key: opens the request's page");
-			foreach ($w['config']['search_fields'] ?? array() as $sf) pg_assert_true(isset($controls[$sf]), "$key: searches a field: $sf");
+			foreach ($w['config']['search_fields'] ?? array() as $sf) pg_assert_true($sf === 'reference_code' || isset($controls[$sf]), "$key: searches a field: $sf");
 		}
 	}
 	pg_assert_true(!empty($s['widgets']['my_tickets_list']['config']['viewer_filter_submitter']), 'My Support Requests shows the user\'s own');

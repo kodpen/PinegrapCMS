@@ -1,6 +1,6 @@
 ---
 name: workspace-voice-assistants
-description: Voice transcripts the assistants, recaps, bells, banners and search read (V4a #2798, V4b): ws_voice_transcripts(), ws_voice_with_transcript(), ws_voice_excerpt(), ws_voice_search_or()
+description: Voice transcripts the assistants, recaps, bells, banners and search read (V4a #2798, V4b): ws_voice_transcripts(), ws_voice_with_transcript(), ws_voice_excerpt(), WS_VOICE_TRANSCRIPT_SQL
 ---
 
 ## How does a reader get a recording's transcript? (V4a)
@@ -19,7 +19,7 @@ description: Voice transcripts the assistants, recaps, bells, banners and search
 - The banner is described when it is sent, after its wait (`ws_push_pending()`, `ws_bell_describe()`), so a transcript written out meanwhile is in it.
 
 ## How does search find it? (V4b)
-- `ws_voice_search_or($like)` joins `OR file_id IN (SELECT … ws_voice … status 'done' AND transcript LIKE …)` to `ws_message_search()` (the channel search, the palette's messages group, GET /workspace/search) and the palette's files group; '' while the table is missing. Reach rules unchanged: rows are still kept by `ws_can_read_channel()`.
-- A hit matched only by its transcript (`ws_voice_found_in_transcript()`) is titled "Voice message: <snippet>" with `bi-mic`; a file hit shows the transcript snippet in its detail.
+- `WS_VOICE_TRANSCRIPT_SQL` is the transcript as a column: `ws_search_message_fields()` looks for each word in it as in the text, in every message search (`workspace-search-words.md`); left out while the table is missing. Reach rules unchanged: rows are still kept by `ws_can_read_channel()`.
+- A hit with a word found in its transcript alone (`ws_voice_found_in_transcript()`) is titled "Voice message: <snippet>" with `bi-mic`; a file hit shows the transcript snippet in its detail.
 
 - A recording that asks an assistant: workspace-voice-asks.md. Tests: tests/workspace_voice_assistants_test.php.
