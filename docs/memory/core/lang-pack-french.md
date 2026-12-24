@@ -9,7 +9,7 @@ module: software_languages
 - Its wording is `includes/local/fr/<shard>.json`, written in eight steps (#17477 to #17517), terms and marks from [[lang-pack-french-terms]].
 
 ## How complete is it, and how are later keys added?
-- On 2026-12-22: 88,937 of 89,051 Turkish keys (the rest are sample texts of the design templates), `lang_pack.php fr --check` 0 problems. A key a later PR adds shows in English until a top-up.
+- On 2026-12-24 a top-up of about 3,600 keys left none missing: every Turkish key, the sample texts of the design templates too, `lang_pack.php fr --check` 0 problems. A key a later PR adds shows in English until the next top-up.
 - `php tools/lang_pack.php fr --missing > <file>`, translate, `php tools/tr_add.php --lang=fr --from=<file.json>` ([[lang-pack-translating]]). A sentence that names a button quotes the French label the panel shows.
 - `tests/lang_pack_french_test.php` stops a top-up that brings back a second word for a settled term, “ ”, a straight apostrophe, a plain space before a mark, a capital month or day, or a translated slash command.
 
