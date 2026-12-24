@@ -130,7 +130,7 @@ function baseline_clean()
         }
     }
     // The installer writes these itself.
-    db("DELETE FROM config_text WHERE name IN ('new_installation', 'zones_whole_country_told', 'ecommerce_kvkk_enabled')");
+    db("DELETE FROM config_text WHERE name IN ('new_installation', 'zones_whole_country_told', 'ecommerce_kvkk_enabled', 'cookie_consent_players')");
 
     // Words: written in the chosen language by the installer.
     baseline_blank('config', array(

@@ -6938,5 +6938,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         $content = pg_img_place_html($content);
     }
 
+    // The regions are filled in: the cookie notice is drawn, and what waits
+    // for an answer in any of them is held (pg_consent_inject() above).
+    $content = pg_consent_finish($content);
+
     return $content;
 }

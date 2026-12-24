@@ -188,6 +188,10 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             last_modified_user_id = '" . USER_ID . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
 
+    if (waf_table_has_column('config', 'cookie_consent')) {
+        pg_config_text_save(pg_consent_players_setting_name(), (post_value('cookie_consent_players') == '1') ? '1' : '');
+    }
+
     // A new threshold, points or pages change the stored scores and hot
     // flags: every row is worked out again by the next scoring pass.
     if ($lead_score_text !== null) {
