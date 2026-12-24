@@ -3016,7 +3016,7 @@ function pg_subscription_price_mail_fields($row, $notice)
     $date = is_array($notice) ? (string) ($notice['detail'] ?? '') : '';
 
     return array(
-        array('name' => 'subscription_new_amount', 'data' => ($amount > 0) ? trim(pg_money_figure($amount / 100, (string) ($row['currency'] ?? '')) . ' ' . (string) ($row['currency'] ?? '')) : '', 'type' => ''),
+        array('name' => 'subscription_new_amount', 'data' => ($amount > 0) ? trim(pg_format_number($amount / 100, 2) . ' ' . (string) ($row['currency'] ?? '')) : '', 'type' => ''),
         array('name' => 'subscription_new_date', 'data' => $date, 'type' => 'date'),
     );
 }
