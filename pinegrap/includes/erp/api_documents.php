@@ -1091,7 +1091,7 @@ function erp_api_invoices_return($params)
         }
     }
 
-    $built = erp_return_build($returnable, $quantities, pg_currency_minor_step($invoice['currency']));
+    $built = erp_return_build($returnable, $quantities);
 
     if ($built['error'] !== '') {
         api_fail_validation($built['error'], 'lines');

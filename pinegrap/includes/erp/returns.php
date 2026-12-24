@@ -101,6 +101,9 @@ function erp_receipt_open_invoices_sql()
  * written before that link existed carry 0 and are matched on product instead,
  * which is exact as long as the parent has one line per product.
  *
+ * money_step is the smallest unit of the invoice's currency in hundredths
+ * (pg_currency_minor_step()), which erp_return_build() works in.
+ *
  * @param int $invoice_id
  * @return array
  */
@@ -132,8 +135,11 @@ function erp_returnable_lines($invoice_id)
         FROM erp_invoice_items i
         WHERE i.invoice_id = '" . $invoice_id . "' ORDER BY i.line_no ASC, i.id ASC");
 
+    $step = pg_currency_minor_step((string) db_value("SELECT currency FROM erp_invoices WHERE id = '" . $invoice_id . "'"));
+
     foreach ($lines as $index => $line) {
         $lines[$index]['remaining_qty'] = (float) $line['quantity'] - (float) $line['returned_qty'];
+        $lines[$index]['money_step'] = $step;
     }
 
     return $lines;
@@ -192,18 +198,23 @@ function erp_return_lines_left(array $lines)
  *
  * @param array $parent_lines  from erp_returnable_lines()
  * @param array $quantities    line id => quantity
- * @param int   $step          pg_currency_minor_step() of the sale's currency
+ * @param int|null $step      pg_currency_minor_step() of the sale's currency; null: the lines' own money_step, 1 without one
  * @return array ['lines' => array, 'totals' => array, 'is_full' => bool, 'error' => string]
  */
-function erp_return_build($parent_lines, $quantities, $step = 1)
+function erp_return_build($parent_lines, $quantities, $step = null)
 {
+    if ($step === null) {
+        $first = reset($parent_lines);
+        $step = is_array($first) ? (int) ($first['money_step'] ?? 1) : 1;
+    }
+
     if ((int) $step > 1) {
         $fields = array('unit_price', 'line_total', 'discount_amount', 'tax_total', 'tax2_amount', 'withholding_amount');
         $units = erp_money_in_units($parent_lines, array_merge($fields,
             array('returned_line_total', 'returned_discount', 'returned_tax', 'returned_tax2', 'returned_withholding')), (int) $step);
 
         if ($units !== null) {
-            $built = erp_return_build($units, $quantities);
+            $built = erp_return_build($units, $quantities, 1);
             $built['lines'] = erp_money_from_units($built['lines'], $fields, (int) $step);
             $built['totals'] = erp_money_from_units(array($built['totals']), array_keys($built['totals']), (int) $step)[0];
 
@@ -748,7 +759,7 @@ function erp_invoice_return($data)
     }
 
     $parent_lines = erp_returnable_lines($parent_id);
-    $built = erp_return_build($parent_lines, (array) ($data['quantities'] ?? array()), pg_currency_minor_step($parent['currency']));
+    $built = erp_return_build($parent_lines, (array) ($data['quantities'] ?? array()));
 
     if ($built['error'] !== '') {
         return $fail($built['error']);
@@ -788,7 +799,7 @@ function erp_invoice_return($data)
     }
 
     $parent_lines = erp_returnable_lines($parent_id);
-    $built = erp_return_build($parent_lines, (array) ($data['quantities'] ?? array()), pg_currency_minor_step($parent['currency']));
+    $built = erp_return_build($parent_lines, (array) ($data['quantities'] ?? array()));
 
     if ($built['error'] !== '') {
         erp_tx_rollback();

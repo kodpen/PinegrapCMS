@@ -683,6 +683,7 @@ function test_currency_step_part_return()
 	pg_assert_same(199900, $first['lines'][0]['unit_price']);
 
 	$given = array('returned_qty' => 1, 'remaining_qty' => 2, 'returned_tax' => 18500, 'returned_line_total' => 199900, 'returned_discount' => 14900) + $line;
+	pg_assert_same($first, erp_return_build(array(array('money_step' => 100) + $line), array(1 => 1)), 'the step the lines were read with');
 	$rest = erp_return_build(array($given), array(1 => 2), 100);
 	pg_assert_same(610400, $first['totals']['grand_total'] + $rest['totals']['grand_total'], 'the two returns are the invoice');
 	pg_assert_same(0, $rest['totals']['tax_total'] % 100);
@@ -720,7 +721,7 @@ function test_currency_step_part_wiring()
 		'fn/returns.php'            => array('pg_order_money_step((int) $order[\'id\'])', '$credit_rate, pg_order_money_step((int) $return[\'order_id\']))'),
 		'fn/order_export.php'       => array('(int) $order[\'tax\'], pg_currency_minor_step(pg_order_amount_currency($order'),
 		'fn/ecommerce.php'          => array('pg_offer_quantity_ceiling($list_cents, $own_cents, $campaigns, $step), $step)'),
-		'erp/api_documents.php'     => array('erp_return_build($returnable, $quantities, pg_currency_minor_step('),
+		'erp/returns.php'           => array('$lines[$index][\'money_step\'] = $step;'),
 		'api/outbound/connectors/base.php' => array('pg_currency_minor_step(BASE_CURRENCY_CODE)'),
 	);
 
@@ -730,8 +731,6 @@ function test_currency_step_part_wiring()
 			pg_assert_contains($part, $source, $file);
 		}
 	}
-
-	pg_assert_same(2, substr_count(file_get_contents($root . 'erp/returns.php'), "\$data['quantities'] ?? array()), pg_currency_minor_step(\$parent['currency']))"), 'the return is built twice');
 
 	foreach (array('fn/returns.php', 'fn/store_credit_refunds.php', 'fn/subscription_renewal.php', 'fn/order_export.php', 'fn/tax_oss_report.php', 'erp/returns.php', 'erp/order_refund.php', 'erp/order_bridge.php', 'erp/money.php') as $file) {
 		foreach (file($root . $file) as $number => $code) {
