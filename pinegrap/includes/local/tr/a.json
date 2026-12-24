@@ -10027,6 +10027,7 @@
     "a link to buy the product again, empty when there is no way to buy it": "ürünü yeniden satın alma bağlantısı, satın alma yolu yoksa boş kalır",
     "a link to the customer's account page": "müşterinin hesap sayfasına bağlantı",
     "a link where the customer confirms the charge with the bank (failed charges)": "müşterinin çekimi bankasıyla onayladığı bağlantı (başarısız çekimler)",
+    "a link where the customer follows the parcel": "müşterinin koliyi takip edeceği bağlantı",
     "a link where the customer moves or cancels the booking": "müşterinin randevuyu başka bir zamana taşıyabileceği veya iptal edebileceği bağlantı",
     "a link where the customer updates the card (failed charges)": "müşterinin kartını güncellediği bağlantı (başarısız çekimler)",
     "a loop over {var:1}": "{var:1} döngüsü",
