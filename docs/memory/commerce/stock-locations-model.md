@@ -11,8 +11,8 @@ module: stock_locations
 - A shelf address per product and location is not here: `product_bins`, written by pick and pack (`pick-pack.md`). A short pick's count fix goes through `pg_stock_set()` with reason `count`.
 
 ## What is the sum rule?
-- Once a product has rows, `products.inventory_quantity` is the sum of them and is written only by `pg_stock_change()` / `pg_stock_set()`. Every reader of the total (catalogue, cart, completion, marketplaces, ERP, API) is unchanged.
-- The writer, in one transaction: seed the product's default row if it has none, lock its rows (`FOR UPDATE`), plan with `pg_stock_plan()` (pure), the guarded row update (`pg_stock_change_sql()`: a decrease matches only `quantity >= n`, so a parallel writer cannot go below 0 and gets `not_enough`), one `stock_moves` row, then `pg_stock_sum_sql()` writes the total from the rows. Delta 0 writes nothing.
+- Once a product has rows, `products.inventory_quantity` is the sum of those at locations open to sale (`stock-locations-closed.md`) and is written only by `pg_stock_change()` / `pg_stock_set()`. Every reader of the total (catalogue, cart, completion, marketplaces, ERP, API) is unchanged.
+- The writer, in one transaction: hold which locations are closed (`pg_stock_closed_hold()`), seed the product's default row if it has none, lock its rows (`FOR UPDATE`), plan with `pg_stock_plan()` (pure), the guarded row update (`pg_stock_change_sql()`: a decrease matches only `quantity >= n`, so a parallel writer cannot go below 0 and gets `not_enough`), one `stock_moves` row, then `pg_stock_sum_sql()` writes the total from the rows. Delta 0 writes nothing.
 - Option `transaction => false` when the caller holds one (a transfer's two changes). `products` may still be MyISAM: the sum statement recomputes from the rows, so a later change repairs a total a rollback could not undo.
 
 ## What is refused?

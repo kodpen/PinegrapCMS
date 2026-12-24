@@ -258,7 +258,7 @@ function pg_explorer_bulk_stock_location_options()
     $options = array();
 
     foreach (pg_stock_screen_locations() as $location) {
-        $options[] = array('id' => (int) $location['id'], 'name' => (string) $location['name']);
+        $options[] = array('id' => (int) $location['id'], 'name' => pg_stock_location_label($location));
     }
 
     return $options;

@@ -11322,6 +11322,8 @@
     "They answer in short, numbered steps that can be followed one at a time.": "Tek tek izlenebilen kısa, numaralı adımlarla yanıt verirler.",
     "They answered within the hour, made exactly the cake my daughter drew, and it tasted even better than it looked.": "Bir saat içinde yanıt verdiler, kızımın çizdiği pastanın aynısını yaptılar; tadı görüntüsünden bile güzeldi.",
     "They are added to the channel and the mention reaches them.": "Kanala eklenir ve anma kendisine iletilir.",
+    "They are for sale again: the product's stock went from {var:1} to {var:2}.": "Yeniden satışta: ürünün stoku {var:1} iken {var:2} oldu.",
+    "They are no longer for sale: the product's stock went from {var:1} to {var:2}.": "Artık satışta değil: ürünün stoku {var:1} iken {var:2} oldu.",
     "They ask for nothing, they stay open, and they reward anyone who sits still long enough to learn their habits.": "Hiçbir şey istemiyorlar, kapılarını açık tutuyorlar ve alışkanlıklarını öğrenecek kadar uzun süre sakin oturan herkesi ödüllendiriyorlar.",
     "They called me the moment Bruno woke up from his operation and again the next morning. I have never felt so looked after at a vet.": "Bruno ameliyattan uyandığı anda ve ertesi sabah yine beni aradılar. Hiçbir veterinerde kendimi bu kadar ilgi görmüş hissetmemiştim.",
     "They can be tried again from {var:1}.": "En erken {var:1} itibarıyla yeniden denenebilirler.",

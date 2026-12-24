@@ -678,6 +678,7 @@
     "Leave off so search engines keep finding the pages this one links to.": "Arama motorlarının bu sayfanın bağlantı verdiği sayfaları bulmaya devam etmesi için kapalı bırakın.",
     "Leave on the hour: the next group may be waiting.": "Süreniz bitince odayı boşaltın: sıradaki grup bekliyor olabilir.",
     "Leave out": "Dışarıda bırak",
+    "Leave out the pieces at locations closed to sale ({var:1}): they are not in this stock.": "Satışa kapalı konumlardaki parçaları saymayın ({var:1}): bu stoka dahil değiller.",
     "Leave out these product groups": "Bu ürün gruplarını dışarıda bırak",
     "Leave out what the caption already says": "Açıklamanın zaten söylediğini tekrarlamayın",
     "Leave select mode": "Seçim modundan çık",

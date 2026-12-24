@@ -845,6 +845,12 @@ function pg_shipping_method_form_errors($post)
         }
     }
 
+    $closed_place = pg_stock_pickup_closed_text($post['stock_location_id'] ?? 0, pg_stock_locations());
+
+    if ($closed_place !== '') {
+        $errors['stock_location_id'] = h($closed_place);
+    }
+
     $invalid_dates = pg_shipping_method_excluded_date_errors($post['excluded_transit_dates'] ?? '');
 
     if ($invalid_dates) {
@@ -1008,10 +1014,12 @@ function pg_shipping_method_form_cards($values, $zone_options)
     $pickup_locations = pg_stock_locations();
 
     if ($pickup_locations) {
+        $pickup_closed = pg_stock_pickup_closed_text($values['stock_location_id'] ?? 0, $pickup_locations);
         $output_pickup = '
                                         <div class="col-12 md:col-6 my-3">
                                             <label for="stock_location_id" class="form-label">' . lang('Pickup at a location') . '</label>
-                                            <select name="stock_location_id" id="stock_location_id" class="form-control">' . pg_stock_pickup_location_options($pickup_locations, (int) ($values['stock_location_id'] ?? 0)) . '</select>
+                                            <select name="stock_location_id" id="stock_location_id" class="form-control">' . pg_stock_pickup_location_options($pickup_locations, (int) ($values['stock_location_id'] ?? 0)) . '</select>' . (($pickup_closed !== '') ? '
+                                            <div class="alert theme-warning small mt-3 mb-0" role="note">' . h($pickup_closed) . '</div>' : '') . '
                                             <div class="form-text">' . lang('The customer collects the order at this location: no rate is charged, the order takes its units from there, and the checkout offers the method only while the location holds every item of the cart.') . '</div>
                                         </div>';
     }

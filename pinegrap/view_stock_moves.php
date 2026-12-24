@@ -57,7 +57,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($stock_done['ok']) {
             $liveform->remove_form('view_stock_moves');
             $liveform = new liveform('view_stock_moves');
-            $liveform->add_notice(lang(array('string' => '{var:1} units of {var:2} were moved.', 'vars' => array((int) $_POST['transfer_quantity'], h($stock_product['name'])))));
+            $liveform->add_notice(lang(array('string' => '{var:1} units of {var:2} were moved.', 'vars' => array((int) $_POST['transfer_quantity'], h($stock_product['name']))))
+                . pg_stock_transfer_total_html($stock_done));
         } else {
             $liveform->mark_error(pg_stock_transfer_error_field($stock_done['error']), pg_stock_transfer_error_text($stock_done['error']));
         }
@@ -128,7 +129,7 @@ foreach ($stock_locations as $stock_location) {
 
 foreach ($stock_locations as $stock_location) {
     $stock_id = (int) $stock_location['id'];
-    $stock_name = h($stock_location['name']) . (((int) $stock_location['enabled'] === 1) ? '' : ' (' . h(lang('Off')) . ')');
+    $stock_name = h(pg_stock_location_label($stock_location));
     $stock_location_options .= '<option value="' . $stock_id . '"' . (($stock_filters['location_id'] === $stock_id) ? ' selected' : '') . '>' . $stock_name . '</option>';
     $stock_transfer_from .= '<option value="' . $stock_id . '"' . (($stock_from_id === $stock_id) ? ' selected' : '') . '>' . $stock_name . '</option>';
 
@@ -250,18 +251,20 @@ echo
         <div class="dialog-body">
             ' . get_token_field() . '
             <input type="hidden" name="filters_query" value="' . h($stock_filters_query) . '" />
-            <p class="form-text mt-0">' . lang('Moves units of one product from one location to another. The product\'s total stays the same.') . '</p>
+            <p class="form-text mt-0">' . (pg_stock_closed_ids($stock_locations)
+                ? lang('Moves units of one product from one location to another. At a location closed to sale they leave the product\'s stock; moved to an open one they are for sale again.')
+                : lang('Moves units of one product from one location to another. The product\'s total stays the same.')) . '</p>
             <div class="mb-5">
                 <label class="form-label" for="transfer_product">' . lang('Product') . '</label>
                 <input type="text" class="form-control' . $stock_field_error('transfer_product') . '" id="transfer_product" name="transfer_product"' . $stock_autofocus('transfer_product') . ' value="' . h($stock_transfer_product) . '" placeholder="' . h(lang('SKU or #id')) . '"' . (($stock_transfer_products !== '') ? ' list="stock_transfer_products"' : '') . ' required />' . (($stock_transfer_products !== '') ? '
                 <datalist id="stock_transfer_products">' . $stock_transfer_products . '</datalist>' : '') . '
             </div>
-            <div class="row gx-3 mb-5">
-                <div class="col-6">
+            <div class="row g-3 mb-5">
+                <div class="col-12 sm:col-6">
                     <label class="form-label" for="transfer_from">' . lang('From location') . '</label>
                     <select class="form-control' . $stock_field_error('transfer_from') . '" id="transfer_from" name="transfer_from"' . $stock_autofocus('transfer_from') . '>' . $stock_transfer_from . '</select>
                 </div>
-                <div class="col-6">
+                <div class="col-12 sm:col-6">
                     <label class="form-label" for="transfer_to">' . lang('To location') . '</label>
                     <select class="form-control' . $stock_field_error('transfer_to') . '" id="transfer_to" name="transfer_to"' . $stock_autofocus('transfer_to') . '>' . $stock_transfer_to . '</select>
                 </div>

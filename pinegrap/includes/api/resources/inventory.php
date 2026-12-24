@@ -185,6 +185,12 @@ function api_inventory_write($params) {
 
 	}
 
+	if ($result['status'] === 'closed') {
+
+		api_fail(409, 'location_closed', pg_stock_closed_take_text(pg_stock_location_name($location)), 'location');
+
+	}
+
 	if ($result['status'] === 'refused') {
 
 		api_fail(409, 'refused', lang('The stock could not be changed at this location: the change would pass the largest quantity it can hold.'));
@@ -329,13 +335,15 @@ function api_inventory_bulk($params) {
 
 			$results[] = array('index' => $index) + api_inventory_item_codes($id, $sku) + array(
 				'status'  => $outcome['status'],
-				'message' => ($outcome['status'] === 'refused')
+				'message' => ($outcome['status'] === 'closed')
+					? pg_stock_closed_take_text(pg_stock_location_name($location))
+					: (($outcome['status'] === 'refused')
 					? lang('The stock could not be changed at this location: the change would pass the largest quantity it can hold.')
 					: (($outcome['status'] === 'not_tracked')
 					? lang('This product does not track stock. Send op=set with a quantity to start tracking it.')
 					: (($outcome['status'] === 'bundle')
 						? lang('This product is a bundle: its stock follows the products in it. Change their stock instead.')
-						: lang('Product not found.')))
+						: lang('Product not found.'))))
 			);
 
 		}
@@ -380,9 +388,10 @@ function api_inventory_stamp_sql($quantity_sql, $tracks) {
 }
 
 // One product, one change. Answers status 'ok' with the new stock,
-// 'not_found', 'bundle' for a bundle (its stock is its components'), or
+// 'not_found', 'bundle' for a bundle (its stock is its components'),
 // 'not_tracked' when an adjust was aimed at a product that does not track
-// stock.
+// stock, or 'closed' when the change would take units from a location closed
+// to sale.
 //
 // With stock per location a tracked product's units change at one location
 // ($location, 0 for the default) through pg_stock_change(): an adjust stops
@@ -470,6 +479,16 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 	// above.
 	$tracking_sql = ($op === 'set') ? "inventory = '1'" : 'inventory = inventory';
 
+	// Units may be added at a location closed to sale, never taken from it:
+	// asked here too, so a dry run answers the same and tracking is not
+	// switched on by a set that is refused.
+	if ($location && in_array((int)$location, pg_stock_closed_ids(pg_stock_locations()), true)
+		&& (pg_stock_api_delta($op, $quantity, (int)(pg_stock_rows($id)[(int)$location] ?? 0)) < 0)) {
+
+		return array('status' => 'closed');
+
+	}
+
 	// A dry run stops on this line. Everything above it is a check - the product
 	// exists, and it tracks stock unless this is a set - and everything below it
 	// writes. The caller is told the item would have been applied and is given
@@ -503,7 +522,7 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 
 		if (!$change['ok']) {
 
-			return array('status' => 'refused');
+			return array('status' => ($change['error'] === 'closed') ? 'closed' : 'refused');
 
 		}
 
@@ -646,8 +665,99 @@ function api_inventory_location_present(array $row) {
 		'address'    => (string)$row['address'],
 		'enabled'    => ((int)$row['enabled'] === 1),
 		'is_default' => ((int)$row['is_default'] === 1),
-		'sort_order' => (int)$row['sort_order']
+		'sort_order' => (int)$row['sort_order'],
+		'closed_to_sale' => pg_stock_location_is_closed($row)
 	);
+
+}
+
+// How a location that cannot be closed to sale (or opened) answers, from
+// pg_stock_location_set_closed()'s error words: status, code, field. Pure.
+function api_inventory_location_refusal($error) {
+
+	switch ($error) {
+
+		case 'default':
+			return array(409, 'location_default', 'closed_to_sale');
+
+		case 'method':
+			return array(409, 'location_in_use', 'closed_to_sale');
+
+		case 'not_ready':
+			return array(503, 'service_unavailable', null);
+
+	}
+
+	return array(409, 'refused', null);
+
+}
+
+// Closes a stock location to sale or opens it, as the Stock locations card of
+// the settings does (pg_stock_location_set_closed()).
+function api_inventory_location_update($params) {
+
+	$id = (int)$params['id'];
+	$closed = (bool)$params['closed_to_sale'];
+	$location = null;
+
+	foreach (pg_stock_locations() as $row) {
+
+		if ((int)$row['id'] === $id) {
+
+			$location = $row;
+
+		}
+
+	}
+
+	if ($location === null) {
+
+		api_fail_not_found(lang('Stock Location'));
+
+	}
+
+	$methods = pg_stock_location_methods()[$id] ?? array();
+	$error = '';
+
+	if (!pg_stock_closed_ready()) {
+
+		$error = 'not_ready';
+
+	} elseif ($closed && !pg_stock_location_is_closed($location)) {
+
+		$error = pg_stock_close_refusal($id, pg_stock_default_location(), array($id => $methods));
+
+	}
+
+	if ($error === '') {
+
+		api_dry_run_stop('updated', 'stock_location', array('id' => $id, 'closed_to_sale' => $closed));
+
+		$done = pg_stock_location_set_closed($id, $closed, 'api');
+		$error = $done['error'];
+
+	}
+
+	if ($error !== '') {
+
+		list($status, $code, $field) = api_inventory_location_refusal($error);
+
+		api_fail($status, $code, pg_stock_close_refusal_text($error, (string)$location['name'], $methods), $field);
+
+	}
+
+	if ($done['changed']) {
+
+		$app = api_current_app();
+
+		log_activity($closed
+			? lang(array('string' => 'Stock location {var:1} was closed to sale through the API by the application {var:2} (key {var:3}).', 'vars' => array($location['name'], $app['name'], $app['api_key'])))
+			: lang(array('string' => 'Stock location {var:1} was opened to sale through the API by the application {var:2} (key {var:3}).', 'vars' => array($location['name'], $app['name'], $app['api_key']))),
+			$app['owner']['username']);
+
+	}
+
+	api_ok(api_inventory_location_present(array('closed_to_sale' => $closed ? 1 : 0) + $location));
 
 }
 
@@ -1202,7 +1312,8 @@ function api_stock_location_schema() {
 		'address'    => 'string',
 		'enabled'    => 'boolean',
 		'is_default' => 'boolean',
-		'sort_order' => 'integer'
+		'sort_order' => 'integer',
+		'closed_to_sale' => 'boolean'
 	);
 
 }
