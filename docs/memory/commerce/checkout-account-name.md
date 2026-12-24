@@ -15,7 +15,7 @@ module: cart_sign_in
 
 ## Who reads it?
 - The Shipping Address widget (`_pg_sa_start_values()`) and the Express Order widget (`_eo_prefill_shipping_fields()`).
-- Not yet the classic pages, `get_shipping_address_and_arrival.php` and `get_express_order.php` (bug issue #19298).
+- The classic pages, `get_shipping_address_and_arrival.php` and `get_express_order.php` (issue #19298), through the same `pg_checkout_account_name_read()`.
 - The billing address needs nothing: every billing form already falls back from the order to the contact, field by field.
 
 ## What was the symptom?
