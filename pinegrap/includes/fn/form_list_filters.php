@@ -105,3 +105,37 @@ function pg_form_list_view_filters_closed($filters, $custom_fields, $standard_fi
 
     return pg_sw_filter_sql_closed($counts);
 }
+
+/**
+ * The date field that holds a post planned ahead off a classic Form List
+ * View until its time, and its rules, by the reading of the designed lists,
+ * the flows and the Fediverse posts (ws_flow_records_live_field()): the one
+ * field the filters compare with now or today by "less than (or equal to)".
+ * The filters of a classic list all hold together, so each of them counts.
+ *
+ * @param array $filters       the filters the list applies, none when closed
+ * @param array $custom_fields the form's fields, each with an `id` and a `type`
+ * @return array array(field id, rules); 0 and none when no such field holds it
+ */
+function pg_form_list_view_live_filter($filters, $custom_fields)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_records.php');
+
+    // By id: two fields of a form can have one name.
+    $named = array();
+
+    foreach ($filters as $filter) {
+        $standard = (string) $filter['standard_field'];
+        $named[] = array('field' => ($standard !== '') ? $standard : '#' . (int) $filter['form_field_id']) + $filter;
+    }
+
+    $live = ws_flow_records_live_field($named);
+
+    foreach ($custom_fields as $custom_field) {
+        if (($live === '#' . (int) $custom_field['id']) && in_array((string) $custom_field['type'], array('date', 'date and time'), true)) {
+            return array((int) $custom_field['id'], ws_flow_records_live_rules($named, $live));
+        }
+    }
+
+    return array(0, array());
+}
