@@ -2163,12 +2163,34 @@ function pg_order_ship_date_adjusted($ship_date, $adjustment, $order_date)
 }
 
 /**
+ * Whether a shipping method says nothing about how long it takes: no
+ * handling time and no transit time, the recipient's country included. Its
+ * columns hold 0 for an empty box and for a typed 0 alike, so a method that
+ * ships the same day is known by its own End of Day Time (00:00:00 when none
+ * was typed) or by the location it is collected at. Pure.
+ *
+ * @param array $method       handle_days, end_of_day, stock_location_id
+ * @param int   $transit_days base transit time plus the country's days
+ * @return bool
+ */
+function pg_order_method_knows_no_time(array $method, $transit_days)
+{
+    return ((int) ($method['handle_days'] ?? 0) === 0)
+        && ((int) $transit_days === 0)
+        && in_array((string) ($method['end_of_day'] ?? ''), array('', '00:00:00'), true)
+        && ((int) ($method['stock_location_id'] ?? 0) === 0);
+}
+
+/**
  * Writes each recipient's ship and estimated delivery dates, and, for an
  * order whose customer auto-registration created ('new') or found
  * ('existing') an account, adds the recipients to that account's address
  * book (an existing account only gains a name it does not have, so one
  * customer never overwrites another's book). A recipient whose ship date
- * cannot be worked out keeps its dates and goes on to the next.
+ * cannot be worked out keeps its dates and goes on to the next. A method
+ * that knows no time gives no estimate: without a requested arrival date the
+ * delivery date stays empty, and the ship date too unless a product's
+ * preparation time gives one.
  *
  * @param int    $order_id
  * @param int    $order_date        unix time the order was placed
@@ -2209,6 +2231,9 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
             ship_tos.phone_number,
             ship_tos.arrival_date,
             shipping_methods.id AS shipping_method_id,
+            shipping_methods.handle_days,
+            shipping_methods.end_of_day,
+            " . (pg_schema_has('shipping_methods', 'stock_location_id') ? "shipping_methods.stock_location_id" : "0 AS stock_location_id") . ",
             shipping_methods.base_transit_days,
             shipping_methods.adjust_transit,
             shipping_methods.transit_on_sunday,
@@ -2296,6 +2321,7 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
         }
 
         $ship_date = '';
+        $knows_no_time = pg_order_method_knows_no_time($ship_to, $transit_days);
 
         // Arrival at once: the ship date follows from the longest
         // preparation time of the recipient's products.
@@ -2305,6 +2331,11 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
                 FROM order_items
                 LEFT JOIN products ON order_items.product_id = products.id
                 WHERE order_items.ship_to_id = '" . e($ship_to['id']) . "'");
+
+            // Nobody said how long anything takes: neither date is stored.
+            if ($knows_no_time && ((int) $preparation_time === 0)) {
+                continue;
+            }
 
             require_once(PG_FUNCTIONS_DIR . '/shipping.php');
 
@@ -2351,8 +2382,9 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
         }
 
         // Arrival at once with a known method: the delivery date is the ship
-        // date plus the transit time. Otherwise it is the requested date.
-        if ($ship_to['arrival_date'] == '0000-00-00' and $ship_to['shipping_method_id']) {
+        // date plus the transit time, none when no time on the way is known.
+        // Otherwise it is the requested date.
+        if ($ship_to['arrival_date'] == '0000-00-00' and $ship_to['shipping_method_id'] and !$knows_no_time) {
             $delivery_date = pg_order_transit_date($ship_date, $transit_days, 1, ($ship_to['transit_on_sunday'] == 1), ($ship_to['transit_on_saturday'] == 1), $method_excluded);
         } else {
             $delivery_date = $ship_to['arrival_date'];

@@ -511,7 +511,8 @@ function pg_return_add_days($date, $days)
  * delivery date (every parcel of the delivery arrived, pg_return_parcel_delivery())
  * opens them by itself. Without one the delivery is estimated: three days
  * after the ship date, the recipient's own expected delivery date, or the day
- * the latest parcel known to have arrived did, whichever is latest. The first
+ * the latest parcel known to have arrived did, whichever is latest; with none
+ * of them known, three days after the day the parcel was sent. The first
  * two may be dates the checkout planned rather than ones that happened, so
  * the latest is taken: an estimate that is too late gives the customer a few
  * days more, one that is too early would cut their legal period short.
@@ -521,8 +522,9 @@ function pg_return_add_days($date, $days)
  *
  * @param array  $dates delivered (known, Y-m-d), parcel_delivered (the latest
  *                      parcel that arrived while others have not), ship_date
- *                      and delivery_date (from ship_tos); a missing or empty
- *                      date is unknown
+ *                      and delivery_date (from ship_tos), parcel_sent (the
+ *                      day the latest parcel left); a missing or empty date
+ *                      is unknown
  * @param string $today Y-m-d in the site's time zone
  * @return array|null delivered, estimated, deadline, open; null when no date
  *                    is known or today is not a date
@@ -556,8 +558,15 @@ function pg_return_window($dates, $today)
             $candidates[] = $parcel;
         }
 
+        // An order whose shipping method knows no time has no planned date.
         if (empty($candidates)) {
-            return null;
+            $sent = pg_return_date(isset($dates['parcel_sent']) ? $dates['parcel_sent'] : '');
+
+            if ($sent === '') {
+                return null;
+            }
+
+            $candidates[] = pg_return_add_days($sent, PG_RETURN_DELIVERY_DAYS);
         }
 
         // Y-m-d strings sort as the dates they are.
@@ -1141,7 +1150,7 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
     $rich = pg_schema_has('shipping_tracking_numbers', 'delivered_at');
 
     $rows = db_items(
-        "SELECT number" . ($rich ? ", carrier, delivered_at" : "") . "
+        "SELECT number" . ($rich ? ", carrier, shipped_at, delivered_at" : "") . "
         FROM shipping_tracking_numbers
         WHERE (ship_to_id = '" . $ship_to_id . "') AND (TRIM(number) != '')
         ORDER BY id");
@@ -1150,8 +1159,10 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
     $default_carrier = function_exists('pg_shipping_default_carrier') ? pg_shipping_default_carrier() : '';
     $parcels = array();
     $arrivals = array();
+    $sent_at = 0;
 
     foreach ($rows as $row) {
+        $sent_at = max($sent_at, $rich ? (int) $row['shipped_at'] : 0);
         $carrier = $rich ? strtolower(trim((string) $row['carrier'])) : '';
 
         if (($carrier === '') || !function_exists('pg_shipping_carrier_exists') || !pg_shipping_carrier_exists($carrier)) {
@@ -1180,6 +1191,7 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
         'parcel_delivered' => $arrived['latest'],
         'ship_date'        => (string) $ship_to['ship_date'],
         'delivery_date'    => (string) $ship_to['delivery_date'],
+        'parcel_sent'      => ($sent_at > 0) ? date('Y-m-d', $sent_at) : '',
     ), $today);
 
     return array(

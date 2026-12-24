@@ -49,6 +49,7 @@ function shipping_no_days_dates(array $row, $preparation = 0)
 			function escape($value) { return addslashes((string) $value); }
 			function db_items($sql) { return (strpos($sql, "FROM ship_tos") !== false) ? array(Stub::$row) : array(); }
 			function db_item($sql) { return null; }
+			function pg_schema_has($table, $column) { return true; }
 			function db_value($sql) { return 0; }
 			function db($sql) { return (strpos($sql, "MAX(products.preparation_time)") !== false) ? Stub::$preparation : null; }
 			function db_q($sql, $values = array()) { if (strpos($sql, "UPDATE ship_tos SET ship_date") !== false) { Stub::$stored = $values; } return true; }
@@ -79,6 +80,37 @@ function test_shipping_no_days_method_without_days_stores_no_estimate()
 	pg_assert_same(array('', ''), shipping_no_days_dates(array()), 'nothing typed');
 	pg_assert_same(array('', ''), shipping_no_days_dates(array('transit_adjustment_days' => '9')), 'the country\'s days are not asked for');
 	pg_assert_same(array('', ''), shipping_no_days_dates(array('adjust_transit' => '1')), 'asked for, and the country has none');
+}
+
+function test_shipping_no_days_the_rule_itself()
+{
+	$method = array('handle_days' => '0', 'end_of_day' => '00:00:00', 'stock_location_id' => '0');
+
+	pg_assert_true(pg_order_method_knows_no_time($method, 0), '0 and 0');
+	pg_assert_true(pg_order_method_knows_no_time(array(), 0), 'a method that is gone');
+	pg_assert_false(pg_order_method_knows_no_time(array('end_of_day' => '14:00:00') + $method, 0), '0 and 0 with an End of Day Time');
+	pg_assert_false(pg_order_method_knows_no_time(array('stock_location_id' => '3') + $method, 0), 'a pickup');
+	pg_assert_false(pg_order_method_knows_no_time(array('handle_days' => '1') + $method, 0), 'handling alone');
+	pg_assert_false(pg_order_method_knows_no_time($method, 1), 'transit or country days alone');
+}
+
+function test_shipping_no_days_same_day_keeps_both_dates()
+{
+	pg_assert_same(array('2026-12-07', '2026-12-07'), shipping_no_days_dates(array('end_of_day' => '14:00:00')), 'an End of Day Time');
+	pg_assert_same(array('2026-12-07', '2026-12-07'), shipping_no_days_dates(array('stock_location_id' => '3')), 'a pickup');
+}
+
+function test_shipping_no_days_untouched_method_holds_no_end_of_day()
+{
+	// A time there must be one the shop typed: it stands for "same day".
+	$root = dirname(__DIR__) . '/pinegrap/';
+	pg_assert_contains("`end_of_day` time NOT NULL DEFAULT '00:00:00'", (string) file_get_contents($root . 'includes/install/baseline.sql'), 'the column');
+
+	foreach (array('default', 'tr') as $region) {
+		pg_assert_false(strpos((string) file_get_contents($root . 'includes/install/regions/' . $region . '.php'), 'end_of_day'), 'the sample methods of ' . $region);
+	}
+
+	pg_assert_contains("'end_of_day' => '',", (string) file_get_contents($root . 'includes/forms/shipping_method_form.php'), 'a new method on the form');
 }
 
 function test_shipping_no_days_preparation_time_gives_the_ship_date_alone()
