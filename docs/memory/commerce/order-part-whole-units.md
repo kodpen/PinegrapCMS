@@ -19,7 +19,7 @@ module: returns, store_credit_refunds, subscription_renewal, ecommerce
 - In a currency with decimals two part refunds can still differ from the whole by a cent: those figures were kept on purpose.
 
 ## The ERP's returns and refunds by lines?
-- `erp_return_build()` works in whole units, multiplies back at the end; its own rule that the last piece takes the rest then holds in yen.
+- `erp_returnable_lines()` puts the invoice currency's step on each line (`money_step`); `erp_return_build()` reads it there unless a caller passes one. It works in whole units, multiplies back at the end; its own rule that the last piece takes the rest then holds in yen.
 - A refund by lines notes only quantities. `erp_order_refund_given()` works out what they came to as one return, so the rest is what is left. Exact for one earlier refund; after several, a yen can move between them.
 - Shipping and surcharge lines with tax inside: `erp_order_charge_lines()`, net and tax whole, their sum the amount charged.
 
