@@ -17,7 +17,7 @@ module: designer_messages
 - Marking the same field again without the argument gives it its heading back.
 
 ## Where is the old sentence still written?
-- The cart's quick add, the order form, the Express Order's quick add, `cart_action.php` and `add_to_cart.php` still name "SKU - Product name": issue #19535.
+- The cart's quick add, the order form, `cart_action.php` and `add_to_cart.php` still name "SKU - Product name": issue #19535.
 
 Tests: `tests/sold_out_refusal_test.php`.
 
