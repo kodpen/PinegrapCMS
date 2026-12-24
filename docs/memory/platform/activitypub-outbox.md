@@ -24,7 +24,7 @@ module: activitypub_outbox
 - `pg_ap_object_for_page()` / `pg_ap_object_for_record()` → `pg_ap_article()`: name, content, `mediaType` text/html, url, published, updated (when later), to Public, cc followers, Image attachments (a record's RSS media field when everyone may open it). Shape: `tests/fixtures/activitypub/blog_create_article.json`.
 - No `summary`: Mastodon shows an Article's summary as a content warning. The description (page meta description; a record's first RSS description field, HTML through `pg_sanitize_rich_text()`) is the content's first paragraph, then a link to the page. Site addresses are made absolute (`pg_ap_content_html()`).
 - Delete carries a Tombstone of the object's address.
-- A record's `published`: `activitypub-planned-post-date.md`.
+- A record's `published`: `activitypub-late-record-date.md`.
 
 ## How is it delivered?
 - `pg_ap_outbox_run()` in `job.php` after the mail queue: 25 due rows a tick, each claimed by moving `next_at`, signed by `pg_ap_sign()` and posted by `pg_ap_deliver()` through `pg_curl_run()` with `check_address`. 2xx sent; 4xx except 408/429 failed at once; anything else retried on the mail ladder (`pg_ap_backoff()` = `pg_mail_backoff()`), given up at the sixth attempt (`PG_AP_MAX_ATTEMPTS`). No key pair: retried until given up.

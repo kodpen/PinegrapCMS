@@ -105,6 +105,7 @@ function ws_ai_module_reads_catalogue()
         'calendar_locations'    => $kind('calendars', 'calendars.locations', 'calendars.location_get', 'calendars:read', array(), 'event locations'),
         'event_reservations'    => $kind('calendars', 'calendars.event_reservations', '', 'calendars:read', array('of' => '{id}'), 'an event\'s reservations (of_id: the event)'),
         'bookings'              => $kind('bookings', 'bookings.list', 'bookings.get', 'bookings:read', array('status' => 'status', 'from' => 'from', 'to' => 'to'), 'appointments booked'),
+        'booking_times'         => $kind('bookings', 'bookings.slots', '', 'bookings:read', array('of' => 'booking', 'search' => 'service', 'from' => 'day'), 'the free times of one day, by staff member, in the site\'s time zone (from: the day, needed; of_id: a booking, for the times it may move to and whom it may go to; else search: a service\'s id, for a new one)'),
         'volunteer_programmes'  => $kind('volunteers', 'volunteer.programmes', '', 'customers:read', array('status' => 'state'), 'volunteer programmes and their roles'),
         'volunteer_shifts'      => $kind('volunteers', 'volunteer.shifts', '', 'customers:read', $dated('programme_id', 'from', 'to', array('search' => 'place')), 'volunteer shifts and who is signed up (of_id: a programme; search: a place)'),
         'volunteer_hours'       => $kind('volunteers', 'volunteer.hours', '', 'customers:read', $dated('programme_id', 'from', 'to', array('status' => 'status')), 'volunteer hours logged (of_id: a programme)'),
@@ -655,7 +656,9 @@ function ws_ai_module_reads_read($row, $asker, $args)
             : 'The ' . $key . ' records could not be read' . (($message !== '') ? ': ' . $message : '.'));
     }
 
-    return array('kind' => $key, 'read' => ws_ai_module_reads_answer((array) $done['body']));
+    $body = ($key === 'booking_times') ? ws_booking_move_times_told((array) $done['body']) : (array) $done['body'];
+
+    return array('kind' => $key, 'read' => ws_ai_module_reads_answer($body));
 }
 
 /**

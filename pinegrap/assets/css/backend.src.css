@@ -31867,6 +31867,30 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-change-to {
   font-weight: 600;
 }
+/* A task's steps on its card, in the channel and in the panel's talk. */
+.ws-change-steps {
+  display: grid;
+  gap: .15rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ws-change-steps li {
+  display: flex;
+  align-items: baseline;
+  gap: .45rem;
+}
+.ws-change-steps li[hidden] {
+  display: none;
+}
+.ws-change-steps li > .bi {
+  flex: none;
+  color: var(--pg-fg-3);
+}
+.ws-change-steps li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .ws-change-warning {
   margin-top: .35rem;
   font-size: .78rem;
