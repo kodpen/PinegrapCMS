@@ -2631,12 +2631,15 @@ function api_order_label_refusal($result) {
 		'busy'          => array(409, 'label_busy'),
 		'no_driver'     => array(409, 'no_label_service'),
 		'not_packed'    => array(409, 'pack_not_checked'),
-		'cod_not_collected' => array(409, 'cod_not_collected')
+		'cod_not_collected' => array(409, 'cod_not_collected'),
+		'refunded_before_sending' => array(409, 'refunded_before_sending')
 	);
 
 	if (isset($map[$code])) {
 
-		return array($map[$code][0], $map[$code][1], (string)$result['error']);
+		$confirm = ($code === 'refunded_before_sending') ? ' ' . lang('Send confirm_refunded true to create the label anyway.') : '';
+
+		return array($map[$code][0], $map[$code][1], (string)$result['error'] . $confirm);
 
 	}
 
@@ -2704,8 +2707,11 @@ function api_orders_label_create($params) {
 	// A cash-on-delivery order whose label service does not collect is
 	// created only with this confirmation; never for a return label.
 	$confirmed = !$return && !empty($params['confirm_no_collection']);
+	// Units refunded before sending stand in the packed box, or nothing is
+	// left to send.
+	$confirmed_refunded = !$return && !empty($params['confirm_refunded']);
 
-	$check = pg_shipment_label_create_check($ship_to_id, $return, '', $confirmed);
+	$check = pg_shipment_label_create_check($ship_to_id, $return, '', $confirmed, $confirmed_refunded);
 
 	if (!$check['ok']) {
 
@@ -2724,7 +2730,7 @@ function api_orders_label_create($params) {
 
 	$app = api_current_app();
 
-	$result = pg_shipment_label_create($ship_to_id, (int)$app['owner']['id'], $return, '', $confirmed);
+	$result = pg_shipment_label_create($ship_to_id, (int)$app['owner']['id'], $return, '', $confirmed, $confirmed_refunded);
 
 	if (!$result['ok']) {
 

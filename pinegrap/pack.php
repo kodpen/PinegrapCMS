@@ -101,7 +101,13 @@ if ($request !== '') {
             pack_json(array('ok' => false, 'message' => lang('This address can no longer be packed: its order was cancelled or changed.')), 404);
         }
 
-        $result = pg_pack_scan($address, $code, (int) $user['id']);
+        $result = pg_pack_scan($address, $code, (int) $user['id'], (isset($_POST['drawn']) && is_string($_POST['drawn'])) ? $_POST['drawn'] : null);
+
+        // Units refunded or sent while the screen was open: nothing was
+        // counted, and the screen is drawn again with what is to be sent.
+        if ($result['error'] === 'changed') {
+            pack_json(array('ok' => false, 'reload' => true, 'url' => 'pack.php?ship_to=' . (int) $address['ship_to_id'] . '&changed=1'), 409);
+        }
 
         if (!$result['ok']) {
             pack_json(array(
@@ -133,9 +139,16 @@ if ($request !== '') {
             pack_json(array('ok' => false, 'message' => lang('This address can no longer be packed: its order was cancelled or changed.')), 404);
         }
 
-        // "Finish the pack": the scans are kept, the missing units scanned.
+        // "Finish the pack": the scans are kept, the missing units scanned;
+        // one that misses nothing since a refund closes here.
         if ($request === 'reopen') {
             pg_pack_reopen($address);
+            $pack = pg_pack_finish($address, (int) $user['id']);
+
+            if ($pack !== null) {
+                pack_json(array('ok' => true, 'done' => pg_pack_after_packed($address, $pack, (int) $user['id'])));
+            }
+
             pack_json(array('ok' => true, 'url' => 'pack.php?ship_to=' . (int) $address['ship_to_id']));
         }
 
@@ -248,6 +261,40 @@ function pack_short_drawer(array $pack)
     </dialog>';
 }
 
+/**
+ * The units refunded before they were sent: those left out of the pack, and
+ * those to take out of the box.
+ *
+ * @param array $pack pg_pack_read()
+ * @return string HTML, '' when there are none
+ */
+function pack_refunded_card(array $pack)
+{
+    $left_out = ($pack['status'] === PG_PACK_PACKED || $pack['sent_off']) ? array() : $pack['refunded'];
+
+    if (!$left_out && !$pack['over']) {
+        return '';
+    }
+
+    $names = pg_pack_product_names(array_merge(array_keys($left_out), array_keys($pack['over'])));
+    $rows = '';
+
+    foreach (array(array(lang('Take out of the box: {var:1}'), $pack['over']), array(lang('Not packed: {var:1}'), $left_out)) as $part) {
+        if ($part[1]) {
+            $rows .= '<p class="mb-0">' . h(str_replace('{var:1}', implode(', ', pg_pack_missing_list($part[1], $names, lang('A removed product'))), $part[0])) . '</p>';
+        }
+    }
+
+    return '
+        <section class="pg-kind-card pg-tone-amber mb-4" aria-labelledby="pack_refunded_title">
+            <div class="pg-kind-head">
+                <span class="pg-icon-tile" aria-hidden="true"><span class="bi bi-arrow-counterclockwise"></span></span>
+                <h2 class="pg-kind-label mb-0" id="pack_refunded_title">' . h(pg_pack_refunded_text(array_sum($left_out) + array_sum($pack['over']))) . '</h2>
+            </div>
+            <div class="pg-kind-body text-break">' . $rows . '</div>
+        </section>';
+}
+
 $ship_to_id = (isset($_GET['ship_to']) && is_string($_GET['ship_to']) && ctype_digit($_GET['ship_to'])) ? (int) $_GET['ship_to'] : 0;
 $address = ($ship_to_id > 0) ? pg_pack_address($ship_to_id) : null;
 $heading = lang('Pack');
@@ -308,17 +355,37 @@ if ($ship_to_id > 0 && !$address) {
             </li>';
     }
 
-    if ($pack['status'] === PG_PACK_OPEN) {
+    $refunded_card = pack_refunded_card($pack);
+    $full = $pack['lines'] && (pg_pack_state($pack['lines'])['status'] === PG_PACK_PACKED);
+
+    if ($pack['all_refunded'] && $pack['status'] !== PG_PACK_PACKED) {
+        $body = $refunded_card . '
+        <div class="pg-card pg-look-pad">
+            <p class="pg-text-2">' . h(lang('Everything on this address was refunded before sending: nothing is left to pack.')) . '</p>
+            <a class="pg-button pg-button-fill" href="pack.php" autofocus>' . h(lang('Next order')) . '</a>
+        </div>';
+    } elseif ($pack['status'] === PG_PACK_OPEN && $full) {
+        // The units still missing were refunded: no scan is left to close it.
+        $body = $refunded_card . '
+        <div class="pg-card pg-look-pad mb-4">
+            <p class="pg-title-section mb-2">' . h($pack_count_text($pack)) . '</p>
+            <p class="pg-text-2">' . h(lang('Every unit still to send is in the box.')) . '</p>
+            <button type="button" class="pg-button pg-button-fill" data-pg-pack-reopen>' . h(lang('Finish the pack')) . '</button>
+        </div>
+        ' . $note . '
+        <ul class="pg-pack-lines">' . $cards . '</ul>';
+        $foot = '<div class="pg-pack-foot"><a class="pg-button pg-button-quiet" href="pack.php">' . h(lang('Leave this order')) . '</a></div>';
+    } elseif ($pack['status'] === PG_PACK_OPEN) {
         // A box packed for an address that has already sent its own is a
         // second parcel of the same goods.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
-        $body = pg_order_sent_already_html(pg_order_sent_already_read($address['ship_to_id'])) . '
+        $body = pg_order_sent_already_html(pg_order_sent_already_read($address['ship_to_id'])) . $refunded_card . '
         <div class="pg-card pg-look-pad mb-4">
             <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                 <p class="pg-title-section mb-0" data-pg-pack-count>' . h($pack_count_text($pack)) . '</p>
                 ' . $note_link . '
             </div>
-            ' . $scan_field(lang('Scan each product'), lang('A product scanned or its code typed counts one unit.')) . '
+            ' . $scan_field(lang('Scan each product'), isset($_GET['changed']) ? lang('What is to be sent changed. Scan the last product again.') : lang('A product scanned or its code typed counts one unit.')) . '
         </div>
         ' . $note . '
         <ul class="pg-pack-lines" data-pg-pack-lines>' . $cards . '</ul>';
@@ -327,13 +394,11 @@ if ($ship_to_id > 0 && !$address) {
             <a class="pg-button pg-button-quiet" href="pack.php">' . h(lang('Leave this order')) . '</a>
         </div>' . pack_short_drawer($pack);
     } elseif ($pack['status'] === PG_PACK_SHORT) {
-        $missing = pg_pack_missing_decode($pack['missing']);
-        $list = pg_pack_missing_list($missing, pg_pack_product_names(array_keys($missing)), lang('A removed product'));
-        $body = '
+        $body = $refunded_card . '
         <div class="pg-card pg-look-pad mb-4">
             <span class="pg-pill pg-tone-rose">' . h(lang('Short')) . '</span>
             <p class="pg-text-2 mt-3">' . h(lang('This parcel was closed with units missing.')) . '</p>
-            ' . ($list ? '<p class="pg-text-meta">' . h(lang(array('string' => 'Missing: {var:1}', 'vars' => array(implode(', ', $list))))) . '</p>' : '') . '
+            <p class="pg-text-meta">' . h(pg_pack_missing_text($pack)) . '</p>
             <div class="pg-pack-foot">
                 <button type="button" class="pg-button pg-button-quiet" data-pg-pack-reopen>' . h(lang('Finish the pack')) . '</button>
                 <a class="pg-button pg-button-fill" href="pack.php" autofocus>' . h(lang('Next order')) . '</a>
@@ -342,7 +407,7 @@ if ($ship_to_id > 0 && !$address) {
         ' . $note . '
         <ul class="pg-pack-lines">' . $cards . '</ul>';
     } else {
-        $body = '
+        $body = $refunded_card . '
         <div class="pg-card pg-look-pad mb-4">
             <span class="pg-pill pg-tone-teal">' . h(lang('Packed')) . '</span>
             <p class="pg-text-2 mt-3">' . h(lang('This parcel is packed and checked.')) . '</p>
@@ -380,7 +445,7 @@ echo pg_page_shell(array(
     ),
 )) . '
 <main id="content" class="container-fluid">
-    <div class="pg-pack" id="pack" data-pg-pack data-ship-to="' . ($address ? (int) $address['ship_to_id'] : 0) . '"
+    <div class="pg-pack" id="pack" data-pg-pack data-ship-to="' . ($address ? (int) $address['ship_to_id'] : 0) . '" data-drawn="' . ($address ? h(pg_pack_drawn($pack)) : '') . '"
         data-texts="' . h(json_encode($texts, JSON_UNESCAPED_UNICODE)) . '">
         ' . $body . '
         ' . $foot . '

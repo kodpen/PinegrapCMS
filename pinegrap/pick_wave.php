@@ -80,7 +80,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $pw_label = pg_pick_wave_label($pw_wave);
 $pw_closed = ($pw_wave['status'] === PG_WAVE_CLOSED);
-$pw_list = pg_pick_list_ticked(pg_pick_wave_lines($pw_id), $pw_wave['picked']);
+$pw_list = pg_pick_list_ticked(pg_pick_wave_lines($pw_id, $pw_refunded), $pw_wave['picked']);
+$pw_refunded_text = pg_pick_refunded_text($pw_refunded);
 $pw_addresses = pg_pick_wave_addresses($pw_id);
 $pw_in_wave = count(array_filter($pw_addresses, function ($row) {
     return (int) $row['removed_at'] === 0;
@@ -106,10 +107,11 @@ foreach ($pw_list['lines'] as $index => $line) {
                 <span class="pg-list-row-main">
                     <span class="pg-list-row-head"><span class="pg-list-row-title">' . h($line['name']) . '</span></span>
                     <span class="pg-list-row-text">' . h(implode(' · ', $details)) . '</span>
+                    ' . (($line['refunded'] > 0) ? '<span class="pg-text-meta">' . h(pg_pack_refunded_text($line['refunded'])) . '</span>' : '') . '
                 </span>
                 <span class="pg-pick-units">
                     <span class="pg-figure-value">' . h(pg_format_number($line['units'], 0)) . '</span>
-                    <span class="pg-text-meta">' . h(lang(array('string' => 'for {var:1} addresses', 'vars' => array($line['addresses'])))) . '</span>
+                    <span class="pg-text-meta">' . h(((int) $line['addresses'] === 1) ? lang('for 1 address') : lang(array('string' => 'for {var:1} addresses', 'vars' => array($line['addresses'])))) . '</span>
                 </span>
             </label>
         </li>';
@@ -120,14 +122,21 @@ $pw_pick_html = $pw_list['total']
         <p class="pg-pick-bar pg-text-2" role="status" aria-live="polite" data-pg-pick-bar>' . h(lang(array('string' => '{var:1} of {var:2} picked', 'vars' => array($pw_list['done'], $pw_list['total'])))) . '</p>
         <p class="pg-text-meta">' . h(lang('Tick a line once its units are in the basket; a ticked line moves to the end.')) . '</p>
         <ul class="pg-pick-rows" data-pg-pick-list data-pg-pick-url="' . h($pw_self) . '" data-pg-pick-id="' . $pw_id . '">' . $pw_rows . '</ul>
+        ' . (($pw_refunded_text !== '') ? '<p class="pg-text-meta">' . h($pw_refunded_text) . '</p>' : '') . '
     </div>'
-    : '<div class="pg-card pg-look-pad"><p class="pg-text-2">' . h(lang('Nothing is left to pick: every order of this wave was cancelled.')) . '</p></div>';
+    : '<div class="pg-card pg-look-pad"><p class="pg-text-2">' . h(lang('Nothing is left to pick: every order of this wave was sent, refunded or cancelled.')) . '</p></div>';
 
 // The addresses: ship-by day amber today and red when late; an order that
 // left the wave is a grey row.
 $pw_today = pg_pick_today();
 $pw_sees_orders = pg_pick_user_sees_orders($user);
 $pw_address_rows = array();
+$pw_left = array(
+    'cancelled' => lang('Cancelled, taken out'),
+    'sent' => lang('Sent, taken out'),
+    'refunded' => lang('Refunded, taken out'),
+    '' => lang('Taken out'),
+);
 
 foreach ($pw_addresses as $row) {
     $gone = (int) $row['removed_at'] > 0;
@@ -151,12 +160,14 @@ foreach ($pw_addresses as $row) {
         'cells' => array(
             'order' => pg_list_cell($order),
             'ship_by' => pg_list_cell($day, 'align-middle', array('data-pg-sort-value' => (int) $row['ship_by'])),
-            'units' => pg_list_cell_export(pg_list_cell(h(pg_format_number($row['units'], 0)), 'align-middle', array('data-pg-sort-value' => (int) $row['units'])), 'number', (int) $row['units']),
+            'units' => pg_list_cell_export(pg_list_cell(h(pg_format_number($row['units'], 0)) . (($row['refunded'] > 0) ? '<div class="pg-text-meta text-wrap">' . h(pg_pack_refunded_text($row['refunded'])) . '</div>' : ''), 'align-middle', array('data-pg-sort-value' => (int) $row['units'])), 'number', (int) $row['units']),
             // A short pack names its missing lines and opens the Pack
-            // screen on it ("Finish the pack").
+            // screen on it ("Finish the pack"); a packed one says which
+            // refunded units are still in its box.
             'pack' => pg_list_cell($gone
-                ? '<span class="pg-pill pg-tone-gray">' . h(lang('Cancelled, taken out')) . '</span>'
-                : (((int) $row['pack_status'] === PG_PACK_SHORT) ? pg_pack_short_notice((int) $row['ship_to_id'], (string) $row['pack_missing']) : pg_pick_pack_pill($row['pack_status'])),
+                ? '<span class="pg-pill pg-tone-gray">' . h($pw_left[$row['left']]) . '</span>'
+                : (((int) $row['pack_status'] === PG_PACK_SHORT) ? '' : pg_pick_pack_pill($row['pack_status']))
+                    . (((int) $row['pack_status'] === PG_PACK_SHORT || $row['refunded'] > 0) ? pg_pack_short_notice((int) $row['ship_to_id']) : ''),
                 'align-middle', array('data-pg-sort-value' => $gone ? 9 : (int) $row['pack_status'])),
         ),
     );
