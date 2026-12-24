@@ -2968,6 +2968,31 @@ function _pg_privacy_erase_apply_seo_record($where, array $fields, array $scope,
 }
 
 /**
+ * A submission takes what names it, as when it is deleted on its screen
+ * (pg_submitted_form_delete()): the comments on it with their attachments,
+ * watchers and counters, its bell rows, its view rows and its answers to
+ * "Was this helpful?". No foreign key ties them to forms.
+ */
+function _pg_privacy_erase_apply_forms($where, array $fields, array $scope, $name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+
+    $form_ids = isset($scope['form_ids']) ? array_map('intval', (array) $scope['form_ids']) : array();
+
+    if ($form_ids) {
+        pg_notification_delete_for_record('form_id', $form_ids);
+        pg_kb_vote_delete_records($form_ids);
+    }
+
+    foreach ($form_ids as $form_id) {
+        pg_sfv_delete_views('submitted_form_id', $form_id);
+        pg_comment_delete_record_thread($form_id);
+    }
+
+    _pg_privacy_erase_write('forms', $where, $fields, $name);
+}
+
+/**
  * A juror's link stops working and their place in the programme is ended
  * first, while the address still finds the row; then the name and the
  * address go. The token hash is set to NULL, not '', as the column is
