@@ -306,7 +306,8 @@ function pg_sa_state_script($form_id, $states, $zip, $prefix = '')
         .     'if(l){l.name="";l.hidden=true;l.required=false;l.removeAttribute("data-pg-eo-req");lab(l,t);}'
         .     'if(!s){t.required=false;t.removeAttribute("data-pg-eo-req");}}'
         .   'star(l&&l.name?l:t,!!s);'
-        .   'if(z)z.required=c.required&&d.zip.indexOf(c.value)!==-1;}'
+        // The zip code's star follows the country too, as the state's does.
+        .   'if(z){var q=d.zip.indexOf(c.value)!==-1;z.required=c.required&&q;star(z,q);if(!q)z.removeAttribute("data-pg-eo-req");}}'
         . 'if(t)["input","change"].forEach(function(y){t.addEventListener(y,function(){if(y==="input")at=Date.now();'
         .   'if(!l||!l.name||!t.value)return;var k=pick(t.value);if(k!==""&&k!==l.value){l.value=k;l.dispatchEvent(new Event("change",{bubbles:true}));}});});'
         . 'c.addEventListener("change",function(){sync(false);});sync(true);'
