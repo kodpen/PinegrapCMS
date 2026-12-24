@@ -148,6 +148,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_contact_group.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_ai_box.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_post_box.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_agent_box.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_box_lists.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_assist_box.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_site.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_areas.php');

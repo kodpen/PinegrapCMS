@@ -807,6 +807,7 @@
     "Records looked at": "Bakılan kayıtlar",
     "Records merged": "Birleştirildi",
     "Records new since the last run are read only in a run started at a time.": "Son koşudan beri yeni kayıtlar yalnız bir zamanda başlayan koşuda okunur.",
+    "Records of the chosen kind may not be read with this account: choose another kind.": "Seçili türdeki kayıtlar bu hesapla okunamıyor: başka bir tür seçin.",
     "Records of the form \"{var:1}\"": "\"{var:1}\" formunun kayıtları",
     "Records of the last runs": "Son çalıştırmaların kayıtları",
     "Records of the page “{var:1}”: {var:2}.": "“{var:1}” sayfasının kayıtları: {var:2}.",
