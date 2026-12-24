@@ -457,7 +457,7 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
                 "\n" .
                 $organization . "\n" .
                 "\n" .
-                '' . lang('Update email preferences or unsubscribe') . ':' . "\n" .
+                pg_auto_campaign_preferences_label($id) . ':' . "\n" .
                 "\n" .
                 URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/email_preferences.php?' . pg_email_preferences_query($email_recipient['email_address'], $email_recipient['contact_id']);
 

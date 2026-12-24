@@ -739,24 +739,65 @@ function ws_checks_remap_in($table, $column, $owner_id, $old_body, $new_body)
  */
 function ws_checks_remap_rows($rows, $old_body, $new_body)
 {
-    $old = ws_checklist_items($old_body);
+    $held = array();
+
+    foreach ((array) $rows as $row) {
+        $held[] = (int) $row['item'];
+    }
+
+    $places = ws_checks_places($old_body, $new_body, $held);
+    $out = array();
+
+    foreach ((array) $rows as $row) {
+        if (isset($places[(int) $row['item']])) {
+            $row['item'] = $places[(int) $row['item']];
+            $out[] = $row;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Where each item of a list stands after an edit, by its words: of items
+ * that read the same the first stays the first, the second the second. Where
+ * fewer of them are left, the ones in $held (they carry a tick) take the
+ * places first. An item that is gone is left out. Pure.
+ *
+ * @param string $old_body
+ * @param string $new_body
+ * @param int[]  $held
+ * @return int[] item => item
+ */
+function ws_checks_places($old_body, $new_body, $held = array())
+{
     $places = array();
+    $same = array();
     $out = array();
 
     foreach (ws_checklist_items($new_body) as $entry) {
-        $places[$entry['text']][] = $entry['index'];
+        $places[$entry['text']][] = (int) $entry['index'];
     }
 
-    foreach ((array) $rows as $row) {
-        $text = $old[(int) $row['item']]['text'] ?? null;
+    foreach (ws_checklist_items($old_body) as $entry) {
+        $same[$entry['text']][] = (int) $entry['index'];
+    }
 
-        if (($text === null) || empty($places[$text])) {
-            continue;
+    foreach ($same as $text => $items) {
+        $there = $places[$text] ?? array();
+
+        if (count($items) > count($there)) {
+            $items = array_merge(array_values(array_intersect($items, (array) $held)), array_values(array_diff($items, (array) $held)));
         }
 
-        $row['item'] = (int) array_shift($places[$text]);
-        $out[] = $row;
+        foreach ($there as $at => $item) {
+            if (isset($items[$at])) {
+                $out[$items[$at]] = $item;
+            }
+        }
     }
+
+    ksort($out);
 
     return $out;
 }

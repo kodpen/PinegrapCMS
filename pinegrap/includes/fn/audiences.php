@@ -1925,6 +1925,130 @@ function pg_audience_editor_posted(array $post)
 }
 
 /**
+ * Where a rule set that did not come from the editor would lose something in
+ * pg_audience_rules_clean(): the first condition it would drop, as
+ * "conditions[1].conditions[0]", or "match" or "conditions" when that part is
+ * not one; '' when all of it is kept. A dropped condition would leave a rule
+ * that selects other contacts than the ones asked for. Pure.
+ *
+ * @param mixed  $rules
+ * @param string $path  the level's own place, '' for the top
+ * @return string
+ */
+function pg_audience_rules_lost($rules, $path = '')
+{
+    $at = ($path === '') ? '' : $path . '.';
+
+    if (!is_array($rules) || !isset($rules['conditions']) || !is_array($rules['conditions'])) {
+        return $at . 'conditions';
+    }
+
+    if (isset($rules['match']) && !in_array($rules['match'], array('all', 'any'), true)) {
+        return $at . 'match';
+    }
+
+    foreach (array_values($rules['conditions']) as $i => $condition) {
+        $here = $at . 'conditions[' . $i . ']';
+
+        if (($i >= PG_AUDIENCE_MAX_CONDITIONS) || !is_array($condition)) {
+            return $here;
+        }
+
+        if (!isset($condition['conditions'])) {
+            $clean = pg_audience_condition_clean($condition);
+
+            // A text is cut to its longest too: a shorter one matches others.
+            if (($clean === null) || (isset($clean['value']) && is_string($clean['value'])
+                && ($clean['value'] !== trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) $condition['value']))))) {
+                return $here;
+            }
+
+            continue;
+        }
+
+        if (($path !== '') || ($condition['conditions'] === array())) {
+            return $here;
+        }
+
+        $lost = pg_audience_rules_lost($condition, $here);
+
+        if ($lost !== '') {
+            return $lost;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Why a contact group may not be saved with these rules: filled by rules with
+ * no condition, a condition that needs the shop added while the shop is off,
+ * a rule that reaches the group itself. The group's screen and the Site API
+ * ask here before they write. Pure.
+ *
+ * @param int       $id             the group, 0 for a new one
+ * @param array     $posted         pg_audience_editor_posted()
+ * @param mixed     $stored         the group's stored rules, '' for none
+ * @param array     $rules_by_group pg_audience_dynamic_rules()
+ * @param bool|null $shop_on        null reads the site's switch
+ * @return string[] the refusals in the panel's language; empty when it may
+ */
+function pg_audience_save_refusals($id, array $posted, $stored, array $rules_by_group, $shop_on = null)
+{
+    $refusals = array();
+    $dynamic = ($posted['kind'] === 'dynamic');
+
+    if ($dynamic && ($posted['count'] === 0)) {
+        $refusals[] = lang('Add at least one condition, or turn off Fill this group by rules.');
+    }
+
+    // The conditions the group already has stay while the shop is off.
+    if (pg_audience_shop_refused($posted['rules'], $stored, $shop_on)) {
+        $refusals[] = lang('E-commerce is not enabled on this site.');
+    }
+
+    // A rule on the group itself, directly or through another group filled by
+    // rules, would add and remove its contacts on every pass.
+    if ($dynamic && pg_audience_group_loops($id, $posted['rules'], $rules_by_group)) {
+        $refusals[] = lang('A rule cannot use this group itself, directly or through another group filled by rules.');
+    }
+
+    return $refusals;
+}
+
+/**
+ * Write a contact group's kind and rules, once pg_audience_save_refusals()
+ * has nothing against them. A group that becomes filled by rules, or whose
+ * rules change, is due at the next general job tick (computed_at 0).
+ *
+ * @param int    $id
+ * @param array  $posted pg_audience_editor_posted()
+ * @param array  $stored the group's row before the save: kind, rules
+ * @param string $action pg_audience_switch_action(), for the rows the group
+ *                       had while static; keep touches nothing
+ * @return bool false on a failed query
+ */
+function pg_audience_save($id, array $posted, array $stored, $action = 'keep')
+{
+    $id = (int) $id;
+    $becomes = (($posted['kind'] === 'dynamic') && ($stored['kind'] !== 'dynamic'));
+    $due = ($becomes || (($posted['kind'] === 'dynamic') && pg_audience_rules_changed($stored['rules'], $posted['rules'])));
+
+    if (!db_q('UPDATE contact_groups SET kind = ?, rules = ?' . ($due ? ', computed_at = 0' : '') . ' WHERE id = ?', array($posted['kind'], $posted['rules'], $id))) {
+        return false;
+    }
+
+    // A pass that stopped part-way would go on from its cursor with the old
+    // rules' ids: a change of rules or of kind starts the next pass from the
+    // first contact with an empty state.
+    if (($due || ($posted['kind'] !== $stored['kind'])) && !pg_audience_pass_restart($id)) {
+        return false;
+    }
+
+    return !$becomes || pg_audience_switch_apply($id, $action);
+}
+
+/**
  * How many conditions of a rule set need the shop, by condition key (a
  * consent by its value), nested sets included.
  *

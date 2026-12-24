@@ -233,3 +233,38 @@ function erp_fiscal_year_of($date, $start)
 
     return erp_fiscal_year($year, $start);
 }
+
+/**
+ * A fiscal year as an address and a year list write it: "2026" for one that
+ * starts on 1 January, else its first day, "2026-04-06". The value alone says
+ * which twelve months it means, so an address kept while the setting changed
+ * does not come to mean others. Pure.
+ *
+ * @param array $year erp_fiscal_year()
+ * @return string
+ */
+function erp_fiscal_year_key($year)
+{
+    return (substr($year['first'], 5) === '01-01') ? substr($year['first'], 0, 4) : $year['first'];
+}
+
+/**
+ * The fiscal year a value of erp_fiscal_year_key() means. Pure.
+ *
+ * @param mixed $key
+ * @return array|null erp_fiscal_year() with 'start' (month times 100 plus day), null when it is none
+ */
+function erp_fiscal_year_of_key($key)
+{
+    if (!is_string($key) || !preg_match('/^(\d{4})(?:-(\d{2})-(\d{2}))?$/D', $key, $parts)) {
+        return null;
+    }
+
+    $start = isset($parts[2]) ? ((int) $parts[2] * 100) + (int) $parts[3] : ERP_FISCAL_YEAR_DEFAULT;
+
+    if (erp_fiscal_year_start_read($start) !== $start) {
+        return null;
+    }
+
+    return erp_fiscal_year((int) $parts[1], $start) + array('start' => $start);
+}

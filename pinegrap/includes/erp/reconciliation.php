@@ -26,6 +26,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
+
 
 if (!defined('ERP_RECONCILIATION_MAX_ROWS')) {
     // More than this many movements in the period and the earliest ones are
@@ -75,7 +77,7 @@ function erp_reconciliation_options($input)
 
     $from = $valid($input['from'] ?? '');
     if (($from === '') || ($from > $as_of)) {
-        $from = substr($as_of, 0, 4) . '-01-01';
+        $from = erp_fiscal_year_of($as_of, erp_fiscal_year_start())['first'];
     }
 
     // One number: an array (?reply_days[]=x) cast to 1 and gave the

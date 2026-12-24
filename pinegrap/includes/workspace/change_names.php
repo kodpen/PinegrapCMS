@@ -43,7 +43,7 @@ function ws_change_decision_private($type)
  */
 function ws_change_decision_open($type)
 {
-    return ((string) $type === 'booking') ? array('status') : array();
+    return ((string) $type === 'booking') ? array('status', 'staff_id', 'start_at', 'notify') : array();
 }
 
 /**

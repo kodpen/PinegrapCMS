@@ -638,10 +638,10 @@ function ws_change_types()
         // screen (ai_ws_writes.php). A new one may stand in a channel; moving
         // one to another channel stays on its screen. A delete puts it in the
         // bin (ws_task_bin.php); as a deletion it is asked every time, under a
-        // leave too (ws_change_tier()). Its parts - due time, estimate,
-        // labels, column, a checklist item added, ticked or cleared, the
-        // cover - change a task that is there, each through its own route's
-        // check (ws_ai_ws_task_parts_check()).
+        // leave too (ws_change_tier()). Its parts - steps, due time,
+        // estimate, labels, column, field values, links - go with a new one
+        // too, each through its own route's check (task_whole.php); ticks
+        // and the cover change a task that is there.
         'task' => array(
             'label'    => lang('Task'),
             'right'    => '',
@@ -661,21 +661,32 @@ function ws_change_types()
                 // ws_change_record().
                 'assignees'   => array('ids', 'person', lang('Assigned to'), '__assignees'),
                 'due_time'         => array('text', 5, lang('Due time'), '__due_time'),
-                'estimate_minutes' => array('int', array(0, 100000), lang('Estimate in minutes'), 'estimate_minutes'),
+                'estimate_minutes' => array('int', array(0, 100000), lang('Estimate'), 'estimate_minutes'),
                 // The whole set, as the task's label menu sets it.
                 'labels'           => array('ids', 'label', lang('Labels'), '__labels'),
                 'column'           => array('int', array(1, 2147483647), lang('Column'), 'stage_id'),
-                // Counted from 0 in the order of the description; no value
-                // of the task stands beside them.
-                'checklist_add'    => array('text', 500, lang('Checklist item added'), ''),
-                'item_checked'     => array('int', array(0, 999), lang('Checklist item ticked'), ''),
-                'item_cleared'     => array('int', array(0, 999), lang('Checklist item cleared'), ''),
+                // Several in one change; an item is counted from 0 in the
+                // order of the description. No value of the task stands
+                // beside them (task_whole.php).
+                'checklist_add'    => array('task_items', array(100, 500), lang('Checklist items added'), ''),
+                'item_checked'     => array('task_ticks', array(100, 999), lang('Checklist items ticked'), ''),
+                'item_cleared'     => array('task_ticks', array(100, 999), lang('Checklist items cleared'), ''),
+                // Values of the channel's own task fields, those named only.
+                'fields'           => array('task_fields', 0, lang('Task fields'), '__fields'),
+                // The records and the tasks linked, each the whole list.
+                'refs'             => array('task_refs', 20, lang('Tagged records'), '__refs'),
+                'blocked_by'       => array('ids', 'task', lang('Cannot start until these are done'), '__blocked_by'),
+                'department_id'    => array('int', array(0, 2147483647), lang('Department'), 'department_id'),
+                'remind_minutes'   => array('decimal', array(0, 86400, 0, true), lang('E-mail reminder'), 'remind_minutes'),
                 // A picture the task tags, 0 its first picture, -1 none.
                 'cover'            => array('int', array(-1, 2147483647), lang('Cover'), 'cover_file_id'),
             ),
             'create'   => array(
+                'checklist'  => array('task_items', array(100, 500), lang('Checklist'), ''),
                 'channel_id' => array('ids', 'channel', lang('Channel'), ''),
             ),
+            // Taken back with the task it made; a channel is asked for.
+            'create_reversible' => array('checklist'),
         ),
         // A note on a task (task_work.php), written in the name of the
         // assistant that proposed it once it is applied. On a task handed to
@@ -1188,6 +1199,9 @@ function ws_change_value($field, $value)
             return trim($value);
 
         case 'datetime':
+            // With an offset, as the API writes a moment: in the site's zone.
+            $value = ws_change_local_moment($value);
+
             if (!is_string($value) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::\d{2})?)?$/', trim($value), $match)
                 || !checkdate((int) $match[2], (int) $match[3], (int) $match[1])
                 || ((int) ($match[4] ?? 0) > 23) || ((int) ($match[5] ?? 0) > 59)) {
@@ -1230,6 +1244,11 @@ function ws_change_value($field, $value)
                 $ids[(int) $id] = (int) $id;
             }
 
+            // A whole list that may be emptied (a task's people, labels).
+            if (empty($ids) && ($value === array()) && ws_task_whole_may_empty($field)) {
+                return array();
+            }
+
             if (empty($ids) || (count($ids) > WS_CHANGES_LIST_MAX)) {
                 return null;
             }
@@ -1256,6 +1275,13 @@ function ws_change_value($field, $value)
         // (change_order_ship.php).
         case 'parcels':
             return function_exists('ws_order_ship_parcels_value') ? ws_order_ship_parcels_value($value, $field[1]) : null;
+
+        // A task's steps, ticks, records and field values (task_whole.php).
+        case 'task_items':
+        case 'task_ticks':
+        case 'task_refs':
+        case 'task_fields':
+            return ws_task_whole_value($field, $value);
 
         // A new form's fields (assist_form_new.php).
         case 'form_fields':
@@ -2187,6 +2213,8 @@ function ws_change_current_value($field, $row)
         // shipping zones.
         case 'form_fields':
         case 'zones':
+        case 'task_refs':
+        case 'task_fields':
             return is_array($raw) ? $raw : array();
 
         // A product's pictures, options and prices by market (ws_pr_record()),
@@ -2326,6 +2354,7 @@ function ws_change_record($type, $id)
         sort($labels);
         $row['__labels'] = $labels;
         $row['__due_time'] = substr((string) ($row['due_time'] ?? ''), 0, 5);
+        $row = ws_task_whole_record($row);
     }
 
     // A page's folder, a draft's being where Publish puts it.
@@ -3687,6 +3716,19 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
         $allowed = ws_change_fields_for($types[$type], $action);
         $fields = is_array($change['fields'] ?? null) ? $change['fields'] : array();
+
+        // A task's parts by name or number, in the shape its fields keep
+        // (task_whole.php).
+        if (($type === 'task') && ($action !== 'delete') && !empty($fields)) {
+            $sent = ws_task_whole_sent($asker, $action, $record, $fields);
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
+            $fields = $sent['fields'];
+        }
+
         $list = array();
         $snapshot = null;
         $waits = false;
@@ -3812,6 +3854,13 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     $to = array_merge($from, $to);
                 }
 
+                // A task's own fields: those named, where they differ.
+                if ($field[0] === 'task_fields') {
+                    $pair = ws_task_whole_fields_pair($from, $to);
+                    $from = $pair['from'];
+                    $to = $pair['to'];
+                }
+
                 // Prices by market: only the markets named change.
                 if ($field[0] === 'market_prices') {
                     $to = ws_pr_prices_merge($from, $to);
@@ -3896,6 +3945,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         // The address an order is marked shipped for is named on the card.
         if (($type === 'order') && ($action === 'ship') && function_exists('ws_order_ship_fill')) {
             $list = ws_order_ship_fill($record, $list);
+        }
+
+        // Whether the customer is told of a booking's move is on the card.
+        if ($type === 'booking') {
+            $list = ws_booking_move_fill($action, $list);
         }
 
         $proposed = array();
@@ -4181,6 +4235,20 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
         return $rest;
     }
 
+    // A task's steps, column, department, records and field values.
+    $whole = ws_task_whole_show($type, $name, $value, $limit);
+
+    if ($whole !== null) {
+        return $whole;
+    }
+
+    // A booking's staff member, service and time (change_booking_move.php).
+    $booking = ($type === 'booking') ? ws_booking_move_show($name, $value, $record_id) : null;
+
+    if ($booking !== null) {
+        return $booking;
+    }
+
     // A revision, a page's time, an ad's and an auto dialog's choices
     // (ai_design_kinds.php).
     $design = function_exists('ws_ai_dk_show') ? ws_ai_dk_show($type, $name, $value, $record_id) : null;
@@ -4217,6 +4285,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
             return function_exists('ws_order_ship_parcels_text') ? ws_order_ship_parcels_text($value) : '';
 
         case 'ids':
+            // A list that may be emptied, and is.
+            if (empty($value) && ws_task_whole_may_empty($field)) {
+                return lang('(empty)');
+            }
+
             // Calendars by their names; records by their number (the card
             // shows their tags beside).
             if ($field[1] === 'calendar') {
@@ -4643,6 +4716,14 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 continue;
             }
 
+            // A task's steps, field values and records (task_whole.php).
+            $whole = ($type === 'task') ? ws_task_whole_rows($viewer, $field, $item, $action) : null;
+
+            if ($whole !== null) {
+                $items = array_merge($items, $whole);
+                continue;
+            }
+
             // A document's lines, one row each.
             if (($field[0] === 'erp_lines') && ($action !== 'delete')) {
                 foreach (array_values(array_filter((array) ($item['to'] ?? array()), 'is_array')) as $number => $line) {
@@ -4788,7 +4869,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             }
         }
 
-        $warning = '';
+        // How the customer hears of a booking's move (change_booking_move.php).
+        $warning = ($sees && ($row['status'] === 'pending')) ? ws_booking_move_warning($type, (int) $row['record_id'], $values) : '';
 
         if ($sees && $cancels) {
             $warning = lang('Cancelling tries to refund the payment and e-mails the customer.');
@@ -5079,6 +5161,12 @@ function ws_change_apply_record_check($viewer, $change)
         $now = ($field[0] === 'words') ? ws_assist_pt_now((array) $now, $was) : $now;
         $now = ws_pf_now($field, $now, $was);
 
+        // So are a task's own fields.
+        if ($field[0] === 'task_fields') {
+            $now = ws_task_whole_fields_pair((array) $now, (array) $was)['from'];
+            $was = array();
+        }
+
         $moved = (($action === 'update') || ($action === 'delete')) && ($field[3] !== '')
             && ($now !== $was);
 
@@ -5271,6 +5359,12 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     }
 
     $record_id = ($action === 'create') ? (int) $done['id'] : (int) $change['record_id'];
+
+    // So is what a task's change altered (task_whole.php).
+    if (($by_kind !== '') && !empty($done['undo'])) {
+        $change['snapshot'] = json_encode(array('task_undo' => $done['undo']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        db_q("UPDATE ws_ai_changes SET snapshot = ? WHERE id = ?", array($change['snapshot'], (int) $change['id']));
+    }
 
     if ($opt_in_watch !== null) {
         ws_contact_opt_in_keep((int) $change['id'], $fields, ws_contact_opt_in_journal($opt_in_watch, $record_id));
@@ -7961,15 +8055,13 @@ function ws_change_write_task($viewer, $action, $record, $values)
 {
     // A new task, made as New task makes it, by the person who applies it.
     if ($action === 'create') {
-        $made = ws_task_create($viewer, ws_ai_ws_task_data($values) + array('app_id' => 0));
+        $made = ws_task_whole_create($viewer, $values);
 
-        if (!$made['ok']) {
-            return array('ok' => false, 'error' => $made['error'], 'id' => 0);
+        if ($made['ok']) {
+            ws_change_log(lang(array('string' => 'Task {var:1} was made in the Workspace, on an assistant\'s proposal.', 'vars' => ws_task_number($made['id']))));
         }
 
-        ws_change_log(lang(array('string' => 'Task {var:1} was made in the Workspace, on an assistant\'s proposal.', 'vars' => ws_task_number($made['task_id']))));
-
-        return array('ok' => true, 'error' => '', 'id' => (int) $made['task_id']);
+        return $made;
     }
 
     $task = ws_task($record['id']);
@@ -7986,23 +8078,13 @@ function ws_change_write_task($viewer, $action, $record, $values)
         return array('ok' => (bool) $done['ok'], 'error' => (string) $done['error'], 'id' => (int) $task['id'], 'binned' => (bool) $done['ok']);
     }
 
-    $data = ws_ai_ws_task_data($values);
-    $done = empty($data) ? array('ok' => true, 'error' => '') : ws_task_update($viewer, $task, $data);
+    $done = ws_task_whole_update($viewer, (int) $task['id'], $values);
 
-    if (!$done['ok']) {
-        return array('ok' => false, 'error' => $done['error'], 'id' => (int) $task['id']);
+    if ($done['ok']) {
+        ws_change_log(lang(array('string' => 'Task {var:1} was changed in the Workspace, on Claude\'s proposal.', 'vars' => ws_task_number($task['id']))));
     }
 
-    // Its column, checklist and cover, each as its own route writes it.
-    $parts = ws_ai_ws_task_parts_write($viewer, (int) $task['id'], $values);
-
-    if ($parts !== '') {
-        return array('ok' => false, 'error' => $parts, 'id' => (int) $task['id']);
-    }
-
-    ws_change_log(lang(array('string' => 'Task {var:1} was changed in the Workspace, on Claude\'s proposal.', 'vars' => ws_task_number($task['id']))));
-
-    return array('ok' => true, 'error' => '', 'id' => (int) $task['id']);
+    return $done;
 }
 
 /**
