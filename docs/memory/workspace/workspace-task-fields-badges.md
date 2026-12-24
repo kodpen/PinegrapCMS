@@ -1,11 +1,13 @@
 ---
 name: workspace-task-fields-badges
-description: How a board card draws its task fields "On the card" as badges: the row, how each type reads, long names and values, direction, the name a screen reader hears
+description: How a board card, a list row and the task card message draw a task's fields "On the card" as badges: the row, how each type reads, long names and values, direction, the name a screen reader hears
 ---
 
 ## What draws the badges?
 - `cardLine()` (`PGWsTaskFields.cardLine`, `workspace_task_fields.js`) draws `field_line` (`workspace-task-fields-card-parts.md`) as one row, `.ws-tf-badges`, a `.ws-tf-badge` a part; `taskCard()` places it under the labels and above the card's last line, on the channel's Board and My Tasks' Board.
 - The row wraps and hides none, whatever the count. The board's share link shows none (owner 2026-12-06).
+
+- A list row (My Tasks' List, the Board tab's List, the Tasks tab, a record's window) has the same badges after its label chips, from `PGWsMyTasks.parts.fields()`; the task card message has them from the server.
 
 ## How does a badge look?
 - An outline with no fill, so it is told from a filled label chip, at the label chip's height, text size and corner (`--pg-radius-chip`). The field's name in quiet text, then the value in the card's ink.
