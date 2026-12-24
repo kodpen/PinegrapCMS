@@ -1248,6 +1248,8 @@
     "Flow run": "Akış çalıştırması",
     "Flow runs": "Çalıştırmalar",
     "Flow runs (today)": "Akış çalışması (bugün)",
+    "Flow runs still open, cancelled": "Açık akış çalıştırmaları, iptal edilir",
+    "Flow runs, emptied of names and values": "Akış çalıştırmaları, adları ve değerleri boşaltılır",
     "Flow share": "Akış paylaşımı",
     "Flow state": "Durum",
     "Flow template": "Akış şablonu",

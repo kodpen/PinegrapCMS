@@ -1649,6 +1649,8 @@
     "Events of the site's calendars you may open. They are changed on their own screen.": "Sitenin takvimlerinden açabildiklerinizin etkinlikleri. Kendi ekranlarında değiştirilir.",
     "Events sent": "Gönderilen etkinlikler",
     "Events to tick: {var:1}": "İşaretlenecek olaylar: {var:1}",
+    "Events waiting for automation flows": "Otomasyon akışlarını bekleyen olaylar",
+    "Events waiting for flows": "Akışları bekleyen olaylar",
     "Events: Cards": "Etkinlikler: Kartlar",
     "Events: List": "Etkinlikler: Liste",
     "Every": "Her",

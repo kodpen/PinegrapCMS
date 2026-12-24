@@ -192,3 +192,48 @@ function test_workspace_flows_upkeep_again_route()
 	pg_assert_true(strpos($handler, 'api_dry_run_stop(') < strpos($handler, 'return ws_flow_runs_again('));
 	pg_assert_contains('ws_api_is_assistant()', $handler);
 }
+
+// #19189: which runs, starts and events are about a person who is erased.
+function test_workspace_flows_upkeep_erased_person_is_named()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_flows.php');
+
+	$scope = array('contact_ids' => array(12), 'order_ids' => array(30), 'form_ids' => array(40), 'plain_emails' => array('Ali@example.com'));
+	$names = function ($event, $payload) use ($scope) {
+		return pg_privacy_flow_names_person($event, $payload, $scope, ws_events_record_of($event, $payload));
+	};
+
+	pg_assert_true($names('order.created', array('id' => 30)), 'their order');
+	pg_assert_false($names('order.created', array('id' => 12)), 'an order whose number is their contact\'s');
+	pg_assert_true($names('form.submitted', array('id' => 40)), 'their submission');
+	pg_assert_true($names('contact_group.joined', array('id' => 12, 'group_id' => 3)));
+	pg_assert_true($names('booking.created', array('id' => 5, 'contact_id' => '12')));
+	pg_assert_true($names('booking.created', array('id' => 5, 'email' => ' ali@example.com')), 'their address, however it is written');
+	pg_assert_false($names('booking.created', array('id' => 5, 'email' => 'veli@example.com', 'contact_id' => 13)));
+	pg_assert_true($names('workspace.table.row_created', array('table_id' => 1, 'cells' => array('4' => array('kind' => 'contact', 'id' => 12)))), 'linked in a cell');
+	pg_assert_false($names('workspace.table.row_created', array('table_id' => 1, 'cells' => array('4' => array('kind' => 'product', 'id' => 12)))));
+	pg_assert_false(pg_privacy_flow_names_person('', array('id' => 12), array('contact_ids' => array(), 'plain_emails' => array())), 'nobody meant');
+}
+
+function test_workspace_flows_upkeep_erased_run_is_emptied()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_flows.php');
+
+	$kept = pg_privacy_flow_context_emptied(array('trigger' => 'event', 'node' => 'start', 'channel_id' => 3, 'flow_name' => 'Call', 'sched_run' => 9,
+		'subject_name' => 'Ali', 'customer' => array('name' => 'Ali'), 'event' => 'order.created', 'event_payload' => array('id' => 1), 'source_result' => 'Ali was told'));
+
+	pg_assert_same(array('trigger' => 'event', 'node' => 'start', 'channel_id' => 3, 'flow_name' => 'Call', 'sched_run' => 9, 'erased' => true), $kept);
+
+	// Nothing of it is done again.
+	pg_assert_contains("['erased']", workspace_flows_upkeep_test_source('ws_flow_step_mend_check'));
+	pg_assert_contains('erased', workspace_flows_upkeep_test_source('ws_flow_runs_again_check'));
+
+	// The dry run counts them, the open ones on a line of their own, before
+	// the records that find them go.
+	$keys = array_keys(pg_privacy_erase_tables());
+	pg_assert_true(array_search('ws_flow_runs_open', $keys, true) < array_search('ws_flow_runs', $keys, true));
+	pg_assert_true(array_search('ws_flow_runs', $keys, true) < array_search('forms', $keys, true));
+
+	$erase = workspace_flows_upkeep_test_source('pg_privacy_erase');
+	pg_assert_true(strpos($erase, 'pg_privacy_flow_scope(') < strpos($erase, 'pg_privacy_erase_run('));
+}
