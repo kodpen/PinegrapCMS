@@ -170,8 +170,8 @@ $package_card = function ($v) use ($el, $link, $span, $col, $bind, $icon_tile, $
                     $link($v['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
-                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $el('div', '', lang('Price'), array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
+                    $el('div', 'col', lang('Price'), array(
                         $span($money($v['price']), 'ptv-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
                         // The old or lowest recent price; empty without one.
                         $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary', lang('Reference Price'), array(

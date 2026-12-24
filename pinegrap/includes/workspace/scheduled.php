@@ -5729,18 +5729,7 @@ function ws_scheduled_change_said($types, $type, $action, $fields, $values, $rec
     } else {
         // A name the change gives is a value too.
         $name = ws_change_decision_name($kind, $type, '', $record_id);
-        $lines = array();
-
-        foreach ($fields as $item) {
-            $field = ws_change_field($kind, (string) $item['name']);
-
-            if (($field === null) || in_array((string) $item['name'], ws_change_decision_left_out($type, false), true)
-                || (ws_change_decision_private($type) && !in_array((string) $item['name'], ws_change_decision_open($type), true))) {
-                continue;
-            }
-
-            $lines[] = $field[2];
-        }
+        $lines = ws_change_decision_changed($kind, $type, $fields);
     }
 
     $plain_name = (strpos($name, '<#') === 0) ? $numbered : $name;

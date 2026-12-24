@@ -18,6 +18,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_address_move.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
 
 /**
  * The fields of the Organization card a document's seller is printed from.
@@ -305,6 +306,14 @@ function pg_company_renamed_places()
         }
     }
 
+    // The recipients no other place below holds: a product's hidden copies
+    // and the address a choice of a form field sends to.
+    foreach (pg_mail_recipient_places() as list($tables, $live, $columns, $label, $listed)) {
+        if (!$listed) {
+            $places[] = array($tables, $live, $columns, $label, 'open');
+        }
+    }
+
     return array_merge($places, array(
         array('page', $page_live, array('page_tree_json', 'page_title', 'page_meta_description', 'comments_administrator_email_to_email_address'), lang('Pages'), 'open'),
         array('style', pg_tree_search_design_where(pg_pages_bin_sql(pg_recycle_bin_folder_ids(), false)), array('style_tree_json'), lang('Visual Designs'), 'open'),
@@ -335,14 +344,10 @@ function pg_company_renamed_settings()
         'chat_welcome_message'             => lang('Welcome message'),
         'plain_text_email_campaign_footer' => lang('Plain Text Footer'),
         'product_feeds'                    => lang('Product Feeds'),
-        'ecommerce_email_address'          => lang('Commerce e-mail address'),
-        'affiliate_email_address'          => lang('Affiliate programme e-mail address'),
-        'registration_email_address'       => lang('Registration e-mail address'),
-        'membership_email_address'         => lang('Membership e-mail address'),
         'erp_invoice_template'             => lang('Invoice Template'),
         'erp_waybill_template'             => lang('Delivery Note Template'),
         'erp_reconciliation_template'      => lang('Reconciliation Letter Template'),
-    );
+    ) + pg_mail_recipient_settings();
 }
 
 /**

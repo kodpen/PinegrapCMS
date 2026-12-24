@@ -22,6 +22,6 @@ description: Bug hunt of Workspace guest rooms (2026-12-05, PR #13600): quote be
 
 ## What is left as a question?
 - A browser already in one guest room that opened another guest's link was shown the first room. Opened as #13632; the owner decided the person is asked (`workspace/workspace-guest-link-other-room.md`).
-- Ending an already ended room or share wrote its system line again and moved who ended it and when (a second manager, a drawer left open). Fixed later: `ws_guest_end()` and `ws_channel_share_change()` claim the end with `AND ended_at = 0` and write nothing more when it was ended already.
+- Ending an already ended room or share wrote its system line again and moved who ended it and when (a second manager, a drawer left open). Fixed later: `ws_guest_end()` and `ws_channel_share_change()` (since #19012 through `ws_guest_way_in_close()`) claim the end with `AND ended_at = 0` and write nothing more when it was ended already.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/workspace/workspace-guest-cleared-room.md

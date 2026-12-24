@@ -564,9 +564,9 @@ function ws_task_reminder_detail($task)
         'remind_minutes'  => $minutes,
         'remind_label'    => ($minutes !== null) ? ws_task_reminder_label($minutes) : '',
         'remind_at'       => $at,
-        'remind_at_label' => ($at > 0) ? date('d.m.Y H:i', $at) : '',
+        'remind_at_label' => ($at > 0) ? pg_short_time_text($at) : '',
         'reminded'        => ($sent > 0) && ($at > 0),
-        'reminded_label'  => ($sent > 0) ? date('d.m.Y H:i', $sent) : '',
+        'reminded_label'  => ($sent > 0) ? pg_short_time_text($sent) : '',
         'remind_each'     => $each,
     );
 }
@@ -689,7 +689,7 @@ function ws_task_reminder_mail($task, $channel_name = '')
 {
     $title = (string) $task['title'];
     $due = ws_task_due_at($task);
-    $when = date('d.m.Y', $due) . (((string) ($task['due_time'] ?? '') !== '') ? ' ' . date('H:i', $due) : '');
+    $when = pg_short_time_text($due, ((string) ($task['due_time'] ?? '') !== '') ? 'date_and_time' : 'date');
 
     $lines = array(
         $title,

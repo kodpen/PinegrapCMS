@@ -34,6 +34,8 @@ function test_assistant_panel_window_hosts_the_column()
 	pg_assert_contains('document.querySelectorAll("dialog.dialog[open]")', $js, 'dialogs only: a drawer lies over the column\'s own edge');
 	pg_assert_contains('!open[i].classList.contains("hiding") && !column.contains(open[i]) && modal(open[i])', $js, 'the top open modal one, not one opened from the column');
 	pg_assert_contains('wanted.appendChild(column);', $js, 'the column moves into the window');
+	pg_assert_contains('return covered(open[i]) ? null : open[i];', $js, 'not into a window its own card opened, where it is not docked and would cover it');
+	pg_assert_contains('event.target.toggleAttribute("data-pg-assistant-own", pressedHere);', $js, 'known by where the press that opened it was');
 	pg_assert_contains('home.insertBefore(column, ', $js, 'and back to its place');
 	pg_assert_contains('document.addEventListener("shown.bs.dialog", place);', $js, 'placed once a window is shown');
 	pg_assert_contains('document.addEventListener("hide.bs.dialog", function () {' . "\n" . '            window.setTimeout(place, 0);', $js, 'out as it starts closing');
