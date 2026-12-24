@@ -32,6 +32,7 @@ module: assistant_permission
 
 ## Why did the panel answer blank when the giver ran?
 - `includes/api/db.php` and `auth.php` end the process without `PG_API_ENTRY`; `pg_assistant_permission_load()` defines it first.
+- A unit test does not call it: the real `api_query()` family it loads replaces the stand-ins of `tests/catalog_group_writer_test.php` in the one test process.
 
 Tests: `tests/assistant_permission_card_test.php`, `tests/designer_ai_permission_test.php`.
 

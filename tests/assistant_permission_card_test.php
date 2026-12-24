@@ -21,7 +21,12 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 
-pg_assistant_permission_load();
+// The pure files alone, not pg_assistant_permission_load(): every test file
+// is loaded into one process, and the API's query helpers it brings would
+// take the place of the stand-ins of catalog_group_writer_test.php.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
+pg_api_panel_require('scopes');
+pg_api_panel_require('missing_permission');
 
 function assistant_permission_test_facts($more = array())
 {
