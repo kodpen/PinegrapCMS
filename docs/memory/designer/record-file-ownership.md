@@ -17,7 +17,7 @@ module: record_files
 - Before the fix (#16363), each door deleted whatever `form_data` named: a library picture chosen for a record left the library on a replace, with its record, its field or an erasure.
 
 ## And an upload only the History names?
-- A restore (`pg_record_revision_restore_files()`) and the Preview's picture change keep the file they replace, so History can bring it back; Edit Submitted Form and the API delete a replaced upload the record owns.
+- A restore (`pg_record_revision_restore_files()`) and the Preview's picture change keep the file they replace, so History can bring it back; Edit Submitted Form and the API delete a replaced upload the record owns, and its address leads to the new file ([[record-old-file-address]]).
 - Every delete of `record_revisions` rows goes through `pg_record_revisions_delete_where()`: it reads the `{"file_id":n}` values of the rows, deletes them, then deletes the uploads that nothing names any more (`pg_record_revision_files_unnamed()`: owned as above, and no other revision row names it).
 - Callers: `pg_record_revisions_forget()` (now also called by `pg_submitted_form_delete()`, so a deleted record's History goes with it), `pg_record_revisions_trim()` and the daily sweep's orphan rows.
 - An erasure adds those uploads of the erased revisions (`revision_form_ids`) to `file_ids`.
