@@ -5214,16 +5214,23 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     $pg_recycled = ($pg_mode === 'edit') && !empty($context['recycled']);
     $pg_bin_link = '<a class="btn my-1 btn-solid theme-secondary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_product_groups.php?view=bin"><span class="bi bi-trash3 me-3"></span><span class="pg-btn-label">' . lang('Open the Recycle Bin') . '</span></a>';
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_product_tax.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
 
     // What a new product starts as. Written as values rather than as markup
     // defaults so that the create screen and the edit screen read from the same
     // place: a switch is on because a value says so, never because of which
     // file drew it.
     if ($pg_mode !== 'edit') {
+        $new_defaults = pg_new_product_defaults(!empty($values['gift_card']));
+
+        if (!$new_defaults['shippable']) {
+            $values += array('shippable' => FALSE);
+        }
+
         $values = array_merge(array(
+            'commissionable' => $new_defaults['commissionable'],
             'enabled'   => TRUE,
-            'taxable'   => pg_new_product_taxable(pg_tax_switched_on(), !empty($values['gift_card'])),
+            'taxable'   => $new_defaults['taxable'],
             'shippable' => (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING == TRUE),
             'access_when_paid' => TRUE,
         ), $values);
@@ -5529,11 +5536,6 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     /* ------------------------------------------------------------------ *
      * Form
      * ------------------------------------------------------------------ */
-
-    // Switch defaults follow the store configuration: a shop with tax on should not
-    // need the operator to remember to tick "taxable" on every product.
-    $tax_checked       = (defined('ECOMMERCE_TAX') && ECOMMERCE_TAX == TRUE) ? ' checked="checked"' : '';
-    $shippable_checked = (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING == TRUE) ? ' checked="checked"' : '';
 
     // The code field shows the product's own block when it has one; the site
     // default from config only fills a new product, or a stored product that
@@ -6226,8 +6228,9 @@ function pg_pb_render_product_screen($values = array(), $context = array())
 
     // Beside the Taxable box while the Email Gift Card switch is on
     // (product_builder.js); the switch is far below the box, so the change is
-    // told to a screen reader too. Only where both take effect.
-    $output_gift_card_tax_note = ($gift_cards_enabled && pg_tax_switched_on())
+    // told to a screen reader too. Drawn while Tax is off as well: the box
+    // starts ticked then too, and the script reads this to untick it.
+    $output_gift_card_tax_note = $gift_cards_enabled
         ? '<span role="status"><span id="pg_pb_giftcard_tax" class="d-none" data-pg-new="' . (($pg_mode === 'edit') ? '0' : '1') . '">'
             . h(lang('Tax is taken when the card is spent. Tick this only if the card buys goods of one known rate')) . '</span></span>'
         : '';

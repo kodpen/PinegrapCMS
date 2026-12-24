@@ -3883,12 +3883,12 @@
 
     /* -------------------------------------------------------- gift card */
 
-    /* The Taxable box of a product that becomes a gift card. A card is taxed
-       when it is spent, so on a product not yet saved (creating) the switch
+    /* The Taxable or the Shippable box of a product that becomes a gift card.
+       A card is taxed when it is spent and goes by e-mail, so on a product not yet saved (creating) the switch
        takes the tick away, and gives back the one it took when it is switched
        off again. A box the person set while the card was on is theirs and is
        left alone from then on; a saved product's box never changes by itself.
-       pg_new_product_taxable() is the same rule in PHP. */
+       pg_new_product_defaults() is the same rule in PHP. */
     function pgGiftCardTax(creating) {
 
         var took = false;
@@ -3916,7 +3916,6 @@
     }
 
     var $cardTaxNote = $('#pg_pb_giftcard_tax');
-    var cardTax      = pgGiftCardTax($cardTaxNote.attr('data-pg-new') === '1');
 
     /* The consequences only apply once the switch is on. Listing them beside a
        switch that is off would describe something that does not happen. */
@@ -3929,18 +3928,22 @@
        restores on Back raises "change" alone, and its box is already the one
        the person left. */
     if ($cardTaxNote.length) {
-        $('#gift_card').on('click', function () {
-            var $taxable = $('#taxable');
-            var taxed    = $taxable.prop('checked');
-            var now      = cardTax.card(this.checked, taxed);
+        $('#taxable, #shippable').each(function () {
+            var $box = $(this);
+            var rule = pgGiftCardTax($cardTaxNote.attr('data-pg-new') === '1');
 
-            if (now !== taxed) {
-                $taxable.prop('checked', now).trigger('change');
-            }
-        });
+            $('#gift_card').on('click', function () {
+                var was = $box.prop('checked');
+                var now = rule.card(this.checked, was);
 
-        $('#taxable').on('click', function () {
-            cardTax.chosen($('#gift_card').prop('checked'));
+                if (now !== was) {
+                    $box.prop('checked', now).trigger('change');
+                }
+            });
+
+            $box.on('click', function () {
+                rule.chosen($('#gift_card').prop('checked'));
+            });
         });
     }
 
