@@ -39,22 +39,252 @@ function test_product_no_picture_sql()
 {
 	$sql = pg_product_no_picture_sql();
 
-	pg_assert_contains("products.image_name = ''", $sql, 'no main picture');
-	pg_assert_contains('products.id NOT IN (SELECT products_images_xref.product', $sql, 'and none in the gallery');
-	pg_assert_same(2, substr_count($sql, pg_product_placeholder_names_sql()), 'a tile is no picture, as the main one and in the gallery');
+	pg_assert_contains('products.id NOT IN (SELECT covers.id', $sql, 'no main picture');
+	pg_assert_contains('products.id NOT IN (SELECT gallery.product', $sql, 'none in the gallery either');
+	pg_assert_same(2, substr_count($sql, pg_product_own_picture_file_sql()), 'the files are asked of the main picture and of the gallery');
 	pg_assert_contains('files.name IS NOT NULL', $sql, 'a file without a name does not empty the answer');
 
 	// The gallery table has no index: a subquery that named the outer
 	// product would read it whole for every product.
-	pg_assert_same(1, substr_count($sql, 'products.id'), 'nothing correlated');
+	pg_assert_same(2, substr_count($sql, 'products.'), 'nothing correlated');
 	pg_assert_false(stripos($sql, 'exists') !== false);
 }
 
-function test_product_pictures_none()
+/**
+ * The pictures' own SQL over a shop in memory. The functions run in a
+ * namespace whose database is SQLite, with a collation that compares as
+ * utf8mb4_unicode_ci does: without case and accents.
+ *
+ * @return string the namespace
+ */
+function product_own_picture_test_shop()
 {
-	pg_assert_true(pg_product_pictures_none(array()));
-	pg_assert_true(pg_product_pictures_none(null));
-	pg_assert_true(pg_product_pictures_none(array('', ' ')));
+	static $made = false;
+
+	if ($made) {
+		return 'PgOwnPicture\\';
+	}
+
+	$made = true;
+	$code = 'namespace PgOwnPicture;
+		const PG_PRODUCT_PLACEHOLDER_FOLDER = "Product placeholders";
+		class Shop { public static $db; public static $queries = 0; }
+		function e($value) { return \SQLite3::escapeString((string) $value); }
+		function lang($text) { return \lang($text); }
+		function h($text) { return \h($text); }
+		function encode_json($value) { return \encode_json($value); }
+		function pg_recycle_bin_folder_ids() { return array(90, 91); }
+		function pg_files_public_sql() { return \pg_files_public_sql_for(array(1, 5)); }
+		function pg_seo_schema_ready() { return true; }
+		function db($sql) { Shop::$db->exec($sql); }
+		function db_items($sql) {
+			Shop::$queries++;
+			$rows = array();
+			$result = Shop::$db->query($sql);
+			while ($row = $result->fetchArray(SQLITE3_ASSOC)) { $rows[] = $row; }
+			return $rows;
+		}
+		function db_values($sql) {
+			return array_map(function ($row) { return reset($row); }, db_items($sql));
+		}
+	';
+
+	require_once(PG_FUNCTIONS_DIR . '/seo.php');
+
+	foreach (array(
+		'pg_product_placeholder_folder_sql', 'pg_product_placeholder_names_sql',
+		'pg_product_picture_is_address', 'pg_product_picture_address_sql', 'pg_product_picture_here_sql',
+		'pg_product_pictures_with_file', 'pg_product_pictures_open',
+		'pg_product_own_picture_file_sql', 'pg_product_own_picture_ids_sql', 'pg_product_no_picture_sql',
+		'pg_product_on_sale_no_picture_where', 'pg_product_picture_gone_name_sql', 'pg_product_picture_missing_sql',
+		'pg_products_picture_missing', 'pg_product_pictures_read', 'pg_product_pictures_missing',
+		'pg_product_pictures_gone_text', 'pg_product_picture_panel_url', 'pg_product_pictures_url',
+		'pg_product_no_picture_list_url', 'pg_product_no_picture_warning',
+		'pg_seo_image_check', 'pg_seo_refresh_pictures',
+	) as $function) {
+		$code .= "\n" . pg_test_function_source($function);
+	}
+
+	eval($code);
+
+	$fold = function ($name) {
+		return mb_strtolower(strtr((string) $name, array('Ü' => 'u', 'ü' => 'u', 'ö' => 'o', 'Ö' => 'o', 'ı' => 'i', 'İ' => 'i', 'ş' => 's', 'Ş' => 's', 'é' => 'e', 'É' => 'e')), 'UTF-8');
+	};
+	$db = new \SQLite3(':memory:');
+	$db->enableExceptions(true);
+	$db->createCollation('site', function ($a, $b) use ($fold) {
+		return strcmp($fold($a), $fold($b));
+	});
+	$db->exec("CREATE TABLE folder (folder_id INTEGER, folder_parent INTEGER, folder_name TEXT);
+		INSERT INTO folder VALUES (1, 0, 'Home'), (5, 1, 'Product placeholders'), (7, 1, 'Dealers'), (90, 0, 'Recycle Bin'), (91, 90, 'Old photos');
+		CREATE TABLE files (name TEXT COLLATE site, folder INTEGER, attachment INTEGER DEFAULT 0);
+		INSERT INTO files (name, folder) VALUES ('front.jpg', 1), ('side.jpg', 1), ('Urun_Çanta.JPG', 1), ('Résumé.png', 1),
+			('tile.png', 5), ('dealer.jpg', 7), ('pgbin_4_binned.jpg', 90), ('in-binned-folder.jpg', 91), (NULL, 1);
+		CREATE TABLE products (id INTEGER, name TEXT, enabled INTEGER, image_name TEXT COLLATE site, seo_analysis TEXT, seo_analysis_current INTEGER);
+		CREATE TABLE products_images_xref (product INTEGER, file_name TEXT COLLATE site);
+		CREATE TABLE product_groups (id INTEGER, name TEXT, image_name TEXT COLLATE site, seo_analysis TEXT, seo_analysis_current INTEGER)");
+	\PgOwnPicture\Shop::$db = $db;
+
+	foreach (product_own_picture_test_cases() as $id => $case) {
+		$db->exec("INSERT INTO products VALUES (" . $id . ", 'Product " . $id . "', 1, '" . \SQLite3::escapeString($case[1]) . "', '', 0)");
+
+		foreach ($case[2] as $name) {
+			$db->exec('INSERT INTO products_images_xref VALUES (' . $id . ', ' . (($name === null) ? 'NULL' : "'" . \SQLite3::escapeString($name) . "'") . ')');
+		}
+	}
+
+	return 'PgOwnPicture\\';
+}
+
+// id => what is wrong, main picture, gallery, why.
+function product_own_picture_test_cases()
+{
+	return array(
+		1  => array('', 'front.jpg', array(), 'a file that is there'),
+		2  => array('none', '', array(), 'no picture yet'),
+		3  => array('none', '', array('', null), 'empty rows of the gallery'),
+		4  => array('gone', 'deleted.jpg', array(), 'the file was deleted'),
+		5  => array('gone', 'deleted.jpg', array('also-deleted.jpg'), 'and those of the gallery'),
+		6  => array('', 'deleted.jpg', array('side.jpg'), 'the cover is gone, the gallery has a real one'),
+		7  => array('', 'https://images.example.com/bag.jpg', array(), 'an address on another site'),
+		8  => array('', '', array('HTTP://images.example.com/bag.jpg'), 'one in the gallery'),
+		9  => array('none', 'tile.png', array(), 'a placeholder alone'),
+		10 => array('', 'tile.png', array('side.jpg'), 'a placeholder and a real one'),
+		11 => array('gone', 'tile.png', array('deleted.jpg'), 'a placeholder and a deleted one'),
+		12 => array('gone', 'binned.jpg', array(), 'in the Recycle Bin itself'),
+		13 => array('gone', 'in-binned-folder.jpg', array(), 'in a folder of the Recycle Bin'),
+		14 => array('', 'FRONT.JPG', array(), 'another letter case'),
+		15 => array('', 'Ürün_çanta.jpg', array(), 'Turkish letters'),
+		16 => array('', 'resume.PNG', array(), 'accents left out'),
+		17 => array('', 'dealer.jpg', array(), 'in a private folder, still in the File Manager'),
+		18 => array('gone', "dealer's.jpg", array(), 'a quote in the name'),
+		19 => array('gone', 'httpfront.jpg', array(), 'a name that only begins like an address'),
+	);
+}
+
+// The list, the SEO check and the warnings read the SQL; a change that is
+// proposed is read by name. Both give the same answer.
+function test_product_picture_missing_sql_and_names_agree()
+{
+	$shop = product_own_picture_test_shop();
+	$cases = product_own_picture_test_cases();
+	$missing = call_user_func($shop . 'pg_products_picture_missing', array_keys($cases));
+	$listed = call_user_func($shop . 'db_values', 'SELECT products.id FROM products WHERE ' . call_user_func($shop . 'pg_product_on_sale_no_picture_where') . ' ORDER BY products.id');
+
+	foreach ($cases as $id => $case) {
+		pg_assert_same($case[0], $missing[$id] ?? '', 'SQL: ' . $case[3]);
+		pg_assert_same($case[0], call_user_func($shop . 'pg_product_pictures_missing', array_merge(array($case[1]), $case[2])), 'names: ' . $case[3]);
+		pg_assert_same($case[0] !== '', in_array($id, $listed, true), 'list: ' . $case[3]);
+	}
+}
+
+// One reading of the files answers for all the rows of a bulk change.
+function test_product_pictures_read_once()
+{
+	$shop = product_own_picture_test_shop();
+	$read = call_user_func($shop . 'pg_product_pictures_read', array('front.jpg', 'tile.png', 'deleted.jpg'));
+	$before = \PgOwnPicture\Shop::$queries;
+
+	pg_assert_same('', call_user_func($shop . 'pg_product_pictures_missing', array('Front.jpg'), $read));
+	pg_assert_same('none', call_user_func($shop . 'pg_product_pictures_missing', array('tile.png'), $read));
+	pg_assert_same('gone', call_user_func($shop . 'pg_product_pictures_missing', array('deleted.jpg'), $read));
+	pg_assert_same($before, \PgOwnPicture\Shop::$queries);
+}
+
+// The feeds ask for a file everyone can open: the same names, and the
+// private folder left out.
+function test_product_pictures_open_is_stricter()
+{
+	$shop = product_own_picture_test_shop();
+
+	pg_assert_same(
+		array('front.jpg' => true, 'ürün_çanta.jpg' => true),
+		call_user_func($shop . 'pg_product_pictures_open', array('Front.jpg', 'Ürün_çanta.jpg', 'dealer.jpg', 'binned.jpg', 'in-binned-folder.jpg', 'deleted.jpg', '')));
+}
+
+function test_product_no_picture_warning_says_what_is_wrong()
+{
+	$shop = product_own_picture_test_shop();
+	$warning = $shop . 'pg_product_no_picture_warning';
+
+	pg_assert_same('', $warning(array(1), true), 'it has one');
+	pg_assert_contains('without a picture of its own.', $warning(array(2), true), 'none yet');
+	pg_assert_contains('the file of its picture was deleted.', $warning(array(4), true), 'deleted');
+	pg_assert_contains('Product 4 is on sale without a picture: the file', $warning(array(4)), 'on the list after a save');
+	pg_assert_contains('Product 2 is on sale without a picture of its own.', $warning(array(2)));
+
+	$many = $warning(array(1, 2, 4, 12));
+	pg_assert_contains('3 of 4 products.', $many);
+	pg_assert_contains('2 of them had one, but its file was deleted.', $many);
+	pg_assert_false(strpos($warning(array(1, 2)), 'deleted') !== false, 'none of them deleted');
+}
+
+function test_seo_image_check_says_what_is_wrong()
+{
+	require_once(PG_FUNCTIONS_DIR . '/seo.php');
+
+	$check = function ($row) {
+		$entity = pg_seo_normalize_entity('product', $row + array('id' => 1, 'name' => 'Bag'));
+		$result = pg_seo_evaluate_meta($entity, array('site_title' => '', 'duplicate_titles' => array(), 'duplicate_descriptions' => array()));
+
+		foreach ($result['analysis']['checks'] as $one) {
+			if ($one['c'] === 'image') {
+				return $one;
+			}
+		}
+
+		return null;
+	};
+
+	$ok = $check(array('image_name' => 'front.jpg', 'picture_missing' => ''));
+	$none = $check(array('image_name' => '', 'picture_missing' => 'none'));
+	$gone = $check(array('image_name' => 'deleted.jpg', 'picture_missing' => 'gone'));
+
+	pg_assert_same(array(6, 0, 0), array($ok['e'], $none['e'], $gone['e']), 'a deleted picture earns nothing');
+	pg_assert_same('Product image is set', pg_seo_check_label($ok));
+	pg_assert_same('No product image', pg_seo_check_label($none));
+	pg_assert_same('The file of the product image was deleted', pg_seo_check_label($gone));
+	pg_assert_same('fail', $check(array('image_name' => ''))['s'], 'files not asked: the name alone');
+
+	$source = pg_test_function_source('pg_seo_recalculate');
+	pg_assert_contains("pg_products_picture_missing(array_column(\$rows, 'id'), \$table)", $source, 'asked once for the rows of a pass');
+}
+
+// Deleting a file writes no product: the nightly job finds those whose
+// stored check is no longer so, and those alone.
+function test_seo_refresh_pictures_queues_what_changed()
+{
+	$shop = product_own_picture_test_shop();
+	$db = \PgOwnPicture\Shop::$db;
+	$stored = function ($missing) use ($shop) {
+		return \SQLite3::escapeString(encode_json(array('v' => 1, 'checks' => array(array('c' => 'gtin', 's' => 'ok'), call_user_func($shop . 'pg_seo_image_check', $missing), array('c' => 'last')))));
+	};
+
+	// Every record as it is now, but: 1 was scored with its picture deleted,
+	// 2 with one, 4 and 12 before the file went, 9 as set.
+	foreach (product_own_picture_test_cases() as $id => $case) {
+		$was = array(1 => 'gone', 2 => '', 4 => '', 12 => '', 9 => '');
+		$db->exec("UPDATE products SET seo_analysis_current = 1, seo_analysis = '" . $stored($was[$id] ?? $case[0]) . "' WHERE id = " . $id);
+	}
+
+	// Never scored, and one that is stale already.
+	$db->exec("UPDATE products SET seo_analysis = '' WHERE id = 5");
+	$db->exec("INSERT INTO product_groups VALUES (1, 'Bags', 'deleted.jpg', '" . $stored('') . "', 1), (2, 'Hats', 'front.jpg', '" . $stored('') . "', 1), (3, 'Belts', '', '" . $stored('none') . "', 1)");
+
+	$refresh = $shop . 'pg_seo_refresh_pictures';
+	$stale = function ($table) use ($shop) {
+		return call_user_func($shop . 'db_values', 'SELECT id FROM ' . $table . ' WHERE seo_analysis_current = 0 ORDER BY id');
+	};
+
+	pg_assert_same(2, $refresh('product', 2), 'no more than the limit');
+	pg_assert_same(3, $refresh('product'), 'the rest');
+	pg_assert_same(array(1, 2, 4, 9, 12), $stale('products'));
+	pg_assert_same(0, $refresh('product'), 'nothing twice');
+	pg_assert_same(1, $refresh('product_group'));
+	pg_assert_same(array(1), $stale('product_groups'));
+	pg_assert_same(0, $refresh('page'), 'a page has no such check');
+
+	pg_assert_contains('pg_seo_refresh_pictures($type);', pg_test_read_source(PG_FUNCTIONS_DIR . '/seo_score_job.php'), 'nightly');
 }
 
 function test_product_list_no_picture_view()
@@ -122,6 +352,7 @@ function test_ws_picture_line_bulk()
 	}
 
 	pg_assert_same(null, ws_picture_line_many(0, 7), 'every one has a picture');
+	pg_assert_contains('3 of 7 products. 2 of them had one, but its file was deleted.', ws_picture_line_many(3, 7, 2)['text'], 'a deleted one is told apart');
 }
 
 // The line stands beside warning, which Apply asks about first; this one is
