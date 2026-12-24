@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
+
 /**
  * Whether a save gives a person an address they did not have. A change of
  * letter case or of the spaces around it is none, nor is an emptied box. Pure.
@@ -52,7 +54,9 @@ function pg_email_opt_in_answered($stored, $saved)
 
 /**
  * Keeps the opt-out of an address a contact was just written to: with one
- * of its contacts opted out, all of them are. Campaigns go to an address
+ * of its contacts opted out, all of them are. A contact that is off only
+ * because nobody asked it (pg_contact_refused_sql()) is no such one, but a
+ * refusal of its address reaches it too. Campaigns go to an address
  * while any of its contacts is opted in, so without this an address that
  * unsubscribed is mailed again through the contact that took it, and a
  * person who unsubscribed under the old address through a contact that held
@@ -62,7 +66,8 @@ function pg_email_opt_in_answered($stored, $saved)
  * @param string $email      its address now
  * @param bool   $site       the change is a visitor's, not staff's
  * @param bool   $own_counts false for a contact that started at 0 because
- *                           nobody was asked: its own 0 is no opt-out
+ *                           nobody was asked: its own 0 is no opt-out (the
+ *                           mark says so by itself once the column is there)
  * @return bool  whether the address is opted out
  */
 function pg_email_keep_opt_out($contact_id, $email, $site = false, $own_counts = true)
@@ -73,7 +78,7 @@ function pg_email_keep_opt_out($contact_id, $email, $site = false, $own_counts =
         return false;
     }
 
-    $refused = (int) db_value("SELECT COUNT(*) FROM contacts WHERE (email_address = '" . e($email) . "') AND (opt_in = '0')"
+    $refused = (int) db_value("SELECT COUNT(*) FROM contacts WHERE (email_address = '" . e($email) . "') AND " . pg_contact_refused_sql()
         . ($own_counts ? '' : " AND (id != '" . (int) $contact_id . "')"));
 
     if ($refused === 0) {
@@ -83,7 +88,8 @@ function pg_email_keep_opt_out($contact_id, $email, $site = false, $own_counts =
     $audit_before = pg_audit_fetch_by('contacts', 'email_address', $email);
     unset($audit_before[(int) $contact_id]);
 
-    db("UPDATE contacts SET opt_in = '0' WHERE (email_address = '" . e($email) . "') AND (opt_in = '1')");
+    db("UPDATE contacts SET opt_in = '0'" . pg_contact_answered_sql() . " WHERE (email_address = '" . e($email) . "') AND (opt_in = '1')");
+    pg_contact_answered('email_address = ?', array($email));
 
     if ($site) {
         pg_audit_site_record_many('update', 'contacts', $audit_before);
@@ -245,7 +251,7 @@ function pg_email_unsubscribe($email)
         $audit_same_address = pg_audit_fetch_by('contacts', 'email_address', $target);
         db(
             "UPDATE contacts
-            SET opt_in = '0', timestamp = UNIX_TIMESTAMP()
+            SET opt_in = '0'" . pg_contact_answered_sql() . ", timestamp = UNIX_TIMESTAMP()
             WHERE email_address = '" . e($target) . "'");
         pg_audit_site_record_many('update', 'contacts', $audit_same_address);
 

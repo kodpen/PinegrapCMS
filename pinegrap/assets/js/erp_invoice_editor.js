@@ -164,7 +164,7 @@
     // erp_quantity_in(): with both separators the last is the decimal one; a
     // separator seen more than once groups; a single point is decimal; a
     // single comma with three digits behind it groups where the store writes
-    // a decimal point.
+    // a decimal point, but never behind a zero or four digits (0,385).
     function parseQuantity(raw) {
         raw = String(raw || '').replace(/[^0-9.,]/g, '');
         if (raw === '') {
@@ -178,8 +178,7 @@
         } else if (dots === 1) {
             decimal = '.';
         } else if (commas === 1) {
-            var behind = raw.length - raw.lastIndexOf(',') - 1;
-            decimal = (behind === 3 && !decimalComma) ? '' : ',';
+            decimal = (!decimalComma && /^[1-9]\d{0,2},\d{3}$/.test(raw)) ? '' : ',';
         }
         if (decimal === '') {
             return parseFloat(raw.replace(/[^0-9]/g, '')) || 0;

@@ -252,13 +252,14 @@ function test_walk_in_queue_tickets_a_second_press_gets_the_number_just_taken()
 	// it as not here. The browser's number of the same service, taken a
 	// moment ago and still waiting, is given again.
 	$now = 1764000000;
-	$kept = array('id' => 8, 'service' => 's1', 'state' => 'waiting', 'day' => pg_waiting_today($now), 'joined_at' => $now - 5);
+	$place = array('hours' => array(), 'exceptions' => array());
+	$kept = array('id' => 8, 'service' => 's1', 'state' => 'waiting', 'day' => pg_waiting_place_day($place, $now), 'joined_at' => $now - 5);
 
-	pg_assert_true(pg_waiting_take_repeated($kept, 's1', $now));
-	pg_assert_false(pg_waiting_take_repeated($kept, 's2', $now), 'another service is a new number');
-	pg_assert_false(pg_waiting_take_repeated(array('state' => 'left') + $kept, 's1', $now), 'it left the queue');
-	pg_assert_false(pg_waiting_take_repeated($kept, 's1', $now + PG_WAITING_REPEAT_SECONDS + 10), 'taken a while ago: a new number on purpose');
-	pg_assert_false(pg_waiting_take_repeated(null, 's1', $now));
+	pg_assert_true(pg_waiting_take_repeated($kept, 's1', $place, $now));
+	pg_assert_false(pg_waiting_take_repeated($kept, 's2', $place, $now), 'another service is a new number');
+	pg_assert_false(pg_waiting_take_repeated(array('state' => 'left') + $kept, 's1', $place, $now), 'it left the queue');
+	pg_assert_false(pg_waiting_take_repeated($kept, 's1', $place, $now + PG_WAITING_REPEAT_SECONDS + 10), 'taken a while ago: a new number on purpose');
+	pg_assert_false(pg_waiting_take_repeated(null, 's1', $place, $now));
 
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/queue.php');
 	$kiosk = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/queue_kiosk.php');

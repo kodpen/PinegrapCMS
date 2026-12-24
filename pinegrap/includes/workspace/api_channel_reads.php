@@ -365,10 +365,7 @@ function ws_api_channel_board_card($item)
         'checklist_done'  => is_array($progress) ? (int) $progress['done'] : 0,
         'checklist_total' => is_array($progress) ? (int) $progress['total'] : 0,
         // The fields marked "On the card" (ws_task_field_card_parts()).
-        'field_line' => $task ? array_map(function ($part) {
-            return array('name' => (string) $part['name'], 'text' => (string) $part['text'], 'tone' => (string) $part['tone'],
-                'status' => !empty($part['status']), 'tick' => !empty($part['tick']));
-        }, array_values((array) ($item['field_line'] ?? array()))) : array(),
+        'field_line' => $task ? ws_api_task_field_line($item['field_line'] ?? array()) : array(),
         // The tasks on the board it waits for ("By status" alone).
         'blocked_by' => $task ? array_values(array_map('intval', (array) ($item['blocked_by'] ?? array()))) : array(),
         'parent'     => ($task && ((int) ($item['parent']['id'] ?? 0) > 0)) ? (int) $item['parent']['id'] : null,
@@ -477,7 +474,7 @@ function ws_api_channel_board_card_schema()
         'notes_count' => 'integer',
         'checklist_done'  => 'integer',
         'checklist_total' => 'integer',
-        'field_line' => array(array('name' => 'string', 'text' => 'string', 'tone' => 'string', 'status' => 'boolean', 'tick' => 'boolean')),
+        'field_line' => array(ws_api_task_field_line_schema()),
         'blocked_by' => array('integer'),
         'parent'     => 'integer?',
         'url'        => 'string?',

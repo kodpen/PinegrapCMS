@@ -151,15 +151,21 @@ if (!$_POST) {
             // administrator created) typed them on this first save. The
             // contact carries the account's address, so the contact list and
             // the campaigns know it, with the opt-in the address already has
-            // (an opt-out on any of them wins; the column's default would opt
+            // (a refusal on any of them wins; the column's default would opt
             // it in unasked).
-            $pg_opt_in = pg_my_account_profile_new_contact_opt_in(($user_email !== '')
-                ? db_value("SELECT opt_in FROM contacts WHERE email_address = '" . e($user_email) . "' ORDER BY opt_in ASC LIMIT 1")
-                : null);
+            $pg_address = ($user_email !== '')
+                ? db_item(
+                    "SELECT
+                        SUM(CASE WHEN " . pg_contact_refused_sql() . " THEN 1 ELSE 0 END) AS refused,
+                        SUM(CASE WHEN opt_in = '1' THEN 1 ELSE 0 END) AS opted_in
+                    FROM contacts
+                    WHERE email_address = '" . e($user_email) . "'")
+                : array();
+            $pg_opt_in = pg_my_account_profile_new_contact_opt_in($pg_address['refused'] ?? 0, $pg_address['opted_in'] ?? 0);
 
             $query = "INSERT INTO contacts SET
                         email_address = ?,
-                        opt_in = ?,
+                        " . implode(' = ?, ', array_keys($pg_opt_in)) . " = ?,
                         salutation = ?,
                         first_name = ?,
                         last_name = ?,
@@ -179,7 +185,7 @@ if (!$_POST) {
                         user = ?,
                         timestamp = UNIX_TIMESTAMP()
                         $sql_profile_tax_insert";
-            $result = db_q($query, array_merge(array($user_email, $pg_opt_in, (string) ($liveform->get_field_value('salutation')), (string) ($liveform->get_field_value('first_name')), (string) ($liveform->get_field_value('last_name')), (string) ($liveform->get_field_value('suffix')), (string) ($liveform->get_field_value('company')), (string) ($liveform->get_field_value('title')), (string) ($liveform->get_field_value('business_address_1')), (string) ($liveform->get_field_value('business_address_2')), (string) ($liveform->get_field_value('business_city')), (string) ($liveform->get_field_value('business_state')), (string) ($liveform->get_field_value('business_zip_code')), (string) ($liveform->get_field_value('business_phone')), (string) ($liveform->get_field_value('business_fax')), (string) ($liveform->get_field_value('business_country')), (string) ($liveform->get_field_value('home_phone')), (string) ($liveform->get_field_value('mobile_phone')), (string) $user_id), array_values($pg_tax_columns))) or output_error('Query failed');
+            $result = db_q($query, array_merge(array($user_email), array_values($pg_opt_in), array((string) ($liveform->get_field_value('salutation')), (string) ($liveform->get_field_value('first_name')), (string) ($liveform->get_field_value('last_name')), (string) ($liveform->get_field_value('suffix')), (string) ($liveform->get_field_value('company')), (string) ($liveform->get_field_value('title')), (string) ($liveform->get_field_value('business_address_1')), (string) ($liveform->get_field_value('business_address_2')), (string) ($liveform->get_field_value('business_city')), (string) ($liveform->get_field_value('business_state')), (string) ($liveform->get_field_value('business_zip_code')), (string) ($liveform->get_field_value('business_phone')), (string) ($liveform->get_field_value('business_fax')), (string) ($liveform->get_field_value('business_country')), (string) ($liveform->get_field_value('home_phone')), (string) ($liveform->get_field_value('mobile_phone')), (string) $user_id), array_values($pg_tax_columns))) or output_error('Query failed');
 
             // get contact id so we can connect user to contact
             $contact_id = mysqli_insert_id(db::$con);

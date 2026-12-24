@@ -115,7 +115,7 @@ $account_pages[] = array(
                     $col(array(
                         $span(lang('Staff only'), 'badge text-bg-primary mb-3', lang('Badge')),
                         $heading('h1', lang('Welcome to the staff area'), 'display-6 fw-semibold mb-3'),
-                        $para(lang('Members\' posts, their reports, the profiles, the conversations and Community News are looked after here. Open a report, read the post it names and hide the post by its status when it breaks the guidelines; what you write under a report reaches the member by e-mail.'), 'lead text-body-secondary mb-4'),
+                        $para(lang('Members\' posts, their reports, the profiles, the conversations and Community News are looked after here. Open a report, read the post it names and hide the post by its status when it breaks the guidelines. The notes you write under a report are for the moderators only; the member sees the report\'s status on My Reports.'), 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
                             $link(lang('All Reports'), '{{page:staff_reports}}', 'btn btn-primary px-4'),
                             $link(lang('All Member Posts'), '{{page:staff_posts}}', 'btn btn-outline-primary px-4'),
@@ -129,7 +129,7 @@ $account_pages[] = array(
             $container(array(
                 $section_header(lang('Staff'), lang('Shortcuts')),
                 $row(array(
-                    $staff_shortcut('bi-flag', lang('All Reports'), lang('Every report a member sent about a post, newest first. Open one, look at the post and answer the member.'), '{{page:staff_reports}}'),
+                    $staff_shortcut('bi-flag', lang('All Reports'), lang('Every report a member sent about a post, newest first. Open one, look at the post, then set the report\'s status: the member sees it on My Reports.'), '{{page:staff_reports}}'),
                     $staff_shortcut('bi-images', lang('All Member Posts'), lang('Every photo members shared, the hidden ones too. Change a post\'s status to hide it from the community or show it again.'), '{{page:staff_posts}}'),
                     $staff_shortcut('bi-people', lang('All Profiles'), lang('Every member\'s public profile: their name, their picture and the words about them.'), '{{page:staff_members}}'),
                     $staff_shortcut('bi-megaphone', lang('New Community News Post'), lang('Announce a photo challenge, a new feature or a change to the guidelines; it appears in Community News as soon as you send it.'), '{{page:blog_new}}'),

@@ -182,6 +182,10 @@ if (!$_POST) {
             $liveform_document->add_warning(h($credit_warning));
         }
 
+        foreach (erp_stock_fraction_warnings((int) $result['invoice_id']) as $stock_warning) {
+            $liveform_document->add_warning($stock_warning);
+        }
+
         pg_form_saved_once_remember('add_erp_manual_invoice', PATH . SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . (int) $result['invoice_id'], 'edit_erp_invoice');
 
         go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . (int) $result['invoice_id']);
