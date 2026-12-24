@@ -39548,6 +39548,13 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   align-items: center;
   gap: var(--ws-space-2);
 }
+/* The contact the run is about. */
+.wsf-run-item-about {
+  font-weight: 600;
+}
+.wsf-runs-filter {
+  margin-bottom: var(--ws-space-3);
+}
 .wsf-run-item-line {
   font-size: .78rem;
   color: var(--pg-fg-2);

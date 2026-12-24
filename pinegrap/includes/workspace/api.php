@@ -468,6 +468,7 @@ function ws_openapi_objects()
         'WorkspaceFlowTrial'        => 'ws_api_flow_trial_schema',
         'WorkspaceFlowTrialStep'    => 'ws_api_flow_trial_step_schema',
         'WorkspaceFlowCounts'       => 'ws_api_flow_counts_schema',
+        'WorkspaceFlowRunsAgain'    => 'ws_api_flow_runs_again_schema',
         'WorkspaceFlowBoxCount'     => 'ws_api_flow_box_count_schema',
         'WorkspaceMcpConnector'     => 'ws_api_mcp_connector_schema',
         'WorkspaceMcpServer'        => 'ws_api_mcp_server_schema',
@@ -3706,6 +3707,27 @@ function ws_api_routes()
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'node', 'in' => 'path', 'type' => 'string', 'max_length' => 32, 'required' => true, 'description' => 'The id of the box in the version the run follows.'),
+            ),
+        ),
+
+        // The one retry an MCP client is offered: its dry run says how many
+        // runs, and what doing the box twice may do.
+        array(
+            'id'          => 'workspace.flow_runs.retry_failed',
+            'method'      => 'POST',
+            'path'        => '/workspace/flows/{id}/boxes/{node}/retry-failed',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_flow_runs_again',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceFlowRunsAgain',
+            'summary'     => 'Try the failed runs of a box again',
+            'description' => 'Tries one box of a flow again in every run that failed at it on the days named, as POST /workspace/flow-runs/{id}/steps/{node}/retry does in one run. Call it with dry_run first and tell the person runs and warning before you do it: a box may have done its work, or a part of it, before it failed, so a message can go out twice and a paid call be charged twice. Nothing runs in the call: each box waits for its turn, ' . WS_FLOW_AGAIN_PORTION . ' a minute, and the site\'s scheduled job carries it out; minutes says when the last one has its turn. Only the flow\'s owner may (403 for anybody else).',
+            'details'     => 'from and to are days in the site\'s time zone, both included. runs counts the runs tried again and boxes their failed boxes (a loop can fail more than one in a run). left counts the runs that stay failed for now: a flow has at most ' . WS_FLOW_AGAIN_OPEN . ' runs open after the call, so that it can still start new ones; call again once these have ended. Until its turn the run reads waiting, and cancelling it lets the box go. A run emptied because the person it was about was erased is left out. No failed run on those days is a 422 (field node), days that are not days a 422 (field from), no room for another open run a 409. The activity log gets one line. The application an assistant of the site works through (Claude, Pinegrap AI) is refused with 403 forbidden.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'node', 'in' => 'path', 'type' => 'string', 'max_length' => 32, 'required' => true, 'description' => 'The id of the box (GET /workspace/flows/{id}/counts names the boxes that failed).'),
+                array('name' => 'from', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'required' => true, 'description' => 'YYYY-MM-DD. The first day the runs failed on.'),
+                array('name' => 'to', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD. The last day; from when left out.'),
             ),
         ),
 

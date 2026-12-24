@@ -44,7 +44,7 @@ function test_workspace_flows_upkeep_no_run_text()
 
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	pg_assert_contains("flow.no_run || t('fl_list_never')", $js);
-	pg_assert_contains('none: noRunText()', $js);
+	pg_assert_contains('|| noRunText())', $js);
 }
 
 // #19187: the records a start's rule names, the holder before what it holds.
@@ -118,4 +118,77 @@ function test_workspace_flows_upkeep_start_gone_is_told_once()
 	$look = workspace_flows_upkeep_test_source('ws_flow_starts_gone_look');
 	pg_assert_true(strpos($look, 'pg_config_text_claim(') < strpos($look, 'ws_flow_start_missed('), 'one job tells, after its write was the one that counted');
 	pg_assert_contains('ws_flow_starts_gone_look(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_recurring_job.php'));
+}
+
+// #19188: the failed runs of a box and a range of days, tried again a few a
+// minute, never more than leaves the flow room for new starts.
+function test_workspace_flows_upkeep_again_days_and_turns()
+{
+	$days = ws_flow_again_days('2026-12-22', '2026-12-23');
+	pg_assert_same(mktime(0, 0, 0, 12, 22, 2026), $days['since']);
+	pg_assert_same(mktime(0, 0, 0, 12, 24, 2026), $days['until'], 'the last day whole');
+	pg_assert_same(mktime(0, 0, 0, 12, 23, 2026), ws_flow_again_days('2026-12-22', '')['until'], 'one day');
+
+	foreach (array(array('2026-12-23', '2026-12-22'), array('', ''), array('2026-02-30', ''), array('22.12.2026', ''), array('2026-12-22', 'x'), array(null, null)) as $bad) {
+		pg_assert_same(null, ws_flow_again_days($bad[0], $bad[1]));
+	}
+
+	pg_assert_same(1000, ws_flow_again_turn(1000, WS_FLOW_AGAIN_PORTION - 1));
+	pg_assert_same(1060, ws_flow_again_turn(1000, WS_FLOW_AGAIN_PORTION), 'the next portion a minute later');
+	pg_assert_same(1060, ws_flow_again_key_until(ws_flow_again_key(1060)));
+	pg_assert_same(0, ws_flow_again_key_until('retry:1060'));
+	pg_assert_false(ws_flow_look_hourly(ws_flow_again_key(1), 0, 2), 'its own moment');
+
+	$rows = array(
+		array('run_id' => 1, 'run_status' => 'failed'), array('run_id' => 1, 'run_status' => 'failed'),
+		array('run_id' => 2, 'run_status' => 'failed'), array('run_id' => 3, 'run_status' => 'waiting'),
+	);
+	$picked = ws_flow_again_taken($rows, 1);
+	pg_assert_same(array(1, 1, 3), array_column($picked['taken'], 'run_id'), 'both boxes of one run, and the run that is open anyway');
+	pg_assert_same(array(2, 1), array($picked['runs'], $picked['left']));
+	pg_assert_true(WS_FLOW_AGAIN_OPEN < WS_FLOW_MAX_OPEN_RUNS, 'room for new starts');
+}
+
+function test_workspace_flows_upkeep_again_asks_first()
+{
+	$said = ws_flow_runs_again_said(array('runs' => 300, 'box' => 'Call the courier', 'minutes' => 14, 'left' => 12));
+	pg_assert_contains('300 runs failed at “Call the courier”', $said);
+	pg_assert_contains('14 minutes', $said);
+	pg_assert_contains('12 more stay failed', $said);
+	pg_assert_contains('1 run failed', ws_flow_runs_again_said(array('runs' => 1, 'box' => 'x', 'minutes' => 0, 'left' => 0)));
+
+	foreach (array('email', 'sms', 'whatsapp', 'notify', 'post') as $kind) {
+		pg_assert_contains('This box sends', ws_flow_again_warning($kind));
+	}
+
+	pg_assert_contains('a charge', ws_flow_again_warning('webhook'));
+
+	// The click writes turns; the job carries them out.
+	$again = workspace_flows_upkeep_test_source('ws_flow_runs_again');
+	pg_assert_false(strpos($again, 'ws_flow_advance(') !== false);
+	pg_assert_contains("AND status = 'failed'", $again);
+	pg_assert_contains('ws_flow_share_manager(', workspace_flows_upkeep_test_source('ws_flow_runs_again_check'));
+
+	// Boxes skipped behind it are taken back before it is ready.
+	$recheck = workspace_flows_upkeep_test_source('ws_flow_again_recheck');
+	pg_assert_true(strpos($recheck, 'DELETE FROM') < strpos($recheck, 'ws_flow_retry_recheck('));
+	pg_assert_contains('ws_flow_again_recheck($step)', workspace_flows_upkeep_test_source('ws_flow_step_recheck'));
+}
+
+// The API's route rehearses and is offered to MCP clients.
+function test_workspace_flows_upkeep_again_route()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+	$from = strpos($api, "'workspace.flow_runs.retry_failed'");
+	pg_assert_true($from !== false);
+	$route = substr($api, $from, 700);
+	pg_assert_contains("'dry_run'     => true", $route);
+	pg_assert_false(strpos($route, "'mcp'         => false") !== false);
+
+	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows.php');
+	$handler = substr($handler, strpos($handler, 'function ws_api_flow_runs_again($params)'), 1600);
+	pg_assert_true(strpos($handler, 'ws_flow_runs_again_check(') < strpos($handler, 'api_dry_run_stop('));
+	pg_assert_true(strpos($handler, 'api_dry_run_stop(') < strpos($handler, 'return ws_flow_runs_again('));
+	pg_assert_contains('ws_api_is_assistant()', $handler);
 }

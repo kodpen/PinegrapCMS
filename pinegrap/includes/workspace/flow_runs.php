@@ -3698,6 +3698,11 @@ function ws_flow_step_recheck($step)
         return ws_flow_retry_recheck($step);
     }
 
+    // A failed box tried again with others waits for its turn (flow_runs_again.php).
+    if (ws_flow_again_key_until($step['wait_key']) > 0) {
+        return ws_flow_again_recheck($step);
+    }
+
     // A sending box waiting for its sending hours is ready when they open.
     if (ws_flow_hours_key_until($step['wait_key']) > 0) {
         return ws_flow_retry_recheck($step, ws_flow_hours_key_until($step['wait_key']));
@@ -4448,6 +4453,12 @@ function ws_flow_step_mend_check($viewer, $run, $node_id)
 
     if (!ws_flow_share_manager($viewer, $flow)) {
         return ws_flow_refusal(lang('Only the owner of the flow can try a box again or skip it.'), 403);
+    }
+
+    // Emptied with the person it was about (includes/fn/privacy_flows.php):
+    // its boxes would work with nobody's name and values.
+    if (!empty(ws_flow_run_context($run)['erased'])) {
+        return ws_flow_refusal(lang('The person this run was about was erased, so nothing of it is done again.'));
     }
 
     $rows = ws_flow_run_steps($run['id']);

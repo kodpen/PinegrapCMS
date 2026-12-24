@@ -129,6 +129,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_member.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_draft.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_runs.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_runs_again.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_run_events.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_change_events.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_run_chain_notice.php');

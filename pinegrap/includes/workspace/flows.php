@@ -3496,12 +3496,14 @@ function ws_flow_list_words($viewer, $flow, $graph, $start)
     $id = (int) $flow['id'];
     $next = ws_flows_next_runs(ws_flows_next_run_ids(array($flow), array($id => array('kind' => (string) $start))));
     $channels = ws_flows_channel_names($viewer, array($flow));
+    $gone = ws_flow_graph_start_gone($graph);
 
     return array(
         'start_text'   => ws_flow_start_with_next(ws_flow_start_sentence($viewer, $graph), isset($next[$id]) ? ws_scheduled_moment($next[$id]) : ''),
         'channel_name' => $channels[(int) $flow['channel_id']] ?? '',
-        'no_run'       => ws_flows_no_run_texts(array($flow), ws_flow_last_runs($viewer, array($flow)))[$id] ?? '',
-        'start_gone'   => ws_flows_start_gone_texts(array($flow))[$id] ?? '',
+        // One never published never ran.
+        'no_run'       => ((int) ($flow['version_id'] ?? 0) > 0) ? (ws_flows_no_run_texts(array($flow), ws_flow_last_runs($viewer, array($flow)))[$id] ?? '') : lang('Not run yet'),
+        'start_gone'   => ($gone !== null) ? ws_flow_start_gone_text($gone) : '',
     );
 }
 
@@ -4685,6 +4687,18 @@ function ws_flow_js_strings()
         'fl_runs_none'        => lang('This flow has not run yet.'),
         'fl_runs_more'        => lang('Show older runs'),
         'fl_runs_failed'      => lang('The runs could not be loaded.'),
+        'fl_runs_filter'      => lang('Which runs are listed'),
+        'fl_list_all_runs'    => lang('All'),
+        'fl_runs_open'        => lang('Open'),
+        'fl_runs_none_open'   => lang('No run of this flow is open.'),
+        'fl_runs_none_failed' => lang('No failed run.'),
+        // The failed runs of a box tried again together (flow_runs_again.php).
+        'fl_again'            => lang('Try the failed ones again'),
+        'fl_again_ok'         => lang('Try again'),
+        'fl_again_box'        => lang('Box'),
+        'fl_again_from'       => lang('First day'),
+        'fl_again_to'         => lang('Last day'),
+        'fl_again_none'       => lang('No failed run.'),
         'fl_runs_kept'        => lang(array('string' => 'A run is kept {var:1} days after it ended.', 'vars' => (int) (WS_FLOW_RUNS_KEEP / 86400))),
         'fl_run_name'         => ws_js_template('Run {var:1}', 1),
         'fl_run_version'      => ws_js_template('Version {var:1}', 1),
