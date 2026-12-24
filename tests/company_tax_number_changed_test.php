@@ -62,6 +62,15 @@ function test_company_tax_number_places_that_reach_a_customer_are_looked_through
 	}
 }
 
+function test_company_tax_number_old_number_is_looked_for()
+{
+	$old = company_tax_number_test_identity(array('organization_name' => 'Old Firm', 'erp_seller_vkn' => '1234567890', 'erp_seller_tax_office' => 'Konak'));
+	$new = company_tax_number_test_identity(array('organization_name' => 'Old Firm', 'erp_seller_vkn' => '9876543210', 'erp_seller_tax_office' => 'Bornova'));
+
+	pg_assert_same(array('1234567890'), pg_company_renamed_values($old, $new), 'the number; a tax office is the name of a district, found everywhere');
+	pg_assert_same(array(), pg_company_renamed_values($new, $new), 'nothing changed');
+}
+
 function test_company_tax_number_text_a_json_wrote_with_codes()
 {
 	list($where, $values) = pg_company_renamed_where(array('draft'), 'Güneş Ltd', 'Ay Ltd');

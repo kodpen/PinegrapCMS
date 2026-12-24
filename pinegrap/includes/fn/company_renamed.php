@@ -227,8 +227,9 @@ function pg_company_history_at($json, $time)
 
 /**
  * The old texts worth looking for after a change: the name, the first address
- * line and the e-mail address, each only when it changed and is long enough
- * not to be found in every word. Pure.
+ * line, the tax number and the e-mail address, each only when it changed and
+ * is long enough not to be found in every word. The tax office is left out:
+ * it is often the name of a district, found in every address there. Pure.
  *
  * @param array $old
  * @param array $new
@@ -238,10 +239,10 @@ function pg_company_renamed_values($old, $new)
 {
     $values = array();
 
-    foreach (array('organization_name', 'organization_address_1', 'email_address') as $field) {
-        $value = trim((string) $old[$field]);
+    foreach (array('organization_name', 'organization_address_1', 'erp_seller_vkn', 'email_address') as $field) {
+        $value = trim((string) ($old[$field] ?? ''));
 
-        if (($value !== trim((string) $new[$field])) && (mb_strlen($value) >= 3)) {
+        if (($value !== trim((string) ($new[$field] ?? ''))) && (mb_strlen($value) >= 3)) {
             $values[] = $value;
         }
     }
@@ -513,7 +514,7 @@ function pg_company_renamed($old)
         $said['notices'][] = lang('The product feeds now name the new organization as the seller.');
     }
 
-    $new_values = array($old['organization_name'] => $new['organization_name'], $old['organization_address_1'] => $new['organization_address_1'], $old['email_address'] => $new['email_address']);
+    $new_values = array($old['organization_name'] => $new['organization_name'], $old['organization_address_1'] => $new['organization_address_1'], $old['erp_seller_vkn'] => $new['erp_seller_vkn'], $old['email_address'] => $new['email_address']);
 
     foreach (pg_company_renamed_values($old, $new) as $value) {
         foreach (pg_company_renamed_lines($value, pg_company_renamed_left($value, (string) ($new_values[$value] ?? ''))) as $line) {
