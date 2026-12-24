@@ -642,6 +642,7 @@
     "Deleted tables ({var:1})": "Silinmiş tablolar ({var:1})",
     "Deleted task": "Silinen görev",
     "Deleted tasks": "Silinen görevler",
+    "Deleted till": "Silinmiş kasa",
     "Deleted user #{var:1}": "Silinmiş kullanıcı #{var:1}",
     "Deleted workflow table rows naming the person": "Kişiyi anan silinmiş iş akışı tablosu satırları",
     "Deleted.": "Silindi.",
