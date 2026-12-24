@@ -63,6 +63,6 @@ function test_email_preferences_new_contact_starts_off()
 function test_checkout_new_contact_starts_off()
 {
 	foreach (array('billing_information.php', 'express_order.php', 'submit_order.php') as $file) {
-		pg_assert_contains('pg_consent_contact_opt_in(false, true, 0)', _new_contact_part($file, 'If we could not find a contact, then create one.', 'add contact to the Orders contact group'), $file);
+		_new_contact_starts_off(_new_contact_part($file, 'If we could not find a contact, then create one.', 'add contact to the Orders contact group'));
 	}
 }

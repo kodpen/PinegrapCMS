@@ -6387,7 +6387,7 @@ function get_express_order_content($properties) {
             'threedsecure_required' => $threedsecure_required));
             
 
-        $content = $form->prepare($content);
+        $content = pg_checkout_opt_in_marker($form->prepare($content));
 
         $form->remove();
 

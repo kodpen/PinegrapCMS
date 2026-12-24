@@ -156,3 +156,45 @@ function pg_contact_merged_opt_in(array $rows)
     return array('opt_in' => (!$refused && $opted_in) ? 1 : 0)
         + ($marked ? array('opt_in_unasked' => (!$refused && !$opted_in) ? 1 : 0) : array());
 }
+
+/**
+ * Whether a rendered checkout layout draws the e-mail box: a control named
+ * opt_in that the visitor can answer, as _eo_tree_asks_opt_in() reads a
+ * designed page. Pure.
+ *
+ * @param string $html
+ * @return bool
+ */
+function pg_checkout_layout_asks_opt_in($html)
+{
+    $html = (string) preg_replace('/<!--.*?-->/s', '', (string) $html);
+
+    preg_match_all('/<(?:input|select|textarea)\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>/i', $html, $tags);
+
+    foreach ($tags[0] as $tag) {
+        if (preg_match('/\sname\s*=\s*(["\']?)opt_in\1(?=[\s\/>])/i', $tag)
+            && !preg_match('/\stype\s*=\s*["\']?(?:hidden|submit|reset|button|image)\b/i', $tag)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * A rendered checkout layout with the opt_in_displayed the server put beside
+ * it made true to it: a layout without the box posts no answer ('', as
+ * pg_bi_opt_in_displayed() says for a designed page), so its order is no
+ * refusal. Pure.
+ *
+ * @param string $html the layout after the form filled its values in
+ * @return string
+ */
+function pg_checkout_opt_in_marker($html)
+{
+    if (pg_checkout_layout_asks_opt_in($html)) {
+        return $html;
+    }
+
+    return preg_replace('/(<input\b[^>]*\sname="opt_in_displayed"[^>]*\svalue=")true(")/i', '$1$2', (string) $html) ?? $html;
+}

@@ -21,7 +21,7 @@ module: privacy, contact_unasked
 
 ## What stays as it was?
 - `orders.opt_in` still follows the old rule (no box with 'false' is 1, a designed order without the box is 0).
-- The legacy entrance screens count every post as asked; a custom layout that leaves the box out still counts as asked (`consent-log-writer-gaps.md`).
+- The legacy entrance screens count every post as asked, a custom layout that leaves the box out too (`consent-log-writer-gaps.md`). At the checkout such a layout counts as not asked (`pg_checkout_opt_in_marker()`).
 - A signed-in buyer whose card is not updated: the contact found is not written at all.
 
 ## Why?
