@@ -54,8 +54,12 @@
  * file), view (a list's line), source (its source), place ("workspace"
  * or "canvas" where no panel screen is behind the talk), placeId (the
  * record of the place's own kind, or a function answering it: the canvas's
- * file), extra (a function answering more fields for the line: the
- * canvas's outline; the panel's screen text), watched (a function
+ * file), extra (a function answering more fields for the line, told
+ * whether it is "Go on": the canvas's outline; the panel's screen text),
+ * adds (a function answering whether those fields are enough for a line
+ * with no words: the canvas's notes), stops (a function answering why the
+ * line cannot go now, "" when it can), own (a function answering a node
+ * for under a line of the person, or null: its notes), watched (a function
  * answering that text's length for the Context figure, 0 while it is not
  * sent), look (a function answering the screen's text as it is now, sent
  * with the sync after one whose answer says an assistant looks at the
@@ -463,6 +467,15 @@
                 thought.appendChild(icon("bi-lightbulb"));
                 thought.appendChild(el("span", "", words.thought));
                 node.appendChild(thought);
+            }
+
+            // What the person's line went with from the holder's own place
+            // (the canvas: its notes).
+            if (opts.own && item.mine && !item.quiet) {
+                var went = opts.own(item);
+                if (went) {
+                    node.appendChild(went);
+                }
             }
 
             // Under an answer: its work list, its proposals' cards, its
@@ -2065,8 +2078,27 @@
             }
         }
 
+        // Whether there is something to send: words, a file, or what the
+        // holder adds (the canvas's notes).
+        function something(text) {
+            return !!(text || staged || (opts.adds && opts.adds()));
+        }
+
         // continues: the answered request "Go on" takes up.
         function ask(text, continues) {
+            // Why the holder's part of the line cannot go, said before
+            // anything is sent; the field and the holder keep what they hold.
+            var stopped = (!continues && opts.stops) ? opts.stops() : "";
+
+            if (stopped || (!continues && !something(text))) {
+                failed = !!stopped;
+                failedText = text;
+                failedContinues = 0;
+                failedSay = stopped;
+                draw(false);
+                return;
+            }
+
             var file = continues ? null : staged;
             var request = {action: file ? "assistant_talk_attach" : "assistant_talk_send", assistant: assistant.key, body: text, place_screen: screen};
 
@@ -2105,7 +2137,7 @@
 
             // What the holder sends beside the line (the canvas's outline).
             if (typeof opts.extra === "function") {
-                var extra = opts.extra() || {};
+                var extra = opts.extra(!!continues) || {};
                 Object.keys(extra).forEach(function (key) {
                     request[key] = extra[key];
                 });
@@ -2214,7 +2246,7 @@
                 return;
             }
 
-            if (text || staged) {
+            if (something(text)) {
                 failed = false;
                 failedText = "";
                 failedContinues = 0;

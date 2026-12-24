@@ -200,6 +200,13 @@ function ws_talk_canvas_check($raw)
         return $refused;
     }
 
+    // The canvas's top left corner among the layers' boxes: a cropped photo's.
+    $origin = array_map('ws_talk_canvas_number', array($raw['origin'][0] ?? 0, $raw['origin'][1] ?? 0));
+
+    if (in_array(null, $origin, true)) {
+        return $refused;
+    }
+
     $scenes = array();
 
     if (isset($raw['scenes'])) {
@@ -275,6 +282,10 @@ function ws_talk_canvas_check($raw)
         'left_out' => max(0, (int) $left),
         'photo'    => isset($raw['photo']) ? $raw['photo'] : null,
     );
+
+    if ($origin !== array(0, 0)) {
+        $outline['origin'] = $origin;
+    }
 
     // The notes pinned on it; with them the line is about the whole canvas.
     $notes = ws_talk_canvas_notes_check($raw['notes'] ?? null, $outline);
@@ -564,6 +575,10 @@ function ws_talk_canvas_text($outline)
     }
 
     $lines = array('File: ' . (($outline['name'] !== '') ? '"' . $outline['name'] . '"' : 'not saved yet') . ' · ' . $outline['size']['w'] . ' x ' . $outline['size']['h'] . ' px');
+
+    if (isset($outline['origin'])) {
+        $lines[] = 'Its top left corner is the point ' . $outline['origin'][0] . ', ' . $outline['origin'][1] . ' of the places below.';
+    }
 
     if (is_bool($outline['photo'] ?? null)) {
         $lines[] = $outline['photo'] ? 'Kind: a photo (a picture, not a blank canvas).' : 'Kind: a blank canvas.';

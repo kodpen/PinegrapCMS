@@ -2813,6 +2813,7 @@
     "The arrow from {var:1} back to {var:2} goes over boxes of the loop of {var:3}; an arrow may lead back only outside a For each loop.": "{var:1} kutusundan {var:2} kutusuna geri dönen ok, {var:3} döngüsünün kutularının üzerinden geçiyor; bir ok yalnızca Her biri için döngüsünün dışında geri dönebilir.",
     "The arrow from {var:1} back to {var:2} needs how many times at most it leads back, from 1 to {var:3}.": "{var:1} kutusundan {var:2} kutusuna geri dönen ok, en çok kaç kez geri döneceğini ister: 1 ile {var:3} arası.",
     "The arrow from {var:1} to {var:2} is set to lead back, but {var:2} does not come before {var:1}.": "{var:1} kutusundan {var:2} kutusuna giden ok geri dönüş olarak ayarlı, ama {var:2}, {var:1} kutusundan önce gelmiyor.",
+    "The arrow keys move the note, with Shift by 10 pixels. Alt with an arrow key sizes an area. Delete removes the note.": "Ok tuşları notu taşır, Shift ile 10 piksel. Alt ile bir ok tuşu alanı boyutlandırır. Delete notu kaldırır.",
     "The art of wrapping a gift": "Hediye paketleme sanatı",
     "The article code {var:1} cannot be Trendyol's model code: it has to be 1 to 40 characters.": "{var:1} makale kodu Trendyol'un model kodu olamaz: 1 ile 40 karakter arasında olmalı.",
     "The article could not be found.": "Haber bulunamadı.",
