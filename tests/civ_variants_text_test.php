@@ -90,7 +90,8 @@ function civ_variants_text_test_variant($id, $option)
 // server draws it, and the picks are made on them) and 'twice' (true: the
 // attribute is drawn a second time, as buttons, and every second pick is made
 // there) and 'typed' (what the visitor writes in the quantity box before each
-// pick, '' for nothing). Prints what each element was given after the
+// pick, '' for nothing) and 'late' (the requests, counted from 0, whose answers
+// come only after the last pick, in this order). Prints what each element was given after the
 // load (the refresh of the variant shown), after each pick and after its
 // refresh; a rich element also its markup; what the status region says and
 // the notice, with the class of the element holding it; which buttons are
@@ -309,9 +310,12 @@ form.querySelectorAll('input[name="quantity"]').forEach(function (q) { q.value =
 
 var replies = REPLIES;
 var asked = [];
+var held = {};
 function fakeFetch(url, opts) {
 	asked.push(JSON.parse(opts.body).product.id);
 	var r = replies.shift();
+	var at = asked.length - 1;
+	if (LATE.indexOf(at) !== -1) return new Promise(function (done) { held[at] = function () { done({ json: function () { return Promise.resolve(r); } }); }; });
 	if (!r) return Promise.reject(new Error('offline'));
 	return Promise.resolve({ json: function () { return Promise.resolve(r); } });
 }
@@ -380,6 +384,12 @@ function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
 		step.refresh = look();
 		out.steps.push(step);
 	}
+	out.before = button.disabled;
+	for (var l = 0; l < LATE.length; l++) {
+		held[LATE[l]]();
+		await tick(); await tick();
+	}
+	out.late = look();
 	out.pick = out.steps[0].pick;
 	out.refresh = out.steps[0].refresh;
 	out.asked = asked;
@@ -398,6 +408,7 @@ JS;
 		'TWICE'    => !empty($options['twice']) ? 'true' : 'false',
 		'PLACED'   => !empty($options['placed']) ? 'true' : 'false',
 		'PICKS'    => json_encode(isset($options['picks']) ? $options['picks'] : array('72')),
+		'LATE'     => json_encode(isset($options['late']) ? $options['late'] : array()),
 		'REPLIES'  => json_encode($replies, JSON_UNESCAPED_UNICODE),
 		'PAYLOAD'  => json_encode($payload, JSON_UNESCAPED_UNICODE),
 		'SCRIPT'   => json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_civ_variants.js'),
@@ -835,4 +846,46 @@ function test_civ_variants_quantity_limit_taken_away_or_unknown()
 	$run = civ_variants_text_test_run(array(null, null), array(
 		'more' => civ_variants_text_test_quantity_box('5'), 'typed' => array('9')));
 	pg_assert_same(array('5', '9'), $run['pick']['parts']['quantity'], 'no key');
+}
+
+// A stock answer that comes after the visitor left its variant leaves Add to
+// Cart as the choice made now has it: closed for a combination that does not
+// exist and for a list set back to "Select...", with nothing said.
+function test_civ_variants_late_answer_leaves_the_button()
+{
+	foreach (array('99' => 'no such combination', '' => 'nothing chosen') as $pick => $what) {
+		$r = civ_variants_text_test_run(array(civ_variants_text_test_reply(1), civ_variants_text_test_reply(2)), array('picks' => array('72', (string) $pick), 'late' => array(1)));
+
+		if ($r === null) {
+			return;
+		}
+
+		pg_assert_false(isset($r['error']), 'the script runs: ' . (isset($r['error']) ? $r['error'] : ''));
+		pg_assert_same(array(1, 2), $r['asked']);
+		pg_assert_true($r['before'], $what . ': closed when picked');
+		pg_assert_true($r['disabled'], $what . ': and after the late answer');
+		pg_assert_same('', $r['late']['said'], $what . ': no variant is said');
+		pg_assert_same(array('text:<b>API</b> chair 2'), $r['late']['text:name'], $what . ': the variant still shown is refreshed');
+	}
+}
+
+// Of two answers for the same variant the one asked last counts, whichever
+// comes first; an answer that never comes leaves the button as the page knew.
+function test_civ_variants_newest_answer_counts()
+{
+	$sold_out = civ_variants_text_test_reply(2);
+	$sold_out['product']['out_of_stock'] = 1;
+
+	$r = civ_variants_text_test_run(array(civ_variants_text_test_reply(1), civ_variants_text_test_reply(2), civ_variants_text_test_reply(1), $sold_out), array('picks' => array('72', '71', '72'), 'late' => array(3, 1)));
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(1, 2, 1, 2), $r['asked']);
+	pg_assert_false($r['before'], 'in stock as far as the page knew');
+	pg_assert_true($r['disabled'], 'the first answer, read last, does not open it');
+
+	$r = civ_variants_text_test_run(array(civ_variants_text_test_reply(1), null));
+	pg_assert_false($r['disabled'], 'no answer: the server checks the stock');
 }
