@@ -173,3 +173,101 @@ function test_erp_order_flow_guessed_owed()
 	pg_assert_same(0, erp_order_flow_guessed_owed(2500, 10000), 'the account owes');
 	pg_assert_same(0, erp_order_flow_guessed_owed('-3000', 0), 'a 0.00 sale took nothing');
 }
+
+// One movement as the refund step reads it: its currency, amount, home value.
+function erp_order_flow_test_money($currency, $amount, $base, $date = '2026-12-10')
+{
+	return array('currency' => $currency, 'amount' => $amount, 'amount_base' => $base, 'doc_date' => $date);
+}
+
+// The rates of a shop in dollars: the euro's by day, the yen's.
+function erp_order_flow_test_rate($code, $date)
+{
+	$euro = array('2026-12-10' => 1.12, '2026-12-20' => 1.20);
+
+	if ($code === 'USD') {
+		return 1.0;
+	}
+
+	return ($code === 'EUR') ? (float) $euro[$date] : (($code === 'JPY') ? 0.0067 : 0.0);
+}
+
+// 100.00 EUR taken is 100.00 EUR given back whatever the rate did: the
+// invoice was issued at 1.10, the money came at 1.12 and goes back at 1.20.
+function test_erp_order_flow_money_owed_in_the_invoice_currency()
+{
+	$in = array(erp_order_flow_test_money('EUR', 10000, 11200));
+
+	pg_assert_same(array('currency' => 'EUR', 'in' => 10000, 'worth' => 0, 'owed' => 10000),
+		erp_order_flow_money_count($in, array(), 0, 0, 'EUR', 'erp_order_flow_test_rate'), 'the invoice was cancelled');
+
+	$out = array(erp_order_flow_test_money('EUR', 10000, 12000, '2026-12-20'));
+	pg_assert_same(0, erp_order_flow_money_count($in, $out, 0, 0, 'EUR', 'erp_order_flow_test_rate')['owed'], 'paid back');
+	pg_assert_same(0, erp_order_flow_money_count($in, array(), 0, 10000, 'EUR', 'erp_order_flow_test_rate')['owed'], 'given as store credit');
+}
+
+// 30.00 EUR of 100.00 EUR returned and paid back at another rate: 0.20 of
+// the home currency stayed owed for good.
+function test_erp_order_flow_part_refund_ends()
+{
+	$in = array(erp_order_flow_test_money('EUR', 10000, 11600));
+	$out = array(erp_order_flow_test_money('EUR', 3000, 3600, '2026-12-20'));
+
+	pg_assert_same(3000, erp_order_flow_money_count($in, array(), 7000, 0, 'EUR', 'erp_order_flow_test_rate')['owed'], 'before the payment');
+	pg_assert_same(0, erp_order_flow_money_count($in, $out, 7000, 0, 'EUR', 'erp_order_flow_test_rate')['owed'], 'after it');
+}
+
+// A till in another currency: the payment counts at the rate of its day.
+function test_erp_order_flow_refund_from_another_till()
+{
+	$in = array(erp_order_flow_test_money('EUR', 10000, 11200));
+	$out = array(erp_order_flow_test_money('USD', 12000, 12000, '2026-12-20'));
+
+	pg_assert_same(0, erp_order_flow_money_count($in, $out, 0, 0, 'EUR', 'erp_order_flow_test_rate')['owed'], '120.00 USD on a day at 1.20 is 100.00 EUR');
+
+	$out = array(erp_order_flow_test_money('USD', 6000, 6000, '2026-12-20'));
+	pg_assert_same(5000, erp_order_flow_money_count($in, $out, 0, 0, 'EUR', 'erp_order_flow_test_rate')['owed'], 'half of it leaves half');
+
+	// 3,333 yen are 22.33 dollars; the cent's rounding is worth a yen.
+	$in = array(erp_order_flow_test_money('JPY', 333300, 2233));
+	$out = array(erp_order_flow_test_money('USD', 2233, 2233));
+	pg_assert_same(0, erp_order_flow_money_count($in, $out, 0, 0, 'JPY', 'erp_order_flow_test_rate')['owed'], 'rounding is not owed');
+}
+
+// All of the money came in one other currency: it goes back in that one, and
+// a part return gives back the same share of it.
+function test_erp_order_flow_money_taken_in_another_currency()
+{
+	$in = array(erp_order_flow_test_money('USD', 11200, 11200));
+
+	pg_assert_same(array('currency' => 'USD', 'in' => 11200, 'worth' => 0, 'owed' => 11200),
+		erp_order_flow_money_count($in, array(), 0, 0, 'EUR', 'erp_order_flow_test_rate'), 'cancelled');
+	pg_assert_same(array('currency' => 'USD', 'in' => 11200, 'worth' => 7840, 'owed' => 3360),
+		erp_order_flow_money_count($in, array(), 7000, 0, 'EUR', 'erp_order_flow_test_rate'), '30.00 EUR of it returned');
+
+	$in[] = erp_order_flow_test_money('EUR', 5000, 6000, '2026-12-20');
+	$mixed = erp_order_flow_money_count($in, array(), 0, 0, 'EUR', 'erp_order_flow_test_rate');
+	pg_assert_same(array('EUR', 15000), array($mixed['currency'], $mixed['owed']), 'two currencies: the invoice\'s');
+}
+
+// An order in the home currency is counted as it always was.
+function test_erp_order_flow_money_of_a_home_order()
+{
+	$in = array(erp_order_flow_test_money('USD', 10000, 10000));
+	$out = array(erp_order_flow_test_money('USD', 1000, 1000));
+
+	pg_assert_same(array('currency' => 'USD', 'in' => 10000, 'worth' => 7000, 'owed' => 2000),
+		erp_order_flow_money_count($in, $out, 7000, 0, 'USD', 'erp_order_flow_test_rate'));
+	pg_assert_same(0, erp_order_flow_money_count(array(), array(), 0, 0, 'USD', 'erp_order_flow_test_rate')['owed'], 'no money came in');
+}
+
+// The figure travels with its currency, and the payment form takes both.
+function test_erp_order_flow_refund_link_names_its_currency()
+{
+	$flow = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
+	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_receipt.php');
+
+	pg_assert_contains("'&amount=' . \$money['owed'] . '&currency=' . rawurlencode(\$money['currency'])", $flow, 'the link');
+	pg_assert_false(strpos($flow, "erp_money_out(\$money['owed'])") !== false, 'the sentence is not in the home currency');
+	pg_assert_contains('$preset_currency = $preset_amount_currency;', $form, 'the form');
+}
