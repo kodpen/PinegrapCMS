@@ -315,7 +315,7 @@ if (!$_POST) {
     $liveform_document = new liveform('edit_erp_invoice');
     $liveform_document->add_notice(lang(array('string' => 'Return {var:1} created.', 'vars' => h($result['full_number']))));
 
-    foreach (erp_stock_shortage_warnings((int) $result['invoice_id']) as $stock_warning) {
+    foreach (array_merge(erp_stock_shortage_warnings((int) $result['invoice_id']), erp_stock_fraction_warnings((int) $result['invoice_id'])) as $stock_warning) {
         $liveform_document->add_warning($stock_warning);
     }
 
