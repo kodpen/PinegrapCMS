@@ -534,6 +534,16 @@ function api_orders_list_where($params, $statuses) {
 
 	}
 
+	// Listed unless the call leaves them out: a client that keeps the orders
+	// it reads has to see the ones it knows, also once their last line is gone.
+	if (isset($params['empty_carts']) && ($params['empty_carts'] === 'exclude')) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cart.php');
+
+		$where[] = pg_order_cart_lines_sql();
+
+	}
+
 	return $where;
 
 }

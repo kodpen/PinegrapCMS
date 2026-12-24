@@ -765,6 +765,8 @@ if (!$_POST) {
         // add start and stop timestamp to where clause
         $where .= "(orders.order_date >= $start_timestamp) AND (orders.order_date <= $stop_timestamp)";
     }
+
+    $where = pg_order_report_where_carts($where);
     
     // Both are spliced straight into the SQL below, but only set when the
     // matching filter is in play, so they have to start out empty.
