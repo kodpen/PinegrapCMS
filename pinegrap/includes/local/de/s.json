@@ -2568,6 +2568,7 @@
     "Sends reminders for receivables past their due date.": "Sendet Erinnerungen für überfällige Forderungen.",
     "Sends the automatic backup to this account's cloud storage, into a folder only the site writes to.": "Sendet die automatische Sicherung in den Cloud-Speicher dieses Kontos, in einen Ordner, in den nur die Website schreibt.",
     "Sends the e-mail campaigns that are ready, and the ones scheduled for later.": "Sendet die fertigen E-Mail-Kampagnen und die für später geplanten.",
+    "Sends the moved-booking e-mail and text.": "Sendet die E-Mail und die SMS über die verschobene Buchung.",
     "Sends the site's e-mail from this account instead of an SMTP server.": "Sendet die E-Mails der Website über dieses Konto statt über einen SMTP-Server.",
     "Sends the site's invoices and dispatch notes to its Paraşüt company.": "Sendet die Rechnungen und Lieferscheine der Website an ihr Paraşüt-Unternehmen.",
     "Sends the site's sales, customers and payments to its QuickBooks company.": "Sendet Verkäufe, Kunden und Zahlungen der Website an ihr QuickBooks-Unternehmen.",
