@@ -2724,6 +2724,7 @@
     "No record chosen": "Aucun enregistrement choisi",
     "No record fits now.": "Aucun enregistrement ne convient en ce moment.",
     "No record found.": "Aucun enregistrement trouvé.",
+    "No record has this value, but one has {var:1}. A spreadsheet drops the zeros in front of a number.": "Aucun enregistrement n’a cette valeur, mais un a {var:1}. Un tableur supprime les zéros au début d’un nombre.",
     "No record is older than {var:1} days.": "Aucun enregistrement n’a plus de {var:1} jours.",
     "No record matches “{var:1}”.": "Aucun enregistrement ne correspond à « {var:1} ».",
     "No record matches.": "Aucun enregistrement ne correspond.",
