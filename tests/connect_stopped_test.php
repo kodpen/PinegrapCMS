@@ -25,6 +25,20 @@ if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/connect_stopped.php')) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/connect_stopped.php');
 }
 
+// The alert is in the catalogue, for whoever sees System Status, with the
+// shop off too, and about no order.
+function test_connect_stopped_alert_is_in_the_catalogue()
+{
+	$codes = pg_ops_alert_codes();
+
+	pg_assert_true(isset($codes['connection_stopped']), 'the code');
+	pg_assert_same('warning', $codes['connection_stopped']['type'], 'type');
+	pg_assert_true(pg_ops_alert_visible('connection_stopped', 2, false), 'a manager, the shop off');
+	pg_assert_false(pg_ops_alert_visible('connection_stopped', 3, true), 'below manager');
+	pg_assert_false(pg_ops_alert_about_shop('connection_stopped'), 'names no order');
+	pg_assert_same('connections.php', pg_ops_alert_code_url('connection_stopped', $codes), 'no account named: the list');
+}
+
 // Once an account, not once a day for all of them.
 function test_connect_stopped_is_kept_per_account()
 {
