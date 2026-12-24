@@ -944,14 +944,15 @@ function pg_membership_activation_contact_columns(array $row)
 }
 
 /**
- * Tells the member that staff confirmed the account.
+ * Tells the member that staff confirmed the account, in the site's language:
+ * the member reads it, not the panel's user who confirms.
  *
  * @param string $email the account's address
  * @return void
  */
 function pg_membership_activation_confirmed_mail($email)
 {
-    list($subject, $body) = pg_staff_lang(function () {
+    list($subject, $body) = pg_site_lang(function () {
         $site = (ORGANIZATION_NAME !== '') ? ORGANIZATION_NAME : HOSTNAME_SETTING;
 
         return array(
