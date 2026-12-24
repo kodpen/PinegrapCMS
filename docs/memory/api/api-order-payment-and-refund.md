@@ -11,7 +11,7 @@ module: order_refund_processed
 - `POST /orders/{id}/refund` (`orders.refund.record`): "Mark refund as processed" of a cancelled order. `method` `manual` is `pg_order_refund_mark_processed()` (`includes/fn/order_refund_processed.php`, the screen's writer too), `store_credit` is `pg_credit_refund_cancelled_order()`.
 
 ## What does a repeat answer?
-- 200 with `changed` false; nothing is written, nobody is mailed.
+- 200 with `changed` false; nothing written, no mail.
 
 ## What if the amount sent is another one?
 - `amount` and `currency` are optional and only compared: 409 `amount_mismatch` / `currency_mismatch` names the right one and records nothing. A part is never recorded as the whole.
@@ -41,4 +41,4 @@ module: order_refund_processed
 ## What is left out?
 - The refund through the payment service: the panel offers it only on an order that is not cancelled, so a cancelled one is refused it everywhere (architect, 2026-12-24).
 
-Tests: `tests/api_order_payment_refund_test.php`. Related: docs/memory/commerce/gift-card-short-awaiting-payment.md, docs/memory/commerce/payment-refunds.md, docs/memory/commerce/store-credit-refunds.md, docs/memory/api/api-moves-money-path.md
+Tests: `tests/api_order_payment_refund_test.php`. Related: docs/memory/commerce/gift-card-short-awaiting-payment.md, docs/memory/commerce/payment-refunds.md, docs/memory/api/api-moves-money-path.md
