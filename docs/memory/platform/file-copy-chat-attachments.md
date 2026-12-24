@@ -4,6 +4,9 @@ description: File Manager paste, folder copy, zip archives and the Workspace fil
 module: file_copy_gate
 ---
 
+## What is the rule?
+- A file is copied, packed, sent and found only by who may open it.
+
 ## Which doors ask before copying a file?
 - File Manager paste and duplicate (`includes/explorer/handle_files.php`), folder copy (`pg_explorer_copy_folder()`, `view_folder_and_files_f.php`), a zip of a selection (`handle_zip.php`) or of a folder (`pg_explorer_zip_add_folder()`, `archives.php`), and the Workspace "from the files" picker (`ws_library_file()`, `includes/workspace/library.php`).
 - Each asks `pg_chat_attachment_refused()` / `pg_chat_attachment_refused_ids()` (`includes/fn/file_copy_gate.php`): a panel chat attachment (`chat_messages.attachment_file_id` of a `backend` conversation) is copied only by a side of a conversation carrying it or a role-0 administrator (`pg_chat_attachment_access_verdict()`, `platform/chat-attachment-access.md`).
