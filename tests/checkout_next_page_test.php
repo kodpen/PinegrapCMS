@@ -56,12 +56,12 @@ function test_checkout_next_page_pick_order()
 function test_checkout_next_page_handlers_never_redirect_to_an_empty_name()
 {
 	foreach (array(
-		'shipping_address_and_arrival.php' => 'shipping_address_and_arrival',
-		'shipping_method.php'              => 'shipping_method',
-		'billing_information.php'          => 'billing_information',
-	) as $file => $step) {
+		'shipping_address_and_arrival.php' => "pg_checkout_next_page_id('shipping_address_and_arrival'",
+		'shipping_method.php'              => "pg_checkout_posted_next_page_id('shipping_method'",
+		'billing_information.php'          => "pg_checkout_posted_next_page_id('billing_information'",
+	) as $file => $call) {
 		$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
-		pg_assert_true(strpos($src, "pg_checkout_next_page_id('" . $step . "'") !== false, $file . ' finds a missing next page');
+		pg_assert_true(strpos($src, $call) !== false, $file . ' finds a missing next page');
 		pg_assert_false(strpos($src, "get_page_name(\$_POST['next_page_id'])") !== false, $file . ' never redirects to the posted id unchecked');
 		pg_assert_false(strpos($src, 'next_page.page_name') !== false, $file . ' never joins the next page name unchecked');
 		$guard = strpos($src, "if (\$pg_next_page_name === '')");

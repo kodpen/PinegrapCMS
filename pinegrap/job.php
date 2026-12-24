@@ -1537,6 +1537,17 @@ if (pg_privacy_requests_ready()) {
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('record_import');
+try {
+// The previews and restore files of records corrected from a file
+// (includes/fn/record_import.php): a preview nobody confirmed goes after a
+// day, a restore file after a week.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import.php');
+pg_record_import_sweep();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('booking_retention');
 try {
 // Cancelled appointment bookings past 400 days since their last change
