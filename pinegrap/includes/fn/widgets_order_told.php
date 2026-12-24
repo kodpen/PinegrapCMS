@@ -33,12 +33,12 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
  * @return array account_email, account_url, account_mine (bool), waiting,
  *               no_renewal, members (order item id => HTML), contents
  *               (pg_bundle_order_contents()), bookings (order item id => plain
- *               text), events (pg_reserved_event_lines()), return_url
+ *               text), return_url
  */
 function pg_order_view_told(array $order, $just_completed, $is_mail)
 {
     $order_id = (int) $order['id'];
-    $told = array('account_email' => '', 'account_url' => '', 'account_mine' => false, 'waiting' => '', 'no_renewal' => '', 'members' => array(), 'contents' => array(), 'bookings' => array(), 'events' => array(), 'return_url' => '');
+    $told = array('account_email' => '', 'account_url' => '', 'account_mine' => false, 'waiting' => '', 'no_renewal' => '', 'members' => array(), 'contents' => array(), 'bookings' => array(), 'return_url' => '');
 
     // The account is told on the receipt alone, and only for the order that
     // opened it: the session keeps the account of its last order.
@@ -73,11 +73,6 @@ function pg_order_view_told(array $order, $just_completed, $is_mail)
     if (is_array($notes['booking'])) {
         $order_item_id = (int) $notes['booking']['order_item_id'];
         $told['bookings'][$order_item_id] = pg_order_receipt_booking_words($notes, $order_item_id);
-    }
-
-    // A place that was given up with its order is no longer to be come for.
-    if ((string) $order['status'] !== 'cancelled') {
-        $told['events'] = pg_order_reserved_event_lines($order_id);
     }
 
     if ($just_completed && !$is_mail) {
@@ -168,10 +163,6 @@ function pg_order_view_told_html(array $told, $tree_json)
         $lines[] = h(reset($told['bookings']));
     }
 
-    if (!empty($told['events']) && !pg_reserved_events_placed($tree_json)) {
-        $lines[] = implode('<br>', array_map('h', $told['events']));
-    }
-
     if (($told['no_renewal'] !== '') && !$placed(array('__no_renewal_text', 'has_no_renewal'))) {
         $lines[] = h($told['no_renewal']);
     }
@@ -204,109 +195,4 @@ function pg_order_view_told_account_html(array $told)
         . (($told['account_url'] !== '')
             ? '<a href="' . h($told['account_url']) . '">' . h(lang('Set your password')) . '</a>'
             : h(lang('You can set a password with "Forgot password" on the sign-in page.')));
-}
-
-/**
- * The event, day and hour each reserved line holds, as one line of text:
- * "2 × Adult: Entry 10:00, Saturday 6 February 2027 10:00 - 10:30". In the
- * page's language, an event's and a product's name through the site's
- * translation. Lines that reserve nothing are left out. Pure but for that.
- *
- * @param array $items rows of quantity, title (the product's name) and
- *                     calendar_event (get_calendar_event())
- * @return string[] plain text
- */
-function pg_reserved_event_lines(array $items)
-{
-    $lines = array();
-
-    foreach ($items as $item) {
-        $event = $item['calendar_event'] ?? null;
-
-        if (!is_array($event) || (trim((string) ($event['name'] ?? '')) === '')) {
-            continue;
-        }
-
-        $title = trim((string) ($item['title'] ?? ''));
-        $when = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) ($event['date_and_time_range'] ?? '')), ENT_QUOTES, 'UTF-8')));
-        $lines[] = (int) $item['quantity'] . ' × '
-            . (($title !== '') ? pg_tr_data_text($title) . ': ' : '')
-            . pg_tr_data_text(trim((string) $event['name']))
-            . (($when !== '') ? ', ' . $when : '');
-    }
-
-    return $lines;
-}
-
-/**
- * pg_reserved_event_lines() of a placed order. A date taken off the calendar
- * is not named: the tickets page says what became of it.
- *
- * @param int $order_id
- * @return string[]
- */
-function pg_order_reserved_event_lines($order_id)
-{
-    if (!defined('CALENDARS') || (CALENDARS != true)) {
-        return array();
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
-
-    $items = (array) db_items(
-        "SELECT order_items.quantity, order_items.calendar_event_id, order_items.recurrence_number,
-            COALESCE(NULLIF(products.short_description, ''), order_items.product_name, '') AS title
-        FROM order_items
-        LEFT JOIN products ON products.id = order_items.product_id
-        WHERE (order_items.order_id = '" . (int) $order_id . "')
-            AND (order_items.calendar_event_id > 0)" . pg_order_item_active_sql() . "
-        ORDER BY order_items.id");
-
-    foreach ($items as $i => $item) {
-        $gone = pg_calendar_event_date_gone_now((int) $item['calendar_event_id'], (int) $item['recurrence_number']);
-        $items[$i]['calendar_event'] = $gone ? null : get_calendar_event((int) $item['calendar_event_id'], (int) $item['recurrence_number']);
-    }
-
-    return pg_reserved_event_lines($items);
-}
-
-/**
- * Whether a cart, checkout or order layout writes the reserved event on its
- * lines itself. Pure.
- *
- * @param string $tree_json the widget's layout as it was saved
- * @return bool
- */
-function pg_reserved_events_placed($tree_json)
-{
-    return preg_match('/__item_(calendar_event|event_name|event_date)/', (string) $tree_json) === 1;
-}
-
-/**
- * The block above a checkout whose layout names no reserved event on its
- * lines: two entries of one day read the same there, and the day and hour are
- * what the visitor has to check before paying.
- *
- * @param array  $items     the cart's lines: quantity, short_description,
- *                          product_name, calendar_event
- * @param string $tree_json
- * @return string HTML, '' for nothing to say
- */
-function pg_checkout_reserved_events_html(array $items, $tree_json)
-{
-    if (pg_reserved_events_placed($tree_json)) {
-        return '';
-    }
-
-    foreach ($items as $i => $item) {
-        $short = trim((string) ($item['short_description'] ?? ''));
-        $items[$i]['title'] = ($short !== '') ? $short : (string) ($item['product_name'] ?? '');
-    }
-
-    $lines = pg_reserved_event_lines($items);
-
-    return ($lines === array())
-        ? ''
-        : '<div class="alert alert-info pg-order-told" style="margin-bottom: 15px"><p style="margin: 0">' /* @pg-site-output */
-            . implode('<br>', array_map('h', $lines)) . '</p></div>';
 }

@@ -1,7 +1,7 @@
 ---
 name: museum-hunt
 description: Bug hunt of a month of a museum (#20209): tickets by the half hour, members, a school group, the door, the shop, an exhibition; which ways Pinegrap offers, what was fixed, read clean and left
-module: widgets_order_told, event_check_in, calendar_event_changed
+module: checkout_reserved_events, event_check_in, calendar_event_changed
 ---
 
 ## What was followed?
@@ -13,7 +13,7 @@ module: widgets_order_told, event_check_in, calendar_event_changed
 
 ## What was fixed (PR #20209)?
 - The door's list of dates lost today: it took the 500 dates sold last before it dropped the ended ones, and 60 days of 14 entries are more. Now the 500 nearest (`event-tickets-check-in.md`).
-- A designed checkout, order page and receipt e-mail wrote "Adult × 2" and no day or hour (#19348). They name event, day and hour above the order when the layout has no `__item_calendar_event`, `__item_event_name` or `__item_event_date` (`pg_order_reserved_event_lines()`, `pg_checkout_reserved_events_html()` in `includes/fn/widgets_order_told.php`). A cancelled order and a date off the calendar are not named.
+- A designed checkout wrote "Adult × 2" and no day or hour, the last screen before paying. It names event, day and hour above the cart when the layout has no `__item_calendar_event` (`pg_checkout_reserved_events_html()`, `includes/fn/checkout_reserved_events.php`). The order page and the receipt had the same fault (#19348, fixed in #20219).
 - Edit Event warned that those who reserved must be written to and refunded after a series was only made longer: `pg_calendar_event_moved()`.
 - The buyer's PO Number stood on the order and never on the ERP invoice (`erp/erp-invoice-document-pdf.md`).
 
@@ -29,6 +29,6 @@ module: widgets_order_told, event_check_in, calendar_event_changed
 - A free entry for members is held only by placing its event on a members' page; a membership that ends before the reserved day is not noticed.
 - Not tried: a card payment, a refund at a payment service, a mail server, the camera.
 
-Tests: `tests/reserved_events_told_test.php`, `tests/event_check_in_test.php`, `tests/calendar_event_changed_test.php`.
+Tests: `tests/checkout_reserved_events_test.php`, `tests/event_check_in_test.php`, `tests/calendar_event_changed_test.php`.
 
 Related: docs/memory/commerce/event-tickets.md, docs/memory/commerce/event-day-door-hunt.md, docs/memory/commerce/sports-studio-two-months-hunt.md
