@@ -111,6 +111,12 @@ function ws_notify($user_id, $kind, $data)
         . (($plan_id > 0) ? " AND plan_id = '" . $plan_id . "'" : '') . "
         LIMIT 1") : 0;
 
+    // A task's time that came again is news, whether the first was read or not.
+    if (($existing > 0) && ws_notice_replaces_unread($kind)) {
+        ws_inbox_delete("id = '" . $existing . "'");
+        $existing = 0;
+    }
+
     if ($existing > 0) {
         return $existing;
     }
@@ -153,6 +159,21 @@ function ws_notify($user_id, $kind, $data)
     }
 
     return $inbox_id;
+}
+
+/**
+ * Does a notice of this kind take the place of an unread one about the same
+ * thing? A task's reminder and its going overdue are each claimed once
+ * (reminders.php), so a second one means the task was given a new date and
+ * its time came again: folded into the unread line of the first, somebody
+ * away for weeks, or only busy, was not told. Pure.
+ *
+ * @param string $kind
+ * @return bool
+ */
+function ws_notice_replaces_unread($kind)
+{
+    return in_array((string) $kind, array('task_reminder', 'task_overdue'), true);
 }
 
 /**
@@ -283,10 +304,12 @@ function ws_quiet_hours_save($viewer, $request)
  * cleared or shortened goes now, within the chat delay, instead of at the
  * old end; a range quiet now holds what was about to go.
  *
- * @param int $user_id
+ * @param int    $user_id
+ * @param string $only    a further condition on push_queue, '' for every
+ *                        waiting push of the person
  * @return void
  */
-function ws_quiet_hours_requeue($user_id)
+function ws_quiet_hours_requeue($user_id, $only = '')
 {
     $user_id = (int) $user_id;
 
@@ -300,7 +323,7 @@ function ws_quiet_hours_requeue($user_id)
     $left = ws_quiet_hours_delay($user_id, $now);
     $chat_delay = pg_push_chat_delay();
     $rows = (array) db_items("SELECT id, send_after FROM push_queue
-        WHERE user_id = '" . $user_id . "' AND source = 'ws' AND send_after > '" . $now . "'");
+        WHERE user_id = '" . $user_id . "' AND source = 'ws' AND send_after > '" . $now . "'" . (((string) $only !== '') ? ' AND ' . $only : ''));
 
     foreach ($rows as $row) {
         $due = pg_quiet_hours_send_after((int) $row['send_after'], $now, $left, $chat_delay);
@@ -309,6 +332,59 @@ function ws_quiet_hours_requeue($user_id)
             db("UPDATE push_queue SET send_after = '" . $due . "' WHERE id = '" . (int) $row['id'] . "'");
         }
     }
+}
+
+/**
+ * How often the held banners are timed again (ws_push_held_look()), in
+ * seconds, and its mark in cron_runs.
+ */
+if (!defined('WS_PUSH_HELD_LOOK')) {
+    define('WS_PUSH_HELD_LOOK', 900);
+}
+
+if (!defined('WS_PUSH_HELD_MARK')) {
+    define('WS_PUSH_HELD_MARK', 'workspace_held_pushes');
+}
+
+/**
+ * Times the held banners again, now and then: a banner is queued for the end
+ * of the quiet range as it stood that day, and the days off in it can change
+ * afterwards - a leave shortened, moved or deleted, a holiday taken off, other
+ * working days, another time zone. Without this look a leave of three weeks
+ * cut to one kept its banners for the old end. Called at the start of the
+ * push queue's run; a send waiting for its retry keeps its wait.
+ *
+ * @param int           $now
+ * @param callable|null $requeue what times one person's banners again
+ * @return int the people whose banners were looked at
+ */
+function ws_push_held_look($now, $requeue = null)
+{
+    if (!ws_quiet_hours_ready() || !pg_schema_has('cron_runs', 'last_run_at')) {
+        return 0;
+    }
+
+    $now = (int) $now;
+
+    if ((int) db_value("SELECT last_run_at FROM cron_runs WHERE job_name = '" . WS_PUSH_HELD_MARK . "'") > ($now - WS_PUSH_HELD_LOOK)) {
+        return 0;
+    }
+
+    db("INSERT INTO cron_runs (job_name, last_run_at) VALUES ('" . WS_PUSH_HELD_MARK . "', '" . $now . "')
+        ON DUPLICATE KEY UPDATE last_run_at = VALUES(last_run_at)");
+
+    $people = (array) db_values("SELECT DISTINCT user_id FROM push_queue
+        WHERE source = 'ws' AND attempts = 0 AND send_after > '" . ($now + WS_PUSH_HELD_LOOK) . "'");
+
+    foreach ($people as $user_id) {
+        if ($requeue !== null) {
+            $requeue((int) $user_id);
+        } else {
+            ws_quiet_hours_requeue((int) $user_id, 'attempts = 0');
+        }
+    }
+
+    return count($people);
 }
 
 /**
@@ -1046,7 +1122,10 @@ function ws_inbox_describe($viewer, $row)
 
         case 'task_overdue':
             return array(
-                'title' => lang(array('string' => '{var:1} is overdue', 'vars' => $task ? ws_task_number($task['id']) : '')),
+                // Finished or given a later date before the line was read.
+                'title' => ($task && !ws_task_is_late_now($task, time()))
+                    ? lang(array('string' => '{var:1} was overdue', 'vars' => ws_task_number($task['id'])))
+                    : lang(array('string' => '{var:1} is overdue', 'vars' => $task ? ws_task_number($task['id']) : '')),
                 'body'  => $task ? (string) $task['title'] . ' — ' . lang(array('string' => 'Due: {var:1}', 'vars' => ws_task_due_label($task))) : '',
                 'url'   => $base . 'workspace_tasks.php?task=' . (int) $row['task_id'],
                 'icon'  => 'bi-calendar-x',
@@ -1067,6 +1146,18 @@ function ws_inbox_describe($viewer, $row)
         // also offers the link itself (join).
         case 'meeting_soon':
             $event = ((int) ($row['event_id'] ?? 0) > 0) ? db_item("SELECT * FROM ws_events WHERE id = '" . (int) $row['event_id'] . "'") : null;
+
+            // Read after the meeting, as by somebody back from leave: when
+            // it was, and no call to join.
+            if (is_array($event) && ((int) $event['ends_at'] <= time())) {
+                return array(
+                    'title' => lang(array('string' => 'This meeting is over: {var:1}', 'vars' => mb_substr((string) $event['title'], 0, 150))),
+                    'body'  => ws_day_label(date('Y-m-d', (int) $event['starts_at'])) . ' ' . date('H:i', (int) $event['starts_at']),
+                    'url'   => $base . 'workspace_calendar.php?month=' . date('Y-m', (int) $event['starts_at']) . '&event=' . (int) $event['id'],
+                    'icon'  => 'bi-camera-video',
+                    'join'  => '',
+                );
+            }
 
             return array(
                 'title' => lang(array('string' => 'Starting soon: {var:1}', 'vars' => is_array($event) ? mb_substr((string) $event['title'], 0, 150) : '')),
@@ -1307,6 +1398,43 @@ function ws_inbox_mark_task_read($user_id, $task_id)
     if (mysqli_affected_rows(db::$con) > 0) {
         ws_bell_sync_read($user_id);
     }
+}
+
+/**
+ * What some lines asked for is settled: an approval decided, a task finished
+ * or given a later date. The unread ones of the people named are read, in the
+ * bell as well, so nobody back from weeks away is asked for what waits for
+ * nobody, and a banner still queued for one is not sent.
+ *
+ * @param string[] $kinds
+ * @param string   $column   message_id or task_id
+ * @param int      $id       the record the lines are about
+ * @param int[]    $user_ids whose lines; they keep the read on idx_user
+ * @return int[] the people who had such a line
+ */
+function ws_inbox_settled($kinds, $column, $id, $user_ids)
+{
+    $user_ids = array_values(array_unique(array_filter(array_map('intval', (array) $user_ids))));
+
+    if (empty($kinds) || empty($user_ids) || ((int) $id <= 0) || !in_array($column, array('message_id', 'task_id'), true)) {
+        return array();
+    }
+
+    $about = " AND read_at = 0 AND kind IN ('" . implode("','", array_map('e', array_values((array) $kinds))) . "') AND " . $column . " = '" . (int) $id . "'";
+    $people = array_map('intval', (array) db_values("SELECT DISTINCT user_id FROM ws_inbox
+        WHERE user_id IN (" . implode(',', $user_ids) . ")" . $about));
+
+    if (empty($people)) {
+        return array();
+    }
+
+    db("UPDATE ws_inbox SET read_at = '" . time() . "' WHERE user_id IN (" . implode(',', $people) . ")" . $about);
+
+    foreach ($people as $user_id) {
+        ws_bell_sync_read($user_id);
+    }
+
+    return $people;
 }
 
 /**
@@ -1778,7 +1906,9 @@ function ws_bell_describe($inbox_id, $user_id)
 
     $described = ws_inbox_describe($viewer, $row);
     $described['url'] = ws_inbox_join_url($viewer, $row, $described['url']);
-    $kind = (string) ($row['kind'] ?? '');
+    // An approval request settled meanwhile asks for nothing: it reads, and is
+    // filtered and drawn, as the line that says how it ended.
+    $kind = !empty($described['settled']) ? 'approval_decided' : (string) ($row['kind'] ?? '');
     $short = ws_bell_title($kind, (string) ($described['who'] ?? ''), $described['place'] ?? null);
 
     return array(
@@ -1979,7 +2109,58 @@ function ws_push_still_relevant($user_id, $inbox_id)
         return false;
     }
 
+    if (ws_push_outdated($row, time())) {
+        return false;
+    }
+
     return ws_inbox_row_visible(ws_rights_for_id($user_id), $row);
+}
+
+/**
+ * Is what a banner says over by the time its wait is? Held through quiet
+ * hours or a leave, a meeting's "Starting soon" is not worth waking a device
+ * for once the meeting is over, nor a task's reminder once it is finished,
+ * nor "is overdue" once it is finished or has a later date. The line stays in
+ * the inbox.
+ *
+ * @param array $row ws_inbox row
+ * @param int   $now
+ * @return bool
+ */
+function ws_push_outdated($row, $now)
+{
+    $kind = (string) ($row['kind'] ?? '');
+
+    if ($kind === 'meeting_soon') {
+        return (int) db_value("SELECT ends_at FROM ws_events WHERE id = '" . (int) ($row['event_id'] ?? 0) . "'") <= (int) $now;
+    }
+
+    if (!in_array($kind, array('task_overdue', 'task_reminder'), true)) {
+        return false;
+    }
+
+    $task = ws_task((int) ($row['task_id'] ?? 0));
+
+    if (!is_array($task)) {
+        return true;
+    }
+
+    return ($kind === 'task_overdue') ? !ws_task_is_late_now($task, $now) : !ws_task_is_open((string) $task['status']);
+}
+
+/**
+ * Is an open task past the moment it counts as overdue
+ * (ws_task_overdue_at())? Pure.
+ *
+ * @param array $task status, due_date, due_time
+ * @param int   $now
+ * @return bool
+ */
+function ws_task_is_late_now($task, $now)
+{
+    $at = ws_task_overdue_at($task);
+
+    return ws_task_is_open((string) $task['status']) && ($at > 0) && ($at <= (int) $now);
 }
 
 /**

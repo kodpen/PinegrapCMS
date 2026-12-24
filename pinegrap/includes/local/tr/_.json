@@ -2979,6 +2979,7 @@
     "{var:1} was not sent: send pictures (JPG, PNG, GIF, WebP), PDF, office documents or ZIP files.": "{var:1} gönderilmedi: resim (JPG, PNG, GIF, WebP), PDF, ofis belgesi veya ZIP dosyası gönderin.",
     "{var:1} was not told the answer to its question: it is not set up or not allowed in this channel.": "{var:1} sorusunun cevabını alamadı: kurulu değil ya da bu kanalda izinli değil.",
     "{var:1} was not written: the books are locked up to {var:2}.": "{var:1} yazılmadı: defterler {var:2} dahil kilitli.",
+    "{var:1} was overdue": "{var:1} gecikmişti",
     "{var:1} was put under {var:2}: its parent group is gone.": "{var:1}, {var:2} altına kondu: üst grubu artık yok.",
     "{var:1} was put under {var:2}: its parent group {var:3} is in the Recycle Bin.": "{var:1}, {var:2} altına kondu: üst grubu {var:3} Geri Dönüşüm Kutusu'nda.",
     "{var:1} was refunded on this order after you opened this screen, so this refund was not made. Check what is left and refund again if it is still due.": "Siz bu ekranı açtıktan sonra bu siparişte {var:1} iade edildi, bu yüzden bu iade yapılmadı. Kalan tutara bakın; hâlâ gerekiyorsa yeniden iade edin.",
