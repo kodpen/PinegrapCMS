@@ -9982,6 +9982,7 @@
     "a reserved address": "bir ayrılmış adres",
     "a running subscription: {var:1}": "süren aboneliği olan: {var:1}",
     "a sales quote": "bir satış teklifi",
+    "a sample shipping method": "örnek bir kargo yöntemi",
     "a scheduled action that is gone": "artık olmayan bir programlanmış işlem",
     "a scheduled message was changed in #{var:1}": "#{var:1} kanalında zamanlanmış bir mesaj değiştirildi",
     "a scheduled message was deleted in #{var:1}": "#{var:1} kanalında zamanlanmış bir mesaj silindi",

@@ -9708,6 +9708,7 @@
     "a record": "ein Datensatz",
     "a reserved address": "eine reservierte Adresse",
     "a sales quote": "ein Verkaufsangebot",
+    "a sample shipping method": "eine Beispiel-Versandart",
     "a scheduled action that is gone": "eine nicht mehr vorhandene geplante Aktion",
     "a scheduled message was changed in #{var:1}": "in #{var:1} wurde eine geplante Nachricht geändert",
     "a scheduled message was deleted in #{var:1}": "in #{var:1} wurde eine geplante Nachricht gelöscht",

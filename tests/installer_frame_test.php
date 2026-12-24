@@ -29,6 +29,7 @@ function installer_frame_language_args($overrides)
 		'has_new_site' => true,
 		'restore_open' => false,
 		'hidden' => '<input type="hidden" id="default_software_language" name="default_software_language" value="tr">',
+		'country' => '<div id="pg_country_row"></div>',
 		'sources' => '<div class="pg-install-sources"></div>',
 	), $overrides);
 }
@@ -68,6 +69,7 @@ function test_installer_frame_language_tiles()
 	pg_assert_true(strpos($step, 'value="tr" id="pg_language_tr" checked') < strpos($step, 'value="en" id="pg_language_en"'), 'the chosen tile first and checked');
 	pg_assert_contains('<div class="pg-start pg-start-choice">', $step, 'the Choice cards pattern');
 	pg_assert_contains('id="default_software_language_error" hidden', $step, 'the language\'s fault line');
+	pg_assert_contains('id="default_software_language_error" hidden></div><div id="pg_country_row"></div>', $step, 'the country under the language');
 	pg_assert_contains('id="pg_restore_way"', $step, 'the way to a backup');
 	pg_assert_contains('class="pg-install-restore d-none"', $step, 'folded on a new site');
 	pg_assert_contains('aria-expanded="false"', $step, 'its button says so');
