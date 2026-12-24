@@ -5722,6 +5722,7 @@
     "cancel, refund, change, transfer": "iptal, iade, değişiklik, devir",
     "cancel, stop, end membership, refund": "iptal, durdur, üyeliği bitir, iade",
     "cancel, subscription, billing": "iptal, abonelik, faturalama",
+    "cancel_booking goes only with status cancelled.": "cancel_booking yalnızca cancelled durumuyla birlikte gönderilir.",
     "cancellation, children, taxes, policy, check-in, check-out": "iptal, çocuklar, vergiler, kurallar, giriş, çıkış",
     "cancellation_reason goes only with status cancelled.": "cancellation_reason yalnız status cancelled ile birlikte gönderilir.",
     "cancelled": "iptal edildi",
