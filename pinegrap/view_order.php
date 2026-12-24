@@ -3379,12 +3379,12 @@ if (!$_POST) {
                 false                                           // no void: the money is back already
             );
 
-            $refund_cancel_status = $response['status'];
-
             // Another cancellation or a restore did not end in time.
             if ($response['status'] == 'busy') {
                 $liveform->add_warning(lang('The refund was made, but the order was not cancelled.') . ' ' . h($response['message']));
             }
+
+            $refund_cancel_status = $response['status'];
         }
 
         // One line for the refund, the cancellation it caused included.
