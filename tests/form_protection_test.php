@@ -240,7 +240,7 @@ function test_form_protection_retention_covers_sign_in_throttle()
 // form per account.
 function test_form_protection_long_scopes()
 {
-	pg_assert_same(array('cfr' => 86400, 'eaf' => 86400, 'epo' => 86400, 'epn' => 86400, 'shipmail' => 86400, 'dts' => 86400, 'memlink' => 86400), waf_rate_long_scopes());
+	pg_assert_same(array('cfr' => 86400, 'eaf' => 86400, 'epo' => 86400, 'epn' => 86400, 'shipmail' => 86400, 'dts' => 86400, 'memlink' => 86400, 'mactmail' => 86400), waf_rate_long_scopes());
 }
 
 // A "+tag" reaches the same inbox, and Gmail ignores dots in the name, so

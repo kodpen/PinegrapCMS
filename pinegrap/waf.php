@@ -2991,7 +2991,7 @@ function waf_sensitive_scripts()
         'volunteer.php', 'volunteer_check_in.php', 'volunteer_certificate.php',
         'workspace_share.php', 'launch_summary.php', 'support_request.php',
         'workspace_approval.php', 'erp_accountant_download.php',
-        'subscription_card.php', 'confirm_subscription.php', 'confirm_email_address.php',
+        'subscription_card.php', 'confirm_subscription.php', 'confirm_email_address.php', 'confirm_membership.php',
     );
 }
 
@@ -3588,13 +3588,14 @@ function waf_rate_sweep()
  * (pg_shipment_lookup_email_failed()); 'dts' is a Data table token spent
  * on a row whose elapsed time it measured (pg_data_rows_token_spend());
  * 'memlink' is the membership link form's daily count per account
- * (pg_membership_link()).
+ * (pg_membership_link()); 'mactmail' is the daily count of activation e-mails
+ * per contact (pg_membership_activation_send()).
  *
  * @return array scope => seconds
  */
 function waf_rate_long_scopes()
 {
-    return array('cfr' => 86400, 'eaf' => 86400, 'epo' => 86400, 'epn' => 86400, 'shipmail' => 86400, 'dts' => 86400, 'memlink' => 86400);
+    return array('cfr' => 86400, 'eaf' => 86400, 'epo' => 86400, 'epn' => 86400, 'shipmail' => 86400, 'dts' => 86400, 'memlink' => 86400, 'mactmail' => 86400);
 }
 
 /**
@@ -3936,6 +3937,7 @@ function waf_credential_params($script)
         'application_juror.php'     => array('t'),
         'booking_manage.php'        => array('t'),
         'cart_quote.php'            => array('t'),
+        'confirm_membership.php'    => array('t'),
         'erp_accountant_download.php' => array('t'),
         'erp_invoice.php'           => array('t'),
         'erp_quote.php'             => array('t'),

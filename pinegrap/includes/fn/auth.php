@@ -801,30 +801,36 @@ function pg_member_registration_notice()
         'queue'              => true));
 }
 
-// Activate a membership from the 'membership_entrance' liveform: the checks
-// and writes the membership entrance has always done, shared by the legacy
-// screen and the membership widget. Same contract as pg_member_register():
-// the caller validated the token, cookies and IP, put the POST on the form,
-// and decides where the visitor goes next.
+// A request to activate a membership from the 'membership_entrance' liveform,
+// shared by the legacy screen and the membership widget: the checks that do
+// not depend on the membership, then pg_membership_activation_request(). A
+// membership is activated only through the address on file. The caller
+// validated the token, cookies and IP, put the POST on the form, and decides
+// where the visitor goes next.
 //
 // Field names are the entrance screen's: first_name, last_name, member_id,
-// username, email_address, email_address_verify, password, password_verify,
-// password_hint, opt_in, register_remember_me. A designed page may name the
+// username, email_address, email_address_verify, opt_in,
+// register_remember_me; the password is asked for after the link
+// (confirm_membership.php). A designed page may name the
 // address fields email / email_verify instead; both spellings are read, and
 // the second copy is optional (pg_member_email_repeat_ok()).
 // A form that never asked for a username gets one derived from the address.
 //
 // A Google sign-in that matched no account arrives here with a pending
-// record in the session: the address is the verified one and a password is
-// optional (the member can keep signing in with Google).
+// record in the session: the address is the verified one.
 //
 // $opts: contact_fields (column => value written to the member's contact,
 // found or created), contact_group_id (the site setting when absent),
-// opt_in_asked, sms_opt_in_asked and kvkk_consent (as in pg_member_register()).
+// opt_in_asked, sms_opt_in_asked and kvkk_consent (as in pg_member_register());
+// send_to, return_to and widget_id: where the page the form stood on leads.
+//
+// Returns ok, user_id and contact_id when the membership is active and the
+// visitor signed in; sent when the answer is the one sentence about the
+// e-mail, already on the form. Neither: the errors are on the form.
 function pg_member_activate($form, $opts = array())
 {
     if (!is_array($opts)) $opts = array();
-    $out = array('ok' => false, 'user_id' => 0, 'contact_id' => 0);
+    $out = array('ok' => false, 'user_id' => 0, 'contact_id' => 0, 'sent' => false);
 
     // Each of these fields holds one value. One posted as a list counts as
     // not given: the string casts below turned it into "Array" with a
@@ -852,44 +858,11 @@ function pg_member_activate($form, $opts = array())
         $form->validate_required_field('username', lang('Username is required.'));
     }
     $form->validate_required_field($email_field, lang('Email is required.'));
-    if (!$google_signup) {
-        $form->validate_required_field('password', lang('New Password is required.'));
-        $form->validate_required_field('password_verify', lang('Please type new password again.'));
-    }
 
     pg_member_text_lengths($form, array('first_name' => 'first_name', 'last_name' => 'last_name',
-        'username' => 'username', 'email' => $email_field, 'password_hint' => 'password_hint'));
+        'username' => 'username', 'email' => $email_field));
 
-    $member_id = (string) $form->get_field_value('member_id');
-    $email     = (string) $form->get_field_value($email_field);
-    $last_name = (string) $form->get_field_value('last_name');
-
-    // The membership number and the last name together have to point at a
-    // member on the list who has no account yet. The number alone is not a
-    // credential: it is printed on cards and mailings, so the surname on file
-    // has to match too, and a contact that already activated an account cannot
-    // be claimed a second time. One message for every way this fails (unknown
-    // number, wrong surname, already activated) so the form cannot be used to
-    // find out which numbers exist. The matched contact is the one written
-    // below; no second contact is ever created under the same number.
-    $contact_id = 0;
-    if (($form->check_field_error('member_id') == false) && ($form->check_field_error('last_name') == false)) {
-        $contact_id = (int) db_value(
-            "SELECT contacts.id
-            FROM contacts
-            LEFT JOIN user ON user.user_contact = contacts.id
-            WHERE contacts.member_id = '" . escape($member_id) . "'
-                AND contacts.last_name = '" . escape($last_name) . "'
-                AND user.user_id IS NULL
-            ORDER BY contacts.id
-            LIMIT 1");
-        if ($contact_id <= 0) {
-            $form->mark_error('member_id', lang(array(
-                'string' => 'The {var:1} and last name you entered do not match a membership that can be activated.',
-                'vars'   => h(MEMBER_ID_LABEL))));
-            $form->mark_error('last_name');
-        }
-    }
+    $email = (string) $form->get_field_value($email_field);
 
     if ($has_username && ($form->check_field_error('username') == false)) {
         $username = (string) $form->get_field_value('username');
@@ -922,50 +895,19 @@ function pg_member_activate($form, $opts = array())
         }
     }
 
-    $password = (string) $form->get_field_value('password');
-    if (($form->check_field_error('password') == false) && ($form->check_field_error('password_verify') == false)) {
-        if ($password != $form->get_field_value('password_verify')) {
-            $form->mark_error('password', lang('The two passwords you entered did not match.'));
-            $form->mark_error('password_verify');
-            $form->assign_field_value('password', '');
-            $form->assign_field_value('password_verify', '');
-        }
-    }
-    // An empty password is a valid answer in a Google sign-up; only a
-    // password the visitor typed has to be strong, or long enough.
-    $password_refusal = (($form->check_field_error('password') == false) && ($form->check_field_error('password_verify') == false)
-        && (($google_signup == false) || ($password !== '')))
-        ? pg_password_refusal($password, (STRONG_PASSWORD == true), lang('The password you entered does not meet the requirements. Please enter a different password.'))
-        : '';
-    if ($password_refusal !== '') {
-        $form->mark_error('password', $password_refusal);
-        $form->mark_error('password_verify');
-        $form->assign_field_value('password', '');
-        $form->assign_field_value('password_verify', '');
-    }
-    $password_hint = (string) $form->get_field_value('password_hint');
-    if (($password_hint != '') && ($password != '')) {
-        if (
-            ($password_hint == $password)
-            || (mb_strpos(mb_strtolower($password_hint), mb_strtolower($password)) !== false)
-        ) {
-            $form->mark_error('password_hint', lang('Your password hint cannot contain your password.'));
-            $form->assign_field_value('password_hint', '');
-        }
-    }
-
     if ($form->check_form_errors()) {
         return $out;
     }
 
-    $password      = (string) $form->get_field_value('password');
-    $password_hint = (string) $form->get_field_value('password_hint');
-    $opt_in        = ($form->get('opt_in') ? '1' : '0');
-    $username      = $has_username
-        ? (string) $form->get_field_value('username')
-        : get_unique_username((string) strtok($email, '@'));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php');
 
-    // Extra address-book columns from the caller (see pg_member_register()).
+    return pg_membership_activation_request($form, $opts, $email, $google_signup ? $google_pending : null);
+}
+
+// The address-book columns a membership widget's own controls fill
+// (contact_fields of $opts), without those the activation writes itself.
+function pg_member_activate_contact_fields(array $opts)
+{
     $extra = array();
     if (!empty($opts['contact_fields']) && is_array($opts['contact_fields'])) {
         $allowed = function_exists('pg_cf_contact_fields') ? pg_cf_contact_fields() : array();
@@ -977,14 +919,42 @@ function pg_member_activate($form, $opts = array())
             $extra[$column] = (string) $value;
         }
     }
+
+    return $extra;
+}
+
+// The writes of an activation whose address is confirmed: the member's
+// contact, the account, the answers, the sign-in and the staff mail. Reads
+// first_name, username, password, password_hint, opt_in, opt_in_sms and
+// remember_me from $form.
+//
+// $contact_id 0 opens the account without a contact, for a contact that has
+// no address on file: staff tie the two (pg_membership_activation_staff()).
+//
+// $opts: pg_member_activate()'s, provider (the pending record of a provider
+// sign-in to bind) and email_proven (the address was proven by its link).
+function pg_member_activate_write($form, array $opts, $contact_id, $email)
+{
+    $out = array('ok' => false, 'user_id' => 0, 'contact_id' => 0);
+    $contact_id = (int) $contact_id;
+    $has_username = ((string) $form->get_field_value('username') !== '');
+
+    $password      = (string) $form->get_field_value('password');
+    $password_hint = (string) $form->get_field_value('password_hint');
+    $opt_in        = ($form->get('opt_in') ? '1' : '0');
+    $username      = $has_username
+        ? (string) $form->get_field_value('username')
+        : get_unique_username((string) strtok($email, '@'));
+
+    // Extra address-book columns from the caller (see pg_member_register()).
+    $extra = pg_member_activate_contact_fields($opts);
     $extra_set = '';
     foreach ($extra as $column => $value) {
         $extra_set .= ", " . $column . " = '" . escape($value) . "'";
     }
 
-    // The member's own contact, matched above by number and surname. Its
-    // address becomes the one the member just typed; the one it had is kept
-    // for the consent log below.
+    // The member's own contact. Its address becomes the account's; the one it
+    // had is kept for the consent log below.
     $previous_email = (string) db_value("SELECT email_address FROM contacts WHERE id = '" . $contact_id . "'");
     $audit_before = pg_audit_fetch('contacts', $contact_id);
 
@@ -993,12 +963,14 @@ function pg_member_activate($form, $opts = array())
     $contact_opt_in = pg_consent_contact_opt_in(!empty($opts['opt_in_asked']), false, $opt_in);
     $opt_in_set = ($contact_opt_in !== null) ? (", opt_in = '" . $contact_opt_in . "'") : '';
 
-    db("UPDATE contacts
-        SET
-            first_name = '" . escape($form->get_field_value('first_name')) . "',
-            email_address = '" . escape($email) . "'" . $opt_in_set . $extra_set . "
-        WHERE id = '" . $contact_id . "'");
-    pg_audit_site_record('update', 'contacts', $contact_id, $audit_before);
+    if ($contact_id > 0) {
+        db("UPDATE contacts
+            SET
+                first_name = '" . escape($form->get_field_value('first_name')) . "',
+                email_address = '" . escape($email) . "'" . $opt_in_set . $extra_set . "
+            WHERE id = '" . $contact_id . "'");
+        pg_audit_site_record('update', 'contacts', $contact_id, $audit_before);
+    }
 
     if ($contact_opt_in !== null) {
         $audit_same_address = pg_audit_fetch_by('contacts', 'email_address', $email);
@@ -1012,20 +984,23 @@ function pg_member_activate($form, $opts = array())
         : (int) MEMBERSHIP_CONTACT_GROUP_ID;
     // Skips a group filled by rules (pg_audience_hand_sql()) or one the
     // contact is already in, and announces the join.
-    pg_audience_door_join($contact_id, $group_id);
+    if ($contact_id > 0) {
+        pg_audience_door_join($contact_id, $group_id);
+    }
 
     $create = array(
         'username'      => $username,
         'email'         => $email,
         'password'      => $password,
         'password_hint' => $password_hint,
-        'contact_id'    => $contact_id,
+        'contact_id'    => ($contact_id > 0) ? $contact_id : '',
     );
     // Bind the account to the identity that started this (Google, or a
     // provider of signin.php, which names itself in the record), and spend
     // the pending record so it cannot be replayed.
-    $pending_provider = $google_signup ? (string) ($google_pending['provider'] ?? 'google') : '';
-    if ($google_signup) {
+    $google_pending = is_array($opts['provider'] ?? null) ? $opts['provider'] : null;
+    $pending_provider = ($google_pending !== null) ? (string) ($google_pending['provider'] ?? 'google') : '';
+    if ($google_pending !== null) {
         unset($_SESSION['software']['google_membership_pending']);
     }
     if (!empty($_SESSION['software']['start_page_id'])) {
@@ -1039,6 +1014,9 @@ function pg_member_activate($form, $opts = array())
         if (pg_email_address_matches((string) ($google_pending['email'] ?? ''), $email)) {
             pg_user_email_verified_stamp($new_user_id);
         }
+    }
+    if ($new_user_id && !empty($opts['email_proven'])) {
+        pg_user_email_verified_stamp($new_user_id);
     }
     pg_ad_conversion_registration($new_user_id, $email);
 
@@ -1072,6 +1050,13 @@ function pg_member_activate($form, $opts = array())
 
     require_once(PG_FUNCTIONS_DIR . '/connect_user_to_order.php');
     connect_user_to_order();
+
+    // An account that waits for staff is told on the bell instead.
+    if ($contact_id <= 0) {
+        $form->remove();
+
+        return array('ok' => true, 'user_id' => $new_user_id, 'contact_id' => 0);
+    }
 
     if (MEMBERSHIP_EMAIL_ADDRESS) {
         // Staff read the software language and follow the link from their
