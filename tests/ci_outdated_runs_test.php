@@ -4,8 +4,8 @@
  *
  * Tests that the three workflows checking every pull request cancel the runs
  * of an older push, and only those: a push to development or main and an
- * event that leaves the head where it is cancel nothing, and a cancelled run
- * is not reported to the agent channel. The rule is read from the workflow
+ * event that leaves the head where it is cancel nothing, and no job outlives
+ * a cancelled run. The rule is read from the workflow
  * files as text (docs/memory/workflow/ci-outdated-runs.md).
  *
  * @author      Erdal Güral (Kodpen)
@@ -64,13 +64,15 @@ function test_ci_outdated_runs_cancel_only_for_a_new_head()
 	}
 }
 
-// always() keeps a job alive in a cancelled run: the channel job would write
-// a red line for a head nobody waits for.
+// always() and !cancelled() keep a job for a run that is over: always() even
+// in a cancelled one, and a job that starts after the checks have ended waits
+// for a machine of its own, so GitHub calls the run finished that much later.
 function test_ci_outdated_runs_no_job_outlives_a_cancelled_run()
 {
 	foreach (array('php-checks', 'install-check', 'screen-check') as $name) {
 		pg_assert_false(strpos(ci_outdated_runs_test_file($name), 'always()'), $name);
 	}
 
-	pg_assert_true((bool) preg_match('/^  channel:\n(?:    .*\n)*?    if: \$\{\{ !cancelled\(\) && /m', ci_outdated_runs_test_file('php-checks')));
+	pg_assert_false(strpos(ci_outdated_runs_test_file('php-checks'), 'cancelled()'));
+	pg_assert_false(strpos(ci_outdated_runs_test_file('php-checks'), '    needs:'));
 }

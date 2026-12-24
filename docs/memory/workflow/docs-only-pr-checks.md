@@ -5,7 +5,7 @@ description: A pull request whose every changed file is under docs/ runs only th
 
 ## What does a docs-only pull request run?
 - In `php-checks.yml`, when every changed file of a pull request is under `docs/`, the `checks` job runs only the memory check (`php tools/memory_index.php --files`) and `guards` runs in full; every other step of `checks` and `php71` is skipped.
-- Each job keeps its name and ends green, so the check names the merging session reads as green (`merge-train.md`) stay the same and the agent channel's `[ci]` line still comes.
+- Each job keeps its name and ends green, so the check names the merging session reads as green (`merge-train.md`) stay the same.
 
 ## What runs more?
 - A pull request that changes any other path, `CLAUDE.md` and `.github/` included, runs every step, the syntax pass and the analysers on its changed PHP files alone (`ci-changed-files.md`).

@@ -14,7 +14,7 @@ description: GitHub Actions workflows: what each runs and when, the PHP versions
 - `release-packages.yml`: a published release's packages (docs/memory/release/release-packages.md).
 
 ## Which PHP versions do the checks run on?
-- `php-checks.yml` has two PHP jobs: `checks` on PHP 8.6 (every step; `lint.php --vendored` reads the bundled libraries too) and `php71` (#1534) on 7.1: `lint.php --vendored` and the unit tests (`-d memory_limit=-1`); on a worker's PR the changed files' syntax alone. The `channel` job needs `checks, guards, php71`.
+- `php-checks.yml` has two PHP jobs: `checks` on PHP 8.6 (every step; `lint.php --vendored` reads the bundled libraries too), `php71` (#1534) on 7.1: `lint.php --vendored` and the unit tests (`-d memory_limit=-1`); on a worker's PR the changed files' syntax alone. No job waits for another (`agent-channel-experiment.md`).
 - Owner (2026-12-02): the two ends of the supported range catch what changes between them (what 8.x removes or deprecates shows on 8.6, what 7.1 lacks on 7.1). PHP 8.3 still runs on every push: the sandbox is 8.3 and `tools/pre_push.sh` runs the unit tests there.
 - Why 7.1: the newer PHP and PHPCompatibility (product tree only) missed what a run by hand on 7.1 found: a bundled SDK that did not parse (#1353), and code that behaves differently there (#1354, #1355, #1356, #1371, #1443, #1446; tests #1357).
 - Tests run on 7.1 too: no PHP 7.2+ syntax or function in `tests/` (PHPCompatibility does not read it); a check that needs a newer PHP skips itself. GD reads WebP from a string (`imagecreatefromstring()`) from 7.3 and writes lossless WebP (`IMG_WEBP_LOSSLESS`) from 8.1; quality 101 stops PHP 7.1.

@@ -254,7 +254,6 @@ function test_ci_changed_files_workflow()
 	$text = str_replace("\r\n", "\n", file_get_contents(dirname(__DIR__) . '/.github/workflows/php-checks.yml'));
 	$jobs = explode("\n  php71:\n", $text);
 	pg_assert_same(2, count($jobs));
-	$jobs[1] = explode("\n  channel:\n", $jobs[1])[0];
 	$scope = "        id: scope\n        if: \${{ (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'merge-train/')) || (github.event_name == 'push' && github.ref == 'refs/heads/development' && !github.event.forced) }}\n";
 
 	foreach ($jobs as $job) {
