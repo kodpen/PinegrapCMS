@@ -3803,6 +3803,9 @@ if (!$_POST) {
             $liveform_view_orders->add_notice(lang('The order has been deleted.'));
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_delete_stock.php');
             $delete_stock = pg_order_delete_stock_texts($response['stock_put_back'], $response['stock_put_back_notes']);
+            if ($response['payment_note'] !== '') {
+                $liveform_view_orders->add_warning(h($response['payment_note']));
+            }
             if ($delete_stock['notice'] !== '') {
                 $liveform_view_orders->add_notice(h($delete_stock['notice']));
             }
