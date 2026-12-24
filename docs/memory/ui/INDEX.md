@@ -56,6 +56,7 @@
 - bell-delete-reads-inbox.md: Deleting a workspace bell row (one or all) marks its ws_inbox line read; the bell answers the Workspace count; step 11.0.293 repaired stuck lines (#12514)
 - bell-filters.md: The bell's filters (BR1): the selector All / Unread / Asked of me, module chips as toggles on one line, the search and its marks, the kept choice and the old one read once, Delete All's rule [decision: decisions-made-panel-16.md]
 - bell-head.md: The bell drawer's head (BR1, BR3): N new pill, Search, More actions and Close at the right edge, the menu always standing with disabled items, the search in the head's place [decision: decisions-made-panel-16.md]
+- bell-own-comment.md: The bell leaves out a comment for the account that wrote it; colleagues see it; one written signed out belongs to nobody; badge, device banner and API follow the same ladder
 - bell-read-rule.md: When a bell row is read: not on opening the bell; its button, title or Mark as read reads it, a fold head its runs; Mark all as read reads only rows the caller sees [decision: decisions-made-panel-4.md]
 - bell-refusals.md: What the bell panel shows when loading, marking read or unread or Delete All Notifications is refused or fails (the failed state with Try again, refused rows put back)
 - bell-row-deleted-record-paths.md: Which delete paths call pg_notification_delete_for_record() or pg_notification_delete_record_gone() for each bell row kind, and which kinds have no path
@@ -1277,6 +1278,7 @@
 - settings-workspace-gate.md: The Workspace heading of the Site Settings dialog and its gate: who opens which category, where the gate is asked, the Defaults card moved
 - sheet-formula-level-drawing.md: The drawing of formulas in the Excel editor at the calculator's level (2026-11-29, poll 276): board F1 the list and its limit, F2 the hint line and the "Functions" list; labels in English
 - ship-date-adjustment-shared-form.md: The ship date adjustment create and edit screens share includes/forms/ship_date_adjustment_form.php: what it holds, what stays in the screens
+- shipping-lists-saved-notice.md: All Shipping Methods and All Shipping Arrival Dates say what was created, saved or deleted; how the sentence reaches the list, what replaces it, which neighbouring list is still silent
 - shipping-method-ease-round.md: Ease round ER5 of Create and Edit Shipping Method: what stopped "a courier with a flat price, free over an amount, not on Sundays", the cards now, what is left [decision: here]
 - shipping-method-no-zone-and-fee-help.md: Shipping methods: a method with no zone is marked No zone on the form, after a save and on the list; the fee, Skip the first item and Protected help lines (#12874)
 - shipping-method-service-picker.md: The Service field of the shipping method form offers only carriers that are set up, keeps a stored service the picker does not offer, and is left out with no carrier
