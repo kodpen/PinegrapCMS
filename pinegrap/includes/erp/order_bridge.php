@@ -50,6 +50,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/books_start.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/charges_untaxed.php');
+
 /**
  * The order statuses that are a finished sale and can be invoiced.
  *
@@ -328,7 +330,7 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
     foreach ($lines as $index => $line) {
         $by_item[$line['order_item_id'] ?: -$index - 1] = array('index' => $index, 'rate' => $line['tax_rate']);
     }
-    if ($charged['shipping'][1] > 0) {
+    if (($charged['shipping'][1] > 0) && (array_sum(array_map('intval', array_column($items, 'ship_to_id'))) > 0) && (($charges_taxed === null) ? erp_shipping_taxed() : $charges_taxed)) {
         foreach (pg_order_shipping_apart((int) ($order['id'] ?? 0), $by_item) as $line) {
             if (isset($line['apart'])) {
                 $lines[$line['index']]['apart'] = $line['apart'];
