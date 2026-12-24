@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the steps of 2026.11.0 that add comments.announced_timestamp,
- * orders.erp_invoiced_outside, orders.payment_driver and the table
- * form_old_file: each is called once under a label of its own and goes
+ * orders.erp_invoiced_outside, orders.payment_driver, orders.notes and the
+ * table form_old_file and turn the levels of Order Reports into plain text: each is called once under a label of its own and goes
  * through the guarded helpers, a column's step pauses before a copy, and the
  * installation baseline carries the same columns and table.
  *
@@ -37,7 +37,7 @@ function test_columns_ahead_oc_each_step_is_called_once_under_a_label_of_its_own
 {
 	$source = columns_ahead_oc_test_source('includes/migrations/2026.11.0.php');
 
-	foreach (array('comment_announced', 'order_invoiced_outside', 'order_payment_driver', 'form_old_file') as $name) {
+	foreach (array('comment_announced', 'order_invoiced_outside', 'order_payment_driver', 'order_notes', 'form_old_file', 'order_report_levels') as $name) {
 		pg_assert_same(1, preg_match_all('/^\tupgrade_2026_11_0_' . $name . '\(\); +\/\/ (11\.0\.\d+)$/m', $source, $call), $name . ' is called once under a label');
 
 		$label = isset($call[1][0]) ? $call[1][0] : 'none';
@@ -53,6 +53,7 @@ function test_columns_ahead_oc_each_column_goes_through_the_guarded_helpers()
 		'comment_announced' => array('comments', "'announced_timestamp' => \"INT UNSIGNED NOT NULL DEFAULT 0\","),
 		'order_invoiced_outside' => array('orders', "'erp_invoiced_outside' => \"TINYINT(3) UNSIGNED NOT NULL DEFAULT 0\","),
 		'order_payment_driver' => array('orders', "'payment_driver' => \"VARCHAR(32) NOT NULL DEFAULT ''\","),
+		'order_notes' => array('orders', "'notes' => \"TEXT NULL\","),
 	);
 
 	foreach ($steps as $name => $expected) {
@@ -89,7 +90,9 @@ function test_columns_ahead_oc_the_baseline_has_the_columns()
 
 	foreach (array(
 		'comments' => array('`announced_timestamp` int(10) unsigned NOT NULL DEFAULT 0,'),
-		'orders' => array('`erp_invoiced_outside` tinyint(3) unsigned NOT NULL DEFAULT 0,', "`payment_driver` varchar(32) NOT NULL DEFAULT '',"),
+		'orders' => array('`erp_invoiced_outside` tinyint(3) unsigned NOT NULL DEFAULT 0,', "`payment_driver` varchar(32) NOT NULL DEFAULT '',", '`notes` text DEFAULT NULL,'),
+		'order_reports' => array("`summarize_by_1` varchar(32) NOT NULL DEFAULT '',", "`summarize_by_2` varchar(32) NOT NULL DEFAULT '',", "`summarize_by_3` varchar(32) NOT NULL DEFAULT '',"),
+		'order_report_filters' => array("`field` varchar(32) NOT NULL DEFAULT '',"),
 	) as $table => $columns) {
 		preg_match('/^CREATE TABLE `' . $table . '` \(\n(.*?)\n\) ENGINE=/ms', $baseline, $create);
 
@@ -111,4 +114,19 @@ function test_columns_ahead_oc_the_table_of_earlier_file_names()
 
 	pg_assert_contains("\t\t'form_old_file',", columns_ahead_oc_test_source('install/index.php'), 'get_tables() names the table');
 	pg_assert_contains("CREATE TABLE `form_old_file` (\n", columns_ahead_oc_test_source('includes/install/baseline.sql'), 'a new site starts with it');
+}
+
+function test_columns_ahead_oc_the_report_levels_become_plain_text_once()
+{
+	$step = columns_ahead_oc_test_step('order_report_levels');
+
+	foreach (array("'order_reports', 'summarize_by_1'", "'order_reports', 'summarize_by_2'", "'order_reports', 'summarize_by_3'", "'order_report_filters', 'field'") as $column) {
+		pg_assert_contains('array(' . $column . '),', $step, $column);
+	}
+
+	$read = strpos($step, '$info = install_column_info($table, $column);');
+	$guard = strpos($step, "stripos(trim((string) \$info['Type']), 'enum(') !== 0");
+	$modify = strpos($step, "install_modify_column(\$table, \$column, \"VARCHAR(32) NOT NULL DEFAULT ''\");");
+
+	pg_assert_true(($read !== false) && ($guard !== false) && ($modify !== false) && ($read < $guard) && ($guard < $modify), 'the type is read, and only an ENUM is changed');
 }

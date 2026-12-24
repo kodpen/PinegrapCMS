@@ -6,7 +6,7 @@ description: How shipping works today (checked 2026-10-20): tracking tables and 
 ## Where is shipping data kept?
 - Tracking numbers: `shipping_tracking_numbers`, one row per parcel. Since 2026.11.0 (11.0.20) the row has carrier, status, date, source and warning columns and a unique (`ship_to_id`, `number`) key (shipment-row-schema.md), written (shipment-write-path.md) and read through `pg_shipment_view()`; a row without a carrier is still recognised by `pg_shipping_carrier()` (order-view-tracking-link.md).
 - `ship_tos.ship_date` / `delivery_date` are ESTIMATES written at checkout (`submit_order.php`).
-- `orders.tracking_code` is a campaign code; `orders.tracking_company` / `orders.notes` are reserved for ERP.
+- `orders.tracking_code` is a campaign code; `orders.tracking_company` is reserved for ERP.
 
 ## Which paths write tracking numbers?
 - `update_order()` (`update_order.php`): the shared path (panel `view_order.php`, `api.php` `update_order`, `includes/workspace/changes.php`). Replaces the list through `includes/fn/shipping.php`, fires `order.shipped`, the automatic invoice (erp/erp-auto-invoice.md), the `order_shipped` auto campaign (`shipment-mail-fields.md`), the `order_review_request` start (product-review-request-email.md) and, once per address, `order.delivered` + `order_delivered` campaigns when a save enters or changes the delivery date to a day that has come.

@@ -344,7 +344,9 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_comment_announced();      // 11.0.357
 	upgrade_2026_11_0_order_invoiced_outside(); // 11.0.358
 	upgrade_2026_11_0_order_payment_driver();   // 11.0.359
-	upgrade_2026_11_0_form_old_file();          // 11.0.360
+	upgrade_2026_11_0_order_notes();            // 11.0.360
+	upgrade_2026_11_0_form_old_file();          // 11.0.361
+	upgrade_2026_11_0_order_report_levels();    // 11.0.362
 
 }
 
@@ -12285,7 +12287,39 @@ function upgrade_2026_11_0_order_payment_driver() {
 
 }
 
-// 11.0.360 - The earlier file names of a record's upload fields
+// 11.0.360 - The note a buyer writes at the checkout (orders.notes), plain
+// text, NULL for an order without one. submit_order.php, the order view
+// widget, the API and the Workspace use the column where it is; until this
+// step only a site that had added it by hand kept the note, and such a column
+// stays as it is. The column goes in place where the server can, else it
+// copies the table, as 11.0.286 does.
+function upgrade_2026_11_0_order_notes() {
+
+	$columns = array(
+		'notes' => "TEXT NULL",
+	);
+
+	if (!install_add_columns_instant('orders', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('orders', $column)) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'orders.' . $column)));
+
+			}
+
+			install_add_column('orders', $column, $definition);
+
+		}
+
+	}
+
+	install_note(lang('An order keeps the note the buyer writes at the checkout. The orders already there have none.'));
+
+}
+
+// 11.0.361 - The earlier file names of a record's upload fields
 // (includes/fn/record_old_file.php): one row a name, the record (forms.id) and
 // the field (form_fields.id) that had it, so the old address leads to the file
 // the field has now. file_name as files.name; created_at in Unix seconds.
@@ -12304,5 +12338,47 @@ function upgrade_2026_11_0_form_old_file() {
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note(lang('The address of a replaced picture of a post or a submitted form leads to the new one.'));
+
+}
+
+// 11.0.362 - The levels and the filter fields of a saved order report as
+// plain text: order_reports.summarize_by_1 to _3 and order_report_filters.field
+// were ENUMs, which store a value outside their list as '' without an error,
+// so every new level needed a schema step. The list in the code decides now
+// what may be saved. An ENUM becomes VARCHAR(32), which holds every value of
+// the lists (21 characters at most) as it is; a column that is no ENUM any
+// more is left alone, so the step runs twice without a change.
+function upgrade_2026_11_0_order_report_levels() {
+
+	$columns = array(
+		array('order_reports', 'summarize_by_1'),
+		array('order_reports', 'summarize_by_2'),
+		array('order_reports', 'summarize_by_3'),
+		array('order_report_filters', 'field'),
+	);
+
+	foreach ($columns as $target) {
+
+		list($table, $column) = $target;
+
+		$info = install_column_info($table, $column);
+
+		if (!is_array($info)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table . '.' . $column)));
+
+		} elseif (stripos(trim((string) $info['Type']), 'enum(') !== 0) {
+
+			install_skipped(lang(array('string' => '{var:1} is plain text already', 'vars' => $table . '.' . $column)));
+
+		} else {
+
+			install_modify_column($table, $column, "VARCHAR(32) NOT NULL DEFAULT ''");
+
+		}
+
+	}
+
+	install_note(lang('Order Reports: a saved report can hold a new kind of grouping or filter without another database step. The saved reports are not changed.'));
 
 }

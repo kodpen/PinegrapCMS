@@ -2632,6 +2632,7 @@
     "Order Report Layout": "Sipariş Raporu Düzeni",
     "Order Report Name": "Sipariş Raporu Adı",
     "Order Reports": "Sipariş Raporları",
+    "Order Reports: a saved report can hold a new kind of grouping or filter without another database step. The saved reports are not changed.": "Sipariş Raporları: Kaydedilen bir rapor, yeni bir gruplama ya da filtre türünü ek veritabanı adımı gerekmeden saklayabilir. Kayıtlı raporlar değiştirilmedi.",
     "Order Request": "Sipariş Talebi",
     "Order Request Received E-mail": "Sipariş Talebi Alındı E-postası",
     "Order Retrieved": "Sipariş Geri Çağrıldı",

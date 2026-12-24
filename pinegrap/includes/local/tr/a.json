@@ -7749,6 +7749,7 @@
     "An order is packed": "Bir sipariş paketlenir",
     "An order is packed short": "Bir sipariş eksik paketlendi",
     "An order is shipped": "Sipariş kargoya verildi",
+    "An order keeps the note the buyer writes at the checkout. The orders already there have none.": "Sipariş, alıcının ödeme sayfasında yazdığı notu saklar. Mevcut siparişlerde not yoktur.",
     "An order made up only of gift cards cannot be paid for with a gift card.": "Yalnızca hediye kartlarından oluşan bir sipariş, hediye kartıyla ödenemez.",
     "An order moved to another status": "Bir sipariş başka bir duruma geçti",
     "An order not collected by closing time is kept until noon the next day, then given away": "Kapanışa kadar teslim alınmayan sipariş ertesi gün öğlene kadar saklanır, sonra bağışlanır",

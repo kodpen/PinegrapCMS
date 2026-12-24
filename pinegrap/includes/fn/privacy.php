@@ -1208,6 +1208,7 @@ function pg_privacy_erase_tables()
             // column holds; a payment message that completes the order
             // later reads it as the two required documents accepted.
             'legal_acceptance'         => null,
+            'notes'                    => null,
             'user_id'                  => 0,
             'contact_id'               => 0,
         )),
