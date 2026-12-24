@@ -9,9 +9,10 @@ module: custom_form
 - Symptom before (#19113): every design save emptied all three, so an enquiry no longer reached the person of the chosen branch, and nothing said so. What was emptied then cannot be brought back by the update.
 
 ## Which stored choice is a choice of the design?
+- The one with the same element in the design (`rules.option_keys`, `form-option-renamed.md`), so a picture choice given another text is itself. Without one:
 - `pg_cf_same_choices()`: the same value (among several of one value the same label first, then the order), then the value without case, then the same label if it stands once on both sides.
 - Label changed, value kept (what the Options panel does): kept. Value changed under the same label: kept.
-- Value and label both new: another choice, starts without an address, unless the editor says which choice it was (`custom-form-choice-mail.md`). An address carried over by position would send one branch's enquiries to another's person. A picture choice's text is also its value, so renaming it is this case.
+- Value and label both new: another choice, starts without an address, unless the editor says which choice it was (`custom-form-choice-mail.md`). An address carried over by position would send one branch's enquiries to another's person.
 - Two choices of one value: each keeps its own; an enquiry goes to both, as the mail looks an address up by value. As radio buttons or check boxes one value is one choice, so the first one's address stays.
 - Pick list, radio buttons and check boxes in turn: all three kept. Folder and target take effect only where the classic screens use them (folder: single pick list and radio buttons; target: pick list) and are there again when the type comes back.
 - A field that becomes another type (text box, ranking) has no choices: the rows go. A choice saved away and put back later starts without an address; nothing stores it meanwhile.

@@ -130,7 +130,7 @@ function db_q_contacts_forms_test_files()
 		'view_submitted_forms.php' => 5,
 		'includes/fn/submitted_form_list.php' => 3,
 		'includes/fn/contact_list.php' => 2,
-		'edit_field.php' => 8,
+		'edit_field.php' => 6,
 		'edit_contact_group.php' => 9,
 		'includes/forms/contact_group_form.php' => 2,
 		'edit_contacts.php' => 6,

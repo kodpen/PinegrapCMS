@@ -213,7 +213,7 @@ function pg_cf_form_mails_send_for_record(array $record)
         FROM form_data
         INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
         INNER JOIN form_field_options ON form_field_options.form_field_id = form_data.form_field_id
-            AND form_field_options.value = form_data.data
+            AND " . pg_cf_option_answer_sql($page_id) . "
         WHERE form_data.form_id = '" . e($form_id) . "'
             AND form_fields.type IN ('pick list', 'radio button', 'check box')
             AND form_field_options.email_address != ''

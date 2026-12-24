@@ -573,7 +573,7 @@ function send_comment_email_to_administrators($comment_id)
 
                     AND (form_field_options.email_address != '')
 
-                    AND (form_data.data = form_field_options.value)");
+                    AND " . pg_cf_option_answer_sql($custom_form_page_id));
         }
         $form_editor_email_address = db_value("SELECT user.user_email as form_editor_email_address
 
@@ -3289,7 +3289,7 @@ function pg_send_custom_form_notifications($custom_form_page_id, $form_id, $cont
                 (form_field_options.page_id = '" . $custom_form['page_id'] . "')
                 AND (form_data.form_id = '" . e($form_id) . "')
                 AND (form_field_options.email_address != '')
-                AND (form_data.data = form_field_options.value)");
+                AND " . pg_cf_option_answer_sql($custom_form['page_id']));
 
         // Loop through the conditional administrators in order to add them.
         foreach ($conditional_administrators as $conditional_administrator) {

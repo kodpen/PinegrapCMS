@@ -15,7 +15,7 @@ description: Start of the custom-form-* files: what a designed form is, the deci
 - Translation switch: per field, every field included by default (owner, 2026-10-23, `custom-form-translate-switch.md`).
 
 ## What are its parts, by the label a person sees?
-- Form palette (`CF_PALETTE`): `designer-form-palette-and-fields.md`; options of a list or group: `custom-form-options-and-rules.md`.
+- Form palette (`CF_PALETTE`): `designer-form-palette-and-fields.md`; options of a list or group: `custom-form-options-and-rules.md`, renamed: `form-option-renamed.md`.
 - "Form settings" button and the Custom Form Settings section: notification, auto-reply, confirmation, the silent-form warning (`custom-form-settings-shortcut.md`); empty mail body and missing next page: `custom-form-email-and-confirmation-fallbacks.md`.
 - Form Field panel rows:
   - "Hide from the visitor (staff only)": `custom-form-render.md`;

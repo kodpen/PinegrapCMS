@@ -122,6 +122,9 @@ function _test_cf_choice_run($calls)
 		function validate_email_address($address) { return (bool) preg_match("/^[^@ ]+@[^@ ]+[.][a-z]+$/", $address); }
 		function test_insert_id() { global $pdo; return $pdo->lastInsertId(); }
 		eval("?>" . str_replace("mysqli_insert_id(db::\$con)", "test_insert_id()", file_get_contents($pg_dir . "/includes/fn/custom_form.php")));
+		function pg_schema_has($table, $column = "") { return false; }
+		require $pg_dir . "/includes/fn/custom_form_kind.php";
+		require $pg_dir . "/includes/fn/form_option_names.php";
 		function test_choices($field) {
 			$out = array();
 			foreach (db_items("SELECT * FROM form_field_options WHERE form_field_id = " . (int) $field . " ORDER BY sort_order, id") as $row) {

@@ -1331,7 +1331,8 @@ function pg_submitted_form_list_case_forms($text)
  * The same text wins over one that differs in case, and that over one where
  * ß is written ss, so of two options so alike the typed one is found. Two
  * options of one text are both named. The "Other" option is named by the
- * text it has and by those it had. Pure.
+ * text it has and by those it had, and so is an option renamed since: it is
+ * asked for by each value it had. Pure.
  *
  * @param array  $choice array('type', 'rules', 'options' => list of
  *                       array('label', 'value')) of the field
@@ -1351,13 +1352,19 @@ function pg_submitted_form_list_named_option($choice, $value)
     // What may be typed for each option, with the values it is stored as.
     $names = array();
     $stored = array();
+    $earlier = array();
+
+    foreach (pg_cf_option_earlier($choice) as $was => $is) {
+        $earlier[$is][] = (string) $was;
+    }
 
     foreach ((array) ($choice['options'] ?? array()) as $option) {
         $one = (string) ($option['value'] ?? '');
 
         if (trim($one) !== '') {
-            $stored[] = $one;
-            $names[] = array('texts' => array($one, (string) ($option['label'] ?? '')), 'values' => array($one), 'starts' => array());
+            $values = array_merge(array($one), $earlier[$one] ?? array());
+            $stored = array_merge($stored, $values);
+            $names[] = array('texts' => array_merge($values, array((string) ($option['label'] ?? ''))), 'values' => $values, 'starts' => array());
         }
     }
 

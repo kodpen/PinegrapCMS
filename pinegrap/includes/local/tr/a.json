@@ -9934,6 +9934,8 @@
     "a draft": "taslak",
     "a few are allowed": "birkaçına izin verilir",
     "a file": "bir dosya",
+    "a filter of the list on the page “{var:1}”": "“{var:1}” sayfasındaki listenin bir filtresi",
+    "a filter of the widget “{var:1}”": "“{var:1}” widget'ının bir filtresi",
     "a form": "bir form",
     "a form sends nothing": "bir form hiçbir şey göndermiyor",
     "a form that is gone": "artık olmayan bir form",
