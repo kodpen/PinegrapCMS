@@ -22,7 +22,7 @@ module: install_first_day
 - Where a new site's sign-in, account, cart, search and e-mail pages come from per start: `new-site-census-starts.md`; the deletion refusals: `new-site-census-deletes.md`; pages a New design window start lacks: `designer/new-design-feature-pages.md`.
 
 ## What must a change never do?
-- Touch a running site, a restored backup or the command line installation through a new-installation feature: design later, the purpose and the leftovers' removal are for new installations from the screen only.
+- Touch a running site, a restored backup or a command line installation without `PG_INSTALL_DESIGN` through a new-installation feature: design later, the purpose and the leftovers' removal are for new installations on the new path only.
 - Leave a new site without the pages its features need (sign-in, account, cart, checkout, search, the e-mails), whichever start is chosen.
 - Add a template or change a template file from installer work: design template plans are paused (`workflow/coordinator-no-plans.md`).
 - Show a starter folder's name (`english_default`, or a `turkish_default` a running site still has); the new-site card carries it (`install-baseline-path.md`).

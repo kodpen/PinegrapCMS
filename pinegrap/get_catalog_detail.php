@@ -362,6 +362,12 @@ function get_catalog_detail($properties) {
 
     }
 
+    // preorder_label of each product: "Pre-order, ships from <date>", or ''.
+    // The page itself has the note of the one product it shows; a group's
+    // note is its products': the attribute script writes the chosen one's.
+    $products = pg_preorder_label_rows($products);
+    $preorder_label = ($item['type'] == 'product') ? $products[0]['preorder_label'] : '';
+
     // Get the price or price range for output.
     $price_info = get_price_info(array(
         'item' => $item,
@@ -472,6 +478,8 @@ function get_catalog_detail($properties) {
             $output_price = '<div class="price">' . $price_info . '</div>';
             $output_price .= $reference_price_info;
         }
+
+        $output_price .= pg_preorder_note_html($preorder_label, !empty($item['attributes']));
         
         $output_form = '';
         $output_init_product_attributes = '';
@@ -562,6 +570,7 @@ function get_catalog_detail($properties) {
                             $product_for_js['id'] = $product['id'];
                             $product_for_js['name'] = $product['name'];
                             $product_for_js['short_description'] = $product['short_description'];
+                            $product_for_js['preorder_label'] = $product['preorder_label'];
                             $product_for_js['image_name'] = pg_file_script_name($product['image_name']);
                             $product_for_js['price'] = $product['price'];
                             $product_for_js['selection_type'] = $product['selection_type'];
@@ -829,6 +838,8 @@ function get_catalog_detail($properties) {
                             $product_label .= ' - ' . h($out_of_stock_message);
                         }
 
+                        $product_label .= h(pg_preorder_list_text($product['preorder_label']));
+
                         $product_labels[$product['id']] = $product_label;
                         $product_skus[$product['id']] = h($product['name']);
                     }
@@ -910,7 +921,7 @@ function get_catalog_detail($properties) {
                     $output_quantity_row =
                         '<tr id="quantity_row">
                             <td><strong><label for="quantity_' . $page_id . '">' . lang('Qty') . ':</label></strong></td>
-                            <td class="mobile_left">' . $form->output_field(array('type'=>'number', 'name'=>'quantity', 'id'=>'quantity_' . $page_id, 'size'=>'3', 'maxlength'=>'9', 'min'=>'1', 'max'=>'999999999', 'value'=>'1', 'class'=>'software_input_text')) . '</td>
+                            <td class="mobile_left">' . $form->output_field(array('type'=>'text', 'inputmode'=>'numeric', 'autocomplete'=>'off', 'name'=>'quantity', 'id'=>'quantity_' . $page_id, 'size'=>'3', 'maxlength'=>'9', 'value'=>'1', 'class'=>'software_input_text')) . '</td>
                         </tr>';
                 }
                 
@@ -1126,6 +1137,7 @@ function get_catalog_detail($properties) {
                             $product_for_js['id'] = $product['id'];
                             $product_for_js['name'] = $product['name'];
                             $product_for_js['short_description'] = $product['short_description'];
+                            $product_for_js['preorder_label'] = $product['preorder_label'];
                             $product_for_js['image_name'] = pg_file_script_name($product['image_name']);
                             $product_for_js['price'] = $product['price'];
                             $product_for_js['selection_type'] = $product['selection_type'];
@@ -1370,6 +1382,8 @@ function get_catalog_detail($properties) {
                             $product['description'] .= ' - ' . h($out_of_stock_message);
                         }
 
+                        $product['description'] .= h(pg_preorder_list_text($product['preorder_label']));
+
                         $product_labels[$product['id']] = $product['description'];
                         $product_skus[$product['id']] = h($product['name']);
                     }
@@ -1597,6 +1611,7 @@ function get_catalog_detail($properties) {
             'reference_label' => $reference_label,
             'reference_price' => $reference_price,
             'reference_price_info' => $reference_price_info,
+            'preorder_label' => $preorder_label,
             'price' => $price,
             'price_range' => $price_range,
             'products' => $products,

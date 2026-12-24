@@ -6,6 +6,7 @@ module: order_report
 
 ## Which orders does a new report count?
 - `pg_order_report_default_filters()`: `order_status is not equal to incomplete` and `… cancelled`, so a new report sums placed sales only. Saved reports keep their own filters; nothing is added to them. The status filter lists Cancelled beside Incomplete / Complete / Exported (PR #5812, issue #5758).
+- Never a cart without a line (`cart-without-lines.md`).
 
 ## How does a row find its group?
 - `pg_order_report_group_keys(&$index, $names)` files a row under the group of its name, without case, within its parent group, even when rows of other names came between. The query sorts by the collation (`utf8mb4_unicode_ci` reads Çorum, Corum and çorum as one value, in order number order); comparing each row with the previous one printed Çorum twice with its orders split (PR #10381).

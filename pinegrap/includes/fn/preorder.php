@@ -35,6 +35,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once __DIR__ . '/preorder_access.php';
+
 /** Rows one pass of the general job clears at most. */
 define('PG_PREORDER_END_ROWS', 500);
 
@@ -452,7 +454,8 @@ function pg_preorder_end_sql($today, $limit)
  * Once an hour from job.php: clear the flag of every pre-order whose date
  * has come or whose stock is in. Readers already stop showing an ended
  * pre-order on their own; this keeps the flag true for the API, exports and
- * the product screen. A tick between passes reads one small file.
+ * the product screen. The files sold on those pre-orders open here too
+ * (pg_preorder_files_open()). A tick between passes reads one small file.
  *
  * @return int Products whose pre-order ended.
  */
@@ -474,7 +477,21 @@ function pg_preorder_end_hourly()
 
     db(pg_preorder_end_sql(pg_preorder_today(), PG_PREORDER_END_ROWS));
 
-    return max(0, (int) mysqli_affected_rows(db::$con));
+    $ended = max(0, (int) mysqli_affected_rows(db::$con));
+
+    // The files of what is out open now.
+    $after = 0;
+
+    do {
+        $after = pg_preorder_files_open(0, $after);
+    } while (($after > 0) && ((time() - $now) < PG_PREORDER_OPEN_SECONDS));
+
+    // More are left than this pass had time for: the next minute goes on.
+    if ($after > 0) {
+        @unlink($path);
+    }
+
+    return $ended;
 }
 
 /**
@@ -616,12 +633,12 @@ function pg_preorder_line_waits_sql($today, $parts = null)
     return "(order_items.preorder_date IS NOT NULL
                 AND ((IFNULL(products.preorder, 0) = 1
                     AND IFNULL(products.preorder_date, '1970-01-01') > '" . e($today) . "'
-                    AND NOT (IFNULL(products.inventory, 0) = 1 AND IFNULL(products.inventory_quantity, 0) > 0))" . ($parts ? "
+                    AND NOT (IFNULL(products.inventory, 0) = 1 AND IFNULL(" . pg_stock_web_sql('products', 'public') . ", 0) > 0))" . ($parts ? "
                     OR EXISTS (SELECT 1 FROM order_item_components
                         INNER JOIN products AS sold_part ON sold_part.id = order_item_components.product_id
                         WHERE order_item_components.order_item_id = order_items.id
                             AND sold_part.preorder = 1 AND sold_part.preorder_date > '" . e($today) . "'
-                            AND NOT (sold_part.inventory = 1 AND sold_part.inventory_quantity > 0))" : '') . "))";
+                            AND NOT (sold_part.inventory = 1 AND " . pg_stock_web_sql('sold_part', 'public') . " > 0))" : '') . "))";
 }
 
 /**
@@ -709,4 +726,174 @@ function pg_preorder_order_days($days, $ready_days, $now)
 
     return db_value("SELECT 1 FROM products WHERE preorder_date >= '" . e($since) . "' LIMIT 1")
         ? max($days, PG_PREORDER_ORDER_DAYS) : $days;
+}
+
+/**
+ * The pre-order notes of products by their ids, for the classic shop pages
+ * (catalog, catalog detail, order form, cart, express order, order preview):
+ * product id => pg_preorder_label(), only the products whose pre-order runs.
+ * One query for a whole list, none before the upgrade. Plain text.
+ *
+ * @param  array $product_ids
+ * @return array
+ */
+function pg_preorder_labels($product_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $product_ids), function ($id) {
+        return $id > 0;
+    })));
+
+    if (!$ids || !pg_product_preorder_ready()) {
+        return array();
+    }
+
+    $rows = db_items(pg_preorder_labels_sql($ids, pg_bundles_ready()));
+
+    return pg_preorder_labels_of(is_array($rows) ? $rows : array(), pg_preorder_today());
+}
+
+/**
+ * The query of pg_preorder_labels(): the products that can be a pre-order.
+ *
+ * @param  array $ids     Whole numbers above 0.
+ * @param  bool  $bundles pg_bundles_ready()
+ * @return string
+ */
+function pg_preorder_labels_sql($ids, $bundles)
+{
+    return "SELECT products.id, products.inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('products', true, $bundles) . "
+        FROM products
+        WHERE products.id IN (" . implode(', ', array_map('intval', (array) $ids)) . ")
+            AND " . ($bundles ? '(products.preorder = 1 OR products.bundle = 1)' : 'products.preorder = 1');
+}
+
+/**
+ * Product rows as product id => note, the rows without a running pre-order
+ * left out. Pure.
+ *
+ * @param  array  $rows  id beside the columns pg_preorder_label() reads
+ * @param  string $today
+ * @return array
+ */
+function pg_preorder_labels_of($rows, $today)
+{
+    $labels = array();
+
+    foreach ((array) $rows as $row) {
+        $label = pg_preorder_label($row, $today);
+
+        if ($label !== '') {
+            $labels[(int) $row['id']] = $label;
+        }
+    }
+
+    return $labels;
+}
+
+/**
+ * The pre-order notes of a placed order's lines for the classic receipt and
+ * order page: order item id => pg_preorder_order_line_label(), only the lines
+ * that have one, so each line keeps the date it was sold with.
+ *
+ * @param  int $order_id
+ * @return array
+ */
+function pg_preorder_order_labels($order_id)
+{
+    $order_id = (int) $order_id;
+
+    if (($order_id <= 0) || !pg_product_preorder_ready()) {
+        return array();
+    }
+
+    $line_ready = pg_order_item_preorder_ready();
+
+    $rows = db_items("SELECT order_items.id AS order_item_id, products.inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity"
+        . pg_preorder_select_sql('products', true) . pg_preorder_line_select_sql('order_items', $line_ready) . "
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE order_items.order_id = '" . $order_id . "'");
+
+    $labels = array();
+
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        $label = pg_preorder_order_line_label($row, pg_preorder_today(), $line_ready);
+
+        if ($label !== '') {
+            $labels[(int) $row['order_item_id']] = $label;
+        }
+    }
+
+    return $labels;
+}
+
+/**
+ * The note as the classic pages print it, a line of its own; '' without one.
+ * The class is the one the attribute script of a product page fills when a
+ * variant is chosen (frontend.src.js), $always prints it empty for that.
+ *
+ * @param  string $label  pg_preorder_label(), plain text
+ * @param  bool   $always
+ * @return string
+ */
+function pg_preorder_note_html($label, $always = false)
+{
+    if (((string) $label === '') && !$always) {
+        return '';
+    }
+
+    return '<div class="preorder_label" style="font-weight: bold">' . h((string) $label) . '</div>';
+}
+
+/**
+ * The note behind a product's name in a pick list or a line of text:
+ * " - Pre-order, ships from <date>", or ''. Plain text.
+ *
+ * @param  string $label pg_preorder_label()
+ * @return string
+ */
+function pg_preorder_list_text($label)
+{
+    return ((string) $label === '') ? '' : ' - ' . $label;
+}
+
+/**
+ * A list's rows with preorder_label added: the note of the row's product, ''
+ * for a product that ships now and for a product group (a catalog lists both,
+ * their ids are not each other's).
+ *
+ * @param  array  $rows
+ * @param  string $id_key the row's product id: 'id', or 'product_id' on an order line
+ * @return array
+ */
+function pg_preorder_label_rows($rows, $id_key = 'id')
+{
+    $rows = (array) $rows;
+    $ids = array();
+
+    foreach ($rows as $row) {
+        if (($row['type'] ?? 'product') === 'product') {
+            $ids[] = (int) ($row[$id_key] ?? 0);
+        }
+    }
+
+    return pg_preorder_rows_labelled($rows, $id_key, pg_preorder_labels($ids));
+}
+
+/**
+ * pg_preorder_label_rows() with the notes read. Pure.
+ *
+ * @param  array  $rows
+ * @param  string $id_key
+ * @param  array  $labels pg_preorder_labels()
+ * @return array
+ */
+function pg_preorder_rows_labelled($rows, $id_key, $labels)
+{
+    foreach ($rows as $key => $row) {
+        $is_product = (($row['type'] ?? 'product') === 'product');
+        $rows[$key]['preorder_label'] = $is_product ? (string) ($labels[(int) ($row[$id_key] ?? 0)] ?? '') : '';
+    }
+
+    return $rows;
 }

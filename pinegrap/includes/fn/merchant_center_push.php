@@ -40,16 +40,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // stock unless it takes back orders: the flag is set at zero stock either
 // way, and a back order or pre-order keeps selling, as the feed offers it.
 // $market is the market the feeds are priced in (pg_product_feed_market(),
-// null for the base currency) and $fixed the product's fixed price there:
-// the price is moved into the market as the feed moves it, in its currency.
-// $sale_end is the last day of the offer that gives $sale_price (Y-m-d).
-function pg_merchant_push_item($product, $sale_price, $currency, $fixed = null, $market = null, $sale_end = '')
+// null for the base currency), $fixed the product's fixed price there and
+// $offers its offers: the feed prices the product (pg_product_feed_priced()),
+// in the market's currency. $sale_end is the last day of the offer that gives
+// $sale_price (Y-m-d).
+function pg_merchant_push_item($product, $sale_price, $currency, $fixed = null, $market = null, $sale_end = '', $offers = array())
 {
-    $price = (int) $product['price'];
-    $offer = ($sale_price === null) ? 0 : (int) round((float) $sale_price);
-    $offer = (($offer > 0) && ($offer < $price)) ? $offer : null;
-
-    $priced = pg_product_feed_market_prices($price, $offer, $fixed, $market);
+    $priced = pg_product_feed_priced($product['price'], $sale_price, $sale_end, $fixed, $market, $offers, time());
 
     if (is_array($market)) {
         $currency = $market['currency'];
@@ -65,7 +62,7 @@ function pg_merchant_push_item($product, $sale_price, $currency, $fixed = null, 
         'id'           => (string) (int) $product['id'],
         'price'        => $priced['price'],
         'sale_price'   => $priced['sale_price'],
-        'sale_window'  => ($priced['sale_price'] === null) ? null : pg_product_feed_sale_window($sale_end, time()),
+        'sale_window'  => $priced['sale_window'],
         'currency'     => strtoupper(trim((string) $currency)),
         'availability' => $availability,
     );

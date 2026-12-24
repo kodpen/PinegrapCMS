@@ -314,6 +314,10 @@ if ($_POST) {
                 $liveform->add_warning(h(lang(array('string' => 'The account was created, but the invitation could not be sent to {var:1}. Send the invitation again.', 'vars' => trim((string) $_POST['invite_email'])))));
             }
 
+            if ($invited['no_way_in'] !== '') {
+                $liveform->add_warning($invited['no_way_in']);
+            }
+
             go($screen_url('settings'));
         }
 
@@ -333,6 +337,10 @@ if ($_POST) {
                 $liveform->add_notice(h(lang(array('string' => 'A new invitation was sent to {var:1}; the one before it no longer works.', 'vars' => $again['email']))));
             } else {
                 $liveform->add_warning(h(lang(array('string' => 'The invitation could not be sent to {var:1}.', 'vars' => $again['email']))));
+            }
+
+            if ($again['no_way_in'] !== '') {
+                $liveform->add_warning($again['no_way_in']);
             }
 
             go($screen_url('settings'));
@@ -1060,7 +1068,7 @@ pg_page_shell(array(
         'extra classes' => 'erp erp_accountant pg-measure-list',
         'icon' => 'erp',
         'heading' => lang('Accountant'),
-        'heading_description' => lang('The period\'s figures and packs for the accountant: a pack is one ZIP with a workbook of sales, purchases, returns, VAT, receipts, balances and stock value, and the documents as they were issued.'),
+        'heading_description' => h(lang(array('string' => 'The period\'s figures and packs for the accountant: a pack is one ZIP with a workbook of sales, purchases, returns, {var:1}, receipts, balances and stock value, and the documents as they were issued.', 'vars' => erp_tax_label('tax')))),
         'cancel' => false,
     )) . '
 <main id="content" class="container-fluid">

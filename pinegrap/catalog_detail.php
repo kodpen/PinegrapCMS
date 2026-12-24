@@ -170,6 +170,13 @@ if (
 $posted_quantity = pg_cart_posted_quantity($liveform->get_field_value('quantity'));
 if ($posted_quantity !== null) {
     $liveform->assign_field_value('quantity', (string) $posted_quantity);
+
+// Something typed that is no quantity ("2,5", a tenth digit) is refused for a
+// donation too, whose quantity would else fall back to the default one.
+} elseif (trim((string) $liveform->get_field_value('quantity')) !== '') {
+    $liveform->mark_error('quantity', lang('Please enter a valid quantity.'));
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
+    exit();
 }
 
 // if product is a donation
@@ -228,6 +235,15 @@ if ($selection_type == 'donation') {
 
     $quantity = $liveform->get_field_value('quantity');
     $donation_amount = 0;
+
+    // The least and the most a designed product page is set to.
+    $widget_cfg = pg_sw_widget_cfg($_POST['pg_widget_id'] ?? 0, 'catalog_item_view');
+    $quantity_refusal = $widget_cfg ? pg_civ_quantity_refusal($quantity, $widget_cfg) : '';
+    if ($quantity_refusal !== '') {
+        $liveform->mark_error('quantity', $quantity_refusal);
+        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
+        exit();
+    }
 }
 
 // Stock cap — when the product tracks inventory and backorder is off,

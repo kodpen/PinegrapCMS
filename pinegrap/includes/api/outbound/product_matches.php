@@ -183,7 +183,7 @@ function mp_matches_page($account_id, $filter, $search, $page, $per_page) {
 			marketplace_product_map.id AS map_id, marketplace_product_map.remote_code, marketplace_product_map.remote_id,
 			marketplace_product_map.status AS map_status, marketplace_product_map.last_error AS map_error,
 			marketplace_product_map.last_pushed"
-			. (mp_commission_ready() ? ", marketplace_product_map.commission" : '') . "
+			. (mp_commission_ready() ? ", marketplace_product_map.commission" : '') . pg_shop_tax_class_sql('products.') . "
 		" . $where . "
 		ORDER BY (marketplace_product_map.status <=> 'error') DESC, products.short_description ASC, products.name ASC, products.id ASC
 		LIMIT " . (max(0, (int) $page - 1) * (int) $per_page) . ", " . (int) $per_page);
@@ -201,7 +201,7 @@ function mp_matches_row($account_id, $product_id) {
 			marketplace_product_map.id AS map_id, marketplace_product_map.remote_code, marketplace_product_map.remote_id,
 			marketplace_product_map.status AS map_status, marketplace_product_map.last_error AS map_error,
 			marketplace_product_map.last_pushed"
-			. (mp_commission_ready() ? ", marketplace_product_map.commission" : '') . "
+			. (mp_commission_ready() ? ", marketplace_product_map.commission" : '') . pg_shop_tax_class_sql('products.') . "
 		" . mp_matches_from_sql($account_id) . " AND (products.id = '" . e((int) $product_id) . "')");
 
 	return $page ? $page[0] : null;

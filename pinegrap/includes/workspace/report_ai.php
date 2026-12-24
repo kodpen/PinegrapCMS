@@ -36,7 +36,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function ws_report_ai_catalogue()
 {
     return array(
-        'sales'          => array('route' => 'reports.sales', 'scope' => 'orders:read', 'about' => 'orders and sales totals by day or month, as charged: refunds not taken off'),
+        'sales'          => array('route' => 'reports.sales', 'scope' => 'orders:read', 'about' => 'orders and sales totals by day or month, or by offer, country or source (by), as charged: refunds not taken off'),
         'visitors'       => array('route' => 'reports.visitors', 'scope' => 'visitors:read', 'about' => 'visits split by one dimension (by)'),
         'traffic'        => array('route' => 'reports.traffic', 'scope' => 'visitors:read', 'about' => 'visits and page views by day'),
         'search'         => array('route' => 'reports.search', 'scope' => 'visitors:read', 'about' => 'search engine clicks, impressions, queries and pages'),
@@ -143,7 +143,7 @@ function ws_report_ai_tools($tool, $keys)
         $tool('read_report', 'Read the figures of one of the site\'s reports, as the person who asked may open it in the panel: ' . implode('; ', $about) . '. Figures only, no customer or visitor rows. Nothing is changed.', array(
             'report' => array('type' => 'string', 'enum' => array_values($keys)),
             'period' => array('type' => 'string', 'description' => 'last_7_days, last_30_days, this_month, last_month, this_year, last_year, or a month as YYYY-MM. last_30_days when left out. The two years are the firm\'s fiscal years in profit, cash_flow and aging, calendar years elsewhere.'),
-            'by'     => array('type' => 'string', 'description' => 'Optional. visitors: referrer_host, search_engine, search_terms, channel (when left out), landing_page, utm_source, utm_campaign, country, city, device or another of the report\'s splits. lead_sources: channel, campaign or landing_page. aging: sales (what customers owe, when left out) or purchase.'),
+            'by'     => array('type' => 'string', 'description' => 'Optional. sales: offer, offer_code, referral_source, payment_method, country, region, currency, status, utm_source, utm_medium, utm_campaign, utm_term or utm_content (by day or month when left out; one row a currency, never add two). visitors: referrer_host, search_engine, search_terms, channel (when left out), landing_page, utm_source, utm_campaign, country, city, device or another of the report\'s splits. lead_sources: channel, campaign or landing_page. aging: sales (what customers owe, when left out) or purchase.'),
             'page_id' => array('type' => 'integer', 'description' => 'The page\'s id, for the page report only.'),
         ), array('report')),
     );
@@ -258,6 +258,12 @@ function ws_report_ai_query($key, $period, $by, $page_id = 0)
 
     switch ($key) {
         case 'sales':
+            // Twelve groups in three currencies stay under the tool answer's
+            // 12,000 characters.
+            if ($by !== '') {
+                return $window + array('group_by' => $by, 'limit' => '12');
+            }
+
             return $window + array('interval' => ($days > 62) ? 'month' : 'day');
 
         case 'visitors':
@@ -369,6 +375,13 @@ function ws_report_ai_figures($key, $body)
     $body = (array) $body;
 
     switch ($key) {
+        case 'sales':
+            // A group's main figures; the parts of its total are the panel's.
+            foreach ((array) ($body['groups'] ?? array()) as $index => $row) {
+                $body['groups'][$index] = array_intersect_key($row, array_flip(array('name', 'country', 'currency', 'rest', 'orders', 'subtotal', 'discount', 'tax', 'net_sales', 'total', 'base_total')));
+            }
+            break;
+
         case 'customer_value':
             unset($body['top'], $body['names_shown']);
             break;

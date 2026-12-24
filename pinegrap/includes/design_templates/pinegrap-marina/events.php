@@ -313,7 +313,7 @@ $event_pages[] = array(
 );
 
 $event_pages[] = $mn_record_page('entry_view', lang('event-entry'), lang('Event Entry'), 'entry_detail', 'entry_messages',
-    lang('There is a new message about your event entry'), false);
+    pg_comment_mail_subject(lang('There is a new message about your event entry'), 'event'), false);
 
 $event_pages[] = $mn_mine_page('my_entries', lang('my-event-entries'), lang('My Event Entries'),
     lang('Your event entries, their status and the harbour office\'s answers, newest first.'), 'my_entries_list',

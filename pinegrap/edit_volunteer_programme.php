@@ -481,7 +481,7 @@ if ($vp_person !== null) {
                 <h6 class="pg-field-label">' . h(lang('Details')) . '</h6>
                 <div class="pg-card-inner mb-5">'
                     . $line(lang('E-mail'), h((string) $vp_person['email_address']))
-                    . $line(lang('Phone'), h((string) $vp_person['mobile_phone']))
+                    . $line(lang('Phone'), pg_phone_call_link($vp_person['mobile_phone']))
                     . $line(lang('Skills'), h(implode(', ', $vp_person['skills'])))
                     . $line(lang('Free days'), h($vp_person['hours'] ? implode(', ', array_intersect_key($days, $vp_person['hours'])) : lang('Any day')))
                     . $line(lang('Shift calls'), h($vp_person['calls'] ? lang('On') : lang('Off')))

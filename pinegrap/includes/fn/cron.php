@@ -836,7 +836,89 @@ function pg_waf_ai_range_sources()
 }
 
 /**
- * Refresh the stored AI bot IP ranges from the operators' published lists.
+ * Store one fetched list in its waf_bot_ranges row.
+ *
+ * @param string $provider
+ * @param array  $list address prefixes, or keys of pg_waf_signature_keys()
+ */
+function pg_waf_bot_ranges_store($provider, array $list)
+{
+    db(
+        "INSERT INTO waf_bot_ranges (provider, fetched_at, prefixes)
+         VALUES (
+             '" . e($provider) . "',
+             " . time() . ",
+             '" . e(json_encode($list)) . "')
+         ON DUPLICATE KEY UPDATE
+             fetched_at = VALUES(fetched_at),
+             prefixes = VALUES(prefixes)"
+    );
+}
+
+/**
+ * The thumbprint of an Ed25519 key (RFC 7638 with RFC 8037, appendix A.3),
+ * the key id a Web Bot Auth signature names.
+ *
+ * @param string $x the key's x value, base64url
+ * @return string
+ */
+function pg_waf_signature_thumbprint($x)
+{
+    return rtrim(strtr(base64_encode(hash('sha256', '{"crv":"Ed25519","kty":"OKP","x":"' . $x . '"}', true)), '+/', '-_'), '=');
+}
+
+/**
+ * The usable keys of an AI agent's key directory (a JSON Web Key Set), as
+ * waf_signature_verdict() reads them. Pure.
+ *
+ * Only Ed25519 signing keys are kept. The test key printed in RFC 9421 is
+ * dropped: its private half is public.
+ *
+ * @param string $body the directory's answer
+ * @return array rows of x, kid, thumb, nbf and exp (0 for none); empty when the answer is not a directory
+ */
+function pg_waf_signature_keys($body)
+{
+    $decoded = json_decode((string) $body, true);
+
+    if (!is_array($decoded) || empty($decoded['keys']) || !is_array($decoded['keys']) || count($decoded['keys']) > 64) {
+        return array();
+    }
+
+    $keys = array();
+
+    foreach ($decoded['keys'] as $key) {
+        if (!is_array($key)) {
+            continue;
+        }
+
+        $key += array('kty' => '', 'crv' => '', 'x' => '', 'kid' => '', 'use' => 'sig', 'alg' => 'EdDSA', 'nbf' => 0, 'exp' => 0);
+
+        if ($key['kty'] !== 'OKP' || $key['crv'] !== 'Ed25519' || $key['use'] !== 'sig'
+            || !in_array($key['alg'], array('EdDSA', 'Ed25519'), true)
+            || !is_string($key['x']) || !preg_match('/^[A-Za-z0-9_-]{43}$/', $key['x'])
+            || $key['x'] === 'JrQLj5P_89iXES9-vFgrIy29clF9CC_oPPsw3c5D0bs'
+            || !is_numeric($key['nbf']) || !is_numeric($key['exp'])
+        ) {
+            continue;
+        }
+
+        $keys[] = array(
+            'x'     => $key['x'],
+            'kid'   => is_string($key['kid']) ? substr($key['kid'], 0, 200) : '',
+            'thumb' => pg_waf_signature_thumbprint($key['x']),
+            'nbf'   => (int) $key['nbf'],
+            'exp'   => (int) $key['exp'],
+        );
+    }
+
+    return $keys;
+}
+
+/**
+ * Refresh the stored AI bot IP ranges from the operators' published lists,
+ * and the signing keys of the agents of waf_signature_agents() from their key
+ * directories. Only addresses written in the code are fetched.
  *
  * waf.php only READS these rows; every outbound fetch lives here, because
  * this function runs from admin screens, the WAF dashboard widgets and the
@@ -892,8 +974,19 @@ function pg_waf_refresh_ai_ranges($force = false)
     }
 
     $results = array();
+    $sources = pg_waf_ai_range_sources();
+    $directories = array();
 
-    foreach (pg_waf_ai_range_sources() as $provider => $url) {
+    // Without sodium no signature can be checked, so no key is fetched.
+    if (function_exists('waf_signature_supported') && waf_signature_supported()) {
+        foreach (waf_signature_agents() as $id => $agent) {
+            $provider = waf_signature_provider($id);
+            $sources[$provider] = $agent['url'] . '/.well-known/http-message-signatures-directory';
+            $directories[$provider] = true;
+        }
+    }
+
+    foreach ($sources as $provider => $url) {
 
         $fetched_at = isset($current[$provider]) ? $current[$provider] : 0;
 
@@ -905,10 +998,11 @@ function pg_waf_refresh_ai_ranges($force = false)
 
         // This channel decides who gets to impersonate a search-visible bot,
         // so it verifies TLS like the update channel does (pg_curl_run()).
+        // A key directory is never read through a redirect (Web Bot Auth 5.5).
         $answer = pg_curl_run('GET', $url, array(
             'timeout'         => 12,
             'connect_timeout' => 5,
-            'follow'          => 3,
+            'follow'          => isset($directories[$provider]) ? 0 : 3,
         ));
 
         $body  = ($answer['errno'] === 0 && $answer['error'] === '') ? $answer['body'] : false;
@@ -934,6 +1028,19 @@ function pg_waf_refresh_ai_ranges($force = false)
             }
 
             $results[$provider] = array('status' => 'failed', 'fetched_at' => $fetched_at, 'reason' => $reason);
+            continue;
+        }
+
+        if (isset($directories[$provider])) {
+            $keys = pg_waf_signature_keys($body);
+
+            if (!$keys) {
+                $results[$provider] = array('status' => 'failed', 'fetched_at' => $fetched_at, 'reason' => 'no valid keys');
+                continue;
+            }
+
+            pg_waf_bot_ranges_store($provider, $keys);
+            $results[$provider] = array('status' => 'updated', 'fetched_at' => time(), 'count' => count($keys));
             continue;
         }
 
@@ -991,16 +1098,7 @@ function pg_waf_refresh_ai_ranges($force = false)
             continue;
         }
 
-        db(
-            "INSERT INTO waf_bot_ranges (provider, fetched_at, prefixes)
-             VALUES (
-                 '" . e($provider) . "',
-                 " . time() . ",
-                 '" . e(json_encode($prefixes)) . "')
-             ON DUPLICATE KEY UPDATE
-                 fetched_at = VALUES(fetched_at),
-                 prefixes = VALUES(prefixes)"
-        );
+        pg_waf_bot_ranges_store($provider, $prefixes);
 
         $results[$provider] = array(
             'status'     => 'updated',
@@ -1905,8 +2003,10 @@ function pg_cron_inactive_jobs()
  * marketing lane), 'site_push' (visitor notifications), 'whatsapp_marketing'
  * (the WhatsApp queue's marketing rows, pg_whatsapp_queue_due_condition())
  * 'store_credit_notice' (the credit_expiring mails of pg_credit_mails_run();
- * ended cards are still closed), 'stock_notify' (back-in-stock notices and
- * the event waiting list, includes/fn/stock_notify.php) and
+ * ended cards are still closed), 'access_ending_notice' (the mails before
+ * bought access ends, pg_access_ending_mails_run()), 'stock_notify'
+ * (back-in-stock notices and the event waiting list,
+ * includes/fn/stock_notify.php) and
  * 'volunteer_calls' (shift calls and day-before reminders,
  * pg_volunteer_job_run()).
  *
@@ -1927,6 +2027,7 @@ function pg_cron_maintenance_waiting()
         'site_push',
         'whatsapp_marketing',
         'store_credit_notice',
+        'access_ending_notice',
         'stock_notify',
         'volunteer_calls',
     );
@@ -1948,9 +2049,10 @@ function pg_cron_waits_in_maintenance($name, $maintenance)
 
 /**
  * Whether a pass waits because the shop is switched off: the back-in-stock
- * notices and the expiring store credit mails call a customer to a product
- * or a checkout that is not there. Passed over as in maintenance, so the
- * first run with the shop on again sends what is still true. Pure.
+ * notices, the expiring store credit mails and those before bought access
+ * ends call a customer to a product or a checkout that is not there. Passed
+ * over as in maintenance, so the first run with the shop on again sends what
+ * is still true. Pure.
  *
  * @param string $name    catalogue job name or pass name
  * @param bool   $shop_on ECOMMERCE
@@ -1958,7 +2060,7 @@ function pg_cron_waits_in_maintenance($name, $maintenance)
  */
 function pg_cron_waits_for_shop($name, $shop_on)
 {
-    return !$shop_on && in_array((string) $name, array('stock_notify', 'store_credit_notice'), true);
+    return !$shop_on && in_array((string) $name, array('stock_notify', 'store_credit_notice', 'access_ending_notice'), true);
 }
 
 /**

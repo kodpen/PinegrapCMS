@@ -276,7 +276,7 @@ function api_openapi_example_said()
         'products.prices'               => array('items' => array(array('id' => 1, 'price' => 1999))),
         'products.shelf'                => array('location' => null),
         'product_attributes.update'     => array('options' => array(array('id' => null, 'label' => 'Red')), 'remove_option_ids' => null),
-        'orders.create'                 => array('account_id' => null, 'payment_method' => 'cash', 'received' => null, 'payment_parts' => null),
+        'orders.create'                 => array('account_id' => null, 'tax_exempt' => null, 'payment_method' => 'cash', 'received' => null, 'payment_parts' => null),
         'campaigns.update'              => array('status' => 'paused', 'bcc' => null),
         'campaigns.profiles.create'     => array('schedule_period' => 'after'),
         'campaigns.profiles.update'     => array('schedule_period' => 'after'),

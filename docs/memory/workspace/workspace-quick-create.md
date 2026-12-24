@@ -13,7 +13,7 @@ description: A product or group made by a person in the Workspace (ws_quick_crea
 
 ## What does the drawer's new mode draw?
 - `openRecord(type, 0, …)` → `openRecordNew()`; the form from `ws_record_fields {type, id: 0}` (`ws_quick_create_fields()` → `ws_quick_create_form()`: the create fields, a group's `product_ids` left out). Short list first, the rest under "More fields". "On sale" ("Enabled") is a tick, unticked; an `ids` field one `saRecordPicker()`, or a `select.pg-input` of its `choices` for calendars, which have no tag (`ws_quick_create_choices()`); the rest `saValueInput()`.
-- A product's pictures (no input for them), options, compare-at price, prices by market and catalog name (set once it is made) are left out too: `ws_pr_field_names()`.
+- A product's pictures (no input for them), options, compare-at price, prices by market and catalog name are left out too: `ws_pr_field_names()`. So a variant set chosen as its group is refused, naming the missing attributes (`new-product-options-prices-address.md`).
 - The quantity's help names "Track Inventory": Yes with no quantity tracks the stock from 0 (out of stock).
 - It sends what differs from the starting value (`ws_quick_create_default()`: taxable and shippable on, as the writer's row) plus the tick to `ws_record_create`, then shows the new record.
 

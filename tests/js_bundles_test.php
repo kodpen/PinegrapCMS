@@ -44,8 +44,9 @@ function test_js_bundles_list_each_source_once()
 	// join calls with them), and the drawing of readers' highlights (the
 	// guest page draws the ones for everyone read only), and the card
 	// "Permission needed" (the panel's assistant and the Studio's draw the
-	// same one; a second load returns at once).
-	$shared = array('assets/js/pg_google_fonts.js' => true, 'assets/js/workspace_calls.js' => true, 'assets/js/workspace_call_background.js' => true, 'assets/js/workspace_highlights.js' => true, 'assets/js/pg_assistant_permission.js' => true);
+	// same one; a second load returns at once), and the dates (the panel, the
+	// image editor on a site page and the prototype's viewer).
+	$shared = array('assets/js/pg_google_fonts.js' => true, 'assets/js/workspace_calls.js' => true, 'assets/js/workspace_call_background.js' => true, 'assets/js/workspace_highlights.js' => true, 'assets/js/pg_assistant_permission.js' => true, 'assets/js/workspace_dates.js' => true);
 
 	foreach (pg_js_bundles() as $bundle => $sources) {
 		foreach ($sources as $source) {

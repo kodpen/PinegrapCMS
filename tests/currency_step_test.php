@@ -181,7 +181,8 @@ function test_currency_step_wiring()
 	$ecommerce = file_get_contents($root . 'includes/fn/ecommerce.php');
 	pg_assert_contains('pg_order_line_taxes($lines, pg_order_money_step(', $ecommerce);
 	pg_assert_same(6, substr_count($ecommerce, "_discount_percentage'], pg_market_cart_step())"), 'every gift price of the cart');
-	pg_assert_same(4, substr_count($ecommerce, 'pg_market_cart_round(pg_percent_off('), 'percentage offers on lines and shipping');
+	pg_assert_same(2, substr_count($ecommerce, 'pg_market_cart_round(pg_percent_off('), 'percentage offers on shipping');
+	pg_assert_same(2, substr_count($ecommerce, "['discount_product_percentage'], pg_market_cart_step())"), 'offers on lines');
 
 	foreach (array('shipping.php' => 2, 'shipping_method.php' => 1, 'get_shipping_method.php' => 2) as $file => $count) {
 		pg_assert_same($count, substr_count(file_get_contents($root . $file), 'pg_market_cart_round(pg_percent_off('), $file);
@@ -619,7 +620,7 @@ function test_currency_step_shown_prices()
 	pg_assert_same(219890, get_tax_inclusive_price(199900, 1, null, 10.0, true), 'two decimals, as before');
 
 	$offers = array(array('quantity' => 3, 'amount' => 0, 'percentage' => '15'), array('quantity' => 6, 'amount' => 40050, 'percentage' => '0'));
-	pg_assert_same(array(array('quantity' => 3, 'price' => 169900), array('quantity' => 6, 'price' => 159900)), pg_offer_quantity_break_rows($offers, 199900, 199900, 100));
+	pg_assert_same(array(array('quantity' => 3, 'price' => 169900), array('quantity' => 6, 'price' => 159800)), pg_offer_quantity_break_rows($offers, 199900, 199900, 100), 'an amount of 400.50 is 401, as the cart takes it');
 	pg_assert_same(array(array('quantity' => 3, 'price' => 169915), array('quantity' => 6, 'price' => 159850)), pg_offer_quantity_break_rows($offers, 199900, 199900), 'as before');
 	pg_assert_same(169900, pg_offer_quantity_ceiling(199900, 199900, array(array('amount' => 0, 'percentage' => '15')), 100));
 	pg_assert_same(169915, pg_offer_quantity_ceiling(199900, 199900, array(array('amount' => 0, 'percentage' => '15'))), 'as before');

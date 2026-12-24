@@ -766,7 +766,25 @@ function pg_mcp_caller_tool_refusal($name, $field = null) {
 
 	$closed = pg_mcp_caller_closed_tool_refusal($name, $field);
 
-	return ($closed !== null) ? $closed : pg_mcp_missing_tool_refusal(pg_mcp_caller_missing_tools(), $name, $field);
+	if ($closed !== null) {
+
+		return $closed;
+
+	}
+
+	$tools = pg_mcp_caller_missing_tools();
+
+	$refusal = pg_mcp_missing_tool_refusal($tools, $name, $field);
+
+	// Claude at work on a person's request: its answer carries the card that
+	// asks for the permission, as after a route's refusal (api_fail_scope()).
+	if (($refusal !== null) && api_fail_scope_card($tools[$name]['missing']['permission'])) {
+
+		$refusal[2] .= ' ' . ws_ai_permission_note();
+
+	}
+
+	return $refusal;
 
 }
 

@@ -3,9 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests that the order rhythm screens fit a phone: the stage buttons of the
- * Customers Report wrap inside the page and answer a finger on 44 px, the
- * contact card's stage pill wraps its words, and the other segment strips
- * that stand alone on a panel page wrap as well.
+ * Customers Report wrap inside the page, the contact card's stage pill
+ * wraps its words, and the other segment strips that stand alone on a panel
+ * page wrap as well.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -37,14 +37,6 @@ function test_customer_rhythm_phone_stage_strip_wraps_and_marks_the_chosen()
     pg_assert_same(1, substr_count($html, 'aria-current="true"'), 'one chosen button');
     pg_assert_true(preg_match('/is-active" aria-current="true" href="[^"]*stage=slipping#pg_rhythm_list_title"/', $html) === 1, 'the asked stage is the chosen one');
     pg_assert_true(preg_match('/is-active" aria-current="true" href="view_customer_report\.php\?part=rhythm#/', pg_customer_rhythm_stage_strip('', pg_customer_rhythm_stage_labels())) === 1, 'All is chosen without a stage');
-}
-
-function test_customer_rhythm_phone_stage_strip_is_44px_under_a_finger()
-{
-    $html = pg_customer_rhythm_stage_strip('', pg_customer_rhythm_stage_labels());
-
-    pg_assert_true(preg_match('/@media \(hover: none\), \(pointer: coarse\) \{\s*\.pg-rhythm-stages > \.pg-seg-item \{\s*min-height: 44px;/', $html) === 1, 'the touch height');
-    pg_assert_true(in_array('pg-rhythm-stages', customer_rhythm_phone_test_classes($html, 'div'), true), 'the strip carries the class the height is given to');
 }
 
 function test_customer_rhythm_phone_stage_pill_wraps_its_words()

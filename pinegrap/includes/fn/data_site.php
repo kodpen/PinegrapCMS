@@ -1124,7 +1124,7 @@ function pg_data_rows_answer($do, $request, $now)
 
     $user_id = pg_data_rows_user_id();
     $people = pg_data_rows_people($table_id);
-    $key = defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+    $key = pg_encryption_key_own();
     $rules = pg_data_site_rules_read(isset($table['site_rules']) ? $table['site_rules'] : null);
     $columns = ws_wtable_columns($table_id);
     $open = pg_data_rows_open_columns($columns, $rules);
@@ -1539,7 +1539,7 @@ function pg_data_rows_add_repeat($do, $request, $now)
     $table_id = pg_data_site_whole(isset($request['table']) ? $request['table'] : null);
     $user_id = pg_data_rows_user_id();
     $binding = pg_data_rows_binding($user_id, false);
-    $secret = defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+    $secret = pg_encryption_key_own();
 
     if (($table_id <= 0) || !pg_data_rows_token_issued(isset($request['token']) ? $request['token'] : null, $table_id, $user_id, $binding, $secret, $now)) {
         return null;

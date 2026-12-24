@@ -707,7 +707,7 @@ function pg_course_first_orders_earliest(array $rows)
 
 /**
  * The first counting order of each account that opens a folder, directly or
- * through a parent.
+ * through a parent. A line sold on pre-order counts from the day it opened.
  *
  * @param array $ids       account ids
  * @param int   $folder_id
@@ -723,7 +723,7 @@ function pg_course_first_orders(array $ids, $folder_id)
 
     foreach (pg_course_first_orders_sources(implode(',', array_map('intval', $ids)), pg_schema_has('orders', 'type')) as $source) {
         $found = db_items(
-            "SELECT " . $source['account'] . " AS user_id, MIN(orders.order_date) AS first_at
+            "SELECT " . $source['account'] . " AS user_id, MIN(" . pg_preorder_access_at_sql() . ") AS first_at
             FROM orders
             " . $source['join'] . "
             INNER JOIN order_items ON order_items.order_id = orders.id
@@ -732,7 +732,7 @@ function pg_course_first_orders(array $ids, $folder_id)
                 " . $source['where'] . "
                 AND (orders.status IN ('complete', 'exported'))
                 AND (products.grant_private_access = '1')
-                AND " . pg_course_grant_folder_sql(pg_course_folder_ids($folder_id)) . pg_order_item_active_sql() . "
+                AND " . pg_course_grant_folder_sql(pg_course_folder_ids($folder_id)) . pg_order_item_active_sql() . pg_preorder_access_open_sql() . "
             GROUP BY " . $source['account']);
 
         $rows = array_merge($rows, is_array($found) ? $found : array());

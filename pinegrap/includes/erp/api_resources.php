@@ -224,6 +224,7 @@ function erp_api_account_present($row)
         'invoice_email' => (string) ($row['invoice_email'] ?? ''),
         'language' => erp_account_language_known($row['language'] ?? ''),
         'price_account_id' => (int) ($row['price_account_id'] ?? 0),
+        'discount_rate' => (float) ($row['discount_rate'] ?? 0),
         'status' => (string) $row['status'],
         'notes' => (string) $row['notes'],
         'created_at' => api_time($row['created_at']),
@@ -280,6 +281,7 @@ function erp_api_account_schema()
         'invoice_email' => 'string',
         'language' => 'string',
         'price_account_id' => 'integer',
+        'discount_rate' => 'number',
         'status' => 'string',
         'notes' => 'string',
         'created_at' => 'datetime?',
@@ -534,6 +536,10 @@ function erp_api_accounts_create($params)
         api_fail_validation($refusal, 'opening_date');
     }
 
+    // The discount on everything is written by the panel's own save, after
+    // the card.
+    $discount_rate = isset($params['discount_rate']) ? erp_api_account_discount_rate($params['discount_rate']) : '';
+
     api_dry_run_stop('created', 'erp_account', array(
         'title' => $data['title'],
         'kind' => $data['kind'],
@@ -554,6 +560,15 @@ function erp_api_accounts_create($params)
     if ($contact_id > 0) {
         // Both sides of the link, the way the account form writes it.
         erp_account_link_contact($account_id, $contact_id);
+    }
+
+    if (erp_account_discount_rate_parse($discount_rate) > 0) {
+        $discounted = erp_account_discount_save($account_id, $discount_rate);
+
+        if (empty($discounted['success'])) {
+            // The card is open; its discount is what failed.
+            api_fail_validation((string) $discounted['error'], 'discount_rate');
+        }
     }
 
     if ($opening !== 0) {
@@ -720,6 +735,14 @@ function erp_api_accounts_update($params)
         $changed[] = 'price_account_id';
     }
 
+    // So is its discount on everything.
+    $discounts = isset($params['discount_rate']);
+    $discount_rate = $discounts ? erp_api_account_discount_rate($params['discount_rate']) : '';
+
+    if ($discounts) {
+        $changed[] = 'discount_rate';
+    }
+
     if (empty($changed)) {
         api_fail_validation(lang('No writable field was sent.'));
     }
@@ -807,6 +830,14 @@ function erp_api_accounts_update($params)
 
         if (empty($pointed['success'])) {
             api_fail_validation((string) $pointed['error'], 'price_account_id');
+        }
+    }
+
+    if ($discounts) {
+        $discounted = erp_account_discount_save($account_id, $discount_rate);
+
+        if (empty($discounted['success'])) {
+            api_fail_validation((string) $discounted['error'], 'discount_rate');
         }
     }
 

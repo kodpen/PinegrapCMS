@@ -637,7 +637,7 @@ function test_address_autocomplete_form_hook_cancels_the_waiting_request()
 	$script = substr($source, strpos($source, "\nfunction pg_addr_suggest_script("), 9000);
 
 	pg_assert_contains('function choose(k){var it=items[k];clearTimeout(timer);++seq;close();', $script);
-	pg_assert_contains('if(q.length<3){++seq;close();return;}', $script);
+	pg_assert_contains('[]).length<3){++seq;close();return;}', $script);
 }
 
 // The browser's autofill writes the street box with a trusted input event

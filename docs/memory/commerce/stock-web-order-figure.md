@@ -34,6 +34,6 @@ module: stock_web, stock_pickup
 - `GET /products`: `inventory.web_order_quantity` beside `quantity`, read-only.
 
 ## What is not in it?
-- An order from any open location, or split over several: a plan of its own. Units held for a payment lower no page's figure, as before. Pick waves (`pg_preorder_line_waits_sql()`) read the total.
+- An order from any open location, or split over several: a plan of its own. Units held for a payment lower no page's figure, as before.
 
 Tests: `tests/stock_web_order_test.php` (it lists every reader). Related: [[product-bundles-one-location]], [[stock-pickup-cart-count]], [[stock-locations-decisions]].

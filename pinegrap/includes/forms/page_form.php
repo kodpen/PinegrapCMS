@@ -999,18 +999,6 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
         $express_order_shipping_form_checked = ' checked="checked"';
     }
     
-    // if update button label is empty, then prepare default value
-    if (!($express_order_properties['update_button_label'] ?? '')) {
-        // if a shopping cart label is found, then use that with "Update" in front of the label
-        if (($express_order_properties['shopping_cart_label'] ?? '')) {
-            $express_order_properties['update_button_label'] = 'Update ' . h(($express_order_properties['shopping_cart_label'] ?? ''));
-            
-        // else a shopping cart label could not be found, so just use a default label
-        } else {
-            $express_order_properties['update_button_label'] = 'Update Cart';
-        }
-    }
-    
     // if express order custom field 1 required is enabled prepare to check checkbox
     if (($express_order_properties['custom_field_1_required'] ?? '') == 1) {
         $express_order_custom_field_1_required_checked = ' checked="checked"';
@@ -1081,11 +1069,6 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
         $order_form_product_layout_drop_down_selection = '';
     }
     
-    // if submit button label is empty, then prepare default value
-    if (!($order_form_properties['add_button_label'] ?? '')) {
-        $order_form_properties['add_button_label'] = 'Continue';
-    }
-
     // if product description type is set to full description, then check that radio button
     if (($shopping_cart_properties['product_description_type'] ?? '') == 'full_description') {
         $shopping_cart_product_description_type_full_description_checked = ' checked="checked"';
@@ -1095,23 +1078,6 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
     } else {
         $shopping_cart_product_description_type_full_description_checked = '';
         $shopping_cart_product_description_type_short_description_checked = ' checked="checked"';
-    }
-    
-    // if update button label is empty, then prepare default value
-    if (!($shopping_cart_properties['update_button_label'] ?? '')) {
-        // if a shopping cart label is found, then use that with "Update" in front of the label
-        if (($shopping_cart_properties['shopping_cart_label'] ?? '')) {
-            $shopping_cart_properties['update_button_label'] = 'Update ' . h(($shopping_cart_properties['shopping_cart_label'] ?? ''));
-            
-        // else a shopping cart label could not be found, so just use a default label
-        } else {
-            $shopping_cart_properties['update_button_label'] = 'Update Cart';
-        }
-    }
-    
-    // if checkout button label is empty, then prepare default value
-    if (!($shopping_cart_properties['checkout_button_label'] ?? '')) {
-        $shopping_cart_properties['checkout_button_label'] = 'Checkout';
     }
     
     // if shipping address and arrival address type is enabled prepare to check checkbox
@@ -1218,16 +1184,6 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
     } else {
         $order_receipt_product_description_type_full_description_checked = '';
         $order_receipt_product_description_type_short_description_checked = ' checked="checked"';
-    }
-    
-    // if submit button label is empty, then prepare default value. A new
-    // page keeps it empty: the sign up screen then shows its own translated
-    // label, where this one would be stored and shown in English.
-    if (
-        $page_id
-        && !($affiliate_sign_up_form_properties['submit_button_label'] ?? '')
-    ) {
-        $affiliate_sign_up_form_properties['submit_button_label'] = 'Sign Up';
     }
     
     $output_search_results_page_type_properties = '';
@@ -1373,7 +1329,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                         <div class="row">
                             <div class="col-12 md:col-12 my-1">
                                 <label for="catalog_detail_add_button_label" class="form-label">' . lang('Add Button Label') . '</label>
-                                <input value="' . h($catalog_detail_properties['add_button_label'] ?? '') . '" type="text" name="catalog_detail_add_button_label" id="catalog_detail_add_button_label" maxlength="50" class="form-control" />
+                                <input value="' . h($catalog_detail_properties['add_button_label'] ?? '') . '" type="text" name="catalog_detail_add_button_label" id="catalog_detail_add_button_label" placeholder="' . h(pg_page_form_button_label_shown('add')) . '" maxlength="50" class="form-control" />
                             </div>
                             <div class="col-12 md:col-12 my-1">
                                 <label for="catalog_detail_next_page_id" class="form-label">' . lang('Next Page') . '</label>
@@ -1514,7 +1470,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
             ' . pg_page_form_type_group('express order', lang('Buttons'), $page_type) . '
             <div class="col-12 sm:col-6 lg:col-4 my-3' . $express_order_update_button_label_row_style . '" id="express_order_update_button_label_row">
                 <label class="form-label" for="express_order_update_button_label">'. lang('Update Button Label') . '</label>
-                <input value="' . h($express_order_properties['update_button_label'] ?? '') . '" type="text" id="express_order_update_button_label" name="express_order_update_button_label" class="form-control" maxlength="50" >
+                <input value="' . h($express_order_properties['update_button_label'] ?? '') . '" type="text" id="express_order_update_button_label" placeholder="' . h(pg_page_form_button_label_shown('update', $express_order_properties['shopping_cart_label'] ?? '')) . '" name="express_order_update_button_label" class="form-control" maxlength="50" >
             </div>
             <div class="col-12 sm:col-6 lg:col-4 my-3' . $express_order_purchase_now_button_label_row_style . '" id="express_order_purchase_now_button_label_row">
                 <label class="form-label" for="express_order_purchase_now_button_label">'. lang('Purchase Now Button Label') . '</label>
@@ -1621,7 +1577,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                 <div class="row p-1 border border-1 rounded-4 bg-1">
                     <div class="col-12 md:col-6 lg:col-4 my-3">
                         <label class="form-label" for="order_form_add_button_label">' . lang('Add Button Label') . '</label>
-                        <input value="' . h($order_form_properties['add_button_label'] ?? '') . '" type="text" class="form-control" id="order_form_add_button_label" name="order_form_add_button_label" maxlength="50"/>
+                        <input value="' . h($order_form_properties['add_button_label'] ?? '') . '" type="text" class="form-control" id="order_form_add_button_label" placeholder="' . h(pg_page_form_button_label_shown('add')) . '" name="order_form_add_button_label" maxlength="50"/>
                     </div>
                     <div class="col-12 lg:col-6 my-3">
                         <label class="form-label" for="order_form_add_button_next_page_id">' . lang('Next Page') . '</label>
@@ -1678,11 +1634,11 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
             ' . pg_page_form_type_group('shopping cart', lang('Buttons'), $page_type) . '
             <div class="col-12 md:col-6 lg:col-4 my-3' . $shopping_cart_update_button_label_row_style . '" id="shopping_cart_update_button_label_row">
                 <label class="form-label" for="shopping_cart_update_button_label">' . lang('Update Button Label') . '</label>
-                <input value="' . h($shopping_cart_properties['update_button_label'] ?? '') . '" type="text" class="form-control" id="shopping_cart_update_button_label" name="shopping_cart_update_button_label" maxlength="50"/>
+                <input value="' . h($shopping_cart_properties['update_button_label'] ?? '') . '" type="text" class="form-control" id="shopping_cart_update_button_label" placeholder="' . h(pg_page_form_button_label_shown('update', $shopping_cart_properties['shopping_cart_label'] ?? '')) . '" name="shopping_cart_update_button_label" maxlength="50"/>
             </div>
             <div class="col-12 md:col-6 lg:col-4 my-3' . $shopping_cart_checkout_button_label_row_style . '" id="shopping_cart_checkout_button_label_row">
                 <label class="form-label" for="shopping_cart_checkout_button_label">' . lang('Checkout Button Label') . '</label>
-                <input value="' . h($shopping_cart_properties['checkout_button_label'] ?? '') . '" type="text" class="form-control" id="shopping_cart_checkout_button_label" name="shopping_cart_checkout_button_label" maxlength="50"/>
+                <input value="' . h($shopping_cart_properties['checkout_button_label'] ?? '') . '" type="text" class="form-control" id="shopping_cart_checkout_button_label" placeholder="' . h(pg_page_form_button_label_shown('checkout')) . '" name="shopping_cart_checkout_button_label" maxlength="50"/>
             </div>';
 
         // If hooks are enabled and the user is a designer or administrator then output hook row for PHP code.
@@ -2777,7 +2733,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
             </div>
             <div class="col-12 md:col-6 lg:col-4 my-3' . $affiliate_sign_up_form_submit_button_label_row_style . '" id="affiliate_sign_up_form_submit_button_label_row">
                 <label for="affiliate_sign_up_form_submit_button_label" class="form-label">' . lang('Submit Button Label') . '</label>
-                <input value="' . h($affiliate_sign_up_form_properties['submit_button_label'] ?? '') . '" type="text" name="affiliate_sign_up_form_submit_button_label" id="affiliate_sign_up_form_submit_button_label" placeholder="' . lang('Sign Up') . '"  class="form-control" maxlength="50"/>
+                <input value="' . h($affiliate_sign_up_form_properties['submit_button_label'] ?? '') . '" type="text" name="affiliate_sign_up_form_submit_button_label" id="affiliate_sign_up_form_submit_button_label" placeholder="' . h(pg_page_form_button_label_shown('sign_up')) . '"  class="form-control" maxlength="50"/>
             </div>
             <div class="col-12 lg:col-6 my-3' . $affiliate_sign_up_form_next_page_id_row_style . '" id="affiliate_sign_up_form_next_page_id_row">
                 <label class="form-label" for="affiliate_sign_up_form_next_page_id">' . lang('Next Page') . '</label>
@@ -3279,6 +3235,34 @@ function pg_page_form_share_image_value($posted, $page_id)
         LIMIT 1");
 }
 
+/**
+ * The words a button prints while its label on the page form is empty, for the
+ * box's placeholder: the site's own language, not the panel's. The box itself
+ * stays empty, so a save stores no label and each site language keeps its own.
+ *
+ * @param string $button     update, checkout, add or sign_up
+ * @param string $cart_label the page's word for the cart, for update
+ * @return string plain text
+ */
+function pg_page_form_button_label_shown($button, $cart_label = '')
+{
+    return pg_site_lang(function () use ($button, $cart_label) {
+        switch ($button) {
+            case 'update':
+                return ((string) $cart_label !== '') ? lang(array('string' => 'Update {var:1}', 'vars' => (string) $cart_label)) : lang('Update Cart');
+
+            case 'checkout':
+                return lang('Checkout');
+
+            case 'add':
+                return lang('Continue');
+
+            default:
+                return lang('Sign Up');
+        }
+    });
+}
+
 function pg_page_form_new_page_properties()
 {
     $order_receipt_email = array(
@@ -3310,15 +3294,9 @@ function pg_page_form_new_page_properties()
         ),
         'express order' => array(
             'product_description_type' => 'full_description',
-            'update_button_label' => lang('Update Cart'),
         ) + $order_receipt_email,
-        'order form' => array(
-            'add_button_label' => lang('Continue'),
-        ),
         'shopping cart' => array(
             'product_description_type' => 'full_description',
-            'update_button_label' => lang('Update Cart'),
-            'checkout_button_label' => lang('Checkout'),
         ),
         'shipping method' => array(
             'product_description_type' => 'full_description',

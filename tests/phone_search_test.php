@@ -140,13 +140,13 @@ function test_phone_search_order_report_filters_compare_digits()
 		pg_order_report_filter_sql($column, 'does not contain', $typed)
 	);
 
-	$spellings = "('5320000001', '05320000001', '905320000001', '+905320000001', '00905320000001', '+5320000001', '005320000001')";
+	$same = pg_order_report_same_phone_sql("IFNULL(" . $stripped . ", '')", $typed);
 	pg_assert_same(
-		"(" . prepare_sql_operation('is equal to', $column, $typed) . " OR IFNULL(" . $stripped . ", '') IN " . $spellings . ")",
+		"(" . prepare_sql_operation('is equal to', $column, $typed) . " OR " . $same . ")",
 		pg_order_report_filter_sql($column, 'is equal to', $typed)
 	);
 	pg_assert_same(
-		"(" . prepare_sql_operation('is not equal to', $column, $typed) . " AND IFNULL(" . $stripped . ", '') NOT IN " . $spellings . ")",
+		"(" . prepare_sql_operation('is not equal to', $column, $typed) . " AND NOT " . $same . ")",
 		pg_order_report_filter_sql($column, 'is not equal to', $typed)
 	);
 
@@ -159,4 +159,107 @@ function test_phone_search_order_report_filters_compare_digits()
 	}
 
 	pg_assert_same(prepare_sql_operation('is less than', $column, $typed), pg_order_report_filter_sql($column, 'is less than', $typed), 'a size comparison stays');
+}
+
+/** The numbers of the four countries every search is tried with, by country. */
+function phone_search_test_countries()
+{
+	return array(
+		'2079460958' => array('+44 20 7946 0958', '020 7946 0958', '0044 (0)20 7946-0958'),
+		'5551234567' => array('+1 (555) 123-4567', '555.123.4567', '001 555 123 4567', '1-555-123-4567'),
+		'1711234567' => array('+49 171 1234567', '0171/1234567', '0049 171 123 45 67'),
+		'5321112233' => array('+90 532 111 22 33', '0532 111 22 33', '905321112233'),
+		'22123456' => array('+47 22 12 34 56', '22 12 34 56', '0047 22123456'),
+	);
+}
+
+function test_phone_search_every_box_finds_any_country()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
+
+	foreach (phone_search_test_countries() as $national => $spellings) {
+		foreach ($spellings as $typed) {
+			$like = "LIKE '%" . $national . "%'";
+
+			pg_assert_contains($like, pg_order_page_list_advanced(array('billing_phone_number' => $typed), '')['where'], 'Orders, billing: ' . $typed);
+			pg_assert_contains($like, pg_order_page_list_advanced(array('shipping_phone_number' => $typed), '')['where'], 'Orders, shipping: ' . $typed);
+			pg_assert_contains($like, pg_order_report_filter_sql('orders.billing_phone_number', 'contains', $typed), 'Order report: ' . $typed);
+			pg_assert_contains('NOT ' . $like, pg_order_report_filter_sql('orders.billing_phone_number', 'does not contain', $typed), 'Order report: ' . $typed);
+			pg_assert_same((string) $national, pg_check_in_search_phone($typed), 'the check-in list: ' . $typed);
+
+			foreach ($spellings as $stored) {
+				$rows = array(array('id' => 1, 'title' => 'Ada', 'tax_number' => '', 'email' => '', 'phone' => $stored));
+				pg_assert_same(1, count(pg_picker_erp_account_matches($rows, $typed)), 'the account picker: ' . $typed . ' for ' . $stored);
+			}
+		}
+	}
+
+	pg_assert_same('2079460958', pg_check_in_search_phone('442079460958'), 'the code without its +');
+	pg_assert_contains("pg_phone_search_or_sql(array('b.phone'), \$try)", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai_agenda_kinds.php'), 'a booking in the assistant');
+}
+
+/** Whether the report's "is equal to" holds a stored number for the typed one. */
+function phone_search_test_same($typed, $stored)
+{
+	$sql = pg_order_report_same_phone_sql('x', $typed);
+	pg_assert_same(1, preg_match("/^\(x REGEXP '(.+)'\)$/D", $sql, $match), $sql);
+
+	return preg_match('/' . $match[1] . '/D', str_replace(pg_sms_number_separators(), '', $stored)) === 1;
+}
+
+function test_phone_search_report_equal_is_the_very_number()
+{
+	foreach (phone_search_test_countries() as $spellings) {
+		foreach ($spellings as $typed) {
+			foreach ($spellings as $stored) {
+				pg_assert_true(phone_search_test_same($typed, $stored), $typed . ' is ' . $stored);
+			}
+
+			pg_assert_false(phone_search_test_same($typed, ''), 'an empty phone is no number');
+			pg_assert_false(phone_search_test_same($typed, $spellings[0] . '9'), 'a longer number');
+		}
+	}
+
+	$others = array(
+		array('+47 22 12 34 56', '+45 22 12 34 56', 'another country'),
+		array('22 12 34 56', '+33 1 22 12 34 56', 'the end of a French number'),
+		array('+1 532 111 2233', '0532 111 22 33', 'no 0 is dialled in North America'),
+		array('0532 111 22 33', '+1 532 111 2233', 'nor the other way round'),
+		array('+44 20 7946 0958', '+20 7946 0958', 'a code is not an area'),
+	);
+
+	foreach ($others as $pair) {
+		pg_assert_false(phone_search_test_same($pair[0], $pair[1]), $pair[2]);
+	}
+
+	pg_assert_true(phone_search_test_same('+7 912 345-67-89', '8 (912) 345-67-89'), 'Russia dials 8');
+	pg_assert_true(phone_search_test_same('+20 2 1234 5678', '02 12345678'), 'a code that ends with 0');
+	pg_assert_true(phone_search_test_same('442079460958', '+44 20 7946 0958'), 'typed without its +');
+	pg_assert_same('', pg_order_report_same_phone_sql('x', '532'));
+}
+
+// Countries with short numbers: the pieces of one are joined with its code,
+// or with the 0 of a short area code; other short pieces stay words.
+function test_phone_search_words_of_short_numbers()
+{
+	$cases = array(
+		'+47 22 12 34 56' => array('+47 22 12 34 56'),
+		'+65 6123 4567' => array('+65 6123 4567'),
+		'+351 912 345 678' => array('+351 912 345 678'),
+		'+298 123 456' => array('+298 123 456'),
+		'00298 123 456' => array('00298 123 456'),
+		'Ada 030 123456' => array('Ada', '030 123456'),
+		'01 234 5678' => array('01 234 5678'),
+		// May be a tax number, two numbers, or a postcode beside a number.
+		'123 456 789' => array('123', '456', '789'),
+		'1001 1002' => array('1001', '1002'),
+		'01067 1234' => array('01067', '1234'),
+		'+44 20 794' => array('+44', '20', '794'),
+	);
+
+	foreach ($cases as $typed => $terms) {
+		pg_assert_same($terms, pg_list_search_terms((string) $typed, true), (string) $typed);
+	}
 }

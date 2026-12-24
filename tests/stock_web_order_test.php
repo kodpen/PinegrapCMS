@@ -250,7 +250,7 @@ function test_stock_web_source_pin_of_the_readers()
 		'includes/fn/widgets_catalog.php' => 10, 'includes/fn/widgets_cart.php' => 3, 'includes/fn/widgets_order_form.php' => 1,
 		'includes/fn/widgets_wishlist.php' => 1, 'includes/fn/content.php' => 2, 'includes/fn/calendar.php' => 1, 'includes/fn/order_reorder.php' => 1,
 		'includes/fn/cart_product_changes.php' => 1, 'includes/fn/cart_quotes.php' => 1, 'includes/fn/order_access_sale.php' => 1,
-		'get_catalog.php' => 3, 'get_catalog_detail.php' => 2, 'get_catalog_item.php' => 1, 'catalog_detail.php' => 1, 'get_order_form.php' => 1, 'order_form.php' => 2,
+		'get_catalog.php' => 1, 'includes/fn/classic_catalog_pages.php' => 1, 'get_catalog_detail.php' => 2, 'get_catalog_item.php' => 1, 'catalog_detail.php' => 1, 'get_order_form.php' => 1, 'order_form.php' => 2,
 		'get_shopping_cart.php' => 4, 'get_express_order.php' => 4, 'get_order_preview.php' => 2, 'get_shipping_method.php' => 2, 'shopping_cart.php' => 1,
 		'express_order.php' => 1, 'add_to_cart.php' => 1, 'cart_action.php' => 1, 'shipping.php' => 1,
 	);
@@ -263,7 +263,7 @@ function test_stock_web_source_pin_of_the_readers()
 		pg_assert_same(0, preg_match('/(?:SELECT|,)\s+(?:(?:products|p)\.)?inventory_quantity\s*(?:,|\n\s*FROM|\n\s*(?:products\.)?backorder)/', $source), $relative . ' reads the total nowhere');
 	}
 
-	foreach (array('includes/fn/product_feeds.php', 'includes/fn/stock_notify.php', 'includes/fn/preorder.php', 'includes/fn/cart_recovery.php',
+	foreach (array('includes/fn/product_feeds.php', 'includes/fn/stock_notify.php', 'includes/fn/preorder.php', 'includes/fn/preorder_access.php', 'includes/fn/access_ending_mails.php', 'includes/fn/cart_recovery.php',
 		'includes/fn/cart_recovery_weak.php', 'includes/fn/customer_rhythm_pass.php', 'mailchimp.php', 'get_page.php', 'includes/fn/widgets_catalog.php',
 		'includes/api/outbound/connectors/merchant_center.php', 'includes/api/resources/products.php') as $relative) {
 		pg_assert_contains(", 'public')", pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative), $relative . ' for nobody in particular');

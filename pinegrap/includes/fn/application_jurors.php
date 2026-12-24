@@ -138,7 +138,7 @@ function pg_application_juror_find($token)
 {
     $token = (string) $token;
 
-    if ((preg_match('/^[0-9a-f]{64}$/', $token) !== 1) || !pg_application_program_ready()) {
+    if ((preg_match('/^[0-9a-f]{64}$/', $token) !== 1) || (pg_encryption_key_own() === '') || !pg_application_program_ready()) {
         return null;
     }
 

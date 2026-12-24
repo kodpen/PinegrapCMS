@@ -25,5 +25,8 @@ module: audiences
 ## Where else can rules be written?
 - Only the Customers Report ("Make a group"), which does not open with the shop off. The external API and MCP ask `pg_audience_save_refusals()`, as the screen does ([[api-contact-group-rules]]); the Workspace assistant writes no rules. A new writer asks the same function.
 
+## And while the site takes no bookings?
+- The rules about bookings are offered and refused the same way, but a stored one then matches nobody: `commerce/booking-group-rules.md`. Both counts go through `pg_audience_marked_added()`.
+
 Tests: `tests/audiences_shop_off_test.php`.
 Related: docs/memory/core/audiences-rules.md, docs/memory/ui/contact-group-rules.md, docs/memory/commerce/shop-off-classic-pages.md

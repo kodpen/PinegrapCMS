@@ -18,7 +18,7 @@ module: subscription_renewal, subscriptions, subscriptions_operator
 - A driver says so with `raw.keys` on a failure, only when certain (`includes/payments/driver.php`); `pg_subscription_renewal_keys_refused()` reads it, never on an unclear answer.
 - Stripe: 401 and 403 with Stripe's own error body = `refused`; `resource_missing` that says the Customer exists in live mode while a test key was used = `mode`. The other way round (a trial's subscription under live keys) and a plain "No such customer" fail as before.
 - iyzico: error codes 1000 to 1009, its authentication group. 1001 is also what live keys get in Mode Test. "cardUserKey not found" (3005) is not certain and fails as before.
-- `refused` stops asking that service for the rest of the run; `mode` holds only that row. A waiting row takes no place of the run's 200.
+- A service not reached waits the same way (`subscriptions-renewal-not-sent.md`). `refused` stops asking that service for the rest of the run; `mode` holds only that row. A waiting row takes no place of the run's 200.
 
 ## Who is told?
 - The alert `renewals_waiting`, one a reason and service (its subject), so keys that go missing in the week after another alert are still told. The sentence keeps the language of the run.

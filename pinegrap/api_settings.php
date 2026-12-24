@@ -206,29 +206,7 @@ if ($_POST) {
 	// values that can arrive are the ones the row was drawn from. They are still
 	// checked against the catalogue: a form post is text like any other, and the
 	// screen this replaces stored whatever string it was handed.
-	$posted_scopes = array();
-
-	if (isset($_POST['scope']) && is_array($_POST['scope'])) {
-
-		foreach (api_scope_groups() as $group_key => $group) {
-
-			$choice = isset($_POST['scope'][$group_key]) ? $_POST['scope'][$group_key] : '';
-
-			if ($choice === 'read' && $group['read'] !== '') {
-
-				$posted_scopes[] = $group['read'];
-
-			} elseif ($choice === 'write' && $group['write'] !== '') {
-
-				$posted_scopes[] = $group['write'];
-
-			}
-
-		}
-
-	}
-
-	$posted_scopes = api_scopes_normalise($posted_scopes);
+	$posted_scopes = api_app_posted_scopes(api_scope_groups(), isset($_POST['scope']) ? $_POST['scope'] : null);
 
 	if ($action === 'create') {
 
@@ -2137,38 +2115,6 @@ echo pg_page_shell(array(
 .api-meta small.bad { color: var(--pg-danger-fg-emphasis); }
 .api-empty { padding: 26px 16px; text-align: center; color: var(--pg-fg-2); border-top: 1px solid var(--pg-border-color); }
 
-/* One permission per resource, three positions. The row carries the sentence
-   that says what it reaches, because "Orders: write" on its own does not. */
-.api-perm { display: flex; align-items: center; gap: 12px; padding: 13px 2px;
-	border-top: 1px solid var(--pg-border-color); }
-.api-perm:first-of-type { border-top: 0; }
-/* An icon glyph, not text: it keeps its px size. */
-.api-perm > i { font-size: 15px; width: 18px; text-align: center; opacity: .7; }
-.api-perm-text { flex: 1; min-width: 0; }
-.api-perm-text b { display: block; font-size: var(--pg-text-meta); }
-.api-perm-text span { display: block; font-size: var(--pg-text-count); color: var(--pg-fg-2); margin-top: 1px; }
-/* Below this the sentence under the resource name and the three-way control
-   cannot share a line without one of them wrapping into the other. The control
-   drops beneath the text and keeps its full width, which is the one part of
-   this row that must stay tappable. */
-@media (max-width: 520px) {
-	.api-perm { flex-wrap: wrap; }
-	.api-perm-text { flex: 1 1 100%; }
-	.api-seg { margin-left: 30px; }
-}
-.api-seg { flex: none; }
-.api-seg .btn { --bs-btn-font-size: var(--pg-text-count); --bs-btn-padding-y: .25rem; --bs-btn-padding-x: .6rem;
-	--bs-btn-color: var(--pg-fg-2); --bs-btn-border-color: var(--pg-border-color);
-	--bs-btn-hover-border-color: var(--pg-border-color); }
-.api-seg .btn-check:checked + .btn { color: var(--pg-on-accent); background: var(--pg-primary); border-color: var(--pg-primary); }
-/* Write implies read, so the read position shows as held-open rather than
-   inviting a click that would silently do nothing. A tint with the primary
-   border, not the fill faded: fading the whole button fades its ink too, and
-   in the dark theme dark ink at partial opacity sinks into the background. */
-.api-seg .btn.implied { color: var(--pg-primary-fg-emphasis); background: var(--pg-primary-bg-subtle);
-	border-color: var(--pg-primary); }
-.api-seg-none { display: inline-flex; align-items: center; justify-content: center; min-width: 2.125rem;
-	font-size: var(--pg-text-count); opacity: .3; border: 1px solid var(--pg-border-color); border-left: 0; }
 .api-log { display: grid; grid-template-columns: 2.875rem 1fr auto auto auto; gap: 9px; align-items: center;
 	padding: 8px 2px; border-top: 1px solid var(--pg-border-color); font-size: var(--pg-text-meta); }
 .api-log:first-child { border-top: 0; }
@@ -2398,25 +2344,6 @@ echo '
 	function setRadio(name, value) {
 		var chosen = document.querySelector("#api_drawer [name=\'" + name + "\'][value=\'" + value + "\']");
 		if (chosen) { chosen.checked = true; }
-	}
-
-	// The line a bulk button left names the rows it ticked; rows set for
-	// another application or starting point take it away.
-	function clearPickNote(root) {
-		var note = document.querySelector(root + " [data-pick-note]");
-		if (note) { note.textContent = ""; }
-	}
-
-	// The read position is held open, not checked, when write is chosen: the
-	// rule lives in one place on the server and this only shows it.
-	function paintImplied() {
-		document.querySelectorAll(".api-perm").forEach(function (row) {
-			var write = row.querySelector("input[value=\'write\']");
-			var readLabel = row.querySelector("input[value=\'read\']")
-				? row.querySelector("input[value=\'read\']").nextElementSibling : null;
-			if (!readLabel) { return; }
-			readLabel.classList.toggle("implied", !!(write && write.checked));
-		});
 	}
 
 	function renderLog(rows, errorsOnly) {
@@ -2651,8 +2578,6 @@ echo '
 		Object.keys(app.scopes).forEach(function (group) {
 			setRadio("scope[" + group + "]", app.scopes[group]);
 		});
-		paintImplied();
-		clearPickNote("#api_drawer");
 
 		document.getElementById("d_log_errors").checked = false;
 		renderLog(app.log, false);
@@ -2695,8 +2620,8 @@ echo '
 		document.getElementById("d_danger_zone").classList.toggle("d-none", locked);
 		document.getElementById("d_danger_label").classList.toggle("d-none", locked);
 		paintPermCount();
-		// The picker\'s own counts (api_app_access.js) follow a click or a
-		// key; a reopen on page load has neither.
+		// The picker\'s own rails and counts (api_app_access.js) follow a click
+		// or a key; a reopen on page load has neither.
 		if (window.pgAppAccess && window.pgAppAccess.refreshAll) { window.pgAppAccess.refreshAll(); }
 		drawerElement.classList.toggle("api-locked", locked);
 		var firstTab = document.querySelector("#api_drawer .pg-seg-item[data-bs-target=\'" + (back ? (back.tab || "#d_hooks") : "#d_general") + "\']");
@@ -2849,10 +2774,6 @@ echo '
 				if (e.key === "Escape") { pgUI.popover.hide(tiles); }
 			});
 		});
-	});
-
-	document.addEventListener("change", function (e) {
-		if (e.target.name && e.target.name.indexOf("scope[") === 0) { paintImplied(); }
 	});
 
 	document.getElementById("d_log_errors").addEventListener("change", function () {
@@ -3220,8 +3141,6 @@ echo '
 				var input = row.querySelector("input[value=\'" + choice + "\']");
 				if (input) { input.checked = true; }
 			});
-			paintImplied();
-			clearPickNote("#api_new");
 			startPicked = card.id;
 		}
 		newStep(2);
