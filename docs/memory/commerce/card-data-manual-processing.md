@@ -6,7 +6,7 @@ module: ecommerce
 
 ## What does the checkout store for a card order?
 - `submit_order.php` writes `orders.card_verification_number = ''` always: the security code is never stored, masked or not (owner decision 2026-10-28, `workflow/decisions-made-product-39.md`).
-- With a payment gateway chosen, an order keeps the card's last four digits (`protect_credit_card_number()`; `card-last-four-with-gateway.md`).
+- A gateway took the payment (`$transaction_id` set) or saved the card for a subscription: the number masked (`protect_credit_card_number()`, last four digits).
 - No gateway (`ECOMMERCE_PAYMENT_GATEWAY == ''`, staff run the card by hand): the number sealed in the authenticated form (`encrypt_credit_card_number()`, AES-256-GCM, `core/sealed-authenticated-form.md`); without encryption it is stored as `''`, never in clear.
 
 ## What does such an order read until the card is run?
@@ -17,7 +17,7 @@ module: ecommerce
 
 ## When is the number cleared?
 - Once the order is processed: it leaves `complete` (exported or cancelled). `pg_order_card_data_clear($order_id)` masks the number (decrypts first; unreadable → `''`) and empties the code, with an audit line (both columns are masked in `audit_log`).
-- At once: the order exports (`includes/fn/order_export.php`), once the file was sent (they mark the order exported) and Remove Card Data (`edit_orders.php`).
+- At once: the order exports (`includes/fn/order_export.php`), once the file was sent (they mark the order exported) and Remove Card Data (`edit_orders.php`; with a payment gateway chosen: `card-last-four-with-gateway.md`).
 - Every other path (list status edit, external API, Workspace, ShipWorks): `pg_order_card_data_sweep()` in `job.php`, hourly (`data/temp/card_data_swept.txt`), up to 10 × 200 orders, over `pg_order_card_data_sweep_where()` (any code, or an unmasked number of a status other than incomplete/complete).
 
 ## What did running sites get?
