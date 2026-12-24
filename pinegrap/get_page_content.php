@@ -4890,7 +4890,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 $comment_conversation = pg_comment_is_conversation($item_type, $comments_record, ($comments_record !== null) ? 0
                                     : db_value("SELECT submitter_security FROM form_item_view_pages WHERE (page_id = '" . (int) $system_region_properties['page_id'] . "') AND (collection = 'a')"));
 
-                                if (pg_comment_signed_by_site($comment_conversation, 'typed', $user['id'], $form_submitter_user_id)) {
+                                if (pg_comment_signed_by_site($comment_conversation, 'typed', $user['id'], pg_comment_conversation_sender($item_id, $form_submitter_user_id, $user['id']))) {
                                     $comment_name_hint = pg_comment_name_hint();
                                 }
                             }
