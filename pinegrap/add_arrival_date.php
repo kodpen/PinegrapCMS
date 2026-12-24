@@ -85,6 +85,8 @@ if (!$_POST) {
         
     // else there was not a shipping cut-off error, so forward user to view arrival dates screen
     } else {
+        (new liveform('view_arrival_dates'))->add_notice(lang('The arrival date has been created.'));
+
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_arrival_dates.php');
     }
 }

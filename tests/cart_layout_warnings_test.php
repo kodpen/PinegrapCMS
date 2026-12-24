@@ -155,3 +155,15 @@ function test_cart_layout_deleted_gift_card()
 	pg_assert_contains("\$gift_card = mysqli_fetch_assoc(\$result) ?: array('id' => '');", $module, 'the redemption');
 	pg_assert_contains('Sorry, we could not find a gift card for that code ({var:1}).  Therefore, the gift card has been removed from your order.', $submit_order, 'message kept');
 }
+
+// On a narrow page the row under a line (payment schedule, gift card, product
+// form) gives its first, empty cell away, or the boxes in it are left a few
+// characters wide.
+function test_cart_rows_under_a_line_hide_their_empty_cell_on_a_phone()
+{
+	foreach (array('get_shopping_cart.php', 'get_express_order.php') as $file) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_same(0, preg_match_all('/<td>&nbsp;<\/td>\s*<td colspan="[56]">/', $source), $file);
+		pg_assert_same(6, preg_match_all('/<td class="mobile_hide">&nbsp;<\/td>\s*<td colspan="[56]">/', $source), $file);
+	}
+}

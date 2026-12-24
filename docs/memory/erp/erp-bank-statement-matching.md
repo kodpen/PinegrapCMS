@@ -7,7 +7,9 @@ description: ERP bank statement matching: which till movements a line matches, c
 - `erp_bank_statement_build()` claims the statement (`SELECT status … FOR UPDATE`, still `mapping`) and adds, counts and matches its lines in one transaction; the delete takes the same row lock first. It then locks the bank account row, so two statements of one account never match one movement twice, and a failed line insert rolls the build back. Before (bug hunt, 2026-11-26) a second Take the lines in from another tab added every line again under other columns, or set the line count to 0.
 
 ## How is a line matched?
-- `erp_bank_statement_match()`, through `erp_bank_line_movement()`: a till movement on the same till, same direction and amount, within ±3 days and not yet used by another line (`NOT EXISTS`, so two identical lines pair with two movements); the nearest date wins.
+- A till movement on the same till, same direction and amount, within ±3 days and not yet used by another line. `erp_bank_statement_match()` asks `erp_bank_statement_pairs()`, which pairs the whole statement at once (`erp_bank_pair_lines()`: as many lines as can be, then the fewest days apart): [[erp-card-money-hunt]].
+- A line opened again asks for one movement, the nearest date: `erp_bank_line_movement()`.
+- A movement recorded after the lines were taken in is matched from the screen: Match it, or Match N line(s) to the books.
 - A cancel row (`doc_type = 'cancel'`) and the movement it cancels (`doc_id`) are no candidates. Before (#5584) a line matched them and was never recorded.
 - "Not this movement" (`erp_bank_line_unmatch()`) puts a `matched` line back to `new`; a `recorded` one stays, unless its movement was cancelled since.
 

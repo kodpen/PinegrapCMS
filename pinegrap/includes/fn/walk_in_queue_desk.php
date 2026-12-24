@@ -392,7 +392,7 @@ function pg_waiting_desk_current($desk_id)
 function pg_waiting_desk_waiting($place, $services = null, $now = null)
 {
     $now = ($now === null) ? time() : (int) $now;
-    $rows = (array) db_items("SELECT id, service, letter, number, joined_at, priority, booking_id, booking_at, on_way_at, moved_back, called_at, name, notices FROM waiting_tickets WHERE place_id = '" . (int) $place['id'] . "' AND state = 'waiting' AND day = '" . pg_waiting_today($now) . "'");
+    $rows = (array) db_items("SELECT id, service, letter, number, joined_at, priority, booking_id, booking_at, on_way_at, moved_back, called_at, name, notices FROM waiting_tickets WHERE place_id = '" . (int) $place['id'] . "' AND state = 'waiting' AND day = '" . pg_waiting_place_day($place, $now) . "'");
 
     if ($services !== null) {
         $rows = array_filter($rows, function ($row) use ($services) {

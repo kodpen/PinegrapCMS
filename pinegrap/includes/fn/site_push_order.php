@@ -86,7 +86,9 @@ function pg_site_push_order_moment_bit($moment)
  * completed (the receipt page) or one of the signed-in account's own (the
  * order view in My Account). Pure.
  *
- * @param array|null $order               id, user_id, status
+ * @param array|null $order               id, user_id (the account its rights
+ *                                        belong to, pg_order_rights_user_id()),
+ *                                        status
  * @param int        $completed_order_id  the session's completed order
  * @param int        $user_id             the signed-in account, or 0
  * @return bool
@@ -126,6 +128,11 @@ function pg_site_push_order_watch($secret, $order_id)
     }
 
     $order = db_item("SELECT id, user_id, status FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    if ($order) {
+        $order['user_id'] = pg_order_rights_user_id($order);
+    }
+
     $completed = (int) ($_SESSION['ecommerce']['completed_order_id'] ?? 0);
 
     if (!pg_site_push_order_may_watch($order, $completed, pg_site_push_user_id())) {

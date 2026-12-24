@@ -13,7 +13,7 @@ module: customer_values
 - Architect (2026-11-16): a run is bounded in time and goes on where it stopped; the summary carries the moment it was worked out, holds no name, address or e-mail (an order number stays, the name is read when shown), and keeps currencies apart.
 - Architect (2026-11-16): a table is asked for only with a bad measurement; #9995 measured 1.0 s and 4.1 KB at 200,000 orders, so none is needed.
 - Architect (2026-11-16): read-only, no write on the order path; the refund and cancel rule lives in one function (`pg_customer_value_order_counts()`) that every figure uses.
-- Architect (2026-11-16): the customer's key is the folded billing e-mail, else the contact; nothing stores it.
+- Architect (2026-11-16): the customer's key is the folded billing e-mail, else the contact; nothing stores it. An order that goes by its contact joins the address the contact gives (architect, 2026-12-24, [[customer-value-one-customer]]).
 - Architect (2026-11-16): group names over the cells, bounds stated beside each name, every cell exactly one name: New, one order, the last within 90 days; Returning, two to three orders, the last within 180 days; Loyal, four and more, the last within 180 days; At risk, the last 181 to 365 days ago, or one order 91 to 180 days ago; Lost, over 365 days (`pg_customer_value_cell_group()`).
 - Owner: the screen's look (poll 111).
 

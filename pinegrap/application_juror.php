@@ -8,7 +8,9 @@
  * top bar, the programme's name as its head.
  *
  *   GET  application_juror.php?t=<token>              the queue
- *   GET  application_juror.php?t=<token>&review=<id>  the scoring screen
+ *   GET  application_juror.php?t=<token>&review=<id>  the scoring screen;
+ *                                                     &file=<id> sends one of
+ *                                                     the entry's files
  *   POST application_juror.php                        t, review, the scores
  *
  * The token is the credential and opens this juror's reviews only, checked
@@ -100,6 +102,11 @@ if ($aj_post) {
     }
 
     pg_application_review_post($aj_review, $liveform, $aj_url, $aj_autosave);
+}
+
+// A file of the entry, for the juror it was given to.
+if (($aj_review !== null) && isset($_GET['file'])) {
+    pg_application_review_file_send($aj_review, (int) $_GET['file']);
 }
 
 db_q("UPDATE application_reviewers SET last_seen_at = UNIX_TIMESTAMP() WHERE id = ?", array((int) $aj_reviewer['id']));
