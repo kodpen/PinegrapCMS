@@ -2559,7 +2559,9 @@ function pg_address_labels_editor_config($country, $words = null)
 
 /**
  * The store's default country code (countries.default_selected), '' when
- * none is set.
+ * none is set or the table is not there yet (the installer connected to a
+ * database that is still empty); that answer is not remembered, as the same
+ * request may create the table.
  *
  * @return string
  */
@@ -2568,6 +2570,10 @@ function pg_address_default_country()
     static $code = null;
 
     if ($code === null) {
+        if (!pg_schema_has('countries', 'default_selected')) {
+            return '';
+        }
+
         $code = (string) db_value("SELECT code FROM countries WHERE default_selected = 1 ORDER BY id ASC LIMIT 1");
     }
 

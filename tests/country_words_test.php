@@ -86,6 +86,44 @@ function test_country_words_template_without_database()
 	pg_assert_same(null, pg_design_template_for_store(null));
 }
 
+// The installer may be connected to a database that is still empty
+// (data/config.php names it): the template is read before the first table.
+function test_country_words_template_with_empty_database()
+{
+	$state = &pg_schema_cache_state();
+	$saved_state = $state;
+	$saved_con = db::$con;
+
+	// An object that is no mysqli link: a query on it is an error of its own.
+	db::$con = new stdClass();
+	$tpl = array('text' => 'VAT', 'href' => 'tel:+905550000000');
+
+	try {
+		$cases = array(
+			'no table yet' => array('tables' => array(), 'missing' => array('countries', 'config')),
+			'a table without the default column' => array('tables' => array('countries' => array('id', 'code')), 'missing' => array('config')),
+		);
+
+		foreach ($cases as $name => $cache) {
+			$state = array('loaded' => true, 'file' => '', 'cache' => $cache, 'forgotten' => array());
+			$out = null;
+
+			try {
+				$out = pg_design_template_for_store($tpl);
+				pg_assert_same('', pg_address_default_country(), $name . ': the country');
+				pg_assert_same(lang('VAT'), pg_store_tax_word(), $name . ': the tax word');
+			} catch (Throwable $error) {
+				$out = 'a query was sent: ' . $error->getMessage();
+			}
+
+			pg_assert_same($tpl, $out, $name);
+		}
+	} finally {
+		db::$con = $saved_con;
+		$state = $saved_state;
+	}
+}
+
 // The installer's browser builds the checkout without the store's data.
 function test_country_words_starter_layout()
 {
