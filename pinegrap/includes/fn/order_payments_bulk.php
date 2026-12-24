@@ -662,11 +662,11 @@ function pg_order_payments_carrier(array $order_ids)
     $names = array();
     $found = array();
 
-    foreach ((array) db_items("SELECT shipping_tracking_numbers.*, ship_tos.shipping_method_code
-        FROM shipping_tracking_numbers
-        LEFT JOIN ship_tos ON ship_tos.id = shipping_tracking_numbers.ship_to_id
-        WHERE shipping_tracking_numbers.order_id IN (" . implode(', ', $ids) . ")") as $row) {
-        $view = pg_shipment_view($row, (string) $row['shipping_method_code'], $default);
+    $rows = (array) db_items("SELECT * FROM shipping_tracking_numbers WHERE order_id IN (" . implode(', ', $ids) . ")");
+    $methods = pg_shipment_methods(array_column($rows, 'ship_to_id'));
+
+    foreach ($rows as $row) {
+        $view = pg_shipment_view($row, $methods[(int) $row['ship_to_id']] ?? '', $default);
         $names[(string) $view['carrier_name']] = true;
         $found[(int) $row['order_id']] = true;
     }

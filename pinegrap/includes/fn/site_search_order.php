@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The order of the Search Results widget's rows (its "Order of results" setting):
- * products first, pages first, or by relevance.
+ * products first, pages first, or by relevance; and the order of the shop's own
+ * search, where the name that carries the typed text comes first.
  *
  * Relevance reads the title alone and knows no language: a title and a query
  * are folded the same way (letter case, accents, the dotted and dotless i,
@@ -82,6 +83,142 @@ function pg_search_title_rank($title, array $terms)
         if (strpos($title, $word) === false) return 3;
     }
     return 2;
+}
+
+/**
+ * The step a found product or product group stands on in the shop's own
+ * search: 0 the typed text is its whole code, 1 a name holds the whole text,
+ * 2 a name holds every word of it, 3 the whole text stands elsewhere, 4 only
+ * its words do. Pure.
+ *
+ * @param string[] $names the names the buyer sees: the item's own and, for a
+ *                        variant set, its variants'
+ * @param array    $terms pg_search_order_terms()
+ * @param bool     $code  the typed text is the item's whole code
+ * @param bool     $whole the whole text was found, not its words alone
+ * @return int
+ */
+function pg_shop_search_step(array $names, array $terms, $code, $whole)
+{
+    if ($code) return 0;
+    $step = 3;
+    foreach ($names as $name) {
+        $step = min($step, pg_search_title_rank($name, $terms));
+        if ($step === 1) break;
+    }
+    return (($step === 3) && !$whole) ? 4 : $step;
+}
+
+/**
+ * Keys in the order of their steps (pg_shop_search_step()); keys on one step
+ * keep the order they came in. Pure.
+ *
+ * @param array $steps key => 0 to 4
+ * @return array the keys
+ */
+function pg_shop_search_places(array $steps)
+{
+    // Placed in turn, not sorted: sort() is not stable before PHP 8.0.
+    $places = array(array(), array(), array(), array(), array());
+    foreach ($steps as $key => $step) $places[$step][] = $key;
+    return array_merge($places[0], $places[1], $places[2], $places[3], $places[4]);
+}
+
+/**
+ * The ids of the products the shop's search found, best match first. The
+ * rows come in the listing's own order, each product once; they are read one
+ * by one, so a database result is not copied into memory. Pure in the site's
+ * source language.
+ *
+ * @param iterable $rows  id, name and short_description; is_code and is_whole
+ *                        as pg_shop_search_step() reads them, a row without
+ *                        them was found by the whole text and by no code
+ * @param string   $query the typed text
+ * @return int[]
+ */
+function pg_shop_search_ids($rows, $query)
+{
+    $terms = pg_search_order_terms($query);
+    $steps = array();
+    foreach ($rows as $row) {
+        $name = pg_shop_search_name($row['short_description'], $row['name']);
+        $steps[(int) $row['id']] = pg_shop_search_step(array($name), $terms, !empty($row['is_code']), !isset($row['is_whole']) || $row['is_whole']);
+    }
+    return pg_shop_search_places($steps);
+}
+
+/**
+ * The name the buyer sees on the card of a product or a product group, in
+ * the language the page is served in. The translation is looked up without
+ * being counted as a text of the page: most of the names a search ranks are
+ * never drawn.
+ *
+ * @param string|null $short_description
+ * @param string|null $name the Product ID / SKU, shown when there is no other
+ * @return string
+ */
+function pg_shop_search_name($short_description, $name)
+{
+    $shown = pg_product_store_name($short_description, $name);
+    if (!pg_tr_active()) return $shown;
+    pg_tr_load();
+    $language = pg_tr_language();
+    // The whole language at once, not a query for every name.
+    if (pg_tr_map_if_loaded($language) === null) pg_tr_map_load($language);
+    $text = pg_tr_normalize($shown, 'text');
+    if ($text === '' || !pg_tr_translatable($text)) return $shown;
+    $found = pg_tr_lookup(pg_tr_hash($text, 'text'), $language);
+    return ($found === null) ? $shown : (string) $found['text'];
+}
+
+/**
+ * The items of a classic catalog page's search, best match first. They come
+ * from get_catalog_search_results(), which lists what only the words found
+ * last, so that part of the order is kept here. A variant set is also read by
+ * its variants' names and codes.
+ *
+ * @param array  $items get_catalog_search_results()
+ * @param string $query the typed text
+ * @return array
+ */
+function pg_shop_search_items(array $items, $query)
+{
+    if (count($items) < 2) return $items;
+    $terms = pg_search_order_terms($query);
+    $groups = array();
+    foreach ($items as $item) {
+        if ($item['type'] === 'product group') $groups[] = (int) $item['id'];
+    }
+    // The products whose whole code was typed, and the groups they are in.
+    $coded = array('product' => array(), 'product group' => array());
+    foreach (db_items("SELECT products.id, xref.product_group
+        FROM products
+        LEFT JOIN products_groups_xref xref ON xref.product = products.id
+        WHERE products.enabled = 1
+          AND " . pg_product_search_whole_sql($query, 'products', null, false)) as $row) {
+        $coded['product'][(int) $row['id']] = true;
+        $coded['product group'][(int) $row['product_group']] = true;
+    }
+    $variants = array();
+    if ($groups) {
+        foreach (db_items("SELECT xref.product_group, products.name, products.short_description
+            FROM products_groups_xref xref
+            INNER JOIN products ON products.id = xref.product
+            WHERE products.enabled = 1
+              AND xref.product_group IN (" . implode(',', $groups) . ")") as $row) {
+            $variants[(int) $row['product_group']][] = pg_shop_search_name($row['short_description'], $row['name']);
+        }
+    }
+    $steps = array();
+    foreach ($items as $key => $item) {
+        $id = (int) $item['id'];
+        $names = array(pg_shop_search_name($item['short_description'], $item['name']));
+        if ($item['type'] === 'product group' && isset($variants[$id])) $names = array_merge($names, $variants[$id]);
+        $steps[$key] = pg_shop_search_step($names, $terms, isset($coded[$item['type']][$id]), true);
+    }
+    $ordered = array();
+    foreach (pg_shop_search_places($steps) as $key) $ordered[] = $items[$key];
+    return $ordered;
 }
 
 /**

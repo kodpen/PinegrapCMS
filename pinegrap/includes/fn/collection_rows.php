@@ -1779,29 +1779,187 @@ function pg_coll_rows_delete_rows($row_ids, $delete)
 }
 
 /**
- * A delete confirmation with the rows that go with the record or records
- * (pure): $question, then how many rows are deleted with them; $question
- * alone when none.
+ * A delete confirmation with what else the delete touches (pure): $question,
+ * then how many rows are deleted with the record or records, then how many
+ * other records name them in a Reference field; $question alone when none.
  *
  * @param string $question the confirmation as it was (plain text)
  * @param int    $count    pg_coll_rows_held_ids() counted
  * @param bool   $many     the question is about several records
+ * @param int    $named    pg_coll_reference_named_count()
  * @return string plain text
  */
-function pg_coll_rows_delete_question($question, $count, $many)
+function pg_coll_rows_delete_question($question, $count, $many, $named = 0)
 {
     $count = (int)$count;
-    if ($count <= 0) return (string)$question;
-    if ($many) {
+    $note = '';
+    if ($count > 0 && $many) {
         $note = ($count === 1)
             ? lang('1 row of their Record rows fields is deleted with them.')
             : lang(array('string' => '{var:1} rows of their Record rows fields are deleted with them.', 'vars' => $count));
-    } else {
+    } elseif ($count > 0) {
         $note = ($count === 1)
             ? lang('Its 1 row of a Record rows field is deleted with it.')
             : lang(array('string' => 'Its {var:1} rows of Record rows fields are deleted with it.', 'vars' => $count));
     }
-    return trim((string)$question . ' ' . $note);
+    return trim(trim((string)$question . ' ' . $note) . ' ' . pg_coll_reference_named_note($named, $many));
+}
+
+/**
+ * What a delete confirmation says of the other records that name what is
+ * deleted (pure): they keep their own text and lose the name of the deleted
+ * record. '' when none does.
+ *
+ * @param int  $named pg_coll_reference_named_count(); past
+ *                    pg_coll_reference_named_limit() it is told as "more than"
+ * @param bool $many  the question is about several records
+ * @return string plain text
+ */
+function pg_coll_reference_named_note($named, $many)
+{
+    $named = (int)$named;
+    if ($named <= 0) return '';
+    if ($named === 1) {
+        return $many
+            ? lang('1 other submitted form names one of them in a Reference field: it is not deleted, but it no longer shows that name.')
+            : lang('1 other submitted form names it in a Reference field: it is not deleted, but it no longer shows this name.');
+    }
+    $over  = $named > pg_coll_reference_named_limit();
+    $vars  = array(pg_format_number($over ? pg_coll_reference_named_limit() : $named, 0));
+    if ($over) {
+        return $many
+            ? lang(array('string' => 'More than {var:1} other submitted forms name one of them in a Reference field: they are not deleted, but they no longer show that name.', 'vars' => $vars))
+            : lang(array('string' => 'More than {var:1} other submitted forms name it in a Reference field: they are not deleted, but they no longer show this name.', 'vars' => $vars));
+    }
+    return $many
+        ? lang(array('string' => '{var:1} other submitted forms name one of them in a Reference field: they are not deleted, but they no longer show that name.', 'vars' => $vars))
+        : lang(array('string' => '{var:1} other submitted forms name it in a Reference field: they are not deleted, but they no longer show this name.', 'vars' => $vars));
+}
+
+// How many records naming a deleted one are counted; more is "more than".
+function pg_coll_reference_named_limit()
+{
+    return 1000;
+}
+
+/**
+ * The Reference fields of the site by the form they point into: form page id
+ * => field id => true when one stored value can hold several codes (a text
+ * box, joined by commas), false when each is a row of its own. Kept for the
+ * request.
+ *
+ * @return array
+ */
+function pg_coll_reference_fields_by_target()
+{
+    static $fields = null;
+    if ($fields === null) {
+        $fields = array();
+        foreach (pg_coll_ready() ? (array)db_items("SELECT id, type, collection_kind, reference_page_id FROM form_fields WHERE collection_kind = 'reference' AND reference_page_id > 0") : array() as $row) {
+            if (pg_coll_field_kind($row['collection_kind'], $row['type']) !== 'reference') continue;
+            $fields[(int)$row['reference_page_id']][(int)$row['id']] = ((string)$row['type'] === 'text box');
+        }
+    }
+    return $fields;
+}
+
+/**
+ * Whether one stored value of a Reference field names one of $names (pure):
+ * byte for byte, as pg_coll_reference_lookup() finds a record.
+ *
+ * @param string $data
+ * @param array  $names reference code or address name => true
+ * @return bool
+ */
+function pg_coll_reference_value_names($data, $names)
+{
+    foreach (explode(',', (string)$data) as $part) {
+        $part = trim($part);
+        if ($part !== '' && isset($names[$part])) return true;
+    }
+    return false;
+}
+
+/**
+ * How many other records name the records $form_ids in a Reference field, by
+ * reference code or address name, for the question before they are deleted.
+ * A record that goes too ($form_ids, $going) is not counted. Counting stops
+ * one past pg_coll_reference_named_limit(). Asks nothing on a site without
+ * a Reference field.
+ *
+ * @param array $form_ids the records, with their rows (pg_coll_rows_held_ids())
+ * @param array $going    more records deleted with them, which no field points
+ *                        at (pg_coll_reference_fields_by_target())
+ * @return int 0 when a read failed: the question then says nothing of them
+ */
+function pg_coll_reference_named_count($form_ids, $going = array())
+{
+    $targets = pg_coll_reference_fields_by_target();
+    if (!$targets) return 0;
+
+    $gone = array();
+    foreach ((array)$form_ids as $id) $gone[(int)$id] = true;
+    unset($gone[0]);
+    if (!$gone) return 0;
+
+    $named = array_keys($gone);
+    foreach ((array)$going as $id) $gone[(int)$id] = true;
+
+    $names = array();
+    foreach (array_chunk($named, 1000) as $chunk) {
+        foreach ((array)db_items(
+            "SELECT page_id, reference_code, address_name FROM forms
+             WHERE id IN (" . implode(',', $chunk) . ") AND page_id IN (" . implode(',', array_keys($targets)) . ")") as $row) {
+            foreach (array($row['reference_code'], $row['address_name']) as $name) {
+                if ((string)$name !== '') $names[(int)$row['page_id']][(string)$name] = true;
+            }
+        }
+    }
+
+    $limit = pg_coll_reference_named_limit();
+    $found = array();
+    foreach ($names as $page_id => $of_page) {
+        foreach (pg_coll_reference_named_queries($targets[$page_id], array_keys($of_page)) as $sql) {
+            $result = db_q($sql);
+            while ($result && ($row = mysqli_fetch_assoc($result))) {
+                $id = (int)$row['form_id'];
+                if (isset($gone[$id]) || isset($found[$id]) || !pg_coll_reference_value_names($row['data'], $of_page)) continue;
+                $found[$id] = true;
+                if (count($found) > $limit) return count($found);
+            }
+        }
+    }
+    return count($found);
+}
+
+/**
+ * The queries that read the values which may name $names (pure). A value of
+ * one code is found by the index on form_data.data; only a text box's value
+ * of several codes is searched through, by its field. Past 200 names the
+ * values of the fields are read whole instead of name by name.
+ *
+ * @param array $fields field id => holds several codes in one value
+ * @param array $names
+ * @return array SQL giving form_id, data
+ */
+function pg_coll_reference_named_queries($fields, $names)
+{
+    $select = "SELECT form_id, data FROM form_data WHERE form_field_id IN (" . implode(',', array_map('intval', array_keys($fields))) . ") AND form_id > 0";
+    if (!$names) return array();
+    if (count($names) > 200) return array($select . " AND data != ''");
+
+    $quoted = array();
+    $likes  = array();
+    foreach ($names as $name) {
+        $quoted[] = "'" . e((string)$name) . "'";
+        $likes[]  = "data LIKE '%" . e(addcslashes((string)$name, '%_\\')) . "%'";
+    }
+    $queries = array($select . " AND data IN (" . implode(',', $quoted) . ")");
+    $several = array_keys(array_filter($fields));
+    if ($several) {
+        $queries[] = "SELECT form_id, data FROM form_data WHERE form_field_id IN (" . implode(',', array_map('intval', $several)) . ") AND form_id > 0 AND data LIKE '%,%' AND (" . implode(' OR ', $likes) . ")";
+    }
+    return $queries;
 }
 
 /**
