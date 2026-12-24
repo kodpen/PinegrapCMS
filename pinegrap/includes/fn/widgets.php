@@ -6494,8 +6494,9 @@ function pg_sw_feed_categories($values, $kind, $label_of)
 
 // The label of reference $code in field $spec (pg_coll_field_kinds()):
 // a reference's record by pg_coll_reference_lookup(), a product's or a
-// page's by pg_coll_kind_options(); null when it names nothing. Read-only
-// and cached for the request.
+// page's by its id (pg_reference_labels(), which a caller with a list fills
+// first with pg_reference_labels_prepare()); null when it names nothing or
+// nothing the visitor may be told. Read-only and cached for the request.
 function pg_sw_feed_reference_label($spec, $code)
 {
     static $cache = array();
@@ -6509,8 +6510,9 @@ function pg_sw_feed_reference_label($spec, $code)
         $record = pg_coll_reference_lookup($page_id, $code);
         if ($record) $label = $record['label'];
     } elseif ($kind === 'product' || $kind === 'page') {
-        $options = pg_coll_kind_options(array('kind' => $kind));
-        if (is_array($options) && isset($options[$code])) $label = (string)$options[$code];
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/reference_labels.php');
+        $labels = pg_reference_labels($kind, array($code));
+        $label  = reset($labels);
     }
     return $cache[$key] = $label;
 }
@@ -6568,7 +6570,8 @@ function pg_sw_feed_url_enclosure_xml($url, $site = '')
     return $picture ? pg_sw_feed_enclosure_xml($picture) : '';
 }
 
-// The <enclosure> of a feed picture (pg_sw_feed_url_picture() shape). Pure.
+// The <enclosure> of a feed's media file (pg_sw_feed_url_picture() shape).
+// Pure.
 function pg_sw_feed_enclosure_xml($picture)
 {
     return '<enclosure url="' . h((string)$picture['url']) . '" length="' . (int)$picture['length'] . '" type="' . h((string)$picture['type']) . '"/>';
@@ -6593,17 +6596,27 @@ function pg_sw_feed_media_content_xml($picture)
     return '<media:content url="' . h((string)$picture['url']) . '" type="' . h((string)$picture['type']) . '" medium="' . pg_feed_media_medium($picture['type']) . '"' . $size . '/>';
 }
 
-// The media of a feed item from its pictures in field order: the first is
-// the <enclosure> (RSS allows one); with $media_rss each is also a
-// <media:content>, which the channel declares (pg_feed_namespaces_xml()).
-// '' for none. Pure.
+// The media of a feed item from its files in field order. RSS allows one
+// <enclosure>, and a podcast app passes over an item whose enclosure is a
+// picture: the first sound or video (pg_media_types()) is it, else the
+// first file. With $media_rss each is also a <media:content>, which the
+// channel declares (pg_feed_namespaces_xml()). '' for none. Pure.
 function pg_sw_feed_pictures_xml($pictures, $media_rss)
 {
     $pictures = array_values(array_filter((array)$pictures, 'is_array'));
     if (!$pictures) {
         return '';
     }
-    $xml = pg_sw_feed_enclosure_xml($pictures[0]);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/media_types.php');
+    $playable  = pg_media_types();
+    $enclosure = $pictures[0];
+    foreach ($pictures as $picture) {
+        if (in_array((string)$picture['type'], $playable, true)) {
+            $enclosure = $picture;
+            break;
+        }
+    }
+    $xml = pg_sw_feed_enclosure_xml($enclosure);
     if ($media_rss) {
         foreach ($pictures as $picture) {
             $xml .= pg_sw_feed_media_content_xml($picture);
