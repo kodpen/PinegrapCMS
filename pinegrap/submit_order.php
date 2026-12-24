@@ -760,11 +760,17 @@ function submit_order($type) {
                 // answer then too. A gateway return skips this block.
                 pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, $liveform->get_field_value('opt_in_displayed'), $ghost, $opt_in,
                     pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms')));
-            } elseif ($liveform->field_in_session('tax_number')) {
-                // The card is not updated from the billing block, but a card with no
-                // tax number still takes the one typed here: the order keeps none of
-                // its own, and the account its invoice goes to is opened from the card.
-                pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (int) $user_id);
+            } else {
+                if ($liveform->field_in_session('tax_number')) {
+                    // The card is not updated from the billing block, but a card with no
+                    // tax number still takes the one typed here: the order keeps none of
+                    // its own, and the account its invoice goes to is opened from the card.
+                    pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (int) $user_id);
+                }
+
+                // So does a card without a phone, when the form had no "Update my
+                // contact info" box for the buyer to answer.
+                pg_checkout_fill_contact_phone((int) $contact_id, (string) $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('update_contact_displayed'), (int) $user_id);
             }
         }
         

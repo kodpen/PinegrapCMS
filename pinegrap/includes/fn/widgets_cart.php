@@ -4208,6 +4208,10 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         if ($_eo_sms_box && _eo_tree_asks_opt_in($tree_decoded_for_eo, 'opt_in_sms')) {
             $_eo_opt_in_marker .= '<input type="hidden" name="opt_in_sms_shown" value="1">';
         }
+        // Whether the page draws "Update my contact info": an unticked box
+        // posts nothing, as a page without it does.
+        $_eo_opt_in_marker .= '<input type="hidden" name="update_contact_displayed" value="'
+            . (_eo_tree_asks_opt_in($tree_decoded_for_eo, 'update_contact') ? 'true' : 'false') . '">';
 
         // ── 1b. Split off any recipient_loop_area BEFORE the field-bindings
         // walker runs. The walker takes a single ship_rid and rewrites every

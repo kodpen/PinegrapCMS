@@ -2425,6 +2425,73 @@ function pg_checkout_fill_contact_tax(int $contact_id, string $number, string $o
 }
 
 /**
+ * The phone a checkout writes onto a contact card that is not updated from
+ * the billing block, because the layout has no "Update my contact info" box.
+ * Only a card without a phone takes the one typed at checkout, or the next
+ * order asks for it again. Where the box was drawn and left unticked, it is
+ * the buyer's answer and nothing is written; a form that does not say
+ * whether it drew the box writes nothing either. Cut to the column. Pure.
+ *
+ * @param array  $card   The contact row (business_phone)
+ * @param string $phone  Typed at checkout
+ * @param mixed  $box    The posted update_contact_displayed: 'false' for a
+ *                       form without the box
+ * @return array  Column => value to write; empty when nothing is written
+ */
+function pg_checkout_contact_phone_fill(array $card, string $phone, $box): array
+{
+    $phone = mb_substr(trim($phone), 0, 50);
+
+    if (($box !== 'false') || ($phone === '') || (trim((string) ($card['business_phone'] ?? '')) !== '')) {
+        return array();
+    }
+
+    return array('business_phone' => $phone);
+}
+
+/**
+ * Writes what pg_checkout_contact_phone_fill() decides onto the checkout's
+ * contact card.
+ *
+ * @param int    $contact_id
+ * @param string $phone    Typed at checkout
+ * @param mixed  $box      The posted update_contact_displayed
+ * @param int    $user_id  The signed-in customer, recorded as the card's last editor
+ * @param bool   $audit    False for a contact this request made, whose create
+ *                         line is written once it is filled in
+ * @return bool  True when the card took the phone
+ */
+function pg_checkout_fill_contact_phone(int $contact_id, string $phone, $box, int $user_id, bool $audit = true): bool
+{
+    if ($contact_id <= 0) {
+        return false;
+    }
+
+    $card = db_item("SELECT business_phone FROM contacts WHERE id = '" . $contact_id . "'");
+    $fill = is_array($card) ? pg_checkout_contact_phone_fill($card, $phone, $box) : array();
+
+    if ($fill === array()) {
+        return false;
+    }
+
+    $audit_before = $audit ? pg_audit_fetch('contacts', $contact_id) : array();
+
+    // The empty-phone condition again: a card that took a phone since it was
+    // read keeps it.
+    db("UPDATE contacts
+        SET business_phone = '" . e($fill['business_phone']) . "', user = '" . $user_id . "', timestamp = UNIX_TIMESTAMP()
+        WHERE id = '" . $contact_id . "' AND (business_phone IS NULL OR TRIM(business_phone) = '')");
+
+    $filled = mysqli_affected_rows(db::$con) > 0;
+
+    if ($filled && $audit) {
+        pg_audit_site_record('update', 'contacts', $contact_id, $audit_before);
+    }
+
+    return $filled;
+}
+
+/**
  * The name a contact is shown under on public pages: the first and last
  * name, else the nickname, '' when the contact has neither. Pure; NULL (a
  * LEFT JOIN without a contact) and any value that is not a scalar read as ''.

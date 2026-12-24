@@ -5717,6 +5717,9 @@ function get_express_order_content($properties) {
 
             $system .= '<input type="hidden" name="opt_in_displayed" value="' . $opt_in_displayed_value . '">';
 
+            // Made true to the layout once it is rendered.
+            $system .= '<input type="hidden" name="update_contact_displayed" value="true">';
+
             // The SMS box: the layout draws it with its own opt_in_sms_shown mark.
             $opt_in_sms = pg_consent_sms_checkout_shown($contact);
 
@@ -6376,6 +6379,7 @@ function get_express_order_content($properties) {
             
 
         $content = pg_checkout_opt_in_marker($form->prepare($content));
+        $content = pg_checkout_update_contact_marker($content);
 
         $form->remove();
 
