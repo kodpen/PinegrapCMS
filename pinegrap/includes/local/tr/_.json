@@ -2916,6 +2916,7 @@
     "{var:1} submission{suffix:1}": "{var:1} gönderim",
     "{var:1} submitted form(s) from custom form(s) ({var:2}) were deleted": "{var:1} özel formdan ({var:2}) form silindi",
     "{var:1} submitted form(s) have been imported.": "{var:1} gönderilen form içe aktarıldı.",
+    "{var:1} submitted form(s) of {var:2} were corrected from a file, {var:3} were added": "{var:2} formunda {var:1} gönderilen form bir dosyadan düzeltildi, {var:3} kayıt eklendi",
     "{var:1} submitted form(s) were deleted": "{var:1} gönderilen form silindi",
     "{var:1} submitted form(s) were exported": "{var:1} form dışa aktarıldı",
     "{var:1} submitted form(s) were imported": "{var:1} gönderilen form içe aktarıldı",
