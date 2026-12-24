@@ -250,7 +250,7 @@ function test_check_in_screen_source()
 	pg_assert_contains('hash_equals($session_token, $post_token)', $screen, 'every action checks the token');
 	pg_assert_contains("validate_calendar_event_access", $screen, 'the calendar right of the event');
 	pg_assert_contains('pg_check_in_may_undo($user)', $screen, 'only a manager undoes');
-	pg_assert_contains('BarcodeDetector', $script, 'the browser\'s own barcode reader');
+	pg_assert_contains('window.PgQrScan.on(video, {', $script, 'the camera through the shared scanner');
 	pg_assert_false(strpos($script, 'innerHTML') !== false, 'the script writes text only');
 }
 
@@ -409,7 +409,7 @@ function test_check_in_pick_change_reads_the_same_code_again()
 	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/event_check_in.js');
 	$choose = substr($script, strpos($script, 'function choose() {'), 400);
 
-	pg_assert_contains("lastCode = '';", $choose, 'a new pick forgets the last code read');
+	pg_assert_contains("scanner.forget();", $choose, 'a new pick forgets the last code read');
 }
 
 // A scan answered after the pick changed showed its answer and the old
@@ -446,7 +446,7 @@ function test_check_in_scan_again_after_no_answer()
 	$show = substr($script, strpos($script, 'function showAnswer('), 1800);
 
 	pg_assert_contains("if (!data.text || (data.answer === 'failed')) {", $show, 'an answer that asks for another scan');
-	pg_assert_contains('readAgainAt = Date.now() + 1000;', $show, 'reads it again after one second');
+	pg_assert_contains('scanner.again(1000);', $show, 'reads it again after one second');
 }
 
 // A date taken off the calendar stayed in the door's pick list, beside the

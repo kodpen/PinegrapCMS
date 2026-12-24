@@ -1626,6 +1626,7 @@
     "No call-out charge in %s.": "%s bölgelerinde gelme ücreti yok.",
     "No calls for short shifts.": "Eksik vardiyalar için çağrı yok.",
     "No camera in this call": "Bu aramada kamera yok",
+    "No camera was found on this device.": "Bu cihazda kamera bulunamadı.",
     "No camera was found, so you joined with your voice.": "Kamera bulunamadı, bu yüzden aramaya sesinizle katıldınız.",
     "No camera was found.": "Kamera bulunamadı.",
     "No campaign": "Kampanya yok",
