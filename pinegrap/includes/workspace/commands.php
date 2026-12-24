@@ -4938,7 +4938,7 @@ function ws_command_record_change($viewer, $channel, $command, $text, $options)
         return $error($saved['stale'] ? lang('The record changed meanwhile, so nothing was written. Send the command again to see what it holds now.') : $saved['error']);
     }
 
-    return array('type' => 'done', 'saved' => true, 'lines' => $saved['lines'], 'message_id' => $saved['decision_id']);
+    return array('type' => 'done', 'saved' => true, 'lines' => $saved['lines'], 'warnings' => $saved['warnings'], 'message_id' => $saved['decision_id']);
 }
 
 /**
@@ -5061,7 +5061,7 @@ function ws_command_tracking($viewer, $channel, $text, $options)
         return $error($saved['stale'] ? lang('The record changed meanwhile, so nothing was written. Send the command again to see what it holds now.') : $saved['error']);
     }
 
-    return array('type' => 'done', 'saved' => true, 'lines' => $saved['lines'], 'message_id' => $saved['decision_id']);
+    return array('type' => 'done', 'saved' => true, 'lines' => $saved['lines'], 'warnings' => $saved['warnings'], 'message_id' => $saved['decision_id']);
 }
 
 /**

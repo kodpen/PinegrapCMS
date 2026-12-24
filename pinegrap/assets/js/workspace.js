@@ -30017,6 +30017,12 @@
                 if (result.command && result.command.type === 'done' && result.command.saved) {
                     toast(t(result.command.created ? 'qc_created' : 'qe_saved'), 'success');
 
+                    // What the writer kept or changed beside it: no drawer
+                    // opens to say it, so it stays long enough to be read.
+                    (result.command.warnings || []).forEach(function (line) {
+                        toast(line, 'warning', { delay: 20000 });
+                    });
+
                     // The card is gone and no drawer opens: the line and its
                     // way to the picture stay a little longer.
                     if (result.command.picture) {
@@ -39102,10 +39108,10 @@
         // The record's fields, edited right here (includes/workspace/quick_edit.php);
         // drawn first, loaded beside the rest, opened out when asked to edit.
         var fieldsBox = el('div');
-        // said: a line of the save just made, shown until the drawer is drawn
-        // again.
+        // said: the lines of the save just made, shown until the drawer is
+        // drawn again. Other callers hand their own answer over.
         var reopen = function (said) {
-            openRecord(type, id, label, Object.assign({}, options, { said: (said && said.pieces) ? said : null }));
+            openRecord(type, id, label, Object.assign({}, options, { said: Array.isArray(said) ? said : null }));
         };
 
         node.classList.add('ws-record-drawer');
@@ -39285,7 +39291,7 @@
             clear(box);
 
             if (said) {
-                data.notices = [said].concat(data.notices || []);
+                data.notices = said.concat(data.notices || []);
             }
 
             box.appendChild(quickEditSection(type, id, data, open, reopen));
@@ -39301,6 +39307,15 @@
                 box.appendChild(section);
             }
         });
+    }
+
+    // What a save has to say beside the change, as lines of the drawer: what
+    // the writer kept or changed with it, then where a product switched off
+    // goes on being sold.
+    function quickEditSaid(saved) {
+        var lines = ((saved && saved.warnings) || []).map(function (text) { return { text: text }; });
+
+        return (saved && saved.off_sale) ? lines.concat([saved.off_sale]) : lines;
     }
 
     // Does what the input holds differ from what the record held?
@@ -39598,7 +39613,7 @@
                 channel_id: channelId, decision: !!(decision && decision.checked)
             }).then(function (saved) {
                 toast(t('qe_saved'), 'success');
-                reopen(saved && saved.off_sale);
+                reopen(quickEditSaid(saved));
             }).catch(function (error) {
                 save.disabled = false;
 
