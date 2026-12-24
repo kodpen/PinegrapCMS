@@ -391,6 +391,15 @@ function test_news_public_views_carry_live_rule()
 	pg_assert_same(array('publish_date is greater than or equal to 2000-01-01 00:00:00'), _test_news_live_problems($cfg), 'a missing empty-date row is caught');
 }
 
+// "More from ..." under an article leaves the article being read out.
+function test_news_more_articles_leave_out_the_shown_one()
+{
+	$tpl = _test_news_tpl();
+	pg_assert_true(in_array(
+		array('field' => 'reference_code', 'operator' => 'is not equal to', 'value' => '', 'dynamic_value' => 'shown record', 'dynamic_value_attribute' => ''),
+		$tpl['widgets']['article_more']['config']['filters'], true), 'the shown record is filtered out');
+}
+
 // -- 4. private views ------------------------------------------------------------
 
 // The author's own article page and the article e-mails are submitter
