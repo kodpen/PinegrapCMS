@@ -17,6 +17,7 @@ module: translate, email_campaign_profiles, mail, campaign_present_text
 ## When are the profiles read?
 - With every read of the site ("Scan for new texts", "Update translations").
 - One profile at once when it is saved (screens, API, first-day setup), imported, deleted, or switched off because it became a flow (`pg_email_campaign_profile_texts_read()`). A profile that is off keeps no uses, so its words are not sent to an engine; its translations stay for the day it is on again.
+- The words stand on no page, so a pending one is not counted under "Keeping pages out of search" (`pg_tr_screen_blocking_records_sql()`).
 - A save by somebody signed in opens the job of a language set to translate on save, as a product's save does.
 
 ## Where is the translation drawn?

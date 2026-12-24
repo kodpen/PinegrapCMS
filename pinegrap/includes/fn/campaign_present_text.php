@@ -379,6 +379,16 @@ function pg_campaign_present_text(array $row, array &$drawn)
         pg_auto_campaign_renderer_language();
     }
 
+    // The subject and the plain-text body in the order's language, before a
+    // field is filled in, as create_auto_email_campaigns() writes them.
+    if (($language !== '') && ((int) $row['order_id'] > 0)) {
+        $words = pg_tr_in_language($language, function () use ($row) {
+            return pg_auto_campaign_words_translated(array('subject' => $row['profile_subject'], 'format' => $row['profile_format'], 'body' => $row['profile_body']), $row['order_id']);
+        });
+        $row['profile_subject'] = $words['subject'];
+        $row['profile_body'] = $words['body'];
+    }
+
     $build = function () use ($row, $html, $language, &$drawn) {
         $action = pg_campaign_present_action_data($row);
 
