@@ -156,7 +156,7 @@
 - csv-import-feedback.md: Contacts, Users, Products, Submitted Forms and Campaign Profiles CSV import: separator from the header line, unknown headings and unused rows named 'Line n: reason'
 - csv-import-full-temporary-folder.md: A CSV import with a full temporary folder: pg_csv_open() refuses a copy that did not fit (error 'write'), what each caller says, how a caller that does not check is stopped, how it is tested
 - csv-import-headings.md: How Import Products and Import Campaign Profiles match headings (pg_import_heading: case, spaces, dashes), the products name-column refusal, and blank submitted-form rows passed over
-- csv-line-endings.md: pg_csv_open(), the CSV importers' reader: a UTF-16 file with a mark becomes UTF-8, non-UTF-8 lines are Windows-1254, a CR-only file gets LF lines (PRs #1757, #17037)
+- csv-line-endings.md: pg_csv_open(), the CSV importers' reader: a UTF-16 file with a mark becomes UTF-8, non-UTF-8 lines are read in the site language's code page, a CR-only file gets LF lines (PRs #1757, #17037)
 - currency-symbol-as-text.md: A stored currency symbol is HTML (&#8378;): raw into HTML, decoded (pg_money_text(), html_entity_decode()) before h(), .text(), a canvas or a script; fixed spots, the guard test
 - custom-form-private-access-expiry.md: A custom form's private access expiry is today plus N calendar days (pg_cf_private_expiry_date()), never N * 86400 seconds, so a clock change does not end it a day early (PR #7039)
 - customer-mails-every-pack.md: Why a customer's e-mail had an English subject on a German, Spanish or French site: its words stood in the Turkish pack alone; which mails every shipped pack must hold, and the test that asks
@@ -484,6 +484,7 @@
 - submission-sent-over-ipv6.md: Whose a submission without visitor address and contact is (IPv6, or entered in the panel): erasure and export ask one rule; a staff account's are named, not erased (#19681) [decision: here]
 - submitted-form-content-helpers.md: pg_submitted_form_page() fills the page row keys of submitted billing/shipping forms; pg_form_reference_title_row() escapes the reference code title row; faults fixed.
 - submitter-email-access.md: How a member gets a submitted form's rights by e-mail address (submitter or watcher): only a proven address counts, a blank one never matches; every reader [decision: decisions-made-product-291.md, decisions-made-product-295.md]
+- text-file-code-pages.md: Which encoding a text or CSV file that is not UTF-8 is read in: the Windows code page of the site's own language (pg_text_file_encoding()), where it is asked, what an undefined byte does
 - trade-fair-contacts-hunt.md: Bug hunt of one story (2026-12-23, #19087): three hundred contacts from a trade fair, from the stand's form and two imports to leads, mails, a merge and the counts; what was fixed, read clean, left [decision: decisions-made-product-324.md, decisions-made-product-325.md]
 - translate-engines-hunt.md: The bug hunt of the content translation engines (2026-12-10): Google Cloud Translation, Pinegrap AI, the shared run and check helpers; what it fixed and what it read clean [decision: decisions-made-product-204.md]
 - translate-glossary-keep-patterns.md: pg_tr_keep_patterns(): how a glossary term marked "Keep as written" is matched in a text, entity forms included, and the three helpers that use the patterns
