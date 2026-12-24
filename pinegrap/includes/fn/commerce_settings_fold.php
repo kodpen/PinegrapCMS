@@ -244,18 +244,21 @@ function pg_commerce_fold_address($store_on, $provider, $unconnected = '')
 }
 
 /**
- * Stock locations' line: how many locations, how many of them off.
+ * Stock locations' line: how many locations, how many of them off or closed
+ * to sale.
  *
  * @param bool $store_on
  * @param bool $ready the locations' tables are there
  * @param int  $total
- * @param int  $off   the locations turned off
+ * @param int  $off    the locations turned off
+ * @param int  $closed the locations closed to sale
  * @return array line, pill, attention
  */
-function pg_commerce_fold_stock($store_on, $ready, $total, $off)
+function pg_commerce_fold_stock($store_on, $ready, $total, $off, $closed = 0)
 {
     $total = (int) $total;
     $off = (int) $off;
+    $closed = (int) $closed;
 
     if (!$ready || ($total <= 0)) {
         return pg_commerce_fold_state($store_on, lang('Not in use'), null);
@@ -267,6 +270,10 @@ function pg_commerce_fold_stock($store_on, $ready, $total, $off)
         $line = lang('1 location');
     } else {
         $line = lang(array('string' => '{var:1} locations', 'vars' => array($total)));
+    }
+
+    if ($closed > 0) {
+        $line .= ', ' . lang(array('string' => '{var:1} closed to sale', 'vars' => array($closed)));
     }
 
     return pg_commerce_fold_state($store_on, $line, null);
