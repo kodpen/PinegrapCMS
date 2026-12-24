@@ -127,11 +127,15 @@ function test_api_orders_ship_refuses_a_basket_and_a_cancelled_order()
 // not true.
 function test_api_orders_ship_customer_notice()
 {
-	pg_assert_same('not_requested', api_orders_ship_notice(false, true, 'ready'));
-	pg_assert_same('marketplace', api_orders_ship_notice(true, false, 'ready'));
-	pg_assert_same('email', api_orders_ship_notice(true, true, 'ready'));
-	pg_assert_same('flow', api_orders_ship_notice(true, true, 'flow'));
-	pg_assert_same('none', api_orders_ship_notice(true, true, 'none'));
+	pg_assert_same('not_requested', api_orders_ship_notice(false, true, 'ready', 'a@example.test'));
+	pg_assert_same('marketplace', api_orders_ship_notice(true, false, 'ready', 'a@example.test'));
+	pg_assert_same('email', api_orders_ship_notice(true, true, 'ready', 'a@example.test'));
+	pg_assert_same('flow', api_orders_ship_notice(true, true, 'flow', 'a@example.test'));
+	pg_assert_same('none', api_orders_ship_notice(true, true, 'none', 'a@example.test'));
+
+	// A customer with a phone number alone: no mail goes out.
+	pg_assert_same('none', api_orders_ship_notice(true, true, 'ready', ''));
+	pg_assert_same('flow', api_orders_ship_notice(true, true, 'flow', ''), 'a flow may send a text message');
 
 	pg_assert_same('string', api_order_shipment_schema()['customer_notice']);
 }

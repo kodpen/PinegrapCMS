@@ -271,7 +271,7 @@ function erp_api_accounts_list($params)
 
     if (isset($params['search']) && ($params['search'] !== '')) {
         $search = escape(escape_like($params['search']));
-        $where[] = "(a.title LIKE '%" . $search . "%' OR a.tax_number LIKE '%" . $search . "%' OR a.email LIKE '%" . $search . "%')";
+        $where[] = "(a.title LIKE '%" . $search . "%' OR a.tax_number LIKE '%" . $search . "%' OR a.email LIKE '%" . $search . "%'" . pg_phone_search_or_sql(array('a.phone'), $params['search']) . ")";
     }
 
     if (isset($params['kind'])) {

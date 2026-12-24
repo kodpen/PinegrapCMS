@@ -803,6 +803,60 @@ function pg_phone_search_where($column, $value)
 }
 
 /**
+ * The conditions a picker's LIKE search adds to find a person by phone
+ * number, however either is written (pg_phone_search_digits()): " OR ..."
+ * for each column, or '' when the text is no phone number.
+ *
+ * @param string[] $columns trusted column names
+ * @param mixed    $text    the search box
+ * @return string
+ */
+function pg_phone_search_or_sql(array $columns, $text)
+{
+    $digits = pg_phone_search_digits($text);
+    $sql = '';
+
+    if ($digits !== '') {
+        foreach ($columns as $column) {
+            $sql .= " OR " . pg_sms_number_sql($column) . " LIKE '%" . $digits . "%'";
+        }
+    }
+
+    return $sql;
+}
+
+/**
+ * The phone number a picker shows of a person: the one the search found, else
+ * the first filled, in the order of the keys. Pure.
+ *
+ * @param array    $row  the person's row
+ * @param string[] $keys its phone columns
+ * @param mixed    $text the search box
+ * @return string '' when none is filled
+ */
+function pg_phone_search_shown($row, array $keys, $text = '')
+{
+    $digits = pg_phone_search_digits($text);
+    $first = '';
+
+    foreach ($keys as $key) {
+        $phone = trim((string) ($row[$key] ?? ''));
+
+        if ($phone === '') {
+            continue;
+        }
+
+        if (($digits !== '') && (strpos(str_replace(pg_sms_number_separators(), '', $phone), $digits) !== false)) {
+            return $phone;
+        }
+
+        $first = ($first === '') ? $phone : $first;
+    }
+
+    return $first;
+}
+
+/**
  * The SQL condition that keeps, of a contact's orders, the latest placed one:
  * the order whose billing phone a checkout SMS answer was about. An open
  * basket (status 'incomplete') carries the contact of a logged-in visitor

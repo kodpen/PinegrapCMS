@@ -86,6 +86,7 @@ function db_items($sql)
 	return $found;
 }
 
+require $pg_dir . '/includes/fn/sms.php';
 require $pg_dir . '/includes/erp/accounts.php';
 
 PHP;
@@ -156,7 +157,7 @@ function test_erp_contact_search_rights_all_and_none()
 		return;
 	}
 
-	pg_assert_same(array(array('id' => 7, 'name' => 'Ayse Yilmaz', 'company' => 'Mavi Ltd', 'account_id' => 0, 'email' => 'ayse@example.test', 'city' => 'Izmir')), $answer['email'], 'with the contacts right an e-mail address finds the contact with its details');
+	pg_assert_same(array(array('id' => 7, 'name' => 'Ayse Yilmaz', 'company' => 'Mavi Ltd', 'account_id' => 0, 'email' => 'ayse@example.test', 'phone' => '02120000000', 'city' => 'Izmir')), $answer['email'], 'with the contacts right an e-mail address finds the contact with its details');
 	pg_assert_same('nameless@example.test', $answer['nameless'][0]['name'] ?? null, 'a contact with an e-mail address alone goes by it, not by its number');
 	pg_assert_same(array(), $answer['none'], 'no search answers nothing');
 }

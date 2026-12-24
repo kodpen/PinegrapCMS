@@ -1252,7 +1252,7 @@ function api_orders_ship($params) {
 
 	$id = (int)$params['id'];
 
-	$order = api_row("SELECT id, order_number, status, "
+	$order = api_row("SELECT id, order_number, status, contact_id, billing_email_address, "
 		. (pg_schema_has('orders', 'type') ? 'type' : "'' AS type")
 		. " FROM orders WHERE id = '" . $id . "' LIMIT 1");
 
@@ -1404,7 +1404,8 @@ function api_orders_ship($params) {
 	$notice = array('customer_notice' => api_orders_ship_notice(
 		isset($params['notify']) && $params['notify'],
 		pg_order_cancellation_mails_customer($order),
-		pg_order_shipped_mail_status()));
+		pg_order_shipped_mail_status(),
+		pg_order_ship_mail_address($order)));
 
 	$detail += $notice;
 
@@ -1499,8 +1500,9 @@ function api_orders_ship_refusal($status) {
 // told by the marketplace, update_order() holds the shop's mail back); else
 // by pg_order_shipped_mail_status(): email (the shipping e-mail goes out),
 // flow (a flow took the e-mail over; whether it writes to the customer is the
-// flow's) or none (no shipping e-mail is set up: nobody is told). Pure.
-function api_orders_ship_notice($notify, $mails_customer, $mail_status) {
+// flow's) or none (no shipping e-mail is set up, or the order has no address
+// to mail ($address, pg_order_ship_mail_address()): nobody is told). Pure.
+function api_orders_ship_notice($notify, $mails_customer, $mail_status, $address) {
 
 	if (!$notify) {
 
@@ -1516,7 +1518,7 @@ function api_orders_ship_notice($notify, $mails_customer, $mail_status) {
 
 	if ($mail_status === 'ready') {
 
-		return 'email';
+		return ($address !== '') ? 'email' : 'none';
 
 	}
 
