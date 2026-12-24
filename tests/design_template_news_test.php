@@ -1472,6 +1472,20 @@ function test_news_article_carries_a_video()
 		}
 	}
 
+	// The player stands in the cover photo's figure, over its caption; the
+	// photo gives way only while there is a video to play.
+	$figure = null;
+	foreach (_test_news_nodes($tpl['widgets']['blog_post']['tree']) as $n) {
+		if (isset($n['props']['tag']) && $n['props']['tag'] === 'figure' && _test_news_bound($n, 'video__player')) $figure = $n;
+	}
+	pg_assert_true($figure !== null && count(_test_news_bound($figure, 'image_caption')) === 1, 'the caption stays under the player');
+	$frames = array_values(array_filter(_test_news_nodes($figure), function ($n) {
+		return isset($n['props']['_bindings']['show_if']) && $n['props']['_bindings']['show_if'] === 'video__player';
+	}));
+	pg_assert_same(1, count($frames), 'one part depends on the video');
+	pg_assert_same('empty', $frames[0]['props']['_bindParams']['show_if']['op'], 'it stands without one');
+	pg_assert_true(strpos(json_encode($frames[0]), '"src":"cover_image"') !== false, 'and it is the photo');
+
 	$pages = _test_news_pages();
 	$with = array_values(array_filter($pages['blog_new']['form']['sample_records'], function ($r) { return !empty($r['video']); }));
 	pg_assert_same(1, count($with), 'one sample article has a video');

@@ -1082,6 +1082,9 @@ $video_player = function ($class) use ($el, $bind) {
     return $el('div', trim('pg-hide-if-empty ' . $class), lang('Video'), array(), array_merge(
         array('text' => lang('The video plays here.')), $bind('video__player')));
 };
+// What stands where a record has no video to play: the cover photo gives its
+// place to the player, its caption and credit stay.
+$without_video = array('_bindings' => array('show_if' => 'video__player'), '_bindParams' => array('show_if' => array('op' => 'empty', 'value' => '')));
 // The byline, how long ago the story went live ($with_time) and its
 // reading time. Lists print relative times; the story page the site's date.
 $card_meta = function ($s, $with_time = false, $class = 'mb-0') use ($el, $span, $bind_date, $dot, $reading_time, $byline_link, $updated_time) {
@@ -3665,8 +3668,11 @@ $widgets['blog_post'] = array(
             // Across the page; the story's largest element, so it is not
             // loaded lazily.
             $el('figure', 'mb-0 pg-hide-if-empty', lang('Cover Image'), array(
-                $el('span', 'pg-field-value', lang('Picture Frame'), array(
-                    $image($story['cover'], $story['title'], 'pm-hero-img', array('_bindings' => array('src' => 'cover_image', 'alt' => 'title'))),
+                $el('div', 'pg-field-value', lang('Photo or video'), array(
+                    $el('span', '', lang('Picture Frame'), array(
+                        $image($story['cover'], $story['title'], 'pm-hero-img', array('_bindings' => array('src' => 'cover_image', 'alt' => 'title'))),
+                    ), $without_video),
+                    $video_player('container'),
                 )),
                 $el('figcaption', 'container pm-meta mt-2 text-lg-end', lang('Caption'), array(
                     $el('span', 'pg-hide-if-empty', lang('Photo caption'), array(
@@ -3682,7 +3688,6 @@ $widgets['blog_post'] = array(
                 $row(array(
                     $col(array(
                         $el('div', 'pm-measure', lang('Reading Measure'), array(
-                            $video_player('mb-5'),
                             // The story text is rich text: a div holds what the
                             // author wrote, contained by the template's rules.
                             $el('div', 'pm-body pm-dropcap pm-endmark', lang('Story Text'), array(), array_merge(
@@ -3896,7 +3901,7 @@ $widgets['article_form'] = array(
             $field('mg-credit', lang('Photo credit'), $input('mg-credit', 'text', 'image_credit', 'off', false, array(), array('placeholder' => lang('Who took the photo')))),
             $field_help('mg-video', lang('Video'), $input('mg-video', 'text', 'video', 'off', false,
                 array('rules' => array('kind' => array('is' => 'video'))), array('inputmode' => 'url')),
-                lang('Optional. Paste the address of a YouTube or Vimeo video as your browser shows it. It plays in the story, above the text.')),
+                lang('Optional. Paste the address of a YouTube or Vimeo video as your browser shows it. It takes the photo\'s place in the story; the lists keep the photo.')),
         )),
         $fieldset(lang('About you'), array(
             $field('mg-byline', lang('Your name as readers will see it'), $input('mg-byline', 'text', 'byline', 'name', true)),

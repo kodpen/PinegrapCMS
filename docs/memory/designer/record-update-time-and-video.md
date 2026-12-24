@@ -18,7 +18,7 @@ module: record_video_update
 - Another address is refused at every save: the site's form, Edit Submitted Form, the record page's edit form and the API (`pg_cf_video_refused()`). One stored before the kind was set draws nothing.
 - `^^video__player^^` prints a play button (`pg_video_player_html()`), 16:9, over the record's share picture (plain without one), with the field's label and the service's name. Only its press puts the player there and starts it: youtube-nocookie.com, or Vimeo with `dnt=1`, built from the video's ID, never from the typed text. Without scripts it is a link to the video's page. In a condition or an attribute the token gives the player's address.
 - The services are one list, `pg_video_services()`: a new one is a row there. A video file of the site's own stays an upload field.
-- In the two templates the button stands on the article page alone, which shows live articles; the desk shows the address as text.
+- In the two templates the button stands on the article page alone, which shows live articles; the desk shows the address as text. There it takes the cover photo's place (`show_if` `video__player` is empty on the photo, both in one `pg-field-value` box), over the photo's caption and credit; lists, the share image and an article without a video keep the photo.
 - Architect (2026-12-24): the kind asks for no approval; the page's filter decides, as for a visitor's text and pictures. The switch in the Style Designer says so.
 
 ## What does the cookie notice do with it?

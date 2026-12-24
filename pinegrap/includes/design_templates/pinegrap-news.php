@@ -1198,6 +1198,9 @@ $video_player = function ($class) use ($el, $bind) {
     return $el('div', trim('rounded overflow-hidden pg-hide-if-empty ' . $class), lang('Video'), array(), array_merge(
         array('text' => lang('The video plays here.')), $bind('video__player')));
 };
+// What stands where a record has no video to play: the cover photo gives its
+// place to the player, its caption and credit stay.
+$without_video = array('_bindings' => array('show_if' => 'video__player'), '_bindParams' => array('show_if' => array('op' => 'empty', 'value' => '')));
 // The name of whoever sent the contact form.
 $person_name = function () use ($span, $bind) {
     return array(
@@ -3978,9 +3981,12 @@ $widgets['blog_post'] = array(
                     )),
                     $listen(),
                     $el('figure', 'mb-4 pg-hide-if-empty', lang('Cover Image'), array(
-                        $el('span', 'pg-field-value d-block', lang('Picture Frame'), array(
-                            $image($photo('light-rail', 1200, 675), lang('New light-rail line opens nine stations across downtown'),
-                                'img-fluid w-100 rounded object-fit-cover pg-ratio-16x9', array('_bindings' => array('src' => 'cover_image', 'alt' => 'title'))),
+                        $el('div', 'pg-field-value', lang('Photo or video'), array(
+                            $el('span', 'd-block', lang('Picture Frame'), array(
+                                $image($photo('light-rail', 1200, 675), lang('New light-rail line opens nine stations across downtown'),
+                                    'img-fluid w-100 rounded object-fit-cover pg-ratio-16x9', array('_bindings' => array('src' => 'cover_image', 'alt' => 'title'))),
+                            ), $without_video),
+                            $video_player(''),
                         )),
                         $el('figcaption', 'small text-body-secondary mt-2', lang('Caption'), array(
                             $el('span', 'pg-hide-if-empty', lang('Photo caption'), array(
@@ -3992,7 +3998,6 @@ $widgets['blog_post'] = array(
                             )),
                         )),
                     )),
-                    $video_player('mb-4'),
                     $ai_summary(),
                     // The article text is rich text: a div holds what the
                     // editor wrote, contained by the template's rules.
@@ -4188,7 +4193,7 @@ $widgets['article_form'] = array(
             $field('nw-credit', lang('Photo credit'), $input('nw-credit', 'text', 'image_credit', 'off', false, array(), array('placeholder' => lang('Who took the photo')))),
             $field_help('nw-video', lang('Video'), $input('nw-video', 'text', 'video', 'off', false,
                 array('rules' => array('kind' => array('is' => 'video'))), array('inputmode' => 'url')),
-                lang('Optional. Paste the address of a YouTube or Vimeo video as your browser shows it. It plays in the article, under the photo.')),
+                lang('Optional. Paste the address of a YouTube or Vimeo video as your browser shows it. It takes the photo\'s place in the article; the lists keep the photo.')),
         )),
         $fieldset(lang('About you'), array(
             $field('nw-byline', lang('Name on the byline'), $input('nw-byline', 'text', 'byline', 'name', true, array(), array('placeholder' => lang('Your name as readers see it')))),

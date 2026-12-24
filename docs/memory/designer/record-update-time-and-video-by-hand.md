@@ -18,6 +18,7 @@ module: record_video_update
 1. On the same form: a text box, name `video`, label "Video". In its Form Field section switch on "Address of a video". Its label is what the play button says.
 2. Publish once, so Bind Data knows the field.
 3. On the article page an empty box where the video should stand. Bind Data, Text: "Video: player", and "Hide when empty". The button brings its own 16:9 shape.
-4. Publish. Place it only where the page's filters show approved records: it stands on every page that shows the record.
+4. To let it take the photo's place, as the templates do: on the photo, "Show only when a value" is empty, with the value `video__player`.
+5. Publish. Place it only where the page's filters show approved records: it stands on every page that shows the record.
 
 Related: docs/memory/designer/widget-hide-if-empty.md, docs/memory/designer/widget-fill-filters.md
