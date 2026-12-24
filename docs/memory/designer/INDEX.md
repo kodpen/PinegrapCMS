@@ -116,6 +116,7 @@
 - checkout-step-next-page.md: A classic checkout step with Next page 0, deleted or binned finds the next step's page; none found: shopper error, staff warning (#12882, PR #12916). [decision: here]
 - chosen-picture-shape.md: A picture chosen for an Image element, or a photo "Describe it" puts in, keeps its shape (#19006, #19007): no size written, the last file's size goes, img-fluid for an unsized one
 - classic-form-list-filters-closed.md: A classic Form List View whose filter cannot be applied shows no record (page, directory, feed, sitemap, search index); its edit screen names the row and keeps the stored filter [decision: here]
+- classic-form-list-search-fields.md: Which fields the search of a classic Form List View reads for a visitor, a member and somebody who may edit the form's records; browse and advanced search follow it, stored filters and order do not
 - classic-regions-in-designer.md: Where each classic region type goes in the visual designer (common, designer, dynamic, page, data-driven regions), the owner's decisions behind it, and what is still open [decision: decisions-made-product-3.md]
 - classic-style-design-files.md: A classic style converted to a visual design: its own linked CSS/JS files become managed file entries, editable in the designer (P7, #2484, #2532)
 - classic-style-design-save.md: Save of a classic style opened in the visual designer: what the converting save writes, the legacy framework, the Head code cleared, the refusal before the database update (#13900)
@@ -126,10 +127,10 @@
 - code-view-empty-page-typing.md: Typing into the designer's code view on an empty page: the empty body line, the end of the <body> line as page content, and the Edit switch that never drops unapplied text (issue #11944)
 - code-view-tab-search.md: Search in all tabs of the designer's code view (page and file tabs): the bar, PgCodeEditor.findAll(), why the bar does not replace and where file tabs are replaced
 - collection-dead-reference.md: A deleted or incomplete record that others still name in a Reference field: what the feed, the head and an address filter print, the count in the delete question and its cost
-- collection-fields.md: Collection forms and field kinds: columns, where the kind is written and read, kinds per field type, template collections (C6a), the slug kind (C5b)
+- collection-fields.md: Collection forms and field kinds: columns, where the kind is written and read, kinds per field type, template collections (C6a), the slug kind (C5b) [decision: decisions-made-product-337.md]
 - collection-history.md: History section of a collection item (C7b, #3099): list, compare with the current values, Load, the save with source restore, what happens to files and signatures
 - collection-inputs.md: Inputs of a collection's fields by kind (C3, C3b, C3c): number, image, reference, product and page controls on the site form and the panel, radios and boxes, image preview, server checks
-- collection-lists.md: Collection fields in lists and feeds (C4a, C4b2, C5a): numeric sort, reference filters printing the label, records referencing the shown record, feed categories by label, images
+- collection-lists.md: Collection fields in lists and feeds (C4a, C4b2, C5a): numeric sort, reference filters printing the label, records referencing the shown record, feed categories by label, images [decision: decisions-made-product-337.md]
 - collection-number-as-typed.md: Data table number field (site form, Add / Edit Submitted Form, New record window): a text box, how a typed comma, point or thousands mark is read, drawn min and max held by pg_form_rules.js [decision: here]
 - collection-pages-hunt.md: Bug hunt of "New collection with pages" (designer, DO23), 2026-12-18: what was fixed, what read clean, what was left
 - collection-pages-made.md: What "Create" of "New collection with pages" (DO23) makes: one call per thing, the collections' folder closed to visitors, drafts, upload folder, tabs, a stop half way, the closing line
@@ -366,7 +367,7 @@
 - design-template-campsite-pages.md: Campsite template 2.0.0: home, places to stay and the tent pitches page on the Campsite blocks: the builders, each page's composition, motion, the test
 - design-template-campsite-theme.md: Campsite template 2.1.2: its fonts only under its own look (elegant) and with no look, no pill buttons or badges; what keeps a fixed colour
 - design-template-campsite.md: Campsite template (pinegrap-campsite): kinds of stay, Pitches and Cabins collection, prices as words, stay requests and group enquiries, no shop, pcp- look, tests.
-- design-template-card-payment-words.md: What a shop template's page may say about paying by card: the checkout lists the ways to pay, never where card details are kept or who processes them; the shared "Ways to pay" sentence, its test
+- design-template-card-payment-words.md: What a design template's page may say about paying: no method by name or icon (footer, FAQ, product texts), the checkout lists them; nothing about where card details are kept; tests
 - design-template-carrental-desks-map.md: Car Rental template 2.1.0 (TR25): the Map of places block over the Rental Desks list on the locations page, the Add a Desk form seeded with the three desks, its links, the features forms and maps
 - design-template-carrental-pages.md: Car Rental template 2.0.0: home and extras on the Car Rental blocks, motion on the other public pages: the builders, each page's composition, the cover data, what could not be done, the test
 - design-template-carrental-theme.md: Car Rental template 2.1.2: fonts and title weights only under its own look (modern-soft), corners, card lines and shadows from the look, the header on one row; what keeps a fixed colour
@@ -1232,6 +1233,7 @@
 - inline-drop-links-buttons.md: Designer drops: links and buttons go back into headings and paragraphs, never into a link or button; a label holds one control; a palette block is judged by what it holds.
 - kb-votes-helpful.md: "Was this helpful?" on a collection record's page (help centre HC8): the kb_votes table, the Yes and No button actions, kb_vote.php, the cookie, the two counts on the record list [decision: decisions-made-schema-54.md]
 - kb-votes-hunt.md: Bug hunts of "Was this helpful?" on a help article (#16101 2026-12-17, #16420 2026-12-18, #16458): what was fixed in the buttons' script, what read clean, what was left
+- kindergarten-enrolment-hunt.md: Bug hunt of a kindergarten's enrolment season (#20109): a form in steps with uploads, one with a signature, staff's reading, print, export, erasure; fixed, clean, left
 - language-switcher-component.md: The Language Switcher Button component (COMPONENTS.language_switcher, 2026.4.7): a placeholder in the saved body, drawn per request after the language pass; the pattern for request-bound output.
 - language-switcher-hunt.md: Bug hunt of 2026-12-10 over the Language Switcher widget (after PR #14743): what was read, the one fault fixed (button rows under Smart active state), what was left and why
 - language-switcher-widget.md: Language Switcher system widget on a translated page: the served language's row is current under Smart active state; language names carry translate="no" (#14737)
@@ -1584,6 +1586,7 @@
 - shared-component-opened-alone.md: A shared component opened on its own in the designer (edit_system_style.php ?component=): who may, which design draws it, the one synthetic tab, Save writing only the component, the edit links [decision: here]
 - shared-components-panel.md: Deleting shared components and system widgets without opening a design (designs home panel), how usage is counted, and why deleting a design leaves those rows alone (pg_designer_delete_design()).
 - shipping-address-verified-box.md: Verified shipping addresses help box of the Shipping Address widget (#3177): has_verified_addresses, the verified_addresses section, the fill script by name
+- shipping-address-verified-open.md: Shipping Address's verified_addresses opened into elements: labels, pick lists, message, picked address and Use This Address, each found by its data-pg-sa-v
 - shipping-address-widget.md: The Shipping Address and Arrival widget (first step of the classic multi-step checkout): handler, page row, recipient gate, controls by name, state switch, arrival date rows, what is left out.
 - shipping-method-items-open.md: Shipping Method's recipient_items opened into elements: the list shipping.items, the restriction line and its Remove link, whose address the server prints
 - shipping-method-widget.md: The Shipping Method widget (second step of the classic multi-step checkout): handler, next page, methods from get_shipping_methods(), the chosen method, the recipient's items, what is left out.

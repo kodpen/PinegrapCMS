@@ -41,6 +41,10 @@ if (pg_list_edit_requested()) {
 
     $saved = pg_pb_quick_update($edit['id'], $edit['field'], $edit['value'], $edit['user'], $edit['was'], $_GET['filter'] ?? null);
 
+    // Shippable and the allowed zones decide the row's "No zone" pill.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
+    $saved = pg_product_list_edit_answer($saved, $edit['field'], $edit['id'], $edit['user'], $_GET['filter'] ?? ($_SESSION['software']['view_products']['filter'] ?? ''));
+
     $off_sale_warning = $saved['ok'] ? pg_product_switched_off_sentence($on_sale_before) : '';
 
     if ($off_sale_warning !== '') {
@@ -55,6 +59,15 @@ $user = validate_user();
 validate_ecommerce_access($user);
 
 include_once('product_builder.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_picture_fetch.php');
+
+// The pictures that could not be fetched: asked again, or no longer named.
+if (isset($_POST['failed_pictures'])) {
+    validate_token_field();
+    pg_product_pictures_failed_answer($_POST['failed_pictures'] === 'again');
+    header('Location: view_products.php');
+    exit;
+}
 
 // Two views of the same catalog: every product, or the variant sets that group
 // them. Remembered per session like the filter below it, so returning from an
@@ -261,7 +274,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
             <div class="col-12">
                 ' . $liveform->output_errors() . '
                 ' . $liveform->get_warnings() . '
+                ' . pg_product_pictures_fetch_notice() . '
                 ' . $liveform->output_notices() . '
+                ' . pg_product_list_store_no_zone_notice() . '
             </div>
         </div>' . $output . $barcode_print_js . ($view['show_image'] ? _pg_lightbox_assets_once() : '') . '</main>
     <script>

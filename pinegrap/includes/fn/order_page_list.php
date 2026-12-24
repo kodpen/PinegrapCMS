@@ -218,7 +218,7 @@ function pg_order_page_list_advanced(array $state, $order_date_type)
     };
     // A phone box: the text as typed, or the same number written another way.
     $like_phone = function ($column, $text) use ($like) {
-        $digits = pg_phone_search_digits($text);
+        $digits = pg_phone_search_national($text);
 
         return ($digits === '') ? $like($column, $text) : '(' . $like($column, $text) . ' OR ' . $like(pg_sms_number_sql($column), $digits) . ')';
     };
@@ -324,9 +324,10 @@ function pg_order_page_list_advanced(array $state, $order_date_type)
         $shipping = true;
     }
 
+    // The quick filters' own reading of what has left, without the payment:
+    // the Shipping Report links here and counts unpaid orders too.
     if (in_array($value('shipping_status'), array('shipped', 'unshipped'), true)) {
-        $where .= " AND ((SELECT COUNT(*) FROM order_items WHERE (order_items.order_id = orders.id) AND (order_items.ship_to_id != '0')"
-            . ' AND (order_items.quantity > order_items.shipped_quantity)) ' . (($value('shipping_status') === 'shipped') ? '=' : '>') . ' 0)';
+        $where .= ' AND ' . pg_order_list_quick_sql(($value('shipping_status') === 'shipped') ? 'sent' : 'unshipped', date('Y-m-d'), false, pg_shipment_rows_ready());
     }
 
     if ((ECOMMERCE_MULTICURRENCY === true) && $value('currency_code')) {
@@ -400,7 +401,8 @@ function pg_order_page_list_filter(array $state, $user)
     $filter['delivered_ready'] = pg_schema_has('shipping_tracking_numbers', 'delivered_at');
     $date_type = pg_order_list_date_type($state['date_type'] ?? '', $advanced_on, $filter['delivered_ready']);
     $filter['date_type'] = $date_type;
-    $period = function ($start, $stop) use ($date_type) {
+    $shipping_status = (string) ($state['shipping_status'] ?? '');
+    $period = function ($start, $stop) use ($date_type, $shipping_status) {
         if ($date_type === 'ship_date') {
             return "WHERE (ship_tos.ship_date >= '" . date('Y-m-d', $start) . "') AND (ship_tos.ship_date <= '" . date('Y-m-d', $stop) . "')";
         }
@@ -409,7 +411,14 @@ function pg_order_page_list_filter(array $state, $user)
             return 'WHERE ' . pg_order_list_delivered_sql($start, $stop);
         }
 
-        return 'WHERE (orders.order_date >= ' . $start . ') AND (orders.order_date <= ' . $stop . ')';
+        $order_date = 'WHERE (orders.order_date >= ' . $start . ') AND (orders.order_date <= ' . $stop . ')';
+
+        // Without a ship date the order date is the one to go by.
+        if ($date_type === 'no_ship_date') {
+            return $order_date . ' AND ' . pg_order_list_no_ship_date_sql($shipping_status);
+        }
+
+        return $order_date;
     };
 
     // The same condition over the period before, of the same length: the
@@ -432,8 +441,9 @@ function pg_order_page_list_filter(array $state, $user)
     // count of what the filters hide.
     $filter['where'] .= ' AND ' . pg_order_cart_lines_sql();
 
+    // The orders without a ship date have read the shipping status above.
     $advanced = $advanced_on
-        ? pg_order_page_list_advanced($state, $date_type)
+        ? pg_order_page_list_advanced((($date_type === 'no_ship_date') ? array('shipping_status' => 'any') : array()) + $state, $date_type)
         : array('where' => '', 'joins' => array_fill_keys(array('order_items', 'ship_tos', 'billing_states', 'billing_countries', 'shipping_states', 'shipping_countries'), ''));
     $filter['where'] .= $advanced['where'];
     $filter['joins'] = $advanced['joins'];

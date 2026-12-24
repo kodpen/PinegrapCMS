@@ -1172,23 +1172,7 @@ function pg_order_view_address_shipping(array $address)
         return 'returned';
     }
 
-    $lines = isset($address['lines']) && is_array($address['lines']) ? $address['lines'] : array();
-    $left_to_ship = false;
-    $begun = false;
-    $rows = array();
-    foreach (array_values($lines) as $index => $line) {
-        $rows[] = array('id' => $index, 'tracked' => $gone) + $line;
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
-    foreach (pg_units_to_send(array(), $rows, 0, 0) as $units) {
-        if ($units['sent'] + $units['refunded'] < $units['ordered']) {
-            $left_to_ship = true;
-        }
-        if ($units['sent'] > 0) {
-            $begun = true;
-        }
-    }
+    list($begun, $left_to_ship) = pg_order_view_address_units($address, $gone);
 
     if ($all_delivered && !$left_to_ship) {
         return 'delivered';
@@ -1199,6 +1183,34 @@ function pg_order_view_address_shipping(array $address)
     }
 
     return $begun ? 'partial' : 'none';
+}
+
+/**
+ * Whether some unit of an address was sent and whether some is left to send
+ * (pg_units_to_send()). Pure.
+ *
+ * @param array $address as pg_order_view_address_shipping() takes it
+ * @param bool  $gone    it has a parcel that left the shop
+ * @return array array(bool sent, bool left)
+ */
+function pg_order_view_address_units(array $address, $gone)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+    $lines = isset($address['lines']) && is_array($address['lines']) ? $address['lines'] : array();
+    $sent = false;
+    $left = false;
+    $rows = array();
+    foreach (array_values($lines) as $index => $line) {
+        $rows[] = array('id' => $index, 'tracked' => (bool) $gone) + $line;
+    }
+
+    foreach (pg_units_to_send(array(), $rows, 0, 0) as $units) {
+        $sent = $sent || ($units['sent'] > 0);
+        $left = $left || ($units['sent'] + $units['refunded'] < $units['ordered']);
+    }
+
+    return array($sent, $left);
 }
 
 /**
@@ -1296,14 +1308,28 @@ function pg_order_view_states(array $order, array $addresses, $today)
 
     $address_pills = array();
     $count = array('delivered' => 0, 'shipped' => 0, 'returned' => 0, 'partial' => 0, 'none' => 0);
+    $settled = 0;
     foreach ($addresses as $ship_to_id => $address) {
-        $state = pg_order_view_address_shipping(is_array($address) ? $address : array());
-        $count[$state]++;
+        $address = is_array($address) ? $address : array();
+        $state = pg_order_view_address_shipping($address);
         $address_pills[$ship_to_id] = $words[$state];
+
+        // Nothing went to it and nothing is left to send: every unit was
+        // refunded first. The other addresses speak for the order.
+        if (($state === 'none') && !empty($address['lines']) && !pg_order_view_address_units($address, false)[1]) {
+            $settled++;
+            continue;
+        }
+
+        $count[$state]++;
     }
 
     $shipping = null;
-    $all = count($address_pills);
+    $all = count($address_pills) - $settled;
+    if (($all === 0) && ($settled > 0)) {
+        $all = $settled;
+        $count['none'] = $settled;
+    }
     if ($all > 0) {
         if ($count['delivered'] === $all) {
             $shipping = $words['delivered'];
@@ -1803,6 +1829,7 @@ function pg_order_view_stock_put_back_text($units)
  *   'erp'       the ERP was on for the sale: its payment is the receipts
  *   'receipts'  list of ['id' => cash id, 'method' => code, 'till' => name,
  *               'amount' => minor units]
+ *   'rounding'  what the receipts stand for less the cash they took
  *   'total'     the order's total, minor units
  *   'cancelled' the order is cancelled
  * @return array 'title' lang() argument, 'paid' minor units recorded (null
@@ -1825,7 +1852,7 @@ function pg_order_view_counter_payment(array $sale)
         );
     }
 
-    $paid = 0;
+    $paid = (int) ($sale['rounding'] ?? 0);
     $numbers = array();
     foreach ($receipts as $receipt) {
         $paid += (int) ($receipt['amount'] ?? 0);

@@ -161,6 +161,7 @@
 - assistant-own-plan-writes.md: Pinegrap AI drafts a person's own plan (kind own_plan: days, times, repeat, roadmap steps) only in their own talk with "Read my plans" on; its gate, card and Undo [decision: here]
 - assistant-own-plans.md: "Read my plans": Pinegrap AI reads a person's own plans only in their own talk while their switch is on; the switch, the request's mark, read_my_plans, what keeps a plan's words out of channels [decision: here]
 - assistant-permission-card.md: The card "Permission needed" under an assistant's answer: when a tool's stop raises it, who sees "Give the permission", what the yes writes, the request asked again once, each stale press [decision: here]
+- assistant-permission-tools.md: Every tool that stops for a permission its application lacks raises the card "Permission needed" (a test walks the register); what a flow's boxes need, asked before propose_flow draws
 - assistant-picture-card.md: A picture an assistant draws in a talk (AC3): the talk's private folder, its card, Claude's picture route, a record carrying it copied to a public folder on apply [decision: here]
 - assistant-plan-items-for-people.md: The assistant plans for people, a department or the whole company, with a video call and a visit's customer (AA7); an item without an end takes an hour; what the card shows, refuses and undoes
 - assistant-plan-writes.md: Pinegrap AI proposes a plan item changed or deleted, and the asker's own status and quiet hours only in their own talk (PP5g plans part); checks, permissions, what is left out
@@ -200,6 +201,7 @@
 - assistant-talk-canvas-hunt.md: The bug hunt of the Artifact Canvas Assistant's work over a photo (2026-12-22): what was fixed in the server's check and keeping of its steps, what read clean, what was left
 - assistant-talk-canvas-locked.md: The Artifact Canvas outline tells a locked and a hidden layer; a change_canvas or canvas-steps step on a locked layer is refused at the call unless unlocked first (#17728)
 - assistant-talk-canvas-looks.md: change_canvas's modern looks: the looks on add and style, the ground's gradient and texture, add device and layout, the look op, and what the assistants are told of when each serves
+- assistant-talk-canvas-notes.md: The notes pinned on the Artifact Canvas that a talk line carries in its outline: their shape, limits, refusals, and how both assistants are told
 - assistant-talk-canvas-photo.md: A photo open on the Artifact Canvas has no board: the outline says photo or blank canvas, and change_canvas refuses background, scene, size and look on a photo at the tool call (#17223)
 - assistant-talk-canvas-picture-ratio.md: A picture of Files added by a talk's design edit with only w or only h keeps its own ratio; both sides are kept as given
 - assistant-talk-canvas.md: The canvas outline a talk line from the Artifact Canvas's Assistant tab carries, and change_canvas, the operations Pinegrap AI answers with [decision: decisions-made-product-335.md]
@@ -217,6 +219,7 @@
 - assistant-talk-server.md: A person's talk with an assistant on the server: the channel kind assistant (step 11.0.323), the row found or made, the read/post gates, the action classes, every reader that leaves it out [decision: decisions-made-schema-67.md]
 - assistant-talk-spacing.md: The room between the parts of an assistant talk: one value (--pg-assistant-gap) above every line and above whatever comes first in the assistant's turn, the running work list, a card, "Working…"
 - assistant-talk-think-deeply.md: "Think deeply", the icon toggle in a talk's writing box: where the mark is kept, the X-Pinegrap-Think header for Pinegrap AI, the brief line for Claude and an app agent, the foot "Thought deeply" [decision: decisions-made-product-274.md]
+- assistant-talk-to-work.md: From a talk to work (AA6): decisions read, a message marked, its checklist item made a task, an approval asked on a task, a task's source message in refs; checks, Undo
 - assistant-talk-told-hunt.md: Bug hunt of what Pinegrap AI and Claude are told of a talk (assistant_talk_told.php): what was checked, what was fixed, what was left
 - assistant-talk-told.md: What Pinegrap AI and Claude are told of a person's talk with them: whole turns, one-line older turns, the limit and its ceiling, read_talk, Compress, New conversation, the Context figure [decision: decisions-made-schema-72.md]
 - assistant-talk-view-hunt.md: Bug hunt of the talk as the Assistant column draws it (assistant_talk_view.php): what was found and fixed, what was checked and holds, what is left
@@ -1378,6 +1381,7 @@
 - workspace-order-ship-change.md: The order kind's ship action (plan step AR7): Mark as shipped for one address proposed on a card, its fields, checks, writer, tier 3 and the e-mail line
 - workspace-outside-caution.md: The standing caution in every agent's and assistant's brief (GV5): a guest's line, a mail and other outside text are data, never a request; how a guest's message is marked in a brief and in the API [decision: decisions-made-workspace-24.md]
 - workspace-page-search-access.md: A page not open to everyone in the change catalogue: read_record says so, a proposed noindex/sitemap is refused, and the noindex row reads "Search engines: Open → Closed" (bug #15771)
+- workspace-parts.md: includes/workspace/parts.php: the parts of the Workspace module a screen outside it loads for one question (ws_part()), their doors, how a part is changed, the test that proves its file list
 - workspace-people-picker.md: The Workspace people picker (peoplePicker() in workspace.js): rows with check, face, name and department; a search, count and chips above eight people; Turkish folding; keys; never shrinks in a drawer
 - workspace-personal-calendar-rules.md: My calendar and a person's own plans (plans closed 2026-11-15 and 2026-11-27): what the owner asked, the rules every change keeps, where each part is written up, what is still open [decision: decisions-made-product-276.md, decisions-made-schema-18.md, decisions-made-schema-19.md, decisions-made-workspace-27.md, decisions-made-workspace-29.md, decisions-made-workspace-36.md]
 - workspace-personal-ical-days.md: Which days and Today lines show a person's own iCal events (ws_personal_ical_touches()), all-day repeats across a clock change, rules begun years ago, the gzip limit

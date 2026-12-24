@@ -195,13 +195,13 @@ function pg_sms_number_contacts($number)
         return array();
     }
 
-    $rows = (array) db_items("SELECT id, mobile_phone FROM contacts
+    $rows = (array) db_items("SELECT id, mobile_phone, home_country, business_country FROM contacts
         WHERE (mobile_phone <> '') AND (" . pg_sms_number_sql('mobile_phone') . " IN ('" . implode("', '", array_map('e', $variants)) . "'))
         ORDER BY id");
     $ids = array();
 
     foreach ($rows as $row) {
-        if (pg_sms_number((string) $row['mobile_phone']) === (string) $number) {
+        if (pg_sms_number((string) $row['mobile_phone'], pg_sms_contact_countries($row)) === (string) $number) {
             $ids[] = (int) $row['id'];
         }
     }
@@ -239,7 +239,7 @@ function pg_sms_stop_due($last, $at)
  * Writes the SMS marketing refusal of a stop word for each contact of the
  * number whose answer it changes (pg_sms_stop_due()); the İYS push sends it
  * on as any refusal. The contacts are those a marketing message to the
- * number is sent for (pg_sms_marketing_contacts()), the checkout ones whose
+ * number is about (pg_sms_marketing_contacts()), the checkout ones whose
  * latest order has it as the billing phone included: found by the mobile
  * number alone, a stop from a checkout phone wrote nothing and the campaigns
  * went on. A number no contact has records nothing: the consent log needs a

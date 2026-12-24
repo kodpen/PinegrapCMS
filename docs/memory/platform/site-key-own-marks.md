@@ -14,10 +14,9 @@ module: encryption_key
 
 ## What about links kept as a hash?
 - `bookings.manage_token`, `waiting_tickets.token_hash`, `volunteers.link_hash`, `application_reviewers.token_hash`, a signed `user.token` and the launch summary's link are checked by their stored hash alone.
-- `pg_encryption_key_links_remake($old, $new)` makes those hashes under the new key when a site gets its first key of its own, before the file is written; the link the site writes again (a reminder, My Account) then opens. Running it twice gives the same. A new kind goes into `pg_encryption_key_link_kinds()`.
+- `pg_encryption_key_links_remake($old, $new)` makes those hashes under the new key for a first key and for every reset (`encryption-key-reset-links.md` has the order); the link the site writes again (a reminder, My Account) then opens. Running it twice gives the same. A new kind goes into `pg_encryption_key_link_kinds()`.
 - A unique hash column is emptied with NULL, the others with ''.
 - A random "Forgot password" token does not come from the key and stays.
-- A reset on a site that has its own key leaves the stored hashes alone.
 
 ## A module is missing on a screen?
 - `pg_set_password_no_way_in_html()` loads `includes/fn/mail_settings.php` itself: `functions.php` does not.

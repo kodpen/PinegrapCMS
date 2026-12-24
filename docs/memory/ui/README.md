@@ -53,7 +53,7 @@ Panel screens, settings modal, dashboard, panel JavaScript pitfalls.
 - `look-settings-*`: 7 files.
 - `main-menu-*`: 32 files; start at `main-menu-overview.md`.
 - `messages-area-*`: 12 files; start at `messages-area-overview.md`.
-- `page-form-*`: 6 files.
+- `page-form-*`: 7 files.
 - `picture-tiles-*`: 6 files.
 - `rich-text-*`: 12 files; start at `rich-text-overview.md`.
 - `settings-card-*`: 8 files.

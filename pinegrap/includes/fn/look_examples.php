@@ -1692,12 +1692,35 @@ function pg_look_examples_reach_pattern($p)
         . $row('update', 'bi-pencil', lang('Update'), 3, 2, pg_data_site_price('update', 2))
         . '</div>';
 
+    // One rail for several values that differ, and one without its middle stop.
+    $choices = array(
+        array('value' => '', 'label' => lang('None'), 'icon' => 'bi-lock-fill'),
+        array('value' => 'read', 'label' => lang('Read'), 'icon' => 'bi-eye-fill'),
+        array('value' => 'write', 'label' => lang('Write'), 'icon' => 'bi-pencil-fill'),
+    );
+    $id = $p . '_look_reach_mixed';
+    $head = '';
+
+    foreach ($choices as $choice) {
+        $head .= '<span>' . h($choice['label']) . '</span>';
+    }
+
+    $grid .= pg_reach_style() . '<div class="pg-card-inner pg-access mt-3">'
+        . '<div class="pg-access-head" aria-hidden="true"><span></span><span class="pg-access-stops">' . $head . '</span></div>'
+        . '<div class="pg-access-row"><span class="pg-access-what"><span class="pg-icon-tile pg-tone-gray"><i class="bi bi-shop" aria-hidden="true"></i></span><span class="pg-access-name" id="' . $id . '">' . h(lang('Store')) . '</span></span>'
+        . pg_reach_scale($id . '_level', $choices, null, $id, $id . '_line')
+        . '<p class="pg-access-line" id="' . $id . '_line">' . h(lang(array('string' => 'Custom · {var:1} of {var:2}', 'vars' => array(3, 11)))) . '</p></div>'
+        . '<div class="pg-access-row"><span class="pg-access-what"><span class="pg-icon-tile pg-tone-gray"><i class="bi bi-plus-square" aria-hidden="true"></i></span><span class="pg-access-name" id="' . $id . '_gap">' . h(lang('Add')) . '</span></span>'
+        . pg_reach_scale($id . '_gap_level', array($choices[0], null, $choices[2]), 'write', $id . '_gap')
+        . '</div></div>';
+
     return array(
         'id'      => 'pattern-reach-scale',
         'title'   => lang('Reach scale'),
         'classes' => array('.pg-access-head', '.pg-access-stops', '.pg-access-row', '.pg-access-what', '.pg-access-name', '.pg-access-line', '.is-missing', '.pg-reach', 'role="radiogroup"', '--pg-reach-at', '--pg-reach-stops', '.is-closed', '.pg-reach-stop', '.is-passed', '.pg-reach-dot', '.pg-reach-knob', 'pg_reach_scale()'),
         'html'    => $grid
-            . '<p class="pg-text-meta"><code>pg_reach_scale()</code> ' . h(lang('From a Data table\'s Site access tab: a radio group drawn as a rail, the chosen stop a knob with its icon and the rail filled up to it; closed, the knob is grey with a lock. A stop\'s full name is its tooltip. Left and Right move the stop, Home and End go to the ends. Three stops take three quarters of the width.')) . '</p>',
+            . '<p class="pg-text-meta"><code>pg_reach_scale()</code> ' . h(lang('From a Data table\'s Site access tab: a radio group drawn as a rail, the chosen stop a knob with its icon and the rail filled up to it; closed, the knob is grey with a lock. A stop\'s full name is its tooltip. Left and Right move the stop, Home and End go to the ends. Three stops take three quarters of the width.')) . '</p>'
+            . '<p class="pg-text-meta"><code>pg_reach_style()</code> <code>.is-mixed</code> <code>.pg-reach-gap</code> ' . h(lang('One rail over several values that differ has no stop chosen and is striped, with the mix in words under it. A stop that is not offered leaves its column empty.')) . '</p>',
     );
 }
 

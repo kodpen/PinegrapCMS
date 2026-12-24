@@ -50,6 +50,7 @@ function pg_pb_field_names_drawn()
 function test_product_builder_field_names_unchanged()
 {
 	$expected = array(
+		'access_when_paid',
 		'add_comment',
 		'add_comment_message',
 		'add_comment_name',
@@ -100,6 +101,7 @@ function test_product_builder_field_names_unchanged()
 		'grant_private_access',
 		'gtin',
 		'height',
+		'height_was',
 		'hs_code',
 		'id',
 		'inventory',
@@ -109,7 +111,9 @@ function test_product_builder_field_names_unchanged()
 		'last_submit_form_create_field_number',
 		'last_submit_form_update_field_number',
 		'length',
+		'length_was',
 		'maximum_quantity',
+		'measures_metric_was',
 		'membership_renewal',
 		'meta_description',
 		'minimum_quantity',
@@ -174,7 +178,9 @@ function test_product_builder_field_names_unchanged()
 		'variant_price_rules',
 		'variants_json',
 		'weight',
+		'weight_was',
 		'width',
+		'width_was',
 	);
 
 	$drawn = pg_pb_field_names_drawn();

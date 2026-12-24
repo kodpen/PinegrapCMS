@@ -2308,7 +2308,9 @@ Work through the queue:
           Recycle Bin.
         stock (update): quantity (the new count)
         order (update, ship): status (incomplete|complete|exported|cancelled), notes,
-          cancellation_reason (with cancelled only), po_number, custom_field_1,
+          cancellation_reason (with cancelled only), cancel_booking (with
+          cancelled only: whether the booking whose deposit the order is goes
+          with it; true when left out), po_number, custom_field_1,
           custom_field_2, tracking_numbers (the whole list, for an order that
           ships to one address; the customer is not e-mailed). ship marks one
           shipping address as shipped, every line in full, as the order

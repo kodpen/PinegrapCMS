@@ -2003,8 +2003,11 @@ function pg_privacy_export_phones(array $rows)
             continue;
         }
 
+        // An order's or a shipment's own country, else the contact's.
+        $countries = array_merge(array((string) ($row['billing_country'] ?? ($row['country'] ?? ''))), pg_sms_contact_countries($row));
+
         foreach (array('mobile_phone', 'home_phone', 'business_phone', 'phone_number', 'billing_phone_number') as $column) {
-            $number = isset($row[$column]) ? pg_sms_number($row[$column]) : '';
+            $number = isset($row[$column]) ? pg_sms_number($row[$column], $countries) : '';
 
             if (($number !== '') && !in_array($number, $phones, true)) {
                 $phones[] = $number;

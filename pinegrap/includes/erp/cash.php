@@ -552,7 +552,9 @@ function erp_receipt_account_row_refusal($account)
  *                     exchange_rate, exchange_rate_date, exchange_rate_source,
  *                     payment_method, description, created_by, and optionally
  *                     invoice_id to close that invoice with this money (never
- *                     more than it is short of); allow_below_zero lets a
+ *                     more than it is short of); rounded_from is the amount
+ *                     rounded cash stands for (erp_cash_rounding_exact(), found
+ *                     by itself for the invoice named); allow_below_zero lets a
  *                     payment take a cash till below zero, and
  *                     allow_inactive_till lets it use a till taken off, and
  *                     allow_future_date lets it carry a date after today, for
@@ -975,7 +977,9 @@ function erp_post_receipt($data)
         // Never allocate more than the invoice is short of, nor more than was
         // actually collected. Anything over stays on the open account, where it
         // is visible, rather than vanishing into a document it did not pay for.
-        $allocated = ($amount < $open) ? $amount : $open;
+        // Cash rounded up pays no more than the amount it stands for.
+        $exact = erp_cash_rounding_exact($data, $open, $currency);
+        $allocated = min($amount, $open, ($exact === null) ? $amount : $exact);
 
         if (!erp_settle(array(
             'invoice_id' => $invoice_id,
@@ -986,6 +990,12 @@ function erp_post_receipt($data)
             'doc_date' => $shared['doc_date'],
             'created_by' => $shared['created_by'],
         ))) {
+            $error = erp_db_error();
+            erp_tx_rollback();
+            return $fail(lang('The receipt was not saved.') . ' ' . $error);
+        }
+
+        if (($exact !== null) && !erp_cash_rounding_post(array('account_id' => $account_id, 'direction' => 'collection') + $shared, $cash_id, $exact, $invoice, $open - $allocated)) {
             $error = erp_db_error();
             erp_tx_rollback();
             return $fail(lang('The receipt was not saved.') . ' ' . $error);
@@ -1003,6 +1013,15 @@ function erp_post_receipt($data)
                 return $fail(lang('The receipt was not saved.') . ' ' . $error);
             }
         }
+    }
+
+    // Cash that closes no invoice was rounded only when its caller says so: a refund.
+    $exact = ($invoice_id > 0) ? null : erp_cash_rounding_exact($data, 0, $currency);
+
+    if (($exact !== null) && !erp_cash_rounding_post(array('account_id' => $account_id, 'direction' => $is_collection ? 'collection' : 'payment') + $shared, $cash_id, $exact)) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail(lang('The receipt was not saved.') . ' ' . $error);
     }
 
     // The order's return may have given this money back as store credit
@@ -1616,8 +1635,9 @@ function erp_receipt_cancel($cash_id, $reason, $created_by = 0)
     }
 
     // The allocations first: the invoices they closed have to ask for their
-    // money again before the movement that paid them is turned around.
-    $reopened = erp_txn_unsettle_all($ledger_id, $created_by, date('Y-m-d'));
+    // money again before the movement that paid them is turned around. The
+    // cash rounding goes with the receipt.
+    $reopened = !erp_cash_rounding_take_back($cash_id, $created_by) ? false : erp_txn_unsettle_all($ledger_id, $created_by, date('Y-m-d'));
 
     if ($reopened === false) {
         $error = erp_db_error();

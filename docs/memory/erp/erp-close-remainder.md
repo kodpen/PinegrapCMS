@@ -12,7 +12,7 @@ description: Close the remainder: a few cents left on an ERP invoice given up, u
 ## What does it write?
 - One ledger row dated today, `kind = 'writeoff'`, `doc_type = 'remainder'`, `doc_id` = the invoice, allocated to it in `erp_settlements`. A sales invoice is credited, a purchase invoice debited. No till moves.
 - The invoice then reads `paid`, so the balance, aging, overdue list and reminders drop it. The late payment fee counts it as gone from the start (`erp_remainder_late_fee_sql()`).
-- Profit and loss: `given_up`, all credits less debits of kind `writeoff` by date, so what a supplier lets go is income. It is the whole amount with tax: nothing is credited, so the tax stays owed. No country's bad debt relief is assumed.
+- Profit and loss: `given_up`, all credits less debits of kind `writeoff` with `doc_type` `remainder` or `cancel` by date (a rounded cash payment is `cash_rounding`, a line of its own: `counter-sale-cash-rounding.md`), so what a supplier lets go is income. It is the whole amount with tax: nothing is credited, so the tax stays owed. No country's bad debt relief is assumed.
 - The accountant's pack gets a sheet "Small remainders given up" when the period has one (`erp_remainder_sheet()`).
 - The invoice, its lines and its tax do not change. The audit trail gets a line from `remainder.php` itself, so callers do not log again.
 

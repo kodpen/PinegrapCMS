@@ -160,8 +160,137 @@ function pg_market_prices_changes(array $stored, array $asked)
 }
 
 /**
- * Writes a product's fixed prices (pg_market_prices_changes()). A
- * marketplace is sent the base price, so nothing is queued for one.
+ * An amount of a market as the audit trail keeps it: a plain decimal and
+ * the currency's code ("89.00 EUR"), without decimals in a currency that
+ * has none ("8900 JPY"). The same for every reader, whatever their
+ * language. Pure.
+ *
+ * @param int    $minor
+ * @param string $code
+ * @return string
+ */
+function pg_market_price_text($minor, $code)
+{
+    $minor = (int) $minor;
+    $decimals = ((pg_currency_minor_step($code) === 100) && (($minor % 100) === 0)) ? 0 : 2;
+
+    return trim(sprintf('%.' . $decimals . 'F', $minor / 100) . ' ' . $code);
+}
+
+/**
+ * The two sides of the audit line for a write of fixed prices: one field per
+ * changed market under its export column heading ("price:Germany"), null
+ * for no fixed price. A market with another's name, with none, or with one
+ * the trail would take for a secret's field name goes by its id. Pure.
+ *
+ * @param array $stored  market id => minor units before the write
+ * @param array $changes pg_market_prices_changes()
+ * @param array $markets id => row with name and currency_code (pg_market_list())
+ * @return array  array($before, $after)
+ */
+function pg_market_prices_trail(array $stored, array $changes, array $markets)
+{
+    $before = array();
+    $after = array();
+
+    foreach (array_merge(array_keys($changes['set']), $changes['remove']) as $market_id) {
+        $market = $markets[$market_id] ?? array();
+        $name = trim((string) ($market['name'] ?? ''));
+        $key = PG_MARKET_PRICE_COLUMN_PREFIX . $name;
+
+        if (($name === '') || array_key_exists($key, $before) || pg_audit_secret_key($key)) {
+            $key = PG_MARKET_PRICE_COLUMN_PREFIX . '#' . $market_id;
+        }
+
+        $code = pg_market_price_currency($market);
+        $before[$key] = isset($stored[$market_id]) ? pg_market_price_text($stored[$market_id], $code) : null;
+        $after[$key] = isset($changes['set'][$market_id]) ? pg_market_price_text($changes['set'][$market_id], $code) : null;
+    }
+
+    return array($before, $after);
+}
+
+/**
+ * The code of the currency a market's prices are in, the shop's own when
+ * the market names none.
+ *
+ * @param array $market a pg_market_list() row
+ * @return string
+ */
+function pg_market_price_currency(array $market)
+{
+    $code = pg_price_history_currency_code($market['currency_code'] ?? '');
+
+    return ($code !== '') ? $code : pg_price_history_currency();
+}
+
+/**
+ * The markets for the records of a write, read once a request: an import
+ * writes thousands of products. Read again for a market it does not hold.
+ *
+ * @param int[] $market_ids
+ * @return array  pg_market_list()
+ */
+function pg_market_prices_markets(array $market_ids)
+{
+    static $markets = null;
+
+    if (($markets === null) || array_diff($market_ids, array_keys($markets))) {
+        $markets = pg_market_list();
+    }
+
+    return $markets;
+}
+
+/**
+ * Tells the audit trail and the price history what a write of fixed prices
+ * changed. The first prices of a product this request is making are part of
+ * its creation: they get no audit line of their own, and the history knows
+ * no price before them.
+ *
+ * @param int   $product_id
+ * @param array $stored  market id => minor units before the write
+ * @param array $changes pg_market_prices_changes(), what was written of it
+ * @return void
+ */
+function pg_market_prices_record($product_id, array $stored, array $changes)
+{
+    $markets = pg_market_prices_markets(array_merge(array_keys($changes['set']), $changes['remove']));
+    $new = !$stored && (pg_audit_seen('products', $product_id) !== 'read');
+    $actor = pg_audit_actor();
+
+    if ($changes['set']) {
+        $source = 'panel';
+
+        if ($actor['source'] === 'api') {
+            $source = 'api';
+        } elseif (basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')) === 'import_products.php') {
+            $source = 'import';
+        }
+
+        foreach ($changes['set'] as $market_id => $price) {
+            pg_price_history_market_queue($product_id, $market_id, $stored[$market_id] ?? null, $price,
+                pg_market_price_currency($markets[$market_id] ?? array()), $source, $new);
+        }
+    }
+
+    if ($new || !pg_audit_ready()) {
+        return;
+    }
+
+    list($before, $after) = pg_market_prices_trail($stored, $changes, $markets);
+    $product = db_item("SELECT id, name, short_description FROM products WHERE id = '" . (int) $product_id . "'");
+
+    pg_audit('update', 'product', $product_id, $before, $after, pg_audit_label_of('products', is_array($product) ? $product : array()));
+}
+
+/**
+ * Writes a product's fixed prices (pg_market_prices_changes()) and records
+ * what changed in the audit trail and the price history
+ * (pg_market_prices_record()), so no caller does. A caller that changes a
+ * product reads it with pg_audit_fetch('products', $id) first; one that has
+ * not is taken to be making the product. A marketplace is sent the base
+ * price, so nothing is queued for one.
  *
  * @param int   $product_id
  * @param array $asked market id => minor units or null
@@ -175,18 +304,32 @@ function pg_market_prices_save($product_id, array $asked)
         return false;
     }
 
-    $changes = pg_market_prices_changes(pg_market_prices_for_product($product_id), $asked);
+    $stored = pg_market_prices_for_product($product_id);
+    $changes = pg_market_prices_changes($stored, $asked);
+
+    if (!$changes['set'] && !$changes['remove']) {
+        return false;
+    }
+
+    // Only a price that was written is told.
+    $written = $changes;
 
     foreach ($changes['set'] as $market_id => $price) {
-        db_q("INSERT INTO market_prices (market_id, product_id, price) VALUES (?, ?, ?)
-            ON DUPLICATE KEY UPDATE price = VALUES(price)", array((int) $market_id, $product_id, (int) $price));
+        if (!db_q("INSERT INTO market_prices (market_id, product_id, price) VALUES (?, ?, ?)
+            ON DUPLICATE KEY UPDATE price = VALUES(price)", array((int) $market_id, $product_id, (int) $price))) {
+            unset($written['set'][$market_id]);
+        }
     }
 
-    if ($changes['remove']) {
-        db("DELETE FROM market_prices WHERE product_id = '" . $product_id . "' AND market_id IN (" . implode(',', array_map('intval', $changes['remove'])) . ")");
+    if ($changes['remove'] && !db_q("DELETE FROM market_prices WHERE product_id = '" . $product_id . "' AND market_id IN (" . implode(',', array_map('intval', $changes['remove'])) . ")")) {
+        $written['remove'] = array();
     }
 
-    return ($changes['set'] !== array()) || ($changes['remove'] !== array());
+    if ($written['set'] || $written['remove']) {
+        pg_market_prices_record($product_id, $stored, $written);
+    }
+
+    return true;
 }
 
 /**
@@ -202,7 +345,9 @@ function pg_market_prices_delete_product($product_id)
 }
 
 /**
- * Drops every fixed price of a market (it is deleted).
+ * Drops every fixed price of a market (it is deleted). The price history's
+ * rows on the market's channel stay with the products, as a removed
+ * marketplace account's do.
  *
  * @param int $market_id
  */
@@ -279,16 +424,19 @@ function pg_market_price_cell($value)
  * drew (market_price_drawn_<id>): market id => minor units or null, and
  * the names of the markets whose price is not an amount. A price that is
  * still the one the form opened with (market_price_was_<id>) is not in the
- * list. Pure but for the reader.
+ * list. A new price with a fraction in a market whose currency has no
+ * decimals is left out too, with its sentence in 'fractions'. Pure but for
+ * the reader.
  *
  * @param array $post
- * @param array $markets id => row with name (pg_market_list())
- * @return array  'prices', 'refused'
+ * @param array $markets id => row with name, currency_code (pg_market_list())
+ * @return array  'prices', 'refused', 'fractions'
  */
 function pg_market_prices_posted(array $post, array $markets)
 {
     $prices = array();
     $refused = array();
+    $fractions = array();
 
     foreach ($markets as $market_id => $market) {
         $market_id = (int) $market_id;
@@ -312,10 +460,17 @@ function pg_market_prices_posted(array $post, array $markets)
             continue;
         }
 
+        $fraction = pg_money_fraction_refusal((string) $market['name'], (int) $price, (string) ($market['currency_code'] ?? ''));
+
+        if ($fraction !== '') {
+            $fractions[] = $fraction;
+            continue;
+        }
+
         $prices[$market_id] = $price;
     }
 
-    return array('prices' => $prices, 'refused' => $refused);
+    return array('prices' => $prices, 'refused' => $refused, 'fractions' => $fractions);
 }
 
 /**
@@ -389,7 +544,7 @@ function pg_market_prices_card_html(array $markets, array $prices, array $symbol
         $market_id = (int) $market_id;
         $code = strtoupper(trim((string) $market['currency_code']));
         $symbol = isset($symbols[$code]) ? trim($symbols[$code]) : '';
-        $value = isset($prices[$market_id]) ? sprintf('%01.2f', $prices[$market_id] / 100) : '';
+        $value = isset($prices[$market_id]) ? sprintf('%01.' . pg_money_decimals($prices[$market_id] / 100, $code) . 'f', $prices[$market_id] / 100) : '';
         $field = 'market_price_' . $market_id;
 
         $rows .= '
@@ -561,6 +716,26 @@ function pg_market_price_import_row(array $row, array $positions)
     return $prices;
 }
 
+/**
+ * An import row's fixed prices with each one whole in a market whose
+ * currency has no decimals, and whether any was rounded. Pure.
+ *
+ * @param array $prices  market id => minor units (pg_market_price_import_row())
+ * @param array $markets id => row with currency_code
+ * @return array  'prices', 'rounded'
+ */
+function pg_market_prices_whole(array $prices, array $markets)
+{
+    $rounded = false;
+
+    foreach ($prices as $market_id => $price) {
+        $prices[$market_id] = pg_round_to_step($price, pg_currency_minor_step((string) ($markets[$market_id]['currency_code'] ?? '')));
+        $rounded = $rounded || ($prices[$market_id] !== $price);
+    }
+
+    return array('prices' => $prices, 'rounded' => $rounded);
+}
+
 // ── The price a page shows ──────────────────────────────────────────────
 
 /**
@@ -586,9 +761,11 @@ function pg_market_visitor_state()
 
 /**
  * The offers on each product that get_discounted_product_prices() last read
- * in this request, product id => rows of amount and percentage. It keeps
- * them here for a visitor in a market, whose price is worked out on the
- * market's list price. Reads them itself when a page has not.
+ * in this request, product id => rows of amount, percentage and end_date.
+ * It keeps them here on every site, whoever asks: a visitor's price, a
+ * product feed's (a job is in no market itself) and a fixed price's history
+ * are worked out on the market's list price. The rows are base figures, the
+ * same for every market. Reads them itself when a page has not.
  *
  * @param bool       $for_member the signed-in visitor's view, or everybody's
  * @param array|null $set        what get_discounted_product_prices() found
@@ -952,25 +1129,18 @@ function pg_market_offers_for($state, $offers, $list)
 }
 
 /**
- * A product's reference price (pg_price_history_reference()) in the
- * visitor's market. A fixed price has no history there, so its window is
- * not covered and the line names it as the current price; a compare-at
- * price is a base figure and says nothing beside it. A converted price
- * keeps its lowest price, and its current one is the price shown. Pure.
+ * The reference price (pg_price_history_reference()) of a product sold at
+ * its converted base price in the visitor's market: a lowest or compare-at
+ * price stays a base figure, the current one is the price shown. Pure.
  *
  * @param array $reference price, kind, days
  * @param int   $shown     the price the page shows, in the market's currency
- * @param bool  $fixed     the product has a fixed price in the market
- * @return array|null  with 'market' => true when the price is in the
- *                     market's currency already
+ * @return array  with 'market' => true when the price is in the market's
+ *                currency already
  */
-function pg_market_reference_for($reference, $shown, $fixed)
+function pg_market_reference_for($reference, $shown)
 {
-    if ($fixed && ($reference['kind'] === 'manual')) {
-        return null;
-    }
-
-    if ($fixed || ($reference['kind'] === 'current')) {
+    if ($reference['kind'] === 'current') {
         $reference['price'] = (int) $shown;
         $reference['kind'] = 'current';
         $reference['market'] = true;

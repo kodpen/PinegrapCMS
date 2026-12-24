@@ -40,6 +40,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
 
+// The notes pinned on the canvas (assistant_talk_canvas_notes.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_canvas_notes.php');
+
 // The most layers an outline names, the characters of a layer's text, and
 // the outline's size as the browser sends it, in bytes: room for that many
 // layers with their longest texts in a script of three bytes a letter.
@@ -126,8 +129,9 @@ function ws_talk_canvas_whole_letters($json)
  * chosen (layers chosen), layers [{id, kind, name, box [x, y, w, h], text,
  * fill, and locked or hidden, true, on a layer that is}], left_out and photo (true for a photo, false for a blank canvas;
  * an outline without it, from an editor loaded before it, is kept as null
- * and taken as before). Too large, too many layers or a part of the wrong
- * shape refuses it whole. Nothing sent is no outline. Pure but for lang().
+ * and taken as before) and notes (the notes pinned on it; with them the
+ * scope is the canvas). Too large, too many layers or a part of the wrong
+ * shape refuses it whole, a note with its own reason. Nothing sent is no outline. Pure but for lang().
  *
  * @param mixed $raw
  * @return array ok, outline (null for none), error
@@ -271,6 +275,17 @@ function ws_talk_canvas_check($raw)
         'left_out' => max(0, (int) $left),
         'photo'    => isset($raw['photo']) ? $raw['photo'] : null,
     );
+
+    // The notes pinned on it; with them the line is about the whole canvas.
+    $notes = ws_talk_canvas_notes_check($raw['notes'] ?? null, $outline);
+
+    if ($notes['error'] !== '') {
+        return array('ok' => false, 'outline' => null, 'error' => $notes['error']);
+    }
+
+    if ($notes['notes']) {
+        $outline = array('scope' => 'canvas', 'chosen' => 0, 'notes' => $notes['notes']) + $outline;
+    }
 
     // A picture that fails is dropped; the outline still goes.
     $picture = ws_talk_canvas_picture_check($picture);
@@ -583,7 +598,7 @@ function ws_talk_canvas_text($outline)
         $lines[] = $outline['left_out'] . ' more layer' . (($outline['left_out'] === 1) ? ' is' : 's are') . ' left out of this outline.';
     }
 
-    return implode("\n", $lines);
+    return implode("\n", array_merge($lines, ws_talk_canvas_notes_places($outline)));
 }
 
 /**
@@ -592,7 +607,8 @@ function ws_talk_canvas_text($outline)
  * change_canvas; Claude, which works over the API, with the request's
  * canvas-steps route, api_claude.php), and what the canvas's picture is:
  * shown to Pinegrap AI with the first turn, read by Claude with its
- * canvas-picture route (ws_talk_canvas_picture_words()).
+ * canvas-picture route (ws_talk_canvas_picture_words()). The words of the
+ * notes pinned on it come last, as the person's request.
  * None for a request with no outline.
  *
  * @param array $row    the request
@@ -601,7 +617,7 @@ function ws_talk_canvas_text($outline)
  */
 function ws_talk_canvas_parts($row, $claude = false)
 {
-    $outline = ws_talk_canvas_of($row);
+    $outline = ws_talk_canvas_told_of($row);
     $text = ws_talk_canvas_text($outline);
 
     if ($text === '') {
@@ -621,7 +637,7 @@ function ws_talk_canvas_parts($row, $claude = false)
         $claude
             ? 'To change this canvas, send its operations with POST /workspace/claude/requests/' . (int) ($row['id'] ?? 0) . '/canvas-steps (at most ' . WS_TALK_CANVAS_OPS_CALL . ' a call, ' . WS_TALK_CANVAS_OPS . ' an answer): they are applied to the open canvas when your answer arrives, each one step the person can undo, and nothing is saved until they press Save. ' . ws_talk_canvas_ops_text() . ' A free photo is found with GET /workspace/claude/requests/' . (int) ($row['id'] ?? 0) . '/canvas-photos (source, q, page) and added by its source and id. A new design for this talk is drawn with POST /workspace/claude/requests/' . (int) ($row['id'] ?? 0) . '/canvas ; POST /workspace/channels/{id}/canvases is for channels, not this talk.'
             : 'To change this canvas, call change_canvas with its operations; they are applied to the open canvas, not to a file. A free photo is found with find_photos and added by its source and id.',
-    ), $picture);
+    ), $picture, ws_talk_canvas_notes_parts($outline));
 }
 
 /**
@@ -663,7 +679,9 @@ function ws_talk_canvas_board_ops()
 
 /**
  * Keeps the outline on the requests the line just made, before any of them
- * ran: the asker's own queued requests of that line with no state yet.
+ * ran: the asker's own open requests of that line with no state yet (a
+ * line with a file may have sent Claude's already). The notes and the
+ * outline are kept by the line as well, whether it asked or not.
  *
  * @param int   $message_id
  * @param int   $user_id
@@ -676,9 +694,13 @@ function ws_talk_canvas_keep($message_id, $user_id, $outline)
         return;
     }
 
+    // By the line, for the sent line and for a run that starts over.
+    ws_talk_canvas_notes_write((int) $message_id, $outline);
+    ws_talk_canvas_outline_write((int) $message_id, $outline);
+
     db("UPDATE ws_ai_requests SET ai_state = '" . e(ws_talk_canvas_state($outline)) . "'
         WHERE message_id = '" . (int) $message_id . "' AND requested_by = '" . (int) $user_id . "'
-            AND status = 'queued' AND (ai_state IS NULL OR ai_state = '')");
+            AND status IN ('queued', 'sent') AND (ai_state IS NULL OR ai_state = '')");
 
     // The scope and the layers it was asked about stay beside the work list:
     // the conversation's state replaces ai_state once a run starts. The
@@ -689,7 +711,7 @@ function ws_talk_canvas_keep($message_id, $user_id, $outline)
         $asked['picture'] = ws_talk_canvas_picture_meta($outline['picture']);
     }
 
-    foreach ((array) db_items("SELECT id FROM ws_ai_requests WHERE message_id = '" . (int) $message_id . "' AND requested_by = '" . (int) $user_id . "' AND status = 'queued'") as $request) {
+    foreach ((array) db_items("SELECT id FROM ws_ai_requests WHERE message_id = '" . (int) $message_id . "' AND requested_by = '" . (int) $user_id . "' AND status IN ('queued', 'sent')") as $request) {
         ws_talk_work_file_change((int) $request['id'], function ($file) use ($asked) {
             $file['canvas_asked'] = $asked;
 

@@ -78,6 +78,14 @@ function ws_wtable_screen_query_tags($columns, $screen, $team, $table_url, $tota
             }
         } elseif ($type === 'checkbox') {
             $value = array('1' => lang('Ticked'), '0' => lang('Not ticked'))[(string) ws_wtable_query_screen_value($column, $value)] ?? $value;
+        } elseif ($type === 'date') {
+            // The month in words: in digits a typed 01/08 would not say
+            // which day it was read as.
+            $iso = ws_wtable_query_screen_value($column, $value, array(), pg_typed_date_site_order());
+
+            if (preg_match('/^(\d{4}-\d{2}-\d{2})(?: (([01]\d|2[0-3]):[0-5]\d))?$/D', $iso, $parts) && (pg_typed_date($parts[1], '') !== '')) {
+                $value = ws_day_words($parts[1]) . (isset($parts[2]) ? ' ' . ws_scheduled_clock_text($parts[2]) : '');
+            }
         } elseif ($type === 'person') {
             foreach ((array) $team as $person) {
                 if ((string) (int) $person['id'] === $value) {

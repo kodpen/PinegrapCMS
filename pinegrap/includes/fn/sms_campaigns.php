@@ -266,11 +266,14 @@ function pg_sms_campaign_decide($post, $groups, $now, $start_at, $limit = null)
 /**
  * The numbers a campaign goes to; no database. One message per number: the
  * first contact of a number keeps it, so its reference stays the same on a
- * second run. A number that a contact of an excluded group has is left out;
- * a phone that is not a mobile number (pg_sms_number()) is skipped.
+ * second run. A number that a contact of an excluded group has, in any form
+ * it can be written in, is left out; a phone that is no mobile number
+ * (pg_sms_number(), by the contact's own country) is skipped and counted by
+ * pg_sms_campaign_unreadable_pick().
  *
- * @param array $included rows id, mobile_phone of the included groups
- * @param array $excluded rows id, mobile_phone of the excluded groups
+ * @param array $included rows id, mobile_phone, home_country, business_country
+ *                        of the included groups
+ * @param array $excluded the same of the excluded groups
  * @return array number => contact id
  */
 function pg_sms_campaign_audience_pick($included, $excluded)
@@ -278,19 +281,16 @@ function pg_sms_campaign_audience_pick($included, $excluded)
     $left_out = array();
 
     foreach ($excluded as $row) {
-        $number = pg_sms_number($row['mobile_phone'] ?? '');
-
-        if ($number !== '') {
-            $left_out[$number] = true;
-        }
+        $left_out[str_replace(pg_sms_number_separators(), '', trim((string) ($row['mobile_phone'] ?? '')))] = true;
     }
 
     $audience = array();
 
     foreach ($included as $row) {
-        $number = pg_sms_number($row['mobile_phone'] ?? '');
+        $number = pg_sms_number($row['mobile_phone'] ?? '', pg_sms_contact_countries($row));
 
-        if (($number === '') || isset($left_out[$number]) || isset($audience[$number])) {
+        if (($number === '') || isset($audience[$number])
+            || ($left_out && array_intersect_key($left_out, array_flip(pg_sms_number_variants($number))))) {
             continue;
         }
 
@@ -298,6 +298,32 @@ function pg_sms_campaign_audience_pick($included, $excluded)
     }
 
     return $audience;
+}
+
+/**
+ * The contacts of the included groups whose mobile number cannot be read, so
+ * that they get no message: each once, without those an excluded group holds
+ * too. No database.
+ *
+ * @param array $included as pg_sms_campaign_audience_pick() takes them
+ * @param array $excluded
+ * @return int[] contact ids
+ */
+function pg_sms_campaign_unreadable_pick($included, $excluded)
+{
+    $left_out = array_flip(array_map('intval', array_column($excluded, 'id')));
+    $unreadable = array();
+
+    foreach ($included as $row) {
+        $id = (int) $row['id'];
+
+        if (!isset($left_out[$id]) && (trim((string) ($row['mobile_phone'] ?? '')) !== '')
+            && (pg_sms_number($row['mobile_phone'], pg_sms_contact_countries($row)) === '')) {
+            $unreadable[$id] = $id;
+        }
+    }
+
+    return array_values($unreadable);
 }
 
 /**
@@ -455,6 +481,17 @@ function pg_sms_campaign_rehearse($body, $audience, $options = array())
  */
 function pg_sms_campaign_audience($campaign_id)
 {
+    return pg_sms_campaign_audience_of_groups(pg_sms_campaign_saved_groups($campaign_id));
+}
+
+/**
+ * The contact groups saved with a campaign.
+ *
+ * @param int $campaign_id
+ * @return array rows contact_group_id, type (included or excluded)
+ */
+function pg_sms_campaign_saved_groups($campaign_id)
+{
     $result = db_q(
         "SELECT contact_group_id, type FROM contact_groups_sms_campaigns_xref WHERE sms_campaign_id = ?",
         array((string) (int) $campaign_id));
@@ -469,7 +506,7 @@ function pg_sms_campaign_audience($campaign_id)
         $groups[] = $row;
     }
 
-    return pg_sms_campaign_audience_of_groups($groups);
+    return $groups;
 }
 
 /**
@@ -480,12 +517,28 @@ function pg_sms_campaign_audience($campaign_id)
  */
 function pg_sms_campaign_audience_of_groups(array $groups)
 {
+    $rows = pg_sms_campaign_group_contacts($groups);
+
+    return pg_sms_campaign_audience_pick($rows['included'], $rows['excluded']);
+}
+
+/**
+ * The contacts with something in their mobile number, of a choice of contact
+ * groups: of the included ones those a campaign may write to, of the excluded
+ * ones all.
+ *
+ * @param array $groups rows contact_group_id, type (included or excluded)
+ * @return array included, excluded: rows id, mobile_phone, home_country,
+ *               business_country
+ */
+function pg_sms_campaign_group_contacts(array $groups)
+{
     $rows = array('included' => array(), 'excluded' => array());
 
     foreach ($groups as $group) {
         if ($group['type'] === 'included') {
             $result = db_q(
-                "SELECT contacts.id, contacts.mobile_phone
+                "SELECT contacts.id, contacts.mobile_phone, contacts.home_country, contacts.business_country
                 FROM contacts_contact_groups_xref
                 LEFT JOIN contact_groups ON contacts_contact_groups_xref.contact_group_id = contact_groups.id
                 LEFT JOIN contacts ON contacts_contact_groups_xref.contact_id = contacts.id
@@ -500,7 +553,7 @@ function pg_sms_campaign_audience_of_groups(array $groups)
             $type = 'included';
         } else {
             $result = db_q(
-                "SELECT contacts.id, contacts.mobile_phone
+                "SELECT contacts.id, contacts.mobile_phone, contacts.home_country, contacts.business_country
                 FROM contacts_contact_groups_xref
                 LEFT JOIN contacts ON contacts_contact_groups_xref.contact_id = contacts.id
                 WHERE
@@ -515,7 +568,61 @@ function pg_sms_campaign_audience_of_groups(array $groups)
         }
     }
 
-    return pg_sms_campaign_audience_pick($rows['included'], $rows['excluded']);
+    return $rows;
+}
+
+/**
+ * The line of the campaign screen for the contacts whose mobile number
+ * cannot be read: how many, why they get no message, and who they are, the
+ * first twenty by name with a link to the contact. Named are only contacts
+ * the person at the screen may open.
+ *
+ * @param int[] $contact_ids pg_sms_campaign_unreadable_pick()
+ * @param array $user        the person at the screen
+ * @return string HTML, '' for none
+ */
+function pg_sms_campaign_unreadable_html(array $contact_ids, $user)
+{
+    if (!$contact_ids) {
+        return '';
+    }
+
+    $count = count($contact_ids);
+    $named = array();
+    $names = array();
+
+    foreach (validate_contacts_access($user, true) ? $contact_ids : array() as $contact_id) {
+        if (validate_contact_access($user, $contact_id)) {
+            $named[] = (int) $contact_id;
+        }
+
+        if (count($named) === 20) {
+            break;
+        }
+    }
+
+    foreach ($named ? (array) db_items(
+        "SELECT id, first_name, last_name, company, email_address, mobile_phone
+        FROM contacts
+        WHERE id IN (" . implode(', ', $named) . ")
+        ORDER BY last_name, first_name, id") : array() as $row) {
+        $name = trim($row['first_name'] . ' ' . $row['last_name']);
+
+        foreach (array('company', 'email_address') as $column) {
+            $name = ($name === '') ? trim((string) $row[$column]) : $name;
+        }
+
+        $names[] = '<li><a href="edit_contact.php?id=' . (int) $row['id'] . '">' . h(($name !== '') ? $name : lang('No name')) . '</a> <span class="text-break" dir="ltr">' . h($row['mobile_phone']) . '</span></li>';
+    }
+
+    return
+        '<div class="col-12 my-3"><div class="alert theme-warning" role="status">
+            <p class="mb-0">' . h(($count === 1)
+                ? lang('The mobile phone of 1 contact in the selected contact groups cannot be read as a mobile number, so this contact gets no message. Check the number and write it with its country code.')
+                : lang(array('string' => 'The mobile phones of {var:1} contacts in the selected contact groups cannot be read as mobile numbers, so these contacts get no message. Check the numbers and write them with their country code.', 'vars' => array(pg_format_number($count, 0))))) . '</p>
+            ' . ($names ? '<ul class="mt-2 mb-0">' . implode('', $names) . '</ul>' : '')
+            . (($names && ($count > count($names))) ? '<p class="mt-2 mb-0">' . h(lang(array('string' => 'and {var:1} more', 'vars' => array(pg_format_number($count - count($names), 0))))) . '</p>' : '') . '
+        </div></div>';
 }
 
 /**
@@ -568,7 +675,9 @@ function pg_sms_campaigns_run_due($now = null)
             continue;
         }
 
-        $counts = pg_sms_campaign_queue($campaign, pg_sms_campaign_audience($campaign['id']), $now);
+        $contacts = pg_sms_campaign_group_contacts(pg_sms_campaign_saved_groups($campaign['id']));
+        $counts = pg_sms_campaign_queue($campaign, pg_sms_campaign_audience_pick($contacts['included'], $contacts['excluded']), $now);
+        $unreadable = count(pg_sms_campaign_unreadable_pick($contacts['included'], $contacts['excluded']));
 
         db_q(
             "UPDATE sms_campaigns SET queued_count = ?, refused_count = ? WHERE id = ?",
@@ -587,7 +696,7 @@ function pg_sms_campaigns_run_due($now = null)
         log_activity(lang(array(
             'string' => 'SMS campaign queued: {var:1} messages, {var:2} numbers refused by the SMS checks',
             'vars'   => array($counts['queued'], $counts['refused']),
-        )), 'UNKNOWN');
+        )) . ($unreadable ? '; ' . lang(array('string' => '{var:1} contacts with a mobile number that cannot be read', 'vars' => array($unreadable))) : ''), 'UNKNOWN');
 
         $done++;
     }

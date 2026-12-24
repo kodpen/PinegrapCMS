@@ -2173,7 +2173,8 @@ function pg_subscription_card_token($id, $issued_at, $key)
 }
 
 /**
- * The card update link a mail carries (subscription_card.php).
+ * The card update link a mail carries (subscription_card.php): the page
+ * behind it opens in the language the mail is written in.
  *
  * @param int $id
  * @param int $now
@@ -2189,7 +2190,9 @@ function pg_subscription_card_url($id, $now)
 
     $base = defined('URL_SCHEME') ? URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY : '';
 
-    return $base . '/subscription_card.php?s=' . (int) $id . '&t=' . (int) $now . '&k=' . $token;
+    $url = $base . '/subscription_card.php?s=' . (int) $id . '&t=' . (int) $now . '&k=' . $token;
+
+    return pg_tr_script_url($url, pg_auto_campaign_translated() ? pg_tr_language() : '');
 }
 
 /**
@@ -2239,11 +2242,38 @@ function pg_subscription_card_link_state($source, $key, $row, $now)
 }
 
 /**
+ * The order whose language the mail of a subscription event is written in:
+ * the renewal order it is about, else the subscription's last renewal order,
+ * else its first one. A last order that keeps no language the site serves (a
+ * renewal written before renewal orders copied it) gives way to the first.
+ *
+ * @param array $row      the subscriptions row
+ * @param int   $order_id the renewal order of the event, 0 for none
+ * @return int
+ */
+function pg_subscription_mail_order_id($row, $order_id)
+{
+    if ((int) $order_id > 0) {
+        return (int) $order_id;
+    }
+
+    $last = (int) db_value("SELECT order_id FROM subscription_events
+        WHERE (subscription_id = '" . e((int) $row['id']) . "') AND (kind = 'renewed') AND (order_id > 0)
+        ORDER BY id DESC LIMIT 1");
+
+    return (($last > 0) && (pg_auto_campaign_order_language($last) !== '')) ? $last : (int) $row['order_id'];
+}
+
+/**
  * Starts the mail of a subscription event through the campaign profiles of
  * its action (create_auto_email_campaigns()). Only an event that was written
  * mails: a webhook delivered twice writes no second event, so the customer
  * gets one mail per event. With no enabled profile for the action nothing is
  * sent. A failure here never stops the renewal that called it.
+ *
+ * The fields are worded inside create_auto_email_campaigns(), which holds the
+ * language of the order named to it: never that of the job, the staff or the
+ * API call that caused the event.
  *
  * @param int    $id            the subscription
  * @param int    $event_id      the event's id, 0 when it was not written
@@ -2286,29 +2316,38 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
                 WHERE s.id = '" . e((int) $id) . "'"),
             'order_number' => ((int) $order_id > 0) ? (string) db_value("SELECT order_number FROM orders WHERE id = '" . e((int) $order_id) . "'") : '',
             'confirm_url'  => ((string) $event === 'confirm_needed') ? (string) $detail : '',
-            'card_url'     => ($action === 'subscription_failed') ? pg_subscription_card_url((int) $id, time()) : '',
         );
 
         unset($row['card_ref']);
 
-        $fields = pg_subscription_mail_fields($row, $context);
+        $notice = null;
         $unless_named = array();
 
         if ($action === 'subscription_price_changed') {
             $row['vat_id'] = (string) ($first['vat']['id'] ?? '');
-            $fields = array_merge($fields, pg_subscription_price_mail_fields($row, db_item("SELECT amount, detail FROM subscription_events WHERE id = '" . e((int) $event_id) . "'")));
+            $notice = db_item("SELECT amount, detail FROM subscription_events WHERE id = '" . e((int) $event_id) . "'");
             $unless_named = array('subscription_change_reason');
         }
 
+        $fields = function () use ($row, $context, $action, $notice) {
+            $context['product_name'] = (string) pg_tr_data_text($context['product_name']);
+            $context['card_url'] = ($action === 'subscription_failed') ? pg_subscription_card_url((int) $row['id'], time()) : '';
+
+            return array_merge(
+                pg_subscription_mail_fields($row, $context),
+                ($action === 'subscription_price_changed') ? pg_subscription_price_mail_fields($row, $notice) : array()
+            );
+        };
+
         create_auto_email_campaigns(array(
             'action'        => $action,
-            'order_id'      => ((int) $order_id > 0) ? (int) $order_id : (int) $row['order_id'],
+            'order_id'      => pg_subscription_mail_order_id($row, $order_id),
             'contact_id'    => $first['order']['contact_id'],
             'email_address' => ($email !== '') ? $email : $first['order']['billing_email_address'],
             'email_address_first' => ($email !== ''),
             'fields'        => $fields,
             'unless_named'  => $unless_named,
-            'data'          => array('subscription' => $row),
+            'data'          => function () use ($row) { return array('subscription' => $row); },
         ));
     } catch (\Throwable $exception) {
         log_activity(pg_log_lang(array(
@@ -3060,9 +3099,10 @@ function pg_subscription_price_notices($id)
  * Placeholders: the last id seen and how many rows; with $one, the id only.
  *
  * @param bool $one
+ * @param bool $stopped a paused row and one without a next charge too
  * @return string
  */
-function pg_subscription_price_notice_sql($one = false)
+function pg_subscription_price_notice_sql($one = false, $stopped = false)
 {
     return "SELECT s.id, s.status, s.period, s.amount, s.currency, s.next_charge_at, s.created_at, s.card_ref, s.driver,
             oi.price, oi.quantity, oi.tax_total, " . (pg_schema_has('order_items', 'tax_rate') ? 'oi.tax_rate, ' : '') . "oi.recurring_start_date, oi.recurring_number_of_payments, p.price AS product_price,
@@ -3074,7 +3114,7 @@ function pg_subscription_price_notice_sql($one = false)
         FROM subscriptions AS s
         INNER JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
         INNER JOIN products AS p ON p.id = s.product_id
-        WHERE s.status IN ('active', 'past_due') AND (s.next_charge_at > 0) AND (p.selection_type <> 'donation') AND "
+        WHERE " . ($stopped ? "s.status IN ('active', 'past_due', 'paused')" : "s.status IN ('active', 'past_due') AND (s.next_charge_at > 0)") . " AND (p.selection_type <> 'donation') AND "
         . ($one ? '(s.id = ?)' : '(s.id > ?) ORDER BY s.id ASC LIMIT ?');
 }
 
@@ -3184,10 +3224,11 @@ function pg_subscription_price_notices_run($now, array $io)
 function pg_subscription_price_mail_fields($row, $notice)
 {
     $amount = is_array($notice) ? (int) ($notice['amount'] ?? 0) : 0;
+    $currency = (string) ($row['currency'] ?? '');
     $parts = pg_subscription_notice_parts(is_array($notice) ? ($notice['detail'] ?? '') : '');
 
     return array(
-        array('name' => 'subscription_new_amount', 'data' => ($amount > 0) ? trim(pg_format_number($amount / 100, 2) . ' ' . (string) ($row['currency'] ?? '')) : '', 'type' => ''),
+        array('name' => 'subscription_new_amount', 'data' => ($amount > 0) ? trim(pg_money_figure($amount / 100, $currency) . ' ' . $currency) : '', 'type' => ''),
         array('name' => 'subscription_new_date', 'data' => $parts['date'], 'type' => 'date'),
         array('name' => 'subscription_change_reason', 'data' => pg_subscription_notice_reason_text($parts['reason'], $row['vat_id'] ?? ''), 'type' => ''),
     );

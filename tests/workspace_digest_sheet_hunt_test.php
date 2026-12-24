@@ -84,7 +84,8 @@ function workspace_digest_sheet_hunt_test_shop($orders)
 	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 	$db->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, type TEXT DEFAULT 'online', payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, gift_card_short INT, erp_on_account INT DEFAULT 0, order_date INT)");
 	$db->exec('CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, order_id INT, complete INT)');
-	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, quantity INT, shipped_quantity INT)');
+	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, quantity INT, shipped_quantity INT, show_shipped_quantity INT DEFAULT 1)');
+	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, source TEXT, delivered_at INT)');
 
 	foreach ($orders as $order) {
 		$db->prepare('INSERT INTO orders (id, status, payment_method, transaction_id, paid_at, total, gift_card_short, order_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')->execute($order);
@@ -173,6 +174,12 @@ function test_workspace_digest_sheet_shipping_waits_from_the_payment()
 	$cod = ws_digest_sheet_shipping_sql('cod', $now, $known);
 	pg_assert_same(array(array(5), 1), workspace_digest_sheet_hunt_test_read($db, $cod), 'paid at the door: not shipped, never "paid"');
 	pg_assert_contains('To be paid on delivery and not shipped', ws_digest_sheet_order_rows('cod', $db->query($cod['rows'])->fetchAll(PDO::FETCH_ASSOC), $now)[0]['facts'], 'in its own words');
+
+	// A parcel with a number left, whatever quantity was typed.
+	$db->exec("INSERT INTO shipping_tracking_numbers (order_id, ship_to_id, number, status, source, delivered_at) SELECT 2, id, 'T2', 'created', 'panel', 0 FROM ship_tos WHERE order_id = 2");
+	pg_assert_same(array(array(1), 1), workspace_digest_sheet_hunt_test_read($db, $sql), 'an order whose parcel left waits for nobody');
+	$db->exec('DELETE FROM shipping_tracking_numbers');
+	pg_assert_contains(pg_order_list_quick_sql('to_ship', date('Y-m-d', $now), true, false, true, true, true), $sql['rows'], 'the orders list\'s own condition');
 
 	$known = array('paid' => false, 'cod' => true) + $known;
 	pg_assert_same(array(array(1, 3, 4, 5, 2), 5), workspace_digest_sheet_hunt_test_read($db, ws_digest_sheet_shipping_sql('shipping', $now, $known)), 'before the column: from the order\'s day');

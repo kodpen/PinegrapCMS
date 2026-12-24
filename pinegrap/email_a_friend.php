@@ -136,12 +136,14 @@ if ($message != '') {
         "\n";
 }
 
-$body .=
-    lang(array('string' => '{var:1} would like to share the following link with you:', 'vars' => $from_email_address)) . "\n" .
+// The friend reads the language of the page they are sent, not the panel's.
+$body .= pg_site_lang(function () use ($from_email_address, $link_url) {
+    return lang(array('string' => '{var:1} would like to share the following link with you:', 'vars' => $from_email_address)) . "\n" .
     "\n" .
     $link_url . "\n" .
     "\n" .
     lang(array('string' => 'This e-mail was sent to you by {var:1} via the website for {var:2} ({var:3}). For your privacy, your e-mail address has not been stored.', 'vars' => array($from_email_address, ORGANIZATION_NAME, URL_SCHEME . HOSTNAME_SETTING)));
+}, true);
 
 // In the past we would set the from info to the submitter's address
 // however this caused issues with mail providers using DMARC (e.g. Yahoo, AOL),

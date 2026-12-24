@@ -125,6 +125,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $refuse('refund_amount', lang('Enter the amount to refund, such as 120 or 120.50.'));
         }
 
+        $refund_asked = pg_return_refund_plan($return);
+
+        if ($refund_asked !== null) {
+            $fraction = pg_money_fraction_refusal(lang('Amount to refund'), $cents, pg_order_amount_currency($refund_asked['order'], BASE_CURRENCY_CODE), $refund_asked['suggested']);
+
+            if ($fraction !== '') {
+                $refuse('refund_amount', $fraction);
+            }
+        }
+
         $refunded = pg_return_refund($return_id, array(
             'amount'    => $cents,
             'method'    => isset($_POST['refund_method']) ? (string) $_POST['refund_method'] : 'manual',
@@ -649,7 +659,7 @@ if ($refund_plan !== null) {
                         <div class="row g-5">
                             <div class="col-12 md:col-3">
                                 <label for="refund_amount" class="form-label">' . h(lang('Amount to refund')) . '</label>
-                                ' . $liveform->output_field(array('type' => 'text', 'name' => 'refund_amount', 'id' => 'refund_amount', 'value' => pg_format_input_amount($refund_plan['suggested'] / 100), 'inputmode' => 'decimal', 'autocomplete' => 'off', 'class' => 'form-control', 'required' => 'required')) . '
+                                ' . $liveform->output_field(array('type' => 'text', 'name' => 'refund_amount', 'id' => 'refund_amount', 'value' => pg_money_box($refund_plan['suggested'], pg_order_amount_currency($refund_plan['order'], BASE_CURRENCY_CODE)), 'inputmode' => 'decimal', 'autocomplete' => 'off', 'class' => 'form-control', 'required' => 'required')) . '
                             </div>
                             <div class="col-12 md:col-4">
                                 <label for="refund_reference" class="form-label">' . h(lang('Refund reference')) . ' <span class="fg-secondary fw-normal">(' . h(lang('optional')) . ')</span></label>
@@ -980,7 +990,7 @@ echo
                         <hr>
                         <div class="fw-semibold">' . (($order && pg_can_open_contact($user, $order['contact_id'])) ? '<a class="pg-link-secondary" href="edit_contact.php?id=' . (int) $order['contact_id'] . '">' . h($customer) . '</a>' : h($customer)) . '</div>
                         ' . $output_mail_to . '
-                        ' . ($order && ((string) $order['billing_phone_number'] !== '') ? '<div>' . h((string) $order['billing_phone_number']) . '</div>' : '') . '
+                        ' . ($order && ((string) $order['billing_phone_number'] !== '') ? '<div>' . pg_phone_call_link($order['billing_phone_number']) . '</div>' : '') . '
                     </div>
                 </div>
                 <div class="card mb-7">

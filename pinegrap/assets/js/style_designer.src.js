@@ -17485,6 +17485,8 @@ const StyleDesigner = (function () {
               __subscription_status: 'paused', __subscription_status_label: _sdT('Paused'), __subscription_tone: 'secondary',
               __subscription_next: _sdT('Next charge:') + ' 01.12.2026', __subscription_price: '', __subscription_card: '',
               __subscription_event: _sdT('Last event:') + ' ' + _sdT('Paused') + ' (02.11.2026)', __subscription_confirm_url: '',
+              __subscription_address: _sdT('Delivery address:') + ' ' + [_sdT('Alex Morgan') + ' · ' + _sdT('Example Ltd.'), _sdT('Sample Street 1'), _sdT('Flat 4'),
+                  _sdT('Springfield'), _sdT('Illinois') + ' 62701', _sdT('United States')].join(', '), __subscription_address_note: '',
               __subscription_has_actions: '1' }
         ],
         'account.store_credit': [
@@ -18834,6 +18836,12 @@ const StyleDesigner = (function () {
                 if (!_hasChildren && _getSystemWidgetRegionType(node) === 'shipping_method') {
                     var _smSample = _sdShippingMethodSectionSample(_sec, doc);
                     if (_smSample) _hint = _smSample;
+                }
+                // A Shipping Address's verified addresses, likewise
+                // (_sdShippingAddressSectionSample()).
+                if (!_hasChildren && _getSystemWidgetRegionType(node) === 'shipping_address_and_arrival') {
+                    var _saSample = _sdShippingAddressSectionSample(_sec, doc);
+                    if (_saSample) _hint = _saSample;
                 }
                 if (_hint) {
                     // Canvas decoration: never part of a text edit, never
@@ -54839,6 +54847,7 @@ const StyleDesigner = (function () {
         if (_sdOrderPreviewOpens(kind, section)) return _sdOrderPreviewOpenRow();
         if (_sdCartOpens(kind, section)) return _sdCartOpenRow();
         if (_sdShippingMethodOpens(kind, section)) return _sdShippingMethodOpenRow();
+        if (_sdShippingAddressOpens(kind, section)) return _sdShippingAddressOpenRow();
         if (_sdAccountOpens(kind, section)) {
             return '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 mt-2 text-wrap" data-sd-op-open>' +
                     '<span class="bi bi-magic me-1"></span>' + esc(_sdT('Convert to design elements')) + '</button>' +
@@ -56213,6 +56222,82 @@ const StyleDesigner = (function () {
         return box;
     }
 
+    // ── Shipping Address: the verified addresses box ─────────────────────
+    // The elements that take the section verified_addresses' place when it
+    // is opened (pg_sa_part()). The page's script finds each piece by its
+    // data-pg-sa-v; the words of the message, the picked address and the
+    // options are the canvas's, the site puts its own there.
+    /* @pg-site-output */
+    function _sdShippingAddressPart(section) {
+        if (section !== 'verified_addresses') return [];
+        var hook = function (name, attrs) { return [{ name: 'data-pg-sa-v', value: name }].concat(attrs || []); };
+        var list = function (part, label, name) {
+            return _sdPartEl('div', 'mb-3', name, { _attrs: hook(part + '-wrap') }, [
+                _sdPartEl('label', 'form-label', _sdT('Label'), { text: label }),
+                _sdPartEl('select', 'form-select', _sdT('Pick list'), { _attrs: hook(part) }, [
+                    _sdPartEl('option', '', _sdT('Option'), { text: _sdT('Filled by the server'), _attrs: [{ name: 'value', value: '' }] })
+                ])
+            ]);
+        };
+        return [_sdPartEl('div', 'pg-sa-verified', _sdT('Verified Addresses'), { _bindings: { eo_visible_if: 'has_verified_addresses' } }, [
+            list('country', _sdT('Select a Country:'), _sdT('Country')),
+            list('state', _sdT('Select a State:'), _sdT('State')),
+            list('address', _sdT('Select a Verified Address:'), _sdT('Address')),
+            _sdPartEl('div', 'mb-2', _sdT('Message'), { text: _sdT('The message for the visitor'),
+                _attrs: hook('message', [{ name: 'role', value: 'status' }]) }),
+            _sdPartEl('div', 'mb-3 fw-bold', _sdT('Chosen address'), { text: _sdT('The chosen address'), _attrs: hook('summary') }),
+            _sdPartEl('div', 'mb-3', _sdT('Button'), { _attrs: hook('button-wrap') }, [
+                _sdPartEl('button', 'btn btn-primary', _sdT('Use This Address'), { text: _sdT('Use This Address'),
+                    _attrs: hook('use', [{ name: 'type', value: 'button' }]) })
+            ])
+        ])];
+    }
+
+    // Whether a Shipping Address section opens into elements.
+    function _sdShippingAddressOpens(kind, section) {
+        return kind === 'shipping_address_and_arrival' && _sdShippingAddressPart(section).length > 0;
+    }
+
+    function _sdShippingAddressOpenRow() {
+        return '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 mt-2 text-wrap" data-sd-op-open>' +
+                '<span class="bi bi-magic me-1"></span>' + esc(_sdT('Convert to design elements')) + '</button>' +
+            '<div style="font-size:.66rem;color:#888;margin-top:3px">' +
+                esc(_sdT('Puts what the site prints here as elements you design: the three pick lists, the message, the chosen address and the button. The site prints the same until you change them.')) +
+            '</div>';
+    }
+
+    // The Shipping Address section `node`, in place, as its part (as
+    // _sdShippingMethodSectionToTree()): the box keeps its classes and its
+    // other bindings. Returns the node, or null when it does not open.
+    function _sdShippingAddressSectionToTree(node) {
+        var p = (node && node.props) || {};
+        var section = (p._bindings || {}).section;
+        if (!_sdShippingAddressOpens(_getSystemWidgetRegionType(node), section)) return null;
+        delete p._bindings.section;
+        if (!Object.keys(p._bindings).length) delete p._bindings;
+        node.children = _sdShippingAddressPart(section);
+        var hit = _sdAnyParent(node);
+        if (hit && hit.sid) _sharedDirty[hit.sid] = true;
+        return node;
+    }
+
+    // The section unopened, as a canvas box: what pg_sa_verified_box_html()
+    // shows at first, the country list alone; inert, never saved. null for
+    // any other section.
+    /* @pg-site-output */
+    function _sdShippingAddressSectionSample(section, doc) {
+        if (section !== 'verified_addresses') return null;
+        var box = doc.createElement('div');
+        box.className = 'sd-section-binding-hint sd-section-sample';
+        box.setAttribute('inert', '');
+        box.style.cssText = 'pointer-events:none';
+        box.innerHTML = '<div class="pg-sa-verified"><div class="mb-3">' +
+            '<label class="form-label">' + esc(_sdT('Select a Country:')) + '</label>' +
+            '<select class="form-select"><option>' + esc(_sdT('Filled by the server')) + '</option></select></div></div>' +
+            '<div class="small text-body-secondary fst-italic mt-1">' + esc(_sdT('The site lists the countries; the states, the addresses, the chosen address and the Use This Address button follow each choice.')) + '</div>';
+        return box;
+    }
+
     // ── Order preview blocks (offers, gift cards, periods, installments) ──
     // The applied offers, gift cards and recurring payments open into lists
     // of the designer's own elements (_sdOrderPreviewPart(), twin of
@@ -56719,6 +56804,9 @@ const StyleDesigner = (function () {
                         bound('span', 'me-2', _sdT('Card'), '__subscription_card', _sdPartWhen('__subscription_card', 'not_empty')),
                         bound('span', '', _sdT('Last event'), '__subscription_event', _sdPartWhen('__subscription_event', 'not_empty'))
                     ])),
+                bound('div', 'small text-break', _sdT('Delivery address'), '__subscription_address', _sdPartWhen('__subscription_address', 'not_empty')),
+                bound('div', 'small fw-semibold', _sdT('Why the delivery address is not the chosen one'), '__subscription_address_note',
+                    _sdPartWhen('__subscription_address_note', 'not_empty')),
                 _sdPartEl('div', 'mt-2', _sdT('Confirm the payment'), _sdPartWhen('__subscription_confirm_url', 'not_empty'), [
                     _sdPartEl('a', 'btn btn-sm btn-warning', _sdT('Confirm the payment'), { text: _sdT('Confirm the payment'), href: '#',
                         _bindings: { href: '__subscription_confirm_url' }, _attrs: [{ name: 'rel', value: 'noopener noreferrer' }] })
@@ -57066,6 +57154,14 @@ const StyleDesigner = (function () {
         }).join('');
     }
 
+    // pg_subscription_address_account_html() while its form is closed: the link
+    // that opens it.
+    /* @pg-site-output */
+    function _sdAccountSubscriptionAddressHtml(product) {
+        return '<a href="#" class="btn btn-sm btn-outline-secondary">' + esc(_sdT('Change address'))
+            + '<span class="visually-hidden">: ' + esc(product) + '</span></a>';
+    }
+
     // pg_subscription_customer_view_html(); view rows in
     // pg_subscription_customer_view_rows()' shape.
     /* @pg-site-output */
@@ -57084,6 +57180,8 @@ const StyleDesigner = (function () {
             });
             if (r.event !== '') html += '<span>' + esc(r.event) + '</span>';
             html += '</div>';
+            if (r.address !== '') html += '<div class="small text-break">' + esc(r.address) + '</div>';
+            if (r.address_note !== '') html += '<div class="small fw-semibold">' + esc(r.address_note) + '</div>';
             if (r.confirm_url !== '') {
                 html += '<div class="mt-2"><a href="' + esc(r.confirm_url) + '" class="btn btn-sm btn-warning" rel="noopener noreferrer">'
                     + esc(_sdT('Confirm the payment')) + '</a></div>';
@@ -57176,7 +57274,9 @@ const StyleDesigner = (function () {
                 return { product: r.__subscription_product, amount: r.__subscription_amount, tone: r.__subscription_tone,
                     status_label: r.__subscription_status_label, next: r.__subscription_next, price: r.__subscription_price,
                     card: r.__subscription_card, event: r.__subscription_event, confirm_url: r.__subscription_confirm_url,
-                    actions_html: _sdAccountSubscriptionActionsHtml(r.__subscription_status) };
+                    address: r.__subscription_address, address_note: r.__subscription_address_note,
+                    actions_html: _sdAccountSubscriptionActionsHtml(r.__subscription_status)
+                        + _sdAccountSubscriptionAddressHtml(r.__subscription_product) };
             }));
         }
         if (section === 'store_credit_convert') return _sdAccountCreditConvertHtml('120', '₺12,00');
@@ -68791,7 +68891,7 @@ const StyleDesigner = (function () {
             el.addEventListener('click', function () {
                 if (!selectedNode) return;
                 saveState();
-                var node = _sdOrderPreviewSectionToTree(selectedNode) || _sdAccountSectionToTree(selectedNode) || _sdCartSectionToTree(selectedNode) || _sdShippingMethodSectionToTree(selectedNode);
+                var node = _sdOrderPreviewSectionToTree(selectedNode) || _sdAccountSectionToTree(selectedNode) || _sdCartSectionToTree(selectedNode) || _sdShippingMethodSectionToTree(selectedNode) || _sdShippingAddressSectionToTree(selectedNode);
                 if (!node) return;
                 selectedNodes = [];
                 if (typeof expandAncestorsAnywhere === 'function') expandAncestorsAnywhere(node);
@@ -77565,6 +77665,8 @@ const StyleDesigner = (function () {
                 ['__subscription_price',        _sdT('Price change notice')],
                 ['__subscription_card',         _sdT('Card')],
                 ['__subscription_event',        _sdT('Last event')],
+                ['__subscription_address',      _sdT('Delivery address')],
+                ['__subscription_address_note', _sdT('Why the delivery address is not the chosen one')],
                 ['__subscription_confirm_url',  _sdT('Payment confirmation URL')],
                 ['__subscription_actions_html', _sdT('Pause, resume, cancel and card update forms (HTML)')],
                 ['__subscription_has_actions',  _sdT('Offers an action (yes/no)')]
@@ -78107,6 +78209,9 @@ const StyleDesigner = (function () {
         __subscription_card:         _sdT('Card ending {var:1}').replace('{var:1}', '4242'),
         __subscription_event:        _sdT('Last event:') + ' ' + _sdT('Renewed') + ' (17.11.2026)',
         __subscription_confirm_url:  '',
+        __subscription_address:      _sdT('Delivery address:') + ' ' + [_sdT('Sam Carter') + ' · ' + _sdT('Cooper Studio'), _sdT('Harbour Road 12'), _sdT('Floor 2'),
+                  _sdT('Portland'), _sdT('Oregon') + ' 97201', _sdT('United States')].join(', '),
+        __subscription_address_note: '',
         __subscription_has_actions:  '1',
         __credit_id:          '6',
         __credit_kind_label:  _sdT('Manual'),
@@ -84491,8 +84596,7 @@ const StyleDesigner = (function () {
                             createNode('content', { contentType: 'heading', tag: 'h5', text: _sdT('Shipping Address Help'), cssClass: 'mb-2' }),
                             createNode('content', { contentType: 'paragraph', text: _sdT('Don\'t know the exact address?'), cssClass: 'fw-semibold mb-1' }),
                             createNode('content', { contentType: 'paragraph', text: _sdT('Choose from one of our verified shipping addresses.'), cssClass: 'text-muted mb-3' }),
-                            createNode('semantic', { tag: 'div', cssClass: '', customName: _sdT('Verified Addresses'),
-                                _bindings: { section: 'verified_addresses' } })
+                            _sdShippingAddressPart('verified_addresses')[0]
                         ]),
                         createNode('semantic', { tag: 'div', cssClass: 'row', customName: _sdT('Name') }, [
                             _swAcctSelect(_sdT('Salutation'), saId + '_salutation', 'salutation', 'col-sm-4'),

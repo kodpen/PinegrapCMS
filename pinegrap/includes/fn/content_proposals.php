@@ -1898,9 +1898,7 @@ function pg_content_proposals_workspace()
         return false;
     }
 
-    if (!function_exists('ws_approval_create')) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
     return function_exists('ws_enabled') && ws_enabled() && function_exists('ws_approvals_ready') && ws_approvals_ready();
 }

@@ -762,7 +762,7 @@ function submit_order($type) {
                 // payment page never brings back, and the contact keeps the
                 // answer then too. A gateway return skips this block.
                 pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, $liveform->get_field_value('opt_in_displayed'), $ghost, $opt_in,
-                    pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms')));
+                    pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms'), $liveform->get_field_value('billing_country')));
             } else {
                 if ($liveform->field_in_session('tax_number')) {
                     // The card is not updated from the billing block, but a card with no
@@ -1537,6 +1537,16 @@ function submit_order($type) {
         check_inventory($liveform);
         check_reservations($liveform);
     }
+
+    if (!$payment_returned) {
+        // A cart filled before the limit of one product form a piece: the order waits until the
+        // buyer lowers the quantity, so what was typed for each piece stays. Asked last, as a
+        // smaller maximum or stock has lowered the line above.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+        foreach (pg_product_form_lines_over_limit($_SESSION['ecommerce']['order_id'] ?? '') as $over_line_id => $over_line_error) {
+            $liveform->mark_error('quantity[' . $over_line_id . ']', h($over_line_error));
+        }
+    }
     
     // loop through all order items in order to determine if all required products are in order;
     // a line the checks above took off requires nothing
@@ -1739,7 +1749,7 @@ function submit_order($type) {
         && ($liveform->check_form_notices() == FALSE)
         && pg_sms_cod_applies($liveform->get_field_value('payment_method'), $erp_on_account_requested, pg_sms_code_on('cod'), pg_order_hands_over((int) ($_SESSION['ecommerce']['order_id'] ?? 0)))
     ) {
-        $sms_code_refusal = pg_sms_code_verify('cod', 'order:' . (int) ($_SESSION['ecommerce']['order_id'] ?? 0), (string) $billing_phone_number, $sms_code_posted);
+        $sms_code_refusal = pg_sms_code_verify('cod', 'order:' . (int) ($_SESSION['ecommerce']['order_id'] ?? 0), (string) $billing_phone_number, $sms_code_posted, (string) $billing_country);
 
         if ($sms_code_refusal !== '') {
             $liveform->mark_error(($sms_code_refusal === 'number') ? 'billing_phone_number' : 'sms_code', pg_sms_code_sentence($sms_code_refusal));

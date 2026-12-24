@@ -734,43 +734,126 @@ function erp_payment_method_labels()
 }
 
 /**
- * An order's complete recipients with the shipping method each one goes by,
- * for erp_order_shipment_pick().
+ * An order's complete recipients with the shipping method each one goes by
+ * and the day its goods left, for erp_order_shipment_pick(). A marketplace's
+ * recipient counts from the start: its import marks it complete only once the
+ * parcel arrived.
  *
  * @param int $order_id
  * @param int $ship_to_id  Only this recipient; 0 for all of them
- * @return array rows with ship_date, shipping_method_id, name, carrier_title,
- *               carrier_vkn
+ * @return array rows with id, ship_date, shipping_method_id, name,
+ *               carrier_title, carrier_vkn, left_on (Y-m-d; '' when nothing
+ *               says that its goods left)
  */
 function erp_order_shipment_recipients($order_id, $ship_to_id = 0)
 {
-    return (array) db_items("SELECT ship_tos.ship_date, ship_tos.shipping_method_id,
-            shipping_methods.name, shipping_methods.carrier_title, shipping_methods.carrier_vkn
+    $order_id = (int) $order_id;
+    $recipients = (array) db_items("SELECT ship_tos.id, ship_tos.ship_date, ship_tos.shipping_method_id,
+            shipping_methods.name, shipping_methods.carrier_title, shipping_methods.carrier_vkn,
+            orders.type AS order_type
         FROM ship_tos
+        INNER JOIN orders ON orders.id = ship_tos.order_id
         LEFT JOIN shipping_methods ON ship_tos.shipping_method_id = shipping_methods.id
-        WHERE ship_tos.order_id = '" . (int) $order_id . "' AND ship_tos.complete = 1
+        WHERE ship_tos.order_id = '" . $order_id . "' AND (ship_tos.complete = 1 OR orders.type = 'marketplace')
             " . (((int) $ship_to_id > 0) ? "AND ship_tos.id = '" . (int) $ship_to_id . "'" : '') . "
         ORDER BY ship_tos.id ASC");
+
+    if ($recipients === array()) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+    $parcels = (array) db_items("SELECT ship_to_id, number"
+        . (pg_shipment_rows_ready() ? ', source, status, shipped_at, delivered_at' : '') . "
+        FROM shipping_tracking_numbers
+        WHERE order_id = '" . $order_id . "' AND TRIM(number) <> ''
+        ORDER BY id ASC");
+    $addresses = pg_order_list_addresses((array) db_items(pg_order_list_ship_lines_sql(array($order_id))), $parcels);
+    $addresses = $addresses[$order_id] ?? array();
+    $today = date('Y-m-d');
+
+    foreach ($recipients as $index => $recipient) {
+        $id = (int) $recipient['id'];
+        $recipients[$index]['left_on'] = erp_order_shipment_day(
+            (string) $recipient['ship_date'],
+            (string) $recipient['order_type'],
+            pg_order_view_address_shipping($addresses[$id] ?? array()),
+            array_filter($parcels, function ($parcel) use ($id) {
+                return (int) $parcel['ship_to_id'] === $id;
+            }),
+            $today
+        );
+    }
+
+    return $recipients;
 }
 
 /**
- * Which recipient's ship date and which one's carrier stand for the whole
- * order (erp_order_shipment()). Pure.
+ * The day the goods of one address left the shop. Pure.
  *
- * @param array  $recipients erp_order_shipment_recipients()
+ * Checkout writes its estimate into ship_tos.ship_date and staff type the
+ * real day into the same column, so that date is read only beside a record
+ * that something was sent: a parcel that left, or a shipped quantity
+ * (pg_order_view_address_shipping(), the order screen's Shipped pill). A
+ * parcel that left names its own day, which a corrected ship date moves
+ * (pg_shipment_correction_shipped()); the first of several is the sale's.
+ *
+ * Two kinds of order have no estimate in the column: a marketplace's import
+ * writes it when the marketplace says the parcel is on its way, and a counter
+ * sale is handed over as it is paid.
+ *
+ * @param string $ship_date  ship_tos.ship_date
+ * @param string $order_type orders.type
+ * @param string $shipping   pg_order_view_address_shipping() of the address
+ * @param array  $parcels    its rows of shipping_tracking_numbers: number,
+ *                           source, status, shipped_at, delivered_at
  * @param string $today      Y-m-d
+ * @return string Y-m-d, '' when nothing says that the goods left
+ */
+function erp_order_shipment_day($ship_date, $order_type, $shipping, array $parcels, $today)
+{
+    $day = '';
+
+    foreach ($parcels as $parcel) {
+        $shipped_at = (int) ($parcel['shipped_at'] ?? 0);
+
+        if (($shipped_at <= 0) || !pg_shipment_left_shop($parcel)) {
+            continue;
+        }
+
+        $left = date('Y-m-d', $shipped_at);
+
+        if (($left <= $today) && (($day === '') || ($left < $day))) {
+            $day = $left;
+        }
+    }
+
+    if ($day !== '') {
+        return $day;
+    }
+
+    $sent = ($shipping !== 'none') || in_array($order_type, array('marketplace', 'local'), true);
+
+    return ($sent && ($ship_date !== '') && ($ship_date !== '0000-00-00') && ($ship_date <= $today)) ? $ship_date : '';
+}
+
+/**
+ * Which recipient's day and which one's carrier stand for the whole order
+ * (erp_order_shipment()). Pure.
+ *
+ * @param array $recipients erp_order_shipment_recipients()
  * @return array shipped => the row that left first, or null; carrier => the
  *               row whose shipping method names the carrier, or null
  */
-function erp_order_shipment_pick(array $recipients, $today)
+function erp_order_shipment_pick(array $recipients)
 {
     $shipped = null;
     $with_method = null;
 
     foreach ($recipients as $recipient) {
-        $ship_date = (string) ($recipient['ship_date'] ?? '');
-        if ($ship_date !== '' && $ship_date !== '0000-00-00' && $ship_date <= $today
-            && ($shipped === null || $ship_date < $shipped['ship_date'])) {
+        $left_on = (string) ($recipient['left_on'] ?? '');
+        if ($left_on !== '' && ($shipped === null || $left_on < $shipped['left_on'])) {
             $shipped = $recipient;
         }
         if ($with_method === null && (int) ($recipient['shipping_method_id'] ?? 0) > 0) {
@@ -787,19 +870,53 @@ function erp_order_shipment_pick(array $recipients, $today)
 /**
  * When an order left and who carried it.
  *
- * An order can have several recipients, each with its own ship date and
- * shipping method. The earliest ship date is the date the sale was shipped,
- * and the carrier is the one of that recipient. When nothing has shipped yet
- * the date stays zero, but the carrier is still reported from the first
- * recipient with a shipping method: it is chosen at checkout, well before
- * the goods leave. The carrier's registered title falls back to the name of
- * the shipping method when it was not filled in.
+ * An order can have several recipients, each with its own parcels and
+ * shipping method. The day the first of them left is the date the sale was
+ * shipped, and the carrier is the one of that recipient. When nothing has
+ * left yet the date stays zero, however long checkout's estimate has passed
+ * (erp_order_shipment_day()), but the carrier is still reported from the
+ * first recipient with a shipping method: it is chosen at checkout, well
+ * before the goods leave. The carrier's registered title falls back to the
+ * name of the shipping method when it was not filled in.
  *
- * Checkout stores an estimated ship date for each recipient when the order is
- * placed, and the order screen is where it is corrected once the goods have
- * actually left. A date that has not arrived yet cannot be the day the goods
- * left, so it is not reported and the invoice carries no shipment date until
- * then.
+ * @param int $order_id
+ * @param int $ship_to_id  Only this recipient's; 0 for the whole order
+ * @return array ['shipment_date' => 'Y-m-d' or '0000-00-00',
+ *               'estimate' => the earliest ship date the recipients hold that
+ *               has come, sent or not, or '0000-00-00': what an invoice was
+ *               given before the goods were asked about,
+ *               'carrier_title' => string, 'carrier_vkn' => string]
+ */
+function erp_order_shipment_read($order_id, $ship_to_id = 0)
+{
+    $shipment = array('shipment_date' => '0000-00-00', 'estimate' => '0000-00-00', 'carrier_title' => '', 'carrier_vkn' => '');
+
+    $recipients = erp_order_shipment_recipients($order_id, $ship_to_id);
+    $pick = erp_order_shipment_pick($recipients);
+    $shipped = $pick['shipped'];
+    $carrier = $pick['carrier'];
+    $dates = array_filter(array_column($recipients, 'ship_date'), function ($date) {
+        return ((string) $date > '0000-00-00') && ((string) $date <= date('Y-m-d'));
+    });
+
+    if ($shipped !== null) {
+        $shipment['shipment_date'] = (string) $shipped['left_on'];
+    }
+    if ($dates) {
+        $shipment['estimate'] = (string) min($dates);
+    }
+    if ($carrier !== null) {
+        $title = trim((string) ($carrier['carrier_title'] ?? ''));
+        $shipment['carrier_title'] = ($title !== '') ? $title : trim((string) ($carrier['name'] ?? ''));
+        $shipment['carrier_vkn'] = trim((string) ($carrier['carrier_vkn'] ?? ''));
+    }
+
+    return $shipment;
+}
+
+/**
+ * erp_order_shipment_read() as an invoice takes it: the fields of
+ * erp_invoices alone.
  *
  * @param int $order_id
  * @param int $ship_to_id  Only this recipient's; 0 for the whole order
@@ -807,20 +924,8 @@ function erp_order_shipment_pick(array $recipients, $today)
  */
 function erp_order_shipment($order_id, $ship_to_id = 0)
 {
-    $shipment = array('shipment_date' => '0000-00-00', 'carrier_title' => '', 'carrier_vkn' => '');
-
-    $pick = erp_order_shipment_pick(erp_order_shipment_recipients($order_id, $ship_to_id), date('Y-m-d'));
-    $shipped = $pick['shipped'];
-    $carrier = $pick['carrier'];
-
-    if ($shipped !== null) {
-        $shipment['shipment_date'] = (string) $shipped['ship_date'];
-    }
-    if ($carrier !== null) {
-        $title = trim((string) ($carrier['carrier_title'] ?? ''));
-        $shipment['carrier_title'] = ($title !== '') ? $title : trim((string) ($carrier['name'] ?? ''));
-        $shipment['carrier_vkn'] = trim((string) ($carrier['carrier_vkn'] ?? ''));
-    }
+    $shipment = erp_order_shipment_read($order_id, $ship_to_id);
+    unset($shipment['estimate']);
 
     return $shipment;
 }

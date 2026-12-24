@@ -118,7 +118,7 @@ function test_translate_api_groups_follow_the_screen()
 	foreach (array('translations.strings.list', 'translations.updates.start') as $id) {
 		foreach ($routes[$id]['params'] as $param) {
 			if ($param['name'] === 'group') {
-				pg_assert_same(array('catalog', 'services', 'events', 'shipping', 'lists', 'forms', 'pictures', 'ui'), $param['values'], $id);
+				pg_assert_same(array('catalog', 'services', 'events', 'shipping', 'lists', 'mails', 'forms', 'pictures', 'ui'), $param['values'], $id);
 			}
 		}
 	}
