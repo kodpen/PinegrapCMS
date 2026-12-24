@@ -28,7 +28,7 @@ foreach (array(
 	'design_file_list_edit', 'offer_list_edit', 'region_list', 'variant_set_list', 'state_list_edit', 'tax_zone_list_edit',
 	'theme_list_edit', 'country_list_edit', 'container_list_edit', 'verified_shipping_address_list_edit', 'currency_list_edit',
 	'menu_list_edit', 'referral_source_list_edit', 'style_list_edit', 'zone_list_edit', 'commission_list', 'audit_list', 'site_log_list',
-	'product_list', 'list_view_export',
+	'product_list', 'list_view_export', 'erp_account_list', 'submitted_form_list', 'messages_sends',
 ) as $list_card_test_module) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $list_card_test_module . '.php');
 }
@@ -144,6 +144,17 @@ function pg_test_list_card_named()
 		'Orders, all' => array(pg_order_list_columns(true, 'Member ID', true), array('order_date', 'customer', 'status', 'total'), $order),
 		'Orders' => array(pg_order_list_columns(false, 'Member ID', false), array('order_date', 'customer', 'status', 'total'), $order),
 		'ERP Invoices' => array(pg_test_list_card_file_columns('erp_invoices.php'), array('account', 'direction', 'status', 'total'), $invoice),
+		'ERP Accounts' => array(pg_erp_account_list_columns(false, 'Tax number'), array('kind', 'city', 'balance', 'direction'), array('name', 'kind', 'contact', 'tax_number', 'city', 'balance', 'direction', 'actions')),
+		'Submitted Forms' => array(pg_submitted_form_list_columns(), array('reference_code', 'status', 'contact', 'submitted'), array('custom_form', 'reference_code', 'status', 'contact', 'user', 'form_editor', 'submitted')),
+		// Page, Payment and the SEO score join some lists only: the date stays on the card.
+		'Submitted Forms, every added column' => array(pg_submitted_form_list_insert_after(pg_submitted_form_list_columns(true, true, true), 'custom_form', 'seo', pg_list_table_seo_column('seo_record.seo_score')), array('reference_code', 'status', 'contact', 'submitted'), array('custom_form', 'seo', 'page', 'reference_code', 'status', 'payment', 'contact')),
+		'Incoming e-invoices' => array(pg_test_list_card_file_columns('erp_inbox.php'), array('date', 'supplier', 'total', 'status'), array('number', 'date', 'supplier', 'type', 'total', 'provider_status', 'status')),
+		'Delivery Notes' => array(pg_test_list_card_file_columns('erp_waybills.php'), array('ship_date', 'account', 'ship_to', 'status'), array('number', 'date', 'ship_date', 'account', 'ship_to', 'carrier', 'lines', 'order', 'invoice', 'status')),
+		'Accountant' => array(pg_test_list_card_file_columns('erp_accountant.php'), array('number', 'account', 'total', 'status'), array('date', 'number', 'account', 'net', 'vat', 'tax2', 'total', 'status')),
+		'Subscriptions' => array(pg_test_list_card_file_columns('view_subscriptions.php'), array('customer', 'amount', 'status', 'next_charge'), array('subscription', 'customer', 'product', 'amount', 'period', 'status', 'next_charge')),
+		'Returns' => array(pg_test_list_card_file_columns('view_returns.php'), array('customer', 'status', 'requested', 'refund_due'), array('return', 'order', 'customer', 'items', 'reason', 'status', 'requested', 'refund_due')),
+		'Pick waves' => array(pg_test_list_card_file_columns('view_pick_waves.php'), array('made', 'units', 'status', 'packed'), array('wave', 'made', 'location', 'addresses', 'units', 'status', 'packed')),
+		'Messages, sent' => array(pg_messages_sends_columns(), array('recipient', 'channel', 'state', 'at'), array('what', 'recipient', 'channel', 'source', 'state', 'result', 'at')),
 	);
 
 	foreach (array_keys(pg_product_list_filters()) as $filter) {

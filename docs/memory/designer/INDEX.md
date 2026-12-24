@@ -251,9 +251,9 @@
 - custom-form-model.md: custom_form widget model: controls are the fields (no field list), column sources, props._cf record, form_source page vs existing. [decision: decisions-made-product-283.md]
 - custom-form-open-slots.md: Custom form slots opened (CB4, #9806): the step buttons a designer builds (form_step_nav), the steps and CAPTCHA drawn on the canvas as the site prints them
 - custom-form-options-and-rules.md: custom_form options live on the element, page_type is not the form marker (pg_form_page_sql), validation, confirmation, email body, CAPTCHA, migration, legacy field screens read-only.
-- custom-form-other-reworded.md: The "Other" option of a designed form given another text: its earlier answers stay its own (rules.other.earlier), who reads them, a site reworded before that, a renamed ordinary option
+- custom-form-other-reworded.md: The "Other" option of a designed form given another text: its earlier answers stay its own (rules.other.earlier), who reads them, a site reworded before that, where an ordinary option is told
 - custom-form-other.md: The "Other" option of a designed form field (rules.other, board N6): the markup's marks, the Options panel switch, the site's draw and check, the answer stored as "Other: text"
-- custom-form-overview.md: Start of the custom-form-* files: what a designed form is, the decisions that bind it, its parts by the panel label, which file holds what, how a new control or field setting is added [decision: decisions-made-product-161.md, decisions-made-product-19.md]
+- custom-form-overview.md: Start of the custom-form-* files: what a designed form is, the decisions that bind it, its parts by label, which file holds what, how a control or setting is added [decision: decisions-made-product-161.md, decisions-made-product-19.md]
 - custom-form-page-copy.md: What Duplicate Page copies of a form: every column of the fields, choices and pick list targets, a field once, a designed form's settings and its field-id settings moved to the copy (#11453, #16276)
 - custom-form-payment-staff.md: Paid state of a designed form's record for staff and integrations: the badge, the order link, Record an offline payment, the API fields, form.paid
 - custom-form-payment-step.md: The payment step of a designed form on the site (FL5, #6368): choices, pg_payment_box(), submit, the fee order's completion, 3-D Secure return, the payment alone on retry
@@ -1204,6 +1204,7 @@
 - form-list-viewer-filter.md: A form list's viewer filter (submitter, editor, watcher, ORed): who counts as which; watchers of the detail page, classic or designed with a record view of the list's form
 - form-mail-absolute-dates.md: Which date an e-mail prints for ^^field^^%%relative%%: the absolute date and time in the site's zone; only a page being drawn prints "2 minutes ago"
 - form-new-fields-drawing.md: Drawing of the six new form fields in words, boards N1 to N6: star rating, scale, table question, ranking, picture choice and the "Other" option, with what each stores [decision: decisions-made-product-161.md]
+- form-option-renamed.md: An option of a form field given another value keeps its earlier answers (rules.earlier): the writers, a rename told from a new option, a swap, the readers, what the save says
 - form-payment-step-hunt.md: Bug hunt of a form's payment step (2026-12-18): designer fee bounds, fee order billing address, held mail confirmation link; what read clean, what was left
 - form-payments-hunt.md: Bug hunt of a designed form's fee (includes/fn/form_payments.php, 2026-12-06): the over-large typed amount fixed, what was read clean, what was left
 - form-steps-hunt.md: Bug hunt of a designed form split into steps (custom_form_steps.php, #16423): what was fixed, what read clean, what was left
@@ -1238,6 +1239,7 @@
 - layout-drawn-reader.md: Which layout a classic page draws (pg_layout_drawn(), pg_layout_drawn_pages()): the design style's layout type override, the own file, and the places that ask it (#13790) [decision: decisions-made-product-171.md]
 - layout-editor-classic.md: The layout editor screen edit_page_layout.php (L5a, #3084) for a page not on a visual design: who reaches it, the layout_code action, hosted sites, where Edit Layout goes [decision: decisions-made-product-2.md]
 - layout-field-labels-escaped.md: A field's label in page layouts (View Order, custom form, generated rows, starter layouts) goes through h(); how the layout converter reads both ways, what an older site layout does
+- layout-form-choices.md: What the choices of a classic form keep when it becomes design elements: e-mail address, upload folder, shortened pick list, starting choice; what is named before the first save (#19137)
 - layout-form-converter-editor.md: W22b "Convert to design elements" on a custom form page's system region: the button, the layout_code convert action, the widget placed after the region, toasts, rows the sync keeps
 - layout-form-converter.md: W22 classic custom form layout -> custom_form widget tree (pg_layout_form_convert): what each PHP piece becomes, choice fieldsets, CAPTCHA, ids, what is dropped or reported missing [decision: here]
 - layout-own-file.md: Which file draws a page's custom layout (pg_layout_own_file()): the page's own file or the generated layout, a modified page without its file, and a page type change (#13788)
@@ -1512,6 +1514,7 @@
 - record-edit-in-place-spots.md: Which bound elements of a page the Preview lets a person correct in place for one collection item, and with which control (RE2, #11583): PGRecordEditSpots, scopes, tokens, properties
 - record-file-ownership.md: Which files a collection item or submitted form owns (its uploads, never a chosen library picture), what a door that lets a file go must do, and the uploads only its History names [decision: here]
 - record-files-designed-hunt.md: Bug hunt of record uploads on designed pages (includes/record_files.php, 2026-12-05, PR #13648): the four faults fixed, what read clean, what was left and why
+- record-list-order-by-stars.md: A record list ordered by the average of its records' star ratings (#19378): one rating a member, the newest; ties, unrated records, the one query behind every average, the classic list
 - record-media-field-share-image.md: A form's RSS media upload opens with the record; og:image comes from the form's share image field, then the media field, and skips an upload an anonymous visitor cannot open (#2191, #2174, #2891)
 - record-old-file-address.md: A replaced upload's old address leads to the file the record's field has now: form_old_file, who is sent on, the plain 404, kept names, when the rows go (#19358) [decision: here]
 - record-page-lookup-cost.md: pg_ap_record_page() finds a record page without reading every page tree (record view ids, binary LIKE, decoded tree confirms); Submitted Form screen cost before and after
@@ -1578,7 +1581,8 @@
 - shared-components-panel.md: Deleting shared components and system widgets without opening a design (designs home panel), how usage is counted, and why deleting a design leaves those rows alone (pg_designer_delete_design()).
 - shipping-address-verified-box.md: Verified shipping addresses help box of the Shipping Address widget (#3177): has_verified_addresses, the verified_addresses section, the fill script by name
 - shipping-address-widget.md: The Shipping Address and Arrival widget (first step of the classic multi-step checkout): handler, page row, recipient gate, controls by name, state switch, arrival date rows, what is left out.
-- shipping-method-widget.md: The Shipping Method widget (second step of the classic multi-step checkout): handler, next page, methods from get_shipping_methods(), the chosen method, items section, what is left out.
+- shipping-method-items-open.md: Shipping Method's recipient_items opened into elements: the list shipping.items, the restriction line and its Remove link, whose address the server prints
+- shipping-method-widget.md: The Shipping Method widget (second step of the classic multi-step checkout): handler, next page, methods from get_shipping_methods(), the chosen method, the recipient's items, what is left out.
 - shop-starters-narrow-widths.md: Shop starters at tablet width: catalog card buttons wrap, Add to Cart no longer sticks out (#9089); the cart link count badge sits inside the bag button (#9101)
 - signature-document-readings.md: Document hash of a signed form and a signed sales quote: what is bound, what stays out, and the readings that keep signatures made with an older hash unchanged. [decision: here]
 - signature-field-delete-lock.md: A signed Signature field, and an Information field of the signed document, is not deleted from a classic custom form (#14099): the count, both delete paths, the message [decision: here]
@@ -1758,7 +1762,7 @@
 - widget-lists-product.md: Product lists in the catalog detail and listing widgets (W9): images, attributes, products bought together and bundle contents; where rows are read, group cards, the cross-sell block, what is left
 - widget-lists.md: Lists inside a widget record (#1680): loop_area + props.source, sources and tokens, span and published rows, pass stage 2, empty lists, escaping, nesting, edit pencil, get_file
 - widget-loop-position.md: Row position tokens of widget lists (#1597; __loop_index, __loop_count, first/last/odd/even): row marks only when used, filled by the finish pass per printed page, what counts as a row.
-- widget-own-boxes-once.md: Boxes the cart and Express Order widgets add by themselves (applied and suggested offers, checkout messages): once, only where a condition, an empty list or Hide on leaves none of the design in sight
+- widget-own-boxes-once.md: Offers and checkout messages the cart and Express Order widgets add by themselves stand once, where the design shows none; a cart box bound to a section keeps its classes and conditions
 - widget-parts-anywhere-editor.md: W17b (#3111): the designer copies or moves a read-only element of a detail widget out as a part (partOf), refuses what the server would not draw, previews it
 - widget-parts-anywhere.md: W17 parts anywhere (#3074, #3085, #3111): a read-only part of the page's record placed outside its detail widget, drawn by that widget's renderer in the same request
 - widget-parts-hunt.md: Bug hunt of where a system widget's blocks come from (2026-12-17, #16164): default parts, parts anywhere, their editor twins; three faults fixed, what read clean, what was left

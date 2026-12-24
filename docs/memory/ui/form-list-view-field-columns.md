@@ -5,7 +5,7 @@ module: forms
 ---
 
 ## Which fields can a form list view sort and filter by?
-- `''` (none), a value of `pg_form_list_view_field_values()` (`includes/fn/forms.php`, the only list; `random` for the first order-by only), or the id of one of the form's own fields. `pg_form_list_view_field_allowed()` says whether a posted value is one of these; tested in `tests/form_list_view_field_test.php`.
+- `''` (none), a value of `pg_form_list_view_field_values()` (`includes/fn/forms.php`, the only list; `random` for the first order-by only), or the id of one of the form's own fields. `pg_form_list_view_field_allowed()` says whether a posted value is one of these. The star rating is an order only (`designer/record-list-order-by-stars.md`). Tested in `tests/form_list_view_field_test.php`.
 - Order Number and Paid of `get_standard_fields_for_view()` are layout variables: the screen does not offer them to sort or filter by. While the columns were ENUMs it did, on a site with paid forms, and saved them as empty.
 - `form_list_view_pages.order_by_1_standard_field` to `_3` and `form_list_view_filters.standard_field` are VARCHAR(40) (ENUMs until 11.0.374). A new field needs its word in the list and its column in `get_standard_fields_for_view()`, no schema step.
 

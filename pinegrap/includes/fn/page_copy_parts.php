@@ -287,6 +287,11 @@ function pg_page_copy_form_fields($drawn, $fields, $beside)
     $key = function ($field) {
         return mb_strtolower(trim((string) $field['name']), 'UTF-8');
     };
+    $choices = function ($field) {
+        return array_map(function ($option) {
+            return array((string) $option['value'], (string) $option['label']);
+        }, pg_cf_option_list($field['options'] ?? array()));
+    };
     $own = array();
     $out = array();
     $new = 0;
@@ -304,9 +309,11 @@ function pg_page_copy_form_fields($drawn, $fields, $beside)
         }
 
         if (isset($own[$name])) {
-            // A field that comes back into the design is asked for again.
+            // A field that comes back into the design is asked for again, and
+            // the site takes only the choices the page's own field has.
             if (!$beside && ((!empty($field['required']) !== !empty($own[$name]['required']))
-                || (!empty($field['rules']) && empty($own[$name]['rules'])))) {
+                || (!empty($field['rules']) && empty($own[$name]['rules']))
+                || ($choices($field) !== $choices($own[$name])))) {
                 $dropped++;
             }
 
@@ -378,7 +385,9 @@ function pg_page_copy_form_onto($draft_page_id, $live_page_id, $user_id, $beside
 
         foreach ($own as $i => $field) {
             $stored = json_decode((string) ($rules[$field['id']] ?? ''), true);
-            $own[$i]['rules'] = is_array($stored) ? $stored : array();
+            // Not the values its options had, which are no rule and which the
+            // writer keeps by itself.
+            $own[$i]['rules'] = is_array($stored) ? array_diff_key($stored, array('earlier' => true, 'option_keys' => true)) : array();
         }
     }
 
@@ -398,6 +407,11 @@ function pg_page_copy_form_onto($draft_page_id, $live_page_id, $user_id, $beside
     }
 
     pg_cf_sync_page_form($live, $fields, $name, (int) $user_id);
+
+    // Written without a screen of its own (a release bundle, an experiment).
+    foreach (pg_cf_option_notes() as $note) {
+        log_activity($note['text']);
+    }
 
     $ids = array();
 

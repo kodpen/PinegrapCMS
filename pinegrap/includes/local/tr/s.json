@@ -2698,6 +2698,7 @@
     "Sent one before?": "Daha önce gönderdiniz mi?",
     "Sent the answers and a reminder": "Yanıtlar ve bir hatırlatma gönderilir",
     "Sent the form {var:1}": "{var:1} formunu gönderdi",
+    "Sent the same working day · Returns within 14 days": "Aynı iş günü kargoda · 14 gün içinde iade",
     "Sent through the API": "API ile gönderildi",
     "Sent to": "Gönderildiği adres",
     "Sent to #{var:1}. Claude answers there in a few minutes.": "#{var:1} kanalına gönderildi. Claude birkaç dakika içinde orada yanıtlar.",

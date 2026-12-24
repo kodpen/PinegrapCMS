@@ -348,12 +348,9 @@ else
 // A page in the Recycle Bin, or in a folder carried into it, is gone for
 // anybody who cannot edit it, like an archived page. A binned folder keeps
 // its own archived flag and access type for its restore, so the bin is asked.
-if (pg_folder_binned($folder_id))
-{
-	$folder_archived = '1';
-}
-// If this page is archived, and the visitor does not have edit access to this page, then output error.
-if (($folder_archived == '1') && ($edit_access == false))
+// pg_page_put_away() is also what a script that is given the page's number asks.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
+if (pg_page_put_away($folder_id, $folder_archived))
 {
 	// A visitor without a session has no username; log_activity() then takes
 	// the signed-in user's name itself or leaves it empty.
