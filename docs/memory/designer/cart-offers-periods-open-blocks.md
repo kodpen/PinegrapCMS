@@ -1,6 +1,6 @@
 ---
 name: cart-offers-periods-open-blocks
-description: Shopping cart's applied offers and recurring totals opened into elements: the lists cart.offers and cart.periods, the flags they stand on, why the offers are not printed a second time
+description: Shopping cart's applied offers and recurring totals opened into elements: the lists cart.offers and cart.periods, the flags they stand on
 module: widgets_cart, widgets_lists_cart
 ---
 
@@ -20,7 +20,7 @@ module: widgets_cart, widgets_lists_cart
 - The period's sentence ("Monthly Subtotal:") is a `span` inside the row's `th`, not the `th` itself: the canvas draws a cell in a list row by its children alone, so the words of a sentence on the cell were missing there while the site printed them.
 
 ## Why are the offers not printed twice?
-- The widget adds the offers box by itself, above its content, only when the drawn page holds none: neither the `applied_offers` content element, nor a box bound to the section, nor a `cart.offers` list the buyer can see. Symptom (#19484): the bound box was not looked at and the offers stood twice.
+- The widget's own offers box stands only where the design shows no other: [[widget-own-boxes-once]].
 
 ## How was it checked?
 - `tests/cart_closed_blocks_test.php` compares the opened tree's words with the builders' output for no offer, one, several, a recurring line and no line; `tests/widget_lists_cart_test.php` the rows and a tree without the lists.

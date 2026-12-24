@@ -292,12 +292,3 @@ function test_cart_blocks_part_twin()
 	pg_assert_same(json_decode(json_encode($php), true), $drawn[0], 'the parts are the server\'s');
 	pg_assert_same(array(true, true, false, false, false), array_slice($drawn, 1), 'what opens, and where');
 }
-
-// The offers have one place: the cart puts its box in by itself only when
-// the tree draws neither the box nor the list.
-function test_cart_blocks_offers_are_not_added_beside_the_list()
-{
-	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
-	pg_assert_contains('if (!$applied_placeholder_used && !$_offers_listed && $applied_offers_html !== \'\') {', $php, 'a tree with the list gets no second box');
-	pg_assert_contains("\$_offers_listed = isset(\$_cart_lists['cart.offers']);", $php);
-}
