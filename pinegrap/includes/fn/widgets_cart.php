@@ -4217,6 +4217,10 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         $_eo_opt_in_marker .= '<input type="hidden" name="special_offer_code_drawn" value="'
             . (($order_id > 0) && $_eo_lf && _eo_tree_asks_opt_in($tree_decoded_for_eo, 'special_offer_code')
                 ? h((string)db_value("SELECT special_offer_code FROM orders WHERE id = '" . (int)$order_id . "'")) : '') . '">';
+        // Whether the page draws "Update my contact info": an unticked box
+        // posts nothing, as a page without it does.
+        $_eo_opt_in_marker .= '<input type="hidden" name="update_contact_displayed" value="'
+            . (_eo_tree_asks_opt_in($tree_decoded_for_eo, 'update_contact') ? 'true' : 'false') . '">';
 
         // ── 1b. Split off any recipient_loop_area BEFORE the field-bindings
         // walker runs. The walker takes a single ship_rid and rewrites every
