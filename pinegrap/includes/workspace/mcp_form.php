@@ -594,7 +594,7 @@ function ws_mcp_form_run($viewer, $server, $tool, $arguments, $channel = null)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(WS_MCP_SCREEN_TIMEOUT * 3 + 30);
+        pg_time_limit(WS_MCP_SCREEN_TIMEOUT * 3 + 30);
     }
 
     $now = time();

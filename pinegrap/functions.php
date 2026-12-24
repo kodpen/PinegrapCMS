@@ -26,6 +26,10 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     define('PG_FUNCTIONS_DIR', dirname(__FILE__));
 }
+// A PHP setting and the time limit, where the host disabled the function, and
+// what the bundled libraries call without asking.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/library_functions.php');
 // The sign-in primitives (token verify / revoke, user row load) are shared
 // with get_file.php, which never loads this file - see the header of:
 require_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');

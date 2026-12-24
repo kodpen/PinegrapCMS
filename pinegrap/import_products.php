@@ -16,22 +16,22 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+include('init.php');
+
 // A few thousand products is a few tens of thousands of queries, which is a
 // long way past the budget PHP gives an ordinary page. This screen had no
 // budget of its own at all -- the only bulk operation in the software without
 // one -- so an import large enough to matter was stopped by the clock rather
 // than by anything wrong with it, halfway through, with no record of where.
 // The same numbers import_zip.php has asked for since it was written.
-ini_set('max_execution_time', '9999');
-ini_set('memory_limit', '512M');
+pg_ini_set('max_execution_time', '9999');
+pg_ini_set('memory_limit', '512M');
 
 // Once the first product is written the run has to reach the last one. A
 // browser that gives up, or an operator who closes the tab because nothing
 // seems to be happening, would otherwise leave the catalog half imported --
 // and there is no way to tell from the outside which half.
-ignore_user_abort(true);
-
-include('init.php');
+pg_ignore_user_abort(true);
 
 // A file over post_max_size empties the whole request; say so instead of
 // drawing the form again as if nothing had been sent.

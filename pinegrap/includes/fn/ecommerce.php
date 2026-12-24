@@ -2125,7 +2125,7 @@ function pg_erp_auto_invoice_defer($order_id, $trigger)
 
             // A host can disable it, and PHP 8 then has no such function.
             if (function_exists('ignore_user_abort')) {
-                @ignore_user_abort(true);
+                pg_ignore_user_abort(true);
             }
 
             foreach ($entries as $entry) {

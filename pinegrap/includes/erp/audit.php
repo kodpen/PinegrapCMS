@@ -624,7 +624,7 @@ function erp_audit_csv($filters)
     };
 
     // A trail of many years takes longer than a page may.
-    @set_time_limit(0);
+    pg_time_limit(0);
 
     // Text a customer or user typed (an account title from a web order's
     // billing name, a log line) is guarded against formula injection;

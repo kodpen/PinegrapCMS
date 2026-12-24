@@ -75,7 +75,7 @@ function ws_notes_export_send($name, $mime, $content = '', $path = '')
 if (!empty($_GET['all'])) {
     // Every note is read and every attachment packed (fetched first when it
     // sits in the object store): more than the default time limit allows.
-    @set_time_limit(600);
+    pg_time_limit(600);
 
     $zip_path = tempnam(sys_get_temp_dir(), 'pg_notes_');
 

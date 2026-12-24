@@ -971,8 +971,8 @@ function pg_order_payments_file_record(array $post, $receipts, $user_id)
 
     // Each order may issue an invoice: a closed window does not end the run
     // between two orders.
-    @set_time_limit(0);
-    ignore_user_abort(true);
+    pg_time_limit(0);
+    pg_ignore_user_abort(true);
 
     $result = pg_order_payments_record($payments, $options);
     $texts = pg_order_payments_result_texts($result);

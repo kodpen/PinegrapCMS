@@ -1499,7 +1499,7 @@ function pg_image_editor_save($request, $user)
         return pg_image_editor_refusal(lang('Invalid request.'));
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     if ($check['artboard']) {
         return pg_image_editor_save_canvas($request, $check['artboard'], $mode, $user);
@@ -5133,7 +5133,7 @@ function pg_image_editor_canvas_export($source, $name, $folder_id, $format, $use
             return $fail(lang('Invalid request.'));
         }
 
-        @set_time_limit(60);
+        pg_time_limit(60);
 
         list($edit, $engine) = pg_image_editor_export_edit($check['edit'], $export);
         $report = pg_image_edit_apply($source, $edit, $engine);
@@ -5501,7 +5501,7 @@ function pg_image_editor_action_estimate($request, $user)
 
     $export = pg_image_editor_export_start($export, $request, $source);
 
-    @set_time_limit(60);
+    pg_time_limit(60);
 
     list($edit, $engine) = pg_image_editor_export_edit($edit, $export);
     $report = pg_image_edit_apply($source, $edit, $engine);
@@ -6916,7 +6916,7 @@ function pg_image_editor_action_animation($request, $user)
         return pg_image_editor_refusal(lang('Invalid request.'));
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     $canvas = pg_image_editor_canvas_is_doc($doc);
     $file_id = isset($request['file_id']) ? (int) $request['file_id'] : 0;
@@ -7569,7 +7569,7 @@ function pg_image_editor_render($path, $request, $png = false)
         return $refused;
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     $edit = $check['edit'];
     $edit['first_frame'] = true;
@@ -8842,7 +8842,7 @@ function pg_image_editor_upload_place($request, $user, $format, $stem_default, $
         return pg_image_editor_refusal(lang('Access denied'), 403);
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     $stem = pg_file_name_stem(trim(isset($request['name']) ? (string) $request['name'] : ''));
     $name = get_unique_name(array('name' => prepare_file_name((($stem !== '') ? $stem : $stem_default) . '.' . $format), 'type' => 'file'));

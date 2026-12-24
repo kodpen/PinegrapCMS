@@ -53,7 +53,7 @@ session_write_close();
 
 // Up to 5,000 messages, their discussions, tasks and files are read and
 // drawn: more than the default time limit allows on a slow database.
-@set_time_limit(300);
+pg_time_limit(300);
 
 $export = ws_channel_export_collect($viewer, $channel, $range);
 

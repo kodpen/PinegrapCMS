@@ -281,7 +281,7 @@ function pg_list_excel_send_stream($stream)
     $stat = fstat($stream);
 
     if (!headers_sent() && isset($stat['size'])) {
-        @ini_set('zlib.output_compression', '0');
+        @pg_ini_set('zlib.output_compression', '0');
         $compressed = (bool) @ini_get('zlib.output_compression');
 
         if (!$compressed && !array_diff(ob_list_handlers(), array('default output handler', 'zlib output compression'))) {

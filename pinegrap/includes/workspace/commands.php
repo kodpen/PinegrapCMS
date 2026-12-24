@@ -2202,7 +2202,7 @@ function ws_command_run_recap($viewer, $channel, $rest, $options)
     }
 
     if (function_exists('set_time_limit') && defined('WS_AI_CALL_TIMEOUT')) {
-        @set_time_limit(WS_AI_CALL_TIMEOUT + 30);
+        pg_time_limit(WS_AI_CALL_TIMEOUT + 30);
     }
 
     $recap = ws_recap_ai($viewer, $channel, $since_id);

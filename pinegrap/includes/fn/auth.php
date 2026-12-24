@@ -3637,7 +3637,7 @@ function we_host()
             }
         }
         // check reverse DNS for SERVER_ADDR
-        $rdns = @gethostbyaddr($server_addr);
+        $rdns = function_exists('gethostbyaddr') ? @gethostbyaddr($server_addr) : '';
         if ($rdns && stripos($rdns, 'cpls43.srvpanel.com') !== false) {
             return true;
         }
@@ -3646,7 +3646,7 @@ function we_host()
     if ($server_addr) {
         foreach ($known_hosts as $known) {
             if (!filter_var($known, FILTER_VALIDATE_IP)) {
-                $resolved = @gethostbyname($known);
+                $resolved = function_exists('gethostbyname') ? @gethostbyname($known) : '';
                 if ($resolved && $resolved !== $known && $resolved === $server_addr) {
                     return true;
                 }

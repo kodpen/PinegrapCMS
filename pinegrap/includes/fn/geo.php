@@ -250,7 +250,7 @@ function pg_geo_db_refresh($force = false)
     pg_geo_db_sweep($dir, pg_geo_db_meta());
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(300);
+        pg_time_limit(300);
     }
 
     $meta = pg_geo_db_meta();

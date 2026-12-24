@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * A host that disables ini_set(): on PHP 8 a call of it ends the request, so
- * the installer, the router, init.php and the updater ask pg_ini_set().
+ * every file asks pg_ini_set(), pg_time_limit() and pg_ignore_user_abort().
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -16,7 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 // Runs PHP code with ini_set() disabled in a process of its own; its output.
-function ini_set_test_run($code, $disabled = 'ini_set')
+function ini_set_test_run($code, $disabled = 'ini_set', $more = '')
 {
 	$file = tempnam(sys_get_temp_dir(), 'pg_ini_set_');
 
@@ -26,7 +26,7 @@ define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');
 
 	$lines = array();
 
-	exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=1 -d session.save_path=' . escapeshellarg(sys_get_temp_dir()) . ' -d disable_functions=' . $disabled . ' ' . escapeshellarg($file) . ' 2>&1', $lines);
+	exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=1 -d session.save_path=' . escapeshellarg(sys_get_temp_dir()) . ' -d disable_functions=' . $disabled . ' ' . $more . ' ' . escapeshellarg($file) . ' 2>&1', $lines);
 	unlink($file);
 
 	return implode("\n", $lines);
@@ -62,24 +62,143 @@ var_dump(pg_ini_set("max_execution_time", "9999"), pg_ini_session_options());
 	pg_assert_same(false, strpos($output, 'rror'), $output);
 }
 
-// A direct call may come back only behind function_exists().
-function test_ini_set_is_never_called_directly_on_the_way_in()
+// Without set_time_limit() the setting behind it gives the time; without
+// both, and without ignore_user_abort(), the request goes on as it is.
+function test_ini_set_time_limit_and_user_abort_helpers()
 {
-	$files = array('install/index.php', 'router.php', 'init.php', 'get_file.php', 'includes/panel/software.php', 'includes/api/fault.php', 'includes/fn/session_install.php', 'includes/fn/session_payment_bridge.php');
+	$code = '
+require PG_FUNCTIONS_DIR . "/includes/fn/ini_set.php";
+$answer = array(pg_time_limit(77), ini_get("max_execution_time"), pg_ignore_user_abort(true));
+echo json_encode($answer);
+';
 
-	foreach (array_merge($files, array_map(function ($file) {
-		return 'includes/migrations/' . basename($file);
-	}, glob(PG_FUNCTIONS_DIR . '/includes/migrations/*.php'))) as $file) {
-		$lines = array();
+	pg_assert_same(array(true, '77', true), json_decode(ini_set_test_run($code, ''), true), 'allowed');
+	pg_assert_same(array(true, '77', false), json_decode(ini_set_test_run($code, 'set_time_limit,ignore_user_abort'), true), 'the setting');
+	pg_assert_same(array(false, '0', true), json_decode(ini_set_test_run($code, 'set_time_limit,ini_set'), true), 'neither');
+}
 
-		foreach (token_get_all((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file)) as $token) {
-			if (is_array($token) && ($token[0] === T_STRING) && ($token[1] === 'ini_set')) {
-				$lines[] = $token[2];
-			}
+// PHPMailer changes sendmail_from around mail(), Stripe asks php_uname(): both
+// without asking whether the host has the function.
+function test_ini_set_bundled_libraries_go_on()
+{
+	$output = ini_set_test_run('
+require PG_FUNCTIONS_DIR . "/includes/fn/ini_set.php";
+require PG_FUNCTIONS_DIR . "/includes/fn/library_functions.php";
+foreach (array("Exception", "PHPMailer", "SMTP") as $part) { require PG_FUNCTIONS_DIR . "/includes/phpmailer/src/" . $part . ".php"; }
+class IniSetTestMailer extends PHPMailer\PHPMailer\PHPMailer {
+	public function go() { $this->mailSend("X-Test: 1", "body"); }
+}
+$mailer = new IniSetTestMailer(true);
+$mailer->Sender = "shop@example.test";
+$mailer->addAddress("someone@example.test");
+try { $mailer->go(); } catch (PHPMailer\PHPMailer\Exception $e) { echo "[refused]"; }
+echo "[", (PHP_VERSION_ID >= 80000) ? php_uname() : PHP_OS, "][end]";
+', 'ini_set,php_uname', '-d sendmail_path=true');
+
+	pg_assert_contains('[' . PHP_OS . '][end]', $output);
+	pg_assert_same(false, strpos($output, 'undefined function'), $output);
+}
+
+/**
+ * The calls of the named functions in PHP source, methods, declarations and
+ * names in a string or comment left out.
+ *
+ * @param string $source
+ * @param array  $names
+ * @return array array(name, line) each
+ */
+function ini_set_test_calls($source, array $names)
+{
+	$tokens = array_values(array_filter(token_get_all($source), function ($token) {
+		return !is_array($token) || !in_array($token[0], array(T_WHITESPACE, T_COMMENT, T_DOC_COMMENT), true);
+	}));
+	$calls = array();
+
+	foreach ($tokens as $i => $token) {
+		if (!is_array($token) || !isset($tokens[$i + 1]) || ($tokens[$i + 1] !== '(')) {
+			continue;
 		}
 
-		pg_assert_same(array(), $lines, $file);
+		$name = strtolower(ltrim($token[1], '\\'));
+		$before = ($i > 0) ? $tokens[$i - 1] : '';
+
+		if (in_array($name, $names, true)
+			&& !(is_array($before) && in_array($before[0], array(T_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_NEW), true))) {
+			$calls[] = array($name, $token[2]);
+		}
 	}
+
+	return $calls;
+}
+
+// Pinegrap's own PHP files, path from the software folder => source.
+function ini_set_test_own_files()
+{
+	static $files = null;
+
+	if ($files === null) {
+		$files = array();
+		$walk = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS));
+
+		foreach ($walk as $file) {
+			$path = str_replace('\\', '/', substr($file->getPathname(), strlen(PG_FUNCTIONS_DIR) + 1));
+
+			// Bundled libraries stay as they came; data/ holds the site's own.
+			if ((substr($path, -4) === '.php')
+				&& !preg_match('~^(data/|pclzip\.lib\.php|includes/(phpmailer|dompdf|stripe|iyzipay-php|qrcode|boxpacker)/)~', $path)) {
+				$files[$path] = (string) file_get_contents($file->getPathname());
+			}
+		}
+	}
+
+	return $files;
+}
+
+// PHP 8 ends the request at a call of a function the host disabled.
+function test_ini_set_never_called_past_the_helpers()
+{
+	// The helpers, and a file whose calls are still to go through them.
+	$allowed = array('includes/fn/ini_set.php', 'includes/fn/library_functions.php', 'includes/fn/record_import.php');
+	$found = array();
+
+	foreach (ini_set_test_own_files() as $path => $source) {
+		if (in_array($path, $allowed, true) || !preg_match('/\b(ini_set|set_time_limit|ignore_user_abort)\s*\(/i', $source)) {
+			continue;
+		}
+
+		foreach (ini_set_test_calls($source, array('ini_set', 'set_time_limit', 'ignore_user_abort')) as $call) {
+			$found[] = $path . ':' . $call[1] . ' ' . $call[0] . '()';
+		}
+	}
+
+	pg_assert_same(array(), $found, 'use pg_ini_set(), pg_time_limit(), pg_ignore_user_abort()');
+}
+
+// The others hosts disable are asked for in the lines above the call.
+function test_ini_set_other_functions_hosts_disable_are_asked_for()
+{
+	$names = array('disk_free_space', 'disk_total_space', 'php_uname', 'getmypid', 'sys_getloadavg', 'putenv', 'exec', 'shell_exec', 'system', 'passthru', 'proc_open', 'popen', 'mail', 'opcache_get_status', 'opcache_reset', 'opcache_invalidate', 'posix_geteuid', 'symlink', 'chmod', 'gethostbyname', 'gethostbynamel', 'gethostbyaddr', 'dns_get_record');
+	// pg_ffmpeg_allowed() asks for the proc_ functions it starts ffmpeg with.
+	$elsewhere = array('includes/fn/ffmpeg.php proc_open');
+	$found = array();
+
+	foreach (ini_set_test_own_files() as $path => $source) {
+		if (!preg_match('/\b(' . implode('|', $names) . ')\s*\(/i', $source)) {
+			continue;
+		}
+
+		$lines = explode("\n", $source);
+
+		foreach (ini_set_test_calls($source, $names) as $call) {
+			$above = implode("\n", array_slice($lines, max(0, $call[1] - 45), min(45, $call[1])));
+
+			if (!preg_match('/(function_exists|is_callable)\(\s*[\'"]' . $call[0] . '[\'"]/', $above) && !in_array($path . ' ' . $call[0], $elsewhere, true)) {
+				$found[] = $path . ':' . $call[1] . ' ' . $call[0] . '()';
+			}
+		}
+	}
+
+	pg_assert_same(array(), $found, 'ask function_exists() first');
 }
 
 // The helper is there before the first setting is changed.

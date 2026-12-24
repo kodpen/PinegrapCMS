@@ -2689,7 +2689,7 @@ function pg_ai_write($user, $args)
 
     // A host's 30-second limit would end the request before a slow answer.
     if (function_exists('set_time_limit') && function_exists('ws_ai_call_timeout')) {
-        @set_time_limit(ws_ai_call_timeout() + 30);
+        pg_time_limit(ws_ai_call_timeout() + 30);
     }
 
     $reply = pg_ai_chat($prepared['messages'], array('temperature' => 0.7, 'max_tokens' => $field['tokens']));

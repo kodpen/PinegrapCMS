@@ -577,7 +577,7 @@ function pg_signature_store($form_id, $form_field_id, $png, $context = array())
 
     // Temp file plus rename, the same as every other writer of a media file: a
     // half-written signature is worse than none, because it looks like one.
-    $temp_path = $file_path . '.' . getmypid() . '.tmp';
+    $temp_path = $file_path . '.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.tmp';
 
     if (@file_put_contents($temp_path, $png) === false) {
         return false;

@@ -1273,7 +1273,7 @@ function pg_customer_rhythm_job_run($budget = PG_CUSTOMER_RHYTHM_TICK_SECONDS, $
 
     // Written whole, then moved, so a run killed while writing leaves the
     // last good state and its place behind.
-    $temp = $path . '.' . getmypid();
+    $temp = $path . '.' . (function_exists('getmypid') ? getmypid() : uniqid());
 
     if (@file_put_contents($temp, serialize($state)) !== false) {
         @rename($temp, $path);
