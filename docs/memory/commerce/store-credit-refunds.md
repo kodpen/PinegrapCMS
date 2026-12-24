@@ -23,7 +23,7 @@ module: store_credit_refunds
 
 ## What does the customer get?
 - Return: the refund mail (`pg_return_refund_mail_body()`, `credit` set) adds "added to your account as store credit of <card amount>" instead of the payment sentence.
-- Cancelled order: `pg_credit_refund_cancel_mail_body()`, the order number, the refund and the card amount.
+- Cancelled order: `pg_credit_refund_cancel_mail_body()`: order number, refund, card amount.
 
 ## Tests?
-- `tests/store_credit_refunds_test.php`: bonus parser, card amount with and without the bonus (rounding, cap), the bonus base and the cancelled order's split, reference, both mails.
+- `tests/store_credit_refunds_test.php`: the bonus, the card amount and its split, both mails.

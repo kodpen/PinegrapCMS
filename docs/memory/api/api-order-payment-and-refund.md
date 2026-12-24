@@ -1,6 +1,6 @@
 ---
 name: api-order-payment-and-refund
-description: POST /orders/{id}/payment records a payment that arrived, /payment/undo takes it back, /refund records a cancelled order's refund: the screen's gates, amounts, part, repeats, customer_notice, sign-in gate
+description: POST /orders/{id}/payment, /payment/undo and /refund (a cancelled order's): the screen's gates and writers, amount check, part, repeats, customer_notice, the sign-in gate
 module: order_refund_processed
 ---
 
