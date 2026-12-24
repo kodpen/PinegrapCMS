@@ -749,6 +749,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-332.md: What does a buyer who pays no tax pay? (owner, 2026-12-24, agent channel polls 416 and 425)
 - decisions-made-product-332.md: Where does a new installation start with it? (owner, 2026-12-24, agent channel poll 474)
 - decisions-made-product-332.md: What did the architect settle inside these? (2026-12-24)
+- decisions-made-product-333.md: What did the owner say about the tax inside a shipping charge? (owner, 2026-12-24, agent channel poll 476, message 7470)
+- decisions-made-product-333.md: How do other shop systems do it? (read on 2026-12-24)
+- decisions-made-product-333.md: What is the rule? (architect, 2026-12-24)
 - decisions-made-product-34.md: Does a review stay verified and counted after its order is cancelled? (#7202)
 - decisions-made-product-34.md: What do cancel and refund do to purchased private folder access, and may such a product sit in a bundle? (#7204)
 - decisions-made-product-35.md: How are templates and designs pictured? (#7258, #7409, #7412, #7419)
@@ -1665,9 +1668,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/orders-cart-screens-hunt.md: Bug hunt of the order and cart screens (visitor cart and checkout, panel order list and view): five faults fixed in #12685, what was read clean and left
 - commerce/orders-list-hidden-by-filters.md: Orders list (view_orders.php): opens on every type; the line and links naming what the Type and Status filters hide; the empty screen with Add order (OL1)
 - commerce/payment-callback-known-refund.md: A refund message for no more than orders.refunded_amount, or the total of an order the cancellation voided, raises no payment_notice alert (owner 2026-12-03, #13057, #13059)
-- commerce/payment-driver-paytr-attempts.md: PayTR payment made in an earlier attempt of the same order (two frames opened): found by the PG<id>T prefix, completes the incomplete order only for its total in its currency
+- commerce/payment-driver-paytr-attempts.md: PayTR payment made in an earlier attempt of the same order (two frames opened): found by the PG<id>T prefix, completes the incomplete order for its total, is told to the store otherwise
 - commerce/payment-gateway-secrets.md: Legacy gateway secrets sealed in config (pgenc2, AES-256-GCM since #3058; pgenc1 still read), drawn masked, opened in init.php; plain values still read; the 41-character limit
 - commerce/payment-iyzico-refusals.md: iyzico card refusals (PR #8517): the visitor sentence by error code, the Site Log line with order, payment id, error group and mdStatus, the 3-D Secure return stopping at a failed verification
+- commerce/payment-no-payment-unheard.md: A second payment of an order (Stripe, PayTR, PayPal, iyzico) is told to the store: which driver says what, how another store on the same account is told apart, one alert a payment
 - commerce/payment-refunds.md: Money back through payment drivers (PRs #873, #903): the order's driver for the order screen's refund and the cancellation's void, log_name, the outcome lines
 - commerce/payment-stripe-blik-deferred.md: BLIK on the Stripe checkout: not in the deferred Payment Element, so the checkout draws its own code field, authorize() confirms with the code and a waiting page follows (PR #12123)
 - commerce/payment-stripe-local-methods.md: Start file for Stripe local payment methods and pay-later (iDEAL, Klarna, SEPA Direct Debit, BLIK...): what binds them, which file holds what, how a method is added
@@ -1871,7 +1875,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/content-proposals.md: Content changes that wait for approval: the switch, which content-level saves are held, the operations kept in design_proposals, the assistant's readers skipping editor rows
 - designer/course-progress.md: Start file of courses: ordered and timed lessons on a private folder's pages, progress, quiz lessons, the learner's blocks, the certificate, the Courses screen; decisions, PRs, files, left out
 - designer/custom-form-awaits-reply.md: custom_form_pages.awaits_reply (11.0.312): 1 waits for a reply, 0 does not, 2 not chosen (a text area decides); carried by a copied or template form; the rule pg_form_awaits_reply()
-- designer/custom-form-overview.md: Start of the custom-form-* files: what a designed form is, the decisions that bind it, its parts by the panel label, which file holds what, how a new control or field setting is added
+- designer/custom-form-overview.md: Start of the custom-form-* files: what a designed form is, the decisions that bind it, its parts by label, which file holds what, how a control or setting is added
 - designer/custom-form-surveys.md: What binds the designed forms' survey parts (conditions, Try the form, Star rating, Scale, Table question, Ranking, Picture choice, "Other", the Summary tab) and what was left out
 - designer/custom-form-sync.md: custom_form field derivation on the server, per-page ids map and its PHP round-trip trap, name/group rules (_cfEnsureNames), RSS roles per widget.
 - designer/custom-form-translate-switch.md: Per-field "Include in translation" switch of custom forms (form_fields.translate_values, step 11.0.26): three-state _cf.translate, extraction and render skip, legacy screens, stale store and pages
