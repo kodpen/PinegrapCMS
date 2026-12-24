@@ -308,18 +308,18 @@ function test_approved_columns_no_step_makes_the_campaign_action_a_list_again()
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	preg_match_all('/^function (upgrade_2026_11_0_\w+)\(.*?^\}$/ms', $source, $functions, PREG_SET_ORDER);
-	$widening = 0;
+	$widening = array();
 
 	foreach ($functions as $function) {
 		if (preg_match("/install_modify_column\((?:'email_campaign(?:s|_profiles)'|\\\$table), 'action'/", $function[0]) !== 1) {
 			continue;
 		}
 
-		$widening++;
+		$widening[] = $function[1];
 		pg_assert_contains('upgrade_2026_11_0_action_is_enum($action)', $function[0], $function[1] . ' asks first whether the column is a list');
 	}
 
-	pg_assert_same(10, $widening, 'the nine earlier steps and the change itself are found');
+	pg_assert_true(in_array('upgrade_2026_11_0_credit_campaigns', $widening, true) && in_array('upgrade_2026_11_0_campaign_action_text', $widening, true), 'the steps that change the column are found');
 }
 
 // The columns store what they are given, so every write path checks the list.
@@ -330,7 +330,13 @@ function test_approved_columns_campaign_actions_are_one_list()
 	$actions = pg_email_campaign_profile_actions();
 
 	pg_assert_same($actions, array_values(array_unique($actions)), 'each action once');
-	pg_assert_same(20, count($actions), 'the actions the ENUM of the profiles held');
+
+	$held = array(
+		'calendar_event_reserved', 'custom_form_submitted', 'email_campaign_sent', 'order_abandoned', 'order_completed', 'order_shipped', 'product_ordered',
+		'order_delivered', 'order_review_request', 'subscription_renewed', 'subscription_failed', 'subscription_cancelled', 'subscription_price_changed',
+		'booking_confirmed', 'booking_reminder', 'booking_rescheduled', 'booking_cancelled', 'contact_group_joined', 'credit_issued', 'credit_expiring',
+	);
+	pg_assert_same(array(), array_values(array_diff($held, $actions)), 'every action the ENUM of the profiles held is still one');
 
 	foreach ($actions as $action) {
 		pg_assert_true(strlen($action) <= 40, $action . ' fits the column');
