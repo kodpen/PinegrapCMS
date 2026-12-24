@@ -1128,7 +1128,8 @@ function pg_order_list_items_html($line)
 
 /**
  * The date the list's period reads, from the advanced filters' Date Type:
- * order_date, ship_date or delivered_date. With the advanced filters closed
+ * order_date, ship_date, no_ship_date (the order date of the orders without a
+ * ship date) or delivered_date. With the advanced filters closed
  * the period is the order date; the delivered date waits for its column.
  * Pure.
  *
@@ -1145,7 +1146,7 @@ function pg_order_list_date_type($value, $advanced, $delivered_known)
         return 'order_date';
     }
 
-    if (($value === 'ship_date') || (($value === 'delivered_date') && $delivered_known)) {
+    if (($value === 'ship_date') || ($value === 'no_ship_date') || (($value === 'delivered_date') && $delivered_known)) {
         return $value;
     }
 
@@ -1167,6 +1168,32 @@ function pg_order_list_delivered_sql($start, $stop)
 {
     return "EXISTS (SELECT 1 FROM shipping_tracking_numbers AS d WHERE d.order_id = orders.id AND TRIM(d.number) <> ''"
         . " AND d.delivered_at >= " . (int) $start . " AND d.delivered_at <= " . (int) $stop . ")";
+}
+
+/**
+ * The orders with goods for an address that has no ship date: the ones whose
+ * units the Shipping Report counts under "No date". The shipping status is
+ * asked of those goods alone, unit by unit as the report counts them: an
+ * order whose dated address waits and whose undated one is sent is no
+ * unshipped one here. Pure.
+ *
+ * @param string    $shipping_status unshipped (some still to send), shipped
+ *                                   (some sent); anything else is either
+ * @param bool|null $status_ready    as for pg_order_line_shipped_units_sql()
+ * @return string
+ */
+function pg_order_list_no_ship_date_sql($shipping_status, $status_ready = null)
+{
+    $units = '';
+
+    if ($shipping_status === 'unshipped') {
+        $units = ' AND (order_items.quantity > ' . pg_order_line_shipped_units_sql($status_ready) . ')';
+    } elseif ($shipping_status === 'shipped') {
+        $units = ' AND (' . pg_order_line_shipped_units_sql($status_ready) . ' > 0)';
+    }
+
+    return "(orders.id IN (SELECT order_items.order_id FROM order_items INNER JOIN ship_tos ON ship_tos.id = order_items.ship_to_id"
+        . " WHERE ((ship_tos.ship_date IS NULL) OR (ship_tos.ship_date = '0000-00-00'))" . $units . '))';
 }
 
 /**

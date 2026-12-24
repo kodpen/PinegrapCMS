@@ -630,6 +630,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         $shipping_status_shipped_selected = '';
         $date_type_order_date_selected = '';
         $date_type_ship_date_selected = '';
+        $date_type_no_ship_date_selected = '';
         $date_type_delivered_date_selected = '';
 
         // prepare selection for payment method field
@@ -722,13 +723,19 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             } elseif (($_SESSION['software']['ecommerce']['view_orders']['date_type'] ?? '') == 'ship_date') {
                 $date_type_ship_date_selected = ' selected="selected"';
 
+            } elseif (($_SESSION['software']['ecommerce']['view_orders']['date_type'] ?? '') == 'no_ship_date') {
+                $date_type_no_ship_date_selected = ' selected="selected"';
+
             } elseif ((($_SESSION['software']['ecommerce']['view_orders']['date_type'] ?? '') == 'delivered_date') && $delivered_date_ready) {
                 $date_type_delivered_date_selected = ' selected="selected"';
             }
 
+            // Without a ship date the period is the order date's (the Shipping
+            // Report's "No date" opens it).
             // Delivered Date: an order with a parcel delivered in the period,
             // offered once the parcel's delivered time is kept.
             $output_date_type_field = '<select class="pg-input" name="date_type" aria-label="' . h(lang('Date Type')) . '"><option value="order_date"' . $date_type_order_date_selected . '>' . lang('Order Date') . '</option><option value="ship_date"' . $date_type_ship_date_selected . '>' . lang('Ship Date') . '</option>'
+                . '<option value="no_ship_date"' . $date_type_no_ship_date_selected . '>' . h(lang('Order Date (without a ship date)')) . '</option>'
                 . ($delivered_date_ready ? '<option value="delivered_date"' . $date_type_delivered_date_selected . '>' . lang('Delivered Date') . '</option>' : '')
                 . '</select>';
         }

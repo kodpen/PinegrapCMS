@@ -2626,6 +2626,7 @@
     "Order Completed": "Sipariş Tamamlanması",
     "Order Created": "Sipariş Oluşturulma",
     "Order Date": "Sipariş Tarihi",
+    "Order Date (without a ship date)": "Sipariş Tarihi (sevk tarihi olmayanlar)",
     "Order Delivered": "Sipariş Teslim Edildi",
     "Order Details": "Sipariş Detayları",
     "Order Flowers": "Çiçek Sipariş Et",
