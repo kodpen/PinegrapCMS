@@ -158,7 +158,18 @@ function ws_change_item_words($record, $number)
 function ws_change_item_kept($type, $item, $record)
 {
     if (ws_change_is_item($type, $item['name'])) {
-        $item['from'] = ws_change_item_words($record, $item['to']);
+        $words = array_map(function ($number) use ($record) {
+            return ws_change_item_words($record, $number);
+        }, (array) $item['to']);
+        $item['from'] = is_array($item['to']) ? $words : $words[0];
+
+        // Beside an item that reads the same, the words do not tell which
+        // one was meant once the list changes: the whole list does.
+        $all = array_column(ws_checklist_items((string) ($record['description'] ?? '')), 'text');
+
+        if (is_array($item['to']) && (count(array_intersect($all, $words)) > count($words))) {
+            $item['from_items'] = $all;
+        }
     }
 
     if (((string) $type === 'task') && ($item['name'] === 'column')) {
@@ -197,8 +208,15 @@ function ws_change_item_kept($type, $item, $record)
  */
 function ws_change_item_moved($type, $item, $record)
 {
-    if (ws_change_is_item($type, $item['name'] ?? '') && is_string($item['from'] ?? null)) {
-        return ws_change_item_words($record, $item['to'] ?? 0) !== $item['from'];
+    if (ws_change_is_item($type, $item['name'] ?? '') && (is_string($item['from'] ?? null) || is_array($item['from'] ?? null))) {
+        foreach (array_values((array) $item['to']) as $at => $number) {
+            if (ws_change_item_words($record, $number) !== (((array) $item['from'])[$at] ?? null)) {
+                return true;
+            }
+        }
+
+        return isset($item['from_items'])
+            && (array_column(ws_checklist_items((string) ($record['description'] ?? '')), 'text') !== $item['from_items']);
     }
 
     if (isset($item['from_pages'])) {
@@ -226,7 +244,7 @@ function ws_change_item_show($type, $item, $limit = 300, $record_id = 0)
 {
     $name = (string) ($item['name'] ?? '');
 
-    if (ws_change_is_item($type, $name) && is_string($item['from'] ?? null) && ($item['from'] !== '')) {
+    if (ws_change_is_item($type, $name) && !in_array($item['from'] ?? null, array(null, '', array()), true)) {
         return ws_change_show('task', 'checklist_add', $item['from'], $limit);
     }
 

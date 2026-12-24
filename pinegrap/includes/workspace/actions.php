@@ -165,19 +165,6 @@ function ws_action_approval_deadline($request)
 }
 
 /**
- * May this person override a clash with somebody's leave on this task?
- *
- * @param array $viewer
- * @param int   $department_id
- * @return bool
- */
-function ws_may_override($viewer, $department_id)
-{
-    return $viewer['board'] || ($viewer['role'] < 3)
-        || (((int) $department_id > 0) && in_array((int) $department_id, ws_lead_departments($viewer['id']), true));
-}
-
-/**
  * Only the fields a task save may carry, in the shape ws_task_create() and
  * ws_task_update() read.
  *
