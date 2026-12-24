@@ -11,7 +11,7 @@ description: Why a design template has two comment e-mail pages: email_reply say
 ## What does each of the two pages hold?
 - A heading, the opening, its own comment widget, then the System region, which stays ([[comments-widget-email]]). The widgets are `email_comment` (on `email_reply`) and `email_post_comment` (on `email_comment`), both drawn from `$mail_comment_tree`: the site kit keeps a widget only with the page it names.
 - The two sentences are the same in every template, so a new template adds no text of its own for them. App Studio alone writes "I have answered your message": one developer speaks on that site.
-- The "Describe it" forum capability takes `email_comment` with its pages (`pg_site_capability_items()`): the topic page names it and the site kit's account and staff parts bring no such page.
+- A "Describe it" site gets `email_comment` from the site kit's `comment` part ([[site-kit]]), which the blog part and the forum capability both need: a site with either has the page, one with both has it once. The forum template's own `email_comment` is not in the capability's pages.
 
 ## Which test holds it?
 - `tests/design_template_answer_mail_test.php` walks the pages of every template; a template that still shares one page stands in its list with the PR that holds its file. Take a template out of the list when it gets its second page.

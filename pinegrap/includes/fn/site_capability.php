@@ -40,8 +40,8 @@ function pg_site_capability_items()
     return array(
         'forum'    => array(
             'template' => 'pinegrap-forum',
-            'pages'    => array('forum', 'board', 'topic', 'new_topic', 'my_topics', 'report', 'staff_topics', 'staff_reports', 'staff_report', 'email_topic_new', 'email_report_new', 'email_report_received', 'email_comment'),
-            'needs'    => array('account', 'staff'),
+            'pages'    => array('forum', 'board', 'topic', 'new_topic', 'my_topics', 'report', 'staff_topics', 'staff_reports', 'staff_report', 'email_topic_new', 'email_report_new', 'email_report_received'),
+            'needs'    => array('account', 'staff', 'comment'),
             'words'    => array('forum', 'forumlar', 'topluluk', 'community'),
             'chip'     => '',
         ),

@@ -23,11 +23,12 @@ require_once(__DIR__ . '/helpers/template_threads.php');
 
 // Templates that still send both e-mails from one page, each with the pull
 // request that holds its file. A template leaves the list when it gets its
-// second page.
+// second page. The playground has two (#19287), with words and card names of
+// its own.
 function _answer_mail_shared_page()
 {
 	return array(
-		'hello-pinegrap' => 19287, 'pinegrap-playground' => 19287,
+		'pinegrap-playground' => 19287,
 		'pinegrap-bookshop' => 18983, 'pinegrap-boutique' => 19266, 'pinegrap-store' => 19266,
 		'pinegrap-magazine' => 19041, 'pinegrap-news' => 19041,
 		'pinegrap-brewery' => 19288, 'pinegrap-charity' => 19288, 'pinegrap-events' => 19288, 'pinegrap-planetarium' => 19288,

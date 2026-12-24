@@ -381,7 +381,8 @@ function pg_design_ai_site_present($site)
     $search = mb_strtoupper(mb_substr($search, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($search, 1, null, 'UTF-8');
     $parts = array(
         'account' => lang('Sign-in and account'), 'inbox' => lang('Contact form and inbox'), 'staff' => lang('Staff area'),
-        'blog' => lang('Blog'), 'shop' => lang('Shop'), 'search' => $search, 'error' => lang('Error page'),
+        'comment' => lang('New Comment E-mail'), 'blog' => lang('Blog'), 'shop' => lang('Shop'), 'search' => $search,
+        'error' => lang('Error page'),
     );
     $who = array('public' => lang('Everyone'), 'registration' => lang('Members'), 'private' => lang('Staff'));
     $out = array();
