@@ -69,7 +69,6 @@ $catalog = array(
     'details' => array(
         lang('Sent by e-mail with its code: a gift card as soon as the order completes, a menu or class voucher within one working day.'),
         lang('Valid for a year; name the code in your reservation request or give it to your waiter.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'vouchers' => array(

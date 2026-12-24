@@ -66,7 +66,6 @@ $catalog = array(
     'details' => array(
         lang('A deposit is paid once we have confirmed your places; the balance is due six weeks before departure.'),
         lang('A gift card is sent by e-mail within one working day of the order, with its code, and is valid for two years.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'packages' => array(
