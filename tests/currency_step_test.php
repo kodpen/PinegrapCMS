@@ -415,3 +415,53 @@ function test_currency_step_legal_documents()
 	$cents = pg_legal_document_cart_order(array(), $lines, $ship_tos, $seen);
 	pg_assert_same(16990, $cents['tax'], 'a currency with decimals keeps its cents');
 }
+
+// The invoice of a discounted order in a currency without decimals meets the
+// order: the tax and the discount of its lines are whole units, so a line
+// given back alone is whole too. An order charged in hundredths before, and
+// any order in a currency with decimals (three for KWD), keeps its figures.
+function test_currency_step_invoice_lines()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/returns.php');
+
+	$items = array(
+		array('id' => 1, 'product_id' => 7, 'product_name' => 'Chair', 'short_description' => '', 'quantity' => 1, 'price' => 199900, 'tax_total' => 20000, 'tax_rate' => '10.000'),
+		array('id' => 2, 'product_id' => 8, 'product_name' => 'Tea', 'short_description' => '', 'quantity' => 1, 'price' => 98000, 'tax_total' => 7800, 'tax_rate' => '8.000'),
+	);
+	$order = array('discount' => 44700, 'tax' => 23700, 'shipping' => 78800, 'surcharge' => 11700, 'charged_currency' => 'JPY', 'gift_card_redeemed' => 12300);
+	$built = erp_order_lines($order, $items, false, true);
+
+	pg_assert_same(367400, $built['totals']['grand_total'], 'the invoice is the order\'s 3,434 with its gift card of 123 and the surcharge of 117');
+	pg_assert_same(12300, $built['totals']['gift_card_total']);
+	pg_assert_same(array(17000, 6700, 0, 0), array_column($built['lines'], 'tax_total'));
+	pg_assert_same(array(30000, 14700, 0, 0), array_column($built['lines'], 'discount_amount'));
+
+	$lines = pg_test_currency_step_return_lines($built['lines']);
+	$first = erp_return_build($lines, array(1 => 1));
+	$rest = erp_return_build($lines, array(2 => 1, 3 => 1, 4 => 1));
+	pg_assert_same(186900, $first['totals']['grand_total'], 'the chair given back alone');
+	pg_assert_same(367400, $first['totals']['grand_total'] + $rest['totals']['grand_total'], 'the two returns are the invoice');
+
+	$taxed = erp_order_lines($order, $items, true, true);
+	pg_assert_same(367400, $taxed['totals']['grand_total'] + $taxed['totals']['charges_left'], 'with the tax inside the shipping and the surcharge');
+
+	$before = erp_order_lines(array('tax' => 23655) + $order, $items, false, true);
+	pg_assert_same(23655, $before['totals']['tax_total'], 'an order charged in hundredths');
+
+	foreach (array('KWD', 'USD', 'EUR', 'TRY') as $code) {
+		$other = erp_order_lines(array('tax' => 23655, 'charged_currency' => $code) + $order, $items, false, true);
+		pg_assert_same(array(16991, 6664, 0, 0), array_column($other['lines'], 'tax_total'), $code);
+		pg_assert_same(array(29995, 14705, 0, 0), array_column($other['lines'], 'discount_amount'), $code);
+	}
+}
+
+// Invoice lines as a return reads them, numbered from 1, none given back.
+function pg_test_currency_step_return_lines($lines)
+{
+	foreach ($lines as $index => $line) {
+		$lines[$index] = array('id' => $index + 1, 'returned_qty' => 0, 'remaining_qty' => $line['quantity'], 'returned_tax' => 0) + $line;
+	}
+
+	return $lines;
+}

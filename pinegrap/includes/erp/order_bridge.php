@@ -240,6 +240,33 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
         foreach (erp_rate_vat($taxed)['lines'] as $index => $figures) {
             $lines[$index]['tax_total'] = $figures['vat'];
         }
+
+        // An order in a currency without decimals was charged its tax in
+        // whole units (pg_order_charged_tax()), further from the figures
+        // above than the tie-back below absorbs. Taken the same way when it
+        // then meets the order's tax: an order placed while such a shop still
+        // charged hundredths does not, and keeps the figures above.
+        $step = pg_currency_minor_step(pg_order_amount_currency($order, defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : ''));
+
+        if ($step > 1) {
+            $whole = pg_tax_by_rate(array_map(function ($line) {
+                return array('amount' => $line['net'], 'rate' => $line['tax_rate']);
+            }, $taxed), $step);
+
+            if (array_sum($whole) === (int) ($order['tax'] ?? 0)) {
+                foreach ($whole as $index => $vat) {
+                    $lines[$index]['tax_total'] = $vat;
+                }
+
+                // The discount in whole units too, so that a line given back
+                // alone comes to a whole amount.
+                if (($discount % $step) === 0) {
+                    foreach (erp_allocate(intdiv($discount, $step), $weights) as $index => $share) {
+                        $lines[$index]['discount_amount'] = $share * $step;
+                    }
+                }
+            }
+        }
     }
 
     // Tie the tax back to the order.

@@ -16,6 +16,7 @@ module: market_cart, markets_site, market_prices, product_feeds, legal_documents
 
 ## Which other pages follow?
 - The contract and pre-information texts take the order's tax with the same unit (`pg_legal_documents_for_order()` passes `step`).
+- The ERP invoice of a discounted order: `erp_order_lines()` (`includes/erp/order_bridge.php`) takes the lines' tax and discount in whole units when that meets the order's tax; in hundredths the invoice was 45 hundredths off the order and refused. An order charged in hundredths before keeps its figures.
 
 ## What went wrong before?
 - Both answered 1 for such a cart. A yen shop with 10% tax on 1,999 charged a tax of 199.90 and a total of 2,198.90: PayPal refused the order, and Stripe charged 2,199, another figure than `orders.total` (issue #19727).
