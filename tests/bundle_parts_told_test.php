@@ -156,9 +156,63 @@ function test_bundle_parts_told_the_holders()
 }
 
 // A bundle ships when the last of its products does.
+function test_bundle_parts_told_preorder_date()
+{
+	$today = '2026-12-24';
+	$bundle = array('preorder' => '0', 'preorder_date' => null, 'inventory' => '1', 'inventory_quantity' => '4');
+
+	pg_assert_same('2027-02-02', pg_preorder_active_date($bundle + array('preorder_parts_date' => '2027-02-02'), $today), 'its products\' latest day, whatever its own count says');
+	pg_assert_same('', pg_preorder_active_date($bundle + array('preorder_parts_date' => '2026-12-24'), $today), 'the day has come');
+	pg_assert_same('', pg_preorder_active_date($bundle + array('preorder_parts_date' => null), $today), 'none waits');
+
+	$own = array('preorder' => '1', 'preorder_date' => '2027-03-01', 'inventory' => '0');
+	pg_assert_same('2027-03-01', pg_preorder_active_date($own + array('preorder_parts_date' => '2027-02-02'), $today), 'its own day when later');
+	pg_assert_same('2027-04-02', pg_preorder_active_date($own + array('preorder_parts_date' => '2027-04-02'), $today), 'its products\' when later');
+	pg_assert_same('2027-02-02', pg_preorder_line_date($bundle + array('preorder_parts_date' => '2027-02-02'), $today), 'the order line keeps it');
+	pg_assert_true(pg_preorder_label($bundle + array('preorder_parts_date' => '2027-02-02'), $today) !== '', 'the note is drawn');
+}
+
+function test_bundle_parts_told_preorder_sql()
+{
+	pg_assert_same(', p.preorder, p.preorder_date', pg_preorder_select_sql('p', true, false), 'no bundles yet');
+
+	$sql = pg_preorder_select_sql('p', true, true);
+	pg_assert_contains('AS preorder_parts_date', $sql);
+	pg_assert_contains('p.bundle = 1 AND (p.inventory = 0 OR p.inventory_quantity > 0 OR p.backorder = 1)', $sql, 'a bundle nobody can buy names no day');
+	pg_assert_contains('product_bundle_items.bundle_id = p.id', $sql);
+	pg_assert_contains('NOT (bundle_part.inventory = 1 AND bundle_part.inventory_quantity > 0)', $sql, 'a product in stock ships now');
+
+	pg_assert_contains('(products.preorder = 1 OR products.bundle = 1)', pg_preorder_order_lines_sql(5, 0, '', true), 'the arrival date asks a bundle too');
+	pg_assert_contains('AND products.preorder = 1', pg_preorder_order_lines_sql(5, 0, '', false));
+
+	$waits = pg_preorder_line_waits_sql('2026-12-24', true);
+	pg_assert_contains('order_item_components.order_item_id = order_items.id', $waits, 'the products it was sold with');
+	pg_assert_contains("sold_part.preorder_date > '2026-12-24'", $waits);
+	pg_assert_false(strpos(pg_preorder_line_waits_sql('2026-12-24', false), 'order_item_components') !== false);
+	pg_assert_contains('order_item_components', pg_preorder_line_day_sql(true));
+	pg_assert_same('IFNULL(products.preorder_date, order_items.preorder_date)', pg_preorder_line_day_sql(false));
+}
+
 // Rows rebuilt from a query carry the bundle's date on.
+function test_bundle_parts_told_preorder_rebuilt_rows()
+{
+	pg_assert_contains("'preorder_parts_date'      => (string)(\$r['preorder_parts_date'] ?? '')", bundle_parts_told_test_source('includes/fn/widgets_cart.php'));
+	pg_assert_contains("'preorder_parts_date' => \$_vr['preorder_parts_date'] ?? ''", bundle_parts_told_test_source('includes/fn/widgets_catalog.php'));
+	pg_assert_same(1, substr_count(bundle_parts_told_test_source('product_builder.php'), 'pg_bundle_preorder_moved('));
+	pg_assert_same(1, substr_count(bundle_parts_told_test_source('includes/api/resources/products.php'), 'pg_bundle_preorder_moved('));
+}
+
 // The receipt e-mail is drawn before the line is given its date: it reads the
 // product, as it did before the line kept one.
+function test_bundle_parts_told_preorder_in_the_mail()
+{
+	$row = array('line_preorder_date' => null, 'preorder' => '1', 'preorder_date' => '2027-02-02', 'inventory' => '1', 'inventory_quantity' => '0');
+
+	pg_assert_true(pg_preorder_order_line_label($row, '2026-12-24', true, 'customer') !== '', 'the mail');
+	pg_assert_same('', pg_preorder_order_line_label($row, '2026-12-24', true, 'screen'), 'a page opened later');
+	pg_assert_same('', pg_preorder_order_line_label(array('preorder' => '0') + $row, '2026-12-24', true, 'customer'), 'from stock');
+}
+
 // Page, HTML mail and plain text take it from the receipt's notes; a layout
 // of the page's own without the place gets it above the order.
 // The order's screen tells staff what to hand over.

@@ -6736,6 +6736,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                     ) + pg_preorder_variant_fields(array(
                         'preorder'           => $_vr['preorder'],
                         'preorder_date'      => $_vr['preorder_date'],
+                        'preorder_parts_date' => $_vr['preorder_parts_date'] ?? '',
                         'inventory'          => $_p_inv,
                         'inventory_quantity' => $_p_inv_qty,
                     ), $_civ_preorder_today);

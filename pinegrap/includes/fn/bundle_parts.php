@@ -301,3 +301,28 @@ function pg_bundle_order_gift_lines($order_id)
 
     return $lines;
 }
+
+/**
+ * Tells the channels of the bundles that hold a product that they ship on
+ * another day, after a save that moved the product's own: their stock and
+ * price did not change, so nothing else queues them.
+ *
+ * @param int    $product_id
+ * @param string $before     pg_preorder_active_date() of the product before the save
+ * @return int the bundles told
+ */
+function pg_bundle_preorder_moved($product_id, $before)
+{
+    if (!pg_product_preorder_ready()
+        || (pg_preorder_active_date(pg_preorder_product_row($product_id), pg_preorder_today()) === (string) $before)) {
+        return 0;
+    }
+
+    $bundle_ids = pg_bundle_ids_containing($product_id);
+
+    foreach ($bundle_ids as $bundle_id) {
+        pg_marketplace_product_changed($bundle_id);
+    }
+
+    return count($bundle_ids);
+}
