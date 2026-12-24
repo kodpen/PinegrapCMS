@@ -110,6 +110,32 @@ function test_form_keeper_snapshot_reads_only_the_persons_work()
 	pg_assert_same(array('', true, true, true, 'm=1'), $got, 'tokens, search boxes, buttons, editors and filled-in passwords are not work; ticks, files and choices are');
 }
 
+// Application Access keeps an empty, hidden error box in its drawer. Taken
+// for the error of a refused save, it made the screen ask before leaving
+// after every save, a new key's included.
+function test_form_keeper_an_error_box_kept_for_later_refuses_nothing()
+{
+	$got = form_keeper_node('
+		console.log(JSON.stringify([
+			K.tellsError("", true),
+			K.tellsError(" \\n ", false),
+			K.tellsError("The address is not valid.", true),
+			K.tellsError("The address is not valid.", false)
+		]));');
+
+	if ($got !== null) {
+		pg_assert_same(array(false, false, false, true), $got);
+	}
+
+	$source = form_keeper_source('assets/js/pg_form_keeper.js');
+
+	pg_assert_contains('(cameBack() || showsError())', $source, 'the mark of a refused save asks for an error that is told');
+	pg_assert_contains("box.closest('.d-none, [hidden]')", $source);
+	pg_assert_contains("!doc.querySelector('[data-pg-form-saved]') && Array", $source, 'a page that says the form was stored');
+	pg_assert_contains("' data-pg-form-saved data-done=", form_keeper_source('includes/api/app_new_view.php'), 'the sheet with a new key says so');
+	pg_assert_contains('d-none" id="d_hook_form_error"', form_keeper_source('includes/api/app_drawer_view.php'), 'a box kept for later is what the screen has');
+}
+
 function test_form_keeper_is_wired_into_every_panel_screen()
 {
 	$keeper = form_keeper_source('assets/js/pg_form_keeper.js');

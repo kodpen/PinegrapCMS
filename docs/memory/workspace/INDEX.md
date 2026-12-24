@@ -178,6 +178,7 @@
 - assistant-screen-fill-product.md: The assistant fills Add Product and Edit Product: the variants and the pictures as fields of their own, fields behind a switch, what Undo brings back, what is never filled or made
 - assistant-screen-fill-writer.md: How the Assistant column writes values into the open form: keys, each field's own setter, waiting for dependent lists, what is refused, Undo, when nothing is written, the marks
 - assistant-screen-fill.md: The assistant fills the open panel form: fill_screen, which fields the server lets through, the closed screens, the way of a fill from the look to the card, what builds on it
+- assistant-screen-last-look.md: The line "Claude looked at this screen, 14:32" under "Watching this screen" in the Assistant column: which look it names, who sees it, on which screen, when it goes, how it is spoken once
 - assistant-screen-links.md: The assistant names a screen as a link (Notes, Tasks, Planning Board, a panel screen): the brief's screens block, find_screen, the link check of an answer, the screen link buttons (#17183)
 - assistant-screen-list-order.md: A list screen's Sort: and Rows shown: in a talk's screen block, read from the list when the line goes; the answer names the order it read when its tool cannot sort so [decision: here]
 - assistant-screen-look.md: Looking at the screen again while a request runs: look_at_screen and Claude's /screen route, the switch stamp, the ask answered by the column's next sync

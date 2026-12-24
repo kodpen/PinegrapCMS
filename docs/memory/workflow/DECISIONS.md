@@ -73,6 +73,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-panel-26.md: What is the architect's, not his? (architect's settlement, 2026-12-21, the owner's to change)
 - decisions-made-panel-27.md: Is "Ask the assistant" on the top bar on a phone? (owner, 2026-12-21, agent channel message 4968)
 - decisions-made-panel-27.md: How did the architect settle the rest? (architect, 2026-12-21)
+- decisions-made-panel-28.md: Is Application Access drawn again? (owner, 2026-12-24, in the architect's window)
+- decisions-made-panel-28.md: What does it change in the earlier yeses?
 - decisions-made-panel-3.md: Why is jquery-multiselect-checkbox no Bootstrap 6 component? (owner, 2026-10-25)
 - decisions-made-panel-3.md: Which screens must never look worse? (owner, 2026-10-25)
 - decisions-made-panel-3.md: Which Bootstrap 6 components did the owner name? (2026-10-25)
@@ -686,7 +688,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-317.md: What happens to the home currency balance of a foreign account that comes to zero? (architect, 2026-12-23, #18858)
 - decisions-made-product-318.md: What happens to guests' links when an archived channel is brought back? (owner, 2026-12-23, agent channel poll 396, message 6237)
 - decisions-made-product-319.md: Do video players wait for the visitor's answer to the cookie notice? (owner, 2026-12-23, agent channel poll 397, message 6242)
-- decisions-made-product-319.md: What are the architect's settlings, not his words?
 - decisions-made-product-32.md: Does the derived value box calculate with the workspace calculator? (#7016)
 - decisions-made-product-32.md: Does a refund by lines remember its lines on an order without an ERP invoice? (#7129)
 - decisions-made-product-32.md: Does the refund-to-credit bonus apply to the part paid with gift cards or store credit? (#7017)
@@ -695,7 +696,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-320.md: Which security settings does a new installation start with? (owner, 2026-12-23, agent channel poll 399, message 6350)
 - decisions-made-product-320.md: What are the architect's settlings on the security defaults?
 - decisions-made-product-321.md: Is a contact nobody asked a refusal of its address? (owner, 2026-12-23, agent channel poll 400, message 6391)
-- decisions-made-product-321.md: What are the architect's settlings, not his words?
 - decisions-made-product-322.md: What becomes of conditions that name a workflow table's column when its type changes? (architect, 2026-12-23, #18899)
 - decisions-made-product-322.md: Who is a repeating task's copy made as, and where? (architect, 2026-12-23, reading of part 204)
 - decisions-made-product-322.md: Which account gets a team device token? (architect, 2026-12-23)
@@ -1478,6 +1478,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/api-meta-language-timezone.md: GET /meta language and site.timezone, GET /auth/me language: which language the API's texts come in (api_text_language()) and the zone the site's days are counted in (api_meta_timezone())
 - api/api-moves-money-path.md: 'moves_money_path' => true: a route moving money on one path (ERP till, an order cancel that voids the payment); over MCP a sign-in connection gets 403 moves_money_closed there
 - api/api-oauth-consent-presets.md: OAuth consent screen presets (Workspace, Design, Content, Store, Accounting, All; #1716, #10709): what each ticks, why record writes are ticked by hand
+- api/api-order-payment-and-refund.md: POST /orders/{id}/payment, /payment/undo and /refund (a cancelled order's): the screen's gates and writers, amount check, part, repeats, customer_notice, the sign-in gate
 - api/api-order-shipment-answers.md: answers on each shipment of the API's Order (GET /orders/{id}, MCP orders_get, #18732): what the buyer wrote on the shipping form, a gift note among them, in the shape of a line's answers
 - api/api-panel-coverage-channels.md: The API beside the panel for channels and the agent channel (compared 2026-11-15, #9764, #9761; CA2-CA16 by 2026-11-16): each covered part and its topic file
 - api/api-plugin-scopes.md: The 'moves_money' route mark and its per-path form: no money move for an OAuth connection over MCP, own-name only on the compact address, kept out of api_plugin_scopes(); the tests
@@ -1520,6 +1521,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/amazon-connection.md: Amazon marketplace accounts: the amazon connect provider connected from a pasted refresh token, one connection a region, the seller id and the marketplace remote select, the connector test
 - commerce/amazon-order-pull-resume.md: Amazon order pull keeps its unfinished window and page token in the account's credentials (order_pull_resume) and resumes it on the next pass; stale or refused state halves the window
 - commerce/amazon-privacy-rule.md: Privacy centre rule "Amazon orders" (amazon_orders, off, 30 days at most): the day each order counts from, only its own return or refund holds it, the dry run's bases, Amazon's clause
+- commerce/arrived-goods-waiting-orders.md: Goods that come in go to the orders that already wait for them (stock_taken below the quantity), oldest line first; the rest goes on sale and only that is announced
 - commerce/back-in-stock-leftover-pass.md: Back-in-stock rows left waiting on a product that is back (past one announcement's limit, mail failed): the send plan per source, the general job's pass, the limit without the job (#15090)
 - commerce/back-in-stock-mail-language.md: The language of back-in-stock notices and waiting list mails: always the site's source language, whatever request sends them (#17069, PR #17065)
 - commerce/back-in-stock-sms.md: Back-in-stock notice by SMS (PR #1864): kind stock (transactional, owner decision), the stock_back event, the optional number field, text instead of mail, the one-message promise
@@ -1551,6 +1553,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/checkout-contact-card-update.md: What a checkout writes on the contact card: the "Update my contact info" box, tax fields only when on the form, a typed tax number or phone filling an empty card
 - commerce/checkout-terms-checkbox.md: When submit_order.php asks for the terms checkbox (terms, agree_terms): a page with a Terms Page that drew it; the express order leaves its own terms row out while Legal documents are on
 - commerce/counter-sale-buyer-phone.md: Create Order keeps the picked customer's phone on the counter sale's order (Orders list finds it by number); which senders (SMS surveys, flow SMS boxes, ad platforms) leave a counter sale out
+- commerce/counter-sale-whole-units.md: Create Order, the counter sale and POST /orders in a shop whose currency has no decimals (JPY, KRW, CLP, ISK, VND): prices, tax, total and payment parts in whole units (#19751)
 - commerce/course-enrolment-day.md: A course's enrolment day: the earlier of the first counting order granting the course folder (or a parent) and the member's first progress row; kept when the product changes
 - commerce/course-gate.md: The course gate in get_page.php: a lesson not open yet sends the member to the classroom page with a one-time notice; the "Courses" switch reader; the first-open row
 - commerce/course-screen.md: The Courses screen (view_courses.php, edit_course.php): switch and menu link, who opens it, lessons and their save, problems named (Z17), learners, CSV, Reset progress
@@ -2113,7 +2116,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-stock-overview.md: Start file for the ERP stock files (erp-stock-*): counts from documents and their cost, the stock count, the daily stock record and Stock Planning, and which file holds what
 - erp/erp-stock-plan-dead-stock.md: When Stock Planning calls a product dead stock (erp_stock_plan_dead()): only days in stock count, from the last sale or the first night in the record; the first-night row; limits (#12713, PR #12757)
 - erp/erp-stock-plan-hunt.md: Bug hunt of ERP Stock Planning (2026-12-18): the two faults fixed (back-ordered units, untracked products on the screen), what read clean, what was left
-- erp/erp-stock-plan-owed-units.md: Where Stock Planning reads the units sold on back order and still owed to customers: order lines' quantity less stock_taken, goods not yet left, 90 days, no new column
+- erp/erp-stock-plan-owed-units.md: Where Stock Planning reads the units sold on back order and still owed to customers: the lines goods coming in are given to (pg_stock_waiting_lines()), 90 days, no new column
 - erp/erp-stock-plan-returns.md: Why a customer's return is not taken off the units sold in Stock Planning: the speed is demand, a return puts nothing back into the count, and no mark says a unit sells again
 - erp/erp-stock-planning.md: Stock Planning (Accounting › Stock Planning): what it is, the owner's and architect's decisions, its parts and which file holds each, the defaults, what is left out; PRs #10612, #10654, #10693, #10687
 - erp/erp-taxpayer-lookup.md: Asking GİB about a tax number from the account form and the New account dialog (Query button, erp_taxpayer_lookup.php): e-Invoice user, mailboxes, registered name, what is kept on the card

@@ -1696,7 +1696,7 @@ function pg_order_gift_card_short_paid(int $order_id, int $user_id = 0): int
     }
 
     // Written over the amount read: a second click changes nothing.
-    db("UPDATE orders SET gift_card_short = 0 WHERE id = '" . $order_id . "' AND gift_card_short = '" . $amount . "'");
+    db("UPDATE orders SET gift_card_short = 0, " . pg_order_touch_sql() . " WHERE id = '" . $order_id . "' AND gift_card_short = '" . $amount . "'");
 
     if (mysqli_affected_rows(db::$con) <= 0) {
         return 0;
@@ -1755,15 +1755,23 @@ function pg_order_record_payment_plan(array $order): string
  *
  * @param int $order_id
  * @param int $user_id the operator recording the payment
+ * @param string $only 'gift_card_short' or 'payment': record this one alone,
+ *                     and nothing when another path recorded it since the
+ *                     caller read the order and the order now waits for the
+ *                     other; '' records what the plan names
  * @return bool whether anything was recorded
  */
-function pg_order_record_payment(int $order_id, int $user_id = 0): bool
+function pg_order_record_payment(int $order_id, int $user_id = 0, string $only = ''): bool
 {
     $order = db_item("SELECT payment_method, transaction_id, paid_at, status, order_date, type"
         . (pg_order_gift_card_short_ready() ? ', gift_card_short' : '')
         . " FROM orders WHERE id = '" . $order_id . "'");
 
     $plan = is_array($order) ? pg_order_record_payment_plan($order) : '';
+
+    if (($only !== '') && ($plan !== $only)) {
+        return false;
+    }
 
     if ($plan === 'gift_card_short') {
         return pg_order_gift_card_short_paid($order_id, $user_id) > 0;
@@ -3423,6 +3431,10 @@ function pg_product_out_of_stock_sql($tracked, $quantity, $was_flagged)
  * The stock API, the Workspace and the ERP keep their own writers: each
  * stamps and announces inside its own statement already.
  *
+ * A panel write, a barcode scan, a bulk edit or a count that raised the stock
+ * is goods that came in: the orders that already wait take their units first
+ * (pg_stock_give_waiting()), and what is left is announced and returned.
+ *
  * Called once per product, after the row is written. $before is the stock as
  * the caller read it before its write, or null when the product did not
  * track stock until now. $after is what the write left; null reads it back
@@ -3451,6 +3463,18 @@ function pg_product_stock_changed($product_id, $before, $after, $source, $locati
     }
 
     db("UPDATE products SET timestamp = UNIX_TIMESTAMP() WHERE id = '" . $product_id . "' LIMIT 1");
+
+    if (in_array((string) $source, array('panel', 'barcode', 'bulk_edit', 'count'), true) && ($before !== null)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+
+        if (pg_stock_give_waiting($product_id, $before) > 0) {
+            $after = null;
+
+            if (is_array($location) && !empty($location['id'])) {
+                $location['quantity'] = (int) (pg_stock_rows($product_id)[(int) $location['id']] ?? 0);
+            }
+        }
+    }
 
     $row = db_item("SELECT name, inventory, inventory_quantity FROM products WHERE id = '" . $product_id . "' LIMIT 1");
 

@@ -2305,7 +2305,7 @@ function pg_page_cache_panel_sub_actions()
                 'theme_look_css', 'theme_palette_css', 'variables_state', 'style_guide', 'cleanup_list', 'library_export', 'library_import',
                 'prototype_links', 'prototype_link_create', 'prototype_link_address', 'prototype_link_revoke', 'prototype_map', 'prototype_status', 'prototype_visitors',
                 'prototype_phone', 'prototype_phone_end',
-                'proto_comments', 'proto_comment_answer', 'proto_comment_resolve', 'proto_comment_delete', 'proto_comment_task',
+                'proto_comments', 'proto_comments_seen', 'proto_comment_answer', 'proto_comment_resolve', 'proto_comment_delete', 'proto_comment_task',
                 'page_clicks', 'sketch_details', 'sketch_ai', 'site_plan', 'site_photos', 'site_banner', 'figma_file', 'figma_pictures', 'figma_import', 'canva_page', 'canva_colors', 'canva_drop',
                 'ai_tab_open', 'ai_state', 'ai_give', 'ai_ask', 'ai_attach_folder', 'ai_attach_check', 'ai_picture_take', 'ai_photo_keep', 'ai_status', 'ai_cancel', 'ai_console_result', 'ai_compress', 'ai_earlier', 'ai_new_conversation', 'ai_apply', 'ai_preview', 'ai_preview_page', 'ai_dismiss', 'ai_set', 'ai_check_tree', 'ai_check_save'),
         ),
