@@ -20,6 +20,7 @@ if (!defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/product_measures.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/products.php');
 
 function api_product_measures_test_written($params)
 {
@@ -99,6 +100,20 @@ function test_api_product_measures_sizes_round_trip()
 	}
 
 	pg_assert_same(null, api_product_measure_size(null, true));
+}
+
+// Every size a write takes is read from its column and is in the answer.
+function test_api_product_answer_carries_the_sizes()
+{
+	$schema = api_product_schema();
+	$select = pg_test_function_source('api_product_select');
+	$present = pg_test_function_source('api_product_present');
+
+	foreach (array('length', 'width', 'height') as $field) {
+		pg_assert_same('number?', $schema[$field] ?? '', $field);
+		pg_assert_contains('products.' . $field . ',', $select, $field);
+		pg_assert_contains("api_product_measure_size(\$row['" . $field . "'], \$metric)", $present, $field);
+	}
 }
 
 function test_api_product_measures_units_are_known_to_the_converter()
