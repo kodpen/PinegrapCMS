@@ -218,7 +218,7 @@ function pg_order_page_list_advanced(array $state, $order_date_type)
     };
     // A phone box: the text as typed, or the same number written another way.
     $like_phone = function ($column, $text) use ($like) {
-        $digits = pg_phone_search_digits($text);
+        $digits = pg_phone_search_national($text);
 
         return ($digits === '') ? $like($column, $text) : '(' . $like($column, $text) . ' OR ' . $like(pg_sms_number_sql($column), $digits) . ')';
     };
