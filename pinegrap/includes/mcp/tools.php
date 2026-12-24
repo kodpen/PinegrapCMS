@@ -198,36 +198,6 @@ function pg_mcp_param_schema($param) {
 
 }
 
-// The units a route's figures are taken in, as one sentence of the tool's
-// description: "Weight in pounds; length, width, height in inches.",
-// or ''. Said once, because a word on each parameter takes the product tools
-// over their size budget. Pure.
-function pg_mcp_tool_units($route) {
-
-	$units = array();
-
-	foreach ((isset($route['params']) ? $route['params'] : array()) as $param) {
-
-		if (!empty($param['unit'])) {
-
-			$units[$param['unit']][] = $param['name'];
-
-		}
-
-	}
-
-	$said = array();
-
-	foreach ($units as $unit => $names) {
-
-		$said[] = implode(', ', $names) . ' in ' . $unit;
-
-	}
-
-	return empty($said) ? '' : ucfirst(implode('; ', $said)) . '.';
-
-}
-
 // The tool for a route.
 //
 // The hints tell the application how careful to be (MCP ToolAnnotations): a
@@ -326,6 +296,36 @@ function pg_mcp_tool_from_route($route) {
 function pg_mcp_route_only_adds($last) {
 
 	return (preg_match('#(?:^|_)(?:create|propose)\z#', (string)$last) === 1);
+
+}
+
+// The units a route's figures are taken in, as one sentence of the tool's
+// description: "Weight in pounds; length, width, height in inches.",
+// or ''. Said once, because a word on each parameter takes the product tools
+// over their size budget. Pure.
+function pg_mcp_tool_units($route) {
+
+	$units = array();
+
+	foreach ((isset($route['params']) ? $route['params'] : array()) as $param) {
+
+		if (!empty($param['unit'])) {
+
+			$units[$param['unit']][] = $param['name'];
+
+		}
+
+	}
+
+	$said = array();
+
+	foreach ($units as $unit => $names) {
+
+		$said[] = implode(', ', $names) . ' in ' . $unit;
+
+	}
+
+	return empty($said) ? '' : ucfirst(implode('; ', $said)) . '.';
 
 }
 
