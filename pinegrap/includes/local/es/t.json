@@ -12765,7 +12765,6 @@
     "Time spent": "Tiempo dedicado",
     "Time spent on a workspace task was written: a stopped timer or minutes written by hand (minutes, worked_on, billable, user_id)": "Se registró tiempo dedicado a una tarea del espacio de trabajo: un cronómetro detenido o minutos escritos a mano (minutes, worked_on, billable, user_id)",
     "Time spent on tasks this week": "Tiempo dedicado a tareas esta semana",
-    "Time spent on the tasks of #{var:1}": "Tiempo dedicado a las tareas de #{var:1}",
     "Time stamp": "Sello de tiempo",
     "Time stamp could not be obtained from {var:1}: {var:2}": "No se pudo obtener el sello de tiempo de {var:1}: {var:2}",
     "Time stamp received. The authority reports {var:1}.": "Sello de tiempo recibido. La autoridad indica {var:1}.",

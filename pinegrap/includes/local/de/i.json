@@ -1340,6 +1340,7 @@
     "Invoice check": "Rechnungsprüfung",
     "Invoice create failed: {var:1}": "Rechnung konnte nicht erstellt werden: {var:1}",
     "Invoice draft #{var:1} was created: {var:2} time entries.": "Rechnungsentwurf #{var:1} wurde erstellt: {var:2} Zeiteinträge.",
+    "Invoice draft #{var:1} was made from {var:2} time entries, {var:3}": "Rechnungsentwurf Nr. {var:1} wurde aus {var:2} Zeiteinträgen erstellt, {var:3}",
     "Invoice drafted": "Rechnungsentwurf vorhanden",
     "Invoice e-mail": "Rechnungs-E-Mail",
     "Invoice e-mail address": "Rechnungs-E-Mail-Adresse",

@@ -12744,7 +12744,6 @@
     "Time spent": "Temps passé",
     "Time spent on a workspace task was written: a stopped timer or minutes written by hand (minutes, worked_on, billable, user_id)": "Du temps passé sur une tâche de l’espace de travail a été noté : un minuteur arrêté ou des minutes saisies à la main (minutes, worked_on, billable, user_id)",
     "Time spent on tasks this week": "Temps passé sur les tâches cette semaine",
-    "Time spent on the tasks of #{var:1}": "Temps passé sur les tâches de #{var:1}",
     "Time stamp": "Horodatage",
     "Time stamp could not be obtained from {var:1}: {var:2}": "Horodatage impossible à obtenir de {var:1} : {var:2}",
     "Time stamp received. The authority reports {var:1}.": "Horodatage reçu. L’autorité indique {var:1}.",
