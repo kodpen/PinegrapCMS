@@ -72,6 +72,20 @@ function pg_booking_manage_refund_text()
 }
 
 /**
+ * The words after a customer moved their booking (pure but for lang()): an
+ * e-mail is spoken of only when one was made.
+ *
+ * @param bool $mailed pg_booking_message_mailed()
+ * @return string
+ */
+function pg_booking_manage_moved_text($mailed)
+{
+    return $mailed
+        ? lang('Your booking has been moved. An e-mail with the new time is on its way.')
+        : lang('Your booking has been moved.');
+}
+
+/**
  * A customer's bookings split for the account (pure): upcoming ones (a
  * request or a confirmed booking that has not ended), soonest first, and the
  * rest, latest first. Holds, and holds given back (cancelled with their

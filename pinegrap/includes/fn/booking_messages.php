@@ -1028,6 +1028,61 @@ function pg_booking_changed($id, $event, $tell = true, $before = array())
 }
 
 /**
+ * Whether the customer's e-mail of a booking event was made: its profile is
+ * switched on and may write to this customer. The row carries the database
+ * server's clock, the change the web server's: five minutes between them do
+ * not hide it.
+ *
+ * @param int    $id
+ * @param string $event confirmed, rescheduled, cancelled
+ * @param int    $since the time the change was written
+ * @return bool
+ */
+function pg_booking_message_mailed($id, $event, $since)
+{
+    return (bool) db_value(
+        "SELECT id FROM email_campaigns
+        WHERE action = '" . e(pg_booking_message_action($event)) . "' AND action_item_id = '" . (int) $id . "'
+            AND type = 'automatic' AND created_timestamp >= '" . ((int) $since - 300) . "'
+        LIMIT 1");
+}
+
+/**
+ * Whether an e-mail or a text message of a booking event was made.
+ *
+ * @param int    $id
+ * @param string $event confirmed, rescheduled, cancelled
+ * @param int    $since the time the change was written
+ * @return bool
+ */
+function pg_booking_message_made($id, $event, $since)
+{
+    if (pg_booking_message_mailed($id, $event, $since)) {
+        return true;
+    }
+
+    // pg_booking_sms_reference(): booking:<id>:<event>:<start>.
+    return pg_schema_has('sms_outbox', 'reference')
+        && (bool) db_value(
+            "SELECT id FROM sms_outbox
+            WHERE reference LIKE '" . e(escape_like('booking:' . (int) $id . ':' . $event . ':')) . "%'
+                AND created_at >= '" . ((int) $since - 300) . "'
+            LIMIT 1");
+}
+
+/**
+ * What the staff read after a change the customer should hear of, when no
+ * message was made of it (pure but for lang()).
+ *
+ * @param bool $made pg_booking_message_made()
+ * @return string '' when one was made
+ */
+function pg_booking_untold_text($made)
+{
+    return $made ? '' : lang('No e-mail or text message was sent to the customer. Please tell them yourself.');
+}
+
+/**
  * The event a status change announces (pure): a booking that becomes
  * confirmed or cancelled, or completed when staff mark it done; '' for any
  * other move (no-show, an unchanged status). A hold confirmed goes through
