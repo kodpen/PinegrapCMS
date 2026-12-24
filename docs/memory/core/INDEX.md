@@ -133,6 +133,7 @@
 - content-translation-html-pieces.md: Translating stored HTML (custom HTML block, product description, form message): how a block is cut into texts so images, form controls, buttons and data-* attributes stay on the translated page
 - content-translation-jobs-duplicates.md: Translation jobs (includes/translate/jobs.php): no second translate-on-save job while one is open, texts translated meanwhile skipped, one run at a time per server job
 - content-translation-link-addresses.md: Link addresses in translated texts ({path}page, a space, a non-ASCII letter): kept out of the DOM serializer; texts stored percent-encoded are found and handed over
+- content-translation-mail-fields.md: Links to a ^^field^^ on a page sent as an e-mail in another site language: which addresses the language pass leaves as written, and what a page address with a field in it becomes
 - content-translation-mail-links.md: E-mail links in translated texts: the page's protected mail link (script and noscript) is opened for the language pass and protected again after it, the translator's own address too
 - content-translation-menu-items.md: A saved menu item opens a "Translate on save" update for its menu: scope menu:<menu id>, only a menu a translatable page shows, which saves call it, which do not (#18883)
 - content-translation-named-rows.md: Bookable services, shipping methods and mailing lists in the site translation: their groups on the Translations screen, which rows enter, where they are drawn, which saves open a job [decision: decisions-made-product-284.md]
@@ -396,6 +397,7 @@
 - product-attribute-form-hunt.md: Bug hunt of the product attribute screens and product_attribute_action.php, 2026-12-08: edit id gate, action text lengths and posted lists, option labels for translation
 - push-disabled-account.md: The device push queue drops a disabled or deleted account's queued rows and browsers instead of waking them (pg_push_account_wakeable())
 - qr-code-generator.md: QR code generation via includes/fn/qr.php (pg_qr_matrix, pg_qr_svg), its limits, forbidden library paths, and why secret QRs are inline SVG only.
+- qr-code-scanner.md: The camera scanner (PgQrScan) of Ticket check-in and the volunteer check-in: one call for a screen, own reader on iPhone and Firefox, when the camera is let go, what a missing camera says
 - qr-codes-hunt.md: Bug hunt of the QR codes (includes/fn/qr.php and its callers): the three faults fixed, what read clean, what was left
 - reader-language.md: The language a text somebody else reads is written in: pg_site_lang() outside the panel, pg_order_mail_lang() for an order's customer, pg_staff_lang() for staff; the 2026-12-23 hunt
 - record-gate-request-id.md: A record screen's access gate checks the id its handlers read ($_POST on a submit, $_GET on the form), never $_REQUEST [decision: decisions-made-product-232.md]
