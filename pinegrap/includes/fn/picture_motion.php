@@ -27,7 +27,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The model's motion lists: MOTION_IN, MOTION_LOOP, MOTION_EASES, a key's
- * ease when it names none (KEY_EASE), MOTION_BASES, the scenes' SCENE_TRANSITIONS and the time limits. Pure.
+ * ease when it names none (KEY_EASE), MOTION_BASES, the scenes'
+ * SCENE_TRANSITIONS and the time limits. Pure.
  *
  * @return array
  */

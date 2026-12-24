@@ -635,8 +635,9 @@
 
         this.keyGroupBox(end);
 
-        // The bar over the object stands over the boxes where they are now.
-        if (this.actWrap && this.actWrap.classList.contains('pgie-actobj') && this.actWrap.classList.contains('on')) {
+        // The bar over the object stands over the boxes where they are now;
+        // while playing it waits where it was.
+        if (!this.playing && this.actWrap && this.actWrap.classList.contains('pgie-actobj') && this.actWrap.classList.contains('on')) {
             this.placeObjectBar();
         }
     };
