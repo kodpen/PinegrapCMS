@@ -2819,6 +2819,14 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
         return ws_ai_mk_allowed($viewer, $record_id);
     }
 
+    // A message: whoever may write in its channel; an approval: a member
+    // (talk_work.php).
+    $talk = ws_ai_tw_allowed($viewer, $type, $record_id);
+
+    if ($talk !== null) {
+        return $talk;
+    }
+
     // A person's own plan: its owner alone, a member for a new one.
     if ($type === 'own_plan') {
         return ws_personal_plan_is_own($viewer, $record_id);
@@ -3290,6 +3298,11 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'board_field':
         case 'board_import':
             return function_exists('ws_ai_bk_check') ? ws_ai_bk_check($viewer, $type, $action, $record, (array) $values) : lang('Invalid request.');
+        // A message marked, its item made a task, an approval (talk_work.php).
+        case 'message_mark':
+        case 'message_task':
+        case 'approval':
+            return ws_ai_tw_check($viewer, $type, $action, $record, (array) $values);
         // A note kept, copied, written or sent, a group of notes (ai_note_kinds.php).
         case 'note_keep':
         case 'note_copy':
@@ -4815,6 +4828,11 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 'html'  => '',
             );
 
+            // An item made a task names the people it goes to.
+            if ((ws_change_moves()[$type] ?? array()) === array('item') && is_string($item['from'] ?? null) && ($item['from'] !== '')) {
+                $entry['to'] = ws_plain_text($viewer, $item['from']);
+            }
+
             if (($field[0] === 'ids') && ($action !== 'delete') && !empty($types[$field[1]]['tag'])) {
                 $entry['html'] = ws_render_inline(ws_change_ids_tokens($field, $item['to'] ?? array()), $refs);
             }
@@ -4892,6 +4910,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             }
         }
 
+        $pending = ($row['status'] === 'pending');
+
         // How the customer hears of a booking's move (change_booking_move.php).
         $warning = ($sees && ($row['status'] === 'pending')) ? ws_booking_move_warning($type, (int) $row['record_id'], $values) : '';
 
@@ -4903,6 +4923,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $warning = ws_change_calendar_event_dates_warning((int) $row['record_id'], $values);
         } elseif ($sees && ($row['status'] === 'pending') && ws_pr_goes_on_sale($type, $action, $values)) {
             $warning = lang('The product goes on sale in the shop as soon as this is applied.');
+        } elseif ($sees && $pending && (ws_ai_tw_warning($type) !== '')) {
+            $warning = ws_ai_tw_warning($type);
         } elseif ($sees && ($board['warning'] !== '')) {
             $warning = $board['warning'];
         } elseif ($sees && ($action === 'delete')) {
@@ -4913,7 +4935,6 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                     : lang('This deletes the record for good. What it held stays on this card.'));
         }
 
-        $pending = ($row['status'] === 'pending');
         $record_html = '';
 
         // Applied at once within the tier the channel allows the agent, or
@@ -5394,7 +5415,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     $warnings = ($notice !== '') ? explode("\n", $notice) : array();
 
     // So is what a task's change altered (task_whole.php).
-    if (($by_kind !== '') && !empty($done['undo'])) {
+    if (!empty($done['undo']) && (($by_kind !== '') || in_array($type, ws_ai_tw_undone(), true))) {
         $change['snapshot'] = json_encode(array('task_undo' => $done['undo']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         db_q("UPDATE ws_ai_changes SET snapshot = ? WHERE id = ?", array($change['snapshot'], (int) $change['id']));
     }
