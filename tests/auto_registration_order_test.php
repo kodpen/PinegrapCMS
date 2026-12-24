@@ -116,6 +116,6 @@ function test_order_account_has_no_password_and_customer_copy_is_secret()
 	// pg_order_complete() runs; submit_order() hands it the account the
 	// order opened.
 	pg_assert_contains("'new_account' => \$registration['account'],", (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php'), 'the receipt is told about the new account');
-	pg_assert_contains("\$context['receipt'], \$billing_email_address, is_array(\$context['new_account']) ? \$context['new_account'] : array());", $source, 'the completion passes it on');
+	pg_assert_contains("\$context['receipt'], \$mail_address, is_array(\$context['new_account']) ? \$context['new_account'] : array());", $source, 'the completion passes it on');
 	pg_assert_contains("'secret' => ((\$receipt_copy['audience'] === 'customer') && \$has_account)", $source, 'customer copy is secret');
 }

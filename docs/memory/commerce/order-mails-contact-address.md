@@ -1,6 +1,6 @@
 ---
 name: order-mails-contact-address
-description: Which address each e-mail of an order goes to when the order stores none (a counter sale) or the customer has another since: the contact's, by pg_order_mail_address(); the list of mails, and what was left out
+description: Which address each e-mail of an order goes to when the order stores none (a counter sale) or the customer has another since; the mails that ask it, those that do not; a counter sale paid later
 module: order_mail_address, order_paid_mail
 ---
 
