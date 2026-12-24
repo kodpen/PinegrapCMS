@@ -2241,6 +2241,7 @@
     "{var:1} of the selected files are images that can be optimized.": "Seçilenlerin {var:1} tanesi optimize edilebilecek görsel.",
     "{var:1} of the selected files no longer exist, so they were skipped.": "Seçilen dosyalardan {var:1} tanesi artık yok, atlandı.",
     "{var:1} of the selected forms already had this value.": "Seçtiğiniz formlardan {var:1} tanesinde bu değer zaten vardı.",
+    "{var:1} of the selected orders are left as they are: their card data is removed by somebody who may view card data.": "Seçilen siparişlerden {var:1} tanesi olduğu gibi bırakılır: bunların kart verisini, kart verilerini görüntüleme yetkisi olan biri kaldırabilir.",
     "{var:1} of the selected orders had already been deleted by somebody else.": "Seçilen siparişlerden {var:1} tanesi başkası tarafından zaten silinmişti.",
     "{var:1} of the selected pages no longer exist, so they were skipped.": "Seçilen sayfalardan {var:1} tanesi artık yok, bu yüzden atlandı.",
     "{var:1} of the selected rows were no longer in this list, so nothing was done to them.": "Seçilen satırlardan {var:1} tanesi artık bu listede değildi, onlara bir şey yapılmadı.",
