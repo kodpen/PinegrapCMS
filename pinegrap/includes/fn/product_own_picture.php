@@ -228,6 +228,22 @@ function pg_product_pictures_missing($names, $read = null)
 }
 
 /**
+ * The picture a screen may draw for a name: the name itself, or '' when its
+ * file was deleted, so the screen shows its icon and no broken picture. A
+ * placeholder tile and an address on another site are drawn.
+ *
+ * @param mixed      $name products.image_name
+ * @param array|null $read pg_product_pictures_read() of this name or more
+ * @return string
+ */
+function pg_product_picture_shown($name, $read = null)
+{
+    $name = trim((string) $name);
+
+    return (($name !== '') && (pg_product_pictures_missing($name, $read) === 'gone')) ? '' : $name;
+}
+
+/**
  * How many of a count of products without a picture had one whose file was
  * deleted, to stand after the sentence with the count. Pure but for lang().
  *
