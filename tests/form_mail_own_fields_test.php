@@ -5,7 +5,8 @@
  * Tests for the subject and the plain text body of a form's e-mails
  * (get_variable_submitted_form_data_for_content(), includes/fn/content.php):
  * the form's own order_number or paid field over the payment column of that
- * name, in [[...]] and in ^^name^^, and a form without such a field.
+ * name, in [[...]] and in ^^name^^, and a form without such a field; and an
+ * answer that points at a record, printed by the record's title.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -19,7 +20,9 @@ if (!defined('PG_TEST_RUNNER')) {
 
 // The function as it stands, its four queries answered from $record:
 // 'standard' (the payment columns), 'fields' (the form's fields) and
-// 'answers' (field id => what the visitor sent, no key for an empty field).
+// 'answers' (field id => what the visitor sent, no key for an empty field, a
+// list for several stored rows). 'kinds' (field id => kind) are the fields that
+// point at records, whose titles are 'titles' (code => title).
 function _test_fmof_fill($record, $content, $html = false)
 {
 	static $run = null;
@@ -28,11 +31,11 @@ function _test_fmof_fill($record, $content, $html = false)
 		$found = preg_match('/^function get_variable_submitted_form_data_for_content\([^)]*\)\s*\{(.*?)\n\}/ms', $code, $m);
 		pg_assert_same(1, $found, 'the function is found');
 		$body = preg_replace(
-			array('/\bget_standard_fields_for_view\(/', '/\bpg_schema_has\(/', '/\bdb_q\(/', '/\bmysqli_fetch_assoc\(/'),
-			array('$standard_list(', '$schema_has(', '$db_q(', '$fetch('),
+			array('/\bget_standard_fields_for_view\(/', '/\bpg_schema_has\(/', '/\bdb_q\(/', '/\bmysqli_fetch_assoc\(/', '/\bpg_submitted_form_reference_kinds\(/', '/\bpg_form_reference_titles\(/'),
+			array('$standard_list(', '$schema_has(', '$db_q(', '$fetch(', '$kinds_of(', '$titles_of('),
 			$m[1]
 		);
-		$run = eval('return function ($current_page_id, $submitted_form_id, $content, $prepare_for_html, $standard_list, $schema_has, $db_q, $fetch) {' . $body . "\n};");
+		$run = eval('return function ($current_page_id, $submitted_form_id, $content, $prepare_for_html, $standard_list, $schema_has, $db_q, $fetch, $kinds_of, $titles_of) {' . $body . "\n};");
 	}
 
 	$standard = array();
@@ -44,12 +47,17 @@ function _test_fmof_fill($record, $content, $html = false)
 		return $standard;
 	}, function () {
 		return true;
-	}, function ($sql) use ($record) {
+	}, function ($sql, $params = array()) use ($record) {
 		$rows = array();
-		if (preg_match('/FROM form_data\b/', $sql)) {
+		if (preg_match('/SELECT data\s+FROM form_data\b/', $sql)) {
+			foreach ($record['answers'][(int) $params[1]] as $data) {
+				$rows[] = array('data' => $data);
+			}
+		} elseif (preg_match('/FROM form_data\b/', $sql)) {
 			foreach ($record['fields'] as $field) {
 				if (!isset($record['answers'][$field['id']])) continue;
-				$rows[] = array('form_field_id' => $field['id'], 'data' => $record['answers'][$field['id']], 'number_of_values' => 1,
+				$given = (array) $record['answers'][$field['id']];
+				$rows[] = array('form_field_id' => $field['id'], 'data' => $given[0], 'number_of_values' => count($given),
 					'name' => $field['name'], 'type' => $field['type'], 'office_use_only' => 0, 'rules' => null, 'file_name' => null);
 			}
 		} elseif (preg_match('/FROM form_fields\b/', $sql)) {
@@ -62,6 +70,12 @@ function _test_fmof_fill($record, $content, $html = false)
 		$row = $result->current();
 		$result->next();
 		return $row;
+	}, function ($ids) use ($record) {
+		return array_intersect_key($record['kinds'] ?? array(), array_flip($ids));
+	}, function ($kind, $values) use ($record) {
+		return pg_form_reference_titles($kind, $values, null, function ($kind, $code) use ($record) {
+			return $record['titles'][$code] ?? null;
+		});
 	});
 }
 
@@ -117,4 +131,26 @@ function test_form_mail_other_standard_fields_still_win()
 	$record = _test_fmof_record(array(11 => array('reference_code', 'text box')), array(11 => 'mine'));
 
 	pg_assert_same('REF1', _test_fmof_fill($record, '^^reference_code^^'), 'the record\'s code');
+}
+
+// An answer that points at a record, a product or a page is printed by its
+// title; one that may not be told, or is gone, by what is stored.
+function test_form_mail_names_what_an_answer_points_at()
+{
+	$record = _test_fmof_record(
+		array(11 => array('home', 'pick list'), 12 => array('also', 'check box'), 13 => array('gone', 'pick list'), 14 => array('empty', 'pick list'), 15 => array('note', 'text box')),
+		array(11 => 'AAA', 12 => array('AAA', 'BBB', 'GONE'), 13 => 'GONE', 15 => 'AAA')
+	) + array(
+		'kinds'  => array_fill_keys(array(11, 12, 13, 14), array('kind' => 'reference', 'reference_page_id' => 9)),
+		'titles' => array('AAA' => 'Flat <b>&</b> "sea" $1 \\1', 'BBB' => 'Taş ev'),
+	);
+	$title = $record['titles']['AAA'];
+
+	pg_assert_same('Viewing: ' . $title, _test_fmof_fill($record, 'Viewing: ^^home^^'), 'a subject');
+	pg_assert_same('<p>' . h($title) . '</p>', _test_fmof_fill($record, '<p>^^home^^</p>', true), 'escaped once in HTML');
+	pg_assert_same($title . ', Taş ev, GONE', _test_fmof_fill($record, '^^also^^'), 'several answers');
+	pg_assert_same('GONE', _test_fmof_fill($record, '^^gone^^'), 'one that may not be told');
+	pg_assert_same('AAA', _test_fmof_fill($record, '^^note^^'), 'a field that points at nothing');
+	pg_assert_same('About ' . $title . '|none', _test_fmof_fill($record, '[[About ^^home^^||none]]|[[^^empty^^||none]]'), 'in a conditional');
+	pg_assert_same('Yes', _test_fmof_fill($record, '^^also^^%%Yes|No%%'), 'a check box printed as one of two texts');
 }

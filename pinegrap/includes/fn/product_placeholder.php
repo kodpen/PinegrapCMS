@@ -135,6 +135,19 @@ function pg_product_placeholder_folder_id()
 }
 
 /**
+ * The folder pg_product_placeholder_folder_id() finds, as a subquery: NULL
+ * while it was not made. Pure but for the escaping.
+ *
+ * @return string SELECT of one value
+ */
+function pg_product_placeholder_folder_sql()
+{
+    return "SELECT MIN(tiles.folder_id) FROM folder AS tiles
+        INNER JOIN folder AS top ON (top.folder_id = tiles.folder_parent) AND (top.folder_parent = '0')
+        WHERE tiles.folder_name = '" . e(PG_PRODUCT_PLACEHOLDER_FOLDER) . "'";
+}
+
+/**
  * The names of the placeholder tiles as a subquery: the files of the folder
  * pg_product_placeholder_folder_id() finds, none while it was not made. It
  * names nothing of an outer query. Pure but for the escaping.
@@ -143,10 +156,7 @@ function pg_product_placeholder_folder_id()
  */
 function pg_product_placeholder_names_sql()
 {
-    return "SELECT files.name FROM files WHERE (files.name IS NOT NULL) AND (files.folder = (
-        SELECT MIN(tiles.folder_id) FROM folder AS tiles
-        INNER JOIN folder AS top ON (top.folder_id = tiles.folder_parent) AND (top.folder_parent = '0')
-        WHERE tiles.folder_name = '" . e(PG_PRODUCT_PLACEHOLDER_FOLDER) . "'))";
+    return 'SELECT files.name FROM files WHERE (files.name IS NOT NULL) AND (files.folder = (' . pg_product_placeholder_folder_sql() . '))';
 }
 
 /**

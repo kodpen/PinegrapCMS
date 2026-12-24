@@ -354,7 +354,7 @@ function pg_calendar_event_reservation_over(array $payload)
     }
 
     $lines = ($line_id <= 0) ? array() : (array) db_items(
-        "SELECT orders.status, order_items.quantity, " . pg_calendar_event_returned_sql() . " AS returned
+        "SELECT orders.status, order_items.quantity, " . pg_calendar_event_returned_sql("order_items.id = '" . $line_id . "'") . " AS returned
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         WHERE (order_items.id = '" . $line_id . "')" . pg_order_item_active_sql());
@@ -427,6 +427,11 @@ function pg_calendar_event_messages_cancel_gone($log_user)
  */
 function pg_calendar_event_messages_unreserved_sql()
 {
+    $due = "order_items.calendar_event_id IN (
+                SELECT due.action_item_id
+                FROM email_campaigns AS due
+                WHERE (due.status = 'ready') AND (due.action = 'calendar_event_reserved') AND (due.start_time <= NOW()))";
+
     $line = "
             SELECT 1
             FROM order_items
@@ -449,7 +454,7 @@ function pg_calendar_event_messages_unreserved_sql()
                 AND (orders.status <> 'incomplete'))
             AND NOT EXISTS (" . $line . "
                 AND (orders.status NOT IN ('incomplete', 'cancelled'))
-                AND (order_items.quantity > " . pg_calendar_event_returned_sql() . "))";
+                AND (order_items.quantity > " . pg_calendar_event_returned_sql($due) . "))";
 }
 
 /**
@@ -493,7 +498,7 @@ function pg_calendar_event_messages_cancel_unreserved($log_user)
  * nothing is said.
  *
  * @param array $lines rows of status (orders.status), quantity and returned
- *                     (units of refunded returns), the person's order lines
+ *                     (units its refunds took), the person's order lines
  *                     of that date
  * @return bool
  */
@@ -643,27 +648,10 @@ function pg_calendar_event_places_to_come(array $groups, $to_come)
 }
 
 /**
- * How many units of an order line its refunded returns took, as SQL.
- *
- * @return string
- */
-function pg_calendar_event_returned_sql()
-{
-    if (!pg_returns_ready()) {
-        return '0';
-    }
-
-    return "(SELECT COALESCE(SUM(order_return_items.quantity), 0)
-            FROM order_return_items
-            INNER JOIN order_returns ON order_returns.id = order_return_items.return_id
-            WHERE (order_return_items.order_item_id = order_items.id) AND (order_returns.refunded_at > 0))";
-}
-
-/**
  * How many places placed orders hold on an event's dates that are still to
  * come, or on one of them. Shared places are held on date 0 for every date
  * of the series, so they count for any date of it. Places given back by a
- * refunded return are nobody's.
+ * refunded return or a refund by lines are nobody's.
  *
  * @param int      $event_id
  * @param int|null $number one date only
@@ -687,7 +675,7 @@ function pg_calendar_event_places_reserved($event_id, $number = null)
     }
 
     $groups = (array) db_items(
-        "SELECT order_items.recurrence_number, SUM(GREATEST(CAST(order_items.quantity AS SIGNED) - " . pg_calendar_event_returned_sql() . ", 0)) AS places
+        "SELECT order_items.recurrence_number, SUM(GREATEST(CAST(order_items.quantity AS SIGNED) - " . pg_calendar_event_returned_sql("order_items.calendar_event_id = '" . $event_id . "'") . ", 0)) AS places
         FROM order_items
         JOIN orders ON orders.id = order_items.order_id
         WHERE (order_items.calendar_event_id = '" . $event_id . "')
@@ -708,8 +696,8 @@ function pg_calendar_event_places_reserved($event_id, $number = null)
 
 /**
  * Whether an order holds a place of an event, on any date, past ones too:
- * the lines pg_reservation_spots_recount() counts, less those whose refunded
- * returns took every unit. A failed read answers yes, so nothing that waits
+ * the lines pg_reservation_spots_recount() counts, less those whose refunds
+ * took every unit. A failed read answers yes, so nothing that waits
  * for "no" goes ahead on it.
  *
  * @param int $event_id
@@ -724,7 +712,7 @@ function pg_calendar_event_places_sold($event_id)
         WHERE
             (order_items.calendar_event_id = ?)
             AND (orders.status NOT IN ('incomplete', 'cancelled'))" . pg_order_item_active_sql() . "
-            AND (order_items.quantity > " . pg_calendar_event_returned_sql() . ")
+            AND (order_items.quantity > " . pg_calendar_event_returned_sql("order_items.calendar_event_id = '" . (int) $event_id . "'") . ")
         LIMIT 1",
         array((string) (int) $event_id));
 

@@ -76,7 +76,7 @@ function opt_in_not_asked_test_function_source($file, $name)
 // the screen's opt_in_asked, and write contacts.opt_in only through it.
 function test_opt_in_not_asked_member_sign_ups_use_the_rule()
 {
-	foreach (array('pg_member_register', 'pg_member_activate') as $name) {
+	foreach (array('pg_member_register', 'pg_member_activate_write') as $name) {
 		$body = opt_in_not_asked_test_function_source('includes/fn/auth.php', $name);
 
 		pg_assert_true($body !== '', $name . ': found');

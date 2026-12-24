@@ -648,6 +648,12 @@ if ($short_link) {
             $config = mysqli_fetch_assoc($result);
 
             $carried = pg_short_link_carried_query((string) $short_link['url'], $_GET['t'] ?? '', $config['hostname']);
+
+            // The tag a campaign e-mail writes beside its code goes along with it.
+            if (($carried !== '') && (($_GET['utm_medium'] ?? '') === 'email') && (strpos((string) $short_link['url'], 'utm_medium=') === false)) {
+                $carried .= '&utm_medium=email';
+            }
+
             $url = pg_short_link_location($short_link, array(), $carried, $config['url_scheme'] . $config['hostname'], PATH, PATH);
 
             // A link that closes is not remembered by the browser as a

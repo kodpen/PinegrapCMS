@@ -342,6 +342,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_campaign_start_index();   // 11.0.353
 	upgrade_2026_11_0_contact_unasked();        // 11.0.354
 	upgrade_2026_11_0_session_install();        // 11.0.355
+	upgrade_2026_11_0_membership_activations(); // 11.0.356
 
 }
 
@@ -12155,5 +12156,37 @@ function upgrade_2026_11_0_session_install() {
 	db_q("INSERT IGNORE INTO config_text (name, value) VALUES ('session_install_since', ?)", array((string) time()));
 
 	install_note(lang('A site in a subfolder now keeps a session of its own: people sign in there once more. A site at the root of its address is not affected.'));
+
+}
+
+// 11.0.356 - A request to activate a membership (membership_activations;
+// includes/fn/membership_activation.php), one per contact, until the link of
+// its e-mail is pressed: at most 24 hours. user_id is 0, or the account that
+// waits for staff because the contact has no address on file; such a row stays
+// until they answer. token_hash and refuse_hash are the SHA-256 of the tokens
+// in the e-mail's two links, NULL once spent. data is what the form asked
+// beside the name and the address, as JSON.
+function upgrade_2026_11_0_membership_activations() {
+
+	install_create_table('membership_activations', "CREATE TABLE membership_activations (
+		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		contact_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		user_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		email        VARCHAR(100) NOT NULL DEFAULT '',
+		first_name   VARCHAR(50) NOT NULL DEFAULT '',
+		username     VARCHAR(100) NOT NULL DEFAULT '',
+		data         TEXT NULL,
+		token_hash   CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL,
+		refuse_hash  CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL,
+		created_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		expires_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uniq_contact (contact_id),
+		UNIQUE KEY uniq_token (token_hash),
+		UNIQUE KEY uniq_refuse (refuse_hash),
+		KEY idx_expires (expires_at)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('A membership is activated through a link sent to the e-mail address on file. A contact without an address is confirmed on the contact.'));
 
 }

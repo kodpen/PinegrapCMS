@@ -110,6 +110,13 @@ if (!$is_gateway_return) {
         pg_liveform_salutation_values($liveform, array($pg_prefix . 'salutation'));
     }
 
+    // An offer code box nobody touched is not an answer: the order keeps the
+    // code it holds by now, and the page shows that one.
+    if (pg_express_order_code_untouched($_POST['special_offer_code'] ?? null, $_POST['special_offer_code_drawn'] ?? null)) {
+        unset($_POST['special_offer_code']);
+        $liveform->assign_field_value('special_offer_code', (string) db_value("SELECT special_offer_code FROM orders WHERE id = '" . e($_SESSION['ecommerce']['order_id'] ?? '') . "'"));
+    }
+
     // Errors of the previous submit go before this one is checked; every
     // check below re-marks what still applies. (submit_order() used to do
     // this and so also discarded the errors raised here.)

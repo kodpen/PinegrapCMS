@@ -24,6 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // dropped when the form was sent back (a browser never refills a file box).
 const PG_SUBMITTED_FORM_CHOOSE_AGAIN = '__choose_file_again';
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_meanwhile.php');
+
 /**
  * The state of a file upload field's attachment, from its form_data row
  * joined to files: 'none' (no file), 'deleted' (form_data still names a
@@ -345,6 +347,7 @@ function pg_submitted_form_keep_stored($liveform, $field, $shown)
 
     $liveform->assign_field_value($field['id'], $shown);
     $liveform->assign_field_value($was, pg_submitted_form_was_value($shown));
+    $liveform->assign_field_value($field['id'] . '_opened', pg_submitted_form_opened_mark($shown));
 
     return true;
 }
@@ -373,8 +376,10 @@ function pg_submitted_form_untouched_by_hook($liveform, $ids, $values)
 
 /**
  * The hidden "<field>_was" fields of Edit Submitted Form and of a form item
- * view page's edit form. A form drawn again after a refused save carries the
- * ones it posted.
+ * view page's edit form, and beside each "<field>_opened", the mark of the
+ * same answer that the rich text editor does not respell
+ * (pg_submitted_form_opened_mark()); a file upload field has the mark alone.
+ * A form drawn again after a refused save carries the ones it posted.
  *
  * @param liveform $liveform
  * @param array $names  field ids and names drawn on the screen
@@ -389,6 +394,16 @@ function pg_submitted_form_was_fields($liveform, $names)
 
         if (is_string($was) && ($was !== '')) {
             $output .= '<input type="hidden" name="' . h($name) . '_was" value="' . h($was) . '" />';
+        }
+
+        $opened = $liveform->get_field_value($name . '_opened');
+
+        if ((!is_string($opened) || ($opened === '')) && is_string($was) && ($was !== '')) {
+            $opened = pg_submitted_form_opened_mark(json_decode($was, true));
+        }
+
+        if (is_string($opened) && ($opened !== '')) {
+            $output .= '<input type="hidden" name="' . h($name) . '_opened" value="' . h($opened) . '" />';
         }
     }
 
@@ -1328,7 +1343,8 @@ function pg_submitted_form_field_caption($field)
  * Marks the type errors of one posted field: a blocked upload name, an
  * invalid date, date and time, e-mail address or time, a title whose
  * address name another submitted form of the same custom form already uses,
- * and a collection field's kind (pg_coll_check_field()).
+ * a video field's address of no video (pg_cf_video_error()), and a
+ * collection field's kind (pg_coll_check_field()).
  * The required check stays in the screens.
  *
  * @param liveform $liveform
@@ -1386,6 +1402,15 @@ function pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls
     // if field has time type and there is not already an error for this field and user entered value for field and submitted time is invalid, prepare error
     if (($field['type'] == 'time') && ($liveform->check_field_error($field['id']) == false) && ($liveform->get_field_value($field['id']) != '') && (validate_time($liveform->get_field_value($field['id'])) == false)) {
         $liveform->mark_error($field['id'], lang(array('string'=>'Please enter a valid time for {var:1}','vars'=>h(pg_submitted_form_field_caption($field)))) );
+    }
+
+    // A video field takes the address of a video of the known services.
+    if ($liveform->check_field_error($field['id']) == false) {
+        $video_error = pg_cf_video_error($field, $liveform->get_field_value($field['id']));
+
+        if ($video_error !== null) {
+            $liveform->mark_error($field['id'], $video_error);
+        }
     }
 
     $kinds = pg_coll_field_kinds((int) $page_id);

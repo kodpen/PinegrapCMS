@@ -20,6 +20,5 @@ module: product_pictures, product_feeds
 
 ## What is left?
 - Issue #19338: designed product pages, RSS feeds and JSON-LD sort a gallery by file name; the product screen's label and the order print use the bare name.
-- The SEO check "Product image is set" and the "On Sale Without a Picture" list count a gone file as a picture (`product-own-picture.md`).
 
-Related: docs/memory/commerce/product-own-picture.md, docs/memory/ui/picture-tiles-card.md, docs/memory/commerce/product-file-every-week-hunt.md, docs/memory/commerce/product-variants-hunt.md
+Related: docs/memory/commerce/product-picture-deleted.md, docs/memory/commerce/product-own-picture.md, docs/memory/ui/picture-tiles-card.md, docs/memory/commerce/product-file-every-week-hunt.md, docs/memory/commerce/product-variants-hunt.md
