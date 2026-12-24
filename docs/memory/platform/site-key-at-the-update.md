@@ -20,7 +20,7 @@ module: encryption_key
 
 ## What if the update stops half way, or was held?
 - `config_text` `encryption_key_first` (JSON `state`, `at`, `tries`, `told`) is kept before each part: `wanted`, then `written` before the file, or `held`.
-- An update whose last pass has used up its time (`install_pause_budget()`) writes no key: it keeps `wanted` and the job does it.
+- An update whose last pass has used up its time (`install_pause_budget()`) writes no key: it keeps `wanted` and the job does it. Once the key is written the sealing runs through, past that time and after the browser has gone: a stop there would leave values unread until the job, 15 minutes later.
 - `pg_encryption_key_first_daily()` (called first by `pg_reseal_daily()`) goes on from it 15 minutes later: `wanted` tries again, a kept state on a site with a key seals the values once more, then forgets the row. One try a day after the first, seven for the sealing. `held` is looked at once a day.
 - The settings card marks `written` too when it sets a first key.
 
