@@ -426,7 +426,7 @@ $application_pages[] = array(
     'title'    => lang('Job Application'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $rc_messages_settings(lang('There is a new message about your application')),
+    'comments' => $rc_messages_settings(pg_comment_mail_subject(lang('There is a new message about your application'), 'job')),
     'tree'     => $page(array(
         $widget('application_detail'),
         $comments_section(lang('Messages'), 'application_messages'),

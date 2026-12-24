@@ -4,8 +4,8 @@ description: product_price_history (2026.11.0, 11.0.2, PR #545): one row per cha
 ---
 
 ## What is recorded and why?
-- `product_price_history` (product_id, channel, price minor units, currency, changed_at, source): one row each time the price a product sells at changes, its own or an offer's (offer rows: product-price-history-offers.md). The "price before the discount" (TR: lowest of 30 days, 10 days for discount ads from 2026-08-01; EU Omnibus: 30 days) is read from it, so it must see every change.
-- `channel` is `web` for `products.price`, the shop's own price. `marketplace:<account id>`: an account's own price (two stores on one marketplace sell at their own; `marketplace-channel-price.md`); `pos` reserved.
+- `product_price_history` (product_id, channel, price minor units, currency, changed_at, source): one row each time the price a product sells at changes, its own or an offer's (product-price-history-offers.md). The "price before the discount" (TR: lowest of 30 days, 10 days for discount ads from 2026-08-01; EU Omnibus: 30 days) is read from it, so it must see every change.
+- `channel` is `web` for `products.price`, the shop's own price. `marketplace:<account id>`: an account's own price (`marketplace-channel-price.md`); `market:<id>`: a fixed price in a market (`market-price-history.md`); `pos` reserved.
 - `source`: `initial` (upgrade), `panel` (screens, Workspace included), `import`, `api` (API and MCP tools), `offer` (the general job), `erp` (reserved), `rule` (a marketplace channel price by rules), `repricer` (the robot's), `supplier` (a supplier feed). VARCHAR, not ENUM, so a later label never turns into `''`.
 - `products.compare_at_price` (INT NULL), same step: the merchant's "was" price, never in the history.
 
@@ -29,7 +29,7 @@ description: product_price_history (2026.11.0, 11.0.2, PR #545): one row per cha
 
 ## What are the known limits?
 - Offer prices arrive within the hour (offer rows file).
-- A row of the last move's old base is read at its rate (`base-currency-move-catalogue-job.md`), other currencies skipped.
+- A row of the last move's old base is read at its rate (`base-currency-move-catalogue-job.md`).
 
 ## How was it verified?
 - `tests/price_history_test.php`; MariaDB 10.11: step twice, MyISAM fallback, fresh install, each writer (dry runs wrote nothing).

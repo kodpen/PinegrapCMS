@@ -314,7 +314,8 @@ function pg_dashboard_v2_card_flows($user, $period, $compare)
         return array('status' => 'denied');
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/parts.php');
+    ws_part('flows_card');
 
     $rights = ws_rights($user);
 

@@ -455,12 +455,12 @@ function ws_bulk_pictures_without($spec, $state, $id)
 }
 
 /**
- * Takes a product's row out of a pictures card that waits, for the person
- * who may apply it.
+ * Takes a product's row out of a pictures card that waits, or a row out of
+ * a card of work (bulk_work.php), for the person who may apply it.
  *
  * @param array $viewer
  * @param int   $change_id
- * @param int   $id        the product
+ * @param int   $id        the product, or the row's key
  * @return array ok, error
  */
 function ws_bulk_pictures_take_out($viewer, $change_id, $id)
@@ -480,14 +480,19 @@ function ws_bulk_pictures_take_out($viewer, $change_id, $id)
     $spec = is_array($change) ? json_decode((string) $change['fields'], true) : null;
     $error = $checked['ok'] ? '' : $checked['error'];
 
-    if (($error === '') && (!ws_bulk_pictures_is($spec) || ((int) ($change['assist_job_id'] ?? 0) > 0))) {
+    $work = ws_bulk_work_is($spec);
+
+    if (($error === '') && ((!$work && !ws_bulk_pictures_is($spec)) || ((int) ($change['assist_job_id'] ?? 0) > 0))) {
         $error = lang('Invalid request.');
     }
 
     if ($error === '') {
-        $left = ws_bulk_pictures_without($spec, (array) json_decode((string) $change['snapshot'], true), $id);
+        $state = (array) json_decode((string) $change['snapshot'], true);
+        $left = $work ? ws_bulk_work_without($spec, $state, $id) : ws_bulk_pictures_without($spec, $state, $id);
 
-        if ($left === null) {
+        if (($left === null) && $work) {
+            $error = in_array((int) $id, ws_bulk_work_open($spec, $state), true) ? lang('This is the only row left; dismiss the card instead.') : lang('This row is no longer waiting.');
+        } elseif ($left === null) {
             $error = isset($spec['values'][(int) $id]) ? lang('This is the only product left; dismiss the card instead.') : lang('This product is no longer on the card.');
         } else {
             db_q("UPDATE ws_ai_changes SET fields = ?, snapshot = ? WHERE id = ? AND status = 'pending'", array(

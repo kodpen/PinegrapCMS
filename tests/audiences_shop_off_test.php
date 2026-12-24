@@ -108,7 +108,7 @@ function audiences_shop_off_test_run($rules, $shop_on, $steps)
 	}
 
 	$text = array('shop_off' => 'shop off');
-	$config = array('catalogue' => pg_audience_editor_data($shop_on), 'rules' => $rules, 'labels' => array(), 'source' => '', 'group' => 1, 'text' => $text);
+	$config = array('catalogue' => pg_audience_editor_data($shop_on, true), 'rules' => $rules, 'labels' => array(), 'source' => '', 'group' => 1, 'text' => $text);
 
 	file_put_contents($tmp, 'var CONFIG = ' . json_encode(json_encode($config)) . ', SCRIPT = ' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_audience_editor.js') . ';
 function Node_(tag) { this.tag = tag; this.attrs = {}; this.children = []; this.parentNode = null; this.own = ""; this.listeners = {}; }
@@ -244,6 +244,6 @@ log.push(texts(part(rows()[1], "key")).length);
 	pg_assert_same(count($off[0]), $off[3], 'a nested group too');
 	pg_assert_true(in_array('Interest score', $off[0], true) && in_array('Interested in a folder', $off[0], true), 'interest from page visits stays');
 	pg_assert_false((bool) preg_grep('/shop off|Interested in a product group|Subscription|return/', $off[0]), 'no shop condition');
-	pg_assert_same(array('Contact', 'Consent', 'Membership', 'Forms', 'Interest', 'Surveys', 'Contact Groups'), $off[1], 'no empty family');
+	pg_assert_same(array('Contact', 'Consent', 'Membership', 'Forms', 'Bookings', 'Interest', 'Surveys', 'Contact Groups'), $off[1], 'no empty family');
 	pg_assert_same(4, count($off[2]), 'the two checkout consents are not offered');
 }

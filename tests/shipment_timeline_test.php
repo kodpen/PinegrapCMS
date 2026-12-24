@@ -192,3 +192,90 @@ function test_shipment_timeline_order_view_uses_helper()
 	pg_assert_false(strpos($source, '($shipping_ts > $_today_ts)') !== false, 'no date comparison left');
 	pg_assert_false(strpos($source, '($delivery_ts > $_today_ts)') !== false, 'no date comparison left');
 }
+
+function _shipment_timeline_returned($at, $shipped_at, $name = '')
+{
+	return array('name' => $name) + _shipment_timeline_address('2026-06-08', '2026-06-11', 0, array(
+		array('shipped_at' => $shipped_at, 'delivered_at' => 0, 'status' => 'returned', 'status_at' => $at),
+	), array(_shipment_timeline_line(1)));
+}
+
+// A parcel on its way back has no delivery day: the step says where it goes.
+function test_shipment_timeline_returned_parcel_has_no_estimate()
+{
+	$sent = mktime(8, 0, 0, 6, 8, 2026);
+	$back = mktime(9, 0, 0, 6, 12, 2026);
+	$steps = pg_shipment_timeline_steps(array(_shipment_timeline_returned($back, $sent, 'Ann Lee')));
+
+	pg_assert_same(0, $steps['delivered']['ts'], 'no estimated delivery');
+	pg_assert_same(array(array('ts' => $back, 'name' => '')), $steps['returned'], 'one address needs no name');
+	pg_assert_same($sent, $steps['shipped']['ts'], 'it was shipped');
+	pg_assert_false($steps['shipped']['estimate']);
+
+	// Two addresses, both back: one step, on the later day.
+	$steps = pg_shipment_timeline_steps(array(_shipment_timeline_returned($back, $sent, 'Ann Lee'), _shipment_timeline_returned($back + 86400, $sent, 'Bob Ray')));
+	pg_assert_same(0, $steps['delivered']['ts']);
+	pg_assert_same(array(array('ts' => $back + 86400, 'name' => '')), $steps['returned']);
+}
+
+// One address returned, the other not: each says its own.
+function test_shipment_timeline_returned_beside_another_address()
+{
+	$sent = mktime(8, 0, 0, 6, 8, 2026);
+	$back = mktime(9, 0, 0, 6, 12, 2026);
+	$here = mktime(10, 0, 0, 6, 11, 2026);
+	$returned = _shipment_timeline_returned($back, $sent, 'Ann Lee');
+	$other = function ($delivered_at) use ($sent) {
+		return array('name' => 'Bob Ray') + _shipment_timeline_address('2026-06-08', '2026-06-20', 0, array(
+			array('shipped_at' => $sent, 'delivered_at' => $delivered_at, 'status' => ($delivered_at > 0) ? 'delivered' : 'in_transit', 'status_at' => $sent),
+		), array(_shipment_timeline_line(1)));
+	};
+
+	$steps = pg_shipment_timeline_steps(array($returned, $other(0)));
+	pg_assert_same(strtotime('2026-06-20'), $steps['delivered']['ts'], 'the day of the parcel still on its way');
+	pg_assert_true($steps['delivered']['estimate']);
+	pg_assert_same(array(array('ts' => $back, 'name' => 'Ann Lee')), $steps['returned'], 'the address is named');
+
+	$steps = pg_shipment_timeline_steps(array($returned, $other($here)));
+	pg_assert_same($here, $steps['delivered']['ts'], 'the other address has its parcel');
+	pg_assert_false($steps['delivered']['estimate'], 'nothing else is on its way');
+	pg_assert_same('1 of 2 parcels delivered', pg_shipment_delivered_note($steps['delivered']));
+}
+
+// Only when every parcel of the address is back, as on View Order.
+function test_shipment_timeline_one_of_two_parcels_returned()
+{
+	$sent = mktime(8, 0, 0, 6, 8, 2026);
+	$steps = pg_shipment_timeline_steps(array(_shipment_timeline_address('2026-06-08', '2026-06-11', 0, array(
+		array('shipped_at' => $sent, 'delivered_at' => 0, 'status' => 'returned', 'status_at' => $sent),
+		array('shipped_at' => $sent, 'delivered_at' => 0, 'status' => 'in_transit', 'status_at' => $sent),
+	), array(_shipment_timeline_line(2)))));
+
+	pg_assert_same(strtotime('2026-06-11'), $steps['delivered']['ts']);
+	pg_assert_same(array(), $steps['returned']);
+}
+
+// The order view hands the status over and draws the step; a cancelled order
+// keeps it, though its estimates go.
+function test_order_view_says_returned_to_sender()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	pg_assert_contains("'status'       => isset(\$_tr['status']) ? (string)\$_tr['status'] : '',", $source);
+	pg_assert_contains("\$_ov_returns[] = pg_sw_order_returned_step(\$_returned['name'], \$_fmt_ts(\$_returned['ts'], false));", $source);
+	pg_assert_contains('? array_merge($timeline_events, $_ov_returns, $_ov_arrivals)', $source, 'a return before a day still to come');
+
+	$step = pg_sw_order_returned_step('Ann Lee', '12.06.2026');
+	pg_assert_same('Returned to sender', $step['label']);
+	pg_assert_same('Ann Lee', $step['note']);
+
+	$kept = pg_sw_order_steps_settled(array(
+		array('label' => 'Estimated delivery', 'ts' => '11.06.2026', 'kind' => 'delivered', 'estimate' => true),
+		$step,
+		array('label' => 'Cancelled', 'ts' => '13.06.2026', 'kind' => 'cancelled'),
+	));
+	pg_assert_same(array('Returned to sender', 'Cancelled'), array_column($kept, 'label'));
+
+	// The recipient's own dates name no delivery either.
+	$recipient = pg_sw_order_returned_recipient(array('first_name' => 'Ann', 'arrival_date' => '2026-06-11', 'delivery_date' => '2026-06-11', 'ship_date' => '2026-06-08'));
+	pg_assert_same(array('first_name' => 'Ann', 'arrival_date' => '', 'delivery_date' => '', 'ship_date' => '2026-06-08'), $recipient);
+}

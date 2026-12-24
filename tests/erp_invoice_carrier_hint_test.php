@@ -18,9 +18,9 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');
 
-function _erp_carrier_hint_row($ship_date, $method_id, $name)
+function _erp_carrier_hint_row($left_on, $method_id, $name)
 {
-	return array('ship_date' => $ship_date, 'shipping_method_id' => $method_id, 'name' => $name, 'carrier_title' => '', 'carrier_vkn' => '');
+	return array('left_on' => $left_on, 'shipping_method_id' => $method_id, 'name' => $name, 'carrier_title' => '', 'carrier_vkn' => '');
 }
 
 // The carrier is read from the address that left first, whichever recipient
@@ -28,20 +28,20 @@ function _erp_carrier_hint_row($ship_date, $method_id, $name)
 function test_erp_order_shipment_pick()
 {
 	$rows = array(
-		_erp_carrier_hint_row('2026-12-24', 1, 'Ground'),
+		_erp_carrier_hint_row('', 1, 'Ground'),
 		_erp_carrier_hint_row('2026-12-20', 2, 'Overnight'),
 		_erp_carrier_hint_row('2026-12-21', 3, 'Post'),
 	);
 
-	$pick = erp_order_shipment_pick($rows, '2026-12-23');
-	pg_assert_same('2026-12-20', $pick['shipped']['ship_date']);
+	$pick = erp_order_shipment_pick($rows);
+	pg_assert_same('2026-12-20', $pick['shipped']['left_on']);
 	pg_assert_same(2, $pick['carrier']['shipping_method_id']);
 
-	$pick = erp_order_shipment_pick($rows, '2026-12-01');
-	pg_assert_same(null, $pick['shipped'], 'a day still to come is no shipment');
+	$pick = erp_order_shipment_pick(array_slice($rows, 0, 1));
+	pg_assert_same(null, $pick['shipped'], 'nothing has left');
 	pg_assert_same(1, $pick['carrier']['shipping_method_id']);
 
-	pg_assert_same(array('shipped' => null, 'carrier' => null), erp_order_shipment_pick(array(), '2026-12-23'));
+	pg_assert_same(array('shipped' => null, 'carrier' => null), erp_order_shipment_pick(array()));
 }
 
 // The invoice screen's hint names the method the carrier is read from, not

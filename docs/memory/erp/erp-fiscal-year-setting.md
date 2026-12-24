@@ -14,11 +14,11 @@ description: "Fiscal year starts on" in the ERP settings: the day and month a fi
 - `erp_fiscal_year_start()` is the one reader; `erp_fiscal_year_of($date, $start)` and `erp_fiscal_year($year, $start)` are pure and take the start. Tests: `erp_fiscal_year_test.php`.
 
 ## What follows the setting?
-- The years of the reports and the start the reconciliation letter and the late payment fee propose: `erp-fiscal-year-periods.md`. The yearly document numbers still count from 1 January. The card says so.
-- The sentences are the `fiscal-year` intro of `pg_accounting_cards_help()`. The step that moves the numbers takes "document numbers" out of both. Changing the day renumbers nothing stays true.
+- The years of the reports and the start the reconciliation letter and the late payment fee propose: `erp-fiscal-year-periods.md`. The yearly document numbers: `erp-fiscal-year-numbers.md`. The card says so.
+- The sentences are the `fiscal-year` intro of `pg_accounting_cards_help()`. Changing the day renumbers nothing stays true.
 
 ## Which places still count a calendar year?
-- `tests/erp_fiscal_year_places_test.php` lists them all by file and function: the calendar year on purpose (quarters, the VAT report), numbers, the calendar year by law (e-Fatura threshold), the bounds of date fields, and no year at all. A new place fails it; a place that moved to the module is taken off the list.
+- `tests/erp_fiscal_year_places_test.php` lists them all by file and function: the calendar year on purpose (quarters, the VAT report), the calendar year by law (e-Fatura threshold, the GİB number shape), the bounds of date fields, and no year at all. A new place fails it; a place that moved to the module is taken off the list.
 
 ## Why is no day proposed from the shop's country?
 - No ERP country rule file read by the settings has a place for it: `includes/install/countries.php` holds currency and time zone for the install only. Firms of one country also differ, so the firm picks the day.

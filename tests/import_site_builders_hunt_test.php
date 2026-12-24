@@ -101,3 +101,16 @@ function test_import_site_builders_webflow_redirect_headers_detected()
 
 	pg_assert_same('', pg_import_detect_kind("from,subject\na,b\n"), 'other two-cell files stay unknown');
 }
+
+// The amount reader needs product_builder.php, which the import screen has not
+// loaded: a guard on a function functions.php always has left it out, and the
+// dry run of every Webflow and Wix products file ended in a fatal error.
+function test_import_price_readers_load_the_product_builder()
+{
+	foreach (array('webflow_money', 'wix_cents', 'squarespace_money', 'shopify_money', 'woocommerce_money') as $reader) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/import/' . strtok($reader, '_') . '.php');
+		pg_assert_contains("!function_exists('pg_pb_price_figure')", pg_test_function_source('pg_import_' . $reader), $reader);
+	}
+
+	pg_assert_contains('function pg_pb_price_figure(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php'), 'the file the guard loads');
+}

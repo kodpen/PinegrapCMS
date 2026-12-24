@@ -223,7 +223,7 @@ function pg_volunteer_link_url($volunteer_id, $token)
 function pg_volunteer_link_send(array $programme, array $volunteer)
 {
     $issued = time();
-    $token = pg_volunteer_link_token((int) $volunteer['id'], $issued, defined('ENCRYPTION_KEY') ? ENCRYPTION_KEY : '');
+    $token = pg_volunteer_link_token((int) $volunteer['id'], $issued, pg_encryption_key_own());
 
     if (($token === '') || !validate_email_address((string) $volunteer['email_address'])) {
         return false;
@@ -254,7 +254,7 @@ function pg_volunteer_link_send(array $programme, array $volunteer)
  */
 function pg_volunteer_link_find($id, $token)
 {
-    if (!is_scalar($id) || !ctype_digit((string) $id) || !is_string($token) || !pg_volunteer_ready()) {
+    if (!is_scalar($id) || !ctype_digit((string) $id) || !is_string($token) || (pg_encryption_key_own() === '') || !pg_volunteer_ready()) {
         return null;
     }
 

@@ -1093,7 +1093,7 @@ function ws_mail_phone_dispatch($item, $conversation, $previous, $now, $send = a
     if (isset($send['template'])) {
         // A template goes as the queue's other templates do; its consent is
         // asked again by the queue.
-        $queued = pg_whatsapp_enqueue((string) $conversation['customer_phone'], $send['template'], array(
+        $queued = pg_whatsapp_enqueue(pg_sms_dial((string) $conversation['customer_phone']), $send['template'], array(
             'kind'       => 'reply',
             'reference'  => $ref,
             'contact_id' => (int) $conversation['contact_id'],

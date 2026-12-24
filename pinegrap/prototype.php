@@ -132,7 +132,7 @@ header('Referrer-Policy: no-referrer');
 header('Cache-Control: no-store, private');
 
 $pg_proto_viewer = PATH . SOFTWARE_DIRECTORY . '/prototype.php';
-$pg_proto_key = defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+$pg_proto_key = pg_encryption_key_own();
 
 if ($pg_proto_watch) {
     // One read by the link's id; nothing written, no use counted.
@@ -496,7 +496,7 @@ if (!$pg_proto_link_mode) {
         // One line in the Site Log per bundle and session, not one per click.
         if (empty($_SESSION['software']['prototype_bundle_viewed'][$pg_proto_bundle_id])) {
             $_SESSION['software']['prototype_bundle_viewed'][$pg_proto_bundle_id] = time();
-            log_activity(lang(array('string' => 'preview of bundle ({var:1}) was viewed', 'vars' => array($pg_proto_bundle['name']))));
+            log_activity(pg_log_lang(array('string' => 'preview of bundle ({var:1}) was viewed', 'vars' => array($pg_proto_bundle['name']))));
         }
 
         $pg_proto_frame_url = '';
@@ -577,7 +577,7 @@ if (!$pg_proto_link_mode) {
     // One line in the Site Log per design and session, not one per click.
     if (empty($_SESSION['software']['prototype_viewed'][$pg_proto_style_id])) {
         $_SESSION['software']['prototype_viewed'][$pg_proto_style_id] = time();
-        log_activity(lang(array('string' => 'prototype of design ({var:1}) was viewed', 'vars' => array($pg_proto_design))));
+        log_activity(pg_log_lang(array('string' => 'prototype of design ({var:1}) was viewed', 'vars' => array($pg_proto_design))));
     }
 
     $pg_proto_frame_url = '';

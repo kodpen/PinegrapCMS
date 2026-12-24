@@ -280,3 +280,32 @@ function pg_cf_upload_folder($folder_id)
 
     return $made;
 }
+
+/**
+ * What a visitor sent back with an error is told about the files they had
+ * chosen: a browser never fills a file box in again, so a file nobody
+ * complained about would be missing from the next try without a word. ''
+ * when no such file was sent. Pure but for lang().
+ *
+ * @param array $fields form_fields rows: id, type, label
+ * @param array $files  $_FILES, the boxes the form did not draw emptied
+ * @param array $errors field id => error, whose own text names the file
+ * @return string HTML
+ */
+function pg_cf_files_again_message($fields, $files, $errors)
+{
+    $names = array();
+
+    foreach ((array) $fields as $field) {
+        $name = $files[$field['id']]['name'] ?? '';
+
+        if (($field['type'] !== 'file upload') || !is_string($name) || ($name === '') || isset($errors[$field['id']])) {
+            continue;
+        }
+
+        $label = rtrim(trim(strip_tags((string) (function_exists('pg_tr_label') ? pg_tr_label($field['label']) : $field['label']))), ': ');
+        $names[] = ($label !== '') ? $label . ' (' . pg_basename($name) . ')' : pg_basename($name);
+    }
+
+    return $names ? lang(array('string' => 'Please choose these files again, they were not kept: {var:1}', 'vars' => h(implode(', ', $names)))) : '';
+}

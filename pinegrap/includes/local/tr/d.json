@@ -704,6 +704,8 @@
     "Delivery Week": "Teslimat Haftası",
     "Delivery Window": "Teslim Zamanı",
     "Delivery address": "Teslimat adresi",
+    "Delivery address changed": "Teslimat adresi değiştirildi",
+    "Delivery address set back to the first order's": "Teslimat adresi ilk siparişin adresine döndürüldü",
     "Delivery addresses of orders": "Siparişlerin teslimat adresleri",
     "Delivery and Collection": "Teslim ve Geri Alma",
     "Delivery and returns": "Teslimat ve iade",

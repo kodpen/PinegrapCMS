@@ -77,8 +77,8 @@ function pg_import_cell_date_order_text($written = '05/04/2026', $read = null)
 /**
  * A time of day as written in a file, as HH:MM: 17:05, 17:05:30, 5:05 PM,
  * and a 12-hour time with the zone the panel's exports write after it
- * (pg_csv_export_time()). A workbook's cell holding a time alone comes from
- * the sheet reader on its day 0, 1899-12-30, which is left out. Null for
+ * (pg_csv_export_time()). A workbook's time alone written as a date stands on
+ * the sheet reader's day 0, 1899-12-30, which is left out. Null for
  * anything else; two times ("5:00 PM - 6:00 PM") are not one. Pure.
  *
  * @param mixed $text

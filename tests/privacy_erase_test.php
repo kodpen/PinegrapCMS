@@ -70,6 +70,8 @@ function privacy_erase_test_scope()
 		'flow_run_ids'     => array(110, 111),
 		'customer_keys'    => array('e0123456789abcdef0123', 'c7'),
 		'bounce_keys'      => array('ali@example.com'),
+		'booking_ids'      => array(9),
+		'booking_sms_ids'  => array(13),
 	);
 }
 
@@ -137,7 +139,7 @@ function test_privacy_erase_tables_are_pinned()
 			'gift_cards' => array('from_name' => '', 'message' => '', 'recipient_email_address' => ''),
 			'order_item_gift_cards' => array('from_name' => '', 'message' => '', 'recipient_email_address' => ''),
 			'store_credit' => array('user_id' => 0),
-			'subscriptions' => array('card_ref' => '', 'card_last4' => '', 'user_id' => 0),
+			'subscriptions' => array('card_ref' => '', 'card_last4' => '', 'user_id' => 0, 'address_book_id' => null),
 			'erp_audit_log' => array('label' => '{name}'),
 			'erp_accounts' => array(
 				'title' => '{name}', 'tax_number' => '', 'tax_office' => '', 'email' => '{token}',
@@ -256,7 +258,7 @@ function test_privacy_erase_find_columns_are_pinned()
 			'membership_activations' => array('contact_id' => 'contact_ids', 'user_id' => 'user_ids', 'email' => 'emails'),
 			'stock_notify' => array('user_id' => 'user_ids', 'email_address' => 'emails'),
 			'customer_rhythm' => array('customer_key' => 'customer_keys', 'contact_id' => 'contact_ids'),
-			'bookings' => array('user_id' => 'user_ids', 'email' => 'emails'),
+			'bookings' => array('user_id' => 'user_ids', 'email' => 'emails', 'id' => 'booking_ids'),
 			'feedback_responses' => array('contact_id' => 'contact_ids', 'person_hash' => 'feedback_hashes'),
 			'volunteer_signups' => array('volunteer_id' => 'volunteer_ids'),
 			'volunteer_documents' => array('volunteer_id' => 'volunteer_ids'),
@@ -270,7 +272,7 @@ function test_privacy_erase_find_columns_are_pinned()
 			'email_recipients' => array('contact_id' => 'contact_ids', 'email_address' => 'emails'),
 			'mail_outbox' => array('recipient' => 'emails'),
 			'mail_bounces' => array('address' => 'bounce_keys'),
-			'sms_outbox' => array('recipient' => 'phones'),
+			'sms_outbox' => array('recipient' => 'phones', 'id' => 'booking_sms_ids'),
 			'whatsapp_outbox' => array('recipient' => 'phones', 'contact_id' => 'contact_ids'),
 			'whatsapp_inbox' => array('from_number' => 'phones', 'contact_id' => 'contact_ids'),
 			'chat_messages' => array('conversation_id' => 'conversation_ids'),

@@ -19,7 +19,7 @@ description: Sections and HTML values inside system widgets on the canvas today,
 - Catalog detail (CB6a, #9849, #9871): payment methods drawn true; price block and variant picker drawn true ([[catalog-detail-variant-price-blocks]]); recipient picker keeps children.
 - Catalog (CB6b, #9890, [[catalog-listing-open-blocks]]): `group_tree`, `filters_offcanvas`, legacy `attribute_filters` drawn true.
 - Cart (CB6c, #9901, [[cart-open-blocks]]): `quick_add`, `pending_offers` drawn true; `applied_offers` and `payment_periods` open into elements ([[cart-offers-periods-open-blocks]]).
-- Shipping Method (#19957): the items open into elements ([[shipping-method-items-open]]).
+- Shipping Method (#19957): the items open into elements ([[shipping-method-items-open]]). Shipping Address (#20076): the verified addresses box does too ([[shipping-address-verified-open]]).
 - Order preview (CB6d, #9920, #9966): offers, gift cards, recurring payments and recipients trees; installments drawn true ([[checkout-open-blocks]], [[checkout-open-recipients]]).
 - My Account (CB6e, #10002, #10163): order history, bookings, subscriptions, store credit, tickets, requests and referral trees ([[account-order-open-blocks]], [[account-subscription-credit-open-blocks]], [[account-tickets-requests-open-blocks]], [[account-referral-open-blocks]]). Order view: return actions are the return moves part (W16).
 
@@ -36,4 +36,4 @@ description: Sections and HTML values inside system widgets on the canvas today,
 - A select's option list (`__return_reason_options_html`, `__field_options_html`, `__schedule_period_options_html`): one control.
 - The ad's own markup (`__ad_content_html`, `__ad_caption_html`, made in the ad screen); operator rich text is content.
 - Drawn per visitor by other code: the booking calendar's date control, the deposit payment box.
-- No step took up: `verified_addresses`, `recurring_schedule` (own memory files), the express order's legacy `eo_*` blocks (the starter uses `eo_field` controls).
+- No step took up: `recurring_schedule` (own memory file), the express order's legacy `eo_*` blocks (the starter uses `eo_field` controls).

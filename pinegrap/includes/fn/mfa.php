@@ -323,6 +323,28 @@ function pg_mfa_code_kind($code)
 }
 
 /**
+ * Which box the verify screen opens on, the recovery code's or the app
+ * code's: the recovery code's while the authenticator keys cannot be read,
+ * the one a refused code was typed for, else the one the address asks for
+ * (use=recovery), as the link does that stands in for the script's button
+ * where scripts are off. Pure.
+ *
+ * @param bool   $available pg_mfa_available()
+ * @param bool   $refused   the screen says an error
+ * @param string $code      the code posted
+ * @param mixed  $asked     the address's use value
+ * @return bool true for the recovery code
+ */
+function pg_mfa_screen_recovery_mode($available, $refused, $code, $asked)
+{
+    if (!$available) {
+        return true;
+    }
+
+    return $refused ? (pg_mfa_code_kind($code) === 'recovery') : ($asked === 'recovery');
+}
+
+/**
  * How a recovery code is stored: SHA-256 of its normalized form. The codes
  * carry 40 random bits and are compared by exact lookup, so a fast unsalted
  * hash is enough to keep a database dump from yielding usable codes.

@@ -767,7 +767,6 @@ function erp_invoice_return($data)
 
     $account_id = (int) $parent['account_id'];
     $issue_date = (string) ($data['issue_date'] ?? date('Y-m-d'));
-    $issue_year = (int) substr($issue_date, 0, 4);
 
     if ((($refusal = erp_return_date_refusal($parent, $issue_date)) !== '') || (($refusal = erp_lock_refusal($issue_date)) !== '')) {
         return $fail($refusal);
@@ -820,7 +819,7 @@ function erp_invoice_return($data)
         );
     }
 
-    $numbered = erp_next_number($series, 'sales_return', $issue_year);
+    $numbered = erp_next_number($series, 'sales_return', $issue_date);
 
     if (!$numbered['success']) {
         erp_tx_rollback();
@@ -1121,7 +1120,7 @@ function erp_invoice_cancel($invoice_id, $created_by = 0)
         'amount_base' => (int) $invoice['grand_total_base'],
         'doc_type' => 'cancel',
         'doc_id' => $invoice_id,
-        'description' => lang(array(
+        'description' => pg_log_lang(array(
             'string' => '{var:1} cancelled',
             'vars' => $invoice['full_number'],
         )),

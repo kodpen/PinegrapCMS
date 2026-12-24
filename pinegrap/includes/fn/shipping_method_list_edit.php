@@ -435,12 +435,40 @@ function pg_shipping_method_list_sql($id = 0)
             shipping_methods.po_box,
             shipping_methods.protected,
             " . (pg_schema_has('shipping_methods', 'stock_location_id') ? "shipping_methods.stock_location_id" : "0 AS stock_location_id") . ",
+            shipping_methods.user AS user_id,
             user.user_username AS user,
             shipping_methods.timestamp
         FROM shipping_methods
         LEFT JOIN user ON shipping_methods.user = user.user_id"
         . (((int) $id > 0) ? "
         WHERE shipping_methods.id = '" . (int) $id . "'" : '');
+}
+
+/**
+ * The sentence above the list that names the methods the installation wrote
+ * as samples (includes/install/regions/) and nobody has saved since: their
+ * row carries no user until the form, quick edit or the API saves it. A
+ * sample's fee holds for its whole zone, a country's islands included. ''
+ * when there is none. Pure but for lang().
+ *
+ * @param array $methods rows of pg_shipping_method_list_sql()
+ * @return string plain text
+ */
+function pg_shipping_method_sample_text($methods)
+{
+    $names = array();
+
+    foreach ((array) $methods as $method) {
+        if (isset($method['user_id']) && ((int) $method['user_id'] === 0)) {
+            $names[] = (string) $method['name'];
+        }
+    }
+
+    if (!$names) {
+        return '';
+    }
+
+    return lang(array('string' => 'Samples from the installation, not your prices yet: {var:1}. The fee applies to the whole zone, its islands and remote places included: put in your own fee, delivery days and zones, then save.', 'vars' => array(implode(', ', $names))));
 }
 
 /**
