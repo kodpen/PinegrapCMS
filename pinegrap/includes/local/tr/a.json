@@ -2647,6 +2647,7 @@
     "A permanent link has no expiry; leave the expiry empty or write timed as the mode.": "Kalıcı bir bağlantının bitiş zamanı olmaz; bitiş zamanını boş bırakın ya da tür olarak timed yazın.",
     "A person": "Bir kişi",
     "A person brings OneNote pages in as Workspace notes": "Kişi OneNote sayfalarını Çalışma Alanı notu olarak getirir",
+    "A person can store a hint with their password. Only staff can read it, on Edit User.": "Bir kişi parolasıyla birlikte bir ipucu saklayabilir. İpucunu yalnızca personel, Kullanıcıyı Düzenle ekranında okuyabilir.",
     "A person connects an outside application, such as an MCP client, after signing in on the site and agreeing to what it may do. There is no secret; the permissions below are the most any connection may reach.": "Bir kişi siteye giriş yapıp uygulamanın neler yapabileceğini onayladıktan sonra MCP istemcisi gibi bir dış uygulamayı bağlar. Gizli anahtar yoktur; aşağıdaki izinler herhangi bir bağlantının ulaşabileceği en geniş yetkidir.",
     "A person gets at most what their own panel account may do, and never more than the permissions chosen here.": "Bir kişi en fazla kendi panel hesabının yapabildiklerini alır, burada seçilen izinlerden fazlasını asla alamaz.",
     "A person in one goes first; the desk sees the group.": "Bu gruplardan birindeki kişi öne geçer; masa grubu görür.",
