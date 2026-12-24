@@ -4548,7 +4548,6 @@ function test_workspace_flows_canvas_layer_new_flow()
 	pg_assert_contains('(home > 0) && !FL.member ? { channel_id: home } : {}', ws_flows_canvas_test_script_function($flow, 'newHome'), 'no home for a member\'s own flow');
 	pg_assert_contains('newHome()', ws_flows_canvas_test_script_function($flow, 'createFlow'), 'the empty canvas');
 	pg_assert_contains('newHome()', ws_flows_canvas_test_script_function($flow, 'useTemplate'), 'a template');
-	pg_assert_contains("K.api('ws_flow_ai_sketch', Object.assign({ sentence: sentence }, newHome()))", ws_flows_canvas_test_script_function($flow, 'sketchCard'), 'Pinegrap AI');
 	pg_assert_contains('dropUntouched();', ws_flows_canvas_test_script_function($flow, 'unmount'), 'a blank one left as made is not kept');
 }
 

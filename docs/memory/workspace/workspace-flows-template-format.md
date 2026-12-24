@@ -35,5 +35,5 @@ description: Flow templates (G1 #2161, flow_templates.php): format, the schedule
 - forms, orders and chain (R1b): `workspace-flows-template-last-day.md`.
 
 ## How does the canvas use it?
-- "New flow" opens `showGallery(null)` in place of the canvas: Empty canvas, Describe it to AI, the cards by category; Use creates a flow named after the template.
+- "New flow" opens `showGallery(null)` in place of the canvas: Empty canvas, the assistant's card, the cards by category; Use creates a flow named after the template.
 - The box list shows "Start from a template" while the flow has no boxes; Use opens that flow again and places the graph (a flow that got boxes meanwhile gets a new flow instead), saved as any change; then the motion and the setup panel (`workspace-flows-template-setup.md`).
