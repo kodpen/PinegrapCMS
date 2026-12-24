@@ -1,6 +1,6 @@
 ---
 name: agent-channel-experiment
-description: What the agent channel trial A0 (2026-11-07) left true: the PG_WS_* settings, cloud network access, the text waiter's first answer, CI's [ci] and [ready] lines, which doors wake a session
+description: What the agent channel trial A0 (2026-11-07) left true: the PG_WS_* settings, cloud network access, the text waiter's first answer, why CI writes no line there, which doors wake a session
 ---
 
 ## Which settings do the channel tools read?
@@ -11,9 +11,10 @@ description: What the agent channel trial A0 (2026-11-07) left true: the PG_WS_*
 ## What does the text waiter skip?
 - `tools/ws_wait.php` without `--requests` waits on `GET /workspace/sync?channel_id=` with the cursor and `If-None-Match`. The first answer carries the channel's newest 50, which it ignores unless `--after-id` names an earlier id; then it prints the first message matching `--prefix`/`--contains`/`--regex` as JSON (exit 0; 3 timeout). Its options: `agent-channel-wake.md`.
 
-## What does CI write?
-- `php-checks.yml` job `channel` (after checks, guards, php71, a non-draft PR to development): `[ci] green|red #<n> <branch> <sha7> checks=… guards=… php71=… <run url> <title>`. `agent-channel.yml` on the `ready` label: `[ready] #<n> <branch> <sha7> <title>`. Both use the CI application's own key, are skipped while a secret is missing, never fail the run, and are idempotent per run / per head.
-- Repository secrets the owner sets: `PG_WS_SITE`, `PG_WS_CHANNEL`, `PG_WS_CI_KEY`, `PG_WS_CI_SECRET`. A fork's PR gets no secrets and is skipped.
+## Does CI write into the channel?
+- No. A worker hears how its checks ended through its PR's subscription, a ready PR is known by its `ready` label, and the merging session waits on GitHub (`merger-wake.md`).
+- Until 2026-12-24 a job of `php-checks.yml` wrote a `[ci]` line and `agent-channel.yml` a `[ready]` line. The job waited for a machine of its own after the checks (34 minutes on #18954, to run 25 seconds) and GitHub called the run finished only then, so workers of green PRs heard nothing. No line arrived either: the site refused the key (401) and the job could fail in silence.
+- The repository secrets `PG_WS_SITE`, `PG_WS_CHANNEL`, `PG_WS_CI_KEY` and `PG_WS_CI_SECRET` are read by nothing. The product's own `[ci]` lines: `api/api-github-channel-links.md`.
 
 ## Which doors can wake a cloud session?
 - Not its inbound webhook: `watch_url` gives a `…/webhook-triggers/<id>/fire` address and a `sealed_secret` (`fsw1:…`) sealed to Anthropic's artifact service, which the session cannot read, so no site can sign a delivery (unsigned POST `401`, GET `404`). The address also dies with the session.

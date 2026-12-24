@@ -16431,6 +16431,8 @@
 
                         self.leaveEnd();
                         target.scrollIntoView({ block: 'center' });
+                    } else {
+                        self.messageGone(messageId);
                     }
                 } else {
                     self.scrollToEnd();
@@ -16495,6 +16497,31 @@
 
                 self.drawEmptyCenter();
             });
+        },
+
+        // The channel was opened at a message it does not draw: an address
+        // kept in an e-mail or a note, its message deleted since. It says so
+        // and stands at the place the message had. A message that is there
+        // but drawn inside another (a file of a group) says nothing.
+        messageGone: function (messageId) {
+            var message = this.findMessage(messageId);
+
+            if (message && !message.deleted) {
+                return;
+            }
+
+            toast(t('pal_message_gone'), 'warning');
+
+            for (var i = this.messages.length - 1; i >= 0; i--) {
+                var node = (this.messages[i].id < messageId)
+                    ? this.center.querySelector('[data-ws-message="' + this.messages[i].id + '"]') : null;
+
+                if (node) {
+                    this.leaveEnd();
+                    node.scrollIntoView({ block: 'center' });
+                    return;
+                }
+            }
         },
 
         guestBar: function (channel) {
@@ -34916,8 +34943,8 @@
                                 eventForm(null, { people: [row.person.id], start: day.date }, load);
                             } },
                             { icon: 'bi-airplane', label: t('mark_leave_day'), action: function () {
-                                api('ws_event_save', { kind: 'leave', scope: 'people', people: [row.person.id], start: day.date, end: day.date, all_day: 1 }).then(function () {
-                                    toast(t('plan_saved'), 'success');
+                                api('ws_event_save', { kind: 'leave', scope: 'people', people: [row.person.id], start: day.date, end: day.date, all_day: 1 }).then(function (answer) {
+                                    planItemSaved(answer);
                                     load();
                                 }).catch(fail);
                             } },
@@ -35641,8 +35668,8 @@
                 { icon: 'bi-check2-square', label: t('new_task_here'), action: function () { taskDrawer.open(0, { due_date: day.date, assignees: forWhom() }, load); } },
                 { icon: 'bi-calendar-plus', label: t('add_plan_item'), action: function () { eventForm(null, { start: day.date, people: forWhom() }, load); } },
                 { icon: 'bi-airplane', label: t('mark_leave_day'), action: function () {
-                    api('ws_event_save', { kind: 'leave', scope: 'people', people: forWhom(), start: day.date, end: day.date, all_day: 1 }).then(function () {
-                        toast(t('plan_saved'), 'success');
+                    api('ws_event_save', { kind: 'leave', scope: 'people', people: forWhom(), start: day.date, end: day.date, all_day: 1 }).then(function (answer) {
+                        planItemSaved(answer);
                         load();
                     }).catch(fail);
                 } },
@@ -35993,6 +36020,20 @@
         }
     }
 
+    // The notice after a plan item is saved. A leave or a holiday over
+    // bookings already made says so, with the way to them; the server sends
+    // that only to somebody who may see them (leave_bookings.php). It stays
+    // longer than a plain notice, as nothing else says it.
+    function planItemSaved(answer) {
+        var bookings = answer && answer.bookings;
+
+        if (bookings) {
+            toast(bookings.text, 'warning', { href: bookings.url, label: bookings.label, delay: 20000 });
+        } else {
+            toast(t('plan_saved'), 'success');
+        }
+    }
+
     // The plan item form: a meeting, a visit, leave, a holiday. Built from
     // the drawer form parts in look A, in the order and words of My
     // calendar's "New plan": Kind, Title, the days, All day, the hours, Who,
@@ -36248,10 +36289,10 @@
                     note: note.value,
                     meeting_url: meeting ? meeting.value.trim() : undefined,
                     contact_id: (customer && customer.changed) ? customer.id : undefined
-                }).then(function () {
+                }).then(function (answer) {
                     save.disabled = false;
                     hideOffcanvas(node);
-                    toast(t('plan_saved'), 'success');
+                    planItemSaved(answer);
 
                     if (onDone) {
                         onDone();
@@ -37289,6 +37330,30 @@
 
         // ── the first page's extras: channels, counts, closed channels ──
 
+        // Those who decided something and have left the team since, under
+        // the team in the Person filter.
+        function drawLeftPeople(people) {
+            var group = personSelect.querySelector('optgroup');
+
+            if (group) {
+                group.remove();
+            }
+
+            if (people.length) {
+                group = el('optgroup');
+                group.label = t('tl_left_group');
+                people.forEach(function (person) {
+                    var option = el('option', '', person.name);
+
+                    option.value = person.id;
+                    group.appendChild(option);
+                });
+                personSelect.appendChild(group);
+            }
+
+            personSelect.value = String(state.person_id);
+        }
+
         function drawChannels(channels) {
             clear(channelSelect);
             channelSelect.appendChild(el('option', '', t('tl_all_channels')));
@@ -37616,6 +37681,7 @@
                     clear(list);
                     day = { key: '', list: null };
                     drawChannels(data.channels || []);
+                    drawLeftPeople(data.left_people || []);
                     drawSide(data.channels || []);
                     drawSummary(data);
                     drawHidden(data.hidden || []);

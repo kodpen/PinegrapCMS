@@ -271,6 +271,42 @@ function pg_dashboard_v2_flow_approvals($user_id, $run_ids)
     return $out;
 }
 
+/**
+ * The open runs of these flows whose approval box waits on a request the
+ * person has not answered, however old: found from the person's own open
+ * requests, which are few.
+ *
+ * @param int   $user_id
+ * @param int[] $flow_ids
+ * @return int[] run ids
+ */
+function pg_dashboard_v2_flow_asked_runs($user_id, $flow_ids)
+{
+    $flow_ids = array_values(array_filter(array_map('intval', (array) $flow_ids)));
+
+    if (empty($flow_ids) || !ws_approvals_ready()) {
+        return array();
+    }
+
+    $keys = array_map(function ($id) {
+        return ws_flow_approval_key((int) $id);
+    }, (array) db_values(
+        "SELECT p.approval_id FROM ws_approval_people p
+         INNER JOIN ws_approvals a ON a.id = p.approval_id AND a.closed_at = 0
+         WHERE p.user_id = '" . (int) $user_id . "' AND p.decision = 'pending'
+         ORDER BY p.approval_id DESC LIMIT 500"));
+
+    if (empty($keys)) {
+        return array();
+    }
+
+    return array_map('intval', (array) db_values(
+        "SELECT DISTINCT r.id FROM ws_flow_run_steps s
+         INNER JOIN ws_flow_runs r ON r.id = s.run_id AND r.status IN ('running', 'waiting')
+         WHERE s.wait_event = '" . e(WS_FLOW_APPROVAL_WAIT) . "' AND s.wait_key IN ('" . implode("', '", array_map('e', $keys)) . "') AND s.status = 'waiting'
+         AND r.flow_id IN (" . implode(',', $flow_ids) . ")"));
+}
+
 function pg_dashboard_v2_card_flows($user, $period, $compare)
 {
     // The Flows screen's own gate, with the Workspace on or off.
@@ -311,7 +347,7 @@ function pg_dashboard_v2_card_flows($user, $period, $compare)
     };
     $today = pg_dashboard_v2_flow_today((array) db_items("SELECT * FROM ws_flow_runs WHERE flow_id IN (" . $ids . ") AND started_at >= " . (int) $midnight), $reach);
 
-    // The newest runs the person reaches, open ones read first for "Now".
+    // The newest runs the person reaches.
     $runs = array();
     foreach ((array) db_items("SELECT * FROM ws_flow_runs WHERE flow_id IN (" . $ids . ") ORDER BY id DESC LIMIT 40") as $run) {
         if ($reach($run)) {
@@ -319,18 +355,21 @@ function pg_dashboard_v2_card_flows($user, $period, $compare)
         }
     }
 
-    $open_ids = array();
-    foreach ($runs as $run) {
-        if (ws_flow_run_open($run['status'])) {
-            $open_ids[] = (int) $run['id'];
+    // The runs that ask the person, and the open ones, are read on their
+    // own: newer runs that have ended leave them out of the newest forty.
+    $asked = pg_dashboard_v2_flow_asked_runs((int) $rights['id'], array_keys($flows));
+    $asked_ids = array();
+    foreach (empty($asked) ? array() : (array) db_items("SELECT * FROM ws_flow_runs WHERE id IN (" . implode(',', $asked) . ")") as $run) {
+        if ($reach($run)) {
+            $asked_ids[] = (int) $run['id'];
         }
     }
-    $approvals = pg_dashboard_v2_flow_approvals((int) $rights['id'], $open_ids);
+    $approvals = pg_dashboard_v2_flow_approvals((int) $rights['id'], $asked_ids);
 
     // Now: the newest open run, its path from the start box.
     $current = null;
-    foreach ($runs as $run) {
-        if (ws_flow_run_open($run['status'])) {
+    foreach ((array) db_items("SELECT * FROM ws_flow_runs WHERE flow_id IN (" . $ids . ") AND status IN ('running', 'waiting') ORDER BY id DESC LIMIT 40") as $run) {
+        if ($reach($run)) {
             $graph = ws_flow_run_graph($run);
             $start = ws_flow_trigger_node($graph);
             $steps = array();

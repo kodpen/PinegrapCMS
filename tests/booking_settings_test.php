@@ -776,6 +776,39 @@ function test_booking_settings_time_off_conflicts()
 	pg_assert_same(0, pg_booking_settings_time_off_conflicts($rows, $after, '{}', $zone), 'days given back');
 }
 
+// A Workspace leave is laid over the bookings as days off: its first and last
+// day count, the days beside it do not; a holiday leaves out a day the member
+// has special hours for, a leave does not.
+function test_booking_settings_leave_bookings()
+{
+	$zone = new DateTimeZone('Europe/Istanbul');
+	$row = function ($start) use ($zone) {
+		$from = (new DateTime($start, $zone))->getTimestamp();
+
+		return array('start_at' => $from, 'end_at' => $from + 3600);
+	};
+	$rows = array($row('2027-01-03 23:30'), $row('2027-01-04 00:00'), $row('2027-01-06 10:00'), $row('2027-01-08 23:00'), $row('2027-01-09 00:00'));
+	$worked = json_encode(array('2027-01-04' => array(), '2027-01-06' => array(array('09:00', '12:00'))));
+
+	pg_assert_same(array('count' => 3, 'first' => $rows[1]['start_at']), pg_booking_settings_leave_bookings($rows, $worked, 'leave', '2027-01-04', '2027-01-08', $zone));
+	pg_assert_same(array('count' => 2, 'first' => $rows[1]['start_at']), pg_booking_settings_leave_bookings($rows, $worked, 'holiday', '2027-01-04', '2027-01-08', $zone), 'worked on the holiday');
+	pg_assert_same(array('count' => 0, 'first' => 0), pg_booking_settings_leave_bookings($rows, '', 'leave', '2027-02-01', '2027-02-02', $zone));
+	pg_assert_same(array('count' => 0, 'first' => 0), pg_booking_settings_leave_bookings(array(), '', 'leave', '2027-01-04', '2027-01-08', $zone));
+}
+
+// The add drawer's Save with nobody chosen is refused at Panel user; the
+// pane's own Save with the same empty picker adds nobody and says nothing.
+function test_booking_settings_add_without_a_user_refused()
+{
+	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/bookings.php');
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/bookings.save.php');
+
+	pg_assert_same(1, substr_count($pane, "'booking_staff_add_save'"), 'only the add drawer names its Save');
+	pg_assert_contains("} elseif ((\$booking_add <= 0) && post_value('booking_staff_add_save')) {", $save);
+	pg_assert_contains("\$liveform->mark_error('booking_staff_add', lang('Choose the panel user to add.'));", $save);
+	pg_assert_true(strpos($save, "post_value('booking_staff_add_save')") < strpos($save, 'if ($liveform->check_form_errors())'), 'before anything is written');
+}
+
 // A member whose account is gone or switched off is not counted as taking
 // bookings, and a disabled account is not offered as a new member.
 function test_booking_settings_gone_accounts_take_no_bookings()

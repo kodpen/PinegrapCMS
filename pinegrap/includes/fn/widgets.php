@@ -10699,7 +10699,9 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
     $cf_folder   = 0;
     if ($form_page_id > 0) {
         $cf_page_row = db_item(
-            "SELECT form_name, confirmation_type, confirmation_message, confirmation_page_id
+            "SELECT form_name, enabled, confirmation_type, confirmation_message, confirmation_page_id,
+                return_type, return_message, return_page_id, return_alternative_page,
+                return_alternative_page_contact_group_id, return_alternative_page_id
              FROM custom_form_pages WHERE page_id = '" . e($form_page_id) . "' LIMIT 1"
         );
         if (!is_array($cf_page_row)) $cf_page_row = array();
@@ -10742,6 +10744,27 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
     // alone. Never in the SEO pass.
     $cf_payment = ($form_page_id > 0 && !pg_seo_rendering()) ? pg_form_payment_render($form_page_id, $cf_liveform) : array('kind' => '', 'html' => '');
     if ($cf_payment['kind'] === 'replace') return $cf_payment['html'];
+
+    // Switched off ("Form Enabled"): custom_form.php refuses whatever is
+    // sent, so the visitor is told before filling anything in. The designer
+    // still sees the form, in edit mode and in the Preview.
+    if (pg_cf_form_closed($cf_page_row, $mode)) {
+        return '<div class="alert alert-secondary mb-0" role="status">' . h(lang('This form does not take entries at the moment.')) . '</div>';
+    }
+
+    // Sent before by this signed-in visitor ("If User has already submitted
+    // form in the past, then show"): the message or the page takes the form's
+    // place, by the rule of the classic page and of custom_form.php.
+    $cf_answered = pg_cf_answered_screen($form_page_id, $cf_page_row,
+        $mode === 'edit' || $mode === 'background' || pg_seo_rendering() || ($_GET['from'] ?? '') === 'control_panel');
+    if ($cf_answered['show'] === 'message') {
+        return '<div class="return_message alert alert-info">' . $cf_page_row['return_message'] . '</div>';
+    }
+    if ($cf_answered['show'] === 'page') {
+        // The form may stand on that very page as well: nothing in its place.
+        if ($cf_answered['page_id'] !== (int)$rendered_page_id) go($cf_answered['url']);
+        return '';
+    }
 
     // Staff view: the page in edit mode, seen by someone who may edit it. The
     // same gate custom_form.php applies before it reads an office-use-only
@@ -10891,6 +10914,15 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
     );
 
     return _pg_member_apply_tokens($rendered, $values);
+}
+
+// Whether a designed form is drawn as closed: its page has a form that is
+// switched off, and the page is neither edited nor previewed in the editor
+// (mode 'background'). A page whose form was never saved is not closed.
+function pg_cf_form_closed($form, $mode)
+{
+    if (!is_array($form) || !isset($form['enabled']) || $mode === 'edit' || $mode === 'background') return false;
+    return (int)$form['enabled'] !== 1;
 }
 
 // ============================================================================

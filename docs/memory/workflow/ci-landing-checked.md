@@ -4,7 +4,7 @@ description: A landing on development skips the PHP, install and Docker checks i
 ---
 
 ## When does a push to development skip its checks?
-- When the newest run of the same workflow for exactly the pushed commit, on a `merge-train/*` branch of this repository, ended green, and its job really ran its main step (the unit tests, the installer on all six databases, the compose stack). A job that ended green with that step skipped has checked nothing and does not count.
+- When the newest run of the same workflow for exactly the pushed commit, on a `merge-train/*` branch of this repository, ended green, and its job really ran its main step (the unit tests, the installer on all six databases, the compose stack). A job that ended green with that step skipped has checked nothing and does not count. Nor does a pull request's own run, which reads only its changed files (`ci-changed-files.md`): the branch must be `merge-train/*`.
 - The jobs keep their names and end green with their steps skipped, as on a docs-only pull request (`docs-only-pr-checks.md`). The six install jobs start no database.
 - Why: a train lands by a fast-forward (`merge-train-landing.md`), so `development` ran every check a second time on the commit CI had just passed, up to 24 minutes in a queue an hour long.
 

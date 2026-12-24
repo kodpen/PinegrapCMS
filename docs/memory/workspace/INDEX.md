@@ -23,6 +23,7 @@
 - agent-canvas-keys-hunt.md: Hunt of an agent's canvas animation steps (2026-12-19): stored values read as Number() and String(), floats written as JavaScript does, detached sound placed as the editor places it
 - agent-canvas-keys.md: An agent sets Animate keys on a canvas layer or group (GO10): key, key_move, key_remove, POST …/canvas/motion, keys, groups and motion in the read, PHP twins of the editor's steps
 - agent-canvas-layer-writes.md: An agent writes a canvas's layers one by one (canvas_layer_write.php): add a text, picture, shape or icon, style, order, name, lock, a layer by its name, GET workspace/canvas/fonts
+- agent-canvas-layers-unkept.md: Why an agent's or Pinegrap AI's canvas did not keep its layers: layers_kept and layers_why when a canvas is drawn, the reason inside a refused edit, the assistant's tool answer
 - agent-canvas-layers.md: An agent's SVG taken apart into a layer per element on the server (layers "split", canvas_split.php): placement, names, definitions, the bounding boxes, the browser fixture both sides read
 - agent-canvas-layouts.md: Ready layouts (DG4): four canvas templates shipped with Pinegrap, drawn from the drawing guide in light or dark, listed beside people's templates and filled by layout, theme, fill and chart_values [decision: here]
 - agent-canvas-overview.md: Start file of the agent-canvas-* cluster: an agent designs on a Workspace canvas through the API, MCP and the assistants' tools; the binding decisions, the parts and which file holds each [decision: decisions-made-workspace-16.md]
@@ -350,6 +351,7 @@
 - claude-talk-canvas-third-run.md: Claude's three canvas trials run again on the dev site after #16537 (2026-12-19): what drew, and the three faults given out (a picture of Files, the tab-drawn card, the window shift) [decision: here]
 - claude-talk-canvas.md: Claude and the Artifact Canvas in a talk, tried on the dev site: what failed on 2026-12-18, the wider open-canvas steps that answered the trials, and what is left after the free photos [decision: here]
 - claude-talk-tools.md: Claude's halves of the talk tools (PP18): POST …/document (write_document), POST …/work (the work list), the report link button, the brief's line, the register's talk family
+- colleague-away-hunt.md: Bug hunt of a colleague back from a three-week leave (2026-12-23, #19072): settled lines and held banners, a leave shortened, a second notice swallowed; what read clean and was left
 - contact-group-joined-event.md: Flow event contact_group.joined: one ws_events_in row per contact added to a group, from pg_announce_contact_group_members(); payload, group filter kept as status, outputs [decision: decisions-made-product-27.md]
 - conversation-of-gone-holder.md: A Workspace conversation still held by a disabled person or one out of the team goes back to nobody when the customer writes again or it is opened by hand; the channel line
 - conversation-timeline-hunt.md: Bug hunt of the conversation timeline's server read (conversation_timeline.php), 2026-12-19, #16846: a moved task's title, raw tags in record words, an emoji cut in two; what read clean
@@ -397,6 +399,7 @@
 - discussion-leave-hunt.md: Bug hunt of leaving a Workspace discussion and of channel membership: the last one out concludes a discussion by every door (ws_thread_conclude_left()), what read clean
 - discussion-panel-tab-return.md: A discussion open beside a channel keeps looking for new messages after the browser tab was hidden: panelLooks() wakes the panel with the channel on visibilitychange and focus (#15521)
 - discussion-row-cache.md: ws_thread() caches a discussion's ws_threads row per request; every write to ws_threads calls ws_thread_forget(); a purge deletes the discussion's ws_channel_agents rows (bug hunt "discussions")
+- finding-old-things-hunt.md: Bug hunt of finding something two years old in the Workspace (PR #19100): search, old messages, files, notes, old links, volume; what was fixed, read clean and left
 - flow-ai-box-hunt.md: Bug hunt of the flow's Pinegrap AI box (kind ai, flow_ai_box.php), 2026-12-19: what was fixed, what read clean, what was left [decision: here]
 - flow-assist-box-hunt.md: Bug hunt of the flow box "Complete with an assistant" (flow_assist_box.php): what was fixed, what was read and found sound
 - flow-catalogue-no-order-hunt.md: Bug hunt of the flow box catalogue and the "not ordered for N days" start, 2026-12-08, #14485: three catalogue faults fixed, the scan read clean, what was left
@@ -412,6 +415,7 @@
 - flow-variables-split-leave-hunt.md: Bug hunt of flow variables, Set a variable, Split, Leaving the flow, return arrows, counts and versions (PR #17818): what was fixed, what read clean, what was left
 - flow-web-start-hunt.md: Bug hunt of the flow start box "When a web address is called" (flow_start.php, includes/workspace/flow_web_start.php): what was fixed in #16838 and what was checked and holds
 - flow-whatsapp-box-hunt.md: Bug hunt of the flow Send a WhatsApp message box (2026-12-19): a run's reason that named SMS, the fallback e-mail blamed on a missing address; what read clean, what was left
+- flows-a-year-hunt.md: Bug hunt of automation flows after a year in use (2026-12-23): starts that were lost, people and records gone, failures by the hundred, what is kept; what was fixed, read clean, left
 - forward-quick-edit-hunt.md: Bug hunt (2026-12-22) of messages chosen together (forward.php) and the record drawer's quick edit (quick_edit.php): eight faults fixed, what read clean, what was left
 - frame-file-unread-count.md: The Communication row's unread e-mail count reads only includes/workspace/frame.php (PL2c): the seventeen functions that moved there, what a panel page saved, what still loads the module
 - frame-file.md: includes/workspace/frame.php, what the panel frame loads instead of the whole Workspace module: who loads it, what lives there, callers that load the module (PL2, PL2b, PL2c)
@@ -420,7 +424,9 @@
 - guest-agent-lines.md: The guest page lists the agents' and assistants' messages beside people's (GV1): which senders, how drawn, what a guest may do on them, and that nothing a guest does asks an agent [decision: decisions-made-workspace-24.md]
 - guest-page-content.md: What a guest sees of what agents and canvases put in a room (GP1-GP3): role and model, files, a canvas as its picture, task cards, a live page card in the guarded frame; read only [decision: decisions-made-workspace-60.md]
 - held-row-tool-bar.md: A message row held out of layout after a panel edge drag loses its mark when hovered or focused, so its hover tool bar is not clipped (#16648)
+- hourly-consultant-hunt.md: Bug hunt 2026-12-23: hours recorded on Workspace tasks and billed from the ERP (task_time.php): what a billed hour comes to, which hours the draft form reaches, a cancelled invoice
 - kind-tags.md: A tag that names a change's kind and no record type (<#product_attribute:5>) said in words: where it is changed, who reads the record's name, what a new kind needs
+- leave-names-bookings.md: A leave or day off saved on the Work Calendar, My calendar or the Planning Board over bookings already made: the notice with their number and its link, who gets it, where the count comes from
 - mail-add-sheet.md: Add a mailbox as the three-step sheet (EM5 #11175): Choose, Sign in, Details; the provider buttons on the site's own applications, the return, Test connection before the box is stored, Finish
 - mail-add-waiting.md: After Add a mailbox's Test connection: the answer, Details opened again on the page and in the settings dialog, the "waiting for its last step" row with Continue and Discard (#12696)
 - mail-answer-left.md: When a Workspace e-mail answer counts as an answer (#19034): a cancelled or failed one gives back "waiting" and "Answered", a Send later one counts from when it leaves; the functions
@@ -442,6 +448,7 @@
 - mail-blocks.md: A mailbox's block list (IB4, IB4b): Block sender under a mail, who may block where, what a blocked mail keeps, the list with Allow again on the Mailboxes card, the 30-day sweep, the schema step [decision: here]
 - mail-bounce-dev-check.md: Why conversation 48 on dev seemed to get no "Not delivered" line after an answer to a mistyped domain, and why mail_bounces has no row for a Workspace bounce (checked 2026-11-13) [decision: decisions-made-workspace-23.md]
 - mail-box-drawer.md: A mailbox's drawer in Site Settings › Mailboxes since #10934: head with the state pill, tabs General / Reading / Answers / Routing, the Advanced fold, routes as rows, the foot with Remove mailbox
+- mail-box-moved-hunt.md: Bug hunt of a Workspace mailbox that moves to another provider and address (2026-12-23, #19126): five faults fixed, what a changed box keeps, the new box beside the old one, what was left
 - mail-box-remove.md: Removing a mailbox (Site Settings › Mailboxes, MT1 #10900): the row, its settings, password, rules and own blocks go; every conversation stays; the check, posted name and confirm [decision: here]
 - mail-box-start-setup.md: Site Settings › Mailboxes: the Google and Microsoft set-up drawers opened from a box's Reading tab or Add a mailbox's Sign in step
 - mail-card-answered.md: The conversation's mail card in a channel since MA10b (#9453): "Answered · who · time" with no column, the Open e-mail link to Communication, what left the card, the touch after an answer [decision: decisions-made-product-47.md, decisions-made-workspace-20.md, decisions-made-workspace-21.md]

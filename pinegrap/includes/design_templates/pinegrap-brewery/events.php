@@ -37,8 +37,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 $event_pages = array();
 
 // The rows of a list, one event under the other.
-$event_list = function () use ($widget_root, $loop, $event_row) {
-    return $widget_root(array($loop(array($event_row()))));
+$event_list = function ($tickets = true) use ($widget_root, $loop, $event_row) {
+    return $widget_root(array($loop(array($event_row('quiz', $tickets)))));
 };
 
 // ── Pages ───────────────────────────────────────────────────────────────
@@ -95,6 +95,7 @@ $event_pages[] = array(
     'sitemap'          => false,
     'tree'             => $page(array(
         $widget('event_detail'),
+        $widget('event_tickets'),
     )),
 );
 
@@ -235,7 +236,7 @@ $event_widgets = array(
             'items_per_page' => 20,
             'filters'        => array($bw_date_filter('event_date', 'is less than')),
         )),
-        'tree'   => $event_list(),
+        'tree'   => $event_list(false),
     ),
 
     // The home page's featured events to come, nearest first, three at most.
@@ -288,8 +289,8 @@ $event_fact = function ($icon_name, $label, $token, $sample) use ($el, $icon, $s
     ));
 };
 
-// One event: the date, the kind, the title, the start time, the entry, what
-// is on, and the ticket link when the event has one.
+// One event: the date, the kind, the title, the start time, the entry and
+// what is on.
 $event_sample_key = 'release';
 $event_sample = $events[$event_sample_key];
 $event_not_found = lang('This event could not be found. It may have been moved or called off.');
@@ -318,11 +319,10 @@ $event_widgets['event_detail'] = array(
                         $para($event_sample['text'], 'lead text-body-secondary mt-3 mb-0', $bind('summary')),
                     ), '', '7'),
                     $col(array(
-                        $el('aside', 'card border-0 shadow-sm rounded-4', lang('Tickets'), array(
+                        $el('aside', 'card border-0 shadow-sm rounded-4', lang('Event Card'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $heading('h2', lang('Coming along'), 'pbw-display h5 mb-2'),
-                                $para(lang('Most events are free to come in. When an event sells tickets, the button opens the seller\'s page.'), 'small text-body-secondary mb-3'),
-                                $bw_record_link(lang('Tickets'), 'ticket_url', 'btn btn-primary w-100 mb-2'),
+                                $para(lang('Most events are free to come in.'), 'small text-body-secondary mb-3'),
                                 $link(lang('Opening Hours and Directions'), '{{page:taproom}}', 'btn btn-outline-primary w-100 mb-3'),
                                 $para($brewery['adults'], 'small text-body-secondary mb-0'),
                             )),
@@ -331,6 +331,39 @@ $event_widgets['event_detail'] = array(
                 ), '4', '', 'g-lg-5'),
             ), $show_when('record_found')),
         ), 'py-5'),
+    )),
+);
+
+// The tickets of the event the page shows, under it: a list of that one
+// record, from today on, so the button leaves when the day has passed and
+// the page stays to be read. An event without a ticket address shows none.
+$event_widgets['event_tickets'] = array(
+    'page'   => 'event',
+    'slug'   => lang('form-list'),
+    'config' => $bw_list_config('event_new', 'event', 'event_date', 'ASC', lang('No tickets are on sale for this date.'), array(
+        'items_per_page' => 1,
+        'max_results'    => 1,
+        'filters'        => array(
+            array('field' => 'reference_code', 'operator' => 'is equal to', 'value' => '', 'dynamic_value' => 'shown record'),
+            $bw_date_filter('event_date', 'is greater than or equal to'),
+        ),
+    )),
+    'tree'   => $widget_root(array(
+        $container(array($loop(array(
+            $el('section', 'card border-0 shadow-sm rounded-4', lang('Tickets'), array(
+                $el('div', 'card-body d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 p-4', lang('Card Body'), array(
+                    $el('div', '', lang('Text'), array(
+                        $el('h2', 'pbw-display h5 mb-1', lang('Tickets'), array(
+                            $span(lang('Tickets'), '', lang('Label')),
+                            $span(': ', '', lang('Text')),
+                            $span($event_sample['title'], '', lang('Event Title'), $bind('title')),
+                        )),
+                        $para(lang('Tickets on the seller\'s page'), 'small text-body-secondary mb-0'),
+                    )),
+                    $bw_record_link(lang('Tickets'), 'ticket_url', 'btn btn-primary px-4 flex-shrink-0'),
+                )),
+            ), array('_bindings' => array('show_if' => 'ticket_url'))),
+        ))), 'pb-5'),
     )),
 );
 

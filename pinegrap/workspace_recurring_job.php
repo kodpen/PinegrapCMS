@@ -98,6 +98,12 @@ if ((ws_enabled() || pg_flows_enabled()) && function_exists('ws_flow_runs_sweep'
     ws_flow_runs_sweep();
 }
 
+// The starts of flows and scheduled actions that ended as long ago, with
+// what they carried (includes/workspace/flow_anchors.php).
+if ((ws_enabled() || pg_flows_enabled()) && function_exists('ws_flow_starts_sweep')) {
+    ws_flow_starts_sweep();
+}
+
 // Bulk changes a closed screen left half done (includes/workspace/bulk.php).
 if (ws_enabled() && function_exists('ws_bulk_continue')) {
     ws_bulk_continue(20);

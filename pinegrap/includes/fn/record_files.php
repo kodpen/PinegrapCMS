@@ -321,6 +321,8 @@ function pg_record_files_delete(array $files)
 {
     $deleted = array();
 
+    pg_cloudflare_note_files(array_column($files, 'id'));
+
     foreach ($files as $file) {
         if (db_q("DELETE FROM files WHERE id = ?", array((string) (int) $file['id']))) {
             if ((string) $file['name'] !== '') {

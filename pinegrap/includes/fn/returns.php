@@ -4735,7 +4735,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
 
     // The returned units' event tickets become void and their places come
     // back; a return reopened later does not give them back.
-    pg_event_tickets_return_refunded($return['order_id'], $returned_quantities);
+    pg_event_tickets_return_refunded($return['order_id'], $returned_quantities, array('id' => (int) $return['id'], 'amount' => (int) $amount));
 
     // A product whose whole ordered quantity is now refunded loses that
     // order's review from its rating (pg_review_purchase_stands_sql()).

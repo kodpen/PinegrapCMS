@@ -19,6 +19,6 @@ module: importers
 
 ## How are customers written?
 - Key `shopify:customer:<id>` (the leading apostrophe dropped), else by address, else by line. The default address is the business address (the older `Address1`… columns are read too), `Phone` the mobile, `Note` the description.
-- An address a contact holds already is skipped and named; nothing is overwritten. Values are cut to the `contacts` column lengths (`SHOW COLUMNS`, as `import_contacts.php`).
+- An address a contact holds already is skipped and named; nothing is overwritten but a no to marketing e-mail (`import-skipped-rows.md`). Values are cut to the `contacts` column lengths (`SHOW COLUMNS`, as `import_contacts.php`).
 - `opt_in` is "Accepts Email Marketing" (or the older "Accepts Marketing"); a consent log line records it granted or refused, source `import`, no IP. Each tag is a contact group found by name or made (not removed by undo); the joins are announced once a group at the end of each run slice (`core/contact-import-group-joins.md`).
-- Undo deletes the contact, its group links and `opt_in` rows as the contact list does, unless a user account (`user_contact`) or an order points at it: then it is Kept in the report.
+- Undo deletes the contact, its group links and `opt_in` rows as the contact list does, unless it is in use (`pg_import_contact_in_use()`: a user account, an order, a form or another holder of `pg_contact_holders()` points at it, or a contact was merged into it): then it is Kept in the report. Mailings, visits, scores and flow runs, which the software writes by itself, do not count.

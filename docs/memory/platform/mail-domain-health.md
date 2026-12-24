@@ -18,6 +18,8 @@ module: mail_domain_health
 - DKIM: `<selector>._domainkey.<domain>`, its `p=` against the one in the stored zone line (`files.description` of `dkim.key`). Quoted strings on several lines are joined. With a transport the service signs: "could not check" with a pointer to its portal. No key generated: yellow.
 - DMARC: `_dmarc.<domain>`, else the first one of a domain above it (RFC 7489 6.6.3, `pg_mail_dmarc_find()`), its `sp=` then the policy; the card names where it was read. Missing or no valid `p=` red (offers `p=none` with `rua=` the site address), `none` yellow, `quarantine`/`reject` green; two records red.
 
+- Other domains the site sends from: a row each under DMARC, judged by their own SPF and DMARC (`mail-domain-change-hunt.md`).
+
 ## When is a line "could not check"?
 - `dns_get_record()` missing or returning false, and a resolver that knows neither NS nor SOA of the domain or a domain above it (`pg_mail_dns_answers()`): some hosts answer every query with an empty list, which would read as missing. Never red for a lookup failure.
 - Lookups run on every view (no cache); a dead resolver slows the screen by its timeout.

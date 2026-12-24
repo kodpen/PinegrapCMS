@@ -143,10 +143,16 @@ $output_months .= '
             <td class="text-end">' . $margin($net_margin) . '</td>
         </tr>';
 
-// Products and accounts: the full lists, sortable; the first rows are the
-// most profitable.
+// Products and accounts, sortable; the first rows are the most profitable.
+// A longer list is cut and says so: the workbook has every row.
+$list_limit = 500;
+$cut_note = function ($rows) use ($list_limit) {
+    return (count($rows) > $list_limit)
+        ? '<p class="small fg-secondary m-5">' . h(lang(array('string' => 'The first {var:1} of {var:2} are shown; the workbook has them all.', 'vars' => array(pg_format_number($list_limit, 0), pg_format_number(count($rows), 0))))) . '</p>'
+        : '';
+};
 $output_products = '';
-foreach (array_slice($report['products'], 0, 500) as $product) {
+foreach (array_slice($report['products'], 0, $list_limit) as $product) {
     $output_products .= '
         <tr>
             <td>' . h($product['name'])
@@ -165,7 +171,7 @@ if ($output_products === '') {
 }
 
 $output_accounts = '';
-foreach (array_slice($report['accounts'], 0, 500) as $account) {
+foreach (array_slice($report['accounts'], 0, $list_limit) as $account) {
     $output_accounts .= '
         <tr>
             <td>' . (($account['account_id'] > 0) ? '<a class="pg-link-body-emphasis" href="edit_erp_account.php?id=' . (int) $account['account_id'] . '">' . h($account['title']) . '</a>' : h($account['title'])) . '</td>
@@ -359,7 +365,7 @@ pg_page_shell([
                                     </tr>
                                 </thead>
                                 <tbody>' . $output_products . '</tbody>
-                            </table>
+                            </table>' . $cut_note($report['products']) . '
                         </div>
                     </section>
                 </div>
@@ -379,7 +385,7 @@ pg_page_shell([
                                     </tr>
                                 </thead>
                                 <tbody>' . $output_accounts . '</tbody>
-                            </table>
+                            </table>' . $cut_note($report['accounts']) . '
                         </div>
                     </section>
                 </div>

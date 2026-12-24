@@ -337,6 +337,18 @@ function test_record_new_values_number()
 	pg_assert_same(array(7 => '1234.56', 8 => '1234.56', 9 => ''), pg_rec_new_values($asked, array(7 => '1.234,56', 8 => '1,234.56', 9 => '')), 'thousands left out, as the item\'s screen does');
 }
 
+function test_record_new_number_read_two_ways()
+{
+	$asked = array(array('id' => 7, 'label' => 'Price', 'type' => 'text box', 'control' => 'number'), array('id' => 8, 'label' => 'Note', 'type' => 'text box', 'control' => 'text'));
+	$errors = pg_rec_new_number_refusals($asked, array(7 => '250.000', 8 => '250.000'), true);
+
+	pg_assert_same(array(7), array_keys($errors), 'the number field alone');
+	pg_assert_contains('250000', $errors[7]);
+	pg_assert_same(array(), pg_rec_new_number_refusals($asked, array('7' => '250,000'), true));
+	pg_assert_same(array(), pg_rec_new_number_refusals($asked, array(7 => '250.000'), false), 'the point is the decimal mark');
+	pg_assert_same(array(), pg_rec_new_number_refusals($asked, null, true));
+}
+
 // A collection without a Title field (or with no field at all): the server
 // makes the record, so the window does not stop "Create and write" on a
 // Title it never drew.

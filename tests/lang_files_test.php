@@ -466,3 +466,40 @@ function test_lang_files_write_file_replaces_existing()
 
 	@unlink($file);
 }
+
+// A Turkish value that says "sen" to its reader is a problem; the pronoun only
+// counts as a whole word, and a key on the allow-list is let through.
+function test_lang_files_tone_problems()
+{
+	$refused = array('sen', 'seni', 'sana', 'senin', 'sende', 'senden', 'Seni', 'SENİ', 'SENİN');
+
+	foreach ($refused as $word) {
+		$problems = pg_lang_tone_problems(array('Some key' => 'Bu iş ' . $word . ', bekliyor.'));
+		pg_assert_same(1, count($problems), $word . ' is refused');
+		pg_assert_true(strpos($problems[0], 'Some key') !== false, $word . ': the line names the key');
+	}
+
+	$allowed = array(
+		'One' => 'Sizi bekleyen bir iş var, siz seçin.',
+		'Two' => 'Seksen senet, bir desen ve sanat; esenlik, sendeleme.',
+		'Three' => 'Kaydet',
+		'Four' => '',
+	);
+	pg_assert_same(array(), pg_lang_tone_problems($allowed), 'the pronoun inside another word');
+
+	$listed = pg_lang_tone_allowed();
+	pg_assert_same(array(), pg_lang_tone_problems(array($listed[0] => 'Seni özledik.')), 'a key on the allow-list');
+}
+
+// The shipped Turkish says "siz" to its reader, and the allow-list holds no
+// key that no longer needs it.
+function test_lang_files_shipped_turkish_says_siz()
+{
+	$map = pg_test_language_map('tr');
+	pg_assert_same(array(), pg_lang_tone_problems($map), 'the shipped values');
+
+	foreach (pg_lang_tone_allowed() as $key) {
+		pg_assert_true(isset($map[$key]), 'the allowed key exists: ' . $key);
+		pg_assert_same(1, count(pg_lang_tone_problems(array('x' => $map[$key]))), 'the allowed key still needs its place: ' . $key);
+	}
+}

@@ -1942,8 +1942,9 @@ function get_shipping_methods($properties) {
                 $delivery_date = $response['delivery_date'];
 
                 // If a delivery date could not be found, or it is after the requested arrival date,
-                // then this shipping method is not valid, so remove it.
-                if (!$delivery_date or $delivery_date > $arrival_date) {
+                // or the pickup place is closed that day, then this shipping method is not valid,
+                // so remove it.
+                if (!$delivery_date or $delivery_date > $arrival_date or pg_stock_pickup_closed_on($shipping_method_id, $arrival_date)) {
                     unset($shipping_methods[$key]);
                 }
             }
@@ -2391,6 +2392,15 @@ function check_shipping_method($properties) {
             'message' => lang('Sorry, the shipping method is no longer available for that arrival date. The cut-off time has passed. You might try selecting a different arrival date or shipping method.'));
     }
 
+    // A cut-off that is still ahead decides alone, as in get_shipping_methods(): the preparation
+    // and transit days are not counted, or a method the list offers would be refused here.
+    if ($cutoff) {
+        return array(
+            'status' => 'success',
+            'shipping_method' => $shipping_method,
+            'zone' => $zone);
+    }
+
     $response = get_delivery_date(array(
         'ship_to_id' => $ship_to_id,
         'shipping_method' => $shipping_method,
@@ -2401,8 +2411,9 @@ function check_shipping_method($properties) {
     $delivery_date = $response['delivery_date'];
 
     // If a delivery date could not be found, or it is after the requested arrival date,
-    // then this shipping method is not valid, so return error.
-    if (!$delivery_date or $delivery_date > $arrival_date) {
+    // or the pickup place is closed that day, then this shipping method is not valid,
+    // so return error.
+    if (!$delivery_date or $delivery_date > $arrival_date or pg_stock_pickup_closed_on($shipping_method['id'], $arrival_date)) {
         return array(
             'status' => 'error',
             'message' => lang('Sorry, the shipping method cannot guarantee delivery of the shipment by the requested arrival date. You might try selecting a different arrival date or shipping method.'));

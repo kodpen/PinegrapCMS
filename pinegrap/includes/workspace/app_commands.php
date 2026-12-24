@@ -121,22 +121,19 @@ function ws_app_command_text($text)
 
 /**
  * Whether an application's commands are offered: its key active, not
- * expired, and granted workspace:commands. Its owner's reach is asked apart
+ * expired, its owner not disabled or deleted (api_app_hooks_blocked()), and
+ * granted workspace:commands. Its owner's reach is asked apart
  * (ws_app_commands_live(), ws_app_command_send()).
  *
- * @param array    $app api_apps row: status, expires_at, scopes (JSON)
+ * @param array    $app api_apps row: the columns of api_app_state_columns(), scopes (JSON)
  * @param int|null $now
  * @return bool
  */
 function ws_app_command_app_ok($app, $now = null)
 {
-    if ((string) ($app['status'] ?? '') !== 'active') {
-        return false;
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/app_access.php');
 
-    $expires = (int) ($app['expires_at'] ?? 0);
-
-    if (($expires > 0) && ($expires < (($now === null) ? time() : (int) $now))) {
+    if (api_app_hooks_blocked($app, ($now === null) ? time() : (int) $now) !== '') {
         return false;
     }
 
@@ -161,8 +158,8 @@ function ws_app_commands_ready()
  * @param int $app_id only this application's; 0 for all
  * @return array[] id, app_id, name, description, usage_text, args (the
  *                 stored definition, JSON or null), created_at,
- *                 updated_at, app_name, status, expires_at, owner_user_id,
- *                 scopes
+ *                 updated_at, app_name, owner_user_id, scopes and the
+ *                 columns of api_app_state_columns()
  */
 function ws_app_commands_rows($app_id = 0)
 {
@@ -170,14 +167,16 @@ function ws_app_commands_rows($app_id = 0)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/app_access.php');
+
     // The files land before the upgrade adds the column (11.0.246).
     $args = pg_schema_has('ws_app_commands', 'args') ? 'ws_app_commands.args' : 'NULL AS args';
 
     return db_items("SELECT ws_app_commands.id, ws_app_commands.app_id, ws_app_commands.name, ws_app_commands.description,
             ws_app_commands.usage_text, " . $args . ", ws_app_commands.created_at, ws_app_commands.updated_at,
-            api_apps.name AS app_name, api_apps.status, api_apps.expires_at, api_apps.owner_user_id, api_apps.scopes
+            api_apps.name AS app_name, api_apps.owner_user_id, api_apps.scopes, " . api_app_state_columns() . "
         FROM ws_app_commands
-        INNER JOIN api_apps ON api_apps.id = ws_app_commands.app_id"
+        INNER JOIN api_apps ON api_apps.id = ws_app_commands.app_id" . api_app_state_join()
         . (((int) $app_id > 0) ? " WHERE ws_app_commands.app_id = '" . (int) $app_id . "'" : '')
         . " ORDER BY ws_app_commands.name");
 }

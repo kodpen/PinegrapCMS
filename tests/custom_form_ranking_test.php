@@ -172,3 +172,12 @@ function test_custom_form_ranking_wiring_sources()
 	pg_assert_true(strpos($site, 'pg_cf_ranking_join($field,') < strpos($site, 'pg_liveform_single_values($liveform, $single_value_fields);'), 'joined before the single-value step');
 	pg_assert_true(strpos($site, 'pg_cf_ranking_error($field,') !== false, 'checked on the site');
 }
+
+// "Start over" and a kept draft set the pick lists and tell the form: the
+// rows' texts follow, else the visitor reads one order and sends another.
+function test_custom_form_ranking_rows_follow_the_form()
+{
+	$src = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form_kind.php');
+	pg_assert_true(strpos($src, 'l.closest("form").addEventListener("change",function(){sync(l);});') !== false, 'a change told to the form redraws the rows');
+	pg_assert_true(strpos($src, 'window.addEventListener("pageshow",function(){sync(l);});') !== false, 'and the browser\'s refill after Back');
+}

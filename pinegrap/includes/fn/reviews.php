@@ -183,7 +183,8 @@ function pg_review_refusal($signed_in, $bought, $free_order_id)
  * pg_review_bought_sql()) and that no review of the item names yet. An order
  * whose lines of the item were all returned and refunded is no purchase
  * (pg_review_order_item_stands_sql()): a review written from it would hide at
- * once, so it opens none.
+ * once, so it opens none. A counter sale is its buyer's purchase, never the
+ * cashier's who rang it up (pg_order_rights_orders_sql()).
  *
  * @param int        $user_id   the signed-in person, 0 for a visitor
  * @param string     $item_type comments.item_type
@@ -208,7 +209,7 @@ function pg_review_eligibility($user_id, $item_type, $item_id)
                     AND (comments.item_id = '" . (int) $item_id . "')) AS reviews
         FROM orders
         WHERE
-            (orders.user_id = '" . $user_id . "')
+            " . pg_order_rights_orders_sql($user_id) . "
             AND " . pg_review_bought_sql() . "
             AND " . pg_review_order_item_stands_sql($item_type, $item_id, pg_review_returns_ready()) . "
         ORDER BY orders.order_date DESC, orders.id DESC");
@@ -826,9 +827,11 @@ function pg_review_request_fields($order_number, $targets)
  * the product (where the page takes its reviews), or else the product. Each
  * item is asked about once. An item whose page cannot be opened is left out:
  * one without an address, and a product taken off sale that no group sells.
+ * A donation is never asked about: nobody reviews the money they gave.
  *
  * @param array|null $rows product_id, product_name, product_short_description,
- *                         product_address_name, product_enabled, group_id,
+ *                         product_address_name, product_enabled,
+ *                         product_selection_type, group_id,
  *                         group_name, group_short_description, group_address_name
  * @return array list of array('item_type', 'item_id', 'name', 'address_name')
  */
@@ -837,6 +840,10 @@ function pg_review_request_targets_from_rows($rows)
     $targets = array();
 
     foreach ((array) $rows as $row) {
+        if ((string) ($row['product_selection_type'] ?? '') === 'donation') {
+            continue;
+        }
+
         if ((int) $row['group_id'] > 0) {
             $item_type = 'product_group';
             $item_id = (int) $row['group_id'];
@@ -899,6 +906,7 @@ function pg_review_request_targets($order_id)
             products.short_description AS product_short_description,
             products.address_name AS product_address_name,
             products.enabled AS product_enabled,
+            products.selection_type AS product_selection_type,
             product_groups.id AS group_id,
             product_groups.name AS group_name,
             product_groups.short_description AS group_short_description,

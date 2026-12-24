@@ -12,6 +12,7 @@ description: A corrected Ship Date of an order reaches its unsent ERP invoice (S
 - The kept PDF is replaced, the activity log says from what to what. Before (#18586) the invoice kept the first date and no screen said so.
 
 ## When is it not overwritten?
+- When the date comes with a parcel sent over 60 days after the goods, a repaired piece say (`commerce/old-order-breaks-hunt.md`).
 - When the invoice holds any other date. No screen and no API call types this field: such a date came from a delivery note (`erp_waybill_write_back()`) or from a ship date corrected before this rule, and the row does not say which.
 
 ## What do the screens say then?

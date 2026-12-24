@@ -158,7 +158,7 @@ function pg_credit_refund_card_id($reference)
  * Whether an order's refund may be given as store credit: the credit columns
  * exist and the order belongs to a customer account that still exists.
  *
- * @param int $user_id orders.user_id
+ * @param int $user_id the account the order belongs to
  * @return bool
  */
 function pg_credit_refund_possible($user_id)
@@ -342,7 +342,10 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail)
         return $fail(lang('This order is not waiting for a refund.'));
     }
 
-    if (!pg_credit_refund_possible((int) $order['user_id'])) {
+    // A counter sale's user_id is the cashier: the credit is its buyer's.
+    $account_id = pg_order_rights_user_id($order);
+
+    if (!pg_credit_refund_possible($account_id)) {
         return $fail(lang('This order has no customer account to give store credit to.'));
     }
 
@@ -423,7 +426,7 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail)
     }
 
     $order_number = pg_order_log_number($order);
-    $issued = pg_credit_refund_issue((int) $order['user_id'], $amount,
+    $issued = pg_credit_refund_issue($account_id, $amount,
         'Refund of cancelled order #' . $order_number, (int) $staff_id, (int) $owed['payment'], $rate);
 
     if ($issued['card_id'] <= 0) {

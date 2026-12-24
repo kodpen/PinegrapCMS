@@ -17,7 +17,7 @@ description: MC4 census (2026-12-22), part 2: what the calendars build twice (re
 
 ## What differs, and is there a reason?
 - With one: the stores (public and sold; the team's; private), who may see, rooms and reservations, floating times in the site's .ics.
-- With none: an event over several days, drawn on every day in the Workspace, the calendar widget and the panel's Calendars, on its first day only on the classic page and the dashboard card (open since #14663); the grid's look and its phone form.
+- With none: an event over several days, drawn on every day in the Workspace, the calendar widget and the panel's Calendars, on its first day only on the classic page (open since #14663); the grid's look and its phone form.
 
 ## Who else draws a calendar?
 - Sends › Calendar and a Data table's Calendar view: the Work Calendar's classes on one PHP grid (`ui/calendar-grid.md`).

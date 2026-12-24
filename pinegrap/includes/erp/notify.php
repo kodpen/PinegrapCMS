@@ -660,7 +660,10 @@ function erp_overdue_customer_mail_html($account_title, $rows, $has_second)
  * An account without a usable address, or one that asked not to be written
  * to, is passed over without complaint: the panel's own digest says how many
  * customers were reached. A mail that went out stamps its documents with
- * customer_notified_at so the invoice screen can say so.
+ * customer_notified_at so the invoice screen can say so. The invoice of an
+ * order that is paid is left out (erp_overdue_unpaid_documents()): the digest
+ * lists it, as its receipt is still to be recorded, but that is no debt of
+ * the customer's.
  *
  * Beside the mail, and whatever the mail switch says, one text message per
  * account is queued while the SMS Messages card's overdue reminder is on
@@ -681,7 +684,7 @@ function erp_overdue_notify_customers($rows, $now)
 
     $by_account = array();
 
-    foreach ($rows as $row) {
+    foreach (erp_overdue_unpaid_documents($rows, erp_overdue_orders($rows)) as $row) {
         $by_account[(int) $row['account_id']][] = $row;
     }
 
@@ -751,6 +754,52 @@ function erp_overdue_notify_customers($rows, $now)
     }
 
     return $result;
+}
+
+/**
+ * The orders behind these documents, as erp_overdue_unpaid_documents() asks
+ * them. None on a site without orders.paid_at.
+ *
+ * @param array $rows  documents with order_id
+ * @return array  orders rows: id, paid_at, gift_card_short when it exists
+ */
+function erp_overdue_orders($rows)
+{
+    $ids = array_unique(array_filter(array_map('intval', array_column((array) $rows, 'order_id'))));
+
+    if (!$ids || !pg_schema_has('orders', 'paid_at')) {
+        return array();
+    }
+
+    return (array) db_items("SELECT id, paid_at" . (pg_schema_has('orders', 'gift_card_short') ? ", gift_card_short" : "") . "
+        FROM orders WHERE id IN (" . implode(',', $ids) . ")");
+}
+
+/**
+ * The documents the customer still has to pay: those without an order whose
+ * payment came in (pure).
+ *
+ * A card payment and Payment Received write orders.paid_at and leave the
+ * invoice open until staff record the receipt, so the customer was reminded
+ * of money they had sent. A part the gift cards left unpaid is still owed.
+ *
+ * @param array $rows    documents with order_id (0 for none)
+ * @param array $orders  erp_overdue_orders()
+ * @return array  the rows, in their order
+ */
+function erp_overdue_unpaid_documents($rows, $orders)
+{
+    $paid = array();
+
+    foreach ((array) $orders as $order) {
+        if (((int) $order['paid_at'] > 0) && ((int) ($order['gift_card_short'] ?? 0) <= 0)) {
+            $paid[(int) $order['id']] = true;
+        }
+    }
+
+    return array_values(array_filter((array) $rows, function ($row) use ($paid) {
+        return !isset($paid[(int) ($row['order_id'] ?? 0)]);
+    }));
 }
 
 /**

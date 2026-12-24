@@ -159,3 +159,17 @@ function test_store_credit_refund_cancel_rows_split_the_gift_card_part()
 	pg_assert_same(array(array(500, 'credit')), pg_credit_refund_cancel_rows(500, 900), 'never more payment than the refund');
 	pg_assert_same(array(), pg_credit_refund_cancel_rows(0, 0), 'nothing refunded');
 }
+
+// The refund of a cancelled counter sale was written as store credit of the
+// cashier, whom orders.user_id names there, not of the buyer.
+function test_store_credit_refund_of_a_counter_sale_goes_to_the_buyer()
+{
+	$function = new ReflectionFunction('pg_credit_refund_cancelled_order_locked');
+	$lines = file($function->getFileName());
+	$source = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+
+	pg_assert_contains('$account_id = pg_order_rights_user_id($order);', $source, 'the account the order\'s rights belong to');
+	pg_assert_contains('pg_credit_refund_possible($account_id)', $source, 'is asked for');
+	pg_assert_contains('pg_credit_refund_issue($account_id,', $source, 'and gets the card');
+	pg_assert_false(strpos($source, "\$order['user_id']") !== false, 'never the order\'s user_id');
+}

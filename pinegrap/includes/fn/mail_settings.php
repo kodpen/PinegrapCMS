@@ -523,10 +523,14 @@ function pg_mail_settings_send_test($liveform)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/config_text.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_sending_rows.php');
 
+    // The result speaks for this address, this way and this sign-in.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_test_sent_with.php');
+    $with = pg_mail_test_sent_with_today(pg_mail_way_read('system'));
+
     // No Support E-mail Address: the test has nobody to go to.
     if (!pg_mail_test_recipient(EMAIL_ADDRESS)['ready']) {
         $reason = pg_mail_test_recipient(EMAIL_ADDRESS)['line'];
-        pg_config_text_save('mail_test_last', pg_mail_test_result_encode(time(), false, $reason));
+        pg_config_text_save('mail_test_last', pg_mail_test_result_with(pg_mail_test_result_encode(time(), false, $reason), $with));
         $liveform->add_warning(h($reason));
 
         return;
@@ -534,7 +538,7 @@ function pg_mail_settings_send_test($liveform)
 
     if (!pg_mail_settings_ready()) {
         $reason = lang('No test email was sent: the saved settings name no sending service, SMTP account or connected account.');
-        pg_config_text_save('mail_test_last', pg_mail_test_result_encode(time(), false, $reason));
+        pg_config_text_save('mail_test_last', pg_mail_test_result_with(pg_mail_test_result_encode(time(), false, $reason), $with));
         $liveform->add_warning(h($reason));
 
         return;
@@ -557,7 +561,7 @@ function pg_mail_settings_send_test($liveform)
     $transports = pg_mail_transports();
     $reason = $result ? '' : pg_mail_failure_sentence(lang('Test email could not be sent.'), true);
 
-    pg_config_text_save('mail_test_last', pg_mail_test_result_encode(time(), (bool) $result, $reason));
+    pg_config_text_save('mail_test_last', pg_mail_test_result_with(pg_mail_test_result_encode(time(), (bool) $result, $reason), $with));
 
     // The server's certificate failed on its port and the other port
     // verified: the site now sends there (includes/fn/smtp_tls.php).

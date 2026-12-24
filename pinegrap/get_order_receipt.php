@@ -750,9 +750,7 @@ function get_order_receipt_content($properties) {
                         }
                         
                         // store information for payment period
-                        $payment_periods[$recurring_payment_period]['exists'] = true;
-                        $payment_periods[$recurring_payment_period]['subtotal'] += $total_price;
-                        $payment_periods[$recurring_payment_period]['tax'] += $total_tax;
+                        $payment_periods = pg_order_view_period_add($payment_periods, $recurring_payment_period, $total_price, $total_tax);
                     }
                     
                     // if there is an offer applied to this order item and offer has not already been added to applied offers array,
@@ -876,25 +874,9 @@ function get_order_receipt_content($properties) {
 
                         $shipping_description = h(lang('Shipping Method')) . ': ' . $shipping_method_name;
 
-                        // get arrival date information
-                        $query = "SELECT name, custom FROM arrival_dates WHERE id = ?";
-                        $result = db_q($query, array((string) $arrival_date_id)) or output_error('Query failed.');
-                        
-                        // if an arrival date was selected, then prepare requested arrival date content
-                        if (mysqli_num_rows($result) > 0) {
-                            $row = mysqli_fetch_assoc($result);
-                            
-                            $shipping_description .= '; ' . h(lang('Requested Arrival Date')) . ': ';
-                            
-                            // if selected arrival date had a custom field, use actual date in description
-                            if ($row['custom'] == 1) {
-                                $shipping_description .= get_absolute_time(array('timestamp' => strtotime($arrival_date), 'type' => 'date', 'size' => 'long'));
-
-                            // else selected arrival date did not have a custom field, so use arrival date name
-                            } else {
-                                $shipping_description .= h($row['name']);
-                            }
-                        }
+                        // The arrival the buyer asked for, also when the shop has
+                        // since ended or deleted that arrival date.
+                        $shipping_description .= pg_order_arrival_line($arrival_date, $arrival_date_id);
 
                         // A method without a description leaves no "; " at the end.
                         $shipping_description = pg_order_receipt_shipping_line(array($shipping_description, $shipping_method_description));
@@ -1702,22 +1684,11 @@ function get_order_receipt_content($properties) {
         $billing_form_title = '';
         $fields = array();
 
-        // If shipping is enabled and there is at least one active arrival date,
-        // then remember that there are arrival dates, so we can output
-        // arrival date info for each recipient.
-        if (
-            $shipping_shown
-            and db_value(
-                "SELECT id
-                FROM arrival_dates
-                WHERE
-                    (status = 'enabled')
-                    AND (start_date <= CURRENT_DATE())
-                    AND (concat(end_date, ' " . ECOMMERCE_END_OF_DAY_TIME . "') > NOW())
-                LIMIT 1")
-        ) {
-            $arrival_dates = true;
-        }
+        // The arrival each recipient asked for, also when the shop has since
+        // ended or deleted that arrival date.
+        $recipient_arrivals = pg_order_arrival_recipients($recipients);
+        $recipients = $recipient_arrivals['recipients'];
+        $arrival_dates = $shipping_shown && $recipient_arrivals['any'];
 
         // intialize payment periods array that we will use to store data
         // about payment periods for recurring products
@@ -2144,9 +2115,7 @@ function get_order_receipt_content($properties) {
                         $recipient['non_donations_in_recurring'] = true;
                     }
 
-                    $payment_periods[$item['recurring_payment_period']]['exists'] = true;
-                    $payment_periods[$item['recurring_payment_period']]['subtotal'] += $item['amount'];
-                    $payment_periods[$item['recurring_payment_period']]['tax'] += $item['tax'];
+                    $payment_periods = pg_order_view_period_add($payment_periods, $item['recurring_payment_period'], $item['amount'], $item['tax']);
 
                 }
 

@@ -41,6 +41,9 @@ define('WS_MAIL_FETCH_EVERY', 60);
  */
 define('WS_MAIL_FETCH_KEEP', 3);
 
+/** Seconds a mail may be older than the start of a read by date and still be new: its delivery took days. */
+define('WS_MAIL_FETCH_LATE', 7 * 86400);
+
 /** The largest mail downloaded, in bytes; a larger one stays in the box. */
 define('WS_MAIL_FETCH_MAX_BYTES', 26214400);
 
@@ -70,6 +73,43 @@ function ws_mail_fetch_plan($box, $selected)
     }
 
     return array('reset' => false, 'criteria' => 'UNDELETED UID ' . ((int) $box['last_uid'] + 1) . ':*');
+}
+
+/**
+ * What a read by date keeps for the reads after it: the mail that was in
+ * the folder at its start (until, a UID) and the time before which such a
+ * mail is old. A mailbox moved to another provider is filled with copies of
+ * its old mail, and many servers give a copy the day it was made: the search
+ * by date finds years of old mail, and their own Date alone tells them from
+ * new mail. Pure.
+ *
+ * @param array $box     ok_at, created_at
+ * @param int   $uidnext pg_imap_select()
+ * @param int[] $found   the search's answer
+ * @return array until, before
+ */
+function ws_mail_fetch_import_of($box, $uidnext, $found)
+{
+    $from = ((int) $box['ok_at'] > 0) ? (int) $box['ok_at'] : (int) $box['created_at'];
+
+    return array(
+        'until'  => max(array_merge(array(0, (int) $uidnext - 1), array_map('intval', (array) $found))),
+        'before' => max(0, $from - WS_MAIL_FETCH_LATE),
+    );
+}
+
+/**
+ * Whether a mail is one of the old ones that were in the folder when it was
+ * first read. A mail without a Date is not. Pure.
+ *
+ * @param int   $uid
+ * @param int   $date   the mail's own Date, 0 for none
+ * @param array $import ws_mail_fetch_import_of(), empty for none
+ * @return bool
+ */
+function ws_mail_fetch_imported($uid, $date, $import)
+{
+    return ((int) $date > 0) && ((int) $uid <= (int) ($import['until'] ?? 0)) && ((int) $date < (int) ($import['before'] ?? 0));
 }
 
 /**
@@ -184,12 +224,12 @@ function ws_mail_fetch_message_id($headers)
 }
 
 /**
- * The Message-ID and the sender a header block names, as ws_mail_ingest()
- * reads them: the ID without brackets, the address in lower case; '' for
- * none.
+ * The Message-ID, the sender and the date a header block names, as
+ * ws_mail_ingest() reads them: the ID without brackets, the address in lower
+ * case; '' for none, 0 for no date.
  *
  * @param string $headers
- * @return array message_id, from
+ * @return array message_id, from, date
  */
 function ws_mail_fetch_head($headers)
 {
@@ -198,13 +238,15 @@ function ws_mail_fetch_head($headers)
     return array(
         'message_id' => (string) $parsed['message_id'],
         'from'       => mb_substr(strtolower(trim((string) ($parsed['from']['email'] ?? ''))), 0, 255),
+        'date'       => max(0, (int) ($parsed['date'] ?? 0)),
     );
 }
 
 /**
  * What a read does with one candidate, from its headers: gone (between the
  * search and the fetch), known (already in the box: marked or moved, not
- * downloaded), large (over the limit, left in the box), held (its sender
+ * downloaded), imported (an old mail copied into the mailbox before its
+ * first read: left as it is), large (over the limit, left in the box), held (its sender
  * is over the hourly limit in this run already: left as it is without a
  * download, so one sender's flood does not spend every download of the run
  * and keep the mail behind it waiting), end (the run's downloads or its
@@ -217,9 +259,10 @@ function ws_mail_fetch_head($headers)
  * @param array      $held_senders  address => true, held in this run
  * @param int        $downloads     done in this run
  * @param float|null $left          seconds left of the session, null for no limit
- * @return string gone | known | large | held | end | download
+ * @param bool       $imported      ws_mail_fetch_imported()
+ * @return string gone | known | imported | large | held | end | download
  */
-function ws_mail_fetch_step($head, $known, $sender, $held_senders, $downloads, $left = null)
+function ws_mail_fetch_step($head, $known, $sender, $held_senders, $downloads, $left = null, $imported = false)
 {
     if (!is_array($head)) {
         return 'gone';
@@ -227,6 +270,10 @@ function ws_mail_fetch_step($head, $known, $sender, $held_senders, $downloads, $
 
     if ($known) {
         return 'known';
+    }
+
+    if ($imported) {
+        return 'imported';
     }
 
     if ((int) ($head['RFC822.SIZE'] ?? 0) > WS_MAIL_FETCH_MAX_BYTES) {
@@ -295,6 +342,13 @@ function ws_mail_fetch($box)
     $set = "checked_at = '" . $now . "', last_error = '" . e($result['ok'] ? ($result['skipped'] ? ws_mail_last_error('too_large', '') : '') : ws_mail_last_error($result['error'], $result['detail'])) . "'"
         . ($result['ok'] ? ", ok_at = '" . $now . "'" : '');
 
+    // The bound of the old mail goes with the position of the read that found
+    // it. A box saved meanwhile keeps its settings, and the next read starts
+    // by date again.
+    if (isset($result['import'], $result['uidvalidity']) && !ws_mail_fetch_import_keep($box, $result['import'])) {
+        unset($result['uidvalidity']);
+    }
+
     if (isset($result['uidvalidity'])) {
         $set .= ", uidvalidity = '" . (int) $result['uidvalidity'] . "', last_uid = '" . (int) $result['last_uid'] . "'";
     }
@@ -306,9 +360,32 @@ function ws_mail_fetch($box)
     db("UPDATE ws_mail_boxes SET " . $set . " WHERE id = '" . $box_id . "'");
     db("SELECT RELEASE_LOCK('" . e($lock) . "')");
 
-    unset($result['uidvalidity'], $result['last_uid'], $result['sent_uidvalidity'], $result['sent_last_uid']);
+    unset($result['uidvalidity'], $result['last_uid'], $result['sent_uidvalidity'], $result['sent_last_uid'], $result['import']);
 
     return $result;
+}
+
+/**
+ * Writes the bound of the old mail into the box's settings, only while they
+ * are the ones the read began with.
+ *
+ * @param array $box    ws_mail_boxes row
+ * @param array $import ws_mail_fetch_import_of()
+ * @return bool
+ */
+function ws_mail_fetch_import_keep($box, $import)
+{
+    $settings = ws_mail_box_settings($box);
+
+    if (($settings['import'] ?? null) == $import) {
+        return true;
+    }
+
+    $settings['import'] = $import;
+
+    return (bool) db("UPDATE ws_mail_boxes SET settings = '" . e(json_encode($settings)) . "'
+            WHERE id = '" . (int) $box['id'] . "' AND BINARY settings = '" . e((string) $box['settings']) . "'")
+        && (mysqli_affected_rows(db::$con) > 0);
 }
 
 /**
@@ -362,13 +439,14 @@ function ws_mail_fetch_box($box, $out)
         return $failed();
     }
 
+    $import = $plan['reset'] ? ws_mail_fetch_import_of($box, $selected['uidnext'], $found) : (array) ($settings['import'] ?? array());
     $candidates = ws_mail_fetch_candidates($found, $plan['reset'], (int) $box['last_uid']);
     $outcomes = array_fill_keys($candidates, 'waiting');
     $taken = array();
     $stop = null;
 
     if ($candidates) {
-        $heads = pg_imap_uid_fetch($session, $candidates, '(UID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID FROM)])');
+        $heads = pg_imap_uid_fetch($session, $candidates, '(UID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID FROM DATE)])');
 
         if ($heads === null) {
             return $failed();
@@ -377,10 +455,12 @@ function ws_mail_fetch_box($box, $out)
         // Mails already in the box, by Message-ID, are not downloaded again.
         $hashes = array();
         $senders = array();
+        $dates = array();
 
         foreach ($heads as $uid => $head) {
             $parsed = ws_mail_fetch_head((string) pg_imap_fetch_section($head, 'BODY[HEADER'));
             $senders[$uid] = $parsed['from'];
+            $dates[$uid] = $parsed['date'];
 
             if ($parsed['message_id'] !== '') {
                 $hashes[$uid] = ws_mail_hash($parsed['message_id'], '');
@@ -401,7 +481,7 @@ function ws_mail_fetch_box($box, $out)
 
         foreach ($candidates as $uid) {
             $step = ws_mail_fetch_step($heads[$uid] ?? null, isset($hashes[$uid], $known[$hashes[$uid]]), $senders[$uid] ?? '', $held_senders, $downloads,
-                (float) $session['deadline'] - microtime(true));
+                (float) $session['deadline'] - microtime(true), ws_mail_fetch_imported($uid, $dates[$uid] ?? 0, $import));
 
             if ($step === 'end') {
                 break;
@@ -478,6 +558,11 @@ function ws_mail_fetch_box($box, $out)
 
     if (ws_mail_fetch_position_known($plan['reset'], $outcomes, $selected['uidnext'])) {
         $out['uidvalidity'] = $selected['uidvalidity'];
+
+        if ($plan['reset']) {
+            $out['import'] = $import;
+        }
+
         $out['last_uid'] = ws_mail_fetch_cursor((int) $box['last_uid'], $plan['reset'], $selected['uidnext'], $outcomes);
     }
 

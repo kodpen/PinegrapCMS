@@ -15,6 +15,6 @@ description: How a stock and price batch claims its queue rows (lease token in r
 
 ## What did it fix?
 - Before, the lease was a plain `UPDATE` of `run_after` after the rows and products had been read. A sale during a push was folded into the row in flight, which was then marked sent with the old stock: the marketplace kept the old quantity until the next change to the product and could oversell. Two overlapping runs could also both read the same rows before either leased them.
-- Tests: `tests/marketplace_sync_lease_test.php` (pure parts); the queries themselves were not run against a database.
+- Tests: `tests/marketplace_sync_lease_test.php` (pure parts), `tests/marketplace_last_pieces_test.php` (the queue run as a whole).
 
 Related: docs/memory/commerce/marketplace-outbound-layer.md

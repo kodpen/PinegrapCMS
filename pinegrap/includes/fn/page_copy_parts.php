@@ -165,3 +165,225 @@ function pg_page_copy_type_settings($from_page_id, $to_page_id, $page_type, $use
         create_or_update_page_type_record($page_type, $properties);
     }
 }
+
+/**
+ * The settings that name a page, a folder or a form field, as table => its
+ * columns; every table holds the page the row belongs to in page_id (a form
+ * view directory's in form_view_directory_page_id). Pure.
+ *
+ * @param string $kind 'page', 'folder' or 'field'
+ * @return array
+ */
+function pg_page_copy_link_columns($kind)
+{
+    $orders = array('order_by_1_form_field_id', 'order_by_2_form_field_id', 'order_by_3_form_field_id', 'browse_show_by_default_form_field_id');
+    $columns = array(
+        'page' => array(
+            'page' => array('comments_submitter_email_page_id', 'comments_watcher_email_page_id'),
+            'custom_form_pages' => array('confirmation_page_id', 'confirmation_alternative_page_id', 'return_page_id', 'return_alternative_page_id',
+                'submitter_email_page_id', 'administrator_email_page_id', 'watcher_page_id', 'membership_start_page_id', 'private_start_page_id'),
+            'custom_form_confirmation_pages' => array('next_page_id'),
+            'form_list_view_pages' => array('custom_form_page_id', 'form_item_view_page_id'),
+            'form_item_view_pages' => array('custom_form_page_id'),
+            'form_view_directories_form_list_views_xref' => array('form_list_view_page_id'),
+            'calendar_view_pages' => array('calendar_event_view_page_id'),
+            'catalog_pages' => array('catalog_detail_page_id'),
+            'catalog_detail_pages' => array('next_page_id'),
+            'search_results_pages' => array('catalog_detail_page_id'),
+            'email_a_friend_pages' => array('next_page_id'),
+            'affiliate_sign_up_form_pages' => array('next_page_id', 'terms_page_id'),
+            'order_form_pages' => array('add_button_next_page_id', 'skip_button_next_page_id'),
+            'shopping_cart_pages' => array('next_page_id_with_shipping', 'next_page_id_without_shipping'),
+            'shipping_address_and_arrival_pages' => array('next_page_id', 'address_type_page_id'),
+            'shipping_method_pages' => array('next_page_id'),
+            'billing_information_pages' => array('next_page_id'),
+            'order_preview_pages' => array('next_page_id', 'terms_page_id', 'card_verification_number_page_id', 'order_receipt_email_page_id'),
+            'express_order_pages' => array('next_page_id', 'terms_page_id', 'card_verification_number_page_id', 'order_receipt_email_page_id'),
+            'update_address_book_pages' => array('address_type_page_id')),
+        'folder' => array(
+            'custom_form_pages' => array('private_folder_id'),
+            'form_fields' => array('upload_folder_id'),
+            'form_field_options' => array('upload_folder_id'),
+            'search_results_pages' => array('search_folder_id')),
+        'field' => array(
+            'form_list_view_pages' => $orders,
+            'form_list_view_filters' => array('form_field_id'),
+            'form_list_view_browse_fields' => array('form_field_id'),
+            'form_view_directories_form_list_views_xref' => array('subject_form_field_id')),
+    );
+
+    return $columns[(string) $kind] ?? array();
+}
+
+/**
+ * The columns of a copied row whose number has a copy of its own, with the
+ * copy's number. A number copied by nobody is left out: the copy goes on
+ * naming the original. Pure.
+ *
+ * @param array $row
+ * @param array $columns
+ * @param array $map original id => copy's id
+ * @return array column => new id
+ */
+function pg_page_copy_moved_links(array $row, array $columns, array $map)
+{
+    $moved = array();
+
+    foreach ($columns as $column) {
+        $id = (int) ($row[$column] ?? 0);
+
+        if (($id > 0) && isset($map[$id])) {
+            $moved[$column] = (int) $map[$id];
+        }
+    }
+
+    return $moved;
+}
+
+/**
+ * A page tree with the links kept by page id (props._bindParams.*.page_id)
+ * moved to the copies. Read as objects, so an empty object is written back as
+ * one; a tree with no such link comes back byte for byte. Pure.
+ *
+ * @param string $json page.page_tree_json
+ * @param array  $map  original page id => copy's id
+ * @return string
+ */
+function pg_page_copy_tree_links($json, array $map)
+{
+    $tree = json_decode((string) $json);
+    $moved = false;
+
+    $walk = function ($node, $depth) use (&$walk, &$moved, $map) {
+        if (!is_object($node) || ($depth > 80)) {
+            return;
+        }
+
+        $params = $node->props->_bindParams ?? null;
+
+        foreach (is_object($params) ? $params : array() as $spec) {
+            $id = is_object($spec) ? ($spec->page_id ?? 0) : 0;
+
+            if ((is_int($id) || (is_string($id) && ctype_digit($id))) && ((int) $id > 0) && isset($map[(int) $id])) {
+                $spec->page_id = (int) $map[(int) $id];
+                $moved = true;
+            }
+        }
+
+        foreach (is_array($node->children ?? null) ? $node->children : array() as $child) {
+            $walk($child, $depth + 1);
+        }
+    };
+
+    $walk($tree, 0);
+    $written = $moved ? json_encode($tree, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : false;
+
+    return ($written === false) ? (string) $json : $written;
+}
+
+/**
+ * The same links in a page's drawn body (data-pg-page-link). Pure.
+ *
+ * @param string $html page.page_tree_code
+ * @param array  $map  original page id => copy's id
+ * @return string
+ */
+function pg_page_copy_code_links($html, array $map)
+{
+    $moved = preg_replace_callback('/(\sdata-pg-page-link=")([0-9]+)(")/', function ($match) use ($map) {
+        return $match[1] . ($map[(int) $match[2]] ?? $match[2]) . $match[3];
+    }, (string) $html);
+
+    return ($moved === null) ? (string) $html : $moved;
+}
+
+/**
+ * Pages copied together lead to one another. duplicate_page() copies a
+ * setting that names a page as it stands, which is right for one page alone;
+ * in a copied folder or design the copied form went on to the original's
+ * confirmation page and the copied list showed the original form's records.
+ * Called once every page is copied. A page, folder or field that was not
+ * copied stays named.
+ *
+ * @param array $page_map   original page id => copy's id
+ * @param array $folder_map original folder id => copy's id
+ */
+function pg_page_copy_relink(array $page_map, array $folder_map = array())
+{
+    if (!$page_map) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
+
+    // The copied forms' fields, which a list orders, filters and browses by.
+    $field_map = array();
+    $fields = array();
+    $page_ids = array_map('intval', array_merge(array_keys($page_map), array_values($page_map)));
+
+    foreach ((array) db_items("SELECT id, name, form_type, page_id FROM form_fields WHERE page_id IN (" . implode(',', $page_ids) . ") ORDER BY sort_order, id") as $field) {
+        $fields[(int) $field['page_id']][] = $field;
+    }
+
+    foreach ($page_map as $from => $to) {
+        $field_map += pg_layout_field_id_map($fields[(int) $from] ?? array(), $fields[(int) $to] ?? array());
+    }
+
+    $copies = implode(',', array_map('intval', $page_map));
+
+    foreach (array('page' => $page_map, 'folder' => $folder_map, 'field' => $field_map) as $kind => $map) {
+        foreach ($map ? pg_page_copy_link_columns($kind) : array() as $table => $columns) {
+            $directory = ($table === 'form_view_directories_form_list_views_xref');
+            $where = ($directory ? 'form_view_directory_page_id' : 'page_id') . " IN (" . $copies . ")";
+
+            // A directory's list that was not copied still shows the
+            // original form, so its subject stays that form's field.
+            if ($directory && ($kind === 'field')) {
+                $where .= " AND form_list_view_page_id IN (" . $copies . ")";
+            }
+
+            // Each column in one pass: an id that is both an original and a
+            // copy (the copy of a copy) is not moved twice.
+            foreach ($columns as $column) {
+                $cases = '';
+                $moved = array();
+
+                foreach ((array) db_items("SELECT DISTINCT " . $column . " FROM " . $table . " WHERE " . $where) as $row) {
+                    foreach (pg_page_copy_moved_links($row, array($column), $map) as $id) {
+                        $cases .= " WHEN " . (int) $row[$column] . " THEN " . $id;
+                        $moved[] = (int) $row[$column];
+                    }
+                }
+
+                if ($moved) {
+                    db("UPDATE " . $table . " SET " . $column . " = CASE " . $column . $cases . " ELSE " . $column . " END
+                        WHERE " . $where . " AND " . $column . " IN (" . implode(',', $moved) . ")");
+                }
+            }
+        }
+    }
+
+    // A record page now on a copied form came with the comments on the
+    // original form's records, which it can no longer show.
+    $record_pages = array_map('intval', array_column((array) db_items("SELECT page_id FROM form_item_view_pages WHERE page_id IN (" . $copies . ") AND custom_form_page_id IN (" . $copies . ")"), 'page_id'));
+
+    if ($record_pages) {
+        $record_pages = implode(',', $record_pages);
+        db("DELETE FROM comments WHERE page_id IN (" . $record_pages . ") AND item_type = 'submitted_form'");
+        db("DELETE FROM allow_new_comments_for_items WHERE page_id IN (" . $record_pages . ") AND item_type = 'submitted_form'");
+        db("DELETE FROM submitted_form_info WHERE page_id IN (" . $record_pages . ")");
+    }
+
+    if (!pg_multi_page_design_ready()) {
+        return;
+    }
+
+    foreach ((array) db_items("SELECT page_id, page_tree_json, page_tree_code FROM page WHERE page_id IN (" . $copies . ") AND page_tree_json != ''") as $page) {
+        $tree = pg_page_copy_tree_links($page['page_tree_json'], $page_map);
+        $code = pg_page_copy_code_links($page['page_tree_code'], $page_map);
+
+        if (($tree !== (string) $page['page_tree_json']) || ($code !== (string) $page['page_tree_code'])) {
+            db_q("UPDATE page SET page_tree_json = ?, page_tree_code = ? WHERE page_id = ?", array($tree, $code, (int) $page['page_id']));
+        }
+    }
+}

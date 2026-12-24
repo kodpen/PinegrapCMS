@@ -15,6 +15,8 @@ description: POST /orders records a counter (local) sale through the counter scr
 - A completion refused after the write (a till sold the stock meanwhile) calls `pg_local_order_discard()`: no basket is left behind; the caller gets the 422, naming the product of the written line (`api_local_sale_line_products()` of the `order_items` rows, `api-sale-credit-hunt.md`).
 - An order number the database would not hand out (`code = 'order_number'`) is 503 `service_unavailable`, to be tried again, not a 422. The schema's `details` say so (PR #16700): nothing is left written (the order is set back to incomplete and discarded), and the key is given back on any error, so a retry with the same Idempotency-Key runs again.
 
+- The check and the take of the stock run under one lock for all counter sales, till and API (`pg_local_order_stock_lock_sql()`, `GET_LOCK` 10 s, PR #19110): of parallel calls for the last units each unit is sold once, the rest get the 422. A wait that runs out is `code = 'busy'`, 503 `service_unavailable`.
+
 ## What do the refusals say?
 - 422 `items` names the product (`Product 7: Only 2 in stock; lower the quantity.`); a cash `received` short of the total → `received`; split errors → `payment_parts` (`payment_parts` only with `split`, needs the ERP and the cash right).
 - A `payment_parts` item that is not an object or whose `amount` is not a whole number from 0 up (a decimal, `"12.50"`, a negative, missing) is 422 `payment_parts` naming the item (`api_local_sale_parts()` `bad`); digit strings from a form body are taken. Before, it was read as 0, which the counter skips as an empty part, so the money it stood for was booked as owed (bug hunt, PR #7009).

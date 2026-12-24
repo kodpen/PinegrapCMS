@@ -378,8 +378,8 @@ function get_form_view_directory_screen_content($properties) {
                         $operand_1 = "(SELECT GROUP_CONCAT(form_data.data ORDER BY form_data.id ASC SEPARATOR ', ') FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $filter['form_field_id'] . "'))";
                     }
 
-                // else if this custom field is a file upload field, then prepare operand so it contains file name
-                } else if ($field_type == 'file upload') {
+                // else if this custom field is a file upload or a signature field, then prepare operand so it contains file name
+                } else if (in_array($field_type, array('file upload', 'signature'), true)) {
                     $operand_1 = "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $filter['form_field_id'] . "') LIMIT 1)";
 
                 // else this custom field has any other type, so prepare operand in the default way

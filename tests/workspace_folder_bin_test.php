@@ -173,6 +173,7 @@ function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null;
 function db_values($sql) { return array_map(function ($row) { return reset($row); }, db_items($sql)); }
 function db_value($sql) { $rows = db_values($sql); return $rows ? $rows[0] : null; }
 function pg_schema_has($table, $column = '') { return true; }
+function pg_cloudflare_note_files($file_ids, $folder_ids = array()) {}
 function get_unique_name($wanted) { return $wanted['name']; }
 function log_activity($text, $user = '') { $GLOBALS['log'][] = $text; }
 function pg_recycle_bin_folder_id($recheck = false) { return 20; }

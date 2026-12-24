@@ -8,7 +8,9 @@
  *                (includes/workspace/actions.php; a channel's agents in
  *                includes/workspace/channel_agents_panel.php, a person's
  *                card in includes/workspace/person_card.php, a channel's
- *                task fields in includes/workspace/task_fields.php)
+ *                task fields in includes/workspace/task_fields.php; what a
+ *                saved leave says of bookings in
+ *                includes/workspace/leave_bookings.php)
  *
  * Called by pg_panel_dispatch() (includes/panel/actions.php); see that file
  * for the contract.
@@ -56,6 +58,16 @@ function pg_panel_ws($request, $action)
     require_once(PG_FUNCTIONS_DIR . '/includes/panel/sent_once.php');
 
     respond(pg_panel_sent_once($action, $request, (int) USER_ID, function () use ($action, $request) {
-        return ws_handle_action($action, $request);
+        $answer = ws_handle_action($action, $request);
+
+        // A leave or a holiday saved over bookings names them. Inside the
+        // write, so an answer given again says it too.
+        if ($action === 'ws_event_save') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/leave_bookings.php');
+
+            $answer = ws_leave_bookings_answer($answer, array('id' => (int) USER_ID, 'role' => (int) USER_ROLE));
+        }
+
+        return $answer;
     }));
 }

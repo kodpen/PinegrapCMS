@@ -26,7 +26,6 @@ description: Bug hunts of the Workspace search box (Ctrl+K, palette.php; #13658,
 - The # record kinds and their prefixes, the API's record scopes and its Claude channel filter, the create lines, the snippet, the recent searches and the keyboard.
 
 ## What was left, and why?
-- The Tasks group reads at most 80 task rows before `ws_can_see_task()` drops the hidden ones; a person who may see few of many matching tasks can get fewer lines. Not changed: no case was seen, and a wider read costs every search.
 - The / list of the box does not leave out an agent's command its agent may not use in the open channel (the writing box's list does); running it is refused there, so nothing wrong happens.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/workspace/workspace-text-fold.md

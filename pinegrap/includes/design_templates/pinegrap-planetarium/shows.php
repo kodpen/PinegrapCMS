@@ -278,6 +278,8 @@ $show_widgets['show_detail'] = array(
         'regionType'          => 'form_item_view',
         'custom_form_page_id' => '{{tab:show_new}}',
         'access_control'      => 'public',
+        // A show that is over is not found, as its list drops it.
+        'filters'             => array($ppm_filter('show_date', 'is greater than or equal to', '', '', 'current date')),
         'not_found_message'   => $show_not_found,
     ),
     'tree'   => $widget_root(array(

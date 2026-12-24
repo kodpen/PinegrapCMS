@@ -1468,6 +1468,7 @@ $output_recurring = '';
 if (function_exists('erp_invoice_recurring_ready') && erp_invoice_recurring_ready() && ((string) $invoice['direction'] === 'sales') && ((string) $invoice['doc_type'] === 'invoice')) {
     $recurrence = erp_invoice_recurrence_of($invoice_id);
     $recur_refusal = erp_invoice_recurring_refusal($invoice);
+    $recur_refusal = ($recur_refusal !== '') ? $recur_refusal : erp_invoice_recurring_written_refusal($invoice_id);
     $recur_readonly = defined('USER_ERP_READONLY') && USER_ERP_READONLY;
     $recur_body = '';
 

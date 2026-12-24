@@ -3630,7 +3630,9 @@ function pg_designer_design_targets($folder_id = 0, $exclude_style_id = 0)
  * the design's pages and a new tab, or add_system_style.php for a new design;
  * move - ?pick_page=, the page as a tab that moves on publish; copy -
  * ?copy_page=, a copy of it as a new draft tab. The editor reads the
- * parameters (pg_designer_start_action()).
+ * parameters (pg_designer_start_action()). Under the chosen design a new page
+ * is asked for with the design's own header and footer or blank (&frame=1,
+ * pg_design_frame()).
  *
  * Printed once per screen; a second call returns ''.
  */
@@ -3653,6 +3655,9 @@ function pg_designer_target_modal()
         'new_text'   => lang('Start an empty design with this page.'),
         'folder'     => lang('Used by this folder'),
         'pages'      => lang('Pages'),
+        'frame_ask'  => lang('What the new page starts with'),
+        'frame'      => lang('With this design\'s header and footer'),
+        'blank'      => lang('Blank page'),
         'empty'      => lang('There is no design yet.'),
         'loading'    => lang('Loading...'),
         'failed'     => lang('The list could not be fetched.'),
@@ -3681,12 +3686,43 @@ function pg_designer_target_modal()
             var go = document.getElementById("pgDesignTargetGo");
             var opts = {};
             var esc = function (v) { var d = document.createElement("div"); d.textContent = String(v == null ? "" : v); return d.innerHTML; };
-            var row = function (value, title, sub, checked, badge) {
+            // The shared components a new page of a design starts with, by
+            // design id: asked for once, when the design is chosen.
+            var frames = {};
+            var row = function (value, title, sub, checked, badge, name) {
                 return "<label class=\"list-group-item list-group-item-action d-flex gap-3 align-items-center\">" +
-                    "<input class=\"radio flex-shrink-0 m-0\" type=\"radio\" name=\"pg_design_target\" value=\"" + esc(value) + "\"" + (checked ? " checked" : "") + ">" +
-                    "<span class=\"flex-grow-1 text-truncate\"><span class=\"fw-semibold\">" + esc(title) + "</span>" +
+                    "<input class=\"radio flex-shrink-0 m-0\" type=\"radio\" name=\"" + (name || "pg_design_target") + "\" value=\"" + esc(value) + "\"" + (checked ? " checked" : "") + ">" +
+                    "<span class=\"flex-grow-1 " + (name ? "min-w-0 text-break" : "text-truncate") + "\"><span class=\"fw-semibold\">" + esc(title) + "</span>" +
                     (badge ? " <span class=\"badge theme-primary fw-normal ms-1\">" + esc(badge) + "</span>" : "") +
                     (sub ? "<span class=\"d-block small fg-secondary\">" + esc(sub) + "</span>" : "") + "</span></label>";
+            };
+            // Under the chosen design: with its header and footer, or blank.
+            // A design whose pages share none shows no choice.
+            var choice = function () {
+                var old = document.getElementById("pgDesignTargetFrame");
+                var c = list.querySelector("input[name=pg_design_target]:checked");
+                var id = (c && c.value !== "new" && opts.mode !== "move" && opts.mode !== "copy") ? c.value : "";
+                if (old && old.getAttribute("data-design") === id) return;
+                if (old) old.remove();
+                if (!id) return;
+                if (!frames[id]) {
+                    frames[id] = window.pgTokenFetch({ action: "designer", sub_action: "design_targets", frame_style_id: id })
+                    .then(function (res) { return (res && res.status === "success" && res.parts) || []; })
+                    .catch(function () { delete frames[id]; return []; });
+                }
+                frames[id].then(function (parts) {
+                    var now = list.querySelector("input[name=pg_design_target]:checked");
+                    if (!parts.length || now !== c || document.getElementById("pgDesignTargetFrame")) return;
+                    var box = document.createElement("div");
+                    box.id = "pgDesignTargetFrame";
+                    box.className = "list-group-item ps-5";
+                    box.setAttribute("data-design", id);
+                    box.setAttribute("role", "radiogroup");
+                    box.setAttribute("aria-label", T.frame_ask);
+                    box.innerHTML = "<div class=\"list-group\">" + row("1", T.frame, parts.join(", "), true, "", "pg_design_frame") +
+                        row("", T.blank, "", false, "", "pg_design_frame") + "</div>";
+                    c.closest("label").insertAdjacentElement("afterend", box);
+                });
             };
             var target = function () {
                 var c = list.querySelector("input[name=pg_design_target]:checked");
@@ -3705,9 +3741,11 @@ function pg_designer_target_modal()
                 var url = "edit_system_style.php?id=" + encodeURIComponent(c.value);
                 if (opts.mode === "move") return url + "&pick_page=" + encodeURIComponent(opts.page) + from;
                 if (opts.mode === "copy") return url + "&copy_page=" + encodeURIComponent(opts.page) + from;
-                return url + "&new_page=1" + (opts.folder ? "&folder=" + encodeURIComponent(opts.folder) : "") + from + place;
+                // The editor starts blank by itself when the design has none.
+                var f = list.querySelector("input[name=pg_design_frame]:checked");
+                return url + "&new_page=1" + (opts.folder ? "&folder=" + encodeURIComponent(opts.folder) : "") + from + place + (f && !f.value ? "" : "&frame=1");
             };
-            list.addEventListener("change", function () { go.disabled = !target(); });
+            list.addEventListener("change", function () { go.disabled = !target(); choice(); });
             list.addEventListener("dblclick", function (e) { if (e.target.closest("label") && target()) go.click(); });
             go.addEventListener("click", function () {
                 var url = target();
@@ -3735,6 +3773,7 @@ function pg_designer_target_modal()
                         if (mode === "add") html += row("new", T.new_design, T.new_text, !(res.designs || []).length, "");
                         list.innerHTML = html || "<div class=\"list-group-item small fg-secondary\">" + esc(T.empty) + "</div>";
                         go.disabled = !target();
+                        choice();
                         var c = list.querySelector("input:checked");
                         if (c) c.focus();
                     })
@@ -10240,6 +10279,7 @@ function _pg_tpl_folders($tpl, $user_id)
             $parent = (int)$out[$parent_key];
             $id = (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '$parent' AND folder_name = '" . e($name) . "' ORDER BY folder_id LIMIT 1");
             if ($id > 0) {
+                pg_cloudflare_note_files(array(), array($id));
                 db("UPDATE folder SET folder_access_control_type = '" . e($access) . "' WHERE folder_id = '$id'");
             } else {
                 $id = $make($name, $parent, $access);

@@ -27,7 +27,8 @@
     var pgDash = window.pgDash = window.pgDash || {};
     pgDash.renderers = pgDash.renderers || {};
 
-    // The purpose dialog opens by itself once per page, not on every redraw.
+    // The purpose dialog opens by itself once per page, not on every redraw;
+    // "Later" keeps it away until the next sign-in (the server's data.ask).
     var asked = false;
     var current = null;
 
@@ -79,10 +80,12 @@
 
     // "What is this site for?": eight choice cards (the Design examples'
     // radio group: ring and mark on the chosen one), two a row (one on a
-    // phone), "Choose" the fill and "Later" quiet.
+    // phone), "Choose" the fill and "Later" quiet. Closed without a saved
+    // choice, by any way, it counts as "Later".
     function purposeDialog(data) {
         var el = pgDash.el;
         var labels = data.labels;
+        var chosen = false;
         var parts = pgUI.dialog.build({
             id: "pg_dash_launch_purpose",
             title: labels.ask,
@@ -158,6 +161,7 @@
             note.hidden = true;
             choose.disabled = true;
             save({purpose: picked.value}, function () {
+                chosen = true;
                 // The card is drawn anew once the dialog has closed.
                 pgUI.dialog.hide(parts.root).then(redraw);
             }, function (text) {
@@ -173,6 +177,10 @@
 
         pgUI.dialog.on(parts.root, "hidden", function () {
             parts.root.remove();
+            // Not kept (offline): the next opening asks again, no more.
+            if (data.ask && !chosen) {
+                save({later: 1}, function () {}, function () {});
+            }
         }, {once: true});
 
         document.body.appendChild(parts.root);

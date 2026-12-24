@@ -18,8 +18,10 @@ description: Which writes make every page the file cache keeps old (PR #1402): t
 - `ws_change_write()`, a Workspace proposal applied: `pg_page_cache_ws_change_dirties()` lists the kinds pages show. Not drafts, new products, review dates, redirects, bookings, campaigns, commissions. Every `ws_change_write_*` in `includes/workspace/` must be sorted (the test reads them all).
 - A product that sells out in any sale (checkout, counter, marketplace), one a cancellation puts back on sale, a bundle turning either way (`commerce/sold-out-and-back-hunt.md`); not every stock decrement, which would empty the cache with each sale.
 
+- The open offers' prices changed since the general job's last tick (`commerce/offer-prices-look.md`).
+
 ## What waits for the TTL?
-- Stock counts after a sale, a Workspace stock change, a Workspace file save (`workspace_file_save.php`, the `pg_version_assets` stamp), anonymous comments or records, legacy GET writes with a token.
+- Stock counts after a sale, a Workspace stock change or file save (`workspace_file_save.php`), anonymous comments or records, legacy GET writes with a token.
 
 ## What over-invalidates?
-- Every POST of a signed-in member (cart, checkout steps, forms): costs hit ratio on a shop with many members, never correctness. A failed MCP write answers HTTP 200 but is not 2xx inside, so it does not count.
+- Every POST of a signed-in member (cart, checkout, forms): fewer hits, never wrong. A failed MCP write is not 2xx inside, so it does not count.
