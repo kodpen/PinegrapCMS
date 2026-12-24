@@ -25,26 +25,36 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * The quick edit fields, keyed by the list's column. The lengths are the
  * screen's maxlength. Pure but for lang().
  *
+ * @param bool $keep_rate whether the switch "Keep my rate" has its column
+ *                        (pg_store_currency_keep_rate_ready())
  * @return array field => definition
  */
-function pg_currency_edit_columns()
+function pg_currency_edit_columns($keep_rate = true)
 {
-    return array(
+    $columns = array(
         'name' => array('type' => 'text', 'label' => lang('Name'), 'max' => 100, 'required' => true),
         'base' => array('type' => 'select', 'label' => lang('Base'), 'options' => array('1' => lang('Yes'), '0' => lang('No'))),
         'code' => array('type' => 'text', 'label' => lang('Code'), 'max' => 3, 'required' => true),
         'symbol' => array('type' => 'text', 'label' => lang('Symbol'), 'max' => 10),
         'exchange_rate' => array('type' => 'decimal', 'label' => lang('Exchange Rate')),
+        'keep_rate' => array('type' => 'select', 'label' => lang('Keep my rate'), 'options' => array('1' => lang('Yes'), '0' => lang('No'))),
     );
+
+    if (!$keep_rate) {
+        unset($columns['keep_rate']);
+    }
+
+    return $columns;
 }
 
 /**
  * The list's columns; without quick edit none is editable.
  *
  * @param bool $edit
+ * @param bool $keep_rate as pg_currency_edit_columns() takes it
  * @return array key => spec, as pg_list_table_printed() takes them
  */
-function pg_currency_list_columns($edit)
+function pg_currency_list_columns($edit, $keep_rate = true)
 {
     $columns = array(
         'name' => array('heading' => lang('Name'), 'editable' => 'text'),
@@ -52,9 +62,14 @@ function pg_currency_list_columns($edit)
         'code' => array('heading' => lang('Code'), 'editable' => 'text'),
         'symbol' => array('heading' => lang('Symbol'), 'editable' => 'text'),
         'exchange_rate' => array('heading' => lang('Exchange Rate'), 'kind' => 'number', 'editable' => 'number'),
+        'keep_rate' => array('heading' => lang('Keep my rate'), 'kind' => 'check', 'editable' => 'select'),
         'created' => array('heading' => lang('Created'), 'kind' => 'date'),
         'last_modified' => array('heading' => lang('Last Modified'), 'kind' => 'date'),
     );
+
+    if (!$keep_rate) {
+        unset($columns['keep_rate']);
+    }
 
     if (!$edit) {
         foreach ($columns as $key => $column) {
@@ -68,7 +83,7 @@ function pg_currency_list_columns($edit)
 /**
  * Whether a currency's cell does not change on the list: the base
  * currency's rate is always 1 (the screen saves it so,
- * pg_currency_form_exchange_rate()).
+ * pg_currency_form_exchange_rate()), so it has none to keep either.
  *
  * @param array  $currency a currencies row
  * @param string $field
@@ -76,7 +91,7 @@ function pg_currency_list_columns($edit)
  */
 function pg_currency_quick_locked($currency, $field)
 {
-    return ($field === 'exchange_rate') && ((int) ($currency['base'] ?? 0) === 1);
+    return in_array($field, array('exchange_rate', 'keep_rate'), true) && ((int) ($currency['base'] ?? 0) === 1);
 }
 
 /**
@@ -94,6 +109,9 @@ function pg_currency_quick_value($currency, $field)
         case 'base':
             return ((int) ($currency['base'] ?? 0) === 1) ? '1' : '0';
 
+        case 'keep_rate':
+            return pg_store_currency_rate_kept($currency) ? '1' : '0';
+
         case 'exchange_rate':
             return pg_format_input_amount($currency['exchange_rate'] ?? 0, PG_STORE_CURRENCY_RATE_DECIMALS);
     }
@@ -108,7 +126,8 @@ function pg_currency_quick_value($currency, $field)
  * Latin letters and not another currency's (the caller asks
  * pg_currency_form_code_in_use()); the base cannot be switched off; a
  * currency made the base is saved with the rate 1; a non-base rate is above
- * zero and fits the column. Pure but for lang().
+ * zero and fits the column; keep_rate is among the values only when it is
+ * the one changed. Pure but for lang().
  *
  * @param array  $currency a currencies row
  * @param string $field    a key of pg_currency_edit_columns()
@@ -186,6 +205,10 @@ function pg_currency_quick_change($currency, $field, $value)
 
             $values['exchange_rate'] = (string) pg_currency_form_exchange_rate($value, 0);
             break;
+
+        case 'keep_rate':
+            $values['keep_rate'] = ($value === '1') ? 1 : 0;
+            break;
     }
 
     return array('ok' => true, 'values' => $values);
@@ -205,7 +228,8 @@ function pg_currency_list_sql($id = 0)
             currencies.base,
             currencies.code,
             currencies.symbol,
-            currencies.exchange_rate,
+            currencies.exchange_rate," . (pg_store_currency_keep_rate_ready() ? "
+            currencies.keep_rate," : '') . "
             currencies.created_user_id,
             currencies.created_timestamp,
             currencies.last_modified_user_id,
@@ -217,6 +241,39 @@ function pg_currency_list_sql($id = 0)
         LEFT JOIN user as last_modified_user ON currencies.last_modified_user_id = last_modified_user.user_id"
         . (((int) $id > 0) ? "
         WHERE currencies.id = '" . (int) $id . "'" : '');
+}
+
+/**
+ * A currency's row with the day its kept rate stands since (kept_since): the
+ * dated history's, when that holds the rate as one set by hand.
+ *
+ * @param array $currency a row of pg_currency_list_sql()
+ * @return array
+ */
+function pg_currency_list_kept_row($currency)
+{
+    if (pg_store_currency_rate_kept($currency) && pg_currency_rates_table_exists()) {
+        $dated = pg_currency_rate((string) $currency['code'], date('Y-m-d'));
+
+        if ($dated && ($dated['source'] === 'store')) {
+            $currency['kept_since'] = $dated['rate_date'];
+        }
+    }
+
+    return $currency;
+}
+
+/**
+ * What a kept rate says of itself on the list. Pure but for lang().
+ *
+ * @param string $since Y-m-d, '' when no day is stored
+ * @return string plain text
+ */
+function pg_currency_list_kept_text($since)
+{
+    return ((string) $since === '')
+        ? lang('Kept by hand')
+        : lang(array('string' => 'Kept by hand since {var:1}', 'vars' => array(prepare_form_data_for_output((string) $since, 'date', false))));
 }
 
 /**
@@ -241,7 +298,7 @@ function pg_currency_list_inverse_decimals($inverse)
 /**
  * A currency's cells, drawn the one way the list and the answer to an edit
  * both use. A non-base rate also shows its reverse (1 USD = 49,95 TRY, how a
- * rate is usually quoted) against $base_code. A cell is a field only when
+ * rate is usually quoted) against $base_code, and a kept one that it is. A cell is a field only when
  * its column is in $quick_edit and the currency lets it change
  * (pg_currency_quick_locked()).
  *
@@ -270,7 +327,14 @@ function pg_currency_list_cells($currency, array $quick_edit, $base_code)
         $output_inverse_rate = '<small class="d-block fg-secondary">1 ' . h((string) ($currency['code'] ?? '')) . ' = ' . pg_format_number(1 / $rate, pg_currency_list_inverse_decimals(1 / $rate)) . ' ' . h((string) $base_code) . '</small>';
     }
 
+    $output_kept = '';
+
+    if (pg_store_currency_rate_kept($currency)) {
+        $output_kept = '<small class="d-block fg-secondary">' . h(pg_currency_list_kept_text((string) ($currency['kept_since'] ?? ''))) . '</small>';
+    }
+
     $base = pg_list_table_check_cell($is_base);
+    $keep = pg_list_table_check_cell(pg_store_currency_rate_kept($currency));
 
     return array(
         'name' => pg_list_cell('<a href="edit_currency.php?id=' . $id . '" data-pg-open>' . h(pg_currency_label((string) ($currency['name'] ?? ''))) . '</a>', 'align-middle', $attributes('name')),
@@ -278,7 +342,8 @@ function pg_currency_list_cells($currency, array $quick_edit, $base_code)
         'code' => pg_list_cell(h((string) ($currency['code'] ?? '')), 'align-middle', $attributes('code')),
         // The symbol is stored as HTML (an entity like &#36;).
         'symbol' => pg_list_cell((string) ($currency['symbol'] ?? ''), 'align-middle', $attributes('symbol')),
-        'exchange_rate' => pg_list_cell_export(pg_list_cell(pg_format_number($rate, pg_store_currency_rate_shown_decimals($rate)) . $output_inverse_rate, 'align-middle', $attributes('exchange_rate', array('data-pg-sort-value' => $rate))), 'number', $rate),
+        'exchange_rate' => pg_list_cell_export(pg_list_cell(pg_format_number($rate, pg_store_currency_rate_shown_decimals($rate)) . $output_inverse_rate . $output_kept, 'align-middle', $attributes('exchange_rate', array('data-pg-sort-value' => $rate))), 'number', $rate),
+        'keep_rate' => pg_list_cell_export(pg_list_cell($keep['html'], $keep['class'], $attributes('keep_rate', $keep['attributes'] ?? array())), 'text', pg_store_currency_rate_kept($currency) ? lang('Yes') : ''),
         'created' => pg_list_table_when_cell($currency['created_timestamp'] ?? 0, (string) ($currency['created_username'] ?? '')),
         'last_modified' => pg_list_table_when_cell($currency['last_modified_timestamp'] ?? 0, (string) ($currency['last_modified_username'] ?? '')),
     );
@@ -423,5 +488,5 @@ function pg_currency_quick_update($currency_id, $field, $value, $user_id, array 
         $base_code = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
     }
 
-    return pg_currency_quick_saved(pg_currency_list_cells($currency, $quick_edit, $base_code), $field, $others, $notice);
+    return pg_currency_quick_saved(pg_currency_list_cells(pg_currency_list_kept_row($currency), $quick_edit, $base_code), $field, $others, $notice);
 }

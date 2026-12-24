@@ -31,14 +31,17 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_fold.php');
 
 // The starting-point sheet takes its cards from Application Access' own
 // registry (with the automation card's choices, app_access.php) and the
-// numbered steps drawer its steps from Claude's set-up guide; these files
-// hold only functions, the registry's behind this gate.
+// numbered steps drawer its steps from Claude's set-up guide; the area tiles
+// are drawn by that screen's own functions. These files hold only functions,
+// the registry's and the areas' behind this gate.
 if (!defined('PG_API_PANEL')) {
     define('PG_API_PANEL', true);
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/app_access.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/app_templates.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/app_permissions_view.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_app_reach.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_setup.php');
 
 /**
@@ -704,6 +707,7 @@ function pg_look_examples_patterns($prefix = 'light')
     $patterns[] = pg_look_examples_ws_list_row_pattern($p);
     $patterns[] = pg_look_examples_people_picker_pattern($p);
     $patterns[] = pg_look_examples_reach_pattern($p);
+    $patterns[] = pg_look_examples_area_tiles_pattern();
     $patterns = array_merge($patterns, pg_look_examples_record_patterns($p));
     $patterns[] = pg_look_examples_doc_head_pattern();
     $patterns[] = pg_look_examples_figure_grid_pattern();
@@ -1415,8 +1419,9 @@ function pg_look_examples_timeline_pattern()
 
 /**
  * A Workspace channel's bar, still: the tabs with the four status chips at
- * the row's end, and the one panel the chips open, the catch-up chip pressed
- * (drawBar() in workspace.js).
+ * the row's end, the one panel the chips open, the catch-up chip pressed
+ * (drawBar() in workspace.js), and the news pill that floats over the
+ * conversation (drawNews()).
  *
  * @return array{id: string, title: string, classes: string[], html: string}
  */
@@ -1442,7 +1447,7 @@ function pg_look_examples_channel_bar_pattern()
     return array(
         'id'      => 'pattern-channel-bar',
         'title'   => lang('Channel bar'),
-        'classes' => array('.ws-channel-card', '.ws-tabs', '.pg-seg', '.pg-seg-item', '.ws-chbar-chips', '.ws-chbar-chip', '.ws-chbar-amber', '.ws-chbar-count', '.ws-chbar-word', '.ws-chbar-at', '.ws-chbar-panel', '.ws-chbar-part', '.ws-chbar-part-body', '.ws-chbar-part-title', '.ws-chbar-part-line', '.ws-chbar-acts', '.ws-chbar-items', '.ws-chbar-item', '.ws-chbar-item-text', '.ws-chbar-item-words'),
+        'classes' => array('.ws-channel-card', '.ws-tabs', '.pg-seg', '.pg-seg-item', '.ws-chbar-chips', '.ws-chbar-chip', '.ws-chbar-amber', '.ws-chbar-count', '.ws-chbar-word', '.ws-chbar-at', '.ws-chbar-panel', '.ws-chbar-part', '.ws-chbar-part-body', '.ws-chbar-part-title', '.ws-chbar-part-line', '.ws-chbar-acts', '.ws-chbar-items', '.ws-chbar-item', '.ws-chbar-item-text', '.ws-chbar-item-words', '.ws-news', '.ws-news-pill', '.ws-news-go', '.ws-news-by', '.ws-news-name', '.ws-news-wide', '.ws-news-narrow'),
         'html'    => '<div class="pg-look-stack"><div class="ws-channel-card pg-round m-0">'
             . '<div class="ws-tabs pg-seg"><span class="pg-seg-item active" aria-current="true">' . h(lang('Messages')) . '</span><span class="pg-seg-item">' . h(lang('Files')) . '</span></div>'
             . '<div class="ws-chbar-chips">'
@@ -1458,7 +1463,12 @@ function pg_look_examples_channel_bar_pattern()
                 '<ul class="ws-chbar-items"><li class="ws-chbar-item"><div class="ws-chbar-item-text"><div class="ws-chbar-item-words"><b>' . h(lang('Poll')) . ':</b> ' . h(lang('Which day do we tell the customers?')) . '</div><span class="pg-pill pg-tone-amber">' . h(lang('Waiting for you')) . '</span></div>' . $button('', lang('Go')) . '</li></ul>')
             . $part('bi-eye', 'pg-tone-amber', lang('Shared outside'), h($shared), '<div class="ws-chbar-acts">' . $button('bi-gear', lang('Manage')) . '</div>')
             . '</div></div>'
-            . '<p class="pg-text-meta">' . h(lang('From a Workspace channel: a chip only while it has something to say, amber only when something needs the reader. Every chip opens the one panel, its own part first; on a phone the panel is a sheet from the bottom.')) . '</p></div>',
+            . '<div class="ws-news pg-look-news"><div class="ws-news-pill pg-round" role="group" aria-label="' . h(lang('While you were away')) . '">'
+            . '<button type="button" class="ws-news-go" title="' . h(lang('Go to where you were mentioned')) . '">' . $icon('bi-arrow-up') . '<b class="ws-news-wide">' . h($news) . '</b><b class="ws-news-narrow">' . h(lang(array('string' => '{var:1} new', 'vars' => 14))) . '</b>'
+            . '<span class="ws-news-by ws-news-wide"><span>· </span><bdi class="ws-news-name">' . h(lang(array('string' => '{var:1} mentioned you', 'vars' => 'Deniz Kaya'))) . '</bdi></span><span class="ws-chbar-at ws-news-narrow">@</span></button>'
+            . '<button type="button" class="pg-button pg-button-sm pg-button-fill">' . $icon('bi-stars') . '<span class="ws-news-wide">' . h(lang('Sum up what I missed')) . '</span><span class="ws-news-narrow">' . h(lang('Summarize')) . '</span></button>'
+            . '<button type="button" class="pg-icon-button pg-icon-button-sm" aria-label="' . h(lang('Close')) . '" title="' . h(lang('Close')) . '">' . $icon('bi-x-lg') . '</button></div></div>'
+            . '<p class="pg-text-meta">' . h(lang('From a Workspace channel: a chip only while it has something to say, amber only when something needs the reader. Every chip opens the one panel, its own part first; on a phone the panel is a sheet from the bottom.')) . ' ' . h(lang('News is a pill that floats at the top of the conversation and moves no message.')) . '</p></div>',
     );
 }
 
@@ -1627,6 +1637,40 @@ function pg_look_examples_reach_pattern($p)
         'classes' => array('.pg-access-head', '.pg-access-stops', '.pg-access-row', '.pg-access-what', '.pg-access-name', '.pg-access-line', '.is-missing', '.pg-reach', 'role="radiogroup"', '--pg-reach-at', '--pg-reach-stops', '.is-closed', '.pg-reach-stop', '.is-passed', '.pg-reach-dot', '.pg-reach-knob', 'pg_reach_scale()'),
         'html'    => $grid
             . '<p class="pg-text-meta"><code>pg_reach_scale()</code> ' . h(lang('From a Data table\'s Site access tab: a radio group drawn as a rail, the chosen stop a knob with its icon and the rail filled up to it; closed, the knob is grey with a lock. A stop\'s full name is its tooltip. Left and Right move the stop, Home and End go to the ends. Three stops take three quarters of the width.')) . '</p>',
+    );
+}
+
+/**
+ * The area tiles of the Application Access list (api_app_reach_html()): an
+ * application that reads, writes and moves money, one with nothing yet, the
+ * details that open over the tiles, drawn open, and the legend.
+ *
+ * @return array array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_area_tiles_pattern()
+{
+    $levels = array(
+        'store' => array('write', true, 5, 11), 'storefront' => array('read', false, 1, 4), 'content' => array('read', false, 3, 11),
+        'design' => array('', false, 0, 2), 'workspace' => array('write', false, 2, 6), 'accounting' => array('read', false, 1, 2),
+        'site' => array('', false, 0, 9)
+    );
+    $reach = array('areas' => array(), 'permissions' => 0, 'writes' => 4);
+    $nothing = array('areas' => array(), 'permissions' => 0, 'writes' => 0);
+
+    foreach ($levels as $key => $level) {
+        $reach['areas'][$key] = array('level' => $level[0], 'money' => $level[1], 'on' => $level[2], 'total' => $level[3]);
+        $reach['permissions'] += $level[2];
+        $nothing['areas'][$key] = array('level' => '', 'money' => false, 'on' => 0, 'total' => $level[3]);
+    }
+
+    return array(
+        'id'      => 'pattern-area-tiles',
+        'title'   => lang('Area tiles'),
+        'classes' => array('.pg-areas', '.pg-area-tiles', '.pg-area-tile', '.is-read', '.is-write', '.has-money', '.pg-area-sum', '.pg-area-popover', '.pg-area-details-title', '.pg-area-details', '.is-none', '.pg-area-level', '.pg-area-count', '.pg-area-legend', 'api_app_reach_html()'),
+        'html'    => '<div class="d-flex flex-column gap-3">' . api_app_reach_html($reach) . api_app_reach_html($nothing)
+            . '<div class="popover show position-static pg-area-popover"><div class="popover-body">' . api_app_reach_details_html($reach) . '</div></div>'
+            . api_app_reach_legend_html() . '</div>'
+            . '<p class="pg-text-meta"><code>api_app_reach_html()</code> ' . h(lang('From the Application Access list: a tile an area, grey for nothing, tinted where it reads, filled where it writes, a dot where a granted permission moves money. The tiles are one button; the details open over them on hover, focus and touch and close with Escape.')) . '</p>',
     );
 }
 

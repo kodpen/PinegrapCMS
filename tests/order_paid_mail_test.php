@@ -71,15 +71,6 @@ function test_order_paid_mail_body_names_the_order_the_amount_and_the_link()
 	pg_assert_contains('Hello,', $plain);
 }
 
-function test_order_paid_mail_links_an_order_of_an_account_only()
-{
-	pg_assert_true(pg_order_paid_mail_linked(order_paid_mail_test_order(), true));
-	pg_assert_false(pg_order_paid_mail_linked(order_paid_mail_test_order(), false), 'its account was deleted');
-	pg_assert_false(pg_order_paid_mail_linked(order_paid_mail_test_order(array('user_id' => 0)), true), 'bought without an account');
-	pg_assert_false(pg_order_paid_mail_linked(order_paid_mail_test_order(array('type' => 'local')), true), 'the user is the cashier');
-	pg_assert_contains('pg_order_mail_button_drawn(', pg_test_function_source('pg_order_paid_mail_account'), 'the receipt mail\'s rule where it is installed');
-}
-
 // The mail is asked for only after the write that recorded the payment, so
 // a second click, which leaves before it, sends nothing.
 function test_order_paid_mail_is_asked_for_by_the_call_that_recorded_the_payment()

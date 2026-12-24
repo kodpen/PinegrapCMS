@@ -58,6 +58,9 @@ function erp_waybill_series($invoice_series = null)
  * One delivery note with the live account title and, when it has been
  * invoiced, the invoice's number and status.
  *
+ * The live title is named apart from the note's own account_title: in an
+ * associative row the last column of a name hides the one before it.
+ *
  * @param int $waybill_id
  * @return array|null
  */
@@ -69,7 +72,7 @@ function erp_waybill($waybill_id)
         return null;
     }
 
-    $row = db_item("SELECT w.*, a.title AS account_title, o.order_number, o.id AS order_exists,
+    $row = db_item("SELECT w.*, a.title AS live_account_title, o.order_number, o.id AS order_exists,
             i.full_number AS invoice_number, i.status AS invoice_status
         FROM erp_waybills w
         LEFT JOIN erp_accounts a ON a.id = w.account_id
@@ -78,6 +81,88 @@ function erp_waybill($waybill_id)
         WHERE w.id = '" . $waybill_id . "' LIMIT 1");
 
     return is_array($row) ? $row : null;
+}
+
+/**
+ * The account's name on a delivery note: as it was when the note was saved,
+ * or as it is today for a note that has no copy. Pure.
+ *
+ * @param array $waybill  erp_waybills row with live_account_title
+ * @return string
+ */
+function erp_waybill_account_title($waybill)
+{
+    $kept = (string) ($waybill['account_title'] ?? '');
+
+    return (trim($kept) !== '') ? $kept : (string) ($waybill['live_account_title'] ?? '');
+}
+
+/**
+ * The customer a delivery note prints: the note's own copy, or the account as
+ * it is today for a note that has none. Never a mix of the two: a copy
+ * without a state prints no state, though the account has one now.
+ *
+ * @param array $waybill  Row from erp_waybill()
+ * @return array  title, tax_number, tax_office, address, district, city,
+ *                state, country, postcode
+ */
+function erp_waybill_account($waybill)
+{
+    if (trim((string) ($waybill['account_title'] ?? '')) !== '') {
+        $source = array('title' => $waybill['account_title']);
+
+        foreach (array('tax_number', 'tax_office', 'address', 'district', 'city', 'state', 'country_code', 'postcode') as $name) {
+            $source[$name] = $waybill['account_' . $name] ?? '';
+        }
+    } else {
+        $source = erp_account((int) $waybill['account_id']) ?: array('title' => $waybill['live_account_title'] ?? '');
+    }
+
+    return array(
+        'title' => (string) $source['title'],
+        'tax_number' => (string) ($source['tax_number'] ?? ''),
+        'tax_office' => (string) ($source['tax_office'] ?? ''),
+        'address' => (string) ($source['address'] ?? ''),
+        'district' => (string) ($source['district'] ?? ''),
+        'city' => (string) ($source['city'] ?? ''),
+        'state' => (string) ($source['state'] ?? ''),
+        'country' => (string) ($source['country_code'] ?? ''),
+        'postcode' => (string) ($source['postcode'] ?? ''),
+    );
+}
+
+/**
+ * The account as it reads right now, as the columns of a new delivery note,
+ * the way erp_invoice_snapshot_account() copies it onto an invoice.
+ *
+ * '' on a site whose upgrade has not added the columns yet (the last one
+ * added is asked for) and when the account is missing: such a note reads the
+ * account live.
+ *
+ * @param int $account_id
+ * @return string  "column = 'value'," pairs for the INSERT's SET list
+ */
+function erp_waybill_account_copy_sql($account_id)
+{
+    if (!waf_table_has_column('erp_waybills', 'account_postcode')) {
+        return '';
+    }
+
+    $account = erp_account((int) $account_id);
+
+    if (!is_array($account)) {
+        return '';
+    }
+
+    return "account_title = '" . escape(mb_substr((string) $account['title'], 0, 255)) . "',
+            account_tax_number = '" . escape(mb_substr((string) $account['tax_number'], 0, 32)) . "',
+            account_tax_office = '" . escape(mb_substr((string) $account['tax_office'], 0, 100)) . "',
+            account_address = '" . escape(mb_substr(trim((string) ($account['address'] ?? '')), 0, 255)) . "',
+            account_district = '" . escape(mb_substr((string) ($account['district'] ?? ''), 0, 100)) . "',
+            account_city = '" . escape(mb_substr((string) $account['city'], 0, 100)) . "',
+            account_state = '" . escape(mb_substr((string) ($account['state'] ?? ''), 0, 100)) . "',
+            account_country_code = '" . escape(substr((string) $account['country_code'], 0, 2)) . "',
+            account_postcode = '" . escape(mb_substr((string) ($account['postcode'] ?? ''), 0, 20)) . "',";
 }
 
 /**
@@ -821,6 +906,7 @@ function erp_waybill_create_locked($data)
             issue_year = '" . (int) $numbered['year'] . "',
             full_number = '" . escape($numbered['full']) . "',
             account_id = '" . (int) $header['account_id'] . "',
+            " . erp_waybill_account_copy_sql((int) $header['account_id']) . "
             order_id = '" . (int) $header['order_id'] . "',
             " . (waf_table_has_column('erp_waybills', 'ship_to_id') ? "ship_to_id = '" . (int) $header['ship_to_id'] . "'," : '') . "
             invoice_id = '" . $invoice_id . "',
@@ -1680,7 +1766,7 @@ function erp_waybill_unlink_invoice($invoice_id)
 }
 
 /**
- * The captions the printed delivery note uses, in the site language.
+ * The captions the printed delivery note uses, in the document's language.
  *
  * @return array
  */
@@ -1762,18 +1848,7 @@ function erp_waybill_document_data($waybill_id)
     $seller = (array) erp_document_seller_kept((int) $waybill['created_at']) + $seller;
     $seller['locality'] = erp_seller_locality($seller);
 
-    $account_row = erp_account((int) $waybill['account_id']);
-    $account = array(
-        'title' => is_array($account_row) ? (string) $account_row['title'] : (string) $waybill['account_title'],
-        'tax_number' => is_array($account_row) ? (string) $account_row['tax_number'] : '',
-        'tax_office' => is_array($account_row) ? (string) $account_row['tax_office'] : '',
-        'address' => is_array($account_row) ? (string) $account_row['address'] : '',
-        'district' => is_array($account_row) ? (string) $account_row['district'] : '',
-        'city' => is_array($account_row) ? (string) $account_row['city'] : '',
-        'state' => is_array($account_row) ? (string) ($account_row['state'] ?? '') : '',
-        'country' => is_array($account_row) ? (string) $account_row['country_code'] : '',
-        'postcode' => is_array($account_row) ? (string) $account_row['postcode'] : '',
-    );
+    $account = erp_waybill_account($waybill);
     $account['locality'] = erp_waybill_place_line($account, $account['country']);
 
     $order_number = '';
@@ -1836,9 +1911,9 @@ function erp_waybill_document_data($waybill_id)
         'ship_to' => $ship_to,
         'lines' => $lines,
         'label' => array_merge(erp_waybill_document_labels(), array('account_tax_id' => erp_tax_id_label((string) ($account['country'] ?? '')))),
-        'language' => defined('SOFTWARE_LANGUAGE') ? (string) SOFTWARE_LANGUAGE : 'en',
+        'language' => (string) lang(array('info' => '')),
         'paper' => erp_paper_size(),
-        'generated_at' => (string) prepare_form_data_for_output(date('Y-m-d H:i:s'), 'date and time', false),
+        'generated_at' => erp_document_date(date('Y-m-d H:i:s'), 'date and time'),
     );
 }
 
@@ -1875,18 +1950,28 @@ function erp_waybill_template()
 }
 
 /**
- * The delivery note as a complete HTML document.
+ * The delivery note as a complete HTML document, in the language of its
+ * order or its account (erp_mail_invoice_lang()).
  *
  * @param int $waybill_id
  * @return string|false  false when the note does not exist
  */
 function erp_waybill_html($waybill_id, $template = null)
 {
-    $data = erp_waybill_document_data($waybill_id);
+    $waybill = erp_waybill($waybill_id);
 
-    if ($data === false) {
+    if ($waybill === null) {
         return false;
     }
 
-    return erp_template_render(($template === null) ? erp_waybill_template() : (string) $template, $data);
+    // The language the order was placed in, where the site keeps it.
+    if (((int) $waybill['order_id'] > 0) && pg_schema_has('orders', 'legal_acceptance')) {
+        $waybill['legal_acceptance'] = db_value("SELECT legal_acceptance FROM orders WHERE id = '" . (int) $waybill['order_id'] . "' LIMIT 1");
+    }
+
+    return erp_mail_invoice_lang($waybill, function () use ($waybill_id, $template) {
+        $data = erp_waybill_document_data($waybill_id);
+
+        return ($data === false) ? false : erp_template_render(($template === null) ? erp_waybill_template() : (string) $template, $data);
+    });
 }

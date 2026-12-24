@@ -808,7 +808,7 @@
 
         if (window.PGWsTaskFields && task.field_drawer && task.field_drawer.manage && task.channel_id) {
             extra = ['-', { icon: 'bi-sliders2', label: h.t('tf_title'), action: function () {
-                window.PGWsTaskFields.open(task.channel_id, function () { refresh(ctx); });
+                window.PGWsTaskFields.open(task.channel_id, function () { focusOn(ctx, 'more'); });
             } }];
         }
 
@@ -1635,7 +1635,7 @@
     // What workspace_task_fields.js is handed.
     function fieldParts() {
         return {
-            redraw: redraw, stillShown: stillShown, option: option, closePicker: closePicker, why: why, refresh: refresh, pickerOn: pickerOn,
+            redraw: redraw, stillShown: stillShown, option: option, closePicker: closePicker, why: why, refresh: refresh, focusOn: focusOn, pickerOn: pickerOn,
             month: function (ctx, box, own) { pickDate(ctx, box, '', own); },
             toggle: function (ctx, anchor, opener, fill) {
                 if (picker && (picker.opener === opener)) {
@@ -1657,6 +1657,79 @@
         }
 
         return window.PGWsTaskFields.part(ctx, fieldParts(), out);
+    }
+
+    // The control with this key on the page as it is drawn now takes the
+    // focus.
+    function focusOn(ctx, key) {
+        var now = stillShown(ctx.drawer, ctx.task.id) ? ctx.drawer.page : null;
+        var node = now && now.drawer.node.querySelector('[data-ws-tr-key="' + key + '"]');
+
+        if (node) {
+            node.focus({ preventScroll: true });
+        }
+    }
+
+    // The channel's fields changed: the part "Fields" alone is read and
+    // drawn again, in its place, so nothing else on the page moves. A box
+    // typed in keeps its text, caret and the focus; false while a field's
+    // picker or the form "Add a field" is open in the part.
+    function followFields(drawer, channels) {
+        var ctx = drawer.page;
+
+        // A drawer that is closed is read when it is opened.
+        if (!ctx || !ctx.task || (drawer.node.open === false) || !stillShown(drawer, ctx.task.id) || (channels.indexOf(Number(ctx.task.channel_id)) === -1)) {
+            return null;
+        }
+
+        function held() {
+            var part = ctx.body.querySelector('.ws-tr-fields');
+
+            return !!part && (!!part.querySelector('.ws-tf-form') || !!(picker && part.contains(picker.opener)));
+        }
+
+        if (held()) {
+            return false;
+        }
+
+        return ctx.h.api('ws_task_get', { task_id: ctx.task.id }).then(function (got) {
+            // The page was drawn anew, or something was opened in the part,
+            // while the answer was on its way.
+            if ((drawer.page !== ctx) || !stillShown(drawer, ctx.task.id) || held()) {
+                return false;
+            }
+
+            var old = ctx.body.querySelector('.ws-tr-fields');
+            var active = document.activeElement;
+            var key = (old && old.contains(active)) ? active.getAttribute('data-ws-tr-key') : '';
+            var typed = window.PGWsTaskFields.typedBox();
+            var caret = typed ? [active.selectionStart, active.selectionEnd] : null;
+
+            ctx.task.field_drawer = got.task.field_drawer;
+            ctx.state.typed = typed;
+
+            var fresh = fieldsPart(ctx);
+
+            ctx.state.typed = null;
+
+            if (old && fresh) {
+                old.replaceWith(fresh);
+            } else if (old) {
+                old.remove();
+            } else if (fresh) {
+                ctx.topBox.after(fresh);
+            }
+
+            var again = (key && fresh) ? fresh.querySelector('[data-ws-tr-key="' + key + '"]') : null;
+
+            if (again) {
+                again.focus({ preventScroll: true });
+
+                if (caret) {
+                    again.setSelectionRange(caret[0], caret[1]);
+                }
+            }
+        });
     }
 
     // The label chips under the channel link and a dashed round "+" opening
@@ -2792,6 +2865,11 @@
         drawer.page = ctx;
         drawer.lateFiles = [];
 
+        if (window.PGWsTaskFields && (drawer.followsFields !== node)) {
+            drawer.followsFields = node;
+            window.PGWsTaskFields.follow(node, function (channels) { return followFields(drawer, channels); });
+        }
+
         if (opened.task !== task.id) {
             opened = { task: task.id, keys: {} };
         }
@@ -2806,7 +2884,7 @@
 
         node.classList.add('ws-tr');
         head(ctx);
-        body.appendChild(top(ctx));
+        ctx.topBox = body.appendChild(top(ctx));
 
         var fields = fieldsPart(ctx);
 

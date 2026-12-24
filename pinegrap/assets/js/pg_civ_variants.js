@@ -174,6 +174,13 @@
         // slow response for an earlier pick would overwrite the name, price
         // and stock state of the variant now shown.
         var currentPid = data.default_product_id ? String(data.default_product_id) : '';
+        // Id of the product the options chosen now name, '' while they name
+        // none (one left empty, or a combination that does not exist). The
+        // page still shows the variant before then, so a stock answer for it
+        // may refresh its fields, but not open Add to Cart again.
+        var chosenPid = '';
+        // The stock requests sent; only the newest one's answer is read.
+        var refreshes = 0;
         var defaults = (data.default_selection && typeof data.default_selection === 'object') ? data.default_selection : {};
 
         // The variant the page was drawn with: until the script first
@@ -272,6 +279,7 @@
             (data.products || []).forEach(function (p) {
                 if (String(p.id) === String(data.default_product_id)) initialProduct = p;
             });
+            chosenPid = currentPid;
             setStockState(initialProduct);
             if (data.default_product_id) refreshFromApi(data.default_product_id);
         }
@@ -292,6 +300,7 @@
         function onSelectionChanged() {
             // Need every attribute chosen for a complete combination.
             var complete = true;
+            chosenPid = '';
             Object.keys(selection).forEach(function (aid) {
                 if (!selection[aid]) complete = false;
             });
@@ -313,6 +322,7 @@
                 return;
             }
             clearPickerNotice(anchor);
+            chosenPid = String(match.id);
             applyVariant(match);
             addBtns.forEach(function (b) { b.classList.remove('pg-civ-awaiting-variant'); });
             setStockState(match);
@@ -677,6 +687,7 @@
 
         function refreshFromApi(productId) {
             if (!data.api_url || !productId) return;
+            var asked = ++refreshes;
             // api.php reads the request body via json_decode(php://input). See
             // refreshCrossSell above for the full reasoning — FormData would
             // make $request null and leak nothing useful into the action.
@@ -691,8 +702,9 @@
             })
                 .then(function (r) { return r.json(); })
                 .then(function (json) {
-                    // A newer variant was picked while this was in flight.
-                    if (String(productId) !== currentPid) return;
+                    // A newer variant was picked while this was in flight, or
+                    // this one again: its newer answer counts.
+                    if (String(productId) !== currentPid || asked !== refreshes) return;
                     if (!json || json.status !== 'success' || !json.product) return;
                     var p = json.product;
                     // out_of_stock_message is the raw rich-text column, sent
@@ -731,8 +743,8 @@
                     // Stock-aware Add to Cart: disable when the API reports
                     // out_of_stock=1 (more authoritative than preloaded data).
                     // A variant back in stock since the page was drawn is
-                    // enabled again.
-                    setStockState(p);
+                    // enabled again; one the visitor has left is not.
+                    if (String(productId) === chosenPid) setStockState(p);
                     if (said) sayVariant(said, String(p.out_of_stock) === '1');
                 })
                 .catch(function () { /* ignore — preloaded data is the floor */ });

@@ -18,7 +18,7 @@ module: content
 - What is left is about a third each: one field's 50,000 rows read and put in items, their sort by name, and the fields searched after it, which read the same rows again to skip them. Less would need a limit in SQL, which changes the count shown: a decision, not a repair.
 
 ## What was left?
-- The Search Results widget builds price and address of every match: 5.4 s and 50,025 queries for 50,000 matches (#19701).
+- The Search Results widget reads price and address for the drawn page only (`designer/search-results-one-page.md`).
 - The classic catalog page prints every match on one page (#19702).
 
 ## Test?

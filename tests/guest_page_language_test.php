@@ -28,12 +28,14 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 function guest_page_language_test_pages()
 {
 	return array(
+		'application_fix.php'         => 'first',
 		'application_juror.php'       => 'first',
 		'cart_quote.php'              => 'first',
 		'confirm_email_address.php'   => 'first',
 		'confirm_membership.php'      => 'first',
 		'confirm_subscription.php'    => 'first',
 		'erp_accountant_download.php' => 'first',
+		'erp_quote.php'               => 'first',
 		'feedback.php'                => 'first',
 		'launch_summary.php'          => 'first',
 		'privacy_download.php'        => 'first',
@@ -46,6 +48,8 @@ function guest_page_language_test_pages()
 		// The staff viewer and a link for the team stay in the panel's.
 		'prototype.php'               => 'later',
 		'prototype_comment.php'       => 'later',
+		// Without a recipient's code it is the staff's preview.
+		'view_email_campaign.php'     => 'later',
 	);
 }
 
@@ -56,7 +60,7 @@ function guest_page_language_test_pages()
  */
 function guest_page_language_test_to_do()
 {
-	return array('application_fix.php', 'erp_quote.php', 'view_email_campaign.php');
+	return array();
 }
 
 /**
@@ -236,6 +240,120 @@ function test_guest_page_language_right_to_left()
 	pg_assert_same(' lang="&quot;x"', pg_guest_page_html_attrs('"x'), 'written into an attribute');
 }
 
+/**
+ * The guest pages output_header_secure() draws.
+ *
+ * @return string[]
+ */
+function guest_page_language_test_secure_pages()
+{
+	return array(
+		'application_juror.php',
+		'confirm_email_address.php',
+		'confirm_membership.php',
+		'confirm_subscription.php',
+		'erp_invoice.php',
+		'feedback.php',
+		'launch_summary.php',
+		'privacy_download.php',
+		'subscription_card.php',
+	);
+}
+
+/**
+ * The head output_header_secure() prints on a site, in another process.
+ *
+ * @param string $site  the site's language
+ * @param string $panel the software's language
+ * @param bool   $guest true for a guest's page, false for a screen of the staff
+ * @return string|null null where no process can be started
+ */
+function guest_page_language_test_secure_head($site, $panel, $guest)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$code = '
+		error_reporting(E_ALL);
+		set_error_handler(function ($no, $message) { throw new ErrorException($message); }, E_ALL);
+		define("PG_FUNCTIONS_DIR", $argv[1]);
+		define("SOFTWARE_LANGUAGE", $argv[3]);
+		define("TRANSLATION_SOURCE_LANGUAGE", $argv[2]);
+		define("OUTPUT_PATH", "/");
+		define("PATH", "/");
+		define("OUTPUT_SOFTWARE_DIRECTORY", "pinegrap");
+		define("SOFTWARE_DIRECTORY", "pinegrap");
+		define("HOSTNAME", "shop.example");
+		$_SERVER["SCRIPT_NAME"] = "/pinegrap/feedback.php";
+		require PG_FUNCTIONS_DIR . "/functions.php";
+		if ($argv[4] === "1") { pg_guest_page_language(); }
+		echo output_header_secure();';
+	$lines = array();
+	$status = 1;
+
+	exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' -- ' . escapeshellarg(PG_FUNCTIONS_DIR)
+		. ' ' . escapeshellarg($site) . ' ' . escapeshellarg($panel) . ' ' . ($guest ? '1' : '0') . ' 2>&1', $lines, $status);
+
+	$out = implode("\n", $lines);
+
+	pg_assert_true(($status === 0) && (strpos($out, '<html') !== false), 'the head was printed: ' . substr($out, 0, 400));
+
+	return $out;
+}
+
+// The secure frame says the language of its texts and their direction, and
+// turns round what the panel's sheet places by one side.
+function test_guest_page_language_secure_frame_says_its_direction()
+{
+	$cases = array(
+		array('ar', 'tr', true, ' lang="ar" dir="rtl"'),
+		array('he', 'en', true, ' lang="he" dir="rtl"'),
+		array('de', 'tr', true, ' lang="de"'),
+		array('en', 'tr', true, ' lang="en"'),
+		// A screen of the staff keeps the software's language and its side.
+		array('ar', 'tr', false, ' lang="tr"'),
+		array('ar', 'en', false, ' lang="en"'),
+	);
+
+	foreach ($cases as $case) {
+		$head = guest_page_language_test_secure_head($case[0], $case[1], $case[2]);
+
+		if ($head === null) {
+			return;
+		}
+
+		$name = $case[0] . ' site, ' . $case[1] . ' panel, ' . ($case[2] ? 'guest' : 'staff');
+		$rtl = (strpos($case[3], 'rtl') !== false);
+
+		preg_match('/<html\b[^>]*>/', $head, $match);
+		pg_assert_same('<html' . $case[3] . ' data-bs-theme="light">', $match[0], $name);
+		pg_assert_same($rtl ? 1 : 0, substr_count($head, '/pinegrap/assets/css/secure_rtl.css?v='), $name . ': the sheet that turns the page round');
+	}
+}
+
+// The sheet comes after the panel's, whose rules it answers.
+function test_guest_page_language_secure_frame_sheet_order()
+{
+	$head = guest_page_language_test_secure_head('ar', 'tr', true);
+
+	if ($head === null) {
+		return;
+	}
+
+	pg_assert_true(strrpos($head, 'rel="stylesheet"') < strpos($head, 'secure_rtl.css'), 'the last sheet of the head');
+}
+
+function test_guest_page_language_secure_frame_pages()
+{
+	$pages = guest_page_language_test_pages();
+
+	foreach (guest_page_language_test_secure_pages() as $page) {
+		pg_assert_true(isset($pages[$page]), $page . ' is in the list of guest pages');
+		pg_assert_contains('output_header_secure(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $page), $page . ' is drawn by the frame');
+	}
+}
+
 // A page opened in one of the site's other languages keeps it.
 function test_guest_page_language_the_address_wins()
 {
@@ -248,7 +366,7 @@ function test_guest_page_language_the_address_wins()
 // The shells these pages print carry the direction with the language.
 function test_guest_page_language_shells_carry_the_direction()
 {
-	foreach (array('workspace_approval.php', 'workspace_guest.php', 'workspace_share.php', 'cart_quote.php', 'erp_accountant_download.php',
+	foreach (array('workspace_approval.php', 'workspace_guest.php', 'workspace_share.php', 'cart_quote.php', 'erp_quote.php', 'erp_accountant_download.php',
 		'includes/workspace/share_links.php', 'includes/workspace/share_links_board.php', 'includes/fn/prototype.php',
 		'includes/fn/prototype_links.php', 'includes/fn/prototype_phone_view.php') as $path) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
@@ -319,4 +437,40 @@ function test_guest_page_language_what_others_read()
 
 	pg_assert_contains('pg_site_lang(', pg_test_function_source('pg_proto_verdict_receipt'));
 	pg_assert_contains('pg_site_lang(', pg_test_function_source('pg_privacy_link_resend'));
+}
+
+// A page opened in one of the site's other languages posts to itself and
+// comes back to itself in that language.
+function test_guest_page_language_own_addresses_keep_it()
+{
+	$fix = pg_test_read_source(PG_FUNCTIONS_DIR . '/application_fix.php');
+	pg_assert_same(2, substr_count($fix, 'pg_tr_script_url($af_page . '), 'the correction page: its form and its redirect');
+	pg_assert_same(2, substr_count($fix, '$af_page . \''), 'no address of it without the language');
+
+	$quote = pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_quote.php');
+	pg_assert_same(2, substr_count($quote, 'pg_tr_script_url($self'), 'the quote: its form and its redirect');
+	pg_assert_same(3, substr_count($quote, '$self'), 'no address of it without the language');
+
+	$links = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/quote_links.php');
+	pg_assert_true(preg_match('~pg_staff_lang\(function \(\) use \(\$quote\) \{\s*return erp_alert_quote_signed\(~', $links) === 1, 'the bell writes the amount as the panel does');
+}
+
+// The percent sign stands where the words around it want it.
+function test_guest_page_language_percent_sign()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
+
+	pg_assert_same('%10', pg_tr_hold_language('tr', function () { return erp_percent_text(10); }));
+	pg_assert_same('10%', pg_tr_hold_language('de', function () { return erp_percent_text(10); }));
+}
+
+// The staff's preview of a campaign has no recipient's code and stays in the
+// panel's language; the language is taken before the first error page.
+function test_guest_page_language_campaign_copy_of_a_recipient()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/view_email_campaign.php');
+	$call = strpos($source, "if (\$_GET['r'] !== '') {\n    pg_guest_page_language();\n}");
+
+	pg_assert_true(($call !== false) && ($call < strpos($source, 'output_error(')));
+	pg_assert_same(1, substr_count($source, 'pg_guest_page_language('));
 }

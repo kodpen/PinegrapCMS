@@ -8,7 +8,7 @@ module: page_bundles
 - `page_bundle` (step 11.0.228, columns confirmed by the architect, agent channel message 6621): name, status, `publish_at` and `scheduled_by` (who set the time: the job publishes in that person's name; cleared with the time), who made, published (`published_by`, `published_at`) and took it back (`reverted_by`, `reverted_at`, written by RB3), `failed_page_id` and `failed_reason` for a publish that stopped.
 - `page_bundle_item`: the draft, `live_page_id` (0 for a new page), `live_state`, its own status (`waiting` until written), `revision_before` and `written_state` for the take-back.
 - `pg_page_bundles_ready()` probes both tables; every reader returns empty before the upgrade.
-- `failed_reason` is the save's answer as it was: cut at 500 characters with `mb_substr()`, never translated later. A new publish attempt clears it with `failed_page_id` (`pg_page_bundle_clear_failure()`).
+- `failed_reason` is the save's answer as it was: cut at 500 characters with `mb_substr()`, never translated later. A new publish attempt clears it with `failed_page_id`.
 - An unknown status counts as closed: it holds nothing and makes no move.
 
 ## Which statuses and moves are there?
@@ -29,4 +29,5 @@ module: page_bundles
 - Add a draft (`pg_page_bundle_add_draft()`): a visual-design draft that is no open experiment's variant; its own `publish_at` is cleared and `time_cleared` says so for the screen.
 
 ## What is "changed since"?
-- `live_state` is `pg_page_bundle_state_hash()` of the live page's tree, title and description, read before the copy is made, so a publish in between is seen, never missed. `pg_page_bundle_item_changed()` compares it with now; a live page gone or moved to Drafts counts as changed.
+- `live_state` is `pg_page_bundle_state_hash()` of the live page's tree, title and description, read before the copy is made, so a publish in between is seen. `pg_page_bundle_item_changed()` compares it with now; a live page gone or moved to Drafts, and a setting changed on both sides, count as changed.
+- Later: `release-bundle-carried-over.md`.

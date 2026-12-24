@@ -856,7 +856,14 @@ if (!$_POST) {
 
                             // if this column is address_name, then prepare address name
                             if ($column_name == 'address_name') {
-                                $column_value = prepare_catalog_item_address_name($column_value, $product_id, 'product');
+                                // The address the same name gave it before
+                                // the table knew its letters stays.
+                                if (pg_catalog_address_name_kept($address_name, $column_value)) {
+                                    $column_value = $address_name;
+                                } else {
+                                    $column_value = prepare_catalog_item_address_name($column_value, $product_id, 'product');
+                                }
+
                                 $new_address_name = $column_value;
                             }
 
@@ -1271,14 +1278,20 @@ if (!$_POST) {
                 $insert_columns .= ', address_name';
                 $insert_values .= ", '" . escape(prepare_catalog_item_address_name($address_name)) . "'";
 
+                // The new product's own day; the update of a product that is
+                // already there leaves it.
+                $day_added = pg_product_day_added_insert_sql();
+
                 // Insert row into products table
                 $query = "
                     INSERT INTO products (
                         " . $insert_columns . ",
+                        " . $day_added['columns'] . "
                         user,
                         timestamp)
                     VALUES (
                         " . $insert_values . ",
+                        " . $day_added['values'] . "
                         '" . $user['id'] . "',
                         UNIX_TIMESTAMP())";
                 $result = mysqli_query(db::$con, $query) or output_error('Query failed.');

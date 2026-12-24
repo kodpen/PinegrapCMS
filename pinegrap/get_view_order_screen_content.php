@@ -18,6 +18,7 @@
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
 
 function get_view_order_screen_content($properties)
 {
@@ -132,7 +133,8 @@ function get_view_order_screen_body($properties)
             orders.cardholder,
             orders.shipping,
             orders.user_id,
-            orders.reference_code
+            orders.reference_code,
+            " . pg_booking_deposit_order_column() . "
         FROM orders
         WHERE
             (orders.id = ?)";
@@ -196,12 +198,19 @@ function get_view_order_screen_body($properties)
     // A counter sale belongs to its buyer: its user_id is the cashier.
     $order_user_id = pg_order_rights_user_id(array('id' => $order_id, 'user_id' => $row['user_id']));
     $reference_code = $row['reference_code'];
+    $deposit_booking_id = (int) $row['deposit_booking_id'];
 
     // The discount, tax and total the order was charged, or the visitor's
     // cart's discount while it is not placed (pg_order_page_figures()).
     $figures = pg_order_page_figures($row, $_SESSION['ecommerce'] ?? array());
 
     $output_order_state = pg_order_page_state_html($row);
+
+    // What stands under a line here, of what the receipt says there: a
+    // bundle's contents as they were sold; the booking of a deposit joins
+    // below, once the order is known to be the visitor's.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
+    $line_notes = array('members' => array(), 'no_renewal' => false, 'booking' => null, 'contents' => pg_bundle_order_contents($row['id']));
 
     // A bank transfer that came only in part.
     $output_order_state .= pg_order_part_payment_notice(pg_order_part_payment_of($row));
@@ -222,6 +231,9 @@ function get_view_order_screen_body($properties)
     if (!pg_order_view_owner_matches($order_user_id, $user_id)) {
         output_error(lang('You do not have access to this order.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
     }
+
+    // The booking a deposit's line holds, in the words of the receipt.
+    $line_notes['booking'] = pg_booking_deposit_of_order($order_id, null, $deposit_booking_id);
 
     // The order's returns (includes/fn/returns.php), for the signed-in account
     // that owns the order and never in a page drawn as an e-mail. A request, a
@@ -755,7 +767,7 @@ function get_view_order_screen_body($properties)
                         $output_products .=
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
-                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . '</td>';
+                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . pg_order_receipt_line_html($line_notes, $order_item['id']) . '</td>';
 
                         // if donation product, output empty cells for quantity and price and hide any styling from mobile
                         if ($selection_type == 'donation') {
@@ -831,7 +843,7 @@ function get_view_order_screen_body($properties)
                         $output_recurring_products .=
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
-                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . '</td>
+                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . ($in_nonrecurring ? '' : pg_order_receipt_line_html($line_notes, $order_item['id'])) . '</td>
                                 <td class="mobile_left" style="vertical-align: top">' . $recurring_payment_period . '</td>
                                 <td class="mobile_left" style="vertical-align: top; text-align: center">' . $output_quantity . '</td>
                                 <td class="mobile_right" style="vertical-align: top; text-align: right; white-space: nowrap; margin-left: .5em">' . $output_product_price . '</td>
@@ -1566,12 +1578,16 @@ function get_view_order_screen_body($properties)
             $output_billing_information .= h(lang('PO Number')) . ': ' . h($po_number) . '<br />';
         }
         
-        if (ECOMMERCE_TAX_EXEMPT == true) {
-            // if tax-exempt was checked, or the reverse charge left a line
-            // without VAT
-            if ($tax_exempt && pg_vat_order_tax_exempt_shown(array('tax_exempt' => $tax_exempt) + pg_vat_order_columns($order_id))) {
-                $output_billing_information .= h(lang('Tax-Exempt')) . '<br />';
-            }
+        // The tax-exempt line and the reverse charge note, as the receipt
+        // prints them: how the order was sold, whatever the setting is now.
+        $vat_billing = pg_vat_customer_billing(array('tax_exempt' => $tax_exempt) + pg_vat_order_columns($order_id), true);
+
+        if ($vat_billing['tax_exempt']) {
+            $output_billing_information .= h(lang('Tax-Exempt')) . '<br />';
+        }
+
+        if ($vat_billing['note'] !== '') {
+            $output_billing_information .= h($vat_billing['note']) . '<br />';
         }
 
         $output_unconverted_total = '';
@@ -2060,6 +2076,9 @@ function get_view_order_screen_body($properties)
                     $order_receipt_messages[$item['product_id']] = $item['order_receipt_message'];
                 }
 
+                // What stands under the line, HTML, as on the receipt page.
+                $item['member_line'] = pg_order_receipt_line_html($line_notes, $item['id']);
+
                 $item['amount'] = $item['price'] * $item['quantity'];
 
                 $item['recurring_schedule'] = false;
@@ -2445,15 +2464,11 @@ function get_view_order_screen_body($properties)
             }
         }
 
-        // If tax is enabled and tax-exempt is allowed, then prepare tax-exempt
-        // value from the customer.
-        if (ECOMMERCE_TAX and ECOMMERCE_TAX_EXEMPT) {
-            settype($tax_exempt, 'bool');
-
-        // Otherwise force tax-exempt to be false.
-        } else {
-            $tax_exempt = false;
-        }
+        // The exemption and the reverse charge note as the receipt prints them:
+        // how the order was sold, whatever the setting is now.
+        $vat_billing = pg_vat_customer_billing(array('tax_exempt' => $tax_exempt) + pg_vat_order_columns($order_id), true);
+        $tax_exempt = $vat_billing['tax_exempt'];
+        $vat_note = $vat_billing['note'];
 
         // get custom field information
         $query =
@@ -2594,6 +2609,10 @@ function get_view_order_screen_body($properties)
             $order_receipt_messages = array();
         }
 
+        // A layout of the page's own that has no place under the line gets the
+        // lines above the order.
+        $output_order_state .= implode('', pg_order_receipt_page_messages($line_notes, $page_id));
+
         $content = render_layout(array(
             'page_id' => $page_id,
             'messages' => $form->get_messages(),
@@ -2658,6 +2677,7 @@ function get_view_order_screen_body($properties)
             'billing_email_address' => $billing_email_address,
             'po_number' => $po_number,
             'tax_exempt' => $tax_exempt,
+            'vat_note' => $vat_note,
             'discount_offer_id' => $discount_offer_id,
             'billing_form' => $billing_form,
             'billing_form_title' => $billing_form_title,

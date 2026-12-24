@@ -330,7 +330,7 @@ function test_workspace_task_fields_line_on_every_read()
 
 	$brief = pg_test_function_source('ws_task_brief');
 	pg_assert_true(strpos($brief, "'field_line'") !== false, 'the brief');
-	pg_assert_true(strpos(pg_test_function_source('ws_tasks_list'), 'ws_tasks_with_field_lines($rows)') !== false, 'a list reads them for all its rows at once');
+	pg_assert_true(strpos(pg_test_function_source('ws_tasks_with_parts'), 'ws_tasks_with_field_lines($rows)') !== false, 'a list reads them for all its rows at once');
 
 	$part = array('name' => 'Client', 'text' => 'Secret client', 'tone' => '', 'status' => false, 'tick' => false, 'type' => 'text', 'user_id' => 0, 'person' => null);
 	$card = array('kind' => 'task', 'number' => 'T-1', 'title' => 'Write', 'open' => true, 'field_line' => array($part), 'fields' => array('1' => 'Secret client'));

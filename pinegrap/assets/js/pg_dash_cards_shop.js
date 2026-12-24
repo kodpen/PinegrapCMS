@@ -43,6 +43,9 @@
             sub.appendChild(change);
         }
         box.appendChild(sub);
+        if (data.basis) {
+            box.appendChild(el("p", "pg-dash-shop-sub", data.basis));
+        }
         return box;
     }
 

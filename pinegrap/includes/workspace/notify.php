@@ -58,6 +58,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  *                         | note_group_shared, note_group_added (note_group_shares.php)
  *                         | mail_assigned | mail_customer (an e-mail conversation given to one, its
  *                           customer writing again on one held: mail_status.php, mail.php)
+ *                         | mail_unheld (a customer wrote in a conversation nobody holds:
+ *                           mail_notice.php)
  *                         | stand_in_named, stand_in_moved, stand_in_released (one stands in
  *                           for somebody who is away: mail_away.php)
  *                         | mail_unsent (an e-mail one wrote could not be sent: mail_send.php)
@@ -124,15 +126,22 @@ function ws_notify($user_id, $kind, $data)
         $existing = 0;
     }
 
-    // What a guest writes is one line until the room is read. An hour after its
-    // notice it is sent again: the guest still waits, and nobody has looked.
-    if (($existing > 0) && ($kind === 'guest_message')) {
+    // What a guest writes is one line until the room is read, and what a
+    // customer writes in a conversation nobody holds one until it is read or
+    // taken. An hour after its notice it is sent again: they still wait, and
+    // nobody has looked.
+    if (($existing > 0) && in_array($kind, array('guest_message', 'mail_unheld'), true)) {
         include_once(PG_FUNCTIONS_DIR . '/includes/push.php');
 
-        if (!ws_inbox_send_again($user_id, $existing, empty($data['quiet']), null, pg_notice_again_before(time()))
-            && ((int) db_value("SELECT read_at FROM ws_inbox WHERE id = '" . $existing . "'") > 0)) {
-            // Read between the two looks: a new line, as after any reading.
-            $existing = 0;
+        if (!ws_inbox_send_again($user_id, $existing, empty($data['quiet']), null, pg_notice_again_before(time()), !empty($data['batch']))) {
+            if ((int) db_value("SELECT read_at FROM ws_inbox WHERE id = '" . $existing . "'") > 0) {
+                // Read between the two looks: a new line, as after any reading.
+                $existing = 0;
+            } elseif ($kind === 'mail_unheld') {
+                // Inside the hour the line rises in the bell and wakes nobody:
+                // its created_at stays the moment the devices were woken.
+                ws_bell_renew($user_id, $existing);
+            }
         }
     }
 
@@ -189,7 +198,7 @@ function ws_notify($user_id, $kind, $data)
  */
 function ws_push_delay($user_id, $kind, $chat_wait = false)
 {
-    $chat = $chat_wait || in_array((string) $kind, array('mention', 'guest_message', 'agent_answer'), true);
+    $chat = $chat_wait || in_array((string) $kind, array('mention', 'guest_message', 'mail_unheld', 'agent_answer'), true);
     $delay = ($chat && ws_seen_recently($user_id)) ? pg_push_chat_delay() : 0;
 
     return max($delay, ws_quiet_hours_delay($user_id));
@@ -436,9 +445,10 @@ function ws_push_held_look($now, $requeue = null)
  * @param int|null      $before only a line whose notice is from this moment or
  *                              earlier; asked in the write itself, so of two
  *                              messages at once one sends it
+ * @param bool          $batch  the devices are queued but not woken here
  * @return bool false for a line no longer unread, or sent after $before
  */
-function ws_inbox_send_again($user_id, $inbox_id, $push, $change = null, $before = null)
+function ws_inbox_send_again($user_id, $inbox_id, $push, $change = null, $before = null, $batch = false)
 {
     $user_id = (int) $user_id;
     $inbox_id = (int) $inbox_id;
@@ -456,14 +466,7 @@ function ws_inbox_send_again($user_id, $inbox_id, $push, $change = null, $before
 
     $row = db_item("SELECT * FROM ws_inbox WHERE id = '" . $inbox_id . "'");
 
-    if (ws_bell_ready()) {
-        if (is_array($row)) {
-            $described = ws_inbox_describe(ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false), $row);
-
-            db("UPDATE notifications SET title = '" . e(mb_substr($described['title'], 0, 250)) . "', timestamp = UNIX_TIMESTAMP()
-                WHERE action = 'workspace' AND target_user_id = '" . $user_id . "' AND reference_id = '" . $inbox_id . "'");
-        }
-    }
+    ws_bell_renew($user_id, $inbox_id, $row);
 
     if ($push) {
         include_once(PG_FUNCTIONS_DIR . '/includes/push.php');
@@ -473,7 +476,7 @@ function ws_inbox_send_again($user_id, $inbox_id, $push, $change = null, $before
 
             pg_push_enqueue($user_id, 'ws', $inbox_id, $delay);
 
-            if (($delay === 0) && function_exists('pg_push_queue_run')) {
+            if (($delay === 0) && !$batch && function_exists('pg_push_queue_run')) {
                 pg_push_queue_run(5);
             }
         }
@@ -986,9 +989,11 @@ function ws_inbox_describe($viewer, $row)
             break;
 
         // An e-mail conversation given to the person, or its customer writing
-        // again on one they hold (mail_status.php).
+        // again on one they hold (mail_status.php), or in one nobody holds
+        // (mail_notice.php).
         case 'mail_assigned':
         case 'mail_customer':
+        case 'mail_unheld':
             if (function_exists('ws_mail_inbox_describe')) {
                 return ws_mail_inbox_describe($row, $actor, $channel_name, $base, $channel);
             }
@@ -1854,6 +1859,32 @@ function ws_bell_add($user_id, $inbox_id)
 }
 
 /**
+ * An unread line has news: its bell row takes the title it has now and
+ * rises.
+ *
+ * @param int        $user_id
+ * @param int        $inbox_id
+ * @param array|null $row ws_inbox row, when the caller has it
+ */
+function ws_bell_renew($user_id, $inbox_id, $row = null)
+{
+    if (!ws_bell_ready()) {
+        return;
+    }
+
+    $row = is_array($row) ? $row : db_item("SELECT * FROM ws_inbox WHERE id = '" . (int) $inbox_id . "'");
+
+    if (!is_array($row)) {
+        return;
+    }
+
+    $described = ws_inbox_describe(ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false), $row);
+
+    db("UPDATE notifications SET title = '" . e(mb_substr($described['title'], 0, 250)) . "', timestamp = UNIX_TIMESTAMP()
+        WHERE action = 'workspace' AND target_user_id = '" . (int) $user_id . "' AND reference_id = '" . (int) $inbox_id . "'");
+}
+
+/**
  * Who a bell row says set it off: the person signed in on the panel. A call
  * through the external API or the MCP server keeps no session, so there it is
  * the application's owner - the person signed in on a device or through
@@ -1911,6 +1942,7 @@ function ws_bell_title($kind, $who, $place)
             break;
 
         case 'guest_message':
+        case 'mail_unheld':
             $title = lang(array('string' => '{var:1} wrote', 'vars' => $who));
             break;
 

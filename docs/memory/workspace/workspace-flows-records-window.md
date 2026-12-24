@@ -19,7 +19,7 @@ description: The flow box Read the records of a list (list_records, #9978): the 
 ## Which date has a record?
 - `forms.submitted_timestamp`. As in the feed (`designer/form-feed-item-dates.md`), where the list's filters hold "date field is (at most) the current date (and time)" conditions on exactly one date field of the form (`ws_flow_records_live_field()`), the later of that and the field's value.
 - Counted by distinct field (#10095): the list's filters merged with its detail page's hold the news and magazine templates' `publish_date` filter twice, which once dated records by creation only, so a scheduled post was never sent (#10051). Two different fields still give no live field. `forms` keeps no set-live moment and gets no column (architect, 2026-11-16).
-- The live field's moment is when the list first shows the record (`ws_flow_records_live_shown()`): "current date" shows a date and time, or any "less than", from the next midnight (bug hunt #14344).
+- The live field's moment is when the list first shows the record (`ws_flow_records_live_shown()`): "current date" shows a date and time, or any "less than", from the next midnight (bug hunt #14344). A value not stored as `Y-m-d` (with or without a time) is no date (`designer/form-feed-item-dates.md`).
 - Left out (D11): records the list shows, dated before the window, changed (`last_modified_timestamp`) inside it. The box's text says so (`ws_flow_records_left_out_note()`).
 
 ## What does Try show?
@@ -29,4 +29,4 @@ description: The flow box Read the records of a list (list_records, #9978): the 
 - The window ran on a database (#19183); the picks and dates of a list's records are under tests only.
 
 ## Canvas? (#10176)
-- Palette Records group, offered while `FL.steps.list_pages` (`ws_flow_records_pages()`: pages with a public form list in a public folder) is not empty; `recordsFields()` (page, "Only records new since the last run" with the left-out note), `recordsMeta()`; icon `list_records` in workspace.js `FLOW_ICONS`. Try's records and left-out titles come as texts (`ws_flow_records_try_texts()`), drawn by `drawTry()` unchanged.
+- Palette Records group, offered while `FL.steps.list_pages` (`ws_flow_records_pages()`: pages with a public form list in a public folder whose form has an RSS title field) is not empty; `recordsFields()` (page, "Only records new since the last run" with the left-out note), `recordsMeta()`; icon `list_records` in workspace.js `FLOW_ICONS`. Try's records and left-out titles come as texts (`ws_flow_records_try_texts()`), drawn by `drawTry()` unchanged.

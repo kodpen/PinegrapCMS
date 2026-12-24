@@ -1,23 +1,17 @@
 ---
 name: assistant-reach-census-product
-description: Census AR2, product: Edit Product parts no kind writes (pictures, options, groups, market prices, bundle, stock by location, zones, form) and their helpers
+description: Census AR2, product: Edit Product parts no kind writes (groups in one list, order form, subscription, gift card, feed) and their helpers
 ---
 
 ## What do the kinds already change?
 - `product`: some forty columns (texts, price, tax, shipping, stock switches, quantities, custom fields, notes); `stock`: the count; `product_group` adds or takes a product out of a group; `variant_set` makes a set whole. Each variant is a product of its own, so its price is the `product` kind's `price` on that product.
-- The `product` kind also writes the pictures, options, compare-at price, prices by market and catalog name: `workspace-product-reach-change.md`.
+- The `product` kind also writes the pictures, options, compare-at price, prices by market, catalog name and zones: `workspace-product-reach-change.md`; barcode, customs, pre-order, bundle, stock by location, shelf, shipping points, quantities and tax class: `product-change-all-fields.md`.
 
 ## What does the screen change that no kind does?
 - Groups in one list: `catalog_group_ids` through `pg_pb_group_links_change()`; the `product_group` kind does it a group at a time.
-- Stock by location: `pg_stock_apply_changes()` (`includes/fn/stock_location_screens.php`), differences to the opened figures; shelf bins `pg_bins_write()` (`includes/fn/product_bins.php`).
-- Bundle: `bundle`, `bundle_pricing`, `bundle_discount_bp`, contents by `pg_bundle_items_save()` and `pg_bundle_refresh()` (`includes/fn/bundles.php`).
-- Shipping zones: `pg_pb_save_zones()`; shipping points, `container_required`, `preparation_time`.
-- Barcode, added only: `pg_pb_apply_barcode()`.
 - The product's order form: `form`, `form_name`, its fields by `pg_pb_save_submit_form_fields()`; the "Submit form" and "Add comment" settings (`submit_form_*`, `add_comment_*`).
-- Customs (`pg_product_customs_from_post()`), tax class, pre-order (`pg_preorder_from_post()`), `gives_tickets`.
 - Subscription and membership: `recurring*`, `number_of_payments`, `payment_period`, `start`, `membership_renewal`, private access (`grant_private_access`, `private_folder`, `private_days`).
 - Gift card and order complete: `gift_card*`, receipt BCC, `email_page`, `email_bcc`, `contact_group_id`, `send_to_page`, `required_product`; affiliate commission where the program runs.
-- Quantities and choice: `default_quantity`, `selection_type`.
 - "Price from the feed": `pg_supplier_feed_follow_save()`; "Send to Merchant Center": `pg_merchant_product_push()`.
 
 ## What else does a save do that a new kind must keep?

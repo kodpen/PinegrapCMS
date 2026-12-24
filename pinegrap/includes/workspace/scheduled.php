@@ -584,10 +584,11 @@ function ws_scheduled_record_types()
             continue;
         }
 
-        // A form's answers, a product's pictures, options, prices by market
-        // and zones are sets, not one value to wait on.
+        // A form's answers, a product's pictures, options, prices by market,
+        // zones, stock and shelves by location and a bundle's contents are
+        // sets, not one value to wait on.
         $fields = array_filter($info['fields'], function ($field) {
-            return !in_array($field[0], array('answers', 'images', 'options', 'market_prices', 'zones'), true);
+            return !in_array($field[0], array('answers', 'images', 'options', 'market_prices', 'zones', 'stock_places', 'shelves', 'bundle_items'), true);
         });
 
         $out[$type] = array('label' => $info['label'], 'tag' => $info['tag'], 'fields' => $fields);
@@ -1044,7 +1045,9 @@ function ws_scheduled_js_config($viewer, $flows = false)
 
             $out[$name] = array(
                 'kind'   => (string) $field[0],
-                'label'  => (string) $field[2],
+                // A bare weight or size of an action or a flow is in the unit
+                // the record keeps, so that one saved before keeps its meaning.
+                'label'  => ws_change_measure_label($field, false),
                 'values' => ($field[0] === 'enum') ? array_values((array) $field[1]) : array(),
                 'labels' => $labels,
                 'column' => ($field[3] !== ''),
@@ -2077,7 +2080,7 @@ function ws_scheduled_action_input($viewer, $action, $channel_id = 0, $self_id =
             $target = ws_scheduled_action($target_id);
 
             if (!$target || in_array($target['status'], array('cancelled', 'done'), true)) {
-                return $fail(lang('Choose a scheduled action that is set to run.'));
+                return $fail(ws_flow_list_refusal($viewer, 'targets', $target_id) ?: lang('Choose a scheduled action that is set to run.'));
             }
 
             $delay = max(0, min(10080, (int) ($action['delay'] ?? 0)));

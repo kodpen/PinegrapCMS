@@ -385,6 +385,12 @@ function pg_payment_provider_panel(array $order, $gateway = null, $mode = null)
         return null;
     }
 
+    // The mark of a payment the order was sent away with is no payment id
+    // (pg_payment_iyzico_mark()).
+    if (strpos($transaction_id, 'iyzico-') === 0) {
+        $transaction_id = '';
+    }
+
     return array(
         'label' => 'Iyzipay',
         'url'   => 'https://' . (((string) $mode === 'test') ? 'sandbox-merchant' : 'merchant') . '.iyzipay.com/'

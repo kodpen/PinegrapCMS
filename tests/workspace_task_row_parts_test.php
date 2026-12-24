@@ -147,6 +147,37 @@ JS
 	pg_assert_same(array('bi-check2-circle'), $out['tick'][3] ?? null, 'a card\'s tick');
 }
 
+// The badges of a task's fields, drawn by the Board card's own maker. My
+// Tasks' line draws people as letters only, so a person field's photo is
+// letters there too, and the task's own data keeps it.
+function test_workspace_task_row_parts_fields()
+{
+	$out = workspace_task_row_parts_test_node(<<<'JS'
+var given = [];
+var task = { field_line: [{ name: 'Client', text: 'Acme', person: null }, { name: 'Owner', text: 'Ada', person: { name: 'Ada', avatar: '/a.png', initials: 'A', tone: 3 } }] };
+out = { early: P.fields(task, h) };
+window.PGWsTaskFields = { cardLine: function (parts) { given.push(parts); return new Node('div', 'ws-tf-badges'); } };
+out.none = [P.fields({}, h), P.fields({ field_line: [] }, h)];
+out.whole = P.fields(task, h).className;
+P.fields(task, h, true);
+out.photo = given[0][1].person.avatar;
+out.letters = [given[1].length, given[1][0].text, given[1][1].person.avatar, given[1][1].person.initials, given[1][1].person.tone];
+out.kept = task.field_line[1].person.avatar;
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('early' => null), array_intersect_key($out, array('early' => 1)), 'nothing without the fields\' script');
+	pg_assert_same(array(null, null), $out['none'] ?? '', 'a task without one draws nothing');
+	pg_assert_same('ws-tf-badges', $out['whole'] ?? null);
+	pg_assert_same('/a.png', $out['photo'] ?? null);
+	pg_assert_same(array(2, 'Acme', '', 'A', 3), $out['letters'] ?? null);
+	pg_assert_same('/a.png', $out['kept'] ?? null);
+}
+
 // Mark done by keyboard in a channel's List dropped the focus to the page's
 // start with the old rows, and a refused one left the row standing.
 function test_workspace_task_row_parts_mark_done_keeps_the_focus()
@@ -255,11 +286,11 @@ function test_workspace_task_row_parts_are_built_nowhere_else()
 	$mine = workspace_task_row_parts_test_function('workspace_my_tasks.js', 'row(task, h, onChange)');
 	$card = workspace_task_row_parts_test_function('workspace_board_channel.js', 'taskCard(card, item)');
 
-	foreach (array('stage', 'agentChannel', 'madeBy', 'progress', 'notes', 'files', 'priority', 'done', 'menu', 'refocus') as $part) {
+	foreach (array('fields', 'stage', 'agentChannel', 'madeBy', 'progress', 'notes', 'files', 'priority', 'done', 'menu', 'refocus') as $part) {
 		pg_assert_contains('parts.' . $part . '(', $rows, 'taskRows() places ' . $part);
 	}
 
-	foreach (array('stageChip(task, h)', "filesMark(task, h, 'ws-mt-files')", 'priorityPill(task, h)', 'agentChannel(task, h)', 'madeBy(task, h)', 'progressMark(task, h)', 'doneMark(task, h, onChange)', 'rowMenu(node, task, h, onChange)') as $part) {
+	foreach (array('fieldBadges(task, h, true)', 'stageChip(task, h)', "filesMark(task, h, 'ws-mt-files')", 'priorityPill(task, h)', 'agentChannel(task, h)', 'madeBy(task, h)', 'progressMark(task, h)', 'doneMark(task, h, onChange)', 'rowMenu(node, task, h, onChange)') as $part) {
 		pg_assert_contains($part, $mine, 'My Tasks\' row places ' . $part);
 	}
 
@@ -274,6 +305,9 @@ function test_workspace_task_row_parts_are_built_nowhere_else()
 	}
 
 	pg_assert_same(0, preg_match('/ws_task_status|pg-tone-/', $due[1]), 'and draws none of its own');
+
+	pg_assert_true(strpos($rows, 'parts.fields(') > strpos($rows, 'PGWsTaskLabels.chips('), 'the fields after the labels');
+	pg_assert_true(strpos($mine, 'fieldBadges(') > strpos($mine, 'PGWsTaskLabels.dots('));
 
 	$all = workspace_task_row_parts_test_source('workspace.js') . workspace_task_row_parts_test_source('workspace_my_tasks.js') . workspace_task_row_parts_test_source('workspace_board_channel.js');
 

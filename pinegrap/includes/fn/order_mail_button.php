@@ -25,37 +25,25 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * Whether an order's e-mail draws the button: the order names the buyer's
- * account and that account is still there. A counter sale names the member of
- * staff who sold it, so nobody who gets its e-mail could open it. Pure.
- *
- * @param array|false|null $order user_id (the order's), account_id (that
- *                                account's own row, empty when it is gone) and
- *                                type ('local' for a counter sale)
- * @return bool
- */
-function pg_order_mail_button_has_account($order)
-{
-    return is_array($order)
-        && ((string) ($order['type'] ?? '') !== 'local')
-        && ((int) ($order['user_id'] ?? 0) > 0)
-        && ((int) ($order['account_id'] ?? 0) === (int) $order['user_id']);
-}
-
-/**
- * Whether the e-mails of an order draw the button that opens it. Every
- * e-mail with such a link asks here, after the order was given its account.
+ * Whether the e-mails of an order draw the button that opens it: the order
+ * belongs to an account that is still there. A counter sale's is the account
+ * of its contact, never the member of staff who rang it up
+ * (pg_order_rights_user_id()); a walk-in sale has none. Every e-mail with
+ * such a link asks here, after the order was given its account.
  *
  * @param int $order_id
  * @return bool
  */
 function pg_order_mail_button_drawn($order_id)
 {
-    return pg_order_mail_button_has_account(db_item(
-        "SELECT orders.user_id, user.user_id AS account_id" . (pg_schema_has('orders', 'type') ? ', orders.type' : '') . "
+    $order = db_item(
+        "SELECT id, user_id, contact_id" . (pg_schema_has('orders', 'type') ? ", type" : ", '' AS type") . "
         FROM orders
-        LEFT JOIN user ON user.user_id = orders.user_id
-        WHERE orders.id = '" . (int) $order_id . "'"));
+        WHERE id = '" . (int) $order_id . "'");
+    $user_id = is_array($order) ? pg_order_rights_user_id($order) : 0;
+
+    return ($user_id > 0)
+        && ((int) db_value("SELECT user_id FROM user WHERE user_id = '" . $user_id . "'") === $user_id);
 }
 
 /**

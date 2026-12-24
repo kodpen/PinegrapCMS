@@ -353,6 +353,18 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_product_created();        // 11.0.364
 	upgrade_2026_11_0_product_access_when_paid(); // 11.0.365
 	upgrade_2026_11_0_campaign_action_text();   // 11.0.366
+	upgrade_2026_11_0_comment_announced();      // 11.0.367
+	upgrade_2026_11_0_order_invoiced_outside(); // 11.0.368
+	upgrade_2026_11_0_order_payment_driver();   // 11.0.369
+	upgrade_2026_11_0_order_notes();            // 11.0.370
+	upgrade_2026_11_0_form_old_file();          // 11.0.371
+	upgrade_2026_11_0_order_report_levels();    // 11.0.372
+	upgrade_2026_11_0_damaged_stock();          // 11.0.373
+	upgrade_2026_11_0_form_list_view_fields();  // 11.0.374
+	upgrade_2026_11_0_visitor_ip_match();       // 11.0.375
+	upgrade_2026_11_0_stock_changed();          // 11.0.376
+	upgrade_2026_11_0_subscription_address();   // 11.0.377
+	upgrade_2026_11_0_attribute_several();      // 11.0.378
 
 }
 
@@ -4033,6 +4045,7 @@ function upgrade_2026_11_0_subscriptions() {
 		updated_at      INT UNSIGNED NOT NULL DEFAULT 0,
 		cancelled_at    INT UNSIGNED NOT NULL DEFAULT 0,
 		ended_at        INT UNSIGNED NOT NULL DEFAULT 0,
+		address_book_id INT UNSIGNED NULL DEFAULT NULL,
 		PRIMARY KEY (id),
 		KEY idx_user (user_id),
 		KEY idx_status_next_charge (status, next_charge_at),
@@ -5558,6 +5571,15 @@ function upgrade_2026_11_0_form_list_view_address() {
 		$info = install_column_info($table, $name);
 
 		if (!$info) {
+
+			continue;
+
+		}
+
+		// 11.0.374 made the column plain text, which takes every value.
+		if (stripos(trim((string) $info['Type']), 'enum(') !== 0) {
+
+			install_skipped(lang(array('string' => '{var:1} is plain text already', 'vars' => $table . '.' . $name)));
 
 			continue;
 
@@ -12443,5 +12465,377 @@ function upgrade_2026_11_0_campaign_action_text() {
 function upgrade_2026_11_0_action_is_enum($action) {
 
 	return is_array($action) && (stripos((string) ($action['Type'] ?? ''), 'enum(') === 0);
+
+}
+
+// 11.0.367 - When a comment was announced to its topic's author and followers:
+// comments.announced_timestamp, 0 for one not announced yet. Every comment
+// published at the update takes the time it was written, so an old reply
+// hidden and shown again counts as announced; one waiting for approval stays
+// 0. The column goes in place where the server can, else it copies the table,
+// as 11.0.330 does.
+function upgrade_2026_11_0_comment_announced() {
+
+	$columns = array(
+		'announced_timestamp' => "INT UNSIGNED NOT NULL DEFAULT 0",
+	);
+
+	if (!install_add_columns_instant('comments', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('comments', $column)) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'comments.' . $column)));
+
+			}
+
+			install_add_column('comments', $column, $definition);
+
+		}
+
+	}
+
+	upgrade_2026_11_0_comment_announced_fill();
+
+	install_note(lang('The comments already published are recorded as announced to their followers.'));
+
+}
+
+// Fills the stamp in slices of the primary key, each a short write of its
+// own, so the site's comments are never locked as a whole. Only a published
+// comment without a stamp is written: a stamp is never changed, and a run
+// after a cut one goes on with what is left. It pauses once the time is spent
+// and this pass has written something, so every pass moves on; the place is
+// kept for the passes of one request, and a new request reads past the
+// finished slices without writing. A comment without a writing time takes 1,
+// as 0 would read as not announced.
+function upgrade_2026_11_0_comment_announced_fill() {
+
+	static $after = 0;
+
+	$last = (int) db_value("SELECT MAX(id) FROM comments");
+
+	$written = 0;
+
+	while ($after < $last) {
+
+		if (($written > 0) && (install_pass_seconds() >= install_pause_budget())) {
+
+			install_pause(lang(array('string' => 'The published comments are being marked as announced, up to number {var:1}', 'vars' => $after)));
+
+		}
+
+		$to = (int) db_value("SELECT id FROM comments WHERE id > '" . $after . "' ORDER BY id LIMIT 4999, 1");
+
+		if ($to === 0) {
+
+			$to = $last;
+
+		}
+
+		db(
+			"UPDATE comments
+			SET announced_timestamp = GREATEST(created_timestamp, 1)
+			WHERE
+				(id > '" . $after . "')
+				AND (id <= '" . $to . "')
+				AND (published = '1')
+				AND (announced_timestamp = 0)");
+
+		$written += max(0, (int) mysqli_affected_rows(db::$con));
+
+		$after = $to;
+
+	}
+
+}
+
+// 11.0.368 - An order whose invoice was written outside Pinegrap
+// (orders.erp_invoiced_outside): 1 while it is marked so. Every order that is
+// there keeps 0. The column goes in place where the server can, else it
+// copies the table, as 11.0.286 does.
+function upgrade_2026_11_0_order_invoiced_outside() {
+
+	$columns = array(
+		'erp_invoiced_outside' => "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0",
+	);
+
+	if (!install_add_columns_instant('orders', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('orders', $column)) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'orders.' . $column)));
+
+			}
+
+			install_add_column('orders', $column, $definition);
+
+		}
+
+	}
+
+	install_note(lang('An order can record that its invoice was written outside Pinegrap. The orders already there are not changed.'));
+
+}
+
+// 11.0.369 - The payment provider that took an order's card
+// (orders.payment_driver): the driver's key, '' while it is not known, as for
+// every order from before this step. The column goes in place where the server
+// can, else it copies the table, as 11.0.286 does.
+function upgrade_2026_11_0_order_payment_driver() {
+
+	$columns = array(
+		'payment_driver' => "VARCHAR(32) NOT NULL DEFAULT ''",
+	);
+
+	if (!install_add_columns_instant('orders', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('orders', $column)) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'orders.' . $column)));
+
+			}
+
+			install_add_column('orders', $column, $definition);
+
+		}
+
+	}
+
+	install_note(lang('An order can record which payment provider took its card. The orders already there are not changed.'));
+
+}
+
+// 11.0.370 - The note a buyer writes at the checkout (orders.notes), plain
+// text, NULL for an order without one. submit_order.php, the order view
+// widget, the API and the Workspace use the column where it is; until this
+// step only a site that had added it by hand kept the note, and such a column
+// stays as it is. The column goes in place where the server can, else it
+// copies the table, as 11.0.286 does.
+function upgrade_2026_11_0_order_notes() {
+
+	$columns = array(
+		'notes' => "TEXT NULL",
+	);
+
+	if (!install_add_columns_instant('orders', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('orders', $column)) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'orders.' . $column)));
+
+			}
+
+			install_add_column('orders', $column, $definition);
+
+		}
+
+	}
+
+	install_note(lang('An order keeps the note the buyer writes at the checkout. The orders already there have none.'));
+
+}
+
+// 11.0.371 - The earlier file names of a record's upload fields
+// (includes/fn/record_old_file.php): one row a name, the record (forms.id) and
+// the field (form_fields.id) that had it, so the old address leads to the file
+// the field has now. file_name as files.name; created_at in Unix seconds.
+// Names are kept from the upgrade on.
+function upgrade_2026_11_0_form_old_file() {
+
+	install_create_table('form_old_file', "CREATE TABLE form_old_file (
+		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		form_id        INT UNSIGNED NOT NULL DEFAULT 0,
+		form_field_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		file_name      VARCHAR(100) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		created_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_name (file_name),
+		KEY idx_form (form_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('The address of a replaced picture of a post or a submitted form leads to the new one.'));
+
+}
+
+// 11.0.372 - The levels and the filter fields of a saved order report as
+// plain text: order_reports.summarize_by_1 to _3 and order_report_filters.field
+// were ENUMs, which store a value outside their list as '' without an error,
+// so every new level needed a schema step. The list in the code decides now
+// what may be saved. An ENUM becomes VARCHAR(32), which holds every value of
+// the lists (21 characters at most) as it is; a column that is no ENUM any
+// more is left alone, so the step runs twice without a change.
+function upgrade_2026_11_0_order_report_levels() {
+
+	$columns = array(
+		array('order_reports', 'summarize_by_1'),
+		array('order_reports', 'summarize_by_2'),
+		array('order_reports', 'summarize_by_3'),
+		array('order_report_filters', 'field'),
+	);
+
+	foreach ($columns as $target) {
+
+		list($table, $column) = $target;
+
+		$info = install_column_info($table, $column);
+
+		if (!is_array($info)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table . '.' . $column)));
+
+		} elseif (stripos(trim((string) $info['Type']), 'enum(') !== 0) {
+
+			install_skipped(lang(array('string' => '{var:1} is plain text already', 'vars' => $table . '.' . $column)));
+
+		} else {
+
+			install_modify_column($table, $column, "VARCHAR(32) NOT NULL DEFAULT ''");
+
+		}
+
+	}
+
+	install_note(lang('Order Reports: a saved report can hold a new kind of grouping or filter without another database step. The saved reports are not changed.'));
+
+}
+
+// 11.0.373 - Damaged goods in stock. stock_locations.closed_to_sale: 1 for a
+// location whose units are not for sale, 0 for every location that is there.
+// order_return_items.fit_quantity: the units of a returned line found fit for
+// sale when the goods came back, NULL while nobody has said, as for every
+// return from before this step; fit_location_id: the location that took them,
+// 0 for none. The units not fit are the line's quantity less fit_quantity;
+// their location and reason stand in stock_moves. No row is changed.
+function upgrade_2026_11_0_damaged_stock() {
+
+	install_add_column('stock_locations', 'closed_to_sale', "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0");
+	install_add_column('order_return_items', 'fit_quantity', "INT(10) UNSIGNED NULL DEFAULT NULL");
+	install_add_column('order_return_items', 'fit_location_id', "INT(10) UNSIGNED NOT NULL DEFAULT 0");
+
+	install_note(lang('A stock location can be marked as not for sale, and a return can record how many units came back fit for sale. The locations and returns already there are not changed.'));
+
+}
+
+// 11.0.374 - The standard fields a form list view sorts and filters by as
+// plain text: form_list_view_pages.order_by_1_standard_field to _3 and
+// form_list_view_filters.standard_field were ENUMs, which 11.0.164 had to
+// widen for one new field. pg_form_list_view_field_values() (includes/fn/
+// forms.php) decides now what is offered, saved and read. An ENUM becomes
+// VARCHAR(40), which holds every value of the lists (29 characters at most)
+// as it is; a column that is no ENUM any more is left alone, so the step runs
+// twice without a change.
+function upgrade_2026_11_0_form_list_view_fields() {
+
+	$columns = array(
+		array('form_list_view_pages', 'order_by_1_standard_field'),
+		array('form_list_view_pages', 'order_by_2_standard_field'),
+		array('form_list_view_pages', 'order_by_3_standard_field'),
+		array('form_list_view_filters', 'standard_field'),
+	);
+
+	foreach ($columns as $target) {
+
+		list($table, $column) = $target;
+
+		$info = install_column_info($table, $column);
+
+		if (!is_array($info)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table . '.' . $column)));
+
+		} elseif (stripos(trim((string) $info['Type']), 'enum(') !== 0) {
+
+			install_skipped(lang(array('string' => '{var:1} is plain text already', 'vars' => $table . '.' . $column)));
+
+		} else {
+
+			install_modify_column($table, $column, "VARCHAR(40) NOT NULL DEFAULT ''");
+
+		}
+
+	}
+
+	install_note(lang('Form List View: a new field to sort or filter by no longer needs a database step. The lists already set up are not changed.'));
+
+}
+
+// 11.0.375 - What two visits of one address are matched by: visitors.ip_match,
+// eight bytes, NULL on every row from before this step. ip_address holds IPv4
+// alone, so every IPv6 visitor is 0 there. idx_ip_match serves the look for a
+// visit of the last minutes. The column is added in place where the server
+// can; elsewhere it copies the table, and so may the index: neither is
+// started once this pass's budget is spent (install_pass_spent()), it waits
+// for the next pass. No row is filled.
+function upgrade_2026_11_0_visitor_ip_match() {
+
+	$columns = array('ip_match' => "BINARY(8) NULL DEFAULT NULL");
+
+	if (!install_add_columns_instant('visitors', $columns)) {
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'visitors: {var:1} follows in the next pass', 'vars' => 'ip_match')));
+
+		}
+
+		install_add_column('visitors', 'ip_match', $columns['ip_match']);
+
+	}
+
+	if (install_pass_spent() && !install_index_exists('visitors', 'idx_ip_match')) {
+
+		install_pause(lang(array('string' => 'visitors: {var:1} follows in the next pass', 'vars' => 'idx_ip_match')));
+
+	}
+
+	install_add_index('visitors', 'idx_ip_match', "INDEX idx_ip_match (ip_match, stop_timestamp)");
+
+	install_note(lang('The visitor records have room to tell IPv6 visitors apart. The records already there are not changed.'));
+
+}
+
+// 11.0.376 - The units a stock move really changed:
+// erp_stock_moves.stock_changed. A sale larger than the stock stops it at 0,
+// so a cancel or a return may put back only what the move took. NULL is "not
+// recorded": every move from before this step, counted by its whole quantity
+// as before. No row is filled.
+function upgrade_2026_11_0_stock_changed() {
+
+	install_add_column('erp_stock_moves', 'stock_changed', "INT NULL DEFAULT NULL");
+
+	install_note(lang('Each ERP stock move has room for the units it really changed. The moves already there are not changed.'));
+
+}
+
+// 11.0.377 - The delivery address chosen for a subscription's renewals:
+// subscriptions.address_book_id (address_book.id). NULL is no choice: the
+// renewal goes to the first order's address. No foreign key and no index: it
+// is read with its own row, and an entry deleted since is met at the renewal.
+function upgrade_2026_11_0_subscription_address() {
+
+	install_add_column('subscriptions', 'address_book_id', "INT UNSIGNED NULL DEFAULT NULL");
+
+	install_note(lang('A subscription has room for a delivery address of its own. The subscriptions already there keep the first order\'s address.'));
+
+}
+
+// 11.0.378 - An attribute a product can have several options of (a part that
+// fits thirty machines): product_attributes.several. 1 marks a quality of the
+// product, never a shopper's choice; 0 is every attribute from before this
+// step. The options need no column: products_attributes_xref holds several
+// rows of one attribute already.
+function upgrade_2026_11_0_attribute_several() {
+
+	install_add_column('product_attributes', 'several', "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0");
+
+	install_note(lang('A product attribute has room for a mark that a product can have several of its options. The attributes already there are not changed.'));
 
 }

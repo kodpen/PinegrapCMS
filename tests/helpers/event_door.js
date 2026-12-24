@@ -3,8 +3,8 @@
  *
  * Runs assets/js/event_check_in.js without a browser for
  * tests/event_check_in_door_test.php: just enough of a page, a clock that
- * moves only when the scenario waits, a camera whose codes the scenario
- * sets and a server whose answers it writes.
+ * moves only when the scenario waits, the camera scanner (pg_qr_scan.js)
+ * with a browser's reader whose codes the scenario sets, and a server whose answers it writes.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -14,6 +14,7 @@
 'use strict';
 
 const fs = require('fs');
+const path = require('path');
 
 let now = 1000000;
 let timers = [];
@@ -108,13 +109,17 @@ let answer = function () { return { ok: true }; };
     'check_in_reload', 'check_in_csv', 'check_in_excel', 'check_in_show_all', 'check_in_show_not_in', 'check_in_show_in'].forEach(function (id) { byId[id] = element('div'); });
 
 // The words are their own keys, so a scenario names the text it expects.
-byId.check_in.attributes['data-texts'] = JSON.stringify(['scan', 'stop', 'aim', 'no_reader', 'no_camera', 'failed', 'none', 'check_in', 'checked_in',
-    'undo', 'undone', 'checking', 'several', 'several_help', 'more', 'loading', 'list_failed'].reduce(function (all, key) { all[key] = key; return all; }, {}));
+byId.check_in.attributes['data-texts'] = JSON.stringify(['scan', 'stop', 'aim', 'failed', 'none', 'check_in', 'checked_in',
+    'undo', 'undone', 'checking', 'several', 'several_help', 'more', 'loading', 'list_failed'].reduce(function (all, key) { all[key] = key; return all; }, { camera: { refused: 'refused', taken: 'taken', reader: 'no reader' } }));
 byId.check_in_pick.value = 'e-12-4';
 byId.check_in_answer.classList.add('d-none');
 byId.check_in_show_all.attributes['aria-pressed'] = 'true';
 
 const pageDocument = element('document');
+
+byId.check_in_video.readyState = 4;
+byId.check_in_video.videoWidth = 640;
+byId.check_in_video.videoHeight = 480;
 
 pageDocument.hidden = false;
 pageDocument.getElementById = function (id) { return byId[id] || null; };
@@ -129,6 +134,7 @@ const pageWindow = {
     clearTimeout: drop,
     setInterval: function (fn, ms) { return later(fn, ms, true); },
     clearInterval: drop,
+    addEventListener: function () {},
     matchMedia: function () { return { matches: door.touch === true }; },
     location: { pathname: '/event_check_in.php' },
     history: { replaceState: function () {} },
@@ -169,8 +175,10 @@ function pageFetch(url, options) {
 const PageDate = { now: function () { return now; } };
 
 const start = function () {
-    new Function('window', 'document', 'navigator', 'fetch', 'Date', fs.readFileSync(process.argv[2], 'utf8'))(
-        pageWindow, pageDocument, pageNavigator, pageFetch, PageDate);
+    [path.join(path.dirname(process.argv[2]), 'pg_qr_scan.js'), process.argv[2]].forEach(function (file) {
+        new Function('window', 'document', 'navigator', 'fetch', 'Date', fs.readFileSync(file, 'utf8'))(
+            pageWindow, pageDocument, pageNavigator, pageFetch, PageDate);
+    });
 };
 
 const door = {
@@ -181,6 +189,8 @@ const door = {
     // The telephone's screen goes off or comes back.
     hide: function (off) { pageDocument.hidden = off; pageDocument.fire('visibilitychange'); },
     server: function (fn) { answer = fn; },
+    // The browser gives no camera, for this reason (an error's name).
+    noCamera: function (name) { pageNavigator.mediaDevices.getUserMedia = function () { return Promise.reject(Object.assign(new Error('camera'), { name: name })); }; },
     // A row of the list as the server sends it.
     row: function (id, name, state, more) {
         return Object.assign({ id: id, line: id, name: name, of: 'ticket 1 of 1', came: '', state: state, pill: (state === 'used') ? 'In' : '', tone: 'teal', note: '' }, more || {});

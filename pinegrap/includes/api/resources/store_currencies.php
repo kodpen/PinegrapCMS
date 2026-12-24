@@ -116,6 +116,13 @@ function api_store_currency_values($row, $params) {
 
 	}
 
+	// Only when sent: a save without it leaves the switch as it stands.
+	if (array_key_exists('keep_rate', $params)) {
+
+		$values['keep_rate'] = $params['keep_rate'] ? 1 : 0;
+
+	}
+
 	return $values;
 
 }
@@ -153,8 +160,9 @@ function api_store_currency_kept($row, $values) {
 
 // The screen's refusals for a currency, field => message: a blank name, a
 // code that is not three letters, a symbol too long for the column, the
-// stored base switched off, a rate the column cannot keep. Pure.
-function api_store_currency_errors($values, $stored_base) {
+// stored base switched off, a rate the column cannot keep, a rate kept for
+// the base or before the database has the column ($keep_ready). Pure.
+function api_store_currency_errors($values, $stored_base, $keep_ready = true) {
 
 	$errors = array();
 
@@ -185,6 +193,16 @@ function api_store_currency_errors($values, $stored_base) {
 	if (($message = api_store_currency_rate_error($values['exchange_rate'], $values['base'])) !== '') {
 
 		$errors['exchange_rate'] = $message;
+
+	}
+
+	if (!empty($values['keep_rate']) && ((int)$values['base'] === 1)) {
+
+		$errors['keep_rate'] = lang('The rate of the base currency is always 1, so there is none to keep.');
+
+	} elseif (!empty($values['keep_rate']) && !$keep_ready) {
+
+		$errors['keep_rate'] = lang('A rate can be kept once this site\'s database update has been run.');
 
 	}
 
@@ -239,7 +257,7 @@ function api_store_currency_prepare($params, $row, $asks = true) {
 	$values = api_store_currency_values($row, $params);
 	$id = ($row === null) ? 0 : (int)$row['id'];
 
-	foreach (api_store_currency_errors($values, ($row === null) ? 0 : (int)$row['base']) as $field => $message) {
+	foreach (api_store_currency_errors($values, ($row === null) ? 0 : (int)$row['base'], pg_store_currency_keep_rate_ready()) as $field => $message) {
 
 		api_fail_validation($message, $field);
 
@@ -411,6 +429,7 @@ function api_store_currencies_rates($params) {
 		'requested' => $refresh['wanted'],
 		'updated'   => (int)$refresh['updated'],
 		'failed'    => $refresh['failed'],
+		'kept'      => $refresh['kept'],
 		'reached'   => (bool)$refresh['reached']
 	));
 

@@ -835,6 +835,22 @@ function api_basic_challenge() {
 
 }
 
+// Whether the refusal of $needed is kept for a card under Claude's answer.
+// Asked only for an application's own key, never for a person's device.
+function api_fail_scope_card($needed) {
+
+	if (!defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED || !api_current_app() || (api_current_device() !== null)) {
+
+		return false;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+	return function_exists('ws_ai_permission_claude_stop') && ws_ai_permission_claude_stop($needed);
+
+}
+
 // A permission of a module that is switched off is refused with that, as the
 // calendar routes always meant to (api_calendars_require()): "does not hold
 // the permission" sent the key's owner to grant one it already had.
@@ -859,10 +875,20 @@ function api_fail_scope($needed) {
 
 	}
 
-	api_fail(403, 'insufficient_scope', lang(array(
+	$message = lang(array(
 		'string' => 'This application does not hold the {var:1} permission.',
 		'vars'   => $needed
-	)));
+	));
+
+	// Claude at work on a person's request: its answer carries a card that
+	// asks for the permission (assistant_permission_card.php).
+	if (api_fail_scope_card($needed)) {
+
+		$message .= ' ' . ws_ai_permission_note();
+
+	}
+
+	api_fail(403, 'insufficient_scope', $message);
 
 }
 

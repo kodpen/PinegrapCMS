@@ -123,7 +123,7 @@ $version = function ($path) {
 };
 
 echo '<!DOCTYPE html>
-<html lang="' . h(lang(array('info' => ''))) . '">
+<html lang="' . h(lang(array('info' => ''))) . '"' . pg_tr_dir_attr(lang(array('info' => ''))) . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

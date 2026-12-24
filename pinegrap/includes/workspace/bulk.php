@@ -552,7 +552,14 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
 
             case 'percent':
             case 'add':
-                $raw = str_replace(',', '.', trim((string) ($bulk['value'] ?? '')));
+                $raw = $bulk['value'] ?? '';
+
+                // "100 g" added to a weight, in the pounds it is kept in.
+                if (($operation === 'add') && (ws_change_measure($field) !== '')) {
+                    $raw = ws_change_measure_value(ws_change_measure($field), $raw);
+                }
+
+                $raw = str_replace(',', '.', trim((string) $raw));
 
                 if (!is_numeric($raw) || ((float) $raw == 0.0) || (($operation === 'percent') && (((float) $raw <= -100) || ((float) $raw > 1000)))) {
                     return $fail(($operation === 'percent')
@@ -952,6 +959,7 @@ function ws_bulk_summary($spec, $count, $values = false)
             case 'add':
                 $field = ws_change_field($type, $spec['field']);
                 $amount = ($field && ($field[0] === 'money')) ? ws_money_out((int) round(abs($spec['value']))) : rtrim(rtrim(number_format(abs($spec['value']), 4, '.', ''), '0'), '.');
+                $amount = ($field && (ws_change_measure($field) !== '')) ? ws_change_show($spec['type'], $spec['field'], $amount) : $amount;
                 $text = lang(array('string' => '{var:1}: {var:2} {var:3} on {var:4} records ({var:5})', 'vars' => array(
                     $what, ($spec['value'] < 0) ? lang('subtract') : lang('add'), $amount, $count, $type['label'])));
                 break;
@@ -1004,6 +1012,12 @@ function ws_bulk_present($row)
     $state = is_array($state) ? $state : array();
     $total = (int) ($state['total'] ?? ($state['matched'] ?? 0));
     $rows = array_values((array) ($state['sample'] ?? array()));
+
+    // A weight or size of a card kept before its rows named the unit: the
+    // bare figure is the pounds or inches the record keeps.
+    if ((($spec['action'] ?? '') === 'update') && isset($spec['type'], $spec['field'])) {
+        $rows = ws_change_measure_rows($spec['type'], $spec['field'], $rows);
+    }
 
     return array(
         'summary'  => isset($spec['type']) ? ws_bulk_summary($spec + array('fields' => array(), 'only_empty' => '', 'scope' => 'all'), (int) ($state['matched'] ?? $total), true) : '',

@@ -846,6 +846,7 @@
     "visitor, analytics, tracking code, tracking, statistics, google analytics, retention, ip address": "visitor, analytics, tracking code, tracking, statistics, google analytics, retention, ip address, ziyaretci, ziyaretçi, analitik, takip kodu, istatistik, saklama süresi, ip adresi",
     "visitor-berths": "misafir-baglama-yerleri",
     "visitors": "ziyaretçi",
+    "visitors: {var:1} follows in the next pass": "visitors: {var:1} sonraki geçişte eklenecek",
     "visitor{suffix:1} wait{suffix:2} for an answer": "ziyaretçi yanıt bekliyor",
     "vitamins, skin care, sun cream, baby, first aid, blood pressure monitor": "vitaminler, cilt bakımı, güneş kremi, bebek, ilk yardım, tansiyon aleti",
     "volunteer": "gonullu-ol",

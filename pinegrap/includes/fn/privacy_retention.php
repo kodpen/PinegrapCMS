@@ -271,7 +271,7 @@ function pg_privacy_rules_catalogue()
         // an application programme and the reviews on it, and with the Data
         // table rows a flow added for it. One other people answered on a
         // public page stays with their answers, its texts and sender replaced.
-        'forms'    => array('unit' => 'years', 'default' => 2, 'min' => 1, 'max' => 20, 'table' => 'forms', 'entries' => array('ws_wtable_added', 'ws_wtable_bin_added', 'record_revisions', 'files', 'form_data', 'form_signatures', 'form_old_address', 'seo_record', 'application_reviews', 'application_entries', 'kept_forms', 'forms')),
+        'forms'    => array('unit' => 'years', 'default' => 2, 'min' => 1, 'max' => 20, 'table' => 'forms', 'entries' => array('ws_wtable_added', 'ws_wtable_bin_added', 'record_revisions', 'files', 'form_data', 'form_signatures', 'form_old_address', 'form_old_file', 'seo_record', 'application_reviews', 'application_entries', 'kept_forms', 'forms')),
         // The cart row stays: cart recovery counts open carts from orders.
         'carts'    => array('unit' => 'days', 'default' => 90, 'min' => 31, 'max' => 3650, 'table' => 'orders', 'entries' => array('ship_tos', 'orders')),
         'orders'   => array('unit' => 'years', 'default' => null, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'orders')),
@@ -1500,8 +1500,10 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply)
 
         if ((int) ($row['contact_id'] ?? 0) > 0) {
             $input = array('contact_id' => (int) $row['contact_id']);
-        } elseif (((int) ($row['user_id'] ?? 0) > 0) && ((int) ($row['ip_address'] ?? 0) !== 0)) {
-            $input = array('user_id' => (int) $row['user_id']);
+        } elseif ($row) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_forms.php');
+            $user_id = pg_privacy_own_form_user_id($row, pg_privacy_member_accounts(pg_privacy_own_forms_asked(array($row)), false));
+            $input = ($user_id > 0) ? array('user_id' => $user_id) : $input;
         }
 
         // The sender's own answers under it are not other people's.

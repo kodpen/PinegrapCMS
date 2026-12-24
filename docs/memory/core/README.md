@@ -25,7 +25,7 @@ Code rules, file layout, translation, JavaScript twins and bundles, roles and ac
 - `campaign-profile-*`: 12 files; start at `campaign-profile-overview.md`.
 - `code-editor-*`: 7 files.
 - `contact-merge-*`: 6 files.
-- `content-translation-*`: 16 files; start at `content-translation-overview.md`.
+- `content-translation-*`: 18 files; start at `content-translation-overview.md`.
 - `email-campaign-*`: 7 files.
 - `lang-pack-*`: 9 files.
 - `mail-bounce-*`: 6 files; start at `mail-bounces.md`.

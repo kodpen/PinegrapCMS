@@ -3199,7 +3199,7 @@ function ws_step_mcp_check($viewer, $config, $asking = true)
     $server = ws_mcp_active_servers()[(int) $config['server_id']] ?? null;
 
     if (!$server) {
-        return $refuse(lang('That MCP server could not be found.'));
+        return $refuse(ws_flow_list_refusal($viewer, 'mcp', (int) $config['server_id']) ?: lang('That MCP server could not be found.'));
     }
 
     $tool = (string) $config['tool'];
@@ -4402,7 +4402,13 @@ function ws_step_row_check($viewer, $kind, $config)
     }
 
     if ($gate !== '') {
-        return $refuse(lang('Choose a table you may change.'));
+        return $refuse(ws_flow_list_refusal($viewer, 'tables_edit', (int) $config['table_id']) ?: lang('Choose a table you may change.'));
+    }
+
+    $columns = ws_wtable_columns((int) $table['id']);
+
+    if (!ws_flow_table_writable(array('edit' => true, 'columns' => $columns))) {
+        return $refuse(ws_flow_list_refusal($viewer, 'tables_edit', (int) $table['id']) ?: lang('Choose a table you may change.'));
     }
 
     $cells = ws_step_row_cells($config['cells']);
@@ -4411,7 +4417,6 @@ function ws_step_row_check($viewer, $kind, $config)
         return $refuse(lang('The cells are not a JSON object of column ids and values.'));
     }
 
-    $columns = ws_wtable_columns((int) $table['id']);
     $refusal = ws_step_row_cells_refusal($columns, $cells, $kind);
 
     if ($refusal !== '') {

@@ -657,7 +657,8 @@ function pg_support_form_files_taken($files, $max)
 /**
  * The mail a request is taken in as (pure): plain text in UTF-8, the
  * customer as its sender, a Message-ID of its own so a second run for the
- * same record is refused as a duplicate. No header marks it automatic.
+ * same record is refused as a duplicate. No header marks it automatic;
+ * no_answer asks for no automatic answer (ws_mail_auto_reply_allowed()).
  *
  * @param array $mail from_email, from_name, to, subject, text, message_id
  *                    (without brackets), date (unix time), attachments
@@ -689,6 +690,11 @@ function pg_support_form_mail_raw($mail)
         'Message-ID: <' . $line($mail['message_id'] ?? '') . '>',
         'MIME-Version: 1.0',
     );
+
+    if (!empty($mail['no_answer'])) {
+        $headers[] = 'X-Auto-Response-Suppress: All';
+    }
+
     $text = chunk_split(base64_encode(str_replace("\r\n", "\n", (string) ($mail['text'] ?? ''))), 76, "\r\n");
     $files = isset($mail['attachments']) ? array_values((array) $mail['attachments']) : array();
 
@@ -755,9 +761,12 @@ function pg_support_form_tie($address, $user_id, $user_email, $contact_id, $cont
  *
  * @param int $page_id
  * @param int $form_id the record (forms.id)
+ * @param bool $address_held the sender's address is over its limit for the
+ *                     day: the request gets no automatic answer, from the box
+ *                     or from a flow
  * @return int the conversation's id, 0 when none was opened
  */
-function pg_support_form_request($page_id, $form_id)
+function pg_support_form_request($page_id, $form_id, $address_held = false)
 {
     $page_id = (int) $page_id;
     $form_id = (int) $form_id;
@@ -774,8 +783,9 @@ function pg_support_form_request($page_id, $form_id)
         return 0;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
     $rows = pg_support_form_rows_labelled(
-        (array) db_items("SELECT form_field_id, data FROM form_data WHERE form_id = '" . $form_id . "' ORDER BY id"),
+        pg_form_answers_as_text($form_id),
         pg_coll_field_kinds($page_id),
         'pg_sw_feed_reference_label');
     $answer = function ($field_id) use ($rows) {
@@ -869,6 +879,7 @@ function pg_support_form_request($page_id, $form_id)
         'message_id' => 'pg-form-' . $form_id . '@' . pg_mail_hostname(),
         'date'       => time(),
         'attachments' => $attachments,
+        'no_answer'  => (bool) $address_held,
     ));
 
     try {
@@ -877,6 +888,7 @@ function pg_support_form_request($page_id, $form_id)
             // The request's list label leads back to the record.
             'source' => 'form',
             'source_id' => $form_id,
+            'address_held' => (bool) $address_held,
         ));
     } catch (Throwable $error) {
         $result = array('status' => 'refused', 'reason' => 'error', 'conversation_id' => 0);

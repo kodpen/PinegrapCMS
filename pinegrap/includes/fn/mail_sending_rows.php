@@ -186,10 +186,16 @@ function pg_mail_sending_fold_domain($health)
  *
  * @param bool       $on  the campaign job is switched on
  * @param int|string $max EMAIL_CAMPAIGN_JOB_NUMBER_OF_EMAILS
+ * @param int        $waiting automatic e-mails that wait for the job
  * @return array line, pill, attention
  */
-function pg_mail_sending_fold_campaign($on, $max)
+function pg_mail_sending_fold_campaign($on, $max, $waiting = 0)
 {
+    if (!$on && ((int) $waiting > 0)) {
+        return array('line' => lang(array('string' => 'Scheduled sending off · {var:1} waiting', 'vars' => array(pg_format_number((int) $waiting, 0)))),
+            'pill' => array(lang('Off'), 'pg-tone-amber'), 'attention' => true);
+    }
+
     if (!$on) {
         return array('line' => lang('Scheduled sending off'), 'pill' => array(lang('Off'), 'pg-tone-gray'), 'attention' => false);
     }
