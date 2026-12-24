@@ -63,7 +63,7 @@ function api_meta_read($params) {
 				// Spelled out because it is the single most common way to get an
 				// integration wrong: 1999 is 19.99, not 1999.00. minor_units says how
 				// many decimals the currency is shown with; it does not scale amounts.
-				'money_format'  => 'Money is a whole number of minor units, which are hundredths in every currency: 1999 is 19.99, and 500000 is 5000 yen, whatever decimals the currency has.'
+				'money_format'  => 'Money is in minor units: hundredths, also in yen. 1999 is 19.99, and 500000 is 5000 yen.'
 			)
 		),
 		'order_statuses' => api_order_statuses(),

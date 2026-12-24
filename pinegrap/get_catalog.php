@@ -467,6 +467,8 @@ function get_catalog($properties) {
                     $output_top_item_price .= pg_price_reference_html(isset($reference_prices[$top_item['id']]) ? $reference_prices[$top_item['id']] : null);
                 }
                 
+                $output_top_item_price .= pg_preorder_note_html($top_item['preorder_label']);
+
                 $output_top_item_more_detail = '';
                 
                 // if this item is a product group and this product group is set to display its contents on a catalog page, then prepare link to catalog page
@@ -521,7 +523,7 @@ function get_catalog($properties) {
                         ' . $output_edit_container_start . '
                         ' . $output_top_item_full_description . '
                         ' . $output_top_item_keywords . '
-                        ' . $output_top_item_price . pg_preorder_note_html($top_item['preorder_label']) . '
+                        ' . $output_top_item_price . '
                         ' . $output_top_item_more_detail . '
                         ' . $output_edit_container_end . '
                     </div>';

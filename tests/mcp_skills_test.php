@@ -294,7 +294,7 @@ function test_mcp_skills_capability()
 // takes them for the currency's smallest unit reads a yen order 100 times.
 function test_mcp_skills_money_rule_is_one_sentence()
 {
-	$rule = 'Money is a whole number of minor units, which are hundredths in every currency: 1999 is 19.99, and 500000 is 5000 yen, whatever decimals the currency has.';
+	$rule = 'Money is in minor units: hundredths, also in yen.';
 
 	foreach (array('orders', 'products') as $name) {
 		pg_assert_contains($rule, pg_mcp_skill_text($name), $name);

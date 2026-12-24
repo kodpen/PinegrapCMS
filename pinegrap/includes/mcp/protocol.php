@@ -386,7 +386,7 @@ function pg_mcp_capabilities() {
 function pg_mcp_instructions() {
 
 	return 'Tools for the website ' . pg_mcp_site_name() . ' (' . pg_oauth_host() . '), run with the permissions of the person who connected. '
-		. pg_mcp_instructions_tools(function_exists('pg_mcp_is_compact') && pg_mcp_is_compact(), !function_exists('pg_mcp_caller_money_open') || pg_mcp_caller_money_open()) . ' Money is a whole number of minor units, which are hundredths in every currency: 1999 is 19.99, and 500000 is 5000 yen, whatever decimals the currency has. '
+		. pg_mcp_instructions_tools(function_exists('pg_mcp_is_compact') && pg_mcp_is_compact(), !function_exists('pg_mcp_caller_money_open') || pg_mcp_caller_money_open()) . ' Money is in minor units: hundredths, also in yen. '
 		. 'Lists are paged: pass page.next_cursor back as cursor while page.has_more is true. '
 		. 'Writes that accept dry_run can be checked first with dry_run: true, which writes nothing. '
 		. 'A failed call returns the API\'s error object with a stable code and a message.'
