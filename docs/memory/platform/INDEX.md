@@ -518,7 +518,7 @@
 - record-live-time.md: A post whose planned minute passes without a save: the general job's look at date fields compared with now, which makes kept pages and sitemap.xml old and sends the Fediverse sweep
 - record-page-schema-type.md: A custom form chooses the schema.org type of its record pages (BlogPosting, Article, NewsArticle, ItemPage, none) and their author; what each writes, where each is stored, read and set.
 - record-rename-address.md: A renamed record (post, category) keeps its old pretty address: form_old_address (11.0.279), the 301 from /<page>/<old name>, ?category=<old name>, live names first, 20 a record (#11439) [decision: decisions-made-schema-52.md]
-- record-without-address-name.md: A record whose title gives no address name (Cyrillic, Greek, Arabic, Chinese, emoji) on a form with pretty URLs: never "already in use", opened by its reference code (#19061)
+- record-without-address-name.md: A record whose title gives no address name (Arabic, Hebrew, Chinese, emoji) on a form with pretty URLs: never "already in use", opened by its reference code (#19061)
 - recurring-payment-job-hunt.md: The bug hunt of the recurring payment job script (2026-12-08): the run lock, the PayPal Payments Pro branch ending iyzico lines, the answer read; what read clean [decision: decisions-made-product-298.md]
 - redirect-after-hostname.md: Never append raw input after HOSTNAME in a redirect; use pg_safe_redirect_path() everywhere, why it checks only the first two characters, and why it percent-encodes non-ASCII bytes.
 - redirect-validator-context.md: Redirect validation corner rules: leave escape_url() alone, validators are context-bound (pg_safe_back_url vs go()), go() hardening, no hand-written checks. [decision: decisions-made-access.md]
