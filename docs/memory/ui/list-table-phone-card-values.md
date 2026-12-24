@@ -13,4 +13,7 @@ module: list_table
 - Into the sheet, on its Close button: before, focus stayed on the card's button under the sheet, and a keyboard or screen reader user went on through the covered list.
 - Close or Escape (inside the sheet, below 1024 px) closes it and gives focus back to the card's "Details" while that button is still on the page, else to the bar's Details switch: the pure `detailsReturn(trigger, switch)` in `assets/js/pg_list_table.js`, Node test `test_list_table_js_details_return`. Close from the bar's own switch still returns to the switch.
 
+## How is an empty cell found and left out?
+- The pure `cellEmpty()` and `cellShows()` (the details panel's test too) in `assets/js/pg_list_table.js`; `markEmpty()` runs on printed and loaded rows, `Driver.markCell()` after quick edit opens, closes or saves a cell (`pg_list_table_edit.js`). CSS hides `td[data-pg-empty]` in the phone block only. Node test `test_list_table_js_cell_empty_mark`.
+
 Related: docs/memory/ui/list-table-phone.md, docs/memory/ui/list-table-details-narrow.md
