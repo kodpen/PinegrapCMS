@@ -375,9 +375,13 @@ function pg_design_ai_site_op($tree, $op)
  */
 function pg_design_ai_site_present($site)
 {
+    // The search page's name: the noun its address key holds. The key 'Search'
+    // is the word on a search button, a verb in most languages.
+    $search = (string) lang('search');
+    $search = mb_strtoupper(mb_substr($search, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($search, 1, null, 'UTF-8');
     $parts = array(
         'account' => lang('Sign-in and account'), 'inbox' => lang('Contact form and inbox'), 'staff' => lang('Staff area'),
-        'blog' => lang('Blog'), 'shop' => lang('Shop'), 'search' => lang('Search'), 'error' => lang('Error page'),
+        'blog' => lang('Blog'), 'shop' => lang('Shop'), 'search' => $search, 'error' => lang('Error page'),
     );
     $who = array('public' => lang('Everyone'), 'registration' => lang('Members'), 'private' => lang('Staff'));
     $out = array();

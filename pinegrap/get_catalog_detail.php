@@ -315,6 +315,9 @@ function get_catalog_detail($properties) {
     $non_donation_products_exist = false;
     $shippable_products = false;
 
+    // A market's fixed prices for all of them, in one query.
+    pg_market_prices_read($products);
+
     // Loop through the products to prepare info.
     foreach ($products as $key => $product) {
 
@@ -366,7 +369,7 @@ function get_catalog_detail($properties) {
         $references = pg_price_reference_catalog_items(array($item), $discounted_product_prices);
         $item_reference = isset($references[(int) $item['id']]) ? $references[(int) $item['id']] : null;
         $reference_label = pg_price_reference_label($item_reference);
-        $reference_price = ($reference_label !== '') ? prepare_price_for_output($item_reference['price'], false, '', 'plain_text', true, false) : '';
+        $reference_price = pg_price_reference_amount($item_reference);
         $reference_price_info = pg_price_reference_html($item_reference);
     }
 
@@ -753,17 +756,18 @@ function get_catalog_detail($properties) {
                         // We use array_values() below so that the associative products
                         // is converted into an array in JSON instead of an object,
                         // because it is easier to deal with as an array in js.
+                        $js_products = pg_market_js_products($products_for_js, (array) $discounted_product_prices);
                         $output_init_product_attributes =
                             '<script>
                                 software.init_product_attributes({
                                     attributes: ' . encode_json($attributes) . ',
-                                    products: ' . encode_json(array_values(pg_market_js_prices($products_for_js, 'price'))) . ',
+                                    products: ' . encode_json(array_values($js_products['products'])) . ',
                                     default_image_name: \'' . escape_javascript(pg_file_script_name($item['image_name'])) . '\',
                                     default_short_description: \'' . escape_javascript($item['short_description']) . '\',
                                     default_full_description: \'' . escape_javascript(pg_version_html_answer($item['full_description'])) . '\',
                                     default_details: \'' . escape_javascript(pg_version_html_answer($item['details'])) . '\',
                                     default_code: \'' . escape_javascript(pg_version_html_answer($item['code'])) . '\',
-                                    discounted_product_prices: ' . encode_json(pg_market_js_prices((array) $discounted_product_prices)) . ',
+                                    discounted_product_prices: ' . encode_json($js_products['discounted']) . ',
                                     visitor_currency_symbol: \'' . escape_javascript(VISITOR_CURRENCY_SYMBOL) . '\',
                                     visitor_currency_exchange_rate: \'' . escape_javascript(pg_market_js_rate()) . '\',
                                     visitor_currency_code_for_output: \'' . escape_javascript(VISITOR_CURRENCY_CODE_FOR_OUTPUT) . '\'
@@ -792,7 +796,7 @@ function get_catalog_detail($properties) {
                     $product_skus = array();
 
                     foreach ($products as $product) {
-                        $product_label = h(pg_product_store_name($product['short_description'], $product['name'])) . ' (' . prepare_price_for_output($product['price'], $product['discounted'], $product['discounted_price'], $output_product_list ? 'html' : 'plain_text') . ')';
+                        $product_label = h(pg_product_store_name($product['short_description'], $product['name'])) . ' (' . pg_product_price_output($product['id'], $product['price'], $product['discounted'], $product['discounted_price'], $output_product_list ? 'html' : 'plain_text') . ')';
 
                         // if inventory is enabled for the product,
                         // and the product is out of stock,
@@ -1296,17 +1300,18 @@ function get_catalog_detail($properties) {
                         // We use array_values() below so that the associative products
                         // is converted into an array in JSON instead of an object,
                         // because it is easier to deal with as an array in js.
+                        $js_products = pg_market_js_products($products_for_js, (array) $discounted_product_prices);
                         $footer_system .=
                             '<script>
                                 software.init_product_attributes({
                                     attributes: ' . encode_json($attributes) . ',
-                                    products: ' . encode_json(array_values(pg_market_js_prices($products_for_js, 'price'))) . ',
+                                    products: ' . encode_json(array_values($js_products['products'])) . ',
                                     default_image_name: \'' . escape_javascript(pg_file_script_name($item['image_name'])) . '\',
                                     default_short_description: \'' . escape_javascript($item['short_description']) . '\',
                                     default_full_description: \'' . escape_javascript(pg_version_html_answer($item['full_description'])) . '\',
                                     default_details: \'' . escape_javascript(pg_version_html_answer($item['details'])) . '\',
                                     default_code: \'' . escape_javascript(pg_version_html_answer($item['code'])) . '\',
-                                    discounted_product_prices: ' . encode_json(pg_market_js_prices((array) $discounted_product_prices)) . ',
+                                    discounted_product_prices: ' . encode_json($js_products['discounted']) . ',
                                     visitor_currency_symbol: \'' . escape_javascript(VISITOR_CURRENCY_SYMBOL) . '\',
                                     visitor_currency_exchange_rate: \'' . escape_javascript(pg_market_js_rate()) . '\',
                                     visitor_currency_code_for_output: \'' . escape_javascript(VISITOR_CURRENCY_CODE_FOR_OUTPUT) . '\'
@@ -1333,7 +1338,7 @@ function get_catalog_detail($properties) {
 
                     foreach ($products as $product) {
 
-                        $product['description'] = h(pg_product_store_name($product['short_description'], $product['name'])) . ' (' . prepare_price_for_output($product['price'], $product['discounted'], $product['discounted_price'], $format) . ')';
+                        $product['description'] = h(pg_product_store_name($product['short_description'], $product['name'])) . ' (' . pg_product_price_output($product['id'], $product['price'], $product['discounted'], $product['discounted_price'], $format) . ')';
 
                         // if inventory is enabled for the product,
                         // and the product is out of stock,

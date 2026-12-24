@@ -536,7 +536,7 @@ function ws_canvas_from_svg_error_text($error)
         case 'background':
             return lang('The background is a colour such as #ffffff, or transparent.');
         case 'not_kept':
-            return lang('The canvas could not be kept: a picture inside the SVG has to be a file of the site, not data.');
+            return lang('The canvas could not be kept: a picture is written inside the SVG as data. Send the picture with POST /files and name its address in the image element.');
         case 'layers':
             return lang('layers is words (texts and pictures apart from the art), split (a layer per element) or one.');
         default:

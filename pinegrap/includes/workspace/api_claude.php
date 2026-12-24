@@ -2278,7 +2278,7 @@ function ws_api_claude_answer($params)
     $summary = ws_claude_is_summary_request($row);
     // A link to a screen the asker may not open, or a made-up panel
     // address, stays text (assistant_talk_screens.php).
-    $text = ws_talk_screen_links_keep((int) $row['requested_by'], trim((string) $params['text']));
+    $text = ws_talk_screen_links_keep((int) $row['requested_by'], ws_answer_tags_said(trim((string) $params['text']), (int) $row['requested_by'], (int) $row['channel_id']));
     $mention = '<@user:' . (int) $row['requested_by'] . '>';
     // A talk's answer is its next line, for its person alone: no mention
     // (ws_talk_answer_send()).
@@ -2320,6 +2320,10 @@ function ws_api_claude_answer($params)
     ));
 
     $now = time();
+
+    // A talk shows the answer once its changes are applied where a leave
+    // stands (assistant_talk_leave.php).
+    ws_talk_job_settle($row);
 
     // Closed before anything is written: of two answers sent at once (a
     // retried call, a second run), or one racing a person's Cancel, the

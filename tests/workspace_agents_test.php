@@ -288,7 +288,7 @@ function test_workspace_agent_seen_words()
 	pg_assert_true(!ws_agent_seen_words($poll + array('seen_at' => $now - 599), $now)['not_seen'], 'under ten minutes');
 	pg_assert_true(ws_agent_seen_words($poll + array('seen_at' => $now - 600), $now)['not_seen'], 'ten minutes: not seen');
 	pg_assert_same(lang(array('string' => 'Last seen {var:1} h ago', 'vars' => 3)), ws_agent_seen_words($poll + array('seen_at' => $now - 3 * 3600 - 5), $now)['label']);
-	pg_assert_same(lang(array('string' => 'Last seen {var:1}', 'vars' => date('d.m.Y H:i', $now - 2 * 86400))), ws_agent_seen_words($poll + array('seen_at' => $now - 2 * 86400), $now)['label'], 'older: the date');
+	pg_assert_same(lang(array('string' => 'Last seen {var:1}', 'vars' => pg_short_time_text($now - 2 * 86400))), ws_agent_seen_words($poll + array('seen_at' => $now - 2 * 86400), $now)['label'], 'older: the date');
 
 	pg_assert_same(array('label' => '', 'not_seen' => false), ws_agent_seen_words(array('kind' => 'app', 'door_kind' => 'push', 'seen_at' => 0), $now), 'a push agent keeps its knocks');
 	pg_assert_same(array('label' => '', 'not_seen' => false), ws_agent_seen_words(array('kind' => 'model', 'door_kind' => 'poll', 'seen_at' => 0), $now), 'a model agent is run by the site');

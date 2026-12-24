@@ -51,7 +51,7 @@ function install_cli_variables() {
 		'PG_INSTALL_DB_USER' => 'database user (required)',
 		'PG_INSTALL_DB_PASSWORD' => 'database password',
 		'PG_INSTALL_ADMIN_EMAIL' => 'e-mail address of the administrator (required)',
-		'PG_INSTALL_ADMIN_PASSWORD' => 'password of the administrator (required)',
+		'PG_INSTALL_ADMIN_PASSWORD' => 'password of the administrator (required): at least 10 characters with a capital letter, 2 numbers and a symbol',
 		'PG_INSTALL_ADMIN_USERNAME' => 'username of the administrator (admin)',
 		'PG_INSTALL_STARTER' => 'starter site: english_default (english_default)',
 		'PG_INSTALL_LANGUAGE' => 'software language: en or tr (the starter site\'s)',

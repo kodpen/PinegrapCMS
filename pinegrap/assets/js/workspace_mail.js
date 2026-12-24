@@ -74,13 +74,13 @@
 
     function replyForm(message, view, h, draft, all) {
         h.api('ws_mail_reply_form', { conversation_id: message.mail_reply }).then(function (data) {
-            answerForm(message.mail_reply, data, view, h, draft, all);
+            answerForm(message.mail_reply, data, view, h, draft, all, message.mail_seen);
         }).catch(function (error) {
             h.fail(error);
         });
     }
 
-    function answerForm(conversation, data, view, h, draft, all) {
+    function answerForm(conversation, data, view, h, draft, all, already) {
         // A draft kept on the server fills the answer and its copies; Send
         // then deletes it (mail_drafts_screen.php).
         var kept = (draft && typeof draft === 'object') ? draft : null;
@@ -217,6 +217,9 @@
         });
 
         var send = lookButton(h, 'pg-button pg-button-fill', t('mail_reply_send'), 'bi-send');
+        // The newest mail the writer had before them: the server says when
+        // the customer or a colleague wrote since.
+        var seen = (kept && kept.seen) || already || data.seen || 0;
 
         function sendAnswer(anyway) {
             if (!body.value().trim()) {
@@ -228,6 +231,10 @@
             domainWarningClear(footer);
 
             var post = { conversation_id: conversation, cc: cc.field.value, bcc: bcc.field.value, text: body.value() };
+
+            if (seen) {
+                post.seen = seen;
+            }
 
             if (noAnswer.value()) {
                 post.remind_days = noAnswer.value();
@@ -276,6 +283,15 @@
 
                 if (error.code === 'unknown_domain') {
                     domainWarning(h, footer, error.message, function () { sendAnswer(true); }, cc.field.value ? cc.field : bcc.field);
+                    return;
+                }
+
+                if (error.code === 'moved') {
+                    // Send anyway answers what was just told, nothing newer.
+                    domainWarning(h, footer, error.message, function () {
+                        seen = error.seen;
+                        sendAnswer(anyway);
+                    }, body, h.t('mail_keep_writing'));
                     return;
                 }
 
@@ -1376,7 +1392,13 @@
     // kept and asks its list again, a channel's card is only drawn again.
     // A refused change puts the select back on what is kept (was).
     function changeState(message, view, h, data, control, was) {
+        var shown = message.mail_state || {};
+
         data.conversation_id = message.mail_reply || message.whatsapp_reply || message.sms_reply;
+        // What this screen shows: the server refuses a change made over a
+        // mail or a holder it does not.
+        data.seen_in = shown.last_in || 0;
+        data.holder_was = shown.assignee || 0;
         control.disabled = true;
 
         h.api('ws_mail_conversation', data).then(function () {
@@ -1390,6 +1412,11 @@
 
             if (was !== undefined) {
                 control.value = was;
+            }
+
+            // Drawn again with the mail or the holder it did not show.
+            if (error.code === 'moved' || error.code === 'holder_moved') {
+                view.sync();
             }
 
             h.fail(error);
@@ -2065,7 +2092,7 @@
             }
 
             // A WhatsApp or SMS conversation is answered the way it came.
-            var message = { sender: { title: data.to }, mail_state: data.state };
+            var message = { sender: { title: data.to }, mail_state: data.state, mail_seen: data.seen };
 
             message[data.phone === 'whatsapp' ? 'whatsapp_reply' : (data.phone === 'sms' ? 'sms_reply' : 'mail_reply')] = data.reply;
 
@@ -2673,13 +2700,15 @@
     // unknown_domain), over the drawer's buttons. Send anyway posts the same
     // form again with send_anyway; Change the address puts the cursor in the
     // address field. Either takes the warning away.
-    function domainWarning(h, footer, message, again, field) {
+    // The same box tells that somebody wrote meanwhile (code moved): its
+    // second button (change_label) goes back to the text.
+    function domainWarning(h, footer, message, again, field, change_label) {
         domainWarningClear(footer);
 
         var box = h.el('div', 'ws-mail-domain-warning alert theme-warning small mx-4 mb-3', '');
         var actions = h.el('div', 'd-flex flex-wrap gap-2 mt-2', '');
         var anyway = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', h.t('mail_send_anyway'), 'bi-send');
-        var change = lookButton(h, 'pg-button pg-button-ghost pg-button-sm', h.t('mail_change_address'), 'bi-pencil');
+        var change = lookButton(h, 'pg-button pg-button-ghost pg-button-sm', change_label || h.t('mail_change_address'), 'bi-pencil');
 
         box.setAttribute('role', 'alert');
         box.appendChild(h.el('div', '', message));
@@ -2733,6 +2762,7 @@
 
                     error.field = json ? json.field : '';
                     error.code = (json && json.code) ? json.code : '';
+                    error.seen = (json && json.seen) ? json.seen : 0;
                     throw error;
                 }
 

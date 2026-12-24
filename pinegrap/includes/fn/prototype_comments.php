@@ -1345,7 +1345,8 @@ function pg_proto_comment_bell_url($style_id, $page_id)
 }
 
 /**
- * Tells the link's maker that a guest wrote on it: one bell line, at most one
+ * Tells the link's maker (the designers and administrators, once the maker
+ * cannot open the design) that a guest wrote on it: one bell line, at most one
  * an hour per link. The hour is a firewall rate counter with the link's id as
  * its subject (as the note lock's mail is counted), so no column on the link
  * keeps it. A staff answer rings nothing.
@@ -1379,9 +1380,16 @@ function pg_proto_comment_bell($link, $row)
     // The page's name: the words are made when the line is read.
     $page = (string) db_value("SELECT page_name FROM page WHERE page_id = '" . (int) $row['page_id'] . "' LIMIT 1");
 
-    return (bool) db_q("INSERT INTO notifications (action, type, title, target_user_id, reference_id, user, readed, timestamp)
-        VALUES ('prototype_comment', 'info', ?, ?, ?, '', '0', UNIX_TIMESTAMP())",
-        array(mb_substr(pg_row_own_name($page, $row['page_id']), 0, 250, 'UTF-8'), $maker, (int) $row['id']));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bell_readers.php');
+    $written = false;
+
+    foreach (pg_bell_readers(array($maker), 1) as $user_id) {
+        $written = (bool) db_q("INSERT INTO notifications (action, type, title, target_user_id, reference_id, user, readed, timestamp)
+            VALUES ('prototype_comment', 'info', ?, ?, ?, '', '0', UNIX_TIMESTAMP())",
+            array(mb_substr(pg_row_own_name($page, $row['page_id']), 0, 250, 'UTF-8'), $user_id, (int) $row['id'])) || $written;
+    }
+
+    return $written;
 }
 
 /**

@@ -575,7 +575,8 @@ function pg_submitted_form_list_field_rows($page_ids)
             form_fields.page_id,
             form_fields.name,
             form_fields.label,
-            custom_form_pages.form_name
+            custom_form_pages.form_name" . (pg_coll_ready() ? ",
+            form_fields.collection_kind" : '') . "
         FROM form_fields
         LEFT JOIN custom_form_pages ON form_fields.page_id = custom_form_pages.page_id
         WHERE (form_fields.page_id IN (" . implode(', ', array_fill(0, count($page_ids), '?')) . "))
@@ -602,7 +603,8 @@ function pg_submitted_form_list_field_rows($page_ids)
  * @param string[] $page_ids the checked pages, in the list's order
  * @param array    $fields   pg_submitted_form_list_field_rows()'s answer
  * @return array list of array('id', 'page_id', 'name', 'label',
- *               'fields' => page id => field id)
+ *               'fields' => page id => field id), and 'reference' => true for
+ *               a field that points at a collection's records
  */
 function pg_submitted_form_list_field_boxes($page_ids, $fields)
 {
@@ -628,6 +630,10 @@ function pg_submitted_form_list_field_boxes($page_ids, $fields)
                     'name' => (string) $field['name'],
                     'label' => (string) $field['label'],
                     'fields' => array());
+
+                if (($field['collection_kind'] ?? '') === 'reference') {
+                    $boxes[$index[$key]]['reference'] = true;
+                }
             }
 
             if (!isset($boxes[$index[$key]]['fields'][$page_id])) {
@@ -660,7 +666,7 @@ function pg_submitted_form_list_field_filters($boxes, $state)
         }
 
         foreach ($box['fields'] as $page_id => $field_id) {
-            $condition = pg_submitted_form_list_field_condition($field_id, $value);
+            $condition = pg_submitted_form_list_field_condition($field_id, $value, !empty($box['reference']));
 
             if (!isset($filters[(string) $page_id])) {
                 $filters[(string) $page_id] = array('sql' => array(), 'params' => array());
@@ -1256,15 +1262,45 @@ function pg_submitted_form_list_waiting($user, $now)
  * form once for every row the text matched. Pure.
  *
  * @param int    $field_id
- * @param string $value the filter text
+ * @param string $value     the filter text
+ * @param bool   $reference the field points at a collection's records: the
+ *                          text may be in the title of the chosen one
  * @return array array('sql' => condition, 'params' => its values)
  */
-function pg_submitted_form_list_field_condition($field_id, $value)
+function pg_submitted_form_list_field_condition($field_id, $value, $reference = false)
 {
-    return array(
-        'sql' => '(EXISTS (SELECT 1 FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = ?) AND (form_data.data LIKE ?)))',
-        'params' => array((string) (int) $field_id, pg_list_like_pattern((string) $value)),
-    );
+    $field_id = (string) (int) $field_id;
+    $pattern = pg_list_like_pattern((string) $value);
+    $sql = 'EXISTS (SELECT 1 FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = ?) AND (form_data.data LIKE ?))';
+    $params = array($field_id, $pattern);
+
+    if ($reference) {
+        $sql .= ' OR (' . pg_submitted_form_list_reference_titles_sql('reference_field.id = ?') . ' LIKE ?)';
+        $params[] = $field_id;
+        $params[] = $pattern;
+    }
+
+    return array('sql' => '(' . $sql . ')', 'params' => $params);
+}
+
+/**
+ * The titles of the records a submission's reference fields point at, as
+ * one text (NULL for none). The answer stored is the record's reference
+ * code, which nobody searches by. Pure.
+ *
+ * @param string $field a condition on reference_field, '' for every
+ *                      reference field of the form
+ * @return string a scalar subquery on forms.id
+ */
+function pg_submitted_form_list_reference_titles_sql($field = '')
+{
+    return "(SELECT GROUP_CONCAT(title_data.data SEPARATOR '\n')
+        FROM form_data AS reference_data
+        INNER JOIN form_fields AS reference_field ON (reference_field.id = reference_data.form_field_id) AND (reference_field.collection_kind = 'reference')" . (($field !== '') ? ' AND (' . $field . ')' : '') . "
+        INNER JOIN forms AS referenced ON (referenced.reference_code = reference_data.data) AND (referenced.page_id = reference_field.reference_page_id)
+        INNER JOIN form_data AS title_data ON (title_data.form_id = referenced.id)
+        INNER JOIN form_fields AS title_field ON (title_field.id = title_data.form_field_id) AND (title_field.rss_field = 'title') AND (title_field.office_use_only = 0)
+        WHERE (reference_data.form_id = forms.id) AND (reference_data.data != ''))";
 }
 
 /**
@@ -1275,19 +1311,21 @@ function pg_submitted_form_list_field_condition($field_id, $value)
  * expressions; pg_submitted_form_list_kept_source() raises
  * group_concat_max_len, which would cut it.
  *
+ * @param bool $references a form of the site points at a collection's
+ *                         records: their titles are searched too
  * @return array array('columns', 'labels') for pg_list_search_where()
  */
-function pg_submitted_form_list_search()
+function pg_submitted_form_list_search($references = false)
 {
     return array(
-        'columns' => array(
+        'columns' => array_merge(array(
             'custom_form_pages.form_name',
             'forms.reference_code',
             "CONCAT(contacts.first_name, ' ', contacts.last_name)",
             'submitted_user.user_username',
             'last_modified_user.user_username',
             "(SELECT GROUP_CONCAT(form_data.data SEPARATOR '\n') FROM form_data WHERE form_data.form_id = forms.id)",
-        ),
+        ), $references ? array(pg_submitted_form_list_reference_titles_sql()) : array()),
         'labels' => array(array('expr' => 'forms.complete', 'labels' => array(1 => lang('Complete'), 0 => lang('Incomplete')))),
     );
 }
@@ -1535,7 +1573,7 @@ function pg_submitted_form_list_kept_source($user)
             seo_record.seo_score,
             seo_record.seo_flags,
             COALESCE(seo_record.seo_checked_at, 0) AS seo_checked_at' : ''),
-        'search' => pg_submitted_form_list_search(),
+        'search' => pg_submitted_form_list_search(pg_coll_ready() && (bool) db_value("SELECT id FROM form_fields WHERE collection_kind = 'reference' LIMIT 1")),
         'levels' => $filter['sort_levels'],
         'params_out' => array('list_tab' => $list_tab),
         // A whole-list selection leaves out the forms submitted after it.
@@ -2018,14 +2056,69 @@ function pg_submitted_form_answer_cells($fields, $ids)
     }
 
     $cells = array();
+    $kinds = pg_submitted_form_reference_kinds($field_ids);
 
     foreach ($stored as $id => $values) {
         foreach ($fields as $key => $field) {
+            if (isset($kinds[(int) $field['id']])) {
+                $field['reference'] = $kinds[(int) $field['id']];
+            }
+
             $cells[$id][$key] = pg_submitted_form_answer_cell($field, $values);
         }
     }
 
     return $cells;
+}
+
+/**
+ * The fields among $field_ids whose answer is the code of a record or the
+ * id of a product or a page.
+ *
+ * @param array $field_ids form_fields ids
+ * @return array field id => array('kind', 'reference_page_id')
+ */
+function pg_submitted_form_reference_kinds($field_ids)
+{
+    if (!$field_ids || !pg_coll_ready()) {
+        return array();
+    }
+
+    $kinds = array();
+    $result = db_q(
+        "SELECT id, type, collection_kind, reference_page_id
+        FROM form_fields
+        WHERE (collection_kind IN ('reference', 'product', 'page')) AND (id IN (" . implode(', ', array_fill(0, count($field_ids), '?')) . "))",
+        array_map('strval', array_values($field_ids)));
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        if (pg_coll_field_kind($row['collection_kind'], $row['type']) !== '') {
+            $kinds[(int) $row['id']] = array('kind' => $row['collection_kind'], 'reference_page_id' => (int) $row['reference_page_id']);
+        }
+    }
+
+    return $kinds;
+}
+
+/**
+ * A stored reference as people read it: the title of each record, product
+ * or page it names; what names nothing any more stays as it is stored.
+ *
+ * @param array    $kind     one of pg_submitted_form_reference_kinds()
+ * @param string   $data     the stored answer, one code or several
+ * @param callable $label_of ($kind, $code) => label or null
+ * @return string
+ */
+function pg_submitted_form_reference_text($kind, $data, $label_of = 'pg_sw_feed_reference_label')
+{
+    $labels = array();
+
+    foreach (pg_coll_ref_codes($data) as $code) {
+        $label = trim((string) $label_of($kind, $code));
+        $labels[] = ($label !== '') ? $label : $code;
+    }
+
+    return $labels ? implode(', ', $labels) : (string) $data;
 }
 
 /**
@@ -2035,7 +2128,9 @@ function pg_submitted_form_answer_cells($fields, $ids)
  * characters; "Export this view to Excel" writes the whole answer, a single
  * date as a date.
  *
- * @param array $field  a field of pg_submitted_form_export_fields()
+ * @param array $field  a field of pg_submitted_form_export_fields(), with
+ *                      'reference' (pg_submitted_form_reference_kinds()) the
+ *                      title of the record it names is shown
  * @param array $values field id => list of form_data rows (data, type)
  * @return array pg_list_cell()
  */
@@ -2054,7 +2149,9 @@ function pg_submitted_form_answer_cell($field, $values)
         foreach ($rows as $row) {
             $data = (string) $row['data'];
 
-            if ($row['type'] === 'html') {
+            if (isset($field['reference'])) {
+                $data = pg_submitted_form_reference_text($field['reference'], $data);
+            } elseif ($row['type'] === 'html') {
                 $data = pg_list_view_export_text($data);
             } elseif (isset($shapes[$field['type']]) && preg_match($shapes[$field['type']], $data)) {
                 $data = (string) prepare_form_data_for_output($data, $field['type'], false);

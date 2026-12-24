@@ -44,6 +44,24 @@ function test_picture_drawing_both_doors_write_through_one_function()
 	}
 }
 
+// A canvas, words over a photo and a talk's picture are drawn by one
+// function, which fetches the font files their words lack first.
+function test_picture_drawing_fetches_its_fonts_before_it_draws()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing.php');
+	$talk = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_picture.php');
+	$render = pg_test_function_source('pg_picture_drawing_render');
+	$fetch = strpos($render, 'pg_image_font_fetch_now($doc)');
+	$draw = strpos($render, 'pg_image_draw_document($doc, $paths)');
+
+	pg_assert_true(($fetch !== false) && ($draw !== false) && ($fetch < $draw), 'fetched, then drawn');
+	pg_assert_same(1, substr_count($source, 'pg_image_draw_document('), 'no drawing past it');
+	pg_assert_contains('pg_picture_drawing_render(', pg_test_function_source('pg_picture_drawing_canvas'), 'a canvas');
+	pg_assert_contains('pg_picture_drawing_render(', pg_test_function_source('pg_picture_drawing_photo'), 'words over a photo');
+	pg_assert_contains('pg_picture_drawing_canvas(', $talk, 'a talk\'s picture');
+	pg_assert_false(strpos($talk, 'pg_image_draw_document(') !== false, 'a talk has no drawing of its own');
+}
+
 // Everything is checked before the stop, and the stop stands before the
 // writer: a rehearsal leaves no file, row or job.
 function test_picture_drawing_rehearsal_stops_before_the_writer()

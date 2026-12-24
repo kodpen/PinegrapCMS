@@ -108,5 +108,5 @@ function test_talk_task_card_decided_through_the_channel_actions()
 	pg_assert_contains('ws_talk_task_decide($viewer, $talk, $task, $decision)', pg_test_function_source('pg_assistant_talk_decide'));
 	pg_assert_contains('ws_claude_drafts_map($viewer, $answers)', pg_test_function_source('ws_talk_extras'), 'the answer reads its proposed tasks');
 	pg_assert_contains("array_map('ws_talk_task_card'", pg_test_function_source('ws_talk_extras'));
-	pg_assert_contains('ws_talk_answer_task_cards($viewer, (int) $message_id)', pg_test_function_source('ws_talk_decide_all'), 'Apply all keeps the task cards');
+	pg_assert_contains('ws_talk_answer_task_cards($viewer, (int) $message_id)', pg_test_function_source('ws_talk_answer_all_cards'), 'Apply all keeps the task cards');
 }

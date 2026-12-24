@@ -19,8 +19,8 @@
  * version was published: a new flow never reads the archive. Nothing is
  * kept on the flow.
  *
- * A record's date is when it was made (forms.submitted_timestamp, the
- * feed's date), or the later moment of the list's one "date field at most
+ * A record's date is, as in the feed, when it was made
+ * (forms.submitted_timestamp), or the later moment of the list's one "date field at most
  * now" filter (the publish_date of the news templates), where it has
  * exactly one. A record dated before the window that was changed inside it
  * (set live from a draft, usually) is not read but counted as left out.

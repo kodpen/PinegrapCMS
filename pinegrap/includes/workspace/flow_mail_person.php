@@ -175,7 +175,15 @@ function ws_flow_mail_person($owner, $run)
                 break;
 
             case 'booking':
-                $row = db_item("SELECT email, 0 AS contact_id FROM bookings WHERE id = '" . (int) $id . "'");
+                $row = db_item("SELECT email, name, user_id FROM bookings WHERE id = '" . (int) $id . "'");
+
+                if (is_array($row)) {
+                    // A booking holds no contact: its name and account tell
+                    // apart people who share an address.
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+                    $row['contact_id'] = pg_contact_of_person($row['email'], $row['name'], (int) $row['user_id']);
+                }
+
                 break;
 
             default:
