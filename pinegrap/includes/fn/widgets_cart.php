@@ -3236,6 +3236,46 @@ function pg_express_order_empty_html($messages_html)
         . '</div>';
 }
 
+/**
+ * Whether the express order draws its own terms row (the agree_terms box).
+ * With the legal documents on, the pre-information form and the distance
+ * sales contract are the terms; a page that names a terms page keeps its
+ * box, which submit_order.php then asks for. Pure.
+ *
+ * @param bool   $documents_on    pg_legal_documents_enabled()
+ * @param string $terms_page_name the page's terms page, '' for none
+ * @return bool
+ */
+function pg_eo_draws_terms_row($documents_on, $terms_page_name)
+{
+    return !$documents_on || ((string)$terms_page_name !== '');
+}
+
+/**
+ * Take the terms row out of the tree about to be drawn: a label written
+ * around the agree_terms box goes whole, otherwise the box, the label that
+ * names it and a block they leave empty. Runs after the field bindings,
+ * which name the box. Pure.
+ *
+ * @param array $tree the copy being drawn, never the saved one
+ */
+function pg_eo_leave_out_terms_row(&$tree)
+{
+    $drop_labels = function (&$node) use (&$drop_labels) {
+        if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return;
+        $kept = array();
+        foreach ($node['children'] as $child) {
+            if (is_array($child) && strtolower((string)($child['props']['tag'] ?? '')) === 'label'
+                && _eo_tree_asks_opt_in($child, 'agree_terms')) continue;
+            $drop_labels($child);
+            $kept[] = $child;
+        }
+        $node['children'] = $kept;
+    };
+    $drop_labels($tree);
+    _pg_member_drop_control($tree, 'agree_terms');
+}
+
 // ========================== EXPRESS ORDER (Phase 1) ==========================
 // Single-page checkout: cart + billing + (shipping when needed) + payment.
 // Submits to the legacy `express_order.php` action handler so all order /
@@ -3763,6 +3803,15 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         )
     );
 
+    // ── Terms row ────────────────────────────────────────────────────────────
+    // The terms page is read as submit_order.php reads it.
+    $_eo_draws_terms = true;
+    if (pg_legal_documents_enabled()) {
+        $_eo_terms_row = $_eo_page_id > 0 ? db_q(pg_order_checkout_page_sql('express_order'), array((string)$_eo_page_id)) : false;
+        $_eo_terms_row = $_eo_terms_row ? mysqli_fetch_assoc($_eo_terms_row) : null;
+        $_eo_draws_terms = pg_eo_draws_terms_row(true, (string)($_eo_terms_row['page_name'] ?? ''));
+    }
+
     // ── Designer bindings dispatch ───────────────────────────────────────────
     // If the saved tree contains nodes flagged with `_bindings.eo_section='X'`
     // we hand control to the designer-bindings render path: walk the tree,
@@ -3781,7 +3830,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         'payment'                => $payment_html,            // legacy full block
         'payment_methods'        => _eo_render_payment_methods_only($_eo_lf, $_eo_hosted_card_html) . $_eo_cod_html,
         'installment'            => _eo_render_installment_box($_eo_lf),
-        'terms'                  => _eo_render_terms_section($_eo_lf),
+        'terms'                  => $_eo_draws_terms ? _eo_render_terms_section($_eo_lf) : '',
         'totals'                 => $totals_html,
         'saved_cart_link'        => _eo_render_saved_cart_link(),
         // Address-book select — surfaces distinct billing addresses the
@@ -4006,7 +4055,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
                 && (isset($_eo_multi_recipient) && $_eo_multi_recipient),
             'has_offers'         => !empty($_eo_offers['upsell_offers']) || !empty($_eo_offers['pending_offers']),
             'has_upsell'         => !empty($_eo_offers['upsell_offers']),
-            'has_terms'          => true,  // terms section is always available
+            'has_terms'          => $_eo_draws_terms,
             // The pre-information form and the distance sales contract are
             // switched on: their required acceptance boxes show. Off, the
             // boxes would block a checkout the server does not ask them for.
@@ -4114,6 +4163,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         if ($_eo_lf) _eo_fit_district_field($tree_decoded_for_eo, $_eo_ship_rid);
         if ($_eo_lf) _eo_fit_tax_number_field($tree_decoded_for_eo);
         if ($_eo_lf) _eo_apply_field_bindings($tree_decoded_for_eo, $_eo_lf, $_eo_ship_rid);
+        if (!$_eo_draws_terms) pg_eo_leave_out_terms_row($tree_decoded_for_eo);
         if ($_eo_lf) _eo_prefill_input_values_in_tree($tree_decoded_for_eo, $_eo_lf);
         // The shipping and billing state as a text box and a pick list, the
         // country deciding which posts (_eo_state_list_scripts() below).

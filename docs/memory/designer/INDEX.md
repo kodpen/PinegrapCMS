@@ -1293,6 +1293,7 @@
 - live-home-page-redesigned-hunt.md: Bug hunt of the live home page's redesign (draft beside the live page, new version, experiment, night release, take-back): a draft's form and files on the live page, what was fixed, read clean, left
 - look-dark-card-edge.md: The thin light edge of a card, list and menu on a dark page in the six looks without a card border (Pill, Layered, Display, Glass, Organic, Playful); why the light block is last
 - loop-band-canvas.md: The loop band and the element chips on the canvas: band height and tooltips, the chip row (Only when, Off, Shown when) in the flow, see-through wrappers, the Turkish band terms (#2523) [decision: decisions-made-product-48.md]
+- magazine-for-subscribers-hunt.md: Bug hunt of a magazine that sells its articles to subscribers (2026-12-24, #19396): what a visitor, a reader and an editor meet around a paid article; what was fixed, what read clean, what was left
 - magazine-month-hunt.md: Bug hunt that follows a small magazine's month (2026-12-23), from a draft to an old article put back live; what was fixed, what held, what was left
 - markdown-component.md: The Markdown palette component (DO26): the reader pg_markdown_html() and its twin PGMarkdown, what it draws, the safe addresses, the part 'markdown', where the text is edited and translated
 - markdown-tree-search-hunt.md: Bug hunt of the designer Markdown reader and its twin, and of the search over designer trees (2026-12-18, PR #16221): seven faults fixed, what read clean, what was left
@@ -1301,6 +1302,7 @@
 - member-widgets-open-slots.md: Sign-in and sign-up widgets' slots opened (CB7, #9895): password rules and the three links as elements, the sign-in buttons drawn true (settings only)
 - member-widgets-rendering.md: Membership widget render rules: closed feature = no output, canvas twin _sdMemberBindingOff, Messages node stamping, always render own tree, signed-in state.
 - member-widgets-tokens-and-fields.md: Membership widget tokens/sections, Google rules, core vs contacts-column fields, login-screen redirect, register-link tri-state, reset screens, page-name box. [decision: decisions-made-product-13.md]
+- members-forum-year-hunt.md: Bug hunt of a members' forum's first year (Forum and Social templates): topics, long threads, reports, a blocked and a leaving member, search, mails, counts; what was opened, read clean
 - membership-designed-sign-in.md: A signed-out visitor of a members' page or a closed classic gallery album goes to the designed sign-in page (pg_sw_sign_in_url()), else to the classic screen; no membership means the refusal (#17784)
 - membership-entrance-hunt.md: Bug hunt of the classic membership entrance (get_membership_entrance.php, membership_entrance.php): the Google prefill and sign-in buttons fixed, what read clean, what was left
 - menu-scroll-rows.md: A menu's "Mark the section in view" (Bootstrap scrollspy) and "After scrolling" rows (DO22): the attributes they write, what pg_page_scroll.js does with them, defaults, lists, bytes

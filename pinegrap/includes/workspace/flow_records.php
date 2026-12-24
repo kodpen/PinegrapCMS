@@ -41,7 +41,8 @@ define('WS_FLOW_RECORDS_MAX', 50);
 // The most rows one window's query reads before they are split in PHP.
 define('WS_FLOW_RECORDS_SCAN', 500);
 
-// The most earlier runs of the anchor looked at for the window's edge.
+// How many earlier runs of the anchor are read at a time for the window's
+// edge.
 define('WS_FLOW_RECORDS_RUNS', 100);
 
 // The most characters of a record's summary: the description field is often
@@ -400,18 +401,61 @@ function ws_flow_records_run_sched($start_key, $context)
 }
 
 /**
- * The earlier runs of an anchor, newest first, each with the status of the
- * flow run it started ('' for none).
+ * How the flow run of an anchor run went when it is there no more: ended
+ * runs are cleared WS_FLOW_RUNS_KEEP after they ended (ws_flow_runs_sweep()),
+ * the anchor's own never, so an old one tells it itself. It ended done; or
+ * it is a converted action's, skipped by a Condition of its flow, whose run
+ * was done all the same (ws_flow_anchor_run_ended() writes a line "flow",
+ * then the condition as a line "rules"). A run of a hidden anchor that
+ * failed later is not told apart. Pure.
+ *
+ * @param array $run    ws_scheduled_runs row: started_at, finished_at, status, detail
+ * @param int   $before a flow run started from here on is still there
+ * @return string done, '' for one that started no flow or did not send
+ */
+function ws_flow_records_swept($run, $before)
+{
+    if (((int) $run['started_at'] >= (int) $before) || ((int) $run['finished_at'] <= 0)) {
+        return '';
+    }
+
+    if ((string) $run['status'] !== 'skipped') {
+        return ((string) $run['status'] === 'done') ? 'done' : '';
+    }
+
+    $steps = json_decode((string) $run['detail'], true);
+    $flow = false;
+
+    foreach (is_array($steps) ? $steps : array() as $step) {
+        $kind = (string) ($step['step'] ?? '');
+
+        if ($flow && ($kind === 'rules')) {
+            return 'done';
+        }
+
+        $flow = $flow || ($kind === 'flow');
+    }
+
+    return '';
+}
+
+/**
+ * The earlier runs of an anchor, newest first, WS_FLOW_RECORDS_RUNS at most,
+ * each with the status of the flow run it started ('' for none; one cleared
+ * since is told by ws_flow_records_swept()). Runs skipped or refused before
+ * they started a flow are left out: an owner disabled for some days leaves
+ * hundreds of them.
  *
  * @param int $flow_id
  * @param int $action_id the anchor
  * @param int $before    the anchor run they come before
- * @return array[] started_at, flow_status
+ * @return array[] id, started_at, flow_status
  */
 function ws_flow_records_earlier($flow_id, $action_id, $before)
 {
-    $runs = (array) db_items("SELECT id, started_at FROM ws_scheduled_runs
+    $runs = (array) db_items("SELECT id, started_at, finished_at, status, detail FROM ws_scheduled_runs
         WHERE action_id = '" . (int) $action_id . "' AND id < '" . (int) $before . "'
+            AND (status = 'done' OR detail LIKE '%\"step\":\"flow\"%' OR detail LIKE '%\"step\":\"follow\"%')
         ORDER BY id DESC LIMIT " . WS_FLOW_RECORDS_RUNS);
 
     if (empty($runs)) {
@@ -421,23 +465,59 @@ function ws_flow_records_earlier($flow_id, $action_id, $before)
     $oldest = min(array_map('intval', array_column($runs, 'started_at')));
     $statuses = array();
 
+    // From the oldest on, so the runs of these starts come first; the flow's
+    // runs that no anchor started (another flow's box did) are left out.
     foreach ((array) db_items("SELECT status, start_key, context FROM ws_flow_runs
         WHERE flow_id = '" . (int) $flow_id . "' AND started_at >= '" . $oldest . "'
-        ORDER BY id DESC LIMIT " . (WS_FLOW_RECORDS_RUNS * 5)) as $flow_run) {
+            AND (start_key LIKE 'sched:%' OR context LIKE '%\"sched_run\":%')
+        ORDER BY id LIMIT " . (WS_FLOW_RECORDS_RUNS * 5)) as $flow_run) {
         $sched = ws_flow_records_run_sched((string) $flow_run['start_key'], (string) $flow_run['context']);
 
-        if (($sched > 0) && !isset($statuses[$sched])) {
+        if ($sched > 0) {
             $statuses[$sched] = (string) $flow_run['status'];
         }
     }
 
     $out = array();
+    $kept = time() - WS_FLOW_RUNS_KEEP;
 
     foreach ($runs as $run) {
-        $out[] = array('started_at' => (int) $run['started_at'], 'flow_status' => $statuses[(int) $run['id']] ?? '');
+        $out[] = array(
+            'id'          => (int) $run['id'],
+            'started_at'  => (int) $run['started_at'],
+            'flow_status' => $statuses[(int) $run['id']] ?? ws_flow_records_swept($run, $kept),
+        );
     }
 
     return $out;
+}
+
+/**
+ * Where the window of a run opens, for the run and for Try alike: the start
+ * moment of the last anchor run that sent, however many that sent nothing
+ * came after it, else the switch-on moment.
+ *
+ * @param int $flow_id
+ * @param int $action_id the anchor
+ * @param int $before    the anchor run it comes before
+ * @param int $switch_on when the run's version was published
+ * @return int
+ */
+function ws_flow_records_from($flow_id, $action_id, $before, $switch_on)
+{
+    do {
+        $earlier = ws_flow_records_earlier($flow_id, $action_id, $before);
+        $from = ws_flow_records_edge($earlier, 0);
+
+        if ($from > 0) {
+            return $from;
+        }
+
+        $last = end($earlier);
+        $before = is_array($last) ? $last['id'] : 0;
+    } while (count($earlier) >= WS_FLOW_RECORDS_RUNS);
+
+    return (int) $switch_on;
 }
 
 /**
@@ -472,7 +552,7 @@ function ws_flow_records_window($context, $run)
 
     $to = (int) $this_run['started_at'];
     $switch_on = ws_flow_records_published_at((int) ($run['version_id'] ?? 0));
-    $from = ws_flow_records_edge(ws_flow_records_earlier((int) $run['flow_id'], (int) $this_run['action_id'], $sched), ($switch_on > 0) ? $switch_on : $to);
+    $from = ws_flow_records_from((int) $run['flow_id'], (int) $this_run['action_id'], $sched, ($switch_on > 0) ? $switch_on : $to);
 
     return array('ok' => true, 'error' => '', 'from' => min($from, $to), 'to' => $to);
 }
@@ -491,8 +571,7 @@ function ws_flow_records_window_try($flow)
     $anchor = (int) db_value("SELECT id FROM ws_scheduled_actions WHERE flow_id = '" . $flow_id . "' ORDER BY id DESC LIMIT 1");
     $version = (int) db_value("SELECT version_id FROM ws_flows WHERE id = '" . $flow_id . "'");
     $switch_on = ws_flow_records_published_at($version);
-    $earlier = ($anchor > 0) ? ws_flow_records_earlier($flow_id, $anchor, 4294967295) : array();
-    $from = ws_flow_records_edge($earlier, ($switch_on > 0) ? $switch_on : $to);
+    $from = ws_flow_records_from($flow_id, $anchor, 4294967295, ($switch_on > 0) ? $switch_on : $to);
 
     return array('ok' => true, 'error' => '', 'from' => min($from, $to), 'to' => $to);
 }
