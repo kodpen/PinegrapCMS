@@ -6440,6 +6440,7 @@
     "Stock and order quantity": "Stok ve sipariş adedi",
     "Stock and prices": "Stok ve fiyatlar",
     "Stock by location": "Konuma göre stok",
+    "Stock by location sets the units and switches stock tracking on: leave out {var:1}.": "Konuma göre stok hem adedi yazar hem stok takibini açar: {var:1} alanını çıkarın.",
     "Stock code": "Stok kodu",
     "Stock code (SKU)": "Stok kodu (SKU)",
     "Stock count": "Stok sayımı",
