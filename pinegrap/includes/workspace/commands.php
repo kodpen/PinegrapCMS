@@ -4391,6 +4391,9 @@ function ws_command_away_data($text, $today = null)
  */
 function ws_command_meeting_data($text, $now = null)
 {
+    // "22:00-06:00" is the start and the end; only before the title, after at
+    // most a day and "at".
+    $text = preg_replace('/^((?:[^\s:]+\s+){0,2}?)([0-9]{1,2}:[0-9]{2})\s*[-–]\s*([0-9]{1,2}:[0-9]{2})(?=\s|$)/u', '$1$2 $3', trim((string) $text));
     $when = ws_command_parse_schedule($text, $now);
     $words = preg_split('/\s+/u', $when['body']);
     $minutes = 60;
