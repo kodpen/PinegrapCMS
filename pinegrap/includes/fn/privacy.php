@@ -595,10 +595,8 @@ function pg_consent_contact_opt_in($asked, $new_contact, $answer)
  * while its tree draws the box, and nothing without it. Without 'true' the
  * contact is not written, or starts at 0 when the checkout made it
  * (pg_consent_contact_opt_in()). A custom billing
- * information or express order layout edited to leave the box out still
- * posts 'true', because the server prints the marker from the contact, not
- * from the layout: its post looks like an unticked box, so its 0 is
- * recorded as a refusal. While staff are ghosting, the box is answered by
+ * information or express order layout edited to leave the box out posts ''
+ * (pg_layout_opt_in_marker()). While staff are ghosting, the box is answered by
  * the staff member, not by the customer.
  *
  * @param mixed $opt_in_displayed  the posted opt_in_displayed

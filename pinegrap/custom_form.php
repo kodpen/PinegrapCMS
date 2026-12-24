@@ -999,7 +999,8 @@ if ($liveform->check_form_errors() == false) {
                 (string) $form_data_type)) or output_error('Query failed.');
             
             // if this field is connected to a contact field, and if connect to contact is on, prepare SQL for updating contact
-            if (($field['contact_field']) && ($connect_to_contact != 'false') && !isset($shown_when_hidden[$field['id']])) {
+            // An e-mail question the form did not draw is no answer: the contact keeps its own.
+            if (($field['contact_field']) && ($connect_to_contact != 'false') && !isset($shown_when_hidden[$field['id']]) && !pg_form_opt_in_undrawn($field, $_POST)) {
                 // Only a choice the visitor saw holds the visitor's answer.
                 // An office-use-only field is filled by staff in edit mode
                 // or carries its default, a designed hidden input is

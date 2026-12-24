@@ -11266,7 +11266,8 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
                      // experiment's form goal (pg_experiment_form_event()).
                      (($rendered_page_id > 0 && $rendered_page_id !== $form_page_id) ? '<input type="hidden" name="drawn_page_id" value="' . (int) $rendered_page_id . '">' : '') .
                      ($cf_contact_off ? '<input type="hidden" name="connect_to_contact" value="false">' : '') .
-                     ($cf_staff ? '<input type="hidden" name="office_use_only" value="true">' : '');
+                     ($cf_staff ? '<input type="hidden" name="office_use_only" value="true">' : '') .
+                     pg_form_opt_in_undrawn_field($rendered, pg_cf_field_map($form_page_id));
 
         $rendered = $form_open . $rendered . pg_cf_validation_script()
                   . (strpos($rendered, 'data-pg-rating=') !== false ? pg_cf_rating_assets() : '')

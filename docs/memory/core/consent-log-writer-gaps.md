@@ -9,13 +9,15 @@ description: What the e-mail consent log writers leave unrecorded or record unas
 - A signed-in buyer whose card is not updated: the contact keeps its old `opt_in`, so the log does too.
 
 ## Which refusals were never asked?
-- Not a registration or membership entrance whose layout draws no box: its form posts `opt_in_displayed` "true" only when the rendered layout holds a control named `opt_in`, '' otherwise, and '' counts as not asked (`pg_layout_opt_in_marker()`, `pg_sign_up_opt_in_asked()`; `opt-in-not-asked.md`). Before, every post without `pg_widget_id` counted as asked: 0 went to every contact of the address with a `refused` row, so a subscriber who signed up was unsubscribed.
-- A designed custom form widget that no longer draws its `opt_in` field: the field still saves, empty.
+- Not a registration or membership entrance whose layout draws no box: its form posts `opt_in_displayed` "true" only when the rendered layout holds a control named `opt_in`, '' otherwise, and '' counts as not asked (`pg_layout_opt_in_marker()`, `pg_sign_up_opt_in_asked()`; `opt-in-not-asked.md`). Before, every post without `pg_widget_id` counted as asked.
+- Not a designed custom form that no longer draws its `opt_in` field (a deleted field with answers is kept): the widget posts its id in `opt_in_not_drawn`, and without a value the contact is not written (`pg_form_opt_in_undrawn()`). Before, an empty value was saved as a refusal.
+- Still open: a classic custom form whose own layout (`get_custom_form_screen_content.php`) leaves the `opt_in` field out posts no such field, so the contact gets 0 and a `refused` row.
 - Not the checkout: billing information and express order look at the rendered layout and post `opt_in_displayed` '' where it has no `opt_in` control (`pg_layout_opt_in_marker()`); before, each such order counted as a refusal. '' and not 'false', which writes `orders.opt_in` 1. A box a layout adds by script counts as not asked: its tick is not written.
 - Rows written before that cannot be told from real refusals. Step 5 must not take such rows as answers.
 
 ## Was it run?
 - Tests: `tests/privacy_test.php`, `member_opt_in_test.php`, `express_order_opt_in_test.php`, `checkout_opt_in_consent_test.php`.
+- Sandbox, both entrances with a layout with and without the box, a box added by script, the system and the generated layout, new and subscribed address, a post without the marker; the custom form widget with and without its box.
 - Sandbox (MariaDB, legacy screens, hand-built widget posts): the sign-up, preferences, one-click and custom form legacy paths, repeated answers and their no-row paths passed.
 - One-click (sandbox): the refusal carries the account and its contact, or the contact with user 0; a repeated POST adds none; a later unticked address change, signed in or at membership activation, adds none; re-ticking adds one `granted` `account` row.
 - Not run: the checkout writer (tests only), social sign-up, rendered designed widgets, gateway returns, order_history_retrieve_order.php, profile, quick save, affiliate, POS, double opt-in. The legacy preferences screen's first save writes a refused row per open list shown.

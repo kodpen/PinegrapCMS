@@ -6438,6 +6438,7 @@ function pg_registration_entrance_default_cards(array $args)
         '<form action="' . $action . '" method="post" id="register-form">
             ' . get_token_field() . '
             <input type="hidden" name="register" value="true">
+            <input type="hidden" name="opt_in_displayed" value="true">
             <input type="hidden" name="send_to" value="' . $send_to . '">
             <input type="hidden" name="require_cookies" value="true">
             ' . $guest_field;
@@ -6547,6 +6548,7 @@ function pg_membership_entrance_default_cards(array $args)
         '<form action="' . $action . '" method="post" id="register-form">
             ' . get_token_field() . '
             <input type="hidden" name="register" value="true">
+            <input type="hidden" name="opt_in_displayed" value="true">
             ' . $hidden;
 
     foreach (array(
