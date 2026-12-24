@@ -16975,7 +16975,9 @@ function pg_import_heading($heading)
 // only when the heading is none of these (convert_column_name()), and the
 // export writes a custom field whose label is one of them under
 // custom_field_<n> (pg_products_export_custom_heading()), so an exported
-// file comes back whole. Pure.
+// file comes back whole. The weight and the sizes may name their unit
+// ("Weight (kg)", pg_measure_heading()); one that names an unknown unit is
+// no fixed heading.
 function pg_products_import_fixed_column($heading)
 {
     static $map = array(
@@ -17074,9 +17076,15 @@ function pg_products_import_fixed_column($heading)
         'custom_field_4' => 'custom_field_4',
     );
 
-    $heading = pg_import_heading($heading);
+    $name = pg_import_heading($heading);
 
-    return isset($map[$heading]) ? $map[$heading] : false;
+    if (isset($map[$name])) {
+        return $map[$name];
+    }
+
+    $measure = pg_measure_heading($heading);
+
+    return (($measure !== null) && ($measure['unit'] !== null)) ? $measure['field'] : false;
 }
 
 // The mark a products workbook ends a cut cell with. Excel holds at most
@@ -17192,13 +17200,16 @@ function pg_products_import_row_value($row, $key)
  * height (decimal(12,4) unsigned) keep four places; commission_rate_limit
  * goes through pg_pb_commission_rate_from_input(). Written raw, the
  * non-strict session cut the cell at the comma (0,125 became 0.0000).
+ * A weight or dimension whose heading names a unit is converted from it;
+ * without one the figure is the pounds or inches the column keeps.
  * null for any other column.
  *
  * @param string $column_name products column
  * @param mixed  $value
+ * @param string $unit        the unit the heading names, '' for none
  * @return string|null
  */
-function pg_products_import_decimal_cell($column_name, $value)
+function pg_products_import_decimal_cell($column_name, $value, $unit = '')
 {
     if (in_array($column_name, array('weight', 'length', 'width', 'height'), true)) {
         $cell = trim((string) $value);
@@ -17206,6 +17217,10 @@ function pg_products_import_decimal_cell($column_name, $value)
         // A spreadsheet writes a very small or large number with an exponent
         // ("1E-3"); the screen's reader would drop the "E" and read 13.
         $number = preg_match('/^\d+(\.\d+)?[eE][+-]?\d+$/', $cell) ? (float) $cell : pg_pb_decimal_from_input($cell);
+
+        if ($unit !== '') {
+            $number = pg_measure_from_unit($number, $column_name, $unit);
+        }
 
         return number_format(round($number, 4), 4, '.', '');
     }
@@ -17231,9 +17246,10 @@ function pg_products_import_decimal_cell($column_name, $value)
  *
  * @param array $row
  * @param array $decimal_positions column => position
+ * @param array $units             column => the unit its heading names
  * @return string  '', 'not_number' or 'too_large'
  */
-function pg_products_import_row_decimals_problem($row, $decimal_positions)
+function pg_products_import_row_decimals_problem($row, $decimal_positions, $units = array())
 {
     foreach ($decimal_positions as $decimal_column => $decimal_position) {
         $cell = str_replace(' ', '', trim(pg_products_import_row_value($row, $decimal_position)));
@@ -17248,7 +17264,7 @@ function pg_products_import_row_decimals_problem($row, $decimal_positions)
         }
 
         if (($decimal_column !== 'commission_rate_limit')
-            && ((float) pg_products_import_decimal_cell($decimal_column, $cell) > 99999999.9999)) {
+            && ((float) pg_products_import_decimal_cell($decimal_column, $cell, $units[$decimal_column] ?? '') > 99999999.9999)) {
             return 'too_large';
         }
     }
