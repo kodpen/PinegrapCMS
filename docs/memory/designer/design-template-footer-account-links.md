@@ -11,7 +11,7 @@ description: A design template's footer offers Log In and Sign Up only to a sign
 - The page fact `__visit_signed_in` ([[page-conditions]]) with `not_empty` or `empty`. The header's `is_signed_in` / `is_signed_out` are flags of the login region widget and mean nothing in a footer, which stands outside any widget.
 
 ## Which templates have such links?
-- Store and Boutique. The other footers link My Account alone, which asks a signed-out visitor to sign in.
+- Store and Boutique, since 1.6.1. The other footers link My Account alone, which asks a signed-out visitor to sign in.
 - `tests/design_template_footer_account_links_test.php` holds the rule for every template: a footer link to the login or register page needs the signed-out condition, and such a footer needs the signed-in links.
 
 ## What was the symptom?
