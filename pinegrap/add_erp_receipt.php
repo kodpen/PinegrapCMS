@@ -142,7 +142,7 @@ if ($preset_refusal !== '') {
             $liveform->assign_field_value('account_id', (string) $preset_account_id);
 
             if ($preset_amount > 0) {
-                $liveform->assign_field_value('amount', erp_money_input($preset_amount));
+                $liveform->assign_field_value('amount', erp_money_input($preset_amount, $preset_currency));
             }
             if (in_array($preset_method, erp_cash_payment_methods(), true)) {
                 $liveform->assign_field_value('payment_method', $preset_method);
@@ -154,12 +154,30 @@ if ($preset_refusal !== '') {
 
         if ($preset_invoice !== null) {
             $liveform->assign_field_value('account_id', (string) (int) $preset_invoice['account_id']);
-            $liveform->assign_field_value('amount', erp_money_input(erp_invoice_open_amount($preset_invoice)));
+            $liveform->assign_field_value('amount', erp_money_input(erp_invoice_open_amount($preset_invoice), $preset_currency));
             $liveform->assign_field_value('description', lang(array(
                 'string' => 'Invoice {var:1}',
                 'vars' => $preset_invoice['full_number'],
             )));
         }
+    }
+
+    // The cash an amount the form came with is paid in: the open amount of a
+    // sales invoice, the refund of an order. The script swaps the two with the
+    // method, and the save tells a rounded amount from a part payment.
+    $cash_exact = ($preset_invoice !== null)
+        ? ($is_collection ? erp_invoice_open_amount($preset_invoice) : 0)
+        : ((!$is_collection && ($back_order_id > 0)) ? max($preset_amount, (int) $liveform->get_field_value('cash_exact')) : 0);
+    $cash_rounded = pg_cash_rounding($cash_exact, $preset_currency, !$is_collection);
+    $output_cash_rounding = '';
+
+    if ($cash_rounded !== $cash_exact) {
+        if (((string) $liveform->get_field_value('payment_method') === 'cash') && (erp_kurus($liveform->get_field_value('amount')) === $cash_exact)) {
+            $liveform->assign_field_value('amount', erp_money_input($cash_rounded));
+        }
+
+        $output_cash_rounding = '<input type="hidden" name="cash_exact" value="' . $cash_exact . '" data-exact="' . h(erp_money_input($cash_exact)) . '" data-cash="' . h(erp_money_input($cash_rounded)) . '" />
+                                <div class="form-text" id="erp_receipt_cash_rounding">' . h(lang(array('string' => 'In cash {var:1} is rounded to {var:2}; the difference is booked as cash rounding.', 'vars' => array(erp_money_out_currency($cash_exact, $preset_currency), erp_money_out_currency($cash_rounded, $preset_currency))))) . '</div>';
     }
 
     // The currency beside the amount: the form's own value, so a refused
@@ -345,6 +363,7 @@ if ($preset_refusal !== '') {
                                         'class' => 'form-ghost text-end', 'maxlength' => '15',
                                         'inputmode' => 'decimal', 'autocomplete' => 'off', 'required' => 'required')) . '
                                 </label>
+                                ' . $output_cash_rounding . '
                             </div>
                         </div>
                         ' . (($fx_on && !$preset_foreign)
@@ -451,6 +470,23 @@ if ($preset_refusal !== '') {
 </main>
 <script>
 (function () {
+    // The amount the form came with, in coins while the method is cash; one
+    // the operator typed is left alone.
+    var exact = document.querySelector("input[name=cash_exact]");
+    var method = document.getElementById("payment_method");
+    if (exact && method) {
+        var swap = function () {
+            var amount = document.getElementById("amount");
+            var cash = (method.value === "cash");
+            document.getElementById("erp_receipt_cash_rounding").hidden = !cash;
+            if (amount.value === exact.getAttribute(cash ? "data-exact" : "data-cash")) {
+                amount.value = exact.getAttribute(cash ? "data-cash" : "data-exact");
+            }
+        };
+        method.addEventListener("change", swap);
+        swap();
+    }
+
     // The amount box names the currency the money is entered in.
     var currency = document.getElementById("currency");
     if (currency) {
@@ -517,7 +553,7 @@ if ($preset_refusal !== '') {
     // Every field of the form is one value. One posted as an array counts as
     // not given: (int) read an array account, till or invoice as record 1 and
     // posted the money there, (string) wrote "Array" into the description.
-    pg_request_single_values(array('account_id', 'cash_account_id', 'invoice_id', 'amount', 'doc_date', 'currency', 'exchange_rate', 'payment_method', 'description'));
+    pg_request_single_values(array('account_id', 'cash_account_id', 'invoice_id', 'amount', 'doc_date', 'currency', 'exchange_rate', 'payment_method', 'description', 'cash_exact'));
 
     $liveform->add_fields_to_session();
 
@@ -595,6 +631,20 @@ if ($preset_refusal !== '') {
         $rate_source = '';
     }
 
+    // A typed fraction in a currency without decimals is refused, unless it
+    // is what is left of the invoice. An order's refund is paid back as the
+    // order was charged.
+    if ($back_order_id <= 0) {
+        $receipt_invoice_id = (int) ($preset_invoice_id ?: $liveform->get_field_value('invoice_id'));
+        $receipt_invoice = ($preset_invoice !== null) ? $preset_invoice : (($receipt_invoice_id > 0) ? db_item("SELECT * FROM erp_invoices WHERE id = '" . $receipt_invoice_id . "'") : null);
+        $fraction = pg_money_fraction_refusal(lang('Amount'), erp_kurus($liveform->get_field_value('amount')), $currency, is_array($receipt_invoice) && $receipt_invoice ? erp_invoice_open_amount($receipt_invoice) : null);
+
+        if ($fraction !== '') {
+            $liveform->mark_error('amount', h($fraction));
+            go($back);
+        }
+    }
+
     // erp_post_receipt() refuses these too; asked here so the reason sits on
     // the box to fix: a rate the column cannot store, or an amount too large
     // in the home currency at that rate.
@@ -647,6 +697,8 @@ if ($preset_refusal !== '') {
         'description' => trim((string) $liveform->get_field_value('description')),
         'invoice_id' => (int) $liveform->get_field_value('invoice_id'),
         'order_id' => $back_order_id,
+        // A refund paid in coins names what it was rounded from.
+        'rounded_from' => (!$is_collection && ($back_order_id > 0)) ? (int) $liveform->get_field_value('cash_exact') : 0,
         'created_by' => (int) $user['id'],
     );
 

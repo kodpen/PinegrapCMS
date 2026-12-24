@@ -28,6 +28,7 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM orders WHERE id = '" . $i
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 $liveform = new liveform('view_order');
 
 // The payment period, number of payments and start date columns only when
@@ -96,6 +97,20 @@ $order_money = pg_order_money_symbol($row);
 $order_amount = function ($amount) use ($order_money) {
     return pg_format_money($amount, $order_money['symbol'], $order_money['suffix'], $order_money['code']);
 };
+
+// A cash payment rounded to a coin: what the ERP's receipts hold, or, with no
+// ERP to keep it, what the till says as the sale is printed (cash=1).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
+$cash_rounding = pg_cash_rounding_order((int) $id);
+
+if (($cash_rounding === null) && ((string) ($_GET['cash'] ?? '') === '1') && ((string) $row['type'] === 'local') && !ERP_ENABLED) {
+    $cash_taken = pg_cash_rounding($total_cents);
+    $cash_rounding = ($cash_taken === $total_cents) ? null : array('cash' => $cash_taken, 'rounding' => $cash_taken - $total_cents);
+}
+
+$output_cash_rounding = ($cash_rounding === null) ? '' : '
+        <tr><td style="padding:.15em .5em">' . lang('Cash rounding') . '</td><td style="padding:.15em .5em;text-align:right">' . (($cash_rounding['rounding'] < 0) ? '-' : '') . $order_amount(abs($cash_rounding['rounding']) / 100) . '</td></tr>
+        <tr><td style="padding:.15em .5em">' . lang('Paid in cash') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($cash_rounding['cash'] / 100) . '</td></tr>';
 $http_referer = $row['http_referer'];
 $user_id = $row['user_id'];
 $username = $row['username'];
@@ -885,6 +900,7 @@ if ($ship_to_exists == true) {
                     products.id as product_id,
                     products.image_name as image_name,
                     products.short_description,
+                    products.form_quantity_type,
                     products.custom_field_1,
                     products.custom_field_2,
                     products.custom_field_3,
@@ -1152,6 +1168,8 @@ if ($ship_to_exists == true) {
                             </div>
                         </fieldset>';
                 }
+
+                $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $quantity, $number_of_forms);
             }
             
             $output_form_row = '';
@@ -1274,6 +1292,7 @@ if ($ship_to_exists == true) {
                 products.id as product_id,
                 products.image_name as image_name,
                 products.short_description,
+                products.form_quantity_type,
                 products.custom_field_1,
                 products.custom_field_2,
                 products.custom_field_3,
@@ -1524,6 +1543,8 @@ if ($ship_to_exists == true) {
                                 </div>
                             </fieldset>';
             }
+
+            $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $quantity, $number_of_forms);
         }
         
         $output_form_row = '';
@@ -1823,7 +1844,7 @@ legend { font-size: .9em; font-weight: bold; }
         ' . ($refunded_amount_cents > 0 ?
             '<tr><td style="padding:.15em .5em;color:#dc3545">' . lang('Total Refunded') . '</td><td style="padding:.15em .5em;text-align:right;color:#dc3545">-' . $order_amount($refunded_amount_cents / 100) . '</td></tr>
             <tr style="border-top:1px solid #333"><td style="padding:.2em .5em"><strong>' . lang('Net Total') . '</strong></td><td style="padding:.2em .5em;text-align:right"><strong>' . $order_amount(($total_cents - $refunded_amount_cents) / 100) . '</strong></td></tr>'
-        : '') . '
+        : '') . $output_cash_rounding . '
     </table>
 
     <!-- EXTRA INFO: payment details, source, gift cards, affiliate -->

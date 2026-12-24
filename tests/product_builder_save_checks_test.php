@@ -230,7 +230,7 @@ function test_product_builder_refuses_a_variant_price_it_cannot_read()
 	pg_assert_same('', pg_pb_variant_prices_problem(array()), 'no rows');
 
 	$body = (string) pg_test_function_source('pg_pb_validate_product_post');
-	pg_assert_contains('pg_pb_variant_prices_problem($variant_rows)', $body, 'asked before anything is written');
+	pg_assert_contains('pg_pb_variant_prices_problem($variant_rows, ', $body, 'asked before anything is written');
 }
 
 // "Go back" from a refusal comes back without the variant rows, so the page

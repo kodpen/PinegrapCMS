@@ -749,7 +749,7 @@ function pg_booking_agenda_rows($start, $end, $staff_id, $statuses, $under_way =
         $rows[] = $row;
     }
 
-    return $rows;
+    return pg_booking_deposit_rows($rows);
 }
 
 /**

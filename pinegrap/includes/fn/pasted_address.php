@@ -100,7 +100,10 @@ function pg_phone_number_pasted($text)
  * The number stands as people write it ("0532 111 22 33", "+90 (212) 555 00
  * 00 ext. 12"): the call goes to the digits before the first letter, comma,
  * semicolon or slash, so neither an extension nor a second number is dialled
- * into it. Fewer than three digits are no number. Pure.
+ * into it. The zero in brackets after a country code ("+49 (0)171 1234567",
+ * "+90 (0532) 111 22 33") is dialled inside the country only and is left out,
+ * but not in Italy, San Marino, Ivory Coast, Benin, Gabon and the Congo, whose
+ * numbers keep it. Fewer than three digits are no number. Pure.
  *
  * @param mixed $text
  * @return string
@@ -110,6 +113,7 @@ function pg_phone_call_address($text)
     $number = pg_phone_number_pasted(is_scalar($text) ? (string) $text : '');
     $first = preg_split('/[\p{L},;\/]/u', ltrim($number), 2);
     $number = is_array($first) ? $first[0] : '';
+    $number = (string) preg_replace('/^([\s(]*(?:\+|00)[\s.\-]*(?!39|37[89]|22[59]|24[12])[1-9][0-9]{0,2}[\s.\-)]*\(\s*)0/', '$1', $number);
     $digits = (string) preg_replace('/[^0-9]/', '', $number);
 
     if (strlen($digits) < 3) {

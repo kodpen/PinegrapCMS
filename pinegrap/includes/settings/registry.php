@@ -392,7 +392,7 @@ function pg_settings_categories()
             ),
             'keywords' => array(
                 'pgset-erp'       => pg_settings_keywords(lang('erp, erp module, account, cash, bank, bookkeeping, invoice series, document number, tax name, payment term, due date')),
-                'pgset-erp-sales' => pg_settings_keywords(lang('walk-in sales, retail customer, till, local sale, prices with tax, stock, invoices change stock')),
+                'pgset-erp-sales' => pg_settings_keywords(lang('walk-in sales, retail customer, till, local sale, prices with tax, stock, invoices change stock') . ', ' . lang('cash rounding, smallest coin')),
                 'pgset-erp-orders' => pg_settings_keywords(lang('automatic invoice, web order, order paid, order shipped, marketplace, trendyol, n11, invoice e-mail, tax on shipping, surcharge')),
                 'pgset-auto-receipts' => pg_settings_keywords(lang('automatic receipt, receipt, collection, till, bank account, payment method, paid order')),
                 'pgset-erp-accounts' => pg_settings_keywords(lang('credit limit, account prices, on account, open account, checkout, customer account')),
@@ -1507,6 +1507,7 @@ function pg_settings_legacy_anchors()
         'erp_enabled' => array('accounting', 'pgset-erp'),
         'erp_walkin_account_id' => array('accounting', 'pgset-erp-sales'),
         'local_sale_prices' => array('accounting', 'pgset-erp-sales'),
+        'cash_rounding' => array('accounting', 'pgset-erp-sales'),
         'erp_stock_documents' => array('accounting', 'pgset-erp-sales'),
         'erp_auto_invoice_on' => array('accounting', 'pgset-erp-orders'),
         'erp_auto_invoice_min_total' => array('accounting', 'pgset-erp-orders'),

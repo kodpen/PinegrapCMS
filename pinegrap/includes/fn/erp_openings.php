@@ -129,6 +129,13 @@ function erp_openings_read($posted, array $accounts, $date, $base, $rate_for)
         }
 
         $currency = (string) $accounts[$account_id]['currency'];
+        $refusal = pg_money_fraction_refusal(lang('Amount'), $amount, ($currency !== '') ? $currency : $base);
+
+        if ($refusal !== '') {
+            $errors[$account_id] = array('field' => 'amount', 'message' => $refusal);
+            continue;
+        }
+
         $rate = array('rate' => 1.0, 'rate_date' => $date, 'source' => 'base');
 
         if (($currency !== '') && ($currency !== $base)) {

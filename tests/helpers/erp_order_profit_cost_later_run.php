@@ -60,7 +60,7 @@ $tables = array(
         . ' line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, parent_line_id INTEGER DEFAULT 0',
     'erp_stock_moves' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_id INTEGER, product_id INTEGER, kind, quantity REAL DEFAULT 1, cost_total INTEGER',
     'erp_product_costs' => 'product_id INTEGER PRIMARY KEY, avg_cost INTEGER, last_cost INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0',
-    'erp_account_transactions' => 'id INTEGER PRIMARY KEY, kind, direction, doc_date, amount_base INTEGER',
+    'erp_account_transactions' => 'id INTEGER PRIMARY KEY, kind, direction, doc_date, amount_base INTEGER, doc_type, doc_id INTEGER',
     'erp_cash_transactions' => 'id INTEGER PRIMARY KEY, doc_type, doc_id INTEGER, direction, doc_date, amount_base INTEGER',
     'erp_cost_rates' => 'kind, rate_key, percent REAL, fixed INTEGER',
     'erp_order_costs' => 'id INTEGER PRIMARY KEY, order_id INTEGER, kind, source, source_ref, amount INTEGER, created_at, updated_at, UNIQUE (order_id, kind, source_ref)',
@@ -116,7 +116,7 @@ function pg_list_search_fold($text) { return strtolower((string) $text); }
 // The report's small remainders, closed on invoices: this shop closed none.
 function erp_remainder_profit(&$totals, &$months, $from, $to) {}
 
-foreach (array('fn/ecommerce', 'fn/order_discount_donation', 'erp/money', 'erp/fx', 'erp/order_bridge', 'erp/accountant', 'erp/vat_report', 'erp/profit', 'erp/order_profit', 'erp/profitability', 'erp/order_profit_view') as $file) {
+foreach (array('fn/ecommerce', 'fn/order_discount_donation', 'erp/money', 'erp/fx', 'erp/order_bridge', 'erp/accountant', 'erp/vat_report', 'erp/cash_rounding', 'erp/profit', 'erp/order_profit', 'erp/profitability', 'erp/order_profit_view') as $file) {
     require_once(PG_FUNCTIONS_DIR . '/includes/' . $file . '.php');
 }
 

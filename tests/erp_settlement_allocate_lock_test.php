@@ -121,6 +121,7 @@ function db_value($sql)
 {
 	$fresh = erp_allocate_lock_test_read($sql);
 
+	if (strpos($sql, 'SELECT doc_id FROM erp_account_transactions') !== false) { return 0; }
 	if (strpos($sql, 'SELECT amount FROM erp_account_transactions') !== false) {
 		return 10000;
 	}

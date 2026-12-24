@@ -217,9 +217,11 @@ function test_whole_unit_minimum_order_missing()
 
 function test_whole_unit_erp_editor_currencies()
 {
-	require_once PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php';
-	pg_assert_same('JPY KRW', erp_invoice_form_whole_currencies('JPY', array('a' => 'JPY', 'b' => 'EUR', 'c' => 'KRW')));
-	pg_assert_same('', erp_invoice_form_whole_currencies('TRY', array()));
+	$form = file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
+	$editor = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js');
+	pg_assert_contains('data-currency-steps=', $form, 'the editor is handed the step of each currency');
+	pg_assert_contains('(currencySteps[code] === 100)', $editor, 'and prints by it');
+	pg_assert_false(strpos($form . $editor, 'whole-currencies'), 'with no second list');
 }
 
 // The storefront script reads the decimals the server hands it by currency
