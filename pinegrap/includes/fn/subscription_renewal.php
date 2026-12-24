@@ -2045,7 +2045,7 @@ function pg_subscription_card_token($id, $issued_at, $key)
  */
 function pg_subscription_card_url($id, $now)
 {
-    $token = pg_subscription_card_token($id, $now, defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '');
+    $token = pg_subscription_card_token($id, $now, pg_encryption_key_own());
 
     if ($token === '') {
         return '';

@@ -377,6 +377,12 @@ if (!$_POST) {
         $liveform_view_users->add_notice($new_user_notice);
     }
 
+    $no_way_in = pg_set_password_no_way_in_html($set_password_url, $notify_user ? $sent : null);
+
+    if ($no_way_in !== '') {
+        $liveform_view_users->add_warning($no_way_in);
+    }
+
     if ($past_expiry_folders) {
         $liveform_view_users->add_warning(pg_user_form_past_expiry_warning($past_expiry_folders));
     }

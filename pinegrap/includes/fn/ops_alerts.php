@@ -140,6 +140,13 @@ function pg_ops_alert_codes()
             'type'  => 'info',
             'url'   => 'settings_security.php#pgset-encryption',
         ),
+        // Told once, where the update had to leave the key to the
+        // administrator (pg_encryption_key_first_tell()).
+        'encryption_key_wanted' => array(
+            'label' => lang('This site needs its own encryption key'),
+            'type'  => 'error',
+            'url'   => 'settings_security.php#pgset-encryption',
+        ),
         'payment_notice' => array(
             'label' => lang('A payment service reported a payment to check'),
             'type'  => 'warning',

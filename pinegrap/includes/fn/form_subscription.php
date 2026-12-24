@@ -388,7 +388,7 @@ function pg_fs_ready()
  */
 function pg_fs_key()
 {
-    return defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+    return pg_encryption_key_own();
 }
 
 /**

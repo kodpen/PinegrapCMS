@@ -648,6 +648,7 @@ if (!$_POST) {
 
     // The users whose "New Account" e-mail could not be sent.
     $unsent_users = array();
+    $no_way_in = '';
 
     // Rows skipped because an earlier row of the file took their e-mail
     // address or user name, as array(line, reason).
@@ -1131,6 +1132,11 @@ if (!$_POST) {
                 $unsent_users[] = $username;
             }
 
+            // One warning for the whole file.
+            if ($no_way_in === '') {
+                $no_way_in = pg_set_password_no_way_in_html($mail['set_password_url'], $mail['sent']);
+            }
+
         }
         
         $imported_users ++;
@@ -1166,6 +1172,10 @@ if (!$_POST) {
 
     if (pg_csv_headings_text($repeated_headings) !== '') {
         $liveform_view_users->add_warning(h(lang(array('string' => 'These columns fill the same field as an earlier column and were left out: {var:1}', 'vars' => array(pg_csv_headings_text($repeated_headings))))));
+    }
+
+    if ($no_way_in !== '') {
+        $liveform_view_users->add_warning($no_way_in);
     }
 
     if ($unsent_users) {

@@ -261,6 +261,20 @@ function test_no_storefront_file_takes_the_owner_for_the_shopper()
 
 // --- over a table ------------------------------------------------------------
 
+function test_storefront_needs_a_key_of_the_sites_own()
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		return;
+	}
+
+	$lines = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/storefront_session_run.php') . ' shipped 2>&1', $lines);
+	pg_assert_same(array(
+		'ready' => 'service_unavailable', 'token' => 'customer_token_invalid', 'refresh' => 'invalid',
+		'restore' => array('session_id' => str_repeat('a', 24)),
+	), json_decode(implode("\n", $lines), true), implode(' ', $lines));
+}
+
 function test_a_session_lives_in_one_customer_row()
 {
 	$got = _storefront_session_run();

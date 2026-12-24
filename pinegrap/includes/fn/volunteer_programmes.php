@@ -84,7 +84,7 @@ function pg_volunteer_session_ids()
     $links = (isset($_SESSION['volunteer']['links']) && is_array($_SESSION['volunteer']['links'])) ? $_SESSION['volunteer']['links'] : array();
     $ids = array_values(array_filter(array_map('intval', array_keys($links))));
 
-    if (!$ids || !pg_volunteer_ready()) {
+    if (!$ids || (pg_encryption_key_own() === '') || !pg_volunteer_ready()) {
         return array();
     }
 

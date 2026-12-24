@@ -20,8 +20,43 @@
 // A site without a key gets its first one here too, as a reset from the empty
 // key: by itself at the end of an update (pg_encryption_key_first_update()),
 // or from the same card where the second list is not empty.
+//
+// A mark that opens an account, a person's data or a file is made and accepted
+// only with a key of the site's own: pg_encryption_key_own() answers it.
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
+}
+
+// A value from the shipped configuration file does not count as a site's own key.
+if (!defined('PG_ENCRYPTION_KEY_SHIPPED')) {
+    define('PG_ENCRYPTION_KEY_SHIPPED', '186ef76e9d6a723ecb570d4d9c287487d001e5d35f7ed4a313350a407950318e');
+}
+
+/**
+ * Whether a key is one of the site's own: set, and not a value from the
+ * shipped configuration file.
+ *
+ * Pure.
+ *
+ * @param mixed  $key
+ * @param string $shipped sha256 of the shipped value
+ * @return bool
+ */
+function pg_encryption_key_is_own($key, $shipped = PG_ENCRYPTION_KEY_SHIPPED)
+{
+    return is_string($key) && (trim($key) !== '') && !hash_equals((string) $shipped, hash('sha256', trim($key)));
+}
+
+/**
+ * The site's own key, '' where it has none: what every signed mark that opens
+ * an account, a person's data or a file is made and checked with. Values that
+ * are sealed, and marks that open nothing, go on with ENCRYPTION_KEY itself.
+ *
+ * @return string
+ */
+function pg_encryption_key_own()
+{
+    return (defined('ENCRYPTION_KEY') && pg_encryption_key_is_own((string) ENCRYPTION_KEY)) ? (string) ENCRYPTION_KEY : '';
 }
 
 /**
@@ -54,7 +89,7 @@ function pg_encryption_key_reset_feed_tokens($json)
  *
  * Pure: $source holds the row counts (connect_accounts, connect_apps,
  * marketplace_accounts, edoc_providers, mfa_keys, personal_calendars,
- * api_apps, oauth_clients, ebay_apps, devices) and the config row's
+ * api_apps, oauth_clients, ebay_apps, devices, storefront) and the config row's
  * sealed columns (config). Areas with nothing sealed are left out; the
  * order is the order the card lists them in.
  *
@@ -87,6 +122,7 @@ function pg_encryption_key_reset_counts(array $source)
         'oauth_clients' => $rows('oauth_clients'),
         'ebay_deletion' => min(1, $rows('ebay_apps')),
         'devices'       => $rows('devices'),
+        'storefront'    => $rows('storefront'),
     );
 
     return array_filter($counts, function ($count) {
@@ -115,6 +151,7 @@ function pg_encryption_key_reset_labels()
         'oauth_clients' => lang('OAuth client secrets'),
         'ebay_deletion' => lang('eBay account deletion verification token'),
         'devices'       => lang('Signed-in devices'),
+        'storefront'    => lang('Shoppers signed in through an application'),
         'cards'         => lang('Card numbers kept with orders'),
         'gateway'       => lang('Payment gateway secrets'),
         'subscriptions' => lang('Subscription card references'),
@@ -353,6 +390,12 @@ function pg_encryption_key_reset_source()
         $source['devices'] = (int) db_value("SELECT COUNT(*) FROM api_devices WHERE refresh_expires > " . (int) time());
     }
 
+    // Shoppers signed in through a storefront application; their tokens are
+    // HMACs keyed with the key too.
+    if (pg_schema_has('auth_tokens', 'kind')) {
+        $source['storefront'] = (int) db_value("SELECT COUNT(*) FROM auth_tokens WHERE kind = 'customer' AND expires_at > " . (int) time());
+    }
+
     $columns = array();
 
     foreach (array('parasut_credentials_enc', 'backup_remote_settings', 'product_feeds', 'oauth_google_client_secret') as $column) {
@@ -506,22 +549,32 @@ function pg_encryption_key_uncommented($content)
  *                  'generate' () => a new key
  *                  'mark'     (state) => bool, keeps the state
  *                  'reseal'   (new key) => pg_reseal_run()'s result
+ *                  'shipped'  sha256 of the shipped value, for a test
  * @return string 'has_key' there is one, here or in the file, 'held' something would stop
- *                working, 'failed' the state could not be read or kept,
+ *                working, or the key is not the site's own and its reset is the button's, 'failed' the state could not be read or kept,
  *                'unwritable' config.php does not take the line, 'written'
  */
 function pg_encryption_key_first_set(array $io)
 {
-    if ((string) $io['key'] !== '') {
-        return 'has_key';
-    }
-
+    $shipped = isset($io['shipped']) ? (string) $io['shipped'] : PG_ENCRYPTION_KEY_SHIPPED;
     $content = @file_get_contents($io['path']);
+    $key = (string) $io['key'];
 
     // A key in the file that this request does not hold: the installation, or
     // another run, has just written it.
-    if (is_string($content) && ((string) pg_encryption_key_config_key(pg_encryption_key_uncommented($content)) !== '')) {
+    if (($key === '') && is_string($content)) {
+        $key = (string) pg_encryption_key_config_key(pg_encryption_key_uncommented($content));
+    }
+
+    if (pg_encryption_key_is_own($key, $shipped)) {
         return 'has_key';
+    }
+
+    // Replacing a value is an ordinary reset, which the administrator starts.
+    if ($key !== '') {
+        call_user_func($io['mark'], 'held');
+
+        return 'held';
     }
 
     if (!$io['openssl'] || !is_array($io['held'])) {
@@ -563,30 +616,72 @@ function pg_encryption_key_first_set(array $io)
 }
 
 /**
+ * The text kept for a state. Pure.
+ *
+ * @param string     $state
+ * @param int        $tries runs the job has made
+ * @param array|null $before the row as it is, decoded
+ * @param int        $now
+ * @param bool       $told  whether the administrators are told by now; a row
+ *                          that says so goes on saying it
+ * @return string '' for no state
+ */
+function pg_encryption_key_first_row($state, $tries, $before, $now, $told = false)
+{
+    return ((string) $state === '') ? '' : (string) json_encode(array(
+        'state' => (string) $state,
+        'at'    => (int) $now,
+        'tries' => (int) $tries,
+        'told'  => $told || (is_array($before) && !empty($before['told'])),
+    ));
+}
+
+/**
  * Keeps what a first key still has to do; '' forgets it.
  *
  * @param string $state 'wanted', 'held', 'written' or ''
  * @param int    $tries runs the job has made
+ * @param bool   $told  the administrators have just been told
  * @return bool
  */
-function pg_encryption_key_first_mark($state, $tries = 0)
+function pg_encryption_key_first_mark($state, $tries = 0, $told = false)
 {
-    return pg_config_text_save(PG_ENCRYPTION_KEY_FIRST_STATE, ((string) $state === '') ? '' : json_encode(array(
-        'state' => (string) $state,
-        'at'    => time(),
-        'tries' => (int) $tries,
-    )));
+    $before = json_decode(pg_config_text(PG_ENCRYPTION_KEY_FIRST_STATE), true);
+
+    return pg_config_text_save(PG_ENCRYPTION_KEY_FIRST_STATE, pg_encryption_key_first_row($state, $tries, $before, time(), $told));
+}
+
+/**
+ * Tells the administrators, once, that the site is still without a key of its
+ * own: the bell, the e-mail and the log (pg_ops_alert()), the log alone where
+ * the alerts are off.
+ */
+function pg_encryption_key_first_tell()
+{
+    $before = json_decode(pg_config_text(PG_ENCRYPTION_KEY_FIRST_STATE), true);
+
+    // Kept first: an alert that cannot be noted would be sent every day.
+    if ((is_array($before) && !empty($before['told'])) || !pg_encryption_key_first_mark('held', 0, true)) {
+        return;
+    }
+
+    // At most 250 characters in either language (pg_ops_alert_clean_detail()).
+    $detail = lang('This site has no encryption key of its own yet. Until it has one, links that set a password or open a booking or a file are neither made nor accepted. "Forgot password" goes on working. System Status says what to do.');
+
+    if (!pg_ops_alert('encryption_key_wanted', $detail)['sent']) {
+        log_activity($detail, 'SYSTEM');
+    }
 }
 
 /**
  * pg_encryption_key_first_set() on this site, under the reset's own lock, and
- * the administrators told when a key was written.
+ * the administrators told when a key was written, or was held back.
  *
  * @return string its answer, 'failed' while another reset runs
  */
 function pg_encryption_key_first_run()
 {
-    if (pg_encryption_key_now() !== '') {
+    if (pg_encryption_key_own() !== '') {
         return 'has_key';
     }
 
@@ -623,6 +718,10 @@ function pg_encryption_key_first_run()
 
     db_value("SELECT RELEASE_LOCK('" . $lock . "')");
 
+    if ($answer === 'held') {
+        pg_encryption_key_first_tell();
+    }
+
     return $answer;
 }
 
@@ -634,7 +733,7 @@ function pg_encryption_key_first_run()
  */
 function pg_encryption_key_first_update()
 {
-    if (pg_encryption_key_now() !== '') {
+    if (pg_encryption_key_own() !== '') {
         return 'has_key';
     }
 
@@ -649,11 +748,11 @@ function pg_encryption_key_first_update()
  * Pure. With a key and a kept state, the values are sealed again from the
  * empty key once more: for a run that stopped, for what a request stored that
  * began before the key was there, and for a line added to config.php by hand.
- * Without a key only a wish is tried again; what was held back stays with the
- * administrator.
+ * Without a key a wish is tried again, and what was held back once a day: the
+ * applications that held it may be revoked by then.
  *
  * @param array|null $state the kept row, decoded
- * @param string     $key   the key now
+ * @param string     $key   the site's own key now (pg_encryption_key_own())
  * @param int        $now
  * @return string 'reseal', 'set' or ''
  */
@@ -664,7 +763,8 @@ function pg_encryption_key_first_due($state, $key, $now)
     }
 
     $tries = isset($state['tries']) ? (int) $state['tries'] : 0;
-    $wait = ($tries > 0) ? 86400 : PG_ENCRYPTION_KEY_FIRST_WAIT;
+    $again = ($tries > 0) || (((string) $key === '') && ($state['state'] === 'held'));
+    $wait = $again ? 86400 : PG_ENCRYPTION_KEY_FIRST_WAIT;
 
     if (((int) $now - (isset($state['at']) ? (int) $state['at'] : 0)) < $wait) {
         return '';
@@ -674,7 +774,7 @@ function pg_encryption_key_first_due($state, $key, $now)
         return 'reseal';
     }
 
-    return ($state['state'] === 'wanted') ? 'set' : '';
+    return in_array($state['state'], array('wanted', 'held'), true) ? 'set' : '';
 }
 
 /**
@@ -690,7 +790,7 @@ function pg_encryption_key_first_daily()
     }
 
     $state = json_decode($raw, true);
-    $due = pg_encryption_key_first_due($state, pg_encryption_key_now(), time());
+    $due = pg_encryption_key_first_due($state, pg_encryption_key_own(), time());
 
     if ($due === '') {
         return;
@@ -712,7 +812,7 @@ function pg_encryption_key_first_daily()
 
     $failed = 0;
 
-    foreach (pg_reseal_run('', pg_encryption_key_now())['areas'] as $count) {
+    foreach (pg_reseal_run('', pg_encryption_key_own())['areas'] as $count) {
         $failed += (int) $count['failed'];
     }
 
@@ -734,22 +834,33 @@ function pg_encryption_key_line_example()
 }
 
 /**
- * What Site health says while the site has no key.
+ * What Site health says while the site has no key of its own.
  *
  * Pure but for lang().
  *
  * @param string     $key      the key now
  * @param array|null $held     pg_encryption_key_first_held()
  * @param bool       $writable whether config.php takes a new line
+ * @param string     $shipped  sha256 of the shipped value
  * @return array|null text and value; null with a key: there is no row then
  */
-function pg_encryption_key_first_status($key, $held, $writable)
+function pg_encryption_key_first_status($key, $held, $writable, $shipped = PG_ENCRYPTION_KEY_SHIPPED)
 {
-    if ((string) $key !== '') {
+    if (pg_encryption_key_is_own((string) $key, $shipped)) {
         return null;
     }
 
+    // What is there is replaced by a reset, never by a line written by hand.
+    $reset = (trim((string) $key) !== '');
+
     $missing = lang('This site has no encryption key of its own yet.');
+
+    if (!$writable && $reset) {
+        return array(
+            'text'  => $missing . ' ' . lang('The web server cannot write to data/config.php. Let it, then switch on Reset the encryption key and save.'),
+            'value' => lang('No key yet'),
+        );
+    }
 
     if (!$writable) {
         return array(
@@ -766,8 +877,12 @@ function pg_encryption_key_first_status($key, $held, $writable)
             $lines[] = $labels[$area] . ' (' . (int) $count . ')';
         }
 
+        $list = array(implode(', ', $lines));
+
         return array(
-            'text'  => $missing . ' ' . lang(array('string' => 'With a key, these have to be set up again: {var:1}. Choose the moment and switch on Reset the encryption key.', 'vars' => array(implode(', ', $lines)))),
+            'text'  => $missing . ' ' . ($reset
+                ? lang(array('string' => 'With a key, these have to be set up again: {var:1}. Choose the moment and switch on Reset the encryption key.', 'vars' => $list))
+                : lang(array('string' => 'With a key, these have to be set up again: {var:1}. Revoke or delete them, and the site takes its key by itself within a day; or choose the moment and switch on Reset the encryption key.', 'vars' => $list))),
             'value' => lang('No key yet'),
         );
     }

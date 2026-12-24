@@ -48,7 +48,7 @@ header('X-Frame-Options: DENY');
 $ls_post = (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) === 'POST');
 $ls_input = $ls_post ? $_POST : $_GET;
 $ls_token = is_string($ls_input['t'] ?? null) ? $ls_input['t'] : (is_string($_GET['t'] ?? null) ? $_GET['t'] : '');
-$ls_state = pg_launch_summary_ready() ? pg_launch_summary_link_state(pg_launch_summary_link(), $ls_token, time()) : 'invalid';
+$ls_state = (!pg_launch_summary_ready() || (pg_encryption_key_own() === '')) ? 'invalid' : pg_launch_summary_link_state(pg_launch_summary_link(), $ls_token, time());
 
 if ($ls_state !== 'open') {
     $ls_words = array(

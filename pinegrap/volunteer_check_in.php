@@ -71,7 +71,7 @@ if (!isset($vc_input['c'])) {
     exit;
 }
 
-$vc_programme = pg_volunteer_poster_code_valid($vc_programme_id, $vc_place, $vc_input['c'], (string) ENCRYPTION_KEY) ? pg_volunteer_programme_get($vc_programme_id) : null;
+$vc_programme = pg_volunteer_poster_code_valid($vc_programme_id, $vc_place, $vc_input['c'], pg_encryption_key_now()) ? pg_volunteer_programme_get($vc_programme_id) : null;
 
 if ($vc_programme === null) {
     set_response_code(404);

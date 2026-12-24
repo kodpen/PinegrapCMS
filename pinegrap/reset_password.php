@@ -196,6 +196,12 @@ if ($sent) {
     $liveform_view_users->add_warning(h(pg_reset_password_notice($set_password_url, $sent)));
 }
 
+$no_way_in = pg_set_password_no_way_in_html($set_password_url, $sent);
+
+if ($no_way_in !== '') {
+    $liveform_view_users->add_warning($no_way_in);
+}
+
 // If there is a send to value then send user back to that screen
 if ((isset($_REQUEST['send_to']) == TRUE) && ($_REQUEST['send_to'] != '')) {
     header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(($_REQUEST['send_to'] ?? '')));

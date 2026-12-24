@@ -314,6 +314,10 @@ if ($_POST) {
                 $liveform->add_warning(h(lang(array('string' => 'The account was created, but the invitation could not be sent to {var:1}. Send the invitation again.', 'vars' => trim((string) $_POST['invite_email'])))));
             }
 
+            if ($invited['no_way_in'] !== '') {
+                $liveform->add_warning($invited['no_way_in']);
+            }
+
             go($screen_url('settings'));
         }
 
@@ -333,6 +337,10 @@ if ($_POST) {
                 $liveform->add_notice(h(lang(array('string' => 'A new invitation was sent to {var:1}; the one before it no longer works.', 'vars' => $again['email']))));
             } else {
                 $liveform->add_warning(h(lang(array('string' => 'The invitation could not be sent to {var:1}.', 'vars' => $again['email']))));
+            }
+
+            if ($again['no_way_in'] !== '') {
+                $liveform->add_warning($again['no_way_in']);
             }
 
             go($screen_url('settings'));

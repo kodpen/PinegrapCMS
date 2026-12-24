@@ -135,7 +135,8 @@ function test_encryption_key_first_job_goes_on()
 	pg_assert_same('', pg_encryption_key_first_due($state('written', 60), 'KEY', $now), 'requests without the key may still run');
 	pg_assert_same('reseal', pg_encryption_key_first_due($state('written', 901), 'KEY', $now));
 	pg_assert_same('reseal', pg_encryption_key_first_due($state('held', 901), 'KEY', $now), 'a line added by hand');
-	pg_assert_same('', pg_encryption_key_first_due($state('held', 90000), '', $now), 'what was held back stays with the administrator');
+	pg_assert_same('', pg_encryption_key_first_due($state('held', 80000), '', $now));
+	pg_assert_same('set', pg_encryption_key_first_due($state('held', 86400), '', $now), 'what held it back may be revoked by now');
 	pg_assert_same('set', pg_encryption_key_first_due($state('wanted', 901), '', $now), 'an update that ended in between');
 	pg_assert_same('', pg_encryption_key_first_due($state('wanted', 901, 1), '', $now), 'then once a day');
 	pg_assert_same('set', pg_encryption_key_first_due($state('wanted', 86400, 1), '', $now));
@@ -265,6 +266,16 @@ function test_encryption_key_first_site_health_text()
 	$labels = pg_encryption_key_reset_labels();
 	pg_assert_contains($labels['api_apps'] . ' (2), ' . $labels['devices'] . ' (1)', $held['text']);
 
+	// A value that does not count: a row, and the reset, never a line by hand.
+	$shipped = encryption_key_first_test_shipped();
+
+	foreach (array(array(null, true), array(array('devices' => 1), true), array(array(), false)) as $case) {
+		$row = pg_encryption_key_first_status($shipped[0], $case[0], $case[1], $shipped[1]);
+		pg_assert_true(is_array($row));
+		pg_assert_false(strpos($row['text'], pg_encryption_key_line_example()));
+		pg_assert_false(strpos($row['text'], $shipped[0]), 'the value is not shown');
+	}
+
 	// Nothing that is shown holds a real key: the answer is kept in a cache.
 	$line = pg_encryption_key_first_status('', array(), false);
 	pg_assert_contains(pg_encryption_key_line_example(), $line['text']);
@@ -272,4 +283,135 @@ function test_encryption_key_first_site_health_text()
 	pg_assert_contains(pg_encryption_key_line_example(), pg_encryption_key_install_help());
 
 	pg_assert_true(pg_encryption_key_first_status('', array(), true)['text'] !== $line['text']);
+}
+
+// A stand-in for a value that does not count, with its hash.
+function encryption_key_first_test_shipped()
+{
+	return array('a-shipped-value', hash('sha256', 'a-shipped-value'));
+}
+
+function test_encryption_key_first_own_key()
+{
+	list($value, $hash) = encryption_key_first_test_shipped();
+
+	pg_assert_same(false, pg_encryption_key_is_own('', $hash));
+	pg_assert_same(false, pg_encryption_key_is_own('  ', $hash));
+	pg_assert_same(false, pg_encryption_key_is_own(null, $hash));
+	pg_assert_same(false, pg_encryption_key_is_own($value, $hash));
+	pg_assert_same(true, pg_encryption_key_is_own('OLDKEY0123456789', $hash));
+	pg_assert_same(1, preg_match('/^[0-9a-f]{64}$/', PG_ENCRYPTION_KEY_SHIPPED));
+
+	// The runner defines no key.
+	pg_assert_same('', pg_encryption_key_own());
+
+	// The shipped file sets none.
+	$default = file_get_contents(PG_FUNCTIONS_DIR . '/data/config(default).php');
+	pg_assert_true(pg_encryption_key_config_key(pg_encryption_key_uncommented($default)) === '', 'the shipped file sets no key');
+}
+
+// An update never resets a value that does not count: the button does.
+function test_encryption_key_first_update_holds_back_on_the_shipped_value()
+{
+	list($value, $hash) = encryption_key_first_test_shipped();
+	$content = encryption_key_first_test_config("define('ENCRYPTION_KEY', '" . $value . "');\n");
+
+	pg_assert_same(array('held', array('held before'), $content), encryption_key_first_test_run($content, array('key' => $value, 'shipped' => $hash)));
+	pg_assert_same(array('held', array('held before'), $content), encryption_key_first_test_run($content, array('shipped' => $hash)));
+}
+
+// Told once: the row keeps that it was, whatever state follows.
+function test_encryption_key_first_told_once()
+{
+	$first = json_decode(pg_encryption_key_first_row('held', 0, null, 100), true);
+	pg_assert_same(false, $first['told']);
+
+	$told = json_decode(pg_encryption_key_first_row('held', 0, $first, 100, true), true);
+	pg_assert_same(true, $told['told']);
+	pg_assert_same(true, json_decode(pg_encryption_key_first_row('held', 1, $told, 200), true)['told'], 'the next day');
+	pg_assert_same(true, json_decode(pg_encryption_key_first_row('wanted', 0, $told, 300), true)['told'], 'the next update');
+	pg_assert_same('', pg_encryption_key_first_row('', 0, $told, 300));
+
+	$code = pg_ops_alert_codes()['encryption_key_wanted'];
+	pg_assert_same('error', $code['type']);
+	pg_assert_same('settings_security.php#pgset-encryption', $code['url']);
+}
+
+// Every place that opens an account, a person's data or a file by a signed
+// mark asks the one function, and none reads the constant itself.
+function test_encryption_key_first_marks_that_open_ask_for_an_own_key()
+{
+	$places = array(
+		'includes/fn/bookings.php', 'includes/fn/form_subscription.php', 'includes/fn/feedback.php', 'includes/fn/support_requests.php',
+		'includes/workspace/app_answers.php', 'includes/workspace/api_assist_jobs.php', 'includes/fn/volunteer_messages.php', 'includes/fn/volunteer_signup.php',
+		'includes/fn/data_site.php', 'subscription_card.php', 'prototype.php', 'includes/api/storefront_session.php', 'includes/api/resources/storefront_customer.php',
+	);
+
+	foreach ($places as $place) {
+		$code = pg_encryption_key_uncommented(file_get_contents(PG_FUNCTIONS_DIR . '/' . $place));
+		pg_assert_contains('pg_encryption_key_own()', $code, $place);
+		pg_assert_false(strpos($code, 'ENCRYPTION_KEY'), $place . ' reads the constant itself');
+	}
+
+	// A link found by a stored hash is refused without an own key as well.
+	foreach (array(
+		'includes/fn/booking_manage.php' => 2, 'includes/fn/walk_in_queue_tickets.php' => 1, 'includes/fn/volunteer_signup.php' => 1,
+		'includes/fn/application_jurors.php' => 1, 'launch_summary.php' => 1, 'includes/fn/volunteer_programmes.php' => 1,
+	) as $place => $times) {
+		pg_assert_same($times, substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/' . $place), "(pg_encryption_key_own() === '')"), $place);
+	}
+}
+
+function test_encryption_key_first_installer_leaves_no_shipped_value()
+{
+	list($value, $hash) = encryption_key_first_test_shipped();
+
+	pg_assert_same('NEWKEY', pg_install_encryption_key('', $value, 'NEWKEY', $hash), 'a restored backup');
+	pg_assert_same('NEWKEY', pg_install_encryption_key('en', $value, 'NEWKEY', $hash));
+	pg_assert_contains("\$liveform->mark_error('', pg_encryption_key_install_help());", file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php'));
+}
+
+function test_encryption_key_first_card_names_storefront_sessions()
+{
+	$counts = pg_encryption_key_reset_counts(array('devices' => 1, 'storefront' => 3));
+	pg_assert_same(array('devices' => 1, 'storefront' => 3), $counts);
+	pg_assert_same($counts, pg_encryption_key_reset_split($counts, pg_encryption_key_reset_carried_areas(pg_reseal_registry()))['lost']);
+	pg_assert_true(isset(pg_encryption_key_reset_labels()['storefront']));
+}
+
+// The alert keeps 250 characters, in Turkish as well.
+function test_encryption_key_first_tell_fits_an_alert()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/encryption_key.php');
+	pg_assert_same(1, preg_match('/\$detail = lang\(\'(This site has no encryption key[^\']+)\'\);/', $source, $found));
+
+	$turkish = '';
+
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/local/tr/*.json') as $file) {
+		$turkish = json_decode(file_get_contents($file), true)[$found[1]] ?? $turkish;
+	}
+
+	pg_assert_true($turkish !== '');
+
+	foreach (array($found[1], $turkish) as $text) {
+		pg_assert_same($text, pg_ops_alert_clean_detail($text));
+	}
+}
+
+// Every link that sets a password asks the same function; the mail's own
+// random token needs no key.
+function test_encryption_key_first_set_password_link()
+{
+	pg_assert_same(true, pg_set_password_token_refused(str_repeat('a', 64)));
+	pg_assert_same(false, pg_set_password_token_refused('AbCdEfGh12345678'));
+
+	foreach (array('set_password.php', 'get_set_password.php', 'includes/fn/widgets_account.php') as $place) {
+		pg_assert_contains('pg_set_password_token_refused($token)', file_get_contents(PG_FUNCTIONS_DIR . '/' . $place), $place);
+	}
+
+	pg_assert_same('', pg_set_password_no_way_in_html('https://example.com/set-password?k=abc', false), 'a link is a way');
+
+	foreach (array('add_user.php', 'reset_password.php', 'import_users.php', 'includes/erp/accountant.php') as $place) {
+		pg_assert_contains('pg_set_password_no_way_in_html(', file_get_contents(PG_FUNCTIONS_DIR . '/' . $place), $place);
+	}
 }

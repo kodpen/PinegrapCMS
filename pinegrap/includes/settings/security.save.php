@@ -418,7 +418,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
         // A first key: the job seals once more what a request stores that began
         // without it (pg_encryption_key_first_daily()).
-        if ((string) $old_encryption_key === '') {
+        if (!pg_encryption_key_is_own((string) $old_encryption_key)) {
             pg_encryption_key_first_mark('written');
         }
 
