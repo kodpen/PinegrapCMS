@@ -859,6 +859,40 @@ function pg_mail_queue_delete($id)
     return true;
 }
 
+// The order due messages leave in, as SQL conditions: first what a person
+// is waiting for (a password reset, an order's e-mail), then the rest. A day
+// of junk forms and comments queues hundreds of notices, and in plain queue
+// order a customer's reset link waited behind them all.
+function pg_mail_queue_lanes()
+{
+    return array("(mail_type IN ('account', 'order'))", "(mail_type NOT IN ('account', 'order'))");
+}
+
+// The next due message to send: the oldest of the first lane that has one,
+// or the one row named when it is due. 0 when nothing is.
+function pg_mail_queue_next_id($only_id = 0)
+{
+    $lanes = ((int) $only_id > 0) ? array("(id = '" . (int) $only_id . "')") : pg_mail_queue_lanes();
+
+    foreach ($lanes as $lane) {
+        $id = (int) db_value(
+            "SELECT id
+            FROM mail_outbox
+            WHERE
+                (status = 'queued')
+                AND (send_after <= UNIX_TIMESTAMP())
+                AND " . $lane . "
+            ORDER BY send_after, id
+            LIMIT 1");
+
+        if ($id) {
+            return $id;
+        }
+    }
+
+    return 0;
+}
+
 // Send what is due in the queue. Called by job.php on every run and by
 // mail_job.php. Bounded by both a row count and wall-clock time: an SMTP
 // server that has stopped answering costs PHPMailer its whole timeout per
@@ -929,15 +963,7 @@ function pg_mail_queue_run($limit = 25, $seconds = 20, $only_id = 0)
 
     for ($looked = 0; ($looked < (int) $limit) && (microtime(true) < $deadline); $looked++) {
 
-        $id = (int) db_value(
-            "SELECT id
-            FROM mail_outbox
-            WHERE
-                (status = 'queued')
-                AND (send_after <= UNIX_TIMESTAMP())" . (((int) $only_id > 0) ? "
-                AND (id = '" . (int) $only_id . "')" : '') . "
-            ORDER BY send_after, id
-            LIMIT 1");
+        $id = pg_mail_queue_next_id($only_id);
 
         if (!$id) {
             break;

@@ -1187,6 +1187,7 @@
     "{var:1} columns": "{var:1} sütun",
     "{var:1} columns × {var:2} rows": "{var:1} sütun × {var:2} satır",
     "{var:1} columns: {var:2}": "{var:1} sütun: {var:2}",
+    "{var:1} comment(s) have been deleted.": "{var:1} yorum silindi.",
     "{var:1} commented on the prototype of {var:2}.": "{var:1}, {var:2} prototipine yorum yazdı.",
     "{var:1} comments are waiting for approval.": "{var:1} yorum onay bekliyor.",
     "{var:1} comments are waiting for your approval.": "{var:1} yorum onayını bekliyor.",
