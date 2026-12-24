@@ -43,6 +43,9 @@
 
     var KEPT = 'pgie.notes.';
 
+    // A phone held upright, where the talk stands under the stage.
+    var PHONE = '(max-width: 599.98px)';
+
     // ---- without the page: the notes' numbers, words and places ----
 
     // Words on one line, a character no line can hold left out.
@@ -399,7 +402,7 @@
     };
 
     // The notes follow the file: read when a canvas opens, taken along when
-    // Save gives it a file or a copy, changed when another one opens here.
+    // its first Save gives it a file, changed when another one opens here.
     proto.noteFollow = function () {
         var key = this.noteKey(), was = this.noteKeptAs, same = (was !== null) && (this.noteHistory === this.history), got, scenes;
 
@@ -498,6 +501,12 @@
     };
 
     proto.noteDrop = function (note) {
+        // Taken away from its mark while its box is open.
+        if (this.noteBox && (this.noteBox.note === note)) {
+            this.noteBox.el.remove();
+            this.noteBox = null;
+        }
+
         this.pins = this.pins.filter(function (one) { return one !== note; });
         this.noteChanged();
     };
@@ -751,6 +760,12 @@
         void els.mark.offsetWidth;
         els.mark.classList.add('pgie-notecall');
         els.mark.focus({ preventScroll: true });
+
+        // On a phone the talk leaves the canvas a strip: the note's box,
+        // which folds the talk, shows the mark at a size to see.
+        if (window.matchMedia && window.matchMedia(PHONE).matches) {
+            this.noteOpen(note);
+        }
     };
 
     // The parts on the stage, made once: the marks, the bar and a line for
@@ -1211,6 +1226,8 @@
     X.icons.notelayers = 'M12 3.5l8.5 4.5-8.5 4.5L3.5 8zM3.5 12.5L12 17M17 14v6M14 17h6';
 
     Editor.views.push(proto.renderNotes);
+    // The first save gives the canvas the file its notes are kept under.
+    Editor.keptHooks.push(proto.renderNotes);
 
     // Escape lets go of what is being placed, then shuts the open box.
     Editor.escapes.unshift(function () {

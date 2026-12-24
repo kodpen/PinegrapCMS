@@ -45,6 +45,7 @@ var window = global.window = { pgAssistantTalk: { mount: function () {} }, sessi
 function Editor() {}
 Editor.inits = [];
 Editor.views = [];
+Editor.keptHooks = [];
 Editor.escapes = [];
 Editor.layerTypes = {};
 Editor.prototype = {
@@ -430,6 +431,7 @@ JS
 
 	pg_assert_same(array(), $got['unsaved']);
 	pg_assert_same(array('pgie.notes.7.12'), $got['saved']);
+	pg_assert_contains('Editor.keptHooks.push(proto.renderNotes)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_notes.js'), 'at the save itself');
 	pg_assert_same(array(array(1, 'before the first save', 'point'), array(2, 'on B', 'B layer')), $got['back']);
 	pg_assert_same('', $got['stops']);
 	pg_assert_same(0, $got['other']);

@@ -8140,7 +8140,12 @@ button.pgie-sndfile:hover {
 
   .pgie .pgie-noteshow,
   .pgie .pgie-notebox .pgie-btn {
+    min-width: 56px;
     min-height: 44px;
+  }
+
+  .pgie-notechips {
+    max-height: 160px;
   }
 
   .pgie .pgie-notebox .pgie-ibtn,
