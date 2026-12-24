@@ -43,7 +43,7 @@ function test_install_owed_new_keeps_what_the_steps_need_and_no_password()
 
 	$keys = array_keys($owed);
 	sort($keys);
-	pg_assert_same(array('admin_created', 'design', 'done', 'language', 'site_name', 'user_id'), $keys, 'no other key, the password above all');
+	pg_assert_same(array('admin_created', 'design', 'done', 'language', 'search_closed', 'site_name', 'user_id'), $keys, 'no other key, the password above all');
 
 	$plain = pg_install_owed_new('en', array(), 3, false, null);
 	pg_assert_same(null, $plain['design'], 'no design template');
@@ -58,7 +58,7 @@ function test_install_owed_pending_for_a_starter_site()
 	$owed = pg_install_owed_new('tr', array('title' => 'A', 'organization_name' => 'A'), 1, true, null);
 
 	pg_assert_same(
-		array('legal_documents', 'secure_settings', 'image_preview', 'structured_data', 'site_name', 'image_cap', 'webp', 'scheduled_checks', 'admin_dashboard', 'new_site_mark', 'shipping_mail', 'metric_units'),
+		array('legal_documents', 'secure_settings', 'image_preview', 'structured_data', 'site_name', 'image_cap', 'webp', 'scheduled_checks', 'admin_dashboard', 'new_site_mark', 'shipping_mail', 'metric_units', 'search_closed'),
 		pg_install_owed_pending($owed),
 		'every step but the design template, in order');
 
@@ -82,7 +82,7 @@ function test_install_owed_pending_for_a_backup()
 function test_install_owed_pending_skips_what_is_done()
 {
 	$owed = pg_install_owed_new('en', array(), 1, false, null);
-	$owed['done'] = array('legal_documents', 'secure_settings', 'image_preview', 'structured_data', 'image_cap');
+	$owed['done'] = array('legal_documents', 'secure_settings', 'image_preview', 'structured_data', 'image_cap', 'search_closed');
 
 	pg_assert_same(array('webp', 'scheduled_checks', 'new_site_mark', 'shipping_mail', 'metric_units'), pg_install_owed_pending($owed), 'a step written down as done never runs again');
 

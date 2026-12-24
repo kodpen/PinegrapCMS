@@ -68,3 +68,55 @@ function test_checkout_billing_email_order_of_the_steps()
 		}
 	}
 }
+
+// A no on the drawn box is the address's, as on E-mail Preferences: it reaches
+// every contact of it, after the buyer's own. A yes stays with that contact, and
+// without the box (a new contact at 0 included) no other contact is written.
+function test_checkout_refusal_is_the_addresss()
+{
+	foreach (_checkout_billing_email_sources() as $file => $source) {
+		$no = strpos($source, "if ((\$contact_opt_in === '0') && (\$liveform->get_field_value('opt_in_displayed') === 'true')) {"
+			. " pg_email_keep_opt_out((int) \$contact_id, \$liveform->get_field_value('billing_email_address'), true); }");
+
+		pg_assert_true($no !== false, $file . ': the refusal goes to the address');
+		pg_assert_true(($no !== false) && (strrpos(substr($source, 0, $no), 'UPDATE contacts') !== false), $file . ': after the contact took it');
+	}
+}
+
+// The server prints opt_in_displayed beside a layout, which may have lost the
+// box: only a control the visitor can answer counts as drawn.
+function test_checkout_layout_draws_the_opt_in_box()
+{
+	$draws = function ($html) {
+		return function_exists('pg_checkout_layout_asks_opt_in') ? pg_checkout_layout_asks_opt_in($html) : null;
+	};
+
+	pg_assert_same(true, $draws('<label><input type="checkbox" name="opt_in" value="1"> News</label>'), 'the shipped box');
+	pg_assert_same(true, $draws("<input\n value='1' name='opt_in' type='checkbox' checked>"), 'other quotes and order');
+	pg_assert_same(true, $draws('<select class="a" name="opt_in"><option value="1">Yes</option></select>'), 'a list');
+	pg_assert_same(true, $draws('<INPUT NAME=opt_in TYPE=radio value=1>'), 'no quotes, capitals');
+	pg_assert_same(false, $draws('<input type="text" name="billing_first_name">'), 'without the box');
+	pg_assert_same(false, $draws('<input type="hidden" name="opt_in" value="0">'), 'a hidden field');
+	pg_assert_same(false, $draws('<button name="opt_in" value="1">Buy</button><input type="submit" name="opt_in">'), 'a button');
+	pg_assert_same(false, $draws('<!-- <input type="checkbox" name="opt_in" value="1"> -->'), 'commented out');
+	pg_assert_same(false, $draws('<input type="checkbox" name="opt_in_sms" value="1"><input type="hidden" name="opt_in_displayed" value="true">'), 'names that begin alike');
+	pg_assert_same(false, $draws('<input type="checkbox" data-name="opt_in" name="news">'), 'another attribute');
+}
+
+function test_checkout_opt_in_marker_follows_the_layout()
+{
+	$marker = '<input type="hidden" name="opt_in_displayed" value="true">';
+	$mark = function ($html) {
+		return function_exists('pg_checkout_opt_in_marker') ? pg_checkout_opt_in_marker($html) : null;
+	};
+
+	pg_assert_same('<form><input type="checkbox" name="opt_in">' . $marker . '</form>', $mark('<form><input type="checkbox" name="opt_in">' . $marker . '</form>'), 'drawn');
+	pg_assert_same('<form><input type="hidden" name="opt_in_displayed" value=""></form>', $mark('<form>' . $marker . '</form>'), 'not drawn: no answer');
+	pg_assert_same('<form>' . str_replace('true', 'false', $marker) . '</form>', $mark('<form>' . str_replace('true', 'false', $marker) . '</form>'), 'not offered');
+
+	// After the form's values are filled in: they hold the last post's marker.
+	foreach (array('get_billing_information.php' => '$output', 'get_express_order.php' => '$content') as $file => $name) {
+		$source = (string) preg_replace('/\s+/', ' ', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file));
+		pg_assert_contains($name . ' = pg_checkout_opt_in_marker($form->prepare(' . $name . '));', $source, $file);
+	}
+}

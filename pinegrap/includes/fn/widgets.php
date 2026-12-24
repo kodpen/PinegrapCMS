@@ -5714,6 +5714,10 @@ function _render_system_widget_login_form($tree_json, $widget_id, $cfg = array()
     if (!empty($cfg['redirect_page_id']) && (int)$cfg['redirect_page_id'] > 0) {
         $send_to = _pg_member_page_url($cfg['redirect_page_id']);
     }
+    // An order's address that asked for this sign-in goes before that page.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+    $order_return = pg_order_sign_in_return(_pg_member_query_path('send_to'));
+    if ($order_return !== '') $send_to = $order_return;
     if ($send_to === '') $send_to = _pg_member_query_path('send_to');
     if ($send_to === '') $send_to = _pg_member_query_path('redirect');
 
@@ -6824,7 +6828,8 @@ function pg_sw_feed_page_access($page_id)
 // One <item> of a form feed. $item holds title, link and description as
 // text, guid, categories and enclosure as XML, pubDate as RFC 2822, and
 // optionally creator as text (the record's author). A teaser leaves out the
-// description, the enclosure and the author. Pure.
+// description, the enclosure and the author; an empty description leaves its
+// element out, which RSS allows beside a title. Pure.
 function pg_sw_feed_item_xml($item, $teaser)
 {
     return '
@@ -6832,7 +6837,7 @@ function pg_sw_feed_item_xml($item, $teaser)
             <title>' . h((string)$item['title']) . '</title>
             <link>' . h((string)$item['link']) . '</link>
             ' . $item['guid'] . '
-            ' . ($teaser ? '' : '<description>' . h((string)$item['description']) . '</description>') . '
+            ' . (($teaser || trim((string)$item['description']) === '') ? '' : '<description>' . h((string)$item['description']) . '</description>') . '
             <pubDate>' . $item['pubDate'] . '</pubDate>
             ' . $item['categories'] . ($teaser ? '' : $item['enclosure'] . pg_sw_feed_creator_xml(isset($item['creator']) ? $item['creator'] : '') . (isset($item['content']) ? (string)$item['content'] : '')) . '
         </item>';
@@ -7174,7 +7179,7 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
             'title'       => $text['title'] !== '' ? $text['title'] : lang('There is not an RSS title specified in the form.'),
             'link'        => $link,
             'guid'        => $guid,
-            'description' => $text['description'] !== '' ? $text['description'] : lang('There is not an RSS description specified in the form.'),
+            'description' => $text['description'],
             'pubDate'     => date('r', (int)$record['feed_timestamp']),
             'categories'  => $categories,
             'enclosure'   => $enclosure,
@@ -9422,6 +9427,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     if ($order_id <= 0) {
         return $render_not_found();
     }
+
+    // A visitor who is not signed in signs in first and comes back.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+    pg_order_sign_in_first($order_id);
 
     $oid_esc = e($order_id);
 

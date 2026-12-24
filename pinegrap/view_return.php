@@ -6,7 +6,9 @@
  * customer's reason and words, the delivery and its deadlines, and the moves
  * staff may make (includes/fn/returns.php, pg_return_staff_actions()):
  *
- *   action=approve   note (shown to the customer), carrier, carrier_code
+ *   action=approve   note (shown to the customer), carrier, carrier_code; the
+ *                    note is required when neither of them is given and the
+ *                    site has no address to name
  *   action=reject    note (required: the customer is told why)
  *   action=shipped   tracking_number, carrier (the parcel left the customer)
  *   action=received  the goods are back
@@ -196,7 +198,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $moved = pg_return_staff_move($return_id, $to, $options, (int) $user['id']);
 
     if (!$moved['ok']) {
-        $refuse((($to === 'rejected') && ($return['status'] === 'requested')) ? 'note' : '_error', $moved['error']);
+        $refuse(($moved['code'] === 'note_required') ? 'note' : '_error', $moved['error']);
     }
 
     switch ($to) {
@@ -300,6 +302,15 @@ if (in_array('approved', $actions, true)) {
     $suggested = pg_return_suggested_approval($return, $state);
     $approval_codes = pg_return_approval_codes(pg_return_previous_approvals($return_id));
 
+    // What the customer is told when no code is given. Without an address a
+    // carrier's name is enough to approve.
+    $send_address = pg_return_send_address();
+    $send_address_hidden = !pg_return_needs_address($field_value('carrier_code', $suggested['carrier_code']))
+        || (($send_address === '') && (trim($field_value('carrier', $suggested['carrier'])) !== ''));
+    $send_address_text = ($send_address !== '')
+        ? lang(array('string' => 'Without a return code the customer is told to send the goods to: {var:1}. Use the note only for what differs.', 'vars' => array($send_address)))
+        : pg_return_approval_note_text();
+
     $output_forms .= '
             <div class="card mb-7">
                 <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center">
@@ -322,6 +333,9 @@ if (in_array('approved', $actions, true)) {
                                 <label for="carrier_code" class="form-label">' . h(lang('Return code')) . '</label>
                                 ' . $liveform->output_field(array('type' => 'text', 'name' => 'carrier_code', 'id' => 'carrier_code', 'value' => $suggested['carrier_code'], 'maxlength' => '64', 'class' => 'form-control', 'autocomplete' => 'off', 'aria-describedby' => 'carrier_code_help')) . '
                                 <div id="carrier_code_help" class="form-text">' . h(lang('The code the customer gives the carrier so that the shop pays for the parcel.')) . '</div>
+                            </div>
+                            <div class="col-12" aria-live="polite">
+                                <div id="send_address_help" class="form-text mt-0 text-break" data-pg-address="' . (($send_address !== '') ? '1' : '0') . '"' . ($send_address_hidden ? ' hidden' : '') . '>' . h($send_address_text) . '</div>
                             </div>
                         </div>
                         <div class="d-flex flex-wrap gap-3 mt-5">
@@ -356,6 +370,18 @@ if (in_array('approved', $actions, true)) {
                             };
 
                             var previous = carrier.value;
+                            var address = document.getElementById("send_address_help");
+
+                            // The address is told while there is no code, as
+                            // pg_return_needs_address() says; that a note is
+                            // needed, while there is no carrier either.
+                            var showAddress = function () {
+                                if (address) {
+                                    address.hidden = (code.value.trim() !== "") || ((address.getAttribute("data-pg-address") !== "1") && (carrier.value.trim() !== ""));
+                                }
+                            };
+
+                            code.addEventListener("input", showAddress);
 
                             carrier.addEventListener("change", function () {
                                 var current = code.value.trim();
@@ -365,7 +391,10 @@ if (in_array('approved', $actions, true)) {
                                 }
 
                                 previous = carrier.value;
+                                showAddress();
                             });
+
+                            showAddress();
                         })();
                     </script>
                 </div>

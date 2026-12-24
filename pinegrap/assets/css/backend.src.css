@@ -35285,12 +35285,35 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
 .ws-cb-col.ws-cb-drop .ws-cb-empty {
     display: none;
 }
-/* "New task in this column" at a column's foot: a quiet pill across the
-   column (board R4 of the rounder look). */
-.ws-cb-add-foot {
+/* "Add a task…" at a column's foot: My Tasks' add line (.ws-mt-add) as a
+   pill across the column, with "New task" as an icon button at its end; a
+   refusal stands under it. */
+.ws-cb-line {
     align-self: stretch;
-    justify-content: center;
-    margin-top: 6px;
+    min-width: 0;
+    margin-top: 8px;
+}
+.ws-cb-line .ws-cb-line-field {
+    padding-inline-end: 4px;
+    border-radius: var(--pg-radius-round);
+    cursor: text;
+}
+.ws-cb-line-icon {
+    color: var(--pg-fg-3);
+}
+.ws-cb-line-note {
+    padding-inline: 12px;
+    overflow-wrap: anywhere;
+}
+@media (pointer: coarse) {
+    .ws-cb-line .ws-cb-line-field {
+        height: var(--pg-icon-button-touch);
+        padding-inline-end: 0;
+    }
+    .ws-cb-line .ws-cb-line-open {
+        width: var(--pg-icon-button-touch);
+        height: var(--pg-icon-button-touch);
+    }
 }
 @media (max-width: 767.98px) {
     .ws-pane-board .ws-cb-cols {

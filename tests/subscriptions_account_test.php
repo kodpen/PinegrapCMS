@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function subscriptions_account_test_row(array $over = array())
 {
 	return array_merge(array(
@@ -355,6 +357,21 @@ function test_subscription_customer_section_html()
 	pg_assert_contains('name="action" value="update_card"', $html);
 	pg_assert_false(strpos($html, 'value="pause"') !== false, 'not offered while past_due');
 	pg_assert_same(2, substr_count($html, 'method="post" action="/s/subscription_action.php"'));
+}
+
+// My Account names the product as the orders list and the receipt do. The name
+// stands alone in its element, so a page served in another language finds the
+// translation of the product's short description for it.
+function test_subscription_customer_rows_name_the_product()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions_account.php');
+	pg_assert_contains('" . pg_subscription_product_name_sql() . " AS product_name', $source, 'the shared reading');
+	pg_assert_same(false, strpos($source, 'COALESCE(oi.product_name'), 'no reading of its own');
+
+	$row = subscriptions_account_test_row(array('product_name' => 'Recurring Donation',
+		'last_kind' => '', 'last_at' => 0, 'renewal_kind' => '', 'renewal_detail' => ''));
+	$html = pg_subscription_customer_section_html(array($row), '/s/subscription_action.php', '/account', 'tok');
+	pg_assert_contains('<span class="fw-semibold">Recurring Donation</span>', $html);
 }
 
 // A paused row was paid up to its next charge date and a cancel keeps that
