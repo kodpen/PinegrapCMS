@@ -331,7 +331,7 @@ function ws_events_catalog()
         $catalog += array(
             'booking.created'     => array('label' => lang('A booking is made'), 'when' => lang('When a booking is made'), 'record' => 'booking', 'right' => 'member', 'filter' => ''),
             'booking.confirmed'   => array('label' => lang('A booking is confirmed'), 'when' => lang('When a booking is confirmed'), 'record' => 'booking', 'right' => 'member', 'filter' => ''),
-            'booking.rescheduled' => array('label' => lang('A booking is moved'), 'when' => lang('When a booking is moved to another time'), 'record' => 'booking', 'right' => 'member', 'filter' => ''),
+            'booking.rescheduled' => array('label' => lang('A booking is moved'), 'when' => lang('When a booking is moved to another time or staff member'), 'record' => 'booking', 'right' => 'member', 'filter' => ''),
             'booking.cancelled'   => array('label' => lang('A booking is cancelled'), 'when' => lang('When a booking is cancelled'), 'record' => 'booking', 'right' => 'member', 'filter' => ''),
             'booking.completed'   => array('label' => lang('A booking is done'), 'when' => lang('When staff mark a booking done'), 'record' => 'booking', 'right' => 'member', 'filter' => ''),
         );

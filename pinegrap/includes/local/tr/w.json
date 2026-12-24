@@ -2053,7 +2053,7 @@
     "When a booking is cancelled, a line in the channel and a task to offer the guest another time.": "Bir rezervasyon iptal edilince kanala bir satır yazılır ve misafire başka bir zaman önermek için bir görev açılır.",
     "When a booking is confirmed": "Bir randevu onaylandığında",
     "When a booking is made": "Bir randevu alındığında",
-    "When a booking is moved to another time": "Bir randevu başka bir zamana alındığında",
+    "When a booking is moved to another time or staff member": "Bir randevu başka bir zamana veya personele alındığında",
     "When a call-out charge applies": "Gelme ücreti ne zaman alınır",
     "When a called walk-in queue number is marked Not here": "Çağrılan bir sıra numarası Gelmedi olarak işaretlendiğinde",
     "When a cart quote is made": "Bir sepet teklifi hazırlandığında",

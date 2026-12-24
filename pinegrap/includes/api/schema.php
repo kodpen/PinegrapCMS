@@ -7328,12 +7328,13 @@ function api_schema() {
 			'handler' => 'api_bookings_slots',
 			'returns' => array('day' => 'string', 'timezone' => 'string', 'service_id' => 'integer', 'slots' => 'BookingSlot[]'),
 			'summary' => 'Free times of a day for a service',
-			'description' => 'The starts a staff-made booking may take on the day (in the site\'s zone, named in timezone): the service\'s length and buffers over the staff member\'s hours and day exceptions, minus holidays, their other bookings, live holds and their Workspace calendar\'s busy times. Past starts are left out; the visitors\' lead time and horizon do not apply. Without staff every enabled staff member giving the service is asked. POST /bookings accepts exactly these starts. 404 not_found for a service or staff member not enabled.',
-			'details' => 'The starts are the ones the agenda offers.',
+			'description' => 'The starts a staff-made booking may take on the day (in the site\'s zone, named in timezone): the service\'s length and buffers over the staff member\'s hours and day exceptions, minus holidays, their other bookings, live holds and their Workspace calendar\'s busy times. Past starts are left out; the visitors\' lead time and horizon do not apply. Without staff every enabled staff member giving the service is asked. POST /bookings accepts exactly these starts. With booking, the times it may move to with POST /bookings/{id}/move, and whom it may be handed to.',
+			'details' => 'The starts are the ones the agenda offers. 404 not_found for a service or staff member not enabled. A service switched off for new bookings still gives the times of a booking already made. With booking, its own time is not counted busy, the start it has now with its present staff member is left out, a service that is not its own is refused, and 409 booking_state says it can no longer be moved.',
 			'params'  => array(
-				array('name' => 'service', 'in' => 'query', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The service\'s id.'),
+				array('name' => 'service', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'The service\'s id. Needed unless booking is sent.'),
 				array('name' => 'staff',   'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'The staff member\'s id; every one by default.'),
-				array('name' => 'day',     'in' => 'query', 'type' => 'string', 'max_length' => 10, 'required' => true, 'description' => 'YYYY-MM-DD in the site\'s zone.')
+				array('name' => 'day',     'in' => 'query', 'type' => 'string', 'max_length' => 10, 'required' => true, 'description' => 'YYYY-MM-DD in the site\'s zone.'),
+				array('name' => 'booking', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'A booking\'s id: the times it may move to.')
 			)
 		),
 
@@ -7388,6 +7389,25 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'status', 'in' => 'body', 'type' => 'enum', 'values' => array('confirmed', 'no_show', 'done'), 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'bookings.move',
+			'method'  => 'POST',
+			'path'    => '/bookings/{id}/move',
+			'scope'   => 'bookings:write',
+			'handler' => 'api_bookings_move',
+			'dry_run' => true,
+			'returns' => 'Booking',
+			'summary' => 'Move a booking to another time or staff member',
+			'description' => 'Send start, staff_id or both; what is left out stays. The booking keeps its status, customer and deposit. start must be one GET /bookings/slots offers with booking set to the id. The customer is sent an e-mail and text unless notify is false. 409 booking_state when it can no longer move, 422 booking_staff for a staff member it cannot go to, 409 slot_taken when the time is not free, 409 booking_changed when it was changed meanwhile.',
+			'details' => 'Only a requested or confirmed booking that has not started moves. An owner who reaches only their own bookings moves them in time and hands none over. Announces booking.rescheduled, also with notify false. The end follows the service\'s length as it is now. A booking whose staff member takes no bookings any more moves only together with staff_id. Sending where the booking already stands is 422 validation_failed, so a repeated move writes and mails nothing; send an Idempotency-Key to get the first answer again.',
+			'params'  => array(
+				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'staff_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The staff member it is handed to; the present one by default.'),
+				array('name' => 'start',    'in' => 'body', 'type' => 'datetime', 'description' => 'The new start, ISO-8601 with its zone; without one it is read in the site\'s zone. The present start by default.'),
+				array('name' => 'notify',   'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'false sends the customer no e-mail or text.')
 			)
 		),
 
@@ -7584,11 +7604,16 @@ function api_error_catalogue() {
 		'unknown_domain'           => array(409, 'An e-mail address names a domain that does not exist, so the mail would not arrive. Correct the address, or send the same call again with send_anyway true.'),
 		'idempotency_in_progress'  => array(409, 'A request with the same Idempotency-Key is still being carried out. Retry-After says when to send it again; the answer is then the first request\'s.'),
 
+		'booking_state'            => array(409, 'The booking\'s status or time does not allow this any more. Read the booking; to give the customer another time once it can no longer be moved, make a new booking.'),
+		'booking_changed'          => array(409, 'The booking was changed after the call read it; nothing was moved. Read it again and repeat the move if it is still wanted.'),
+		'slot_taken'               => array(409, 'The time is not free with that staff member. Read GET /bookings/slots again and send one of its starts.'),
+
 		'precondition_failed'      => array(412, 'The record changed since the ETag sent in If-Match was read; nothing was written. Read it again and repeat the change.'),
 
 		'file_too_large'           => array(413, 'The upload is over the limit reported by /meta.'),
 
 		'validation_failed'        => array(422, 'A parameter is missing, the wrong type or out of range. The field is named in the answer.'),
+		'booking_staff'            => array(422, 'The booking cannot be with that staff member: they take no bookings, do not give its service, or the caller may not hand it over. GET /bookings/slots with booking lists who it may go to.'),
 		'limit_reached'            => array(422, 'The assistant job has made as many changes as its flow box allows. Propose nothing more.'),
 		'ship_to_required'         => array(422, 'The goods of the order go to several addresses and each takes a delivery note of its own. Send ship_to_id, one of the shipments of GET /orders/{id}.'),
 		'period_locked'            => array(422, 'The date falls in a period whose books are locked: nothing dated there can be issued, cancelled or paid. Date it after the lock, or have the lock moved in the panel.'),
