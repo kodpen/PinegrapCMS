@@ -290,3 +290,22 @@ function pg_calendar_event_separate_change_ok($stored, $sent, $sold)
 {
     return !$sold || (((int) $stored === 1) === ((int) $sent === 1));
 }
+
+/**
+ * What staff read when a removed date is put back while places are reserved
+ * on it: "Notify the people who reserved" tells of a move, a removal and a
+ * deletion, never of a date that takes place after all. Plain text.
+ *
+ * @param int $places pg_calendar_event_places_reserved() with the date back
+ * @return string '' when nobody reserved
+ */
+function pg_calendar_event_returned_text($places)
+{
+    if ((int) $places <= 0) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'Places reserved on this date: {var:1}. Those who reserved are not told that it takes place again: write to them.',
+        'vars'   => array((int) $places)));
+}
