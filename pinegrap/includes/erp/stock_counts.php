@@ -115,11 +115,11 @@ function erp_stock_count_line_note($counted, $scan_stock, $stock_now, array $hel
     $kinds = array();
 
     if ($sending > 0) {
-        $kinds[] = lang(array('string' => '{var:1} for orders waiting to be sent', 'vars' => array(erp_quantity_text($sending))));
+        $kinds[] = lang(array('string' => '{var:1} in orders waiting to be sent', 'vars' => array(erp_quantity_text($sending))));
     }
 
     if ($paying > 0) {
-        $kinds[] = lang(array('string' => '{var:1} for orders waiting for their payment', 'vars' => array(erp_quantity_text($paying))));
+        $kinds[] = lang(array('string' => '{var:1} in orders waiting for their payment', 'vars' => array(erp_quantity_text($paying))));
     }
 
     $vars = array(

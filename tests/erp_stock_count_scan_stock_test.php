@@ -66,11 +66,11 @@ function test_erp_stock_count_keeps_the_units_of_waiting_orders()
 function test_erp_stock_count_line_note_names_waiting_orders()
 {
 	$sending = array('sending' => 3, 'paying' => 0);
-	pg_assert_same('10 counted (3 for orders waiting to be sent), stock becomes 7', erp_stock_count_line_note(10, 10, 7, $sending), 'held units only');
-	pg_assert_same('10 counted (3 for orders waiting to be sent), 2 went out after the scan, stock becomes 5', erp_stock_count_line_note(10, 10, 5, $sending), 'and two gone');
-	pg_assert_same('10 counted (3 for orders waiting to be sent), 5 came in after the scan, stock becomes 12', erp_stock_count_line_note(10, 10, 12, $sending), 'and five received');
-	pg_assert_same('10 counted (4 for orders waiting for their payment), stock becomes 6', erp_stock_count_line_note(10, 10, 6, array('sending' => 0, 'paying' => 4)), 'an unpaid order');
-	pg_assert_same('10 counted (3 for orders waiting to be sent, 2 for orders waiting for their payment), stock becomes 5', erp_stock_count_line_note(10, 10, 5, array('sending' => 3, 'paying' => 2)), 'both kinds');
+	pg_assert_same('10 counted (3 in orders waiting to be sent), stock becomes 7', erp_stock_count_line_note(10, 10, 7, $sending), 'held units only');
+	pg_assert_same('10 counted (3 in orders waiting to be sent), 2 went out after the scan, stock becomes 5', erp_stock_count_line_note(10, 10, 5, $sending), 'and two gone');
+	pg_assert_same('10 counted (3 in orders waiting to be sent), 5 came in after the scan, stock becomes 12', erp_stock_count_line_note(10, 10, 12, $sending), 'and five received');
+	pg_assert_same('10 counted (4 in orders waiting for their payment), stock becomes 6', erp_stock_count_line_note(10, 10, 6, array('sending' => 0, 'paying' => 4)), 'an unpaid order');
+	pg_assert_same('10 counted (3 in orders waiting to be sent, 2 in orders waiting for their payment), stock becomes 5', erp_stock_count_line_note(10, 10, 5, array('sending' => 3, 'paying' => 2)), 'both kinds');
 	pg_assert_same('10 counted, 3 went out after the scan, stock becomes 7', erp_stock_count_line_note(10, 10, 7, array('sending' => 0, 'paying' => 0)), 'the held order was sent');
 	pg_assert_same('', erp_stock_count_line_note(10, 7, 7, $sending), 'a line whose stock did not move says nothing');
 }
