@@ -415,7 +415,8 @@ function pg_submitted_form_delete($form_id)
         $file_ids[] = (int) $row['file_id'];
     }
 
-    $owned = pg_record_files_owned($file_ids, "form_id = '" . $form_id . "'");
+    // The record's own signature rows go too, so they do not keep the drawing.
+    $owned = pg_record_files_owned($file_ids, "form_id = '" . $form_id . "'", array('form_signatures' => "form_id = '" . $form_id . "'"));
 
     if (!db_q("DELETE FROM forms WHERE id = ?", array((string) $form_id))) {
         return false;

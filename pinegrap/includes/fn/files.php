@@ -19,6 +19,21 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 
+// Claims a file name for this request, false when another request holds it.
+// A new file is written under its name first and gets its record after, so
+// two people storing a file of one name at the same moment both found it free:
+// one file was written over the other and two records led to it. The claim is
+// a database lock that ends with the request's connection and is never waited
+// for. A server that gives no answer (NULL) holds nobody back. GET_LOCK names
+// belong to the whole database server, hence the database in it.
+function pg_file_name_claim($name)
+{
+    $claimed = db_value(
+        "SELECT GET_LOCK(CONCAT('pg_file_', MD5(CONCAT(DATABASE(), ':', '" . e(mb_strtolower((string) $name)) . "'))), 0)");
+
+    return ($claimed === null) || ($claimed === false) || ((int) $claimed === 1);
+}
+
 // Create function that will allow us to get a unique name for an item
 // in order to prevent multiple items from having the same name.
 // Properties:
@@ -34,8 +49,12 @@ function get_unique_name($properties)
         // we need to make sure there are no name space conflicts in web root.
         case 'page':
         case 'file':
+            // A file's name is claimed before it is looked up: asked the
+            // other way round, another request could write its record in
+            // between.
             if (
-                check_name_availability(array(
+                (($type !== 'file') || pg_file_name_claim($name))
+                && check_name_availability(array(
                     'name' => $name
                 )) == true
             ) {

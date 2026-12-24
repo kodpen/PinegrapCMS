@@ -153,6 +153,8 @@ function duplicate_folder($request) {
         "SELECT page_id AS id FROM page WHERE page_folder = '" . e($folder['id']) . "'");
 
     $pages_copied = 0;
+    // original page id => its copy's
+    $copies = array();
     // Why a page was left out, a sentence each: a draft is not copied.
     $skipped = array();
 
@@ -167,10 +169,13 @@ function duplicate_folder($request) {
                 'find_replace_keywords' => $request['find_replace_keywords']));
             if (($response['status'] ?? '') !== 'error') {
                 $pages_copied++;
+                $copies[(int) $page['id']] = (int) $response['page']['id'];
             } else {
                 $skipped[] = (string) ($response['message'] ?? '');
             }
         }
+
+        pg_page_copy_relink($copies, array((int) $folder['id'] => (int) $new_folder['id']));
     }
 
     return array(

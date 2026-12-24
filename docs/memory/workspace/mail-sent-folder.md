@@ -8,11 +8,11 @@ description: A mailbox's Sent folder read by the mail job (IB7, #9492, step 11.0
 
 ## Where is it switched on?
 - Box form (Workspace settings, Mailboxes), "Sent folder": "Read the Sent folder", off by default, `settings.read_sent`. The folder is the one typed in "Sent folder", else `pg_imap_sent_folder()`.
-- `ws_mail_sent_position_resets()`: a save with the switch off, or with another Sent folder while on, writes `sent_uidvalidity` and `sent_last_uid` back to 0.
+- `ws_mail_sent_position_resets()`: a save with the switch off, or with another Sent folder, server or account while on, writes `sent_uidvalidity` and `sent_last_uid` back to 0.
 
 ## When is it read?
 - In `ws_mail_fetch_box()` after the box's own folder is finished and marked, before logout, in the same session and lock: only when `ws_mail_sent_due()` (on, step 11.0.200 ran, `WS_MAIL_SENT_LEFT` (5) s of the 15 s budget left). Check e-mail and the job both go through `ws_mail_fetch()`.
-- The folder is opened with EXAMINE: nothing there is marked or moved. A failure keeps the position and never fails the box; `last_error` speaks only of the box's own folder.
+- Opened with EXAMINE: nothing is marked or moved. A failure keeps the position and never fails the box; `last_error` speaks only of the box's own folder.
 
 ## Where does a read start?
 - `ws_mail_sent_plan()`: position 0 or a changed UIDVALIDITY reads nothing and stores UIDNEXT − 1, so nothing older than the switch comes in; a server without UIDNEXT stores nothing. Then `UID <sent_last_uid+1>:*`, at most `WS_MAIL_SENT_MAX` (10) downloads a run, the position moved by `ws_mail_fetch_cursor()`.

@@ -477,6 +477,7 @@
         // active and is not counted aloud.
         function draw(data, resting) {
             var count = 0;
+            var others = false;
 
             wipe();
             state.shown = data;
@@ -501,6 +502,7 @@
                 }
 
                 if (group.more) {
+                    others = others || (group.count !== false);
                     addMore(group);
                 }
             });
@@ -514,7 +516,7 @@
                 return;
             }
 
-            ui.live.textContent = count ? options.text('count', count) : options.text('nothing');
+            ui.live.textContent = count ? options.text('count', count + (others ? '+' : '')) : options.text('nothing');
             setActive(count ? 0 : -1);
         }
 
@@ -525,7 +527,8 @@
             head.appendChild(document.createTextNode(group.title));
 
             if (group.count !== false) {
-                head.appendChild(el('span', 'pg-search-window-count', group.items.length));
+                // With others behind "more" the number is not all there is.
+                head.appendChild(el('span', 'pg-search-window-count', group.items.length + (group.more ? '+' : '')));
             }
 
             if (group.action) {
@@ -585,6 +588,9 @@
 
             sign.appendChild(icon('bi-chevron-down'));
             row.appendChild(el('div', 'pg-search-window-main', group.more.label));
+            // The window stays open after a press: the field keeps the focus, so
+            // the arrows and the next words still reach it.
+            row.addEventListener('mousedown', function (event) { event.preventDefault(); });
             addLine(row, { more: group, node: row });
         }
 

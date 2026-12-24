@@ -249,6 +249,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connect.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/unsplash.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/cloudflare_connection.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cloudflare_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/github_links.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/object_storage.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/object_storage_health.php');

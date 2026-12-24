@@ -69,6 +69,78 @@ function api_inventory_quantity($raw) {
 
 }
 
+// Which product a batch item names: id, else sku (the product id under another
+// name), else barcode. error is '' when one of them is there, 'missing' when
+// none is, 'sku' when the only one sent is an sku that is no product id, and
+// 'id' for an id that is no whole number but starts like one: (int) cast
+// "500-BLK" to 500, so the stock of another product was written. Pure.
+function api_inventory_item_target($item) {
+
+	$text = function ($name) use ($item) {
+
+		return (isset($item[$name]) && is_scalar($item[$name]) && !is_bool($item[$name])) ? trim((string)$item[$name]) : '';
+
+	};
+
+	$id = isset($item['id']) ? (int)$item['id'] : 0;
+
+	if (($id > 0) && ($text('id') !== (string)$id)) {
+
+		return array('id' => 0, 'barcode' => $text('barcode'), 'error' => 'id');
+
+	}
+
+	if (($id <= 0) && ctype_digit($text('sku'))) {
+
+		$id = (int)$text('sku');
+
+	}
+
+	$error = '';
+
+	if (($id <= 0) && ($text('barcode') === '')) {
+
+		$error = (!isset($item['sku']) || (is_scalar($item['sku']) && ($text('sku') === ''))) ? 'missing' : 'sku';
+
+	}
+
+	return array('id' => max(0, $id), 'barcode' => $text('barcode'), 'error' => $error);
+
+}
+
+// The codes an item of the answer carries: the product's id, sku (the id as
+// GET /products writes it) and the barcode sent. An item sent by its barcode
+// keeps it in sku too, where it stood alone before barcode was answered, so a
+// client that finds its row by that still does. Pure.
+function api_inventory_item_codes($id, $barcode) {
+
+	return array(
+		'id'      => (int)$id,
+		'sku'     => ($barcode !== '') ? (string)$barcode : (((int)$id > 0) ? (string)(int)$id : ''),
+		'barcode' => (string)$barcode
+	);
+
+}
+
+// The sentence for each of those errors.
+function api_inventory_item_target_message($error) {
+
+	if ($error === 'id') {
+
+		return lang('id must be a whole number.');
+
+	}
+
+	if ($error === 'sku') {
+
+		return lang('sku is the product\'s id here, a whole number, and not its name or code.');
+
+	}
+
+	return lang('Each item needs an id, an sku or a barcode.');
+
+}
+
 // The location a stock call names: 0 for none (the default location, or the
 // total on a site without locations), the id when it is one of the site's
 // locations, null when it is not.
@@ -177,31 +249,25 @@ function api_inventory_bulk($params) {
 
 		}
 
-		// sku is the product id under another name, so it feeds the same field.
-		// barcode is the EAN/UPC and needs a lookup.
-		$id = isset($item['id']) ? (int)$item['id'] : 0;
+		$target = api_inventory_item_target($item);
 
-		if ($id <= 0 && isset($item['sku']) && ctype_digit(trim((string)$item['sku']))) {
+		if ($target['error'] !== '') {
 
-			$id = (int)trim($item['sku']);
-
-		}
-
-		$sku = isset($item['barcode']) ? trim((string)$item['barcode']) : '';
-
-		if ($id <= 0 && $sku === '') {
-
-			$results[] = array('index' => $index, 'status' => 'invalid', 'message' => lang('Each item needs an id, an sku or a barcode.'));
+			$results[] = array('index' => $index, 'status' => 'invalid', 'message' => api_inventory_item_target_message($target['error']));
 
 			continue;
 
 		}
 
-		$op = isset($item['op']) ? strtolower(trim((string)$item['op'])) : '';
+		$id = $target['id'];
+
+		$sku = $target['barcode'];
+
+		$op = (isset($item['op']) && is_scalar($item['op'])) ? strtolower(trim((string)$item['op'])) : '';
 
 		if ($op !== 'set' && $op !== 'adjust') {
 
-			$results[] = array('index' => $index, 'id' => $id, 'sku' => $sku, 'status' => 'invalid', 'message' => lang('op must be set or adjust.'));
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $sku) + array('status' => 'invalid', 'message' => lang('op must be set or adjust.'));
 
 			continue;
 
@@ -211,7 +277,7 @@ function api_inventory_bulk($params) {
 
 		if ($quantity === null) {
 
-			$results[] = array('index' => $index, 'id' => $id, 'sku' => $sku, 'status' => 'invalid', 'message' => lang('quantity must be a whole number.'));
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $sku) + array('status' => 'invalid', 'message' => lang('quantity must be a whole number.'));
 
 			continue;
 
@@ -219,7 +285,7 @@ function api_inventory_bulk($params) {
 
 		if ($quantity === false) {
 
-			$results[] = array('index' => $index, 'id' => $id, 'sku' => $sku, 'status' => 'invalid', 'message' => lang(array(
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $sku) + array('status' => 'invalid', 'message' => lang(array(
 				'string' => 'quantity must be between {var:1} and {var:2}.',
 				'vars'   => array(-API_INVENTORY_QUANTITY_LIMIT, API_INVENTORY_QUANTITY_LIMIT)
 			)));
@@ -232,7 +298,7 @@ function api_inventory_bulk($params) {
 
 		if ($location === null) {
 
-			$results[] = array('index' => $index, 'id' => $id, 'sku' => $sku, 'status' => 'invalid', 'message' => lang('location is not a stock location of this site.'));
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $sku) + array('status' => 'invalid', 'message' => lang('location is not a stock location of this site.'));
 
 			continue;
 
@@ -244,12 +310,9 @@ function api_inventory_bulk($params) {
 
 			$applied++;
 
-			$entry = array(
-				'index'     => $index,
-				'id'        => ($outcome['inventory'] === null) ? $id : $outcome['inventory']['id'],
-				'sku'       => $sku,
-				'status'    => 'ok'
-			);
+			$entry = array('index' => $index)
+				+ api_inventory_item_codes(($outcome['inventory'] === null) ? $id : $outcome['inventory']['id'], $sku)
+				+ array('status' => 'ok');
 
 			// Absent on a dry run rather than filled with the levels as they
 			// stand: a caller that read those as the outcome would be reading the
@@ -264,10 +327,7 @@ function api_inventory_bulk($params) {
 
 		} else {
 
-			$results[] = array(
-				'index'   => $index,
-				'id'      => $id,
-				'sku'     => $sku,
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $sku) + array(
 				'status'  => $outcome['status'],
 				'message' => ($outcome['status'] === 'refused')
 					? lang('The stock could not be changed at this location: the change would pass the largest quantity it can hold.')
@@ -303,6 +363,19 @@ function api_inventory_bulk($params) {
 		'total'   => count($items),
 		'items'   => $results
 	));
+
+}
+
+// The stamp of a stock write: moved only when the write changes the level, the
+// out of stock flag or, for a set ($tracks), tracking. MySQL reads the
+// columns as the assignments before it left them, so it goes first in the SET
+// list. With nothing changed the UPDATE touches no row, which is how the
+// caller knows, also with a sale landing between its read and its write. Pure.
+function api_inventory_stamp_sql($quantity_sql, $tracks) {
+
+	return "timestamp = IF(" . ($tracks ? "inventory <> '1' OR " : '')
+		. "inventory_quantity <> (" . $quantity_sql . ")"
+		. " OR out_of_stock <> IF((" . $quantity_sql . ") <= 0, '1', '0'), UNIX_TIMESTAMP(), timestamp)";
 
 }
 
@@ -384,7 +457,7 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 
 	}
 
-	// out_of_stock is assigned FIRST, and the order is load bearing. MySQL
+	// out_of_stock is assigned before the quantity, and the order is load bearing. MySQL
 	// applies the assignments in an UPDATE from left to right and a later one
 	// sees the values the earlier ones wrote, so computing the flag after
 	// inventory_quantity had been set would apply the adjustment a second time
@@ -395,7 +468,7 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 	// is the integrator saying this product has countable stock, so they do not
 	// have to ask for tracking separately. An adjust never switches it on - see
 	// above.
-	$tracking_sql = ($op === 'set') ? "inventory = '1'," : '';
+	$tracking_sql = ($op === 'set') ? "inventory = '1'" : 'inventory = inventory';
 
 	// A dry run stops on this line. Everything above it is a check - the product
 	// exists, and it tracks stock unless this is a set - and everything below it
@@ -442,21 +515,27 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 			'quantity' => isset($stock_rows[$location_id]) ? (int)$stock_rows[$location_id] : 0
 		);
 
+		$moved = ((int)$change['delta'] !== 0) || ((int)$product['inventory'] !== 1);
+
 		pg_catalog_query("UPDATE products
-			SET " . pg_stock_out_flag_sql('inventory_quantity') . ",
-			    timestamp = UNIX_TIMESTAMP()
+			SET " . ($moved ? "timestamp = UNIX_TIMESTAMP()" : api_inventory_stamp_sql('inventory_quantity', false)) . ",
+			    " . pg_stock_out_flag_sql('inventory_quantity') . "
 			WHERE id = '" . $id . "'
 			LIMIT 1", 'exec', $db);
+
+		$changed = $moved || (mysqli_affected_rows(db::$con) > 0);
 
 	} else {
 
 		pg_catalog_query("UPDATE products
-			SET " . pg_stock_out_flag_sql($quantity_sql) . ",
+			SET " . api_inventory_stamp_sql($quantity_sql, $op === 'set') . ",
+			    " . pg_stock_out_flag_sql($quantity_sql) . ",
 			    inventory_quantity = " . $quantity_sql . ",
 			    " . $tracking_sql . "
-			    timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . $id . "'
 			LIMIT 1", 'exec', $db);
+
+		$changed = (mysqli_affected_rows(db::$con) > 0);
 
 	}
 
@@ -472,6 +551,28 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 			'string' => 'Stock for product ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
 			'vars'   => array($product['name'], $app['name'], $app['api_key'])
 		)), $app['owner']['username']);
+
+	}
+
+	$answer = array(
+		'status' => 'ok',
+		'inventory' => array(
+			'id'           => (int)$row['id'],
+			'tracked'      => ((int)$row['inventory'] === 1),
+			'quantity'     => (int)$row['inventory_quantity'],
+			'out_of_stock' => ((int)$row['out_of_stock'] === 1),
+			'updated_at'   => function_exists('api_time') ? api_time($row['timestamp']) : (int)$row['timestamp']
+		) + (($stock_location === null) ? array() : array(
+			'location_id'       => $stock_location['id'],
+			'location_quantity' => $stock_location['quantity']
+		))
+	);
+
+	// A level sent again as it stands is no event: a push of the whole stock
+	// would tell every subscriber, and the marketplaces, of every product.
+	if (!$changed) {
+
+		return $answer;
 
 	}
 
@@ -528,19 +629,7 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 
 	}
 
-	return array(
-		'status' => 'ok',
-		'inventory' => array(
-			'id'           => (int)$row['id'],
-			'tracked'      => ((int)$row['inventory'] === 1),
-			'quantity'     => (int)$row['inventory_quantity'],
-			'out_of_stock' => ((int)$row['out_of_stock'] === 1),
-			'updated_at'   => function_exists('api_time') ? api_time($row['timestamp']) : (int)$row['timestamp']
-		) + (($stock_location === null) ? array() : array(
-			'location_id'       => $stock_location['id'],
-			'location_quantity' => $stock_location['quantity']
-		))
-	);
+	return $answer;
 
 }
 
@@ -1192,6 +1281,7 @@ function api_inventory_batch_schema() {
 			'index'     => 'integer',
 			'id'        => 'integer',
 			'sku'       => 'string',
+			'barcode'   => 'string',
 			'status'    => 'string',
 			'message'   => 'string',
 			'inventory' => 'Inventory'

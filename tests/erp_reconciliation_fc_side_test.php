@@ -62,6 +62,16 @@ function test_erp_reconciliation_fc_sentence_zero_base_names_its_side()
 	pg_assert_same(lang(array('string' => 'In the currency of your account that is a credit balance of {var:1} in your favour.', 'vars' => $amount)), erp_reconciliation_fc_sentence(-9900, 0, ''));
 }
 
+// Money of another currency on the account: the own-currency figure is not the
+// base balance said in another currency, so the sentence does not restate it.
+function test_erp_reconciliation_fc_sentence_with_money_of_another_currency()
+{
+	$amount = erp_money_out_currency(100000, '', false);
+
+	pg_assert_same(lang(array('string' => 'The movements made in the currency of your account, taken alone, show a debit balance of {var:1} in our favour.', 'vars' => $amount)), erp_reconciliation_fc_sentence(100000, 55000, '', -55000));
+	pg_assert_same(lang(array('string' => 'The movements made in the currency of your account, taken alone, show a credit balance of {var:1} in your favour.', 'vars' => $amount)), erp_reconciliation_fc_sentence(-100000, 55000, '', 165000));
+}
+
 // The figure under the letter's balance box sits above the base balance's
 // Debit / Credit caption: it carries its own caption when it runs the other
 // way or the base balance is zero, and its code once.

@@ -96,7 +96,7 @@ $programs_list = pg_list_table_printed(array(
 // refused add (?add=1).
 $programs_form_options = '<option value="">' . h(lang('Choose a form')) . '</option>';
 
-$programs_forms = pg_application_program_forms($user);
+$programs_forms = pg_application_program_forms($user, true);
 $programs_form_empty = pg_form_picker_empty_reason($user['role'], count($programs_forms));
 
 foreach ($programs_forms as $page_id => $form) {

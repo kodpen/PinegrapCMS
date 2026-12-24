@@ -287,6 +287,8 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
 
                 $original_parent_id = (int) $file['folder'];
 
+                pg_cloudflare_note_files(array($item_id));
+
                 db(
                     "UPDATE files SET
                         folder = '" . e($bin_id) . "',
@@ -403,6 +405,8 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
                 }
 
                 $original_parent_id = (int) $folder['folder_parent'];
+
+                pg_cloudflare_note_files(array(), array($item_id));
 
                 db(
                     "UPDATE folder SET
@@ -863,6 +867,7 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
                     continue 2;
                 }
 
+                pg_cloudflare_note_files(array($item_id));
                 db("UPDATE files SET folder = '" . e($target_id) . "', timestamp = UNIX_TIMESTAMP(), user = '" . e($user['id']) . "' WHERE id = '" . e($item_id) . "'");
 
                 // Its languages' pictures, left where it was, join it.
@@ -895,6 +900,7 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
 
             case 'folder':
                 $target_level = (int) db_value("SELECT folder_level FROM folder WHERE folder_id = '" . e($target_id) . "'");
+                pg_cloudflare_note_files(array(), array($item_id));
                 db("UPDATE folder SET folder_parent = '" . e($target_id) . "', folder_level = '" . e($target_level + 1) . "', folder_timestamp = UNIX_TIMESTAMP(), folder_user = '" . e($user['id']) . "' WHERE folder_id = '" . e($item_id) . "'");
                 pg_explorer_change_level($item_id, $target_level + 1);
 
