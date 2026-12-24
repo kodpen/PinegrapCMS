@@ -3345,6 +3345,27 @@ function pg_eo_leave_out_terms_row(&$tree)
     _pg_member_drop_control($tree, 'agree_terms');
 }
 
+/**
+ * The receipt columns of express_order_pages as the Express Order widget sets
+ * them. A subject left empty stays empty: the mail words the built-in one in
+ * the order's language (pg_order_receipt_subject()). Pure.
+ *
+ * @param array $cfg          the widget's settings
+ * @param int   $receipt_page the receipt's page, 0 for no receipt e-mail
+ * @return array column => value
+ */
+function pg_eo_receipt_settings($cfg, $receipt_page)
+{
+    $subject = trim((string)(isset($cfg['order_receipt_email_subject']) ? $cfg['order_receipt_email_subject'] : ''));
+
+    return array(
+        'order_receipt_email'         => $receipt_page > 0 ? 1 : 0,
+        'order_receipt_email_page_id' => (int)$receipt_page,
+        'order_receipt_email_format'  => $receipt_page > 0 ? 'html' : 'plain_text',
+        'order_receipt_email_subject' => mb_substr($subject, 0, 255),
+    );
+}
+
 // ========================== EXPRESS ORDER (Phase 1) ==========================
 // Single-page checkout: cart + billing + (shipping when needed) + payment.
 // Submits to the legacy `express_order.php` action handler so all order /
@@ -3481,14 +3502,11 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
             if ($_eo_receipt_page > 0 && !(int)db_value("SELECT page_id FROM page WHERE page_id = '" . $_eo_receipt_page . "' LIMIT 1")) {
                 $_eo_receipt_page = 0;
             }
-            $_eo_receipt_subject = trim((string)(isset($cfg['order_receipt_email_subject']) ? $cfg['order_receipt_email_subject'] : ''));
-            if ($_eo_receipt_subject === '') $_eo_receipt_subject = (string)lang('Order Receipt #');
-            db("UPDATE express_order_pages SET
-                    order_receipt_email         = '" . ($_eo_receipt_page > 0 ? 1 : 0) . "',
-                    order_receipt_email_page_id = '" . $_eo_receipt_page . "',
-                    order_receipt_email_format  = '" . ($_eo_receipt_page > 0 ? 'html' : 'plain_text') . "',
-                    order_receipt_email_subject = '" . e(mb_substr($_eo_receipt_subject, 0, 255)) . "'
-                WHERE page_id = '" . (int)$_eo_page_id . "'");
+            $_eo_receipt_set = array();
+            foreach (pg_eo_receipt_settings($cfg, $_eo_receipt_page) as $_eo_receipt_column => $_eo_receipt_value) {
+                $_eo_receipt_set[] = $_eo_receipt_column . " = '" . e((string)$_eo_receipt_value) . "'";
+            }
+            db("UPDATE express_order_pages SET " . implode(', ', $_eo_receipt_set) . " WHERE page_id = '" . (int)$_eo_page_id . "'");
         }
     }
 

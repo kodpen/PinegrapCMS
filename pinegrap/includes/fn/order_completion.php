@@ -1945,6 +1945,64 @@ function pg_order_gift_card_email_line(array $line, $page_exists)
 }
 
 /**
+ * An order receipt's stored e-mail subject, or $word when the shop wrote
+ * none: an empty one, or one of the built-in texts, which an earlier view of
+ * the checkout page stored in the language of its visitor. Pure.
+ *
+ * @param string|null $stored order_receipt_email_subject
+ * @param string      $word   the built-in subject in the language of the mail
+ * @param string[]    $known  the built-in subject in every language
+ * @return string
+ */
+function pg_order_receipt_subject_pick($stored, $word, array $known)
+{
+    $text = trim((string) $stored);
+
+    return (($text === '') || in_array($text, $known, true)) ? (string) $word : (string) $stored;
+}
+
+/**
+ * An order receipt's e-mail subject with the built-in one worded in a
+ * language; the subject the shop wrote is returned as it is stored.
+ *
+ * @param string|null $stored   order_receipt_email_subject
+ * @param string      $language a language code
+ * @return string
+ */
+function pg_order_receipt_subject_in($stored, $language)
+{
+    $word = pg_tr_hold_language($language, function () {
+        return lang('Order Receipt #');
+    });
+
+    return pg_order_receipt_subject_pick($stored, $word, pg_lang_wordings('Order Receipt #'));
+}
+
+/**
+ * The subject an order receipt is e-mailed with, before the order number, in
+ * the language the request speaks (the order's, pg_order_complete()): the
+ * site's translation of it, else the shop's own text or the built-in one.
+ * Outside a translated page that is the site's source language, whatever the
+ * panel's is.
+ *
+ * @param string|null $stored order_receipt_email_subject
+ * @return string
+ */
+function pg_order_receipt_subject($stored)
+{
+    $subject = pg_order_receipt_subject_in($stored, pg_tr_source_language());
+    $translated = (string) pg_tr_text($subject);
+
+    // The space it may end with, before the order number, is no part of a
+    // stored translation.
+    if ($translated !== $subject) {
+        return rtrim($translated) . substr($subject, strlen(rtrim($subject)));
+    }
+
+    return pg_order_receipt_subject_in($stored, pg_tr_active() ? pg_tr_language() : pg_tr_source_language());
+}
+
+/**
  * E-mails the receipt of a completed order: one copy to the customer with
  * the BCC addresses, or, for an order that opened an account, the customer's
  * copy on its own (it carries the set password link) and one copy to each
@@ -1975,7 +2033,7 @@ function pg_order_complete_receipt($order_id, $order_number, array $receipt, $cu
     $format = (string) ($receipt['format'] ?? '');
     $header = (string) ($receipt['header'] ?? '');
     $footer = (string) ($receipt['footer'] ?? '');
-    $subject = (string) ($receipt['subject'] ?? '');
+    $subject = pg_order_receipt_subject($receipt['subject'] ?? '');
 
     // A receipt whose page was deleted goes out as the plain-text receipt.
     if (($format != 'plain_text') && !pg_order_mail_page_exists($receipt['page_id'] ?? 0, $subject . $order_number)) {
@@ -1987,12 +2045,6 @@ function pg_order_complete_receipt($order_id, $order_number, array $receipt, $cu
     if (($format == 'plain_text') && function_exists('pg_tr_text')) {
         $header = pg_tr_text($header);
         $footer = pg_tr_text($footer);
-    }
-
-    // So does the subject. The space it may end with, before the order
-    // number, is no part of a stored translation.
-    if (function_exists('pg_tr_text') && ($subject !== '')) {
-        $subject = rtrim((string) pg_tr_text($subject)) . substr($subject, strlen(rtrim($subject)));
     }
 
     $product_addresses = array();
