@@ -259,6 +259,15 @@ function get_my_account($properties) {
         $charged_sql = pg_order_charged_ready() ? ",
                 charged_currency" : "";
 
+        // The site orders and the counter sales made to the member: the
+        // user_id of a counter sale is the cashier.
+        $own_orders_sql = pg_order_rights_orders_sql(USER_ID);
+
+        // A counter sale still open on the till is never a saved cart. The
+        // condition above cannot say so: until the sale is completed its
+        // contact is the cashier's own.
+        $no_till_sql = pg_schema_has('orders', 'type') ? " AND NOT (type <=> 'local')" : '';
+
         $complete_orders = db_items(
             "SELECT
                 id,
@@ -267,7 +276,7 @@ function get_my_account($properties) {
                 (total / 100) AS total" . $charged_sql . "
             FROM orders
             WHERE
-                (user_id = '" . USER_ID . "')
+                " . $own_orders_sql . "
                 AND (status IN ('complete', 'exported'))
             ORDER BY order_date DESC");
 
@@ -279,7 +288,7 @@ function get_my_account($properties) {
                 (total / 100) AS total" . $charged_sql . "
             FROM orders
             WHERE
-                (user_id = '" . USER_ID . "')
+                " . $own_orders_sql . "
                 AND (status = 'cancelled')
             ORDER BY order_date DESC");
 
@@ -290,7 +299,7 @@ function get_my_account($properties) {
                 order_date
             FROM orders
             WHERE
-                (user_id = '" . USER_ID . "')
+                (user_id = '" . USER_ID . "')" . $no_till_sql . "
                 AND (status = 'incomplete')
             ORDER BY order_date DESC");
 
