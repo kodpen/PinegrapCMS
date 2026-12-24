@@ -5,7 +5,7 @@ module: gift_card_product_tax
 ---
 
 ## Does a new gift card product start with the Taxable box ticked?
-- No. Tax is taken when the card is spent, so a taxed card is taxed twice: at its sale and again on the goods bought with it. Any other new product starts ticked while the shop charges tax. One rule: `pg_new_product_taxable()` (`includes/fn/gift_card_product_tax.php`).
+- No. Tax is taken when the card is spent, so a taxed card is taxed twice: at its sale and again on the goods bought with it. Any other new product starts ticked, through every door (`new-product-defaults.md`). One rule: `pg_new_product_defaults()` (`includes/fn/new_product_defaults.php`).
 - Owner (2026-12-24): off on a new card, with a warning (poll 471, `decisions-made-product-334.md`).
 
 ## What does the Gift Card switch do to the box in the product form?
@@ -15,9 +15,9 @@ module: gift_card_product_tax
 - The sentence is the Taxable switch's help text, so the panel ties it to the box for a screen reader.
 
 ## Which other ways write a product?
-- Products sheet: a row with no `taxable` column is stored untaxed, card or not (the column's default); a value in the file is kept.
+- Products sheet: a new card in a file with no `taxable` column is stored untaxed, any other new product taxed; a value in the file is kept, and an empty cell is a no.
 - A duplicate copies the box of its source.
-- The API, the Workspace and the import of another shop's files have no gift card field: they cannot make a gift card product. `tests/gift_card_product_tax_test.php` turns red when one of them gains the field without asking `pg_new_product_taxable()`.
+- The API, the Workspace and the import of another shop's files have no gift card field: they cannot make a gift card product. `tests/gift_card_product_tax_test.php` turns red when one of them gains the field without asking `pg_new_product_defaults()`.
 
 ## What does Site health say?
 - The tile "Taxed Gift Cards" counts the live gift card products that carry tax (Taxable on and a tax rate other than 0), names up to 20 and links each to Edit Product. No weight, no button. Nothing while the shop charges no tax or has no such product.
