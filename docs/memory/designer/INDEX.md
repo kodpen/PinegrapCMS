@@ -231,6 +231,7 @@
 - course-progress.md: Start file of courses: ordered and timed lessons on a private folder's pages, progress, quiz lessons, the learner's blocks, the certificate, the Courses screen; decisions, PRs, files, left out [decision: decisions-made-product-34.md]
 - custom-form-answered-once.md: "If User has already submitted form in the past, then show" (custom_form_pages.return_type) on the classic page, a designed form and the post: when it counts, drafts, staff, what the second post gets
 - custom-form-awaits-reply.md: custom_form_pages.awaits_reply (11.0.312): 1 waits for a reply, 0 does not, 2 not chosen (a text area decides); carried by a copied or template form; the rule pg_form_awaits_reply() [decision: decisions-made-product-160.md]
+- custom-form-choice-settings.md: What a designed form's choices keep on a design save: each choice's e-mail address, upload folder and pick list target; renamed, doubled, removed choices; copies (#19113)
 - custom-form-condition-rows.md: The condition rows of a designed form field in the Form Field panel ("Show this field if", "Require this field if", board C1): what they write, an old rule kept until changed, renames that move a rule
 - custom-form-confirm-preview-hunt.md: Bug hunt of a classic custom form's confirmation screen, the field list for the product submit form and the product Preview Form screen (2026-12-08): three faults fixed, what read clean
 - custom-form-contact-width.md: A custom form answer connected to a contact field is refused when it is longer than the contacts column: where the width is read, the box's maxlength, which answers are not held to it
@@ -261,6 +262,7 @@
 - custom-form-render.md: custom_form visitor-facing behaviour: hide-from-visitor (office_use_only) and pg_cf_apply_field_bindings render rules (name/id, select options, required, defaults).
 - custom-form-rich-text.md: Rich-text text areas on designed forms: three-state _cf.wysiwyg, one editor per live page, aria-required, filtered prefill, rich seeding, open items.
 - custom-form-rule-conditions.md: "Shown when" / "Required when" rule shape: up to three conditions, all or any, is / is not / filled / greater / less; the first shape kept; JS twin PgFormRules and its vectors file
+- custom-form-rules-after-back.md: A designed form after the browser's Back: "Show this field if", "Require this field if", group and step rules are worked out again on pageshow; what the browser gives back and what not (#19106)
 - custom-form-rules-hunt.md: Bug hunt of custom form rules and field kinds (2026-12-05): rule shape, condition rows, kind key, Star rating, form name, awaits_reply; what was fixed, read clean, left
 - custom-form-scale.md: The "Scale question" form field (kind scale, board N2): what it stores, its markup and panel rows, how it wraps on a phone, where "7 / 10" is shown, and why its labels differ from the drawing's words
 - custom-form-sent-once.md: A site form sent again after Back (#18144): pg_form_drawing, the digests in the session, what counts as the same answers, the sentence on the confirmation, quiz, files, fee, save for later
@@ -592,6 +594,7 @@
 - design-template-sportsclub-refresh.md: Sports Club 2.1.0 (TR44, #13502): trial session booking page, club calendar and event page with tickets, product reviews with stars, features and booking key
 - design-template-sportsclub-theme.md: Sports Club template 2.1.1: fonts only under its own look (bold), capitals kept in every look, no pill buttons or badges, shirt numbers readable on a dark page, card edges, neutral portraits
 - design-template-sportsclub.md: Sports Club template (pinegrap-sportsclub): teams as data, players, matches and events as collections, academy and trial requests, kit, tickets and memberships, psp- look, tests.
+- design-template-starter-add.md: A design template adds parts to the editor's starter layout (starter_add): the Online Store's product page shows the product's code and its attributes (#19417); how a new part is added [decision: here]
 - design-template-store-pages.md: Online Store template 1.4.0 (store-2): home on the Online Store family (campaign hero, Home & Living as a pinned look), shop category links, motion, what stays still, tests
 - design-template-store-reviews-affiliate.md: Store template 1.3.0 (TR8): Google Reviews on the home page, the affiliate sign-up page and its links, why the programme stays off; 1.3.1 theme pass
 - design-template-store-theme.md: Online Store template 1.3.1 (store-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the tests
@@ -1160,6 +1163,7 @@
 - email-designs-ready.md: The five ready e-mail designs (MA5d #9525): page trees in code, Use this design, the previews on the Templates tab drawn as sent in the site's colours (MA5d2) [decision: decisions-made-workspace-26.md]
 - email-designs.md: E-mail designs (MA5c #9465): the private folder, props.pgEmail, the 600 px canvas and Phone view, mail blocks as presentation tables, their inline look map and canvas twin
 - error-page-widget.md: The error page system widget: when it is shown, which block shows for 404, maintenance and other errors, its tokens, and the title of maintenance and of a refusal.
+- express-order-gift-card-box.md: The gift card code box of the designed Express Order page: put into a layout saved without it while it is drawn, where it goes, the starter's twin block, the list of applied cards
 - express-order-legal-documents.md: Checkout document boxes and KVKK lines in the designer's express order tree: legal_* field bindings, has_legal_documents / has_legal_kvkk* flags, __legal_* tokens, sentence split of the label
 - feature-off-widget-badge.md: The designer badges every system widget of a switched-off site feature (shop, Calendars, Ads, ERP, affiliate program) and its panel says so in one amber line with a link to the switch
 - feed-conditional-answer.md: A ?rss=true answer's ETag, Last-Modified and 304: only a matching If-None-Match (compressed tag too) answers 304, never If-Modified-Since alone, never for a signed-in reader
@@ -1680,6 +1684,7 @@
 - user-styles-card-edits.md: How the Styles panel's User Styles cards read and edit the User Styles text (assets/js/pg_user_styles.js): which rules are listed, edits in place, Create as one undo step
 - variant-attribute-element-on-page.md: Variant Attribute element on the site page (#18422): drawn at its place in its own style, its marker, the test that every content type the designer places has a render case
 - variant-quantity-limit.md: Designed product page of a variant set: the quantity box takes the limit of the variant picked (quantity_max in the payload, _civ_quantity_limit()), a typed quantity above it is lowered
+- variant-switch-list-boxes.md: On a product page a picked variant redraws the "Quantity prices" box and the attribute list on the server: the marks, the two API actions, an empty answer (PR #19599)
 - variant-switch-page-parity.md: A picked variant shows what its page shows - an offer's strike-through price block (get_product price_block_html), the short description as photo alt, a rich text's value inside its markup [decision: decisions-made-product-40.md]
 - variant-switch-text-values.md: The variant chooser (pg_civ_variants.js) writes a bound value as text unless its key holds markup (HTML_FIELDS), as the server escapes the token; why the script decides, tests
 - widget-accessible-names.md: Names and keyboard use in system widget output: CAPTCHA answer id and label, no empty liveform ids, product carousel link names, the login region's account toggle as a button.

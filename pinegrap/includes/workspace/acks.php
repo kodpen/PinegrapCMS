@@ -13,9 +13,13 @@
  * not members of the channel and are never counted. The writer, whoever
  * asked and staff see who has read it and who has not.
  *
- * A day after it was asked, the people who have not said so get one line in
- * their inbox; the reminder runs with the scheduled actions
- * (ws_scheduled_run()).
+ * A receipt outlives an edit of its message and is marked as given before the
+ * change; the writer or staff may ask those people, and the ones who have not
+ * read it at all, again (ws_ack_again()).
+ *
+ * A day after it was asked, or a day after they joined the channel when that
+ * is later, the people who have not said so get one line in their inbox; the
+ * reminder runs with the scheduled actions (ws_scheduled_run()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -28,8 +32,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * How long after it was asked the people who have not read a message are
- * reminded, in seconds.
+ * How long after it was asked, or after they joined the channel, the people
+ * who have not read a message are reminded, in seconds.
  */
 define('WS_ACK_REMIND_AFTER', 86400);
 
@@ -141,6 +145,110 @@ function ws_ack_request($viewer, $message, $on)
     }
 
     ws_message_touch($message['id']);
+
+    return array('ok' => true, 'error' => '');
+}
+
+/**
+ * Was a receipt given before the message got its present words? Pure.
+ *
+ * @param int $acked_at
+ * @param int $edited_at ws_messages.edited_at, 0 when it was never edited
+ * @return bool
+ */
+function ws_ack_before_change($acked_at, $edited_at)
+{
+    return ((int) $edited_at > 0) && ((int) $acked_at < (int) $edited_at);
+}
+
+/**
+ * Takes a request for one round of telling people: reminded_at moves from
+ * the value the caller read to now, so of two that read the same one goes on.
+ *
+ * @param int $message_id
+ * @param int $looked_at the reminded_at the caller read
+ * @param int $now
+ * @return bool
+ */
+function ws_ack_claim($message_id, $looked_at, $now)
+{
+    db("UPDATE ws_ack_requests SET reminded_at = '" . (int) $now . "' WHERE message_id = '" . (int) $message_id . "' AND reminded_at = '" . (int) $looked_at . "'");
+
+    return mysqli_affected_rows(db::$con) > 0;
+}
+
+/**
+ * Whether the readers of a message may be asked again by this person, and who
+ * would be: the checks of ws_ack_again(), made on their own so that the API's
+ * dry run meets the same refusals.
+ *
+ * @param array $viewer
+ * @param array $message
+ * @return array ok, error, request, user_ids (without a receipt for the present words)
+ */
+function ws_ack_again_check($viewer, $message)
+{
+    if (!ws_ack_can_request($viewer, $message)) {
+        return array('ok' => false, 'error' => lang('Only the writer of the message, or staff, can ask for read receipts.'));
+    }
+
+    $request = db_item("SELECT * FROM ws_ack_requests WHERE message_id = '" . (int) $message['id'] . "'");
+
+    if (!is_array($request) || !$request) {
+        return array('ok' => false, 'error' => lang('Nobody asked for a read receipt on this message.'));
+    }
+
+    $current = array_map('intval', (array) db_values("SELECT user_id FROM ws_acks
+        WHERE message_id = '" . (int) $message['id'] . "' AND acked_at >= '" . (int) $message['edited_at'] . "'"));
+    $user_ids = array_values(array_diff(ws_ack_counted_ids($message['channel_id'], ws_ack_author($message)), $current));
+
+    if (empty($user_ids)) {
+        return array('ok' => false, 'error' => lang('Everybody has read it.'));
+    }
+
+    return array('ok' => true, 'error' => '', 'request' => $request, 'user_ids' => $user_ids);
+}
+
+/**
+ * Asks again the people who read a message before it was changed and those
+ * who have not read it at all: the receipts from before the change are
+ * dropped, and each of them is told once, the one who asks left out.
+ *
+ * @param array $viewer
+ * @param array $message
+ * @return array ok, error
+ */
+function ws_ack_again($viewer, $message)
+{
+    $checked = ws_ack_again_check($viewer, $message);
+
+    if (!$checked['ok']) {
+        return array('ok' => false, 'error' => $checked['error']);
+    }
+
+    $id = (int) $message['id'];
+
+    // Pressed twice, or by two people at once: told by the first alone.
+    if (!ws_ack_claim($id, (int) $checked['request']['reminded_at'], time())) {
+        return array('ok' => true, 'error' => '');
+    }
+
+    db("DELETE FROM ws_acks WHERE message_id = '" . $id . "' AND acked_at < '" . (int) $message['edited_at'] . "'");
+
+    $tell = array_values(array_diff($checked['user_ids'], array((int) $viewer['id'])));
+
+    if (!empty($tell)) {
+        // A reminder still unread would swallow the new line and ring nobody.
+        ws_inbox_delete("user_id IN (" . implode(',', $tell) . ") AND kind = 'ack_reminder' AND message_id = '" . $id . "' AND read_at = 0");
+
+        foreach ($tell as $user_id) {
+            ws_notify($user_id, 'ack_reminder', array('channel_id' => (int) $message['channel_id'], 'message_id' => $id, 'actor_id' => (int) $viewer['id'], 'batch' => true));
+        }
+
+        ws_push_batch_done(true);
+    }
+
+    ws_message_touch($id);
 
     return array('ok' => true, 'error' => '');
 }
@@ -268,7 +376,7 @@ function ws_ack_set($viewer, $message)
  *
  * @param array[] $rows   ws_messages rows
  * @param array   $viewer
- * @return array message id => wanted, count, total, mine, done, can_ack, can_list (null when none was asked for)
+ * @return array message id => wanted, count, total, mine, done, can_ack, can_list, can_again (null when none was asked for)
  */
 function ws_acks_map($rows, $viewer)
 {
@@ -323,6 +431,8 @@ function ws_acks_map($rows, $viewer)
         $me = (int) $viewer['id'];
         $counted_me = !$guest && in_array($me, $counted, true);
 
+        $can_list = !$guest && (($author === $me) || ((int) $requests[$id]['requested_by'] === $me) || ((int) ($viewer['role'] ?? 3) < 3));
+
         $out[$id] = array(
             'wanted'   => true,
             'count'    => $read,
@@ -330,7 +440,10 @@ function ws_acks_map($rows, $viewer)
             'mine'     => $counted_me && isset($acks[$id][$me]),
             'done'     => ($read > 0) && ($read === count($counted)),
             'can_ack'  => $counted_me && !isset($acks[$id][$me]) && ((int) $row['deleted_at'] === 0) && !ws_message_in_past($row),
-            'can_list' => !$guest && (($author === $me) || ((int) $requests[$id]['requested_by'] === $me) || ((int) ($viewer['role'] ?? 3) < 3)),
+            'can_list' => $can_list,
+            // Whether the list may offer Ask again; whom it would ask is
+            // known once the list is open (ws_ack_people()).
+            'can_again' => $can_list && ws_ack_can_request($viewer, $row),
         );
     }
 
@@ -343,7 +456,7 @@ function ws_acks_map($rows, $viewer)
  *
  * @param array $viewer
  * @param array $message
- * @return array ok, error, read (id, name, avatar, time, at), unread (id, name, avatar)
+ * @return array ok, error, read (id, name, avatar, time, at, before_change), unread (id, name, avatar)
  */
 function ws_ack_people($viewer, $message)
 {
@@ -375,6 +488,7 @@ function ws_ack_people($viewer, $message)
         if (isset($when[$user_id])) {
             $entry['time'] = ws_time_label($when[$user_id]);
             $entry['at'] = $when[$user_id];
+            $entry['before_change'] = ws_ack_before_change($when[$user_id], $message['edited_at']);
             $read[] = $entry;
         } else {
             $unread[] = $entry;
@@ -389,24 +503,87 @@ function ws_ack_people($viewer, $message)
 }
 
 /**
- * Is a reminder due? One indexed read (idx_remind), for ws_scheduled_due().
+ * Has the time come to remind one person of a request, and was it not looked
+ * at since? Their day starts with the request, or with their joining the
+ * channel when that is later. Pure.
+ *
+ * @param int $requested_at
+ * @param int $joined_at
+ * @param int $looked_at    the request's reminded_at: until when it was looked at, 0 for never
+ * @param int $now
+ * @return bool
+ */
+function ws_ack_reminder_due($requested_at, $joined_at, $looked_at, $now)
+{
+    $due_at = max((int) $requested_at, (int) $joined_at) + WS_ACK_REMIND_AFTER;
+
+    return ($due_at <= (int) $now) && ($due_at > (int) $looked_at);
+}
+
+/**
+ * The requests with somebody to look at: those a day old nobody was reminded
+ * of (idx_remind), then those of a channel somebody joined whose day in it
+ * ended since the request was looked at.
+ *
+ * @param int $now
+ * @param int $limit
+ * @return array[] ws_ack_requests rows
+ */
+function ws_acks_due_requests($now, $limit)
+{
+    $before = (int) $now - WS_ACK_REMIND_AFTER;
+    $limit = max(1, (int) $limit);
+
+    $rows = (array) db_items("SELECT * FROM ws_ack_requests
+        WHERE reminded_at = 0 AND requested_at <= '" . $before . "'
+        ORDER BY requested_at LIMIT " . $limit);
+
+    if (count($rows) >= $limit) {
+        return $rows;
+    }
+
+    return array_merge($rows, (array) db_items("SELECT r.* FROM ws_ack_requests r
+        INNER JOIN ws_messages m ON m.id = r.message_id AND m.deleted_at = 0
+        INNER JOIN (SELECT channel_id, MAX(joined_at) AS joined_at FROM ws_channel_members
+            WHERE joined_at <= '" . $before . "' GROUP BY channel_id) j ON j.channel_id = m.channel_id
+        WHERE r.reminded_at > 0 AND r.requested_at <= '" . $before . "' AND j.joined_at + " . WS_ACK_REMIND_AFTER . " > r.reminded_at
+        ORDER BY r.reminded_at LIMIT " . ($limit - count($rows))));
+}
+
+/**
+ * Is a reminder due? For ws_scheduled_due().
  *
  * @return bool
  */
 function ws_acks_due()
 {
-    if (!ws_acks_ready()) {
-        return false;
-    }
-
-    return (bool) db_value("SELECT message_id FROM ws_ack_requests
-        WHERE reminded_at = 0 AND requested_at <= '" . (time() - WS_ACK_REMIND_AFTER) . "'
-        LIMIT 1");
+    return ws_acks_ready() && !empty(ws_acks_due_requests(time(), 1));
 }
 
 /**
- * Reminds, once, the people who a day after it was asked have not said they
- * read a message. Run with the scheduled actions; a few at a time.
+ * Who of some people was told of this request already: their inbox line,
+ * read or not, written since it was asked. Somebody who left the channel and
+ * joined again is told by it once.
+ *
+ * @param array $request  ws_ack_requests row
+ * @param int[] $user_ids
+ * @return int[]
+ */
+function ws_ack_told_ids($request, $user_ids)
+{
+    if (empty($user_ids)) {
+        return array();
+    }
+
+    return array_map('intval', (array) db_values("SELECT DISTINCT user_id FROM ws_inbox
+        WHERE user_id IN (" . implode(',', array_map('intval', $user_ids)) . ") AND kind = 'ack_reminder'
+        AND message_id = '" . (int) $request['message_id'] . "' AND created_at >= '" . (int) $request['requested_at'] . "'"));
+}
+
+/**
+ * Reminds the people who have not said they read a message, each once: a day
+ * after it was asked, or a day after they joined the channel. Run with the
+ * scheduled actions; a few requests at a time.
  *
  * @param int $limit
  * @return int how many were reminded
@@ -420,13 +597,9 @@ function ws_acks_run($limit = 20)
     $now = time();
     $reminded = 0;
 
-    foreach ((array) db_items("SELECT * FROM ws_ack_requests
-        WHERE reminded_at = 0 AND requested_at <= '" . ($now - WS_ACK_REMIND_AFTER) . "'
-        ORDER BY requested_at LIMIT " . max(1, (int) $limit)) as $request) {
+    foreach (ws_acks_due_requests($now, $limit) as $request) {
         // Claimed first: two runs that overlap remind once.
-        db("UPDATE ws_ack_requests SET reminded_at = '" . $now . "' WHERE message_id = '" . (int) $request['message_id'] . "' AND reminded_at = 0");
-
-        if (mysqli_affected_rows(db::$con) < 1) {
+        if (!ws_ack_claim($request['message_id'], $request['reminded_at'], $now)) {
             continue;
         }
 
@@ -439,12 +612,23 @@ function ws_acks_run($limit = 20)
         }
 
         $read = array_flip(array_map('intval', (array) db_values("SELECT user_id FROM ws_acks WHERE message_id = '" . (int) $message['id'] . "'")));
+        $joined = array();
+
+        foreach ((array) db_items("SELECT user_id, joined_at FROM ws_channel_members WHERE channel_id = '" . (int) $message['channel_id'] . "'") as $member) {
+            $joined[(int) $member['user_id']] = (int) $member['joined_at'];
+        }
+
+        $due = array();
 
         foreach (ws_ack_counted_ids($message['channel_id'], ws_ack_author($message)) as $user_id) {
-            if (!isset($read[$user_id])) {
-                ws_notify($user_id, 'ack_reminder', array('channel_id' => (int) $message['channel_id'], 'message_id' => (int) $message['id'], 'actor_id' => (int) $request['requested_by']));
-                $reminded++;
+            if (!isset($read[$user_id]) && ws_ack_reminder_due($request['requested_at'], $joined[$user_id] ?? 0, $request['reminded_at'], $now)) {
+                $due[] = $user_id;
             }
+        }
+
+        foreach (array_diff($due, ws_ack_told_ids($request, $due)) as $user_id) {
+            ws_notify($user_id, 'ack_reminder', array('channel_id' => (int) $message['channel_id'], 'message_id' => (int) $message['id'], 'actor_id' => (int) $request['requested_by']));
+            $reminded++;
         }
     }
 
@@ -525,6 +709,9 @@ function ws_acks_js_strings()
         'ack_read'         => lang('Has read'),
         'ack_unread'       => lang('Not yet'),
         'ack_nobody_left'  => lang('Everybody has read it.'),
+        'ack_before_change' => lang('before the change'),
+        'ack_again'        => lang('Ask again'),
+        'ack_again_done'   => lang('Asked again'),
         'ack_home'         => lang('Messages waiting for your read receipt'),
         'ack_home_asks'    => lang('asks for your read receipt'),
     );

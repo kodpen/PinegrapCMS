@@ -442,6 +442,7 @@ function get_help_url($properties = array())
         'add_erp_manual_invoice'  => 'erp#create-edit-invoice',
         'edit_erp_invoice_draft'  => 'erp#create-edit-invoice',
         'add_erp_invoice'         => 'erp#invoice-order',
+        'erp_orders_to_invoice'   => 'erp#invoice-order',
         'edit_erp_invoice'        => 'erp#view-invoice',
         'erp_invoice_recurrences' => 'erp#recurring-invoices',
         'add_erp_return'          => 'erp#returns',

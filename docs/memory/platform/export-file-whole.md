@@ -20,9 +20,10 @@ module: export_hold
 - No: the rows go to `php://temp` in pieces of 64 KB (a file past 2 MB) and are sent in the same pieces. The Excel form shares the capture's stream, so its rows are stored once. A full temporary folder gives the error page.
 - The visitor report's read stays unbuffered (`MYSQLI_USE_RESULT`). Its loop ends the same way on the last row and on a broken-off read, so `mysqli_errno()` is asked after the loop.
 - The download starts only after the last row was read; before, the first rows arrived at once.
+- `pg_list_excel_send_stream()` sends the file's size first (`Content-Length`, with `zlib.output_compression` off), so a browser whose download was cut off reports it. No size goes out when a foreign output handler may change the bytes.
 
 ## When is an order marked as exported?
-- After the file is whole: `pg_order_export_done()` (`includes/fn/order_status.php`) moves complete orders to exported and clears their card data, for the single file, the Excel file, the zip and the ShipWorks feed. Before, both were done row by row, so an export that failed left orders exported and their card data gone, with no file.
+- Orders screen: after the whole file was sent and the connection still stands (`commerce/orders-export-portions.md`); ShipWorks: once the file is whole. `pg_order_export_done()` (`includes/fn/order_status.php`) moves complete orders to exported and clears their card data, for the single file, the Excel file, the zip and the ShipWorks feed. Before, both were done row by row, so an export that failed left orders exported and their card data gone, with no file.
 - An error inside it does not stop the file, which may be the only place left with the card data: it is recorded, and the orders not reached stay complete.
 - An order without a tax amount (NULL on a cart) is written as 0.00; on PHP 8 it ended both order exports.
 

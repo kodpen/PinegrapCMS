@@ -196,7 +196,8 @@ if (!$_POST) {
     $summarize_by_options[lang('Month')] = 'month';
     $summarize_by_options[lang('Day')] = 'day';
     $summarize_by_options[lang('Order Status')] = 'order_status';
-    $summarize_by_options[lang('Special Offer Code')] = 'special_offer_code';
+    $summarize_by_options[lang('Offer')] = 'offer';
+    $summarize_by_options[lang('Special Offer Code (as typed)')] = 'special_offer_code';
     $summarize_by_options[lang('Referral Source Code')] = 'referral_source_code';
     $summarize_by_options[lang('Reference Code')] = 'reference_code';
     $summarize_by_options[lang('Tracking Code')] = 'tracking_code';
@@ -881,90 +882,48 @@ if (!$_POST) {
     $grand = pg_order_report_bucket('');
     $orders = array();
 
-    switch ($number_of_summarize_bys) {
-        case 0:
-            while ($row = mysqli_fetch_array($result)) {
-                $order = pg_order_report_order($row, $incomplete_orders[$row['id']] ?? null);
+    // The levels in play, and for an Offer level the offers of each order.
+    $summarize_by_levels = array();
 
-                $orders[] = $order;
-                $grand = pg_order_report_add($grand, $order);
-            }
-            break;
+    for ($level = 1; $level <= $number_of_summarize_bys; $level++) {
+        $summarize_by_levels[] = (string) $liveform->get_field_value('summarize_by_' . $level);
+    }
 
-        case 1:
-            while ($row = mysqli_fetch_array($result)) {
+    $by_offer = in_array('offer', $summarize_by_levels, true);
+    $order_offers = array();
 
-                $summarize_by_1_name = trim((string) $row[0]);
+    if ($by_offer) {
+        $order_offer_ids = array();
 
-                list($summarize_by_1_key) = pg_order_report_group_keys($group_index, array($summarize_by_1_name));
+        foreach (db_items(pg_order_report_offer_marks_sql("SELECT orders.id FROM orders $join_order_items $join_ship_tos $where", pg_order_item_active_sql())) as $mark) {
+            $order_offers[$mark['order_id']][] = $mark['offer_id'];
+            $order_offer_ids[(int) $mark['offer_id']] = (int) $mark['offer_id'];
+        }
+    }
 
-                if (!isset($results[$summarize_by_1_key])) {
-                    $results[$summarize_by_1_key] = pg_order_report_bucket($summarize_by_1_name);
-                }
+    while ($row = mysqli_fetch_array($result)) {
+        $order = pg_order_report_order($row, $incomplete_orders[$row['id']] ?? null);
+        $grand = pg_order_report_add($grand, $order);
 
-                $order = pg_order_report_order($row, $incomplete_orders[$row['id']] ?? null);
+        if ($number_of_summarize_bys == 0) {
+            $orders[] = $order;
+            continue;
+        }
 
-                $results[$summarize_by_1_key]['orders'][] = $order;
-                $results[$summarize_by_1_key] = pg_order_report_add($results[$summarize_by_1_key], $order);
-                $grand = pg_order_report_add($grand, $order);
-            }
-            break;
+        $summarize_by_names = array();
 
-        case 2:
-            while ($row = mysqli_fetch_array($result)) {
+        for ($level = 0; $level < $number_of_summarize_bys; $level++) {
+            $summarize_by_names[] = trim((string) $row[$level]);
+        }
 
-                $summarize_by_1_name = trim((string) $row[0]);
-                $summarize_by_2_name = trim((string) $row[1]);
+        pg_order_report_file($results, $group_index, pg_order_report_offer_paths($summarize_by_levels, $summarize_by_names, $order_offers[$row['id']] ?? array()), $order);
+    }
 
-                list($summarize_by_1_key, $summarize_by_2_key) = pg_order_report_group_keys($group_index, array($summarize_by_1_name, $summarize_by_2_name));
-
-                if (!isset($results[$summarize_by_1_key])) {
-                    $results[$summarize_by_1_key] = pg_order_report_bucket($summarize_by_1_name);
-                }
-
-                if (!isset($results[$summarize_by_1_key]['results'][$summarize_by_2_key])) {
-                    $results[$summarize_by_1_key]['results'][$summarize_by_2_key] = pg_order_report_bucket($summarize_by_2_name);
-                }
-
-                $order = pg_order_report_order($row, $incomplete_orders[$row['id']] ?? null);
-
-                $results[$summarize_by_1_key]['results'][$summarize_by_2_key]['orders'][] = $order;
-                $results[$summarize_by_1_key] = pg_order_report_add($results[$summarize_by_1_key], $order);
-                $results[$summarize_by_1_key]['results'][$summarize_by_2_key] = pg_order_report_add($results[$summarize_by_1_key]['results'][$summarize_by_2_key], $order);
-                $grand = pg_order_report_add($grand, $order);
-            }
-            break;
-
-        case 3:
-            while ($row = mysqli_fetch_array($result)) {
-
-                $summarize_by_1_name = trim((string) $row[0]);
-                $summarize_by_2_name = trim((string) $row[1]);
-                $summarize_by_3_name = trim((string) $row[2]);
-
-                list($summarize_by_1_key, $summarize_by_2_key, $summarize_by_3_key) = pg_order_report_group_keys($group_index, array($summarize_by_1_name, $summarize_by_2_name, $summarize_by_3_name));
-
-                if (!isset($results[$summarize_by_1_key])) {
-                    $results[$summarize_by_1_key] = pg_order_report_bucket($summarize_by_1_name);
-                }
-
-                if (!isset($results[$summarize_by_1_key]['results'][$summarize_by_2_key])) {
-                    $results[$summarize_by_1_key]['results'][$summarize_by_2_key] = pg_order_report_bucket($summarize_by_2_name);
-                }
-
-                if (!isset($results[$summarize_by_1_key]['results'][$summarize_by_2_key]['results'][$summarize_by_3_key])) {
-                    $results[$summarize_by_1_key]['results'][$summarize_by_2_key]['results'][$summarize_by_3_key] = pg_order_report_bucket($summarize_by_3_name);
-                }
-
-                $order = pg_order_report_order($row, $incomplete_orders[$row['id']] ?? null);
-
-                $results[$summarize_by_1_key]['results'][$summarize_by_2_key]['results'][$summarize_by_3_key]['orders'][] = $order;
-                $results[$summarize_by_1_key] = pg_order_report_add($results[$summarize_by_1_key], $order);
-                $results[$summarize_by_1_key]['results'][$summarize_by_2_key] = pg_order_report_add($results[$summarize_by_1_key]['results'][$summarize_by_2_key], $order);
-                $results[$summarize_by_1_key]['results'][$summarize_by_2_key]['results'][$summarize_by_3_key] = pg_order_report_add($results[$summarize_by_1_key]['results'][$summarize_by_2_key]['results'][$summarize_by_3_key], $order);
-                $grand = pg_order_report_add($grand, $order);
-            }
-            break;
+    if ($by_offer) {
+        $results = pg_order_report_name_offers($results, $summarize_by_levels, pg_order_report_offer_names(
+            $order_offer_ids,
+            $order_offer_ids ? db_items("SELECT id, code, description FROM offers WHERE id IN (" . implode(',', $order_offer_ids) . ")") : array()
+        ));
     }
 
     $grand_count = $grand['count'];
@@ -1024,7 +983,7 @@ if (!$_POST) {
 
     $report_view = array(
         'figures' => pg_report_view_figures($grand, $charge_columns, BASE_CURRENCY_SYMBOL),
-        'chart' => ($grand['count'] > 0) ? pg_report_view_chart($report_view_kind, $report_view_groups, $report_view_names, $report_view_label, BASE_CURRENCY_SYMBOL, $report_view_codes) : null,
+        'chart' => ($grand['count'] > 0) ? pg_report_view_chart($report_view_kind, $report_view_groups, $report_view_names, $report_view_label, BASE_CURRENCY_SYMBOL, $report_view_codes, ($report_view_level === 'offer') ? $grand_total : null) : null,
         'maps' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/maps/',
         'strings' => pg_report_view_strings(),
         'no_chart' => ($report_view_kind === 'none') && ($report_view_level !== ''),
@@ -1234,6 +1193,7 @@ if (!$_POST) {
                                 <ul class="pg-report-section-help">
                                     <li>' . h(lang('The report groups orders by up to three levels, each sorted on its own.')) . '</li>
                                     <li>' . h(lang('Only orders in the chosen date range that match every filter are counted.')) . '</li>
+                                    <li>' . h(lang('Offer counts the orders an offer changed, with or without a code. Special Offer Code counts the codes customers typed, also those that gave nothing.')) . '</li>
                                     <li>' . h(lang('With order details on, the report also lists each order with its number and date.')) . '</li>
                                     <li>' . h(lang('Save & Run saves the report and shows its results with the current data.')) . '</li>
                                 </ul>
@@ -1300,7 +1260,7 @@ if (!$_POST) {
             
             print
                 '<tr class="pg-report-l1">
-                    <th scope="row" class="align-middle text-nowrap" colspan="' . $number_of_summarize_bys . '">' . h($summarize_by_1_name) . '</th>
+                    <th scope="row" class="align-middle" colspan="' . $number_of_summarize_bys . '">' . h($summarize_by_1_name) . '</th>
                     ' . $output_report_detail_cells . '
                     <td class="align-middle text-end">' . pg_format_number($summarize_by_1_result['count'], 0) . '</td>
                     <td class="align-middle text-end">' . h(pg_order_report_share_text($summarize_by_1_result['count'], $grand_count)) . '</td>
@@ -1335,7 +1295,7 @@ if (!$_POST) {
                     print
                         '<tr class="pg-report-l2">
                             <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
-                            <th scope="row" class="align-middle text-nowrap" colspan="' . $colspan . '">' . h($summarize_by_2_name) . '</th>
+                            <th scope="row" class="align-middle" colspan="' . $colspan . '">' . h($summarize_by_2_name) . '</th>
                             ' . $output_report_detail_cells . '
                             <td class="align-middle text-end">' . pg_format_number($summarize_by_2_result['count'], 0) . '</td>
                             <td class="align-middle text-end">' . h(pg_order_report_share_text($summarize_by_2_result['count'], $summarize_by_1_result['count'])) . '</td>
@@ -1369,7 +1329,7 @@ if (!$_POST) {
                                 '<tr class="pg-report-l3">
                                     <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
                                     <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
-                                    <th scope="row" class="align-middle text-nowrap">' . h($summarize_by_3_name) . '</th>
+                                    <th scope="row" class="align-middle">' . h($summarize_by_3_name) . '</th>
                                     ' . $output_report_detail_cells . '
                                     <td class="align-middle text-end">' . pg_format_number($summarize_by_3_result['count'], 0) . '</td>
                                     <td class="align-middle text-end">' . h(pg_order_report_share_text($summarize_by_3_result['count'], $summarize_by_2_result['count'])) . '</td>
@@ -1493,7 +1453,7 @@ if (!$_POST) {
     if ($grand_count > 0) {
                             print
                                 '<tr class="pg-report-total">
-                                    <th scope="row" class="align-middle text-nowrap" colspan="' . $number_of_summarize_bys . '">' . lang('Grand Total') . '</th>
+                                    <th scope="row" class="align-middle" colspan="' . $number_of_summarize_bys . '">' . lang('Grand Total') . '</th>
                                     ' . $output_report_detail_cells . '
                                     <td class="align-middle text-end">' . pg_format_number($grand_count, 0) . '</td>
                                     <td class="align-middle text-end">' . h(pg_order_report_share_text($grand_count, $grand_count)) . '</td>
@@ -1512,6 +1472,7 @@ if (!$_POST) {
     print '
                     </div>
                 </section>
+                ' . (($by_offer && ($grand_count > 0)) ? '<p class="pg-text-meta fg-secondary my-3">' . h(lang('An order changed by two offers is counted under both, so the rows can add up to more than the Grand Total. What product discounts and gifts took off is already in the prices, not in the Discount column.')) . '</p>' : '') . '
             </div>
         </div>
     
@@ -1588,6 +1549,9 @@ if (!$_POST) {
             exit();
         }
         
+        // A level the table's columns do not list would be stored as none.
+        pg_report_levels_mark_refused($liveform, 'order_reports', 'get_summarize_by_column');
+
         // A filter with no known field would be stored and stop the report
         // from opening; an order date that does not read as a date, or a day
         // count that is not a whole number, would be stored as a filter that
@@ -1781,6 +1745,9 @@ function get_summarize_by_column($summarize_by, $from = null, $to = null)
         case 'month': return pg_site_time_sql('orders.order_date', '%m', $from, $to);
         case 'day': return pg_site_time_sql('orders.order_date', '%d', $from, $to);
         case 'order_status': return 'orders.status';
+        // An order can have several offers: they are read apart and each row
+        // is filed under its own (pg_order_report_offer_paths()).
+        case 'offer': return "''";
         case 'special_offer_code': return 'orders.special_offer_code';
         case 'referral_source_code': return 'orders.referral_source_code';
         case 'reference_code': return 'orders.reference_code';
