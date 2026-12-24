@@ -1055,6 +1055,8 @@ if ($liveform->check_form_errors() == false) {
             )
             || ($field['type'] == 'radio button')
         ) {
+            // The value is compared as it is written: to the column's
+            // collation "Istanbul" and "İstanbul" are one text.
             // We join the folder table in order to make sure that folder still exists for id.
             $test_upload_folder_id = db_value(
                 "SELECT folder.folder_id
@@ -1063,7 +1065,7 @@ if ($liveform->check_form_errors() == false) {
                 WHERE
                     (form_field_options.form_field_id = '" . escape($field['id']) . "')
                     AND (form_field_options.upload_folder_id != 0)
-                    AND (form_field_options.value = '" . escape($liveform->get_field_value($field['id'])) . "')");
+                    AND (CAST(form_field_options.value AS BINARY) = CAST('" . escape(trim((string) $liveform->get_field_value($field['id']))) . "' AS BINARY))");
 
             // If an upload folder was found for the option that was selected,
             // then store upload folder.
@@ -1084,12 +1086,12 @@ if ($liveform->check_form_errors() == false) {
                         $where .= ' OR ';
                     }
                     
-                    $where .= "value = '" . escape($value) . "'";
+                    $where .= "CAST(value AS BINARY) = CAST('" . escape(trim((string) $value)) . "' AS BINARY)";
                 }
 
             // else this field does not have multiple values, so build sql where statement to include only this value
             } else {
-                $where = "value = '" . escape($liveform->get_field_value($field['id'])) . "'";
+                $where = "CAST(value AS BINARY) = CAST('" . escape(trim((string) $liveform->get_field_value($field['id']))) . "' AS BINARY)";
             }
             
             // get e-mail address from form_field_options table for the field

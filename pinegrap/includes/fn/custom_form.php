@@ -2224,7 +2224,9 @@ function pg_cf_stored_choices($field_id)
  * the same label, then the first. A value that is gone is the same choice
  * under a new value only when its label is still there, once on both sides. A
  * choice whose value and label are both new is another choice: what belonged
- * to the old one must not send its visitors to that person. Pure.
+ * to the old one must not send its visitors to that person. Texts are
+ * compared as they are written: "Istanbul" and "İstanbul" are two choices,
+ * and what a case fold joins differs between PHP versions. Pure.
  *
  * @param array[] $stored  choices with `label` and `value`
  * @param array[] $options the new list, the same keys
@@ -2235,14 +2237,9 @@ function pg_cf_same_choices($stored, $options)
     $text = function ($choice, $key) {
         return trim((string)(isset($choice[$key]) ? $choice[$key] : ''));
     };
-    $fold = function ($choice, $key) use ($text) {
-        return mb_strtolower($text($choice, $key), 'UTF-8');
-    };
     $same = array(
         function ($a, $b) use ($text) { return $text($a, 'value') === $text($b, 'value') && $text($a, 'label') === $text($b, 'label'); },
         function ($a, $b) use ($text) { return $text($a, 'value') === $text($b, 'value'); },
-        // The database compares a submitted value without case.
-        function ($a, $b) use ($fold) { return $fold($a, 'value') === $fold($b, 'value'); },
     );
     $out = array();
     foreach ($same as $is) {
