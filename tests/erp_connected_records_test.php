@@ -66,6 +66,7 @@ $GLOBALS['log'] = array();
 $GLOBALS['taken'] = array();
 
 function lang($text) { return is_array($text) ? str_replace(array('{var:1}', '{var:2}'), array_pad((array) $text['vars'], 2, ''), $text['string']) : (string) $text; }
+function pg_log_lang($text) { return lang($text); }
 function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 function escape($value) { return addslashes((string) $value); }
 function log_activity($text, $user = '') { $GLOBALS['log'][] = $text; }

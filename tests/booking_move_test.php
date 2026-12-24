@@ -175,7 +175,7 @@ function test_booking_move_write_guards()
 
 	pg_assert_contains('WHERE id = ? AND status = ? AND start_at = ? AND staff_id = ?', $source);
 	pg_assert_contains("pg_booking_changed(\$id, 'rescheduled', (bool) \$tell, \$booking);", $source);
-	pg_assert_contains("' was moved', (string) \$by);", $source, 'the Site Log names who moved it');
+	pg_assert_contains("'booking #{var:1} was moved', 'vars' => array($id))), (string) $by);", $source, 'the Site Log names who moved it');
 	pg_assert_contains("AND bookings.id <> '\" . (int) \$except . \"'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php'));
 
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php');
