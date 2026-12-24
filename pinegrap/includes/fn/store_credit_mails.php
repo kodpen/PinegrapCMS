@@ -159,19 +159,15 @@ function pg_credit_mail_window_start($stored, $now)
 }
 
 /**
- * Mails a card's customer for one action. Quiet: no profile of the action,
- * no address, or the actions not there yet sends nothing and stops nothing.
+ * A customer's card and the mail-merge fields it gives as it stands now:
+ * what its mail says when it is written and, while the mail waits, what it
+ * says when it goes out (includes/fn/campaign_present_text.php).
  *
- * @param int    $card_id
- * @param string $action  credit_issued or credit_expiring
- * @return bool  whether the campaigns were asked for
+ * @param int $card_id
+ * @return array|null  card, fields; null without a customer or an address
  */
-function pg_credit_mail_send($card_id, $action)
+function pg_credit_mail_content($card_id)
 {
-    if (!in_array($action, pg_credit_mail_actions(), true) || !pg_credit_mail_ready()) {
-        return false;
-    }
-
     $card = db_item(
         "SELECT
             gift_cards.id,
@@ -191,8 +187,8 @@ function pg_credit_mail_send($card_id, $action)
         LEFT JOIN contacts ON contacts.id = user.user_contact
         WHERE gift_cards.id = '" . (int) $card_id . "' AND gift_cards.user_id > 0");
 
-    if (!is_array($card) || ((string) $card['user_email'] === '')) {
-        return false;
+    if (!is_array($card) || ((string) ($card['user_email'] ?? '') === '')) {
+        return null;
     }
 
     $rows = pg_credit_account_cards(array($card), array(), time());
@@ -220,12 +216,37 @@ function pg_credit_mail_send($card_id, $action)
         );
     });
 
+    return array('card' => $card, 'fields' => pg_credit_mail_fields($values));
+}
+
+/**
+ * Mails a card's customer for one action. Quiet: no profile of the action,
+ * no address, or the actions not there yet sends nothing and stops nothing.
+ *
+ * @param int    $card_id
+ * @param string $action  credit_issued or credit_expiring
+ * @return bool  whether the campaigns were asked for
+ */
+function pg_credit_mail_send($card_id, $action)
+{
+    if (!in_array($action, pg_credit_mail_actions(), true) || !pg_credit_mail_ready()) {
+        return false;
+    }
+
+    $content = pg_credit_mail_content($card_id);
+
+    if ($content === null) {
+        return false;
+    }
+
+    $card = $content['card'];
+
     create_auto_email_campaigns(array(
         'action'           => $action,
         'campaign_item_id' => (int) $card['id'],
         'contact_id'       => (int) $card['user_contact'],
         'email_address'    => (string) $card['user_email'],
-        'fields'           => pg_credit_mail_fields($values),
+        'fields'           => $content['fields'],
         'data'             => array('store_credit' => $card),
     ));
 

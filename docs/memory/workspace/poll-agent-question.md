@@ -15,7 +15,7 @@ description: The agent question on the server (agent_question.php, step 11.0.214
 
 ## How is it settled?
 - One `ws_poll_vote()` call is the answer: the click for one answer, the Send for several or "Other" (`poll-agent-question-box.md`). An empty choice is refused ("Choose an answer first.").
-- `ws_agent_question_settle()` closes it (`closed_at`, `closed_by` = who answered) before the votes are written, only while `closed_at = 0`: the first answer settles it, a later one gets "The question was already answered.". No outcome line or `workspace.poll.closed` announcement; `result_message_id` stays 0.
+- `ws_agent_question_settle()` closes it (`closed_at`, `closed_by` = who answered) before the votes are written, only while `closed_at = 0`: the first answer settles it, a later one gets "The question was already answered.". No decision, no `workspace.poll.closed`; its line: `agent-question-stack-server.md`.
 - Closing by hand is refused (`ws_agent_question_close_refusal()`, panel and `workspace.polls.close`); its asker takes it back instead (`poll-take-back.md`).
 
 ## How is the asking agent woken?

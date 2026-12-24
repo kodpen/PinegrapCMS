@@ -3474,7 +3474,7 @@ function ws_ai_propose_change($row, &$state, $args)
         return array('error' => $lacks_ws);
     }
 
-    // The asker's own status and quiet hours, outside their own talk (ai_plan_kinds.php).
+    // The asker's own status, quiet hours and plans, outside their own talk (ai_plan_kinds.php).
     $elsewhere = function_exists('ws_ai_pk_place_refusal') ? ws_ai_pk_place_refusal($row, $type) : '';
 
     if ($elsewhere !== '') {
@@ -3502,6 +3502,10 @@ function ws_ai_propose_change($row, &$state, $args)
         if (($id <= 0) || !$known) {
             if ($type === 'mail_state') {
                 return array('error' => 'Do not guess ids. Call list_mail first, then call propose_change again with the id it gives.');
+            }
+
+            if ($type === 'own_plan') {
+                return array('error' => 'Do not guess ids. Call read_my_plans first, then call propose_change again with the id it gives.');
             }
 
             return array('error' => 'Do not guess ids. Call search_records first (for a product: type "product" and a word from its name), then call propose_change again with the id it gives.');
@@ -3569,6 +3573,11 @@ function ws_ai_propose_change($row, &$state, $args)
         // (ai_mail_kinds.php).
         if ($type === 'mail_state') {
             $change['fields'] = ws_ai_mk_fields($change['fields'], (int) $row['requested_by']);
+        }
+
+        // A plan's steps laid over the ones it has (ai_plan_kinds.php).
+        if ($type === 'own_plan') {
+            $change['fields'] = ws_ai_pk_own_plan_sent($change['fields'], ($action === 'create') ? 0 : $id, (int) $row['requested_by']);
         }
     }
 
@@ -5864,7 +5873,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     }
 
     if ($name === 'read_my_plans') {
-        return ws_ai_own_plans_tool_run($row, $asker, (array) $args);
+        return ws_ai_own_plans_tool_run($row, $asker, (array) $args, $state);
     }
 
     if ($name === 'read_ai_allowance') {

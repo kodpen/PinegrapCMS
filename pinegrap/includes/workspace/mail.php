@@ -1117,13 +1117,16 @@ function ws_mail_ingest($raw, $box, $options = array())
     } else {
         // Only a sender the box's server vouched for is tied to a record; a
         // request a site form opened brings the customer the site knows
-        // (support_forms.php), whose address it checked itself.
+        // (support_forms.php), whose address it checked itself. People who
+        // share the address are told apart by the sender's name.
         if (isset($options['tie']) && is_array($options['tie'])) {
             $contact_id = max(0, (int) ($options['tie']['contact_id'] ?? 0));
             $user_id = max(0, (int) ($options['tie']['user_id'] ?? 0));
         } else {
-            $contact_id = ($auth === 'pass') ? pg_contact_of_address($from_email) : 0;
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
             $user_id = ($auth === 'pass') ? (int) db_value("SELECT user_id FROM user WHERE user_email = '" . e($from_email) . "' ORDER BY user_id LIMIT 1") : 0;
+            $contact_id = ($auth === 'pass') ? pg_contact_of_person($from_email, $from_name, $user_id) : 0;
         }
 
         $opened_row = db("INSERT INTO ws_mail_conversations (box_id, channel_id, subject, customer_email, customer_name, contact_id, user_id,

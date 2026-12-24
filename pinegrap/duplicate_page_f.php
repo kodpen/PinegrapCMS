@@ -507,6 +507,13 @@ function duplicate_page($request) {
               AND src.page_id = '" . (int)$page_id . "'");
     }
 
+    // The copy's form is its own, so a question changed on one page stays as
+    // it is on the other; a caller that writes the copy back onto this page
+    // later says 'write_back', and both go on being one form.
+    if (($page_tree_json !== '') && empty($request['write_back'])) {
+        pg_page_copy_own_form_widgets($new_page['id'], $user['id']);
+    }
+
     // A form widget in the copied tree describes fields that belong to the
     // page, not to the widget, so the copy needs rows of its own. This is the
     // same call the visual editor makes on every save; it reads the widgets

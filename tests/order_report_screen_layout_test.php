@@ -86,7 +86,7 @@ function test_order_report_view_over_the_table()
 	pg_assert_contains("pg_js_bundle_tags('assets/js/pg_dash.min.js') . pg_js_bundle_tags('assets/js/pg_report_view.min.js')", $source, 'the drawing, then the view');
 	pg_assert_contains("'head' => '<link rel=\"stylesheet\" href=\"' . h(pg_dashboard_v2_style_url()) . '\">',", $source, 'the dashboard stylesheet');
 	pg_assert_contains("'figures' => pg_report_view_figures(\$grand, \$charge_columns, BASE_CURRENCY_SYMBOL),", $source, 'figures from the grand total');
-	pg_assert_contains('pg_report_view_chart($report_view_kind, $report_view_groups, $report_view_names, $report_view_label, BASE_CURRENCY_SYMBOL, $report_view_codes)', $source, 'chart from the first level, or the finest date level');
+	pg_assert_contains('pg_report_view_chart($report_view_kind, $report_view_groups, $report_view_names, $report_view_label, BASE_CURRENCY_SYMBOL, $report_view_codes, ($report_view_level === \'offer\') ? $grand_total : null)', $source, 'chart from the first level, or the finest date level');
 	pg_assert_contains('pg_report_view_time_groups($results, $report_view_levels, \'update_summarize_by_name\')', $source, 'a line over the finest date level');
 
 	$bundles = pg_js_bundles();

@@ -1099,7 +1099,8 @@ function ws_api_claude_change_types($params)
     $out = array();
 
     foreach (ws_change_types() as $key => $type) {
-        if (ws_change_allowed($asker, $key, ($key === 'channel') ? (int) $row['channel_id'] : 0)) {
+        // A person's own plan is drafted in their talk with Pinegrap AI alone.
+        if (($key !== 'own_plan') && ws_change_allowed($asker, $key, ($key === 'channel') ? (int) $row['channel_id'] : 0)) {
             $out[] = ws_api_claude_change_type_present($key, $type);
         }
     }
@@ -1117,7 +1118,8 @@ function ws_api_claude_record($params)
     $record_id = (int) $params['record_id'];
     $types = ws_change_types();
 
-    if (!isset($types[$type])) {
+    // A person's own plan answers no application's key, whoever asked.
+    if (!isset($types[$type]) || ($type === 'own_plan')) {
         api_fail_not_found(lang('Record'));
     }
 

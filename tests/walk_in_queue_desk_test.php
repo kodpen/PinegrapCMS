@@ -204,7 +204,7 @@ function test_walk_in_queue_desk_transferred_number_called_gets_its_new_number_a
 	pg_assert_contains(pg_waiting_number('B', 3), $text);
 	pg_assert_contains('Desk 5', $text);
 
-	$transfer = walk_in_queue_desk_test_body('pg_waiting_transfer');
+	$transfer = walk_in_queue_desk_test_body('pg_waiting_transfer_write');
 	pg_assert_contains('pg_waiting_notices_wait_again_sql()', $transfer, 'cleared in the UPDATE that sends it to the other service');
 
 	// The message is built from the row read after the call: the new letter

@@ -17,7 +17,7 @@ module: ecommerce
 
 ## When is the number cleared?
 - Once the order is processed: it leaves `complete` (exported or cancelled). `pg_order_card_data_clear($order_id)` masks the number (decrypts first; unreadable → `''`) and empties the code, with an audit line (both columns are masked in `audit_log`).
-- At once: the two order exports in `view_orders.php` (they mark the order exported) and Remove Card Data (`edit_orders.php`).
+- At once: the order exports (`includes/fn/order_export.php`), once the file was sent (they mark the order exported) and Remove Card Data (`edit_orders.php`).
 - Every other path (list status edit, external API, Workspace, ShipWorks): `pg_order_card_data_sweep()` in `job.php`, hourly (`data/temp/card_data_swept.txt`), up to 10 × 200 orders, over `pg_order_card_data_sweep_where()` (any code, or an unmasked number of a status other than incomplete/complete).
 
 ## What did running sites get?

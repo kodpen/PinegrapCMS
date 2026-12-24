@@ -74,18 +74,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_catalog_listing_search_sql($search_query, array $columns, $charset)
 {
-    $where = pg_list_search_where(array((string) $search_query), $columns, array(), (string) $charset);
-
-    // The placeholders are the only "?" of the condition: the columns are
-    // trusted names and the values are not in it yet.
-    $pieces = explode('?', $where['sql']);
-    $sql = array_shift($pieces);
-
-    foreach ($pieces as $index => $piece) {
-        $sql .= "'" . e(isset($where['params'][$index]) ? (string) $where['params'][$index] : '') . "'" . $piece;
-    }
-
-    return $sql;
+    return pg_list_search_filled(pg_list_search_where(array((string) $search_query), $columns, array(), (string) $charset));
 }
 
 /**
@@ -2180,20 +2169,17 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         // LIKE under utf8mb4_unicode_ci keeps ı apart, so "LAMBASI" missed
         // "Masa Lambası".
         $_pg_search_charset = pg_list_search_connection_charset();
-        $extra_conditions .= " AND (
-              " . pg_catalog_listing_search_sql($search_query, array(
-                  'products.name', 'products.short_description', 'products.full_description', 'products.details',
-                  'products.keywords', 'products.meta_keywords', 'products.meta_description', 'products.address_name',
-              ), $_pg_search_charset) . "
-           OR EXISTS (
-                SELECT 1
-                FROM products_attributes_xref _pas
-                INNER JOIN product_attribute_options _pao
-                  ON _pao.id = _pas.option_id
-                WHERE _pas.product_id = products.id
-                  AND " . pg_catalog_listing_search_sql($search_query, array('_pao.label'), $_pg_search_charset) . "
-              )
-        ) ";
+        $_pg_search_columns = array_merge(array(
+            'products.name', 'products.short_description', 'products.full_description', 'products.details',
+            'products.keywords', 'products.meta_keywords', 'products.meta_description', 'products.address_name',
+        ), pg_product_search_columns('site'), pg_product_search_columns('options'));
+        $extra_conditions .= ' AND ' . pg_list_search_filled(pg_product_search_where($search_query, $_pg_search_columns, $_pg_search_charset)) . ' ';
+
+        // The products holding the whole text stand above those holding only
+        // its words, unless the visitor chose a sort.
+        if (($sort_url_key === '') && pg_product_search_words($search_query)) {
+            $order_by_sql = '(CASE WHEN ' . pg_catalog_listing_search_sql($search_query, $_pg_search_columns, $_pg_search_charset) . ' THEN 0 ELSE 1 END), ' . $order_by_sql;
+        }
     }
     if ($pmin_param !== null || $pmax_param !== null) {
         // The visitor types the range in the currency the prices are shown
@@ -4928,14 +4914,24 @@ function _civ_list_part_draw($node, $sid, $product_id, $source, $rows, $values =
     return trim(pg_sw_finish_widget_html($html, $scope));
 }
 
-// The path (child indexes from the root) of the "Quantity prices" box of a
-// catalog detail view's tree: around the first product.quantity_prices
-// list, the nearest element marked pg-hide-if-empty, else the element
-// holding the list; null without such a list or an element around it.
-function _civ_qty_prices_part_path($node, $path = array(), $marked = null, $holder = null)
+// The lists of a catalog detail view the variant script redraws for the
+// variant picked: list source => the attribute marking its box.
+function _civ_list_part_marks()
+{
+    return array(
+        'product.quantity_prices' => 'data-pg-civ-qty-prices',
+        'product.attributes'      => 'data-pg-civ-attributes',
+    );
+}
+
+// The path (child indexes from the root) of the box of a catalog detail
+// view's list of $source: around the first such list, the nearest element
+// marked pg-hide-if-empty, else the element holding the list; null without
+// such a list or an element around it.
+function _civ_list_part_path($node, $source, $path = array(), $marked = null, $holder = null)
 {
     if (!is_array($node)) return null;
-    if (pg_sw_list_is_sourced($node) && $node['props']['source'] === 'product.quantity_prices') {
+    if (pg_sw_list_is_sourced($node) && $node['props']['source'] === $source) {
         return ($marked !== null) ? $marked : $holder;
     }
     $element = isset($node['type']) && ($node['type'] === 'semantic');
@@ -4943,44 +4939,45 @@ function _civ_qty_prices_part_path($node, $path = array(), $marked = null, $hold
         $marked = $path;
     }
     foreach (isset($node['children']) && is_array($node['children']) ? $node['children'] : array() as $i => $child) {
-        $found = _civ_qty_prices_part_path($child, array_merge($path, array($i)), $marked, $element ? $path : null);
+        $found = _civ_list_part_path($child, $source, array_merge($path, array($i)), $marked, $element ? $path : null);
         if ($found !== null) return $found;
     }
     return null;
 }
 
-// Mark the "Quantity prices" box of $tree (_civ_qty_prices_part_path())
-// with data-pg-civ-qty-prices, the element the variant script redraws, and
-// answer the box's node; null when the tree has none.
-function _civ_qty_prices_part_mark(&$tree)
+// Mark the box of $tree's list of $source (_civ_list_part_path()) as the
+// element the variant script redraws (_civ_list_part_marks()), and answer
+// the box's node; null when the tree has none.
+function _civ_list_part_mark(&$tree, $source)
 {
-    $path = _civ_qty_prices_part_path($tree);
+    $marks = _civ_list_part_marks();
+    $path  = _civ_list_part_path($tree, $source);
     if ($path === null) return null;
     $node = &$tree;
     foreach ($path as $i) $node = &$node['children'][$i];
-    _pg_member_set_attr($node, 'data-pg-civ-qty-prices', '1');
+    _pg_member_set_attr($node, $marks[$source], '1');
     return $node;
 }
 
-// The "Quantity prices" box of catalog detail widget $sid drawn for the
-// variant the visitor picked ($product_id, enabled), with the variant's
-// own breaks (pg_sw_list_product_read(): its list price, the visitor's own
-// price); '' when the widget has no such box or the variant no break (the
-// script then hides the box). The get_quantity_prices_for_product API
-// action answers with it.
-function _civ_qty_prices_part_html($sid, $product_id)
+// The box of catalog detail widget $sid's list of $source drawn for the
+// variant the visitor picked ($product_id, enabled), with the variant's own
+// rows (pg_sw_list_product_read()); '' when the widget has no such box or
+// the variant no row (the script then hides the box). The
+// get_quantity_prices_for_product and get_attributes_for_product API
+// actions answer with it.
+function _civ_list_part_html($sid, $product_id, $source)
 {
     $row = db_item("SELECT tree_json, system_region_config FROM shared_components WHERE id = '" . (int)$sid . "' LIMIT 1");
     $cfg = $row ? json_decode((string)$row['system_region_config'], true) : null;
     if (!is_array($cfg) || !isset($cfg['regionType']) || $cfg['regionType'] !== 'catalog_item_view') return '';
     $tree = json_decode(pg_sw_default_parts_apply((string)$row['tree_json'], 'catalog_item_view', $cfg), true);
-    $node = is_array($tree) ? _civ_qty_prices_part_mark($tree) : null;
+    $node = is_array($tree) ? _civ_list_part_mark($tree, $source) : null;
     if ($node === null) return '';
     $p = db_item("SELECT id, price FROM products WHERE id = '" . (int)$product_id . "' AND enabled = 1 LIMIT 1");
     if (!$p) return '';
-    $read = pg_sw_list_product_read(array($p), array('product.quantity_prices' => true));
-    $rows = isset($read['product.quantity_prices'][(int)$p['id']]) ? $read['product.quantity_prices'][(int)$p['id']] : array();
-    return $rows ? _civ_list_part_draw($node, (int)$sid, (int)$p['id'], 'product.quantity_prices', $rows) : '';
+    $read = pg_sw_list_product_read(array($p), array($source => true));
+    $rows = isset($read[$source][(int)$p['id']]) ? $read[$source][(int)$p['id']] : array();
+    return $rows ? _civ_list_part_draw($node, (int)$sid, (int)$p['id'], $source, $rows) : '';
 }
 
 // The cross-sell part of catalog detail widget $sid drawn for a variant the
@@ -6323,9 +6320,9 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     _pg_sw_mark_visibility($tree_decoded, array('has_rating', 'no_rating', 'can_notify', 'is_bundle', 'has_bundle_saving'));
     // A classic layout's conditions (pg_civ_layout_flags()) likewise.
     _pg_sw_mark_visibility($tree_decoded, array_merge(array_keys(pg_civ_layout_flags(false, 0, 1, false, '')), array('has_keywords', 'has_currency_choice', 'no_currency_choice')));
-    // The "Quantity prices" box the variant script redraws for the variant
-    // picked (_civ_qty_prices_part_html()).
-    _civ_qty_prices_part_mark($tree_decoded);
+    // The boxes the variant script redraws for the variant picked: the
+    // quantity prices and the attributes (_civ_list_part_html()).
+    foreach (array_keys(_civ_list_part_marks()) as $_civ_list_source) _civ_list_part_mark($tree_decoded, $_civ_list_source);
     $split = _split_widget_tree($tree_decoded);
 
     if ($split['loop_children'] === null) {
@@ -6894,7 +6891,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             'api_url'           => $base_path . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software') . '/api.php',
             // The widget, whose cross-sell part and "Quantity prices" box
             // the server draws again for a variant picked
-            // (_civ_cross_sell_part_html(), _civ_qty_prices_part_html()).
+            // (_civ_cross_sell_part_html(), _civ_list_part_html()).
             'widget_id'         => (int)$widget_id,
             // Visitor-facing text the script renders itself.
             'labels'            => array(
@@ -7687,7 +7684,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_v_base = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
                      . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software')
                      . '/assets/js/';
-        $_civ_v_v   = '19';  // bump on pg_civ_variants.js source changes
+        $_civ_v_v   = '20';  // bump on pg_civ_variants.js source changes
         $_civ_variant_script = pg_civ_variants_script($variant_data)
             . '<script src="' . h($_civ_v_base) . 'pg_civ_variants.js?v=' . $_civ_v_v . '" defer></script>';
     }

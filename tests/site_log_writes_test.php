@@ -38,11 +38,11 @@ function site_log_writes_slice($source, $start, $end, $from = 0)
 
 // Both exports count the orders the UPDATE changed and the card data cleared,
 // and write the lines after the loop, never one per order. They do it through
-// pg_order_export_done(), once each.
+// pg_order_export_done(), once.
 function test_site_log_writes_order_exports()
 {
-	$source = site_log_writes_source('view_orders.php');
-	pg_assert_same(2, substr_count($source, 'pg_order_export_done($orders);'), 'the multiple files and the single file export');
+	$source = site_log_writes_source('includes/fn/order_export.php');
+	pg_assert_same(1, substr_count($source, 'pg_order_export_done(pg_order_export_marked($marks));'), 'one place for the multiple files and the single file export');
 	pg_assert_same(0, substr_count($source, 'order(s) were exported.'), 'no line of their own');
 
 	$block = site_log_writes_slice(site_log_writes_source('includes/fn/order_status.php'), 'function pg_order_export_done(', "\n}\n");

@@ -41,7 +41,7 @@ function registration_staff_mail_part($file, $from, $to)
 function test_registration_staff_mail_notices_use_setting_and_staff_language()
 {
 	// The sign-up notice is shared with signin.php, so it has a function of
-	// its own; the membership one stays inside pg_member_activate().
+	// its own; the membership one stays inside pg_member_activate_write().
 	$notices = array(
 		'REGISTRATION_EMAIL_ADDRESS' => array('get_registration_confirmation_screen(HOSTNAME_SETTING)', 'function pg_member_registration_notice(', "\n}\n", 'Registration Confirmation'),
 		// A membership activation is named as one: under the registration

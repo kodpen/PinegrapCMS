@@ -201,6 +201,11 @@ if (!$_POST) {
                         }
                     }
 
+                    // The products this edit switches off are told about once it
+                    // is done: where they go on being sold.
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+                    $on_sale_before = ($_POST['edit_enabled'] == '0') ? pg_products_on_sale_among($product_ids) : array();
+
                     // Loop through selected products in order to edit them.
                     foreach ($product_ids as $product_id) {
                         // A product in the Recycle Bin is not changed, as on
@@ -623,6 +628,12 @@ if (!$_POST) {
                             if ($picture_warning !== '') {
                                 $liveform->add_warning($picture_warning);
                             }
+                        }
+
+                        $off_sale_warning = pg_product_switched_off_sentence($on_sale_before);
+
+                        if ($off_sale_warning !== '') {
+                            $liveform->add_warning($off_sale_warning);
                         }
                     }
                 } elseif (!$price_value_refused) {
