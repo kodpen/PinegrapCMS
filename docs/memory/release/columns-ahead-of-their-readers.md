@@ -6,7 +6,6 @@ description: Columns and one index that 2026.11.0 adds before the code that read
 ## Which columns of 2026.11.0 are there before the code that reads them?
 | Column | Poll | The job that reads it |
 |---|---|---|
-| `products.preorder_limit` | 439 | how many pieces may be pre-ordered |
 | index `orders.idx_contact` | 453 | the readers of a contact's orders; no job has to follow |
 | `erp_cash_transactions` and `erp_cheques`: `account_title`, `account_tax_number` | 434 | the account's name and tax number as they were when the row was written |
 | `products.access_when_paid` | 466 | the access a product sells opens when the order is paid; after PR #19589 |

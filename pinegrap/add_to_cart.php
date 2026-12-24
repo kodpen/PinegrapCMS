@@ -89,6 +89,13 @@ function add_to_cart($request) {
         if ($stock_refusal === 'short') {
             return error_response(lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $stock_row['inventory_quantity']))));
         }
+
+        // A pre-order takes no more than its limit.
+        $preorder_refusal = pg_preorder_add_refusal($product_id, $quantity);
+
+        if ($preorder_refusal !== '') {
+            return error_response($preorder_refusal);
+        }
     }
 
     // A donation is one unit of an amount: its price times the quantity, in

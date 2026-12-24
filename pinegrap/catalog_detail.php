@@ -265,6 +265,14 @@ if (
     exit();
 }
 
+// A pre-order takes no more than its limit.
+$preorder_refusal = ($donation_amount == 0) ? pg_preorder_add_refusal($liveform->get_field_value('product_id'), $quantity) : '';
+if ($preorder_refusal !== '') {
+    $liveform->mark_error('quantity', $preorder_refusal);
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
+    exit();
+}
+
 // add order item to order
 add_order_item($liveform->get_field_value('product_id'), $quantity, $donation_amount, $liveform->get_field_value('ship_to'), $liveform->get_field_value('add_name'));
 

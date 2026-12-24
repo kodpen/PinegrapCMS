@@ -1621,6 +1621,8 @@
     "{var:1} has been duplicated.": "{var:1} çoğaltıldı.",
     "{var:1} has been freed and is unallocated on {var:2}.": "{var:1} serbest bırakıldı; şurada tahsis edilmemiş: {var:2}.",
     "{var:1} has been optimized ({var:2} -> {var:3}, {var:4}%).": "{var:1} optimize edildi ({var:2} → {var:3}, %{var:4}).",
+    "{var:1} has been removed from your order because its pre-order is full.": "{var:1}, ön satışı dolduğu için siparişinizden çıkarıldı.",
+    "{var:1} has been removed from your order: only {var:2} can still be pre-ordered.": "{var:1} siparişinizden çıkarıldı: ön satışta yalnızca {var:2} adet kaldı.",
     "{var:1} has no HS code, neither on the product nor as the shop default of the label service.": "{var:1} için HS kodu yok; ne üründe ne de etiket servisinin mağaza varsayılanında var.",
     "{var:1} has no Trendyol content number to update. Wait until the listing is approved.": "{var:1} için güncellenecek bir Trendyol içerik numarası yok. İlan onaylanana kadar bekleyin.",
     "{var:1} has no Turkish default": "{var:1} Türkiye varsayılanı taşımıyor",

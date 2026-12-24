@@ -66,6 +66,7 @@ function db_items($sql)
 	return array();
 }
 function db($sql) { return true; }
+function pg_preorder_wanted_refusal($product_id, $wanted) { return ''; }
 
 function lang($text)
 {

@@ -558,6 +558,13 @@ function local_sale_product_stock($product)
  */
 function local_sale_stock_error($product, $wanted, $completing = false)
 {
+    // A pre-order takes back orders, up to its limit.
+    $preorder_error = pg_preorder_wanted_refusal(array_key_exists('product_id', $product) ? (int) $product['product_id'] : (int) ($product['id'] ?? 0), $wanted);
+
+    if ($preorder_error !== '') {
+        return $preorder_error;
+    }
+
     if (((int) $product['inventory'] !== 1) || ((int) ($product['backorder'] ?? 0) === 1)) {
         return '';
     }
