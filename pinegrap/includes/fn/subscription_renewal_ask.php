@@ -228,8 +228,7 @@ function pg_subscription_renewal_charge($row, $driver_row, $now, array $io)
  *                               were kept
  * @param array      $io         ask
  * @param int        $at         when it was sent, for a charge without a note
- * @return array pg_payment_answer(), with raw.asked; "no such charge" from a
- *               service that keeps it only for a while is not told apart here
+ * @return array pg_payment_answer(), with raw.asked
  */
 function pg_subscription_renewal_question($row, $driver_row, $open, array $io, $at = 0)
 {
@@ -363,7 +362,7 @@ function pg_subscription_renewal_ask_row($found, $now, array $io)
         $at = ($parts !== null) ? $parts['next_charge_at'] : $held_at;
         call_user_func($io['save'], $row, array('fields' => array('updated_at' => (int) $now, 'next_charge_at' => $at), 'status' => '', 'event' => '', 'detail' => ''));
         pg_subscription_renewal_sent_close($id, $io);
-        pg_subscription_renewal_wait(array('next_charge_at' => $at) + $row, 'unsent', lang('The payment service has no record of the charge.'), $now, $io);
+        pg_subscription_renewal_wait(array('next_charge_at' => $at) + $row, 'unsent', lang('No record of the charge at the payment service.'), $now, $io);
     } elseif ($outcome === 'confirm') {
         $plan = pg_subscription_renewal_plan($row, 'confirm', $answer, $now);
         call_user_func($io['save'], $row, $plan);
