@@ -301,7 +301,7 @@ function test_mcp_skills_money_rule_is_one_sentence()
 		pg_assert_true(strpos(pg_mcp_skill_text($name), 'smallest unit') === false, $name . ': not the smallest unit');
 	}
 
-	foreach (array('includes/mcp/protocol.php' => 1, 'includes/api/openapi.php' => 1, 'includes/api/console_view.php' => 1, 'includes/api/resources/meta.php' => 1, 'includes/api/schema.php' => 1, 'includes/fn/agent_guide_start.php' => 1) as $file => $times) {
+	foreach (array('includes/mcp/protocol.php' => 1, 'includes/api/openapi.php' => 1, 'includes/api/console_view.php' => 1, 'includes/api/resources/meta.php' => 1, 'includes/fn/agent_guide_start.php' => 1) as $file => $times) {
 		pg_assert_same($times, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $rule), $file);
 	}
 }

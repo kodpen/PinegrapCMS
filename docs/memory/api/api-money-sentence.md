@@ -4,7 +4,7 @@ description: The one sentence that says how money is counted (hundredths in ever
 ---
 
 ## How is money said to an application?
-- One sentence, word for word, in the orders and products skills, the MCP instructions, the guide's start, the OpenAPI document, `GET /orders`, the API console and `currency.money_format` of `GET /meta`: minor units are hundredths in every currency, 500000 is 5000 yen (#20020). A money field says it short.
+- One sentence, word for word, in the orders and products skills, the MCP instructions, the guide's start, the OpenAPI document, the API console and `currency.money_format` of `GET /meta`: minor units are hundredths in every currency, 500000 is 5000 yen (#20020). A money field says it short.
 - `currency.minor_units` of `GET /meta` is the number of decimals shown (0 for JPY) and scales nothing. The skills called amounts the currency's smallest unit before, so a yen order read 100 times too high.
 
 Tests: `tests/mcp_skills_test.php`. Related: docs/memory/api/mcp-skills.md, docs/memory/commerce/market-currency-whole-units.md

@@ -113,13 +113,13 @@ function get_order_receipt_content($properties) {
         return pg_order_receipt_none_html();
     }
 
+    // The pre-order notes of the lines, by line: the day each was sold with.
+    $preorder_labels = pg_preorder_order_labels($order_id);
+
     // What the receipt adds: the member number under a membership's line and
     // a subscription that will not renew.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
     $receipt_notes = pg_order_receipt_notes($order_id);
-
-    // The pre-order notes of the lines, by line: the day each was sold with.
-    $preorder_labels = pg_preorder_order_labels($order_id);
     $no_renewal_text = pg_order_receipt_no_renewal_text($receipt_notes);
 
     // The e-mail's recurring charges name the frequency under the description:
