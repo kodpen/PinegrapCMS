@@ -146,7 +146,8 @@ function test_off_sale_workspace_doors_hand_on_the_writers_answer()
 	foreach (array(
 		'/includes/workspace/changes.php' => 'ws_change_apply',
 		'/includes/workspace/quick_edit.php' => 'ws_quick_edit_save',
-		'/includes/workspace/scheduled.php' => 'ws_scheduled_change') as $file => $name) {
+		'/includes/workspace/scheduled.php' => 'ws_scheduled_change',
+		'/includes/workspace/agent_tiers.php' => 'ws_agent_change_undo') as $file => $name) {
 		off_sale_doors_test_in_order(off_sale_doors_test_body($file, $name), array('$done = ws_change_write(', 'ws_off_sale_facts_after(', '$values, $done)'), $name);
 	}
 }
