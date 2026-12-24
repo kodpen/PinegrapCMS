@@ -18,6 +18,7 @@ module: classic_catalog_pages
 ## What is a later page's address, title and list data?
 - `?page_number=2` on the group's own address; the first page has no number. A number past the end shows the last page, and the canonical address names that page.
 - The title ends in "Page 2 of 417" in the visitor's language; the ItemList holds the products of the page shown.
+- A refused group (`$pg_item_gone`) and a switched-off shop get neither page number nor canonical of a later page.
 - Only a page with its own `<system></system>` region gets them (`get_page_content.php`): a designed Catalog widget pages by its own number of items.
 - A search has no pages: its form leaves `page_number` out, and the address, title and canonical do not name one.
 

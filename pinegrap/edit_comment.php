@@ -235,9 +235,7 @@ if (!$_POST) {
         $file_on_disk = is_file(FILE_DIRECTORY_PATH . '/' . $file_name);
 
         // An image (a review photo) shows as a thumbnail above its link.
-        $output_file_thumbnail = ($file_on_disk && pg_comment_file_is_image($file_name))
-            ? '<a href="' . h(OUTPUT_PATH . encode_url_path($file_name)) . '" target="_blank" rel="noopener" class="d-inline-block mb-2"><img src="' . h(OUTPUT_PATH . encode_url_path($file_name)) . '" alt="' . h(lang('Photo')) . '" class="img-thumbnail" style="max-width: 240px; max-height: 240px"></a>'
-            : '';
+        $output_file_thumbnail = $file_on_disk ? pg_comment_image_thumbnail_html($file_name, 240, 'd-inline-block mb-2') : '';
         $output_file_attachment =
             '<div class="col-12 my-3">
                 <label class="form-label">' . lang('Attachment') . '</label>
@@ -597,6 +595,7 @@ if (!$_POST) {
                 
                 // delete file on file system
                 @unlink(FILE_DIRECTORY_PATH . '/' . $file_name);
+                pg_image_derivative_forget(array($file_id));
                 
                 // log that the file was deleted
                 log_activity(lang(array('string'=>'file attachment ({var:1}) was deleted because a comment on page ({var:2}) was deleted','vars'=>array($file_name,get_page_name($page_id)) )), $_SESSION['sessionusername']);
@@ -657,6 +656,7 @@ if (!$_POST) {
                 
                 // delete file on file system
                 @unlink(FILE_DIRECTORY_PATH . '/' . $file_name);
+                pg_image_derivative_forget(array($file_id));
                 
                 // log that the file was deleted
                 log_activity(lang(array('string'=>'file attachment ({var:1}) for a comment on page ({var:2}) was deleted','vars'=>array($file_name,get_page_name($page_id)) )), $_SESSION['sessionusername']);

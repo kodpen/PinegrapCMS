@@ -569,6 +569,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // record the sender passed with it (a form's confirmation: form_id; an
     // order receipt: order_id), which on an e-mail page no URL carries.
     if (function_exists('pg_sw_item_missing')) pg_sw_item_missing(false);
+    if (function_exists('pg_sw_catalog_left') && !$email) pg_sw_catalog_left(false);
     if (function_exists('pg_sw_item_view_bare') && !$email) pg_sw_item_view_bare(false);
     // Whether a widget read the address segment; a page drawn meanwhile (an
     // e-mail, another page) keeps the answer of the one drawn around it.
@@ -635,6 +636,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         && ((int)$page_id === _pg_sw_current_page_id())
         && pg_sw_unread_segment_missing(pg_sw_request_segment(), pg_sw_segment_read(), $page_type)
     ) {
+        pg_sw_item_missing(true);
+    }
+    // Nor is one the page's product list and its product detail left to each
+    // other.
+    if (!$email && ($mode != 'edit') && function_exists('pg_sw_catalog_left') && pg_sw_catalog_left()) {
         pg_sw_item_missing(true);
     }
     if ($pg_segment_read_prev) pg_sw_segment_read(true);
@@ -1024,6 +1030,24 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         }
     }
 
+    // The address names a product or product group that is not there or not on
+    // sale: the classic page types' own answer, which the page's system region
+    // draws further down, or a designed page's (pg_sw_item_missing()). The
+    // head is then the page's own and says nothing of the item: no address,
+    // title, picture, description, feed or structured data.
+    $pg_catalog_gone = false;
+
+    if (!$email && (($page_type == 'catalog') || ($page_type == 'catalog detail'))
+        && ((strpos($content, '<system></system>') !== false)
+            || (strpos($content, '<system>' . $page_name . '</system>') !== false)
+            || ((strpos($content, '<system') === false) && (strpos($content, '<!--pg-comments-block-->') !== false)))
+    ) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+        $pg_catalog_gone = pg_catalog_address_gone($page_type, $page_id);
+    }
+
+    $pg_item_gone = $pg_catalog_gone || (!$email && function_exists('pg_sw_item_missing') && pg_sw_item_missing());
+
     // Prepare canonical URL for canonical tag and social.
     
     $path = '';
@@ -1051,6 +1075,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // then get the path in a specific way, because we can't use short links with an address name in the path
         if (
             (($page_type == 'catalog') || ($page_type == 'catalog detail'))
+            && !$pg_item_gone
             && (isset($_GET['page']) && (mb_strpos($_GET['page'], '/') !== FALSE))
         ) {
             // get address name from the current path
@@ -1183,8 +1208,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // A later page of a large product group is an address of its own, on the home
     // page too: the page shown, so a number past the end names the last. Only the
     // classic catalog, which fills the page's own system region, is asked: the
-    // designed Catalog widget pages by a number of items of its own.
-    if (($page_type == 'catalog') && (stripos($content, '<system></system>') !== false)) {
+    // designed Catalog widget pages by a number of items of its own. A group that is
+    // not there or not on sale, and a shop switched off, list nothing.
+    if (!$email && ($page_type == 'catalog') && !$pg_item_gone && !pg_shop_off_page_feed($page_type)
+        && ((strpos($content, '<system></system>') !== false) || (strpos($content, '<system>' . $page_name . '</system>') !== false))
+    ) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog_pages.php');
         $pg_catalog_later_page = pg_catalog_browse_later_page($page_id, (string) ($_GET['page'] ?? ''));
 
@@ -2253,8 +2281,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             // catalog widgets. The catalog structured data below does not
             // depend on which feed the page announces.
             $_pg_sw_form_feed      = (!$_pg_sw_detail_only && function_exists('pg_sw_page_form_feed_widget')) ? pg_sw_page_form_feed_widget($page_id) : null;
-            $_pg_sw_listing_widget = ($_pg_sw_detail_only || pg_sw_feature_off('catalog_listing') !== '') ? null : _pg_find_system_widget_on_page($page_id, 'catalog_listing');
-            $_pg_sw_item_widget    = _pg_find_system_widget_on_page($page_id, 'catalog_item_view');
+            // An address that names nothing has no feed and no structured
+            // data of the catalog widgets.
+            $_pg_sw_listing_widget = ($pg_item_gone || $_pg_sw_detail_only || pg_sw_feature_off('catalog_listing') !== '') ? null : _pg_find_system_widget_on_page($page_id, 'catalog_listing');
+            $_pg_sw_item_widget    = $pg_item_gone ? null : _pg_find_system_widget_on_page($page_id, 'catalog_item_view');
 
             $_pg_sw_page_full  = isset($_GET['page']) ? (string)$_GET['page'] : '';
             $_pg_sw_slash      = mb_strpos($_pg_sw_page_full, '/');
@@ -2382,9 +2412,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             // A page whose ?rss=true answers none of its lists (its first form
             // list is not public, and no catalog widget) announces each public
             // list at its list= address all the same.
-            $_pg_sw_no_page_feed = ($_pg_sw_first_list_id === 0 && !$_pg_sw_form_feed && !$_pg_sw_listing_widget
+            $_pg_sw_no_page_feed = (!$pg_item_gone && $_pg_sw_first_list_id === 0 && !$_pg_sw_form_feed && !$_pg_sw_listing_widget
                 && !$_pg_sw_item_widget && !$_pg_sw_detail_only && count($rss_feeds) === 0);
-            if ((($_pg_sw_first_list_id > 0 && count($rss_feeds) === 1) || $_pg_sw_no_page_feed) && function_exists('pg_sw_page_list_feeds')) {
+            if (!$pg_item_gone && (($_pg_sw_first_list_id > 0 && count($rss_feeds) === 1) || $_pg_sw_no_page_feed) && function_exists('pg_sw_page_list_feeds')) {
                 $_pg_sw_lists = array();
                 foreach (pg_sw_page_list_feeds($page_id) as $_pg_sw_list) {
                     $_pg_sw_list['path'] = OUTPUT_PATH . h(encode_url_path($page_name));
@@ -2683,6 +2713,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 )
                 && ($access_control_type == 'public')
                 && !pg_shop_off_page_feed($system_region_properties['page_type'])
+                && !($pg_catalog_gone && $primary_system_region)
             ) {
                 // Get RSS URL differently based on the page type.
                 switch ($system_region_properties['page_type']) {
@@ -5032,7 +5063,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                             (form_field_options.page_id = ?)
                                             AND (form_data.form_id = ?)
                                             AND (form_field_options.email_address LIKE ?)
-                                            AND (form_data.data = form_field_options.value)";
+                                            AND " . pg_cf_option_answer_sql($custom_form_page_id);
                                     $result = db_q($query, array((string) $custom_form_page_id, (string) $item_id, '%' . escape_like(USER_EMAIL_ADDRESS) . '%')) or output_error('Query failed.');
                                     $row = mysqli_fetch_row($result);
 
@@ -5771,8 +5802,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     $current_product_group_id = '';
     
     // if page is a catalog or a catalog detail page, and if meta data for item exists, then set item meta data for page
-    // (while the shop is switched off the page draws no item, so it keeps its own title and description)
-    if ((($page_type == 'catalog') || ($page_type == 'catalog detail')) && !pg_shop_off_page_feed($page_type)) {
+    // (while the shop is switched off the page draws no item, so it keeps its own title and description,
+    // as it does for an item that is not there or not on sale)
+    if ((($page_type == 'catalog') || ($page_type == 'catalog detail')) && !pg_shop_off_page_feed($page_type) && !$pg_item_gone) {
         // if there is a forward slash in the page name then get the items information
         if (isset($_GET['page']) && (mb_strpos($_GET['page'], '/') !== FALSE)) {
             $item = get_catalog_item_from_url();
@@ -6112,7 +6144,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $og_image = pg_og_image_from_file_name($image_name);
         }
 
-        if (($page_type == 'catalog detail') && !pg_shop_off_page_feed($page_type)) {
+        if (($page_type == 'catalog detail') && !pg_shop_off_page_feed($page_type) && !$pg_item_gone) {
             $og_item = get_catalog_item_from_url();
 
             if (($og_item['type'] ?? '') == 'product') {
@@ -6311,7 +6343,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // (page.noarchive) and how much text a result may quote from it
     // (page.max_snippet); both apply to every address the page draws, the
     // items it shows included (pg_page_robots_content()).
-    $pg_item_missing = function_exists('pg_sw_item_missing') && pg_sw_item_missing();
+    // The classic page types answer 404 or 410 the same way ($pg_catalog_gone).
+    $pg_item_missing = $pg_catalog_gone || (function_exists('pg_sw_item_missing') && pg_sw_item_missing());
     // A record that is not live, drawn for staff who may edit it, is kept
     // out of the index and has no canonical address either.
     $pg_head_closed = $pg_item_missing || $pg_sw_form_item_staff;

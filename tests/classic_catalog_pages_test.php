@@ -186,7 +186,7 @@ function test_classic_catalog_head_names_the_page_shown()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
 	pg_assert_contains('$query_string = \'?page_number=\' . $pg_catalog_later_page[\'page\'];', $source);
-	pg_assert_contains('if (($page_type == \'catalog\') && (stripos($content, \'<system></system>\') !== false)) {', $source, 'not a page of the designed widget');
+	pg_assert_same(1, preg_match('/if \(!\$email && \(\$page_type == \'catalog\'\) && !\$pg_item_gone && !pg_shop_off_page_feed\(\$page_type\)\s+&& \(\(strpos\(\$content, \'<system><\/system>\'\) !== false\).*?\{\s+require_once\(PG_FUNCTIONS_DIR \. \'\/includes\/fn\/classic_catalog_pages\.php\'\);/s', $source), 'only the classic page, and no group that is refused');
 	pg_assert_contains('$content = pg_head_title_replace($content, h($page_title));', $source);
 	pg_assert_same(1, substr_count($source, 'pg_catalog_browse_products($legacy_catalog_group_id'), 'the list data has the products of the page');
 }

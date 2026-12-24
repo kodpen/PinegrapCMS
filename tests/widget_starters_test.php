@@ -113,7 +113,7 @@ function widget_starters_test_default_case($kind)
 	}
 
 	$case = widget_starters_test_block($source, $at + strlen("case '" . $kind . "': "));
-	preg_match_all('/\b(_sw[A-Za-z]+|_sdPart[A-Za-z]+|_sdCartPart|_sdWishlistHeart)\(/', $case, $calls);
+	preg_match_all('/\b(_sw[A-Za-z]+|_sdPart[A-Za-z]+|_sdCartPart|_sdShippingMethodPart|_sdWishlistHeart)\(/', $case, $calls);
 
 	foreach (array_unique($calls[1]) as $fn) {
 		if (preg_match('/function ' . preg_quote($fn, '/') . '\([^)]*\)\s*\{/', $source, $f, PREG_OFFSET_CAPTURE)) {

@@ -207,7 +207,15 @@ function pg_payment_stripe_authorize($order, $amount, $payment)
 
 function pg_payment_stripe_earlier($order, $amount, $context)
 {
-    $earlier = pg_payment_stripe_earlier_with($order, $amount, pg_payment_stripe_order_settings(pg_payment_stripe_settings(), $order), 'pg_payment_stripe_request');
+    $settings = pg_payment_stripe_order_settings(pg_payment_stripe_settings(), $order);
+
+    // An order keeps a PaymentIntent only once its card was confirmed and the
+    // visitor sent to the bank (pg_payment_started_order_values()).
+    if ($settings['secret_key'] === '') {
+        return pg_payment_earlier_unknown('Stripe', (int) pg_payment_stripe_order_value($order, 'id'), pg_payment_stripe_order_value($order, 'transaction_id'), pg_payment_no_keys_message());
+    }
+
+    $earlier = pg_payment_stripe_earlier_with($order, $amount, $settings, 'pg_payment_stripe_request');
 
     return ($earlier['answer'] !== null) ? $earlier['answer'] : array('success' => true, 'status' => 'none', 'log' => $earlier['log']);
 }
@@ -1251,12 +1259,13 @@ function pg_payment_stripe_earlier_with($order, $amount, $settings, $http)
     $call = pg_payment_stripe_call($http, $settings, 'GET', '/v1/payment_intents/' . $intent_id, array('expand' => array('payment_method', 'latest_charge.balance_transaction')));
 
     if (!$call['ok']) {
-        // The payment is not on this account (the keys were changed).
-        if (($call['status'] > 0) && ($call['status'] < 500)) {
+        // The payment is not on this account (the keys were changed). Any
+        // other refusal, of the keys for one, says nothing of the payment.
+        if ($call['status'] === 404) {
             return $go_on;
         }
 
-        return array('answer' => pg_payment_stripe_refused($order, lang('The payment service could not be reached.'), $call['message'], $call['code'], array(
+        return array('answer' => array('unclear' => true) + pg_payment_stripe_refused($order, lang('The payment service could not be reached.'), $call['message'], $call['code'], array(
             'payment_intent' => $intent_id,
             'order_id'       => $order_id,
             'amount'         => (int) pg_payment_stripe_order_value($order, 'total'),
@@ -1289,6 +1298,11 @@ function pg_payment_stripe_earlier_with($order, $amount, $settings, $http)
 
     if (in_array($status, array('succeeded', 'requires_capture', 'processing', 'requires_action'), true)) {
         $void = pg_payment_stripe_void_with($intent_id, $settings, $http);
+
+        // The money may still be there: nothing new is started beside it.
+        if (!$void['cancelled']) {
+            return array('answer' => pg_payment_earlier_kept($order_id, $void['log'], $void['message']), 'log' => array());
+        }
 
         return array('answer' => null, 'log' => $void['log']);
     }

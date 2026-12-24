@@ -65,7 +65,7 @@ function test_designer_blocks_store_blocks_draw_sound_trees()
 	}
 	pg_assert_same(2, count(array_keys($hero['classes'], 'pg-store-offer-pic', true)), 'a picture an offer');
 	pg_assert_same(false, in_array('btn-primary', $hero['classes'], true), 'no primary button on the primary panel');
-	foreach (array('New season', 'Everything you love, delivered to your door', 'Shop Now', 'Free shipping', 'Easy returns', 'Secure payment', 'Up to 30% off fashion', 'Make your home yours') as $text) {
+	foreach (array('New season', 'Everything you love, delivered to your door', 'Shop Now', 'Fast dispatch', 'Easy returns', 'Secure payment', 'Up to 30% off fashion', 'Make your home yours') as $text) {
 		pg_assert_true(in_array($text, $hero['texts'], true), 'the campaign says ' . $text);
 	}
 
