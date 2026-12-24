@@ -3438,6 +3438,7 @@
     "{var:1}: {var:2} by {var:3}% on {var:4} records ({var:5})": "{var:1}: {var:4} kayıtta %{var:3} {var:2} ({var:5})",
     "{var:1}: {var:2} counted.": "{var:1}: {var:2} sayıldı.",
     "{var:1}: {var:2} deleted": "{var:1}: {var:2} silinir",
+    "{var:1}: {var:2} has no decimals. Enter a whole amount.": "{var:1}: {var:2} kuruşsuz bir para birimidir. Tam bir tutar girin.",
     "{var:1}: {var:2} here.": "{var:1}: burada {var:2}.",
     "{var:1}: {var:2} is in use (lock wait timeout); try again when the site is quiet": "{var:1}: {var:2} kullanımda (kilit bekleme süresi doldu); site sakinken yeniden deneyin",
     "{var:1}: {var:2} is in use; trying again in a moment": "{var:1}: {var:2} kullanımda; birazdan yeniden denenecek",

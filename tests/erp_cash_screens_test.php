@@ -90,7 +90,7 @@ function test_erp_cash_screen_wording()
 {
 	pg_assert_true(strpos(erp_cash_screens_test_source('add_erp_receipt.php'), "lang('Card')] = 'card';") !== false, 'the form names the method as every report does');
 	pg_assert_true(strpos(erp_cash_screens_test_source('erp_receipt.php'), "lang('The receipt has been cancelled.')") !== false, 'no "0 invoice(s) reopened"');
-	pg_assert_true(strpos(erp_cash_screens_test_source('edit_erp_till.php'), "erp_money_input((int) \$till['opening_balance'])") !== false, 'the opening balance box holds a plain figure');
+	pg_assert_true(strpos(erp_cash_screens_test_source('edit_erp_till.php'), "erp_money_input((int) \$till['opening_balance'], (string) \$till['currency'])") !== false, 'the opening balance box holds a plain figure');
 }
 
 // The till form refuses an opening figure that is not a number (erp_kurus()

@@ -424,16 +424,19 @@ function pg_market_price_cell($value)
  * drew (market_price_drawn_<id>): market id => minor units or null, and
  * the names of the markets whose price is not an amount. A price that is
  * still the one the form opened with (market_price_was_<id>) is not in the
- * list. Pure but for the reader.
+ * list. A new price with a fraction in a market whose currency has no
+ * decimals is left out too, with its sentence in 'fractions'. Pure but for
+ * the reader.
  *
  * @param array $post
- * @param array $markets id => row with name (pg_market_list())
- * @return array  'prices', 'refused'
+ * @param array $markets id => row with name, currency_code (pg_market_list())
+ * @return array  'prices', 'refused', 'fractions'
  */
 function pg_market_prices_posted(array $post, array $markets)
 {
     $prices = array();
     $refused = array();
+    $fractions = array();
 
     foreach ($markets as $market_id => $market) {
         $market_id = (int) $market_id;
@@ -457,10 +460,17 @@ function pg_market_prices_posted(array $post, array $markets)
             continue;
         }
 
+        $fraction = pg_money_fraction_refusal((string) $market['name'], (int) $price, (string) ($market['currency_code'] ?? ''));
+
+        if ($fraction !== '') {
+            $fractions[] = $fraction;
+            continue;
+        }
+
         $prices[$market_id] = $price;
     }
 
-    return array('prices' => $prices, 'refused' => $refused);
+    return array('prices' => $prices, 'refused' => $refused, 'fractions' => $fractions);
 }
 
 /**
@@ -534,7 +544,7 @@ function pg_market_prices_card_html(array $markets, array $prices, array $symbol
         $market_id = (int) $market_id;
         $code = strtoupper(trim((string) $market['currency_code']));
         $symbol = isset($symbols[$code]) ? trim($symbols[$code]) : '';
-        $value = isset($prices[$market_id]) ? sprintf('%01.2f', $prices[$market_id] / 100) : '';
+        $value = isset($prices[$market_id]) ? sprintf('%01.' . pg_money_decimals($prices[$market_id] / 100, $code) . 'f', $prices[$market_id] / 100) : '';
         $field = 'market_price_' . $market_id;
 
         $rows .= '
@@ -704,6 +714,26 @@ function pg_market_price_import_row(array $row, array $positions)
     }
 
     return $prices;
+}
+
+/**
+ * An import row's fixed prices with each one whole in a market whose
+ * currency has no decimals, and whether any was rounded. Pure.
+ *
+ * @param array $prices  market id => minor units (pg_market_price_import_row())
+ * @param array $markets id => row with currency_code
+ * @return array  'prices', 'rounded'
+ */
+function pg_market_prices_whole(array $prices, array $markets)
+{
+    $rounded = false;
+
+    foreach ($prices as $market_id => $price) {
+        $prices[$market_id] = pg_round_to_step($price, pg_currency_minor_step((string) ($markets[$market_id]['currency_code'] ?? '')));
+        $rounded = $rounded || ($prices[$market_id] !== $price);
+    }
+
+    return array('prices' => $prices, 'rounded' => $rounded);
 }
 
 // ── The price a page shows ──────────────────────────────────────────────

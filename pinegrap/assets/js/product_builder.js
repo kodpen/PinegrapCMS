@@ -3259,13 +3259,14 @@
 
     /* An amount as a matrix row's price box shows it: two decimals, the
        panel's decimal mark, no grouping (1234,56 on a Turkish panel).
-       priceToNumber() here and pg_pb_price_to_cents() on the save read it
-       back as the same amount. */
+       A whole amount in a currency without decimals has none. priceToNumber()
+       here and pg_pb_price_to_cents() on the save read it back as the same
+       amount. */
     function typedPrice(amount) {
 
         var seps = cfg.moneySeparators || { decimal: '.', thousands: ',' };
 
-        return amount.toFixed(2).replace('.', seps.decimal);
+        return amount.toFixed(((cfg.moneyDecimals === 0) && (Math.round(amount * 100) % 100 === 0)) ? 0 : 2).replace('.', seps.decimal);
     }
 
     /* The product price as a matrix row starts with it: the price box groups

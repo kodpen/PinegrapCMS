@@ -179,7 +179,7 @@ function test_bs6_form_adorn_keeps_the_input_attributes()
 	$mcp = (string) pg_test_read_source($root . 'includes/workspace/mcp.php');
 	$catalogue = (string) pg_test_read_source($root . 'includes/workspace/mcp_catalogue.php');
 
-	pg_assert_contains("'class' => 'form-ghost text-end', 'maxlength'=>'13', 'inputmode'=>'decimal', 'required'=>'required') + pg_money_mask_attributes()", $gift);
+	pg_assert_contains("'class' => 'form-ghost text-end', 'maxlength'=>'13', 'inputmode'=>'decimal', 'required'=>'required') + pg_money_box_mask(pg_shop_currency_code())", $gift);
 	pg_assert_contains('pattern="[A-Za-z][A-Za-z0-9_\-]{1,31}"\' . $required . \' autocomplete="off"\' . $disabled . \'>', $mcp);
 	pg_assert_contains('pattern="[A-Za-z][A-Za-z0-9_\-]{1,31}"\' . $required . \' autocomplete="off">', $catalogue);
 }

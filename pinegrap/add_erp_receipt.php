@@ -142,7 +142,7 @@ if ($preset_refusal !== '') {
             $liveform->assign_field_value('account_id', (string) $preset_account_id);
 
             if ($preset_amount > 0) {
-                $liveform->assign_field_value('amount', erp_money_input($preset_amount));
+                $liveform->assign_field_value('amount', erp_money_input($preset_amount, $preset_currency));
             }
             if (in_array($preset_method, erp_cash_payment_methods(), true)) {
                 $liveform->assign_field_value('payment_method', $preset_method);
@@ -154,7 +154,7 @@ if ($preset_refusal !== '') {
 
         if ($preset_invoice !== null) {
             $liveform->assign_field_value('account_id', (string) (int) $preset_invoice['account_id']);
-            $liveform->assign_field_value('amount', erp_money_input(erp_invoice_open_amount($preset_invoice)));
+            $liveform->assign_field_value('amount', erp_money_input(erp_invoice_open_amount($preset_invoice), $preset_currency));
             $liveform->assign_field_value('description', lang(array(
                 'string' => 'Invoice {var:1}',
                 'vars' => $preset_invoice['full_number'],
@@ -593,6 +593,20 @@ if ($preset_refusal !== '') {
         $currency = strtoupper(trim((string) $liveform->get_field_value('currency')));
         $exchange_rate = 0.0;
         $rate_source = '';
+    }
+
+    // A typed fraction in a currency without decimals is refused, unless it
+    // is what is left of the invoice. An order's refund is paid back as the
+    // order was charged.
+    if ($back_order_id <= 0) {
+        $receipt_invoice_id = (int) ($preset_invoice_id ?: $liveform->get_field_value('invoice_id'));
+        $receipt_invoice = ($preset_invoice !== null) ? $preset_invoice : (($receipt_invoice_id > 0) ? db_item("SELECT * FROM erp_invoices WHERE id = '" . $receipt_invoice_id . "'") : null);
+        $fraction = pg_money_fraction_refusal(lang('Amount'), erp_kurus($liveform->get_field_value('amount')), $currency, is_array($receipt_invoice) && $receipt_invoice ? erp_invoice_open_amount($receipt_invoice) : null);
+
+        if ($fraction !== '') {
+            $liveform->mark_error('amount', h($fraction));
+            go($back);
+        }
     }
 
     // erp_post_receipt() refuses these too; asked here so the reason sits on
