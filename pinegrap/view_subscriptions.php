@@ -303,12 +303,12 @@ if ($subscription_id > 0) {
 
     $columns = array(
         'subscription' => array('heading' => lang('Subscription')),
-        'customer' => array('heading' => lang('Customer')),
+        'customer' => array('heading' => lang('Customer'), 'card' => true),
         'product' => array('heading' => lang('Product')),
-        'amount' => array('heading' => lang('Amount'), 'kind' => 'money'),
+        'amount' => array('heading' => lang('Amount'), 'kind' => 'money', 'card' => true),
         'period' => array('heading' => lang('Period')),
-        'status' => array('heading' => lang('Status'), 'kind' => 'badge'),
-        'next_charge' => array('heading' => lang('Next charge'), 'kind' => 'date'),
+        'status' => array('heading' => lang('Status'), 'kind' => 'badge', 'card' => true),
+        'next_charge' => array('heading' => lang('Next charge'), 'kind' => 'date', 'card' => true),
         'card' => array('heading' => lang('Card')),
         'service' => array('heading' => lang('Payment service')),
     );
