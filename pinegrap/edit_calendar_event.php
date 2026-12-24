@@ -252,6 +252,14 @@ if (!$_POST) {
         ? ' data-confirm-check-name="notify_reserved_delete" data-confirm-check-label="' . h(lang('Notify the people who reserved')) . '" data-confirm-check-content="' . h($delete_question . ' ' . pg_calendar_event_reserved_text($places_reserved, true)) . '"'
         : '';
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
+
+    // Who reserved the date and who came.
+    $check_in_url = pg_check_in_event_link($id, $requested_recurrence_number);
+    $output_check_in_button = ($check_in_url !== '')
+        ? '<a class="pg-button pg-button-ghost" href="' . h($check_in_url) . '"><i class="bi bi-person-check" aria-hidden="true"></i>' . lang('Guests and check-in') . '</a>'
+        : '';
+
     print
      
     pg_page_shell(
@@ -271,6 +279,7 @@ if (!$_POST) {
         'secondary' => array(
             '<a class="btn btn-sm btn-text theme-secondary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/duplicate_calendar_event.php?id=' . h(escape_javascript($_GET['id'])) . get_token_query_string_field() . '"><i class="bi bi-copy me-1" aria-hidden="true"></i>' . lang('Duplicate') . '</a>',
             $output_workspace_button,
+            $output_check_in_button,
         ),
     )) . '
     ' . get_date_time_picker_format() . '
