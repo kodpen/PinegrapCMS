@@ -17485,7 +17485,8 @@ const StyleDesigner = (function () {
               __subscription_status: 'paused', __subscription_status_label: _sdT('Paused'), __subscription_tone: 'secondary',
               __subscription_next: _sdT('Next charge:') + ' 01.12.2026', __subscription_price: '', __subscription_card: '',
               __subscription_event: _sdT('Last event:') + ' ' + _sdT('Paused') + ' (02.11.2026)', __subscription_confirm_url: '',
-              __subscription_address: _sdSubscriptionAddressSample('billing'), __subscription_address_note: '',
+              __subscription_address: _sdT('Delivery address:') + ' ' + [_sdT('Alex Morgan') + ' · ' + _sdT('Example Ltd.'), _sdT('Sample Street 1'), _sdT('Flat 4'),
+                  _sdT('Springfield'), _sdT('Illinois') + ' 62701', _sdT('United States')].join(', '), __subscription_address_note: '',
               __subscription_has_actions: '1' }
         ],
         'account.store_credit': [
@@ -21844,13 +21845,6 @@ const StyleDesigner = (function () {
                _sdT('Springfield'), _sdT('Illinois'), '62701', _sdT('United States'), '+90 555 000 00 00']
             : [name.join(' '), last, _sdT('Cooper Studio'), _sdT('Harbour Road 12'), _sdT('Floor 2'),
                _sdT('Portland'), _sdT('Oregon'), '97201', _sdT('United States'), '+90 555 111 22 33'];
-    }
-
-    // The address line of a sample subscription, as pg_subscription_address_line()
-    // writes it.
-    function _sdSubscriptionAddressSample(which) {
-        var a = _sdOrderAddress(which);
-        return _sdT('Delivery address:') + ' ' + [a[0] + ' ' + a[1] + ' · ' + a[2], a[3], a[4], a[5], a[6] + ' ' + a[7], a[8]].join(', ');
     }
 
     // An address on one line, and as the <br> block's lines.
@@ -78132,7 +78126,8 @@ const StyleDesigner = (function () {
         __subscription_card:         _sdT('Card ending {var:1}').replace('{var:1}', '4242'),
         __subscription_event:        _sdT('Last event:') + ' ' + _sdT('Renewed') + ' (17.11.2026)',
         __subscription_confirm_url:  '',
-        __subscription_address:      _sdSubscriptionAddressSample('shipping'),
+        __subscription_address:      _sdT('Delivery address:') + ' ' + [_sdT('Sam Carter') + ' · ' + _sdT('Cooper Studio'), _sdT('Harbour Road 12'), _sdT('Floor 2'),
+                  _sdT('Portland'), _sdT('Oregon') + ' 97201', _sdT('United States')].join(', '),
         __subscription_address_note: '',
         __subscription_has_actions:  '1',
         __credit_id:          '6',
