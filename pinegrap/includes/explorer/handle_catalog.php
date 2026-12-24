@@ -697,20 +697,28 @@ function pg_explorer_catalog_paste_refusal($map, $items, $target_id, $mode)
 // target listed the product before the paste: then the old group gets its
 // listing back by a copy, and the target keeps the listing it always had. A
 // listing the paste added with no group to take it from (a copy, or a cut
-// from All Products) is undone by un-listing it.
-function pg_explorer_catalog_product_paste_undo($mode, $product_id, $source_id, $target_id, $already_there)
+// from All Products) is undone by un-listing it. $listing is the old group's
+// row (pg_explorer_catalog_paste_listing()), carried in the step so the
+// product comes back to its place with its featured mark and New on Date.
+function pg_explorer_catalog_product_paste_undo($mode, $product_id, $source_id, $target_id, $already_there, $listing = null)
 {
     $product_id = (int) $product_id;
     $source_id = (int) $source_id;
     $target_id = (int) $target_id;
 
     if (($mode == 'cut') && ($source_id > 0) && ($source_id != $target_id)) {
+        $item = array('kind' => 'product', 'id' => $product_id);
+
+        if ($listing) {
+            $item['listing'] = $listing;
+        }
+
         return array(array(
             'type' => 'paste',
             'mode' => $already_there ? 'copy' : 'cut',
             'target_group_id' => $source_id,
             'source_group_id' => $target_id,
-            'items' => array(array('kind' => 'product', 'id' => $product_id))));
+            'items' => array($item)));
     }
 
     if ($already_there) {
@@ -721,6 +729,33 @@ function pg_explorer_catalog_product_paste_undo($mode, $product_id, $source_id, 
         'type' => 'membership_remove',
         'product_id' => $product_id,
         'group_id' => $target_id));
+}
+
+// The listing an Undo step puts back with a product: its place in the group,
+// the featured mark with its order, and the New on Date, each held to what
+// its column takes. Null for an ordinary paste, which lists at the end. Pure.
+function pg_explorer_catalog_paste_listing($item)
+{
+    if (!is_array($item) || empty($item['listing']) || !is_array($item['listing'])) {
+        return null;
+    }
+
+    $listing = $item['listing'];
+    $number = function ($key) use ($listing) {
+        return (isset($listing[$key]) && is_scalar($listing[$key])) ? max(0, min(65535, (int) $listing[$key])) : 0;
+    };
+
+    $new_date = (isset($listing['new_date']) && is_string($listing['new_date'])) ? $listing['new_date'] : '';
+
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $new_date, $parts) || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+        $new_date = '0000-00-00';
+    }
+
+    return array(
+        'sort_order' => $number('sort_order'),
+        'featured' => $number('featured') ? 1 : 0,
+        'featured_sort_order' => $number('featured_sort_order'),
+        'new_date' => $new_date);
 }
 
 // The groups whose search pages a paste changes: the target, every group
@@ -894,25 +929,41 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
                 FROM products_groups_xref
                 WHERE (product = '" . e($item_id) . "') AND (product_group = '" . e($target_id) . "')");
 
+            $listing_left = null;
+
             if (($mode == 'cut') && ($source_id > 0) && ($source_id != $target_id)) {
+
+                $listing_left = pg_explorer_catalog_paste_listing(array('listing' => db_item(
+                    "SELECT sort_order, featured, featured_sort_order, new_date
+                    FROM products_groups_xref
+                    WHERE (product = '" . e($item_id) . "') AND (product_group = '" . e($source_id) . "')
+                    LIMIT 1")));
 
                 db(
                     "DELETE FROM products_groups_xref
                     WHERE (product = '" . e($item_id) . "') AND (product_group = '" . e($source_id) . "')");
             }
 
-            $undo_steps = array_merge($undo_steps, pg_explorer_catalog_product_paste_undo($mode, $item_id, $source_id, $target_id, ($exists > 0)));
+            $undo_steps = array_merge($undo_steps, pg_explorer_catalog_product_paste_undo($mode, $item_id, $source_id, $target_id, ($exists > 0), $listing_left));
 
             if ($exists == 0) {
 
-                $sort_order = (int) db_value(
-                    "SELECT MAX(sort_order)
-                    FROM products_groups_xref
-                    WHERE product_group = '" . e($target_id) . "'");
+                $listing = pg_explorer_catalog_paste_listing($item);
+
+                if ($listing === null) {
+                    $listing = array(
+                        'sort_order' => 1 + (int) db_value(
+                            "SELECT MAX(sort_order)
+                            FROM products_groups_xref
+                            WHERE product_group = '" . e($target_id) . "'"),
+                        'featured' => 0,
+                        'featured_sort_order' => 0,
+                        'new_date' => '0000-00-00');
+                }
 
                 db(
-                    "INSERT INTO products_groups_xref (product, product_group, sort_order)
-                    VALUES ('" . e($item_id) . "', '" . e($target_id) . "', '" . e($sort_order + 1) . "')");
+                    "INSERT INTO products_groups_xref (product, product_group, sort_order, featured, featured_sort_order, new_date)
+                    VALUES ('" . e($item_id) . "', '" . e($target_id) . "', '" . e($listing['sort_order']) . "', '" . e($listing['featured']) . "', '" . e($listing['featured_sort_order']) . "', '" . e($listing['new_date']) . "')");
 
                 // A variant added to a set gets the set's form.
                 pg_variant_set_form_joined($target_id, array($item_id));
