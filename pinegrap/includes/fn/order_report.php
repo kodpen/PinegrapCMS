@@ -413,9 +413,84 @@ function pg_order_report_filter_column($field, $from = null, $to = null)
 }
 
 /**
+ * The condition that a phone column holds the very number a filter was given,
+ * however either is written. Both are cut into calling code and national part
+ * (pg_phone_search_national()): the national parts are one, and so are the
+ * codes where both numbers carry one. A number without a code is one with any
+ * country's, but the national part inside a longer number is another number,
+ * and a leading 0 is not dialled in North America.
+ *
+ * @param string $stripped pg_sms_number_sql()
+ * @param string $value    the filter's value
+ * @return string '' when the value is no phone number
+ */
+function pg_order_report_same_phone_sql($stripped, $value)
+{
+    $national = pg_phone_search_national($value);
+
+    if ($national === '') {
+        return '';
+    }
+
+    static $codes = array();
+
+    if (!$codes) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/ad_conversions.php');
+
+        // Code => what is dialled before the national part inside the country:
+        // a 0, and the table's own where it names another (Russia's 8).
+        foreach (pg_ad_conversion_calling_codes() as $entry) {
+            $entry = explode('/', $entry, 2);
+            $codes[$entry[0]] = (($entry[1] ?? '') === '') ? '0' : '0|' . $entry[1];
+        }
+
+        $codes['1'] = '1';
+    }
+
+    // What was typed before the national part: a calling code, a 0, or both.
+    $typed = str_replace(pg_sms_number_separators(), '', trim((string) $value));
+    $before = substr($typed, 0, -strlen($national));
+    $code = (string) preg_replace('/^(?:\+|00)/', '', $before);
+
+    if (!isset($codes[$code]) && (substr($code, -1) === '0')) {
+        $code = (string) substr($code, 0, -1);
+    }
+
+    if (isset($codes[$code])) {
+        return "(" . $stripped . " REGEXP '^(([+]|00)?" . $code . ")?(" . $codes[$code] . ")?" . $national . "$')";
+    }
+
+    // No code: any country's after + or 00, and the two known without them.
+    $dialled = ($before === '0');
+    $known = $codes;
+    $bare = array('0');
+
+    if ($dialled) {
+        unset($known['1']);
+    }
+
+    if (preg_match('/^[1-9]\d{9}$/D', $national)) {
+        $bare[] = '900?';
+
+        if (!$dialled && ($national[0] > '1')) {
+            $bare[] = '1';
+        }
+    }
+
+    // Digits alone may be a whole number typed without its +.
+    if (!$dialled) {
+        $bare[] = '[+]|00';
+    }
+
+    return "(" . $stripped . " REGEXP '^(([+]|00)(" . implode('|', array_keys($known)) . ")0?|" . implode('|', $bare) . ")?" . $national . "$')";
+}
+
+/**
  * A phone filter's comparison: the value as typed, or the same number
- * written another way (pg_phone_search_digits()). The two negations ask that
- * neither matches. Any other column, a size comparison and a value that is
+ * written another way (pg_phone_search_national()). "Contains" looks for the
+ * national part, "is equal to" for the very number
+ * (pg_order_report_same_phone_sql()). The two negations ask that neither
+ * matches. Any other column, a size comparison and a value that is
  * no phone number compare as prepare_sql_operation() does.
  *
  * @param string $operator  the filter's operator
@@ -431,7 +506,7 @@ function pg_order_report_compare_sql($operator, $column, $operand_2)
         return $typed;
     }
 
-    $digits = pg_phone_search_digits($operand_2);
+    $digits = pg_phone_search_national($operand_2);
 
     if ($digits === '') {
         return $typed;
@@ -448,16 +523,9 @@ function pg_order_report_compare_sql($operator, $column, $operand_2)
 
         case 'is equal to':
         case 'is not equal to':
-            // Every prefix pg_phone_search_digits() drops.
-            $spellings = array();
+            $same = pg_order_report_same_phone_sql('IFNULL(' . $stripped . ", '')", $operand_2);
 
-            foreach (array('', '0', '90', '+90', '0090', '+', '00') as $prefix) {
-                $spellings[] = "'" . $prefix . $digits . "'";
-            }
-
-            $equal = ($operator === 'is equal to');
-
-            return '(' . $typed . ($equal ? ' OR ' : ' AND ') . 'IFNULL(' . $stripped . ", '') " . ($equal ? 'IN' : 'NOT IN') . ' (' . implode(', ', $spellings) . '))';
+            return '(' . $typed . (($operator === 'is equal to') ? ' OR ' : ' AND NOT ') . $same . ')';
     }
 
     return $typed;
