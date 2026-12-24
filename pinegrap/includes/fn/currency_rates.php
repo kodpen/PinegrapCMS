@@ -102,6 +102,20 @@ function pg_exchange_rates_log_line($updated, $requested)
 }
 
 /**
+ * Whether a refresh counts as the scheduled job's finished run: not when no
+ * feed answered or a rate was refused, so the health screens and the bell
+ * tell of rates that stand still once the job's stale_after has passed. A
+ * currency the feeds do not know does not hold it back. Pure.
+ *
+ * @param array $refresh pg_store_currency_rates_refresh(): wanted, reached, refused
+ * @return bool
+ */
+function pg_exchange_rates_run_done($refresh)
+{
+    return empty($refresh['wanted']) || (!empty($refresh['reached']) && empty($refresh['refused']));
+}
+
+/**
  * The Site Log line for a rate the refresh did not take because it is far
  * from the last one (pg_currency_rate_plausible()), as lang() properties for
  * pg_log_lang() and the Currencies screen.

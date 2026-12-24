@@ -78,8 +78,11 @@ foreach ($refresh['refused'] as $code) {
 
 // Scheduled-task health: record that this job finished. See pg_cron_ran().
 // Placed before the redirect so a run started from the settings screen counts
-// too - the rates got refreshed either way, which is what the record means.
-pg_cron_ran('update_exchange_rates');
+// too - the rates got refreshed either way, which is what the record means. A
+// run that brought no rate leaves the last one's mark.
+if (pg_exchange_rates_run_done($refresh)) {
+    pg_cron_ran('update_exchange_rates');
+}
 
 $retry = pg_exchange_rates_retry_seconds($refresh);
 

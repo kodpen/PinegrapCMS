@@ -771,7 +771,7 @@ function pg_store_currency_rates_refresh($user_id)
 /**
  * The Update Exchange Rates run outside its own screen (the API, a change
  * applied in the Workspace): the refresh, its one Site Log line and the
- * scheduled job's mark, as the button's run leaves them.
+ * scheduled job's mark when rates came, as the button's run leaves them.
  *
  * @param int    $user_id
  * @param string $username whom the log line names
@@ -790,7 +790,9 @@ function pg_store_currency_rates_run($user_id, $username)
         log_activity(pg_log_lang(pg_exchange_rates_refused_line($code)), $username);
     }
 
-    pg_cron_ran('update_exchange_rates');
+    if (pg_exchange_rates_run_done($refresh)) {
+        pg_cron_ran('update_exchange_rates');
+    }
 
     return $refresh;
 }
