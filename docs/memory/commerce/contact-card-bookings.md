@@ -1,6 +1,7 @@
 ---
 name: contact-card-bookings
 description: The "Bookings" card of Edit Contact: whose bookings it lists, who sees which rows, the order, the short list with the rest folded, when there is no card
+module: contact_bookings
 ---
 
 ## What is the card?
