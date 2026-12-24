@@ -158,6 +158,8 @@ function pg_install_region_build($country)
 
     list($code, $timezone) = $countries['countries'][$country];
     $currency = $countries['currencies'][$code];
+    // Where the tax is not VAT, documents start with the country's word for it.
+    $tax_name = pg_country_tax_name($country);
 
     return pg_install_region_filled(array(
         'country' => $country,
@@ -178,7 +180,7 @@ function pg_install_region_build($country)
             'organization_zip_code' => '',
             'organization_country' => $names[$country],
             'ecommerce_tax_exempt' => 0,
-        ),
+        ) + (($tax_name !== '') ? array('erp_tax_name' => array('string' => $tax_name)) : array()),
     ));
 }
 
@@ -199,13 +201,6 @@ function pg_install_region_for_country($country, $timezone = '')
 
     if (isset($data['config']['timezone']) && (($region === '') || (is_string($timezone) && (trim($timezone) !== '')))) {
         $data['config']['timezone'] = pg_install_region_timezone($timezone, $data['config']['timezone']);
-    }
-
-    // Where the tax is not VAT, documents start with the country's word for it.
-    $tax_name = pg_country_tax_name($country);
-
-    if ($tax_name !== '') {
-        $data['config']['erp_tax_name'] = array('string' => $tax_name);
     }
 
     return $data;
