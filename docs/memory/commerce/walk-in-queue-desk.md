@@ -15,7 +15,7 @@ module: walk_in_queue_desk
 ## What does the screen show?
 - No desk of the viewer's open here: "Open this desk", a row per desk (services, Closed / "Open · person" / "Paused · person"), the button on closed rows. One desk open per user and place; a desk opens only while closed (one conditional UPDATE).
 - A desk open: the now-serving card (number, service and desk, name, pills, "Called N min ago"). Buttons in one row: "Call next" (the fill), "Call again", "Not here", "Send to another service", "Finish" (quiet); Pause / Resume and "Close desk" in the card's menu.
-- Under it "Waiting": the waiting numbers of the desk's services (all with no desk open) in calling order: number, service, pills Priority, Booked, On the way, minutes waited, a priority menu.
+- Under it "Waiting": today's waiting numbers of the desk's services (all with no desk open) in calling order: number, service, pills Priority, Booked, On the way, minutes waited, a priority menu.
 - The live part (`?part=live`) is read every 15 s by `assets/js/queue_desk.js` while the tab is shown and no drawer, menu or button has focus; a sign-in page stops it.
 
 ## What does each button do?
