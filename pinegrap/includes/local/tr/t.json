@@ -11892,6 +11892,7 @@
     "This block cannot go into the shared component.": "Bu blok ortak bileşenin içine giremez.",
     "This board is already shared by link until {var:1}.": "Bu pano {var:1} tarihine kadar zaten bağlantıyla paylaşılıyor.",
     "This boat could not be found. It may have been renamed or taken off the charter list.": "Bu tekne bulunamadı. Adı değişmiş ya da kiralama listesinden çıkarılmış olabilir.",
+    "This body is an automatic list of the form's fields. Fields marked \"{var:1}\" are left out of the e-mail.": "Bu gövde, formun alanlarının otomatik listesidir. \"{var:1}\" işaretli alanlar e-postaya yazılmaz.",
     "This booking can no longer be changed online. Please contact us.": "Bu randevu artık çevrim içi değiştirilemez. Lütfen bizimle iletişime geçin.",
     "This booking can no longer be moved.": "Bu randevu artık taşınamaz.",
     "This booking can no longer be moved: only a requested or confirmed one that has not started and whose service still exists can be. Make a new booking instead.": "Bu randevu artık taşınamaz: yalnızca talep edilmiş veya onaylanmış, henüz başlamamış ve hizmeti hâlâ duran bir randevu taşınabilir. Bunun yerine yeni bir randevu oluşturun.",
