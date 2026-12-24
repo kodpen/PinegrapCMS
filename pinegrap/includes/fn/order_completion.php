@@ -1556,7 +1556,7 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
         // A line sold while its product's pre-order runs keeps the date, so
         // the order page and receipts show the note of the sale, not of
         // today's product; read before the line takes stock.
-        pg_preorder_line_store($product['order_item_id'] ?? 0, $product['product_id'], $preorder_today);
+        $preorder_date = pg_preorder_line_store($product['order_item_id'] ?? 0, $product['product_id'], $preorder_today);
 
         // Stock and a calendar event's spots.
         pg_order_complete_line_stock($product, $stock_left, $actor, $stock_location_id, $stock_ref, (string) ($order['stock_source'] ?? 'checkout'));
@@ -1586,8 +1586,11 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
             pg_order_membership_others_join($member_contact_id);
         }
 
-        // Private folder access and the send-to page.
-        pg_order_complete_line_folder_access($product, $user_id);
+        // Private folder access and the send-to page; a line sold on
+        // pre-order gets them when its product is out.
+        if (!pg_preorder_line_access_waits($preorder_date)) {
+            pg_order_complete_line_folder_access($product, $user_id);
+        }
 
         // The reward points the line gives.
         $reward_points += pg_order_line_reward_points($product, ECOMMERCE_REWARD_PROGRAM == true);
@@ -2881,7 +2884,8 @@ function pg_order_folder_access_revoked($rights, $expiration_date, $private_days
 /**
  * An order's lines that grant private access, with the units each still
  * holds: the line's quantity less what refunded returns gave back. Lines
- * saved for later are left out.
+ * saved for later are left out, and so are those sold on pre-order that have
+ * not opened yet (pg_preorder_files_open()): they gave nothing so far.
  *
  * @param int $order_id
  * @return array rows: order_item_id, quantity (still held), grant_private_access,
@@ -2903,7 +2907,7 @@ function pg_order_folder_access_lines($order_id)
         INNER JOIN products ON products.id = order_items.product_id
         WHERE
             (order_items.order_id = '$order_id')
-            AND (products.grant_private_access = '1')" . pg_order_item_active_sql() . "
+            AND (products.grant_private_access = '1')" . pg_preorder_access_open_sql() . pg_order_item_active_sql() . "
         ORDER BY order_items.id ASC");
 
     $returned = pg_credit_points_order_refunded($order_id)['returned'];
@@ -2992,9 +2996,10 @@ function pg_order_folder_access_left(array $plan, $expiration_date, $bought, $to
 
 /**
  * The lines of the user's orders, not cancelled or incomplete, that grant
- * this folder, oldest sale first, each with the units its refunded returns
- * left (pg_order_folder_access_bought_until()). A line whose recurring
- * profile ended and took its access back gives nothing any more.
+ * this folder, by the day their access began, each with the units its
+ * refunded returns left (pg_order_folder_access_bought_until()). A line whose
+ * recurring profile ended and took its access back gives nothing any more,
+ * and one sold on pre-order that is not out gives nothing yet.
  *
  * @param int $user_id
  * @param int $folder
@@ -3009,6 +3014,7 @@ function pg_order_folder_access_bought_lines($user_id, $folder, $except_order_id
             order_items.id AS order_item_id,
             order_items.quantity,
             products.private_days,
+            " . (pg_preorder_access_ready() ? 'order_items.access_from' : 'NULL') . " AS access_from,
             orders.order_date
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
@@ -3022,7 +3028,7 @@ function pg_order_folder_access_bought_lines($user_id, $folder, $except_order_id
             AND NOT ((order_items.recurring_profile_id <> '')
                 AND (order_items.recurring_profile_enabled = '0')
                 AND (products.recurring_profile_disabled_perform_actions = '1')
-                AND (products.recurring_profile_disabled_revoke_private_access = '1'))" . pg_order_item_active_sql() . "
+                AND (products.recurring_profile_disabled_revoke_private_access = '1'))" . pg_preorder_access_open_sql() . pg_order_item_active_sql() . "
         ORDER BY orders.order_date ASC, order_items.id ASC");
     $returned = array();
     $bought = array();
@@ -3035,10 +3041,31 @@ function pg_order_folder_access_bought_lines($user_id, $folder, $except_order_id
         }
 
         $held = pg_order_folder_access_held(array($line), $returned[$id]);
-        $bought[] = array('day' => date('Y-m-d', (int) $line['order_date'])) + $held[0];
+        $bought[] = array('day' => pg_preorder_access_day($line)) + $held[0];
     }
 
-    return $bought;
+    return pg_order_folder_access_by_day($bought);
+}
+
+/**
+ * The lines by the day their access began, those of one day in the order
+ * given: a line sold on pre-order began after orders placed later than it.
+ * Pure.
+ *
+ * @param array $lines rows with day (Y-m-d)
+ * @return array
+ */
+function pg_order_folder_access_by_day(array $lines)
+{
+    $days = array();
+
+    foreach ($lines as $line) {
+        $days[$line['day']][] = $line;
+    }
+
+    ksort($days, SORT_STRING);
+
+    return ($days === array()) ? array() : array_merge(...array_values($days));
 }
 
 /**
@@ -3119,6 +3146,11 @@ function pg_order_folder_access_profile_ended($user_id, $folder, $order_id)
     $row = db_item("SELECT expiration_date FROM aclfolder WHERE $where");
 
     if (!is_array($row)) {
+        return false;
+    }
+
+    // Sold on pre-order and never opened: the access held is not its own.
+    if ((pg_preorder_access_open_sql() !== '') && !in_array($folder, array_map('intval', array_column(pg_order_folder_access_lines($order_id), 'private_folder')), true)) {
         return false;
     }
 

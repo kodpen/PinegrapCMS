@@ -7719,6 +7719,9 @@ function pg_pb_update_product($product_id)
         pg_product_stock_changed($product_id, $stock_delta[0], $stock_delta[1], 'panel');
     }
 
+    // Pre-order switched off or stock put in: the files sold on it open now.
+    pg_preorder_files_open($product_id);
+
     // The operator may have changed the price or the stock on this screen, and
     // there is no cheap way to know which - so it is queued either way. A
     // marketplace that is told the same numbers twice does nothing with the

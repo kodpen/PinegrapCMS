@@ -1853,6 +1853,9 @@ function api_products_update($params) {
 
 	pg_audit_record('update', 'products', $id, $audit_before);
 
+	// Pre-order switched off or stock put in: the files sold on it open now.
+	pg_preorder_files_open($id);
+
 	log_activity(lang(array(
 		'string' => 'Product ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array($existing['name'], $app['name'], $app['api_key'])
