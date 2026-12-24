@@ -799,7 +799,7 @@ function pg_order_page_list_row(array $row, array $context)
         $cancel = '<li><button type="button" class="menu-item fg-emphasis-danger pg-admin-cancel-btn no-submit" data-order-id="' . $id . '" data-order-number="' . h($order_number) . '"><i class="bi bi-x-octagon me-3" aria-hidden="true"></i>' . h(lang('Cancel Order')) . '</button></li>';
     }
 
-    $output_customer = pg_order_list_customer_text($row['billing_first_name'], $row['billing_last_name'], $row['billing_company'], $row['contact_first_name'], $row['contact_last_name']);
+    $output_customer = pg_order_list_customer_text($row['billing_first_name'], $row['billing_last_name'], $row['billing_company'], $row['contact_first_name'], $row['contact_last_name'], $row['billing_country'] ?? '');
 
     // An unfinished order has no number yet: its link is named by the
     // customer, else by the id.
@@ -846,7 +846,7 @@ function pg_order_page_list_row(array $row, array $context)
 /** The columns the rows are drawn from. */
 function pg_order_page_list_select($paid_known)
 {
-    return 'orders.id, orders.billing_first_name, orders.billing_last_name, orders.billing_company, contacts.first_name AS contact_first_name, contacts.last_name AS contact_last_name,'
+    return 'orders.id, orders.billing_first_name, orders.billing_last_name, orders.billing_company, orders.billing_country, contacts.first_name AS contact_first_name, contacts.last_name AS contact_last_name,'
         . ' orders.status, orders.payment_method, orders.transaction_id, ' . (pg_order_charged_ready() ? 'orders.charged_currency, orders.charged_rate, ' : '')
         . ($paid_known ? 'orders.paid_at, ' : '0 AS paid_at, ')
         . pg_order_gift_card_short_select_sql('orders', pg_order_gift_card_short_ready()) . ', '

@@ -865,9 +865,6 @@ select.form-control.form-control-sm:not([multiple], [size]:not([size="1"])) {
      min-height is dropped and the button collapses to the height of its text. */
   --pg-tap: 40px;
 
-  --bs-body-bg: rgb(var(--pg-body-bg-rgb));
-  --bs-card-bg: var(--pg-card-bg);
-
   /* Ink printed on every filled accent. The pastel fills below sit between
      0.30 and 0.70 relative luminance, where white text tops out near 2.9:1;
      near black clears 5.5:1 on all six and on their hover and active tones,
@@ -1142,6 +1139,8 @@ select.form-control.form-control-sm:not([multiple], [size]:not([size="1"])) {
   --pg-shadow: var(--bs-box-shadow);
   --pg-shadow-lg: var(--bs-box-shadow-lg);
   --pg-navbar-bg: rgb(var(--pg-navbar-bg-rgb));
+  --bs-body-bg: rgb(var(--pg-body-bg-rgb));
+  --bs-card-bg: var(--pg-card-bg);
 
   /* Text, surface and line of each accent. Bootstrap's dark block gives a
      nested dark subtree its own values for these, so they are aliases and
@@ -4837,7 +4836,9 @@ a.link-top-row {
    (its menu holds "Mark all as read" and "Delete All Notifications") and
    Close, three icon buttons of one kind at the right edge whether the pill
    shows or not. Search puts the search field (back arrow, field, clear) in
-   the head's place. */
+   the head's place. On a narrow phone the pill gives its room to the name:
+   its number stands on Unread below; a name still too long is shortened, so
+   Close is never pushed out of the drawer. */
 #notifications .pg-bell-head {
   min-height: 56px;
   padding: 0 10px 0 20px;
@@ -4860,7 +4861,10 @@ a.link-top-row {
   margin-inline-start: -10px;
 }
 #notifications .pg-bell-heading {
+  overflow: hidden;
+  min-width: 0;
   margin: 0;
+  text-overflow: ellipsis;
   font-size: var(--pg-text-section-title);
   font-weight: var(--pg-weight-title);
   white-space: nowrap;
@@ -4869,10 +4873,16 @@ a.link-top-row {
   --pg-tone: var(--pg-accent);
   margin-inline-start: 9px;
 }
+@media (max-width: 379.98px) {
+  #notifications .pg-bell-new {
+    display: none;
+  }
+}
 #notifications .pg-bell-search-open {
   margin-inline-start: auto;
 }
 #notifications .pg-bell-head .pg-icon-button {
+  flex: 0 0 auto;
   width: 34px;
   height: 34px;
   border-radius: 10px;
@@ -5076,7 +5086,10 @@ textarea.pg-fit-text {
 /* The filters over the list (output.php, backend.src.js): the selector
    over the whole width (All, Unread and Asked of me with their unread
    counts), then the module chips on one line, each with its tone's dot and
-   unread count; the line scrolls sideways before it wraps. */
+   unread count; the line scrolls sideways before it wraps. Each filter of
+   the selector is as wide as its word and count and shares what is left; on
+   a drawer they do not fit on, the last goes under the others, so none is
+   cut and the chosen one is always in sight. */
 #notifications .pg-bell-filters {
   flex: 0 0 auto;
   padding: 0 16px 10px;
@@ -5084,10 +5097,11 @@ textarea.pg-fit-text {
 }
 #notifications .pg-bell-seg {
   display: flex;
+  flex-wrap: wrap;
+  row-gap: 3px;
 }
 #notifications .pg-bell-seg > .pg-seg-item {
-  flex: 1 1 0;
-  min-width: 0;
+  flex: 1 0 auto;
 }
 #notifications .pg-bell-chips {
   display: flex;
@@ -5095,6 +5109,23 @@ textarea.pg-fit-text {
   margin-top: 10px;
   overflow-x: auto;
   scrollbar-width: none;
+}
+/* Under a finger a chip answers on 44 px, its drawn 26 and 9 above and
+   below it: the line, which clips what stands out of it, takes that room
+   from the distances around it, so nothing moves. */
+@media (pointer: coarse) {
+  #notifications .pg-bell-chips {
+    margin-block: 1px -9px;
+    padding-block: 9px;
+  }
+  #notifications .pg-bell-filter {
+    position: relative;
+  }
+  #notifications .pg-bell-filter::after {
+    content: "";
+    position: absolute;
+    inset: -9px 0;
+  }
 }
 #notifications .pg-bell-chips[hidden],
 #notifications .pg-bell-filter[hidden] {
@@ -16914,40 +16945,23 @@ button.ws-thread-bar:focus-visible {
   color: color-mix(in srgb, var(--ws-ch) 75%, var(--pg-fg-emphasis));
 }
 /* Each tone keeps 3:1 on the active row's tint (#ded6ef), not only on the
-   sidebar ground. */
-.ws-channel-link[data-ws-nav="home"] > .bi { color: #4679a0; }
-.ws-channel-link[data-ws-nav="inbox"] > .bi { color: #3a8071; }
-.ws-channel-link[data-ws-nav="tasks"] > .bi { color: #498055; }
-.ws-channel-link[data-ws-nav="notes"] > .bi { color: #936e2c; }
-.ws-channel-link[data-ws-nav="board"] > .bi { color: #6b5ca5; }
+   sidebar ground; the dark theme takes the same tones lifted. */
+.ws-channel-link[data-ws-nav="home"] > .bi { color: light-dark(#4679a0, #8fbde3); }
+.ws-channel-link[data-ws-nav="inbox"] > .bi { color: light-dark(#3a8071, #7fc9b8); }
+.ws-channel-link[data-ws-nav="tasks"] > .bi { color: light-dark(#498055, #8fcf9b); }
+.ws-channel-link[data-ws-nav="notes"] > .bi { color: light-dark(#936e2c, #e6bb6c); }
+.ws-channel-link[data-ws-nav="board"] > .bi { color: light-dark(#6b5ca5, #b1a4e0); }
 .ws-channel-link[data-ws-nav="calendar"] > .bi,
-.ws-channel-link[data-ws-nav="calendar_feed"] > .bi { color: #a5578e; }
-.ws-channel-link[data-ws-nav="scheduled"] > .bi { color: #a7633d; }
-.ws-channel-link[data-ws-nav="timeline"] > .bi { color: #5468a8; }
-.ws-channel-link[data-ws-nav="archived"] > .bi { color: #70757c; }
-.ws-channel-link[data-ws-nav="audit"] > .bi { color: #b5534b; }
-.ws-channel-link[data-ws-nav="settings"] > .bi { color: #6f6a5e; }
+.ws-channel-link[data-ws-nav="calendar_feed"] > .bi { color: light-dark(#a5578e, #dc95c7); }
+.ws-channel-link[data-ws-nav="scheduled"] > .bi { color: light-dark(#a7633d, #e9a67f); }
+.ws-channel-link[data-ws-nav="timeline"] > .bi { color: light-dark(#5468a8, #99a8e0); }
+.ws-channel-link[data-ws-nav="archived"] > .bi { color: light-dark(#70757c, #a9aeb5); }
+.ws-channel-link[data-ws-nav="audit"] > .bi { color: light-dark(#b5534b, #e08a82); }
+.ws-channel-link[data-ws-nav="settings"] > .bi { color: light-dark(#6f6a5e, #b3ab9b); }
 .ws-channel-link[data-ws-nav="flows"] > .bi,
-.ws-channel-link[data-ws-nav="mcp"] > .bi { color: #3b7d90; }
-.ws-channel-link[data-ws-nav="wtables"] > .bi { color: #6c7a2e; }
-.ws-channel-link[data-ws-nav="mail"] > .bi { color: #9b4f6a; }
-/* The same tones lifted for the dark theme, where the ones above sink. */
-html[data-bs-theme="dark"] .ws-channel-link[data-ws-nav="home"] > .bi { color: #8fbde3; }
-html[data-bs-theme="dark"] .ws-channel-link[data-ws-nav="inbox"] > .bi { color: #7fc9b8; }
-html[data-bs-theme="dark"] .ws-channel-link[data-ws-nav="tasks"] > .bi { color: #8fcf9b; }
-html[data-bs-theme="dark"] .ws-channel-link[data-ws-nav="notes"] > .bi { color: #e6bb6c; }
-html[data-bs-theme="dark"] .ws-channel-link[data-ws-nav="board"] > .bi { color: #b1a4e0; }
-html[data-bs-theme="dark"] .ws-channel-link[data-ws-nav="calendar"] > .bi,
-html[data-bs-theme="dark"] .ws-channel-link[data-ws-nav="calendar_feed"] > .bi { color: #dc95c7; }
-html[data-bs-theme="dark"] .ws-channel-link[data-ws-nav="scheduled"] > .bi { color: #e9a67f; }
-html[data-bs-theme="dark"] .ws-channel-link[data-ws-nav="timeline"] > .bi { color: #99a8e0; }
-html[data-bs-theme="dark"] .ws-channel-link[data-ws-nav="archived"] > .bi { color: #a9aeb5; }
-html[data-bs-theme="dark"] .ws-channel-link[data-ws-nav="audit"] > .bi { color: #e08a82; }
-html[data-bs-theme="dark"] .ws-channel-link[data-ws-nav="settings"] > .bi { color: #b3ab9b; }
-html[data-bs-theme="dark"] .ws-channel-link[data-ws-nav="flows"] > .bi,
-html[data-bs-theme="dark"] .ws-channel-link[data-ws-nav="mcp"] > .bi { color: #86c4d4; }
-html[data-bs-theme="dark"] .ws-channel-link[data-ws-nav="wtables"] > .bi { color: #c3d27a; }
-html[data-bs-theme="dark"] .ws-channel-link[data-ws-nav="mail"] > .bi { color: #e2a1b8; }
+.ws-channel-link[data-ws-nav="mcp"] > .bi { color: light-dark(#3b7d90, #86c4d4); }
+.ws-channel-link[data-ws-nav="wtables"] > .bi { color: light-dark(#6c7a2e, #c3d27a); }
+.ws-channel-link[data-ws-nav="mail"] > .bi { color: light-dark(#9b4f6a, #e2a1b8); }
 /* Groups of channels: a heading with its colour, one inside another. The
    colour sits on the group's icon tile; the inner group's guide line is in
    the border colour, never a coloured bar. */
@@ -38672,20 +38686,13 @@ html.ws-flow-layer-on body {
 /* A box: its group's colour on its border, kind label and icon, the ports
    on the sides (kindClasses() in workspace_flow.js). The light theme takes
    deeper tones of the same hues, at least 4.5:1 on white. */
-.wsf-group-start { --wsf-kind: #1a7f4e; }
-.wsf-group-system { --wsf-kind: #0e7383; }
-.wsf-group-logic { --wsf-kind: #8a5c00; }
-.wsf-group-message { --wsf-kind: #2f62c4; }
-.wsf-group-people { --wsf-kind: #6d4bd0; }
-.wsf-group-values { --wsf-kind: #a8468f; }
-[data-bs-theme="dark"] .wsf-group-start { --wsf-kind: #6fdca6; }
-[data-bs-theme="dark"] .wsf-group-system { --wsf-kind: #45c4d6; }
-[data-bs-theme="dark"] .wsf-group-logic { --wsf-kind: #e9b44c; }
-[data-bs-theme="dark"] .wsf-group-message { --wsf-kind: #6ea8ff; }
-[data-bs-theme="dark"] .wsf-group-people { --wsf-kind: #b49cff; }
-[data-bs-theme="dark"] .wsf-group-values { --wsf-kind: #e58fd0; }
-.wsf-group-assist { --wsf-kind: #8a3fc2; }
-[data-bs-theme="dark"] .wsf-group-assist { --wsf-kind: #d29cff; }
+.wsf-group-start { --wsf-kind: light-dark(#1a7f4e, #6fdca6); }
+.wsf-group-system { --wsf-kind: light-dark(#0e7383, #45c4d6); }
+.wsf-group-logic { --wsf-kind: light-dark(#8a5c00, #e9b44c); }
+.wsf-group-message { --wsf-kind: light-dark(#2f62c4, #6ea8ff); }
+.wsf-group-people { --wsf-kind: light-dark(#6d4bd0, #b49cff); }
+.wsf-group-values { --wsf-kind: light-dark(#a8468f, #e58fd0); }
+.wsf-group-assist { --wsf-kind: light-dark(#8a3fc2, #d29cff); }
 /* The memory entries an assistant's job box hands over, as chips. */
 .wsf-assist-chips:not(:empty) { display: flex; flex-wrap: wrap; gap: 6px; }
 .wsf-assist-chips > .pg-button { max-width: 100%; }
@@ -39451,7 +39458,7 @@ html.ws-flow-layer-on body {
 .wsf-strip:has(> .wsf-strip-more.show) {
   z-index: 6;
 }
-/* The narrow shape, or a strip reaching under the map (stripLift()): the
+/* The narrow shape, or a strip reaching under the map (stripWatch()): the
    map stands above the strip (its bottom at the strip's top plus 8 px),
    so neither covers the other. */
 .wsf-strip-narrow ~ .wsf-map,
@@ -43063,6 +43070,19 @@ select.pg-list-table-field option.private {
   --bs-info-border: var(--pg-info-line);
   --bs-info-contrast: var(--pg-on-accent);
   --bs-info-focus-ring: color-mix(in srgb, var(--pg-info) 50%, transparent);
+  /* Bootstrap's own values, written again: it makes these from the body
+     colour and the shadow strength on :root alone, so a pane in the other
+     theme would inherit the page's fields and shadows. */
+  --bs-btn-input-bg: var(--bs-bg-body);
+  --bs-border-bg: var(--bs-bg-body);
+  --bs-fg-bg: var(--bs-bg-body);
+  --bs-accent-focus-ring: light-dark(color-mix(in oklch, var(--bs-indigo-500) 50%, var(--bs-bg-body)), color-mix(in oklch, var(--bs-indigo-500) 75%, var(--bs-bg-body)));
+  --bs-inverse-focus-ring: color-mix(in oklch, light-dark(var(--bs-gray-900), var(--bs-gray-100)) 50%, var(--bs-bg-body));
+  --bs-box-shadow: 0 .125rem .25rem -.0625rem oklch(from var(--bs-sc, var(--bs-shadow-color)) l c h / calc(.04 * var(--bs-shadow-strength) * var(--bs-so, 1))), 0 .375rem .75rem -.125rem oklch(from var(--bs-sc, var(--bs-shadow-color)) l c h / calc(.05 * var(--bs-shadow-strength) * var(--bs-so, 1))), 0 .75rem 1.5rem -.25rem oklch(from var(--bs-sc, var(--bs-shadow-color)) l c h / calc(.06 * var(--bs-shadow-strength) * var(--bs-so, 1)));
+  --bs-box-shadow-xs: 0 0.0625rem 0.125rem oklch(from var(--bs-sc, var(--bs-shadow-color)) l c h/calc(0.04 * var(--bs-shadow-strength) * var(--bs-so, 1)));
+  --bs-box-shadow-sm: 0 .0625rem .125rem oklch(from var(--bs-sc, var(--bs-shadow-color)) l c h / calc(.04 * var(--bs-shadow-strength) * var(--bs-so, 1))), 0 .125rem .375rem -.0625rem oklch(from var(--bs-sc, var(--bs-shadow-color)) l c h / calc(.05 * var(--bs-shadow-strength) * var(--bs-so, 1)));
+  --bs-box-shadow-lg: 0 .125rem .375rem -.0625rem oklch(from var(--bs-sc, var(--bs-shadow-color)) l c h / calc(.05 * var(--bs-shadow-strength) * var(--bs-so, 1))), 0 .375rem 1rem -.1875rem oklch(from var(--bs-sc, var(--bs-shadow-color)) l c h / calc(.06 * var(--bs-shadow-strength) * var(--bs-so, 1))), 0 .75rem 2rem -.375rem oklch(from var(--bs-sc, var(--bs-shadow-color)) l c h / calc(.07 * var(--bs-shadow-strength) * var(--bs-so, 1))), 0 1.5rem 3.5rem -.75rem oklch(from var(--bs-sc, var(--bs-shadow-color)) l c h / calc(.08 * var(--bs-shadow-strength) * var(--bs-so, 1)));
+  --bs-box-shadow-xl: 0 .1875rem .5rem -.0625rem oklch(from var(--bs-sc, var(--bs-shadow-color)) l c h / calc(.05 * var(--bs-shadow-strength) * var(--bs-so, 1))), 0 .5rem 1.25rem -.1875rem oklch(from var(--bs-sc, var(--bs-shadow-color)) l c h / calc(.06 * var(--bs-shadow-strength) * var(--bs-so, 1))), 0 1rem 2.5rem -.375rem oklch(from var(--bs-sc, var(--bs-shadow-color)) l c h / calc(.07 * var(--bs-shadow-strength) * var(--bs-so, 1))), 0 2rem 5rem -.75rem oklch(from var(--bs-sc, var(--bs-shadow-color)) l c h / calc(.09 * var(--bs-shadow-strength) * var(--bs-so, 1)));
 }
 /* Unlayered: .hover-lift sits in Bootstrap 6's helpers layer, which beats
    @layer custom, so a panel rule cannot set its tokens. They read the
@@ -43274,14 +43294,15 @@ select.pg-list-table-field option.private {
   --pg-tone-reports: var(--pg-tone-violet);
   --pg-tone-system: var(--pg-tone-gray);
 }
-/* light-dark() takes only colours, so the tint strengths and the shadows
-   flip with the theme blocks. */
+/* light-dark() takes only colours, so the tint strengths, the shadows and a
+   select's chevron flip with the theme blocks. */
 :root,
 [data-bs-theme="light"] {
   --pg-tint-from: 17%;
   --pg-tint-to: 8%;
   --pg-tint-line: 20%;
   --pg-tint-select: 7%;
+  --pg-select-chevron: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2300000080' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
   --pg-shadow-card: 0 1px 0 var(--pg-surface-hi) inset, 0 10px 28px -18px rgba(15, 23, 42, 0.2), 0 1px 2px rgba(15, 23, 42, 0.04);
   --pg-shadow-float: 0 1px 0 var(--pg-surface-hi) inset, 0 18px 44px -14px rgba(15, 23, 42, 0.3), 0 2px 6px rgba(15, 23, 42, 0.06);
   --pg-shadow-sheet: 0 1px 0 var(--pg-surface-hi) inset, 0 24px 60px -24px rgba(15, 23, 42, 0.22), 0 2px 6px rgba(15, 23, 42, 0.04);
@@ -43292,6 +43313,7 @@ select.pg-list-table-field option.private {
   --pg-tint-to: 11%;
   --pg-tint-line: 22%;
   --pg-tint-select: 10%;
+  --pg-select-chevron: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23ffffff80' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
   --pg-shadow-card: 0 1px 0 var(--pg-surface-hi) inset, 0 14px 34px -18px rgba(0, 0, 0, 0.65);
   --pg-shadow-float: 0 1px 0 var(--pg-surface-hi) inset, 0 18px 44px -12px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(0, 0, 0, 0.3);
   --pg-shadow-sheet: 0 1px 0 var(--pg-surface-hi) inset, 0 30px 80px -20px rgba(0, 0, 0, 0.7);
@@ -43530,20 +43552,22 @@ select.pg-input {
   -webkit-appearance: none;
   appearance: none;
   padding-inline-end: 36px;
-  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2300000080' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+  background-image: var(--pg-select-chevron);
   background-repeat: no-repeat;
   background-position: right 12px center;
   background-size: 16px 12px;
   text-overflow: ellipsis;
   cursor: pointer;
 }
-[data-bs-theme="dark"] select.pg-input {
-  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23ffffff80' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+/* Bootstrap picks its select's chevron by any dark element around the field,
+   so a light pane in the dark panel had the light chevron on a white field. */
+.form-control {
+  --bs-control-select-bg: var(--pg-select-chevron);
+  --bs-control-select-bg-dark: var(--pg-select-chevron);
 }
 /* A list that is always open (multiple, size above 1) shows its rows: the
    field's fixed height would cut it to one line, and it has no chevron. */
-select.pg-input:is([multiple], [size]:not([size="1"])),
-[data-bs-theme="dark"] select.pg-input:is([multiple], [size]:not([size="1"])) {
+select.pg-input:is([multiple], [size]:not([size="1"])) {
   display: block;
   height: auto;
   padding: 6px 12px;
@@ -43839,6 +43863,60 @@ select.pg-input:is([multiple], [size]:not([size="1"])),
   height: var(--pg-icon-button-size-sm);
   border-radius: var(--pg-radius-icon-button-sm);
   font-size: 14px;
+}
+/* A finger's room around a small control: an unseen layer of the control's
+   own on its middle, 44 px high and no wider than it, so the drawn control,
+   its row and the control beside it stay as they are. A mouse has none of
+   it. --pg-press lowers the layer where the next control stands closer, or
+   where a row that scrolls would be made higher. */
+@media (pointer: coarse) {
+  :where(.pg-icon-button, .pg-list-table-sort, .pg-gather-toggle, .ws-side-toggle, #ws-menu-side .ws-side-find,
+    .pg-dash-btn, .pg-dash-btn-sm, .pg-dash-card-edit, .pg-dash-card-period, .pg-dash-brief-again,
+    .pg-dash-card-more, .pg-dash-personal-add, .pg-dash-status-details, .pg-dash-queue-row > .btn, .pg-dash .pg-button-sm) {
+    position: relative;
+  }
+  :where(.pg-icon-button, .pg-list-table-sort, .pg-gather-toggle, .ws-side-toggle, #ws-menu-side .ws-side-find, .pg-switch,
+    .pg-dash-btn, .pg-dash-btn-sm, .pg-dash-card-edit, .pg-dash-card-period, .pg-dash-brief-again,
+    .pg-dash-card-more, .pg-dash-personal-add, .pg-dash-status-details, .pg-dash-queue-row > .btn, .pg-dash .pg-button-sm)::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: max(100%, var(--pg-press, 44px));
+    transform: translateY(-50%);
+  }
+  .pg-toolbar-tools {
+    --pg-press: 40px;
+  }
+  .wsf-palette-rail {
+    --pg-press: 36px;
+  }
+  .wsf-palette-top {
+    --pg-press: 38px;
+  }
+  .pg-assistant-box-row {
+    --pg-press: 40px;
+  }
+  .pg-pic-fail {
+    --pg-press: 36px;
+  }
+  .ws-agset-edit {
+    --pg-press: 32px;
+  }
+  .ws-file-tile {
+    --pg-press: 0px;
+  }
+  /* The strip's row clips the layer at its own height: as high as the strip. */
+  .wsf-strip-row {
+    align-self: stretch;
+  }
+  /* The cross is a mask, which hides a layer from the finger too: the room is
+     its own padding, taken back from the margins. An alert's is high enough. */
+  .btn-close:not(.alert > *, .pg-alert-dismissible > *) {
+    margin-block: -10px;
+    padding-block: calc(0.25em + 10px);
+  }
 }
 /* Disabled or busy: faded and without hover, as .pg-button; a segment
    whose hidden input is disabled (a checkbox segment) the same. */
