@@ -1442,6 +1442,18 @@ function ws_claude_request_is_claudes($value)
 }
 
 /**
+ * Whether the kept reason (config.ws_claude_error) is the daily allowance,
+ * in whatever panel language it was written.
+ *
+ * @param string $error
+ * @return bool
+ */
+function ws_claude_error_is_allowance($error)
+{
+    return in_array((string) $error, pg_lang_wordings('The routine\'s daily run allowance is used up.'), true);
+}
+
+/**
  * Where a request stands in its own agent's words (ws_claude_request_state()).
  *
  * @param array $viewer
@@ -1477,7 +1489,7 @@ function ws_claude_request_state_own($viewer, $row, $session = false)
         case 'queued':
             if ($hold <= time()) {
                 $label = lang('Waiting to be sent to Claude');
-            } elseif (ws_claude_config()['error'] === lang('The routine\'s daily run allowance is used up.')) {
+            } elseif (ws_claude_error_is_allowance(ws_claude_config()['error'])) {
                 $label = lang(array('string' => 'Waiting: Claude\'s runs for today are used up. Next try: {var:1}.', 'vars' => pg_short_time_text($hold, 'time')));
             } else {
                 $label = lang(array('string' => 'Waiting: Claude could not be reached. Next try: {var:1}.', 'vars' => pg_short_time_text($hold, 'time')));

@@ -123,3 +123,19 @@ function test_panel_language_switched_walkin_account()
 	pg_assert_contains("pg_lang_wordings('Retail customer')", $source, 'the name in every language');
 	pg_assert_contains("ORDER BY (title = '\" . escape(\$title) . \"') DESC, id ASC", $source, 'the current language\'s first, then the oldest');
 }
+
+// A request waiting for the routine's next window says so after a switch.
+function test_panel_language_switched_claude_allowance()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude.php');
+
+	$key = 'The routine\'s daily run allowance is used up.';
+
+	foreach (array('en', 'tr', 'de') as $code) {
+		pg_assert_true(ws_claude_error_is_allowance(lang(array('string' => $key, 'language' => $code))), $code);
+	}
+
+	pg_assert_true(!ws_claude_error_is_allowance('claude.ai answered HTTP 500.'), 'another reason');
+	pg_assert_true(!ws_claude_error_is_allowance(''), 'none');
+	pg_assert_contains('ws_claude_error_is_allowance(ws_claude_config()[\'error\'])', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/claude.php'), 'the waiting line asks it');
+}
