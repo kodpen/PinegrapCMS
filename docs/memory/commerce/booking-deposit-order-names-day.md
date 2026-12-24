@@ -29,7 +29,7 @@ module: booking_deposits, order_receipt_notes, widgets_order_told
 - Only the buyer reaches the page and the widget; both refuse anybody else before the booking is read.
 
 ## What does not carry it?
-- The booking widget's last screen after a deposit: still open in #19477.
+- The booking widget's last screen after a deposit (#19477): after a payment `resume()` in `pg_booking.js` writes the closing words alone.
 
 Tests: `tests/booking_deposit_order_test.php`
 
