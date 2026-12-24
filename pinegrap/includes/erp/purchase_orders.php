@@ -286,7 +286,7 @@ function erp_purchase_order_save($data, $order_id, $user_id, $shown_hash = '')
         return $fail($account_refusal, 'account_id');
     }
 
-    $built = erp_manual_lines_build($data['lines'] ?? array());
+    $built = erp_manual_lines_build($data['lines'] ?? array(), pg_currency_minor_step($header['currency']));
 
     if ($built['error'] !== '') {
         return $fail($built['error'], $built['field']);

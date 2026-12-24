@@ -6690,6 +6690,30 @@ function pg_offer_gift_price($product_price, $discount_amount, $discount_percent
     return ((int) $step > 1) ? pg_round_to_step((int) round($price), $step) : (int) round($price);
 }
 
+/**
+ * The price of one unit a 'discount product' action leaves: the price less
+ * the action's amount, or less its percentage (pg_percent_off()), in minor
+ * units. An amount typed with a fraction (400.50) is rounded to the
+ * currency's smallest unit before it is taken off, as the cart takes it
+ * (pg_market_cart_amount_for()), so a product page, a quantity price and the
+ * cart name one figure. Never below zero: a discount is at most the price.
+ * Pure.
+ *
+ * @param int|string       $price
+ * @param int|float|string $amount      0 for a percentage
+ * @param int|float|string $percentage
+ * @param int              $step        the currency's smallest unit in hundredths
+ * @return int|float
+ */
+function pg_offer_product_discount_price($price, $amount, $percentage, $step = 1)
+{
+    $price = ($amount != 0)
+        ? $price - pg_round_to_step($amount, $step)
+        : pg_round_to_step(pg_percent_off($price, $percentage), $step);
+
+    return max(0, $price);
+}
+
 // An action with nothing to discount is skipped before the cart is walked. A
 // group target counts as "has a target" even when the group is empty today;
 // the item loop simply finds nothing to discount.
@@ -7783,8 +7807,7 @@ function pg_offer_quantity_break_rows($candidates, $list_cents, $own_cents, $ste
         if (($quantity <= 0) || (($amount == 0) && ((float) $percentage == 0))) {
             continue;
         }
-        $price = (int) pg_round_to_step(($amount != 0) ? ($list_cents - $amount) : (int) pg_percent_off($list_cents, $percentage), $step);
-        $price = max(0, $price);
+        $price = (int) pg_offer_product_discount_price($list_cents, $amount, $percentage, $step);
         if (!isset($best[$quantity]) || ($price < $best[$quantity])) {
             $best[$quantity] = $price;
         }
@@ -7828,8 +7851,7 @@ function pg_offer_quantity_ceiling($list_cents, $own_cents, $campaigns, $step = 
         if (($amount == 0) && ((float) $percentage == 0)) {
             continue;
         }
-        $price = (int) pg_round_to_step(($amount != 0) ? ($list_cents - $amount) : (int) pg_percent_off($list_cents, $percentage), $step);
-        $price = max(0, $price);
+        $price = (int) pg_offer_product_discount_price($list_cents, $amount, $percentage, $step);
         if ($price < $ceiling) {
             $ceiling = $price;
         }
@@ -8436,18 +8458,7 @@ function apply_offers_to_cart()
                                 // and this order item was not added by an offer,
                                 // then prepare to discount it
                                 if ((pg_offer_action_targets_item($offer_action, $order_item, ($scope == 'recipient') ? $ship_to['id'] : 0)) && ($order_item['added_by_offer'] == 0)) {
-                                    $discounted_price = 0;
-                                    // if discount is by amount, then get discounted price
-                                    if ($offer_action['discount_product_amount']) {
-                                        $discounted_price = $order_item['product_price'] - $offer_action['discount_product_amount'];
-                                        // else discount is by percentage, so get discounted price
-                                    } else {
-                                        $discounted_price = pg_market_cart_round(pg_percent_off($order_item['product_price'], $offer_action['discount_product_percentage']));
-                                    }
-                                    // if the discounted price is less than 0, then set discounted price to 0
-                                    if ($discounted_price < 0) {
-                                        $discounted_price = 0;
-                                    }
+                                    $discounted_price = pg_offer_product_discount_price($order_item['product_price'], $offer_action['discount_product_amount'], $offer_action['discount_product_percentage'], pg_market_cart_step());
                                     // The price the item stands at without an offer: the list
                                     // price, or the member's agreed price, which an offer has to
                                     // beat to take the item (erp_storefront_price()).
@@ -9228,18 +9239,7 @@ function get_best_offer_id($offer_code, $scope = '')
                                 // and this order item was not added by an offer,
                                 // then determine discount
                                 if ((pg_offer_action_targets_item($offer_action, $order_item, ($scope == 'recipient') ? $ship_to['id'] : 0)) && ($order_item['added_by_offer'] == 0)) {
-                                    $discounted_price = 0;
-                                    // if discount is by amount, then get discounted price
-                                    if ($offer_action['discount_product_amount']) {
-                                        $discounted_price = $order_item['product_price'] - $offer_action['discount_product_amount'];
-                                        // else discount is by percentage, so get discounted price
-                                    } else {
-                                        $discounted_price = pg_market_cart_round(pg_percent_off($order_item['product_price'], $offer_action['discount_product_percentage']));
-                                    }
-                                    // if the discounted price is less than 0, then set discounted price to 0
-                                    if ($discounted_price < 0) {
-                                        $discounted_price = 0;
-                                    }
+                                    $discounted_price = pg_offer_product_discount_price($order_item['product_price'], $offer_action['discount_product_amount'], $offer_action['discount_product_percentage'], pg_market_cart_step());
                                     // The price the item stands at without an offer: the list
                                     // price, or the member's agreed price, which an offer has to
                                     // beat to take the item (erp_storefront_price()).
@@ -10576,6 +10576,9 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
     }
     // set active offers to all the best offers
     $offers = $best_offers;
+    // The prices are the shop's own: in a currency without decimals they are
+    // whole, as its cart charges them.
+    $step = pg_shop_money_step();
     // loop through all active offers so we can get discounted product prices
     foreach ($offers as $offer) {
         // if the offer is valid, then continue to get discounted product prices for this offer
@@ -10630,24 +10633,13 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
                     WHERE (id IN ('" . implode("', '", array_map('e', $target_ids)) . "')) AND (price != '0')");
                 foreach ($targets as $target) {
                     $product_id = (int) $target['id'];
-                    $price = $target['price'];
+                    $price = pg_round_to_step($target['price'], $step);
                     $product_offers[$product_id][] = array(
                         'amount' => $offer_action['discount_product_amount'],
                         'percentage' => $offer_action['discount_product_percentage'],
                         'end_date' => (string) $offer['end_date'],
                     );
-                    $discounted_price = 0;
-                    // if discount is by amount, then get discounted price
-                    if ($offer_action['discount_product_amount']) {
-                        $discounted_price = $price - $offer_action['discount_product_amount'];
-                        // else discount is by percentage, so get discounted price
-                    } else {
-                        $discounted_price = pg_percent_off($price, $offer_action['discount_product_percentage']);
-                    }
-                    // if the discounted price is less than 0, then set discounted price to 0
-                    if ($discounted_price < 0) {
-                        $discounted_price = 0;
-                    }
+                    $discounted_price = pg_offer_product_discount_price($price, $offer_action['discount_product_amount'], $offer_action['discount_product_percentage'], $step);
                     // if this offer and action provides the greatest discount so far, then store discount information in array
                     if ((isset($discounted_product_prices[$product_id]) == false) || ($discounted_price < $discounted_product_prices[$product_id])) {
                         $discounted_product_prices[$product_id] = $discounted_price;
@@ -14737,7 +14729,7 @@ function pg_order_bulk_cancel_refunds(array $cancelled)
 function pg_order_gift_card_owed_base(array $order, $cents)
 {
     $cents = max(0, (int) round((float) $cents));
-    $base  = pg_order_card_to_base($cents, pg_order_card_rate($order));
+    $base  = pg_order_card_to_base($cents, pg_order_card_rate($order), pg_shop_money_step());
 
     return ($base === null) ? $cents : $base;
 }
@@ -14851,7 +14843,7 @@ function pg_order_gift_card_refund_line($order_number, $applied_gift_cards, $owe
         if ($amount <= 0) {
             continue;
         }
-        $in_base = pg_order_card_to_base($amount, $rate);
+        $in_base = pg_order_card_to_base($amount, $rate, pg_shop_money_step());
         $amount = ($in_base === null) ? $amount : $in_base;
         $total += $amount;
         if (!empty($card['givex'])) {

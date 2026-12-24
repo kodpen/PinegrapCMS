@@ -178,8 +178,9 @@ function pg_credit_refund_possible($user_id)
  * What the card of a refund holds in the base currency: the refund with the
  * bonus on the part that earns it (pg_credit_refund_card_amount_on(), in the
  * order's currency), turned into base at the order's own rate
- * (pg_order_card_to_base()), never today's. null when that rate is not
- * known: the refund cannot become credit. Without $step an order in the
+ * (pg_order_card_to_base()), never today's, up to the shop currency's
+ * smallest unit. null when that rate is not known: the refund cannot become
+ * credit. Without $step an order in the
  * shop's own currency (rate 1.0) counts in that currency's smallest unit and
  * any other in hundredths. Pure but for the shop's currency.
  *
@@ -196,7 +197,7 @@ function pg_credit_refund_card_base($amount, $bonus_base, $percent, $rate, $step
         $step = (((float) $rate === 1.0) && defined('BASE_CURRENCY_CODE')) ? pg_currency_minor_step(BASE_CURRENCY_CODE) : 1;
     }
 
-    return pg_order_card_to_base(pg_credit_refund_card_amount_on($amount, $bonus_base, $percent, $step), $rate);
+    return pg_order_card_to_base(pg_credit_refund_card_amount_on($amount, $bonus_base, $percent, $step), $rate, pg_shop_money_step());
 }
 
 /**
@@ -449,7 +450,7 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $s
 
     $order_number = pg_order_log_number($order);
     $issued = pg_credit_refund_issue($account_id, $amount,
-        'Refund of cancelled order #' . $order_number, (int) $staff_id, (int) $owed['payment'], $rate);
+        'Refund of cancelled order #' . $order_number, (int) $staff_id, (int) $owed['payment'], $rate, pg_order_money_step((int) $order['id']));
 
     if ($issued['card_id'] <= 0) {
         if ($erp_on) {

@@ -2671,7 +2671,7 @@ function pg_express_order_gift_card_room($lines, $order_discount, $gift_card_bal
         return array(
             'gift_card_credit' => $credit,
             'gift_card_cards'  => $cards,
-            'gift_card_lines'  => (int) pg_gift_card_lines_part($charged['charged'], $charged['discount']),
+            'gift_card_lines'  => (int) pg_gift_card_lines_part($charged['charged'], $charged['discount'], $step),
         );
     }
     return $room;
@@ -3069,9 +3069,12 @@ function pg_order_charged_today_totals($lines, $order_discount, $today, $clearco
  * @param array $charged   key => ['amount' => int, 'rate' => float|string|null, 'tax' => int,
  *                         'gift_card' => bool, 'donation' => bool], the lines charged today in the order of their ids
  * @param int   $discount  the order discount charged today, minor units
+ * @param int   $step      the order currency's smallest unit in hundredths: whole units, as the
+ *                         checkout charges them, unless an amount was kept in hundredths
+ *                         (pg_money_step_kept())
  * @return int  never below zero
  */
-function pg_gift_card_lines_part($charged, $discount)
+function pg_gift_card_lines_part($charged, $discount, $step = 1)
 {
     $amounts = array();
     $any = false;
@@ -3087,8 +3090,9 @@ function pg_gift_card_lines_part($charged, $discount)
         return 0;
     }
 
-    $shares = pg_order_discount_shares($discount, $charged);
-    $taxes = pg_order_line_charged_taxes($charged, $discount);
+    $step = pg_money_step_kept($step, array_merge(array((int) $discount), $amounts, array_column((array) $charged, 'tax')));
+    $shares = pg_order_discount_shares($discount, $charged, $step);
+    $taxes = pg_order_line_charged_taxes($charged, $discount, null, $step);
     $part = 0;
 
     foreach ((array) $charged as $key => $line) {
@@ -3202,7 +3206,7 @@ function pg_order_items_gift_card_lines_part($item_ids, $discount)
         );
     }
 
-    return pg_gift_card_lines_part(pg_order_discount_order_lines($lines, $order_id), $discount);
+    return pg_gift_card_lines_part(pg_order_discount_order_lines($lines, $order_id), $discount, pg_order_money_step($order_id));
 }
 
 /**
@@ -3266,7 +3270,7 @@ function pg_express_order_charged_totals($lines, $order_discount, $shipping, $gi
         $balances = is_array($gift_card_balance)
             ? $gift_card_balance + array('credit' => 0, 'cards' => 0)
             : array('credit' => $gift_card_balance, 'cards' => 0);
-        $gift_card_discount = pg_gift_card_applied_discount($total, pg_gift_card_lines_part($charged, $discount),
+        $gift_card_discount = pg_gift_card_applied_discount($total, pg_gift_card_lines_part($charged, $discount, $step),
             $balances['credit'], $balances['cards'], $step)['discount'];
     }
 

@@ -333,7 +333,7 @@ function erp_quote_save($data, $quote_id, $user_id, $shown_hash = '')
     }
 
     $header = $built_header['header'];
-    $built = erp_manual_lines_build($data['lines'] ?? array());
+    $built = erp_manual_lines_build($data['lines'] ?? array(), pg_currency_minor_step($header['currency']));
 
     if ($built['error'] !== '') {
         return $fail($built['error'], $built['field']);

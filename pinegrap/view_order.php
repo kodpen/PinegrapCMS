@@ -2408,7 +2408,7 @@ if (!$_POST) {
         $output_refund_credit_choice = '';
         // The card is kept in the base currency at the order's own rate; an
         // order in another currency without a known rate is not offered it.
-        $refund_credit_cents = pg_credit_refund_card_base((int) $refund_owed['total'], (int) $refund_owed['payment'], pg_credit_refund_bonus(), pg_order_card_rate_for((int) $id));
+        $refund_credit_cents = pg_credit_refund_card_base((int) $refund_owed['total'], (int) $refund_owed['payment'], pg_credit_refund_bonus(), pg_order_card_rate_for((int) $id), pg_order_money_step((int) $id));
         if (($status == 'cancelled') && ($refund_owed['total'] > 0) && ($refund_credit_cents !== null) && pg_credit_refund_possible($order_customer_id)) {
             $output_refund_credit_choice = '
                                 <div class="mb-3">
@@ -2531,7 +2531,7 @@ if (!$_POST) {
         // leaves no refund to mark, so the box does not name it then.
         $cancel_credit_offer = '';
         if (($order_card_parts !== null) && ($cancel_payment_plan['action'] !== 'void')
-            && (pg_credit_refund_card_base((int) $refund_owed['total'], (int) $refund_owed['payment'], pg_credit_refund_bonus(), pg_order_card_rate_for((int) $id)) !== null)
+            && (pg_credit_refund_card_base((int) $refund_owed['total'], (int) $refund_owed['payment'], pg_credit_refund_bonus(), pg_order_card_rate_for((int) $id), pg_order_money_step((int) $id)) !== null)
             && pg_credit_refund_possible($order_customer_id)) {
             $cancel_credit_offer = $order_cents($refund_owed['total']);
         }

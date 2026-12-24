@@ -641,7 +641,7 @@ function api_orders_refund_record($params) {
 		// The card is in the store's base currency, with the site's bonus.
 		if ($recording && $credit) {
 
-			$detail['store_credit_amount'] = api_money(pg_credit_refund_card_base((int)$owed['total'], (int)$owed['payment'], pg_credit_refund_bonus(), pg_order_card_rate($row)));
+			$detail['store_credit_amount'] = api_money(pg_credit_refund_card_base((int)$owed['total'], (int)$owed['payment'], pg_credit_refund_bonus(), pg_order_card_rate($row), pg_order_money_step($id)));
 
 		}
 

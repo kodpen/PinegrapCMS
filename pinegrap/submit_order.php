@@ -1028,7 +1028,7 @@ function submit_order($type) {
     // is not gift card lines, so no applied card ever buys a new gift card
     // (pg_gift_card_applied_discount()).
     if ($total > 0) {
-        $gift_card_discount = pg_gift_card_applied_discount($total, pg_gift_card_lines_part($charged_lines, $discount),
+        $gift_card_discount = pg_gift_card_applied_discount($total, pg_gift_card_lines_part($charged_lines, $discount, $money_step),
             $credit_balance, $gift_card_balance - $credit_balance, $money_step)['discount'];
     }
     
