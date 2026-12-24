@@ -2749,8 +2749,9 @@ function api_form_answer_check($field, $value, $choices, $site = null, &$removed
 }
 
 // The refusal of a filled answer that is not what its field's type takes:
-// an e-mail address, a date, a time, a date and time; '' when it is, or
-// when the type takes any text. Pure.
+// an e-mail address, a date, a time, a date and time, the video of a video
+// field; '' when it is, or when the type takes any text. Reads the rules of
+// a text box whose row does not carry them.
 function api_form_answer_format_refusal($field, $value) {
 
 	$name = (string)$field['name'];
@@ -2772,6 +2773,10 @@ function api_form_answer_format_refusal($field, $value) {
 		case 'date and time':
 
 			return validate_date_and_time($value) ? '' : lang(array('string' => 'The answer to {var:1} is not a date and time: send it as YYYY-MM-DD HH:MM.', 'vars' => $name));
+
+		case 'text box':
+
+			return pg_cf_video_refused($field, $value) ? lang(array('string' => 'The answer to {var:1} is not the address of a YouTube or Vimeo video.', 'vars' => $name)) : '';
 
 	}
 

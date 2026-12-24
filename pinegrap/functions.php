@@ -142,6 +142,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_preview_render.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_placement.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/custom_form_kind.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_video_update.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/custom_form_steps.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/custom_form_outputs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/signature.php');
