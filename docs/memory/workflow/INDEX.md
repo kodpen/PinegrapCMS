@@ -511,6 +511,7 @@
 - decisions-made-schema-90.md: Decisions made, schema part 90 (2026-12-23): the switch that holds known video players until the visitor answers is the config_text row cookie_consent_players, no column
 - decisions-made-schema-91.md: Decisions made, schema part 91 (2026-12-23): contacts gains opt_in_unasked, the mark of a contact that starts not subscribed because nobody was asked
 - decisions-made-schema-92.md: Decisions made, schema part 92 (2026-12-23): a saved order report holds the grouping by offer; the form of its columns is part 99
+- decisions-made-schema-94.md: Decisions made, schema part 94: visitors.ip_match with an index (poll 410), so the visits of two IPv6 visitors are told apart; product_attributes.several (poll 442)
 - decisions-made-schema-95.md: Decisions made, schema part 95 (2026-12-24): owner poll 468, a fixed-list (ENUM) column whose kinds the code checks is turned to plain text on the architect's word; two e-mail columns first
 - decisions-made-schema-96.md: Decisions made, schema part 96 (2026-12-24): the action of campaign profiles and campaigns becomes plain text (poll 468); what was built, and what else reads the type of such a column
 - decisions-made-schema-97.md: Decisions made, schema part 97 (2026-12-24): six approvals for columns and an index of 2026.11.0 (polls 434, 438, 439, 453, 456, 466), added before their readers
