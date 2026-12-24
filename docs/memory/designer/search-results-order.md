@@ -22,7 +22,7 @@ module: site_search_order
 
 ## Which templates list pages first?
 - One whose site search stands on its help page. A page that the site's own search boxes post to (a form whose action is that page) is the general search and keeps products first: forum, magazine, market, news, social. A search over pages alone (playground) needs no order.
-- `test_site_search_order_in_every_template()` walks every template by that rule, so a new one is checked from its first day; its list of templates still to come may only shrink.
+- `test_site_search_order_in_every_template()` walks every template by that rule, so a new one is checked from its first day.
 
 ## Which screens are not changed?
 - The classic Search Results page (`get_search_results.php`), the header's product search and `article_suggest.php`: they do not read the setting.

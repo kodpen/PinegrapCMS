@@ -174,21 +174,6 @@ function test_site_search_order_call_site()
 	pg_assert_true(strpos($js, 'data-sw-cfg="result_order" data-sw-cfg-kind="choice" data-sw-cfg-choices="products,pages,relevance"') !== false, 'the designer offers the same three values');
 }
 
-// The templates whose files still wait for this setting. The list may only
-// shrink, and a template made later never joins it.
-function _site_search_order_templates_to_come()
-{
-	return array(
-		'pinegrap-appstudio', 'pinegrap-architecture', 'pinegrap-bakery', 'pinegrap-bookshop', 'pinegrap-boutique',
-		'pinegrap-brewery', 'pinegrap-cafe', 'pinegrap-campsite', 'pinegrap-carrental', 'pinegrap-charity',
-		'pinegrap-cityhall', 'pinegrap-clinic', 'pinegrap-construction', 'pinegrap-dealership', 'pinegrap-drivingschool',
-		'pinegrap-events', 'pinegrap-ferry', 'pinegrap-filmstudio', 'pinegrap-florist', 'pinegrap-gallery', 'pinegrap-gym',
-		'pinegrap-launch', 'pinegrap-law', 'pinegrap-marina', 'pinegrap-pharmacy', 'pinegrap-planetarium', 'pinegrap-podcast',
-		'pinegrap-portfolio', 'pinegrap-realestate', 'pinegrap-recruitment', 'pinegrap-restaurant', 'pinegrap-school',
-		'pinegrap-skiresort', 'pinegrap-store', 'pinegrap-wedding',
-	);
-}
-
 // Whether a search box anywhere in the template sends its words to $page_key:
 // a form whose action is that page.
 function _site_search_order_has_box($node, $page_key)
@@ -208,8 +193,7 @@ function _site_search_order_has_box($node, $page_key)
 // pages alone has nothing to order.
 function test_site_search_order_in_every_template()
 {
-	$help = $general = $wrong = $done = array();
-	$to_come = _site_search_order_templates_to_come();
+	$help = $general = $wrong = array();
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/design_templates/*.php') as $file) {
 		$tpl = _pg_tpl_include($file);
 		if (!is_array($tpl) || empty($tpl['widgets'])) continue;
@@ -225,16 +209,11 @@ function test_site_search_order_in_every_template()
 				$help[] = $id;
 				$expected = 'pages';
 			}
-			if (pg_search_order_setting($cfg) === $expected) {
-				if (in_array($id, $to_come, true)) $done[] = $id;
-			} elseif (!in_array($id, $to_come, true)) {
-				$wrong[] = $id . ' should be ' . $expected;
-			}
+			if (pg_search_order_setting($cfg) !== $expected) $wrong[] = $id . ' should be ' . $expected;
 		}
 		unset($tpl);
 	}
 	pg_assert_same(array(), $wrong);
-	pg_assert_same(array(), $done, 'these have the setting: take them off the list');
 	pg_assert_same(array('pinegrap-forum', 'pinegrap-magazine', 'pinegrap-market', 'pinegrap-news', 'pinegrap-social'), $general);
 	pg_assert_true(count($help) >= 51);
 }
