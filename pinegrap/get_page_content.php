@@ -1180,6 +1180,19 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         }
     }
 
+    // A later page of a large product group is an address of its own, on the home
+    // page too: the page shown, so a number past the end names the last. Only the
+    // classic catalog, which fills the page's own system region, is asked: the
+    // designed Catalog widget pages by a number of items of its own.
+    if (($page_type == 'catalog') && (stripos($content, '<system></system>') !== false)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog_pages.php');
+        $pg_catalog_later_page = pg_catalog_browse_later_page($page_id, (string) ($_GET['page'] ?? ''));
+
+        if ($pg_catalog_later_page['page'] > 0) {
+            $query_string = '?page_number=' . $pg_catalog_later_page['page'];
+        }
+    }
+
     $canonical_url = URL_SCHEME . HOSTNAME_SETTING . $path . $query_string;
 
     // We purposely replace the designer regions up above, before we prepare the JS
@@ -2724,8 +2737,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         // ── ItemList JSON-LD ────────────────────────────────
                         //
                         // The products the page lists, as get_catalog() lists
-                        // them while browsing: the group's own products in
-                        // sort order, then name; none while it shows search
+                        // them while browsing: the group's own products on the
+                        // page shown, in its order; none while it shows search
                         // results. Built by the Catalog widget's builder.
                         // Gated up front rather than at the splice: with the
                         // setting off there is no reason to run the queries.
@@ -2753,14 +2766,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             }
 
                             $legacy_catalog_group_id = _pg_catalog_listing_resolve_active_group($legacy_catalog_group_id, (string) ($_GET['page'] ?? ''));
-                            $legacy_catalog_products = db_items(
-                                "SELECT products.id, products.name, products.short_description, products.address_name
-                                FROM products_groups_xref
-                                INNER JOIN products ON products.id = products_groups_xref.product
-                                WHERE
-                                    (products_groups_xref.product_group = '" . (int) $legacy_catalog_group_id . "')
-                                    AND (products.enabled = '1')
-                                ORDER BY products_groups_xref.sort_order ASC, products.name ASC");
+                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog_pages.php');
+                            $legacy_catalog_products = pg_catalog_browse_products($legacy_catalog_group_id, $_GET['page_number'] ?? null);
 
                             $jsonld = _pg_build_catalog_listing_jsonld(
                                 (array) $legacy_catalog_products,
@@ -6074,6 +6081,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         } else {
             $page_title = unhtmlspecialchars($pg_style_title);
         }
+    }
+
+    // A later page of a classic catalog's product group has a title of its own.
+    if (!empty($pg_catalog_later_page['page'])) {
+        $page_title .= ' - ' . lang(array('string' => 'Page {var:1} of {var:2}', 'vars' => array(pg_format_number($pg_catalog_later_page['page'], 0), pg_format_number($pg_catalog_later_page['pages'], 0))));
+        $content = pg_head_title_replace($content, h($page_title));
     }
 
     // if page does not have a meta description, set meta description to account wide meta description

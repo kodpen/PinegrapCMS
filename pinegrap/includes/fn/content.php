@@ -3138,7 +3138,9 @@ function pg_catalog_browse_sort($items)
 // get product groups and products that should appear in search results for the site search and for the catalog search
 // the logic below might seem more complex than necessary, which is because we are trying to minimize the number of database queries,
 // in order to get good performance for sites with many product groups and products
-function get_catalog_search_results($search_query, $product_group_id)
+// $details false: each item only with what puts it in order (id, name, short_description, type), for a
+// page that prints a few of them and asks pg_catalog_search_item_details() for those
+function get_catalog_search_results($search_query, $product_group_id, $details = true)
 {
     // If the product group is disabled, then return an empty array of results.
     if (!db_value("SELECT enabled FROM product_groups WHERE id = '" . e($product_group_id) . "'")) {
@@ -3181,6 +3183,8 @@ function get_catalog_search_results($search_query, $product_group_id)
         $products_product_groups_xrefs[] = $row;
     }
     $items_that_can_appear_in_search_results = get_catalog_items_that_can_appear_in_search_results($product_group_id, $product_groups, $products_product_groups_xrefs);
+    // the rows are in the lists of ids now; a large shop's are let go before the search
+    unset($product_groups, $products_product_groups_xrefs);
     // initialize array for storing product groups and products that have been added to the items array, so that we don't add duplicate items
     $added_items = array();
     $added_items['product_groups'] = array();
@@ -3232,6 +3236,53 @@ function get_catalog_search_results($search_query, $product_group_id)
     $search_results = get_catalog_search_results_for_words($search_query, $items_that_can_appear_in_search_results, $added_items);
     $items = array_merge($items, $search_results['items']);
     $added_items = array_merge($added_items, $search_results['added_items']);
+    unset($search_results, $added_items, $items_that_can_appear_in_search_results);
+
+    return $details ? pg_catalog_search_item_details($items) : $items;
+}
+
+/**
+ * The items of a catalog search with what a page prints of each: the picture,
+ * the price, the selection type and the stock. Read by id, a thousand at a
+ * time, so a page that prints a hundred of fifty thousand reads a hundred.
+ *
+ * @param array $items get_catalog_search_results(), in the order shown
+ * @return array the same items in the same order
+ */
+function pg_catalog_search_item_details(array $items)
+{
+    $sources = array(
+        'product group' => array('product_groups', array('image_name')),
+        'product' => array('products', array('image_name', 'price', 'inventory', 'inventory_quantity', 'selection_type')),
+    );
+
+    foreach ($sources as $type => $source) {
+        list($table, $columns) = $source;
+        $places = array();
+
+        foreach ($items as $at => $item) {
+            if ($item['type'] === $type) {
+                $places[(int) $item['id']] = $at;
+            }
+        }
+
+        foreach (array_chunk($places, 1000, true) as $chunk) {
+            foreach (db_items("SELECT id, " . implode(', ', $columns) . " FROM $table WHERE id IN (" . implode(',', array_keys($chunk)) . ")") as $row) {
+                $at = $chunk[(int) $row['id']];
+
+                foreach ($columns as $column) {
+                    $items[$at][$column] = $row[$column];
+                }
+            }
+
+            foreach ($chunk as $at) {
+                foreach ($columns as $column) {
+                    $items[$at][$column] = $items[$at][$column] ?? '';
+                }
+            }
+        }
+    }
+
     return $items;
 }
 /**
@@ -3453,9 +3504,7 @@ function get_catalog_search_results_for_condition($group_condition, $product_con
 
             name,
 
-            short_description,
-
-            image_name
+            short_description
 
         FROM product_groups
 
@@ -3475,7 +3524,6 @@ function get_catalog_search_results_for_condition($group_condition, $product_con
                 'id' => $row['id'],
                 'name' => $row['name'],
                 'short_description' => $row['short_description'],
-                'image_name' => $row['image_name'],
                 'display_type' => 'select',
                 'type' => 'product group'
             );
@@ -3496,23 +3544,11 @@ function get_catalog_search_results_for_condition($group_condition, $product_con
 
             products.short_description as product_short_description,
 
-            products.image_name as product_image_name,
-
-            products.price as product_price,
-
-            products.selection_type as product_selection_type,
-            
-            products.inventory as product_inventory,
-
-            products.inventory_quantity as product_inventory_quantity,
-
             product_groups.id as product_group_id,
 
             product_groups.name as product_group_name,
 
             product_groups.short_description as product_group_short_description,
-
-            product_groups.image_name as product_group_image_name,
 
             product_groups.display_type as product_group_display_type
 
@@ -3540,11 +3576,6 @@ function get_catalog_search_results_for_condition($group_condition, $product_con
                     'id' => $row['product_id'],
                     'name' => $row['product_name'],
                     'short_description' => $row['product_short_description'],
-                    'image_name' => $row['product_image_name'],
-                    'price' => $row['product_price'],
-                    'inventory' => $row['product_inventory'],
-                    'inventory_quantity' => $row['product_inventory_quantity'],
-                    'selection_type' => $row['product_selection_type'],
                     'type' => 'product'
                 );
                 if ($rank !== null) {
@@ -3563,7 +3594,6 @@ function get_catalog_search_results_for_condition($group_condition, $product_con
                     'id' => $row['product_group_id'],
                     'name' => $row['product_group_name'],
                     'short_description' => $row['product_group_short_description'],
-                    'image_name' => $row['product_group_image_name'],
                     'display_type' => 'select',
                     'type' => 'product group'
                 );
