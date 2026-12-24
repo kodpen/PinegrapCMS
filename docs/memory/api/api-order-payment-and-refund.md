@@ -8,13 +8,13 @@ module: order_refund_processed
 - All under `orders:write`, with `dry_run`, in `includes/api/resources/order_payment_refund.php`. Each calls the order screen's own writer.
 - `POST /orders/{id}/payment` (`orders.payment.record`): Payment Received, `pg_order_record_payment()`, gate `pg_order_awaiting_payment()`.
 - `POST /orders/{id}/payment/undo` (`orders.payment.undo`): Take Back Payment Received, `pg_order_unmark_paid()`, gate `pg_order_payment_undo_refusal()`. It answers the screen's warnings: `paid_invoice`, `auto_cancel_days`.
-- `POST /orders/{id}/refund` (`orders.refund.record`): "Mark refund as processed" of a cancelled order. `method` `manual` is `pg_order_refund_mark_processed()` (`includes/fn/order_refund_processed.php`, the screen's writer too), `store_credit` is `pg_credit_refund_cancelled_order()`.
+- `POST /orders/{id}/refund` (`orders.refund.record`): "Mark refund as processed" of a cancelled order. `method` `manual` is `pg_order_refund_mark_processed()` (the screen's writer too), `store_credit` is `pg_credit_refund_cancelled_order()`.
 
 ## What does a repeat answer?
 - 200 with `changed` false; nothing written, no mail.
 
 ## What if the amount sent is another one?
-- `amount` and `currency` are optional and only compared: 409 `amount_mismatch` / `currency_mismatch` names the right one and records nothing. A part is never recorded as the whole.
+- `amount` and `currency` are optional and only compared: 409 `amount_mismatch` / `currency_mismatch` names the right one and records nothing.
 - Awaited is `pg_order_cod_remainder()`: the total less what receipts on the ERP invoice brought. Owed is `pg_order_cancel_refund_owed()`.
 - Amounts are hundredths in every currency, as `totals.total`: 5000 yen is 500000.
 - Both refund writers take the amount shown as their last argument and refuse another one (`pg_order_refund_shown_refusal()`): the dialog posts it as `refund_owed_was` (a page without it is refused), the route passes what it read.
@@ -22,7 +22,6 @@ module: order_refund_processed
 ## Why does an order that waits for two payments need `part`?
 - The gift cards' part and the order's own payment are two presses on the screen. Without `part` (422) a repeat of the first call would record the transfer nobody reported.
 - The route passes the part to `pg_order_record_payment()` as `$only`: when a press on the screen recorded that part since the read, the writer records nothing.
-
 - View Order's form, and a form record's Record an offline payment, post the part they asked about (`payment_part`). When the order waits for another one by now, `pg_order_payment_shown_refusal()` records nothing and says so; before, an old page recorded the transfer instead. Without the field it goes on only while one payment waits.
 
 ## What keeps two calls apart?
