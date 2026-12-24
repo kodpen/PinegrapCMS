@@ -749,7 +749,7 @@ function pg_fs_confirm($contact_id, $group_id, $email)
         pg_mail_bounce_clear($email);
     }
 
-    log_activity(lang(array(
+    log_activity(pg_log_lang(array(
         'string' => '{var:1} confirmed the subscription to contact group {var:2}.',
         'vars'   => array((string) $email, (string) $group_id))), 'UNKNOWN');
 
