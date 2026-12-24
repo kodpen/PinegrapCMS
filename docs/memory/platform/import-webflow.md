@@ -11,7 +11,7 @@ module: importers
 ## How is each file told apart?
 - `pg_import_detect_kind()` says `webflow` for a header with `Product Handle` and `Variant Price`; for a two-cell first line `source,target` (or the reader's other headers below), or an old path starting with `/` and a path or web address; and for a collection (`Item ID` + `Slug`).
 - The reader decides again with `pg_import_webflow_file_kind()` (pure; it also takes `old path`/`new path` and `from`/`to` headers). The cursor carries `webflow_file` `products` or `redirects`; a cursor without it is a collection's, as saved before.
-- Mapping: products ask Product group, Folder for pictures and Unit of the Weight column (pounds at first), as Squarespace's do (`import-squarespace.md`); redirects ask nothing.
+- Mapping: products ask Product group, Folder for pictures and the units of the weight and of the sizes, as Squarespace's do (`import-measures.md`); redirects ask nothing.
 
 ## How are products read?
 - Webflow writes one row per variant with the product cells repeated: consecutive rows with one `Product Handle` (case ignored; else `Product ID`) are one product. Key `webflow:product:<handle>`.

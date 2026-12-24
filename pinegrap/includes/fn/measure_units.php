@@ -235,6 +235,7 @@ function pg_measure_units($field)
             array(100, true, array('m', 'metre', 'metres', 'meter', 'meters')),
             array(1, false, array('in', 'inch', 'inches', '"', '″', mb_strtolower(lang('in')))),
             array(12, false, array('ft', 'foot', 'feet')),
+            array(36, false, array('yd', 'yard', 'yards')),
         );
     }
 

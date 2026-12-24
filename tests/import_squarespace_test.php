@@ -82,6 +82,7 @@ function test_import_squarespace_variable_product()
 	pg_assert_same(array('https://images.example.com/shirt-front.jpg', 'https://images.example.com/shirt-back.jpg'), $data['images'], 'pictures');
 	pg_assert_same("<p>A soft shirt.</p>\n<p>Made of linen &amp; cotton.</p>", $data['description'], 'text as paragraphs');
 	pg_assert_same('0.25', $data['weight_figure'], 'weight as written');
+	pg_assert_same(array('0.3', '33.3', ''), array($data['variants'][2]['weight_figure'], $data['variants'][2]['length_figure'], $data['variants'][2]['width_figure']), 'a variant keeps its own');
 	pg_assert_same('', $data['weight'], 'no pounds before the unit is known');
 	pg_assert_same(array('/shop/linen-shirt', '/shop/p/linen-shirt'), $data['addresses'], 'both old addresses');
 	pg_assert_true($data['enabled'], 'visible');
@@ -100,6 +101,7 @@ function test_import_squarespace_simple_service_and_refused()
 	pg_assert_same(1200, $mug['price'], 'price');
 	pg_assert_same(null, $mug['stock'], 'untracked');
 	pg_assert_same('1.5', $mug['weight_figure'], 'decimal comma');
+	pg_assert_same(array('12.5', '10', '8'), array($mug['length_figure'], $mug['width_figure'], $mug['height_figure']), 'sizes as written');
 	pg_assert_same('<p>Holds <strong>tea</strong>.</p>', $mug['description'], 'HTML kept');
 	pg_assert_false($mug['enabled'], 'hidden');
 	pg_assert_same('', $mug['error'], 'no error');
@@ -172,12 +174,18 @@ function test_import_squarespace_weight_unit()
 
 	$data = array('weight' => '', 'weight_figure' => '1.5');
 
-	pg_assert_same('3.3069', pg_import_product_weight($data, array('weight_unit' => 'kg')), 'kilograms');
-	pg_assert_same('0.0938', pg_import_product_weight($data, array('weight_unit' => 'oz')), 'ounces');
-	pg_assert_same('1.5', pg_import_product_weight($data, array()), 'pounds when none was asked');
-	pg_assert_same('2', pg_import_product_weight(array('weight' => '2', 'weight_figure' => '9'), array('weight_unit' => 'kg')), 'a reader that knew the unit');
-	pg_assert_same('', pg_import_product_weight(array('weight_figure' => ''), array('weight_unit' => 'kg')), 'none');
+	pg_assert_same('3.3069', pg_import_product_measures($data, array('weight_unit' => 'kg'))['weight'], 'kilograms');
+	pg_assert_same('0.0938', pg_import_product_measures($data, array('weight_unit' => 'oz'))['weight'], 'ounces');
+	pg_assert_same('1.5', pg_import_product_measures($data, array())['weight'], 'pounds when none was asked');
+	pg_assert_same('2', pg_import_product_measures(array('weight' => '2', 'weight_figure' => '9'), array('weight_unit' => 'kg'))['weight'], 'a reader that knew the unit');
+	pg_assert_same('', pg_import_product_measures(array('weight_figure' => ''), array('weight_unit' => 'kg'))['weight'], 'none');
 	pg_assert_same('lb', pg_import_squarespace_mapping()['weight_unit']['default'], 'pounds at first');
+
+	$sizes = array('length_figure' => '12.5', 'width_figure' => '33.3', 'height_figure' => '');
+	pg_assert_same(array('weight' => '', 'length' => '4.9213', 'width' => '13.1102', 'height' => ''), pg_import_product_measures($sizes, array('weight_unit' => 'kg', 'dimension_unit' => 'cm')), 'centimetres');
+	pg_assert_same('12.5', pg_import_product_measures($sizes, array('dimension_unit' => 'in'))['length'], 'inches');
+	pg_assert_same('', pg_import_product_measures($sizes, array('weight_unit' => 'kg'))['length'], 'an import started before sizes were asked');
+	pg_assert_same('in', pg_import_squarespace_mapping()['dimension_unit']['default'], 'inches at first');
 }
 
 // A service product is written as one that is not shipped.
@@ -260,6 +268,6 @@ function test_import_squarespace_mapping_by_file()
 
 	$rows = pg_import_squarespace_mapping(pg_test_import_squarespace_file('products'));
 
-	pg_assert_same(array('product_group', 'file_folder', 'weight_unit'), array_keys($rows), 'products');
+	pg_assert_same(array('product_group', 'file_folder', 'weight_unit', 'dimension_unit'), array_keys($rows), 'products');
 	pg_assert_same('lb', $rows['weight_unit']['default'], 'pounds at first');
 }

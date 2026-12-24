@@ -4215,6 +4215,13 @@ function pg_catalog_variant_set_product($data, $variant, $group_id, $ai_posted)
         $product['compare_at_price'] = $variant['compare_at_price'];
     }
 
+    // So do a weight and sizes of its own (an import's variation).
+    foreach (array('weight', 'length', 'width', 'height') as $measure) {
+        if (isset($variant[$measure])) {
+            $product[$measure] = $variant[$measure];
+        }
+    }
+
     // Each variant has its own address (sitemap, feed, JSON-LD): short
     // description first, SKU otherwise. An empty one would make the whole set
     // share one blank address with [1], [2] appended.

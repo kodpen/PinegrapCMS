@@ -118,8 +118,8 @@ function pg_import_wix_mapping($file = '')
 
     if ($kind === 'products') {
         // Squarespace's products rows: product group, picture folder and the
-        // weight unit, pounds at first.
-        return pg_import_squarespace_mapping('');
+        // weight unit, pounds at first. A Wix file has no size columns.
+        return array_diff_key(pg_import_squarespace_mapping(''), array('dimension_unit' => 1));
     }
 
     if ($kind !== 'contacts') {
@@ -610,7 +610,7 @@ function pg_import_wix_product($rows, $line)
             'price'      => $money['price'],
             'compare_at' => $money['compare_at'],
             'stock'      => pg_import_wix_stock($row['inventory'] ?? ''),
-            'weight'     => pg_import_squarespace_figure($row['weight'] ?? ''),
+            'weight_figure' => pg_import_squarespace_figure($row['weight'] ?? ''),
             'barcode'    => (string) ($row['barcode'] ?? ''),
             'cost'       => $cost,
             'images'     => array(),
@@ -632,7 +632,7 @@ function pg_import_wix_product($rows, $line)
     }
 
     $simple = !$axes;
-    $base = $variants ? $variants[0] : array('sku' => $stem, 'price' => null, 'compare_at' => null, 'stock' => null, 'weight' => '', 'barcode' => '', 'cost' => null, 'error' => lang('None of its variations can be imported.'));
+    $base = $variants ? $variants[0] : array('sku' => $stem, 'price' => null, 'compare_at' => null, 'stock' => null, 'weight_figure' => '', 'barcode' => '', 'cost' => null, 'error' => lang('None of its variations can be imported.'));
 
     $categories = array();
     $names = $previous ? (string) ($product['collection'] ?? '') : (string) ($product['primarycategoryslug'] ?? '') . ';' . (string) ($product['categoryslugs'] ?? '');
@@ -663,7 +663,7 @@ function pg_import_wix_product($rows, $line)
         'compare_at'    => $base['compare_at'],
         'stock'         => $base['stock'],
         'weight'        => '',
-        'weight_figure' => $base['weight'],
+        'weight_figure' => $base['weight_figure'],
         'addresses'     => array(),
         'axes'          => array(),
         'variants'      => array(),
@@ -680,7 +680,7 @@ function pg_import_wix_product($rows, $line)
                 continue;
             }
 
-            unset($variant['error'], $variant['weight']);
+            unset($variant['error']);
             $data['variants'][] = $variant;
         }
 
