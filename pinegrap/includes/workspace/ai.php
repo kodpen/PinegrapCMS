@@ -4386,7 +4386,7 @@ function ws_ai_changes_guide($asker, $channel_id)
 
         // Added whole: the rows are one field, given at once.
         if ($key === 'variant_set') {
-            $line .= '. A new one is a product group shown as one item with a variant picker and a product per row; give variants (at least two) in one call, the whole list. parent_name names its category, which is made when the shop has none so called; the other fields are shared by every variant. Prices are kept without tax: of one said to include tax give the part without it. Weight is in pounds, length, width and height in inches: turn a metric measure into them. '
+            $line .= '. A new one is a product group shown as one item with a variant picker and a product per row; give variants (at least two) in one call, the whole list. parent_name names its category, which is made when the shop has none so called; the other fields are shared by every variant. Prices are kept without tax: of one said to include tax give the part without it. '
                 . ws_ai_variant_attributes_guide();
         }
 
