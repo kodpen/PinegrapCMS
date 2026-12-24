@@ -10,7 +10,7 @@ description: Another product on a purchase invoice line made from a purchase ord
 - Save Draft takes an unanswered line; "Issue the Invoice" is refused on that line until it is answered.
 
 ## Where is the answer kept?
-- In `erp_invoice_items.source_line`, as one letter behind the order line's key: `r` a replacement, `w` a wrong delivery (`includes/erp/source_line.php`). An order's keys are hexadecimal, so neither letter is part of one; a key the order really has wins over the reading with a letter.
+- In `erp_invoice_items.source_line`, as one letter behind the order line's key: `r` a replacement, `w` a wrong delivery (`includes/erp/source_line.php`). An order's keys are hexadecimal, so neither letter is part of one.
 - No letter and another product: nobody was asked. That line counts neither as received nor as on a draft.
 - `w` stays only while the invoice is a draft, so the answer can still be changed. When it is issued, `erp_purchase_order_settle_lines()` empties the key of a wrong delivery and of a line nobody was asked about.
 - Whatever compares the column with an order's keys reads it through `erp_source_line_read()`, never with a plain `=`.
