@@ -1873,6 +1873,7 @@
     "More than one product group is called {var:1} (ids {var:2}): name it by parent_id.": "Más de un grupo de productos se llama {var:1} (ids {var:2}): indíquelo por parent_id.",
     "More than one product has the Product ID / SKU {var:1}; name it by id.": "Más de un producto tiene el ID de producto / SKU {var:1}; indíquelo por id.",
     "More than one product matches “{var:1}”. Pick one from the list.": "Más de un producto coincide con “{var:1}”. Elija uno de la lista.",
+    "More than one record has this value.": "Más de un registro tiene este valor.",
     "More than one record: receivers ignore them all. Keep one.": "Más de un registro: los receptores los ignoran todos. Conserve uno.",
     "More than one result was found": "Se encontró más de un resultado",
     "More than one shipping method can be chosen": "Se puede elegir más de un método de envío",

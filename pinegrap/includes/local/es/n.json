@@ -2724,6 +2724,7 @@
     "No record chosen": "Ningún registro elegido",
     "No record fits now.": "Ningún registro cumple ahora.",
     "No record found.": "No se encontró ningún registro.",
+    "No record has this value, but one has {var:1}. A spreadsheet drops the zeros in front of a number.": "Ningún registro tiene este valor, pero uno tiene {var:1}. Una hoja de cálculo quita los ceros delante de un número.",
     "No record is older than {var:1} days.": "Ningún registro tiene más de {var:1} días.",
     "No record matches “{var:1}”.": "Ningún registro coincide con “{var:1}”.",
     "No record matches.": "Ningún registro coincide.",
