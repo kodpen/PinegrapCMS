@@ -9,7 +9,7 @@ description: The channel's messages as drawn (C4 of workspace-channel-screen.md)
 
 ## What is on the hover bar?
 - `messageTools()`: the reaction picker, the `messageActions()` items whose `tool` is a number, in that order (1 Reply, 2 the discussion: start, open or join, 3 Make a task of it), then More with every action. Copy, notes, decision and note marks, image and text edits, Edit and Delete wait in More and the context menu; the three quick emojis left the bar (the menu's emoji row keeps them). `tests/workspace_message_bar_test.php`.
-- A phone shows the same bar under the tapped message (`.ws-msg-active`).
+- A phone (under 768 px) shows the same bar in a row under the message: the tapped one (`.ws-msg-active`) and the one that holds the focus (`:focus-within`), which a tap on a button in it gives.
 
 ## How is a decision marked?
 - By its tag alone (`.ws-msg-flag`, no icon; the lock stays on a record change's trace), in the conversation and on the Decisions tab: the tab's cards lost their coloured edge (owner 2026-11-11, #8759).
