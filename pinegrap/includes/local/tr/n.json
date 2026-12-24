@@ -1495,6 +1495,7 @@
     "No answer came, so the inventory quantity may or may not have changed. Check the inventory of the product before scanning again.": "Yanıt gelmedi; stok miktarı değişmiş de olabilir, değişmemiş de. Yeniden okutmadan önce ürünün stok miktarını kontrol edin.",
     "No answer came. Check the connection, then scan again.": "Yanıt gelmedi. Bağlantıyı denetleyip yeniden okutun.",
     "No answer came. Check the connection; the ticket may already be checked in, so scan it again to see.": "Yanıt gelmedi. Bağlantıyı kontrol edin; bilet girişi yapılmış olabilir, görmek için yeniden okutun.",
+    "No answer from the payment service": "Ödeme hizmetinden yanıt gelmedi",
     "No answer in this period.": "Bu dönemde yanıt yok.",
     "No answer is sent to the organiser.": "Düzenleyene yanıt gönderilmez.",
     "No answer was sent.": "Yanıt gönderilmedi.",
