@@ -6431,7 +6431,13 @@ function ws_change_write_order($viewer, $action, $record, $values)
             $reason = ws_change_sentence('Cancelled in the Workspace, on Claude\'s proposal.', 'Cancelled in the Workspace by the scheduled action “{var:1}”.', null, 'Cancelled in the Workspace by {var:1}.');
         }
 
-        $outcome = process_order_cancellation((int) $record['id'], $reason, true, (int) $viewer['id']);
+        $outcome = process_order_cancellation((int) $record['id'], $reason, true, (int) $viewer['id'], null, null, null, false);
+
+        // A card has no place for the second question: the order's screen
+        // asks it.
+        if ($outcome['status'] === 'money_elsewhere') {
+            $outcome['message'] .= ' ' . lang('The order was not cancelled. Cancel it on its own screen, which asks you to confirm.');
+        }
 
         if (!in_array($outcome['status'], array('ok', 'success', 'cancelled', 'already'), true)) {
             return array('ok' => false, 'error' => (string) ($outcome['message'] ?? lang('The order could not be cancelled.')), 'id' => 0);

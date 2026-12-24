@@ -487,7 +487,7 @@ if (!empty($_POST['orders'])) {
             // What became of the subscriptions the cancelled orders started.
             $bulk_subscription_notices = array();
             // The orders left as they are, by reason, each by its number.
-            $bulk_left = array('already' => array(), 'incomplete' => array(), 'shipped' => array(), 'busy' => array(), 'gone' => array(), 'failed' => array());
+            $bulk_left = array('already' => array(), 'incomplete' => array(), 'shipped' => array(), 'busy' => array(), 'money_elsewhere' => array(), 'gone' => array(), 'failed' => array());
             // The cancelled orders with their refund outcome, for the money
             // notices below (pg_order_bulk_cancel_refunds()).
             $bulk_cancelled_refunds = array();
@@ -507,7 +507,11 @@ if (!empty($_POST['orders'])) {
                     (int) $order_id,
                     '',                       // operator-typed reason not collected for bulk
                     true,                     // is_admin
-                    $cancel_admin_user_id
+                    $cancel_admin_user_id,
+                    null,
+                    null,
+                    null,
+                    false                     // money that pays another invoice is confirmed on the order's screen
                 );
                 if ($res['status'] === 'success') {
                     pg_audit_record('cancel', 'orders', $order_id, $audit_before);
@@ -523,6 +527,7 @@ if (!empty($_POST['orders'])) {
                 switch ($res['status']) {
                     case 'success':   $bulk_cancelled++; break;
                     case 'already':
+                    case 'money_elsewhere':
                     case 'shipped':
                     case 'busy':      $bulk_left[$res['status']][] = pg_order_log_number((array) $bulk_order); break;
                     case 'not_found': $bulk_left['gone'][] = (string) (int) $order_id; break;
