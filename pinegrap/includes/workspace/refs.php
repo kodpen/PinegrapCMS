@@ -900,13 +900,19 @@ function ws_tokens($body)
 
 /**
  * Keeps only tokens whose sigil and type belong together, so a text cannot
- * mention an order with @ or a person with #.
+ * mention an order with @ or a person with #. A tag that names a kind of
+ * change is first said as its record's tag or in words (kind_tags.php).
  *
  * @param string $body
  * @return string
  */
 function ws_tokens_normalise($body)
 {
+    // The catalogue is read only for a text that holds such a tag.
+    if (preg_match('/<#(?!(?:' . ws_token_types_pattern() . '):)[a-z][a-z_]{1,40}:[0-9]{1,10}>/', (string) $body)) {
+        $body = ws_kind_tags_said($body, ws_change_types());
+    }
+
     return preg_replace_callback('/<([@#])(' . ws_token_types_pattern() . '):([0-9]{1,10})>/', function ($match) {
         $people = in_array($match[2], array('user', 'dept', 'app'), true);
 

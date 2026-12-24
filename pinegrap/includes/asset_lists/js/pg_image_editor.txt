@@ -24,6 +24,7 @@ assets/js/pg_image_editor_langview.js
 assets/js/pg_image_editor_export.js
 assets/js/pg_image_editor_vector.js
 assets/js/pg_image_editor_svg.js
+assets/js/pg_image_editor_svgpictures.js
 assets/js/pg_image_editor_motion.js
 assets/js/pg_image_editor_tracks.js
 assets/js/pg_image_editor_sound.js

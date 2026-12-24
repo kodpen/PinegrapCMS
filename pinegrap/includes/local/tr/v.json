@@ -644,6 +644,7 @@
     "Visits fell by {var:1} %: {var:2} against {var:3} in the period before.": "Ziyaretler %{var:1} düştü: önceki dönemde {var:3}, şimdi {var:2}.",
     "Visits from AI Assistants": "Yapay Zekâ Asistanlarından Gelen Ziyaretler",
     "Visits from AI assistants": "Yapay zekâ asistanlarından gelen ziyaretler",
+    "Visits in which a form was sent": "Form gönderilen ziyaretler",
     "Visits of a browser that allowed marketing cookies, tied to its contact": "Pazarlama çerezlerine izin veren bir tarayıcının, kişisine bağlı ziyaretleri",
     "Visits of the site's pages, for the visitor reports": "Ziyaretçi raporları için sitenin sayfalarına yapılan ziyaretler",
     "Visits per day, last 30 days": "Günlük ziyaret, son 30 gün",

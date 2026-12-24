@@ -666,7 +666,7 @@ $card_compact = function () use ($el, $col, $product_name, $product_picture, $pr
 
 // A home page shelf: the products of one category, in one of the layouts
 // above, without the search, the sorting or the pages.
-$home_listing = function ($group, $card, $count) use ($widget_root, $row, $loop) {
+$home_listing = function ($group, $card, $count, $gutter = '4') use ($widget_root, $row, $loop) {
     return array(
         'page'     => 'home',
         'requires' => 'ecommerce',
@@ -687,9 +687,59 @@ $home_listing = function ($group, $card, $count) use ($widget_root, $row, $loop)
             'empty_message'            => lang('Product not found.'),
         ),
         'tree'     => $widget_root(array(
-            $row(array($loop(array($card()))), '4'),
+            $row(array($loop(array($card()))), $gutter),
         )),
     );
+};
+
+// A staff pick, beside the book of the week: the cover, the name (linked to
+// its page over the whole card), the product's description in a box that goes
+// when it is empty, and the shelf and who picked it. Those two are the
+// template's own words for the products it picked, tied to them by SKU: a
+// product the operator adds to the group has neither.
+$staff_picks = array(
+    'PGK-2001' => array('notebooks', lang('Picked by Alex, stationery')),
+    'PGK-3004' => array('pens', lang('Picked by Sam, workshops')),
+    'PGK-4002' => array('cards', lang('Picked by Jane, the counter')),
+);
+$card_pick = function () use ($el, $col, $icon, $heart, $span, $image, $attr, $bind, $product_name, $sample_product, $categories, $staff_picks) {
+    $shelves = $pickers = array();
+    foreach ($staff_picks as $sku => $p) {
+        $when = array('_bindings' => array('show_if' => '__name'), '_bindParams' => array('show_if' => array('op' => 'eq', 'value' => $sku)));
+        $shelves[] = $el('p', 'small text-body-secondary mb-3', lang('Category'), array(), array_merge(array('text' => $categories[$p[0]]['title']), $when));
+        $pickers[] = $el('p', 'small text-body-secondary mb-3', lang('Picked by'), array(), array_merge(array('text' => $p[1]), $when));
+    }
+    return $col(array(
+        $el('article', 'card h-100 border-0 shadow-sm', lang('Product Card'), array(
+            $heart(),
+            $el('div', 'card-body d-flex flex-column', lang('Card Body'), array_merge(array(
+                $el('div', 'col-5 col-sm-4 col-md-12 mb-3', lang('Cover'), array(
+                    $image($sample_product, lang('Product'), 'pg-bookshop-cover', array(
+                        '_attrs'    => array($attr('loading', 'lazy')),
+                        '_bindings' => array('src' => '__image_url', 'alt' => '__short_description'),
+                    )),
+                )),
+                $product_name('h3', 'h6 fw-bold mb-1'),
+            ), $shelves, array(
+                $el('div', 'bg-body-tertiary rounded px-3 py-2 pg-hide-if-empty small mb-2', lang('Description'), array(
+                    $el('div', 'pbs-words', lang('Description'), array(), array_merge(
+                        array('text' => lang('160 numbered pages of dotted paper that takes ink without bleeding through.')), $bind('__description'))),
+                )),
+            ), $pickers, array(
+                $el('span', 'd-inline-flex align-items-center gap-1 fw-semibold small text-primary mt-auto', lang('Link Text'), array(
+                    $span(lang('Browse'), '', lang('Text')),
+                    $icon('bi-arrow-right'),
+                )),
+            ))),
+        )),
+    ), '', '4');
+};
+$picks_listing = function () use ($home_listing, $card_pick, $rise) {
+    $widget = $home_listing('staff_picks', $card_pick, 3, '3');
+    $widget['slug'] = lang('home-picks');
+    $widget['config']['empty_message'] = ' ';
+    $widget['tree']['children'][0] = $rise($widget['tree']['children'][0], 120);
+    return $widget;
 };
 
 // ── Form fields ─────────────────────────────────────────────────────────
@@ -1020,33 +1070,6 @@ $cover = function ($src, $alt) use ($image, $attr) {
     return $image($src, $alt, 'pg-bookshop-cover', array('_attrs' => array($attr('loading', 'lazy'))));
 };
 
-// One of the three smaller picks beside the book of the week: its cover,
-// its name (linked to its shelf over the whole card), the shelf, the shelf
-// talker the bookseller wrote for it and who wrote it.
-$pick = function ($key, $title, $note, $who) use ($el, $link, $para, $icon, $span, $col, $cover, $categories, $category_url) {
-    return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm', lang('Card'), array(
-            $el('div', 'card-body d-flex flex-column', lang('Card Body'), array(
-                $el('div', 'col-5 col-sm-4 col-md-12 mb-3', lang('Cover'), array(
-                    $cover('{{product_group_image:' . $key . '}}', $title),
-                )),
-                $el('h3', 'h6 fw-bold mb-1', lang('Title'), array(
-                    $link($title, $category_url($key), 'stretched-link text-decoration-none link-body-emphasis'),
-                )),
-                $para($categories[$key]['title'], 'small text-body-secondary mb-3'),
-                $el('blockquote', 'pg-bookshop-talker small mb-2', lang('Shelf Talker'), array(
-                    $para($note, 'fst-italic mb-0'),
-                )),
-                $para($who, 'small text-body-secondary mb-3'),
-                $el('span', 'd-inline-flex align-items-center gap-1 fw-semibold small text-primary mt-auto', lang('Link Text'), array(
-                    $span(lang('Browse'), '', lang('Text')),
-                    $icon('bi-arrow-right'),
-                )),
-            )),
-        )),
-    ), '', '4');
-};
-
 // A fact of the book of the week: its label and value.
 $fact = function ($term, $value) use ($el) {
     return array(
@@ -1099,7 +1122,7 @@ $pages[] = array(
     'tree'             => $page(array(
         // Staff picks (Bookshop: Staff Picks): the book of the week on the
         // primary panel with the bookseller's note, three more picks beside
-        // it, each with its shelf talker. The panel fades in, the picks rise.
+        // it (the listing of the picks' group). The panel fades in, the picks rise.
         $el('section', 'py-4 py-lg-5', lang('Bookshop (Staff Picks)'), array(
             $container(array(
                 $el('div', 'mb-4', lang('Section Header'), array(
@@ -1129,14 +1152,7 @@ $pages[] = array(
                         )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700)),
                     ), '', '5'),
                     $col(array(
-                        $rise($row(array(
-                            $pick('notebooks', lang('Dotted Journal A5'),
-                                lang('“Paper that takes a fountain pen without a shadow on the back.”'), lang('Picked by Alex, stationery')),
-                            $pick('pens', lang('Brush Pen Set'),
-                                lang('“The set our lettering workshop starts with, and the one we keep at home.”'), lang('Picked by Sam, workshops')),
-                            $pick('cards', lang('Letterpress Card Set'),
-                                lang('“Pressed by hand; people keep these cards long after the birthday.”'), lang('Picked by Jane, the counter')),
-                        ), '3'), 120),
+                        $widget('home_picks'),
                     ), '', '7'),
                 ), '4'),
             )),
@@ -2362,6 +2378,7 @@ $widgets = array(
     ),
 
     // The home page's three shelves, each in its own layout.
+    'home_picks'       => $picks_listing(),
     'home_bestsellers' => $home_listing('books', $card_bestseller, 4),
     'home_new'         => $home_listing('notebooks', $card_new, 4),
     'home_stationery'  => $home_listing('pens', $card_compact, 6),
@@ -3514,6 +3531,10 @@ $gift_cards = array(
     $product('PGK-5002', 'bk-cards-gift.jpg', lang('Book Lover\'s Gift Card'), lang('A larger gift card for a reader\'s birthday, sent by e-mail with its code on the day you choose.'), 50, 1800,
         array('gift_card' => $card_email, 'featured' => true, 'keywords' => lang('gift card, gift, voucher, present, birthday, reader'))),
 );
+// The three picks of the home page, each on its shelf and in the picks' group.
+$pick_journal = $product('PGK-2001', 'bk-notebooks-journal.jpg', lang('Dotted Journal A5'), lang('160 numbered pages of dotted paper that takes ink without bleeding through.'), 18, 649, array('new' => true, 'featured' => true));
+$pick_pens = $product('PGK-3004', 'bk-pens-brush.jpg', lang('Brush Pen Set'), lang('Six brush pens with flexible tips, for lettering and loose sketches.'), 19, 699);
+$pick_cards = $product('PGK-4002', 'bk-cards-envelope-paper.jpg', lang('Letterpress Card Set'), lang('Five hand-pressed cards on cotton paper, with envelopes.'), 14, 499, array('featured' => true));
 $catalog = array(
     'folder'  => 'pinegrap_bookshop_catalog',
     // The Details tab of every product page.
@@ -3545,7 +3566,7 @@ $catalog = array(
             'title' => $categories['notebooks']['title'], 'description' => $categories['notebooks']['text'],
             'image' => 'bk-category-notebooks.jpg',
             'products' => array(
-                $product('PGK-2001', 'bk-notebooks-journal.jpg', lang('Dotted Journal A5'), lang('160 numbered pages of dotted paper that takes ink without bleeding through.'), 18, 649, array('new' => true, 'featured' => true)),
+                $pick_journal,
                 $product('PGK-2002', 'bk-notebooks-journal-text.jpg', lang('Lined Notebook'), lang('A slim lined notebook with a kraft cover, for lists, lectures and letters.'), 9, 329, array('new' => true)),
                 $product('PGK-2003', 'bk-notebooks-sticky.jpg', lang('Sticky Notes Pack'), lang('Six pads of sticky notes in soft paper colours.'), 5, 179),
                 $product('PGK-2004', 'bk-notebooks-calendar3.jpg', lang('Weekly Planner'), lang('A week on two pages, with room for notes and a ribbon for today.'), 22, 799, array('new' => true)),
@@ -3560,7 +3581,7 @@ $catalog = array(
                 $product('PGK-3001', 'bk-pens-pen.jpg', lang('Fountain Pen'), lang('A steel-nib fountain pen that writes smoothly from the first line, with a converter.'), 45, 1699, array('featured' => true)),
                 $product('PGK-3002', 'bk-pens-pencil.jpg', lang('Graphite Pencil Set'), lang('Twelve pencils from 4H to 8B, for writing, sketching and shading.'), 11, 399),
                 $product('PGK-3003', 'bk-pens-vector-pen.jpg', lang('Calligraphy Nib Set'), lang('A holder and six nibs for pointed-pen and broad-edge lettering.'), 15, 549, array('new' => true)),
-                $product('PGK-3004', 'bk-pens-brush.jpg', lang('Brush Pen Set'), lang('Six brush pens with flexible tips, for lettering and loose sketches.'), 19, 699),
+                $pick_pens,
                 $product('PGK-3005', 'bk-pens-palette.jpg', lang('Watercolour Pan Set'), lang('Twelve artist-grade half pans in a tin that doubles as a palette.'), 29, 1099, array('new' => true)),
                 $product('PGK-3006', 'bk-pens-highlighter.jpg', lang('Pastel Highlighters'), lang('Six soft highlighters that mark the page without hiding the words.'), 7, 249),
             ),
@@ -3571,7 +3592,7 @@ $catalog = array(
             'image' => 'bk-category-cards.jpg',
             'products' => array(
                 $product('PGK-4001', 'bk-cards-postcard.jpg', lang('Illustrated Postcards'), lang('A set of ten postcards drawn by local illustrators.'), 6, 219),
-                $product('PGK-4002', 'bk-cards-envelope-paper.jpg', lang('Letterpress Card Set'), lang('Five hand-pressed cards on cotton paper, with envelopes.'), 14, 499, array('featured' => true)),
+                $pick_cards,
                 $product('PGK-4004', 'bk-cards-scissors.jpg', lang('Gift Wrap Kit'), lang('Kraft paper, cotton ribbon, tags and a small pair of scissors.'), 12, 429),
                 $product('PGK-4005', 'bk-cards-paperclip.jpg', lang('Brass Paper Clips'), lang('A tin of brass paper clips, for letters, receipts and pages to come back to.'), 6, 199),
             ),
@@ -3583,6 +3604,13 @@ $catalog = array(
             'title' => lang('Gift Cards'), 'description' => lang('Gift cards for the bookshop, sent by e-mail with their code.'),
             'image' => 'bk-cards-gift.jpg',
             'products' => $gift_cards,
+        ),
+        // The picks beside the book of the week on the home page.
+        'staff_picks' => array(
+            'parent' => 'bookshop', 'sort_order' => 6,
+            'title' => lang('Staff picks of the week'), 'description' => lang('What our booksellers are recommending this week.'),
+            'image' => 'bk-notebooks-journal.jpg',
+            'products' => array($pick_journal, $pick_pens, $pick_cards),
         ),
     ),
 );
@@ -3664,11 +3692,13 @@ $bookshop_css = implode("\n", array(
     ':is(.bg-body-tertiary,.bg-primary-subtle) .nav{--bs-nav-link-color:var(--tpl-tinted-fg);--bs-nav-link-hover-color:var(--bs-emphasis-color)}',
     ':is(.bg-body-tertiary,.bg-primary-subtle) :is(.text-secondary,.link-secondary){color:var(--bs-secondary-color)!important}',
     ':is(.bg-body-tertiary,.bg-primary-subtle) .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-color)}',
+    // A pick's description box: the description's last paragraph ends the box.
+    '.pbs-words>:last-child{margin-bottom:0}',
 ));
 
 return array(
     'name'        => lang('Bookshop'),
-    'version'     => '1.6.3',
+    'version'     => '1.7.0',
     'framework'   => 'bootstrap5',
     'order'       => 40,
     'icon'        => 'bi-book-half',

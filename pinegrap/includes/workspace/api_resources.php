@@ -686,7 +686,16 @@ function ws_api_channels_update($params)
         $changes[] = 'agent_channel';
     }
 
-    api_dry_run_stop('updated', 'workspace_channel', array('id' => (int) $channel['id'], 'fields' => $changes));
+    // The links that would work again with the channel are ended with the
+    // bring-back unless the call keeps them; a dry run names them.
+    $links = empty($params['keep_links']) ? 'end' : 'keep';
+    $detail = array('id' => (int) $channel['id'], 'fields' => $changes);
+
+    if (($archive === false) && $archived) {
+        $detail += ws_channel_back_rehearsal(ws_channel_back($viewer, $channel), $links);
+    }
+
+    api_dry_run_stop('updated', 'workspace_channel', $detail);
 
     if (!empty($data)) {
         $result = ws_channel_update($viewer, $channel, $data);
@@ -699,7 +708,7 @@ function ws_api_channels_update($params)
     // Archiving writes a line in the channel, so it is only done when the
     // state really changes.
     if (($archive !== null) && ($archive !== $archived)) {
-        $result = ws_channel_archive($viewer, ws_channel($channel['id']), $archive);
+        $result = ws_channel_archive($viewer, ws_channel($channel['id']), $archive, $links);
 
         if (!$result['ok']) {
             ws_api_channel_refused($result);

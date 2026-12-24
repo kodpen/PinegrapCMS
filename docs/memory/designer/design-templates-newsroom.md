@@ -15,7 +15,6 @@ description: News Portal and Magazine templates as one effort: the owner's decis
 
 ## Which follow-ups are still open?
 - Search noise: Update Search Index takes each page's whole text, so a headline shown in Most read or a "more" list also finds every page that listed it.
-- Feeds date and order items by `submitted_timestamp`, not the publish time (#18887).
 - `get_file.php` sends an attachment opened through edit access or Manage Forms with `Cache-Control: public`: behind a shared cache an editor's view of a draft photo could be kept for visitors. Designed-page grants already send `private`.
 
 ## What does the count on a desk list row count?

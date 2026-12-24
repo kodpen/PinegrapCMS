@@ -27,6 +27,7 @@ validate_area_access($user, 'user');
 // A reply to a form submission is opened on Edit Submitted Form only: here
 // it is a comment that does not exist.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_list_edit.php');
 $id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
 if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM comments WHERE (id = '" . $id . "') AND " . pg_form_reply_out_sql()) < 1)) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
@@ -62,6 +63,7 @@ $query =
         " . (pg_reviews_ready() ? "comments.verified_order_id," : "0 AS verified_order_id,") . "
         " . (pg_review_replies_ready() ? "comments.seller_reply, comments.seller_reply_at," : "'' AS seller_reply, 0 AS seller_reply_at,") . "
         " . (pg_schema_has('comments', 'remote_actor') ? "comments.remote_actor," : "'' AS remote_actor,") . "
+        " . pg_comment_subject_sql() . " AS subject,
         comments.created_timestamp
     FROM comments
     LEFT JOIN forms ON forms.id = comments.item_id
@@ -392,6 +394,12 @@ if (!$_POST) {
     $summary_rows = array(
         array(lang('Added'), get_relative_time(array('timestamp' => $created_timestamp)) . $created_username),
         array(lang('Page'), h(pg_comment_page_label(get_page_name($page_id), $page_id)) . ($binned ? ' (' . h(lang('In the Recycle Bin')) . ')' : '')));
+
+    // The article, product or event the comment is written under: its page
+    // draws all of them.
+    if (trim((string) $row['subject']) !== '') {
+        $summary_rows[] = array(lang('Title'), h(pg_comment_subject_label($row)));
+    }
 
     if ($output_reference_line !== '') {
         $summary_rows[] = array(lang('Form Reference Code'), $output_reference_line);

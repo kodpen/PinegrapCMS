@@ -231,8 +231,9 @@ function ws_ai_tk_show($type, $name, $value)
             return ((string) $value === 'stop') ? lang('Stop the timer') : lang('Start the timer');
     }
 
-    // An e-mail conversation's status and holder (ai_mail_kinds.php).
-    return ws_ai_mk_show($type, $name, $value) ?? ws_ai_bk_show($type, $name, $value);
+    // An e-mail conversation's status and holder (ai_mail_kinds.php), a plan
+    // item's scope, department and customer (ai_plan_kinds.php).
+    return ws_ai_mk_show($type, $name, $value) ?? ws_ai_pk_show($type, $name, $value) ?? ws_ai_bk_show($type, $name, $value);
 }
 
 /**

@@ -325,7 +325,7 @@ function ws_agent_seen_words($agent, $now)
     } elseif ($age < 86400) {
         $label = lang(array('string' => 'Last seen {var:1} h ago', 'vars' => (int) floor($age / 3600)));
     } else {
-        $label = lang(array('string' => 'Last seen {var:1}', 'vars' => date('d.m.Y H:i', $seen)));
+        $label = lang(array('string' => 'Last seen {var:1}', 'vars' => pg_short_time_text($seen)));
     }
 
     return array('label' => $label, 'not_seen' => $age >= WS_AGENT_NOT_SEEN_AFTER);
@@ -442,7 +442,7 @@ function ws_agent_door_state_words($agent, $now)
         } elseif ($age < 86400) {
             $when = lang(array('string' => '{var:1} h ago', 'vars' => (int) floor($age / 3600)));
         } else {
-            $when = date('d.m.Y H:i', $seen);
+            $when = pg_short_time_text($seen);
         }
 
         return lang(array('string' => 'It waits on its queue: it reads its requests itself, last {var:1}.', 'vars' => $when));
@@ -457,10 +457,10 @@ function ws_agent_door_state_words($agent, $now)
 
     if ((string) ($agent['door_error'] ?? '') !== '') {
         return lang(array('string' => 'The site knocks at {var:1} on each request. The last knock, {var:2}, failed; failures in a row: {var:3}.',
-            'vars' => array($host, date('d.m.Y H:i', $knock), max(1, (int) ($agent['door_failures'] ?? 0)))));
+            'vars' => array($host, pg_short_time_text($knock), max(1, (int) ($agent['door_failures'] ?? 0)))));
     }
 
-    return lang(array('string' => 'The site knocks at {var:1} on each request. The last knock, {var:2}, was answered.', 'vars' => array($host, date('d.m.Y H:i', $knock))));
+    return lang(array('string' => 'The site knocks at {var:1} on each request. The last knock, {var:2}, was answered.', 'vars' => array($host, pg_short_time_text($knock))));
 }
 
 /**
