@@ -154,7 +154,7 @@ function pg_referral_row_sql($column, $is = true)
  */
 function pg_referral_fold_email($email)
 {
-    $email = function_exists('mb_strtolower') ? mb_strtolower(trim((string) $email), 'UTF-8') : strtolower(trim((string) $email));
+    $email = pg_email_fold(pg_email_one_spelling(trim((string) $email)));
     $at = strrpos($email, '@');
 
     if (($at === false) || ($at === 0) || (strpos($email, ' ') !== false)) {

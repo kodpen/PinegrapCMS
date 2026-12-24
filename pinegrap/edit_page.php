@@ -1668,6 +1668,10 @@ if (!$_POST) {
 
         // The comments moderator is one address, checked while comments are
         // on (the box is hidden otherwise).
+        if (isset($_POST['comments_administrator_email_to_email_address'])) {
+            $_POST['comments_administrator_email_to_email_address'] = pg_email_one_spelling($_POST['comments_administrator_email_to_email_address']);
+        }
+
         if (($_POST['comments'] ?? '') == '1') {
             pg_page_form_refuse($liveform, pg_email_field_errors(array('comments_administrator_email_to_email_address' => $_POST['comments_administrator_email_to_email_address'] ?? '')), $form_url);
         }

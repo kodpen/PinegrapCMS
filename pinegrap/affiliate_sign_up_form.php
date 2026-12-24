@@ -173,11 +173,9 @@ if (!isset($_POST['submit'])) {
     // The address becomes the account's e-mail, which signs in like a
     // username: it must not be another account's e-mail or username, or the
     // sign-in lookup could find either account for it.
-    $query = "SELECT user_id FROM user WHERE ((user_username = ?) OR (user_email = ?)) AND (user_id != ?)";
-    $result = db_q($query, array(
-        (string) $liveform->get_field_value('email_address'),
-        (string) $liveform->get_field_value('email_address'),
-        (string) (int) $user_id)) or output_error('Query failed.');
+    $new_email_address = $liveform->get_field_value('email_address');
+    $query = "SELECT user_id FROM user WHERE ((" . pg_email_address_sql('user_username', $new_email_address) . ") OR (" . pg_email_address_sql('user_email', $new_email_address) . ")) AND (user_id != ?)";
+    $result = db_q($query, array((string) (int) $user_id)) or output_error('Query failed.');
     if (mysqli_num_rows($result) > 0) {
         $liveform->mark_error('email_address', lang('That email address is already in use. Please enter a different email address.'));
         $liveform->assign_field_value('email_address', '');

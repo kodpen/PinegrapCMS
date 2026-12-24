@@ -41,6 +41,7 @@ if (!defined('INSTALL_OR_UPDATE') && !defined('PG_FUNCTIONS_DIR')) {
 
 // The installer requires this file before functions.php.
 require_once(dirname(__FILE__) . '/fn/software_languages.php');
+require_once(dirname(__FILE__) . '/authentication.php');
 
 // The variables that are read, in the order the usage text lists them, with what each one is.
 function install_cli_variables() {
@@ -195,7 +196,7 @@ function install_cli_read($env, $defaults, $starter_sites) {
 
 	}
 
-	$email = $value('PG_INSTALL_ADMIN_EMAIL');
+	$email = pg_email_one_spelling($value('PG_INSTALL_ADMIN_EMAIL'));
 
 	// The installation screen leaves the format to the browser's field; here there is no
 	// browser, and the address becomes the site's own e-mail address and the fallback

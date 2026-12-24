@@ -440,7 +440,7 @@ function pg_order_access_waiting($order_id)
         $account = db_item(
             "SELECT user_id" . (pg_user_email_verified_at_column() ? ", user_email_verified_at" : ", NULL AS user_email_verified_at") . "
             FROM user
-            WHERE user_email = '" . e($order['billing_email_address']) . "'
+            WHERE " . pg_email_address_sql('user_email', $order['billing_email_address']) . "
             LIMIT 1");
     }
 

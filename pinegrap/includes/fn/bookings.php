@@ -718,7 +718,7 @@ function pg_booking_customer($booking)
     return array(
         'user_id' => isset($booking['user_id']) ? max(0, (int) $booking['user_id']) : 0,
         'name'    => $text('name', 100),
-        'email'   => $text('email', 191),
+        'email'   => pg_email_one_spelling($text('email', 191)),
         'phone'   => $text('phone', 40),
         'notes'   => isset($booking['notes']) ? (string) $booking['notes'] : '',
     );

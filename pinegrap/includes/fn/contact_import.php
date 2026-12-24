@@ -39,7 +39,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_dates.php');
  */
 function pg_contact_import_email($cell, $max_length = 0)
 {
-    $address = trim(pg_csv_formula_unguard(trim((string) $cell)));
+    $address = pg_email_address_pasted(trim(pg_csv_formula_unguard(trim((string) $cell))));
 
     if ($address === '') {
         return array('value' => '', 'problem' => '');

@@ -1449,7 +1449,7 @@ if (!$_POST) {
         }
 
         $_POST['username'] = trim($_POST['username'] ?? '');
-        $_POST['email'] = trim($_POST['email'] ?? '');
+        $_POST['email'] = pg_email_address_pasted(trim($_POST['email'] ?? ''));
 
         // The save writes every right anew, so it is refused when they are no
         // longer the ones the screen opened with. A form without the field

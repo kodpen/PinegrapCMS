@@ -444,7 +444,7 @@ function pg_ops_alert_recipient_roles(array $addresses)
 
         // A disabled account cannot open the Backup Manager, so its role
         // does not earn the link.
-        $rows = db_q("SELECT user_role FROM user WHERE user_email = ?" . pg_user_enabled_sql(), array((string) $address));
+        $rows = db_q("SELECT user_role FROM user WHERE " . pg_email_address_sql('user_email', $address) . pg_user_enabled_sql());
 
         if (!($rows instanceof \mysqli_result)) {
             continue;

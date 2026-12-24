@@ -339,7 +339,7 @@ function pg_email_preferences_signature($email_address, $contact_id = 0)
         return '';
     }
 
-    $address = strtolower(trim((string) $email_address));
+    $address = strtolower(pg_email_one_spelling(trim((string) $email_address)));
     $contact_id = (int) $contact_id;
 
     if ($contact_id <= 0) {

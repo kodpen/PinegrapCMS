@@ -194,13 +194,11 @@ if (!$_POST) {
             FROM user
             WHERE
                 (
-                    (user_username = ?)
-                    OR (user_email = ?)
+                    (" . pg_email_address_sql('user_username', $liveform->get_field_value('email_address')) . ")
+                    OR (" . pg_email_address_sql('user_email', $liveform->get_field_value('email_address')) . ")
                 )
                 AND (user_id != ?)";
         $result = db_q($query, array(
-            (string) $liveform->get_field_value('email_address'),
-            (string) $liveform->get_field_value('email_address'),
             (string) $signed_in_user_id)) or output_error('Query failed.');
         
         // if e-mail address is already in use by another user

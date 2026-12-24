@@ -5,7 +5,7 @@ module: mail_bounces
 ---
 
 ## How is an IDN domain keyed?
-- By the address's one spelling, the function every other place uses: `pg_email_one_spelling()` in `includes/authentication.php` gives the domain in its xn-- form (intl, UTS #46, nontransitional, as PHPMailer sends it).
+- By the function every other place uses, `pg_email_domain_ascii()` ([[email-address-one-spelling]]): the domain in its xn-- form. The domain is no longer folded ς to σ first: they are two domains.
 - Architect (2026-12-19, agent channel note 39): no schema change. `pg_mail_bounce_address()` lower-cases the address first (`pg_mail_bounce_fold()`); the local part is only lower-cased. Since #16911.
 - Why: before, `ali@münchen.de` and `ali@xn--mnchen-3ya.de` were two keys; a block on one did not stop mail written in the other.
 - Without intl (`pg_email_idn_ready()` false) or for a domain intl refuses, the domain stays as written, as before #16911.

@@ -234,9 +234,9 @@ if ($management == TRUE) {
             "SELECT user_id, user_email
             FROM user
             WHERE
-                (user_username = ?)
-                OR (user_email = ?)";
-        $result = db_q($query, array((string) $username_or_email_address, (string) $username_or_email_address)) or output_error('Query failed.');
+                (" . pg_email_address_sql('user_username', $username_or_email_address) . ")
+                OR (" . pg_email_address_sql('user_email', $username_or_email_address) . ")";
+        $result = db_q($query) or output_error('Query failed.');
 
         // If a user was found, then determine if we should add watcher in a certain way.
         if (mysqli_num_rows($result) > 0) {

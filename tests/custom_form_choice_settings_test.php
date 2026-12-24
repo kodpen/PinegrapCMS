@@ -119,6 +119,7 @@ function _test_cf_choice_run($calls)
 		function db_values($sql) { return db($sql)->fetchAll(PDO::FETCH_COLUMN); }
 		function db_value($sql) { return db($sql)->fetchColumn(); }
 		function check_edit_access($folder) { return false; }
+		require_once $pg_dir . "/includes/authentication.php";
 		function validate_email_address($address) { return (bool) preg_match("/^[^@ ]+@[^@ ]+[.][a-z]+$/", $address); }
 		function test_insert_id() { global $pdo; return $pdo->lastInsertId(); }
 		eval("?>" . str_replace("mysqli_insert_id(db::\$con)", "test_insert_id()", file_get_contents($pg_dir . "/includes/fn/custom_form.php")));

@@ -34,7 +34,7 @@ function ws_flow_mail_sender_normalize($config)
     $line = function ($key, $max) use ($config) {
         $value = $config[$key] ?? '';
 
-        return is_scalar($value) ? mb_substr(trim((string) preg_replace('/[\r\n\t]+/', ' ', (string) $value)), 0, $max) : '';
+        return is_scalar($value) ? mb_substr(pg_email_one_spelling(trim((string) preg_replace('/[\r\n\t]+/', ' ', (string) $value))), 0, $max) : '';
     };
 
     return array(

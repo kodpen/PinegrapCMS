@@ -846,7 +846,7 @@ function pg_feedback_staff_address($recipient)
         return false;
     }
 
-    $user = db_item("SELECT * FROM user WHERE user_email = '" . e((string) $recipient) . "' LIMIT 1");
+    $user = db_item("SELECT * FROM user WHERE " . pg_email_address_sql('user_email', (string) $recipient) . " LIMIT 1");
 
     return is_array($user) && pg_privacy_rule_is_staff($user);
 }
@@ -876,7 +876,7 @@ function pg_feedback_consent_facts($purpose, $channel, $recipient)
     if ($channel === 'email') {
         require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
 
-        $facts['opted_in'] = (bool) db_value("SELECT id FROM contacts WHERE email_address = '" . e((string) $recipient) . "' AND opt_in = '1' LIMIT 1");
+        $facts['opted_in'] = (bool) db_value("SELECT id FROM contacts WHERE " . pg_email_address_sql('email_address', (string) $recipient) . " AND opt_in = '1' LIMIT 1");
         $facts['iys_refused'] = pg_iys_email_refused($recipient);
     } else {
         $facts['number_refusal'] = pg_sms_marketing_permission((string) $recipient);

@@ -355,7 +355,7 @@ function api_customers_list($params) {
 
 	if (isset($params['email']) && $params['email'] !== '') {
 
-		$where[] = "contacts.email_address = '" . escape(pg_email_address_from_query($params['email'])) . "'";
+		$where[] = pg_email_address_sql('contacts.email_address', pg_email_address_from_query($params['email']));
 
 	}
 
@@ -1136,7 +1136,7 @@ function api_customer_sync_opt_in($contact_id, $email, $opt_in) {
 	}
 
 	api_exec("UPDATE contacts SET opt_in = '" . (($opt_in === '1') ? '1' : '0') . "'" . pg_contact_answered_sql() . "
-		WHERE (email_address = '" . escape($email) . "') AND (id <> '" . (int)$contact_id . "')");
+		WHERE (" . pg_email_address_sql('email_address', $email) . ") AND (id <> '" . (int)$contact_id . "')");
 
 	pg_audit_record_many('update', 'contacts', $audit_before);
 

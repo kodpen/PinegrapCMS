@@ -1991,7 +1991,7 @@ function pg_picker_erp_account_search_sql($query)
     $code = pg_picker_erp_account_code($query);
 
     return "((LOWER(title) LIKE '%" . $term . "%') OR (tax_number LIKE '%" . $term . "%') OR (LOWER(email) LIKE '%" . $term . "%')"
-        . pg_phone_search_or_sql(array('phone'), $query)
+        . pg_email_search_or_sql(array('email'), $query) . pg_phone_search_or_sql(array('phone'), $query)
         . (($code > 0) ? " OR (id = " . $code . ")" : '') . ")";
 }
 

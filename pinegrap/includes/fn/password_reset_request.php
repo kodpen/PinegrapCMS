@@ -41,7 +41,7 @@ function pg_password_reset_request($email, $send_to, $set_password_url, $reset_e
             user_username AS username,
             user_email AS email
         FROM user
-        WHERE user_email = '" . e($email) . "'" . pg_user_enabled_sql());
+        WHERE " . pg_email_address_sql('user_email', $email) . pg_user_enabled_sql());
 
     // No account for this address (a disabled account counts as none).
     //

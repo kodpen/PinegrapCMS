@@ -57,6 +57,7 @@ function test_shipment_method_the_order_carriers_are_read_in()
 function shipment_method_test_run($steps)
 {
 	$functions = array(
+		'pg_email_idn_ready', 'pg_email_domain_ascii', 'pg_email_one_spelling',
 		'pg_transliterate_ascii_table', 'pg_transliterate_to_ascii', 'pg_shipping_carriers', 'pg_shipping_carrier_exists', 'pg_shipping_carrier', 'pg_shipping_method_carrier',
 		'pg_shipping_carrier_text', 'pg_shipping_carrier_names', 'pg_shipping_default_carrier', 'pg_shipment_tracking_url_clean',
 		'pg_shipment_statuses', 'pg_shipment_rows', 'pg_shipment_method', 'pg_shipment_methods', 'pg_shipment_view', 'pg_shipment_api_parcel',

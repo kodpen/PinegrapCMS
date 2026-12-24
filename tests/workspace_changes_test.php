@@ -190,8 +190,8 @@ function test_workspace_changes_user_email_checked_against_usernames()
 	$check = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 	$user = substr($check, strpos($check, "case 'user':"), strpos($check, "case 'form':") - strpos($check, "case 'user':"));
 
-	pg_assert_contains("user_email = '\" . e(\$values['email']) . \"'", $user, 'another account\'s address');
-	pg_assert_contains("user_username = '\" . e(\$values['email']) . \"'", $user, 'and another account\'s username');
+	pg_assert_contains("pg_email_address_sql('user_email', \$values['email'])", $user, 'another account\'s address');
+	pg_assert_contains("pg_email_address_sql('user_username', \$values['email'])", $user, 'and another account\'s username');
 	pg_assert_contains("user_id <> '\" . (int) \$record['id'] . \"'", $user, 'the account itself excluded');
 }
 

@@ -695,7 +695,7 @@ function mailchimp_sync_orders() {
                 id,
                 opt_in
             FROM contacts
-            WHERE email_address = '" . e($mailchimp_order['customer']['email_address']) . "'
+            WHERE " . pg_email_address_sql('email_address', $mailchimp_order['customer']['email_address']) . "
             ORDER BY timestamp DESC
             LIMIT 1");
 

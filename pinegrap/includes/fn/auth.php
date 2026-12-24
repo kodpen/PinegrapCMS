@@ -171,8 +171,8 @@ function pg_password_insert_fragments($password)
 //   new user_id.
 function create_member_user($data)
 {
-    $email    = isset($data['email'])    ? (string) $data['email']    : '';
-    $username = isset($data['username']) ? (string) $data['username'] : '';
+    $email    = isset($data['email'])    ? pg_email_one_spelling($data['email']) : '';
+    $username = isset($data['username']) ? pg_email_one_spelling($data['username']) : '';
     $role     = (isset($data['role']) && ($data['role'] !== '')) ? (string) $data['role'] : '3';
 
     // A supplied password is stored as a modern hash (algo 2). No password means
@@ -376,7 +376,7 @@ function pg_member_email_repeat_ok($email, $repeat)
         return false;
     }
 
-    return ((string) $repeat === (string) $email);
+    return (pg_email_one_spelling($repeat) === pg_email_one_spelling($email));
 }
 
 // Whether a member widget's tree (the decoded shared_components.tree_json)
@@ -547,6 +547,7 @@ function pg_member_register($form, $opts = array())
     // with a warning, and stored that as the member's name or password.
     pg_liveform_single_values($form, array('first_name', 'last_name', 'username', 'email', 'email_verify',
         'password', 'password_verify', 'password_hint', 'opt_in', 'opt_in_sms', 'register_remember_me', 'remember_me'));
+    pg_liveform_email_spelling($form, array('email', 'username'));
 
     $has_username = $form->field_in_session('username');
 
@@ -569,7 +570,7 @@ function pg_member_register($form, $opts = array())
         $username = (string) $form->get_field_value('username');
         if (db_value(
             "SELECT COUNT(*) FROM user
-            WHERE (user_username = '" . escape($username) . "') OR (user_email = '" . escape($username) . "')") > 0) {
+            WHERE (" . pg_email_address_sql('user_username', $username) . ") OR (" . pg_email_address_sql('user_email', $username) . ")") > 0) {
             $form->mark_error('username', lang('The username you entered is already in use. Please enter a different username.'));
             $out['taken'] = 'username';
         }
@@ -592,7 +593,7 @@ function pg_member_register($form, $opts = array())
     if ($form->check_field_error('email') == false) {
         if (db_value(
             "SELECT COUNT(*) FROM user
-            WHERE (user_email = '" . escape($email) . "') OR (user_username = '" . escape($email) . "')") > 0) {
+            WHERE (" . pg_email_address_sql('user_email', $email) . ") OR (" . pg_email_address_sql('user_username', $email) . ")") > 0) {
             $form->mark_error('email', lang('The email address you entered is already in use. Please enter a different email address.'));
             $form->mark_error('email_verify');
             $out['taken'] = 'email';
@@ -683,7 +684,7 @@ function pg_member_register($form, $opts = array())
     if ($same_address_opt_in !== '') {
         $audit_same_address = pg_audit_fetch_by('contacts', 'email_address', $email);
         unset($audit_same_address[$contact_id]);
-        db("UPDATE contacts SET " . $same_address_opt_in . " WHERE email_address = '" . e($email) . "' AND id <> '" . (int) $contact_id . "'");
+        db("UPDATE contacts SET " . $same_address_opt_in . " WHERE " . pg_email_address_sql('email_address', $email) . " AND id <> '" . (int) $contact_id . "'");
         pg_audit_site_record_many('update', 'contacts', $audit_same_address);
     }
 
@@ -857,6 +858,7 @@ function pg_member_activate($form, $opts = array())
         $form->validate_required_field('username', lang('Username is required.'));
     }
     $form->validate_required_field($email_field, lang('Email is required.'));
+    pg_liveform_email_spelling($form, array($email_field, 'username'));
 
     pg_member_text_lengths($form, array('first_name' => 'first_name', 'last_name' => 'last_name',
         'username' => 'username', 'email' => $email_field));
@@ -867,7 +869,7 @@ function pg_member_activate($form, $opts = array())
         $username = (string) $form->get_field_value('username');
         if (db_value(
             "SELECT COUNT(*) FROM user
-            WHERE (user_username = '" . escape($username) . "') OR (user_email = '" . escape($username) . "')") > 0) {
+            WHERE (" . pg_email_address_sql('user_username', $username) . ") OR (" . pg_email_address_sql('user_email', $username) . ")") > 0) {
             $form->mark_error('username', lang('The username you entered is already in use. Please enter a different username.'));
         }
     }
@@ -888,7 +890,7 @@ function pg_member_activate($form, $opts = array())
     if ($form->check_field_error($email_field) == false) {
         if (db_value(
             "SELECT COUNT(*) FROM user
-            WHERE (user_email = '" . escape($email) . "') OR (user_username = '" . escape($email) . "')") > 0) {
+            WHERE (" . pg_email_address_sql('user_email', $email) . ") OR (" . pg_email_address_sql('user_username', $email) . ")") > 0) {
             $form->mark_error($email_field, lang('The email address you entered is already in use. Please enter a different email address.'));
             $form->mark_error($verify_field);
         }
@@ -974,7 +976,7 @@ function pg_member_activate_write($form, array $opts, $contact_id, $email)
     if ($contact_opt_in !== '') {
         $audit_same_address = pg_audit_fetch_by('contacts', 'email_address', $email);
         unset($audit_same_address[$contact_id]);
-        db("UPDATE contacts SET " . $contact_opt_in . " WHERE email_address = '" . e($email) . "' AND id <> '" . (int) $contact_id . "'");
+        db("UPDATE contacts SET " . $contact_opt_in . " WHERE " . pg_email_address_sql('email_address', $email) . " AND id <> '" . (int) $contact_id . "'");
         pg_audit_site_record_many('update', 'contacts', $audit_same_address);
     }
 
@@ -2264,7 +2266,7 @@ function pg_password_changed_sql()
 // whether that column is there; null asks the schema. Pure when it is given.
 function pg_user_reset_link_clear_sql($new_email, $verified_column = null)
 {
-    $same = "BINARY user_email = BINARY '" . escape((string) $new_email) . "'";
+    $same = "BINARY user_email = BINARY '" . escape(pg_email_one_spelling($new_email)) . "'";
 
     if ($verified_column === null) {
         $verified_column = pg_user_email_verified_at_column();
@@ -2692,8 +2694,8 @@ function validate_login($username, $password)
         FROM user
         WHERE
             (
-                (user_username = '" . escape($username) . "')
-                OR (user_email = '" . escape($username) . "')
+                (" . pg_email_address_sql('user_username', $username) . ")
+                OR (" . pg_email_address_sql('user_email', $username) . ")
             )" . pg_user_enabled_sql() . "
         LIMIT 1");
 
@@ -2924,11 +2926,26 @@ function pg_logout_token_plan($cookie_selector, $cookie_owner, $bound_selector, 
     );
 }
 
+// Writes the e-mail addresses among a form's named fields in their one
+// spelling (pg_email_one_spelling()), a user name that is one included: it
+// signs in as an address does. liveform does it for a posted form; a form a
+// caller filled itself (the storefront API) comes here as it was given.
+function pg_liveform_email_spelling($form, array $fields)
+{
+    foreach ($fields as $field) {
+        $value = $form->get_field_value($field);
+
+        if (is_string($value) && (($address = pg_email_one_spelling($value)) !== $value)) {
+            $form->assign_field_value($field, $address);
+        }
+    }
+}
+
 // The username can either be a username or email address for a user.
 function validate_username($username)
 {
-    $query = "SELECT user_id FROM user WHERE (user_username = ?) OR (user_email = ?)";
-    $result = db_q($query, array((string) $username, (string) $username)) or output_error(lang('Query failed'));
+    $query = "SELECT user_id FROM user WHERE (" . pg_email_address_sql('user_username', $username) . ") OR (" . pg_email_address_sql('user_email', $username) . ")";
+    $result = db_q($query) or output_error(lang('Query failed'));
     if (mysqli_num_rows($result) > 0) {
         return true;
     } else {
@@ -5392,7 +5409,7 @@ function initialize_user()
             // A disabled account is no match: it costs and answers what an
             // unknown name does.
             $cred = db_item("SELECT " . pg_password_select_columns() . ", user_email, user_role FROM user
-                WHERE ((user_username = '" . e(API_USERNAME) . "') OR (user_email = '" . e(API_USERNAME) . "'))" . pg_user_enabled_sql() . " LIMIT 1");
+                WHERE ((" . pg_email_address_sql('user_username', API_USERNAME) . ") OR (" . pg_email_address_sql('user_email', API_USERNAME) . "))" . pg_user_enabled_sql() . " LIMIT 1");
 
             $api_password_ok = false;
 
@@ -5708,7 +5725,8 @@ function pg_login_throttle_account_subject($identifier)
 {
     static $keys = array();
 
-    $identifier = is_scalar($identifier) ? trim((string) $identifier) : '';
+    // Both spellings of an address's domain are one account, so one counter.
+    $identifier = is_scalar($identifier) ? pg_email_one_spelling(trim((string) $identifier)) : '';
 
     if ($identifier === '') {
         return '';

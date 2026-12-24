@@ -703,7 +703,7 @@ function erp_import_normalize_row($cells, $mapping, $defaults, $fields = null)
                 break;
 
             case 'email':
-                $account['email'] = mb_strtolower($value, 'UTF-8');
+                $account['email'] = mb_strtolower(pg_email_one_spelling($value), 'UTF-8');
                 break;
 
             default:
