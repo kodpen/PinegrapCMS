@@ -299,11 +299,7 @@ function pg_dashboard_v2_queue_counts($user)
                 'count'    => $shipping['orders'],
                 'packages' => $shipping['packages'],
                 'late'     => (int) $shipping['late'],
-                // The list's unshipped filter over the lane's window.
-                'url'      => pg_dashboard_list_url('view_orders.php', array(
-                    'reset'            => 'true',
-                    'advanced_filters' => 'true',
-                    'shipping_status'  => 'unshipped'), pg_dashboard_days_back(strtotime(date('Y-m-d', $now)), $shipping['window_days']), $now),
+                'url'      => pg_dashboard_ops_shipping_list_url($shipping['window_days'], $now),
             );
             $counts['older_orders'] = pg_older_orders_line(pg_dashboard_ops_shipping_scope()['since']);
         }

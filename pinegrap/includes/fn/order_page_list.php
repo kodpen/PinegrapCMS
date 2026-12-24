@@ -324,9 +324,10 @@ function pg_order_page_list_advanced(array $state, $order_date_type)
         $shipping = true;
     }
 
+    // The quick filters' own reading of what has left, without the payment:
+    // the Shipping Report links here and counts unpaid orders too.
     if (in_array($value('shipping_status'), array('shipped', 'unshipped'), true)) {
-        $where .= " AND ((SELECT COUNT(*) FROM order_items WHERE (order_items.order_id = orders.id) AND (order_items.ship_to_id != '0')"
-            . ' AND (order_items.quantity > order_items.shipped_quantity)) ' . (($value('shipping_status') === 'shipped') ? '=' : '>') . ' 0)';
+        $where .= ' AND ' . pg_order_list_quick_sql(($value('shipping_status') === 'shipped') ? 'sent' : 'unshipped', date('Y-m-d'), false, pg_shipment_rows_ready());
     }
 
     if ((ECOMMERCE_MULTICURRENCY === true) && $value('currency_code')) {
