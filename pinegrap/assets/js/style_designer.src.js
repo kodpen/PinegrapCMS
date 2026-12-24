@@ -77157,6 +77157,7 @@ const StyleDesigner = (function () {
                 ['__item_image_alt',         _sdT('Image alt text')],
                 ['__item_url',               _sdT('Product detail page URL')],
                 ['__item_ship_to',           _sdT('This item\'s shipping address')],
+                ['__item_booking',           _sdT('The booking a deposit holds')],
                 ['__item_has_form_data',     _sdT('Has product form answers (1 or empty)')],
                 ['__item_has_gift_card',     _sdT('Has gift cards (1 or empty)')]
             ].concat(SW_ORDER_LINE_ENTITY_TOKENS, SW_PRODUCT_ENTITY_TOKENS)

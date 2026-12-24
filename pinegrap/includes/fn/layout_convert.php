@@ -1715,6 +1715,7 @@ function _pg_lc_view_order_map($none)
         "h(\$item['short_description'])" => 'token:__item_short_description',
         "h(\$item['calendar_event']['name'])" => 'token:__item_event_name',
         "\$item['calendar_event']['date_and_time_range']" => 'token:__item_event_date',
+        "\$item['member_line'] ?? ''" => 'token:__item_booking',
         "h(\$item['recurring_payment_period'])" => 'token:__item_payment_period',
         "pg_format_number(\$item['recurring_number_of_payments'], 0)" => 'token:__item_payment_count',
         "get_absolute_time(array('timestamp' => strtotime(\$item['recurring_start_date']), 'type' => 'date', 'size' => 'long'))" => 'token:__item_first_payment_date',
