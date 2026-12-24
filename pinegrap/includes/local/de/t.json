@@ -7264,7 +7264,7 @@
     "The order is the deposit of a booking: {var:1}.": "Die Bestellung ist die Anzahlung einer Buchung: {var:1}.",
     "The order just opened an account for the buyer": "Die Bestellung hat gerade ein Konto für den Käufer eröffnet",
     "The order must be at least {var:1}.": "Die Bestellung muss mindestens {var:1} betragen.",
-    "The order note (notes) takes up to 1,000 characters. The shop reads it on View Order, on the printed order and the packing slip, in the order e-mail, in the export and over the API.": "Die Bestellnotiz (notes) fasst bis zu 1.000 Zeichen. Der Shop liest sie unter „Bestellung ansehen“, auf der gedruckten Bestellung und dem Lieferschein, in der Bestell-E-Mail, im Export und über die API.",
+    "The order note (notes) takes up to 1,000 characters. The shop reads it on View Order, on the printed order and the packing slip, in the order e-mail, in the export and over the API.": "Die Bestellnotiz (notes) fasst bis zu 1.000 Zeichen. Der Shop liest sie unter „Bestellung ansehen“, auf der gedruckten Bestellung und dem Packzettel, in der Bestell-E-Mail, im Export und über die API.",
     "The order number could not be taken. Try again.": "Die Bestellnummer konnte nicht vergeben werden. Versuchen Sie es erneut.",
     "The order number is missing.": "Die Bestellnummer fehlt.",
     "The order of this folder among the folders beside it": "Die Reihenfolge dieses Ordners unter den Ordnern daneben",
