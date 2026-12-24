@@ -26164,7 +26164,10 @@
             var foot = el('div', 'ws-card-foot ws-qs-foot');
             var go = button('pg-button pg-button-ghost pg-button-sm ws-card-push', t('qs_open'));
 
-            foot.appendChild(el('span', 'ws-card-count', t(layout.direct ? 'aq_click_answers' : (other ? 'qs_tick_or_write' : 'qs_tick'))));
+            // The box's sentences: whose answer it is, or that the press is it.
+            var names = (poll.asked || []).map(function (person) { return person.name; }).join(', ');
+
+            foot.appendChild(el('span', 'ws-card-count', layout.direct ? t('aq_click_answers') : (names ? t('aq_only', names) : '')));
             go.setAttribute('data-ws-qs', 'open');
             go.addEventListener('click', function () {
                 if (item.thread) {

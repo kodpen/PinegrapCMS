@@ -541,8 +541,6 @@ function ws_question_stack_js_strings()
         'qs_place'         => ws_js_template('Question {var:1} of {var:2}', 2),
         'qs_place_short'   => ws_js_template('{var:1} / {var:2}', 2),
         'qs_new'           => ws_js_template('{var:1} asks you a question: {var:2}', 2),
-        'qs_tick'          => lang('Tick your answers, then Send.'),
-        'qs_tick_or_write' => lang('Tick an answer or write your own, then Send.'),
         'qs_choose_first'  => lang('Tick an answer first.'),
         'qs_open'          => lang('Open in the conversation'),
         'qs_left'          => lang('This question no longer waits for an answer.'),

@@ -9,7 +9,7 @@ description: The stack of open agent questions above the message box (AQS2): who
 - `questionHolder()`, `drawQuestions()`, `questionCardNode()`, `fitQuestions()`, `answerLineNode()` in `workspace.js`; `.ws-qs-*`, `.ws-answered-*`. Pure: `questionStackRoom()`, `questionStackNext()`, `questionStackKey()`, `openItemsBesideStack()`.
 
 ## How is it answered?
-- By the box's rules: one answer and no "Other" is the press itself; several answers or "Other" tick, then Send. After the answer the next question takes the front, the last one gives the focus to the message box.
+- By the box's rules: one answer and no "Other" is the press itself; several answers or "Other" tick, then Send (architect, 2026-12-24: the box's rule, though the drawing answered on the press). The foot says the box's sentence. After the answer the next question takes the front, the last one gives the focus to the message box.
 - One press answers once: the card is off while its answer is on its way, and for 400 ms after the front changed no press or figure key counts (the second press of a double click meets the next card).
 - A refusal, or a question that left while words were written in it, says so in an amber line of the stack; the words stand there with "Put my words in the message box".
 - Ticks and words not sent are kept by question (`questionDrafts`) over a look, a fold, another tab and another channel, until the page is left.
