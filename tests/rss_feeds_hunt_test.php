@@ -41,7 +41,7 @@ function test_rss_hunt_catalog_list_page_feed_needs_the_shop()
 	pg_assert_contains("pg_sw_feature_off('catalog_listing') === '' && (\$_pg_rss_widget = _pg_find_system_widget_on_page(\$page_id, 'catalog_listing'))", $page, 'get_page.php answers no catalog list feed with the shop off');
 
 	$content = _rss_feeds_hunt_source('get_page_content.php');
-	pg_assert_contains("(\$_pg_sw_detail_only || pg_sw_feature_off('catalog_listing') !== '') ? null : _pg_find_system_widget_on_page(\$page_id, 'catalog_listing')", $content, 'the head announces no catalog list feed with the shop off');
+	pg_assert_contains("\$_pg_sw_detail_only || pg_sw_feature_off('catalog_listing') !== '') ? null : _pg_find_system_widget_on_page(\$page_id, 'catalog_listing')", $content, 'the head announces no catalog list feed with the shop off');
 }
 
 // A catalog feed's page address: the page name and the address segment it

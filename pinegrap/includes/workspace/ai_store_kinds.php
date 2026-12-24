@@ -637,6 +637,12 @@ function ws_change_write_return($viewer, $action, $record, $values)
         );
         $done = pg_return_refund($id, $options, (int) $viewer['id']);
 
+        // A card has no place for the second question: the return's screen
+        // asks it.
+        if (($done['code'] ?? '') === 'money_elsewhere') {
+            $done['error'] .= ' ' . lang('Nothing has been refunded. Refund it on the return\'s own screen, which asks you to confirm.');
+        }
+
         // An answer the payment service left unclear keeps the return
         // refunded, but nobody knows whether the money went back: its words
         // (look on the service's own screen, do not send it again) are shown

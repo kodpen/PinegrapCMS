@@ -135,12 +135,12 @@ foreach ($rows as $row) {
 $columns = array(
     'return' => array('heading' => lang('Return No.')),
     'order' => array('heading' => lang('Order Number')),
-    'customer' => array('heading' => lang('Customer')),
+    'customer' => array('heading' => lang('Customer'), 'card' => true),
     'items' => array('heading' => lang('Items')),
     'reason' => array('heading' => lang('Reason')),
-    'status' => array('heading' => lang('Status'), 'kind' => 'badge'),
-    'requested' => array('heading' => lang('Requested on'), 'kind' => 'date'),
-    'refund_due' => array('heading' => lang('Refund due by'), 'kind' => 'date'),
+    'status' => array('heading' => lang('Status'), 'kind' => 'badge', 'card' => true),
+    'requested' => array('heading' => lang('Requested on'), 'kind' => 'date', 'card' => true),
+    'refund_due' => array('heading' => lang('Refund due by'), 'kind' => 'date', 'card' => true),
 );
 $sort_columns = array();
 

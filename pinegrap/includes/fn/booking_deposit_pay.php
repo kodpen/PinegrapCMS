@@ -433,6 +433,13 @@ function pg_booking_pay_charge($method, $token, $now)
         return array('outcome' => 'expired', 'error' => lang('The time we kept for you ran out and is no longer free. Please pick another one.'));
     }
 
+    $key = ($method === 'Offline Payment') ? '' : pg_payment_order_driver((string) $method, (string) ECOMMERCE_PAYMENT_GATEWAY);
+    $earlier = pg_form_payment_earlier($order, $key, $pending);
+
+    if ($earlier !== null) {
+        return $earlier;
+    }
+
     if ($method === 'Offline Payment') {
         $outcome = pg_form_payment_finish($order, $method, '', 'paid', array(), '');
         $booking = db_item("SELECT * FROM bookings WHERE id = '" . (int) $pending['booking_id'] . "' LIMIT 1");
@@ -445,7 +452,6 @@ function pg_booking_pay_charge($method, $token, $now)
         return $outcome;
     }
 
-    $key = pg_payment_order_driver((string) $method, (string) ECOMMERCE_PAYMENT_GATEWAY);
     $return_mode = pg_payment_return_mode($key);
     $result = db_q(pg_order_lines_sql(), array((string) $order['id'])) or output_error('Query failed.');
     $lines = array();

@@ -531,7 +531,7 @@ function pg_place_list_reason_text($reason)
 
 /**
  * The list's order as the list widget gives it: the record's id or date, a
- * record statistic read for its detail page (pg_sw_counter_order_sql()) or a
+ * record statistic read for its detail page (pg_sw_counter_order()) or a
  * field of the form (pg_sw_form_list_field_order()), then its second order,
  * the record's id last. An order that gives nothing (an unknown field, a
  * statistic without a detail page) falls back to the date, as the list's.
@@ -571,10 +571,10 @@ function pg_place_list_order($form_page_id, $cfg, $lookup = null, $stats_ready =
             $stats_ready = function_exists('pg_sfv_stats_ready') && pg_sfv_stats_ready();
         }
 
-        $counter = pg_sw_counter_order_sql($field, $direction, isset($cfg['detail_page_id']) ? $cfg['detail_page_id'] : 0, isset($cfg['order_recent_days']) ? $cfg['order_recent_days'] : null, (bool) $stats_ready);
+        $counter = pg_sw_counter_order($field, $direction, isset($cfg['detail_page_id']) ? $cfg['detail_page_id'] : 0, isset($cfg['order_recent_days']) ? $cfg['order_recent_days'] : null, (bool) $stats_ready, $alias);
 
         if ($counter !== null) {
-            return ($counter === '') ? null : array('sql' => $counter, 'join' => '');
+            return $counter ? $counter : null;
         }
 
         $row = call_user_func($lookup, $field);
@@ -597,9 +597,13 @@ function pg_place_list_order($form_page_id, $cfg, $lookup = null, $stats_ready =
         $order['join'] = trim($order['join'] . ' ' . $second['join']);
     }
 
+    if (!empty($order['last'])) {
+        $order['sql'] .= ', ' . $order['last'];
+    }
+
     $order['sql'] .= ', forms.id ' . $direction;
 
-    return $order;
+    return array('sql' => $order['sql'], 'join' => $order['join']);
 }
 
 /**
