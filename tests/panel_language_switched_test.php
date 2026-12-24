@@ -139,3 +139,14 @@ function test_panel_language_switched_claude_allowance()
 	pg_assert_true(!ws_claude_error_is_allowance(''), 'none');
 	pg_assert_contains('ws_claude_error_is_allowance(ws_claude_config()[\'error\'])', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/claude.php'), 'the waiting line asks it');
 }
+
+// A repeating expense whose till is taken off warns once, whatever language
+// the kept reason is in.
+function test_panel_language_switched_expense_till_warning()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_expense.php');
+
+	pg_assert_contains("in_array(\$last_error, pg_lang_wordings('That till or bank account is not active.'), true)", $source, 'the reason is known in every language');
+	pg_assert_contains('$till_off && !$told_till_off', $source, 'the second warning asks it');
+	pg_assert_contains('h($last_error)', $source, 'and it is worded for the reader');
+}
