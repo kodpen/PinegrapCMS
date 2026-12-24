@@ -1007,6 +1007,7 @@ function _pg_lc_order_form_map($none)
             "h(\$product['short_description'])" => 'token:__short_description',
             // The classic page adds the out-of-stock words to the description.
             "\$product['full_description']" => 'token:__description,__out_of_stock_message',
+            "h(\$product['preorder_label'])" => 'token:__preorder_label',
             "h(\$product['image_url'])" => 'token:__image_url',
             "\$product['price_info']" => 'token:__price_formatted',
             // The widget's price carries the price before the discount.
@@ -1030,6 +1031,8 @@ function _pg_lc_order_form_map($none)
             // The image and its column: the wrapper the image alone fills
             // is shown under order_form_has_image ('media').
             "\$product['image_url']" => array('becomes' => 'keep'),
+            // Its text is empty for a product that ships now.
+            "\$product['preorder_label']" => array('becomes' => 'keep'),
             "\$product['recurring_schedule']" => array('becomes' => 'section', 'section' => 'recurring_schedule'),
             // Every control a row draws is under its selection type's
             // flag, which holds only while the product can be ordered.
@@ -1129,6 +1132,7 @@ function _pg_lc_catalog_map($none)
             "h(\$item['url'])" => 'token:__detail_url',
             "h(\$item['image_url'])" => 'token:__image_url',
             "h(\$item['short_description'])" => 'token:__short_description',
+            "h(\$item['preorder_label'])" => 'token:__preorder_label',
             "\$item['price_info']" => 'token:__price_formatted',
         ),
         'if' => array(
@@ -1145,6 +1149,8 @@ function _pg_lc_catalog_map($none)
             "\$item['image_url']" => array('becomes' => 'flag', 'flag' => 'catalog_item_has_image'),
             "\$item['short_description']" => array('becomes' => 'flag', 'flag' => 'catalog_item_has_short_description'),
             "\$item['price_info']" => array('becomes' => 'flag', 'flag' => 'catalog_item_has_price'),
+            // Its text is empty for a product that ships now.
+            "\$item['preorder_label']" => array('becomes' => 'keep'),
         ),
         'else' => array(
             '$items' => 'no_items',
@@ -1182,6 +1188,7 @@ function _pg_lc_catalog_detail_map($none)
             'h($image_url)' => 'token:__image_url',
             '$code' => 'token:__code',
             'h($short_description)' => 'token:__short_description',
+            'h($preorder_label)' => 'token:__preorder_label',
             '$full_description' => 'token:__description',
             '$price_info' => 'token:__price_formatted',
             '$details' => 'token:__details',
@@ -1263,6 +1270,7 @@ function _pg_lc_cart_map($none)
             "\$item['full_description']" => 'token:__item_description',
             "h(\$item['image_url'])" => 'token:__item_image',
             "\$item['out_of_stock_message']" => 'token:__item_out_of_stock_message',
+            "h(\$item['preorder_label'])" => 'token:__item_preorder_label',
             "h(\$item['calendar_event']['name'])" => 'token:__item_calendar_event_name',
             "\$item['calendar_event']['date_and_time_range']" => 'token:__item_calendar_event_dates',
             "number_format(\$item['quantity'])" => $qty,
@@ -1308,6 +1316,8 @@ function _pg_lc_cart_map($none)
             "(\$product_description_type == 'full_description') and (\$item['image_url'])" => array('becomes' => 'keep', 'state' => array('full_description')),
             "\$item['image_url'] and (\$product_description_type == 'full_description')" => array('becomes' => 'keep', 'state' => array('full_description')),
             "\$item['show_out_of_stock_message']" => array('becomes' => 'flag', 'flag' => 'cart_item_out_of_stock'),
+            // Its text is empty for a line that ships now.
+            "\$item['preorder_label']" => array('becomes' => 'keep'),
             "\$item['calendar_event']" => array('becomes' => 'flag', 'flag' => 'cart_item_has_calendar_event'),
             "\$item['recurring_schedule']" => array('becomes' => 'token', 'token' => '__item_recurring_schedule_html'),
             "\$item['recurring_schedule'] and !\$item['in_nonrecurring']" => array('becomes' => 'token', 'token' => '__item_recurring_schedule_html', 'flag' => $recurring_only),
@@ -1781,6 +1791,7 @@ function _pg_lc_view_order_map($none)
         "h(\$shipping_tracking_number['number'])" => 'token:__tracking_code',
         "h(\$item['name'])" => 'token:__item_name',
         "h(\$item['short_description'])" => 'token:__item_short_description',
+        "h(\$item['preorder_label'])" => 'token:__item_preorder_label',
         "h(\$item['calendar_event']['name'])" => 'token:__item_event_name',
         "\$item['calendar_event']['date_and_time_range']" => 'token:__item_event_date',
         "h(\$item['recurring_payment_period'])" => 'token:__item_payment_period',
@@ -1852,6 +1863,8 @@ function _pg_lc_view_order_map($none)
             // The plural's "s": the list holds many.
             "count(\$recipient['shipping_tracking_numbers']) > 1" => $keep,
             // The comma between numbers: the list's rows stand side by side.
+            // The day the line was sold with; empty for one sold from stock.
+            "\$item['preorder_label']" => $keep,
             '$key != 0' => $widget,
             // The number is the link; an unknown carrier's link is empty.
             "get_shipping_tracking_url(\$shipping_tracking_number['number'],\$recipient['shipping_method_code']) != ''" => $keep,

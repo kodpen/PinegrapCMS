@@ -373,6 +373,7 @@ function pg_of_row_html($row_tree, $product, $posted, $prefill, $schedule, $widg
         '__image_url'            => h(pg_product_picture_url($p['image_name'], PATH)),
         '__image_alt'            => h(pg_product_store_name($p['short_description'], $p['name'])),
         '__out_of_stock_message' => $out_of_stock,
+        '__preorder_label'       => h((string)($p['preorder_label'] ?? '')),
     ));
     $html = pg_sw_name_quantity_boxes(pg_sw_quantity_boxes_as_text(pg_sw_sweep_tokens($html), '/^product_\d+$/'), '/^product_(\d+)$/', function () use ($pid, $p) {
         return array($pid => pg_product_store_name($p['short_description'], $p['name']));
@@ -391,7 +392,8 @@ function pg_of_row_html($row_tree, $product, $posted, $prefill, $schedule, $widg
 // ^^__short_description^^, ^^__description^^ (rich text),
 // ^^__price_formatted^^ (HTML: struck through when an offer lowers it,
 // the price before the discount under it),
-// ^^__image_url^^, ^^__image_alt^^, ^^__out_of_stock_message^^ (rich text).
+// ^^__image_url^^, ^^__image_alt^^, ^^__out_of_stock_message^^ (rich text),
+// ^^__preorder_label^^ ("Pre-order, ships from <date>" or empty).
 // Row controls by name, renamed per row: `product` (check box or quantity
 // box, named product_<id>) and `donation` (donation_<id>). Row flags:
 // pg_of_row_flags(). Row section: recurring_schedule.
@@ -431,7 +433,8 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
 
     $lf = new liveform('order_form');
     $prefill = $lf->is_empty();
-    $products = _pg_of_products($setting('product_group_id'));
+    // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+    $products = pg_preorder_label_rows(_pg_of_products($setting('product_group_id')));
     $discounted = $products ? get_discounted_product_prices() : array();
     $shippable = false;
     foreach ($products as $i => $p) {
@@ -480,6 +483,7 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
             if (!$p['available'] && $message !== '') {
                 $label .= ' - ' . (mb_strlen($message) > 50 ? mb_substr($message, 0, 50) . '...' : $message);
             }
+            $label .= pg_preorder_list_text($p['preorder_label']);
             $labels[$p['id']] = html_entity_decode($label, ENT_QUOTES, 'UTF-8');
             $skus[$p['id']] = (string)$p['name'];
         }

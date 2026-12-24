@@ -793,7 +793,9 @@ function get_express_order_content($properties) {
                 $discounted_product_prices = get_discounted_product_prices();
 
                 // a market's fixed prices of all of them, in one query
-                pg_market_prices_read(array_column(mysqli_fetch_all($result, MYSQLI_ASSOC), 'id'));
+                $quick_add_ids = array_column(mysqli_fetch_all($result, MYSQLI_ASSOC), 'id');
+                pg_market_prices_read($quick_add_ids);
+                $quick_add_preorders = pg_preorder_labels($quick_add_ids);
                 mysqli_data_seek($result, 0);
                 
                 // initialize variables for determining which type of products are in quick add pick list
@@ -919,6 +921,8 @@ function get_express_order_content($properties) {
                         
                         $output_label .= ' - ' . h($out_of_stock_message);
                     }
+
+                    $output_label .= h(pg_preorder_list_text($quick_add_preorders[$id] ?? ''));
 
                     // If the device type is mobile then prepare radio button for product,
                     // because we will output a set of radio buttons for mobile instead of a pick list.
@@ -1211,6 +1215,9 @@ function get_express_order_content($properties) {
                 $donations_exist_in_recurring = false;
                 $row_count = 1;
 
+                // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+                $order_items = pg_preorder_label_rows($order_items, 'product_id');
+
                 // foreach order item in cart
                 foreach ($order_items as $order_item) {
                     $order_item_id = $order_item['id'];
@@ -1279,6 +1286,8 @@ function get_express_order_content($properties) {
                         }
                     }
                     
+                    $output_description .= pg_preorder_note_html($order_item['preorder_label']);
+
                     // if mode is edit and full description is being shown, add edit button for images
                     if (($editable == TRUE) && ($product_description_type == 'full_description')) {
                         $output_description = add_edit_button_for_images('product', $product_id, $output_description);
@@ -4060,6 +4069,7 @@ function get_express_order_content($properties) {
 
                 $quick_add['label'] = $quick_add_label;
                 $quick_add['product_group_id'] = $quick_add_product_group_id;
+                $products = pg_preorder_label_rows($products);
                 $quick_add['products'] = $products;
                 $quick_add['available_products'] = false;
                 $quick_add['quantity'] = false;
@@ -4146,6 +4156,8 @@ function get_express_order_content($properties) {
                         
                         $output_label .= ' - ' . h($out_of_stock_message);
                     }
+
+                    $output_label .= h(pg_preorder_list_text($product['preorder_label']));
 
                     $quick_add['product_id_options'][$output_label] = $product['id'];
 
@@ -4519,6 +4531,9 @@ function get_express_order_content($properties) {
                 $recipient['non_donations_in_recurring'] = false;
                 $recipient['donations_in_nonrecurring'] = false;
                 $recipient['donations_in_recurring'] = false;
+
+                // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+                $recipient['items'] = pg_preorder_label_rows($recipient['items'], 'product_id');
 
                 foreach ($recipient['items'] as $item_key => $item) {
 

@@ -309,6 +309,9 @@ function get_order_preview_content($properties) {
                 $donations_exist_in_non_recurring = false;
                 $donations_exist_in_recurring = false;
 
+                // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+                $order_items = pg_preorder_label_rows($order_items, 'product_id');
+
                 // loop through order items
                 foreach ($order_items as $order_item) {
                     $order_item_id = $order_item['id'];
@@ -371,6 +374,8 @@ function get_order_preview_content($properties) {
                         }
                     }
                     
+                    $output_description .= pg_preorder_note_html($order_item['preorder_label']);
+
                     // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to description
                     if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
                         $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
@@ -2475,6 +2480,9 @@ function get_order_preview_content($properties) {
                 $recipient['non_donations_in_recurring'] = false;
                 $recipient['donations_in_nonrecurring'] = false;
                 $recipient['donations_in_recurring'] = false;
+
+                // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+                $recipient['items'] = pg_preorder_label_rows($recipient['items'], 'product_id');
 
                 foreach ($recipient['items'] as $item_key => $item) {
 

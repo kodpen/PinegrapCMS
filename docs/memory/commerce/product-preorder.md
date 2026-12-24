@@ -22,8 +22,8 @@ module: preorder
 ## Where is the note shown?
 - Catalog list and product page widgets: `__preorder` (0/1), `__preorder_date`, `__preorder_label` ("Pre-order, ships from <date>"), next to the `__out_of_stock` family; the product starter places `__preorder_label`.
 - Cart line: `__item_preorder_label` (cart starter places it), live from today's product: nothing is sold yet.
-- Order view widget (the HTML receipt mail and account order page): `__item_preorder_label`; plain-text receipt: appended to the line's description. Both read the line's stored date through `pg_preorder_order_line_label()`, not today's product (#13255); the receipt e-mail, drawn before the line is stored, reads the product. The note stays after the date passes. Before the step they decide from today's product.
-- Product feeds: `book-launch-hunt.md`. Not in the panel's orders, express order lines or marketplaces.
+- Order view widget (the HTML receipt mail and account order page): `__item_preorder_label`; plain-text receipt: appended to the line's description. Both read the line's stored date through `pg_preorder_order_line_label()`, not today's product (#13255); the receipt e-mail, drawn before the line is stored, reads the product. The note stays after the date passes.
+- Classic shop pages; order form, express order, order preview widgets: [[preorder-classic-pages]]. Feeds: `book-launch-hunt.md`. Not in the panel's orders.
 
 ## How is the arrival date bound?
 - `get_shipping_methods()` (shipping.php) answers `code => 'arrival_date'` when a real requested arrival date (custom or fixed choice) falls before the latest running pre-order date of the order's active lines (`pg_preorder_order_earliest_arrival()`).
@@ -36,4 +36,4 @@ module: preorder
 - `products.preorder_date`: the running pre-order's day or null; a write with a date after today starts it (back order on), null or '' ends it, 422 otherwise, 503 before the step.
 
 ## Why "Ön satış" in Turkish?
-- "Backorder" is already "Ön Sipariş" in the panel; pre-order texts say "ön satış" so the two switches are not read as one.
+- "Backorder" is "Ön Sipariş" in the panel; "ön satış" keeps the two switches apart.
