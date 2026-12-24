@@ -36,7 +36,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 function search_shared_record_kinds_test_expected()
 {
 	return array(
-		'order'         => array(array('orders.billing_company', 'orders.billing_first_name', 'orders.billing_last_name', 'contacts.first_name', 'contacts.last_name', 'orders.order_number', 'contacts.email_address'), 'orders.id', 'view_order.php?id=7'),
+		'order'         => array(array('orders.billing_company', 'orders.billing_first_name', 'orders.billing_last_name', 'contacts.first_name', 'contacts.last_name', 'orders.order_number', 'orders.billing_email_address', 'contacts.email_address'), 'orders.id', 'view_order.php?id=7'),
 		'product'       => array(array('products.name', 'products.short_description', 'products.mpn', 'products.gtin'), 'products.id', 'edit_product.php?id=7'),
 		'product_group' => array(array('product_groups.name', 'product_groups.short_description'), 'product_groups.id', 'edit_product_group.php?id=7'),
 		'offer'         => array(array('offers.code', 'offers.description'), '', 'edit_offer.php?id=7'),

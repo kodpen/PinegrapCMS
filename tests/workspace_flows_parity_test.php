@@ -2312,6 +2312,7 @@ function workspace_flows_parity_table()
 			array(array('prototype.approved', 'prototype.changes_requested', 'prototype.commented'), 3, 'event trigger box: a guest\'s answer on a prototype share link, its words as data (includes/fn/prototype_events.php); for an administrator or a designer (ws_events_prototype_sees())'),
 			array(array('booking.created', 'booking.confirmed', 'booking.rescheduled', 'booking.cancelled', 'booking.completed'), 3, 'event trigger box: staff agenda events (once the booking tables exist), each checked against the bookings the creator\'s agenda shows (ws_events_creator_sees())'),
 			array(array('customer.hot', 'customer.returned'), 3, 'event trigger box: a contact turned hot or a hot contact back on the site, from the scoring pass (once the scores table exists), about the contact'),
+			array(array('affiliate.applied', 'affiliate.approved'), 3, 'event trigger box: an application for the affiliate program waits, or a contact is approved as an affiliate (while the program is on), about the contact'),
 			array(array('queue.joined', 'queue.called', 'queue.served', 'queue.no_show'), 3, 'event trigger box: walk-in queue events (once the queue tables exist; kept only while a rule names them, pg_event_workspace_on_demand()), each checked against the places whose desks the creator reaches (ws_events_creator_sees()), about the person\'s contact'),
 			array(array('feedback.received', 'feedback.detractor'), 3, 'event trigger box: a satisfaction survey answered, or answered with a low score (once the survey tables exist), about the person\'s contact for the contacts right'),
 			array(array('volunteer.applied', 'volunteer.approved', 'shift.signed_up', 'shift.unfilled', 'volunteer.checked_in', 'volunteer.hours_approved'), 3, 'event trigger box: volunteer shifts (once the volunteer tables exist): an application, its approval, a place taken, a short shift\'s first call, a check-in and approved hours; about the volunteer\'s contact for the contacts right, a short shift about no record'),
@@ -2438,6 +2439,7 @@ function workspace_flows_parity_table()
 		),
 		'change_fields' => array(
 			array(array('order.cancellation_reason'), 3, 'change box: the reason an order is cancelled (no column of its own, so no condition reads it)'),
+			array(array('order.cancel_booking'), 3, 'change box: whether the booking an order is the deposit of is cancelled with it (no column of its own, so no condition reads it)'),
 			array(array('form.answers'), 3, 'change box: a submission\'s answers, a set of fields (no condition reads them)'),
 			array(array('product.stock_by_location', 'product.shelf', 'product.bundle_items'), 3, 'change box: a product\'s stock and shelves by location and a bundle\'s products, sets of values (no condition reads them)'),
 			array(array('product.images', 'product.options', 'product.market_prices', 'product.zone_ids'), 3, 'change box: a product\'s pictures, options, prices by market and shipping zones, sets of values written whole (no condition reads them)'),

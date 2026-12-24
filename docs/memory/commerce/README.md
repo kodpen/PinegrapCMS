@@ -24,11 +24,11 @@ Orders, cart, checkout, shipping, products and variants, express order.
 
 - `back-in-*`: 7 files.
 - `base-currency-*`: 27 files; start at `base-currency-overview.md`.
-- `booking-deposit-*`: 7 files; start at `booking-deposits.md`.
+- `booking-deposit-*`: 8 files; start at `booking-deposits.md`.
 - `carrier-label-*`: 21 files; start at `carrier-label-overview.md`.
 - `carrier-webhook-*`: 6 files; start at `carrier-webhook.md`.
 - `cart-recovery-*`: 6 files.
-- `counter-sale-*`: 16 files; start at `counter-sale-overview.md`.
+- `counter-sale-*`: 17 files; start at `counter-sale-overview.md`.
 - `customer-rhythm-*`: 11 files; start at `customer-rhythm.md`.
 - `customer-value-*`: 6 files.
 - `delivery-tower-*`: 9 files; start at `delivery-tower.md`.
@@ -46,9 +46,9 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `payment-driver-*`: 11 files; start at `payment-drivers.md`.
 - `payment-iyzico-*`: 7 files.
 - `pick-pack-*`: 13 files; start at `pick-pack.md`.
-- `product-bundles-*`: 8 files; start at `product-bundles.md`.
+- `product-bundles-*`: 9 files; start at `product-bundles.md`.
 - `product-feed-*`: 6 files; start at `product-feeds.md`.
-- `product-form-*`: 7 files.
+- `product-form-*`: 8 files.
 - `product-group-*`: 6 files.
 - `product-price-*`: 7 files.
 - `product-review-*`: 8 files.

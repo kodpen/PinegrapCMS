@@ -466,10 +466,15 @@ function erp_account_price_rows($account_id)
  * the account's discount on everything else is (erp_account_discount_rate_parse()),
  * either one empty for none. Pure but for lang().
  *
- * @param array $value ['price' => text, 'discount' => text]
+ * A panel passes the price kept now, so that a new fraction in a currency
+ * without decimals is refused; the API passes none and stores what it is
+ * sent.
+ *
+ * @param array    $value         ['price' => text, 'discount' => text]
+ * @param int|null $stored_price  minor units; null leaves a fraction alone
  * @return array ['price' => int minor units, 'discount_rate' => float, 'error' => string]
  */
-function erp_account_price_terms_read($value)
+function erp_account_price_terms_read($value, $stored_price = null)
 {
     $value = (array) $value;
     $price = erp_kurus(trim((string) ($value['price'] ?? '')));
@@ -483,6 +488,14 @@ function erp_account_price_terms_read($value)
     // can be (products.price, a signed INT).
     if ($price > 2147483647) {
         return array('price' => 0, 'discount_rate' => 0.0, 'error' => lang(array('string' => '{var:1} is too large.', 'vars' => array(lang('Account price')))));
+    }
+
+    if ($stored_price !== null) {
+        $refusal = pg_money_fraction_refusal(lang('Account price'), $price, erp_base_currency(), $stored_price);
+
+        if ($refusal !== '') {
+            return array('price' => 0, 'discount_rate' => 0.0, 'error' => $refusal);
+        }
     }
 
     return array('price' => (int) $price, 'discount_rate' => round($rate, 3), 'error' => '');
@@ -725,7 +738,9 @@ function erp_account_price_count($account_id)
  */
 function erp_account_price_input($kurus)
 {
-    return ((int) $kurus > 0) ? number_format(((int) $kurus) / 100, 2, erp_decimal_comma() ? ',' : '.', '') : '';
+    $amount = ((int) $kurus) / 100;
+
+    return ($amount > 0) ? number_format($amount, pg_money_decimals($amount, erp_base_currency()), erp_decimal_comma() ? ',' : '.', '') : '';
 }
 
 /**
@@ -910,7 +925,7 @@ function erp_account_price_quick_save($account_id, $product_id, $field, $value, 
     $stored_price = (int) $before['price'];
     $terms = erp_account_price_terms_text($stored_price, $before['discount_rate']);
     $terms[$field] = trim((string) $value);
-    $read_terms = erp_account_price_terms_read($terms);
+    $read_terms = erp_account_price_terms_read($terms, $stored_price);
 
     if ($read_terms['error'] !== '') {
         return array('ok' => false, 'code' => 'invalid', 'message' => $read_terms['error']);

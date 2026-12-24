@@ -81,6 +81,7 @@ function element(tab, tag) {
         get: function () { return node.html || ''; },
         set: function (html) {
             node.html = html;
+            node.children = [];
             (html.match(/<[a-z]+ [^>]*id="[^"]+"[^>]*>/g) || []).forEach(function (text) {
                 var child = element(tab, text.match(/^<([a-z]+)/)[1]);
                 child.id = text.match(/id="([^"]+)"/)[1];
@@ -101,7 +102,7 @@ function find(node, id) {
 }
 
 function tab(options) {
-    var tab = {asked: 0, opened: 0, on_top: null, listeners: {}, intervals: [], went: ''};
+    var tab = {asked: 0, opened: 0, on_top: null, listeners: {}, intervals: [], waits: [], went: ''};
     var listen = function (name, callback) { (tab.listeners[name] = tab.listeners[name] || []).push(callback); };
     var location = {
         origin: 'https://example.test',
@@ -119,7 +120,7 @@ function tab(options) {
         Date: {now: function () { return clock; }},
         setInterval: function (callback) { tab.intervals.push(callback); return tab.intervals.length; },
         clearInterval: function (id) { tab.intervals[id - 1] = null; },
-        setTimeout: function () {},
+        setTimeout: function (callback, time) { if (options.net) { tab.waits.push({at: clock + time, callback: callback}); } },
         document: {
             hidden: !!options.hidden, title: 'Page', body: body, head: root, documentElement: root,
             hasFocus: function () { return !options.hidden; },
@@ -139,6 +140,17 @@ function tab(options) {
         software_path: '/', software_directory: 'pinegrap', software_token: 't',
         software_$: {ajax: function () { tab.asked++; }}
     };
+    // options.net() answers 'ok', 'error' (no connection) or 'silent'. Its
+    // promise settles at once, so a test reads the outcome right away.
+    if (options.net) {
+        context.fetch = function (url) {
+            tab.tried = url;
+            return {then: function (answered, failed) {
+                var state = options.net();
+                if (state === 'ok') { answered({ok: true}); } else if (state === 'down') { answered({ok: false}); } else if (state === 'error') { failed(new Error('offline')); }
+            }};
+        };
+    }
     context.window = context;
     context.top = options.top ? options.top.context : context;
     vm.createContext(context);
@@ -158,6 +170,9 @@ function advance(seconds, each) {
         clock += 500;
         if (each) { each(); }
         tabs.forEach(function (tab) {
+            var due = tab.waits.filter(function (wait) { return wait.at <= clock; });
+            tab.waits = tab.waits.filter(function (wait) { return wait.at > clock; });
+            due.forEach(function (wait) { wait.callback(); });
             if (tab.went === '' || tab.context.software.kiosk.ending === 'over') {
                 tab.intervals.forEach(function (callback) { if (callback) { callback(); } });
             }
@@ -300,6 +315,41 @@ JS;
 
 	kiosk_page_script_test_run($code, function ($out, $script) {
 		pg_assert_same(array(true, 'https://example.test/start'), $out, $script);
+	});
+}
+
+// A tablet at a stand whose connection comes and goes: the browser's own error
+// page has no timer, so a reset that ended on it left the kiosk there.
+function test_kiosk_waits_for_the_connection_before_it_leaves_the_page()
+{
+	$code = <<<'JS'
+var state = 'error';
+var page = tab({activity: true, url: '/form', net: function () { return state; }});
+advance(46);
+var waiting = page.find('software_kiosk_waiting');
+out = {offline: [page.went, waiting !== null, page.find('software_kiosk_logout_button') === null, page.context.document.title], tried: page.tried};
+state = 'down';
+advance(10);
+out.refused = page.went;
+state = 'silent';
+advance(30);
+out.silent = page.went;
+state = 'ok';
+advance(20);
+out.back = page.went;
+
+var other = tab({activity: true, url: '/form', net: function () { return 'ok'; }});
+other.press('software_kiosk_logout_button');
+out.online = [other.went, other.find('software_kiosk_waiting') === null];
+JS;
+
+	kiosk_page_script_test_run($code, function ($out, $script) {
+		pg_assert_same(array('', true, true, ''), $out['offline'], $script . ': the page stays, without what the last visitor left on it');
+		pg_assert_same('/pinegrap/kiosk.php?action=keep_alive', $out['tried'], $script . ': the site is asked first');
+		pg_assert_same('', $out['refused'], $script . ': an error answer is no connection either');
+		pg_assert_same('', $out['silent'], $script . ': nor is no answer');
+		pg_assert_same('/pinegrap/kiosk.php?action=logout&token=t', $out['back'], $script . ': the reset follows once the site answers');
+		pg_assert_same(array('/pinegrap/kiosk.php?action=logout&token=t', true), $out['online'], $script . ': with a connection Exit resets at once');
 	});
 }
 

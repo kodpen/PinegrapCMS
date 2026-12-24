@@ -220,7 +220,7 @@ function api_gift_cards_list($params) {
 		$q = escape(escape_like($params['q']));
 
 		$where[] = "(code LIKE '%" . escape(escape_like($digits)) . "%' OR notes LIKE '%" . $q . "%'
-			OR from_name LIKE '%" . $q . "%' OR recipient_email_address LIKE '%" . $q . "%')";
+			OR from_name LIKE '%" . $q . "%' OR recipient_email_address LIKE '%" . $q . "%'" . pg_email_search_or_sql(array('recipient_email_address'), $params['q']) . ")";
 
 	}
 

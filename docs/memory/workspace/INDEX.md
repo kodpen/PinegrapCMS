@@ -81,6 +81,7 @@
 - agent-question-answer-limit.md: An answer to Claude's or Pinegrap AI's own question always wakes it: the answerer's per-person limit (5) is not counted; a wake that still fails writes a system line (#9808)
 - agent-question-stack-cards.md: The stack of open agent questions above the message box (AQS2): who sees it, the layers, the card, the answer and its line, the fold, the height rule, the keyboard, what a look brings [decision: here]
 - agent-question-stack-server.md: agent_question_stack.php: the answer's line of an agent question (answer_line, result_message_id) and the open questions waiting for a reader (question_stack): shape, bound, stamp, cost
+- agent-question-stack-sheet.md: The stack of open agent questions on a phone, under 576 px (AQS3): the one line above the message box, the sheet from the bottom, what closes it, the keyboard, turning the phone on its side
 - agent-questions-pages-hunt.md: Bug hunt of agent questions (agent_question.php, the polls route) and agents' live pages (the pages routes) (2026-12-15): what was fixed, read clean and left
 - agent-questions.md: How an agent asks people: the agent question (a poll an application asks), who answers, how it settles, where it shows, the tool, in whose name an outcome is written [decision: decisions-made-workspace-12.md, decisions-made-workspace-29.md, decisions-made-workspace-82.md, decisions-made-workspace-93.md]
 - agent-reach-api-hunt.md: Bug hunt of the agent-reach reading tools and routes (AR1-AR7) as a whole (2026-12-12): the manager's newest subscriptions fixed; what read clean, what earlier hunts already covered
@@ -201,6 +202,7 @@
 - assistant-talk-canvas-hunt.md: The bug hunt of the Artifact Canvas Assistant's work over a photo (2026-12-22): what was fixed in the server's check and keeping of its steps, what read clean, what was left
 - assistant-talk-canvas-locked.md: The Artifact Canvas outline tells a locked and a hidden layer; a change_canvas or canvas-steps step on a locked layer is refused at the call unless unlocked first (#17728)
 - assistant-talk-canvas-looks.md: change_canvas's modern looks: the looks on add and style, the ground's gradient and texture, add device and layout, the look op, and what the assistants are told of when each serves
+- assistant-talk-canvas-notes.md: The notes pinned on the Artifact Canvas that a talk line carries in its outline: their shape, limits, refusals, and how both assistants are told
 - assistant-talk-canvas-photo.md: A photo open on the Artifact Canvas has no board: the outline says photo or blank canvas, and change_canvas refuses background, scene, size and look on a photo at the tool call (#17223)
 - assistant-talk-canvas-picture-ratio.md: A picture of Files added by a talk's design edit with only w or only h keeps its own ratio; both sides are kept as given
 - assistant-talk-canvas.md: The canvas outline a talk line from the Artifact Canvas's Assistant tab carries, and change_canvas, the operations Pinegrap AI answers with [decision: decisions-made-product-335.md]
@@ -218,6 +220,7 @@
 - assistant-talk-server.md: A person's talk with an assistant on the server: the channel kind assistant (step 11.0.323), the row found or made, the read/post gates, the action classes, every reader that leaves it out [decision: decisions-made-schema-67.md]
 - assistant-talk-spacing.md: The room between the parts of an assistant talk: one value (--pg-assistant-gap) above every line and above whatever comes first in the assistant's turn, the running work list, a card, "Working…"
 - assistant-talk-think-deeply.md: "Think deeply", the icon toggle in a talk's writing box: where the mark is kept, the X-Pinegrap-Think header for Pinegrap AI, the brief line for Claude and an app agent, the foot "Thought deeply" [decision: decisions-made-product-274.md]
+- assistant-talk-to-work.md: From a talk to work (AA6): decisions read, a message marked, its checklist item made a task, an approval asked on a task, a task's source message in refs; checks, Undo
 - assistant-talk-told-hunt.md: Bug hunt of what Pinegrap AI and Claude are told of a talk (assistant_talk_told.php): what was checked, what was fixed, what was left
 - assistant-talk-told.md: What Pinegrap AI and Claude are told of a person's talk with them: whole turns, one-line older turns, the limit and its ceiling, read_talk, Compress, New conversation, the Context figure [decision: decisions-made-schema-72.md]
 - assistant-talk-view-hunt.md: Bug hunt of the talk as the Assistant column draws it (assistant_talk_view.php): what was found and fixed, what was checked and holds, what is left
@@ -598,6 +601,7 @@
 - notice-places-hunt.md: Bug hunt of where Workspace notifications count in the main menu's Workspace list (2026-12-19): a concluded discussion's line stuck on its parent's row; what read clean, what was left
 - notifications-hunt.md: Bug hunt of Workspace notifications (2026-12-17): an edited direct message kept the other person's line, an agent's edit rang as its owner; what read clean, what was left
 - office-inner-site-hunt.md: Bug hunt of an office of forty that uses the site and the Workspace as its inner site for a quarter (2026-12-24): rules to read, requests with a yes, polls, notes, tables, a leaver
+- order-search-own-address.md: Ctrl+K and the Workspace's search find an order by the e-mail address, phone number and parcel number it carries itself: which columns, when each is asked, what it costs on 200,000 orders
 - page-bridge-hunt.md: Bug hunt of a live page's data bridge, site end (page_bridge.php, 2026-12-19): what was fixed, what read clean, what was left
 - panel-write-sent-again.md: A Workspace write whose answer was lost is sent again as the same write (send_key, includes/panel/sent_once.php): one message, task, note or file; which actions, where the answer is kept, how long
 - person-card-facts.md: A person's card facts in a channel (person_card.php, PF6a): the ws_person_card action, who may read it, role, title, status, departments and leads, working day, away days, local time, last seen [decision: here]
@@ -1050,6 +1054,7 @@
 - workspace-flow-mount.md: PGWsFlow.mount(root, boot, options) in workspace_flow.js: the Flows editor drawn into any element, single-flow mode for a layer over a channel, destroy() and flush(), window listeners bound once
 - workspace-flows-add-here.md: A flow box added where it goes (FE6, #11273): the "+" on an arrow and after a free outcome, the add list and "Often next", the arrow cut in two, the boxes moved, a dropped arrow end
 - workspace-flows-adding.md: Recipe for a new flow box or start event, never one example: is it there already, then every place it is named (server, canvas, Pinegrap AI, bundle, tests) [decision: decisions-made-product-33.md, decisions-made-workspace-63.md]
+- workspace-flows-affiliate-start-events.md: Can a flow or scheduled action start when an affiliate applies or is approved? affiliate.applied and affiliate.approved: labels, record, right, outputs, the merge of the contact, the recipe that fits
 - workspace-flows-ai-box-canvas.md: The Pinegrap AI box on the flow canvas (B2's second PR): KINDS.ai, a classifying box's named arrows through kindOf(), the palette gate, aiFields(), extract's values
 - workspace-flows-ai-box-tries.md: Why an Ask Pinegrap AI box of a flow waited: each call that gave no answer stays named in the run, a call cut off before it could say anything, a late answer kept, and when the next box starts
 - workspace-flows-ai-box.md: The Pinegrap AI box of flows (kind ai, B2): modes, settings, classify's named outcomes as arrows, what is sent, the wait on its own step, the call after the response, the hourly look and the deadline [decision: decisions-made-product-33.md]

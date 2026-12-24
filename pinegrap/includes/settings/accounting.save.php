@@ -99,7 +99,7 @@ if ($erp_books_start_value['error'] !== '') {
 
 // The overdue reminder recipients: every address is checked, and a wrong one
 // is named rather than dropped without a word.
-foreach (explode(',', (string) post_value('erp_overdue_notify_recipients')) as $erp_overdue_address) {
+foreach (explode(',', pg_email_list_spelling(post_value('erp_overdue_notify_recipients'))) as $erp_overdue_address) {
     foreach (pg_email_field_errors(array('erp_overdue_notify_recipients' => trim($erp_overdue_address))) as $erp_overdue_error) {
         $liveform->mark_error('erp_overdue_notify_recipients', $erp_overdue_error);
         break 2;
@@ -178,6 +178,12 @@ if ($liveform->check_form_errors()) {
     if (waf_table_has_column('config', 'erp_tax2_name')) {
         $sql_erp_due .= "
             erp_tax2_name = '" . escape(mb_substr(trim((string) post_value('erp_tax2_name')), 0, 30)) . "',";
+    }
+
+    // Cash rounding, only where the pane drew its switch.
+    if (post_value('cash_rounding_shown') == 1) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
+        pg_cash_rounding_save(post_value('cash_rounding') == 1);
     }
 
     // What the till shows (4.74): 'gross' or 'net', nothing else.
@@ -339,7 +345,7 @@ if ($liveform->check_form_errors()) {
     if (waf_table_has_column('config', 'erp_overdue_notify_days')) {
         $erp_overdue_recipients = array();
 
-        foreach (explode(',', (string) post_value('erp_overdue_notify_recipients')) as $erp_overdue_address) {
+        foreach (explode(',', pg_email_list_spelling(post_value('erp_overdue_notify_recipients'))) as $erp_overdue_address) {
             $erp_overdue_address = trim($erp_overdue_address);
 
             if (($erp_overdue_address !== '') && filter_var($erp_overdue_address, FILTER_VALIDATE_EMAIL) && !in_array($erp_overdue_address, $erp_overdue_recipients, true)) {

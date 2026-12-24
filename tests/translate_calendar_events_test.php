@@ -59,7 +59,7 @@ function test_translate_calendar_events_group()
 	pg_assert_same($groups['events']['label'], pg_tr_activity_scope_label('calendar_event:7', $groups, array()));
 
 	$extract = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/extract.php');
-	pg_assert_contains("\$groups = array('catalog', 'services', 'events', 'shipping', 'lists', 'forms', 'pictures');", $extract, 'the whole site reads them');
+	pg_assert_contains("\$groups = array('catalog', 'services', 'events', 'shipping', 'lists', 'mails', 'forms', 'pictures');", $extract, 'the whole site reads them');
 
 	$lines = pg_tr_screen_use_lines(array(array('owner_type' => 'calendar_event', 'owner_id' => 7)), array('calendar_event:7' => 'Night at the museum'));
 	pg_assert_same(array('group' => 'events'), $lines[0]['scope']);

@@ -254,6 +254,25 @@ function pg_email_campaign_profile_action_item_field($action)
 }
 
 /**
+ * The mail-merge fields the order shipped and order delivered actions fill
+ * in, as the form lists them (the order number, pg_shipment_merge_fields(),
+ * and pg_stock_pickup_mail_fields() on the shipped one).
+ *
+ * @return array field name => what it holds
+ */
+function pg_email_campaign_profile_shipment_fields()
+{
+    return array(
+        'order_number' => lang('the order number'),
+        'tracking_numbers' => lang('the tracking numbers of the parcels the e-mail is about'),
+        'carrier_name' => lang('the name of the carrier'),
+        'tracking_url' => lang('a link where the customer follows the parcel'),
+        'recipient_names' => lang('the names of the people the parcels go to, when the order goes to more than one address; empty when it goes to one'),
+        'pickup_place' => lang('where the customer collects the order (Order Shipped)'),
+    );
+}
+
+/**
  * Which of the action-dependent rows the form opens with: the item picker
  * of the action, and the before/after + base pickers (calendar event
  * reserved), the fixed "before the last day" label (bought access) or the
@@ -277,6 +296,7 @@ function pg_email_campaign_profile_action_rows($action)
         'standard_schedule' => 'show',
         'access_schedule' => '',
         'subscription_fields' => '',
+        'shipment_fields' => '',
         'booking_fields' => '',
         'credit_fields' => '',
         'access_fields' => '',
@@ -284,6 +304,10 @@ function pg_email_campaign_profile_action_rows($action)
 
     if (strpos((string) $action, 'subscription_') === 0) {
         $rows['subscription_fields'] = 'show';
+    }
+
+    if (in_array((string) $action, array('order_shipped', 'order_delivered'), true)) {
+        $rows['shipment_fields'] = 'show';
     }
 
     if (in_array((string) $action, pg_email_campaign_profile_booking_actions(), true)) {
@@ -1072,6 +1096,27 @@ function pg_email_campaign_profile_calendar_options($options, $keep_id, $row)
 }
 
 /**
+ * The line under the subject that says where its translations are, on a shop
+ * with a website in more than one language. Only whom the Translations screen
+ * admits gets the link.
+ *
+ * @param array $user the signed-in user
+ * @return string HTML, '' when there is nothing to translate into
+ */
+function pg_email_campaign_profile_words_note($user)
+{
+    if (!defined('ECOMMERCE') || !ECOMMERCE || !pg_tr_served_languages()) {
+        return '';
+    }
+
+    $link = ((int) $user['role'] <= 2)
+        ? ' <a href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/translations.php?group=mails">' . h(lang('Open the Translations screen')) . '</a>' : '';
+
+    return '
+                                    <div class="form-text" id="subject_words_note">' . h(lang('An e-mail about an order goes out in the language the customer ordered in: the subject and the plain text are translated on the Translations screen, under Automatic e-mails.')) . $link . '</div>';
+}
+
+/**
  * The form column (four field cards) and the sticky status column (status
  * and purpose) of the form; the screen wraps them in a row with its save bar.
  *
@@ -1098,6 +1143,7 @@ function pg_email_campaign_profile_calendar_options($options, $keep_id, $row)
 function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0, $keep_pages = array(), $profile_id = 0)
 {
     $rows = pg_email_campaign_profile_action_rows($liveform->get_field_value('action'));
+    $words_note = pg_email_campaign_profile_words_note($user);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
 
@@ -1162,6 +1208,7 @@ function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0,
     $output_product_id_row = '';
     $output_contact_group_id_row = '';
     $output_subscription_fields_row = '';
+    $output_shipment_fields_row = '';
 
     // A mail to each contact put into a group, once the upgrade has added the
     // action, or when the profile already has it.
@@ -1276,6 +1323,19 @@ function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0,
                 <ul class="form-text mb-0">' . $output_subscription_fields . '</ul>
             </div>';
 
+        $output_shipment_fields = '';
+
+        foreach (pg_email_campaign_profile_shipment_fields() as $name => $meaning) {
+            $output_shipment_fields .= '<li><code dir="ltr">^^' . h($name) . '^^</code> ' . h($meaning) . '</li>';
+        }
+
+        $output_shipment_fields_row =
+            '<div class="col-12 my-3 collapse ' . $rows['shipment_fields'] . '" id="shipment_fields_row">
+                <div class="form-text">' . h(lang('The subject and the body can use these fields:')) . '</div>
+                <ul class="form-text mb-0">' . $output_shipment_fields . '</ul>
+                <div class="form-text">' . h(lang('A sentence in double square brackets is left out when its field is empty:')) . ' <code dir="ltr">[[' . h(lang(array('string' => 'For: {var:1}', 'vars' => array('^^recipient_names^^')))) . ']]</code></div>
+            </div>';
+
         $output_product_id_row =
             '<div class="col-12 md:col-6 my-3 collapse ' . $rows['product_id'] . '" id="product_id_row">
                 <label for="product_id" class="form-label">' . lang('Product') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>
@@ -1323,6 +1383,7 @@ function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0,
                                 ' . $output_product_id_row . '
                                 ' . $output_contact_group_id_row . '
                                 ' . $output_subscription_fields_row . '
+                                ' . $output_shipment_fields_row . '
                                 ' . $output_booking_fields_row . '
                                 ' . $output_credit_fields_row . '
                                 ' . $output_access_fields_row . '
@@ -1337,7 +1398,7 @@ function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0,
                             <div class="row">
                                 <div class="col-12 my-3">
                                     <label for="subject" class="form-label">' . lang('Subject') . '</label>
-                                    ' . $liveform->output_field(array('type'=>'text', 'name'=>'subject', 'id'=>'subject', 'placeholder'=>lang('Subject'), 'maxlength'=>'255', 'class'=>'form-control', 'required'=>'required')) . '
+                                    ' . $liveform->output_field(array('type'=>'text', 'name'=>'subject', 'id'=>'subject', 'placeholder'=>lang('Subject'), 'maxlength'=>'255', 'class'=>'form-control', 'required'=>'required') + (($words_note === '') ? array() : array('aria-describedby'=>'subject_words_note'))) . $words_note . '
                                 </div>
                                 <div class="col-12 my-1">
                                     <fieldset>
@@ -1431,7 +1492,7 @@ function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0,
                                         <div class="input-group flex-nowrap w-auto">
                                             ' . $liveform->output_field(array('type'=>'text', 'name'=>'schedule_length', 'aria-label'=>lang('Send e-mail'), 'class'=>'form-control w-auto flex-shrink-0 text-end', 'value'=>'1', 'size'=>'3', 'maxlength'=>'9', 'min'=>'0', 'inputmode'=>'numeric', 'data-inputmask-alias'=>'integer', 'data-inputmask-allowminus'=>'false', 'data-inputmask-placeholder'=>'1' )) . '
                                             ' . $liveform->output_field(array('type'=>'select', 'name'=>'schedule_unit', 'aria-label'=>lang('Day(s)/Hour(s)'), 'class'=>'form-control w-auto flex-shrink-0', 'options'=>array(lang('day(s)') => 'days', lang('hour(s)') => 'hours'))) . '
-                                            <span class="collapse input-group-text ' . $rows['standard_schedule'] . '" id="standard_schedule_period_and_base">&nbsp;' . lang('after action') . '</span>
+                                            <span class="collapse input-group-text text-wrap text-start ' . $rows['standard_schedule'] . '" id="standard_schedule_period_and_base">' . lang('after action') . '</span>
                                             <span class="collapse input-group-text text-wrap text-start ' . $rows['access_schedule'] . '" id="access_schedule_period_and_base">' . lang('before the last day') . '</span>
                                         </div>
                                         <div class="input-group flex-nowrap w-auto">

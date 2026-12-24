@@ -120,8 +120,8 @@ if ($request === 'search_products') {
 
 /* ---------------------------------------------------------
    GET: customer search  (?request=search_customers&q=...)
-   Contacts by name, company, e-mail or phone, each with the ERP account it is
-   linked to; and, with the ERP on, accounts that have no contact of their
+   Contacts by name, company, e-mail or phone, and tax number with the ERP on,
+   each with the ERP account it is linked to; and, with the ERP on, accounts that have no contact of their
    own. The sale is billed to whichever is picked.
    --------------------------------------------------------- */
 if ($request === 'search_customers') {
@@ -142,7 +142,8 @@ if ($request === 'search_customers') {
             OR CONCAT(c.first_name, ' ', c.last_name) LIKE '%" . $like . "%'
             OR c.company LIKE '%" . $like . "%'
             OR c.email_address LIKE '%" . $like . "%'"
-        . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $q) . "
+        . pg_email_search_or_sql(array('c.email_address'), $q) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $q)
+        . ($erp_tables ? erp_tax_number_search_or_sql('c.tax_number', $q) : '') . "
          ORDER BY c.last_name, c.first_name
          LIMIT 10"
     );
@@ -162,7 +163,7 @@ if ($request === 'search_customers') {
             "SELECT id, title, email, phone, city, tax_number
              FROM erp_accounts
              WHERE contact_id = 0 AND status = 'active' AND kind IN ('customer', 'both')
-               AND (title LIKE '%" . $like . "%' OR email LIKE '%" . $like . "%' OR tax_number LIKE '%" . $like . "%'" . pg_phone_search_or_sql(array('phone'), $q) . ")
+               AND (title LIKE '%" . $like . "%' OR email LIKE '%" . $like . "%' OR tax_number LIKE '%" . $like . "%'" . erp_tax_number_search_or_sql('tax_number', $q) . pg_email_search_or_sql(array('email'), $q) . pg_phone_search_or_sql(array('phone'), $q) . ")
              ORDER BY title
              LIMIT 10"
         );
@@ -349,7 +350,9 @@ $config = array(
     'total' => (int) $totals['gross'],
     'drawerUrl' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/get_erp_drawer.php',
     'methods' => $methods,
+    'rounding' => pg_cash_rounding_here(BASE_CURRENCY_CODE),
     'i18n' => array(
+        'cashToTake' => lang('Cash to take: {var:1} (rounded)'),
         'ready' => lang('Scanner ready — scan wherever the cursor is'),
         'working' => lang('Working…'),
         'noProducts' => lang('No products found.'),

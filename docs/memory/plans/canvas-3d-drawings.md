@@ -7,7 +7,7 @@ priority: 6
 ## What is asked?
 - Owner (2026-12-24, `workflow/decisions-made-product-336.md`): pictures of things with the look of a 3D render, made where a design is made, by Pinegrap AI, the connected assistant or a person, and changed later.
 - The software draws none itself. It sends a recipe, a small JSON text that names things, places and colours, to the Kodpen API and gets a picture back in seconds.
-- Read with this file: the calls `-contract.md`, the answers `-answers.md`, what the software does with them `-rules.md`, what a drawing is on a canvas `-layer.md`, what an assistant is given `-assistant.md`. Answers as the service gave them on 2026-12-24: `canvas-3d-drawings/answers.json`, which TH1 moves to `tests/fixtures/drawing_3d/`.
+- Read with this file: the calls `-contract.md`, the answers `-answers.md`, what the software does with them `-rules.md`, what a drawing is on a canvas `-layer.md`, what an assistant is given `-assistant.md`, what was settled after the plan was written `-platform.md`. Answers as the service gave them on 2026-12-24: `canvas-3d-drawings/answers.json`, which TH1 moves to `tests/fixtures/drawing_3d/`.
 
 ## What holds for every step?
 - Read `ui/image-editor-overview.md`, `workspace/agent-canvas-overview.md`, `workspace/assistant-canvas-photos.md` and `platform/photo-route.md` first: a drawing goes the way of a free photo.
@@ -24,9 +24,11 @@ priority: 6
 - TH2 (S) `free` after TH1: "3D drawings" on Connections: state, today's use, a switch for this site.
 - TH3 (M) `free` after TH1: a drawing as a picture layer that keeps its recipe; waiting and done.
 - TH4 (M) `free` after TH3: words and pictures laid on a thing, moved with it, fitted in every language.
-- TH5 (M) `free` after TH4: both assistants draw on the open canvas.
-- TH6 (M) `free` after TH5: a talk's design and a channel's canvas; a drawing changed later.
-- TH7 (M) `free` after TH6: the API and MCP; a drawing under the words of a picture for Files.
+- TH5a (M) `free` after TH4: Pinegrap AI draws on the open canvas.
+- TH5b (S) `free` after TH5a: the connected assistant draws on the open canvas.
+- TH6 (M) `free` after TH5b: a talk's design and a channel's canvas; a drawing changed later.
+- TH7a (M) `free` after TH6: the API; a drawing under the words of a picture for Files.
+- TH7b (S) `free` after TH7a: MCP, a channel's canvas over the API, a key's share of the day.
 - TH8 (M) `free` after TH3: the editor's 3D mode: a ready thing searched for and placed.
 - TH9 (M) `free` after TH4 and TH8: a drawing changed by hand: colours, turn, ground, light, room for words.
 - TH10 (S) after TH6 and once the address is live: twelve drawings asked of Pinegrap AI.
@@ -35,6 +37,6 @@ priority: 6
 - TH13 (M) `free` after TH6 and TH9: short loops.
 - TH14 (S) after all, by the architect: topic files written, this plan's files deleted.
 
-What each changes: `-steps.md` (TH1-TH3), `-steps-2.md` (TH4, TH5), `-steps-3.md` (TH6-TH8), `-steps-4.md` (TH9-TH11), `-steps-5.md` (TH12-TH14, what is left out, what is open).
+What each changes: `-steps.md` (TH1-TH3), `-steps-2.md` (TH4, TH5a, TH5b), `-steps-3.md` (TH6-TH8), `-steps-4.md` (TH9-TH11), `-steps-5.md` (TH12-TH14, what is left out, what is open).
 
 Related: docs/memory/workflow/decisions-made-product-336.md, docs/memory/workspace/assistant-canvas-photos.md, docs/memory/ui/image-editor-overview.md

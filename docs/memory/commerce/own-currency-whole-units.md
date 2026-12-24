@@ -11,8 +11,11 @@ module: market_cart, markets_site, market_prices, product_feeds, legal_documents
 - An order in no market that names a currency (`orders.charged_currency`: a marketplace's, or the shop's former one) counts in that currency (`pg_market_cart_codes()`).
 
 ## What does a product typed as 19.99 cost in a yen shop?
-- ¥20 on the page, in the cart and in the product feed. The panel, the import and the API still take and store 1999; it is rounded where it is shown or charged: `pg_market_own_minor()` (`includes/fn/market_prices.php`), `pg_market_visitor_step()`, the feed's `step`.
+- ¥20 on the page, in the cart and in the product feed. A price stored with a fraction before stays as it is, and the API still stores what it is sent; it is rounded where it is shown or charged: `pg_market_own_minor()` (`includes/fn/market_prices.php`), `pg_market_visitor_step()`, the feed's `step`.
 - `pg_visitor_price()` is left as it was: it prints stored orders too, and those are shown with the figures they were charged.
+
+## Can 19.99 still be typed on the panel?
+- No: `typed-whole-amounts.md`. The product import rounds it to 20 and names the row.
 
 ## Which other pages follow?
 - The contract and pre-information texts take the order's tax with the same unit (`pg_legal_documents_for_order()` passes `step`).

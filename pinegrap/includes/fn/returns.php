@@ -5057,6 +5057,14 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         return $fail(lang('The refund amount must be greater than 0.'), 'amount');
     }
 
+    $refusal = pg_order_refund_amount_refusal($plan['order'], $amount, array($plan['remaining'], $plan['gift_card_owed']));
+
+    if ($refusal !== '') {
+        $release();
+
+        return $fail($refusal, 'amount');
+    }
+
     $split = pg_return_refund_split($method, $amount, $plan['remaining'], $plan['gift_card_owed']);
 
     if ($split === null) {
@@ -5294,6 +5302,9 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         if ($commission_line !== '') {
             log_activity($commission_line, $log_user);
         }
+
+        // The staff of a booking whose deposit the order was.
+        pg_booking_deposit_order_refunded($return['order_id']);
     }
 
     // And the folder access those lines granted.

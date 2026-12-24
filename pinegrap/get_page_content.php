@@ -31,6 +31,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         ? pg_sw_render_context(array('email' => (bool)$email))
         : null;
 
+    // Whether the texts the head takes from the content leave their e-mail
+    // addresses out, as the mail links of the body are hidden below.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_in_text.php');
+    $pg_hide_email = pg_email_protection_on($email, $mode);
+
     // The menu addresses noted so far belong to the caller's page; what this
     // render's menus note is dropped again when it gets no prefetch block.
     $pg_speculation_mark = pg_speculation_mark();
@@ -1257,19 +1262,21 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $output_kiosk_activity_value = 'false';
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/kiosk.php');
+            $kiosk_defaults = pg_kiosk_defaults();
+
             $output_kiosk_javascript =
                 'var software_kiosk = true;
             var software_kiosk_activity = ' . $output_kiosk_activity_value . ';
             var software_kiosk_inactivity_time = ' . escape_javascript(($_SESSION['software']['kiosk']['inactivity_time'] ?? '')) . ';
             var software_kiosk_dialog_time = ' . escape_javascript(($_SESSION['software']['kiosk']['dialog_time'] ?? '')) . ';
-            var software_kiosk_dialog_message = "' . escape_javascript(($_SESSION['software']['kiosk']['dialog_message'] ?? '')) . '";
-            var software_kiosk_continue_button_label = "' . escape_javascript(($_SESSION['software']['kiosk']['continue_button_label'] ?? '')) . '";
-            var software_kiosk_logout_button_label = "' . escape_javascript(($_SESSION['software']['kiosk']['logout_button_label'] ?? '')) . '";';
+            var software_kiosk_dialog_message = "' . escape_javascript(pg_kiosk_text($_SESSION['software']['kiosk'], 'dialog_message', $kiosk_defaults)) . '";
+            var software_kiosk_continue_button_label = "' . escape_javascript(pg_kiosk_text($_SESSION['software']['kiosk'], 'continue_button_label', $kiosk_defaults)) . '";
+            var software_kiosk_logout_button_label = "' . escape_javascript(pg_kiosk_text($_SESSION['software']['kiosk'], 'logout_button_label', $kiosk_defaults)) . '";';
 
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/kiosk.php');
             $output_kiosk_javascript .= pg_kiosk_leave_script() . pg_kiosk_keep_alive_script(
                 PATH . SOFTWARE_DIRECTORY . '/kiosk.php?action=keep_alive',
-                pg_kiosk_start_url(PATH . SOFTWARE_DIRECTORY . '/kiosk.php', $_SESSION['software']['kiosk'], pg_kiosk_defaults()),
+                pg_kiosk_start_url(PATH . SOFTWARE_DIRECTORY . '/kiosk.php', $_SESSION['software']['kiosk'], $kiosk_defaults),
                 (int) ini_get('session.gc_maxlifetime')
             );
         }
@@ -1394,6 +1401,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 "product matched":"' . lang('product matched') . '",
                 "Please make a choice before the time runs out":"' . lang('Please make a choice before the time runs out') . '",
                 "seconds":"' . lang('seconds') . '",
+                "There is no connection. This page starts again as soon as it is back.":"' . escape_javascript(lang('There is no connection. This page starts again as soon as it is back.')) . '",
                 "WARNING: If you leave this page, then your content will NOT be added.":"' . lang('WARNING: If you leave this page, then your content will NOT be added.') . '",' . $output_restricted_area_translates . '
             };
             ' . $software_environment . '
@@ -1402,7 +1410,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         ' . $output_jquery . '
         ' . $output_edit_region_code . '
         <script  src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/frontend.' . ENVIRONMENT_SUFFIX . '.js?v=' . @filemtime(dirname(__FILE__) . '/frontend.' . ENVIRONMENT_SUFFIX . '.js') . '"></script>
-        <script defer src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_send_once.js?v=' . @filemtime(dirname(__FILE__) . '/assets/js/pg_send_once.js') . '" data-text="' . h(lang('It is being sent. Please wait, there is no need to press again.')) . '"></script>
+        <script defer src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_send_once.js?v=' . @filemtime(dirname(__FILE__) . '/assets/js/pg_send_once.js') . '" data-text="' . h(lang('It is being sent. Please wait, there is no need to press again.')) . '" data-offline="' . h(lang('There is no connection. What you typed is still here; send it again when the connection is back.')) . '"></script>
         ' . $output_lightbox_includes . '
         <!-- End Pinegrap dynamic code -->';
 
@@ -2367,7 +2375,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     if ($_pg_sw_jsonld) {
                         $content = preg_replace(
                             '/<\/head>/i',
-                            pg_regex_replacement("\n<!-- Start Structured Data -->\n<script type=\"application/ld+json\">" . pg_jsonld_script_json($_pg_sw_jsonld) . "</script>\n<!-- End Structured Data -->\n") . '</head>',
+                            pg_regex_replacement("\n<!-- Start Structured Data -->\n<script type=\"application/ld+json\">" . pg_jsonld_script_json(pg_jsonld_without_email($_pg_sw_jsonld, $pg_hide_email)) . "</script>\n<!-- End Structured Data -->\n") . '</head>',
                             $content,
                             1
                         );
@@ -2447,6 +2455,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     pg_comment_product_view_rating_shown($page_id, $_pg_sw_product_id),
                     pg_product_question_markup_shown($page_id, $_pg_sw_product_id) ? pg_product_question_jsonld($page_id, $_pg_sw_product_id) : array(),
                     $_pg_sw_category_root);
+                // A meta description the shop wrote stays as it wrote it.
+                $_pg_sw_jsonld = pg_jsonld_without_email($_pg_sw_jsonld, $pg_hide_email,
+                    empty($_pg_sw_product['meta_description']) ? array() : array((string) ($_pg_sw_jsonld['description'] ?? '')));
                 $_pg_sw_breadcrumb = pg_product_breadcrumb_jsonld($_pg_sw_list_page, $_pg_sw_jsonld['name'], $_pg_sw_product_url);
                 $content = preg_replace(
                     '/<\/head>/i',
@@ -2467,7 +2478,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             ) {
                 $content = preg_replace(
                     '/<\/head>/i',
-                    pg_regex_replacement("\n<!-- Start Structured Data -->\n<script type=\"application/ld+json\">" . pg_jsonld_script_json($_pg_sw_form_list_jsonld) . "</script>\n<!-- End Structured Data -->\n") . '</head>',
+                    pg_regex_replacement("\n<!-- Start Structured Data -->\n<script type=\"application/ld+json\">" . pg_jsonld_script_json(pg_jsonld_without_email($_pg_sw_form_list_jsonld, $pg_hide_email)) . "</script>\n<!-- End Structured Data -->\n") . '</head>',
                     $content,
                     1
                 );
@@ -2806,6 +2817,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 (string) ($legacy_catalog_info['catalog_detail_page_name'] ?? ''));
 
                             if ($jsonld) {
+                                $jsonld = pg_jsonld_without_email($jsonld, $pg_hide_email);
                                 $content = preg_replace(
                                     '/<\/head>/i',
                                     pg_regex_replacement(
@@ -2947,6 +2959,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                     'price_valid_until' => $jsonld_price['valid_until'],
                                 ));
 
+                                // A meta description the shop wrote stays as it wrote it.
+                                $jsonld = pg_jsonld_without_email($jsonld, $pg_hide_email,
+                                    empty($item['meta_description']) ? array() : array((string) ($jsonld['description'] ?? '')));
+
                                 $jsonld_breadcrumb = pg_product_breadcrumb_jsonld($jsonld_list_page, $jsonld['name'], $canonical_url);
                             }
 
@@ -2974,7 +2990,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 URL_SCHEME . HOSTNAME_SETTING . PATH, $system_region_properties['page_name']);
 
                             if ($group_jsonld) {
-                                $jsonld = $group_jsonld;
+                                $jsonld = pg_jsonld_without_email($group_jsonld, $pg_hide_email);
                             }
 
                             unset($group_jsonld);
@@ -5886,6 +5902,16 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $pg_sw_item_description = pg_tr_text($pg_sw_item_description, 'text', 'seo');
         }
 
+        // What the shop typed for the title and the meta description stays;
+        // what is made from the item's texts leaves the addresses out.
+        if (empty($pg_sw_item['title_typed'])) {
+            $pg_sw_item_title = pg_head_text_without_email($pg_sw_item_title, $pg_hide_email);
+        }
+
+        if (empty($pg_sw_item['description_typed'])) {
+            $pg_sw_item_description = pg_head_text_without_email($pg_sw_item_description, $pg_hide_email);
+        }
+
         if ($pg_sw_item_title != '') {
             $page_title = $pg_sw_item_title;
         }
@@ -6018,6 +6044,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $combined_title = pg_sw_record_title($pg_sw_title_cfg, $pg_sw_title_values, $combined_title);
             }
 
+            $combined_title = pg_head_text_without_email($combined_title, $pg_hide_email);
+
             // If submitted form title was found then override page's title.
             if ($combined_title != '') {
                 $page_title = $combined_title;
@@ -6045,9 +6073,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $description['data'] = trim(convert_html_to_text($description['data']));
             }
 
+            $pg_record_description = pg_head_text_without_email($description['data'] ?? '', $pg_hide_email);
+
             // If submitted form description was found then override page's meta description.
-            if (($description['data'] ?? '') != '') {
-                $page_meta_description = $description['data'];
+            if ($pg_record_description != '') {
+                $page_meta_description = $pg_record_description;
             }
 
             // Facts for the Open Graph article tags and the BlogPosting block
@@ -6080,6 +6110,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $pg_blog_form_id = (int) $submitted_form['id'];
                 $pg_blog_schema_type = pg_form_page_schema_type($pg_blog_form['page_id']);
                 $pg_blog_sections = pg_record_schema_sections($pg_blog_form['page_id'], $submitted_form['id']);
+
+                if ($pg_hide_email) {
+                    $pg_blog_author = pg_text_without_email($pg_blog_author);
+                    $pg_blog_sections = pg_jsonld_without_email($pg_blog_sections, true);
+                }
             }
         }
     }
@@ -6094,7 +6129,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         $pg_sw_url_filter_title = pg_sw_url_filter_state();
 
         if ($pg_sw_url_filter_title['title'] !== '') {
-            $page_title = $pg_sw_url_filter_title['title'];
+            $page_title = pg_head_text_without_email($pg_sw_url_filter_title['title'], $pg_hide_email);
         }
     }
 
@@ -6282,7 +6317,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $open_graph .= '        <meta property="og:image:type" content="' . h($og_image['type']) . '">' . "\n";
             }
 
-            $og_image_alt = trim((string) ($og_image['alt'] ?? ''));
+            $og_image_alt = pg_head_text_without_email(trim((string) ($og_image['alt'] ?? '')), $pg_hide_email);
 
             if ($og_image_alt == '') {
                 $og_image_alt = $page_title;
@@ -6528,7 +6563,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         if ((strpos($content, 'data-pg-search-section') !== false) && function_exists('pg_search_sections_jsonld')) {
             $pg_sections_ld = pg_search_sections_jsonld($page_id, $canonical_url, $page_title);
             if ($pg_sections_ld) {
-                $pg_jsonld_out .= "\n" . '<script type="application/ld+json">' . pg_search_sections_jsonld_json($pg_sections_ld) . '</script>';
+                $pg_jsonld_out .= "\n" . '<script type="application/ld+json">' . pg_search_sections_jsonld_json(pg_jsonld_without_email($pg_sections_ld, $pg_hide_email, array((string) $page_title))) . '</script>';
             }
         }
 
@@ -6913,14 +6948,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // We don't protect in edit mode, because it is not necessary,
     // and because inline editing with CKEditor has issues with the noscript tag,
     // where it will keep adding additional noscript tags each time a region is edited.
-    if (
-        (
-            (defined('EMAIL_PROTECTION') == FALSE)
-            || (EMAIL_PROTECTION == TRUE)
-        )
-        && ($email == FALSE)
-        && ($mode != 'edit')
-    ) {
+    if ($pg_hide_email) {
         // Get all email links.
         preg_match_all('/<\s*a\s+[^>]*href\s*=\s*["\']mailto:.*?["\'].*?>.*?<\/a>/is', $content, $email_links, PREG_SET_ORDER);
 

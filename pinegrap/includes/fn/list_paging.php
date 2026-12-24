@@ -743,6 +743,8 @@ function pg_list_search_where($terms, $columns, $labels = array(), $turkish = nu
     foreach ((array) $terms as $term) {
         $term = (string) $term;
         $alternatives = array();
+        // An address with a domain like 例え.jp is stored in its xn-- form.
+        $address = pg_email_search_spelling($term);
 
         foreach ($columns as $column) {
             if (is_array($column) && !isset($column['term'])) {
@@ -774,6 +776,11 @@ function pg_list_search_where($terms, $columns, $labels = array(), $turkish = nu
             // COLLATE alone, so a numeric or utf8 (mb3) expression takes it too.
             $alternatives[] = $column . ' LIKE ?';
             $params[] = pg_list_like_pattern($column_term);
+
+            if ($plain && ($address !== '') && ((strpos($address, '@') !== false) || (stripos($column, 'mail') !== false))) {
+                $alternatives[] = $column . ' LIKE ?';
+                $params[] = pg_list_like_pattern($address);
+            }
 
             if ($plain && ($turkish !== '') && preg_match('/[Iı]/u', $column_term)) {
                 $alternatives[] = 'CONVERT(' . $column . ' USING ' . $turkish . ') COLLATE ' . $turkish . '_turkish_ci LIKE ?';

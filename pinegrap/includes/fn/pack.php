@@ -390,6 +390,48 @@ function pg_pack_rows_shown(array $rows, $sees_orders)
 }
 
 /**
+ * The note written with the order as a user of the Pack screen and the waves
+ * reads it: whole, but for the "Packing only" right alone one that is an
+ * e-mail address and nothing else is left out, as an answer is. Pure.
+ *
+ * @param mixed $note        orders.notes
+ * @param bool  $sees_orders pg_pick_user_sees_orders()
+ * @return string plain text, '' for none
+ */
+function pg_pack_order_note($note, $sees_orders)
+{
+    $note = trim((string) $note);
+
+    return (!$sees_orders && pg_pack_answer_is_email($note, '')) ? '' : $note;
+}
+
+/**
+ * The buyers' notes of a wave, once for each order that is still in it, in
+ * the order its addresses are listed. An order without a note is not there.
+ * Pure.
+ *
+ * @param array $addresses   pg_pick_wave_addresses()
+ * @param array $notes       pg_order_notes()
+ * @param bool  $sees_orders pg_pick_user_sees_orders()
+ * @return array order id => 'order_number', 'note' (plain text)
+ */
+function pg_pack_wave_notes(array $addresses, array $notes, $sees_orders)
+{
+    $out = array();
+
+    foreach ($addresses as $address) {
+        $order_id = (int) $address['order_id'];
+        $note = pg_pack_order_note($notes[$order_id] ?? '', $sees_orders);
+
+        if ((int) $address['removed_at'] === 0 && (string) $address['order_number'] !== '' && $note !== '') {
+            $out[$order_id] = array('order_number' => (string) $address['order_number'], 'note' => $note);
+        }
+    }
+
+    return $out;
+}
+
+/**
  * What the buyer answered, each answer under its label, whole and with its
  * line ends; a file as the packing slip links it.
  *

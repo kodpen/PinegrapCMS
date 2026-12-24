@@ -89,9 +89,10 @@ function pg_zone_form_name_error($name)
  * PG_ZONE_FORM_RATE_MAX the same way; a blank box is 0.
  *
  * @param array $values pg_zone_form_post_values()
+ * @param array $stored the zone's row, for a rate left as it was
  * @return array
  */
-function pg_zone_form_rate_errors($values)
+function pg_zone_form_rate_errors($values, $stored = array())
 {
     $errors = array();
 
@@ -102,6 +103,8 @@ function pg_zone_form_rate_errors($values)
             $errors[$rate] = lang(array('string' => '{var:1} takes an amount, such as {var:2}.', 'vars' => array($label, pg_format_number(12.5, 2))));
         } elseif (($value !== '') && (pg_zone_form_rate($value) > PG_ZONE_FORM_RATE_MAX)) {
             $errors[$rate] = lang(array('string' => '{var:1} can be at most {var:2}.', 'vars' => array($label, pg_format_number(PG_ZONE_FORM_RATE_MAX / 100, 2))));
+        } elseif (($refusal = pg_money_fraction_refusal($label, pg_zone_form_rate($value), pg_shop_currency_code(), $stored[$rate] ?? null)) !== '') {
+            $errors[$rate] = $refusal;
         }
     }
 
@@ -532,7 +535,7 @@ function pg_zone_form_cards($values, $country_options, $state_options, $errors =
                                             <label for="' . $rate . '" class="form-label">' . $label . '</label>
                                             <label class="form-control form-adorn form-adorn-end' . (($rate_error !== '') ? ' is-invalid' : '') . '">
                                                 <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
-                                                <input value="' . h($values[$rate]) . '" type="text" name="' . $rate . '" id="' . $rate . '" class="form-ghost text-end" inputmode="decimal"' . pg_money_mask_html() . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_ZONE_FORM_RATE_MAX / 100) . '"' . (($rate_error !== '') ? ' aria-invalid="true" aria-describedby="' . $rate . '-error ' . $rate . '_help"' : ' aria-describedby="' . $rate . '_help"') . ' />
+                                                <input value="' . h($values[$rate]) . '" type="text" name="' . $rate . '" id="' . $rate . '" class="form-ghost text-end" inputmode="decimal"' . pg_money_box_mask_html(pg_shop_currency_code()) . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_ZONE_FORM_RATE_MAX / 100) . '"' . (($rate_error !== '') ? ' aria-invalid="true" aria-describedby="' . $rate . '-error ' . $rate . '_help"' : ' aria-describedby="' . $rate . '_help"') . ' />
                                             </label>' . (($rate_error !== '') ? '
                                             <div id="' . $rate . '-error" class="invalid-feedback d-block">' . h($rate_error) . '</div>' : '') . '
                                             <div class="form-text" id="' . $rate . '_help">' . h($fee_help[$rate]) . '</div>
