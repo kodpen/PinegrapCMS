@@ -99,6 +99,7 @@ function pg_import_contact_lengths() { return array(); }
 function pg_import_contact_joins_hold($contact_id, array $group_ids) { }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/unspaced_text.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');

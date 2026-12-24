@@ -99,6 +99,7 @@ function db_q($sql, $params = array())
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/unspaced_text.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
