@@ -2734,6 +2734,37 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 confirm.disabled = (kept === 0);
             };
 
+            // The fee kept from the payment, read as the server reads it (the
+            // last separator with one or two digits behind it is the decimal
+            // one), and what is left of the sum.
+            var fee = function () {
+                var input = document.getElementById("order_payments_fee");
+                if (!input) { return; }
+
+                var text = input.value.replace(/[^0-9.,]/g, "");
+                var at = Math.max(text.lastIndexOf(","), text.lastIndexOf("."));
+                var cut = (at > -1) && (text.length - at - 1 <= 2);
+                var whole = (cut ? text.slice(0, at) : text).replace(/[.,]/g, "");
+                var kept = Math.round(parseFloat((whole || "0") + "." + ((cut && text.slice(at + 1)) || "0")) * 100);
+                var sum = Number(input.getAttribute("data-sum"));
+                var look = /1([^0-9]*)234[^0-9]*567([^0-9]+)89/.exec(input.getAttribute("data-sample"));
+
+                var money = function (minor) {
+                    var parts = (minor / 100).toFixed(2).split(".");
+                    return input.getAttribute("data-sample").replace(look[0], parts[0].replace(/\B(?=(\d{3})+$)/g, look[1]) + look[2] + parts[1]);
+                };
+
+                input.setCustomValidity(((kept > sum) || (input.value.indexOf("-") > -1)) ? input.getAttribute("data-over") : "");
+                Array.prototype.forEach.call(body.querySelectorAll("[data-payments-fee]"), function (part) { part.hidden = (kept === 0); });
+                document.getElementById("order_payments_fee_category").required = (kept !== 0);
+                document.getElementById("order_payments_fee_shown").textContent = money(kept);
+                document.getElementById("order_payments_arrives").textContent = (kept > sum) ? "" : money(sum - kept);
+            };
+
+            body.addEventListener("input", function (event) {
+                if (event.target && (event.target.id === "order_payments_fee")) { fee(); }
+            });
+
             open.addEventListener("click", function () {
                 var turn = ++asked;
                 var data = new FormData(document.form);

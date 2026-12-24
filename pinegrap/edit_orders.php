@@ -705,6 +705,15 @@ if (!empty($_POST['orders'])) {
                     break;
                 }
 
+                // Before the first receipt, so a refused fee leaves nothing
+                // half done.
+                $payments_fee = pg_order_payments_fee($_POST, pg_order_payments_review(array_keys($payments), true)['sums'], $payments_till);
+
+                if ($payments_fee['error'] !== '') {
+                    $liveform_view_orders->add_error(h($payments_fee['error']) . ' ' . lang('Nothing was recorded.'));
+                    break;
+                }
+
                 $payments_options = $payments_till + $payments_options;
             }
 
@@ -713,7 +722,14 @@ if (!empty($_POST['orders'])) {
             @set_time_limit(0);
             ignore_user_abort(true);
 
-            foreach (pg_order_payments_result_texts(pg_order_payments_record($payments, $payments_options)) as $payments_text) {
+            $payments_result = pg_order_payments_record($payments, $payments_options);
+            $payments_texts = pg_order_payments_result_texts($payments_result);
+
+            if (!empty($payments_fee['expense'])) {
+                $payments_texts[] = pg_order_payments_fee_record($payments_fee['expense'], $payments_result, array_keys($payments), $payments_options['user_id']);
+            }
+
+            foreach ($payments_texts as $payments_text) {
                 $liveform_view_orders->{'add_' . $payments_text['type']}(h($payments_text['text']));
             }
 

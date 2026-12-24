@@ -27,11 +27,12 @@ module: order_payments_bulk
 
 ## How does the carrier's one sum on the bank statement find these receipts?
 - A statement line matches one till movement of exactly its amount (`erp/erp-bank-statement-matching.md`), never a sum of receipts: written straight into the bank's till, they leave the line open.
-- So the receipts go into a till kept for the carrier, and one Transfer of the sum goes to the bank: the line matches the transfer. The dialog says so.
+- So the receipts go into a till kept for the carrier, and one Transfer of the sum goes to the bank: the line matches the transfer. The dialog says so. Tried with a statement file: the line is matched.
+- A fee the carrier kept: `orders-bulk-payment-fee.md`.
 
 ## Can an application do this?
 - No route records Payment Received, for one order or many. With the ERP on, `POST /erp/receipts` closes one invoice at a time, and an Offline Payment order is marked paid by it.
 
 Tests: `tests/order_payments_bulk_test.php`.
 
-Related: docs/memory/commerce/orders-list-bulk-actions.md, docs/memory/commerce/cash-on-delivery.md, docs/memory/commerce/order-paid-mail.md, docs/memory/erp/erp-bank-statement-matching.md
+Related: docs/memory/commerce/orders-bulk-payment-fee.md, docs/memory/commerce/orders-list-bulk-actions.md, docs/memory/commerce/cash-on-delivery.md, docs/memory/commerce/order-paid-mail.md, docs/memory/erp/erp-bank-statement-matching.md

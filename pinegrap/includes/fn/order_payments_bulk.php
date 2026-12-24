@@ -11,7 +11,9 @@
  * pg_order_payments_record_one(), which records what the order screen's own
  * Payment Received records (pg_order_record_payment()) and, when a till is
  * named, a receipt on the order's ERP invoice. A caller needs only order ids
- * and, where it knows them, the amounts.
+ * and, where it knows them, the amounts. A fee kept from the payment is one
+ * expense out of the same till (pg_order_payments_fee(), checked before the
+ * first order is recorded, and pg_order_payments_fee_record() after the last).
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -466,6 +468,7 @@ function pg_order_payments_post_receipt($order_id, $user_id, array $invoice, arr
  * @param callable|null $record  function ($order_id, $options): array, for a
  *                               test; pg_order_payments_record_one() by default
  * @return array sums (currency => array(count, amount)) of what was recorded;
+ *               receipted (minor units that went into the till);
  *               left (reason => order numbers); no_invoice (numbers recorded
  *               without a receipt); errors (list of array(number, error,
  *               recorded): an order that failed, or whose receipt did)
@@ -473,7 +476,7 @@ function pg_order_payments_post_receipt($order_id, $user_id, array $invoice, arr
 function pg_order_payments_record(array $amounts, array $options, $record = null)
 {
     $record = ($record === null) ? 'pg_order_payments_record_one' : $record;
-    $out = array('sums' => array(), 'left' => array(), 'no_invoice' => array(), 'errors' => array());
+    $out = array('sums' => array(), 'receipted' => 0, 'left' => array(), 'no_invoice' => array(), 'errors' => array());
 
     foreach ($amounts as $order_id => $amount) {
         try {
@@ -509,7 +512,9 @@ function pg_order_payments_record(array $amounts, array $options, $record = null
 
         $out['sums'] = pg_order_payments_add($out['sums'], $one['currency'], $one['amount']);
 
-        if ($one['receipt'] === 'no_invoice') {
+        if ($one['receipt'] === 'recorded') {
+            $out['receipted'] += $one['amount'];
+        } elseif ($one['receipt'] === 'no_invoice') {
             $out['no_invoice'][] = $one['number'];
         } elseif ($one['receipt'] === 'failed') {
             $out['errors'][] = array('number' => $one['number'], 'error' => $one['error'], 'recorded' => true);
@@ -519,6 +524,154 @@ function pg_order_payments_record(array $amounts, array $options, $record = null
     ksort($out['sums'], SORT_STRING);
 
     return $out;
+}
+
+/**
+ * The fee a carrier or a payment service kept from the payment, as the
+ * dialog posts it, checked before the first order is recorded: the buyers
+ * paid in full, so every receipt is for the full amount and the fee is an
+ * expense of its own, paid from the same till on the same date.
+ *
+ * @param array $post   payments_fee (the sum kept, tax included),
+ *                      payments_fee_category, payments_fee_tax_rate (empty:
+ *                      no tax)
+ * @param array $sums   what the orders ask for now, currency =>
+ *                      array(count, amount) (pg_order_payments_review())
+ * @param array $chosen pg_order_payments_till()
+ * @return array error (plain text), expense (erp_expense_save()'s data, null
+ *               when no fee was typed)
+ */
+function pg_order_payments_fee(array $post, array $sums, array $chosen)
+{
+    $read = function ($name) use ($post) {
+        return is_scalar($post[$name] ?? null) ? trim((string) $post[$name]) : '';
+    };
+    $fail = function ($error) {
+        return array('error' => $error, 'expense' => null);
+    };
+
+    if (!erp_expense_number_typed($read('payments_fee'), true)) {
+        return $fail(lang('Enter the amount as a number.'));
+    }
+
+    $fee = (int) erp_kurus($read('payments_fee'));
+
+    if ($fee === 0) {
+        return $fail('');
+    }
+
+    $currency = (string) $chosen['till']['currency'];
+
+    if (!erp_expenses_ready() || (count($sums) !== 1) || !isset($sums[$currency])) {
+        return $fail(lang('A fee can be recorded only when all the orders are in the currency of the till.'));
+    }
+
+    if (($fee < 0) || ($fee > $sums[$currency]['amount'])) {
+        return $fail(lang('The fee cannot be more than the sum of the payments.'));
+    }
+
+    if (!erp_expense_number_typed($read('payments_fee_tax_rate'), false)) {
+        return $fail(lang('Enter the tax rate as a number between 0 and 100.'));
+    }
+
+    $category_id = (int) $read('payments_fee_category');
+    $tax_rate = erp_quantity_in($read('payments_fee_tax_rate'));
+    $expense = array(
+        'expense_date' => (string) $chosen['date'],
+        'category_id' => $category_id,
+        'supplier' => '',
+        'supplier_tax_number' => '',
+        'document_no' => '',
+        'description' => lang('Fee kept from the payment'),
+        'currency' => $currency,
+        'amount' => $fee,
+        'includes_tax' => true,
+        'tax_rate' => $tax_rate,
+        'tax_amount' => null,
+        'tax_deductible' => ($tax_rate > 0) && erp_expense_category_deductible($category_id),
+        'due_date' => '',
+        'pay' => false,
+        'cash_account_id' => (int) $chosen['till']['id'],
+        'payment_method' => (string) $chosen['till']['method'],
+        'paid_date' => (string) $chosen['date'],
+    ) + (array) $chosen['rate'];
+
+    // Without its payment: a cash till may hold too little until the
+    // receipts are in it.
+    $checked = erp_expense_save_check($expense);
+
+    if ($checked['error'] === '') {
+        $checked['error'] = erp_expense_till_refusal($expense['cash_account_id'], $currency);
+    }
+
+    return ($checked['error'] !== '') ? $fail((string) $checked['error']) : array('error' => '', 'expense' => array('pay' => true) + $expense);
+}
+
+/**
+ * Records the fee after the run. When fewer receipts than expected went into
+ * the till and they do not reach the fee, or none did (a second press), it is
+ * not recorded and the list says so.
+ *
+ * @param array $expense   pg_order_payments_fee()
+ * @param array $result    pg_order_payments_record()
+ * @param int[] $order_ids the orders of the run, for the supplier's name
+ * @param int   $user_id
+ * @return array type (notice or error), text (plain)
+ */
+function pg_order_payments_fee_record(array $expense, array $result, array $order_ids, $user_id)
+{
+    $money = function ($amount) use ($expense) {
+        return pg_order_money(array('charged_currency' => $expense['currency']), $amount);
+    };
+
+    if ($expense['amount'] > $result['receipted']) {
+        return array('type' => 'error', 'text' => lang(array(
+            'string' => 'The fee of {var:1} was not recorded: the receipts of these orders put {var:2} into the till.',
+            'vars' => array($money($expense['amount']), $money($result['receipted'])),
+        )));
+    }
+
+    $saved = erp_expense_save(array('supplier' => pg_order_payments_carrier($order_ids)) + $expense, (int) $user_id);
+
+    if (empty($saved['success'])) {
+        return array('type' => 'error', 'text' => lang(array('string' => 'The fee of {var:1} was not recorded: {var:2}', 'vars' => array($money($expense['amount']), (string) $saved['error']))));
+    }
+
+    return array('type' => 'notice', 'text' => lang(array(
+        'string' => 'The fee of {var:1} was recorded as an expense paid from the till; {var:2} of these payments is left in it.',
+        'vars' => array($money($expense['amount']), $money($result['receipted'] - $expense['amount'])),
+    )));
+}
+
+/**
+ * The carrier's name when one carrier took the parcels of all the orders,
+ * '' when they were several, or an order has no parcel or an unknown carrier.
+ *
+ * @param int[] $order_ids
+ * @return string
+ */
+function pg_order_payments_carrier(array $order_ids)
+{
+    $ids = array_filter(array_map('intval', $order_ids));
+
+    if (!$ids) {
+        return '';
+    }
+
+    $default = pg_shipping_default_carrier();
+    $names = array();
+    $found = array();
+
+    foreach ((array) db_items("SELECT shipping_tracking_numbers.*, ship_tos.shipping_method_code
+        FROM shipping_tracking_numbers
+        LEFT JOIN ship_tos ON ship_tos.id = shipping_tracking_numbers.ship_to_id
+        WHERE shipping_tracking_numbers.order_id IN (" . implode(', ', $ids) . ")") as $row) {
+        $view = pg_shipment_view($row, (string) $row['shipping_method_code'], $default);
+        $names[(string) $view['carrier_name']] = true;
+        $found[(int) $row['order_id']] = true;
+    }
+
+    return ((count($names) === 1) && (count($found) === count(array_unique($ids)))) ? (string) key($names) : '';
 }
 
 /**
@@ -747,6 +900,7 @@ function pg_order_payments_dialog_body(array $review, $receipts)
                 . h(erp_till_option_label($till['name'], $currency, $base, true)) . '</option>';
         }
 
+        $fee = ((count($review['sums']) === 1) && $tills && erp_expenses_ready()) ? pg_order_payments_fee_html($review['sums']) : '';
         $receipt = '
             <div class="col-12 sm:col-7">
                 <label class="pg-field-label" for="order_payments_till">' . h(lang('Till or Bank Account')) . '</label>
@@ -760,9 +914,9 @@ function pg_order_payments_dialog_body(array $review, $receipts)
             </div>
             <div class="col-12">
                 <div class="alert theme-warning small mb-4" id="order_payments_other" role="status" data-text="' . h(lang('The till is in {currency}: {count} order(s) in another currency stay as they are.')) . '" hidden></div>
-                <p class="pg-text-meta mb-0">' . h(lang('Each invoice gets its own receipt in this till. If a carrier pays them as one sum, choose a till kept for that carrier and transfer the sum to the bank: the bank statement then finds it.')) . '</p>
+                <p class="pg-text-meta mb-0">' . h(lang('Each invoice gets its own receipt in this till. If a carrier or a payment service pays them as one sum, choose a till kept for it and transfer what arrived to the bank: the bank statement then finds it.')) . '</p>
                 ' . ($review['no_invoice'] ? '<p class="pg-text-meta mb-0 mt-3">' . h(lang(array('string' => 'With no open invoice, an order gets no receipt unless its payment issues one: {var:1}', 'vars' => array(pg_order_payments_numbers($review['no_invoice']))))) . '</p>' : '') . '
-            </div>';
+            </div>' . $fee;
     }
 
     return '<div data-payments="' . $count . '">
@@ -777,4 +931,48 @@ function pg_order_payments_dialog_body(array $review, $receipts)
             </div>' . $receipt . $left . '
             </div>
         </div>';
+}
+
+/**
+ * The dialog's fee part: what was kept, its category and tax rate, and what
+ * arrives, worked out while the fee is typed.
+ *
+ * @param array $sums one currency => array(count, amount)
+ * @return string HTML
+ */
+function pg_order_payments_fee_html(array $sums)
+{
+    $currency = (string) key($sums);
+    $order = array('charged_currency' => $currency);
+    $amount = (int) $sums[$currency]['amount'];
+    $options = '';
+    $usual = array('Bank fees and commissions', lang('Bank fees and commissions'));
+
+    foreach (erp_expense_categories(true) as $category) {
+        $options .= '<option value="' . (int) $category['id'] . '"' . (in_array((string) $category['name'], $usual, true) ? ' selected' : '') . '>' . h($category['name']) . '</option>';
+    }
+
+    // The sample tells the script how this currency's money is written.
+    return '
+            <div class="col-12">
+                <label class="pg-field-label" for="order_payments_fee">' . h(lang('Fee kept from the payment')) . ' <span class="fg-2 fw-normal">' . h(lang('optional')) . '</span></label>
+                <input type="text" class="pg-input text-end" id="order_payments_fee" name="payments_fee" maxlength="15" inputmode="decimal" autocomplete="off" aria-describedby="order_payments_fee_help"
+                    data-sum="' . $amount . '" data-sample="' . h(pg_order_money($order, 123456789)) . '" data-over="' . h(lang('The fee cannot be more than the sum of the payments.')) . '">
+                <p class="pg-text-meta mb-0" id="order_payments_fee_help">' . h(lang('What a carrier or a payment service took before paying you, tax included. The receipts stay in full; the fee is recorded as an expense paid from the same till.')) . '</p>
+            </div>
+            <div class="col-12 sm:col-7" data-payments-fee hidden>
+                <label class="pg-field-label" for="order_payments_fee_category">' . h(lang('Category')) . '</label>
+                <select class="pg-input" id="order_payments_fee_category" name="payments_fee_category"><option value="">' . h(lang('Choose a category')) . '</option>' . $options . '</select>
+            </div>
+            <div class="col-12 sm:col-5" data-payments-fee hidden>
+                <label class="pg-field-label" for="order_payments_fee_tax_rate">' . h(erp_tax_label('percent')) . ' <span class="fg-2 fw-normal">' . h(lang('optional')) . '</span></label>
+                <input ' . pg_tax_rate_box_attributes() . ' class="pg-input text-end" id="order_payments_fee_tax_rate" name="payments_fee_tax_rate" maxlength="7">
+            </div>
+            <div class="col-12" data-payments-fee hidden>
+                <dl class="row mb-0">
+                    <dt class="col-7 fw-normal">' . h(lang('Sum of the payments')) . '</dt><dd class="col-5 text-end pg-tabular">' . h(pg_order_money($order, $amount)) . '</dd>
+                    <dt class="col-7 fw-normal">' . h(lang('Fee')) . '</dt><dd class="col-5 text-end pg-tabular" id="order_payments_fee_shown"></dd>
+                    <dt class="col-7 mb-0">' . h(lang('What arrives')) . '</dt><dd class="col-5 mb-0 text-end pg-tabular fw-semibold" id="order_payments_arrives" aria-live="polite"></dd>
+                </dl>
+            </div>';
 }

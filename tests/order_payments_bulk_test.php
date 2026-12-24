@@ -241,3 +241,67 @@ function test_order_payments_bulk_review_writes_nothing()
 			true,
 		), 'an order named twice is counted once');
 }
+
+// The fee: a stand-in for the expense module that notes what it was asked.
+function order_payments_bulk_test_fee($steps)
+{
+	return '
+		$saved = array();
+		function erp_expense_number_typed($v, $signed) { return ($v === "") || is_numeric($v); }
+		function erp_kurus($v) { return (int) round((float) $v * 100); }
+		function erp_quantity_in($v) { return (float) $v; }
+		function erp_expenses_ready() { return true; }
+		function erp_expense_category_deductible($id) { return true; }
+		function erp_expense_save_check($d) { return array("error" => $d["pay"] ? "paid too early" : (($d["category_id"] > 0) ? "" : "category")); }
+		function erp_expense_till_refusal($id, $currency) { return ""; }
+		function erp_expense_save($d, $user_id) { $GLOBALS["saved"][] = array($d["amount"], $d["tax_rate"], $d["includes_tax"], $d["pay"], $d["cash_account_id"], $d["expense_date"], $d["supplier"], $user_id); return array("success" => true); }
+		function pg_order_money($o, $a) { return $a . " " . $o["charged_currency"]; }
+		function pg_format_number($n) { return (string) $n; }
+		function pg_shipping_default_carrier() { return ""; }
+		function pg_shipment_view($row, $method, $default) { return array("carrier_name" => $row["carrier"]); }
+		function db_items($sql) { return $GLOBALS["parcels"]; }
+		$parcels = array();
+		$usd = array("USD" => array("count" => 2, "amount" => 300));
+		$fee = function ($typed, $sums, $more = array()) use ($till) { return pg_order_payments_fee(array("payments_fee" => $typed, "payments_fee_category" => "4") + $more, $sums, $till); };
+		' . $steps;
+}
+
+function test_order_payments_bulk_fee_is_refused_before_anything_is_recorded()
+{
+	order_payments_bulk_test_check(order_payments_bulk_test_fee('
+		$two = $usd + array("EUR" => array("count" => 1, "amount" => 900));
+		$no = function ($answer) { return ($answer["error"] !== "") && ($answer["expense"] === null); };
+		$out = array(
+			$fee("", $two) === array("error" => "", "expense" => null),
+			$no($fee("abc", $usd)), $no($fee("3.01", $usd)), $no($fee("-1", $usd)), $no($fee("1", $two)),
+			$no($fee("1", array("EUR" => array("count" => 1, "amount" => 900)))),
+			$no($fee("1", $usd, array("payments_fee_tax_rate" => "x"))),
+			$no(pg_order_payments_fee(array("payments_fee" => "1"), $usd, $till)),
+			$fee("3.00", $usd)["error"], $saved);'),
+		array(true, true, true, true, true, true, true, true, '', array()),
+		'no fee is no refusal; text, more than the sum, a minus, two currencies, another currency, a rate or a category that is none');
+}
+
+function test_order_payments_bulk_fee_is_one_paid_expense_and_receipts_stay_full()
+{
+	order_payments_bulk_test_check(order_payments_bulk_test_fee('
+		$parcels = array(array("order_id" => 1, "carrier" => "UPS", "shipping_method_code" => ""), array("order_id" => 2, "carrier" => "UPS", "shipping_method_code" => ""));
+		$checked = $fee("0.30", $usd, array("payments_fee_tax_rate" => "20"));
+		$first = pg_order_payments_record(array(1 => 100, 2 => 200), $till);
+		$one = pg_order_payments_fee_record($checked["expense"], $first, array(1, 2), 9);
+		$again = pg_order_payments_fee_record($checked["expense"], pg_order_payments_record(array(1 => 100, 2 => 200), $till), array(1, 2), 9);
+		$out = array($first["receipted"], $one["type"], $again["type"], $saved);'),
+		array(300, 'notice', 'error', array(array(30, 20, true, true, 3, '2026-12-20', 'UPS', 9))),
+		'a second press records neither the receipts nor the fee again');
+}
+
+function test_order_payments_bulk_fee_names_a_carrier_only_when_all_share_it()
+{
+	order_payments_bulk_test_check(order_payments_bulk_test_fee('
+		$row = function ($id, $carrier) { return array("order_id" => $id, "carrier" => $carrier, "shipping_method_code" => ""); };
+		$out = array();
+		foreach (array(array($row(1, "UPS"), $row(2, "UPS")), array($row(1, "UPS")), array($row(1, "UPS"), $row(2, "DHL")), array($row(1, "UPS"), $row(2, "")), array()) as $parcels) {
+			$out[] = pg_order_payments_carrier(array(1, 2));
+		}'),
+		array('UPS', '', '', '', ''), 'one order without a parcel, two carriers, an unknown one, no parcel');
+}
