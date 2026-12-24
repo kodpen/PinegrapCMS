@@ -39,7 +39,9 @@ function add_order_cash_test_run($functions, $expr)
 	if ($code !== 0) {
 		return null;
 	}
-	$script = '';
+	// The page's script before this one counts the letters typed.
+	$script = 'global.window = global; window.addEventListener = function () {};' . "\n"
+		. file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/pg_typing.js') . "\n";
 	foreach ($functions as $name) {
 		$script .= add_order_cash_test_function($name) . "\n";
 	}

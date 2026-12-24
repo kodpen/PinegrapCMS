@@ -1505,7 +1505,8 @@ function pg_csv_export_time($timestamp, $date_format = null, $time_format = null
 // is stepped over, so the first heading reads without it.
 // A UTF-16 file with a byte order mark (Excel's "Unicode Text") is converted
 // to UTF-8 first (pg_csv_utf16_handle()).
-// A line that is not UTF-8 is read as Windows-1254 (pg_csv_utf8_handle()).
+// A line that is not UTF-8 is read as Windows-1254, a file in the code page
+// of Japan, China, Korea or Thailand as that (pg_csv_utf8_handle()).
 // Returns the handle, or false with $error 'open' when the file cannot be
 // opened and 'write' when its copy does not fit the temporary folder
 // (pg_csv_open_message() has the sentence for each).
@@ -1695,7 +1696,9 @@ function pg_csv_fallback_encoding()
 // cut 'Güral' to 'G' and the headings did not match. The handle is returned
 // as it is, at its start, when every line is UTF-8; otherwise the file is
 // copied into a temporary stream with each line that is not UTF-8 converted,
-// so a UTF-8 line beside a damaged one keeps its letters. Returns false, the
+// so a UTF-8 line beside a damaged one keeps its letters. A file in the code
+// page Excel uses in Japan, China, Korea or Thailand is converted from that
+// one, whole (pg_csv_country_encoding()). Returns false, the
 // handle closed, when the copy does not fit the temporary folder.
 function pg_csv_utf8_handle($handle)
 {
@@ -1714,11 +1717,18 @@ function pg_csv_utf8_handle($handle)
         return $handle;
     }
 
+    $country = pg_csv_handle_country_encoding($handle);
     $copy = fopen('php://temp', 'w+');
     $written = true;
 
     while ($written && (($line = fgets($handle)) !== false)) {
-        $written = pg_stream_write_all($copy, mb_check_encoding($line, 'UTF-8') ? $line : mb_convert_encoding($line, 'UTF-8', pg_csv_fallback_encoding()));
+        if ($country !== '') {
+            $line = pg_csv_country_utf8($line, $country);
+        } elseif (!mb_check_encoding($line, 'UTF-8')) {
+            $line = mb_convert_encoding($line, 'UTF-8', pg_csv_fallback_encoding());
+        }
+
+        $written = pg_stream_write_all($copy, $line);
     }
 
     return pg_csv_copy_finish($handle, $copy, $written);

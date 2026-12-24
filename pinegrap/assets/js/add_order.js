@@ -989,13 +989,14 @@
 
     // What the list under the product box does for the text typed so far:
     // closed for an empty box, a request for one more letter for a single
-    // one (the search needs two), a search otherwise. Enter and the scanner
+    // one (the search needs two; one Chinese, Japanese or Korean letter is
+    // a word or a family name), a search otherwise. Enter and the scanner
     // read the box as a barcode whatever this says.
     function productBoxState(q) {
         if (q.length === 0) {
             return 'closed';
         }
-        return (q.length < 2) ? 'more' : 'search';
+        return (window.pgTyping.length(q) < 2) ? 'more' : 'search';
     }
 
     function searchProducts() {
@@ -1269,7 +1270,7 @@
         var ticket = ++customerTicket;
         customerQuery = q;
 
-        if (q.length < 2) {
+        if (window.pgTyping.length(q) < 2) {
             if (cfg.canErp && (q.length > 0)) {
                 showCustomers([], q);
             } else {

@@ -31439,7 +31439,7 @@
                 return;
             }
 
-            if ((type === 'all') && (query.trim().length < 2)) {
+            if ((type === 'all') && (window.pgTyping.length(query.trim()) < 2)) {
                 self.drawPicker([], t('type_to_search'));
                 return;
             }
@@ -31842,7 +31842,7 @@
 
             // Before a word: the recent picks and every kind as a cell;
             // every kind at once needs a couple of letters to go on.
-            if ((type === 'all') && (search.trim().length < 2)) {
+            if ((type === 'all') && (window.pgTyping.length(search.trim()) < 2)) {
                 clearTimeout(self.pickerTimer);
                 self.drawPicker(people.concat(hashHome(hashKindsHere)));
                 return;
@@ -33477,7 +33477,7 @@
         search: function (query) {
             var self = this;
 
-            if (query.trim().length < 2) {
+            if (window.pgTyping.length(query.trim()) < 2) {
                 return;
             }
 

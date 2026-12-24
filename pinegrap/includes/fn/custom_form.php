@@ -8139,7 +8139,8 @@ function pg_cf_article_suggest_script()
          . 'if(r.excerpt){var e=document.createElement("div");e.className="small text-body-secondary";e.textContent=String(r.excerpt);a.appendChild(e);}'
          . 'list.appendChild(a);});box.appendChild(list);box.hidden=!list.children.length;};'
          . 'var ask=function(){var q=c.value.trim();if(q===last)return;last=q;var n=++seq;'
-         . 'if(q.length<3){draw([]);return;}'
+         // Three letters, two in a script without blanks (pg_search_text_length()).
+         . 'if(q.length+(q.match(/[\\u0E00-\\u0E7F\\u3041-\\u30FA\\u3400-\\u9FFF\\uAC00-\\uD7A3]/g)||[]).length<3){draw([]);return;}'
          . 'var x=new XMLHttpRequest();x.open("GET",c.getAttribute("data-pg-suggest")+"&q="+encodeURIComponent(q),true);'
          . 'x.onload=function(){if(n!==seq||x.status!==200)return;var d=null;try{d=JSON.parse(x.responseText);}catch(e){}'
          . 'draw(d&&Array.isArray(d.results)?d.results:[]);};x.send();};'

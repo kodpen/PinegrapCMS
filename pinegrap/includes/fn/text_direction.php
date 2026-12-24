@@ -17,7 +17,8 @@
  *
  * A page read from left to right passes unchanged, byte for byte.
  *
- * And the numbers an Arabic or Persian keyboard types (pg_posted_digits()).
+ * And the numbers an Arabic or Persian keyboard, or a Japanese or Chinese
+ * input method, types (pg_posted_digits()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -301,6 +302,11 @@ function pg_posted_digits(array $post)
     foreach ($post as $key => $value) {
         if (is_array($value)) {
             $post[$key] = pg_posted_digits($value);
+        } elseif (is_string($value) && preg_match('~\xEF\xBC~', $value) && !preg_match('~pass|token~i', (string) $key)
+            && preg_match('~^(?=.*[\x{FF10}-\x{FF19}])[0-9\x{FF10}-\x{FF19}\x{FF08}\x{FF09}\x{FF0B}-\x{FF0F}\x{FF1A}\x{2010}-\x{2015}\x{2212}\x{30FC}\x{3000}\s+().,/:-]+$~Du', $value)) {
+            // Full-width digits; between them the dash is often the long sound
+            // mark or the minus sign, which stand on the same key.
+            $post[$key] = trim((string) preg_replace('~[\x{2010}-\x{2015}\x{2212}\x{30FC}]~u', '-', pg_full_width_plain($value)));
         } elseif (is_string($value) && preg_match('~[\xD9\xDB]~', $value) && !preg_match('~pass|token~i', (string) $key)
             && preg_match('~^(?=.*[\x{0660}-\x{0669}\x{06F0}-\x{06F9}])[0-9\x{0660}-\x{0669}\x{06F0}-\x{06F9}\x{066B}\x{066C}\x{200E}\x{200F}\x{061C}\s+().,/:-]+$~Du', $value)) {
             $post[$key] = strtr($value, array(

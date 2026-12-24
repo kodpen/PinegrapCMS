@@ -6243,7 +6243,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                 return array('error' => 'Records of that kind cannot be read here.');
             }
 
-            if (($type === 'all') && (mb_strlen($query) < 2)) {
+            if (($type === 'all') && (pg_search_text_length($query) < 2)) {
                 return array('error' => 'Search all kinds with at least two characters.');
             }
 
