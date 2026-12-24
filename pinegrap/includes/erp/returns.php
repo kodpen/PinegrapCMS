@@ -942,8 +942,9 @@ function erp_invoice_return($data)
     }
 
     // The parent now asks for less, so money already allocated to it may
-    // cover it: its status is measured against the total less returns.
-    if (!erp_invoice_refresh_paid($parent_id)) {
+    // cover it: its status is measured against the total less returns. A small
+    // remainder given up on it goes back when the money covers the rest.
+    if (!erp_invoice_refresh_paid($parent_id) || !erp_remainder_after_return($parent_id, $created_by)) {
         $error = erp_db_error();
         erp_tx_rollback();
         return $fail($error);

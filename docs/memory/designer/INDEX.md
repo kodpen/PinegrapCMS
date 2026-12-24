@@ -233,6 +233,7 @@
 - custom-form-confirm-preview-hunt.md: Bug hunt of a classic custom form's confirmation screen, the field list for the product submit form and the product Preview Form screen (2026-12-08): three faults fixed, what read clean
 - custom-form-contact-width.md: A custom form answer connected to a contact field is refused when it is longer than the contacts column: where the width is read, the box's maxlength, which answers are not held to it
 - custom-form-email-and-confirmation-fallbacks.md: Custom form submit fallbacks (empty plain text body -> field list without hidden fields for the submitter; missing or binned next page -> message) and what the legacy page screen refuses (#1209).
+- custom-form-fee-ended.md: A form fee that went back (refunded or cancelled order): what Edit Submitted Form, the Paid field of the form views and the submissions API (paid, fee_ended) say; part refund, restore
 - custom-form-field-name-fold.md: The designer's Field name box refuses a name another field of the form has as the database compares it (no case, no diacritics), through _cfNameFold() (#11453)
 - custom-form-field-rules.md: Visitor rules of a designed form field (form_fields.rules, step 11.0.135, PR #3737): "Not before today" and "Required when", where they are written and checked, the staff exemption, Cafe and Clinic. [decision: decisions-made-product-9.md]
 - custom-form-group-rule.md: "Show this group if" / "Show this step if" (board C2): kept on the node, saved into each field as shown_with, the whole box hidden on the site, a hidden step skipped
@@ -308,6 +309,7 @@
 - design-style-guide-model.md: The style guide sheet's model (SG1, 2026.11.0): variables, the stylesheet's text styles and shared components in, the six blocks out; the contrast pairs; what it leaves to the drawing
 - design-template-account-words.md: Shipped design templates name signing in and signing up with the account widgets' own words (Log In, Sign Up) in the account bar and the page titles; the test over all templates
 - design-template-ads-and-queue.md: A design template's sample ad region with its ads (ad_regions) and closed walk-in queue place (queue_places): keys, placeholders, who gets them, a queue link left out
+- design-template-answer-mail.md: Why a design template has two comment e-mail pages: email_reply says "We have answered your message" to the customer of a request or conversation, email_comment tells the followers of an open page
 - design-template-appstudio-support-email.md: Mobile App Developer template 1.2.0 (TR20): Support by E-mail page, My Account's e-mail requests, features forms and workspace
 - design-template-appstudio-theme.md: App Studio template 1.2.2: fonts only under its own look (glass) and with no look, no pill buttons or badges, card edges from the look, neutral icons; what keeps a fixed colour, what was opened
 - design-template-appstudio.md: Mobile App Developer template (pinegrap-appstudio): apps and release notes as collections, support and project requests followed from the account, beta sign-up, pma- look, tests.
@@ -435,7 +437,9 @@
 - design-template-gallery-theme.md: Art Gallery template 1.3.1: its first look is Precision (square corners), fonts and weights only under it, boxes and controls take the look's corner, pictures stay square
 - design-template-gallery-viewings-map.md: Art Gallery template 1.4.0 (TF12): private viewings booked online, the map of places on the visit page, gift cards in the shop, sample calendar events, the parcel lookup link
 - design-template-gallery.md: Art Gallery template (pinegrap-gallery): artists, exhibitions and works as collections, work enquiries and private viewing requests, editions in the shop, the Journal, pgl- look, tests.
+- design-template-going-out-date.md: What a list keeps back until its date, its own page keeps back too - the record view of a template with a date of going out carries the list's date filter; which templates, the test
 - design-template-guards.md: The guards a design template is made under (owner, 2026-12-19): likeness test, widget map and its test, brief, loop text test, sample picture rule, the architect's look [decision: decisions-made-product-264.md, decisions-made-product-265.md]
+- design-template-gym-class-days.md: Gym template's class booking request (class_booking, class_booking_form): the days each class runs are written beside it in the Class list; why a date on another weekday is not refused
 - design-template-gym-home.md: Gym template's home, classes and timetable pages on the Gym blocks (1.1.0, #8655): sections, motion, the parallax picture layer, pgy-anchor and pgy-depth, what the editor cannot do yet, tests
 - design-template-gym-renewal-reviews.md: Gym template 1.2.0 (TR19): Unlimited renewed monthly (a recurring catalog product), member reviews with stars, Buy a Membership in the footer, subscriptions, features
 - design-template-gym-theme.md: Gym template 1.2.1: its fonts only under its own look (bold) and with no look, no pill buttons or badges; what keeps a fixed colour
@@ -563,6 +567,7 @@
 - design-template-salon.md: Beauty Salon template (pinegrap-salon): its parts folder, the booking on the Clinic's request pattern, what is not built, the psl- look, tests.
 - design-template-sample-figures-words.md: Booking prices per base currency in every design template, words that need the shop, and shared lang keys that read wrong in Turkish
 - design-template-sample-pictures.md: A design template never says in words what a sample picture shows: no caption or legend that names marks, people, places or products on a picture; a marked drawing is the template's own inline SVG [decision: here]
+- design-template-sample-product-note.md: The text of a design template's sample product speaks to the visitor only; the go-live check tells the owner; which product counts as a sample; installed sites keep the old line [decision: here]
 - design-template-school-calendar-learning.md: Private School 2.1.0 (TR42): school calendar with a page per date, home learning on the course blocks in a learning folder, accessibility statement, features
 - design-template-school-pages.md: School template 2.0.0: home, programmes and the day page on the School blocks: the builders, each page's composition, motion, what left, the test
 - design-template-school-theme.md: Private School template 2.1.1: Nunito only under its own look (playful) and with no look, no pill buttons or chips, titles in the look's weight; what keeps a fixed colour
@@ -651,6 +656,7 @@
 - design-variables-spacing.md: The spacing box's sides and the corners offering a design's variables (DV3b): how a side is bound, what it writes, the chip rows under the box, the classes it drops
 - design-variables-starters.md: How many starter blocks (Blocks tab, core and family files) and palette components (Bootstrap group) read a design's variables and how many carry fixed values, counted at the variables' close-out
 - design-variables-tab.md: The Variables tab of Settings, Theme (DV2): the part 'variables', the file design-variables-<style id>.css found by its name, the save, the canvas, Preview and site loading it after the palette
+- designed-options-posted.md: Designed product page: the options are posted as attribute_<id> and the option seen chosen decides the product added to the cart, with and without scripts (#19180, PR #19520)
 - designed-page-comment-names.md: Which name a signed-in member's comment gets: the contact's display name (else Member) on visual-designer pages, the username on legacy pages; the name select's choices and forged values [decision: here]
 - designer-accessibility-view-drawing.md: The drawing of the designer's accessibility view (built by AV2 #11657 and AV3 #11685): boards V1 the View row and the card, V2 Tab order, V6 folded, nothing found, narrow
 - designer-accessibility-view-marks-drawing.md: The drawing of the accessibility view's Headings and Names marks, a fault's card and the "See as" sight filters: boards V3, V4 and V5 of the accessibility view sheet
@@ -976,6 +982,7 @@
 - designer-options-transform.md: "Transform" in Shadow and effect as built (DO12): the rows, translate/rotate/scale per state, composed with Interactions, the canvas outline, the cost
 - designer-options-transition.md: "Transition" in Shadow and effect as built (DO11): the three rows, the rule in User Styles inside the no-preference block, the look's values, under a state, reduced motion, the part, the cost
 - designer-overview-follows-selection.md: The designer's Overview tree follows the selection from every panel: one place opens and scrolls to the row (_sdTreeRevealSelection), identity lookup, instant scroll, when it must not move.
+- designer-page-doors-frame.md: Every door that makes a page in a visual design and whether the page starts with the design's own header and footer: Add Page, Pinegrap AI, the Workspace assistant's form, imports, the API, copies
 - designer-page-names.md: Names a visual-editor page may not take: other pages, files, short links, site root entries, router addresses, language codes; why check_name_availability() is not used.
 - designer-page-pickers.md: How widget page pickers are built (_swPageOptions/_swPageVal, tab:<key>, tabs without the widget), how unsaved-tab references resolve on save, and why a page may reach the save without its tree.
 - designer-page-strip.md: The Page Design Studio's page strip: the design's menu (Settings, Delete), how the strip makes room on a narrow screen in six steps, what never goes, the "+N" lists, which file holds the rest [decision: here]
@@ -1148,7 +1155,7 @@
 - email-designs-ready-hunt.md: The bug hunt of the ready e-mail designs (2026-12-08): two faults fixed (greeting "Hello ," with no first name, a stock photo as logo), what read clean, the palette Greeting left as an issue
 - email-designs-ready.md: The five ready e-mail designs (MA5d #9525): page trees in code, Use this design, the previews on the Templates tab drawn as sent in the site's colours (MA5d2) [decision: decisions-made-workspace-26.md]
 - email-designs.md: E-mail designs (MA5c #9465): the private folder, props.pgEmail, the 600 px canvas and Phone view, mail blocks as presentation tables, their inline look map and canvas twin
-- error-page-widget.md: The error page system widget: when it is shown, which block shows for 404, maintenance and other errors, its tokens, and the maintenance screen's title.
+- error-page-widget.md: The error page system widget: when it is shown, which block shows for 404, maintenance and other errors, its tokens, and the title of maintenance and of a refusal.
 - express-order-legal-documents.md: Checkout document boxes and KVKK lines in the designer's express order tree: legal_* field bindings, has_legal_documents / has_legal_kvkk* flags, __legal_* tokens, sentence split of the label
 - feature-off-widget-badge.md: The designer badges every system widget of a switched-off site feature (shop, Calendars, Ads, ERP, affiliate program) and its panel says so in one amber line with a link to the switch
 - feed-conditional-answer.md: A ?rss=true answer's ETag, Last-Modified and 304: only a matching If-None-Match (compressed tag too) answers 304, never If-Modified-Since alone, never for a signed-in reader
@@ -1582,6 +1589,7 @@
 - site-run-new-design-tab.md: A "Describe it" site in the New design window: the blank start tab gives way to the plan's pages, their order, and the design named after the brief (#17154)
 - site-run.md: The run of "Describe it" (SB5): the part siterun makes the plan page by page as draft tabs, header and footer once, the line with Stop, a refusal, "Go on", the sketch parts' hooks
 - site-search-classic-limit.md: How many products the classic Search Results page (get_search_results.php) prints: the best 100 and a sentence that says so, as for the pages found (#19370)
+- site-search-document-text.md: Which files the site search holds (linked or listed by a folder view page), a document's row after a move or rename, how Word, Excel and PowerPoint text is read, its ceilings
 - site-search-hunt.md: Bug hunt of the site's own search for visitors (2026-12-11): promoted and section results listed twice, the legacy page's untranslated prompt; what read clean and what was left
 - site-search-index-text.md: What text the site search index stores for a drawn page: main content only, no cookie window, shared header/menu/footer or link addresses (#4096)
 - site-search-query-and-freshness.md: Site search: the query text in MATCH, the binned and archived page filter (advanced and simple), record and file labels, the index made due after a template install (#3550, #3551, #3552)

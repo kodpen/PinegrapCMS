@@ -373,6 +373,7 @@ function pg_booking_manage_cancel($row, $now)
     }
 
     pg_booking_changed((int) $row['id'], 'cancelled');
+    pg_booking_staff_bell((int) $row['id'], 'cancelled');
 
     return true;
 }
@@ -429,6 +430,7 @@ function pg_booking_manage_move($row, $service, $start, $now)
     }
 
     pg_booking_changed($id, 'rescheduled');
+    pg_booking_staff_bell($id, 'rescheduled');
 
     return array('answer' => 'ok', 'token' => $token);
 }

@@ -65,6 +65,15 @@ if (isset($_POST['selection'])) {
         output_error(lang('Too many orders are selected. Select fewer orders and try again.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
     }
 
+    // The question of Delete Selected, before it is asked: what the selected
+    // orders still hold of the stock.
+    if (isset($_POST['delete_question'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_delete_stock.php');
+        header('Content-Type: application/json; charset=utf-8');
+        echo encode_json(pg_order_delete_bulk_question(pg_order_delete_stock_sum(pg_order_delete_stock_offers($_POST['orders']))));
+        exit;
+    }
+
     // The list opens again after the action with the filters of its own tab.
     $_SESSION['software']['ecommerce']['view_orders'] = pg_list_tab_state('view_orders', $_POST['list_tab'] ?? '')
         ?? ($_SESSION['software']['ecommerce']['view_orders'] ?? array());
@@ -2663,7 +2672,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                                         <button type="button" value="Mark Shipped Selected" class="btn btn-sm btn-solid theme-success" title="' . h(lang('Mark Shipped Selected')) . '" ' . $output_mark_shipped_confirm . '><i class="bi bi-truck me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Mark Shipped Selected') . '</span></button>
                                         ' . $output_shipment_label_buttons . '
                                         <button type="button" value="Cancel Selected" class="btn btn-sm btn-solid theme-warning" title="' . h(lang('Cancel Selected')) . '" data-confirm-content="' . h(lang('WARNING: The selected order(s) will be cancelled; orders never completed are skipped. Customers may be sent a cancellation e-mail and payments cancelled or refunded, which cannot be undone. A cancelled order can be restored from its order screen.') . ' ' . lang('The stock of orders with no tracking number is put back.')) . '"><i class="bi bi-x-octagon me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Cancel Selected') . '</span></button>
-                                        <button type="button" value="Delete Selected" class="btn btn-sm btn-solid theme-danger" title="' . h(lang('Delete Selected')) . '" data-confirm-content="' . lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('orders')))) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Delete Selected') ) . '</span></button>
+                                        <button type="button" value="Delete Selected" class="btn btn-sm btn-solid theme-danger" title="' . h(lang('Delete Selected')) . '" data-confirm-ask="delete_question" data-confirm-check-name="put_stock_back" data-confirm-content="' . lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('orders')))) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Delete Selected') ) . '</span></button>
                     ')) . '
                     ' . $output_xlsl_setup_modal . '
                     ' . $output_shipment_pickup_dialog . '

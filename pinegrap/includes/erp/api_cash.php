@@ -93,6 +93,7 @@ function erp_api_cash_transfer_row($out_id)
 {
     $row = db_item("SELECT o.id AS out_id, o.transfer_pair_id AS in_id, o.cash_account_id AS from_id, i.cash_account_id AS to_id,
             o.doc_date, o.amount, o.currency, o.exchange_rate, o.amount_base, o.description, o.created_at,
+            i.amount AS received, i.currency AS received_currency, i.exchange_rate AS received_rate, i.amount_base AS received_base,
             f.name AS from_name, f.balance AS from_balance, t.name AS to_name, t.balance AS to_balance
         FROM erp_cash_transactions o
         JOIN erp_cash_transactions i ON i.id = o.transfer_pair_id
@@ -118,6 +119,11 @@ function erp_api_cash_transfer_present($row)
         'currency' => (string) $row['currency'],
         'exchange_rate' => (float) $row['exchange_rate'],
         'amount_base' => api_money($row['amount_base']),
+        'amount_received' => api_money($row['received']),
+        'currency_received' => (string) $row['received_currency'],
+        'exchange_rate_received' => (float) $row['received_rate'],
+        'amount_base_received' => api_money($row['received_base']),
+        'exchange_difference' => api_money((int) $row['received_base'] - (int) $row['amount_base']),
         'date' => erp_api_date($row['doc_date']),
         'description' => (string) $row['description'],
         'from_balance' => api_money($row['from_balance']),
@@ -141,6 +147,11 @@ function erp_api_cash_transfer_schema()
         'currency' => 'string',
         'exchange_rate' => 'number',
         'amount_base' => 'integer',
+        'amount_received' => 'integer',
+        'currency_received' => 'string',
+        'exchange_rate_received' => 'number',
+        'amount_base_received' => 'integer',
+        'exchange_difference' => 'integer',
         'date' => 'date?',
         'description' => 'string',
         'from_balance' => 'integer',
@@ -173,41 +184,21 @@ function erp_api_cash_transfers_create($params)
         api_fail_validation($refusal, 'date');
     }
 
-    // One currency on both sides: a transfer that changed currency would
-    // need a rate and a difference of its own (erp_post_transfer()).
-    $currency = erp_api_cash_till_currency($from);
-    $to_currency = erp_api_cash_till_currency($to);
+    // Asked before the dry run, so it answers what the real call does and the
+    // refusal names the parameter: two tills in two currencies need both
+    // amounts, one foreign currency needs a rate (erp_transfer_money()).
+    $money = erp_transfer_money($from['currency'], $to['currency'], $amount, (int) ($params['amount_received'] ?? 0), $date, $params['exchange_rate'] ?? 0);
 
-    if ($currency !== $to_currency) {
-        api_fail_validation(lang(array(
-            'string' => 'The two accounts are kept in different currencies ({var:1} and {var:2}); a transfer has to stay in one.',
-            'vars' => array($currency, $to_currency),
-        )), 'to_cash_account_id');
-    }
-
-    // The rate recorded for the day wins; the one sent stands in only when
-    // there is none, so the base figures never come out at one to one.
-    $rate = 1.0;
-
-    if ($currency !== erp_base_currency()) {
-        $known = erp_fx_rate_for($currency, $date);
-
-        if (is_array($known)) {
-            $rate = (float) $known['rate'];
-        } elseif ((float) ($params['exchange_rate'] ?? 0) > 0) {
-            $rate = (float) $params['exchange_rate'];
-        } else {
+    if ($money['error'] !== '') {
+        // Unlike the screen, a caller can send the rate that is missing.
+        if (($money['field'] === 'exchange_rate') && ((float) ($params['exchange_rate'] ?? 0) <= 0)) {
             api_fail_validation(lang(array(
                 'string' => 'No exchange rate is recorded for {var:1} on {var:2}. Run Update Exchange Rates or enter the rate.',
-                'vars' => array($currency, $date),
+                'vars' => array(erp_api_cash_till_currency($from), $date),
             )), 'exchange_rate');
         }
-    }
 
-    // The bound erp_post_transfer() keeps, asked here so a dry run answers
-    // what the real call does and the refusal names the rate.
-    if (($refusal = erp_receipt_rate_refusal($amount, $rate)) !== '') {
-        api_fail_validation($refusal, (erp_receipt_rate_refusal_field($amount, $rate) === 'amount') ? 'amount' : 'exchange_rate');
+        api_fail_validation($money['error'], $money['field']);
     }
 
     // A cash till pays only what it held on the date and every day after;
@@ -222,8 +213,11 @@ function erp_api_cash_transfers_create($params)
         'from_cash_account_id' => (int) $from['id'],
         'to_cash_account_id' => (int) $to['id'],
         'amount' => $amount,
-        'currency' => $currency,
-        'exchange_rate' => $rate,
+        'currency' => $money['out']['currency'],
+        'exchange_rate' => $money['out']['exchange_rate'],
+        'amount_received' => $money['in']['amount'],
+        'currency_received' => $money['in']['currency'],
+        'exchange_difference' => $money['difference'],
         'date' => $date,
     ));
 
@@ -231,14 +225,15 @@ function erp_api_cash_transfers_create($params)
         'from_id' => (int) $from['id'],
         'to_id' => (int) $to['id'],
         'amount' => $amount,
+        'amount_received' => (int) ($params['amount_received'] ?? 0),
         'doc_date' => $date,
         'description' => $description,
-        'exchange_rate' => $rate,
+        'exchange_rate' => $params['exchange_rate'] ?? 0,
         'created_by' => $owner['id'],
     ));
 
     if (empty($moved['success'])) {
-        api_fail_validation((string) $moved['error'], 'amount');
+        api_fail_validation((string) $moved['error'], ($moved['field'] !== '') ? $moved['field'] : 'amount');
     }
 
     erp_api_log(lang(array(

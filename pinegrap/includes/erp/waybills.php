@@ -41,15 +41,17 @@ if (!defined('ERP_WAYBILL_MAX_LINES')) {
  * (ERP_WAYBILL_SERIES); otherwise it is the invoice series with an S after it,
  * the way returns take an I.
  *
+ * @param string|null $invoice_series  the invoice series to work it out for;
+ *                                     null for the one that is set
  * @return string
  */
-function erp_waybill_series()
+function erp_waybill_series($invoice_series = null)
 {
     if (defined('ERP_WAYBILL_SERIES') && (trim((string) ERP_WAYBILL_SERIES) !== '')) {
         return trim((string) ERP_WAYBILL_SERIES);
     }
 
-    return (defined('ERP_DEFAULT_SERIES') ? trim((string) ERP_DEFAULT_SERIES) : 'PGF') . 'S';
+    return erp_invoice_series('sales', $invoice_series) . 'S';
 }
 
 /**
@@ -1627,17 +1629,15 @@ function erp_waybill_invoice_locked($waybill_id, $created_by)
         // start a line with (erp_product_for_line()): the product's own
         // rate, or the account's zone rate when the product leaves it to the
         // zone. A NULL rate is "the zone's", not 0%.
-        $start = is_array($product) ? erp_product_for_line($product, (int) $waybill['account_id']) : null;
+        $start = is_array($product) ? erp_storefront_line_product(erp_product_for_line($product, (int) $waybill['account_id'])) : null;
 
         $lines[] = array(
             'product_id' => (int) $line['product_id'],
             'description' => (string) $line['description'],
             'quantity' => (float) $line['quantity'],
             'unit_code' => (string) $line['unit_code'],
-            'unit_price' => is_array($start) ? (int) $start['price'] : 0,
             'tax_rate' => is_array($start) ? (float) $start['tax_rate'] : 0,
-            'discount_rate' => 0,
-        );
+        ) + erp_storefront_line_figures($start);
     }
 
     $result = erp_invoice_draft_save(array(

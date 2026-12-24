@@ -115,7 +115,6 @@ $catalog = array(
         lang('Show the order receipt at the ticket office at the foot of the gondola; your pass is loaded on a card you keep for the next visit.'),
         lang('Rental is collected at the rental shop from the receipt: one item for each day you ski, fitted by our technicians.'),
         lang('A gift card comes by e-mail with its code as soon as the order completes.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'lift_passes' => array(

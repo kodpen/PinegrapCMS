@@ -146,7 +146,10 @@ function test_aal_my_account_starting_sites()
 		$r = pg_layout_convert('my account', _test_aal_site($site, 971), array());
 		$json = json_encode($r['tree']);
 		pg_assert_true($r['ok'], $site . ': converts');
-		pg_assert_same($want, _test_aal_pieces($r), $site . ': the dropped pieces');
+		// The Account widget prints what was bought by itself, so the block goes.
+		$dropped = $want;
+		if ($site === 'english_default') array_splice($dropped, 6, 0, array('!empty($bought_access)'));
+		pg_assert_same($dropped, _test_aal_pieces($r), $site . ': the dropped pieces');
 		pg_assert_false((bool)preg_match('~pg-(vis|loop|section|row|raw)|<form|<\?|__pg_unlinked~', $json), $site . ': no marker, form tag or PHP left');
 		pg_assert_same(array('__profile_url', '__email_preferences_url', '__change_password_url', '__logout_url', '__order_url'),
 			_test_aal_bound($r['tree'], 'href'), $site . ': the bound links');

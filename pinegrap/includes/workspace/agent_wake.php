@@ -561,9 +561,10 @@ function ws_agent_wake_request($agent, $now)
         return 0;
     }
 
-    $last_hour = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests WHERE agent = '" . e($value) . "' AND created_at > '" . ((int) $now - 3600) . "'");
-
-    if (ws_agent_brake(0, $last_hour) !== '') {
+    // Nobody asked now, and an agent may set its own schedule: the wake is
+    // counted with the agents' (ws_agent_hour_count()) and held by the same
+    // brake; the next due time makes the next one.
+    if (ws_agent_brake(0, ws_agent_hour_count($value, (int) $now)) !== '') {
         return 0;
     }
 

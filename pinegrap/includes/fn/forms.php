@@ -4343,7 +4343,8 @@ function get_standard_fields_for_view()
     );
     // The fee of a designed form (2026.11.0, 11.0.158): the number of the
     // order the record points at once that order is completed, and Paid
-    // while forms.paid_at is set. Offered only once the columns are there.
+    // for a fee that was paid and did not go back
+    // (pg_form_payment_ended_sql()). Offered only once the columns are there.
     if (function_exists('pg_form_payment_ready') && pg_form_payment_ready()) {
         $standard_fields[] = array(
             'name' => lang('Order Number'),
@@ -4354,7 +4355,7 @@ function get_standard_fields_for_view()
         $standard_fields[] = array(
             'name' => lang('Paid'),
             'value' => 'paid',
-            'sql_name' => 'CASE WHEN (forms.paid_at > 0) THEN "Paid" ELSE "" END',
+            'sql_name' => 'CASE WHEN (forms.paid_at > 0) AND (' . pg_form_payment_ended_sql('forms') . ' = \'\') THEN "Paid" ELSE "" END',
             'type' => ''
         );
     }

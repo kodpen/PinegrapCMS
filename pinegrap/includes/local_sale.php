@@ -1105,7 +1105,7 @@ function local_sale_quick_account($user, $data)
 /**
  * The account a walk-in sale is billed to. The one named on the ERP card
  * when it exists; otherwise one is opened ("Retail customer", or the
- * existing account of that name) and named on the card, so a counter sale is
+ * existing account of that name in any panel language) and named on the card, so a counter sale is
  * never left without an invoice because a setting was never filled in.
  *
  * @param int $user_id
@@ -1130,7 +1130,7 @@ function local_sale_walkin_account($user_id = 0)
     }
 
     $title = lang('Retail customer');
-    $account_id = (int) db_value("SELECT id FROM erp_accounts WHERE title = '" . escape($title) . "' AND kind IN ('customer', 'both') AND status = 'active' ORDER BY id ASC LIMIT 1");
+    $account_id = (int) db_value("SELECT id FROM erp_accounts WHERE title IN ('" . implode("', '", array_map('escape', pg_lang_wordings('Retail customer'))) . "') AND kind IN ('customer', 'both') AND status = 'active' ORDER BY (title = '" . escape($title) . "') DESC, id ASC LIMIT 1");
 
     if ($account_id <= 0) {
         $saved = erp_account_save(array('kind' => 'customer', 'title' => $title, 'is_person' => true, 'created_by' => (int) $user_id));

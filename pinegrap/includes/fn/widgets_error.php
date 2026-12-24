@@ -135,11 +135,15 @@ function pg_sw_error_tree_shows($node, $flag)
 }
 
 // The <title> of the page that shows an error with this response code: the
-// page's own, except for maintenance. The starter sites title their error
-// page for a missing page, which is not what the maintenance screen is.
+// page's own, except for maintenance and for a page the visitor may not
+// open. The starter sites and the templates title their error page for a
+// missing page, which neither is. The title of a refusal is the same for
+// every page: it says nothing about the one that refused.
 function pg_sw_error_title($code, $page_title)
 {
-    return ((int)$code === 503) ? lang('Down for Maintenance') : (string)$page_title;
+    if ((int)$code === 503) return lang('Down for Maintenance');
+    if ((int)$code === 403) return lang('You do not have access');
+    return (string)$page_title;
 }
 
 // A same-site address the visitor came from, as a path, or ''. Another site's

@@ -1042,6 +1042,12 @@ function submit_order($type) {
         $nonrecurring_transaction = FALSE;
     }
 
+    // PayPal is asked only about an amount due today: with nothing due there
+    // is no payment a PayPal Express return could belong to.
+    if (($_GET['mode'] ?? '') === 'paypal_express_checkout_return') {
+        pg_payment_return_gate($type_value, $_GET['mode'], $nonrecurring_transaction == TRUE);
+    }
+
     // get various properties for previous express order or order preview page
     // we just need the terms page name in the block below, however we will go ahead and get other values
     // that we will use later in the code, in order to minimize database queries
@@ -3539,6 +3545,9 @@ function submit_order($type) {
                         $paypal_express_checkout_url = 'https://www.paypal.com/webscr&cmd=_express-checkout&useraction=commit&token=';
                     }
                     
+                    // The visitor's return is known by this token.
+                    $_SESSION['ecommerce']['paypal_express'] = pg_payment_express_kept($_SESSION['ecommerce']['paypal_express'] ?? null, (int) ($_SESSION['ecommerce']['order_id'] ?? 0), $response['TOKEN'] ?? '');
+
                     // send user to PayPal
                     header('Location: ' . $paypal_express_checkout_url . $response['TOKEN']);
                     exit();

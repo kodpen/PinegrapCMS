@@ -18,7 +18,7 @@ module: application_programs
 - The submit path's period check at the closing second, a draft finished late, a second decision e-mail for the same entry, the applicant's export (no reviewer, no note).
 
 ## What is left?
-- A person who applies twice has two entries, decided and mailed apart; nothing marks the second one.
+- A person who applies twice has two entries, decided and mailed apart; the programme's screen marks them (`application-review-repeats.md`).
 - Not walked: moving an interview, and the notice in lists, search and the sitemap (a collection record has no end date: `designer/collections-decisions.md`).
 
 Related: docs/memory/core/application-review-overview.md, docs/memory/core/application-programs-hunt.md, docs/memory/core/application-entries-hunt.md, docs/memory/core/personal-data-erasure.md

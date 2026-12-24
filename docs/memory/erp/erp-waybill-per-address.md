@@ -6,9 +6,9 @@ description: An order sent to several addresses takes one delivery note for each
 ## How many delivery notes does an order take?
 - One open note for each shipping address (`ship_tos` row) that has a line; the pair is `erp_waybills.order_id` + `ship_to_id`. It holds only that address's lines; a line without an address then enters none.
 - An order none of whose lines has an address (a counter sale, a store with shipping off, an order brought in without one) takes one note, `ship_to_id` 0, with all its lines at the account's own address; from its invoice too. A recipient's row without an address, as an old counter sale has, does not count as one.
-- A donation (`products.selection_type`) is on no note, whatever its address: it is money, no goods (architect, 2026-12-23, #19217). An order or invoice of nothing but donations is offered none (documents card) and refused one: `erp_waybill_goods()`, code `no_goods`, `POST /erp/waybills` 409 `no_goods`. Before, "One-Time Donation" was written on a note.
+- A donation (`products.selection_type`) is on no note, whatever its address: it is money, no goods (architect, 2026-12-23, #19217). An order or invoice of nothing but donations is offered none (documents card, the order list of Delivery Notes, the issued invoice's button) and refused one: `erp_waybill_goods()`, code `no_goods`, `POST /erp/waybills` 409 `no_goods`. Before, "One-Time Donation" was written on a note.
 - A recipient without an address beside one with an address keeps its goods on a note of its own.
-- `erp_waybill_order_deliveries($items, $recipients, $ship_to_id)` picks the lines: one address answers unasked, several without an id are refused (`ship_to_required`), an address no line goes to is `ship_to_unknown`. An address nothing goes to does not count as one of several.
+- `erp_waybill_order_deliveries($items, $recipients, $ship_to_id)` picks the lines: one address answers unasked, several without an id are refused (`ship_to_required`), an address no line goes to is `ship_to_unknown`. An address nothing, or only a donation, goes to does not count as one of several.
 - Before PR #18689 an order took one note for all its addresses, addressed to the first.
 
 ## When is a second note refused?
