@@ -114,4 +114,7 @@ function test_workspace_hours_draft_server_checks_and_writes_the_trail()
 	pg_assert_contains('ws_task_time_audit(', $unlink);
 	pg_assert_contains('ws_task_time_may_unlink(', workspace_hours_draft_text_test_code('ws_task_time_channel'));
 	pg_assert_contains('ws_task_time_audit(', workspace_hours_draft_text_test_code('ws_task_time_invoice'));
+
+	// Another kind of record with the same number gives nobody a right.
+	pg_assert_contains("object_type = 'invoice'", workspace_hours_draft_text_test_code('ws_task_time_deleted_makers'));
 }
