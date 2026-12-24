@@ -45,8 +45,8 @@ if ($request !== '') {
         if ($request === 'products') {
             foreach ((array) db_items("SELECT id, name, short_description FROM products
                 WHERE enabled = '1' AND selection_type != 'donation'
-                    AND (name LIKE '%" . $like . "%' OR short_description LIKE '%" . $like . "%')
-                ORDER BY short_description, name LIMIT 20") as $row) {
+                    AND " . pg_product_search_sql($q) . "
+                ORDER BY " . pg_product_search_order_sql($q) . "short_description, name LIMIT 20") as $row) {
                 $results[] = array('id' => (int) $row['id'], 'text' => pg_product_pair_name($row['name'], $row['short_description']));
             }
         } elseif ($request === 'contacts') {

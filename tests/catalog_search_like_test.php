@@ -26,7 +26,7 @@ function test_catalog_search_like_pattern_is_escaped()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
 
 	pg_assert_same(0, preg_match('/LIKE \'%\$/', $source), 'no raw LIKE pattern around a variable');
-	pg_assert_same(3, substr_count($source, 'pg_catalog_listing_search_sql($search_query, array('), 'product columns, attribute labels and child group searches');
+	pg_assert_same(2, preg_match_all('/pg_catalog_listing_search_sql\(\$search_query, array(_merge)?\(/', $source), 'product columns and child group searches');
 	pg_assert_same(array('sql' => "(name LIKE ?)", 'params' => array('%100\\%%')), pg_list_search_where(array('100%'), array('name'), array(), ''), 'the condition takes the escaped pattern');
 }
 

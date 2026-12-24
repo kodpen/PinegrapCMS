@@ -3198,6 +3198,10 @@ function get_catalog_search_results($search_query, $product_group_id)
     $search_results = get_catalog_search_results_for_field('name', 'contains', $search_query, $items_that_can_appear_in_search_results, $added_items);
     $items = array_merge($items, $search_results['items']);
     $added_items = array_merge($added_items, $search_results['added_items']);
+    // get search results for MPN and GTIN matches
+    $search_results = get_catalog_search_results_for_codes('site', $search_query, $items_that_can_appear_in_search_results, $added_items);
+    $items = array_merge($items, $search_results['items']);
+    $added_items = array_merge($added_items, $search_results['added_items']);
     // get search results for short description matches
     $search_results = get_catalog_search_results_for_field('short_description', 'contains', $search_query, $items_that_can_appear_in_search_results, $added_items);
     $items = array_merge($items, $search_results['items']);
@@ -3212,6 +3216,10 @@ function get_catalog_search_results($search_query, $product_group_id)
     $added_items = array_merge($added_items, $search_results['added_items']);
     // get search results for meta keywords matches
     $search_results = get_catalog_search_results_for_field('meta_keywords', 'contains', $search_query, $items_that_can_appear_in_search_results, $added_items);
+    $items = array_merge($items, $search_results['items']);
+    $added_items = array_merge($added_items, $search_results['added_items']);
+    // get search results for attribute option matches (the models a part fits)
+    $search_results = get_catalog_search_results_for_codes('options', $search_query, $items_that_can_appear_in_search_results, $added_items);
     $items = array_merge($items, $search_results['items']);
     $added_items = array_merge($added_items, $search_results['added_items']);
     return $items;
@@ -3304,6 +3312,25 @@ function get_catalog_search_results_for_field($field, $operator, $search_query, 
     $product_condition = pg_catalog_search_condition('products.' . $field, $operator, $search_query, $charset);
 
     return get_catalog_search_results_for_condition($group_condition, $product_condition, $items_that_can_appear_in_search_results, $added_items);
+}
+
+/**
+ * The products a search finds by columns only a product has: its MPN and
+ * GTIN ('site') or its attribute options ('options'), as the shop's search
+ * box reads them. A variant set comes for its variant, under
+ * the rules of every other field.
+ *
+ * @param string $where 'site' or 'options'
+ * @return array array('items' => …, 'added_items' => …)
+ */
+function get_catalog_search_results_for_codes($where, $search_query, $items_that_can_appear_in_search_results, $added_items)
+{
+    return get_catalog_search_results_for_condition(
+        array('sql' => '(1 = 0)', 'params' => array()),
+        pg_list_search_where(array((string) $search_query), pg_product_search_columns($where), array(), pg_list_search_connection_charset()),
+        $items_that_can_appear_in_search_results,
+        $added_items
+    );
 }
 
 /**

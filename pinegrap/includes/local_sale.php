@@ -634,6 +634,20 @@ function local_sale_find_product($code)
         return array('product' => $product, 'matches' => 1, 'refusal' => '');
     }
 
+    // The code without its signs, an MPN, a GTIN or a UPC scanned as an EAN:
+    // the whole of it, never a part of another product's, as what is found
+    // here goes on the sale.
+    $found = db_items(
+        "SELECT " . $columns . " FROM products
+         WHERE enabled = '1' AND " . pg_product_search_whole_sql($code) . "
+         LIMIT 2"
+    );
+
+    if (is_array($found) && $found) {
+        return array('product' => (count($found) === 1) ? $found[0] : null, 'matches' => count($found), 'refusal' => '');
+    }
+
+    // Then a part of the ID / SKU or the name, when it is one product's.
     $like = escape(escape_like(mb_substr($code, 0, 100)));
     $found = db_items(
         "SELECT " . $columns . " FROM products

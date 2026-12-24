@@ -60,8 +60,7 @@ function erp_stock_minimum_rows($filters = array())
     $search = trim((string) ($filters['search'] ?? ''));
 
     if ($search !== '') {
-        $like = "'%" . escape(addcslashes($search, '%_\\')) . "%'";
-        $where[] = "(p.name LIKE " . $like . " OR p.short_description LIKE " . $like . ")";
+        $where[] = pg_product_search_sql($search, 'p');
     }
 
     $show = (string) ($filters['show'] ?? 'all');

@@ -74,18 +74,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_catalog_listing_search_sql($search_query, array $columns, $charset)
 {
-    $where = pg_list_search_where(array((string) $search_query), $columns, array(), (string) $charset);
-
-    // The placeholders are the only "?" of the condition: the columns are
-    // trusted names and the values are not in it yet.
-    $pieces = explode('?', $where['sql']);
-    $sql = array_shift($pieces);
-
-    foreach ($pieces as $index => $piece) {
-        $sql .= "'" . e(isset($where['params'][$index]) ? (string) $where['params'][$index] : '') . "'" . $piece;
-    }
-
-    return $sql;
+    return pg_list_search_filled(pg_list_search_where(array((string) $search_query), $columns, array(), (string) $charset));
 }
 
 /**
@@ -2181,18 +2170,10 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         // "Masa Lambası".
         $_pg_search_charset = pg_list_search_connection_charset();
         $extra_conditions .= " AND (
-              " . pg_catalog_listing_search_sql($search_query, array(
+              " . pg_catalog_listing_search_sql($search_query, array_merge(array(
                   'products.name', 'products.short_description', 'products.full_description', 'products.details',
                   'products.keywords', 'products.meta_keywords', 'products.meta_description', 'products.address_name',
-              ), $_pg_search_charset) . "
-           OR EXISTS (
-                SELECT 1
-                FROM products_attributes_xref _pas
-                INNER JOIN product_attribute_options _pao
-                  ON _pao.id = _pas.option_id
-                WHERE _pas.product_id = products.id
-                  AND " . pg_catalog_listing_search_sql($search_query, array('_pao.label'), $_pg_search_charset) . "
-              )
+              ), pg_product_search_columns('site'), pg_product_search_columns('options')), $_pg_search_charset) . "
         ) ";
     }
     if ($pmin_param !== null || $pmax_param !== null) {

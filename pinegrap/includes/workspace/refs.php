@@ -136,9 +136,11 @@ function ws_record_kinds()
                 'from'   => 'products',
                 'id'     => 'products.id',
                 'title'  => 'products.name',
-                'names'  => array('products.short_description'),
-                'exact'  => array('products.name'),
+                // Every column is the shared product search's.
+                'names'  => array(),
+                'exact'  => array(),
                 'people' => array(),
+                'by'     => 'pg_product_search_sql',
                 'number' => true,
                 'sort'   => 'products.enabled DESC, products.short_description',
             ),
@@ -674,7 +676,16 @@ function ws_record_search_where($kind, $query, $match)
         }
     }
 
-    $parts = array(call_user_func($match, $names, $search['exact'], $query));
+    $parts = array();
+
+    if ($names || $search['exact']) {
+        $parts[] = call_user_func($match, $names, $search['exact'], $query);
+    }
+
+    // A kind with a search of its own: a product by its codes and name.
+    if (isset($search['by'])) {
+        $parts[] = call_user_func($search['by'], $query);
+    }
 
     if ($joined) {
         $parts[] = call_user_func($match, $joined, array(), $spaced);

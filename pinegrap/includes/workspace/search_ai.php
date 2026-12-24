@@ -537,9 +537,8 @@ function ws_search_ai_product_sql($query, $filter, $limit, $offset = 0, $live = 
     $query = trim((string) $query);
 
     if ($query !== '') {
-        $like = e(escape_like($query));
         $number = ltrim($query, '#');
-        $where[] = "(products.name LIKE '%" . $like . "%' OR products.short_description LIKE '%" . $like . "%'"
+        $where[] = "(" . pg_product_search_sql($query)
             . (preg_match('/^[0-9]{1,10}$/', $number) ? " OR products.id = '" . (int) $number . "'" : '') . ")";
     }
 

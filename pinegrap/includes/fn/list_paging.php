@@ -317,12 +317,16 @@ function pg_list_search_bare($text)
  */
 function pg_list_search_code($term)
 {
-    if (!preg_match('/^[\p{L}\p{N}\s\-\x{2010}-\x{2014}\/._,:+()]+$/u', (string) $term)
-        || preg_match('/^\s*(?:\d+(?:[.,]\d{3})*[.,]\d{1,2}|\d{1,3}(?:[.,]\d{3})+)\s*$/', (string) $term)) {
+    // Invisible marks (a right-to-left mark, a zero width space) come along
+    // when a code is copied out of a page.
+    $term = (string) preg_replace('/\p{Cf}+/u', '', (string) $term);
+
+    if (!preg_match('/^[\p{L}\p{M}\p{N}\s\-\x{2010}-\x{2014}\/._,:+()]+$/u', $term)
+        || preg_match('/^\s*(?:\d+(?:[.,]\d{3})*[.,]\d{1,2}|\d{1,3}(?:[.,]\d{3})+)\s*$/', $term)) {
         return '';
     }
 
-    $code = (string) preg_replace('/[^\p{L}\p{N}]+/u', '', (string) $term);
+    $code = (string) preg_replace('/[^\p{L}\p{M}\p{N}]+/u', '', $term);
     $least = preg_match('/\p{L}/u', $code) ? 3 : 5;
 
     return ((mb_strlen($code, 'UTF-8') >= $least) && preg_match('/\d/', $code)) ? pg_list_search_fold($code) : '';
@@ -335,17 +339,20 @@ function pg_list_search_code($term)
  * is written. Search keywords, where the codes a part replaces are kept,
  * stay apart: their blanks and commas are left in.
  *
- * @param string $column  a trusted column name
- * @param string $charset the connection charset, '' leaves out the İ/ı fold
+ * @param string      $column  a trusted column name
+ * @param string      $charset the connection charset, '' leaves out the İ/ı fold
+ * @param string|null $as      the code column $column is read as, when it is
+ *                             written otherwise (p.name is products.name)
  * @return string
  */
-function pg_list_search_code_sql($column, $charset)
+function pg_list_search_code_sql($column, $charset, $as = null)
 {
     $signs = array('-', '/', '.', '_', ':', '+', '(', ')');
+    $as = ($as === null) ? $column : $as;
 
-    if (in_array($column, array('products.name', 'products.gtin', 'products.mpn'), true)) {
-        $signs = array_merge($signs, array(' ', ','));
-    } elseif ($column !== 'products.keywords') {
+    if (in_array($as, array('products.name', 'products.gtin', 'products.mpn', 'product_barcodes.barcode'), true)) {
+        $signs = array_merge($signs, array(' ', ',', '–', "\u{00A0}"));
+    } elseif ($as !== 'products.keywords') {
         return '';
     }
 
@@ -355,6 +362,232 @@ function pg_list_search_code_sql($column, $charset)
 
     foreach ($signs as $sign) {
         $sql = 'REPLACE(' . $sql . ", '" . $sign . "', '')";
+    }
+
+    return $sql;
+}
+
+/**
+ * The columns every product search looks a word up in, for
+ * pg_list_search_where(). This is the one list: a search a person types a
+ * product into asks this function, pg_product_search_sql() or
+ * pg_product_search_whole_sql() and writes no LIKE of its own, so a code
+ * added here is found everywhere (tests/product_search_doors_test.php).
+ *
+ * - 'panel': the ID / SKU, the name, MPN, GTIN and the barcodes; for people
+ *   and keys that may read the product's codes.
+ * - 'codes': MPN, GTIN and the barcodes alone, for a panel search that has
+ *   the ID / SKU and the name already.
+ * - 'site': MPN and GTIN, which a product's own page gives out; never the
+ *   barcodes, which are the shop's own. The caller keeps to the products a
+ *   visitor may see.
+ * - 'options': the labels of the product's attribute options.
+ *
+ * @param string    $where    'panel', 'codes', 'site' or 'options'
+ * @param string    $alias    the name the query gives the products table
+ * @param bool|null $barcodes the barcodes table is there; null looks
+ * @return array
+ */
+function pg_product_search_columns($where = 'panel', $alias = 'products', $barcodes = null)
+{
+    if ($where === 'options') {
+        return array(array(
+            'expr' => 'search_options.label',
+            'code' => 'products.keywords',
+            'in' => $alias . '.id IN (SELECT search_xref.product_id FROM products_attributes_xref AS search_xref'
+                . ' INNER JOIN product_attribute_options AS search_options ON search_options.id = search_xref.option_id WHERE ',
+        ));
+    }
+
+    $columns = array();
+
+    if ($where === 'panel') {
+        $columns[] = array('expr' => $alias . '.name', 'code' => 'products.name');
+        $columns[] = $alias . '.short_description';
+    }
+
+    $columns[] = array('expr' => $alias . '.mpn', 'code' => 'products.mpn');
+    $columns[] = array('expr' => $alias . '.gtin', 'code' => 'products.gtin');
+
+    if ($where !== 'site') {
+        if ($barcodes === null) {
+            $barcodes = function_exists('pg_schema_has') && pg_schema_has('product_barcodes', 'barcode');
+        }
+
+        if ($barcodes) {
+            // Read once for the whole query, not once a product.
+            $columns[] = array(
+                'expr' => 'search_barcodes.barcode',
+                'code' => 'product_barcodes.barcode',
+                'in' => $alias . '.id IN (SELECT search_barcodes.product_id FROM product_barcodes AS search_barcodes WHERE ',
+            );
+        }
+    }
+
+    return $columns;
+}
+
+/**
+ * The condition of one column of pg_product_search_columns(): the word as
+ * typed, and the code without its signs. Pure.
+ *
+ * A GTIN and a barcode are long numbers any short one is found somewhere in:
+ * four digits are looked for at their end, as people read them out, and
+ * fewer only as the whole number. A UPC is the same number as the EAN with a
+ * 0 in front, so the zeros in front of 12 to 14 digits are not asked for.
+ *
+ * @param string $term
+ * @param array  $column  array('expr' => SQL expression, 'code' => the code
+ *                        column it is read as, 'in' => the open subquery the
+ *                        condition stands in)
+ * @param string $charset the connection charset, '' leaves out the İ/ı fold
+ * @return array array('sql' => '(…)' or '', 'params' => array)
+ */
+function pg_product_search_column_where($term, $column, $charset)
+{
+    $term = (string) $term;
+    $code = pg_list_search_code($term);
+    $number = in_array($column['code'], array('products.gtin', 'product_barcodes.barcode'), true);
+    $pattern = pg_list_like_pattern($term);
+
+    if ($number && preg_match('/^[0-9]{1,4}$/', trim($term))) {
+        $pattern = ((strlen(trim($term)) === 4) ? '%' : '') . trim($term);
+    }
+
+    if (($column['code'] !== 'products.keywords') && preg_match('/^(?=[0-9]{12,14}$)0+([0-9]{8,})$/', $code, $match)) {
+        $code = $match[1];
+    }
+
+    $parts = array($column['expr'] . ' LIKE ?');
+    $params = array($pattern);
+
+    if (((string) $charset !== '') && preg_match('/[iIıİ]/u', $term)) {
+        $parts[] = 'REPLACE(REPLACE(CONVERT(' . $column['expr'] . ' USING ' . $charset . "), 'İ', 'i'), 'ı', 'i') LIKE ?";
+        $params[] = pg_list_like_pattern(pg_list_search_fold($term));
+    }
+
+    if ($code !== '') {
+        $parts[] = pg_list_search_code_sql($column['expr'], $charset, $column['code']) . ' LIKE ?';
+        $params[] = pg_list_like_pattern($code);
+    }
+
+    $sql = '(' . implode(' OR ', $parts) . ')';
+
+    return array('sql' => isset($column['in']) ? '(' . $column['in'] . $sql . '))' : $sql, 'params' => $params);
+}
+
+/**
+ * The condition of a product search with its values written in, for a query
+ * built as text: the text typed, whole, in any column of
+ * pg_product_search_columns(). Pure apart from e() when the last two
+ * arguments are given.
+ *
+ * @param string      $query    as typed; '' matches every product
+ * @param string      $alias    the name the query gives the products table
+ * @param string      $where    'panel', 'codes', 'site' or 'options'
+ * @param string[]    $more     further columns of the query, never input
+ * @param string|null $charset  null asks pg_list_search_connection_charset()
+ * @param bool|null   $barcodes null looks for the barcodes table
+ * @return string '(…)'
+ */
+function pg_product_search_sql($query, $alias = 'products', $where = 'panel', $more = array(), $charset = null, $barcodes = null)
+{
+    $query = mb_substr(trim((string) $query), 0, 100, 'UTF-8');
+
+    if ($query === '') {
+        return '(1 = 1)';
+    }
+
+    $charset = ($charset === null) ? pg_list_search_connection_charset() : (string) $charset;
+
+    return pg_list_search_filled(pg_list_search_where(array($query), array_merge(pg_product_search_columns($where, $alias, $barcodes), $more), array(), $charset));
+}
+
+/**
+ * The condition of the products a code names as a whole, its signs aside: a
+ * scan or a typed code that must be one product, never a part of another
+ * one's code. The ID / SKU, MPN, GTIN and barcodes; a UPC is the EAN with a
+ * 0 in front. Pure apart from e() when the last two arguments are given.
+ *
+ * @param string      $query    as typed; '' matches no product
+ * @param string      $alias
+ * @param string|null $charset
+ * @param bool|null   $barcodes
+ * @return string '(…)'
+ */
+function pg_product_search_whole_sql($query, $alias = 'products', $charset = null, $barcodes = null)
+{
+    $query = trim((string) $query);
+
+    if ($query === '') {
+        return '(1 = 0)';
+    }
+
+    $code = pg_list_search_code($query);
+    $charset = ($charset === null) ? pg_list_search_connection_charset() : (string) $charset;
+    $parts = array();
+
+    foreach (pg_product_search_columns('panel', $alias, $barcodes) as $column) {
+        if (!is_array($column)) {
+            continue;
+        }
+
+        $stored = pg_list_search_code_sql($column['expr'], $charset, $column['code']);
+        $same = '(' . $column['expr'] . " = '" . e($query) . "')";
+
+        if (preg_match('/^[0-9]{12,14}$/', $code)) {
+            $same .= ' OR ((CHAR_LENGTH(' . $stored . ') BETWEEN 11 AND 14) AND (LPAD(' . $stored . ", 14, '0') = '" . str_pad($code, 14, '0', STR_PAD_LEFT) . "'))";
+        } elseif ($code !== '') {
+            $same .= ' OR (' . $stored . " = '" . e($code) . "')";
+        }
+
+        $parts[] = '(' . (isset($column['in']) ? $column['in'] . '(' . $same . '))' : $same) . ')';
+    }
+
+    return '(' . implode(' OR ', $parts) . ')';
+}
+
+/**
+ * The sort of a short product list: the product whose ID / SKU, MPN, GTIN or
+ * barcode is the typed text first, then those found by the ID / SKU or the
+ * name, then the rest, so a part of somebody's barcode never pushes a
+ * product out of the ten lines a box shows.
+ *
+ * @param string    $query
+ * @param string    $alias
+ * @param bool|null $barcodes
+ * @return string SQL ending in a comma, before the caller's own sort
+ */
+function pg_product_search_order_sql($query, $alias = 'products', $barcodes = null)
+{
+    $query = mb_substr(trim((string) $query), 0, 100, 'UTF-8');
+
+    if ($query === '') {
+        return '';
+    }
+
+    $like = e(pg_list_like_pattern($query));
+
+    return 'CASE WHEN ' . pg_product_search_whole_sql($query, $alias, null, $barcodes) . ' THEN 0'
+        . ' WHEN ' . $alias . ".name LIKE '" . $like . "' OR " . $alias . ".short_description LIKE '" . $like . "' THEN 1 ELSE 2 END, ";
+}
+
+/**
+ * A condition of pg_list_search_where() with its values written in as
+ * escaped literals. The placeholders are its only "?": the columns are
+ * trusted names. Pure apart from e(), which adds slashes without a
+ * connection.
+ *
+ * @param array $where array('sql', 'params')
+ * @return string
+ */
+function pg_list_search_filled($where)
+{
+    $pieces = explode('?', $where['sql']);
+    $sql = array_shift($pieces);
+
+    foreach ($pieces as $index => $piece) {
+        $sql .= "'" . e(isset($where['params'][$index]) ? (string) $where['params'][$index] : '') . "'" . $piece;
     }
 
     return $sql;
@@ -373,7 +606,8 @@ function pg_list_search_code_sql($column, $charset)
  *                       expression, 'term' => callable): the callable turns
  *                       the word into what the column holds (a shown amount
  *                       into stored digits), or answers '' when the word
- *                       cannot be in that column
+ *                       cannot be in that column. A product code column is
+ *                       written by pg_product_search_columns()
  * @param array $labels  list of array('expr' => SQL expression,
  *                       'labels' => stored value => shown label)
  * @param string|null $turkish the connection charset ('utf8mb4' or 'utf8')
@@ -401,6 +635,17 @@ function pg_list_search_where($terms, $columns, $labels = array(), $turkish = nu
         $alternatives = array();
 
         foreach ($columns as $column) {
+            if (is_array($column) && !isset($column['term'])) {
+                $code_where = pg_product_search_column_where($term, $column, $turkish);
+
+                if ($code_where['sql'] !== '') {
+                    $alternatives[] = $code_where['sql'];
+                    $params = array_merge($params, $code_where['params']);
+                }
+
+                continue;
+            }
+
             $column_term = $term;
             $plain = !is_array($column);
 

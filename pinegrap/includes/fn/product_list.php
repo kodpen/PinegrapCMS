@@ -662,7 +662,8 @@ function pg_product_list_amount_term($term)
 }
 
 /**
- * The search box's columns: the text the view's row shows.
+ * The search box's columns: the product's codes and name
+ * (pg_product_search_columns()) and the text the view's row shows.
  *
  * @param array $view pg_product_list_view()'s answer
  * @return array array('columns', 'labels') for pg_list_search_where()
@@ -670,7 +671,7 @@ function pg_product_list_amount_term($term)
 function pg_product_list_search_columns($view)
 {
     $amount = 'pg_product_list_amount_term';
-    $columns = array('products.name', 'products.short_description', 'user.user_username', array('expr' => 'products.price', 'term' => $amount));
+    $columns = array_merge(pg_product_search_columns(), array('user.user_username', array('expr' => 'products.price', 'term' => $amount)));
     $labels = array();
 
     foreach ($view['columns'] as $code) {
