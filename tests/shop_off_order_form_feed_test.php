@@ -45,8 +45,8 @@ function test_shop_off_catalog_head_names_no_product()
 		pg_assert_true((int) strrpos($content, $part) > $guard, $part);
 	}
 
-	pg_assert_contains("if (((\$page_type == 'catalog') || (\$page_type == 'catalog detail')) && !pg_shop_off_page_feed(\$page_type)) {", $content, 'title, description and share picture');
-	pg_assert_contains("if ((\$page_type == 'catalog detail') && !pg_shop_off_page_feed(\$page_type)) {", $content, 'og:type');
+	pg_assert_contains("if (((\$page_type == 'catalog') || (\$page_type == 'catalog detail')) && !pg_shop_off_page_feed(\$page_type) && !\$pg_item_gone) {", $content, 'title, description and share picture');
+	pg_assert_contains("if ((\$page_type == 'catalog detail') && !pg_shop_off_page_feed(\$page_type) && !\$pg_item_gone) {", $content, 'og:type');
 }
 
 function test_shop_off_other_pages_keep_their_feed()

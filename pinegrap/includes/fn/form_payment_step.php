@@ -817,12 +817,26 @@ function pg_form_payment_retry($page_id)
 
     if (($pending === null) || isset($_POST['pg_form_pay_discard'])) {
         $send_to = ($pending !== null) ? $pending['send_to'] : '';
+
+        // Without an address of its own the visitor goes back to the form's
+        // page, when it is one they may open.
+        if ((string) $send_to === '') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
+            $page = pg_page_for_visitor($page_id, 'custom form', true);
+
+            if ($page === null) {
+                pg_page_not_found();
+            }
+
+            $send_to = PATH . encode_url_path($page['page_name']);
+        }
+
         pg_form_payment_pending_forget($page_id);
 
         // The form sent before is left unpaid: drawn again, or sent again
         // from the browser's history, it is a new submission.
         unset($_SESSION['software']['form_payment_sent'][(int) $page_id]);
-        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to, PATH . get_page_name($page_id)));
+        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to));
         exit();
     }
 
