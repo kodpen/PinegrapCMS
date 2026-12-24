@@ -22,6 +22,5 @@ module: pick_waves
 ## What was left?
 - `pg_pick_wave_tick()` ignores `GET_LOCK`'s answer: after 5 s waiting it writes without the lock, so two phones ticking at that moment can lose one tick. Rare; not changed.
 - "Close the wave" from the Addresses view returns to the Picking list (the form posts without `view`). A screen change; not taken here.
-- The print lists an order's code once per address, so an order sent to two addresses prints its code twice.
 
 Related: docs/memory/commerce/pick-pack-waves.md, docs/memory/commerce/pick-pack-bundles.md, docs/memory/commerce/pick-pack-hunt.md

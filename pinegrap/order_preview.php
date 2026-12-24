@@ -79,10 +79,25 @@ if (
     exit();
 }
 
+// A gift card code typed and sent with the purchase button, "Apply" not
+// clicked, is taken as "Apply" takes it and the page shown again: the order is
+// never charged in full with the card left in its box.
+$gift_card_sent_with_purchase = !$is_gateway_return && !isset($_POST['submit_apply_gift_card'])
+    && pg_checkout_gift_card_typed($_POST['gift_card_code'] ?? null, ECOMMERCE_GIFT_CARD == TRUE);
+
 // if the apply gift card button was clicked and gift cards are enabled, then check to see if a gift card code was entered
-if ((isset($_POST['submit_apply_gift_card']) == TRUE) && (ECOMMERCE_GIFT_CARD == TRUE)) {
+if ($gift_card_sent_with_purchase || ((isset($_POST['submit_apply_gift_card']) == TRUE) && (ECOMMERCE_GIFT_CARD == TRUE))) {
     include_once('liveform.class.php');
     $liveform = new liveform('order_preview');
+
+    // The purchase comes back with what was chosen and typed on the page, as
+    // when submit_order() refuses it; the BLIK code is never kept.
+    if ($gift_card_sent_with_purchase) {
+        pg_payment_posted_secret('payment_blik_code');
+        $liveform->add_fields_to_session();
+        pg_liveform_single_values($liveform, array_keys($_POST));
+        $liveform->unmark_errors();
+    }
     
     // The code is one string; one not posted, or posted as an array, counts as empty.
     pg_request_single_values(array('gift_card_code'));
@@ -232,6 +247,10 @@ if ((isset($_POST['submit_apply_gift_card']) == TRUE) && (ECOMMERCE_GIFT_CARD ==
             
             // clear the gift card code form field
             $liveform->assign_field_value('gift_card_code', '');
+
+            if ($gift_card_sent_with_purchase) {
+                $liveform->add_notice(lang('Your gift card has been applied. Please review the new total and submit the order again.'));
+            }
         }
     }
     

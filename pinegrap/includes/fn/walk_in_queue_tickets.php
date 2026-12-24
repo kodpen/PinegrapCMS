@@ -96,16 +96,17 @@ function pg_waiting_join_input($post, $place, $ask_priority = false, $takes_book
  *
  * @param array|null $kept    the number held in the session, as its row
  * @param string     $service the service asked for now
+ * @param array      $place   pg_waiting_place_get()
  * @param int        $now
  * @return bool
  */
-function pg_waiting_take_repeated($kept, $service, $now)
+function pg_waiting_take_repeated($kept, $service, $place, $now)
 {
     if (!is_array($kept) || (($kept['state'] ?? '') !== 'waiting') || ((string) ($kept['service'] ?? '') !== (string) $service)) {
         return false;
     }
 
-    return ((int) $kept['day'] === pg_waiting_today($now)) && ((int) $now - (int) $kept['joined_at'] <= PG_WAITING_REPEAT_SECONDS);
+    return ((int) $kept['day'] === pg_waiting_place_day($place, $now)) && ((int) $now - (int) $kept['joined_at'] <= PG_WAITING_REPEAT_SECONDS);
 }
 
 /**
@@ -431,7 +432,7 @@ function pg_waiting_take_check($place, $values, $way, $now)
         return $result;
     }
 
-    $day = pg_waiting_today($now);
+    $day = pg_waiting_place_day($place, $now);
     $letter = '';
 
     foreach ($place['services'] as $service) {
@@ -494,7 +495,7 @@ const PG_WAITING_TAKE_LOCK_WAIT = 10;
  *
  * @param string $database
  * @param int    $place_id
- * @param int    $day      pg_waiting_today()
+ * @param int    $day      pg_waiting_place_day()
  * @return string at most 64 characters
  */
 function pg_waiting_take_lock_name($database, $place_id, $day)
@@ -521,7 +522,7 @@ function pg_waiting_take_lock_name($database, $place_id, $day)
 function pg_waiting_take($place, $values, $way, $now = null)
 {
     $now = ($now === null) ? time() : (int) $now;
-    $lock = "'" . e(pg_waiting_take_lock_name(DB_DATABASE, $place['id'], pg_waiting_today($now))) . "'";
+    $lock = "'" . e(pg_waiting_take_lock_name(DB_DATABASE, $place['id'], pg_waiting_place_day($place, $now))) . "'";
 
     if ((int) db_value("SELECT GET_LOCK(" . $lock . ", " . PG_WAITING_TAKE_LOCK_WAIT . ")") !== 1) {
         return array('ok' => false, 'error' => 'write', 'id' => 0, 'token' => '', 'number' => '');
@@ -634,7 +635,7 @@ function pg_waiting_ticket_status($ticket, $place, $now = null)
     $desk = '';
 
     // A number left waiting on an earlier day is no longer called.
-    if (($state === 'waiting') && ((int) $ticket['day'] !== pg_waiting_today($now))) {
+    if (($state === 'waiting') && ((int) $ticket['day'] !== pg_waiting_place_day($place, $now))) {
         $state = 'left';
     }
 
@@ -707,7 +708,7 @@ function pg_waiting_leave($ticket, $place, $now = null)
 function pg_waiting_notify_ahead($place, $service, $now = null)
 {
     $now = ($now === null) ? time() : (int) $now;
-    $waiting = pg_waiting_place_waiting($place['id'], pg_waiting_today($now));
+    $waiting = pg_waiting_place_waiting($place['id'], pg_waiting_place_day($place, $now));
     $grace = (int) $place['settings']['grace_minutes'] * 60;
     $told = 0;
 
