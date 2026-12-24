@@ -288,6 +288,30 @@ function test_session_payment_a_wrong_discount_ends_in_another_total()
 	pg_assert_same(lang('The order total changed while the payment was being verified. The payment was cancelled. Please review your order and try again.'), $answer['error'] ?? '', 'another total');
 }
 
+// What is carried is enough for the checkout to take the return as one of a
+// payment this visit started (pg_payment_return_started()).
+function test_session_payment_what_is_carried_starts_the_return()
+{
+	$earlier = array('ecommerce' => array('order_id' => 12, 'pay_with_iyzico_token' => 'tok', 'pay_with_iyzico_conversation_id' => '123', 'pay_with_iyzico_order_id' => 12, 'pay_with_iyzico_base_total_cents' => 5000));
+	$row = function ($id) {
+		return ($id === '123') ? array('order_id' => 12) : null;
+	};
+	$card = array('ecommerce' => array('order_id' => 12, 'payment_state' => array('iyzico' => array('conversation_id' => '123'))));
+
+	foreach (array(
+		array(_session_payment_session(), 'stripe', array()),
+		array(_session_payment_session(), 'pay_with_iyzico', array()),
+		array($earlier, 'pay_with_iyzico', array()),
+		array($card, 'iyzico', array('conversationId' => '123')),
+	) as $case) {
+		$modes = pg_payment_return_modes();
+		$payment = pg_session_payment_find($case[0], 'express_order.php', $case[1], 0);
+
+		pg_assert_true(is_array($payment), $case[1]);
+		pg_assert_true(pg_payment_return_started($modes[$case[1]], $payment['carry']['ecommerce'], $case[2], $row), $case[1]);
+	}
+}
+
 // The update writes when it gave the install a session of its own. A second
 // run leaves the first time as it is, so the day is not begun again.
 function test_session_payment_the_update_step_writes_the_time_once()
