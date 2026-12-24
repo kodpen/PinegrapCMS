@@ -341,6 +341,9 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_session_kind();           // 11.0.352
 	upgrade_2026_11_0_campaign_start_index();   // 11.0.353
 	upgrade_2026_11_0_contact_unasked();        // 11.0.354
+	upgrade_2026_11_0_visitor_ip_match();       // 11.0.355
+	upgrade_2026_11_0_stock_changed();          // 11.0.356
+	upgrade_2026_11_0_subscription_address();   // 11.0.357
 
 }
 
@@ -4020,6 +4023,7 @@ function upgrade_2026_11_0_subscriptions() {
 		updated_at      INT UNSIGNED NOT NULL DEFAULT 0,
 		cancelled_at    INT UNSIGNED NOT NULL DEFAULT 0,
 		ended_at        INT UNSIGNED NOT NULL DEFAULT 0,
+		address_book_id INT UNSIGNED NULL DEFAULT NULL,
 		PRIMARY KEY (id),
 		KEY idx_user (user_id),
 		KEY idx_status_next_charge (status, next_charge_at),
@@ -12135,5 +12139,65 @@ function upgrade_2026_11_0_contact_unasked() {
 	install_add_column('contacts', 'opt_in_unasked', "TINYINT(1) NOT NULL DEFAULT 0 AFTER opt_in");
 
 	install_note(lang('A new contact who has not been asked about campaign e-mail no longer counts as a refusal of its address. The contacts already there are not changed.'));
+
+}
+
+// 11.0.355 - What two visits of one address are matched by: visitors.ip_match,
+// eight bytes, NULL on every row from before this step. ip_address holds IPv4
+// alone, so every IPv6 visitor is 0 there. idx_ip_match serves the look for a
+// visit of the last minutes. The column is added in place where the server
+// can; elsewhere it copies the table, and so may the index: neither is
+// started once this pass's budget is spent (install_pass_spent()), it waits
+// for the next pass. No row is filled.
+function upgrade_2026_11_0_visitor_ip_match() {
+
+	$columns = array('ip_match' => "BINARY(8) NULL DEFAULT NULL");
+
+	if (!install_add_columns_instant('visitors', $columns)) {
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'visitors: {var:1} follows in the next pass', 'vars' => 'ip_match')));
+
+		}
+
+		install_add_column('visitors', 'ip_match', $columns['ip_match']);
+
+	}
+
+	if (install_pass_spent() && !install_index_exists('visitors', 'idx_ip_match')) {
+
+		install_pause(lang(array('string' => 'visitors: {var:1} follows in the next pass', 'vars' => 'idx_ip_match')));
+
+	}
+
+	install_add_index('visitors', 'idx_ip_match', "INDEX idx_ip_match (ip_match, stop_timestamp)");
+
+	install_note(lang('The visitor records have room to tell IPv6 visitors apart. The records already there are not changed.'));
+
+}
+
+// 11.0.356 - The units a stock move really changed:
+// erp_stock_moves.stock_changed. A sale larger than the stock stops it at 0,
+// so a cancel or a return may put back only what the move took. NULL is "not
+// recorded": every move from before this step, counted by its whole quantity
+// as before. No row is filled.
+function upgrade_2026_11_0_stock_changed() {
+
+	install_add_column('erp_stock_moves', 'stock_changed', "INT NULL DEFAULT NULL");
+
+	install_note(lang('Each ERP stock move has room for the units it really changed. The moves already there are not changed.'));
+
+}
+
+// 11.0.357 - The delivery address chosen for a subscription's renewals:
+// subscriptions.address_book_id (address_book.id). NULL is no choice: the
+// renewal goes to the first order's address. No foreign key and no index: it
+// is read with its own row, and an entry deleted since is met at the renewal.
+function upgrade_2026_11_0_subscription_address() {
+
+	install_add_column('subscriptions', 'address_book_id', "INT UNSIGNED NULL DEFAULT NULL");
+
+	install_note(lang('A subscription has room for a delivery address of its own. The subscriptions already there keep the first order\'s address.'));
 
 }

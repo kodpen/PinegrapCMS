@@ -130,7 +130,7 @@ function baseline_clean()
         }
     }
     // The installer writes these itself.
-    db("DELETE FROM config_text WHERE name IN ('new_installation', 'zones_whole_country_told', 'ecommerce_kvkk_enabled')");
+    db("DELETE FROM config_text WHERE name IN ('new_installation', 'zones_whole_country_told', 'ecommerce_kvkk_enabled', 'user_number_highest')");
 
     // Words: written in the chosen language by the installer.
     baseline_blank('config', array(
@@ -159,6 +159,7 @@ function baseline_clean()
         'affiliate_email_address', 'unpublish_event_timestamp', 'last_modified_user_id', 'last_modified_timestamp',
         'last_sitemap_check_hash', 'visitor_rollup_max_id', 'visitor_rollup_cursor', 'sfv_rollup_cutover',
         'sfv_rollup_cursor', 'license_check_timestamp', 'last_software_auto_backup',
+        'additional_robots_content',
     );
     foreach ((array) db_values("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'config' AND COLUMN_NAME LIKE '%\\_timestamp'") as $column) {
         $run[] = (string) $column;

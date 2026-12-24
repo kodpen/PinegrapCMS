@@ -238,6 +238,7 @@
     "EU VAT rates changed": "AB KDV oranları değişti",
     "EU {var}": "AB {var}",
     "EUR/TRY": "Euro/TL",
+    "Each ERP stock move has room for the units it really changed. The moves already there are not changed.": "Her ERP stok hareketinde, gerçekten değiştirdiği adet için yer açıldı. Mevcut hareketler değiştirilmedi.",
     "Each Google feature calls its API in the Google Cloud project of the application; Google refuses the call until the API is turned on there.": "Her Google özelliği, uygulamanın Google Cloud projesindeki kendi API'sini çağırır; API orada açılana kadar Google çağrıyı reddeder.",
     "Each Period": "Her Periyotta",
     "Each additional driver's licence": "Her ek sürücünün ehliyeti",

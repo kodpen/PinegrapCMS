@@ -4049,6 +4049,7 @@
     "A stylist finishing a client's blow-dry by the window": "Pencere kenarında bir müşterinin fönünü bitiren kuaför",
     "A subject is at most {var:1} characters.": "Konu en fazla {var:1} karakterdir.",
     "A subscription could not be created for an order line.": "Bir sipariş satırı için abonelik oluşturulamadı.",
+    "A subscription has room for a delivery address of its own. The subscriptions already there keep the first order's address.": "Aboneliklerde kendi teslimat adresi için yer açıldı. Mevcut abonelikler ilk siparişin adresini kullanmaya devam eder.",
     "A subscription is cancelled": "Bir abonelik iptal edilir",
     "A subscription is renewed": "Bir abonelik yenilenir",
     "A subscription renewal fails": "Bir abonelik yenilemesi başarısız olur",
