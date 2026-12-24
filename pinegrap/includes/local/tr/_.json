@@ -1976,7 +1976,7 @@
     "{var:1} list item": "{var:1} madde",
     "{var:1} list items": "{var:1} madde",
     "{var:1} lists": "{var:1} liste",
-    "{var:1} lists, {var:2} cards, {var:3} labels, {var:4} people": "{var:1} liste, {var:2} kart, {var:3} etiket, {var:4} kişi",
+    "{var:1} lists, {var:2} cards, {var:3} labels, {var:4} people, {var:5} fields": "{var:1} liste, {var:2} kart, {var:3} etiket, {var:4} kişi, {var:5} alan",
     "{var:1} locations": "{var:1} konum",
     "{var:1} locations, {var:2} off": "{var:1} konum, {var:2} kapalı",
     "{var:1} locked notes were left out of this export. Export a locked note on its own with the lock open.": "{var:1} kilitli not bu dışa aktarıma alınmadı. Kilitli bir notu, kilit açıkken tek başına dışa aktarın.",

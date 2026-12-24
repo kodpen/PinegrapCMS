@@ -181,3 +181,16 @@ function test_workspace_board_import_comment_text_fits_a_note()
 	pg_assert_same('…', mb_substr($text, -1, 1, 'UTF-8'), 'the cut is marked');
 	pg_assert_same('Short', ws_board_import_comment_text(array('author' => '', 'text' => 'Short'), ''), 'a short one as it is');
 }
+
+function test_workspace_board_import_task_values()
+{
+	$fields = array(
+		array('id' => 31, 'name' => 'Stage', 'type' => 'status', 'options' => array('card' => true, 'choices' => array(array('key' => 's1', 'label' => 'Draft', 'color' => '')))),
+		array('id' => 32, 'name' => 'Budget', 'type' => 'number', 'options' => array('decimals' => 6)),
+	);
+	$kept = ws_board_import_task_values($fields, array('f1' => 31, 'f2' => 32, 'f3' => 33), array('f1' => 's9', 'f2' => 12, 'f3' => 'deleted since', 'f4' => 'never made'));
+
+	pg_assert_same(array(32 => 12.0), $kept['values'], 'a value refused, or without a field, costs no other');
+	pg_assert_same(3, $kept['left'], 'and is counted');
+	pg_assert_same(array('values' => array(), 'left' => 0), ws_board_import_task_values($fields, array(), array()), 'a card without values');
+}
