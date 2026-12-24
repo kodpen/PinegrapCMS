@@ -131,3 +131,27 @@ function test_erp_transfer_two_currencies_form()
 	pg_assert_contains("!isset(\$_POST['amount_received'])", $form, 'a figure left from an earlier try is not read');
 	pg_assert_true(strpos($form, "'name' => 'exchange_rate'") === false, 'no rate is asked for');
 }
+
+function test_erp_transfer_two_currencies_cash_flow_counts_the_difference()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/cashflow.php');
+
+	$options = array('from' => '2026-12-01', 'to' => '2026-12-03', 'group' => 'day', 'till' => 0);
+	$opening = array('opening' => 100000, 'foreign_tills' => 1);
+	$sums = array(
+		array('bucket' => '2026-12-01', 'direction' => 'in', 'total' => 5000, 'movements' => 1),
+		array('bucket' => '2026-12-03', 'direction' => 'out', 'total' => 2000, 'movements' => 1),
+	);
+
+	// 200.00 EUR booked at 220.00 left and 228.00 arrived on the 2nd.
+	$report = erp_cashflow_build($options, $opening, $sums, array(array('bucket' => '2026-12-02', 'total' => 800)));
+	pg_assert_same(array(105000, 105800, 103800), array_column($report['rows'], 'balance'), 'the balance moves on the transfer\'s date');
+	pg_assert_same(array(0, 800, 0), array_column($report['rows'], 'difference'), 'as a figure of its own');
+	pg_assert_same(array(5000, 2000, 3000, 800, 2), array($report['in'], $report['out'], $report['net'], $report['difference'], $report['count']), 'neither in nor out, nor a movement');
+	pg_assert_same(103800, $report['closing'], 'the closing the tills add up to');
+	pg_assert_same(true, $report['has_difference'], 'and its column is drawn');
+
+	$report = erp_cashflow_build($options, $opening, $sums, array());
+	pg_assert_same(103000, $report['closing'], 'with no such transfer the report reads as before');
+	pg_assert_same(false, $report['has_difference'], 'without the column');
+}

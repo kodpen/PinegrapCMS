@@ -149,6 +149,7 @@ if (!$_POST) {
                                     ' . $liveform->output_field(array(
                                         'type' => 'text', 'id' => 'description', 'name' => 'description',
                                         'class' => 'form-control', 'maxlength' => '255', 'autocomplete' => 'off')) . '
+                                    <div class="form-text">' . lang('A transfer is not cancelled: a wrong one is put right with a transfer the other way, the two amounts swapped.') . '</div>
                                 </div>
                             </div>
                         </div>

@@ -4764,6 +4764,7 @@
     "The examiner goes through the sheet with you and your instructor.": "Sınav görevlisi formu sizinle ve eğitmeninizle birlikte inceler.",
     "The examiner tells you the result and goes through the faults, with your instructor beside you if you wish.": "Sınav görevlisi sonucu söyler ve hataların üzerinden geçer; isterseniz eğitmeniniz de yanınızda olur.",
     "The exchange difference could not be written.": "Kur farkı yazılamadı.",
+    "The exchange difference is what the rate did in transfers between tills of two currencies. It is neither money in nor money out, and it is counted in the balance.": "Kur farkı, farklı para birimlerindeki kasalar arasında yapılan virmanlarda kurun yol açtığı farktır. Ne giren ne çıkan paradır; bakiyeye katılır.",
     "The exchange difference was written: {var:1}.": "Kur farkı yazıldı: {var:1}.",
     "The exchange rate has changed since the screen was opened. Look at the new one and answer again.": "Ekran açıldıktan sonra döviz kuru değişti. Yeni kura bakıp yeniden yanıtlayın.",
     "The exchange rate is too large.": "Döviz kuru çok büyük.",

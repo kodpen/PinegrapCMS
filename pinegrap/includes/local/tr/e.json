@@ -2611,6 +2611,7 @@
     "Exchange Rate Note": "Kur Notu",
     "Exchange Rates": "Döviz Kurları",
     "Exchange Rates Jobs": "Döviz Kuru Görevleri",
+    "Exchange difference": "Kur farkı",
     "Exchange difference on {var:1}": "{var:1} kur farkı",
     "Exchange difference, the balance in {var:1} is zero": "Kur farkı, {var:1} bakiyesi sıfır",
     "Exchange rate": "Kur",
