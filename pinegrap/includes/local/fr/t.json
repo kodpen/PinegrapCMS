@@ -2464,6 +2464,7 @@
     "The admissions office calls you within a week.": "Le bureau des admissions vous appelle sous une semaine.",
     "The ads of an ad region, read on every visit: they are written, ordered and given captions under Ads, by the users who may edit that region. A static region shows one ad picked at random; a dynamic one every ad, in its order, turning by the region's slideshow settings. Nothing is drawn while ads are switched off.": "Les annonces d’une zone d’annonces, lues à chaque visite : elles sont écrites, ordonnées et légendées sous Annonces, par les utilisateurs qui peuvent modifier cette zone. Une zone statique affiche une annonce au hasard ; une zone dynamique affiche chaque annonce, dans l’ordre, selon les paramètres de diaporama de la zone. Rien n’est affiché tant que les annonces sont désactivées.",
     "The ads, their order and the slideshow are set under Ads; without a region the widget draws no ad.": "Les annonces, leur ordre et le diaporama se règlent sous Annonces ; sans zone, le widget n’affiche aucune annonce.",
+    "The affiliate application of contact {var:1} could not be announced: {var:2}": "La candidature d’affiliation du contact {var:1} n’a pas pu être annoncée : {var:2}",
     "The affiliate commission of this order is voided.": "La commission d’affiliation de cette commande est annulée.",
     "The affiliate has been approved.": "L’affilié a été approuvé.",
     "The affiliate is already approved.": "L’affilié est déjà approuvé.",

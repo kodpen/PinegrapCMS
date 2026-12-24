@@ -12,7 +12,7 @@ module: contacts
 ## Which of the two does the sign-up form announce?
 - `pg_affiliate_sign_up_event($was_approved, $is_approved, $unchanged)`: one application, one event at most. The switch went on: `affiliate.approved`, never `affiliate.applied` before it. Left waiting: `affiliate.applied`. An affiliate approved before the send, and a waiting application sent again unchanged: none.
 - "Unchanged" is the form's own comparison, the one that keeps the mails back (`commerce/affiliate-application-waiting.md`). A switched-off affiliate whose code has earned is never compared: each send mails the staff and announces.
-- The classic page and the designed widget both post to `affiliate_sign_up_form.php`, so both announce. Last, after the writes and the mails; an exception there is logged and the applicant goes on.
+- The classic page and the designed widget both post to `affiliate_sign_up_form.php`, so both announce. Last, after the writes and the mails; a failure there, a failed query too (`pg_error_throws()`), is logged and the applicant goes on.
 - Nothing else announces `affiliate.applied`. A new contact is `customer.created` as well.
 
 ## Who receives them?

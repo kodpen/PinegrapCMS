@@ -655,6 +655,15 @@ function api_webhook_event_payloads_site() {
 			'sample' => array('id' => 884, 'consent' => array('id' => 3120, 'channel' => 'email', 'purpose' => 'marketing', 'status' => 'granted', 'source' => 'checkout', 'created_at' => '2026-11-17T09:12:00Z'))
 		),
 
+		'affiliate.applied' => array(
+			'fields' => array(
+				'id'             => array('integer', 'The contact who applied (POST /affiliates/{id}/approve approves it).'),
+				'affiliate_code' => array('string', 'The code applied with.'),
+				'affiliate_name' => array('string?', 'The affiliate name applied with, null for none.')
+			),
+			'sample' => array('id' => 884, 'affiliate_code' => 'ayse10', 'affiliate_name' => 'Ayşe Demir')
+		),
+
 		'affiliate.approved' => array(
 			'fields' => array(
 				'id'             => array('integer', 'The contact approved as an affiliate.'),
