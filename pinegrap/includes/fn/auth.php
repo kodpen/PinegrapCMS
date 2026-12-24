@@ -1345,6 +1345,76 @@ function pg_user_agent_label($ua)
     return implode(' · ', $parts);
 }
 
+/**
+ * This browser's own row of auth_tokens: the selector its cookie names, or
+ * the one its session is bound to when the browser keeps no cookie or got it
+ * with this very answer. '' for a session without a row.
+ *
+ * @param string $cookie_selector '' without a cookie
+ * @return string
+ */
+function pg_account_current_selector($cookie_selector)
+{
+    return ($cookie_selector !== '') ? (string) $cookie_selector : (string) ($_SESSION['software']['auth_selector'] ?? '');
+}
+
+/**
+ * The statement that reads the sessions of a person that still run, and this
+ * browser's own whatever its time says, the last used first. Pure.
+ *
+ * @param int      $user_id
+ * @param string   $current_selector '' for a session without a row
+ * @param int      $now
+ * @param string[] $columns          what auth_tokens has beside the usual ones
+ * @return string
+ */
+function pg_account_devices_sql($user_id, $current_selector, $now, $columns = array())
+{
+    $own = (preg_match('/^[a-f0-9]{24}$/', (string) $current_selector) === 1) ? " OR (selector = '" . $current_selector . "')" : '';
+
+    return "SELECT " . implode(', ', array_merge(array('selector', 'user_agent', 'ip_address', 'created_at', 'last_used_at', 'expires_at'), $columns)) . "
+        FROM auth_tokens
+        WHERE (user_id = '" . (int) $user_id . "') AND ((expires_at > '" . (int) $now . "')" . $own . ")
+        ORDER BY (last_used_at = 0) ASC, last_used_at DESC, created_at DESC";
+}
+
+/**
+ * The devices a person is signed in on, for the lists of My Account, as All
+ * Sessions shows them. Ended rows stay in the table until a sign-in happens
+ * to sweep them (pg_auth_token_sweep()), so they are left out here.
+ *
+ * @param int    $user_id
+ * @param string $current_selector pg_account_current_selector()
+ * @return array[] auth_tokens rows
+ */
+function pg_account_devices($user_id, $current_selector)
+{
+    if (!pg_auth_tokens_table_exists()) {
+        return array();
+    }
+
+    $columns = array_keys(array_filter(array(
+        'pinned'     => pg_auth_tokens_have_pin(),
+        'passkey_id' => pg_auth_tokens_have_passkey(),
+        'kind'       => pg_auth_tokens_have_kind(),
+    )));
+    $rows = db_items(pg_account_devices_sql($user_id, $current_selector, time(), $columns));
+
+    return is_array($rows) ? $rows : array();
+}
+
+/**
+ * Whether the one device listed is the browser that asks. Pure.
+ *
+ * @param array[] $devices          pg_account_devices()
+ * @param string  $current_selector
+ * @return bool
+ */
+function pg_account_only_this_device($devices, $current_selector)
+{
+    return (count($devices) === 1) && ($current_selector !== '') && hash_equals((string) $devices[0]['selector'], (string) $current_selector);
+}
+
 // The "sign-in and devices" block on the my-account screen: the Google,
 // Microsoft and Apple link status (with a disconnect that is withheld when the
 // provider is the only way in, and a "Connect" button for each provider that
@@ -1424,67 +1494,64 @@ function pg_account_security_section()
         }
     }
 
-    $result = db_q(
-        "SELECT selector, user_agent, ip_address, created_at, last_used_at, expires_at"
-         . ($pin_column ? ", pinned" : "") . ($passkey_column ? ", passkey_id" : "") . (pg_auth_tokens_have_kind() ? ", kind" : "") . "
-         FROM auth_tokens WHERE user_id = ?
-         ORDER BY (last_used_at = 0) ASC, last_used_at DESC, created_at DESC", array((string) $user_id));
-    if ($result) {
-        while ($r = mysqli_fetch_assoc($result)) {
-            $count++;
-            $is_current = ($current_selector !== '' && hash_equals((string) $r['selector'], $current_selector));
-            $fresh = max((int) $r['last_used_at'], (int) $r['created_at']);
-            // get_relative_time() returns a <time> element, not plain text.
-            $last = ((time() - $fresh) < 300)
-                ? '<span class="badge bg-success fw-light">' . h(lang('Online')) . '</span>'
-                : get_relative_time(array('timestamp' => $fresh));
-            // Two installs of the same browser on the same machine produce the
-            // same label and the same address; the raw string and the moment
-            // this session began are what still tell them apart, so both are
-            // on the row as a tooltip rather than in another column.
-            $device_title = trim((string) $r['user_agent']);
-            $device_title = (($device_title !== '') ? ($device_title . "\n") : '')
-                . lang('First seen') . ': ' . date('Y-m-d H:i', (int) $r['created_at']);
+    $current_selector = pg_account_current_selector($current_selector);
+    $devices = pg_account_devices($user_id, $current_selector);
 
-            $passkey_id = $passkey_column ? (int) $r['passkey_id'] : 0;
-            $passkey_html = '';
+    foreach ($devices as $r) {
+        $count++;
+        $is_current = ($current_selector !== '' && hash_equals((string) $r['selector'], $current_selector));
+        $fresh = max((int) $r['last_used_at'], (int) $r['created_at']);
+        // get_relative_time() returns a <time> element, not plain text.
+        $last = ((time() - $fresh) < 300)
+            ? '<span class="badge bg-success fw-light">' . h(lang('Online')) . '</span>'
+            : get_relative_time(array('timestamp' => $fresh));
+        // Two installs of the same browser on the same machine produce the
+        // same label and the same address; the raw string and the moment
+        // this session began are what still tell them apart, so both are
+        // on the row as a tooltip rather than in another column.
+        $device_title = trim((string) $r['user_agent']);
+        $device_title = (($device_title !== '') ? ($device_title . "\n") : '')
+            . lang('First seen') . ': ' . date('Y-m-d H:i', (int) $r['created_at']);
 
-            if (isset($passkey_names[$passkey_id])) {
-                $passkey_html = '<div style="margin-top:.25em">' . h(lang(array(
-                    'string' => 'Signed in with the passkey {var:1}',
-                    'vars'   => $passkey_names[$passkey_id]))) . '</div>';
+        $passkey_id = $passkey_column ? (int) $r['passkey_id'] : 0;
+        $passkey_html = '';
 
-                if ($passkey_proofs !== null) {
-                    $passkey_html .= '<details style="margin-top:.25em"><summary style="cursor:pointer">' . h(lang('Sign out and remove the passkey')) . '</summary>'
-                        . pg_passkey_remove_form($passkey_id, $passkey_proofs, $action_url, $token,
-                            'pg_session_passkey_' . $count . '_', lang('Sign out and remove the passkey'))
-                        . '</details>';
-                }
+        if (isset($passkey_names[$passkey_id])) {
+            $passkey_html = '<div style="margin-top:.25em">' . h(lang(array(
+                'string' => 'Signed in with the passkey {var:1}',
+                'vars'   => $passkey_names[$passkey_id]))) . '</div>';
+
+            if ($passkey_proofs !== null) {
+                $passkey_html .= '<details style="margin-top:.25em"><summary style="cursor:pointer">' . h(lang('Sign out and remove the passkey')) . '</summary>'
+                    . pg_passkey_remove_form($passkey_id, $passkey_proofs, $action_url, $token,
+                        'pg_session_passkey_' . $count . '_', lang('Sign out and remove the passkey'))
+                    . '</details>';
             }
-
-            $rows_html .=
-                '<tr><td style="padding:.4em .6em"><span title="' . h($device_title) . '">' . h(pg_account_session_label($r)) . '</span>'
-                . ($is_current ? ' <span class="badge bg-success fw-light">' . h(lang('This device')) . '</span>' : '')
-                . $passkey_html
-                . '</td><td style="padding:.4em .6em">' . h((string) $r['ip_address'])
-                . '</td><td style="padding:.4em .6em">' . $last
-                . '</td><td style="padding:.4em .6em;text-align:right">'
-                // A locked device shows why it has no button instead of
-                // offering one that would only refuse.
-                . (($pin_column && isset($r['pinned']) && (((int) $r['pinned']) === 1) && pg_auth_token_row_is_web($r))
-                    ? '<span class="badge bg-secondary fw-light"><i class="bi bi-pin-angle-fill"></i> ' . h(lang('Locked')) . '</span>'
-                    : ('<form method="post" action="' . h($action_url) . '" style="margin:0">' . $token
-                        . '<input type="hidden" name="pg_security_action" value="revoke_device"/>'
-                        . '<input type="hidden" name="pg_selector" value="' . h((string) $r['selector']) . '"/>'
-                        . '<button type="submit" class="software_input_submit_secondary">' . h(lang('Sign out')) . '</button>'
-                        . '</form>'))
-                . '</td></tr>';
         }
+
+        $rows_html .=
+            '<tr><td style="padding:.4em .6em"><span title="' . h($device_title) . '">' . h(pg_account_session_label($r)) . '</span>'
+            . ($is_current ? ' <span class="badge bg-success fw-light">' . h(lang('This device')) . '</span>' : '')
+            . $passkey_html
+            . '</td><td style="padding:.4em .6em">' . h((string) $r['ip_address'])
+            . '</td><td style="padding:.4em .6em">' . $last
+            . '</td><td style="padding:.4em .6em;text-align:right">'
+            // A locked device shows why it has no button instead of
+            // offering one that would only refuse.
+            . (($pin_column && isset($r['pinned']) && (((int) $r['pinned']) === 1) && pg_auth_token_row_is_web($r))
+                ? '<span class="badge bg-secondary fw-light"><i class="bi bi-pin-angle-fill"></i> ' . h(lang('Locked')) . '</span>'
+                : ('<form method="post" action="' . h($action_url) . '" style="margin:0">' . $token
+                    . '<input type="hidden" name="pg_security_action" value="revoke_device"/>'
+                    . '<input type="hidden" name="pg_selector" value="' . h((string) $r['selector']) . '"/>'
+                    . '<button type="submit" class="software_input_submit_secondary">' . h(lang('Sign out')) . '</button>'
+                    . '</form>'))
+            . '</td></tr>';
     }
 
     if ($count > 0) {
         $devices_html =
-            '<table style="width:100%;border-collapse:collapse" class="table">'
+            (pg_account_only_this_device($devices, $current_selector) ? '<p>' . h(lang('No other device is signed in to your account.')) . '</p>' : '')
+            . '<table style="width:100%;border-collapse:collapse" class="table">'
             . '<thead><tr>'
             . '<th style="text-align:left;padding:.4em .6em">' . h(lang('Device')) . '</th>'
             . '<th style="text-align:left;padding:.4em .6em">' . h(lang('IP address')) . '</th>'

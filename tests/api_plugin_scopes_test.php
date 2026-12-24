@@ -166,7 +166,7 @@ function test_api_plugin_scopes_money_path_routes_are_pinned()
 
 	sort($marked);
 
-	pg_assert_same(array('erp.expenses.cancel', 'erp.expenses.create', 'orders.update'), $marked, 'routes that move money on one path');
+	pg_assert_same(array('erp.expenses.cancel', 'erp.expenses.create', 'orders.refund.record', 'orders.update'), $marked, 'routes that move money on one path');
 }
 
 // The body of an ERP API handler, read from its file.
@@ -203,6 +203,21 @@ function test_api_plugin_scopes_money_path_handlers_ask_the_gate()
 	pg_assert_true(($paid !== false) && ($gate !== false), 'cancelling a paid expense asks the gate');
 	pg_assert_true(($gate > $paid) && ($gate < strpos($cancel, 'erp_api_expense_cash_gate()')), 'inside the paid branch, before the cash right');
 	pg_assert_true($gate < strpos($cancel, 'api_dry_run_stop('), 'before the dry run stops');
+}
+
+// A cancelled order's refund as store credit asks the gate before the order is
+// read and before the dry run stops; the manual record never asks it.
+function test_api_plugin_scopes_order_store_credit_asks_the_gate()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/order_payment_refund.php');
+	$start = strpos($source, 'function api_orders_refund_record(');
+	$body = substr($source, (int) $start, (int) strpos($source, "\n}\n", (int) $start) - (int) $start);
+	$gate = strpos($body, 'api_order_refund_money_gate()');
+
+	pg_assert_true(($start !== false) && ($gate !== false), 'store credit asks the gate');
+	pg_assert_true($gate > strpos($body, 'if ($credit) {'), 'only the store credit path asks it');
+	pg_assert_true($gate < strpos($body, 'api_order_money_row('), 'before the order is read');
+	pg_assert_true($gate < strpos($body, 'api_dry_run_stop('), 'before the dry run stops');
 }
 
 // Cancelling an order over the API asks the gate as soon as the move is

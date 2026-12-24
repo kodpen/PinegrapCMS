@@ -72,10 +72,23 @@ function fresh()
 	) as $sql) {
 		S::$pdo->exec($sql);
 	}
+
+	// What the entry's photo is told and measured by.
+	foreach (array(
+		"ALTER TABLE form_fields ADD COLUMN collection_kind TEXT DEFAULT ''",
+		"UPDATE form_fields SET collection_kind = 'image' WHERE id = 1",
+		'ALTER TABLE files ADD COLUMN type TEXT',
+		'ALTER TABLE files ADD COLUMN image_width INT',
+		'ALTER TABLE files ADD COLUMN image_height INT',
+	) as $sql) {
+		S::$pdo->exec($sql);
+	}
 }
 
-function panel($review_id, $user_id, $file_id) { return pg_application_review_file(pg_application_my_review($review_id, $user_id), $file_id); }
-function juror($review_id, $reviewer_id, $file_id) { return pg_application_review_file(pg_application_juror_review($review_id, $reviewer_id), $file_id); }
+function pg_coll_image_name_ok($name) { return substr((string) $name, -4) === '.jpg'; }
+function named($file) { return ($file === null) ? '' : $file['name']; }
+function panel($review_id, $user_id, $file_id) { return named(pg_application_review_file(pg_application_my_review($review_id, $user_id), $file_id)); }
+function juror($review_id, $reviewer_id, $file_id) { return named(pg_application_review_file(pg_application_juror_review($review_id, $reviewer_id), $file_id)); }
 
 $out = array();
 

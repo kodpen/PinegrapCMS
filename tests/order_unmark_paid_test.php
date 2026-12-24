@@ -21,6 +21,21 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybills.php');
 
+// Payment Received from a page left open records the payment it showed, or
+// nothing.
+function test_order_payment_shown_refusal()
+{
+	$transfer = array('payment_method' => 'Offline Payment', 'transaction_id' => '', 'paid_at' => 0, 'status' => 'complete', 'total' => 125050, 'order_date' => 1766000000, 'gift_card_short' => 0);
+	$both = array('gift_card_short' => 700) + $transfer;
+
+	pg_assert_same('', pg_order_payment_shown_refusal($transfer, 'payment'));
+	pg_assert_same('', pg_order_payment_shown_refusal($both, 'gift_card_short'));
+	pg_assert_same('', pg_order_payment_shown_refusal($transfer, ''), 'an older page, one payment waits');
+	pg_assert_true(pg_order_payment_shown_refusal($transfer, 'gift_card_short') !== '', 'the part was recorded since: the transfer is not');
+	pg_assert_true(pg_order_payment_shown_refusal($both, 'payment') !== '');
+	pg_assert_true(pg_order_payment_shown_refusal($both, '') !== '', 'an older page, two wait');
+}
+
 // Runs $steps after the shared setup: invoice 5 of order 9 (total 13634) is
 // closed by movements 70 (5000) and 71 (8634) and the order is marked paid.
 // Returns what the steps put in $out, null when PHP or SQLite is missing.

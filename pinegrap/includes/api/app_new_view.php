@@ -76,7 +76,9 @@ function api_app_new_card_html($card, $checked) {
 // step 3 on the request that follows Create or a new secret, null on the
 // others: title, sub (the line under it), tone, icon, html
 // (api_app_new_connect_html()), ack (a secret is shown, so Close waits for
-// "I have copied it"), rotated (no step line: nothing was picked).
+// "I have copied it"), rotated (no step line: nothing was picked). The key
+// was made by the save, so the sheet tells the form keeper it went through
+// (data-pg-form-saved, pg_form_keeper.js), whatever else the page reports.
 // $agent_html is the agent's fields for "Agent in a channel"
 // (api_app_agent_sheet_html()), '' when that card is not offered.
 function api_app_new_view($cards, $permission_rows, $start_note, $connect = null, $agent_html = '') {
@@ -111,7 +113,7 @@ function api_app_new_view($cards, $permission_rows, $start_note, $connect = null
 	return '
 <!-- New application -->
 <dialog class="drawer drawer-end" id="api_new" aria-labelledby="api_new_title" style="width:min(760px,100%)"'
-	. ($done ? ' data-done="1" data-done-rotated="' . (empty($connect['rotated']) ? '0' : '1') . '"' : '') . '>
+	. ($done ? ' data-pg-form-saved data-done="1" data-done-rotated="' . (empty($connect['rotated']) ? '0' : '1') . '"' : '') . '>
 	<form method="post" action="api_settings.php" autocomplete="off" class="disable_shortcut d-flex flex-column h-100" id="n_form">
 		' . get_token_field() . '
 		<input type="hidden" name="api_action" value="create">

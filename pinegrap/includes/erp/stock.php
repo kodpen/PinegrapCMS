@@ -895,6 +895,8 @@ function erp_stock_apply_pending($limit = 200)
 
     $applied = 0;
     $touched = array();
+    $before_moves = array();
+    $last_moves = array();
     $keeps_changed = pg_schema_has('erp_stock_moves', 'stock_changed');
 
     foreach ((array) db_items("SELECT id, product_id, line_id, kind, direction, quantity, reverses_id FROM erp_stock_moves
@@ -964,11 +966,22 @@ function erp_stock_apply_pending($limit = 200)
 
         $applied++;
         $touched[(int) $move['product_id']] = $stock;
+        $last_moves[(int) $move['product_id']] = (int) $move['id'];
+        $before_moves[(int) $move['product_id']] = $before_moves[(int) $move['product_id']] ?? ($stock - $changed);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
 
     // The same announcements the stock API makes, so a marketplace and a
     // webhook subscriber hear of a purchase the way they hear of an API write.
     foreach ($touched as $product_id => $stock) {
+        // The orders that already wait take their units of the goods first.
+        if (pg_stock_give_waiting((int) $product_id, $before_moves[$product_id]) > 0) {
+            $stock = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
+            // The document's Stock card shows the stock these goods left.
+            erp_query("UPDATE erp_stock_moves SET stock_after = '" . $stock . "' WHERE id = '" . $last_moves[$product_id] . "'");
+        }
+
         if (function_exists('pg_marketplace_product_changed')) {
             pg_marketplace_product_changed((int) $product_id);
         }
@@ -983,6 +996,24 @@ function erp_stock_apply_pending($limit = 200)
     }
 
     return $applied;
+}
+
+/**
+ * What a screen says after it issued a document: the units of the goods that
+ * came in that went to orders that already waited, and what is on sale.
+ *
+ * @return array  HTML lines for liveform's notices, empty when none were given
+ */
+function erp_stock_waiting_notices()
+{
+    // One pass applies a limited number of moves; a long document has more.
+    while (erp_stock_apply_pending() > 0) {
+        continue;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+
+    return array_map('h', pg_stock_waiting_texts());
 }
 
 /**

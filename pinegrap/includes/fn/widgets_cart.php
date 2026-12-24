@@ -1626,9 +1626,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 $has_d      = ($unit_cents < $orig_cents) ? 1 : 0;
                 if (!empty($r['shippable'])) $has_shippable_item = true;
 
-                $image_url = !empty($r['image_name'])
-                    ? $output_base . encode_url_path((string)$r['image_name'])
-                    : '';
+                $image_url = pg_product_picture_url($r['image_name'] ?? '', $output_base);
                 // The product under the detail page; '#' for a switched-off
                 // product or a site without a detail page, where a bare
                 // /<address_name> answers 404.
@@ -3693,9 +3691,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     // at submit compares the same figure.
     // A signed-in customer's store credit goes on (or comes off when they
     // removed it) before the totals are read.
-    if ($order_id > 0) {
-        pg_credit_checkout_sync($order_id);
-    }
+    $_eo_credit_box = pg_credit_checkout_box($order_id, ($order_id > 0) ? pg_credit_checkout_sync($order_id) : 0);
     $totals = $order_id > 0
         ? db_item("SELECT subtotal, discount, gift_card_discount, surcharge, tax_exempt, billing_country, billing_state
                    FROM orders WHERE id = '" . (int)$order_id . "' LIMIT 1")
@@ -3919,6 +3915,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         'applied_offers'         => _eo_render_applied_offers(),
         // A classic layout's recurring totals, one line per payment period.
         'payment_periods'        => pg_cart_payment_periods_html(array_map($_eo_fmt, pg_cart_payment_periods($items))),
+        // "Use my store credit": empty without credit this order can take.
+        'store_credit'           => pg_eo_store_credit_html($_eo_credit_box, $total_cents + $gc_disc_cents, $needs_shipping),
         'errors_notices'         => '',                       // populated below before form wrap
     );
     // Resolve submit / update labels here so the bindings path can render the
@@ -4194,10 +4192,13 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // A row's own flags stay for the row pass.
         $_eo_row_flag_names = array_keys(pg_cart_row_flags(array()));
         _eo_keep_live_rows($tree_decoded_for_eo, $_eo_vis_ctx, $_eo_live_rows);
-        // A layout saved without the gift card code box gets it here.
+        // A layout saved without the gift card code box or the store credit
+        // box gets it here.
+        $_eo_adds_credit = pg_eo_store_credit_wanted($tree_decoded_for_eo, $sections_html['store_credit']);
         $_eo_adds_gift_box = pg_eo_gift_card_box_wanted($tree_decoded_for_eo, $_eo_vis_ctx['has_gift_card_code']);
         _eo_apply_visibility_bindings($tree_decoded_for_eo, $_eo_vis_ctx, array_fill_keys($_eo_row_flag_names, true));
         if ($_eo_adds_gift_box) pg_eo_add_gift_card_box($tree_decoded_for_eo);
+        if ($_eo_adds_credit) pg_eo_add_store_credit($tree_decoded_for_eo);
         // The boxes the widget adds by itself where the design shows none are
         // marked, so the finish pass finds these copies (pg_sw_box_settle()).
         _eo_apply_section_bindings($tree_decoded_for_eo, array(
@@ -4544,6 +4545,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         .     '</section>'
         .     '<section class="pg-eo-section pg-eo-payment mb-4">'
         .       '<h2 class="h4 mb-3">' . h(lang('Payment')) . '</h2>'
+        .       $sections_html['store_credit']
         .       $payment_html
         .     '</section>'
         .   '</div>'

@@ -5515,12 +5515,15 @@ function connections_google_cloud_parts($registry, $rows) {
    site's own with Connect again, a person's own with who reconnects it. */
 
 $attention_rows = '';
+$attention_ids = array();
 
 foreach ($facts['accounts'] as $account) {
 
 	if (($account['status'] !== 'reauth') || !isset($providers[$account['provider']])) {
 		continue;
 	}
+
+	$attention_ids[] = (int) $account['id'];
 
 	$used_by = array();
 
@@ -5558,6 +5561,13 @@ foreach ($facts['accounts'] as $account) {
 			</div>
 		</div>';
 
+}
+
+// The block names the accounts whose bell rows lead here: drawn, it reads
+// them for the person who opened the screen.
+if (($page_id === '') && ($query === '') && in_array($filter, array('', 'attention'), true)) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+	pg_notification_record_opened('connection', $attention_ids, $user);
 }
 
 /* The groups, and the drawers their rows open. */

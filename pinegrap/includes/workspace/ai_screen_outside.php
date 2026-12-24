@@ -20,9 +20,12 @@
  * front. The same call keeps both stamps fresh, so an idle column can be
  * reached.
  *
+ * The column also says who looked last: "Claude looked at this screen,
+ * 14:32", on the screen that was looked at (ws_ai_outside_looked()).
+ *
  * Files only, in data/temp: assistant_outside_<user> holds the looks that
- * wait for an answer and the look whose fill waits; one file a look holds
- * its fields and its fill. No table or column.
+ * wait for an answer, the look whose fill waits and the last look; one file
+ * a look holds its fields and its fill. No table or column.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -315,6 +318,8 @@ function ws_ai_outside_look($user_id, $device_id, $app, $wait = WS_AI_SCREEN_WAI
         $file = ws_ai_outside_file($id);
 
         if (!empty($file['answered'])) {
+            ws_ai_outside_looked_keep($user_id, $id, $file);
+
             // The text is read once and not kept.
             ws_ai_outside_change($id, function ($data) {
                 unset($data['text']);
@@ -368,7 +373,7 @@ function ws_ai_outside_form($look)
  * fields that may be filled, cleaned as a talk's look is.
  *
  * @param int   $user_id
- * @param array $request text, form, title, screen
+ * @param array $request text, form, title, screen, where
  * @return int the looks answered
  */
 function ws_ai_outside_answer($user_id, $request)
@@ -390,11 +395,14 @@ function ws_ai_outside_answer($user_id, $request)
     $text = ws_talk_screen_view_clean($request['text'] ?? '');
     $form = ws_ai_outside_form(ws_ai_fill_look_clean($request['form'] ?? null));
     $screen = is_string($request['screen'] ?? null) ? $request['screen'] : '';
+    $where = ws_ai_outside_where($request['where'] ?? '');
     $answered = 0;
 
     foreach ($pending as $id) {
-        $answered += ws_ai_outside_change($id, function ($file) use ($text, $form, $screen, $request, $now) {
+        $answered += ws_ai_outside_change($id, function ($file) use ($text, $form, $screen, $where, $request, $now) {
             $file['answered'] = $now;
+            $file['where'] = $where;
+            $file['session'] = ws_ai_outside_session();
             $file['text'] = ($text !== '') ? $text : 'Nothing on the screen could be read.';
             $file['title'] = ws_ai_fill_words($request['title'] ?? '', 160);
             $file['screen'] = preg_match('/^[a-z0-9_]{1,80}\.php$/D', $screen) ? $screen : '';
@@ -411,6 +419,174 @@ function ws_ai_outside_answer($user_id, $request)
 }
 
 /**
+ * The screen the browser says it shows (its file, and its record or its
+ * address), as the last look keeps it: compared, never read back. Pure.
+ *
+ * @param mixed $said
+ * @return string '' when it named none
+ */
+function ws_ai_outside_where($said)
+{
+    return (is_string($said) && ($said !== '')) ? sha1($said) : '';
+}
+
+/**
+ * This session, as the last look keeps it: the line about it goes with the
+ * session the screen was looked at in.
+ *
+ * @return string
+ */
+function ws_ai_outside_session()
+{
+    return sha1('assistant_outside|' . (string) session_id());
+}
+
+/**
+ * Keeps the last look: a connection was just handed what this person's
+ * screen shows. Any earlier look, of whichever connection, is given up. A
+ * file taken away with the switch is not made again.
+ *
+ * @param int    $user_id
+ * @param string $id   the look
+ * @param array  $file its file: device, where, session
+ * @return bool kept
+ */
+function ws_ai_outside_looked_keep($user_id, $id, $file)
+{
+    return ws_ai_outside_change((int) $user_id, function ($person) use ($id, $file) {
+        $person['looked'] = array(
+            'id'      => (string) $id,
+            'device'  => (int) ($file['device'] ?? 0),
+            'where'   => (string) ($file['where'] ?? ''),
+            'session' => (string) ($file['session'] ?? ''),
+            'at'      => time(),
+        );
+
+        return $person;
+    });
+}
+
+/**
+ * Is the last look one of this very screen, in this session? Pure.
+ *
+ * @param mixed  $looked  the person's file: looked
+ * @param string $where   ws_ai_outside_where()
+ * @param string $session ws_ai_outside_session()
+ * @return bool
+ */
+function ws_ai_outside_looked_here($looked, $where, $session)
+{
+    return is_array($looked) && ($where !== '') && (($looked['where'] ?? '') === $where) && (($looked['session'] ?? '') === $session) && (ws_ai_outside_user($looked['id'] ?? '') > 0) && ((int) ($looked['at'] ?? 0) > 0);
+}
+
+/**
+ * The name of a person's connection that may look at their screen now; null
+ * once it was ended or turned off, or the permission was taken from it.
+ * Read as the Connected applications screen reads it.
+ *
+ * @param array $user      validate_user(): the owner whose rights bound it
+ * @param int   $device_id
+ * @return string|null '' for one without a name
+ */
+function ws_ai_outside_connection($user, $device_id)
+{
+    // Only these parts of the API open to a panel request; another one ends
+    // it with an empty answer.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
+    pg_api_panel_require('scopes');
+    pg_api_panel_require('devices');
+    require_once(PG_FUNCTIONS_DIR . '/includes/oauth/server.php');
+
+    if (((int) $device_id <= 0) || empty($user['id']) || !api_devices_ready()) {
+        return null;
+    }
+
+    $row = db_item("SELECT * FROM api_devices WHERE id = '" . (int) $device_id . "' AND user_id = '" . (int) $user['id'] . "' LIMIT 1");
+
+    if (!is_array($row) || !$row) {
+        return null;
+    }
+
+    if ((int) ($row['oauth_client_id'] ?? 0) > 0) {
+        $app = pg_oauth_app();
+        $client = db_item("SELECT status FROM oauth_clients WHERE id = '" . (int) $row['oauth_client_id'] . "' LIMIT 1");
+        $scopes = pg_oauth_connection_turned_off($app, $client) ? array() : pg_oauth_connection_scopes($app, $user, $row);
+    } else {
+        $app = db_item("SELECT scopes FROM api_apps WHERE id = '" . (int) $row['app_id'] . "' AND kind = 'device' AND " . api_device_app_usable_where(time()) . " LIMIT 1");
+        $scopes = (is_array($app) && $app) ? api_device_scopes($app, $user) : array();
+    }
+
+    return api_has_scope($scopes, 'workspace:screen') ? (string) $row['name'] : null;
+}
+
+/**
+ * When the last look was, in the person's own time zone and the site's
+ * clock: "14:32", and with its day once it is not today ("Yesterday 23:50").
+ *
+ * @param int $at
+ * @param int $now
+ * @return string
+ */
+function ws_ai_outside_looked_time($at, $now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+    $zone = pg_time_uses_user_zone(array()) ? USER_TIMEZONE : '';
+    $time = get_absolute_time(array('timestamp' => (int) $at, 'type' => 'time', 'format' => 'plain_text'));
+
+    if (pg_notification_day($at, $now, $zone) === 'today') {
+        return $time;
+    }
+
+    return pg_notification_short_time($at, $now, $zone, defined('DATE_FORMAT') ? DATE_FORMAT : 'day_month') . ' ' . $time;
+}
+
+/**
+ * The line about the last look, plain text for the column's script: whole
+ * for the title and the reader of a screen, and in three parts, so that a
+ * long name is cut and never the time. Pure but for lang().
+ *
+ * @param string $id   the look, spoken once
+ * @param string $name the connection's
+ * @param string $time
+ * @return array id, said, before, name, after
+ */
+function ws_ai_outside_looked_line($id, $name, $time)
+{
+    $name = ws_ai_fill_words($name, 200);
+    $name = ($name !== '') ? $name : lang('An application');
+    $parts = explode("\x01", lang(array('string' => '{var:1} looked at this screen, {var:2}', 'vars' => array("\x01", $time))), 2);
+
+    return array(
+        'id'     => (string) $id,
+        'said'   => implode($name, $parts),
+        'before' => (string) $parts[0],
+        'name'   => $name,
+        'after'  => (string) ($parts[1] ?? ''),
+    );
+}
+
+/**
+ * The line about the last look for the screen that asks; null for none.
+ *
+ * @param array $user   validate_user()
+ * @param mixed $looked the person's file: looked
+ * @param mixed $said   the request's where
+ * @return array|null ws_ai_outside_looked_line()
+ */
+function ws_ai_outside_looked($user, $looked, $said)
+{
+    // The connection is asked for only once there is a line to draw.
+    if (!ws_ai_outside_looked_here($looked, ws_ai_outside_where($said), ws_ai_outside_session())) {
+        return null;
+    }
+
+    $name = ws_ai_outside_connection($user, $looked['device'] ?? 0);
+
+    return ($name === null) ? null : ws_ai_outside_looked_line($looked['id'], $name, ws_ai_outside_looked_time((int) $looked['at'], time()));
+}
+
+/**
  * The page load a look's fields belong to: the first part of the look's
  * name in the browser. Pure.
  *
@@ -423,17 +599,22 @@ function ws_ai_outside_page($file)
 }
 
 /**
- * The column's part of the bell's look: both stamps refreshed, and whether
- * a look wants the screen or a fill waits for this very page. Null unless
- * this session has the switch on and the column open.
+ * The column's part of the bell's look: both stamps refreshed, whether a
+ * look wants the screen or a fill waits for this very page, and who looked
+ * at this screen last. Null unless this session has the switch on and the
+ * column open.
  *
  * @param int   $user_id
  * @param mixed $said the request's assistant_screen: page (the page load's
- *                    name in the browser)
- * @return array|null look (bool), fill (id and rev, null for none)
+ *                    name in the browser), where (the screen it shows)
+ * @return array|null look (bool), fill (id and rev, null for none), looked
+ *                    (ws_ai_outside_looked())
  */
 function ws_ai_outside_poll($user_id, $said)
 {
+    // validate_user()'s row, as the panel's handlers keep it.
+    global $user;
+
     // The bell's look loads this file alone, not the Workspace.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 
@@ -448,7 +629,7 @@ function ws_ai_outside_poll($user_id, $said)
     pg_assistant_panel_mark($user_id, true);
 
     $person = ws_ai_outside_file($user_id);
-    $out = array('look' => count(ws_ai_outside_pending($person, time())) > 0, 'fill' => null);
+    $out = array('look' => count(ws_ai_outside_pending($person, time())) > 0, 'fill' => null, 'looked' => ws_ai_outside_looked((is_array($user) && ((int) ($user['id'] ?? 0) === $user_id)) ? $user : array(), $person['looked'] ?? null, $said['where'] ?? ''));
     $id = $person['fill'] ?? '';
     $file = (ws_ai_outside_user($id) === $user_id) ? ws_ai_outside_file($id) : array();
 
@@ -760,7 +941,7 @@ function ws_ai_outside_card($id, $file)
  * column open.
  *
  * @param array $viewer  ws_viewer()
- * @param array $request do; id, rev; text, form, title, screen
+ * @param array $request do; id, rev; text, form, title, screen, where
  * @return array a respond() answer
  */
 function ws_ai_outside_act($viewer, $request)
