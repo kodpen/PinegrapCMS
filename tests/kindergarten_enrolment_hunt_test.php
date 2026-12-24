@@ -97,3 +97,12 @@ function test_kg_hunt_contact_with_one_name_is_named()
 		pg_assert_true(strpos($source, 'CONCAT(contacts.') === false, $file . ' joins no NULL');
 	}
 }
+
+// The file's link is a button, which no print shows: the sheet read "No file
+// chosen" for a document that is there.
+function test_kg_hunt_print_names_the_attached_file()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
+	pg_assert_contains('<div class="d-none pg-print-block">', $source, 'the file name on paper');
+	pg_assert_contains('pg-print-none', $source, 'the box to replace it stays off the paper');
+}

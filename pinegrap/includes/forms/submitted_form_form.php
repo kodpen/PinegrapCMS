@@ -1101,6 +1101,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                                 <i class="bi bi-paperclip" aria-hidden="true"></i>
                                 <span class="text-truncate">' . h($attachment['name']) . ' (' . convert_bytes_to_string($file['size']) . ')</span>
                             </a>
+                            <div class="d-none pg-print-block">' . h($attachment['name']) . '</div>
                         </div>';
                         $output_upload_label = '<div class="pg-field-help mt-0 mb-2">' . lang('Replace File') . ':</div>';
 
@@ -1130,9 +1131,11 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                     <div class="pg-card-inner p-4">
                         <label class="form-label" for="' . h($field['id']) . '">' . h($field['label']) . '</label>
                         ' . $output_file_note . $output_file_info . '
-                        ' . $output_upload_label . $liveform->output_field($file_attributes) . '
-                        ' . $output_choose_again . '
-                        ' . $output_delete_option . '
+                        <div class="' . ($existing ? 'pg-print-none' : '') . '">
+                            ' . $output_upload_label . $liveform->output_field($file_attributes) . '
+                            ' . $output_choose_again . '
+                            ' . $output_delete_option . '
+                        </div>
                         ' . ($existing ? '' : $field_required) . '
                     </div>
                 </div>';
