@@ -131,6 +131,11 @@ if (trim((string) ($row['vat_id'] ?? '')) !== '') {
 }
 
 $order_vat_note = pg_vat_order_note($order_vat_row);
+
+if ($order_vat_note === '') {
+    $order_vat_note = pg_vat_outside_note(pg_vat_order_outside_countries($id));
+}
+
 $order_tax_exempt_shown = pg_vat_order_tax_exempt_shown($order_vat_row);
 $contact_tax_office = (string) ($row['contact_tax_office'] ?? '');
 

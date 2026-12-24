@@ -1993,11 +1993,14 @@ function erp_auto_invoice_refused($order, $reason)
  * reverse charge of a VAT id VIES confirmed at checkout, with the id, the
  * time of the check and the consultation number (pg_vat_order_note()), or
  * "Tax-Exempt", as the receipt says it, for an order sold with the checkout's
- * box ticked; '' for any other order. A Turkish store's document names its
- * reason by the lines' exemption code, and the note goes to GİB as the reason
- * of two of them, so there the store writes it.
+ * box ticked, or the countries outside the shop's tax area it was delivered
+ * to (pg_vat_outside_note()); '' for any other order. The note is written in
+ * the language the invoice is printed in, the order's. A Turkish store's
+ * document names its reason by the lines' exemption code, and the note goes
+ * to GİB as the reason of two of them, so there the store writes it.
  *
- * @param array     $order   a row of orders
+ * @param array     $order   a row of orders; vat_lines and outside_countries
+ *                           are read when it does not hold them
  * @param bool|null $turkish the store writes Turkish documents; null asks erp_turkish_features()
  * @return string
  */
@@ -2013,12 +2016,23 @@ function erp_order_invoice_notes($order, $turkish = null)
         $order['vat_lines'] = pg_vat_order_lines((int) $order['id']);
     }
 
-    if ((pg_vat_order_tax_mode($order['tax_exempt'] ?? '', (string) ($order['vat_id'] ?? '')) === 'exempt')
-        && !(($turkish === null) ? erp_turkish_features() : $turkish)) {
-        return lang('Tax-Exempt');
+    $turkish = ($turkish === null) ? erp_turkish_features() : $turkish;
+    $mode = pg_vat_order_tax_mode($order['tax_exempt'] ?? '', (string) ($order['vat_id'] ?? ''));
+    $outside = array();
+
+    if (($mode === 'taxed') && !$turkish) {
+        $outside = isset($order['outside_countries']) ? $order['outside_countries'] : pg_vat_order_outside_countries((int) ($order['id'] ?? 0));
     }
 
-    return pg_vat_order_note($order);
+    return (string) pg_order_mail_lang($order, function () use ($order, $mode, $turkish, $outside) {
+        if (($mode === 'exempt') && !$turkish) {
+            return lang('Tax-Exempt');
+        }
+
+        $note = pg_vat_order_note($order);
+
+        return ($note !== '') ? $note : pg_vat_outside_note($outside);
+    });
 }
 
 /**

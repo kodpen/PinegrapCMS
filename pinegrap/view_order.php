@@ -524,6 +524,7 @@ if (!$_POST) {
     }
 
     $order_vat_note = pg_vat_order_note($order_vat_row);
+    $order_outside_note = pg_vat_outside_note(pg_vat_order_outside_countries($id));
 
     $order_tax_exempt_shown = pg_vat_order_tax_exempt_shown($order_vat_row);
 
@@ -2999,6 +3000,7 @@ if (!$_POST) {
         . pg_order_view_kv(lang('Tax Office'), h($contact_tax_office))
         . pg_order_view_kv(lang('EU VAT ID'), (($order_vat_note !== '') ? h($order_vat_id) . '<span class="pg-kv-note">' . h($order_vat_note) . '</span>' : ''))
         . ($order_tax_exempt_shown ? pg_order_view_kv(lang('Tax-Exempt'), $tax_exempt) : '')
+        . pg_order_view_kv(lang('Tax'), h($order_outside_note))
         . pg_order_view_kv(lang('PO Number'), h($po_number))
         . pg_order_view_kv(lang('Salutation'), h($billing_salutation))
         . pg_order_view_kv(lang('Custom Field') . ' #1', h($custom_field_1))
