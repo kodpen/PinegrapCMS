@@ -377,6 +377,12 @@ if (!$_POST) {
                         } else {
                             $add_data = TRUE;
                             $data_values = $read['values'];
+
+                            // Stored without its seconds: said, or a list
+                            // of results lost them unseen.
+                            if (($field['type'] === 'time') && pg_submitted_form_import_seconds($shown)) {
+                                $file_problems[] = array($line, lang(array('string' => 'The {var:2} field keeps hours and minutes, so the seconds of "{var:1}" were left out. Use a Text Box field for a finish time or a duration.', 'vars' => array($shown, $field['name']))));
+                            }
                         }
                     }
                     
