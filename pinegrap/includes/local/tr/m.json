@@ -1871,6 +1871,7 @@
     "More than one product group is called {var:1} (ids {var:2}): name it by parent_id.": "{var:1} adında birden çok ürün grubu var (kimlikler {var:2}): parent_id ile belirtin.",
     "More than one product has the Product ID / SKU {var:1}; name it by id.": "Birden çok ürünün Ürün ID / SKU değeri {var:1}; ürünü id ile belirtin.",
     "More than one product matches “{var:1}”. Pick one from the list.": "“{var:1}” ile birden çok ürün eşleşiyor. Listeden birini seçin.",
+    "More than one record has this value.": "Bu değer birden çok kayıtta var.",
     "More than one record: receivers ignore them all. Keep one.": "Birden fazla kayıt var: alıcı sunucular hepsini yok sayar. Yalnızca birini bırakın.",
     "More than one result was found": "Birden çok sonuç bulundu",
     "More than one shipping method can be chosen": "Birden fazla gönderim yöntemi seçilebilir",
