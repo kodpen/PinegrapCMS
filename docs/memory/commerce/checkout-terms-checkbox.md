@@ -21,7 +21,7 @@ module: legal_documents, widgets_cart
 - A page with a **Terms Page** keeps its box and its rule; with the documents off every page draws the row. `pg_eo_draws_terms_row()` decides, and reads the Terms Page as `submit_order.php` does (`pg_order_checkout_page_sql()`).
 - The saved tree is never written: `pg_eo_leave_out_terms_row()` takes the row out of the copy being drawn, and `pg_checkout_terms_note()` then records a draw without the box. On the designer's canvas the row stays, so it can be edited for the day the documents are off.
 - What goes: the box, the label around it or naming it, and a block left empty by that (`_pg_member_drop_control()`). The `eo_terms` section draws nothing and the `has_terms` flag is false.
-- The hidden "Order Terms" window of the tree stays in the page: a link the shop placed itself still opens it, and its "I Have Read and Accept" button only closes it when there is no box.
+- The tree's "Order Terms" window stays in the page, closed. An "I Have Read and Accept" button pressed while there is no box ticks nothing and only closes its window.
 - The classic pages and the order preview widget draw their `terms` box only with a Terms Page, so nothing changes there.
 
 Related: checkout-legal-checkboxes.md
