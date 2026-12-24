@@ -3448,6 +3448,7 @@
     "A return can be requested": "İade talep edilebiliyor",
     "A return cannot be dated before the invoice it gives back ({var:1}).": "İade, geri verdiği faturadan ({var:1}) önceki bir tarihle yazılamaz.",
     "A return from {var:1} to {var:2} needs a customs declaration, which is not sent to Sendcloud yet.": "{var:1} ülkesinden {var:2} ülkesine bir iade gümrük beyannamesi gerektirir; gümrük beyannamesi henüz Sendcloud'a gönderilmiyor.",
+    "A return from {var:1} was not taken: this visit started no payment there for its order.": "{var:1} dönüşü kabul edilmedi: Bu ziyarette siparişi için orada başlatılmış bir ödeme yok.",
     "A return has been written against this invoice, so its date is not moved.": "Bu faturaya iade kesilmiş, bu yüzden tarihi değiştirilmez.",
     "A return is approved": "Bir iade onaylanır",
     "A return is issued as a return invoice against the original, not as an invoice of type İADE.": "İade, İADE tipli bir fatura olarak değil, asıl faturaya karşı iade faturası olarak düzenlenir.",
