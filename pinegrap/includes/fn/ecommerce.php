@@ -10684,9 +10684,12 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
 // machine format 1234.56.
 
 /**
- * Decimal and thousands separators of the site language, read from the
- * translation of the sample figure "1,234.56". A translation that is missing
- * or does not have that shape leaves the software's own separators.
+ * Decimal and thousands separators of the language being written
+ * (pg_page_language()). The panel's are read from the translation of the
+ * sample figure "1,234.56"; a page or an e-mail in another language takes
+ * that language's sample (pg_tr_number_sample()), whether or not the
+ * software has texts for it. A sample that is missing or does not have that
+ * shape leaves the software's own separators.
  *
  * @return array ['decimal' => string, 'thousands' => string]
  */
@@ -10696,15 +10699,16 @@ function pg_number_separators()
 
     // Kept per language: a request can hold another one for a part of it (a
     // customer's e-mail, pg_tr_hold_language()) and go on in its own.
-    $locale = function_exists('pg_tr_locale') ? pg_tr_locale('number') : '';
-    $key = (function_exists('pg_lang_frontend_language') ? pg_lang_frontend_language() : '') . '|' . $locale;
+    $language = function_exists('pg_page_language') ? pg_page_language() : '';
+    $other = function_exists('pg_tr_active') && (pg_tr_active() || ($language !== pg_software_language_spoken()));
+    $key = $language . ($other ? '|page' : '');
 
     if (!isset($kept[$key])) {
         $separators = array('decimal' => '.', 'thousands' => ',');
         $sample = function_exists('lang') ? (string) lang('1,234.56') : '1,234.56';
-        // A page served in another language writes figures that language's
-        // way (Settings > Languages and Translation).
-        if ($locale !== '') $sample = $locale;
+        // Settings > Languages and Translation, else the known languages.
+        $own = $other ? pg_tr_number_sample($language) : '';
+        if ($own !== '') $sample = $own;
         // "1<thousands>234<decimal>56"; the thousands separator may be empty
         // ("1234,56") or a space.
         if (preg_match('/^1(\D?)234(\D)56$/u', $sample, $m) && ($m[1] !== $m[2])) {

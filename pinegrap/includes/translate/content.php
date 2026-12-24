@@ -2581,22 +2581,25 @@ function pg_tr_render_json_strings($script, $lookup = null)
  * The number or date format the current language is set to, '' for none
  * (the software's own then applies).
  *
- * @param string $what number | date
+ * @param string      $what number | date
+ * @param string|null $code another language than the current one
  * @return string
  */
-function pg_tr_locale_value($what)
+function pg_tr_locale_value($what, $code = null)
 {
-    $row = pg_tr_language_row(pg_tr_language());
+    $code = ($code === null) ? pg_tr_language() : (string) $code;
+    $row = pg_tr_language_row($code);
 
-    if (!is_array($row)) {
+    $value = '';
+
+    if (is_array($row)) {
+        $value = ($what === 'number') ? (string) $row['locale_number'] : (string) $row['locale_date'];
+    } elseif ($what !== 'number') {
         return '';
     }
 
-    $value = ($what === 'number') ? (string) $row['locale_number'] : (string) $row['locale_date'];
-
     if ($value === '') {
         $known = pg_tr_known_languages();
-        $code = pg_tr_language();
 
         if (isset($known[$code])) {
             $value = ($what === 'number') ? (string) $known[$code][3] : (string) $known[$code][4];

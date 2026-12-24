@@ -35,6 +35,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // render's menus note is dropped again when it gets no prefetch block.
     $pg_speculation_mark = pg_speculation_mark();
 
+    // Figures and country names are in the page's language until this render
+    // ends, also when the panel or the job draws it (pg_page_language()).
+    $pg_page_drawing = new PgPageDrawing();
+
     // get data for the page
     $query = "SELECT * " .
              "FROM page " .
