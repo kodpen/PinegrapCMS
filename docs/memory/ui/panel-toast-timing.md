@@ -1,6 +1,6 @@
 ---
 name: panel-toast-timing
-description: pgToast() timing: danger and warning toasts stay until closed and are not stacked twice; success and info keep their timer
+description: pgToast() timing: danger and warning toasts stay until closed, success and info keep their timer; an equal toast of any kind still shown is renewed, not stacked; one with an action or a link never is
 ---
 
 ## How long does a pgToast() stay?
@@ -10,10 +10,12 @@ description: pgToast() timing: danger and warning toasts stay until closed and a
 ## Why?
 - A save or create failure in the corner (inline cell edit, offer save, product attribute create, counter sale with its forced 3.5 s) was gone before a keyboard or magnifier user could reach it, often with nothing else on screen saying what failed. Bootstrap 6's Toast pauses only while the pointer or focus is already on it (WCAG 2.2.1).
 
-## Does a repeated error stack up?
-- No: a `danger` or `warning` toast with the same variant and text already in `#pg-toast-container` (`data-pg-toast-key`) is not added again; the call returns that toast's instance.
-
-- The designer's `sdToast()` does it for every kind (#18936): the same text and variant still on screen is renewed, its time started again, where a repeated double click stacked copies. A caller that listens on the toast (a note's route) passes `apart` and gets its own. Elsewhere a repeated success or info toast still stacks.
+## Does a repeated toast stack up?
+- No, of any kind: a toast with the same variant and words still shown in the same stack (`data-pg-toast-key`) is kept and its time starts again, with the newer call's `delay` and `sticky` (a stay is never shortened to a timer). Under the pointer or the focus it stays paused and gets its whole time on leaving. The call returns that toast. Only errors and warnings did it before: a refused Workspace button pressed twice stacked the notice, because `toast()` there passes `sticky: false` (#19966).
+- One that is fading out (`data-pg-toast-leaving`) is not still shown: a new one appears.
+- A toast with an `action` or a `link` has no key and is never folded, sticky ones too: before, a second sticky warning with a button gave back the first one's button.
+- `apart: true` asks for the same where the caller listens on the element or puts a button into `html` (the designer's notes; `sdToast()`'s fourth argument).
+- A screen reader hears the repeat: the text leaves the accessibility tree (`aria-hidden`) for 100 ms and comes back, which a live region reads as new. The focus stays where it is and nothing blinks.
 
 ## Do callers need to change?
 - No caller sets anything: the rule sits in `pgToast()` (`backend.src.js`). `tests/panel_timers_test.php` pins it.
