@@ -116,7 +116,7 @@ function test_order_status_full_refund_cancels_through_the_helper()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
 
-	pg_assert_contains("pg_order_refund_follow(\$refund_done, \$refund_mail, (int) (isset(\$user['id']) ? \$user['id'] : 0), \$audit_before)", $source, 'as staff, with the operator\'s id');
+	pg_assert_contains("pg_order_refund_follow(\$refund_done, \$refund_mail, (int) (isset(\$user['id']) ? \$user['id'] : 0), \$audit_before, '',", $source, 'as staff, with the operator\'s id');
 
 	$handler = pg_test_function_source('pg_order_refund_send_locked') . pg_test_function_source('pg_order_refund_follow');
 	$recorded = strpos($handler, 'UPDATE orders SET refunded_amount');
@@ -125,7 +125,7 @@ function test_order_status_full_refund_cancels_through_the_helper()
 
 	pg_assert_true(($recorded !== false) && ($cancelled !== false) && ($audited !== false) && ($recorded < $cancelled) && ($cancelled < $audited), 'refund recorded, then cancelled, then one audit line');
 	pg_assert_contains("lang('The full amount was refunded.')", $handler, 'the reason the customer reads');
-	pg_assert_true((bool) preg_match('/process_order_cancellation\(\$order_id, function \(\) use \(\$mail\) \{\s*return trim\(lang\(\'The full amount was refunded\.\'\) \. \' \' \. \$mail\[\'message\'\]\);\s*\}, true, \(int\) \$user_id, false\)/', $handler), 'as staff and with no void');
+	pg_assert_true((bool) preg_match('/process_order_cancellation\(\$order_id, function \(\) use \(\$mail\) \{\s*return trim\(lang\(\'The full amount was refunded\.\'\) \. \' \' \. \$mail\[\'message\'\]\);\s*\}, true, \(int\) \$user_id, false, null, null, null, \$cancel_booking\)/', $handler), 'as staff and with no void');
 
 	pg_assert_same(0, preg_match('/UPDATE\s+orders\s+SET[^"]*\bstatus\s*=/i', $source), 'view_order.php writes no order status by hand');
 }

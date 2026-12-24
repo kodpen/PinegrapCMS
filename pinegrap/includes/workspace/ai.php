@@ -3573,6 +3573,10 @@ function ws_ai_propose_change($row, &$state, $args)
                 return array('error' => 'Do not guess ids. Call list_mail first, then call propose_change again with the id it gives.');
             }
 
+            if (isset(ws_ai_tw_scopes()[$type])) {
+                return array('error' => 'Do not guess ids. Read the message first (read_channel, search_messages, or read_module decisions), then call propose_change again with its id.');
+            }
+
             if ($type === 'own_plan') {
                 return array('error' => 'Do not guess ids. Call read_my_plans first, then call propose_change again with the id it gives.');
             }
@@ -5123,6 +5127,10 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
             $asked[] = $heard_line;
         }
 
+        // The notes pinned on the canvas ask too: the answer's language and
+        // the tools are chosen by their words as well.
+        $request_text = ws_talk_canvas_notes_beside($row, $request_text);
+
         // The files it carries, every file sent with it (ws_file_groups.php):
         // Claude fetches them over the API, Pinegrap AI reads them with
         // read_file (ai_files.php). Pinegrap AI is shown the pictures instead,
@@ -5305,6 +5313,7 @@ function ws_ai_start($row)
     // The records the conversation names are the ones changes may be
     // proposed for without looking them up first.
     ws_ai_seen_add($state, implode("\n", $parts));
+    ws_ai_tw_seen($state, implode("\n", $parts));
 
     // A designer may have pages changed from a channel as well. A page the
     // message names comes with the request, already read. A run on a task
@@ -6220,6 +6229,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
             $context = ws_ai_channel_context($asker, $channel, (int) ($args['limit'] ?? 60));
             ws_ai_seen_add($state, $context);
+            ws_ai_tw_seen($state, $context);
 
             return array('channel' => $context);
 

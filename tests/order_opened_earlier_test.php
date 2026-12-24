@@ -210,3 +210,102 @@ function test_order_opened_prune_is_told_the_shown_numbers()
 	pg_assert_contains("isset(\$recipient_request['tracking_numbers_shown']) ? (array) \$recipient_request['tracking_numbers_shown'] : null", $source);
 	pg_assert_contains('pg_order_access_waiting_html(pg_order_access_waiting($id))', file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php'), 'the notice of folder access that waits');
 }
+
+// UPS prints 1Z 999 AA1 01 2345 6784 and Royal Mail AB 123 456 785 GB; the
+// carrier's file has them unspaced. They are one parcel.
+function test_order_opened_one_parcel_in_two_spellings()
+{
+	$rows = array(array('id' => '5', 'number' => '1Z999AA10123456784', 'source' => 'csv'));
+	$typed = array('ship_to_id_9_tracking_numbers' => '1Z 999 AA1 01 2345 6784');
+	$request = order_opened_test_save(order_opened_test_post($typed), $rows)['request'];
+
+	pg_assert_same(array('1Z 999 AA1 01 2345 6784'), $request['tracking_numbers'], 'typed while the file was read: one entry');
+
+	$post = order_opened_test_post(array('ship_to_id_9_tracking_numbers' => '1Z 999 AA1 01 2345 6784', 'ship_to_id_9_tracking_numbers_was' => '1Z 999 AA1 01 2345 6784'));
+	pg_assert_false(isset(order_opened_test_save($post, $rows)['request']['tracking_numbers']), 'left alone, spelled again meanwhile');
+
+	$post = order_opened_test_post(array('ship_to_id_9_tracking_numbers' => 'AB 123 456 785 GB,AB-123-456-785-GB,JD0002'));
+	pg_assert_same(array('AB 123 456 785 GB', 'JD0002'), order_opened_test_save($post, array())['request']['tracking_numbers'], 'typed twice');
+
+	$post = order_opened_test_post(array('ship_to_id_9_tracking_numbers' => '1Z 999 AA1 01 2345 6784', 'ship_to_id_9_tracking_numbers_was' => '1Z999AA10123456784',
+		'ship_to_id_9_carrier_5' => 'ups', 'ship_to_id_9_carrier_5_was' => ''));
+	pg_assert_same(array(array('number' => '1Z 999 AA1 01 2345 6784', 'carrier' => 'ups')), order_opened_test_save($post, $rows)['request']['tracking_numbers'], 'spelled with spaces, and its carrier chosen');
+}
+
+// Rows recorded as two before stay two until one is taken out.
+function test_order_opened_two_rows_of_one_parcel()
+{
+	$rows = array(array('id' => '5', 'number' => '1Z999'), array('id' => '6', 'number' => '1Z 999'));
+	$both = array('ship_to_id_9_tracking_numbers' => '1Z999,1Z 999', 'ship_to_id_9_tracking_numbers_was' => '1Z999,1Z 999');
+
+	pg_assert_false(isset(order_opened_test_save(order_opened_test_post($both), $rows)['request']['tracking_numbers']), 'nothing changed');
+
+	$request = order_opened_test_save(order_opened_test_post(array('ship_to_id_9_tracking_numbers' => '1Z999') + $both), $rows)['request'];
+	pg_assert_same(array('1Z999'), $request['tracking_numbers']);
+	pg_assert_same(array('1Z999', '1Z 999'), $request['tracking_numbers_shown']);
+}
+
+// The file told the customer of the parcel; the quantity typed beside the same
+// number is that parcel's, not a second shipment.
+function test_order_opened_quantity_of_a_parcel_told_meanwhile()
+{
+	$post = order_opened_test_post(array('ship_to_id_9_tracking_numbers' => '1Z 999', 'order_item_id_31_shipped_quantity' => '3'));
+	$row = array('id' => '5', 'number' => '1Z999', 'source' => 'csv');
+
+	pg_assert_true(order_opened_test_save($post, array($row))['request']['quantities_told'] ?? false);
+	pg_assert_false(isset(order_opened_test_save($post, array())['request']['quantities_told']), 'a parcel nobody recorded');
+	pg_assert_false(isset(order_opened_test_save($post, array(array('source' => 'carrier') + $row))['request']['quantities_told']), 'a bought label tells nobody');
+
+	$shown = array('ship_to_id_9_tracking_numbers_was' => '1Z999') + $post;
+	pg_assert_false(isset(order_opened_test_save($shown, array($row))['request']['quantities_told']), 'the screen showed the parcel: the quantity is news');
+
+	pg_assert_contains("empty(\$recipient_request['quantities_told'])", file_get_contents(PG_FUNCTIONS_DIR . '/update_order.php'));
+}
+
+function test_order_opened_what_a_save_writes()
+{
+	pg_assert_false(pg_order_ship_request_writes(array(array('id' => '9', 'items' => array()), array('id' => '10'))), 'nothing changed');
+	pg_assert_false(pg_order_ship_request_writes(null));
+
+	foreach (array(
+		array('ship_date' => '', 'delivery_date' => ''),
+		array('tracking_numbers' => array()),
+		array('items' => array(array('id' => '31', 'shipped_quantity' => '1'))),
+		array('shipped' => true),
+	) as $write) {
+		pg_assert_true(pg_order_ship_request_writes(array(array('id' => '9'), $write + array('id' => '10'))), key($write));
+	}
+}
+
+// Save compares and writes under the lock an import, an API report and "Mark
+// as shipped" take, and every way out of the branch lets it go.
+function test_order_opened_save_takes_the_ship_mark_lock()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	$source = substr($source, (int) strpos($source, '// else the user selected to save the order'));
+	$lock = strpos($source, 'pg_order_ship_mark_lock(');
+
+	pg_assert_true($lock !== false, 'takes the lock');
+	pg_assert_true(strpos($source, 'pg_order_ship_request_writes(') < $lock, 'only for a save that writes');
+	pg_assert_true($lock < strrpos($source, '$read_save()'), 'reads again under it');
+	pg_assert_true(strrpos($source, '$read_save()') < strpos($source, 'update_order(array('), 'and writes what that read gave');
+	pg_assert_true(strpos($source, 'update_order(array(') < strrpos($source, 'pg_order_ship_mark_unlock('), 'lets it go after the write');
+	pg_assert_same(2, substr_count(substr($source, $lock), 'pg_order_ship_mark_unlock('), 'on a refused field and after the write');
+}
+
+// A caller that takes no lock of its own (the panel's action, a Workspace
+// change) is held at the write.
+function test_order_opened_update_order_holds_the_lock()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/update_order.php');
+	$source = substr($source, (int) strpos($source, 'function update_order('));
+
+	$marks = array_map(function ($mark) use ($source) {
+		return strpos($source, $mark);
+	}, array('pg_order_ship_request_writes(', 'pg_order_ship_mark_lock(', 'return update_order($request, true)', 'finally', 'pg_order_ship_mark_unlock('));
+
+	pg_assert_false(in_array(false, $marks, true));
+	$sorted = $marks;
+	sort($sorted);
+	pg_assert_same($sorted, $marks);
+}

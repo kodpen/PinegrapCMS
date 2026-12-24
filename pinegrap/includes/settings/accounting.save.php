@@ -180,6 +180,12 @@ if ($liveform->check_form_errors()) {
             erp_tax2_name = '" . escape(mb_substr(trim((string) post_value('erp_tax2_name')), 0, 30)) . "',";
     }
 
+    // Cash rounding, only where the pane drew its switch.
+    if (post_value('cash_rounding_shown') == 1) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
+        pg_cash_rounding_save(post_value('cash_rounding') == 1);
+    }
+
     // What the till shows (4.74): 'gross' or 'net', nothing else.
     if (waf_table_has_column('config', 'local_sale_prices')) {
         $sql_erp_due .= "

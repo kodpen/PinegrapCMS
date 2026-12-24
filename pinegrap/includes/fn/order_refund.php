@@ -194,6 +194,14 @@ function pg_order_refund_plan($order_id, array $ask)
         return $refuse('amount_refused', lang('Please enter a valid amount.'), 'amount');
     } else {
         $plan['cents'] = (int) $ask['cents'];
+
+        // A fraction in a currency without decimals, unless it is all that is
+        // left of an order that has one.
+        $fraction = pg_money_fraction_refusal(lang('Refund Amount'), $plan['cents'], pg_order_amount_currency($order, BASE_CURRENCY_CODE), $plan['remaining']);
+
+        if ($fraction !== '') {
+            return $refuse('amount_refused', $fraction, 'amount');
+        }
     }
 
     if ($plan['cents'] <= 0) {
@@ -347,18 +355,23 @@ function pg_order_refund_send_locked(array $plan, $log_user)
  * @param int    $user_id      who refunded
  * @param array  $audit_before pg_audit_fetch('orders', …) before the refund
  * @param string $log_user     as for pg_order_refund_send()
+ * @param bool|null $cancel_booking whether the booking whose deposit the order
+ *                             is goes with a cancellation; null when nobody
+ *                             was asked
  * @return array cancelled (process_order_cancellation()'s answer, null when
  *               the refund cancels nothing), told (pg_order_refund_mail_send(),
  *               null when no e-mail of the refund's own was due)
  */
-function pg_order_refund_follow(array $done, array $mail, $user_id, array $audit_before, $log_user = '')
+function pg_order_refund_follow(array $done, array $mail, $user_id, array $audit_before, $log_user = '', $cancel_booking = null)
 {
     $order = $done['order'];
     $order_id = (int) $order['id'];
 
     pg_order_auto_receipt_back($order_id);
 
-    log_activity(lang(array('string' => 'Refunded {var:1} {var:2} for order #{var:3}.', 'vars' => array(pg_format_number($done['cents'] / 100, 2), pg_order_amount_currency($order, BASE_CURRENCY_CODE), pg_order_log_number($order)))), $log_user);
+    $currency = pg_order_amount_currency($order, BASE_CURRENCY_CODE);
+
+    log_activity(lang(array('string' => 'Refunded {var:1} {var:2} for order #{var:3}.', 'vars' => array(pg_format_number($done['cents'] / 100, pg_money_decimals($done['cents'] / 100, $currency)), $currency, pg_order_log_number($order)))), $log_user);
     pg_refund_elsewhere_log(pg_order_log_number($order), $done['elsewhere'], $log_user);
 
     $cancelled = null;
@@ -367,7 +380,7 @@ function pg_order_refund_follow(array $done, array $mail, $user_id, array $audit
         // Worded when it is written: in the buyer's language for their e-mail.
         $cancelled = process_order_cancellation($order_id, function () use ($mail) {
             return trim(lang('The full amount was refunded.') . ' ' . $mail['message']);
-        }, true, (int) $user_id, false);
+        }, true, (int) $user_id, false, null, null, null, $cancel_booking);
     }
 
     // One line for the refund, the cancellation it caused included.

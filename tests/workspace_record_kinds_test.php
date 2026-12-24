@@ -205,7 +205,8 @@ function workspace_record_kinds_test_lists()
 			'where'  => 'the refs field of the task routes (ws_api_routes(), includes/workspace/api.php)',
 			'kinds'  => workspace_record_kinds_test_api_refs(),
 			'except' => array(),
-			'others' => array(),
+			// The message a task was made from (talk_work.php).
+			'others' => array('message'),
 		),
 		'changes' => array(
 			'where'  => 'a tag of ws_change_types() in includes/workspace/changes.php',

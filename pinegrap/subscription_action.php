@@ -5,7 +5,9 @@
  * What a signed-in customer does with one of their subscriptions from the
  * my_account widget's subscriptions section: pause, resume, cancel at the
  * end of the paid period, or open the payment service's card page
- * (pg_subscription_customer_action(), includes/fn/subscriptions_account.php).
+ * (pg_subscription_customer_action(), includes/fn/subscriptions_account.php),
+ * or choose the address its renewals are delivered to
+ * (pg_subscription_address_customer_change()).
  *
  * POST only, with the form token. Another customer's subscription is
  * answered as not found. The customer is sent back to send_to (a path on
@@ -30,7 +32,7 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) !== 'POST') {
 
 validate_token_field();
 
-pg_request_single_values(array('id', 'action', 'send_to'));
+pg_request_single_values(array('id', 'action', 'send_to', 'entry_id'));
 
 $subscription_user_id = (defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ID')) ? (int) USER_ID : 0;
 
@@ -40,6 +42,21 @@ if ($subscription_user_id <= 0) {
 
 $subscription_account_url = pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY);
 $subscription_send_to = pg_safe_redirect_path($_POST['send_to'] ?? '', $subscription_account_url);
+
+if ((string) ($_POST['action'] ?? '') === 'address') {
+    $subscription_change = pg_subscription_address_customer_change($subscription_user_id, (int) ($_POST['id'] ?? 0), $_POST['entry_id'] ?? null);
+
+    include_once('liveform.class.php');
+    $subscription_notices = new liveform('my_account');
+
+    if ($subscription_change['done']) {
+        $subscription_notices->add_notice(h($subscription_change['text']));
+    } else {
+        $subscription_notices->add_error(h($subscription_change['text']));
+    }
+
+    go($subscription_change['again'] ? pg_subscription_address_form_url($subscription_send_to, (int) $_POST['id']) : $subscription_send_to);
+}
 
 $subscription_result = pg_subscription_customer_action(
     $subscription_user_id,

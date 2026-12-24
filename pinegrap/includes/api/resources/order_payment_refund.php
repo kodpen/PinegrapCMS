@@ -585,7 +585,7 @@ function api_orders_refund_record($params) {
 
 	}
 
-	foreach (array('lines', 'refunded_was', 'notify', 'message', 'confirm_unclear') as $field) {
+	foreach (array('lines', 'refunded_was', 'notify', 'message', 'confirm_unclear', 'cancel_booking') as $field) {
 
 		if (isset($params[$field])) {
 
@@ -953,6 +953,16 @@ function api_orders_refund_service($params) {
 
 	$app = api_current_app();
 
+	// The gate a cancel of the order asks: the booking goes only with a refund
+	// of all that is left, but who may not cancel it hears so in any case.
+	$cancel_booking = isset($params['cancel_booking']) ? (bool)$params['cancel_booking'] : null;
+
+	if ($cancel_booking) {
+
+		api_orders_cancel_booking_gate($id);
+
+	}
+
 	$source = pg_order_refund_source($id, $app['owner']);
 
 	$lines = api_order_refund_lines_read(isset($params['lines']) ? $params['lines'] : array(), $source);
@@ -1007,6 +1017,8 @@ function api_orders_refund_service($params) {
 
 	$audit_before = pg_audit_fetch('orders', $id);
 
+	$booking = null;
+
 	$done = pg_order_refund_send($id, $ask, $app['owner']['username']);
 
 	if (!$done['ok'] && !$done['unclear']) {
@@ -1032,7 +1044,9 @@ function api_orders_refund_service($params) {
 
 	} else {
 
-		$followed = pg_order_refund_follow($done, $mail, (int)$app['owner']['id'], $audit_before, $app['owner']['username']);
+		$followed = pg_order_refund_follow($done, $mail, (int)$app['owner']['id'], $audit_before, $app['owner']['username'], $cancel_booking);
+
+		$booking = is_array($followed['cancelled']) && isset($followed['cancelled']['booking']) ? $followed['cancelled']['booking'] : null;
 
 		$cancel_status = is_array($followed['cancelled']) ? $followed['cancelled']['status'] : null;
 
@@ -1063,7 +1077,7 @@ function api_orders_refund_service($params) {
 
 	$after = api_order_money_row($id);
 
-	api_ok(api_order_money_order($id) + api_order_stock_put_back_notes($id) + array(
+	api_ok(api_order_money_order($id) + api_order_stock_put_back_notes($id) + api_orders_cancel_booking_answer($booking) + array(
 		'changed'          => $done['ok'],
 		'method'           => $done['ok'] ? 'service' : null,
 		'owed_before'      => api_order_refund_owed_present($owed),
