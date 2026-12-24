@@ -743,6 +743,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-33.md: Does a flow get a typed answer from the people an approval box asks? (#7015)
 - decisions-made-product-330.md: Does a tick on a mailing list count as consent? (owner, 2026-12-24, #19688)
 - decisions-made-product-330.md: Whose tick is it?
+- decisions-made-product-331.md: How do the sales figures show a gift card's sale? (owner, 2026-12-24, agent channel poll 437)
 - decisions-made-product-34.md: Does a review stay verified and counted after its order is cancelled? (#7202)
 - decisions-made-product-34.md: What do cancel and refund do to purchased private folder access, and may such a product sit in a bundle? (#7204)
 - decisions-made-product-35.md: How are templates and designs pictured? (#7258, #7409, #7412, #7419)
