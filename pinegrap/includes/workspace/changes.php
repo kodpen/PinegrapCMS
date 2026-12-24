@@ -6219,7 +6219,9 @@ function ws_change_contact_address_kept($contact_id, $stored, $values)
     $opt_in = array_key_exists('opt_in', $values) ? ($values['opt_in'] ? '1' : '0') : null;
 
     if (pg_email_given($old, $email) && !pg_email_opt_in_answered($stored['opt_in'] ?? 0, $opt_in)) {
-        pg_email_keep_opt_out($contact_id, $email);
+        // The 0 a new contact starts with where the change says nothing of
+        // the opt-in is no opt-out.
+        pg_email_keep_opt_out($contact_id, $email, false, !empty($stored) || ($opt_in !== null));
     } elseif ($opt_in !== null) {
         require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
         pg_contact_form_sync_opt_in($contact_id, $email, $opt_in);
@@ -6278,6 +6280,11 @@ function ws_change_write_contact($viewer, $action, $record, $values)
 
     if ($action === 'create') {
         $set[] = "user = '" . (int) $viewer['id'] . "'";
+
+        // A change that says nothing of the opt-in: nobody was asked.
+        if (!array_key_exists('opt_in', $values)) {
+            $set[] = pg_contact_opt_in_sql(false, true, 0);
+        }
 
         db("INSERT INTO contacts SET " . implode(', ', $set));
         $id = (int) mysqli_insert_id(db::$con);
