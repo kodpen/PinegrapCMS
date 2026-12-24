@@ -48,6 +48,7 @@
     "Unable to resolve current working directory.": "Geçerli çalışma dizini çözülemedi.",
     "Unable to resolve directory for file integrity check.": "Dosya bütünlüğü kontrolü için dizin çözülemedi.",
     "Unallocated": "Tahsis edilmemiş",
+    "Unallocated is the money on the account that is not matched to a document yet. It is not taken off the total.": "Tahsis edilmemiş tutar, hesapta duran ve henüz bir belgeye tahsis edilmemiş paradır. Toplamdan düşülmez.",
     "Unanswered": "Yanıtsız",
     "Unanswered questions ({var:1})": "Yanıtlanmamış sorular ({var:1})",
     "Unanswered topics": "Yanıtsız konular",
