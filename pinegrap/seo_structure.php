@@ -531,10 +531,18 @@ function pg_seo_analyze_html($html, $mode = 'document', $context = array(), &$li
         $add('bold_italic_tag', $bold_italic->length);
     }
 
-    $inline_styles = $xpath->query('//*[@style]');
+    // The marks Pinegrap writes into a finished page by itself are not the
+    // page's inline styles.
+    $inline_styles = 0;
 
-    if ($inline_styles->length > 20) {
-        $add('inline_style_heavy', 1, (string) $inline_styles->length);
+    foreach ($xpath->query('//*[@style]') as $styled) {
+        if (!pg_style_only_own_marks($styled->getAttribute('style'))) {
+            $inline_styles++;
+        }
+    }
+
+    if ($inline_styles > 20) {
+        $add('inline_style_heavy', 1, (string) $inline_styles);
     }
 
     // ---- Lists and tables --------------------------------------------------

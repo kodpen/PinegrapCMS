@@ -1863,6 +1863,48 @@ function pg_img_place_kept($style)
 
 
 /**
+ * The custom properties Pinegrap writes into a style attribute of a site
+ * page by itself: the place of a picture (pg_img_place_style()) and the
+ * frame colour of a carousel's current thumbnail (designer.php). They hand a
+ * value to a stylesheet and style nothing alone. The one list of them: a
+ * check that reads style attributes asks pg_style_only_own_marks().
+ *
+ * @return array
+ */
+function pg_style_own_marks()
+{
+    return array('--pg-ratio', '--pg-size', '--pg-carousel-active-border');
+}
+
+
+/**
+ * Whether a style attribute holds Pinegrap's own marks and nothing else, in
+ * any order and spacing. An empty style holds none. Pure.
+ *
+ * @param string $style
+ * @return bool
+ */
+function pg_style_only_own_marks($style)
+{
+    $found = false;
+
+    foreach (explode(';', (string) $style) as $declaration) {
+        if (trim($declaration) === '') {
+            continue;
+        }
+
+        if (!in_array(trim(explode(':', $declaration, 2)[0]), pg_style_own_marks(), true)) {
+            return false;
+        }
+
+        $found = true;
+    }
+
+    return $found;
+}
+
+
+/**
  * A finished page whose pictures keep their place before their files arrive.
  *
  * Every <img> of a file of this site gets the file's size as custom
