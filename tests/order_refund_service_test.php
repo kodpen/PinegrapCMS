@@ -204,3 +204,61 @@ function test_order_refund_service_no_clear_answer_keeps_the_key()
 	pg_assert_true(strpos($route, 'api_dry_run_stop(') < strpos($route, 'pg_order_refund_send('), 'a dry run sends nothing');
 	pg_assert_contains("'unclear_looked'  => !empty(\$params['confirm_unclear'])", $route);
 }
+
+// Runs pg_order_refund_follow() with a stand-in for the cancellation and
+// answers the arguments it was given; null when nothing was cancelled.
+function order_refund_service_test_follow($refunded_total, $cancel_booking)
+{
+	return pg_test_php_run('$total = ' . (int) $refunded_total . '; $booking = ' . var_export($cancel_booking, true) . ';' . <<<'PHP'
+
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('BASE_CURRENCY_CODE', 'USD');
+$given = null;
+function lang($t) { return is_array($t) ? $t['string'] : (string) $t; }
+function log_activity($line, $user = '') {}
+function pg_order_auto_receipt_back($id) {}
+function pg_order_amount_currency($order, $base) { return $base; }
+function pg_order_log_number($order) { return '1009'; }
+function pg_format_number($n, $d) { return (string) $n; }
+function pg_audit_record($a, $t, $id, $before) {}
+function pg_order_cancellation_mails_customer($order) { return false; }
+function db_item($q) { return null; }
+function db_items($q) { return array(); }
+function pg_schema_has($t, $c) { return false; }
+function process_order_cancellation(...$arguments) { $GLOBALS['given'] = $arguments; return array('status' => 'success', 'booking' => array('kept' => 1)); }
+require $pg_dir . '/includes/fn/order_refund.php';
+$done = array('order' => array('id' => 9, 'total' => 10000), 'cents' => 1000, 'refunded_total' => $total, 'by_lines' => null, 'source' => null, 'elsewhere' => array('amount' => 0));
+$followed = pg_order_refund_follow($done, array('send' => false, 'message' => 'Sorry'), 74, array(), '', $booking);
+echo json_encode(array('given' => ($given === null) ? null : array('reason' => $given[1](), 'user' => $given[3], 'void' => $given[4], 'booking' => array_key_exists(8, $given) ? $given[8] : 'lost'), 'answer' => $followed['cancelled']));
+PHP
+	);
+}
+
+// The answer to "Also cancel the booking" reaches the cancellation a refund of
+// everything causes, whichever door asked it.
+function test_order_refund_service_hands_the_booking_answer_on()
+{
+	foreach (array(true, false, null) as $answer) {
+		$run = order_refund_service_test_follow(10000, $answer);
+		pg_assert_same($answer, is_array($run['given'] ?? null) ? $run['given']['booking'] : json_encode($run), json_encode($answer));
+		pg_assert_same(array('kept' => 1), $run['answer']['booking'], 'and what became of the booking comes back');
+	}
+
+	$run = order_refund_service_test_follow(10000, true);
+	pg_assert_same(false, $run['given']['void'], 'no void: the money is back already');
+	pg_assert_same('The full amount was refunded. Sorry', $run['given']['reason']);
+
+	$part = order_refund_service_test_follow(9999, true);
+	pg_assert_true(array_key_exists('given', $part) && ($part['given'] === null), 'a part refund cancels neither');
+
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
+	$handler = substr($screen, (int) strpos($screen, '$refund_followed = pg_order_refund_follow('), 2600);
+	pg_assert_contains("pg_order_cancel_stock_asked(\$liveform->get_field_value('cancel_booking_shown'), \$liveform->get_field_value('cancel_booking')));", $handler, 'the refund window\'s switch');
+	pg_assert_contains("pg_booking_deposit_cancel_notices_for(\$response['booking'] ?? null, \$user)", $handler, 'its notice');
+
+	$route = pg_test_function_source('api_orders_refund_service');
+	$gate = strpos($route, 'api_orders_cancel_booking_gate($id);');
+	pg_assert_true(($gate !== false) && ($gate < strpos($route, 'api_dry_run_stop(')), 'the right to cancel it is asked before the dry run stops');
+	pg_assert_contains("\$app['owner']['username'], \$cancel_booking);", $route, 'the route hands it on');
+	pg_assert_contains('api_orders_cancel_booking_answer($booking)', $route, 'and says what became of the booking');
+}

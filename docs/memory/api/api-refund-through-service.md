@@ -14,6 +14,9 @@ module: order_refund
 - On an invoiced order the ids are the invoice's lines, and `return_invoice_id` names the invoice a return is due on: `POST /erp/invoices/{id}/return` takes the same lines.
 - Else `amount`, in hundredths. More than total less refunded_amount: 409 with the screen's sentence.
 
+## And the booking whose deposit the order is?
+- `cancel_booking` true cancels it with a refund of all that is left, behind the gate `orders.update` asks (`bookings:write`, 403). Left out it stays and its staff member is told (`commerce/booking-deposit-given-back.md`).
+
 ## What keeps a repeated call from refunding twice?
 - `refunded_was`, required: the order's `refunded_amount` as read, the screen's hidden field. The second call gets 409 `refund_changed`. Over MCP there is no Idempotency-Key, so this is the guard there.
 - Two calls at the same moment: one gets 409 `refund_busy`.

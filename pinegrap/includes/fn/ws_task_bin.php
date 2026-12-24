@@ -528,6 +528,11 @@ function ws_task_bin_settle($task, $binned)
         if ((int) ($task['source_message_id'] ?? 0) > 0) {
             ws_message_touch((int) $task['source_message_id']);
         }
+
+        // The messages it was made from (talk_work.php).
+        if (function_exists('ws_task_sources_touch')) {
+            ws_task_sources_touch($task_id);
+        }
     }
 
     if (((int) ($task['parent_task_id'] ?? 0) > 0) && function_exists('ws_task_progress_refresh')) {

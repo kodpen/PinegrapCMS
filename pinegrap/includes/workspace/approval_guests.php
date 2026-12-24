@@ -801,12 +801,13 @@ function ws_task_approvals_detail($viewer, $task)
 }
 
 /**
- * Asks a customer to approve a task: a request in the task's channel, about
- * the task, with the customer as the one asked.
+ * Asks for an approval about a task: a request in the task's channel, with
+ * the customer or the people of the channel as the ones asked.
  *
  * @param array $viewer
  * @param array $task
- * @param array $data title, text, guests (list of [name, email]), closes_at
+ * @param array $data title, text, approvers (user ids), guests (list of
+ *                    [name, email]), rule, closes_at
  * @return array ok, error, field, approval_id, unsent (the names no link
  *               went to)
  */
@@ -827,9 +828,9 @@ function ws_task_approval_create($viewer, $task, $data)
     $result = ws_approval_create($viewer, $channel, array(
         'title'     => ($title !== '') ? $title : (string) $task['title'],
         'text'      => (string) ($data['text'] ?? ''),
-        'approvers' => array(),
+        'approvers' => (array) ($data['approvers'] ?? array()),
         'guests'    => (array) ($data['guests'] ?? array()),
-        'rule'      => 'any',
+        'rule'      => (string) ($data['rule'] ?? 'any'),
         'closes_at' => (int) ($data['closes_at'] ?? 0),
         'task_id'   => (int) $task['id'],
     ));
