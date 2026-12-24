@@ -260,7 +260,7 @@ function pg_order_export_line_tax($order_id, $item_id)
     if ($cache['order_id'] !== $order_id) {
         $cache = array('order_id' => $order_id, 'taxes' => array());
 
-        $order = db_item("SELECT discount, tax, order_date FROM orders WHERE id = '" . $order_id . "'");
+        $order = db_item("SELECT id, status, discount, tax, order_date" . (pg_schema_has('orders', 'charged_currency') ? ", charged_currency" : "") . " FROM orders WHERE id = '" . $order_id . "'");
         $with_rate = pg_schema_has('order_items', 'tax_rate');
         $order_day = date('Y-m-d', (int) ($order['order_date'] ?? 0));
         $clearcommerce = defined('ECOMMERCE_CREDIT_DEBIT_CARD') && (ECOMMERCE_CREDIT_DEBIT_CARD == true)
@@ -283,7 +283,8 @@ function pg_order_export_line_tax($order_id, $item_id)
         }
 
         $cache['taxes'] = is_array($order)
-            ? pg_order_line_charged_taxes(pg_order_discount_order_lines($lines, $order_id), (int) $order['discount'], (int) $order['tax'])
+            ? pg_order_line_charged_taxes(pg_order_discount_order_lines($lines, $order_id), (int) $order['discount'], (int) $order['tax'],
+                pg_currency_minor_step(pg_order_amount_currency($order, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '')))
             : array_map(function ($line) { return $line['tax']; }, $lines);
     }
 

@@ -469,7 +469,7 @@ function pg_order_export_line_taxes(array $ids)
     $clearcommerce = defined('ECOMMERCE_CREDIT_DEBIT_CARD') && (ECOMMERCE_CREDIT_DEBIT_CARD == true)
         && defined('ECOMMERCE_PAYMENT_GATEWAY') && (ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce');
     $in = ' IN (' . implode(',', array_map('intval', $ids)) . ')';
-    $orders = db_items("SELECT id, status, discount, tax, order_date FROM orders WHERE id" . $in, 'id');
+    $orders = db_items("SELECT id, status, discount, tax, order_date" . (pg_schema_has('orders', 'charged_currency') ? ", charged_currency" : "") . " FROM orders WHERE id" . $in, 'id');
     $lines = array();
     $donations = array();
 
@@ -506,7 +506,7 @@ function pg_order_export_line_taxes(array $ids)
             }
         }
 
-        $taxes += pg_order_line_charged_taxes($order_lines, (int) $order['discount'], (int) $order['tax']);
+        $taxes += pg_order_line_charged_taxes($order_lines, (int) $order['discount'], (int) $order['tax'], pg_currency_minor_step(pg_order_amount_currency($order, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '')));
     }
 
     return $taxes;
