@@ -115,10 +115,12 @@ function pg_delivery_problem_url(array $filters, array $more = array())
 /**
  * The WHERE of the list for its filters, with its bound values. Pure.
  *
- * @param array $filters pg_delivery_problem_filters()
+ * @param array  $filters pg_delivery_problem_filters()
+ * @param string $carrier the carrier the rows print, as SQL
+ *                        (pg_delivery_problems_carrier_sql())
  * @return array array(sql, params)
  */
-function pg_delivery_problem_where(array $filters)
+function pg_delivery_problem_where(array $filters, $carrier)
 {
     $where = array();
     $params = array();
@@ -135,7 +137,7 @@ function pg_delivery_problem_where(array $filters)
     }
 
     if ($filters['carrier'] !== '') {
-        $where[] = '(shipping_tracking_numbers.carrier = ?)';
+        $where[] = '(' . $carrier . ' = ?)';
         $params[] = $filters['carrier'];
     }
 
@@ -451,7 +453,7 @@ function pg_delivery_problem_transit_days(array $parcel, $now, $timezone = '')
  * a tenth. Pure.
  *
  * @param array|null $summary pg_delivery_tower_summary()
- * @param string     $carrier shipping_tracking_numbers.carrier
+ * @param string     $carrier the carrier the parcel shows
  * @param string     $state
  * @param string     $city
  * @return float|null
@@ -499,18 +501,33 @@ function _pg_delivery_problems_rows($sql, array $params = array())
 }
 
 /**
- * The columns every read of a problem takes: the problem, its parcel and
- * the order's number, names and type.
+ * The carrier a problem's parcel shows, as SQL (pg_shipment_carrier_sql()):
+ * what the list and the API print and what their filter compares.
  *
  * @return string
  */
-function _pg_delivery_problems_select()
+function pg_delivery_problems_carrier_sql()
+{
+    return pg_shipment_carrier_sql("FROM shipment_problems
+        INNER JOIN shipping_tracking_numbers ON shipping_tracking_numbers.id = shipment_problems.shipment_id
+        INNER JOIN ship_tos ON ship_tos.id = shipping_tracking_numbers.ship_to_id");
+}
+
+/**
+ * The columns every read of a problem takes: the problem, its parcel and
+ * the order's number, names and type.
+ *
+ * @param string $carrier what `carrier` holds, as SQL: the row's own, or
+ *                        pg_delivery_problems_carrier_sql() in a list
+ * @return string
+ */
+function _pg_delivery_problems_select($carrier = 'shipping_tracking_numbers.carrier')
 {
     return "SELECT
             shipment_problems.*,
             shipping_tracking_numbers.id AS parcel_id,
             shipping_tracking_numbers.number,
-            shipping_tracking_numbers.carrier,
+            " . $carrier . " AS carrier,
             shipping_tracking_numbers.tracking_url,
             shipping_tracking_numbers.status,
             shipping_tracking_numbers.status_at,
@@ -545,9 +562,10 @@ function _pg_delivery_problems_select()
  */
 function pg_delivery_problems_list(array $filters)
 {
-    list($where, $params) = pg_delivery_problem_where($filters);
+    $carrier = pg_delivery_problems_carrier_sql();
+    list($where, $params) = pg_delivery_problem_where($filters, $carrier);
 
-    return _pg_delivery_problems_rows(_pg_delivery_problems_select() . "
+    return _pg_delivery_problems_rows(_pg_delivery_problems_select($carrier) . "
         WHERE " . $where . "
         ORDER BY (shipment_problems.closed_at = 0) DESC, shipment_problems.closed_at DESC, shipment_problems.found_at ASC, shipment_problems.id ASC
         LIMIT " . PG_DELIVERY_PROBLEMS_LIST, $params);
@@ -590,9 +608,13 @@ function pg_delivery_problems_carriers()
 {
     $carriers = array();
 
-    foreach (_pg_delivery_problems_rows("SELECT DISTINCT shipping_tracking_numbers.carrier FROM shipment_problems
+    foreach (_pg_delivery_problems_rows("SELECT DISTINCT " . pg_delivery_problems_carrier_sql() . " AS carrier FROM shipment_problems
         INNER JOIN shipping_tracking_numbers ON shipping_tracking_numbers.id = shipment_problems.shipment_id
-        WHERE shipping_tracking_numbers.carrier != '' ORDER BY shipping_tracking_numbers.carrier") as $row) {
+        LEFT JOIN ship_tos ON ship_tos.id = shipment_problems.ship_to_id") as $row) {
+        if ((string) $row['carrier'] === '') {
+            continue;
+        }
+
         $carriers[(string) $row['carrier']] = pg_delivery_problem_carrier_name((string) $row['carrier']);
     }
 
@@ -926,7 +948,7 @@ function pg_delivery_problem_drawer(array $problem, array $filters, $summary, $n
     $closed = ((int) $problem['closed_at'] > 0);
     $parcel = ($problem['parcel_id'] !== null) ? $problem : null;
     $number = ($parcel !== null) ? (string) $problem['number'] : lang('Parcel removed');
-    $view = array('carrier_name' => '', 'url' => '');
+    $view = array('carrier' => '', 'carrier_name' => '', 'url' => '');
 
     if ($parcel !== null) {
         $ship_to_id = (int) $problem['ship_to_id'];
@@ -940,7 +962,7 @@ function pg_delivery_problem_drawer(array $problem, array $filters, $summary, $n
     $customer = pg_person_name($problem['billing_first_name'] ?? '', $problem['billing_last_name'] ?? '', $problem['billing_country'] ?? '');
     $recipient = pg_delivery_problem_recipient($problem);
     $transit = ($parcel !== null) ? pg_delivery_problem_transit_days($problem, $now) : null;
-    $usual = ($parcel !== null) ? pg_delivery_problem_usual_days($summary, (string) $problem['carrier'], (string) ($problem['state'] ?? ''), (string) ($problem['city'] ?? '')) : null;
+    $usual = ($parcel !== null) ? pg_delivery_problem_usual_days($summary, ($view['carrier'] !== '') ? $view['carrier'] : $view['carrier_name'], (string) ($problem['state'] ?? ''), (string) ($problem['city'] ?? '')) : null;
     $estimate = (string) ($problem['delivery_date'] ?? '');
     $estimate = (($estimate !== '') && ($estimate !== '0000-00-00') && (strtotime($estimate) !== false)) ? $date(strtotime($estimate)) : h(lang('None given'));
 

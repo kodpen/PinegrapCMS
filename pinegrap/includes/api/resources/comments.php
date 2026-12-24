@@ -633,6 +633,8 @@ function api_comments_delete($params) {
 
 		@unlink(FILE_DIRECTORY_PATH . '/' . $file_name);
 
+		pg_image_derivative_forget(array($file_id));
+
 	}
 
 	api_exec("DELETE FROM comments WHERE id = '" . $id . "'");

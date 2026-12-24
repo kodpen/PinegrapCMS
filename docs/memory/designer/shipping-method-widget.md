@@ -1,6 +1,6 @@
 ---
 name: shipping-method-widget
-description: The Shipping Method widget (second step of the classic multi-step checkout): handler, next page, methods from get_shipping_methods(), the chosen method, items section, what is left out.
+description: The Shipping Method widget (second step of the classic multi-step checkout): handler, next page, methods from get_shipping_methods(), the chosen method, the recipient's items, what is left out.
 module: widgets_shipping_method
 ---
 
@@ -25,8 +25,8 @@ module: widgets_shipping_method
 ## Which flags does a method row see?
 - `pg_sm_row_flags()`: every widget flag plus the row's own `shipping_method_discounted`, so a block bound to a widget flag can sit inside the row.
 
-## What is a section, not designable?
-- The recipient's items (`recipient_items`): name, quantity, amount; a product that cannot go to the address carries the restriction message and its remove link. A designable list can follow with the product list engine (W9).
+## How are the recipient's items printed?
+- As a list a designer styles, `shipping.items`, on a newly placed widget; as the closed section `recipient_items` on a page saved before, until "Convert to design elements" ([[shipping-method-items-open]]). Each row has the name, quantity and amount; a product that cannot go to the address carries the restriction message and its remove link.
 
 ## What is left out?
 - Nothing of the classic custom layout; the currency picker: [[checkout-currency-picker]].

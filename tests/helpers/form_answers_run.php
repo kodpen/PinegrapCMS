@@ -79,6 +79,7 @@ function db_items($sql)
 
 require PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/custom_form_kind.php';
+require PG_FUNCTIONS_DIR . '/includes/fn/form_option_names.php';
 
 $pg_fa_settings = isset($pg_fa_input['word']) ? array('__delete_answers' => $pg_fa_input['word']) : array();
 $pg_fa_result = pg_cf_sync_page_form(7, $pg_fa_input['fields'], 'Survey', 1, $pg_fa_settings);

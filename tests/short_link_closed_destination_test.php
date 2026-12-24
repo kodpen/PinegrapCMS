@@ -109,7 +109,7 @@ function test_short_link_closed_destination_is_answered_after_the_destinations_c
 	$page = short_link_closed_destination_test_source('get_page.php');
 	$open = strpos($page, 'pg_short_link_answer_open();');
 
-	foreach (array("if ((\$folder_archived == '1') && (\$edit_access == false))", 'switch ($access_control_type)', 'pg_course_gate($page_id, $folder_id, $access_control_type);') as $check) {
+	foreach (array('if (pg_page_put_away($folder_id, $folder_archived))', 'switch ($access_control_type)', 'pg_course_gate($page_id, $folder_id, $access_control_type);') as $check) {
 		pg_assert_true((strpos($page, $check) !== false) && (strpos($page, $check) < $open), 'the page: ' . $check);
 	}
 

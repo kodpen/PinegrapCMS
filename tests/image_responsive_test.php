@@ -406,3 +406,17 @@ function test_img_strip_responsive_for_email()
 	pg_assert_same('<p>no images</p>', pg_img_strip_responsive('<p>no images</p>'), 'nothing to do');
 	pg_assert_same('<picture><img src="/r.jpg"></picture>', pg_img_strip_responsive('<picture><img src="/r.jpg"></picture>'), 'a picture someone else wrote stays');
 }
+
+// A photo shown at 160 px at most is not sent a copy as wide as the window.
+function test_pg_img_drawn_width_is_capped_by_the_style()
+{
+	pg_assert_same(160, pg_img_tag_drawn_width('<img src="a.jpg" style="--pg-ratio:4/3;max-width:160px;max-height:160px">', 4000));
+	pg_assert_same(100, pg_img_tag_drawn_width('<img src="a.jpg" style="max-width: 160px">', 100), 'a smaller file stays as it is');
+	pg_assert_same(4000, pg_img_tag_drawn_width('<img src="a.jpg" style="max-width:100%">', 4000), 'not in pixels');
+	pg_assert_same(4000, pg_img_tag_drawn_width('<img src="a.jpg" style="--x-max-width:160px">', 4000), 'another property');
+
+	$html = pg_img_responsive_html('<img src="/a.jpg" style="max-width:160px">', function () {
+		return array('srcset' => '/a.jpg?w=480 480w', 'sources' => array(), 'width' => 4000);
+	});
+	pg_assert_contains('sizes="(max-width: 160px) 100vw, 160px"', $html);
+}

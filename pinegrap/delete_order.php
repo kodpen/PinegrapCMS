@@ -20,8 +20,10 @@
 // the default: the units the order holds that have not left the shop go back
 // in stock, pg_order_delete_stock_back()). Answers status, order,
 // stock_put_back (units) and stock_put_back_notes (units back where they are
-// not for sale); 'busy' is true on the refusal of an order being cancelled
-// or restored.
+// not for sale) and payment_note (what is not known of a payment the open
+// order was sent away with, '' for nothing); 'busy' is true on the refusal
+// of an order being cancelled or restored, 'paid' on that of an open order
+// whose payment turned out to be taken.
 function delete_order($request) {
 
     $order_id = (int) ($request['order']['id'] ?? 0);
@@ -46,6 +48,27 @@ function delete_order_locked($order_id, $put_stock_back) {
 
     if (!$order) {
         return error_response(lang('The order could not be found.'));
+    }
+
+    // A payment an open order was sent away with is settled first, while no
+    // checkout pays the order; one that waited reads what that left.
+    $payment = array('delete' => true, 'message' => '');
+    $payment_order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    if (pg_payment_earlier_driver($payment_order) !== '') {
+        if (!pg_payment_order_lock($order_id)) {
+            return array('busy' => true) + error_response(lang('The customer is paying this order at this moment, so it was not deleted. Wait a moment and try again.'));
+        }
+
+        $payment_order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
+        $payment = (is_array($payment_order) && ($payment_order['status'] !== 'incomplete'))
+            ? array('delete' => false, 'message' => pg_payment_earlier_taken_text())
+            : pg_payment_earlier_before_delete($payment_order);
+        pg_payment_order_unlock($order_id);
+
+        if (!$payment['delete']) {
+            return array('paid' => true) + error_response($payment['message']);
+        }
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_delete_stock.php');
@@ -152,5 +175,6 @@ function delete_order_locked($order_id, $put_stock_back) {
         'status' => 'success',
         'order' => $order,
         'stock_put_back' => $stock_back['units'],
-        'stock_put_back_notes' => $stock_back['notes']);
+        'stock_put_back_notes' => $stock_back['notes'],
+        'payment_note' => $payment['message']);
 }

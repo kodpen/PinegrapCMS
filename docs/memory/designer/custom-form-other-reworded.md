@@ -1,6 +1,6 @@
 ---
 name: custom-form-other-reworded
-description: The "Other" option of a designed form given another text: its earlier answers stay its own (rules.other.earlier), who reads them, a site reworded before that, a renamed ordinary option
+description: The "Other" option of a designed form given another text: its earlier answers stay its own (rules.other.earlier), who reads them, a site reworded before that, where an ordinary option is told
 module: custom_form_kind
 ---
 
@@ -19,7 +19,7 @@ module: custom_form_kind
 ## What is not kept?
 - The option taken out, saved, and added again under another text.
 - On a form name standing on several pages the first page's option decides in the Summary: an answer of a page whose "Other" has another text is a bar of its own.
-- An ordinary option renamed: its value is what is stored, and the save writes the options anew, so its earlier answers are a bar of their own and "(not in the list)" on Edit Submitted Form. Only a new text over the same value keeps them; a picture choice has no value box in the Options panel, its text is the value.
+- An ordinary option renamed keeps its answers another way: `form-option-renamed.md`.
 
 Tests: `tests/custom_form_other_test.php`, `tests/form_summary_test.php`.
 

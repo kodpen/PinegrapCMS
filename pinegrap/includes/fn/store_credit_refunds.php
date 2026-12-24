@@ -302,9 +302,14 @@ function pg_credit_refund_cancel_mail_body($data)
  * @param int $staff_id the staff member
  * @param int|null $shown what the staff member was told the order owes;
  *                        another amount now gives nothing
- * @return array ok, error, card_id, amount, credit, mailed
+ * @param bool|int|null $money_elsewhere the confirmation that part of the
+ *                        payment money already pays another invoice
+ *                        (pg_refund_elsewhere_asks())
+ * @return array ok, error, card_id, amount, credit, mailed; without that
+ *               confirmation also code 'money_elsewhere' and elsewhere
+ *               (pg_refund_elsewhere())
  */
-function pg_credit_refund_cancelled_order($order_id, $staff_id, $shown = null)
+function pg_credit_refund_cancelled_order($order_id, $staff_id, $shown = null, $money_elsewhere = null)
 {
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error, 'card_id' => 0, 'amount' => 0, 'credit' => 0, 'mailed' => false);
@@ -320,7 +325,7 @@ function pg_credit_refund_cancelled_order($order_id, $staff_id, $shown = null)
         return $fail(lang('A refund is being sent for this order. Try again in a moment.'));
     }
 
-    $result = pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $shown);
+    $result = pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $shown, $money_elsewhere);
 
     pg_payment_refund_locks_release(array($lock));
 
@@ -342,10 +347,11 @@ function pg_credit_refund_cancelled_order($order_id, $staff_id, $shown = null)
  * @param int      $staff_id
  * @param callable $fail     builds the refusal
  * @param int|null $shown
+ * @param bool|int|null $money_elsewhere
  * @return array as pg_credit_refund_cancelled_order(), plus order (the row
  *               read, for the mail) when ok
  */
-function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $shown = null)
+function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $shown = null, $money_elsewhere = null)
 {
     $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
 
@@ -376,6 +382,15 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $s
 
     if ($amount <= 0) {
         return $fail(lang('The refund amount must be greater than 0.'));
+    }
+
+    // Money a return freed can pay a later invoice by now: given as store
+    // credit as well, it would be used twice.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+    $elsewhere = pg_refund_elsewhere((int) $order['id'], (int) $owed['payment']);
+
+    if (pg_refund_elsewhere_asks($elsewhere, $money_elsewhere)) {
+        return array('code' => 'money_elsewhere', 'elsewhere' => $elsewhere) + $fail(pg_refund_elsewhere_text($elsewhere));
     }
 
     // The credit is kept in the base currency, at the order's own rate.
@@ -490,6 +505,7 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $s
     log_activity(lang(array(
         'string' => 'The refund of {var:1} for order #{var:2} was given as store credit of {var:3}.',
         'vars'   => array(pg_credit_refund_order_money($order, $amount), $order_number, pg_order_log_money($issued['credit'])))));
+    pg_refund_elsewhere_log($order_number, $elsewhere);
 
     return array(
         'ok'      => true,
