@@ -22215,13 +22215,11 @@ const StyleDesigner = (function () {
         }
     };
     // Today as the accessibility statement writes a date, with the month's
-    // name (pg_a11y_statement_date_text(); the page puts day and month in the
-    // site's order).
+    // name: the server hands it over in the site's order and zone
+    // (pg_a11y_statement_date_text(), designer_screen.php).
     function _sdStatementDate() {
-        var d = new Date();
-        var month = [_sdT('January'), _sdT('February'), _sdT('March'), _sdT('April'), _sdT('May'), _sdT('June'), _sdT('July'),
-            _sdT('August'), _sdT('September'), _sdT('October'), _sdT('November'), _sdT('December')][d.getMonth()];
-        return d.getDate() + ' ' + month + ' ' + d.getFullYear();
+        var d = (typeof software_date_samples !== 'undefined' && software_date_samples) ? software_date_samples : null;
+        return (d && d.statement) || _sdDateSample(false);
     }
     // The sample event's values that _SD_SHORT_LABEL_TOKENS leaves out.
     function _sdEventSample() {
