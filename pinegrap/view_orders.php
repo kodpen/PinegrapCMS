@@ -375,6 +375,8 @@ if(defined('ENABLE_PARASUT') && ENABLE_PARASUT != 0){
     $output_generate_xlsl_button = '<button type="button" class="no-submit btn btn-sm btn-solid theme-success" data-bs-toggle="dialog" data-bs-target="#xlsl_setup_modal" title="' . h(lang('Export for Parasut Selected')) . '"><i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Export for Parasut Selected') ) . '</span></button>';
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payments_bulk.php');
+
 // The product and shipping filters join order_items and ship_tos, one row
 // per item or recipient of an order. The export queries read one table's
 // rows, so with a join in place an order (or recipient, item, tracking
@@ -2661,6 +2663,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                                         ' . $output_generate_xlsl_button . '
                                         <button type="button" value="Remove Card Data for Selected" class="btn btn-sm btn-solid theme-primary" title="' . h(lang('Remove Card Data for Selected')) . '" data-confirm-content="' . lang(array('string'=>'WARNING: {var:1} will be permanently removed from the selected order(s).','vars'=>array(lang('Card Data')))) . '"><i class="bi bi-credit-card-2-front me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Remove Card Data for Selected') ) . '</span></button>
                                         <button type="button" value="Mark Shipped Selected" class="btn btn-sm btn-solid theme-success" title="' . h(lang('Mark Shipped Selected')) . '" ' . $output_mark_shipped_confirm . '><i class="bi bi-truck me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Mark Shipped Selected') . '</span></button>
+                                        ' . ($paid_at_column_exists ? '<button type="button" class="no-submit btn btn-sm btn-solid theme-success" id="order_payments_open" title="' . h(lang('Payment Received')) . '" data-bs-toggle="dialog" data-bs-target="#order_payments_dialog"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Payment Received') . '</span></button>' : '') . '
                                         ' . $output_shipment_label_buttons . '
                                         <button type="button" value="Cancel Selected" class="btn btn-sm btn-solid theme-warning" title="' . h(lang('Cancel Selected')) . '" data-confirm-content="' . h(lang('WARNING: The selected order(s) will be cancelled; orders never completed are skipped. Customers may be sent a cancellation e-mail and payments cancelled or refunded, which cannot be undone. A cancelled order can be restored from its order screen.') . ' ' . lang('The stock of orders with no tracking number is put back.')) . '"><i class="bi bi-x-octagon me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Cancel Selected') . '</span></button>
                                         <button type="button" value="Delete Selected" class="btn btn-sm btn-solid theme-danger" title="' . h(lang('Delete Selected')) . '" data-confirm-content="' . lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('orders')))) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Delete Selected') ) . '</span></button>
@@ -2668,6 +2671,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     ' . $output_xlsl_setup_modal . '
                     ' . $output_shipment_pickup_dialog . '
                 </form>
+                    ' . ($paid_at_column_exists ? pg_order_payments_dialog($list_tab) : '') . '
                         <!-- Per-row cancel POST target. Deliberately a sibling of the
                              page form above, never a child: nested forms are dropped by
                              the HTML parser and the button would silently submit the
@@ -2693,6 +2697,81 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             root.addEventListener("pg-list-table:selection", function (event) {
                 document.form.selection.value = event.detail.count ? JSON.stringify(event.detail.payload) : "";
             });
+        })();
+
+        // Payment Received: the dialog asks the server what the selection holds
+        // and what would be recorded; the confirm posts what was shown.
+        (function () {
+            var open = document.getElementById("order_payments_open");
+            var form = document.getElementById("order_payments_form");
+
+            if (!open || !form) { return; }
+
+            var body = document.getElementById("order_payments_body");
+            var confirm = document.getElementById("order_payments_confirm");
+            var asked = 0;
+
+            // A till holds one currency: the rows it cannot take go pale and
+            // are counted in one sentence.
+            var till = function () {
+                var select = document.getElementById("order_payments_till");
+                var note = document.getElementById("order_payments_other");
+                var chosen = (select && select.value) ? select.options[select.selectedIndex].getAttribute("data-currency") : "";
+                var other = 0;
+                var kept = 0;
+
+                Array.prototype.forEach.call(body.querySelectorAll("tr[data-currency]"), function (row) {
+                    var out = (chosen !== "") && (row.getAttribute("data-currency") !== chosen);
+                    row.classList.toggle("opacity-50", out);
+                    if (out) { other += Number(row.getAttribute("data-count")); } else { kept += Number(row.getAttribute("data-count")); }
+                });
+
+                if (note) {
+                    note.hidden = (other === 0);
+                    note.textContent = other ? note.getAttribute("data-text").replace("{currency}", chosen).replace("{count}", String(other)) : "";
+                }
+
+                confirm.disabled = (kept === 0);
+            };
+
+            open.addEventListener("click", function () {
+                var turn = ++asked;
+                var data = new FormData(document.form);
+                data.set("action", "payment_received_review");
+                form.elements["selection"].value = document.form.selection.value;
+                confirm.disabled = true;
+                body.textContent = body.getAttribute("data-loading");
+                body.setAttribute("aria-busy", "true");
+
+                fetch("view_orders.php", { method: "POST", body: data, credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" } })
+                    .then(function (response) {
+                        if (!response.ok) { throw new Error(String(response.status)); }
+                        return response.text();
+                    })
+                    .then(function (html) {
+                        var answer = new DOMParser().parseFromString(html, "text/html").querySelector("[data-payments]");
+
+                        if (turn !== asked) { return; }
+                        if (!answer) { throw new Error("answer"); }
+
+                        body.removeAttribute("aria-busy");
+                        body.textContent = "";
+                        body.appendChild(document.importNode(answer, true));
+                        if (window.pgFields) { window.pgFields.init(body); }
+                        till();
+                    })
+                    .catch(function () {
+                        if (turn !== asked) { return; }
+                        body.removeAttribute("aria-busy");
+                        body.textContent = body.getAttribute("data-failed");
+                    });
+            });
+
+            body.addEventListener("change", function (event) {
+                if (event.target && (event.target.id === "order_payments_till")) { till(); }
+            });
+
+            form.addEventListener("submit", function () { confirm.disabled = true; });
         })();
 
         // Per-row cancel button — confirm via pgConfirm(), then post the shared

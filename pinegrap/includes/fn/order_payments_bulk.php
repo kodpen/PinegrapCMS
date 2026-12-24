@@ -1,0 +1,780 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Payment Received for many orders at once: the money a carrier collected at
+ * the door, or many bank transfers read off one statement. The orders list's
+ * bulk bar uses it (edit_orders.php).
+ *
+ * pg_order_payments_review() says what would be recorded and writes nothing.
+ * pg_order_payments_record() records a list, one order after another, through
+ * pg_order_payments_record_one(), which records what the order screen's own
+ * Payment Received records (pg_order_record_payment()) and, when a till is
+ * named, a receipt on the order's ERP invoice. A caller needs only order ids
+ * and, where it knows them, the amounts.
+ *
+ * Loaded where it is needed (require_once), not by functions.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+
+/**
+ * How many orders one run takes: each may issue an invoice and send a mail.
+ *
+ * @return int
+ */
+function pg_order_payments_max()
+{
+    return 500;
+}
+
+/**
+ * Whether the viewer is asked for a till and a date: the ERP is on and they
+ * may record a receipt. The ERP's functions are loaded when it is on.
+ *
+ * @return bool
+ */
+function pg_order_payments_receipts_on()
+{
+    if (!defined('ERP_ENABLED') || !ERP_ENABLED) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+    return erp_can_record_receipt();
+}
+
+/**
+ * Why an order is left alone, '' when its payment can be recorded. A payment
+ * a service still holds, or a card nobody charged, is not money a carrier or
+ * a bank brought: the order's own screen words and records that one. Pure
+ * but for the settings its readers ask.
+ *
+ * @param array $order orders row
+ * @return string cancelled, incomplete, paid, not_waiting, service or ''
+ */
+function pg_order_payments_left_reason(array $order)
+{
+    $status = (string) ($order['status'] ?? '');
+
+    if (($status === 'cancelled') || ($status === 'incomplete')) {
+        return $status;
+    }
+
+    if (!isset($order['paid_at']) || !pg_order_awaiting_payment($order)) {
+        return ((int) ($order['paid_at'] ?? 0) > 0) ? 'paid' : 'not_waiting';
+    }
+
+    return (pg_order_payment_pending($order) || pg_order_card_uncharged($order)) ? 'service' : '';
+}
+
+/**
+ * The currency a till holds. While foreign currencies are off a till may
+ * still carry the fixed code every till was once written with, whatever the
+ * store's currency was, so that code is read as the store's. Pure.
+ *
+ * @param string|null $stored erp_cash_accounts.currency
+ * @param string      $base   erp_base_currency()
+ * @param bool        $fx_on  erp_fx_enabled()
+ * @return string
+ */
+function pg_order_payments_till_currency($stored, $base, $fx_on)
+{
+    $currency = strtoupper(trim((string) $stored));
+
+    return (($currency === '') || (!$fx_on && ($currency === 'TRY'))) ? (string) $base : $currency;
+}
+
+/**
+ * One order as the run sees it now.
+ *
+ * @param int  $order_id
+ * @param bool $receipts whether a receipt is to be recorded: the amount is
+ *                       then what the order's open invoice asks for
+ * @return array|null order (the row), number, reason
+ *                    (pg_order_payments_left_reason(), or 'nothing' when
+ *                    nothing is left to pay), invoice (the open invoice's row
+ *                    or null), currency, amount (minor units); null when the
+ *                    order is gone
+ */
+function pg_order_payments_read($order_id, $receipts)
+{
+    $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    if (!is_array($order) || !$order) {
+        return null;
+    }
+
+    $out = array(
+        'order' => $order,
+        'number' => pg_order_log_number($order),
+        'reason' => pg_order_payments_left_reason($order),
+        'invoice' => null,
+        'currency' => pg_order_amount_currency($order, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''),
+        'amount' => 0,
+    );
+
+    if ($out['reason'] !== '') {
+        return $out;
+    }
+
+    $invoice_id = $receipts ? erp_invoice_for_order((int) $order_id) : 0;
+    $invoice = ($invoice_id > 0) ? erp_receipt_invoice_row($invoice_id) : null;
+    $open = ($invoice !== null) ? erp_invoice_open_amount($invoice) : 0;
+
+    if ($open > 0) {
+        $out['invoice'] = $invoice;
+        $out['currency'] = erp_fx_money_currency($invoice);
+        $out['amount'] = $open;
+    } else {
+        $out['amount'] = pg_order_cod_remainder(array(
+            'received' => pg_order_erp_received((int) $order_id),
+            'returned' => pg_order_erp_returned((int) $order_id),
+        ) + $order);
+    }
+
+    if ($out['amount'] <= 0) {
+        $out['reason'] = 'nothing';
+    }
+
+    return $out;
+}
+
+/**
+ * What a run over these orders would record. Writes nothing.
+ *
+ * @param int[] $order_ids
+ * @param bool  $receipts pg_order_payments_receipts_on()
+ * @return array amounts (order id => minor units), sums (currency =>
+ *               array(count, amount)), left (reason => order numbers),
+ *               no_invoice (order numbers with no open invoice to receipt)
+ */
+function pg_order_payments_review(array $order_ids, $receipts)
+{
+    $out = array('amounts' => array(), 'sums' => array(), 'left' => array(), 'no_invoice' => array());
+
+    foreach (array_unique(array_map('intval', $order_ids)) as $order_id) {
+        $read = pg_order_payments_read($order_id, $receipts);
+
+        if ($read === null) {
+            $out['left']['gone'][] = (string) $order_id;
+            continue;
+        }
+
+        if ($read['reason'] !== '') {
+            $out['left'][$read['reason']][] = $read['number'];
+            continue;
+        }
+
+        $out['amounts'][$order_id] = $read['amount'];
+        $out['sums'] = pg_order_payments_add($out['sums'], $read['currency'], $read['amount']);
+
+        if ($receipts && ($read['invoice'] === null)) {
+            $out['no_invoice'][] = $read['number'];
+        }
+    }
+
+    ksort($out['sums'], SORT_STRING);
+
+    return $out;
+}
+
+/**
+ * Adds one amount to the sums, each currency on its own. Pure.
+ *
+ * @param array  $sums currency => array(count, amount)
+ * @param string $currency
+ * @param int    $amount minor units
+ * @return array
+ */
+function pg_order_payments_add(array $sums, $currency, $amount)
+{
+    $sum = $sums[$currency] ?? array('count' => 0, 'amount' => 0);
+    $sums[$currency] = array('count' => $sum['count'] + 1, 'amount' => $sum['amount'] + (int) $amount);
+
+    return $sums;
+}
+
+/**
+ * The till and the date of a run's receipts, checked once before the first
+ * order, so a till taken off or a locked date stops the run with one sentence
+ * and not once for each order.
+ *
+ * @param int    $till_id
+ * @param string $date    Y-m-d
+ * @return array error (plain text, '' when they can be used), till (id,
+ *               currency, method: how the money came), date, rate (exchange
+ *               rate of the till's currency on that date, as
+ *               erp_post_receipt() takes it)
+ */
+function pg_order_payments_till($till_id, $date)
+{
+    $fail = function ($error) {
+        return array('error' => $error, 'till' => null, 'date' => '', 'rate' => array());
+    };
+
+    if ((int) $till_id <= 0) {
+        return $fail(lang('Choose a till or bank account.'));
+    }
+
+    $row = db_item("SELECT id, kind, currency, is_active FROM erp_cash_accounts WHERE id = '" . (int) $till_id . "' LIMIT 1");
+
+    foreach (array(erp_cash_till_row_refusal($row), erp_lock_refusal((string) $date), erp_till_future_date_refusal((string) $date)) as $refusal) {
+        if ($refusal !== '') {
+            return $fail($refusal);
+        }
+    }
+
+    $base = erp_base_currency();
+    $fx_on = erp_fx_enabled();
+    $currency = pg_order_payments_till_currency($row['currency'], $base, $fx_on);
+    $rate = array('exchange_rate' => 1.0, 'exchange_rate_date' => (string) $date, 'exchange_rate_source' => 'base');
+
+    if ($currency !== $base) {
+        // With foreign currencies off the receipt takes its invoice's own
+        // rate (erp_receipt_money()).
+        $rate = array();
+
+        if ($fx_on) {
+            $known = erp_fx_rate_for($currency, (string) $date);
+
+            if (!is_array($known)) {
+                return $fail(lang(array(
+                    'string' => 'No exchange rate is recorded for {var:1} on {var:2}. Run Update Exchange Rates and try again.',
+                    'vars' => array($currency, prepare_form_data_for_output((string) $date, 'date')),
+                )));
+            }
+
+            $rate = array('exchange_rate' => (float) $known['rate'], 'exchange_rate_date' => (string) $known['rate_date'], 'exchange_rate_source' => (string) $known['source']);
+        }
+    }
+
+    return array(
+        'error' => '',
+        'till' => array('id' => (int) $row['id'], 'currency' => $currency, 'method' => ((string) $row['kind'] === 'cash') ? 'cash' : 'transfer'),
+        'date' => (string) $date,
+        'rate' => $rate,
+    );
+}
+
+/**
+ * Records the payment of one order: everything its own Payment Received
+ * records and, with a till, a receipt over what its invoice is short of.
+ *
+ * An order whose invoice is open is marked and receipted in one transaction,
+ * so a receipt that is refused leaves the order waiting. An order whose
+ * invoice is only issued by the payment is marked first; a receipt refused
+ * then is reported beside the recorded payment.
+ *
+ * @param int   $order_id
+ * @param array $options user_id; amount (the amount that was agreed to, null
+ *                       when none was: an order that asks for another one now
+ *                       is left alone); till, date, rate
+ *                       (pg_order_payments_till()), till null for no receipt
+ * @return array status ('recorded' or 'left'), reason ('' or why it was left:
+ *               pg_order_payments_read()'s, gone, currency, changed, failed),
+ *               number, currency, amount, receipt ('', 'recorded',
+ *               'no_invoice' or 'failed'), error (plain text)
+ */
+function pg_order_payments_record_one($order_id, array $options)
+{
+    $order_id = (int) $order_id;
+    $user_id = (int) ($options['user_id'] ?? 0);
+    $till = $options['till'] ?? null;
+    $receipts = ($till !== null);
+    $read = pg_order_payments_read($order_id, $receipts);
+
+    $out = array('status' => 'left', 'reason' => 'gone', 'number' => (string) $order_id, 'currency' => '', 'amount' => 0, 'receipt' => '', 'error' => '');
+
+    if ($read === null) {
+        return $out;
+    }
+
+    $out = array('reason' => $read['reason'], 'number' => $read['number'], 'currency' => $read['currency'], 'amount' => $read['amount']) + $out;
+
+    if ($out['reason'] !== '') {
+        return $out;
+    }
+
+    if ($receipts && ($read['currency'] !== $till['currency'])) {
+        return array('reason' => 'currency') + $out;
+    }
+
+    if (isset($options['amount']) && ((int) $options['amount'] !== $read['amount'])) {
+        return array('reason' => 'changed') + $out;
+    }
+
+    $audit_before = pg_audit_fetch('orders', $order_id);
+
+    if ($read['invoice'] !== null) {
+        $error = pg_order_payments_mark_and_receipt($order_id, $user_id, $read, $options);
+
+        if ($error !== '') {
+            return in_array($error, array('paid', 'changed'), true)
+                ? array('reason' => $error) + $out
+                : array('reason' => 'failed', 'error' => $error) + $out;
+        }
+
+        $out['receipt'] = 'recorded';
+    } else {
+        if (!pg_order_payments_mark($order_id, $user_id)) {
+            return array('reason' => 'paid') + $out;
+        }
+
+        // The payment may have issued the order's invoice just now.
+        if ($receipts) {
+            $invoice_id = erp_invoice_for_order($order_id);
+            $invoice = ($invoice_id > 0) ? erp_receipt_invoice_row($invoice_id) : null;
+            $out['receipt'] = 'no_invoice';
+
+            if (($invoice !== null) && (erp_invoice_open_amount($invoice) > 0)) {
+                $posted = pg_order_payments_post_receipt($order_id, $user_id, $invoice, $options);
+                $out['receipt'] = $posted['success'] ? 'recorded' : 'failed';
+                $out['error'] = (string) $posted['error'];
+            }
+        }
+    }
+
+    pg_audit_record('update', 'orders', $order_id, $audit_before);
+
+    return array('status' => 'recorded') + $out;
+}
+
+/**
+ * Payment Received until the order waits for nothing: a part its gift cards
+ * left unpaid and its own payment are two presses on the order screen, and
+ * the money that came is for both.
+ *
+ * @param int $order_id
+ * @param int $user_id
+ * @return bool false when somebody else recorded the payment meanwhile
+ */
+function pg_order_payments_mark($order_id, $user_id)
+{
+    $recorded = pg_order_record_payment((int) $order_id, (int) $user_id);
+
+    if ($recorded) {
+        $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
+
+        if (is_array($order) && pg_order_awaiting_payment($order)) {
+            pg_order_record_payment((int) $order_id, (int) $user_id);
+        }
+    }
+
+    return $recorded;
+}
+
+/**
+ * The mark and the receipt of an order whose invoice is open, both or
+ * neither. The rows are locked in erp_post_receipt()'s order.
+ *
+ * @param int   $order_id
+ * @param int   $user_id
+ * @param array $read    pg_order_payments_read()
+ * @param array $options pg_order_payments_record_one()
+ * @return string '' when recorded, 'paid' when the order was paid meanwhile,
+ *                'changed' when a part of it was, else the refusal
+ */
+function pg_order_payments_mark_and_receipt($order_id, $user_id, array $read, array $options)
+{
+    if (!erp_tx_begin()) {
+        return erp_tx_error();
+    }
+
+    if (!erp_lock_rows('erp_cash_accounts', array($options['till']['id']))
+        || !erp_lock_rows('erp_invoices', array((int) $read['invoice']['id']))
+        || !erp_lock_rows('erp_accounts', array((int) $read['invoice']['account_id']))) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+
+        return ($error !== '') ? $error : lang('The receipt was not saved.');
+    }
+
+    // Under the invoice's lock: a receipt that landed since the order was
+    // read closed the invoice and marked the order.
+    $invoice = erp_receipt_invoice_row((int) $read['invoice']['id'], true);
+
+    $open = ($invoice !== null) ? erp_invoice_open_amount($invoice) : 0;
+
+    if (($open !== $read['amount']) || !pg_order_payments_mark($order_id, $user_id)) {
+        erp_tx_rollback();
+
+        return (($open > 0) && ($open !== $read['amount'])) ? 'changed' : 'paid';
+    }
+
+    $posted = pg_order_payments_post_receipt($order_id, $user_id, $invoice, $options);
+
+    if (!$posted['success']) {
+        erp_tx_rollback();
+
+        return ((string) $posted['error'] !== '') ? (string) $posted['error'] : lang('The receipt was not saved.');
+    }
+
+    if (!erp_tx_commit()) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+
+        return lang('The receipt was not saved.') . ' ' . $error;
+    }
+
+    return '';
+}
+
+/**
+ * The receipt of one order's invoice, over all it is short of. It carries the
+ * order's id, by which the money of an order is found again.
+ *
+ * @param int   $order_id
+ * @param int   $user_id
+ * @param array $invoice erp_receipt_invoice_row()
+ * @param array $options pg_order_payments_record_one()
+ * @return array erp_post_receipt()'s answer
+ */
+function pg_order_payments_post_receipt($order_id, $user_id, array $invoice, array $options)
+{
+    return erp_post_receipt(array(
+        'direction' => 'collection',
+        'account_id' => (int) $invoice['account_id'],
+        'cash_account_id' => (int) $options['till']['id'],
+        'amount' => erp_invoice_open_amount($invoice),
+        'doc_date' => (string) $options['date'],
+        'currency' => (string) $options['till']['currency'],
+        'payment_method' => (string) $options['till']['method'],
+        'description' => lang(array('string' => 'Invoice {var:1}', 'vars' => array((string) $invoice['full_number']))),
+        'invoice_id' => (int) $invoice['id'],
+        'order_id' => (int) $order_id,
+        'created_by' => (int) $user_id,
+    ) + (array) ($options['rate'] ?? array()));
+}
+
+/**
+ * Records a list of payments, one order after another. An order that fails,
+ * or ends in an error, is reported and the ones after it are still recorded.
+ *
+ * @param array         $amounts order id => the amount agreed to, or null
+ * @param array         $options pg_order_payments_record_one(), without amount
+ * @param callable|null $record  function ($order_id, $options): array, for a
+ *                               test; pg_order_payments_record_one() by default
+ * @return array sums (currency => array(count, amount)) of what was recorded;
+ *               left (reason => order numbers); no_invoice (numbers recorded
+ *               without a receipt); errors (list of array(number, error,
+ *               recorded): an order that failed, or whose receipt did)
+ */
+function pg_order_payments_record(array $amounts, array $options, $record = null)
+{
+    $record = ($record === null) ? 'pg_order_payments_record_one' : $record;
+    $out = array('sums' => array(), 'left' => array(), 'no_invoice' => array(), 'errors' => array());
+
+    foreach ($amounts as $order_id => $amount) {
+        try {
+            $one = call_user_func($record, (int) $order_id, array('amount' => $amount) + $options);
+        } catch (Throwable $e) {
+            if (function_exists('erp_tx_depth') && (erp_tx_depth() > 0)) {
+                erp_tx_rollback();
+            }
+
+            error_log('Payment Received, order ' . (int) $order_id . ': ' . $e->getMessage());
+            // The error may have come after the order was marked paid.
+            $now = pg_order_payments_read($order_id, false);
+            $one = array(
+                'status' => (($now !== null) && ($now['reason'] === 'paid')) ? 'recorded' : 'left',
+                'reason' => 'failed',
+                'number' => ($now !== null) ? $now['number'] : (string) (int) $order_id,
+                'currency' => ($now !== null) ? $now['currency'] : '',
+                'amount' => (int) $amount,
+                'receipt' => 'failed',
+                'error' => lang('An unexpected error stopped it; the server\'s error log has the details.'),
+            );
+        }
+
+        if ($one['status'] !== 'recorded') {
+            if ($one['reason'] === 'failed') {
+                $out['errors'][] = array('number' => $one['number'], 'error' => $one['error'], 'recorded' => false);
+            } else {
+                $out['left'][$one['reason']][] = $one['number'];
+            }
+
+            continue;
+        }
+
+        $out['sums'] = pg_order_payments_add($out['sums'], $one['currency'], $one['amount']);
+
+        if ($one['receipt'] === 'no_invoice') {
+            $out['no_invoice'][] = $one['number'];
+        } elseif ($one['receipt'] === 'failed') {
+            $out['errors'][] = array('number' => $one['number'], 'error' => $one['error'], 'recorded' => true);
+        }
+    }
+
+    ksort($out['sums'], SORT_STRING);
+
+    return $out;
+}
+
+/**
+ * The sentences about the orders a run leaves alone: how many, why, which.
+ *
+ * @param array $left reason => order numbers
+ * @return string[] plain text
+ */
+function pg_order_payments_left_texts(array $left)
+{
+    $texts = array();
+
+    foreach ($left as $reason => $numbers) {
+        if (!$numbers) {
+            continue;
+        }
+
+        $vars = array(pg_format_number(count($numbers), 0));
+
+        switch ($reason) {
+            case 'gone':
+                // A deleted order has no number to name.
+                $texts[] = lang(array('string' => '{var:1} of the selected orders had already been deleted by somebody else.', 'vars' => $vars));
+                continue 2;
+            case 'paid':
+                $text = lang(array('string' => '{var:1} order(s) are already paid', 'vars' => $vars));
+                break;
+            case 'cancelled':
+                $text = lang(array('string' => '{var:1} order(s) are cancelled', 'vars' => $vars));
+                break;
+            case 'incomplete':
+                $text = lang(array('string' => '{var:1} order(s) were never completed', 'vars' => $vars));
+                break;
+            case 'service':
+                $text = lang(array('string' => '{var:1} order(s) wait for a card or a payment service; open the order to record it', 'vars' => $vars));
+                break;
+            case 'nothing':
+                $text = lang(array('string' => '{var:1} order(s) have nothing left to pay', 'vars' => $vars));
+                break;
+            case 'currency':
+                $text = lang(array('string' => '{var:1} order(s) are in another currency than the till', 'vars' => $vars));
+                break;
+            case 'changed':
+                $text = lang(array('string' => '{var:1} order(s) changed after you opened the list of payments', 'vars' => $vars));
+                break;
+            default:
+                $text = lang(array('string' => '{var:1} order(s) do not wait for a payment', 'vars' => $vars));
+        }
+
+        $texts[] = $text . ': ' . pg_order_payments_numbers($numbers);
+    }
+
+    return $texts;
+}
+
+/**
+ * Order numbers in one line, a long list cut. Plain text.
+ *
+ * @param array $numbers
+ * @return string
+ */
+function pg_order_payments_numbers(array $numbers)
+{
+    return pg_bulk_result_names(array_map(function ($number) {
+        return '#' . $number;
+    }, $numbers));
+}
+
+/**
+ * The sums in one line, each currency on its own: "$120.00, 45.00 EUR".
+ *
+ * @param array $sums currency => array(count, amount)
+ * @return string plain text
+ */
+function pg_order_payments_sums_text(array $sums)
+{
+    $texts = array();
+
+    foreach ($sums as $currency => $sum) {
+        $texts[] = pg_order_money(array('charged_currency' => (string) $currency), $sum['amount']);
+    }
+
+    return implode(', ', $texts);
+}
+
+/**
+ * What the orders list says after a run.
+ *
+ * @param array $result pg_order_payments_record()
+ * @return array list of array(type: notice, warning or error; text: plain)
+ */
+function pg_order_payments_result_texts(array $result)
+{
+    $texts = array();
+    $count = array_sum(array_column($result['sums'], 'count'));
+
+    if ($count > 0) {
+        $texts[] = array('type' => 'notice', 'text' => lang(array('string' => 'Payment recorded for {var:1} order(s): {var:2}.', 'vars' => array(pg_format_number($count, 0), pg_order_payments_sums_text($result['sums'])))));
+    }
+
+    if ($result['no_invoice']) {
+        $texts[] = array('type' => 'warning', 'text' => lang(array('string' => '{var:1} order(s) have no open invoice, so they were marked paid without a receipt', 'vars' => array(pg_format_number(count($result['no_invoice']), 0)))) . ': ' . pg_order_payments_numbers($result['no_invoice']));
+    }
+
+    foreach (pg_order_payments_left_texts($result['left']) as $text) {
+        $texts[] = array('type' => 'warning', 'text' => lang('Left as they were:') . ' ' . $text);
+    }
+
+    foreach (array_slice($result['errors'], 0, 10) as $error) {
+        $texts[] = array('type' => 'error', 'text' => lang(array(
+            'string' => $error['recorded'] ? 'Order #{var:1} was marked paid, but its receipt was not recorded: {var:2}' : 'The payment of order #{var:1} was not recorded: {var:2}',
+            'vars' => array((string) $error['number'], (string) $error['error']),
+        )));
+    }
+
+    if (count($result['errors']) > 10) {
+        $texts[] = array('type' => 'error', 'text' => lang(array('string' => 'and {var:1} more', 'vars' => array(pg_format_number(count($result['errors']) - 10, 0)))) . ': ' . pg_order_payments_numbers(array_slice(array_column($result['errors'], 'number'), 10)));
+    }
+
+    return $texts;
+}
+
+/**
+ * The amounts the dialog's confirm posts back. Pure.
+ *
+ * @param mixed $posted JSON object, order id => minor units
+ * @param int   $max
+ * @return array|null order id => int; null when it is no such list
+ */
+function pg_order_payments_posted($posted, $max)
+{
+    $posted = is_string($posted) ? json_decode($posted, true) : null;
+
+    if (!is_array($posted) || !$posted || (count($posted) > (int) $max)) {
+        return null;
+    }
+
+    $amounts = array();
+
+    foreach ($posted as $order_id => $amount) {
+        if (!is_int($order_id) || ($order_id <= 0) || !is_int($amount) || ($amount <= 0)) {
+            return null;
+        }
+
+        $amounts[$order_id] = $amount;
+    }
+
+    return $amounts;
+}
+
+/**
+ * The dialog of the orders list. Its body is read when it opens
+ * (pg_order_payments_dialog_body()), because the selection can be the whole
+ * list.
+ *
+ * @param string $list_tab the list's tab
+ * @return string HTML
+ */
+function pg_order_payments_dialog($list_tab)
+{
+    return '<dialog id="order_payments_dialog" class="dialog" aria-labelledby="order_payments_title">
+                        <form method="post" action="view_orders.php" class="disable_shortcut" id="order_payments_form">
+                            ' . get_token_field() . '
+                            ' . pg_list_tab_field($list_tab) . '
+                            <input type="hidden" name="action" value="payment_received">
+                            <input type="hidden" name="selection" value="">
+                            <div class="dialog-header">
+                                <h5 class="dialog-title" id="order_payments_title">' . h(lang('Payment Received')) . '</h5>
+                                <button type="button" class="btn-close no-submit" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
+                            </div>
+                            <div class="dialog-body" id="order_payments_body" aria-live="polite" data-loading="' . h(lang('Reading the selected orders…')) . '" data-failed="' . h(lang('The selected orders could not be read. Close this window and try again.')) . '"></div>
+                            <div class="dialog-footer">
+                                <button type="button" class="pg-button pg-button-quiet no-submit" data-bs-dismiss="dialog">' . h(lang('Cancel')) . '</button>
+                                <button type="submit" class="pg-button pg-button-fill no-submit" id="order_payments_confirm" disabled><i class="bi bi-cash-coin" aria-hidden="true"></i>' . h(lang('Record the Payments')) . '</button>
+                            </div>
+                        </form>
+                    </dialog>' . get_date_picker_format() . pg_fields_script();
+}
+
+/**
+ * The body of the dialog: what will be recorded, the till and date, and what
+ * is left alone. The attribute data-payments marks an answer of this function;
+ * its value is the number of orders to record.
+ *
+ * @param array $review   pg_order_payments_review()
+ * @param bool  $receipts pg_order_payments_receipts_on()
+ * @return string HTML
+ */
+function pg_order_payments_dialog_body(array $review, $receipts)
+{
+    $count = count($review['amounts']);
+    $left = '';
+
+    foreach (pg_order_payments_left_texts($review['left']) as $text) {
+        $left .= '<li>' . h($text) . '</li>';
+    }
+
+    if ($left !== '') {
+        $left = '<div class="col-12"><p class="pg-field-label mb-2">' . h(lang('Left as they are')) . '</p><ul class="pg-text-meta mb-0 ps-6">' . $left . '</ul></div>';
+    }
+
+    if ($count === 0) {
+        return '<div data-payments="0"><p>' . h(lang('None of the selected orders waits for a payment that can be recorded here.')) . '</p><div class="row g-5">' . $left . '</div></div>';
+    }
+
+    $rows = '';
+
+    foreach ($review['sums'] as $currency => $sum) {
+        $rows .= '<tr data-currency="' . h((string) $currency) . '" data-count="' . (int) $sum['count'] . '">'
+            . '<td>' . h((string) $currency) . '</td>'
+            . '<td class="text-end pg-tabular">' . h(pg_format_number($sum['count'], 0)) . '</td>'
+            . '<td class="text-end pg-tabular">' . h(pg_order_money(array('charged_currency' => (string) $currency), $sum['amount'])) . '</td></tr>';
+    }
+
+    $receipt = '';
+
+    if ($receipts) {
+        $base = erp_base_currency();
+        $fx_on = erp_fx_enabled();
+        $options = '';
+        $tills = (array) db_items("SELECT id, name, currency FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, name ASC");
+
+        foreach ($tills as $till) {
+            $currency = pg_order_payments_till_currency($till['currency'], $base, $fx_on);
+            $options .= '<option value="' . (int) $till['id'] . '" data-currency="' . h($currency) . '">'
+                . h(erp_till_option_label($till['name'], $currency, $base, true)) . '</option>';
+        }
+
+        $receipt = '
+            <div class="col-12 sm:col-7">
+                <label class="pg-field-label" for="order_payments_till">' . h(lang('Till or Bank Account')) . '</label>
+                <select class="pg-input" id="order_payments_till" name="payments_till" required>
+                    <option value="">' . h(lang('Choose a till or bank account')) . '</option>' . $options . '
+                </select>' . erp_no_till_hint(count($tills)) . '
+            </div>
+            <div class="col-12 sm:col-5">
+                <label class="pg-field-label" for="order_payments_date">' . h(lang('Date')) . '</label>
+                <input type="text" data-pg-date class="pg-input" id="order_payments_date" name="payments_date" size="10" maxlength="10" autocomplete="off" value="' . h(prepare_form_data_for_output(date('Y-m-d'), 'date')) . '" required>
+            </div>
+            <div class="col-12">
+                <div class="alert theme-warning small mb-4" id="order_payments_other" role="status" data-text="' . h(lang('The till is in {currency}: {count} order(s) in another currency stay as they are.')) . '" hidden></div>
+                <p class="pg-text-meta mb-0">' . h(lang('Each invoice gets its own receipt in this till. If a carrier pays them as one sum, choose a till kept for that carrier and transfer the sum to the bank: the bank statement then finds it.')) . '</p>
+                ' . ($review['no_invoice'] ? '<p class="pg-text-meta mb-0 mt-3">' . h(lang(array('string' => 'With no open invoice, an order gets no receipt unless its payment issues one: {var:1}', 'vars' => array(pg_order_payments_numbers($review['no_invoice']))))) . '</p>' : '') . '
+            </div>';
+    }
+
+    return '<div data-payments="' . $count . '">
+            <input type="hidden" name="payments" value="' . h(json_encode((object) $review['amounts'])) . '">
+            <div class="row g-5">
+            <div class="col-12">
+                <p>' . h(lang('Each order is marked paid and its customer is told by e-mail, as Payment Received on the order does.')) . '</p>
+                <div class="table-responsive"><table class="table my-0">
+                    <thead><tr><th scope="col">' . h(lang('Currency')) . '</th><th scope="col" class="text-end">' . h(lang('Orders')) . '</th><th scope="col" class="text-end">' . h(lang('Total')) . '</th></tr></thead>
+                    <tbody>' . $rows . '</tbody>
+                </table></div>
+            </div>' . $receipt . $left . '
+            </div>
+        </div>';
+}
