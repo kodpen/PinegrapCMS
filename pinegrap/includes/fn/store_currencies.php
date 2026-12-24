@@ -750,6 +750,11 @@ function pg_store_currency_rates_refresh($user_id)
     if ($changed !== array()) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_choice.php');
         pg_supplier_feed_rates_note($changed);
+
+        // A kept page holds a market's prices as they were converted when it
+        // was made. Neither the scheduled job nor the button (a GET) counts
+        // as a request that changes pages.
+        pg_page_cache_mark_dirty();
     }
 
     // The marketplaces convert with the dated rate, of a currency the store
