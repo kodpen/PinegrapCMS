@@ -4729,6 +4729,7 @@
     "A {var:1} has been added, but it has not been published yet.": "Bir {var:1} eklendi, ancak henüz yayınlanmadı.",
     "A {var:1} invoice cannot be sent yet: the İşbaşı e-government type code for it is not in the public documentation.": "{var:1} türü fatura henüz gönderilemiyor: İşbaşı'nın bunun için e-devlet tür kodu açık belgelerde yok.",
     "A {var:1} is required.": "Bir {var:1} gereklidir.",
+    "A {var:1} picture is not shown by every browser.": "{var:1} türündeki resmi her tarayıcı göstermez.",
     "A {var:1} takes the actions {var:2}.": "{var:1} için geçerli işlemler: {var:2}.",
     "A/B experiments of the designed pages and their results; writing starts, pauses or ends one": "Tasarlanan sayfaların A/B deneyleri ve sonuçları; yazma birini başlatır, duraklatır ya da bitirir",
     "A: add a box on the selected arrow or after the selected box; /: search the boxes": "A: seçili oka ya da seçili kutudan sonra kutu ekler; /: kutularda arar",
