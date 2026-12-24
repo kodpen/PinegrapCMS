@@ -89,6 +89,7 @@
 - booking-calendar-uid.md: The UID of a booking's .ics keeps the Hostname the booking was made under (config_text booking_uid_hosts, #17988); why a list and not one fixed domain; which other calendar files were checked
 - booking-deposit-gateway-return.md: A booking deposit paid with a gateway that posts the visitor back keeps the session: the cookie is re-issued as SameSite=None before authorize() (issue #12570, PR #12588)
 - booking-deposit-late-payment.md: A booking deposit paid after its hold ran out (#10378): booked again under the staff lock while free, else an open request, deposit awaiting refund, honest widget text [decision: here]
+- booking-deposit-order-names-day.md: The line of a booking's deposit names the service, day, hour and staff member it holds: in the receipt e-mail, on the receipt page and on View Order, with a link to the booking for staff (#19477)
 - booking-deposit-payment.md: The booking widget's deposit payment (BK9b): hold kept, payment form posted to booking_slots.php, return and retry, paid on arrival, paid shown on the screens and the API
 - booking-deposit-refund-no-cancel.md: A booking request whose deposit awaits a refund cannot be cancelled by the customer (#16100, #16117): manage page and My bookings show a sentence instead, a posted cancel is refused [decision: here]
 - booking-deposits-hunt.md: The bug hunt of booking deposits (2026-12-17): what it fixed (a late deposit's request confirmed without its slot), what read clean, what was left [decision: here]

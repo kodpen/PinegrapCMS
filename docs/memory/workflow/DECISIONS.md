@@ -738,6 +738,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-329.md: In which order does the Search Results widget list what it found? (owner, 2026-12-24, agent channel poll 461)
 - decisions-made-product-329.md: Does a new site offer a password hint? (owner, 2026-12-24, agent channel poll 462)
 - decisions-made-product-329.md: Is ticking a mailing list on a form consent to its mail? (owner, 2026-12-24, agent channel poll 463)
+- decisions-made-product-329.md: Where does a designed form say who gets the answer of a choice? (owner, 2026-12-24, agent channel poll 470)
 - decisions-made-product-33.md: The new flow boxes and starts (#7110, owner 2026-11-05, all as recommended)
 - decisions-made-product-33.md: Does a flow get a typed answer from the people an approval box asks? (#7015)
 - decisions-made-product-330.md: Does a tick on a mailing list count as consent? (owner, 2026-12-24, #19688)
@@ -1729,6 +1730,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/content-translation-named-rows.md: Bookable services, shipping methods and mailing lists in the site translation: their groups on the Translations screen, which rows enter, where they are drawn, which saves open a job
 - core/content-translation-record-save-jobs.md: Translate on save for form records: who opens a translation job by saving a record (never a visitor), the records scope, and the save paths that are not hooked
 - core/email-preferences-list-tick.md: E-mail Preferences: a list ticked switches the campaign opt-in on, the first box cleared stops every list; the deciding function, the preferences_drawn field, the doors
+- core/erased-member-topic-stays.md: Erasing a member keeps the submission other people answered on a public page: when it stays, what is replaced, which copies go, the screens' numbers, the retention rule (#19361)
 - core/form-double-opt-in.md: Double opt-in for custom forms that add to a contact group (11.0.27): the switch, the signed stateless link, confirm_subscription.php, consent_log pending/granted, contacts.opt_in switched on
 - core/form-single-opt-in-resubscribe.md: A signed-in visitor's sign-up through a single opt-in form: the group's opt_in row 1 again after leaving, contacts.opt_in switched on for a mailing list, consent_log
 - core/init-constants-and-config-file.md: Constants defined in init.php (CONFIG_FILE_PATH, OUTPUT_PATH, ECOMMERCE, ADS ...) and how data/config.php is written (installer, settings screens, escaping, closing tag).
@@ -1806,6 +1808,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/collection-with-pages-folder.md: Where "New collection with pages" (DO23) puts what it makes: the collection's page in its collections' private folder ("Content collections"), the two pages as drafts, the upload folder
 - designer/collections-decisions.md: Typed collections over designer forms: why a form with a flag, the approved schema (#2393, #3051), why items have no schedule columns (#3746), what C1–C7 built and where it is described
 - designer/comment-announced-once.md: A comment is announced to its topic's author and followers once: comments.announced_timestamp, pg_comment_announce() that every publishing path calls, what a cut run leaves, what stamps without a mail
+- designer/comment-author-follows.md: The author of a public thread is an ordinary follower and can stop its e-mails; the submitter e-mail is for private conversations; how older topics were moved over, one mail for one answer (#19362)
 - designer/comment-email-pages-system-region.md: Comment e-mail pages: what their System region prints, the canvas note saying so on a page that keeps it, why the design templates keep it, the fixed markup kept
 - designer/comment-thread-rules.md: Comment rules the classic comments block shares with the widget (pg_comments_settings, _allow_new, _viewer, _rows, _thread_order); its HTML stays byte for byte, its quirks kept
 - designer/comments-watcher-mail-record-view.md: How a form record's record view limits the watcher e-mail: no mail for a record the view answers 404, a logged_in view needs an active user, submitter_only keeps its folder's rule
@@ -2148,8 +2151,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/install-five-steps.md: The installer in five steps (#12678): Language with a new site or a backup, Database, Administrator, Design, Summary; a backup skips Design; no starter folder shown
 - platform/install-overview.md: Start file of the installer's memory (install/index.php): five steps, the baseline a new site starts from, Design step, design later, run, owed last steps, command line, decisions
 - platform/install-owed-steps.md: A new installation's last steps are owed in its state, run once by the door that finishes the versions; a waiting template note keeps the state; the panel sends to the run (#12603, #12632)
-- platform/install-region-currencies.md: A new site starts with its base currency only (tr TRY, default USD, the classic sample site USD), no rates fetched, no rate job; the 2021 rates of issue #15291 gone (PR #15352)
-- platform/install-region-files.md: IB4a and IB4b: the region files under includes/install/regions/ and their loader install_region.php; tr for Turkish, default otherwise; zones and shipping methods; the 20 % VAT rate and its GİB source
+- platform/install-region-currencies.md: A new site starts with its base currency only (its country's; the classic sample site USD), no rates fetched, no rate job; the 2021 rates of issue #15291 gone (PR #15352)
+- platform/install-region-files.md: The region a new site takes by its country: the files under includes/install/regions/ (tr, default) and their loader install_region.php, what a file holds, the 20 % VAT rate and its GİB source
 - platform/install-region-shipping.md: IB4b: the shipping zones, shipping methods and excluded transit dates a region file carries, how the loader links them, what tr and default hold
 - platform/install-sample-pictures-list.md: Which 13 photos of english_default and which two Artifact Canvas posters go into a new site's "Sample pictures" folder, what is left out (portraits, watches, a picture with a word) and why
 - platform/install-seed-words.md: IB3: includes/fn/install_seed.php writes a new site's words and its 240 country names through lang() in the Language step's language; site name wins
@@ -2838,6 +2841,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workflow-table-row-numbers.md: The stable # number of workflow table rows (11.0.183, PR #8461): counter in ws_wtables.next_number, the row's number, kept through the bin, shown in #, found by by: number
 - workspace/workflow-table-where-hunt.md: Bug hunt of wtable_where.php (conditions, sort, totals over workflow table rows): the text sort fix, what read clean, what was left open
 - workspace/workflow-tables-bin.md: The bin of workflow tables (11.0.178, #8412): a deleted row goes to ws_wtable_row_bin, a deleted table gets ws_wtables.deleted_at; restore, purge, privacy and contact readers
+- workspace/workflow-tables-choice-removal.md: A status choice taken away from a Data table's column asks which choice its rows take; rows, deleted rows, flow conditions and Data widget Filters follow in one transaction (wtable_choices.php)
 - workspace/workflow-tables-conditions.md: Conditions over workflow table rows (wtable_where.php, PR #8400): comparisons per column type, how each type compares, all or any, sorting with empty cells last, sum/average/smallest/largest
 - workspace/workflow-tables-data-bulk-delete.md: The bulk Delete of the Data list's selection bar (WL10 #11404): the button, its confirm dialog, the per-table right, the result notice and the tests
 - workspace/workflow-tables-data-list-phone.md: A table's card on the Data list under 576 px (RL8): tile, name and "⋯" on one line, the description in two lines, the muted rows · columns · place line, the card head
