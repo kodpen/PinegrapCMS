@@ -235,10 +235,26 @@ function test_lang_files_cache_path()
 {
 	pg_assert_same('/x/temp/lang_tr.php', pg_lang_cache_path('tr', '/x/temp'));
 	pg_assert_same('/x/temp/lang_pt-BR.php', pg_lang_cache_path('pt-BR', '/x/temp/'), 'a trailing slash');
-	pg_assert_same(PG_FUNCTIONS_DIR . '/data/temp/lang_en.php', pg_lang_cache_path('en'), 'data/temp by default');
+	pg_assert_same(pg_lang_cache_useful() ? PG_FUNCTIONS_DIR . '/data/temp/lang_en.php' : null, pg_lang_cache_path('en'), 'data/temp by default, where the cache is of use');
 
 	foreach (array('', '../tr', 'tr/x', 'tr.php', "tr\0", str_repeat('a', 33)) as $code) {
 		pg_assert_same(null, pg_lang_cache_path($code, '/x/temp'), 'no path from "' . $code . '"');
+	}
+}
+
+// Without OPcache no compiled cache is read or written: compiling it takes
+// more memory than the JSON files it stands for.
+function test_lang_files_cache_only_with_opcache()
+{
+	$code = 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . '); require PG_FUNCTIONS_DIR . "/includes/fn/lang_files.php"; echo json_encode(array(pg_lang_cache_useful(), pg_lang_cache_path("tr") !== null, pg_lang_cache_path("tr", "/x") !== null, extension_loaded("Zend OPcache")));';
+
+	foreach (array('0' => false, '1' => true) as $value => $wanted) {
+		$answer = json_decode((string) exec(escapeshellarg(PHP_BINARY) . ' -d opcache.enable=1 -d opcache.enable_cli=' . $value . ' -r ' . escapeshellarg($code)), true);
+
+		pg_assert_true(is_array($answer), 'the process answers');
+		pg_assert_same($wanted && $answer[3], $answer[0], 'opcache.enable_cli=' . $value);
+		pg_assert_same($answer[0], $answer[1], 'the default folder follows it');
+		pg_assert_true($answer[2], 'a folder named by the caller is kept');
 	}
 }
 
